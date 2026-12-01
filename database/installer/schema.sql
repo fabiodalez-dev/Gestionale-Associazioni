@@ -267,6 +267,7 @@ CREATE TABLE `bilanci_sociali` (
   `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'bozza',
   `dati` json DEFAULT NULL,
   `testi` json DEFAULT NULL,
+  `immagini` json DEFAULT NULL,
   `verbale_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `documento_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `generato_at` datetime DEFAULT NULL,
@@ -2538,6 +2539,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_11_13_140500_add_globale_to_api_keys_table', 1),
 ('2026_11_13_150000_create_iscrizioni_da_confermare_table', 1),
 ('2026_11_16_100000_sospendi_chiavi_api_globali_preesistenti', 1),
-('2026_12_01_100000_add_gruppo_e_allegati_to_discussioni', 1);
+('2026_12_01_100000_add_gruppo_e_allegati_to_discussioni', 1),
+('2026_12_01_110000_add_immagini_to_bilanci_sociali_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

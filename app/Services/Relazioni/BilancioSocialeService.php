@@ -15,16 +15,22 @@ use App\Models\Sede;
 use App\Models\Socio;
 use App\Models\TurnoAssegnazione;
 use App\Models\VotazioneRiunione;
+use Illuminate\Support\Collection;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
  * Dati del bilancio sociale (issue #15) calcolati dal gestionale per le
  * sezioni delle linee guida: ente, governo e partecipazione, persone,
  * attività, situazione economica, con il confronto con l'anno precedente
  * (dalle Statistiche annuali). Il risultato è salvato come snapshot nel
- * bilancio: rigenerarlo aggiorna i numeri senza toccare i testi.
+ * bilancio: rigenerarlo aggiorna i numeri senza toccare i testi né le
+ * immagini scelte dalla galleria degli eventi dell'anno.
  */
 class BilancioSocialeService
 {
+    /** Immagini della galleria eventi per sezione del bilancio. */
+    public const MAX_IMMAGINI_SEZIONE = 4;
+
     public function __construct(
         private readonly StatisticheAnnualiService $statistiche,
     ) {}
@@ -56,6 +62,8 @@ class BilancioSocialeService
                 'nome' => $associazione->nome,
                 'codice_fiscale' => $associazione->codice_fiscale,
                 'indirizzo' => trim(implode(' ', array_filter([$associazione->indirizzo, $associazione->cap, $associazione->citta, $associazione->provincia ? "({$associazione->provincia})" : null]))),
+                // Missione: la descrizione pubblica configurata per il mini-sito
+                'missione' => filled($associazione->descrizione_pubblica) ? trim((string) $associazione->descrizione_pubblica) : null,
                 'sedi' => Sede::query()->orderBy('nome')->pluck('nome')->all(),
             ],
             'governo' => $this->governo($anno, $inizio, $fine),
@@ -123,8 +131,18 @@ class BilancioSocialeService
             ->whereDate('data_iscrizione', '<=', $fine)
             ->whereDoesntHave('cessazioni', fn ($q) => $q->whereDate('data', '<=', $fine));
 
-        $perTipo = (clone $soci)->with('tipoSocio:id,nome')->get(['id', 'tipo_socio_id', 'sede_id'])
+        $elenco = (clone $soci)
+            ->with(['tipoSocio:id,nome', 'sede' => fn ($q) => $q->withoutGlobalScopes()->select(['id', 'nome'])])
+            ->get(['id', 'tipo_socio_id', 'sede_id']);
+
+        $perTipo = $elenco
             ->groupBy(fn (Socio $s) => $s->tipoSocio->nome ?? 'Senza tipo')
+            ->map->count()
+            ->sortDesc()
+            ->all();
+
+        $perSede = $elenco
+            ->groupBy(fn (Socio $s) => $s->sede->nome ?? 'Senza sede')
             ->map->count()
             ->sortDesc()
             ->all();
@@ -135,13 +153,29 @@ class BilancioSocialeService
             ->distinct()
             ->count('socio_id');
 
+        // Mansioni svolte dai volontari nei turni dell'anno (dalla mansione del turno)
+        $mansioni = TurnoAssegnazione::query()
+            ->whereHas('turno', fn ($q) => $q->whereYear('data', $anno))
+            ->whereNotNull('ore_effettive')
+            ->with(['turno' => fn ($q) => $q->select(['id', 'mansione_id']), 'turno.mansione:id,nome'])
+            ->get(['id', 'turno_id', 'socio_id', 'ore_effettive'])
+            ->groupBy(fn (TurnoAssegnazione $a) => $a->turno?->mansione->nome ?? 'Senza mansione')
+            ->map(fn (Collection $assegnazioni) => [
+                'volontari' => $assegnazioni->pluck('socio_id')->unique()->count(),
+                'ore' => round((float) $assegnazioni->sum('ore_effettive'), 1),
+            ])
+            ->sortByDesc('ore')
+            ->all();
+
         return [
             'soci_fine_anno' => (clone $soci)->count(),
             'soci_per_tipo' => $perTipo,
+            'soci_per_sede' => $perSede,
             'nuovi_soci' => $confronto['corrente']['nuovi_soci'],
             'cessazioni' => $confronto['corrente']['cessazioni'],
             'volontari' => $volontari,
             'ore_volontariato' => $confronto['corrente']['ore_volontariato'],
+            'mansioni_volontari' => $mansioni,
         ];
     }
 
@@ -161,8 +195,23 @@ class BilancioSocialeService
             ->values()
             ->all();
 
+        $eventi = Evento::query()
+            ->whereYear('data_evento', $anno)
+            ->where('stato_pubblicazione', '!=', Evento::STATO_BOZZA)
+            ->get(['id', 'solo_soci', 'prezzo', 'serie_id']);
+
+        // Gli eventi non hanno una tipologia: si ripartiscono per pubblico e
+        // costo, che è quello che il bilancio sociale chiede di raccontare
+        $perTipo = $eventi
+            ->groupBy(fn (Evento $e) => ($e->solo_soci ? 'Riservati ai soci' : 'Aperti al pubblico').', '.((float) $e->prezzo > 0 ? 'a pagamento' : 'gratuiti'))
+            ->map->count()
+            ->sortDesc()
+            ->all();
+
         return [
-            'eventi' => Evento::query()->whereYear('data_evento', $anno)->where('stato_pubblicazione', '!=', Evento::STATO_BOZZA)->count(),
+            'eventi' => $eventi->count(),
+            'eventi_per_tipo' => $perTipo,
+            'eventi_in_serie' => $eventi->whereNotNull('serie_id')->count(),
             'partecipazioni' => $confronto['corrente']['partecipazioni'],
             'progetti' => $progetti,
         ];
@@ -192,5 +241,90 @@ class BilancioSocialeService
             'entrate_per_categoria' => $perCategoria(Movimento::TIPO_ENTRATA),
             'uscite_per_categoria' => $perCategoria(Movimento::TIPO_USCITA),
         ];
+    }
+
+    /**
+     * Foto delle gallerie degli eventi dell'anno, tra cui scegliere le
+     * immagini delle sezioni.
+     *
+     * @return Collection<int, Media>
+     */
+    public function fotoDisponibili(int $anno): Collection
+    {
+        $eventi = Evento::query()->whereYear('data_evento', $anno)->orderBy('data_evento')->get(['id', 'titolo', 'data_evento'])->keyBy('id');
+
+        if ($eventi->isEmpty()) {
+            return collect();
+        }
+
+        return Media::query()
+            ->where('model_type', Evento::class)
+            ->where('collection_name', Evento::COLLEZIONE_GALLERIA)
+            ->whereIn('model_id', $eventi->keys())
+            ->orderBy('model_id')
+            ->orderBy('order_column')
+            ->get()
+            ->each(fn (Media $m) => $m->setRelation('model', $eventi->get($m->model_id)))
+            ->sortBy(fn (Media $m) => $eventi->keys()->search($m->model_id))
+            ->values();
+    }
+
+    /**
+     * Normalizza la scelta delle immagini: solo sezioni note, solo foto
+     * della galleria eventi dell'anno, al massimo MAX_IMMAGINI_SEZIONE.
+     *
+     * @param  array<string, mixed>  $scelta
+     * @return array<string, list<int>>
+     */
+    public function immaginiValide(BilancioSociale $bilancio, array $scelta): array
+    {
+        $disponibili = $this->fotoDisponibili($bilancio->anno)->map(fn (Media $m) => (int) $m->getKey())->all();
+        $immagini = [];
+
+        foreach (array_keys(BilancioSociale::SEZIONI) as $sezione) {
+            $ids = array_values(array_unique(array_map('intval', array_filter((array) ($scelta[$sezione] ?? []), 'is_numeric'))));
+            $ids = array_slice(array_values(array_intersect($ids, $disponibili)), 0, self::MAX_IMMAGINI_SEZIONE);
+
+            if ($ids !== []) {
+                $immagini[$sezione] = $ids;
+            }
+        }
+
+        return $immagini;
+    }
+
+    /**
+     * Tag <img> (data URI) delle immagini scelte, per sezione, per dompdf.
+     * Si usa la miniatura (400 px) quando c'è: basta per la stampa e tiene
+     * leggero il PDF.
+     *
+     * @return array<string, list<string>>
+     */
+    public function immaginiPdf(BilancioSociale $bilancio): array
+    {
+        $scelte = $this->immaginiValide($bilancio, (array) $bilancio->immagini);
+
+        if ($scelte === []) {
+            return [];
+        }
+
+        $media = Media::query()->whereKey(array_merge(...array_values($scelte)))->get()->keyBy('id');
+        $immagini = [];
+
+        foreach ($scelte as $sezione => $ids) {
+            foreach ($ids as $id) {
+                $foto = $media->get($id);
+                $percorso = $foto === null ? null : ($foto->hasGeneratedConversion('thumb') ? $foto->getPath('thumb') : $foto->getPath());
+
+                if ($percorso === null || ! is_file($percorso)) {
+                    continue;
+                }
+
+                $mime = mime_content_type($percorso) ?: 'image/jpeg';
+                $immagini[$sezione][] = '<img src="data:'.e($mime).';base64,'.base64_encode((string) file_get_contents($percorso)).'" alt="">';
+            }
+        }
+
+        return $immagini;
     }
 }

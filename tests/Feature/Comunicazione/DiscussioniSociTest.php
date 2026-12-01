@@ -5,15 +5,19 @@ namespace Tests\Feature\Comunicazione;
 use App\Models\Associazione;
 use App\Models\Discussione;
 use App\Models\DiscussioneIscrizione;
+use App\Models\DiscussioneMessaggio;
 use App\Models\DiscussioneSegnalazione;
 use App\Models\DiscussioneSpazio;
+use App\Models\GruppoDinamico;
 use App\Models\Socio;
 use App\Models\Tag;
 use App\Models\Utente;
 use App\Notifications\Comunicazione\RiepilogoDiscussioniNotification;
 use App\Services\Comunicazione\DiscussioniService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -227,5 +231,121 @@ class DiscussioniSociTest extends TestCase
         // Non con la discussione di un altro
         $this->actingAs($this->socio(), 'socio')->get(route('area-soci.proposte', ['da_discussione' => $discussione->id]))
             ->assertDontSee('value="Un orto sociale"', false);
+    }
+
+    public function test_spazio_per_gruppo_dinamico_visibile_solo_ai_membri(): void
+    {
+        $gruppo = GruppoDinamico::create(['associazione_id' => $this->associazione->id, 'nome_gruppo' => 'Torinesi', 'filtri_json' => ['citta' => 'Torino']]);
+        $spazio = DiscussioneSpazio::create(['associazione_id' => $this->associazione->id, 'nome' => 'Sezione Torino', 'accesso' => 'gruppo', 'gruppo_dinamico_id' => $gruppo->id]);
+        $membro = $this->socio(attributi: ['citta' => 'Torino']);
+        $esterno = $this->socio(attributi: ['citta' => 'Milano']);
+
+        $this->actingAs($membro, 'socio')->get(route('area-soci.discussioni'))->assertSee('Sezione Torino');
+        $this->actingAs($membro, 'socio')->get(route('area-soci.discussioni.spazio', $spazio))->assertOk();
+        $this->actingAs($membro, 'socio')->post(route('area-soci.discussioni.store', $spazio), ['titolo' => 'Ritrovo', 'testo' => 'Sabato?'])->assertSessionHas('success');
+
+        $this->actingAs($esterno, 'socio')->get(route('area-soci.discussioni'))->assertDontSee('Sezione Torino');
+        $this->actingAs($esterno, 'socio')->get(route('area-soci.discussioni.spazio', $spazio))->assertNotFound();
+        $this->actingAs($esterno, 'socio')->post(route('area-soci.discussioni.store', $spazio), ['titolo' => 'x', 'testo' => 'y'])->assertSessionHas('error');
+
+        // Un gruppo cancellato chiude lo spazio a tutti (fail closed)
+        $gruppo->delete();
+        $this->assertNull($spazio->fresh()->gruppo_dinamico_id);
+        $this->actingAs($membro, 'socio')->get(route('area-soci.discussioni.spazio', $spazio))->assertNotFound();
+    }
+
+    public function test_spazio_per_gruppo_creato_dalla_segreteria(): void
+    {
+        $gruppo = GruppoDinamico::create(['associazione_id' => $this->associazione->id, 'nome_gruppo' => 'Direttivo allargato', 'filtri_json' => ['stato' => 'Attivo']]);
+        $altrui = GruppoDinamico::create(['associazione_id' => Associazione::factory()->create()->id, 'nome_gruppo' => 'Altrui', 'filtri_json' => []]);
+
+        $this->actAsAdmin()->get(route('discussioni.index'))->assertOk()->assertSee('Direttivo allargato')->assertDontSee('Altrui');
+        $this->actAsAdmin()->post(route('discussioni.spazi.store'), ['nome' => 'Senza gruppo', 'accesso' => 'gruppo'])->assertSessionHasErrors('gruppo_dinamico_id');
+        $this->actAsAdmin()->post(route('discussioni.spazi.store'), ['nome' => 'Gruppo altrui', 'accesso' => 'gruppo', 'gruppo_dinamico_id' => $altrui->id])->assertSessionHasErrors('gruppo_dinamico_id');
+
+        $this->actAsAdmin()->post(route('discussioni.spazi.store'), ['nome' => 'Allargato', 'accesso' => 'gruppo', 'gruppo_dinamico_id' => $gruppo->id, 'tag_id' => ''])->assertSessionHas('success');
+        $spazio = DiscussioneSpazio::query()->where('nome', 'Allargato')->firstOrFail();
+        $this->assertSame($gruppo->id, $spazio->gruppo_dinamico_id);
+        $this->actAsAdmin()->get(route('discussioni.index'))->assertSee('Solo gruppo: Direttivo allargato');
+
+        // Tornando ad "aperto a tutti" il gruppo si azzera
+        $this->actAsAdmin()->put(route('discussioni.spazi.update', $spazio), ['nome' => 'Allargato', 'accesso' => 'tutti', 'gruppo_dinamico_id' => $gruppo->id]);
+        $this->assertNull($spazio->fresh()->gruppo_dinamico_id);
+    }
+
+    public function test_immagine_allegata_e_accesso_riservato(): void
+    {
+        Storage::fake(DiscussioneMessaggio::DISCO_ALLEGATI);
+        $tag = Tag::create(['associazione_id' => $this->associazione->id, 'nome_tag' => 'Fotografi']);
+        $spazio = DiscussioneSpazio::create(['associazione_id' => $this->associazione->id, 'nome' => 'Foto', 'accesso' => 'tag', 'tag_id' => $tag->id]);
+        $autore = $this->socio();
+        $autore->tags()->attach($tag->id, ['associazione_id' => $this->associazione->id]);
+        $collega = $this->socio();
+        $collega->tags()->attach($tag->id, ['associazione_id' => $this->associazione->id]);
+        $esterno = $this->socio();
+
+        $this->actingAs($autore, 'socio')->post(route('area-soci.discussioni.store', $spazio), [
+            'titolo' => 'Gita al lago',
+            'testo' => 'Ecco le foto',
+            'immagini' => [UploadedFile::fake()->image('lago.jpg', 200, 150), UploadedFile::fake()->image('molo.png', 100, 100)],
+        ])->assertSessionHas('success');
+
+        $messaggio = DiscussioneMessaggio::query()->firstOrFail();
+        $percorsi = $messaggio->percorsiAllegati();
+        $this->assertCount(2, $percorsi);
+        foreach ($percorsi as $percorso) {
+            $this->assertStringStartsWith("discussioni/{$this->associazione->id}/{$messaggio->id}/", $percorso);
+            Storage::disk(DiscussioneMessaggio::DISCO_ALLEGATI)->assertExists($percorso);
+        }
+
+        $url = route('area-soci.discussioni.allegato', ['messaggio' => $messaggio, 'indice' => 0]);
+        $this->actingAs($collega, 'socio')->get(route('area-soci.discussioni.show', $messaggio->discussione_id))->assertSee($url, false);
+        $this->actingAs($collega, 'socio')->get($url)->assertOk();
+        $this->actingAs($collega, 'socio')->get(route('area-soci.discussioni.allegato', ['messaggio' => $messaggio, 'indice' => 5]))->assertNotFound();
+
+        // Chi non accede allo spazio non vede l'immagine, nemmeno da un'altra associazione
+        $this->actingAs($esterno, 'socio')->get($url)->assertNotFound();
+        $this->actingAs(Socio::factory()->conAccessoAreaSoci()->create(), 'socio')->get($url)->assertNotFound();
+
+        // Messaggio nascosto: immagine sparita per i soci, visibile alla moderazione
+        $this->actAsAdmin()->post(route('discussioni.messaggi.nascondi', $messaggio));
+        $this->actingAs($collega, 'socio')->get($url)->assertNotFound();
+        $urlModerazione = route('discussioni.messaggi.allegato', ['messaggio' => $messaggio, 'indice' => 1]);
+        $this->actAsAdmin()->get(route('discussioni.show', $messaggio->discussione_id))->assertSee($urlModerazione, false);
+        $this->actAsAdmin()->get($urlModerazione)->assertOk();
+    }
+
+    public function test_allegati_non_immagine_o_troppi_rifiutati(): void
+    {
+        Storage::fake(DiscussioneMessaggio::DISCO_ALLEGATI);
+        $autore = $this->socio();
+        $discussione = $this->service->apri($this->generale, $autore, 'Tema', 'Testo');
+
+        $this->actingAs($autore, 'socio')->post(route('area-soci.discussioni.rispondi', $discussione), [
+            'testo' => 'Allego un PDF',
+            'immagini' => [UploadedFile::fake()->create('verbale.pdf', 20, 'application/pdf')],
+        ])->assertSessionHasErrors('immagini.0');
+
+        // Estensione da immagine ma contenuto PHP: conta il contenuto reale
+        $finto = tempnam(sys_get_temp_dir(), 'disc');
+        file_put_contents($finto, '<?php echo 1;');
+        $this->actingAs($autore, 'socio')->post(route('area-soci.discussioni.rispondi', $discussione), [
+            'testo' => 'Finto jpg',
+            'immagini' => [new UploadedFile($finto, 'foto.jpg', 'image/jpeg', null, true)],
+        ])->assertSessionHasErrors('immagini.0');
+        @unlink($finto);
+
+        $this->actingAs($autore, 'socio')->post(route('area-soci.discussioni.rispondi', $discussione), [
+            'testo' => 'Troppe',
+            'immagini' => array_map(fn (int $i) => UploadedFile::fake()->image("f{$i}.jpg"), range(1, DiscussioneMessaggio::MAX_ALLEGATI + 1)),
+        ])->assertSessionHasErrors('immagini');
+
+        $this->actingAs($autore, 'socio')->post(route('area-soci.discussioni.rispondi', $discussione), [
+            'testo' => 'Troppo grande',
+            'immagini' => [UploadedFile::fake()->image('enorme.jpg')->size(3000)],
+        ])->assertSessionHasErrors('immagini.0');
+
+        $this->assertSame(1, $discussione->messaggi()->count());
+        $this->assertSame([], Storage::disk(DiscussioneMessaggio::DISCO_ALLEGATI)->allFiles());
     }
 }

@@ -8,6 +8,7 @@ use App\Models\Discussione;
 use App\Models\DiscussioneMessaggio;
 use App\Models\DiscussioneProfilo;
 use App\Models\DiscussioneSpazio;
+use App\Models\GruppoDinamico;
 use App\Models\Socio;
 use App\Models\Tag;
 use App\Services\Comunicazione\DiscussioniService;
@@ -17,6 +18,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Moderazione delle discussioni tra soci (issue #13): spazi, segnalazioni
@@ -47,11 +49,12 @@ class DiscussioniModerazioneController extends Controller
             ->get();
 
         return view('comunicazione.discussioni.index', [
-            'spazi' => DiscussioneSpazio::query()->with('tag')->withCount('discussioni')->orderBy('archiviato')->orderBy('ordine')->orderBy('nome')->get(),
+            'spazi' => DiscussioneSpazio::query()->with(['tag', 'gruppoDinamico'])->withCount('discussioni')->orderBy('archiviato')->orderBy('ordine')->orderBy('nome')->get(),
             'segnalazioni' => $segnalazioni,
             'recenti' => Discussione::query()->with(['spazio:id,nome', 'autore:id,nome,cognome'])->orderByDesc('ultima_attivita_at')->limit(15)->get(),
             'sospesi' => DiscussioneProfilo::query()->whereNotNull('sospeso_at')->with(['socio' => fn ($q) => $q->withoutGlobalScope('sede')->withTrashed()])->get(),
             'tags' => Tag::query()->orderBy('nome_tag')->get(['id', 'nome_tag']),
+            'gruppi' => GruppoDinamico::query()->orderBy('nome_gruppo')->get(['id', 'nome_gruppo']),
             'regolamento' => $this->associazione($request)->impostazioni(PartecipazioneSettings::class)->discussioni_regolamento,
         ]);
     }
@@ -105,6 +108,14 @@ class DiscussioniModerazioneController extends Controller
         return back()->with('success', 'Messaggio di nuovo visibile.');
     }
 
+    /** Immagine allegata: la moderazione la vede anche nei messaggi nascosti. */
+    public function allegato(DiscussioneMessaggio $messaggio, int $indice): StreamedResponse
+    {
+        $this->authorize('update', $messaggio->discussione->spazio);
+
+        return $this->discussioni->rispostaAllegato($messaggio, $indice);
+    }
+
     public function archiviaSegnalazioni(DiscussioneMessaggio $messaggio): RedirectResponse
     {
         $this->authorize('update', $messaggio->discussione->spazio);
@@ -117,6 +128,8 @@ class DiscussioniModerazioneController extends Controller
     public function aggiornaDiscussione(Request $request, Discussione $discussione): RedirectResponse
     {
         $this->authorize('update', $discussione->spazio);
+
+        $associazioneId = session('associazione_id') ?? $request->user()->associazione_id;
 
         $dati = $request->validate([
             'chiusa' => ['sometimes', 'boolean'],
@@ -131,6 +144,8 @@ class DiscussioniModerazioneController extends Controller
     public function sospendi(Request $request, Socio $socio): RedirectResponse
     {
         $this->authorize('create', DiscussioneSpazio::class);
+
+        $associazioneId = session('associazione_id') ?? $request->user()->associazione_id;
 
         $dati = $request->validate(['motivo' => ['nullable', 'string', 'max:500']]);
         $this->discussioni->sospendi($socio, $dati['motivo'] ?? null);
@@ -151,6 +166,8 @@ class DiscussioniModerazioneController extends Controller
     {
         $this->authorize('create', DiscussioneSpazio::class);
 
+        $associazioneId = session('associazione_id') ?? $request->user()->associazione_id;
+
         $dati = $request->validate(['discussioni_regolamento' => ['required', 'string', 'max:10000']]);
         $this->associazione($request)->impostazioni(PartecipazioneSettings::class)->aggiorna($dati);
 
@@ -162,11 +179,14 @@ class DiscussioniModerazioneController extends Controller
      */
     private function datiSpazio(Request $request): array
     {
+        $associazioneId = session('associazione_id') ?? $request->user()->associazione_id;
+
         $dati = $request->validate([
             'nome' => ['required', 'string', 'max:100'],
             'descrizione' => ['nullable', 'string', 'max:1000'],
             'accesso' => ['required', Rule::in(array_keys(DiscussioneSpazio::ACCESSI))],
-            'tag_id' => ['nullable', 'required_if:accesso,tag', 'uuid', Rule::exists('tags', 'id')->where('associazione_id', session('associazione_id') ?? $request->user()->associazione_id)],
+            'tag_id' => ['nullable', 'required_if:accesso,tag', 'uuid', Rule::exists('tags', 'id')->where('associazione_id', $associazioneId)],
+            'gruppo_dinamico_id' => ['nullable', 'required_if:accesso,gruppo', 'uuid', Rule::exists('gruppi_dinamici', 'id')->where('associazione_id', $associazioneId)],
             'ordine' => ['nullable', 'integer', 'min:0', 'max:1000'],
         ]);
 
@@ -175,6 +195,7 @@ class DiscussioniModerazioneController extends Controller
             'descrizione' => $dati['descrizione'] ?? null,
             'accesso' => $dati['accesso'],
             'tag_id' => $dati['accesso'] === 'tag' ? $dati['tag_id'] : null,
+            'gruppo_dinamico_id' => $dati['accesso'] === 'gruppo' ? $dati['gruppo_dinamico_id'] : null,
             'ordine' => (int) ($dati['ordine'] ?? 0),
         ];
     }

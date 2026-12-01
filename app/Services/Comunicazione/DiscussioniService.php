@@ -12,7 +12,11 @@ use App\Models\Socio;
 use App\Models\Utente;
 use App\Notifications\Comunicazione\RiepilogoDiscussioniNotification;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 /**
  * Spazio di discussione tra soci (issue #13).
@@ -24,6 +28,8 @@ use Illuminate\Support\Facades\DB;
  * - La moderazione nasconde e ripristina messaggi, chiude o fissa
  *   discussioni, sospende e riattiva i soci; le segnalazioni dei soci
  *   arrivano alla moderazione.
+ * - Ai messaggi si allegano fino a tre immagini (già validate dal
+ *   controller), salvate sul disco privato nella cartella del tenant.
  */
 class DiscussioniService
 {
@@ -59,12 +65,15 @@ class DiscussioniService
         };
     }
 
-    public function apri(DiscussioneSpazio $spazio, Socio $socio, string $titolo, string $testo): Discussione
+    /**
+     * @param  list<UploadedFile>  $immagini
+     */
+    public function apri(DiscussioneSpazio $spazio, Socio $socio, string $titolo, string $testo, array $immagini = []): Discussione
     {
         $this->verificaAccesso($spazio, $socio);
         $this->verificaScrittura($socio);
 
-        return DB::transaction(function () use ($spazio, $socio, $titolo, $testo): Discussione {
+        return DB::transaction(function () use ($spazio, $socio, $titolo, $testo, $immagini): Discussione {
             $discussione = Discussione::create([
                 'associazione_id' => $spazio->associazione_id,
                 'spazio_id' => $spazio->id,
@@ -73,14 +82,17 @@ class DiscussioniService
                 'ultima_attivita_at' => now(),
             ]);
 
-            $this->creaMessaggio($discussione, $socio, $testo);
+            $this->creaMessaggio($discussione, $socio, $testo, $immagini);
             $this->segui($discussione, $socio);
 
             return $discussione;
         });
     }
 
-    public function rispondi(Discussione $discussione, Socio $socio, string $testo): DiscussioneMessaggio
+    /**
+     * @param  list<UploadedFile>  $immagini
+     */
+    public function rispondi(Discussione $discussione, Socio $socio, string $testo, array $immagini = []): DiscussioneMessaggio
     {
         $this->verificaAccesso($discussione->spazio, $socio);
         $this->verificaScrittura($socio);
@@ -89,8 +101,8 @@ class DiscussioniService
             throw new DiscussioneNonValidaException('La discussione è chiusa: non si possono aggiungere risposte.');
         }
 
-        return DB::transaction(function () use ($discussione, $socio, $testo): DiscussioneMessaggio {
-            $messaggio = $this->creaMessaggio($discussione, $socio, $testo);
+        return DB::transaction(function () use ($discussione, $socio, $testo, $immagini): DiscussioneMessaggio {
+            $messaggio = $this->creaMessaggio($discussione, $socio, $testo, $immagini);
             $discussione->update(['ultima_attivita_at' => now()]);
             $this->segui($discussione, $socio);
 
@@ -116,6 +128,24 @@ class DiscussioniService
         } catch (UniqueConstraintViolationException) {
             throw new DiscussioneNonValidaException('Hai già segnalato questo messaggio.');
         }
+    }
+
+    /**
+     * Stream di un'immagine allegata dal disco privato. Chi chiama ha già
+     * verificato l'accesso (spazio per i soci, policy per la moderazione);
+     * qui si controlla che il file sia davvero nella cartella del messaggio.
+     */
+    public function rispostaAllegato(DiscussioneMessaggio $messaggio, int $indice): StreamedResponse
+    {
+        $percorso = $messaggio->percorsiAllegati()[$indice] ?? null;
+        $disco = Storage::disk(DiscussioneMessaggio::DISCO_ALLEGATI);
+
+        abort_unless($percorso !== null && str_starts_with($percorso, $messaggio->cartellaAllegati().'/') && $disco->exists($percorso), 404);
+
+        return $disco->response($percorso, basename($percorso), [
+            'Cache-Control' => 'private, max-age=3600',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function segui(Discussione $discussione, Socio $socio): void
@@ -219,14 +249,49 @@ class DiscussioniService
         return $inviate;
     }
 
-    private function creaMessaggio(Discussione $discussione, Socio $socio, string $testo): DiscussioneMessaggio
+    /**
+     * @param  list<UploadedFile>  $immagini
+     */
+    private function creaMessaggio(Discussione $discussione, Socio $socio, string $testo, array $immagini = []): DiscussioneMessaggio
     {
-        return DiscussioneMessaggio::create([
+        $messaggio = DiscussioneMessaggio::create([
             'associazione_id' => $discussione->associazione_id,
             'discussione_id' => $discussione->id,
             'socio_id' => $socio->id,
             'testo' => trim($testo),
         ]);
+
+        if ($immagini === []) {
+            return $messaggio;
+        }
+
+        if (count($immagini) > DiscussioneMessaggio::MAX_ALLEGATI) {
+            throw new DiscussioneNonValidaException('Puoi allegare al massimo '.DiscussioneMessaggio::MAX_ALLEGATI.' immagini.');
+        }
+
+        $disco = Storage::disk(DiscussioneMessaggio::DISCO_ALLEGATI);
+        $percorsi = [];
+
+        try {
+            foreach ($immagini as $immagine) {
+                $percorso = $immagine->store($messaggio->cartellaAllegati(), DiscussioneMessaggio::DISCO_ALLEGATI);
+
+                if ($percorso === false) {
+                    throw new DiscussioneNonValidaException('Non è stato possibile salvare un\'immagine: riprova.');
+                }
+
+                $percorsi[] = $percorso;
+            }
+
+            $messaggio->update(['allegati' => $percorsi]);
+        } catch (Throwable $e) {
+            // La transazione annulla il messaggio: niente file orfani sul disco
+            $disco->delete($percorsi);
+
+            throw $e;
+        }
+
+        return $messaggio;
     }
 
     private function verificaAccesso(DiscussioneSpazio $spazio, Socio $socio): void

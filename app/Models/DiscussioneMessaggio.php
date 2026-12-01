@@ -12,13 +12,21 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Messaggio di una discussione (issue #13): testo semplice, mostrato con
- * escape e link resi cliccabili. Nascosto dalla moderazione, non cancellato.
+ * escape e link resi cliccabili, più al massimo tre immagini facoltative
+ * (percorsi sul disco privato, servite da una rotta che controlla l'accesso
+ * allo spazio). Nascosto dalla moderazione, non cancellato.
  */
 class DiscussioneMessaggio extends Model
 {
     use BelongsToAssociazione;
     use HasDefaultActivityLog;
     use HasUuids;
+
+    /** Immagini allegabili a un messaggio. */
+    public const MAX_ALLEGATI = 3;
+
+    /** Disco privato delle immagini allegate. */
+    public const DISCO_ALLEGATI = 'local';
 
     protected $table = 'discussioni_messaggi';
 
@@ -27,6 +35,7 @@ class DiscussioneMessaggio extends Model
         'discussione_id',
         'socio_id',
         'testo',
+        'allegati',
         'nascosto_at',
         'nascosto_da',
     ];
@@ -35,6 +44,7 @@ class DiscussioneMessaggio extends Model
     {
         return [
             'nascosto_at' => 'datetime',
+            'allegati' => 'array',
         ];
     }
 
@@ -50,6 +60,22 @@ class DiscussioneMessaggio extends Model
             '<a href="$1" target="_blank" rel="noopener nofollow ugc">$1</a>',
             $html,
         );
+    }
+
+    /**
+     * Percorsi delle immagini allegate (relativi al disco privato).
+     *
+     * @return list<string>
+     */
+    public function percorsiAllegati(): array
+    {
+        return array_values(array_filter((array) $this->allegati, 'is_string'));
+    }
+
+    /** Cartella delle immagini del messaggio, dentro quella del tenant. */
+    public function cartellaAllegati(): string
+    {
+        return 'discussioni/'.$this->associazione_id.'/'.$this->id;
     }
 
     /**

@@ -713,6 +713,29 @@ CREATE TABLE `documenti_socio` (
   CONSTRAINT `documenti_socio_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `documenti_verificabili`;
+CREATE TABLE `documenti_verificabili` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `codice` varchar(12) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tipo` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `origine_type` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `origine_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nominativo_abbreviato` varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `riferimento` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `data_documento` date DEFAULT NULL,
+  `importo` decimal(10,2) DEFAULT NULL,
+  `ore` decimal(8,2) DEFAULT NULL,
+  `annullato_at` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `documenti_verificabili_codice_unique` (`codice`),
+  KEY `documenti_verificabili_origine_type_origine_id_index` (`origine_type`,`origine_id`),
+  KEY `documenti_verificabili_associazione_id_tipo_index` (`associazione_id`,`tipo`),
+  CONSTRAINT `documenti_verificabili_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `donazioni`;
 CREATE TABLE `donazioni` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -2533,6 +2556,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_11_13_130000_add_cariche_confermate_at_to_elezioni_table', 1),
 ('2026_11_13_140500_add_globale_to_api_keys_table', 1),
 ('2026_11_13_150000_create_iscrizioni_da_confermare_table', 1),
-('2026_11_16_100000_sospendi_chiavi_api_globali_preesistenti', 1);
+('2026_11_16_100000_sospendi_chiavi_api_globali_preesistenti', 1),
+('2026_12_02_100000_create_documenti_verificabili_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

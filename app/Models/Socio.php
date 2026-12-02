@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSede;
 use App\Services\Privacy\ArchivioDatiPersonali;
+use App\Services\Verifica\DocumentoVerificaService;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -156,6 +157,10 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         // media resterebbero senza un record a cui appartengono
         static::forceDeleting(function (self $socio): void {
             $socio->documenti()->withoutGlobalScopes()->get()->each->forceDelete();
+
+            // Quote e ricevute vanno via per cascade: i codici di verifica
+            // delle ricevute e degli attestati (#77) risultano annullati
+            app(DocumentoVerificaService::class)->annullaPerSocio($socio);
         });
     }
 

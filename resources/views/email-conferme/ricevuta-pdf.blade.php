@@ -1,7 +1,8 @@
 {{--
     Ricevuta di pagamento quota NUMERATA per anno (f.21 PIANO-VITA-SOCIALE).
     Variabili: $ricevuta (Ricevuta), $quota (?Quota), $associazione (?Associazione), $socio (?Socio),
-    $dati (Ricevuta::datiStampa: istantanea salvata all'emissione, dati correnti per le ricevute storiche).
+    $dati (Ricevuta::datiStampa: istantanea salvata all'emissione, dati correnti per le ricevute storiche),
+    $verifica (?DocumentoVerificabile), $verificaUrl (?string), $qrSvg (?string): codice e QR di verifica pubblica (#77).
 --}}
 @php
     $dati ??= $ricevuta->datiStampa($quota ?? null, $socio ?? null);
@@ -21,6 +22,9 @@
         table.dettagli th, table.dettagli td { border: 1px solid #ddd; padding: 8px 10px; text-align: left; }
         table.dettagli th { background: #f8f9fa; width: 40%; }
         .importo { font-size: 18px; font-weight: bold; color: #0D9488; }
+        .verifica { margin-top: 28px; border: 1px solid #ddd; padding: 10px; }
+        .verifica td { vertical-align: middle; font-size: 11px; }
+        .verifica .codice { font-family: DejaVu Sans Mono, monospace; font-size: 14px; font-weight: bold; letter-spacing: 1px; }
         .footer { margin-top: 40px; font-size: 10px; color: #888; border-top: 1px solid #ddd; padding-top: 8px; }
     </style>
 </head>
@@ -57,6 +61,19 @@
             <tr><th>Riferimento transazione</th><td>{{ $dati['riferimento_transazione'] }}</td></tr>
         @endif
     </table>
+
+    @if (! empty($verifica))
+        <table class="verifica">
+            <tr>
+                <td style="width: 130px;">{!! $qrSvg !!}</td>
+                <td>
+                    Codice di verifica: <span class="codice">{{ $verifica->codice_formattato }}</span><br>
+                    Per verificare l'autenticità della ricevuta inquadra il QR oppure apri<br>
+                    {{ $verificaUrl }}
+                </td>
+            </tr>
+        </table>
+    @endif
 
     <div class="footer">
         Ricevuta n. {{ $ricevuta->numero }}/{{ $ricevuta->anno }} generata il {{ now()->format('d/m/Y H:i') }} — {{ $associazione?->nome }}.

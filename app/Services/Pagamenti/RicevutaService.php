@@ -5,6 +5,7 @@ namespace App\Services\Pagamenti;
 use App\Models\Quota;
 use App\Models\Ricevuta;
 use App\Models\Socio;
+use App\Services\Verifica\DocumentoVerificaService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -15,10 +16,13 @@ use Illuminate\Support\Facades\DB;
  * anno (es. "12/2026") generato sotto lock, PDF dompdf con il layout
  * della ricevuta legacy + numerazione. All'emissione si salva l'istantanea
  * dell'intestatario e del pagamento, che il PDF stampa al posto dei dati
- * correnti (issue #20).
+ * correnti (issue #20). Ogni ricevuta ha un codice di verifica pubblica
+ * stampato con il QR sul PDF (issue #77).
  */
 class RicevutaService
 {
+    public function __construct(private readonly DocumentoVerificaService $verifiche) {}
+
     /**
      * Emette (idempotente) la ricevuta per una quota pagata.
      * Ritorna null se la quota non risulta pagata; se la ricevuta esiste
@@ -62,7 +66,7 @@ class RicevutaService
                     ->lockForUpdate()
                     ->max('numero') ?? 0);
 
-                return Ricevuta::create([
+                $ricevuta = Ricevuta::create([
                     'associazione_id' => $quota->associazione_id,
                     'quota_id' => $quota->id,
                     'numero' => $maxNumero + 1,
@@ -78,6 +82,11 @@ class RicevutaService
                     'data_pagamento' => $quota->data_pagamento?->toDateString(),
                     'riferimento_transazione' => $quota->gateway_transaction_id,
                 ]);
+
+                // Codice di verifica (#77) nella stessa transazione della ricevuta
+                $this->verifiche->perRicevuta($ricevuta, $socio);
+
+                return $ricevuta;
             });
         } catch (UniqueConstraintViolationException) {
             // Race su quota_id unique: la ricevuta è stata emessa da
@@ -94,6 +103,10 @@ class RicevutaService
         $quota = $this->quota($ricevuta);
         $socio = $this->socio($quota);
 
+        // Codice di verifica (#77): creato al primo PDF per le ricevute
+        // storiche; nessuno per le anteprime su modelli non salvati
+        $verifica = $ricevuta->exists ? $this->verifiche->perRicevuta($ricevuta, $socio) : null;
+
         $pdf = Pdf::loadView('email-conferme.ricevuta-pdf', [
             'ricevuta' => $ricevuta,
             'quota' => $quota,
@@ -101,6 +114,9 @@ class RicevutaService
             'socio' => $socio,
             // Istantanea dell'emissione, dati correnti per le ricevute storiche
             'dati' => $ricevuta->datiStampa($quota, $socio),
+            'verifica' => $verifica,
+            'verificaUrl' => $verifica !== null ? $this->verifiche->url($verifica) : null,
+            'qrSvg' => $verifica !== null ? $this->verifiche->qrSvg($verifica) : null,
         ]);
 
         return (string) $pdf->output();

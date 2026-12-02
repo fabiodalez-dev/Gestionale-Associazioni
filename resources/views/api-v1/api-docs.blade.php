@@ -121,9 +121,9 @@
 <pre class="bg-light p-3 rounded"><code>{ "success": true, "status": "ok", "app_version": "{{ config('update.version') }}", "api_version": "v1" }</code></pre>
             <p>Con una credenziale valida si aggiungono:</p>
             <ul>
-                <li><code>associazione</code>: <code>id</code> e <code>nome</code> dell'associazione della credenziale (<code>null</code> per le chiavi e i token globali);</li>
+                <li><code>associazione</code>: <code>id</code> e <code>nome</code> dell'associazione della credenziale (<code>null</code> per le chiavi e i token globali; omesso se la credenziale non può leggere alcuna risorsa);</li>
                 <li><code>moduli.risorse</code>: per <code>soci</code>, <code>tessere</code>, <code>quote</code> ed <code>eventi</code>, se la credenziale ha i permessi <code>read</code> e <code>write</code>;</li>
-                <li><code>moduli.flag</code> (solo credenziali di un'associazione): <code>frontend_pubblico</code>, <code>iscrizioni_aperte</code>, <code>rubrica</code>, <code>google_calendar</code>, gli interruttori già presenti nelle impostazioni dell'associazione.</li>
+                <li><code>moduli.flag</code> (solo credenziali di un'associazione con almeno un permesso <code>read</code>): <code>frontend_pubblico</code>, <code>iscrizioni_aperte</code>, <code>rubrica</code>, <code>google_calendar</code>, gli interruttori già presenti nelle impostazioni dell'associazione.</li>
             </ul>
             <p class="mb-0 text-muted small">
                 Se il database non risponde, l'endpoint restituisce HTTP 503 con <code>status: "error"</code>.

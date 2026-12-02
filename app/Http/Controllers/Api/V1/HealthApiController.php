@@ -25,9 +25,11 @@ class HealthApiController extends Controller
      *
      * Autenticazione facoltativa. Senza credenziali restituisce solo `status`,
      * `app_version` e `api_version`. Con una chiave API o un token valido
-     * aggiunge `associazione` (null per le credenziali globali) e `moduli`:
-     * le risorse leggibili e scrivibili con quella credenziale e, per le
-     * credenziali di un'associazione, i suoi interruttori (`flag`). Una
+     * aggiunge `moduli.risorse`, le risorse leggibili e scrivibili con quella
+     * credenziale. `associazione` vale null per le credenziali globali; per
+     * quelle di un'associazione `associazione` e `moduli.flag` (i suoi
+     * interruttori) compaiono solo se la credenziale può leggere almeno una
+     * risorsa, altrimenti sono omessi. Una
      * credenziale presente ma non valida risponde 401/403 come gli altri
      * endpoint. Se il database non risponde: HTTP 503 con `status` "error".
      *
@@ -67,23 +69,31 @@ class HealthApiController extends Controller
         $client = $request->attributes->get('api_client');
 
         if ($client instanceof ApiClientContext) {
-            $associazione = $client->associazioneId !== null
-                ? Associazione::query()->find($client->associazioneId)
-                : null;
-
             // Token Sanctum: il proprietario limita le abilities come negli endpoint veri
             $proprietario = $request->attributes->get('api_utente');
 
-            $moduli = new HealthModuliData(risorse: HealthRisorseData::fromClient(
+            $risorse = HealthRisorseData::fromClient(
                 $client,
                 $proprietario instanceof Utente ? $proprietario : null,
-            ));
+            );
+            $moduli = new HealthModuliData(risorse: $risorse);
 
-            if ($associazione !== null && ! $client->isGlobale()) {
-                $moduli->flag = HealthFlagData::fromAssociazione($associazione);
+            if ($client->isGlobale()) {
+                $health->associazione = null;
+            } elseif ($risorse->haAlmenoUnaLettura()) {
+                // Nome e interruttori dell'associazione solo a chi può leggerne
+                // almeno una risorsa: una credenziale senza permessi di lettura
+                // vede le sole risorse (tutte false), non i dati del tenant
+                $associazione = Associazione::query()->find($client->associazioneId);
+
+                if ($associazione !== null) {
+                    $health->associazione = HealthAssociazioneData::fromAssociazione($associazione);
+                    $moduli->flag = HealthFlagData::fromAssociazione($associazione);
+                } else {
+                    $health->associazione = null;
+                }
             }
 
-            $health->associazione = $associazione ? HealthAssociazioneData::fromAssociazione($associazione) : null;
             $health->moduli = $moduli;
         }
 

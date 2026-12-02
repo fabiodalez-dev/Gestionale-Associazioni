@@ -124,6 +124,39 @@ class HealthApiTest extends TestCase
         $this->getJson('/api/v1/quote', $header)->assertStatus(403)->assertJsonPath('code', 'permission_denied');
     }
 
+    public function test_chiave_senza_permessi_di_lettura_non_vede_associazione_ne_flag(): void
+    {
+        // Una chiave di sola scrittura (o senza permessi) non legge nulla
+        // del tenant: /health non deve esporne nome e interruttori
+        foreach ([[], ['soci:write', 'eventi:write']] as $permessi) {
+            $chiave = $this->chiave($this->associazione->id, $permessi);
+
+            $response = $this->getJson('/api/v1/health', ['X-API-Key' => $chiave]);
+
+            $response->assertOk()
+                ->assertJsonMissingPath('associazione')
+                ->assertJsonMissingPath('moduli.flag')
+                ->assertJsonPath('moduli.risorse.soci.read', false)
+                ->assertJsonPath('moduli.risorse.tessere.read', false);
+
+            $this->assertStringNotContainsString('Circolo Health', $response->getContent());
+        }
+    }
+
+    public function test_token_sanctum_senza_letture_concesse_dal_proprietario_non_vede_associazione(): void
+    {
+        // Abilities di lettura sulle quote, ma l'operatore senza permessi
+        // seedati non le legge: nessuna lettura effettiva, niente tenant
+        $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $token = $operatore->createToken('health', ['quote:*', 'tessere:read'])->plainTextToken;
+
+        $this->getJson('/api/v1/health', ['Authorization' => 'Bearer '.$token])
+            ->assertOk()
+            ->assertJsonMissingPath('associazione')
+            ->assertJsonMissingPath('moduli.flag')
+            ->assertJsonPath('moduli.risorse.quote', ['read' => false, 'write' => false]);
+    }
+
     public function test_chiave_globale_senza_associazione_ne_flag(): void
     {
         $chiave = $this->chiave(null, ['*']);

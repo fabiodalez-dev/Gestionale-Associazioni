@@ -29,4 +29,13 @@ class HealthRisorseData extends Data
             eventi: HealthRisorsaData::perRisorsa($client, 'eventi', $proprietario),
         );
     }
+
+    /**
+     * Vero se la credenziale può leggere almeno una risorsa: è la soglia
+     * per mostrare in /health i dati dell'associazione (nome e flag).
+     */
+    public function haAlmenoUnaLettura(): bool
+    {
+        return $this->soci->read || $this->tessere->read || $this->quote->read || $this->eventi->read;
+    }
 }

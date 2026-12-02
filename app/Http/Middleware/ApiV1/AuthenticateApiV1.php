@@ -209,7 +209,7 @@ class AuthenticateApiV1
         // (ruoli spatie): un volontario non modifica i soci via API solo perché
         // si è creato un token con soci:write, e chi perde un ruolo perde anche
         // l'accesso API corrispondente.
-        if ($permesso !== null && ! $this->proprietarioHaPermesso($utente, $permesso)) {
+        if ($permesso !== null && ! self::proprietarioHaPermesso($utente, $permesso)) {
             return $this->error(403, 'permission_denied', "Il proprietario del token non ha il permesso '{$permesso}'.");
         }
 
@@ -229,8 +229,9 @@ class AuthenticateApiV1
     /**
      * Permesso API (modulo:read|write) tradotto nel permesso del gestionale
      * (modulo.view|update) e verificato sui ruoli del proprietario del token.
+     * Pubblico perché GET /health riporta lo stesso accesso effettivo.
      */
-    private function proprietarioHaPermesso(Utente $utente, string $permesso): bool
+    public static function proprietarioHaPermesso(Utente $utente, string $permesso): bool
     {
         if ($utente->isSuperAdmin() || $utente->isAdminAssociazione()) {
             return true;

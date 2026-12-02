@@ -9,6 +9,7 @@ use App\Data\ApiV1\HealthModuliData;
 use App\Data\ApiV1\HealthRisorseData;
 use App\Http\Controllers\Controller;
 use App\Models\Associazione;
+use App\Models\Utente;
 use App\Services\ApiV1\ApiClientContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -70,7 +71,13 @@ class HealthApiController extends Controller
                 ? Associazione::query()->find($client->associazioneId)
                 : null;
 
-            $moduli = new HealthModuliData(risorse: HealthRisorseData::fromClient($client));
+            // Token Sanctum: il proprietario limita le abilities come negli endpoint veri
+            $proprietario = $request->attributes->get('api_utente');
+
+            $moduli = new HealthModuliData(risorse: HealthRisorseData::fromClient(
+                $client,
+                $proprietario instanceof Utente ? $proprietario : null,
+            ));
 
             if ($associazione !== null && ! $client->isGlobale()) {
                 $moduli->flag = HealthFlagData::fromAssociazione($associazione);

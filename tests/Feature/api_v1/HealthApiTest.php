@@ -105,6 +105,25 @@ class HealthApiTest extends TestCase
             ->assertJsonPath('moduli.flag.frontend_pubblico', true);
     }
 
+    public function test_token_sanctum_di_un_operatore_non_supera_i_permessi_del_proprietario(): void
+    {
+        // Senza permessi seedati l'operatore ricade sui soci (come SocioPolicy)
+        // ma non su quote e tessere: /health deve dire quello che l'API concede
+        $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $token = $operatore->createToken('health', ['soci:*', 'quote:*', 'tessere:read'])->plainTextToken;
+        $header = ['Authorization' => 'Bearer '.$token];
+
+        $this->getJson('/api/v1/health', $header)
+            ->assertOk()
+            ->assertJsonPath('moduli.risorse.soci', ['read' => true, 'write' => true])
+            ->assertJsonPath('moduli.risorse.quote', ['read' => false, 'write' => false])
+            ->assertJsonPath('moduli.risorse.tessere', ['read' => false, 'write' => false]);
+
+        // Coerenza con gli endpoint veri
+        $this->getJson('/api/v1/soci', $header)->assertOk();
+        $this->getJson('/api/v1/quote', $header)->assertStatus(403)->assertJsonPath('code', 'permission_denied');
+    }
+
     public function test_chiave_globale_senza_associazione_ne_flag(): void
     {
         $chiave = $this->chiave(null, ['*']);

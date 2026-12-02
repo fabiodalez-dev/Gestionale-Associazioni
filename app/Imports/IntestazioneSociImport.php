@@ -10,7 +10,7 @@ use Maatwebsite\Excel\Concerns\WithMultipleSheets;
  * Lettura della sola riga di intestazione del primo foglio del file di
  * import soci, per la pagina di mappatura delle colonne.
  */
-class IntestazioneSociImport implements Import, WithLimit,WithMultipleSheets
+class IntestazioneSociImport implements Import, WithLimit, WithMultipleSheets
 {
     /**
      * @return array<int, self>

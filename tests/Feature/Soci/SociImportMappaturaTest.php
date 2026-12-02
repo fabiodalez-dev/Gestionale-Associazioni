@@ -82,10 +82,13 @@ class SociImportMappaturaTest extends TestCase
 
         $caricamento = $this->actingAs($this->admin)->post(route('soci.import.store'), ['file' => $this->file()]);
 
-        $this->post(route('soci.import.conferma'), [
+        $this->post(route('soci.import.anteprima'), [
             'token' => $caricamento->viewData('token'),
             'mappatura' => $caricamento->viewData('mappatura'),
-        ])->assertRedirect(route('soci.import'));
+        ])->assertOk()->assertViewIs('soci.import-anteprima');
+
+        $this->post(route('soci.import.conferma'), ['token' => $caricamento->viewData('token')])
+            ->assertRedirect(route('soci.import'));
 
         $this->assertSame(2, session('import_report')['importati']);
 
@@ -110,7 +113,7 @@ class SociImportMappaturaTest extends TestCase
         $token = $caricamento->viewData('token');
 
         // Doppione + campo obbligatorio mancante (email)
-        $risposta = $this->post(route('soci.import.conferma'), [
+        $risposta = $this->post(route('soci.import.anteprima'), [
             'token' => $token,
             'mappatura' => [0 => 'nome', 1 => 'cognome', 2 => 'cognome'],
         ]);
@@ -125,18 +128,26 @@ class SociImportMappaturaTest extends TestCase
             'nome_campo' => 'Altro',
             'tipo_campo' => 'text',
         ]);
-        $risposta = $this->post(route('soci.import.conferma'), [
+        $risposta = $this->post(route('soci.import.anteprima'), [
             'token' => $token,
             'mappatura' => [0 => 'nome', 1 => 'cognome', 2 => 'email', 5 => 'cp:'.$estraneo->id],
         ]);
         $this->assertStringContainsString('non ammesso', implode(' ', $risposta->viewData('erroriMappatura')));
         $this->assertSame(0, Socio::query()->count());
 
-        // Mappatura corretta: stesso token, import eseguito
-        $this->post(route('soci.import.conferma'), [
+        // Con una mappatura rifiutata la conferma non parte
+        $this->post(route('soci.import.conferma'), ['token' => $token])
+            ->assertRedirect(route('soci.import'))->assertSessionHas('error');
+        $this->assertSame(0, Socio::query()->count());
+
+        // Mappatura corretta: stesso token, anteprima e import eseguito
+        $caricamento = $this->post(route('soci.import.store'), ['file' => $this->file()]);
+        $token = $caricamento->viewData('token');
+        $this->post(route('soci.import.anteprima'), [
             'token' => $token,
             'mappatura' => [0 => 'nome', 1 => 'cognome', 2 => 'email'],
-        ])->assertRedirect(route('soci.import'));
+        ])->assertOk();
+        $this->post(route('soci.import.conferma'), ['token' => $token])->assertRedirect(route('soci.import'));
         $this->assertSame(2, Socio::query()->count());
     }
 
@@ -144,14 +155,14 @@ class SociImportMappaturaTest extends TestCase
     {
         $caricamento = $this->actingAs($this->admin)->post(route('soci.import.store'), ['file' => $this->file()]);
 
-        $this->post(route('soci.import.conferma'), [
+        $this->post(route('soci.import.anteprima'), [
             'token' => '00000000-0000-4000-8000-000000000000',
             'mappatura' => $caricamento->viewData('mappatura'),
         ])->assertRedirect(route('soci.import'))->assertSessionHas('error');
 
         $this->travel(2)->hours();
 
-        $this->post(route('soci.import.conferma'), [
+        $this->post(route('soci.import.anteprima'), [
             'token' => $caricamento->viewData('token'),
             'mappatura' => $caricamento->viewData('mappatura'),
         ])->assertRedirect(route('soci.import'))->assertSessionHas('error');
@@ -172,10 +183,11 @@ class SociImportMappaturaTest extends TestCase
         $this->actingAs($this->admin)->post(route('soci.import.store'), [
             'file' => UploadedFile::fake()->createWithContent('soci.csv', $csv),
         ]);
-        $this->post(route('soci.import.conferma'), [
+        $this->post(route('soci.import.anteprima'), [
             'token' => session('soci_import')['token'],
             'mappatura' => [0 => 'nome', 1 => 'cognome', 2 => 'email'],
         ]);
+        $this->post(route('soci.import.conferma'), ['token' => session('soci_import')['token']]);
 
         $report = session('import_report');
         $this->assertSame(1, $report['importati']);

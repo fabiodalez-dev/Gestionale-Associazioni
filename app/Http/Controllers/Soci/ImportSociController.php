@@ -23,13 +23,16 @@ use Maatwebsite\Excel\Excel as ExcelFormat;
 use Maatwebsite\Excel\Facades\Excel;
 
 /**
- * Import soci da Excel/CSV (miglioramento 12) in due passi, sul modello
+ * Import soci da Excel/CSV (miglioramento 12) a passi, sul modello
  * dell'import di aggiornamento di AnagraficaPro:
  *
  * 1. POST /soci/import: il file viene parcheggiato su disco, si legge la
  *    sola riga di intestazione e si mostra la pagina di mappatura con una
  *    select per colonna già preselezionata (sinonimi IT/EN);
- * 2. POST /soci/import/conferma: si valida la mappatura e si esegue l'import.
+ * 2. POST /soci/import/anteprima: si valida la mappatura e si mostra
+ *    l'anteprima (SociImport::valuta, nessuna scrittura);
+ * 3. POST /soci/import/conferma: import reale, in una transazione, con
+ *    la stessa valutazione dell'anteprima.
  *
  * Il file in attesa è legato alla sessione da un token con scadenza.
  */
@@ -45,6 +48,15 @@ class ImportSociController extends Controller
 
     /** Minuti di validità del file caricato in attesa di conferma. */
     private const SCADENZA_MINUTI = 60;
+
+    /** Righe mostrate nella tabella dell'anteprima. */
+    public const ANTEPRIMA_RIGHE = 10;
+
+    /** Presentazione delle azioni per riga (badge e totali dell'anteprima). */
+    private const AZIONI = [
+        SociImport::AZIONE_CREA => ['badge' => 'Nuovo socio', 'totale' => 'Soci da creare', 'colore' => 'success'],
+        SociImport::AZIONE_SCARTA => ['badge' => 'Scartata', 'totale' => 'Righe scartate', 'colore' => 'danger'],
+    ];
 
     public function __construct(private readonly IntestazioniImportSoci $intestazioni) {}
 
@@ -119,13 +131,12 @@ class ImportSociController extends Controller
     }
 
     /**
-     * Passo 2: validazione della mappatura ed esecuzione dell'import.
+     * Passo 2: validazione della mappatura e anteprima (nessuna scrittura).
+     * Tutte le righe vengono valutate: in pagina le prime ANTEPRIMA_RIGHE,
+     * i totali per azione valgono per l'intero file.
      */
-    public function conferma(
-        Request $request,
-        NumeroProgressivoService $progressivi,
-        SocioActivityLogger $activityLogger,
-    ): View|RedirectResponse {
+    public function anteprima(Request $request): View|RedirectResponse
+    {
         $this->authorize('create', Socio::class);
 
         $request->validate([
@@ -138,9 +149,7 @@ class ImportSociController extends Controller
         $pending = $this->inAttesa($request->input('token'), $associazione);
 
         if ($pending === null) {
-            return redirect()
-                ->route('soci.import')
-                ->with('error', 'Il file caricato non è più disponibile o è scaduto: caricalo di nuovo.');
+            return $this->tokenNonValido();
         }
 
         $campiPersonalizzati = $this->campiPersonalizzati($associazione);
@@ -151,7 +160,56 @@ class ImportSociController extends Controller
             return $this->paginaMappatura($pending, $mappatura, $campiPersonalizzati, $errori);
         }
 
-        $import = new SociImport($associazione, $progressivi, $activityLogger, $mappatura);
+        $pending['mappatura'] = $mappatura;
+        session()->put(self::SESSION_KEY, $pending);
+
+        $import = $this->nuovoImport($associazione, $mappatura);
+        $valutate = $import->valuta($this->leggiRighe($import, $pending));
+
+        $totali = [SociImport::AZIONE_CREA => 0, SociImport::AZIONE_SCARTA => 0];
+        foreach ($valutate as $riga) {
+            $totali[$riga['azione']]++;
+        }
+
+        $colonne = [];
+        foreach ($mappatura as $campo) {
+            if ($campo !== null) {
+                $colonne[$campo] = $this->etichetta($campo, $campiPersonalizzati);
+            }
+        }
+
+        return view('soci.import-anteprima', [
+            'token' => $pending['token'],
+            'nomeFile' => $pending['nome_file'],
+            'righe' => array_slice($valutate, 0, self::ANTEPRIMA_RIGHE),
+            'righeLette' => count($valutate),
+            'totali' => $totali,
+            'totaleDaScrivere' => $totali[SociImport::AZIONE_CREA],
+            'colonne' => $colonne,
+            'azioni' => self::AZIONI,
+        ]);
+    }
+
+    /**
+     * Passo 3: import reale del file dell'anteprima confermata.
+     */
+    public function conferma(
+        Request $request,
+        NumeroProgressivoService $progressivi,
+        SocioActivityLogger $activityLogger,
+    ): RedirectResponse {
+        $this->authorize('create', Socio::class);
+
+        $request->validate(['token' => ['required', 'uuid']]);
+
+        $associazione = Associazione::findOrFail(Socio::currentAssociazioneId());
+        $pending = $this->inAttesa($request->input('token'), $associazione);
+
+        if ($pending === null || ! is_array($pending['mappatura'] ?? null)) {
+            return $this->tokenNonValido();
+        }
+
+        $import = new SociImport($associazione, $progressivi, $activityLogger, $pending['mappatura']);
 
         Excel::import($import, $pending['percorso'], self::DISK, $pending['tipo']);
 
@@ -167,6 +225,37 @@ class ImportSociController extends Controller
                 $import->errori === [] ? 'success' : 'warning',
                 "Import completato: {$import->importati} soci importati, ".count($import->errori).' righe scartate.'
             );
+    }
+
+    private function tokenNonValido(): RedirectResponse
+    {
+        return redirect()
+            ->route('soci.import')
+            ->with('error', 'Il file caricato non è più disponibile o è scaduto: caricalo di nuovo.');
+    }
+
+    /**
+     * @param  array<int, string|null>  $mappatura
+     */
+    private function nuovoImport(Associazione $associazione, array $mappatura): SociImport
+    {
+        return new SociImport(
+            $associazione,
+            app(NumeroProgressivoService::class),
+            app(SocioActivityLogger::class),
+            $mappatura,
+        );
+    }
+
+    /**
+     * Righe del primo foglio dalla riga 2, senza eseguire l'import.
+     *
+     * @param  array<string, mixed>  $pending
+     * @return Collection<int, mixed>
+     */
+    private function leggiRighe(SociImport $import, array $pending): Collection
+    {
+        return Excel::toCollection($import, $pending['percorso'], self::DISK, $pending['tipo'])->first() ?? collect();
     }
 
     /**

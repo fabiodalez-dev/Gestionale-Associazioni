@@ -37,6 +37,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::get('/soci/export', [SocioController::class, 'export'])->name('soci.export');
     Route::get('/soci/import', [ImportSociController::class, 'import'])->name('soci.import');
     Route::post('/soci/import', [ImportSociController::class, 'store'])->name('soci.import.store');
+    Route::post('/soci/import/anteprima', [ImportSociController::class, 'anteprima'])->name('soci.import.anteprima');
     Route::post('/soci/import/conferma', [ImportSociController::class, 'conferma'])->name('soci.import.conferma');
     Route::get('/soci/search', [SocioController::class, 'search'])->name('soci.search');
     Route::get('/soci/verifica-dati', [SocioController::class, 'verificaDati'])->middleware('throttle:60,1')->name('soci.verifica-dati');

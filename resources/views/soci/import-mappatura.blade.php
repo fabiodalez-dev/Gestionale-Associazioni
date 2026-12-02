@@ -26,7 +26,7 @@
         @endforeach.
     </p>
 
-    <form method="POST" action="{{ route('soci.import.conferma') }}">
+    <form method="POST" action="{{ route('soci.import.anteprima') }}">
         @csrf
         <input type="hidden" name="token" value="{{ $token }}">
 
@@ -66,7 +66,7 @@
             </div>
         </div>
 
-        <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Conferma e importa</button>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-search me-1"></i>Mostra anteprima</button>
         <a href="{{ route('soci.import') }}" class="btn btn-outline-secondary ms-2">Annulla</a>
     </form>
 @endsection

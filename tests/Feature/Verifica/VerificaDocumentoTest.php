@@ -8,6 +8,7 @@ use App\Models\Ricevuta;
 use App\Models\Socio;
 use App\Models\Turno;
 use App\Models\TurnoAssegnazione;
+use App\Models\Utente;
 use App\Services\Pagamenti\RicevutaService;
 use App\Services\Verifica\DocumentoVerificaService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -264,6 +265,45 @@ class VerificaDocumentoTest extends TestCase
 
         $this->assertNotNull($ricevuta->fresh()->annullato_at);
         $this->assertNotNull($attestato->fresh()->annullato_at);
+    }
+
+    public function test_annullati_e_non_spariti_dopo_l_eliminazione_dell_associazione(): void
+    {
+        $ricevuta = $this->codiceRicevuta($this->emettiRicevuta($this->quotaPagata()));
+        $this->oreVolontariato(3);
+        $attestato = $this->attestato();
+
+        $superAdmin = Utente::factory()->superAdmin()->create();
+        $this->actingAs($superAdmin)
+            ->delete(route('associazioni.destroy', $this->associazione), ['conferma_nome' => $this->associazione->nome])
+            ->assertRedirect(route('associazioni.index'));
+        auth()->logout();
+
+        $this->assertDatabaseMissing('associazioni', ['id' => $this->associazione->id]);
+
+        foreach ([$ricevuta, $attestato] as $documento) {
+            $this->getJson('/api/verifica-documento/'.$documento->codice)
+                ->assertOk()
+                ->assertJsonPath('stato', 'annullato')
+                ->assertJsonPath('documento.associazione', null)
+                ->assertJsonPath('documento.intestatario', null)
+                ->assertJsonPath('documento.annullato_il', now()->toDateString());
+        }
+
+        $this->get('/verifica-documento/'.$ricevuta->codice)
+            ->assertOk()
+            ->assertSee('Documento annullato')
+            ->assertDontSee('Mario R.');
+    }
+
+    public function test_documento_rimasto_senza_associazione_risulta_annullato(): void
+    {
+        // Eliminazione fuori dal controller: la FK SET NULL basta a non
+        // lasciare il codice "valido"
+        $documento = $this->codiceRicevuta($this->emettiRicevuta($this->quotaPagata()));
+        DocumentoVerificabile::allTenants()->whereKey($documento->id)->update(['associazione_id' => null]);
+
+        $this->getJson('/api/verifica-documento/'.$documento->codice)->assertJsonPath('stato', 'annullato');
     }
 
     public function test_riemissione_dell_attestato_con_totale_diverso_annulla_il_precedente(): void

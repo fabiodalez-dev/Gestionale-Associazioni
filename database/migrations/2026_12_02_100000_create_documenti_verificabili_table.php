@@ -13,6 +13,11 @@ use Illuminate\Support\Facades\Schema;
  * ricevuta) e la verifica risponde "annullato" invece di "non trovato".
  * Per lo stesso motivo il contenuto verificabile è un'istantanea presa
  * all'emissione, con il solo nominativo abbreviato.
+ *
+ * Anche l'eliminazione dell'associazione non porta via i codici: la FK è
+ * SET NULL e un documento senza associazione risulta annullato (le
+ * ricevute già stampate non devono sembrare false). Prima di eliminare
+ * l'associazione il controller li annulla e toglie il nominativo.
  */
 return new class extends Migration
 {
@@ -20,7 +25,8 @@ return new class extends Migration
     {
         Schema::create('documenti_verificabili', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            $table->uuid('associazione_id');
+            // NULL dopo l'eliminazione dell'associazione (documento annullato)
+            $table->uuid('associazione_id')->nullable();
             // 12 caratteri Crockford base32 senza trattini (mostrati come XXXX-XXXX-XXXX)
             $table->string('codice', 12)->unique();
             $table->string('tipo', 40);
@@ -38,7 +44,7 @@ return new class extends Migration
             $table->index(['origine_type', 'origine_id']);
             $table->index(['associazione_id', 'tipo']);
 
-            $table->foreign('associazione_id')->references('id')->on('associazioni')->cascadeOnDelete();
+            $table->foreign('associazione_id')->references('id')->on('associazioni')->nullOnDelete();
         });
     }
 

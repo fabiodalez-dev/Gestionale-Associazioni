@@ -716,7 +716,7 @@ CREATE TABLE `documenti_socio` (
 DROP TABLE IF EXISTS `documenti_verificabili`;
 CREATE TABLE `documenti_verificabili` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `codice` varchar(12) COLLATE utf8mb4_unicode_ci NOT NULL,
   `tipo` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL,
   `origine_type` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -733,7 +733,7 @@ CREATE TABLE `documenti_verificabili` (
   UNIQUE KEY `documenti_verificabili_codice_unique` (`codice`),
   KEY `documenti_verificabili_origine_type_origine_id_index` (`origine_type`,`origine_id`),
   KEY `documenti_verificabili_associazione_id_tipo_index` (`associazione_id`,`tipo`),
-  CONSTRAINT `documenti_verificabili_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+  CONSTRAINT `documenti_verificabili_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `donazioni`;

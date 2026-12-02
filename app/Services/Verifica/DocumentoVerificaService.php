@@ -2,6 +2,7 @@
 
 namespace App\Services\Verifica;
 
+use App\Models\Associazione;
 use App\Models\DocumentoVerificabile;
 use App\Models\Quota;
 use App\Models\Ricevuta;
@@ -140,6 +141,22 @@ class DocumentoVerificaService
             ->update(['annullato_at' => now()]);
 
         return $annullati + $this->annullaPerOrigine($socio);
+    }
+
+    /**
+     * Eliminazione dell'associazione: i codici restano (la FK è SET NULL)
+     * perché le ricevute già stampate risultino annullate e non false, ma
+     * senza il nominativo, che va via con il resto dei dati del tenant.
+     */
+    public function annullaPerAssociazione(Associazione $associazione): int
+    {
+        $documenti = fn (): Builder => DocumentoVerificabile::allTenants()
+            ->where('associazione_id', $associazione->getKey());
+
+        $annullati = $documenti()->whereNull('annullato_at')->update(['annullato_at' => now()]);
+        $documenti()->update(['nominativo_abbreviato' => null]);
+
+        return $annullati;
     }
 
     /**

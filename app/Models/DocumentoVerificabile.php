@@ -16,10 +16,12 @@ use Illuminate\Support\Carbon;
  * non dipende da numero o anno del documento. L'origine (ricevuta o socio)
  * è polimorfica senza chiave esterna e il contenuto verificabile è
  * un'istantanea: dopo la cancellazione dell'origine il record resta e la
- * verifica risponde "annullato".
+ * verifica risponde "annullato". Lo stesso vale per l'eliminazione
+ * dell'associazione: associazione_id diventa NULL e il documento risulta
+ * annullato.
  *
  * @property string $id
- * @property string $associazione_id
+ * @property string|null $associazione_id
  * @property string $codice
  * @property string $tipo
  * @property string $origine_type
@@ -72,9 +74,13 @@ class DocumentoVerificabile extends Model
         ];
     }
 
+    /**
+     * Annullato in modo esplicito oppure rimasto senza associazione
+     * (eliminata: la FK è SET NULL).
+     */
     public function isAnnullato(): bool
     {
-        return $this->annullato_at !== null;
+        return $this->annullato_at !== null || $this->associazione_id === null;
     }
 
     public function stato(): string

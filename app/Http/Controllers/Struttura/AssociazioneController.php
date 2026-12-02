@@ -15,6 +15,7 @@ use App\Models\Sede;
 use App\Models\Utente;
 use App\Services\Struttura\CloneAssociazioneConfigService;
 use App\Services\Struttura\LogoAssociazione;
+use App\Services\Verifica\DocumentoVerificaService;
 use App\Support\RuoliAssociazione;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -332,6 +333,10 @@ class AssociazioneController extends Controller
 
             // Dipendenze delle prenotazioni (feedback, ...) già in cascade
             Prenotazione::allTenants()->where('associazione_id', $associazione->id)->delete();
+
+            // Codici di verifica di ricevute e attestati (#77): restano (FK
+            // SET NULL) e risultano annullati, senza il nominativo
+            app(DocumentoVerificaService::class)->annullaPerAssociazione($associazione);
 
             $associazione->delete();
         });

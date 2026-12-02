@@ -114,9 +114,14 @@ class Attrezzatura extends Model
 
     /**
      * Quantità disponibile per nuovi prestiti: quantita - prestiti attivi.
+     * Un'attrezzatura persa (revisione inventariale) non è disponibile.
      */
     public function quantitaDisponibile(): int
     {
+        if ($this->stato === self::STATO_PERSO) {
+            return 0;
+        }
+
         return max(0, (int) $this->quantita - $this->quantitaInPrestito());
     }
 

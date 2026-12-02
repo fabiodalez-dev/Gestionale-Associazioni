@@ -109,6 +109,27 @@ class PrestitoAttrezzaturaTest extends TestCase
         $this->assertDatabaseCount('prestiti_attrezzature', 1);
     }
 
+    public function test_attrezzatura_persa_fuori_circolazione(): void
+    {
+        $this->attrezzatura->update(['stato' => Attrezzatura::STATO_PERSO]);
+
+        $this->assertSame(0, $this->attrezzatura->fresh()->quantitaDisponibile());
+
+        $index = $this->actingAs($this->admin)->get('/prestiti');
+        $index->assertOk();
+        $this->assertFalse($index->viewData('attrezzature')->contains('id', $this->attrezzatura->id));
+
+        $this->actingAs($this->admin)->post('/prestiti', [
+            'attrezzatura_id' => $this->attrezzatura->id,
+            'socio_id' => $this->socio->id,
+            'quantita' => 1,
+            'dal' => now()->toDateString(),
+            'restituzione_prevista' => now()->addWeek()->toDateString(),
+        ])->assertSessionHasErrors('attrezzatura_id');
+
+        $this->assertDatabaseMissing('prestiti_attrezzature', ['attrezzatura_id' => $this->attrezzatura->id]);
+    }
+
     public function test_restituzione_riapre_la_disponibilita(): void
     {
         $prestito = PrestitoAttrezzatura::factory()->create([

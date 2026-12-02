@@ -17,10 +17,12 @@ use App\Services\Rinnovi\StampaMassivaInCoda;
 use App\Services\Rinnovi\StampaMassivaTessereService;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -96,12 +98,13 @@ class LibroSociPdfBlocchiTest extends TestCase
         $adesso = now()->toDateTimeString();
         $righe = [];
 
+        // Un solo raw() come modello: il numero della factory è unico solo fino a 9999
+        $modello = Tessera::factory()->raw(['socio_id' => $sociIds[0], 'associazione_id' => $this->associazione->id]);
         foreach ($sociIds as $i => $socioId) {
-            $righe[] = Tessera::factory()->raw([
+            $righe[] = [
                 'socio_id' => $socioId,
-                'associazione_id' => $this->associazione->id,
                 'numero_tessera' => $anno.str_pad((string) $i, 5, '0', STR_PAD_LEFT),
-            ]) + ['id' => (string) Str::uuid(), 'created_at' => $adesso, 'updated_at' => $adesso];
+            ] + $modello + ['id' => (string) Str::uuid(), 'created_at' => $adesso, 'updated_at' => $adesso];
         }
 
         foreach (array_chunk($righe, 200) as $blocco) {
@@ -109,6 +112,28 @@ class LibroSociPdfBlocchiTest extends TestCase
         }
 
         return $anno;
+    }
+
+    /**
+     * Cartelle dei lotti presenti fra i temporanei.
+     *
+     * @return list<string>
+     */
+    private function lotti(): array
+    {
+        $radice = storage_path('app/'.PdfABlocchi::CARTELLA_TMP);
+
+        return File::isDirectory($radice) ? File::directories($radice) : [];
+    }
+
+    /**
+     * Cancella la cartella del lotto del job, come la pulizia dei temporanei.
+     */
+    private function cancellaLottoDelJob(JobProcessing $evento): void
+    {
+        $job = unserialize($evento->job->payload()['data']['command']);
+        $this->assertTrue($job instanceof RenderBloccoTessere || $job instanceof CompletaStampaMassivaTessere);
+        File::deleteDirectory((string) app(StampaMassivaInCoda::class)->cartella($job->lotto));
     }
 
     /**
@@ -261,6 +286,44 @@ class LibroSociPdfBlocchiTest extends TestCase
         $this->actingAs($altro)->get($url)->assertNotFound();
 
         File::deleteDirectory((string) app(StampaMassivaInCoda::class)->cartella($lotto));
+    }
+
+    public function test_se_la_cartella_del_lotto_non_c_e_piu_arriva_l_avviso_di_stampa_non_riuscita(): void
+    {
+        Notification::fake();
+        $ids = $this->popolaSoci(StampaMassivaTessereService::TESSERE_PER_BLOCCO + 20);
+        $this->creaTessere($ids);
+        $tessere = Tessera::query()->withoutGlobalScopes()->orderBy('numero_tessera')->pluck('id')->all();
+
+        // La pulizia dei temporanei cancella il lotto prima che la coda lo smaltisca
+        // (per esempio con il cron di queue:work fermo per più di un giorno)
+        Queue::before(function (JobProcessing $evento): void {
+            $this->cancellaLottoDelJob($evento);
+        });
+
+        app(StampaMassivaInCoda::class)->avvia($this->associazione, $this->admin, $tessere);
+
+        Notification::assertSentToTimes($this->admin, StampaMassivaTesserePronta::class, 1);
+        Notification::assertSentTo($this->admin, StampaMassivaTesserePronta::class, fn (StampaMassivaTesserePronta $notifica) => $notifica->url === null);
+    }
+
+    public function test_se_il_lotto_sparisce_prima_dello_zip_arriva_l_avviso_di_stampa_non_riuscita(): void
+    {
+        Notification::fake();
+        $ids = $this->popolaSoci(20);
+        $this->creaTessere($ids);
+        $tessere = Tessera::query()->withoutGlobalScopes()->pluck('id')->all();
+
+        Queue::before(function (JobProcessing $evento): void {
+            if ($evento->job->resolveName() === CompletaStampaMassivaTessere::class) {
+                $this->cancellaLottoDelJob($evento);
+            }
+        });
+
+        app(StampaMassivaInCoda::class)->avvia($this->associazione, $this->admin, $tessere);
+
+        Notification::assertSentToTimes($this->admin, StampaMassivaTesserePronta::class, 1);
+        Notification::assertSentTo($this->admin, StampaMassivaTesserePronta::class, fn (StampaMassivaTesserePronta $notifica) => $notifica->url === null);
     }
 
     public function test_un_blocco_in_coda_resta_entro_la_memoria_di_un_blocco(): void

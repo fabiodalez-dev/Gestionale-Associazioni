@@ -7,6 +7,7 @@ use App\Services\Rinnovi\StampaMassivaInCoda;
 use App\Services\Rinnovi\StampaMassivaTessereService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use RuntimeException;
 
 /**
  * Un blocco della stampa massiva tessere in coda (#58): un PDF
@@ -37,8 +38,13 @@ class RenderBloccoTessere implements ShouldQueue
         $cartella = $coda->cartella($this->lotto);
         $associazione = Associazione::query()->find($this->associazioneId);
 
-        // Lotto già ripulito o associazione eliminata: niente da stampare
+        // Lotto già ripulito (la coda è rimasta indietro oltre la pulizia dei
+        // temporanei) o associazione eliminata: la stampa non può finire. Il
+        // job fallisce subito, senza altri tentativi, così la catena si ferma
+        // e il suo catch avvisa chi l'ha chiesta
         if ($cartella === null || $associazione === null) {
+            $this->fail(new RuntimeException("Stampa massiva tessere: lotto {$this->lotto} non più disponibile."));
+
             return;
         }
 

@@ -8,6 +8,7 @@ use App\Services\Pdf\PdfABlocchi;
 use App\Services\Rinnovi\StampaMassivaInCoda;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use RuntimeException;
 
 /**
  * Ultimo job della stampa massiva in coda (#58): ZIP delle parti e
@@ -27,7 +28,11 @@ class CompletaStampaMassivaTessere implements ShouldQueue
         $cartella = $coda->cartella($this->lotto);
         $manifesto = $coda->manifesto($this->lotto);
 
+        // Lotto già ripulito: niente ZIP da offrire. Il job fallisce, così il
+        // catch della catena avvisa che la stampa non è riuscita
         if ($cartella === null || $manifesto === null) {
+            $this->fail(new RuntimeException("Stampa massiva tessere: lotto {$this->lotto} non più disponibile."));
+
             return;
         }
 

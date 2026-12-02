@@ -94,7 +94,11 @@
                 }
                 elenco.removeAttribute('aria-busy');
                 // Ripiego: navigazione classica
-                window.location.href = url;
+                // Solo URL della stessa origine: niente redirect verso domini esterni
+                var destinazione = new URL(url, window.location.href);
+                if (destinazione.origin === window.location.origin) {
+                    window.location.assign(destinazione.pathname + destinazione.search + destinazione.hash);
+                }
             });
     }
 

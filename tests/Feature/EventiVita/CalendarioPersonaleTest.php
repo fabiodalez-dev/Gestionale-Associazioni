@@ -150,6 +150,24 @@ class CalendarioPersonaleTest extends TestCase
         $this->feed($token)->assertNotFound();
     }
 
+    public function test_feed_del_socio_senza_accesso_all_area_soci_da_404(): void
+    {
+        $token = CalendarioFeedToken::genera($this->socio, $this->associazione->id);
+        $this->feed($token)->assertOk();
+
+        // Senza eventi del modello: conta il controllo nel feed, non la revoca
+        foreach ([Socio::STATO_RADIATO, Socio::STATO_DECEDUTO, Socio::STATO_TRASFERITO, Socio::STATO_IN_ATTESA] as $stato) {
+            Socio::query()->withoutGlobalScopes()->whereKey($this->socio->id)->update(['stato' => $stato]);
+            $this->feed($token)->assertNotFound();
+        }
+
+        Socio::query()->withoutGlobalScopes()->whereKey($this->socio->id)->update(['stato' => Socio::STATO_ATTIVO, 'password_hash' => null]);
+        $this->feed($token)->assertNotFound();
+
+        Socio::query()->withoutGlobalScopes()->whereKey($this->socio->id)->update(['password_hash' => bcrypt('password')]);
+        $this->feed($token)->assertOk();
+    }
+
     public function test_feed_registra_l_ultimo_uso(): void
     {
         $token = CalendarioFeedToken::genera($this->socio, $this->associazione->id);

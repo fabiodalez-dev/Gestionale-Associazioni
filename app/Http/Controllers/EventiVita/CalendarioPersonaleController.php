@@ -133,11 +133,15 @@ class CalendarioPersonaleController extends Controller
         if ($token->proprietario_type === (new Socio)->getMorphClass()) {
             // Senza scope di contesto (sede/tenant di un'eventuale sessione):
             // vincoli espliciti su tenant del token e soci non eliminati
-            return Socio::query()->withoutGlobalScopes()
+            $socio = Socio::query()->withoutGlobalScopes()
                 ->where('associazione_id', $token->associazione_id)
                 ->whereNull('deleted_at')
                 ->whereKey($token->proprietario_id)
                 ->first();
+
+            // Stessa regola dell'area soci (EnsureSocioValido): chi ha cessato,
+            // è tornato in attesa o ha perso l'accesso non legge più il feed
+            return $socio instanceof Socio && $socio->puoAccedereAreaSoci() ? $socio : null;
         }
 
         return null;

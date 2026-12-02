@@ -92,6 +92,7 @@ use Illuminate\Testing\TestResponse;
 use Maatwebsite\Excel\Facades\Excel;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Honeypot\ProtectAgainstSpam;
+use Tests\Concerns\ImportaSoci;
 use Tests\TestCase;
 
 /**
@@ -112,6 +113,7 @@ use Tests\TestCase;
  */
 class VitaBurocraticaTest extends TestCase
 {
+    use ImportaSoci;
     use RefreshDatabase;
 
     private const PASSWORD = 'Quercia-Lanterna-Fiume-27';
@@ -2164,9 +2166,9 @@ class VitaBurocraticaTest extends TestCase
             $righeCsv[] = "Importato{$n},Archivio,importato{$n}@soci.test,1980-01-0{$n}";
         }
         $righeCsv[] = 'Giulia Maria,Ferraresi,giulia.ferraresi.bis@soci.test,1980-02-02';
-        $this->come($this->segretario)->post(route('soci.import.store'), [
-            'file' => UploadedFile::fake()->createWithContent('soci.csv', implode("\n", $righeCsv)),
-        ])->assertRedirect(route('soci.import'))->assertSessionHas('success', 'Import completato: 10 soci importati, 0 righe scartate.');
+        $this->come($this->segretario)->importaSoci(
+            UploadedFile::fake()->createWithContent('soci.csv', implode("\n", $righeCsv)),
+        )->assertRedirect(route('soci.import'))->assertSessionHas('success', 'Import completato: 10 soci importati, 0 righe scartate.');
         $this->assertSame(12, Socio::query()->count());
         $doppione = Socio::query()->where('email', 'giulia.ferraresi.bis@soci.test')->sole();
 

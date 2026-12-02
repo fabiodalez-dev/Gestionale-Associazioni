@@ -4,10 +4,8 @@ namespace App\Http\Controllers\Soci;
 
 use App\Exports\SociExport;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Soci\ImportSociRequest;
 use App\Http\Requests\Soci\StoreSocioRequest;
 use App\Http\Requests\Soci\UpdateSocioRequest;
-use App\Imports\SociImport;
 use App\Models\Associazione;
 use App\Models\CampoPersonalizzato;
 use App\Models\CategoriaSocio;
@@ -18,10 +16,8 @@ use App\Models\Socio;
 use App\Models\Tag;
 use App\Models\Tessera;
 use App\Models\TipoSocio;
-use App\Services\Soci\NumeroProgressivoService;
 use App\Services\Soci\RequiredFieldsConfig;
 use App\Services\Soci\SociFilter;
-use App\Services\Soci\SocioActivityLogger;
 use App\Services\Soci\SocioService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
@@ -247,56 +243,6 @@ class SocioController extends Controller
         $writer = $formato === 'csv' ? ExcelFormat::CSV : ExcelFormat::XLSX;
 
         return Excel::download(new SociExport($filter), 'soci_'.now()->format('Ymd_His').'.'.$formato, $writer);
-    }
-
-    public function import(): View
-    {
-        $this->authorize('create', Socio::class);
-
-        return view('soci.import');
-    }
-
-    /**
-     * Import da Excel/CSV con report errori riga per riga (miglioramento 12).
-     */
-    public function importStore(
-        ImportSociRequest $request,
-        NumeroProgressivoService $progressivi,
-        SocioActivityLogger $activityLogger,
-    ): RedirectResponse {
-        $this->authorize('create', Socio::class);
-
-        // Il lettore si sceglie dal CONTENUTO del file, non dall'estensione
-        // indicata dal client (un CSV rinominato .xlsx o viceversa)
-        $file = $request->file('file');
-        $tipo = match (strtolower((string) $file->guessExtension())) {
-            'xlsx', 'zip' => ExcelFormat::XLSX,
-            'xls' => ExcelFormat::XLS,
-            'csv', 'txt' => ExcelFormat::CSV,
-            default => null,
-        };
-
-        if ($tipo === null) {
-            return redirect()
-                ->route('soci.import')
-                ->withErrors(['file' => 'Formato del file non riconosciuto: carica un file Excel (xlsx, xls) o CSV.']);
-        }
-
-        $associazione = Associazione::findOrFail(Socio::currentAssociazioneId());
-        $import = new SociImport($associazione, $progressivi, $activityLogger);
-
-        Excel::import($import, $file, null, $tipo);
-
-        return redirect()
-            ->route('soci.import')
-            ->with('import_report', [
-                'importati' => $import->importati,
-                'errori' => $import->errori,
-            ])
-            ->with(
-                $import->errori === [] ? 'success' : 'warning',
-                "Import completato: {$import->importati} soci importati, ".count($import->errori).' righe scartate.'
-            );
     }
 
     /**

@@ -3,7 +3,10 @@
 namespace App\Imports;
 
 use App\Models\Associazione;
+use App\Models\CampoPersonalizzato;
 use App\Models\Socio;
+use App\Models\ValoreCampoPersonalizzato;
+use App\Services\Soci\IntestazioniImportSoci;
 use App\Services\Soci\NumeroProgressivoService;
 use App\Services\Soci\SocioActivityLogger;
 use Carbon\Carbon;
@@ -11,9 +14,9 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
-use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
 use Maatwebsite\Excel\Concerns\ToCollection;
-use Maatwebsite\Excel\Concerns\WithHeadingRow;
+use Maatwebsite\Excel\Concerns\WithMultipleSheets;
+use Maatwebsite\Excel\Concerns\WithStartRow;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 
 /**
@@ -21,22 +24,49 @@ use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
  * (miglioramento 12). Le righe valide vengono importate, quelle invalide
  * vengono saltate e riportate con numero riga e messaggi di errore.
  *
- * Intestazioni riconosciute (heading row, case-insensitive, slug):
- * nome, cognome, email, codice_fiscale, telefono, data_nascita,
- * data_iscrizione, stato, numero_socio, indirizzo, citta, provincia, cap, note.
+ * Le colonne NON si riconoscono più dal nome: il chiamante passa una
+ * mappatura indice colonna => campo, preparata dalla pagina di mappatura
+ * (IntestazioniImportSoci::suggerisci + scelta dell'utente). Il campo è
+ * uno di IntestazioniImportSoci::CAMPI oppure "cp:<id>" per un campo
+ * personalizzato del tenant; le colonne senza campo vengono ignorate.
+ * Le righe si leggono per indice dalla riga 2 (la 1 è l'intestazione),
+ * solo dal primo foglio; le righe del tutto vuote vengono saltate ma la
+ * numerazione resta quella del file.
  */
-class SociImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
+class SociImport implements ToCollection, WithMultipleSheets, WithStartRow
 {
     public int $importati = 0;
 
     /** @var list<array{riga: int, errori: list<string>}> */
     public array $errori = [];
 
+    /** @var Collection<string, CampoPersonalizzato>|null */
+    private ?Collection $campiPersonalizzati = null;
+
+    /**
+     * @param  array<int, string|null>  $mappatura  indice colonna (base 0) => campo
+     */
     public function __construct(
         private readonly Associazione $associazione,
         private readonly NumeroProgressivoService $progressivi,
         private readonly SocioActivityLogger $activityLogger,
+        private readonly array $mappatura,
     ) {}
+
+    /**
+     * Solo il primo foglio: gli altri fogli di un xlsx non sono soci.
+     *
+     * @return array<int, self>
+     */
+    public function sheets(): array
+    {
+        return [0 => $this];
+    }
+
+    public function startRow(): int
+    {
+        return 2;
+    }
 
     public function collection(Collection $rows): void
     {
@@ -44,8 +74,14 @@ class SociImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
             $prossimoNumero = (int) $this->progressivi->prossimoNumeroSocio($this->associazione->id);
 
             foreach ($rows as $indice => $row) {
-                $numeroRiga = $indice + 2; // +1 heading row, +1 base 1
-                $dati = $this->normalizza($row->toArray());
+                $numeroRiga = $indice + $this->startRow();
+                $celle = $row instanceof Collection ? $row->all() : (array) $row;
+
+                if ($this->rigaVuota($celle)) {
+                    continue;
+                }
+
+                [$dati, $personalizzati] = $this->normalizza($this->applicaMappatura($celle));
 
                 $validator = Validator::make($dati, $this->regole(), [], [
                     'nome' => 'Nome',
@@ -77,6 +113,8 @@ class SociImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
                 $socio->associazione_id = $this->associazione->id;
                 $socio->save();
 
+                $this->salvaCampiPersonalizzati($socio, $personalizzati);
+
                 $this->activityLogger->log(
                     $socio,
                     SocioActivityLogger::TIPO_ISCRIZIONE,
@@ -89,14 +127,49 @@ class SociImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
     }
 
     /**
-     * @param  array<string, mixed>  $row
+     * Celle della riga (per indice) => campi della mappatura.
+     *
+     * @param  array<int, mixed>  $celle
      * @return array<string, mixed>
+     */
+    private function applicaMappatura(array $celle): array
+    {
+        $row = [];
+
+        foreach ($this->mappatura as $indice => $campo) {
+            if ($campo === null || $campo === '') {
+                continue;
+            }
+
+            $row[$campo] = $celle[$indice] ?? null;
+        }
+
+        return $row;
+    }
+
+    /**
+     * @param  array<int, mixed>  $celle
+     */
+    private function rigaVuota(array $celle): bool
+    {
+        foreach ($celle as $cella) {
+            if (trim((string) $cella) !== '') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return array{0: array<string, mixed>, 1: array<string, string>} [dati standard, campo_id => valore]
      */
     private function normalizza(array $row): array
     {
         $cf = strtoupper(trim((string) ($row['codice_fiscale'] ?? '')));
 
-        return [
+        $dati = [
             'nome' => trim((string) ($row['nome'] ?? '')),
             'cognome' => trim((string) ($row['cognome'] ?? '')),
             'email' => strtolower(trim((string) ($row['email'] ?? ''))),
@@ -113,6 +186,65 @@ class SociImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
             'note' => trim((string) ($row['note'] ?? '')) ?: null,
             'privacy_consenso' => false,
         ];
+
+        $personalizzati = [];
+        $campi = $this->campiPersonalizzati();
+
+        foreach ($row as $chiave => $valore) {
+            if (! str_starts_with($chiave, IntestazioniImportSoci::PREFISSO_CAMPO_PERSONALIZZATO)) {
+                continue;
+            }
+
+            $campo = $campi->get(substr($chiave, strlen(IntestazioniImportSoci::PREFISSO_CAMPO_PERSONALIZZATO)));
+            $valore = $campo === null ? null : $this->valoreCampoPersonalizzato($campo, $valore);
+
+            if ($valore !== null) {
+                $personalizzati[$campo->id] = $valore;
+            }
+        }
+
+        return [$dati, $personalizzati];
+    }
+
+    private function valoreCampoPersonalizzato(CampoPersonalizzato $campo, mixed $valore): ?string
+    {
+        $testo = trim((string) $valore);
+
+        if ($testo === '') {
+            return null;
+        }
+
+        return match ($campo->tipo_campo) {
+            'checkbox' => in_array(mb_strtolower($testo), ['1', 'si', 'sì', 'x', 'true', 'yes', 'vero'], true) ? '1' : '0',
+            'date' => $this->parseData($valore) ?? $testo,
+            default => mb_substr($testo, 0, 65535),
+        };
+    }
+
+    /**
+     * @param  array<string, string>  $valori  campo_id => valore
+     */
+    private function salvaCampiPersonalizzati(Socio $socio, array $valori): void
+    {
+        foreach ($valori as $campoId => $valore) {
+            ValoreCampoPersonalizzato::updateOrCreate(
+                ['socio_id' => $socio->id, 'campo_id' => $campoId],
+                ['valore' => $valore]
+            );
+        }
+    }
+
+    /**
+     * Campi personalizzati del tenant dell'import, per id.
+     *
+     * @return Collection<string, CampoPersonalizzato>
+     */
+    private function campiPersonalizzati(): Collection
+    {
+        return $this->campiPersonalizzati ??= CampoPersonalizzato::allTenants()
+            ->where('associazione_id', $this->associazione->id)
+            ->get()
+            ->keyBy('id');
     }
 
     /**

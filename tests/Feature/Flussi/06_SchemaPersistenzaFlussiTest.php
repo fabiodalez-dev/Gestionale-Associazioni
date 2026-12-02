@@ -80,6 +80,7 @@ use PDO;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Spatie\Health\ResultStores\EloquentHealthResultStore;
 use Tests\Concerns\ConfermaIscrizioneOspite;
+use Tests\Concerns\ImportaSoci;
 use Tests\TestCase;
 
 /**
@@ -100,6 +101,7 @@ use Tests\TestCase;
 class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
 {
     use ConfermaIscrizioneOspite;
+    use ImportaSoci;
     use RefreshDatabase;
 
     /** Database di prova: migration, schema.sql e reimport del backup. */
@@ -2215,7 +2217,7 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
             ['Email', 'DiB', 'b@vicina.test', '', '', '', '', '', '', '', '', '', '', ''],
         ]);
 
-        $risposta = $this->comeAdmin()->post('/soci/import', ['file' => $file]);
+        $risposta = $this->comeAdmin()->importaSoci($file);
         $this->assertNon500($risposta, 'import CSV soci');
         $risposta->assertRedirect(route('soci.import'));
 

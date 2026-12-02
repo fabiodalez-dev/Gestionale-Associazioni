@@ -27,6 +27,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
+use Tests\Concerns\ImportaSoci;
 use Tests\TestCase;
 
 /**
@@ -41,6 +42,7 @@ use Tests\TestCase;
  */
 class Percorso02_TesseramentoQuoteTest extends TestCase
 {
+    use ImportaSoci;
     use RefreshDatabase;
 
     private const PASSWORD = 'Remo-Verde-Barca-77';
@@ -1120,9 +1122,7 @@ class Percorso02_TesseramentoQuoteTest extends TestCase
 
         $operatore = $this->creaOperatore();
 
-        $risposta = $this->actingAs($operatore)->post(route('soci.import.store'), [
-            'file' => UploadedFile::fake()->createWithContent('soci.csv', $csv),
-        ]);
+        $risposta = $this->actingAs($operatore)->importaSoci(UploadedFile::fake()->createWithContent('soci.csv', $csv));
 
         $risposta->assertRedirect(route('soci.import'));
         $risposta->assertSessionHas('warning', 'Import completato: 2 soci importati, 1 righe scartate.');

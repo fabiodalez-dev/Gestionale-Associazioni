@@ -1,0 +1,323 @@
+<?php
+
+namespace App\Http\Controllers\Soci;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Soci\ImportSociRequest;
+use App\Imports\IntestazioneSociImport;
+use App\Imports\SociImport;
+use App\Models\Associazione;
+use App\Models\CampoPersonalizzato;
+use App\Models\Socio;
+use App\Services\Soci\IntestazioniImportSoci;
+use App\Services\Soci\NumeroProgressivoService;
+use App\Services\Soci\SocioActivityLogger;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+use Maatwebsite\Excel\Excel as ExcelFormat;
+use Maatwebsite\Excel\Facades\Excel;
+
+/**
+ * Import soci da Excel/CSV (miglioramento 12) in due passi, sul modello
+ * dell'import di aggiornamento di AnagraficaPro:
+ *
+ * 1. POST /soci/import: il file viene parcheggiato su disco, si legge la
+ *    sola riga di intestazione e si mostra la pagina di mappatura con una
+ *    select per colonna già preselezionata (sinonimi IT/EN);
+ * 2. POST /soci/import/conferma: si valida la mappatura e si esegue l'import.
+ *
+ * Il file in attesa è legato alla sessione da un token con scadenza.
+ */
+class ImportSociController extends Controller
+{
+    use AuthorizesRequests;
+
+    private const DISK = 'local';
+
+    private const CARTELLA = 'soci/import';
+
+    private const SESSION_KEY = 'soci_import';
+
+    /** Minuti di validità del file caricato in attesa di conferma. */
+    private const SCADENZA_MINUTI = 60;
+
+    public function __construct(private readonly IntestazioniImportSoci $intestazioni) {}
+
+    public function import(): View
+    {
+        $this->authorize('create', Socio::class);
+
+        return view('soci.import', [
+            'campi' => IntestazioniImportSoci::CAMPI,
+        ]);
+    }
+
+    /**
+     * Passo 1: upload del file e pagina di mappatura delle colonne.
+     */
+    public function store(ImportSociRequest $request): View|RedirectResponse
+    {
+        $this->authorize('create', Socio::class);
+
+        // Il lettore si sceglie dal CONTENUTO del file, non dall'estensione
+        // indicata dal client (un CSV rinominato .xlsx o viceversa)
+        $file = $request->file('file');
+        $estensione = strtolower((string) $file->guessExtension());
+        $tipo = match ($estensione) {
+            'xlsx', 'zip' => ExcelFormat::XLSX,
+            'xls' => ExcelFormat::XLS,
+            'csv', 'txt' => ExcelFormat::CSV,
+            default => null,
+        };
+
+        if ($tipo === null) {
+            return redirect()
+                ->route('soci.import')
+                ->withErrors(['file' => 'Formato del file non riconosciuto: carica un file Excel (xlsx, xls) o CSV.']);
+        }
+
+        $associazione = Associazione::findOrFail(Socio::currentAssociazioneId());
+
+        $this->scartaInAttesa();
+
+        $token = (string) Str::uuid();
+        $percorso = $file->storeAs(self::CARTELLA, $token.'.'.strtolower($tipo), self::DISK);
+
+        $intestazioni = $this->leggiIntestazioni($percorso, $tipo);
+
+        if ($intestazioni === []) {
+            Storage::disk(self::DISK)->delete($percorso);
+
+            return redirect()
+                ->route('soci.import')
+                ->withErrors(['file' => 'Il file non contiene una riga di intestazione.']);
+        }
+
+        $pending = [
+            'token' => $token,
+            'percorso' => $percorso,
+            'tipo' => $tipo,
+            'associazione_id' => $associazione->id,
+            'nome_file' => $file->getClientOriginalName(),
+            'intestazioni' => $intestazioni,
+            'scade_il' => now()->addMinutes(self::SCADENZA_MINUTI)->getTimestamp(),
+        ];
+        session()->put(self::SESSION_KEY, $pending);
+
+        $campiPersonalizzati = $this->campiPersonalizzati($associazione);
+
+        return $this->paginaMappatura(
+            $pending,
+            $this->intestazioni->suggerisci($intestazioni, $campiPersonalizzati),
+            $campiPersonalizzati,
+        );
+    }
+
+    /**
+     * Passo 2: validazione della mappatura ed esecuzione dell'import.
+     */
+    public function conferma(
+        Request $request,
+        NumeroProgressivoService $progressivi,
+        SocioActivityLogger $activityLogger,
+    ): View|RedirectResponse {
+        $this->authorize('create', Socio::class);
+
+        $request->validate([
+            'token' => ['required', 'uuid'],
+            'mappatura' => ['nullable', 'array'],
+            'mappatura.*' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        $associazione = Associazione::findOrFail(Socio::currentAssociazioneId());
+        $pending = $this->inAttesa($request->input('token'), $associazione);
+
+        if ($pending === null) {
+            return redirect()
+                ->route('soci.import')
+                ->with('error', 'Il file caricato non è più disponibile o è scaduto: caricalo di nuovo.');
+        }
+
+        $campiPersonalizzati = $this->campiPersonalizzati($associazione);
+        $mappatura = $this->mappaturaDaRichiesta($request, $pending['intestazioni']);
+        $errori = $this->validaMappatura($mappatura, $campiPersonalizzati);
+
+        if ($errori !== []) {
+            return $this->paginaMappatura($pending, $mappatura, $campiPersonalizzati, $errori);
+        }
+
+        $import = new SociImport($associazione, $progressivi, $activityLogger, $mappatura);
+
+        Excel::import($import, $pending['percorso'], self::DISK, $pending['tipo']);
+
+        $this->scartaInAttesa();
+
+        return redirect()
+            ->route('soci.import')
+            ->with('import_report', [
+                'importati' => $import->importati,
+                'errori' => $import->errori,
+            ])
+            ->with(
+                $import->errori === [] ? 'success' : 'warning',
+                "Import completato: {$import->importati} soci importati, ".count($import->errori).' righe scartate.'
+            );
+    }
+
+    /**
+     * @param  array<string, mixed>  $pending
+     * @param  array<int, string|null>  $mappatura
+     * @param  Collection<int, CampoPersonalizzato>  $campiPersonalizzati
+     * @param  list<string>  $errori
+     */
+    private function paginaMappatura(array $pending, array $mappatura, Collection $campiPersonalizzati, array $errori = []): View
+    {
+        return view('soci.import-mappatura', [
+            'token' => $pending['token'],
+            'nomeFile' => $pending['nome_file'],
+            'intestazioni' => $pending['intestazioni'],
+            'mappatura' => $mappatura,
+            'campi' => IntestazioniImportSoci::CAMPI,
+            'campiObbligatori' => IntestazioniImportSoci::CAMPI_OBBLIGATORI,
+            'campiPersonalizzati' => $campiPersonalizzati,
+            'erroriMappatura' => $errori,
+        ]);
+    }
+
+    /**
+     * @param  array<int, string>  $intestazioni
+     * @return array<int, string|null>
+     */
+    private function mappaturaDaRichiesta(Request $request, array $intestazioni): array
+    {
+        $richiesta = (array) $request->input('mappatura', []);
+        $mappatura = [];
+
+        foreach (array_keys($intestazioni) as $indice) {
+            $valore = $richiesta[$indice] ?? null;
+            $mappatura[$indice] = is_string($valore) && $valore !== '' ? $valore : null;
+        }
+
+        return $mappatura;
+    }
+
+    /**
+     * Campi ammessi, nessun campo su due colonne, campi obbligatori presenti.
+     *
+     * @param  array<int, string|null>  $mappatura
+     * @param  Collection<int, CampoPersonalizzato>  $campiPersonalizzati
+     * @return list<string>
+     */
+    private function validaMappatura(array $mappatura, Collection $campiPersonalizzati): array
+    {
+        $ammessi = array_keys(IntestazioniImportSoci::CAMPI);
+        foreach ($campiPersonalizzati as $campo) {
+            $ammessi[] = IntestazioniImportSoci::PREFISSO_CAMPO_PERSONALIZZATO.$campo->id;
+        }
+
+        $errori = [];
+        $usati = array_values(array_filter($mappatura, fn ($campo) => $campo !== null));
+
+        foreach (array_unique(array_diff($usati, $ammessi)) as $campo) {
+            $errori[] = "Campo non ammesso nella mappatura: {$campo}.";
+        }
+
+        foreach (array_unique(array_diff_assoc($usati, array_unique($usati))) as $campo) {
+            $errori[] = 'Il campo «'.$this->etichetta($campo, $campiPersonalizzati).'» è assegnato a più colonne.';
+        }
+
+        foreach (IntestazioniImportSoci::CAMPI_OBBLIGATORI as $campo) {
+            if (! in_array($campo, $usati, true)) {
+                $errori[] = 'Manca la colonna per il campo obbligatorio «'.IntestazioniImportSoci::CAMPI[$campo].'».';
+            }
+        }
+
+        return $errori;
+    }
+
+    /**
+     * @param  Collection<int, CampoPersonalizzato>  $campiPersonalizzati
+     */
+    private function etichetta(string $campo, Collection $campiPersonalizzati): string
+    {
+        if (isset(IntestazioniImportSoci::CAMPI[$campo])) {
+            return IntestazioniImportSoci::CAMPI[$campo];
+        }
+
+        $id = Str::after($campo, IntestazioniImportSoci::PREFISSO_CAMPO_PERSONALIZZATO);
+
+        return $campiPersonalizzati->firstWhere('id', $id)?->nome_campo ?? $campo;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function leggiIntestazioni(string $percorso, string $tipo): array
+    {
+        $righe = Excel::toArray(new IntestazioneSociImport, $percorso, self::DISK, $tipo)[0] ?? [];
+        $intestazioni = array_map(fn ($cella) => trim((string) $cella), $righe[0] ?? []);
+
+        // Colonne vuote in coda (celle formattate ma senza intestazione)
+        while ($intestazioni !== [] && end($intestazioni) === '') {
+            array_pop($intestazioni);
+        }
+
+        return $intestazioni;
+    }
+
+    /**
+     * @return Collection<int, CampoPersonalizzato>
+     */
+    private function campiPersonalizzati(Associazione $associazione): Collection
+    {
+        return CampoPersonalizzato::allTenants()
+            ->where('associazione_id', $associazione->id)
+            ->orderBy('ordine')
+            ->orderBy('nome_campo')
+            ->get();
+    }
+
+    /**
+     * Import in attesa per il token, se ancora valido per questa associazione.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function inAttesa(string $token, Associazione $associazione): ?array
+    {
+        $pending = session(self::SESSION_KEY);
+
+        if (
+            ! is_array($pending)
+            || ! hash_equals((string) ($pending['token'] ?? ''), $token)
+            || ($pending['associazione_id'] ?? null) !== $associazione->id
+        ) {
+            return null;
+        }
+
+        if (($pending['scade_il'] ?? 0) < now()->getTimestamp()
+            || ! Storage::disk(self::DISK)->exists($pending['percorso'] ?? '')) {
+            $this->scartaInAttesa();
+
+            return null;
+        }
+
+        return $pending;
+    }
+
+    /**
+     * Cancella il file in attesa (se c'è) e lo stato in sessione.
+     */
+    private function scartaInAttesa(): void
+    {
+        $pending = session()->pull(self::SESSION_KEY);
+
+        if (is_array($pending) && filled($pending['percorso'] ?? null)) {
+            Storage::disk(self::DISK)->delete($pending['percorso']);
+        }
+    }
+}

@@ -11,11 +11,11 @@
     <div class="card mb-3">
         <div class="card-body">
             <p class="text-muted">
-                Carica un file <strong>.xlsx</strong>, <strong>.xls</strong> o <strong>.csv</strong> con riga di intestazione.
-                Colonne riconosciute: <code>nome</code>*, <code>cognome</code>*, <code>email</code>*,
-                <code>codice_fiscale</code>, <code>telefono</code>, <code>data_nascita</code>, <code>data_iscrizione</code>,
-                <code>stato</code>, <code>numero_socio</code>, <code>indirizzo</code>, <code>citta</code>,
-                <code>provincia</code>, <code>cap</code>, <code>note</code>. Le righe non valide vengono saltate e riportate sotto.
+                Carica un file <strong>.xlsx</strong>, <strong>.xls</strong> o <strong>.csv</strong> con una riga di intestazione.
+                Al passo successivo scegli in quale campo del socio importare ogni colonna: le intestazioni più comuni,
+                in italiano o in inglese (per esempio <code>Cognome</code>/<code>Last name</code>, <code>C.F.</code>/<code>Tax code</code>,
+                <code>E-mail</code>), vengono riconosciute da sole, così come i nomi dei campi personalizzati.
+                Sono obbligatori nome, cognome ed email. Le righe non valide vengono saltate e riportate sotto.
             </p>
             <form method="POST" action="{{ route('soci.import.store') }}" enctype="multipart/form-data" class="row g-2 align-items-end">
                 @csrf
@@ -24,7 +24,7 @@
                     <input type="file" class="form-control" id="file" name="file" accept=".xlsx,.xls,.csv,.txt" required>
                 </div>
                 <div class="col-md-3">
-                    <button type="submit" class="btn btn-primary w-100"><i class="bi bi-upload me-1"></i>Importa</button>
+                    <button type="submit" class="btn btn-primary w-100"><i class="bi bi-upload me-1"></i>Carica e mappa le colonne</button>
                 </div>
             </form>
         </div>

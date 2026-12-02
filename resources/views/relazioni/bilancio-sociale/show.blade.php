@@ -50,7 +50,8 @@
                 @if ($foto->isNotEmpty())
                     @php $scelte = $bilancio->immaginiSezione($chiave); @endphp
                     <details class="mt-3" @if ($scelte !== []) open @endif>
-                        <summary class="small">Immagini dalla galleria degli eventi del {{ $bilancio->anno }} ({{ count($scelte) }} scelte, al massimo {{ \App\Services\Relazioni\BilancioSocialeService::MAX_IMMAGINI_SEZIONE }})</summary>
+                        <summary class="small">Immagini dalle gallerie pubbliche degli eventi del {{ $bilancio->anno }} ({{ count($scelte) }} scelte, al massimo {{ \App\Services\Relazioni\BilancioSocialeService::MAX_IMMAGINI_SEZIONE }})</summary>
+                        <div class="form-text">Il PDF va in Trasparenza: si scelgono solo foto di eventi pubblicati, aperti a tutti e con la galleria resa pubblica.</div>
                         <div class="d-flex flex-wrap gap-2 mt-2">
                             @foreach ($foto as $media)
                                 <label class="border rounded p-1 text-center small" style="width: 128px;">

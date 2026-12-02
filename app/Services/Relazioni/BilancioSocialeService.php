@@ -249,6 +249,10 @@ class BilancioSocialeService
      * non dipendono dal perimetro di sede di chi lo consulta, altrimenti il
      * PDF scaricato da uno staff limitato perderebbe le foto delle altre sedi.
      *
+     * Il PDF finisce pubblico in Trasparenza: valgono le stesse regole del
+     * sito pubblico, quindi solo eventi non in bozza, aperti al pubblico e con
+     * la galleria resa pubblica. Le bozze sono escluse anche dai conteggi.
+     *
      * @return Collection<int, Media>
      */
     public function fotoDisponibili(int $anno): Collection
@@ -256,6 +260,9 @@ class BilancioSocialeService
         $eventi = Evento::query()
             ->withoutGlobalScope('sede')
             ->whereYear('data_evento', $anno)
+            ->where('stato_pubblicazione', '!=', Evento::STATO_BOZZA)
+            ->where('solo_soci', false)
+            ->where('galleria_pubblica', true)
             ->orderBy('data_evento')
             ->get(['id', 'titolo', 'data_evento'])
             ->keyBy('id');

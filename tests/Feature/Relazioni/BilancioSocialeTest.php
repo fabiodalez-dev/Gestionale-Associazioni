@@ -273,16 +273,16 @@ class BilancioSocialeTest extends TestCase
         $anno = (int) now()->year - 1;
         $this->associazione->moduli()->aggiorna(['colore_primario' => '#AA3311']);
 
-        $evento = Evento::factory()->pubblicato()->create(['associazione_id' => $this->associazione->id, 'titolo' => 'Festa del parco', 'data_evento' => "{$anno}-06-15 17:00"]);
+        $evento = Evento::factory()->pubblicato()->create(['associazione_id' => $this->associazione->id, 'titolo' => 'Festa del parco', 'galleria_pubblica' => true, 'data_evento' => "{$anno}-06-15 17:00"]);
         $foto = $evento->addMedia(UploadedFile::fake()->image('festa.jpg', 640, 480))->toMediaCollection(Evento::COLLEZIONE_GALLERIA);
-        $altroAnno = Evento::factory()->pubblicato()->create(['associazione_id' => $this->associazione->id, 'data_evento' => ($anno - 1).'-06-15 17:00']);
+        $altroAnno = Evento::factory()->pubblicato()->create(['associazione_id' => $this->associazione->id, 'galleria_pubblica' => true, 'data_evento' => ($anno - 1).'-06-15 17:00']);
         $fotoVecchia = $altroAnno->addMedia(UploadedFile::fake()->image('vecchia.jpg', 100, 100))->toMediaCollection(Evento::COLLEZIONE_GALLERIA);
 
         $bilancio = app(BilancioSocialeService::class)->genera($this->associazione, $anno);
 
         $this->actAsAdmin()->get(route('bilancio-sociale.show', $bilancio))
             ->assertOk()
-            ->assertSee('Immagini dalla galleria degli eventi del '.$anno)
+            ->assertSee('Immagini dalle gallerie pubbliche degli eventi del '.$anno)
             ->assertSee('Festa del parco')
             ->assertSee(route('eventi.galleria.file', ['evento' => $evento->id, 'media' => $foto->id, 'conv' => 'thumb']), false);
 
@@ -366,5 +366,31 @@ class BilancioSocialeTest extends TestCase
         $dati = $this->datiVistaPdf(fn () => $this->actingAs($operatore)->withSession(['associazione_id' => $this->associazione->id])->get(route('bilancio-sociale.pdf', $bilancio)));
 
         $this->assertCount(1, $dati['immagini']['attivita'] ?? []);
+    }
+
+    public function test_solo_foto_di_eventi_pubblici_con_galleria_pubblica(): void
+    {
+        Storage::fake('media_private');
+        $anno = (int) now()->year - 1;
+        $base = ['associazione_id' => $this->associazione->id, 'data_evento' => "{$anno}-06-15 17:00"];
+        $foto = fn (Evento $e) => $e->addMedia(UploadedFile::fake()->image('f.jpg', 100, 100))->toMediaCollection(Evento::COLLEZIONE_GALLERIA);
+
+        $buona = $foto(Evento::factory()->pubblicato()->create($base + ['galleria_pubblica' => true]));
+        $bozza = $foto(Evento::factory()->create($base + ['stato_pubblicazione' => Evento::STATO_BOZZA, 'galleria_pubblica' => true]));
+        $riservata = $foto(Evento::factory()->pubblicato()->create($base + ['solo_soci' => true, 'galleria_pubblica' => true]));
+        $privata = $foto(Evento::factory()->pubblicato()->create($base + ['galleria_pubblica' => false]));
+
+        $service = app(BilancioSocialeService::class);
+        $this->assertSame([$buona->id], $service->fotoDisponibili($anno)->modelKeys());
+
+        $bilancio = $service->genera($this->associazione, $anno);
+        $this->actAsAdmin()->put(route('bilancio-sociale.update', $bilancio), [
+            'immagini' => ['attivita' => [$buona->id, $bozza->id, $riservata->id, $privata->id]],
+        ])->assertSessionHas('success');
+        $this->assertSame([$buona->id], $bilancio->fresh()->immaginiSezione('attivita'));
+
+        // Una scelta salvata prima che la galleria tornasse privata non entra nel PDF
+        $bilancio->update(['immagini' => ['attivita' => [$buona->id, $privata->id]]]);
+        $this->assertCount(1, $service->immaginiPdf($bilancio->fresh())['attivita']);
     }
 }

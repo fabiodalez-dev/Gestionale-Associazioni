@@ -713,6 +713,11 @@ class ElezioniTest extends TestCase
         $this->service->vota($elezione, $secondo, [$secondo->id => [$candidature[2]->id]]);
         $this->assertSame(2, SchedaElezione::query()->where('turno', 2)->count());
 
+        // Le schede online ricevute sono solo quelle del ballottaggio
+        $this->actAsAdmin()->get(route('elezioni.show', $elezione))
+            ->assertOk()
+            ->assertViewHas('schedeOnline', 2);
+
         // Una scheda cartacea per B: C vince 2 a 1
         $this->actAsAdmin()->post(route('elezioni.scrutinio', $elezione), [
             'schede_valide' => 1,

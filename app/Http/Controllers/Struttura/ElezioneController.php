@@ -90,7 +90,9 @@ class ElezioneController extends Controller
         return view('struttura.elezioni.show', [
             'elezione' => $elezione,
             'riunione' => $elezione->riunione,
-            'schedeOnline' => SchedaElezione::query()->where('elezione_id', $elezione->id)->count(),
+            // Solo le schede del turno corrente: al ballottaggio quelle del
+            // primo turno sono già scrutinate
+            'schedeOnline' => SchedaElezione::query()->where('elezione_id', $elezione->id)->where('turno', $elezione->turno)->count(),
             'quorum' => $this->assemblea->quorum($elezione->riunione),
         ]);
     }

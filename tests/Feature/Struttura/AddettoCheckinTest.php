@@ -340,6 +340,27 @@ class AddettoCheckinTest extends TestCase
         $this->assertNotNull($dentro->fresh()->checkin_at);
     }
 
+    /**
+     * Il check-in con il numero tessera è un oracolo sui numeri validi: le
+     * richieste sono limitate come la lettura dei codici dell'appello.
+     */
+    public function test_check_in_con_tessera_limitato_nel_numero_di_richieste(): void
+    {
+        $evento = Evento::factory()->create(['associazione_id' => $this->associazione->id]);
+
+        for ($i = 1; $i <= 120; $i++) {
+            $this->comeAddetto()->postJson(route('tessere.checkin.store'), [
+                'evento_id' => $evento->id,
+                'numero_tessera' => 'INESISTENTE-'.$i,
+            ])->assertNotFound();
+        }
+
+        $this->comeAddetto()->postJson(route('tessere.checkin.store'), [
+            'evento_id' => $evento->id,
+            'numero_tessera' => 'INESISTENTE-121',
+        ])->assertStatus(429);
+    }
+
     public function test_il_login_non_riaggiunge_operatore(): void
     {
         event(new Login('web', $this->addetto, false));

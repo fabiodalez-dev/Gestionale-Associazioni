@@ -45,7 +45,11 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         ->withoutMiddleware([SecurityHeaders::class, AddCspHeaders::class])
         ->middleware(ScannerSecurityHeaders::class)
         ->name('tessere.checkin');
-    Route::post('/tessere/checkin', [CheckinController::class, 'store'])->name('tessere.checkin.store');
+    // Limite come la lettura dei codici all'appello: il numero tessera o
+    // socio digitato non diventa un modo per enumerare i numeri validi
+    Route::post('/tessere/checkin', [CheckinController::class, 'store'])
+        ->middleware('throttle:120,1')
+        ->name('tessere.checkin.store');
 
     Route::put('/tessere/{tessera}', [TesseraController::class, 'update'])
         ->whereUuid('tessera')->name('tessere.update');

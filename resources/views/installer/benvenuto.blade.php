@@ -17,6 +17,11 @@
                 Crealo con <code>php artisan storage:link</code> oppure chiedi al tuo hosting di abilitare i link simbolici.
             </div>
         @endif
+        @if (($riscritture['esito'] ?? null) === \App\Support\Sistema\SondaRiscritture::ROTTA)
+            <div class="alert alert-warning text-start mb-3" style="font-size: 0.8125rem;" id="avviso-riscritture">
+                <strong>Gli indirizzi del sito non funzionano ancora.</strong> {{ $riscritture['messaggio'] }}
+            </div>
+        @endif
         @if (($passwordBackup ?? null) !== null)
             <div class="alert alert-info text-start mb-3" style="font-size: 0.8125rem;" id="password-backup">
                 <p class="mb-2"><strong>Password dei backup.</strong> Gli archivi di backup (che contengono anche il file <code>.env</code> con le credenziali) vengono cifrati con questa password:</p>

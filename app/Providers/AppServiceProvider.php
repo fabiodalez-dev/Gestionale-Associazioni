@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Health\JobFallitiCheck;
+use App\Health\RiscrittureCheck;
 use App\Health\SchemaAllineatoCheck;
 use App\Listeners\RegistraAccesso;
 use App\Models\Evento;
@@ -72,6 +73,7 @@ class AppServiceProvider extends ServiceProvider
      * - spazio disco usato (warning oltre 70%, errore oltre 90%);
      * - job falliti nelle ultime 24 ore (warning da 1, errore oltre 10);
      * - esito dell'ultimo allineamento dello schema (app:allinea-schema);
+     * - riscrittura degli URL funzionante (l'app chiama APP_URL/up);
      * - debug mode spento — registrato solo in produzione, dove
      *   APP_DEBUG=true sarebbe un problema di sicurezza.
      */
@@ -86,6 +88,7 @@ class AppServiceProvider extends ServiceProvider
                 ->failWhenUsedSpaceIsAbovePercentage(90),
             JobFallitiCheck::new()->label('Job falliti (24 ore)')->failWhenMoreThan(10),
             SchemaAllineatoCheck::new()->label('Schema del database allineato'),
+            RiscrittureCheck::new()->label('Riscrittura degli URL (.htaccess)'),
         ];
 
         if ($this->app->environment('production')) {

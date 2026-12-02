@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Utente;
 use App\Services\Installer\InstallerService;
 use App\Support\Sistema\MailerDiPiattaforma;
+use App\Support\Sistema\SondaRiscritture;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -17,7 +18,7 @@ use Illuminate\View\View;
  */
 class BenvenutoController extends Controller
 {
-    public function __invoke(Request $request, InstallerService $installer): View
+    public function __invoke(Request $request, InstallerService $installer, SondaRiscritture $sonda): View
     {
         $utente = $request->user();
         abort_unless($utente instanceof Utente && $utente->isSuperAdmin(), 403);
@@ -28,6 +29,8 @@ class BenvenutoController extends Controller
             // Mostrata una sola volta: il segnale in sessione sparisce alla lettura
             'passwordBackup' => $installer->passwordBackupDaMostrare(),
             'emailDaConfigurare' => MailerDiPiattaforma::daConfigurare(),
+            // .htaccess non funzionante: meglio scoprirlo adesso che dai 404
+            'riscritture' => $sonda->verifica($request->root()),
         ]);
     }
 }

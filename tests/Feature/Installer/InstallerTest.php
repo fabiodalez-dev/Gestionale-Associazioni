@@ -8,6 +8,7 @@ use Database\Seeders\RolesSeeder;
 use Dotenv\Dotenv;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class InstallerTest extends TestCase
@@ -29,6 +30,11 @@ class InstallerTest extends TestCase
             'installer.lock_file' => $this->lockFile,
             'installer.in_progress_file' => $this->inCorsoFile,
         ]);
+
+        // La pagina di benvenuto prova la riscrittura degli URL chiamando il
+        // sito: mai richieste vere dai test
+        Http::preventStrayRequests();
+        Http::fake(['*' => Http::response('', 200)]);
 
         // Il .env di prova (INSTALLER_ENV_FILE in phpunit.xml) deve esistere:
         // altrimenti il middleware lo crea al primo passaggio e risponde con

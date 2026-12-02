@@ -70,6 +70,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
@@ -751,7 +752,9 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
             $this->assertGreaterThan(1, $db->table('associazioni')->count(), 'I dati dimostrativi creano le associazioni demo');
 
             // Pagina di benvenuto autenticata: il mailer del .env.example è
-            // log, quindi ricorda di configurare l'SMTP
+            // log, quindi ricorda di configurare l'SMTP. La sonda della
+            // riscrittura chiama il sito: risposta finta
+            Http::fake(['*' => Http::response('', 200)]);
             $this->get(route('benvenuto'))->assertOk()->assertSee('Installazione completata')->assertSee('avviso-email', false);
 
             // Secondo passaggio del wizard: chiuso, anche via POST

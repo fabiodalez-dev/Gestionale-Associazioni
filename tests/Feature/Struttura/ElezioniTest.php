@@ -19,6 +19,7 @@ use App\Notifications\Struttura\ElezioneRisultatoNotification;
 use App\Services\Struttura\ElezioneNonValidaException;
 use App\Services\Struttura\ElezioniService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
@@ -773,6 +774,22 @@ class ElezioniTest extends TestCase
         $this->assertFalse($candidature[2]->fresh()->eletta);
         $this->assertSame(0, $candidature[1]->fresh()->preferenze_ballottaggio);
         $this->assertSame(2, Candidatura::query()->where('eletta', true)->count());
+    }
+
+    public function test_rollback_della_migration_del_ballottaggio_con_voti_al_secondo_turno(): void
+    {
+        [$elezione, $candidature, $primo] = $this->elezioneInBallottaggio();
+        $this->service->apriBallottaggio($elezione);
+        $this->service->vota($elezione, $primo, [$primo->id => [$candidature[1]->id]]);
+
+        $migration = require database_path('migrations/2026_12_02_100000_add_ballottaggio_liste_avvisi_to_elezioni.php');
+        $migration->down();
+
+        $this->assertSame(2, DB::table('votanti_elezione')->count());
+        $this->assertSame(2, DB::table('schede_elezione')->count());
+
+        $migration->up();
+        $this->assertSame(2, DB::table('votanti_elezione')->where('turno', 1)->count());
     }
 
     public function test_senza_parita_sull_ultimo_posto_niente_ballottaggio(): void

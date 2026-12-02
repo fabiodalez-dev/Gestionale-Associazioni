@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -60,6 +61,12 @@ return new class extends Migration
 
     public function down(): void
     {
+        // Senza il turno il registro dei votanti e le schede dei ballottaggi
+        // non sono rappresentabili (lo stesso socio votante in due turni
+        // violerebbe il vecchio vincolo di unicità): si tiene il primo turno
+        DB::table('votanti_elezione')->where('turno', '>', 1)->delete();
+        DB::table('schede_elezione')->where('turno', '>', 1)->delete();
+
         Schema::table('votanti_elezione', function (Blueprint $table): void {
             $table->unique(['elezione_id', 'rappresentato_socio_id'], 'uq_votanti_elezione_rappresentato');
         });

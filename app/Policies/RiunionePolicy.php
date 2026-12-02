@@ -34,6 +34,28 @@ class RiunionePolicy
             && $this->stessoTenant($utente, $riunione);
     }
 
+    /**
+     * Pagina dell'appello di riunioni e assemblee (issue #74): chi vede le
+     * riunioni oppure l'addetto al check-in (checkin.view).
+     */
+    public function appello(Utente $utente, Riunione $riunione): bool
+    {
+        return ($this->allowed($utente, 'riunioni.view', self::FALLBACK)
+            || $this->allowed($utente, 'checkin.view', self::FALLBACK))
+            && $this->stessoTenant($utente, $riunione);
+    }
+
+    /**
+     * Registrazione delle presenze all'appello (codice letto o presenza a un
+     * clic): chi modifica la riunione oppure chi registra i check-in.
+     */
+    public function registraPresenze(Utente $utente, Riunione $riunione): bool
+    {
+        return ($this->allowed($utente, 'riunioni.update', self::FALLBACK)
+            || $this->allowed($utente, 'checkin.create', self::FALLBACK))
+            && $this->stessoTenant($utente, $riunione);
+    }
+
     public function create(Utente $utente): bool
     {
         return $this->allowed($utente, 'riunioni.create', self::FALLBACK);

@@ -242,6 +242,13 @@
                     </a>
                 </li>
                 @endif
+                @if ($can('checkin.view'))
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('tessere.checkin') ? 'active' : '' }}" href="{{ $nav('tessere.checkin') }}">
+                        <i class="bi bi-qr-code-scan"></i>Check-in
+                    </a>
+                </li>
+                @endif
                 @if ($can('economia.view'))
                 <li class="nav-item">
                     <a class="nav-link {{ $economiaActive ? '' : 'collapsed' }}" data-bs-toggle="collapse" href="#economiaSubmenu" role="button" aria-expanded="{{ $economiaActive ? 'true' : 'false' }}">

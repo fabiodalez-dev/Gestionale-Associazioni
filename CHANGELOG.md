@@ -2,6 +2,18 @@
 
 Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono descritte nelle [release su GitHub](https://github.com/fabiodalez-dev/Gestionale-Associazioni/releases). Il dettaglio operativo per chi aggiorna è in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md).
 
+## [Non rilasciato]
+
+### Da sapere prima di aggiornare
+
+- **Nuovo ruolo "Addetto check-in" e permessi del check-in.** I permessi puntuali "Scanner, kiosk e presenze" (`checkin.view`) e "Registrare check-in e presenze" (`checkin.create`) arrivano con `app:aggiorna-permessi`, che l'updater esegue da solo; non serve una migration. Li hanno admin, Operatore, Presidente, Vicepresidente, Segretario e Responsabile di sede. Chi usava già lo scanner con i permessi sugli eventi o sulle tessere continua a usarlo. La pagina dello scanner, prima aperta a qualsiasi utente del pannello, ora richiede uno di questi permessi: il Volontario, che non poteva comunque registrare ingressi, non la vede più.
+- **Ricerca dei soci per telefono.** Una migration aggiunge ai soci la colonna `telefono_normalizzato` e la calcola per i numeri già presenti.
+
+### Novità
+
+- Ruolo **Addetto check-in**: scanner, kiosk, presenze degli eventi e appello delle assemblee, senza accesso ad anagrafica, quote, tessere ed export. Si assegna dalla pagina Ruoli e permessi come gli altri ruoli, si può combinare con altri ruoli e limitare per sede; i suoi permessi sono fissati nella matrice dei ruoli. Nel menu compare la voce "Check-in", e la pagina dello scanner elenca le assemblee vicine con il link all'appello.
+- Ricerca globale (⌘K) dei soci: trova il socio per telefono in qualsiasi formato (`333 12 34 567`, `+393331234567`, `3331234567`), per numero di tessera, incollando l'URL del QR della tessera e per codice fiscale anche parziale e in minuscolo. Le corrispondenze esatte compaiono prima delle parziali; i risultati restano nel perimetro di sede dell'utente.
+
 ## [0.3.2] - 2026-11-16
 
 Versione di sicurezza: raccoglie le correzioni del terzo audit del codice. Nessuna correzione è critica o alta; due erano di gravità media, le altre basse. Contiene una migration e nessuna nuova variabile di configurazione.

@@ -7,11 +7,15 @@ use App\Http\Requests\Tessere\CheckinTesseraRequest;
 use App\Models\Evento;
 use App\Models\EventoPartecipante;
 use App\Models\Prenotazione;
+use App\Models\Riunione;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Models\Utente;
 use App\Services\EventiVita\PresenzeSociService;
+use App\Support\AccessoCheckin;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -25,15 +29,35 @@ class CheckinController extends Controller
     /**
      * Pagina check-in: selezione evento + scanner QR + input manuale.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
+        /** @var Utente $utente */
+        $utente = $request->user();
+        abort_unless(AccessoCheckin::puoVedere($utente), 403);
+
+        // Evento::query() resta nel perimetro di sede dell'utente (le sue
+        // sedi più gli eventi di tutta l'associazione)
         $eventi = Evento::query()
             ->orderByDesc('data_evento')
             ->limit(50)
             ->get(['id', 'titolo', 'data_evento', 'luogo']);
 
+        // Assemblee vicine con l'appello (issue #74): l'addetto al check-in
+        // non ha il menu delle riunioni, ci arriva da qui
+        $assemblee = Riunione::query()
+            ->whereIn('organo', [Riunione::ORGANO_ASSEMBLEA_ORDINARIA, Riunione::ORGANO_ASSEMBLEA_STRAORDINARIA])
+            ->where('stato', '!=', Riunione::STATO_ANNULLATA)
+            ->whereBetween('data_ora', [now()->subDays(7)->startOfDay(), now()->addDays(30)->endOfDay()])
+            ->orderBy('data_ora')
+            ->limit(10)
+            ->get()
+            ->filter(fn (Riunione $riunione) => $utente->can('appello', $riunione))
+            ->values();
+
         return view('tessere.checkin', [
             'eventi' => $eventi,
+            'assemblee' => $assemblee,
+            'uscita' => $utente->can('viewAny', Tessera::class) ? route('tessere.index') : route('dashboard'),
         ]);
     }
 

@@ -169,7 +169,7 @@ class RiunioneController extends Controller
      */
     public function appello(Request $request, Riunione $riunione): View|RedirectResponse
     {
-        $this->authorize('view', $riunione);
+        $this->authorize('appello', $riunione);
 
         if (! $riunione->isAssemblea()) {
             return redirect()->route('riunioni.show', $riunione);
@@ -225,7 +225,7 @@ class RiunioneController extends Controller
      */
     public function registraPresenzaCodice(Request $request, Riunione $riunione): RedirectResponse
     {
-        $this->authorize('update', $riunione);
+        $this->authorize('registraPresenze', $riunione);
 
         abort_unless($riunione->isAssemblea(), 404);
 
@@ -480,7 +480,7 @@ class RiunioneController extends Controller
      */
     public function aggiornaPresenza(Request $request, Riunione $riunione, RiunionePartecipante $partecipante): RedirectResponse
     {
-        $this->authorize('update', $riunione);
+        $this->authorize('registraPresenze', $riunione);
 
         abort_unless($partecipante->riunione_id === $riunione->id, 404);
 

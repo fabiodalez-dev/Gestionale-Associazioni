@@ -56,9 +56,22 @@
 <div id="screen-events">
     <div class="checkin-header d-flex justify-content-between align-items-center">
         <h1><i class="bi bi-calendar-event me-2"></i>Seleziona Evento</h1>
-        <a class="btn btn-sm btn-outline-light" href="{{ route('tessere.index') }}"><i class="bi bi-box-arrow-left"></i></a>
+        <a class="btn btn-sm btn-outline-light" href="{{ $uscita }}" aria-label="Esci dal check-in"><i class="bi bi-box-arrow-left"></i></a>
     </div>
     <div class="container py-3">
+        @if ($assemblee->isNotEmpty())
+            <h2 class="h6 text-muted"><i class="bi bi-people me-1"></i>Appello delle assemblee</h2>
+            <div class="list-group mb-4">
+                @foreach ($assemblee as $assemblea)
+                    <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
+                       href="{{ route('riunioni.appello', $assemblea) }}">
+                        <span>{{ $assemblea->titolo }}</span>
+                        <small class="text-muted">{{ $assemblea->data_ora?->format('d/m/Y H:i') }}</small>
+                    </a>
+                @endforeach
+            </div>
+            <h2 class="h6 text-muted"><i class="bi bi-calendar-event me-1"></i>Eventi</h2>
+        @endif
         @if ($eventi->isEmpty())
             <div class="text-center py-5">
                 <i class="bi bi-calendar-x" style="font-size:3rem;color:#ccc"></i>

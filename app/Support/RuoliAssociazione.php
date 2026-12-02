@@ -51,6 +51,10 @@ final class RuoliAssociazione
         // Conferma pagamento di una pre-iscrizione: crea quota pagata, ricevuta
         // e movimento di prima nota senza dare la modifica delle quote esistenti
         'iscrizioni.incasso' => 'Incasso allo sportello delle pre-iscrizioni',
+        // Check-in agli eventi e appello delle assemblee (issue #74): scanner,
+        // kiosk e presenze senza dare l'accesso ad anagrafica, quote e tessere
+        'checkin.view' => 'Scanner, kiosk e presenze',
+        'checkin.create' => 'Registrare check-in e presenze',
     ];
 
     /**
@@ -60,6 +64,8 @@ final class RuoliAssociazione
      */
     private const RUOLI_PERMESSI_SPECIALI = [
         'iscrizioni.incasso' => ['operatore', 'presidente', 'vicepresidente', 'segretario', 'tesoriere', 'responsabile_sede'],
+        'checkin.view' => ['operatore', 'presidente', 'vicepresidente', 'segretario', 'responsabile_sede', 'addetto_checkin'],
+        'checkin.create' => ['operatore', 'presidente', 'vicepresidente', 'segretario', 'responsabile_sede', 'addetto_checkin'],
     ];
 
     /** Ruoli assegnabili agli utenti staff dalla pagina "Ruoli e permessi" */
@@ -72,6 +78,7 @@ final class RuoliAssociazione
         'consigliere' => ['label' => 'Consigliere', 'descrizione' => 'Consultazione di tutte le attività dell\'associazione, senza modifiche.'],
         'responsabile_sede' => ['label' => 'Responsabile di sede', 'descrizione' => 'Soci, tessere, quote, eventi, volontari e spazi della propria sede; prima nota in inserimento. Va assegnato insieme alle sedi.'],
         'volontario' => ['label' => 'Volontario', 'descrizione' => 'Eventi, turni, spazi e documenti in sola lettura.'],
+        'addetto_checkin' => ['label' => 'Addetto check-in', 'descrizione' => 'Solo scanner, kiosk e presenze di eventi e assemblee: nessun accesso ad anagrafica, quote, tessere ed export.'],
     ];
 
     /**
@@ -123,6 +130,8 @@ final class RuoliAssociazione
                 'manuale' => 'v', 'scadenze' => 'v', 'comunicazione' => 'v',
             ],
             'volontario' => ['eventi' => 'v', 'volontari' => 'v', 'spazi' => 'v', 'documenti' => 'v', 'manuale' => 'v'],
+            // Solo i permessi speciali checkin.* (RUOLI_PERMESSI_SPECIALI)
+            'addetto_checkin' => ['manuale' => 'v'],
         ];
     }
 

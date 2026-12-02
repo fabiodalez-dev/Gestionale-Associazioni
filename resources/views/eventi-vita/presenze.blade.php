@@ -21,9 +21,11 @@
             <a href="{{ route('eventi.presenze.foglio', $evento) }}" class="btn btn-outline-primary" target="_blank" rel="noopener">
                 <i class="bi bi-printer me-1"></i>Foglio presenze (PDF)
             </a>
+            @can('view', $evento)
             <a href="{{ route('eventi.prenotazioni.index', $evento) }}" class="btn btn-outline-secondary">
                 <i class="bi bi-ticket-perforated me-1"></i>Prenotazioni
             </a>
+            @endcan
         </div>
     </div>
 

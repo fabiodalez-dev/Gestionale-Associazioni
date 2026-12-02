@@ -5,7 +5,11 @@
 @section('content')
 <div class="d-flex justify-content-between flex-wrap align-items-center pt-3 pb-2 mb-3 border-bottom">
     <div>
-        <a href="{{ route('riunioni.show', $riunione) }}" class="text-decoration-none small text-muted"><i class="bi bi-arrow-left me-1"></i>{{ $riunione->titolo }}</a>
+        @can('view', $riunione)
+            <a href="{{ route('riunioni.show', $riunione) }}" class="text-decoration-none small text-muted"><i class="bi bi-arrow-left me-1"></i>{{ $riunione->titolo }}</a>
+        @else
+            <a href="{{ route('tessere.checkin') }}" class="text-decoration-none small text-muted"><i class="bi bi-arrow-left me-1"></i>Check-in</a>
+        @endcan
         <h1 class="h2 mb-0">Appello</h1>
         <div class="text-muted">{{ $riunione->organoLabel() }} del {{ $riunione->data_ora?->format('d/m/Y') }}</div>
     </div>
@@ -16,7 +20,7 @@
 <div class="row g-4">
     <div class="col-lg-8">
         {{-- Lettura tessera: i lettori QR/barcode scrivono il codice e premono invio --}}
-        @can('update', $riunione)
+        @can('registraPresenze', $riunione)
         <form method="POST" action="{{ route('riunioni.appello.codice', $riunione) }}" class="card mb-3">
             @csrf
             <div class="card-body">
@@ -89,7 +93,7 @@
                                 @endif
                             </td>
                             <td class="text-end">
-                                @can('update', $riunione)
+                                @can('registraPresenze', $riunione)
                                 <form method="POST" action="{{ route('riunioni.partecipanti.presenza', [$riunione, $p]) }}" class="d-inline">
                                     @csrf @method('PUT')
                                     <input type="hidden" name="ritorno" value="appello">

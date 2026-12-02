@@ -32,11 +32,15 @@ class RegistroImportazioni
      */
     public function registra(Associazione $associazione, string $tipo, string $nomeFile, Closure $esegui): Importazione
     {
-        $inizio = hrtime(true);
-        $esito = $esegui();
-        $durataMs = (int) round((hrtime(true) - $inizio) / 1_000_000);
+        // Import e storico nella stessa transazione (quella dell'import
+        // diventa un savepoint): se il salvataggio dello storico fallisce
+        // non restano soci scritti senza traccia, e il file in attesa può
+        // essere confermato di nuovo senza doppie scritture
+        return DB::transaction(function () use ($associazione, $tipo, $nomeFile, $esegui): Importazione {
+            $inizio = hrtime(true);
+            $esito = $esegui();
+            $durataMs = (int) round((hrtime(true) - $inizio) / 1_000_000);
 
-        return DB::transaction(function () use ($associazione, $tipo, $nomeFile, $esito, $durataMs): Importazione {
             $utente = auth()->user();
 
             $importazione = new Importazione([

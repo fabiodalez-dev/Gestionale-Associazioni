@@ -176,6 +176,34 @@ class RegistroImportazioniTest extends TestCase
         $this->assertSame(['Luigi', 'Verdi', 'email-sbagliata', '2', 'email'], array_slice($righe[1], 0, 5));
     }
 
+    public function test_se_lo_storico_non_si_salva_l_import_viene_annullato_e_si_puo_ripetere(): void
+    {
+        $this->actingAs($this->admin);
+        $caricamento = $this->post(route('soci.import.store'), ['file' => $this->fileConErrori()]);
+        $anteprima = $this->post(route('soci.import.anteprima'), [
+            'token' => $caricamento->viewData('token'),
+            'mappatura' => $caricamento->viewData('mappatura'),
+        ])->assertOk();
+        $token = $anteprima->viewData('token');
+
+        $guasto = true;
+        Importazione::creating(function () use (&$guasto): void {
+            if ($guasto) {
+                throw new \RuntimeException('Storico non disponibile');
+            }
+        });
+
+        $this->post(route('soci.import.conferma'), ['token' => $token])->assertStatus(500);
+        $this->assertSame(0, Socio::query()->count(), 'Nessun socio scritto senza traccia nello storico');
+        $this->assertSame(0, Importazione::query()->count());
+
+        // Il file è ancora in attesa: la nuova conferma importa una volta sola
+        $guasto = false;
+        $this->post(route('soci.import.conferma'), ['token' => $token])->assertRedirect(route('soci.import'));
+        $this->assertSame(1, Socio::query()->count());
+        $this->assertSame(1, Importazione::query()->sole()->create);
+    }
+
     public function test_isolamento_tra_associazioni(): void
     {
         $this->actingAs($this->admin)->importaSoci($this->fileConErrori());

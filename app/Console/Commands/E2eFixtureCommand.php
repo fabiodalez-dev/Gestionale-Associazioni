@@ -39,6 +39,8 @@ use App\Services\Prenotazioni\BigliettoService;
 use App\Services\Prenotazioni\PrenotazioneService;
 use App\Services\Soci\NumeroProgressivoService;
 use App\Services\Tessere\TesseraQrService;
+use App\Support\E2e\RotteMobile;
+use App\Support\E2e\RotteMobileDati;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
@@ -67,7 +69,8 @@ class E2eFixtureCommand extends Command
         {--quantita=} {--tutto-in-prestito=0}
         {--progetto=} {--importo=} {--tipo=} {--budget=}
         {--riunione=} {--svolta=0} {--con-carica=0}
-        {--tag=} {--anno=} {--mese=} {--livello=} {--visibile=1}';
+        {--tag=} {--anno=} {--mese=} {--livello=} {--visibile=1}
+        {--senza-dati=0}';
 
     protected $description = 'Fixture deterministiche per i test E2E (richiede E2E_FIXTURES=1)';
 
@@ -125,6 +128,8 @@ class E2eFixtureCommand extends Command
             // ---- Iscrizione delle associazioni alla piattaforma ----
             'link-verifica-registrazione' => $this->linkVerificaRegistrazione(),
             'stato-registrazione' => $this->statoRegistrazione(),
+            // ---- Prova a 390 px (spec 21-mobile-390) ----
+            'rotte-mobile' => $this->rotteMobile(),
             default => ['error' => 'azione sconosciuta'],
         };
 
@@ -157,6 +162,33 @@ class E2eFixtureCommand extends Command
             'verificata' => $richiesta->isVerificata(),
             'associazione_id' => $richiesta->associazione_id,
             'slug' => $richiesta->associazione?->slug,
+        ];
+    }
+
+    /**
+     * Pagine GET da aprire a 390 px, per area (admin, soci, account,
+     * pubblico), con i parametri riempiti dai dati del tenant e2e; in
+     * 'saltate' quelle non risolvibili con il motivo, in 'escluse' API,
+     * installer, export/PDF/download e kiosk. Crea al primo giro i dati
+     * minimi perché le pagine di dettaglio abbiano un record da aprire.
+     * Con --senza-dati=1 non crea nulla e non risolve i parametri: l'elenco
+     * dipende solo dalle rotte (titoli stabili dei test Playwright).
+     *
+     * @return array<string, mixed>
+     */
+    private function rotteMobile(): array
+    {
+        $risolvi = ! $this->option('senza-dati');
+        $tenant = Associazione::where('slug', 'e2e')->first();
+        if ($risolvi && $tenant !== null) {
+            app(RotteMobileDati::class)->prepara($tenant);
+        }
+
+        return [
+            ...app(RotteMobile::class)->elenco($tenant, $risolvi),
+            'socio_email' => RotteMobileDati::SOCIO_EMAIL,
+            'socio_password' => RotteMobileDati::SOCIO_PASSWORD,
+            'account_email' => RotteMobileDati::ACCOUNT_EMAIL,
         ];
     }
 

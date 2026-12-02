@@ -139,6 +139,7 @@
     <script src="{{ asset('assets/vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
 
     <script src="{{ asset('assets/js/azioni-dichiarative.js') }}"></script>
+    <script src="{{ asset('assets/js/tabelle-schede.js') }}"></script>
     <script @cspNonce>
         // Toggle tema chiaro/scuro (stessa chiave localStorage dell'app)
         document.getElementById('themeToggle').addEventListener('click', function () {

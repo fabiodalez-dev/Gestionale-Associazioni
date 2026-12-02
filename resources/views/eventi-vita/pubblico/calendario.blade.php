@@ -33,7 +33,7 @@
 
     <div class="card shadow-sm" style="border-radius: var(--ds-radius-lg); overflow: hidden;">
         <div class="table-responsive">
-            <table class="table table-bordered align-top mb-0" style="table-layout: fixed; min-width: 700px;">
+            <table class="table table-bordered align-top mb-0" data-no-schede style="table-layout: fixed; min-width: 700px;">
                 <thead class="table-light">
                     <tr>
                         @foreach (['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'] as $giorno)

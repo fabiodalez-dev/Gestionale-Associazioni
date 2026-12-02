@@ -106,7 +106,7 @@
 <div class="card">
     <div class="card-header"><h5 class="card-title mb-0"><i class="bi bi-grid-3x3 me-1"></i>Cosa può fare ogni ruolo</h5></div>
     <div class="table-responsive">
-        <table class="table table-sm table-bordered align-middle mb-0 small text-center">
+        <table class="table table-sm table-bordered align-middle mb-0 small text-center" data-no-schede>
             <thead>
                 <tr>
                     <th class="text-start">Area</th>

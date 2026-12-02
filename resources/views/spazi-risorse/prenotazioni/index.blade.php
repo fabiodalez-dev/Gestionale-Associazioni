@@ -58,7 +58,7 @@
                 {{ $spazioSelezionato?->nome }} — settimana dal {{ $inizioSettimana->format('d/m/Y') }} al {{ $fineSettimana->format('d/m/Y') }}
             </div>
             <div class="table-responsive">
-                <table class="table table-bordered mb-0 text-center align-top">
+                <table class="table table-bordered mb-0 text-center align-top" data-no-schede>
                     <thead>
                         <tr>
                             @foreach ($giorniSettimana as $giorno)

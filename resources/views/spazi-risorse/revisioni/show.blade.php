@@ -78,6 +78,7 @@
                         <button type="button" class="btn btn-outline-primary btn-sm mt-2" id="btnFotocamera">
                             <i class="bi bi-camera me-1"></i>Usa la fotocamera
                         </button>
+                        <div class="form-text" id="avviso-fotocamera">Ogni lettura conta un pezzo: tenendo l'etichetta inquadrata non si conta di nuovo. Per un altro pezzo con la stessa etichetta allontana la fotocamera e inquadrala di nuovo.</div>
                         <div id="qr-reader" class="mt-2" style="max-width:400px"></div>
                     </div>
                 </div>
@@ -189,7 +190,10 @@
         var esitoEl = document.getElementById('esito-lettura');
         var scanner = null;
         var ultimoCodice = '';
-        var ultimoIstante = 0;
+        var ultimoVisto = 0;
+        // Lo stesso codice conta di nuovo solo dopo essere uscito
+        // dall'inquadratura per almeno questo tempo
+        var PAUSA_STESSO_CODICE = 1500;
 
         function mostraEsito(colore, testo) {
             esitoEl.className = 'alert alert-' + colore + ' mt-2 mb-2';
@@ -241,12 +245,18 @@
             if (scanner) return;
             scanner = new Html5Qrcode('qr-reader');
             scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 250, height: 150 } }, function (testo) {
-                // La fotocamera rilegge lo stesso codice più volte al secondo:
-                // una lettura ogni 2 secondi per lo stesso codice
+                // La fotocamera rilegge lo stesso codice più volte al secondo e
+                // ogni lettura conta un pezzo: finché l'etichetta resta
+                // inquadrata non si conta di nuovo (ogni rilettura sposta in
+                // avanti l'ultimo avvistamento). Per un altro pezzo con la
+                // stessa etichetta la si toglie dall'inquadratura e la si
+                // inquadra di nuovo.
                 var adesso = Date.now();
-                if (testo === ultimoCodice && adesso - ultimoIstante < 2000) return;
+                var stesso = testo === ultimoCodice;
+                var ancoraInquadrato = stesso && adesso - ultimoVisto < PAUSA_STESSO_CODICE;
                 ultimoCodice = testo;
-                ultimoIstante = adesso;
+                ultimoVisto = adesso;
+                if (ancoraInquadrato) return;
                 document.dispatchEvent(new CustomEvent('codice-letto', { detail: { codice: testo, sorgente: 'camera' } }));
             }, function () {}).catch(function () {
                 scanner = null;

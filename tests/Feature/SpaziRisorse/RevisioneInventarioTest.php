@@ -125,6 +125,9 @@ class RevisioneInventarioTest extends TestCase
             ->assertSee('html5-qrcode.min.js', false)
             ->assertSee('codice_revisione', false)
             ->assertSee('Proiettore')
+            // Etichetta tenuta inquadrata: non si conta di nuovo
+            ->assertSee('PAUSA_STESSO_CODICE', false)
+            ->assertSee('allontana la fotocamera e inquadrala di nuovo')
             ->assertHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=(self)');
     }
 

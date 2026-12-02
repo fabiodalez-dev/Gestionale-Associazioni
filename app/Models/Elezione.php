@@ -11,9 +11,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Elezione di un organo sociale in assemblea (issue #9). Ciclo di vita:
- * candidature → voto → scrutinio → proclamata. Alla proclamazione le cariche
- * attive dei ruoli dell'organo si chiudono e gli eletti ricevono la carica
- * dell'organo per la durata del mandato.
+ * candidature → voto → scrutinio → proclamata. Con la regola di parità
+ * "ballottaggio" una parità sull'ultimo posto porta lo scrutinio in
+ * "ballottaggio": si riapre il voto (turno 2) tra i soli candidati a pari
+ * preferenze per i posti rimasti. Alla proclamazione le cariche attive dei
+ * ruoli dell'organo si chiudono e gli eletti ricevono la carica dell'organo
+ * per la durata del mandato.
  */
 class Elezione extends Model
 {
@@ -27,12 +30,15 @@ class Elezione extends Model
 
     public const STATO_SCRUTINIO = 'scrutinio';
 
+    public const STATO_BALLOTTAGGIO = 'ballottaggio';
+
     public const STATO_PROCLAMATA = 'proclamata';
 
     public const STATI = [
         self::STATO_CANDIDATURE => 'Candidature',
         self::STATO_VOTO => 'Voto aperto',
         self::STATO_SCRUTINIO => 'Scrutinio',
+        self::STATO_BALLOTTAGGIO => 'In attesa di ballottaggio',
         self::STATO_PROCLAMATA => 'Proclamata',
     ];
 
@@ -62,6 +68,7 @@ class Elezione extends Model
     public const REGOLE_PARITA = [
         'anzianita_iscrizione' => 'Prevale chi è iscritto da più tempo',
         'eta' => 'Prevale il più anziano d\'età',
+        'ballottaggio' => 'Ballottaggio tra i candidati a pari preferenze sull\'ultimo posto (poi prevale chi è iscritto da più tempo)',
     ];
 
     protected $table = 'elezioni';
@@ -69,12 +76,16 @@ class Elezione extends Model
     /** Stessi default delle colonne, già disponibili sul modello appena creato. */
     protected $attributes = [
         'stato' => self::STATO_CANDIDATURE,
+        'turno' => 1,
         'regola_parita' => 'anzianita_iscrizione',
         'durata_mandato_mesi' => 36,
         'anzianita_minima_mesi' => 0,
         'schede_valide_sala' => 0,
         'schede_bianche_sala' => 0,
         'schede_nulle_sala' => 0,
+        'ballottaggio_schede_valide_sala' => 0,
+        'ballottaggio_schede_bianche_sala' => 0,
+        'ballottaggio_schede_nulle_sala' => 0,
     ];
 
     protected $fillable = [
@@ -89,11 +100,16 @@ class Elezione extends Model
         'anzianita_minima_mesi',
         'regola_parita',
         'stato',
+        'turno',
+        'posti_ballottaggio',
         'voto_aperto_at',
         'voto_chiuso_at',
         'schede_valide_sala',
         'schede_bianche_sala',
         'schede_nulle_sala',
+        'ballottaggio_schede_valide_sala',
+        'ballottaggio_schede_bianche_sala',
+        'ballottaggio_schede_nulle_sala',
         'proclamata_at',
     ];
 
@@ -111,8 +127,15 @@ class Elezione extends Model
             'schede_valide_sala' => 'integer',
             'schede_bianche_sala' => 'integer',
             'schede_nulle_sala' => 'integer',
+            'turno' => 'integer',
+            'posti_ballottaggio' => 'integer',
+            'ballottaggio_schede_valide_sala' => 'integer',
+            'ballottaggio_schede_bianche_sala' => 'integer',
+            'ballottaggio_schede_nulle_sala' => 'integer',
             'proclamata_at' => 'datetime',
             'cariche_confermate_at' => 'datetime',
+            'candidature_avvisate_at' => 'datetime',
+            'risultato_avvisato_at' => 'datetime',
         ];
     }
 
@@ -137,6 +160,23 @@ class Elezione extends Model
     public function ruoliUscenti(): array
     {
         return self::ORGANI[$this->organo]['uscenti'] ?? [];
+    }
+
+    /** Si vota (o si è votato) al ballottaggio? */
+    public function isBallottaggio(): bool
+    {
+        return $this->turno > 1;
+    }
+
+    /**
+     * Preferenze per scheda nel turno corrente: al ballottaggio non più dei
+     * posti rimasti da assegnare.
+     */
+    public function maxPreferenzeTurno(): int
+    {
+        return $this->isBallottaggio()
+            ? max(1, min($this->max_preferenze, (int) $this->posti_ballottaggio))
+            : $this->max_preferenze;
     }
 
     /** Le candidature si presentano dall'area soci in questo momento? */

@@ -2,6 +2,18 @@
 
 Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono descritte nelle [release su GitHub](https://github.com/fabiodalez-dev/Gestionale-Associazioni/releases). Il dettaglio operativo per chi aggiorna è in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md).
 
+## [Non rilasciato]
+
+### Novità
+
+- **Elezioni: avvisi ai soci.** Quando si aprono le candidature i soci con diritto di voto ricevono un'email con periodo, posti e link all'area soci: subito se l'elezione nasce a candidature già aperte, altrimenti il primo giorno del periodo con il nuovo comando giornaliero `elezioni:avvisa-candidature` (alle 8:15, nel cron già configurato). Dopo la proclamazione gli stessi soci ricevono il risultato con gli eletti. Ogni avviso parte una sola volta per elezione. Se l'elenco degli aventi diritto dell'assemblea è già calcolato si avvisano loro, altrimenti i soci attivi.
+- **Elezioni: ballottaggio.** Nuova regola di parità "Ballottaggio": se allo scrutinio l'ultimo posto è conteso da candidati a pari preferenze, l'elezione resta in attesa di ballottaggio invece di decidere per anzianità. La segreteria apre un secondo turno di voto, online e in sala, tra i soli candidati a pari preferenze e per i posti rimasti; chi ha già votato al primo turno vota di nuovo. A un'ulteriore parità prevale chi è iscritto da più tempo. Il verbale riporta anche il ballottaggio.
+- **Elezioni: liste.** Una candidatura può indicare la lista di appartenenza, dalla segreteria o dall'area soci; sulla scheda i candidati sono raggruppati per lista.
+
+### Aggiornamento
+
+- Una migration aggiunge le colonne per turno di voto, ballottaggio, lista e avvisi alle tabelle delle elezioni. Le elezioni esistenti restano al primo turno, senza liste.
+
 ## [0.3.2] - 2026-11-16
 
 Versione di sicurezza: raccoglie le correzioni del terzo audit del codice. Nessuna correzione è critica o alta; due erano di gravità media, le altre basse. Contiene una migration e nessuna nuova variabile di configurazione.

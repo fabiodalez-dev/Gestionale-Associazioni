@@ -14,6 +14,8 @@ use App\Models\Utente;
 use App\Models\Verbale;
 use App\Models\VotanteElezione;
 use App\Notifications\Struttura\CaricheElezioneDaConfermareNotification;
+use App\Notifications\Struttura\ElezioneCandidatureAperteNotification;
+use App\Notifications\Struttura\ElezioneRisultatoNotification;
 use App\Services\Struttura\ElezioneNonValidaException;
 use App\Services\Struttura\ElezioniService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -104,9 +106,9 @@ class ElezioniTest extends TestCase
      *
      * @return array{0: Elezione, 1: list<Candidatura>}
      */
-    private function elezioneAlVoto(int $candidati = 3): array
+    private function elezioneAlVoto(int $candidati = 3, array $attributi = []): array
     {
-        $elezione = $this->elezione();
+        $elezione = $this->elezione($attributi);
         $candidature = [];
         for ($i = 0; $i < $candidati; $i++) {
             $candidature[] = $this->candidato($elezione, $this->socio(presente: true));
@@ -551,5 +553,241 @@ class ElezioniTest extends TestCase
 
         $this->assertNotNull($proclamata->fresh()->cariche_confermate_at, 'Le elezioni già proclamate restano come sono');
         $this->assertNull($inCorso->fresh()->cariche_confermate_at);
+    }
+
+    public function test_creazione_a_candidature_aperte_avvisa_i_soci_con_diritto_di_voto(): void
+    {
+        $elettore = $this->socio();
+        $sospeso = Socio::factory()->sospeso()->create(['associazione_id' => $this->associazione->id]);
+        $altraAssociazione = Socio::factory()->create();
+
+        $this->actAsAdmin()->post(route('riunioni.elezioni.store', $this->riunione), [
+            'organo' => 'direttivo',
+            'posti' => 3,
+            'max_preferenze' => 2,
+            'durata_mandato_mesi' => 36,
+            'candidature_dal' => now()->toDateString(),
+            'candidature_al' => now()->addDays(5)->toDateString(),
+            'regola_parita' => 'anzianita_iscrizione',
+        ])->assertSessionHas('success', fn (string $m) => str_contains($m, 'Avviso dell\'apertura inviato'));
+
+        Notification::assertSentTo($elettore, ElezioneCandidatureAperteNotification::class, function ($notifica) use ($elettore) {
+            $mail = $notifica->toMail($elettore);
+
+            return str_contains($mail->subject, 'candidature aperte') && $mail->actionUrl === route('area-soci.assemblee');
+        });
+        Notification::assertNotSentTo($sospeso, ElezioneCandidatureAperteNotification::class);
+        Notification::assertNotSentTo($altraAssociazione, ElezioneCandidatureAperteNotification::class);
+
+        $elezione = Elezione::query()->firstOrFail();
+        $this->assertNotNull($elezione->candidature_avvisate_at);
+
+        // Una sola volta per elezione
+        $this->assertSame(0, $this->service->avvisaCandidatureAperte($elezione));
+        Notification::assertSentToTimes($elettore, ElezioneCandidatureAperteNotification::class, 1);
+    }
+
+    public function test_con_l_elenco_calcolato_avvisa_solo_gli_aventi_diritto(): void
+    {
+        $avente = $this->socio();
+        $fuoriElenco = Socio::factory()->create(['associazione_id' => $this->associazione->id]);
+        $this->riunione->forceFill(['aventi_diritto_at' => now()])->save();
+        RiunionePartecipante::query()->where('socio_id', $avente->id)->update(['avente_diritto_voto' => true]);
+
+        $this->service->avvisaCandidatureAperte($this->elezione());
+
+        Notification::assertSentTo($avente, ElezioneCandidatureAperteNotification::class);
+        Notification::assertNotSentTo($fuoriElenco, ElezioneCandidatureAperteNotification::class);
+    }
+
+    public function test_il_comando_giornaliero_avvisa_il_primo_giorno_delle_candidature(): void
+    {
+        $elettore = $this->socio();
+        $elezione = $this->elezione([
+            'candidature_dal' => now()->addDay()->toDateString(),
+            'candidature_al' => now()->addDays(3)->toDateString(),
+        ]);
+
+        $this->artisan('elezioni:avvisa-candidature')->assertSuccessful();
+        Notification::assertNotSentTo($elettore, ElezioneCandidatureAperteNotification::class);
+
+        $this->travel(1)->days();
+
+        $this->artisan('elezioni:avvisa-candidature')->assertSuccessful();
+        $this->artisan('elezioni:avvisa-candidature')->assertSuccessful();
+
+        Notification::assertSentToTimes($elettore, ElezioneCandidatureAperteNotification::class, 1);
+        $this->assertNotNull($elezione->fresh()->candidature_avvisate_at);
+    }
+
+    public function test_la_proclamazione_avvisa_i_soci_del_risultato(): void
+    {
+        [$elezione, $candidature] = $this->elezioneScrutinata();
+        $elettore = $this->socio();
+
+        $this->actAsAdmin()->post(route('elezioni.proclama', $elezione))->assertSessionHas('success');
+
+        Notification::assertSentTo($elettore, ElezioneRisultatoNotification::class, function ($notifica) use ($elettore, $candidature) {
+            $testo = implode("\n", $notifica->toMail($elettore)->introLines);
+
+            return str_contains($testo, $candidature[0]->socio->nome_completo)
+                && str_contains($testo, $candidature[1]->socio->nome_completo)
+                && ! str_contains($testo, $candidature[2]->socio->nome_completo);
+        });
+        $this->assertNotNull($elezione->fresh()->risultato_avvisato_at);
+        $this->assertSame(0, $this->service->avvisaRisultato($elezione->fresh()));
+    }
+
+    /**
+     * Elezione con la regola "ballottaggio" scrutinata con A a 2 preferenze e
+     * B e C a 1 per 2 posti: parità sull'ultimo posto.
+     *
+     * @return array{0: Elezione, 1: list<Candidatura>, 2: Socio, 3: Socio}
+     */
+    private function elezioneInBallottaggio(): array
+    {
+        [$elezione, $candidature] = $this->elezioneAlVoto(3, ['regola_parita' => 'ballottaggio']);
+        $primo = $this->socio(presente: true);
+        $secondo = $this->socio(presente: true);
+
+        $this->service->vota($elezione, $primo, [$primo->id => [$candidature[0]->id, $candidature[1]->id]]);
+        $this->service->vota($elezione, $secondo, [$secondo->id => [$candidature[0]->id, $candidature[2]->id]]);
+        $this->service->scrutina($elezione, [], 0, 0, 0);
+
+        return [$elezione->fresh(), $candidature, $primo, $secondo];
+    }
+
+    public function test_parita_sull_ultimo_posto_va_al_ballottaggio(): void
+    {
+        [$elezione, $candidature, $primo, $secondo] = $this->elezioneInBallottaggio();
+
+        $this->assertSame(Elezione::STATO_BALLOTTAGGIO, $elezione->stato);
+        $this->assertSame(1, $elezione->posti_ballottaggio);
+        $this->assertTrue($candidature[0]->fresh()->eletta);
+        foreach ([$candidature[1], $candidature[2]] as $pari) {
+            $this->assertTrue($pari->fresh()->in_ballottaggio);
+            $this->assertFalse($pari->fresh()->eletta);
+        }
+
+        // Con la parità aperta non si proclama
+        try {
+            $this->service->proclama($elezione);
+            $this->fail('Proclamazione con il ballottaggio da fare');
+        } catch (ElezioneNonValidaException) {
+            $this->addToAssertionCount(1);
+        }
+
+        $this->actAsAdmin()->get(route('elezioni.show', $elezione))->assertOk()->assertSee('Apri il ballottaggio');
+        $this->actAsAdmin()->post(route('elezioni.apri-ballottaggio', $elezione))->assertSessionHas('success');
+
+        $elezione->refresh();
+        $this->assertSame(Elezione::STATO_VOTO, $elezione->stato);
+        $this->assertSame(2, $elezione->turno);
+        $this->assertSame(1, $elezione->maxPreferenzeTurno());
+
+        // Sulla scheda del ballottaggio solo i candidati a pari preferenze
+        $this->actingAs($primo, 'socio')
+            ->get(route('area-soci.assemblee.show', $this->riunione))
+            ->assertOk()
+            ->assertSee('ballottaggio')
+            ->assertSee($candidature[1]->socio->nome_completo)
+            ->assertDontSee($candidature[0]->socio->nome_completo);
+
+        // Chi ha votato al primo turno vota anche al ballottaggio, una volta
+        $this->actingAs($primo, 'socio')
+            ->post(route('area-soci.elezioni.vota', $elezione), ['schede' => [$primo->id => ['bianca', $candidature[2]->id]]])
+            ->assertSessionHas('success');
+        $this->actingAs($primo, 'socio')
+            ->post(route('area-soci.elezioni.vota', $elezione), ['schede' => [$primo->id => ['bianca', $candidature[2]->id]]])
+            ->assertSessionHas('error');
+
+        foreach ([[$candidature[0]->id], [$candidature[1]->id, $candidature[2]->id]] as $nonValida) {
+            try {
+                $this->service->vota($elezione, $secondo, [$secondo->id => $nonValida]);
+                $this->fail('Scheda del ballottaggio non valida accettata');
+            } catch (ElezioneNonValidaException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+
+        $this->service->vota($elezione, $secondo, [$secondo->id => [$candidature[2]->id]]);
+        $this->assertSame(2, SchedaElezione::query()->where('turno', 2)->count());
+
+        // Una scheda cartacea per B: C vince 2 a 1
+        $this->actAsAdmin()->post(route('elezioni.scrutinio', $elezione), [
+            'schede_valide' => 1,
+            'preferenze' => [$candidature[1]->id => 1],
+        ])->assertSessionHas('success');
+
+        $elezione->refresh();
+        $this->assertSame(Elezione::STATO_SCRUTINIO, $elezione->stato);
+        $this->assertTrue($candidature[2]->fresh()->eletta);
+        $this->assertFalse($candidature[1]->fresh()->eletta);
+        $this->assertSame(2, $candidature[2]->fresh()->preferenze_ballottaggio);
+        $this->assertSame([1, 2, 3], Candidatura::query()->orderBy('posizione')->pluck('posizione')->all());
+        $this->assertSame($candidature[2]->id, Candidatura::query()->where('posizione', 2)->value('id'));
+
+        $verbale = $this->service->testoVerbale($elezione);
+        $this->assertStringContainsString('ballottaggio per 1 posto', $verbale);
+        $this->assertStringContainsString("{$candidature[2]->socio->nome_completo}: 1 preferenze (2 al ballottaggio) — eletto/a", $verbale);
+
+        $this->service->proclama($elezione);
+        $this->assertEqualsCanonicalizing(
+            [$candidature[0]->socio_id, $candidature[2]->socio_id],
+            Carica::query()->where('ruolo', 'Consigliere')->pluck('socio_id')->all(),
+        );
+    }
+
+    public function test_parita_anche_al_ballottaggio_prevale_l_anzianita_di_iscrizione(): void
+    {
+        [$elezione, $candidature, $primo, $secondo] = $this->elezioneInBallottaggio();
+        $candidature[1]->socio->update(['data_iscrizione' => now()->subYears(1)->toDateString()]);
+        $candidature[2]->socio->update(['data_iscrizione' => now()->subYears(6)->toDateString()]);
+
+        $this->service->apriBallottaggio($elezione);
+        $this->service->vota($elezione, $primo, [$primo->id => [$candidature[1]->id]]);
+        $this->service->vota($elezione, $secondo, [$secondo->id => [$candidature[2]->id]]);
+        $this->service->scrutina($elezione, [], 0, 0, 0);
+
+        $this->assertTrue($candidature[2]->fresh()->eletta);
+        $this->assertFalse($candidature[1]->fresh()->eletta);
+        $this->assertSame(Elezione::STATO_SCRUTINIO, $elezione->fresh()->stato);
+    }
+
+    public function test_senza_parita_sull_ultimo_posto_niente_ballottaggio(): void
+    {
+        [$elezione, $candidature] = $this->elezioneAlVoto(3, ['regola_parita' => 'ballottaggio']);
+        $elettore = $this->socio(presente: true);
+        // A e B a pari preferenze ma entrambi eletti: la parità non decide nulla
+        $this->service->vota($elezione, $elettore, [$elettore->id => [$candidature[0]->id, $candidature[1]->id]]);
+        $this->service->scrutina($elezione, [], 0, 0, 0);
+
+        $this->assertSame(Elezione::STATO_SCRUTINIO, $elezione->fresh()->stato);
+        $this->assertNull($elezione->fresh()->posti_ballottaggio);
+        $this->assertSame(0, Candidatura::query()->where('in_ballottaggio', true)->count());
+        $this->assertSame(2, Candidatura::query()->where('eletta', true)->count());
+    }
+
+    public function test_liste_dei_candidati_sulla_scheda(): void
+    {
+        $elezione = $this->elezione();
+        $this->socio(['numero_socio' => 'L-1'], presente: true);
+        $autocandidato = $this->socio(presente: true);
+
+        $this->actAsAdmin()
+            ->post(route('elezioni.candidature.store', $elezione), ['codice' => 'L-1', 'lista' => 'Insieme', 'accettata' => 1])
+            ->assertSessionHas('success');
+        $this->actingAs($autocandidato, 'socio')
+            ->post(route('area-soci.elezioni.candida', $elezione), ['lista' => '  Futuro  '])
+            ->assertSessionHas('success');
+
+        $this->assertEqualsCanonicalizing(['Insieme', 'Futuro'], Candidatura::query()->pluck('lista')->all());
+        $this->actAsAdmin()->get(route('elezioni.show', $elezione))->assertSee('Insieme')->assertSee('Futuro');
+
+        $this->service->apriVoto($elezione);
+        $this->actingAs($autocandidato, 'socio')
+            ->get(route('area-soci.assemblee.show', $this->riunione))
+            ->assertOk()
+            ->assertSeeInOrder(['Lista: Futuro', 'Lista: Insieme']);
     }
 }

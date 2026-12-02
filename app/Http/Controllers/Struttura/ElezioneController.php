@@ -61,7 +61,18 @@ class ElezioneController extends Controller
             'anzianita_minima_mesi' => (int) ($dati['anzianita_minima_mesi'] ?? 0),
         ]);
 
-        return redirect()->route('elezioni.show', $elezione)->with('success', 'Elezione creata: le candidature si raccolgono nel periodo indicato.');
+        // Candidature già aperte: avviso subito ai soci con diritto di voto;
+        // altrimenti parte il primo giorno del periodo (elezioni:avvisa-candidature)
+        $avvisati = $this->elezioni->avvisaCandidatureAperte($elezione);
+        $messaggio = 'Elezione creata: le candidature si raccolgono nel periodo indicato.';
+
+        if ($avvisati > 0) {
+            $messaggio .= " Avviso dell'apertura inviato a {$avvisati} soci.";
+        } elseif (! $elezione->candidatureAperte()) {
+            $messaggio .= ' I soci con diritto di voto riceveranno l\'avviso il primo giorno del periodo.';
+        }
+
+        return redirect()->route('elezioni.show', $elezione)->with('success', $messaggio);
     }
 
     public function show(Elezione $elezione): View
@@ -103,6 +114,7 @@ class ElezioneController extends Controller
         $dati = $request->validate([
             'codice' => ['required', 'string', 'max:255'],
             'presentazione' => ['nullable', 'string', 'max:2000'],
+            'lista' => ['nullable', 'string', 'max:100'],
             'accettata' => ['nullable', 'boolean'],
         ]);
 
@@ -119,6 +131,7 @@ class ElezioneController extends Controller
             'segreteria',
             $dati['presentazione'] ?? null,
             (bool) ($dati['accettata'] ?? false),
+            $dati['lista'] ?? null,
         ), "Candidatura di {$socio->nome_completo} registrata.");
     }
 
@@ -159,13 +172,32 @@ class ElezioneController extends Controller
 
         $preferenze = array_map('intval', array_filter($dati['preferenze'] ?? [], fn ($v) => $v !== null && $v !== ''));
 
-        return $this->esegui($elezione, fn () => $this->elezioni->scrutina(
-            $elezione,
-            $preferenze,
-            (int) ($dati['schede_valide'] ?? 0),
-            (int) ($dati['schede_bianche'] ?? 0),
-            (int) ($dati['schede_nulle'] ?? 0),
-        ), 'Scrutinio completato: controlla i risultati e proclama gli eletti.');
+        try {
+            $this->elezioni->scrutina(
+                $elezione,
+                $preferenze,
+                (int) ($dati['schede_valide'] ?? 0),
+                (int) ($dati['schede_bianche'] ?? 0),
+                (int) ($dati['schede_nulle'] ?? 0),
+            );
+        } catch (ElezioneNonValidaException $e) {
+            return $this->indietro($elezione, 'error', $e->getMessage());
+        }
+
+        if ($elezione->refresh()->stato === Elezione::STATO_BALLOTTAGGIO) {
+            $posti = $elezione->posti_ballottaggio === 1 ? '1 posto' : "{$elezione->posti_ballottaggio} posti";
+
+            return $this->indietro($elezione, 'warning', "Scrutinio completato con una parità sull'ultimo posto: apri il ballottaggio tra i candidati a pari preferenze per {$posti}.");
+        }
+
+        return $this->indietro($elezione, 'success', 'Scrutinio completato: controlla i risultati e proclama gli eletti.');
+    }
+
+    public function apriBallottaggio(Elezione $elezione): RedirectResponse
+    {
+        $this->authorize('update', $elezione->riunione);
+
+        return $this->esegui($elezione, fn () => $this->elezioni->apriBallottaggio($elezione), 'Ballottaggio aperto: si vota tra i soli candidati a pari preferenze.');
     }
 
     public function proclama(Request $request, Elezione $elezione): RedirectResponse

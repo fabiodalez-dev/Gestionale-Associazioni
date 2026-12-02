@@ -241,6 +241,11 @@ Schedule::command('discussioni:riepilogo')
     ->dailyAt('18:00')
     ->withoutOverlapping();
 
+// Elezioni (issue #9): email ai soci all'apertura delle candidature
+Schedule::command('elezioni:avvisa-candidature')
+    ->dailyAt('08:15')
+    ->withoutOverlapping();
+
 // Conflitti di interesse (issue #11): promemoria mensile ai titolari di cariche
 Schedule::command('conflitti:promemoria-dichiarazioni')
     ->monthlyOn(1, '08:30')

@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSede;
 use App\Services\Privacy\ArchivioDatiPersonali;
+use App\Support\Telefono;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -149,6 +150,11 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
             if (empty($socio->codice_referral)) {
                 $socio->codice_referral = self::generaCodiceReferral();
             }
+        });
+
+        // Forma canonica del telefono per la ricerca globale (issue #73)
+        static::saving(function (self $socio): void {
+            $socio->telefono_normalizzato = Telefono::normalizza($socio->telefono);
         });
 
         // Eliminazione definitiva: i documenti del fascicolo vanno via con i loro file.

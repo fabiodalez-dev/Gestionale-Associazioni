@@ -1941,6 +1941,7 @@ CREATE TABLE `soci` (
   `codice_fiscale` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `telefono` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `telefono_normalizzato` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `indirizzo` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `citta` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `provincia` varchar(2) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -1979,6 +1980,7 @@ CREATE TABLE `soci` (
   KEY `soci_categoria_socio_id_index` (`categoria_socio_id`),
   KEY `soci_rinnovo_token_index` (`rinnovo_token`),
   KEY `soci_nucleo_id_index` (`nucleo_id`),
+  KEY `soci_associazione_id_telefono_normalizzato_index` (`associazione_id`,`telefono_normalizzato`),
   CONSTRAINT `soci_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `soci_categoria_socio_id_foreign` FOREIGN KEY (`categoria_socio_id`) REFERENCES `categorie_socio` (`id`) ON DELETE SET NULL,
   CONSTRAINT `soci_nucleo_id_foreign` FOREIGN KEY (`nucleo_id`) REFERENCES `nuclei` (`id`) ON DELETE SET NULL,
@@ -2533,6 +2535,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_11_13_130000_add_cariche_confermate_at_to_elezioni_table', 1),
 ('2026_11_13_140500_add_globale_to_api_keys_table', 1),
 ('2026_11_13_150000_create_iscrizioni_da_confermare_table', 1),
-('2026_11_16_100000_sospendi_chiavi_api_globali_preesistenti', 1);
+('2026_11_16_100000_sospendi_chiavi_api_globali_preesistenti', 1),
+('2026_12_02_100000_add_telefono_normalizzato_to_soci_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

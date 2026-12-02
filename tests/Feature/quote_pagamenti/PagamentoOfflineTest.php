@@ -136,9 +136,42 @@ class PagamentoOfflineTest extends TestCase
         $this->assertSame('2026-02-01', $quota->fresh()->data_pagamento?->toDateString());
     }
 
+    public function test_conferma_doppio_ignorata_con_metodo_online(): void
+    {
+        $this->configuraStripe();
+        $socio = $this->creaSocio();
+        $quota = $this->creaQuota($socio, ['data_pagamento' => '2026-01-15', 'metodo_pagamento' => 'contanti']);
+
+        $this->actingAs($this->admin)->post(route('quote.pagamento', $quota), [
+            'payment_method' => 'stripe',
+            'payment_date' => '2026-06-01',
+            'conferma_doppio' => '1',
+        ])->assertRedirect(route('quote.index'))->assertSessionHas('error');
+
+        $this->assertSame(0, PagamentoDaVerificare::query()->count());
+        $this->assertNull($quota->fresh()->payment_token);
+    }
+
     public function test_da_verificare_riservata_a_chi_registra_pagamenti(): void
     {
         $this->get(route('quote.da-verificare'))->assertRedirect();
+
+        $socio = $this->creaSocio();
+        $quota = $this->creaQuota($socio, ['data_pagamento' => '2026-01-15', 'metodo_pagamento' => 'contanti']);
+        $record = app(PaymentService::class)->registraPagamentoDoppioManuale($quota, 'bonifico', '2026-06-01');
+
+        // Consigliere: quote in sola lettura, niente quote.update
+        $consigliere = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $consigliere->assignRole('consigliere');
+
+        $this->actingAs($consigliere)->get(route('quote.da-verificare'))->assertForbidden();
+        $this->actingAs($consigliere)->post(route('quote.da-verificare.risolvi', $record->id), ['esito' => 'archiviato'])->assertForbidden();
+        $this->actingAs($consigliere)->post(route('quote.pagamento', $quota), [
+            'payment_method' => 'bonifico', 'payment_date' => '2026-06-02', 'conferma_doppio' => '1',
+        ])->assertForbidden();
+
+        $this->assertTrue($record->fresh()->isDaVerificare());
+        $this->assertSame(1, PagamentoDaVerificare::query()->count());
     }
 
     public function test_da_verificare_nel_perimetro_delle_sedi(): void

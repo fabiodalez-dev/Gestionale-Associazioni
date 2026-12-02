@@ -8,7 +8,9 @@ import { fixture, loginAccount, loginAdmin, loginSocio, SUPER_ADMIN } from '../h
  *
  * L'elenco viene da `e2e:fixture rotte-mobile`: le rotte GET per area, con
  * API, installer, export/PDF/download e kiosk esclusi e le rotte non
- * risolvibili riportate in 'saltate' con il motivo. Al caricamento del file
+ * risolvibili riportate in 'saltate' con il motivo. Una pagina in 403 o
+ * senza URL fa fallire il test, salvo le voci elencate (con il motivo) in
+ * ATTESI_403 e SENZA_URL: nessuna pagina viene saltata in silenzio. Al caricamento del file
  * la fixture gira senza dati (--senza-dati) così i titoli dei test non
  * dipendono dallo stato del DB; gli URL veri si risolvono nel beforeAll.
  */
@@ -100,9 +102,29 @@ async function misura(page: Page): Promise<Misure> {
     });
 }
 
+/**
+ * Pagine che rispondono 403 di proposito all'utente con cui si apre l'area
+ * (anche al super admin, per le pagine del gestionale), con il motivo.
+ * Un 403 non elencato qui fa fallire il test; una voce che non risponde più
+ * 403 anche.
+ */
+const ATTESI_403: Record<string, string> = {};
+
+/**
+ * Pagine il cui URL non si costruisce dai dati del tenant e2e, con il
+ * motivo. Un URL non risolto e non elencato qui fa fallire il test: vanno
+ * aggiunti i dati in RotteMobileDati.
+ */
+const SENZA_URL: Record<string, string> = {};
+
 async function controllaPagina(page: Page, rotta: Rotta, superAdmin?: () => Promise<Page>): Promise<void> {
     const attuale = risolto().aree[areaDi(rotta)].find((r) => r.uri === rotta.uri);
-    test.skip(!attuale?.url, attuale?.motivo ?? 'URL non risolto');
+    if (!attuale?.url) {
+        const motivo = SENZA_URL[rotta.uri];
+        expect(motivo, `${rotta.uri}: URL non risolto (${attuale?.motivo ?? 'rotta assente'}), servono i dati in RotteMobileDati`).toBeTruthy();
+        test.skip(true, motivo);
+    }
+    expect(SENZA_URL[rotta.uri], `${rotta.uri}: l'URL ora si risolve, togliere la voce da SENZA_URL`).toBeUndefined();
     const url = attuale!.url!;
 
     let risposta = await page.goto(url, { waitUntil: 'load' });
@@ -113,7 +135,12 @@ async function controllaPagina(page: Page, rotta: Rotta, superAdmin?: () => Prom
         risposta = await page.goto(url, { waitUntil: 'load' });
     }
     const status = risposta?.status() ?? 0;
-    test.skip(status === 403, `${url}: 403, non accessibile a questo utente`);
+    const atteso403 = ATTESI_403[rotta.uri];
+    if (status === 403) {
+        expect(atteso403, `${url}: 403 anche dopo il retry col super admin, non previsto in ATTESI_403`).toBeTruthy();
+        test.skip(true, atteso403);
+    }
+    expect(atteso403, `${url} risponde ${status}, togliere la voce da ATTESI_403`).toBeUndefined();
     expect(status, `${url} risponde ${status}`).toBeLessThan(400);
     if (areaDi(rotta) !== 'pubblico') {
         // Una sessione persa farebbe passare la pagina di login al posto della vera

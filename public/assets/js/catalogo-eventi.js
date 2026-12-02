@@ -3,8 +3,10 @@
  *
  * Senza JavaScript il form è un normale GET. Con JavaScript la stessa rotta
  * viene richiesta con l'header X-Elenco-Eventi e restituisce solo l'elenco,
- * che sostituisce quello in pagina; l'URL resta allineato ai filtri
- * (history.replaceState) e avanti/indietro ricaricano l'elenco giusto.
+ * che sostituisce quello in pagina. Ogni cambio di filtro o di pagina è
+ * una voce nella cronologia (history.pushState), così Indietro/Avanti
+ * ripristinano form ed elenco; la digitazione nella ricerca aggiorna la
+ * stessa voce (replaceState) invece di crearne una per ogni pausa.
  */
 (function () {
     'use strict';
@@ -20,6 +22,8 @@
     var intervallo = document.getElementById('filtri-intervallo');
     var controller = null;
     var timer = null;
+    // Vero se la voce corrente della cronologia l'ha creata la digitazione nella ricerca
+    var voceDiRicerca = false;
 
     function mostraIntervallo() {
         if (!periodo || !intervallo) {
@@ -50,7 +54,12 @@
         }
     }
 
-    function carica(url, aggiornaStoria) {
+    /**
+     * @param {string} url
+     * @param {'push'|'ricerca'|null} storia  push: nuova voce; ricerca: nuova voce
+     *        alla prima pausa di digitazione, poi la aggiorna; null: non tocca la cronologia
+     */
+    function carica(url, storia) {
         if (controller) {
             controller.abort();
         }
@@ -71,8 +80,10 @@
             .then(function (html) {
                 elenco.innerHTML = html;
                 elenco.removeAttribute('aria-busy');
-                if (aggiornaStoria) {
-                    history.replaceState({ catalogoEventi: true }, '', url);
+                if (storia) {
+                    var stessaVoce = url === window.location.href || (storia === 'ricerca' && voceDiRicerca);
+                    history[stessaVoce ? 'replaceState' : 'pushState']({ catalogoEventi: true }, '', url);
+                    voceDiRicerca = storia === 'ricerca';
                 }
                 var riepilogo = elenco.querySelector('[data-riepilogo-eventi]');
                 annuncia(riepilogo ? riepilogo.textContent.trim() : '');
@@ -87,9 +98,9 @@
             });
     }
 
-    function aggiorna() {
+    function aggiorna(storia) {
         clearTimeout(timer);
-        carica(urlDalForm(), true);
+        carica(urlDalForm(), storia === 'ricerca' ? 'ricerca' : 'push');
     }
 
     function compilaDaUrl() {
@@ -125,7 +136,9 @@
     if (ricerca) {
         ricerca.addEventListener('input', function () {
             clearTimeout(timer);
-            timer = setTimeout(aggiorna, 350);
+            timer = setTimeout(function () {
+                aggiorna('ricerca');
+            }, 350);
         });
     }
 
@@ -160,15 +173,19 @@
             azzera();
         } else if (link.closest('[data-paginazione-eventi]')) {
             evento.preventDefault();
-            carica(link.href, true);
+            carica(link.href, 'push');
             form.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
     });
 
     window.addEventListener('popstate', function () {
+        clearTimeout(timer);
+        voceDiRicerca = false;
         compilaDaUrl();
-        carica(window.location.href, false);
+        carica(window.location.href, null);
     });
 
+    // Voce iniziale marcata: Indietro fino a qui ricarica l'elenco senza filtri
+    history.replaceState({ catalogoEventi: true }, '', window.location.href);
     mostraIntervallo();
 })();

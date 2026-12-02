@@ -37,6 +37,8 @@ class SociExport implements FromQuery, ShouldAutoSize, WithHeadings, WithMapping
             'Minorenne', 'Tutore', 'Telefono Tutore', 'Email Tutore',
             // f.20 (piano "Gestione 2"): nucleo familiare
             'Nucleo Familiare',
+            // issue #59: dati di nascita ricavati dal codice fiscale
+            'Sesso', 'Luogo di Nascita', 'Provincia di Nascita',
         ];
     }
 
@@ -72,6 +74,9 @@ class SociExport implements FromQuery, ShouldAutoSize, WithHeadings, WithMapping
             $socio->tutore_telefono,
             $socio->tutore_email,
             $socio->nucleo?->nome,
+            $socio->sesso,
+            $socio->luogo_nascita,
+            $socio->provincia_nascita,
         ];
     }
 }

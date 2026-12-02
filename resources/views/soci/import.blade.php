@@ -60,6 +60,14 @@
                         </table>
                     </div>
                 @endif
+                @if (count($report['avvisi'] ?? []) > 0)
+                    <h2 class="h6 mt-3"><i class="bi bi-exclamation-circle text-warning me-1"></i>Dati da controllare (righe importate)</h2>
+                    <ul class="small mb-0">
+                        @foreach ($report['avvisi'] as $avviso)
+                            <li>Riga {{ $avviso['riga'] }}: {{ implode(' ', $avviso['avvisi']) }}</li>
+                        @endforeach
+                    </ul>
+                @endif
             </div>
         </div>
     @endif

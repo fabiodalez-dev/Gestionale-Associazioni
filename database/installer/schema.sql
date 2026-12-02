@@ -1938,6 +1938,10 @@ CREATE TABLE `soci` (
   `nome` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
   `cognome` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
   `data_nascita` date DEFAULT NULL,
+  `sesso` char(1) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `luogo_nascita` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `provincia_nascita` char(2) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `codice_catastale_nascita` char(4) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `codice_fiscale` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `telefono` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -2533,6 +2537,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_11_13_130000_add_cariche_confermate_at_to_elezioni_table', 1),
 ('2026_11_13_140500_add_globale_to_api_keys_table', 1),
 ('2026_11_13_150000_create_iscrizioni_da_confermare_table', 1),
-('2026_11_16_100000_sospendi_chiavi_api_globali_preesistenti', 1);
+('2026_11_16_100000_sospendi_chiavi_api_globali_preesistenti', 1),
+('2026_12_02_100000_add_dati_nascita_to_soci_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

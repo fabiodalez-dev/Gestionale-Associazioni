@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\CampoPersonalizzato;
 use App\Models\Socio;
 use App\Rules\SedeNelPerimetro;
+use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\RequiredFieldsConfig;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Http\FormRequest;
@@ -43,7 +44,32 @@ abstract class SocioRequest extends FormRequest
             'stato' => filled($this->input('stato')) ? $this->input('stato') : Socio::STATO_ATTIVO,
             'provincia' => strtoupper(trim((string) $this->input('provincia', ''))) ?: null,
             'privacy_consenso' => $this->boolean('privacy_consenso'),
+            'sesso' => strtoupper(trim((string) $this->input('sesso', ''))) ?: null,
+            'provincia_nascita' => strtoupper(trim((string) $this->input('provincia_nascita', ''))) ?: null,
+            'codice_catastale_nascita' => strtoupper(trim((string) $this->input('codice_catastale_nascita', ''))) ?: null,
         ]);
+
+        $this->compilaDalCodiceFiscale();
+    }
+
+    /**
+     * Issue #59: data, sesso e luogo di nascita ricavati dal codice fiscale,
+     * solo nei campi lasciati vuoti; se quelli scritti a mano non coincidono
+     * il salvataggio prosegue con un avviso.
+     */
+    private function compilaDalCodiceFiscale(): void
+    {
+        $decoder = app(CodiceFiscaleDecoder::class);
+        $dati = $this->only(array_merge(['codice_fiscale'], CodiceFiscaleDecoder::CAMPI));
+
+        $avvisi = $decoder->incoerenze($dati);
+        $compilati = $decoder->compila($dati);
+
+        $this->merge(array_intersect_key($compilati, array_flip(CodiceFiscaleDecoder::CAMPI)));
+
+        if ($avvisi !== [] && $this->hasSession()) {
+            $this->session()->flash('warning', 'Controlla i dati di nascita: '.implode(' ', $avvisi));
+        }
     }
 
     /**
@@ -64,6 +90,10 @@ abstract class SocioRequest extends FormRequest
                     ->ignore($socioId),
             ],
             'data_nascita' => ['nullable', 'date', 'before_or_equal:today'],
+            'sesso' => ['nullable', Rule::in(['M', 'F'])],
+            'luogo_nascita' => ['nullable', 'string', 'max:100'],
+            'provincia_nascita' => ['nullable', 'string', 'size:2', 'alpha'],
+            'codice_catastale_nascita' => ['nullable', 'string', 'regex:/^[A-Z][0-9]{3}$/'],
             'data_iscrizione' => ['required', 'date'],
             'stato' => ['required', Rule::in(Socio::STATI)],
             'codice_fiscale' => [
@@ -141,6 +171,7 @@ abstract class SocioRequest extends FormRequest
             'data_iscrizione' => 'Data di Iscrizione',
             'numero_socio' => 'Numero Socio',
             'stato' => 'Stato',
+            'codice_catastale_nascita' => 'Codice catastale di nascita',
             'tutore_nome' => 'Nome del tutore',
             'tutore_telefono' => 'Telefono del tutore',
             'tutore_email' => 'Email del tutore',

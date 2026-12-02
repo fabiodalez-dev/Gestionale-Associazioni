@@ -17,7 +17,7 @@
         ];
         // Passo da riaprire dopo un errore di validazione
         $campiPasso = [
-            1 => ['nome', 'cognome', 'email', 'codice_fiscale', 'data_nascita', 'telefono', 'indirizzo', 'citta', 'provincia', 'cap', 'tutore_nome', 'tutore_telefono', 'tutore_email'],
+            1 => ['nome', 'cognome', 'email', 'codice_fiscale', 'data_nascita', 'sesso', 'luogo_nascita', 'provincia_nascita', 'codice_catastale_nascita', 'telefono', 'indirizzo', 'citta', 'provincia', 'cap', 'tutore_nome', 'tutore_telefono', 'tutore_email'],
             2 => ['tipo_socio_id', 'categoria_socio_id', 'sede_id', 'data_iscrizione', 'stato', 'tag_ids'],
             3 => ['custom_field', 'note'],
             4 => ['privacy_consenso'],
@@ -94,13 +94,14 @@
                                     <label class="form-label" for="codice_fiscale">Codice fiscale{{ $star('codice_fiscale') }}</label>
                                     <input type="text" class="form-control mono text-uppercase @error('codice_fiscale') is-invalid @enderror" id="codice_fiscale" name="codice_fiscale" maxlength="16" @required($req('codice_fiscale')) autocomplete="off" value="{{ old('codice_fiscale') }}">
                                     <div class="invalid-feedback" data-feedback="codice_fiscale">@error('codice_fiscale'){{ $message }}@enderror</div>
-                                    <div class="form-text" data-hint="codice_fiscale">Se valido, compila da solo la data di nascita.</div>
+                                    <div class="form-text" data-hint="codice_fiscale">Se valido, compila da solo data, sesso e luogo di nascita.</div>
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label" for="data_nascita">Data di nascita{{ $star('data_nascita') }}</label>
                                     <input type="date" class="form-control @error('data_nascita') is-invalid @enderror" id="data_nascita" name="data_nascita" @required($req('data_nascita')) max="{{ now()->toDateString() }}" value="{{ old('data_nascita') }}">
                                     @error('data_nascita')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                 </div>
+                                @include('soci.partials.campi-nascita', ['valori' => null, 'colonna' => 'col-md-4 col-sm-6'])
                                 <div class="col-md-6">
                                     <label class="form-label" for="email">Email *</label>
                                     <div class="input-group has-validation">

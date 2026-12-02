@@ -12,6 +12,7 @@ use App\Models\StoricoAttivitaSocio;
 use App\Models\ValoreCampoPersonalizzato;
 use App\Services\Moduli\RegistroConsensi;
 use App\Services\Pagamenti\PaymentService;
+use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\NumeroProgressivoService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -49,6 +50,10 @@ class FormIscrizioneService
         'citta',
         'provincia',
         'cap',
+        // issue #59: dati di nascita, ricavati dal codice fiscale se lasciati vuoti
+        'sesso',
+        'luogo_nascita',
+        'provincia_nascita',
     ];
 
     /**
@@ -65,6 +70,9 @@ class FormIscrizioneService
         ['campo' => 'citta', 'visibile' => true, 'obbligatorio' => false],
         ['campo' => 'provincia', 'visibile' => false, 'obbligatorio' => false],
         ['campo' => 'cap', 'visibile' => false, 'obbligatorio' => false],
+        ['campo' => 'sesso', 'visibile' => false, 'obbligatorio' => false],
+        ['campo' => 'luogo_nascita', 'visibile' => false, 'obbligatorio' => false],
+        ['campo' => 'provincia_nascita', 'visibile' => false, 'obbligatorio' => false],
     ];
 
     /** @var array<string, string> label italiane dei campi standard */
@@ -76,6 +84,9 @@ class FormIscrizioneService
         'citta' => 'Città',
         'provincia' => 'Provincia',
         'cap' => 'CAP',
+        'sesso' => 'Sesso',
+        'luogo_nascita' => 'Luogo di nascita',
+        'provincia_nascita' => 'Provincia di nascita',
         // f.22 (piano "Gestione 2"): tutore per i soci minorenni
         'tutore_nome' => 'Nome del tutore',
         'tutore_telefono' => 'Telefono del tutore',
@@ -513,6 +524,9 @@ class FormIscrizioneService
             'citta' => ['string', 'max:100'],
             'provincia' => ['string', 'size:2', 'alpha'],
             'cap' => ['digits:5'],
+            'sesso' => ['in:M,F,m,f'],
+            'luogo_nascita' => ['string', 'max:100'],
+            'provincia_nascita' => ['string', 'size:2', 'alpha'],
             default => ['string', 'max:255'],
         };
     }
@@ -598,11 +612,24 @@ class FormIscrizioneService
                 $valore = $valore === '' ? null : $valore;
             }
 
-            if (is_string($valore) && in_array($campo, ['codice_fiscale', 'provincia'], true)) {
+            if (is_string($valore) && in_array($campo, ['codice_fiscale', 'provincia', 'sesso', 'provincia_nascita'], true)) {
                 $valore = strtoupper($valore);
             }
 
             $anagrafica[$campo] = $valore;
+        }
+
+        // Issue #59: dal codice fiscale si ricavano data, sesso e luogo di
+        // nascita, solo dove l'iscritto non ha scritto nulla (anche nei campi
+        // non esposti dal modulo: il dato viene dal codice, non dall'input)
+        if (filled($anagrafica['codice_fiscale'] ?? null)) {
+            $anagrafica = array_merge(
+                $anagrafica,
+                array_intersect_key(
+                    app(CodiceFiscaleDecoder::class)->compila($anagrafica),
+                    array_flip(CodiceFiscaleDecoder::CAMPI)
+                )
+            );
         }
 
         // f.22: tutore dei soci minorenni (presente solo se lo schema

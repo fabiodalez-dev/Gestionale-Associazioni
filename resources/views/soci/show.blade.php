@@ -194,6 +194,9 @@
                                 <dt>Telefono</dt><dd>{{ $socio->telefono ?: 'N/D' }}</dd>
                                 <dt>Codice Fiscale</dt><dd>{{ $socio->codice_fiscale ?: 'N/D' }}</dd>
                                 <dt>Data di Nascita</dt><dd>{{ $socio->data_nascita?->format('d/m/Y') ?? 'N/D' }}</dd>
+                                <dt>Sesso</dt><dd>{{ match ($socio->sesso) { 'F' => 'Femmina', 'M' => 'Maschio', default => 'N/D' } }}</dd>
+                                <dt>Luogo di Nascita</dt>
+                                <dd>{{ $socio->luogo_nascita ?: 'N/D' }}@if ($socio->provincia_nascita && $socio->provincia_nascita !== 'EE') ({{ $socio->provincia_nascita }})@elseif ($socio->provincia_nascita === 'EE') <span class="text-muted">· estero</span>@endif</dd>
                                 @if ($socio->isMinorenne() || $socio->hasTutore())
                                     <dt>Tutore</dt>
                                     <dd>

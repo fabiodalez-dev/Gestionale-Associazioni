@@ -99,4 +99,15 @@
             </ul>
         </div>
     @endif
+
+    @if (($report['avvisi'] ?? []) !== [])
+        <div class="card mb-3">
+            <div class="card-header text-warning"><i class="bi bi-exclamation-circle me-2"></i>Dati da controllare (non bloccano l'aggiornamento)</div>
+            <ul class="list-group list-group-flush">
+                @foreach ($report['avvisi'] as $voce)
+                    <li class="list-group-item">Riga {{ $voce['riga'] }}: {{ implode(' ', $voce['avvisi']) }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 @endsection

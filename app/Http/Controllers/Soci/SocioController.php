@@ -18,6 +18,7 @@ use App\Models\Socio;
 use App\Models\Tag;
 use App\Models\Tessera;
 use App\Models\TipoSocio;
+use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\NumeroProgressivoService;
 use App\Services\Soci\RequiredFieldsConfig;
 use App\Services\Soci\SociFilter;
@@ -30,7 +31,6 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Maatwebsite\Excel\Excel as ExcelFormat;
 use Maatwebsite\Excel\Facades\Excel;
-use robertogallea\LaravelCodiceFiscale\CodiceFiscale;
 
 class SocioController extends Controller
 {
@@ -292,6 +292,7 @@ class SocioController extends Controller
             ->with('import_report', [
                 'importati' => $import->importati,
                 'errori' => $import->errori,
+                'avvisi' => $import->avvisi,
             ])
             ->with(
                 $import->errori === [] ? 'success' : 'warning',
@@ -304,7 +305,7 @@ class SocioController extends Controller
      * presenti nell'associazione, validità del codice fiscale e dati che se ne
      * ricavano (data di nascita, sesso).
      */
-    public function verificaDati(Request $request): JsonResponse
+    public function verificaDati(Request $request, CodiceFiscaleDecoder $decoder): JsonResponse
     {
         $this->authorize('create', Socio::class);
 
@@ -321,13 +322,19 @@ class SocioController extends Controller
         }
 
         if ($cf !== '') {
-            $parser = new CodiceFiscale;
-            $valido = strlen($cf) === 16 && $parser->tryParse($cf);
+            $dati = $decoder->decodifica($cf);
             $risposta['codice_fiscale'] = [
-                'valido' => $valido,
-                'duplicato' => Socio::query()->withTrashed()->where('codice_fiscale', $cf)->exists(),
-                'data_nascita' => $valido ? $parser->getBirthdate()->toDateString() : null,
-                'sesso' => $valido ? $parser->getGender() : null,
+                'valido' => $dati !== null,
+                'duplicato' => Socio::query()->withTrashed()->where('codice_fiscale', $cf)
+                    ->when($request->filled('escludi'), fn ($q) => $q->whereKeyNot((string) $request->query('escludi')))
+                    ->exists(),
+                'data_nascita' => $dati['data_nascita'] ?? null,
+                'sesso' => $dati['sesso'] ?? null,
+                'luogo_nascita' => $dati['luogo_nascita'] ?? null,
+                'provincia_nascita' => $dati['provincia_nascita'] ?? null,
+                'codice_catastale_nascita' => $dati['codice_catastale_nascita'] ?? null,
+                'estero' => $dati['estero'] ?? false,
+                'soppresso' => $dati['soppresso'] ?? false,
             ];
         }
 

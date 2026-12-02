@@ -29,7 +29,7 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('soci.update', $socio) }}">
+    <form method="POST" action="{{ route('soci.update', $socio) }}" data-cf-compila data-socio-id="{{ $socio->id }}" data-verifica-url="{{ route('soci.verifica-dati') }}">
         @csrf
         @method('PUT')
         @include('soci.partials.form')
@@ -38,3 +38,7 @@
         </div>
     </form>
 @endsection
+
+@push('scripts')
+<script src="{{ asset('assets/js/nuova-iscrizione.js') }}"></script>
+@endpush

@@ -4,6 +4,7 @@ namespace App\Imports;
 
 use App\Models\Associazione;
 use App\Models\Socio;
+use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\NumeroProgressivoService;
 use App\Services\Soci\SocioActivityLogger;
 use Carbon\Carbon;
@@ -23,7 +24,13 @@ use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
  *
  * Intestazioni riconosciute (heading row, case-insensitive, slug):
  * nome, cognome, email, codice_fiscale, telefono, data_nascita,
- * data_iscrizione, stato, numero_socio, indirizzo, citta, provincia, cap, note.
+ * data_iscrizione, stato, numero_socio, indirizzo, citta, provincia, cap, note,
+ * sesso, luogo_nascita, provincia_nascita (anche come "Luogo di nascita",
+ * "Comune di nascita", "Provincia di nascita", "Genere").
+ *
+ * Issue #59: dal codice fiscale si compilano data, sesso e luogo di nascita
+ * lasciati vuoti; i dati del file che non coincidono producono un avviso di
+ * riga (non bloccante).
  */
 class SociImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
 {
@@ -32,10 +39,14 @@ class SociImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
     /** @var list<array{riga: int, errori: list<string>}> */
     public array $errori = [];
 
+    /** @var list<array{riga: int, avvisi: list<string>}> */
+    public array $avvisi = [];
+
     public function __construct(
         private readonly Associazione $associazione,
         private readonly NumeroProgressivoService $progressivi,
         private readonly SocioActivityLogger $activityLogger,
+        private readonly CodiceFiscaleDecoder $decoder = new CodiceFiscaleDecoder,
     ) {}
 
     public function collection(Collection $rows): void
@@ -46,6 +57,9 @@ class SociImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
             foreach ($rows as $indice => $row) {
                 $numeroRiga = $indice + 2; // +1 heading row, +1 base 1
                 $dati = $this->normalizza($row->toArray());
+
+                $incoerenze = $this->decoder->incoerenze($dati);
+                $dati = $this->decoder->compila($dati);
 
                 $validator = Validator::make($dati, $this->regole(), [], [
                     'nome' => 'Nome',
@@ -84,6 +98,10 @@ class SociImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
                 );
 
                 $this->importati++;
+
+                if ($incoerenze !== []) {
+                    $this->avvisi[] = ['riga' => $numeroRiga, 'avvisi' => $incoerenze];
+                }
             }
         });
     }
@@ -103,6 +121,9 @@ class SociImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
             'codice_fiscale' => $cf === '' ? null : $cf,
             'telefono' => trim((string) ($row['telefono'] ?? '')) ?: null,
             'data_nascita' => $this->parseData($row['data_nascita'] ?? null),
+            'sesso' => strtoupper(trim((string) self::colonna($row, ['sesso', 'genere']))) ?: null,
+            'luogo_nascita' => trim((string) self::colonna($row, ['luogo_nascita', 'luogo_di_nascita', 'comune_di_nascita', 'comune_nascita', 'nato_a'])) ?: null,
+            'provincia_nascita' => strtoupper(trim((string) self::colonna($row, ['provincia_nascita', 'provincia_di_nascita', 'prov_nascita', 'prov_di_nascita']))) ?: null,
             'data_iscrizione' => $this->parseData($row['data_iscrizione'] ?? null) ?? now()->toDateString(),
             'stato' => trim((string) ($row['stato'] ?? '')) ?: Socio::STATO_ATTIVO,
             'numero_socio' => trim((string) ($row['numero_socio'] ?? '')) ?: null,
@@ -135,6 +156,10 @@ class SociImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
             ],
             'telefono' => ['nullable', 'string', 'max:20'],
             'data_nascita' => ['nullable', 'date'],
+            'sesso' => ['nullable', Rule::in(['M', 'F'])],
+            'luogo_nascita' => ['nullable', 'string', 'max:100'],
+            'provincia_nascita' => ['nullable', 'string', 'size:2'],
+            'codice_catastale_nascita' => ['nullable', 'string', 'size:4'],
             'data_iscrizione' => ['nullable', 'date'],
             'stato' => ['nullable', Rule::in(Socio::STATI)],
             'numero_socio' => [
@@ -148,6 +173,23 @@ class SociImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
             'note' => ['nullable', 'string'],
             'privacy_consenso' => ['boolean'],
         ];
+    }
+
+    /**
+     * Primo valore non vuoto tra le intestazioni alternative di una colonna.
+     *
+     * @param  array<string, mixed>  $row
+     * @param  list<string>  $intestazioni
+     */
+    public static function colonna(array $row, array $intestazioni): mixed
+    {
+        foreach ($intestazioni as $intestazione) {
+            if (filled($row[$intestazione] ?? null)) {
+                return $row[$intestazione];
+            }
+        }
+
+        return null;
     }
 
     private function parseData(mixed $valore): ?string

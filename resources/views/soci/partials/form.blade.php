@@ -45,6 +45,7 @@
                 <input type="date" class="form-control" id="data_nascita" name="data_nascita" @required($req('data_nascita'))
                        value="{{ old('data_nascita', $socio?->data_nascita?->toDateString() ?? '') }}">
             </div>
+            @include('soci.partials.campi-nascita', ['valori' => $socio ?? null])
             <div class="col-md-3">
                 <label class="form-label" for="data_iscrizione">Data Iscrizione *</label>
                 <input type="date" class="form-control" id="data_iscrizione" name="data_iscrizione" required

@@ -29,7 +29,7 @@ class TesseraPdfRenderer
         /** @var Associazione $associazione */
         $associazione = $tessera->associazione()->firstOrFail();
 
-        $card = $this->datiCard($tessera, $associazione);
+        $card = $this->datiCard($tessera, $associazione, $formato !== FormatoStampaTessera::A4);
         $socio = $card['socio'];
 
         $dati = $formato === FormatoStampaTessera::A4
@@ -65,9 +65,14 @@ class TesseraPdfRenderer
      * Dati di una tessera per i layout di stampa (A4 storico, CR80, A4 da 10):
      * socio, QR, costo, testo del template completo e ridotto, foto e scadenza.
      *
+     * Le immagini delle card (foto in base64 e QR in PNG) servono solo ai
+     * layout CR80 e A4 da 10: con $conImmaginiCard=false restano stringhe
+     * vuote, così l'A4 storico, anche in stampa massiva, non tiene in memoria
+     * una foto per tessera.
+     *
      * @return array{tessera: Tessera, socio: Socio, qrSvg: string, qrUri: string, costoStr: string, testoTessera: string, testoRidotto: string, fotoUri: string, validoFinoAl: string}
      */
-    public function datiCard(Tessera $tessera, Associazione $associazione): array
+    public function datiCard(Tessera $tessera, Associazione $associazione, bool $conImmaginiCard = true): array
     {
         /** @var Socio $socio */
         $socio = $tessera->socio()->withoutGlobalScopes()->with(['tipoSocio', 'categoriaSocio'])->firstOrFail();
@@ -83,11 +88,11 @@ class TesseraPdfRenderer
             'socio' => $socio,
             'qrSvg' => $qrSvg,
             // dompdf non disegna l'<svg> inline: sulle card il QR va come immagine PNG
-            'qrUri' => $this->qr->generateDataUri($qrUrl, 4),
+            'qrUri' => $conImmaginiCard ? $this->qr->generateDataUri($qrUrl, 4) : '',
             'costoStr' => $costo !== null ? '€ '.number_format((float) $costo, 2, ',', '.') : '',
             'testoTessera' => $testo,
             'testoRidotto' => $this->testoRidotto($testo),
-            'fotoUri' => $this->fotoDataUri($socio),
+            'fotoUri' => $conImmaginiCard ? $this->fotoDataUri($socio) : '',
             'validoFinoAl' => $tessera->data_scadenza->format('d/m/Y'),
         ];
     }

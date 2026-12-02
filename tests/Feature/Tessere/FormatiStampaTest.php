@@ -179,4 +179,19 @@ class FormatiStampaTest extends TessereTestCase
         $this->assertSame('Prima dopo', $renderer->testoRidotto(nl2br(e('Prima <svg viewBox="0 0 1 1"><rect/></svg> dopo'))));
         $this->assertSame(20, mb_strlen($renderer->testoRidotto(str_repeat('a', 50), 17)));
     }
+
+    public function test_l_a4_storico_non_prepara_le_immagini_delle_card(): void
+    {
+        $this->creaTessere(1);
+        $tessera = Tessera::allTenants()->firstOrFail();
+        $renderer = app(TesseraPdfRenderer::class);
+
+        $a4 = $renderer->datiCard($tessera, $this->assoc, false);
+        $this->assertSame('', $a4['qrUri']);
+        $this->assertSame('', $a4['fotoUri']);
+        $this->assertNotSame('', $a4['qrSvg']);
+
+        $card = $renderer->datiCard($tessera, $this->assoc);
+        $this->assertStringStartsWith('data:image/png;base64,', $card['qrUri']);
+    }
 }

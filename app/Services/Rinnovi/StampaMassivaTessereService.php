@@ -33,7 +33,8 @@ class StampaMassivaTessereService
      */
     public function render(Associazione $associazione, Collection $tessere, FormatoStampaTessera $formato = FormatoStampaTessera::A4): Response
     {
-        $pagine = $tessere->map(fn (Tessera $tessera) => $this->renderer->datiCard($tessera, $associazione));
+        $conImmaginiCard = $formato !== FormatoStampaTessera::A4;
+        $pagine = $tessere->map(fn (Tessera $tessera) => $this->renderer->datiCard($tessera, $associazione, $conImmaginiCard));
 
         $pdf = Pdf::loadView($formato->vistaMassiva(), [
             'associazione' => $associazione,

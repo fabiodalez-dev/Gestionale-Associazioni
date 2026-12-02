@@ -4,6 +4,7 @@ use App\Http\Controllers\AreaSoci\AssembleeController;
 use App\Http\Controllers\AreaSoci\DashboardController;
 use App\Http\Controllers\AreaSoci\DichiarazioneInteressiController;
 use App\Http\Controllers\AreaSoci\EmailOptOutController;
+use App\Http\Controllers\AreaSoci\EstrattoContoController;
 use App\Http\Controllers\AreaSoci\LoginController;
 use App\Http\Controllers\AreaSoci\PasswordResetController;
 use App\Http\Controllers\AreaSoci\ProfiloController;
@@ -88,6 +89,9 @@ Route::prefix('area-soci')->name('area-soci.')->group(function () {
         });
 
         Route::get('/quote', [QuoteController::class, 'index'])->name('quote');
+        // Estratto conto: quote e prenotazioni a pagamento (issue #61)
+        Route::get('/estratto-conto', [EstrattoContoController::class, 'index'])->name('estratto-conto');
+        Route::get('/estratto-conto/export', [EstrattoContoController::class, 'export'])->name('estratto-conto.export');
 
         Route::get('/tessere', [TessereController::class, 'index'])->name('tessere');
         Route::get('/tessere/{tessera}/pdf', [TessereController::class, 'pdf'])->name('tessere.pdf');

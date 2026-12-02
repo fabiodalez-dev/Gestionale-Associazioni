@@ -1601,7 +1601,8 @@ DROP TABLE IF EXISTS `ricevute`;
 CREATE TABLE `ricevute` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `quota_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `quota_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `prenotazione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `numero` int NOT NULL,
   `anno` int NOT NULL,
   `importo` decimal(10,2) NOT NULL,
@@ -1619,8 +1620,10 @@ CREATE TABLE `ricevute` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_ricevute_assoc_anno_numero` (`associazione_id`,`anno`,`numero`),
   UNIQUE KEY `ricevute_quota_id_unique` (`quota_id`),
+  UNIQUE KEY `ricevute_prenotazione_id_unique` (`prenotazione_id`),
   KEY `ricevute_associazione_id_index` (`associazione_id`),
   CONSTRAINT `ricevute_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `ricevute_prenotazione_id_foreign` FOREIGN KEY (`prenotazione_id`) REFERENCES `prenotazioni` (`id`) ON DELETE SET NULL,
   CONSTRAINT `ricevute_quota_id_foreign` FOREIGN KEY (`quota_id`) REFERENCES `quote` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -2594,6 +2597,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_11_16_100000_sospendi_chiavi_api_globali_preesistenti', 1),
 ('2026_12_02_100000_add_dati_nascita_to_soci_table', 1),
 ('2026_12_02_110000_create_estratto_conto_righe_table', 1),
-('2026_12_02_120000_create_pagamenti_da_verificare_table', 1);
+('2026_12_02_120000_create_pagamenti_da_verificare_table', 1),
+('2026_12_02_130000_add_prenotazioni_to_estratto_conto_e_ricevute', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

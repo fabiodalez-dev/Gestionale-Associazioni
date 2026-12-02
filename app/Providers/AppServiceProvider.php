@@ -6,9 +6,13 @@ use App\Health\IntegritaDatiCheck;
 use App\Health\JobFallitiCheck;
 use App\Health\RiferimentiOrfaniCheck;
 use App\Listeners\RegistraAccesso;
+use App\Models\Account;
 use App\Models\Evento;
+use App\Models\Prenotazione;
 use App\Models\Quota;
+use App\Observers\AccountObserver;
 use App\Observers\EventoGoogleCalendarObserver;
+use App\Observers\PrenotazioneObserver;
 use App\Observers\QuotaObserver;
 use App\Services\Calendario\CalendarioEsterno;
 use App\Services\Calendario\GoogleCalendarSpatie;
@@ -67,8 +71,11 @@ class AppServiceProvider extends ServiceProvider
         // Sincronizzazione eventi → Google Calendar (solo associazioni che l'hanno attivata)
         Evento::observe(EventoGoogleCalendarObserver::class);
 
-        // Estratto conto del socio (issue #61): righe dalle quote
+        // Estratto conto del socio (issue #61): righe dalle quote e dalle
+        // prenotazioni a pagamento, riallineate quando l'account cambia socio
         Quota::observe(QuotaObserver::class);
+        Prenotazione::observe(PrenotazioneObserver::class);
+        Account::observe(AccountObserver::class);
     }
 
     /**

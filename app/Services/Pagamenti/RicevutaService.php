@@ -2,9 +2,14 @@
 
 namespace App\Services\Pagamenti;
 
+use App\Models\Account;
+use App\Models\Associazione;
+use App\Models\Evento;
+use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\Ricevuta;
 use App\Models\Socio;
+use App\Services\Economia\EstrattoContoService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -87,6 +92,67 @@ class RicevutaService
     }
 
     /**
+     * Emette (idempotente) la ricevuta per una prenotazione pagata di un
+     * evento (issue #61): stessa numerazione delle quote, anno del
+     * pagamento, intestatario il socio collegato all'account o, se manca,
+     * l'account stesso. Null se la prenotazione non risulta pagata.
+     */
+    public function emettiPerPrenotazione(Prenotazione $prenotazione): ?Ricevuta
+    {
+        if ($prenotazione->pagata_at === null || (float) $prenotazione->importo_totale <= 0) {
+            return null;
+        }
+
+        $esistente = Ricevuta::allTenants()->where('prenotazione_id', $prenotazione->id)->first();
+
+        if ($esistente !== null) {
+            return $esistente;
+        }
+
+        try {
+            return DB::transaction(function () use ($prenotazione): ?Ricevuta {
+                $prenotazione = Prenotazione::query()->withoutGlobalScopes()->whereKey($prenotazione->getKey())->lockForUpdate()->first();
+                if ($prenotazione === null || $prenotazione->pagata_at === null || (float) $prenotazione->importo_totale <= 0) {
+                    return null;
+                }
+
+                $anno = (int) $prenotazione->pagata_at->year;
+                $socioId = app(EstrattoContoService::class)->socioDellaPrenotazione($prenotazione);
+                $socio = $socioId !== null ? Socio::query()->withoutGlobalScopes()->withTrashed()->find($socioId) : null;
+                $account = Account::query()->withoutGlobalScopes()->find($prenotazione->account_id);
+                $evento = Evento::query()->withoutGlobalScopes()->withTrashed()->find($prenotazione->evento_id);
+                $posti = (int) $prenotazione->posti;
+
+                $maxNumero = (int) (Ricevuta::allTenants()
+                    ->where('associazione_id', $prenotazione->associazione_id)
+                    ->where('anno', $anno)
+                    ->lockForUpdate()
+                    ->max('numero') ?? 0);
+
+                return Ricevuta::create([
+                    'associazione_id' => $prenotazione->associazione_id,
+                    'prenotazione_id' => $prenotazione->id,
+                    'numero' => $maxNumero + 1,
+                    'anno' => $anno,
+                    'importo' => $prenotazione->importo_totale,
+                    'emessa_at' => now(),
+                    'intestatario_nome' => $socio !== null ? (string) $socio->nome : ($account?->nome !== null ? (string) $account->nome : null),
+                    'intestatario_cognome' => $socio !== null ? (string) $socio->cognome : ($account?->cognome !== null ? (string) $account->cognome : null),
+                    'intestatario_codice_fiscale' => $socio?->codice_fiscale,
+                    'numero_socio' => $socio?->numero_socio !== null ? (string) $socio->numero_socio : null,
+                    'tipo_quota' => mb_substr('Evento '.($evento !== null ? '«'.$evento->titolo.'» del '.$evento->data_evento->format('d/m/Y') : '')
+                        ." — prenotazione {$prenotazione->codice}, {$posti} ".($posti === 1 ? 'posto' : 'posti'), 0, 100),
+                    'metodo_pagamento' => $prenotazione->gateway,
+                    'data_pagamento' => $prenotazione->pagata_at->toDateString(),
+                    'riferimento_transazione' => $prenotazione->gateway_transaction_id,
+                ]);
+            });
+        } catch (UniqueConstraintViolationException) {
+            return Ricevuta::allTenants()->where('prenotazione_id', $prenotazione->id)->first();
+        }
+    }
+
+    /**
      * Contenuto binario del PDF della ricevuta numerata.
      */
     public function pdfContent(Ricevuta $ricevuta): string
@@ -97,7 +163,8 @@ class RicevutaService
         $pdf = Pdf::loadView('email-conferme.ricevuta-pdf', [
             'ricevuta' => $ricevuta,
             'quota' => $quota,
-            'associazione' => $quota?->associazione,
+            // Le ricevute delle prenotazioni non hanno una quota
+            'associazione' => $quota->associazione ?? Associazione::query()->find($ricevuta->associazione_id),
             'socio' => $socio,
             // Istantanea dell'emissione, dati correnti per le ricevute storiche
             'dati' => $ricevuta->datiStampa($quota, $socio),

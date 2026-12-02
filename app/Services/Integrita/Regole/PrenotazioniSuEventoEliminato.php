@@ -60,10 +60,16 @@ class PrenotazioniSuEventoEliminato implements RegolaIntegrita
                 ->whereColumn('movimenti.origine_id', 'prenotazioni.id'))
             ->pluck('prenotazioni.id');
 
-        return DB::table('prenotazioni')->whereIn('id', $ids)->update([
-            'stato' => Prenotazione::STATO_ANNULLATA,
-            'updated_at' => now(),
-        ]);
+        // Salvataggio sul modello: l'estratto conto del socio storna l'addebito
+        $prenotazioni = Prenotazione::query()->withoutGlobalScopes()->whereIn('id', $ids)->get();
+        foreach ($prenotazioni as $prenotazione) {
+            $prenotazione->forceFill([
+                'stato' => Prenotazione::STATO_ANNULLATA,
+                'annullata_at' => $prenotazione->annullata_at ?? now(),
+            ])->save();
+        }
+
+        return $prenotazioni->count();
     }
 
     public function istruzioniManuali(): string

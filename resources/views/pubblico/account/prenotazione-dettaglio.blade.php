@@ -92,6 +92,10 @@
                                 <dd class="col-7 text-capitalize">{{ $prenotazione->gateway }}</dd>
                                 <dt class="col-5">Transazione</dt>
                                 <dd class="col-7 font-monospace text-break">{{ $prenotazione->gateway_transaction_id }}</dd>
+                                @if ((float) $prenotazione->importo_totale > 0 && \Illuminate\Support\Facades\Route::has('pubblico.account.prenotazioni.ricevuta'))
+                                    <dt class="col-5">Ricevuta</dt>
+                                    <dd class="col-7"><a href="{{ route('pubblico.account.prenotazioni.ricevuta', ['associazione' => $associazione->slug, 'prenotazione' => $prenotazione->id]) }}"><i class="bi bi-file-earmark-pdf me-1"></i>Scarica PDF</a></dd>
+                                @endif
                             @elseif ($prenotazione->stato === \App\Models\Prenotazione::STATO_IN_ATTESA_PAGAMENTO)
                                 <dt class="col-5">Scadenza pagamento</dt>
                                 <dd class="col-7">{{ $prenotazione->scadenza_pagamento_at?->format('d/m/Y H:i') }}</dd>

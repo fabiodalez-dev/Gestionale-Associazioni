@@ -2,24 +2,36 @@
 
 namespace App\Services\Economia;
 
+use App\Models\Account;
 use App\Models\EstrattoContoRiga;
+use App\Models\Evento;
+use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Utente;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
  * Estratto conto del socio (issue #61): addebiti, pagamenti e storni in un
- * registro a sola aggiunta. Le righe nascono dalle quote (QuotaObserver),
- * dentro la stessa transazione della modifica; le correzioni sono storni.
+ * registro a sola aggiunta. Le righe nascono dalle quote (QuotaObserver) e
+ * dalle prenotazioni a pagamento degli eventi (PrenotazioneObserver), dentro
+ * la stessa transazione della modifica; le correzioni sono storni.
  *
- * Le prenotazioni degli eventi non sono ancora collegate (punti aperti
- * dell'issue: prenotazione pagata e poi annullata, prenotazioni senza socio).
+ * Le prenotazioni contano solo se l'account è collegato a un socio della
+ * stessa associazione; quando il collegamento cambia, AccountObserver
+ * riallinea le prenotazioni dell'account.
  */
 class EstrattoContoService
 {
+    /** Stati in cui una prenotazione a pagamento è dovuta dal socio. */
+    public const STATI_PRENOTAZIONE_DOVUTA = [
+        Prenotazione::STATO_IN_ATTESA_PAGAMENTO,
+        Prenotazione::STATO_CONFERMATA,
+    ];
+
     /**
      * Allinea le righe di una quota al suo stato: un addebito con l'importo e
      * il socio attuali, e un pagamento se è pagata. Quello che non torna più
@@ -28,34 +40,127 @@ class EstrattoContoService
      */
     public function sincronizzaQuota(Quota $quota, bool $eliminata = false, ?string $registratoDa = null): void
     {
-        DB::transaction(function () use ($quota, $eliminata, $registratoDa): void {
-            $attive = $this->righeAttiveDi($quota);
-            $importo = round((float) $quota->importo, 2);
+        $importo = round((float) $quota->importo, 2);
+        $dovuta = ! $eliminata && $importo > 0;
 
-            // Addebito
-            $addebito = $attive->firstWhere('tipo', EstrattoContoRiga::TIPO_ADDEBITO);
-            $addebitoValido = ! $eliminata && $importo > 0;
+        $this->allinea(
+            $quota,
+            (string) $quota->associazione_id,
+            $quota->socio_id,
+            $dovuta ? ['importo' => $importo, 'data' => now()->toDateString(), 'descrizione' => "Quota {$quota->anno}".($quota->tipo ? " ({$quota->tipo})" : ''), 'metodo' => null] : null,
+            $dovuta && $quota->isPagata() ? [
+                'importo' => $importo,
+                'data' => ($quota->data_pagamento ?? now())->toDateString(),
+                'descrizione' => "Pagamento quota {$quota->anno}",
+                'metodo' => $quota->metodo_pagamento,
+            ] : null,
+            fn (EstrattoContoRiga $riga) => $this->motivoQuota($quota, $riga, $eliminata),
+            $registratoDa,
+        );
+    }
 
-            if ($addebito !== null && (! $addebitoValido || ! $this->coincide($addebito, $quota, $importo))) {
-                $this->registraStorno($addebito, $this->motivoAutomatico($quota, $addebito, $eliminata), $registratoDa);
-                $addebito = null;
-            }
+    /**
+     * Allinea le righe di una prenotazione a pagamento di un evento. Conta
+     * solo se l'account che ha prenotato è collegato a un socio della stessa
+     * associazione. L'addebito c'è finché la prenotazione è dovuta (in attesa
+     * di pagamento o confermata), il pagamento quando risulta pagata: una
+     * prenotazione pagata e poi annullata lascia il socio a credito finché il
+     * rimborso non viene registrato con uno storno del pagamento.
+     */
+    public function sincronizzaPrenotazione(Prenotazione $prenotazione, bool $eliminata = false, ?string $registratoDa = null): void
+    {
+        $importo = round((float) $prenotazione->importo_totale, 2);
+        $socioId = $this->socioDellaPrenotazione($prenotazione);
+        $evento = Evento::query()->withoutGlobalScopes()->withTrashed()->find($prenotazione->evento_id);
+        $titolo = $evento !== null ? "«{$evento->titolo}» del ".$evento->data_evento->format('d/m/Y') : 'evento';
+        $dovuta = ! $eliminata && $importo > 0
+            && in_array($prenotazione->stato, self::STATI_PRENOTAZIONE_DOVUTA, true);
+        $pagata = ! $eliminata && $importo > 0 && $prenotazione->pagata_at !== null;
 
-            if ($addebito === null && $addebitoValido) {
-                $this->nuovaRiga($quota, EstrattoContoRiga::TIPO_ADDEBITO, $importo, $registratoDa);
-            }
+        $this->allinea(
+            $prenotazione,
+            (string) $prenotazione->associazione_id,
+            $socioId,
+            $dovuta ? [
+                'importo' => $importo,
+                'data' => now()->toDateString(),
+                'descrizione' => "Evento {$titolo} (prenotazione {$prenotazione->codice}, ".$prenotazione->posti.' '.($prenotazione->posti === 1 ? 'posto' : 'posti').')',
+                'metodo' => null,
+            ] : null,
+            $pagata ? [
+                'importo' => $importo,
+                'data' => $prenotazione->pagata_at->toDateString(),
+                'descrizione' => "Pagamento prenotazione {$prenotazione->codice} (evento {$titolo})",
+                'metodo' => $prenotazione->gateway,
+            ] : null,
+            fn (EstrattoContoRiga $riga) => $this->motivoPrenotazione($prenotazione, $riga, $socioId, $eliminata),
+            $registratoDa,
+        );
+    }
 
-            // Pagamento
-            $pagamento = $attive->firstWhere('tipo', EstrattoContoRiga::TIPO_PAGAMENTO);
-            $pagamentoValido = $addebitoValido && $quota->isPagata();
+    /**
+     * Riallinea tutte le prenotazioni di un account, per esempio quando
+     * l'account viene collegato a un socio o scollegato.
+     */
+    public function sincronizzaPrenotazioniAccount(string $accountId): void
+    {
+        Prenotazione::query()->withoutGlobalScopes()
+            ->where('account_id', $accountId)
+            ->where('importo_totale', '>', 0)
+            ->get()
+            ->each(fn (Prenotazione $prenotazione) => $this->sincronizzaPrenotazione($prenotazione));
+    }
 
-            if ($pagamento !== null && (! $pagamentoValido || ! $this->coincide($pagamento, $quota, -$importo))) {
-                $this->registraStorno($pagamento, $this->motivoAutomatico($quota, $pagamento, $eliminata), $registratoDa);
-                $pagamento = null;
-            }
+    /**
+     * Socio a cui va l'estratto conto della prenotazione: quello collegato
+     * all'account, se è della stessa associazione.
+     */
+    public function socioDellaPrenotazione(Prenotazione $prenotazione): ?string
+    {
+        $socioId = Account::query()->withoutGlobalScopes()->whereKey($prenotazione->account_id)->value('socio_id');
 
-            if ($pagamento === null && $pagamentoValido) {
-                $this->nuovaRiga($quota, EstrattoContoRiga::TIPO_PAGAMENTO, -$importo, $registratoDa);
+        if ($socioId === null) {
+            return null;
+        }
+
+        $stessaAssociazione = Socio::query()->withoutGlobalScopes()->withTrashed()
+            ->whereKey($socioId)
+            ->where('associazione_id', $prenotazione->associazione_id)
+            ->exists();
+
+        return $stessaAssociazione ? (string) $socioId : null;
+    }
+
+    /**
+     * Confronta le righe attive di un'origine con quelle attese e storna o
+     * registra la differenza. Ogni riga attesa ha importo positivo: il
+     * pagamento si registra con il segno opposto.
+     *
+     * @param  array{importo: float, data: string, descrizione: string, metodo: ?string}|null  $addebito
+     * @param  array{importo: float, data: string, descrizione: string, metodo: ?string}|null  $pagamento
+     * @param  callable(EstrattoContoRiga): string  $motivo
+     */
+    private function allinea(Model $origine, string $associazioneId, ?string $socioId, ?array $addebito, ?array $pagamento, callable $motivo, ?string $registratoDa): void
+    {
+        if ($socioId === null) {
+            $addebito = $pagamento = null;
+        }
+
+        DB::transaction(function () use ($origine, $associazioneId, $socioId, $addebito, $pagamento, $motivo, $registratoDa): void {
+            $attive = $this->righeAttiveDi($origine);
+
+            foreach ([EstrattoContoRiga::TIPO_ADDEBITO => $addebito, EstrattoContoRiga::TIPO_PAGAMENTO => $pagamento] as $tipo => $attesa) {
+                $importo = $attesa === null ? null : ($tipo === EstrattoContoRiga::TIPO_PAGAMENTO ? -$attesa['importo'] : $attesa['importo']);
+                $riga = $attive->firstWhere('tipo', $tipo);
+
+                if ($riga !== null && ($importo === null || $riga->socio_id !== $socioId || round((float) $riga->importo, 2) !== round($importo, 2))) {
+                    $this->registraStorno($riga, $motivo($riga), $registratoDa);
+                    $riga = null;
+                }
+
+                if ($riga === null && $attesa !== null && $importo !== null && $socioId !== null) {
+                    $this->nuovaRiga($origine, $associazioneId, $socioId, $tipo, $importo, $attesa, $registratoDa);
+                }
             }
         });
     }
@@ -116,41 +221,35 @@ class EstrattoContoService
     /**
      * @return Collection<int, EstrattoContoRiga>
      */
-    private function righeAttiveDi(Quota $quota): Collection
+    private function righeAttiveDi(Model $origine): Collection
     {
         return EstrattoContoRiga::query()->withoutGlobalScopes()
-            ->where('origine_type', $quota->getMorphClass())
-            ->where('origine_id', $quota->getKey())
+            ->where('origine_type', $origine->getMorphClass())
+            ->where('origine_id', $origine->getKey())
             ->attive()
             ->lockForUpdate()
             ->get();
     }
 
-    private function coincide(EstrattoContoRiga $riga, Quota $quota, float $importo): bool
+    /**
+     * @param  array{importo: float, data: string, descrizione: string, metodo: ?string}  $attesa
+     */
+    private function nuovaRiga(Model $origine, string $associazioneId, string $socioId, string $tipo, float $importo, array $attesa, ?string $registratoDa): EstrattoContoRiga
     {
-        return $riga->socio_id === $quota->socio_id && round((float) $riga->importo, 2) === round($importo, 2);
-    }
-
-    private function nuovaRiga(Quota $quota, string $tipo, float $importo, ?string $registratoDa): EstrattoContoRiga
-    {
-        $socio = Socio::query()->withoutGlobalScopes()->withTrashed()->find($quota->socio_id);
+        $socio = Socio::query()->withoutGlobalScopes()->withTrashed()->find($socioId);
 
         return EstrattoContoRiga::query()->create([
-            'associazione_id' => $quota->associazione_id,
-            'socio_id' => $quota->socio_id,
+            'associazione_id' => $associazioneId,
+            'socio_id' => $socioId,
             'sede_id' => $socio?->sede_id,
             'tipo' => $tipo,
             'importo' => $importo,
-            'data' => $tipo === EstrattoContoRiga::TIPO_PAGAMENTO
-                ? ($quota->data_pagamento ?? now())->toDateString()
-                : now()->toDateString(),
-            'descrizione' => $tipo === EstrattoContoRiga::TIPO_PAGAMENTO
-                ? "Pagamento quota {$quota->anno}"
-                : "Quota {$quota->anno}".($quota->tipo ? " ({$quota->tipo})" : ''),
-            'metodo' => $tipo === EstrattoContoRiga::TIPO_PAGAMENTO ? $quota->metodo_pagamento : null,
-            'origine_type' => $quota->getMorphClass(),
-            'origine_id' => $quota->getKey(),
-            'progressivo' => $this->prossimoProgressivo($quota->getMorphClass(), (string) $quota->getKey(), $tipo),
+            'data' => $attesa['data'],
+            'descrizione' => mb_substr($attesa['descrizione'], 0, 255),
+            'metodo' => $attesa['metodo'],
+            'origine_type' => $origine->getMorphClass(),
+            'origine_id' => $origine->getKey(),
+            'progressivo' => $this->prossimoProgressivo($origine->getMorphClass(), (string) $origine->getKey(), $tipo),
             'registrato_da' => $registratoDa ?? auth()->id(),
         ]);
     }
@@ -185,7 +284,7 @@ class EstrattoContoService
             ->max('progressivo');
     }
 
-    private function motivoAutomatico(Quota $quota, EstrattoContoRiga $riga, bool $eliminata): string
+    private function motivoQuota(Quota $quota, EstrattoContoRiga $riga, bool $eliminata): string
     {
         if ($eliminata) {
             return "quota {$quota->anno} eliminata";
@@ -200,5 +299,32 @@ class EstrattoContoService
         }
 
         return "importo della quota {$quota->anno} cambiato in € ".number_format((float) $quota->importo, 2, ',', '.');
+    }
+
+    private function motivoPrenotazione(Prenotazione $prenotazione, EstrattoContoRiga $riga, ?string $socioId, bool $eliminata): string
+    {
+        $codice = $prenotazione->codice;
+
+        if ($eliminata) {
+            return "prenotazione {$codice} eliminata";
+        }
+
+        if ($riga->socio_id !== $socioId) {
+            return "prenotazione {$codice} non più collegata a questo socio";
+        }
+
+        if ($riga->tipo === EstrattoContoRiga::TIPO_PAGAMENTO && $prenotazione->pagata_at === null) {
+            return "pagamento della prenotazione {$codice} annullato";
+        }
+
+        if (in_array($prenotazione->stato, [Prenotazione::STATO_ANNULLATA, Prenotazione::STATO_SCADUTA], true)) {
+            return "prenotazione {$codice} ".($prenotazione->stato === Prenotazione::STATO_SCADUTA ? 'scaduta' : 'annullata');
+        }
+
+        if ($riga->tipo === EstrattoContoRiga::TIPO_ADDEBITO && ! in_array($prenotazione->stato, self::STATI_PRENOTAZIONE_DOVUTA, true)) {
+            return "prenotazione {$codice} non più dovuta";
+        }
+
+        return "importo della prenotazione {$codice} cambiato in € ".number_format((float) $prenotazione->importo_totale, 2, ',', '.');
     }
 }

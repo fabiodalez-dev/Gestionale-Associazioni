@@ -5,8 +5,11 @@ namespace App\Http\Controllers\EmailConferme;
 use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\Associazione;
+use App\Models\Prenotazione;
 use App\Models\Quota;
+use App\Models\Ricevuta;
 use App\Models\Socio;
+use App\Services\Economia\EstrattoContoService;
 use App\Services\Pagamenti\RicevutaService;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -18,6 +21,10 @@ use Symfony\Component\HttpFoundation\Response;
  * - area soci (guard 'socio'): solo le proprie quote pagate;
  * - area account del frontend pubblico (guard 'account'): solo le quote
  *   del socio collegato all'account.
+ *
+ * Le stesse due aree scaricano anche la ricevuta di una prenotazione pagata
+ * di un evento (issue #61): in area soci quelle dell'estratto conto del
+ * socio, nell'area account quelle dell'account.
  *
  * 404 uniforme per quote altrui o non pagate (nessun information leak).
  * La ricevuta viene emessa on demand (idempotente) per coprire i
@@ -54,6 +61,41 @@ class RicevutaAreaRiservataController extends Controller
         return $this->pdf($quota);
     }
 
+    /**
+     * GET /area-soci/prenotazioni/{prenotazione}/ricevuta
+     */
+    public function prenotazioneAreaSoci(Request $request, string $prenotazione, EstrattoContoService $estrattoConto): Response
+    {
+        /** @var Socio $socio */
+        $socio = $request->user('socio');
+
+        $record = Prenotazione::query()->withoutGlobalScopes()
+            ->where('associazione_id', $socio->associazione_id)
+            ->find($prenotazione);
+
+        abort_if($record === null || $estrattoConto->socioDellaPrenotazione($record) !== $socio->id, 404);
+
+        return $this->pdfPrenotazione($record);
+    }
+
+    /**
+     * GET /a/{slug}/account/prenotazioni/{prenotazione}/ricevuta
+     */
+    public function prenotazioneAccount(Request $request, Associazione $associazione, string $prenotazione): Response
+    {
+        /** @var Account $account */
+        $account = $request->user('account');
+
+        $record = Prenotazione::query()->withoutGlobalScopes()
+            ->where('associazione_id', $associazione->id)
+            ->where('account_id', $account->id)
+            ->find($prenotazione);
+
+        abort_if($record === null, 404);
+
+        return $this->pdfPrenotazione($record);
+    }
+
     protected function pdf(Quota $quota): Response
     {
         abort_unless($quota->isPagata(), 404);
@@ -62,6 +104,20 @@ class RicevutaAreaRiservataController extends Controller
 
         abort_if($ricevuta === null, 404);
 
+        return $this->download($ricevuta);
+    }
+
+    protected function pdfPrenotazione(Prenotazione $prenotazione): Response
+    {
+        $ricevuta = $this->ricevute->emettiPerPrenotazione($prenotazione);
+
+        abort_if($ricevuta === null, 404);
+
+        return $this->download($ricevuta);
+    }
+
+    protected function download(Ricevuta $ricevuta): Response
+    {
         return response($this->ricevute->pdfContent($ricevuta), 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="'.$this->ricevute->nomeFile($ricevuta).'"',

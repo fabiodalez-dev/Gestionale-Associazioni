@@ -18,6 +18,7 @@
                 $voce('area-soci.dashboard', 'area-soci.dashboard', 'bi-grid-1x2', 'Panoramica'),
                 $voce('area-soci.tessere', 'area-soci.tessere*', 'bi-credit-card-2-front', 'Le mie tessere'),
                 $voce('area-soci.quote', 'area-soci.quote*', 'bi-wallet2', 'Le mie quote'),
+                $voce('area-soci.estratto-conto', 'area-soci.estratto-conto*', 'bi-journal-text', 'Estratto conto'),
                 $voce('area-soci.profilo', 'area-soci.profilo*', 'bi-person', 'Il mio profilo'),
                 $voce('area-soci.modifica-dati', 'area-soci.modifica-dati*', 'bi-pencil-square', 'Modifica i miei dati'),
             ]),

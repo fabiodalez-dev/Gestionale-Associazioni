@@ -21,7 +21,7 @@
 </div>
 
 @if ($righeEstratto->isEmpty())
-    <p class="text-muted">Nessun movimento: le righe nascono dalle quote del socio.</p>
+    <p class="text-muted">Nessun movimento: le righe nascono dalle quote del socio e dalle prenotazioni a pagamento del suo account.</p>
 @else
     <div class="table-responsive">
         <table class="table table-sm align-middle">
@@ -34,6 +34,7 @@
                         $importoRiga = (float) $riga->importo;
                         $progressivo += $importoRiga;
                         $quotaRiga = $riga->origine_type === (new \App\Models\Quota)->getMorphClass() ? $riga->origine_id : null;
+                        $prenotazioneRiga = $riga->origine_type === (new \App\Models\Prenotazione)->getMorphClass() ? $riga->origine_id : null;
                     @endphp
                     <tr class="{{ $riga->storno || $riga->isStorno() ? 'text-muted' : '' }}">
                         <td>{{ $riga->data?->format('d/m/Y') }}</td>
@@ -42,6 +43,9 @@
                             @if ($riga->storno)<span class="badge bg-secondary ms-1">stornata</span>@endif
                             @if ($riga->tipo === \App\Models\EstrattoContoRiga::TIPO_PAGAMENTO && $quotaRiga && ! $riga->storno && \Illuminate\Support\Facades\Route::has('quote.ricevuta'))
                                 <a href="{{ route('quote.ricevuta', $quotaRiga) }}" class="small ms-1"><i class="bi bi-receipt"></i>Ricevuta</a>
+                            @endif
+                            @if ($riga->tipo === \App\Models\EstrattoContoRiga::TIPO_PAGAMENTO && $prenotazioneRiga && ! $riga->storno && \Illuminate\Support\Facades\Route::has('prenotazioni.ricevuta'))
+                                <a href="{{ route('prenotazioni.ricevuta', $prenotazioneRiga) }}" class="small ms-1"><i class="bi bi-receipt"></i>Ricevuta</a>
                             @endif
                         </td>
                         <td>{{ $riga->metodo }}</td>

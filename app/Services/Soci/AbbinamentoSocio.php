@@ -85,9 +85,19 @@ class AbbinamentoSocio
     {
         $query = Socio::query()->withTrashed()->forAssociazione($associazioneId);
 
+        // MySQL/MariaDB confrontano già senza maiuscole (collation *_ci) e
+        // con il confronto diretto usano gli indici unique su
+        // (associazione_id, email|codice_fiscale): UPPER()/LOWER() sulla
+        // colonna obbligherebbe a scorrere tutti i soci per ogni riga
+        $colonnaCi = in_array($query->getModel()->getConnection()->getDriverName(), ['mysql', 'mariadb'], true);
+
         match ($chiave) {
-            self::CHIAVE_CODICE_FISCALE => $query->whereRaw('UPPER(codice_fiscale) = ?', [$valore]),
-            self::CHIAVE_EMAIL => $query->whereRaw('LOWER(email) = ?', [$valore]),
+            self::CHIAVE_CODICE_FISCALE => $colonnaCi
+                ? $query->where('codice_fiscale', $valore)
+                : $query->whereRaw('UPPER(codice_fiscale) = ?', [$valore]),
+            self::CHIAVE_EMAIL => $colonnaCi
+                ? $query->where('email', $valore)
+                : $query->whereRaw('LOWER(email) = ?', [$valore]),
             self::CHIAVE_NUMERO_SOCIO => $query->where('numero_socio', $valore),
             default => throw new \InvalidArgumentException("Chiave di abbinamento sconosciuta: {$chiave}"),
         };

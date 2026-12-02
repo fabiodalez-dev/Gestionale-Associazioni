@@ -59,6 +59,18 @@ class PrestitoAttrezzatura extends Model
     }
 
     /**
+     * Sede del prestito per il calendario chiusure (#37): quella dello
+     * spazio dell'attrezzatura. Null se manca l'attrezzatura, lo spazio o la
+     * sede: vale il calendario dell'associazione.
+     */
+    public function sedeId(): ?string
+    {
+        $this->loadMissing('attrezzatura.spazio');
+
+        return $this->attrezzatura?->spazio?->sede_id;
+    }
+
+    /**
      * Prestiti non ancora restituiti (f.10).
      *
      * @param  Builder<PrestitoAttrezzatura>  $query

@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Http\Requests\SpaziRisorse;
+
+use App\Models\PrestitoAttrezzatura;
+use Illuminate\Foundation\Http\FormRequest;
+
+/**
+ * Proroga di un prestito (#37): la nuova data non può essere prima della
+ * restituzione prevista attuale. L'autorizzazione (policy update) è nel
+ * controller.
+ */
+class ProrogaPrestitoRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        $prestito = $this->route('prestito');
+        $attuale = $prestito instanceof PrestitoAttrezzatura
+            ? $prestito->restituzione_prevista->toDateString()
+            : 'today';
+
+        return [
+            'nuova_data' => ['required', 'date', 'after_or_equal:'.$attuale],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'nuova_data.after_or_equal' => 'La proroga non può anticipare la restituzione prevista.',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return ['nuova_data' => 'nuova data di restituzione'];
+    }
+}

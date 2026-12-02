@@ -58,6 +58,9 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::post('/prestiti', [PrestitoAttrezzaturaController::class, 'store'])->name('prestiti.store');
     Route::post('/prestiti/{prestito}/restituisci', [PrestitoAttrezzaturaController::class, 'restituisci'])
         ->whereUuid('prestito')->name('prestiti.restituisci');
+    // Proroga: la nuova data slitta al primo giorno aperto della sede (#37)
+    Route::post('/prestiti/{prestito}/proroga', [PrestitoAttrezzaturaController::class, 'proroga'])
+        ->whereUuid('prestito')->name('prestiti.proroga');
     Route::delete('/prestiti/{prestito}', [PrestitoAttrezzaturaController::class, 'destroy'])
         ->whereUuid('prestito')->name('prestiti.destroy');
 });

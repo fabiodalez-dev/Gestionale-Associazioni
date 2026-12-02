@@ -337,6 +337,30 @@ class VerificaDocumentoTest extends TestCase
         $this->assertNotNull($attestato->fresh()->annullato_at);
     }
 
+    public function test_eliminazione_definitiva_fallita_non_annulla_i_codici(): void
+    {
+        $ricevuta = $this->codiceRicevuta($this->emettiRicevuta($this->quotaPagata()));
+        $this->oreVolontariato(3);
+        $attestato = $this->attestato();
+
+        // Un altro listener fallisce dopo quello del modello: il DELETE non avviene
+        Socio::forceDeleting(function (): void {
+            throw new \RuntimeException('Eliminazione bloccata');
+        });
+
+        try {
+            $this->socio->forceDelete();
+            $this->fail('forceDelete doveva fallire');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Eliminazione bloccata', $e->getMessage());
+        }
+
+        $this->assertDatabaseHas('soci', ['id' => $this->socio->id]);
+        $this->assertNull($ricevuta->fresh()->annullato_at);
+        $this->assertNull($attestato->fresh()->annullato_at);
+        $this->getJson('/api/verifica-documento/'.$ricevuta->codice)->assertJsonPath('stato', 'valido');
+    }
+
     public function test_annullati_e_non_spariti_dopo_l_eliminazione_dell_associazione(): void
     {
         $ricevuta = $this->codiceRicevuta($this->emettiRicevuta($this->quotaPagata()));

@@ -42,6 +42,13 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
     use Searchable;
     use SoftDeletes;
 
+    /**
+     * Ricevute lette in forceDeleting e annullate in forceDeleted.
+     *
+     * @var list<string>|null
+     */
+    protected ?array $ricevuteDaAnnullare = null;
+
     public const STATO_ATTIVO = 'Attivo';
 
     public const STATO_SOSPESO = 'Sospeso';
@@ -158,9 +165,18 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         static::forceDeleting(function (self $socio): void {
             $socio->documenti()->withoutGlobalScopes()->get()->each->forceDelete();
 
-            // Quote e ricevute vanno via per cascade: i codici di verifica
-            // delle ricevute e degli attestati (#77) risultano annullati
-            app(DocumentoVerificaService::class)->annullaPerSocio($socio);
+            // Quote e ricevute vanno via per cascade: le ricevute si leggono
+            // ora, i codici (#77) si annullano solo a DELETE riuscito
+            $socio->ricevuteDaAnnullare = app(DocumentoVerificaService::class)->ricevuteDelSocio($socio);
+        });
+
+        // Dopo il DELETE: se fallisce (FK, eccezione in un altro listener) i
+        // codici di ricevute e attestati di un socio che esiste ancora
+        // restano validi. Dentro una transazione del chiamante seguono il
+        // suo commit o rollback.
+        static::forceDeleted(function (self $socio): void {
+            app(DocumentoVerificaService::class)->annullaPerSocio($socio, $socio->ricevuteDaAnnullare);
+            $socio->ricevuteDaAnnullare = null;
         });
     }
 

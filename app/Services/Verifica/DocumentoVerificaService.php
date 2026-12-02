@@ -149,16 +149,35 @@ class DocumentoVerificaService
     }
 
     /**
-     * Eliminazione definitiva del socio: le sue quote e ricevute vanno via
-     * per cascade, quindi si annullano prima le ricevute e gli attestati.
+     * Ricevute delle quote del socio: vanno lette PRIMA dell'eliminazione
+     * definitiva, perché quote e ricevute se ne vanno per cascade.
+     *
+     * @return list<string>
      */
-    public function annullaPerSocio(Socio $socio): int
+    public function ricevuteDelSocio(Socio $socio): array
     {
-        $ricevute = Ricevuta::allTenants()
+        return Ricevuta::allTenants()
             ->whereIn('quota_id', Quota::allTenants()->where('socio_id', $socio->getKey())->select('id'))
-            ->pluck('id');
+            ->pluck('id')
+            ->map(fn ($id): string => (string) $id)
+            ->values()
+            ->all();
+    }
 
-        $annullati = DocumentoVerificabile::allTenants()
+    /**
+     * Eliminazione definitiva del socio: annulla i codici delle sue
+     * ricevute (raccolte con ricevuteDelSocio prima del DELETE) e dei suoi
+     * attestati. Va chiamato DOPO che il DELETE è riuscito, così un
+     * fallimento non lascia annullati i documenti di un socio che esiste
+     * ancora.
+     *
+     * @param  list<string>|null  $ricevute  null = le legge ora
+     */
+    public function annullaPerSocio(Socio $socio, ?array $ricevute = null): int
+    {
+        $ricevute ??= $this->ricevuteDelSocio($socio);
+
+        $annullati = $ricevute === [] ? 0 : DocumentoVerificabile::allTenants()
             ->where('origine_type', (new Ricevuta)->getMorphClass())
             ->whereIn('origine_id', $ricevute)
             ->whereNull('annullato_at')

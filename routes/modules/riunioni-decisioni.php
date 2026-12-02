@@ -46,6 +46,10 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::post('{riunione}/appello', [RiunioneController::class, 'registraPresenzaCodice'])
             ->middleware('throttle:120,1')
             ->name('appello.codice');
+        // Appello da file del lettore (issue #66)
+        Route::post('{riunione}/appello/file', [RiunioneController::class, 'registraPresenzeFile'])
+            ->middleware('throttle:20,1')
+            ->name('appello.file');
 
         // Deleghe registrate dalla segreteria (issue #7)
         Route::post('{riunione}/deleghe', [RiunioneController::class, 'registraDelega'])->name('deleghe.store');

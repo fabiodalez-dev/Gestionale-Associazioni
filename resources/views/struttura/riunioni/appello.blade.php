@@ -29,6 +29,21 @@
                 </div>
             </div>
         </form>
+
+        {{-- Appello da file del lettore (issue #66) --}}
+        <details class="card mb-3" @if (session('esito_file') || $errors->has('file')) open @endif>
+            <summary class="card-body py-2 fw-semibold"><i class="bi bi-file-earmark-arrow-up me-1"></i>Carica le letture da file</summary>
+            <form method="POST" action="{{ route('riunioni.appello.file', $riunione) }}" enctype="multipart/form-data" class="card-body pt-0">
+                @csrf
+                <p class="small text-muted mb-2">File .txt o .csv esportato dal lettore: un codice per riga (nei .csv la prima colonna), al massimo {{ \App\Support\LettureDaFile::MAX_RIGHE }} righe. I codici ripetuti contano una volta.</p>
+                <div class="input-group">
+                    <input type="file" name="file" accept=".txt,.csv,text/plain,text/csv" class="form-control @error('file') is-invalid @enderror" required aria-label="File delle letture">
+                    <button type="submit" class="btn btn-outline-primary"><i class="bi bi-upload me-1"></i>Carica</button>
+                </div>
+                @error('file')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+            </form>
+        </details>
+        @include('partials.riepilogo-letture-file')
         @endcan
 
         <form method="GET" action="{{ route('riunioni.appello', $riunione) }}" class="row g-2 mb-3">

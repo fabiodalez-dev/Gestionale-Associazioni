@@ -10,6 +10,7 @@ use App\Models\RiunionePartecipante;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\VotazioneRiunione;
+use App\Support\EsitoLettura;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -212,6 +213,34 @@ class AssembleaService
             $riunione->isAssemblea() && $riunione->isSvolta() => 'L\'assemblea risulta già svolta: le presenze non si modificano. Se serve una correzione, riporta prima la riunione a "pianificata".',
             default => null,
         };
+    }
+
+    /**
+     * Registra la presenza dell'avente diritto identificato dal codice letto
+     * (QR della tessera, numero tessera o numero socio). Le presenze bloccate
+     * (motivoPresenzeBloccate) vanno controllate prima dal chiamante.
+     */
+    public function registraPresenza(Riunione $riunione, string $codice): EsitoLettura
+    {
+        $codice = trim($codice);
+        $partecipante = $this->partecipanteDaCodice($riunione, $codice);
+
+        if ($partecipante === null) {
+            return new EsitoLettura(EsitoLettura::NON_TROVATO, "Nessun avente diritto corrisponde al codice \"{$codice}\".");
+        }
+
+        $nome = $partecipante->nomeCompleto();
+
+        if ($partecipante->isPresente()) {
+            return new EsitoLettura(EsitoLettura::GIA_REGISTRATO, "{$nome} risulta già presente.");
+        }
+
+        $partecipante->update([
+            'stato' => RiunionePartecipante::STATO_CONFERMATO,
+            'presente_at' => now(),
+        ]);
+
+        return new EsitoLettura(EsitoLettura::REGISTRATO, "Presenza registrata: {$nome}.");
     }
 
     /**

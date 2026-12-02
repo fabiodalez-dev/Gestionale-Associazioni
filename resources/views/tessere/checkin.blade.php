@@ -59,6 +59,12 @@
         <a class="btn btn-sm btn-outline-light" href="{{ route('tessere.index') }}"><i class="bi bi-box-arrow-left"></i></a>
     </div>
     <div class="container py-3">
+        @include('partials.riepilogo-letture-file')
+        @if ($errors->any())
+            <div class="alert alert-danger" role="alert">
+                @foreach ($errors->all() as $errore)<div>{{ $errore }}</div>@endforeach
+            </div>
+        @endif
         @if ($eventi->isEmpty())
             <div class="text-center py-5">
                 <i class="bi bi-calendar-x" style="font-size:3rem;color:#ccc"></i>
@@ -112,6 +118,20 @@
             <button type="submit" class="btn" style="background:var(--brand);color:#fff;white-space:nowrap;min-height:44px"><i class="bi bi-check-lg"></i> OK</button>
         </form>
 
+        <!-- Check-in da file del lettore (issue #66) -->
+        <details class="mb-4" style="max-width:400px;margin:0 auto">
+            <summary class="text-muted small"><i class="bi bi-file-earmark-arrow-up me-1"></i>Carica le letture da file (.txt o .csv)</summary>
+            <form method="POST" action="{{ route('tessere.checkin.file') }}" enctype="multipart/form-data" class="mt-2" id="fileForm">
+                @csrf
+                <input type="hidden" name="evento_id" id="fileEventoId" value="">
+                <p class="small text-muted mb-2">Un codice per riga (tessere, numeri tessera o socio, biglietti), al massimo {{ \App\Support\LettureDaFile::MAX_RIGHE }} righe. I codici ripetuti contano una volta.</p>
+                <div class="input-group">
+                    <input type="file" name="file" accept=".txt,.csv,text/plain,text/csv" class="form-control" required aria-label="File delle letture">
+                    <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-upload"></i> Carica</button>
+                </div>
+            </form>
+        </details>
+
         <!-- Ultimi check-in -->
         <div style="max-width:400px;margin:0 auto">
             <h6 class="text-muted"><i class="bi bi-clock-history me-1"></i>Ultimi check-in</h6>
@@ -149,6 +169,7 @@
     document.querySelectorAll('.event-card').forEach(function(card) {
         function select() {
             currentEventId = card.dataset.eventoId;
+            document.getElementById('fileEventoId').value = currentEventId;
             checkinEventName.textContent = card.dataset.eventoTitolo;
             checkinCount = 0;
             checkinCounter.textContent = '0';

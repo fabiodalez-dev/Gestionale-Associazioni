@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Struttura;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\CaricaLettureFileRequest;
 use App\Http\Requests\Struttura\SalvaRiunioneRequest;
 use App\Http\Requests\Struttura\SalvaVotazioneRiunioneRequest;
 use App\Models\Carica;
@@ -23,6 +24,9 @@ use App\Services\Struttura\DelegaNonValidaException;
 use App\Services\Struttura\DelegheService;
 use App\Services\Struttura\ElezioniService;
 use App\Services\Struttura\ProposteService;
+use App\Services\Tessere\CodiceCheckin;
+use App\Support\EsitoLettura;
+use App\Support\RiepilogoLettureFile;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -237,30 +241,48 @@ class RiunioneController extends Controller
             return redirect()->route('riunioni.appello', $riunione)->with('error', $motivo);
         }
 
-        $partecipante = $this->assemblea->partecipanteDaCodice($riunione, $codice);
+        $esito = $this->assemblea->registraPresenza($riunione, $codice);
 
-        if ($partecipante === null) {
-            return redirect()
-                ->route('riunioni.appello', $riunione)
-                ->with('error', "Nessun avente diritto corrisponde al codice \"{$codice}\".");
-        }
-
-        $nome = $partecipante->nomeCompleto();
-
-        if ($partecipante->isPresente()) {
-            return redirect()
-                ->route('riunioni.appello', $riunione)
-                ->with('warning', "{$nome} risulta già presente.");
-        }
-
-        $partecipante->update([
-            'stato' => RiunionePartecipante::STATO_CONFERMATO,
-            'presente_at' => now(),
-        ]);
+        $tipo = match ($esito->esito) {
+            EsitoLettura::REGISTRATO => 'success',
+            EsitoLettura::GIA_REGISTRATO => 'warning',
+            default => 'error',
+        };
 
         return redirect()
             ->route('riunioni.appello', $riunione)
-            ->with('success', "Presenza registrata: {$nome}.");
+            ->with($tipo, $esito->messaggio);
+    }
+
+    /**
+     * Appello da un file del lettore (.txt/.csv, issue #66): un codice per
+     * riga, registrato come dal campo del lettore. Un codice ripetuto nel
+     * file conta una volta sola.
+     */
+    public function registraPresenzeFile(CaricaLettureFileRequest $request, Riunione $riunione): RedirectResponse
+    {
+        $this->authorize('update', $riunione);
+
+        abort_unless($riunione->isAssemblea(), 404);
+
+        if (($motivo = $this->assemblea->motivoPresenzeBloccate($riunione)) !== null) {
+            return redirect()->route('riunioni.appello', $riunione)->with('error', $motivo);
+        }
+
+        $riepilogo = new RiepilogoLettureFile;
+
+        foreach ($request->codici() as $riga => $codice) {
+            // Stessa normalizzazione del check-in: UUID del QR in minuscolo
+            if ($riepilogo->ripetuto(CodiceCheckin::chiave($codice))) {
+                continue;
+            }
+
+            $riepilogo->aggiungi($riga, $codice, $this->assemblea->registraPresenza($riunione, $codice));
+        }
+
+        return redirect()
+            ->route('riunioni.appello', $riunione)
+            ->with('esito_file', $riepilogo->perSessione('Appello da file'));
     }
 
     public function store(SalvaRiunioneRequest $request): RedirectResponse

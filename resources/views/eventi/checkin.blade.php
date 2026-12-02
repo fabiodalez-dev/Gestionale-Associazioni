@@ -133,6 +133,7 @@
 
 {{-- html5-qrcode servito come asset locale (CSP irrigidita: nessun CDN esterno) --}}
 <script src="{{ asset('assets/vendor/html5-qrcode/html5-qrcode.min.js') }}"></script>
+<script src="{{ asset('assets/js/lettore-codici.js') }}"></script>
 <script @cspNonce>
 (function() {
     'use strict';
@@ -339,6 +340,7 @@
         renderRecent();
         showScreen('checkin');
         startScanner();
+        lettore.rifocalizza();
     }
 
     document.getElementById('btnChangeEvent').addEventListener('click', function() {
@@ -388,18 +390,26 @@
         doCheckin(payload);
     }
 
-    // ---- Inserimento manuale ----
-    document.getElementById('manualForm').addEventListener('submit', function(e) {
-        e.preventDefault();
-        var val = manualInput.value.trim();
-        if (!val) return;
-        manualInput.value = '';
-        doCheckin({ numero_tessera: val });
+    // ---- Inserimento manuale e lettori USB (issue #51) ----
+    // LettoreCodici svuota il campo prima della richiesta, accoda le letture
+    // e tiene il focus; il testo digitato a mano aspetta la conferma.
+    var lettore = LettoreCodici.collega(manualInput, {
+        onCodice: function(val) {
+            var payload = {};
+            try {
+                var url = new URL(val);
+                var tParam = url.searchParams.get('t');
+                if (tParam) payload.tessera_id = tParam; else payload.numero_tessera = val;
+            } catch (e) {
+                payload.numero_tessera = val;
+            }
+            return doCheckin(payload);
+        }
     });
 
     // ---- Chiamata API check-in ----
     function doCheckin(payload) {
-        apiFetch('/eventi/' + encodeURIComponent(currentEventId) + '/checkin', {
+        return apiFetch('/eventi/' + encodeURIComponent(currentEventId) + '/checkin', {
             method: 'POST',
             body: JSON.stringify(payload)
         })
@@ -430,6 +440,7 @@
     function showResult(type, name, msg) {
         var cls = type === 'ok' ? 'result-ok' : (type === 'dup' ? 'result-dup' : 'result-err');
         var icon = type === 'ok' ? 'bi-check-circle-fill' : (type === 'dup' ? 'bi-exclamation-triangle-fill' : 'bi-x-circle-fill');
+        lettore.segnala(type === 'ok' || type === 'dup' ? type : 'err');
 
         overlay.textContent = '';
         var card = document.createElement('div');
@@ -467,6 +478,7 @@
 
     function dismissOverlay() {
         overlay.classList.add('d-none');
+        lettore.rifocalizza();
     }
 
     // ---- Lista recenti (costruita via DOM per sicurezza XSS) ----

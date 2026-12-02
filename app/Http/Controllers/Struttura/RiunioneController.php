@@ -227,21 +227,36 @@ class RiunioneController extends Controller
      * il codice nel campo e premono invio. In alternativa al codice accetta
      * socio_id, il socio scelto dalla ricerca per nome (issue #50).
      */
-    public function registraPresenzaCodice(Request $request, Riunione $riunione): RedirectResponse
+    public function registraPresenzaCodice(Request $request, Riunione $riunione): RedirectResponse|JsonResponse
     {
         $this->authorize('update', $riunione);
 
         abort_unless($riunione->isAssemblea(), 404);
 
-        $dati = $request->validate([
+        // Con un client fetch (lettori USB, issue #51) la risposta è JSON e la
+        // pagina non si ricarica: le letture che arrivano intanto non si perdono.
+        // Il redirect con il messaggio flash resta per il form classico.
+        $json = $request->expectsJson();
+
+        $validatore = validator($request->all(), [
             'codice' => ['nullable', 'string', 'max:255', 'required_without:socio_id'],
             'socio_id' => ['nullable', 'uuid'],
         ]);
+        if ($validatore->fails()) {
+            if (! $json) {
+                $validatore->validate();
+            }
+
+            return $this->esitoAppello($riunione, 'err', $validatore->errors()->first(), null, 422);
+        }
+        $dati = $validatore->validated();
         $codice = trim((string) ($dati['codice'] ?? ''));
         $socioId = $dati['socio_id'] ?? null;
 
         if (($motivo = $this->assemblea->motivoPresenzeBloccate($riunione)) !== null) {
-            return redirect()->route('riunioni.appello', $riunione)->with('error', $motivo);
+            return $json
+                ? $this->esitoAppello($riunione, 'err', $motivo, null, 409)
+                : redirect()->route('riunioni.appello', $riunione)->with('error', $motivo);
         }
 
         // Il socio scelto per nome deve essere nel perimetro di sede dell'operatore
@@ -250,19 +265,21 @@ class RiunioneController extends Controller
             : $this->assemblea->partecipanteDaCodice($riunione, $codice);
 
         if ($partecipante === null) {
-            return redirect()
-                ->route('riunioni.appello', $riunione)
-                ->with('error', $socioId !== null
-                    ? 'Il socio scelto non è tra gli aventi diritto di questa assemblea.'
-                    : "Nessun avente diritto corrisponde al codice \"{$codice}\".");
+            $messaggio = $socioId !== null
+                ? 'Il socio scelto non è tra gli aventi diritto di questa assemblea.'
+                : "Nessun avente diritto corrisponde al codice \"{$codice}\".";
+
+            return $json
+                ? $this->esitoAppello($riunione, 'err', $messaggio, null, 404)
+                : redirect()->route('riunioni.appello', $riunione)->with('error', $messaggio);
         }
 
         $nome = $partecipante->nomeCompleto();
 
         if ($partecipante->isPresente()) {
-            return redirect()
-                ->route('riunioni.appello', $riunione)
-                ->with('warning', "{$nome} risulta già presente.");
+            return $json
+                ? $this->esitoAppello($riunione, 'dup', "{$nome} risulta già presente.", $partecipante)
+                : redirect()->route('riunioni.appello', $riunione)->with('warning', "{$nome} risulta già presente.");
         }
 
         $partecipante->update([
@@ -270,9 +287,28 @@ class RiunioneController extends Controller
             'presente_at' => now(),
         ]);
 
-        return redirect()
-            ->route('riunioni.appello', $riunione)
-            ->with('success', "Presenza registrata: {$nome}.");
+        return $json
+            ? $this->esitoAppello($riunione, 'ok', "Presenza registrata: {$nome}.", $partecipante)
+            : redirect()->route('riunioni.appello', $riunione)->with('success', "Presenza registrata: {$nome}.");
+    }
+
+    /**
+     * Esito JSON dell'appello: esito ok/dup/err, nome, messaggio, socio e il
+     * riquadro del quorum già aggiornato (partial _quorum).
+     */
+    private function esitoAppello(Riunione $riunione, string $esito, string $messaggio, ?RiunionePartecipante $partecipante, int $status = 200): JsonResponse
+    {
+        return response()->json([
+            'esito' => $esito,
+            'nome' => $partecipante?->nomeCompleto(),
+            'socio_id' => $partecipante?->socio_id,
+            'presente_dalle' => $partecipante?->presente_at?->format('H:i'),
+            'messaggio' => $messaggio,
+            'quorum' => view('struttura.riunioni._quorum', [
+                'riunione' => $riunione,
+                'quorum' => $this->assemblea->quorum($riunione),
+            ])->render(),
+        ], $status);
     }
 
     /**

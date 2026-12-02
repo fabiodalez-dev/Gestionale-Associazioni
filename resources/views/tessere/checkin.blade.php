@@ -125,6 +125,7 @@
 
 <script src="{{ asset('assets/vendor/html5-qrcode/html5-qrcode.min.js') }}"></script>
 <script src="{{ asset('assets/js/ricerca-soci-checkin.js') }}"></script>
+<script src="{{ asset('assets/js/lettore-codici.js') }}"></script>
 <script @cspNonce>
 (function() {
     'use strict';
@@ -157,6 +158,7 @@
             screenEvents.classList.add('d-none');
             screenCheckin.classList.remove('d-none');
             startScanner();
+            lettore.rifocalizza();
         }
         card.addEventListener('click', select);
         card.addEventListener('keydown', function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(); } });
@@ -200,7 +202,10 @@
         if (scanCooldown) return;
         scanCooldown = true;
         setTimeout(function() { scanCooldown = false; }, 3000);
+        riconosci(text);
+    }
 
+    function riconosci(text) {
         // Auto-riconoscimento payload:
         // - URL con /verifica-biglietto/{64 hex} → flusso biglietto;
         // - URL di verifica tessera → uuid tessera;
@@ -210,8 +215,7 @@
             var url = new URL(text);
             var mb = url.pathname.match(/verifica-biglietto\/([a-f0-9]{64})/i);
             if (mb) {
-                doCheckinBiglietto({ qr_token: mb[1].toLowerCase() });
-                return;
+                return doCheckinBiglietto({ qr_token: mb[1].toLowerCase() });
             }
             uuid = url.searchParams.get('t') || '';
             if (!uuid) {
@@ -222,32 +226,35 @@
             uuid = text;
         }
 
-        if (!uuid) return;
+        if (!uuid) return null;
 
         if (/^[a-f0-9]{64}$/i.test(uuid)) {
-            doCheckinBiglietto({ qr_token: uuid.toLowerCase() });
+            return doCheckinBiglietto({ qr_token: uuid.toLowerCase() });
         } else if (/^PRN-/i.test(uuid)) {
-            doCheckinBiglietto({ codice: uuid.toUpperCase() });
+            return doCheckinBiglietto({ codice: uuid.toUpperCase() });
         } else if (/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(uuid)) {
-            doCheckin({ tessera_id: uuid });
-        } else {
-            doCheckin({ numero_tessera: uuid });
+            return doCheckin({ tessera_id: uuid });
         }
+        return doCheckin({ numero_tessera: uuid });
     }
 
-    // ---- Input manuale (numero tessera, numero socio o codice biglietto PRN) ----
-    document.getElementById('manualForm').addEventListener('submit', function(e) {
-        e.preventDefault();
-        var val = manualInput.value.trim();
-        if (!val) return;
+    // ---- Input manuale e lettori USB (numero tessera, numero socio, codice PRN, QR letto) ----
+    // LettoreCodici (issue #51) tiene il focus, svuota il campo prima della
+    // richiesta e accoda le letture; il testo digitato a mano aspetta conferma.
+    function codiceManuale(val) {
         if (/^PRN-/i.test(val)) {
-            doCheckinBiglietto({ codice: val.toUpperCase() });
-        } else if (/^[a-f0-9]{64}$/i.test(val)) {
-            doCheckinBiglietto({ qr_token: val.toLowerCase() });
-        } else {
-            doCheckin({ numero_tessera: val });
+            return doCheckinBiglietto({ codice: val.toUpperCase() });
         }
-    });
+        if (/^[a-f0-9]{64}$/i.test(val)) {
+            return doCheckinBiglietto({ qr_token: val.toLowerCase() });
+        }
+        // URL di verifica (lettore QR USB): stesso riconoscimento della fotocamera
+        if (/^https?:\/\//i.test(val) || /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(val)) {
+            return riconosci(val);
+        }
+        return doCheckin({ numero_tessera: val });
+    }
+    var lettore = LettoreCodici.collega(manualInput, { onCodice: codiceManuale });
 
     // ---- Ricerca per nome (issue #50): socio scelto e confermato ----
     if (window.RicercaSociCheckin) {
@@ -263,7 +270,7 @@
 
         var payload = Object.assign({ evento_id: currentEventId }, identifier);
 
-        fetch(CHECKIN_URL, {
+        return fetch(CHECKIN_URL, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -285,7 +292,7 @@
 
         var payload = Object.assign({ evento_id: currentEventId }, identifier);
 
-        fetch(BIGLIETTO_CHECKIN_URL, {
+        return fetch(BIGLIETTO_CHECKIN_URL, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -322,7 +329,6 @@
             var errMsg = data.error || (data.errors ? Object.values(data.errors)[0][0] : 'Errore durante il check-in.');
             showOverlay('result-err', 'bi-x-circle-fill', nome || 'Biglietto non valido', errMsg);
         }
-        manualInput.value = '';
     }
 
     function showResult(data) {
@@ -340,10 +346,11 @@
             var errMsg = data.error || (data.errors ? Object.values(data.errors)[0][0] : 'Errore durante il check-in.');
             showOverlay('result-err', 'bi-x-circle-fill', 'Errore', errMsg);
         }
-        manualInput.value = '';
     }
 
     function showOverlay(cls, iconCls, nameText, msgText) {
+        // Riscontro sonoro e sul campo per chi usa il lettore senza guardare
+        lettore.segnala(cls.replace('result-', ''));
         overlay.textContent = '';
         var card = document.createElement('div');
         card.className = 'result-card ' + cls;
@@ -364,7 +371,7 @@
 
         overlay.appendChild(card);
         overlay.classList.remove('d-none');
-        setTimeout(function() { overlay.classList.add('d-none'); }, 2000);
+        setTimeout(function() { overlay.classList.add('d-none'); lettore.rifocalizza(); }, 2000);
     }
 
     function addRecent(iconCls, text) {

@@ -42,6 +42,7 @@
         #qr-reader video { border-radius: 16px; }
         .kiosk-hint { color: #aaa; font-size: 1.05rem; text-align: center; }
         .kiosk-manuale { width: 100%; max-width: 480px; }
+        .kiosk-lettore { position: absolute; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; }
 
         .kiosk-footer { padding: 10px 22px; display: flex; justify-content: space-between; align-items: center; }
         .kiosk-footer a, .kiosk-footer button { color: #888; font-size: .85rem; text-decoration: none; background: none; border: 0; }
@@ -85,6 +86,8 @@
         <i class="bi bi-camera me-1"></i>Inquadra il QR della tessera o del biglietto:
         il check-in è automatico.
     </div>
+    {{-- Lettore di codici USB (issue #51): campo invisibile che tiene il focus --}}
+    <input type="text" id="kioskLettore" class="kiosk-lettore" autocomplete="off" aria-label="Lettore di codici" tabindex="-1">
     {{-- Tessera dimenticata o QR illeggibile: codice o ricerca per nome (issue #50) --}}
     <form id="kioskManuale" class="kiosk-manuale" autocomplete="off">
         <div class="input-group">
@@ -103,6 +106,7 @@
 
 <script src="{{ asset('assets/vendor/html5-qrcode/html5-qrcode.min.js') }}"></script>
 <script src="{{ asset('assets/js/ricerca-soci-checkin.js') }}"></script>
+<script src="{{ asset('assets/js/lettore-codici.js') }}"></script>
 <script @cspNonce>
 (function () {
     'use strict';
@@ -135,6 +139,13 @@
         el.appendChild(warn);
     });
 
+    // ---- Lettore USB (issue #51): campo nascosto ma a fuoco, senza scanCooldown ----
+    // Le letture vengono accodate e inviate in ordine; il cooldown resta solo
+    // per la fotocamera, che legge lo stesso QR più volte al secondo.
+    var lettore = LettoreCodici.collega(document.getElementById('kioskLettore'), {
+        onCodice: function (codice) { return riconosci(codice); }
+    });
+
     // ---- Codice digitato o ricerca per nome (issue #50) ----
     var manualeInput = document.getElementById('kioskManualeInput');
     document.getElementById('kioskManuale').addEventListener('submit', function (e) {
@@ -142,28 +153,31 @@
         var valore = manualeInput.value.trim();
         manualeInput.value = '';
         if (!valore) return;
-        scanCooldown = false;
-        onQrScanned(valore);
+        riconosci(valore);
     });
     if (window.RicercaSociCheckin) {
         RicercaSociCheckin.collega(manualeInput, {
             url: @json(route('tessere.checkin.cerca')),
-            onScelta: function (socio) { scanCooldown = true; doCheckin({ socio_id: socio.id }); }
+            onScelta: function (socio) { doCheckin({ socio_id: socio.id }); }
         });
     }
 
     function onQrScanned(text) {
         if (scanCooldown) return;
         scanCooldown = true;
+        if (riconosci(text) === null) scanCooldown = false;
+    }
 
-        // Auto-riconoscimento payload (stessa logica della pagina check-in):
-        // URL verifica-biglietto/{64 hex} → biglietto; URL verifica tessera →
-        // uuid tessera; altrimenti token/codice PRN/numero tessera grezzi.
+    // Auto-riconoscimento payload (stessa logica della pagina check-in):
+    // URL verifica-biglietto/{64 hex} → biglietto; URL verifica tessera →
+    // uuid tessera; altrimenti token/codice PRN/numero tessera grezzi.
+    // Restituisce la Promise della richiesta (null se il testo non è un codice).
+    function riconosci(text) {
         var raw = '';
         try {
             var url = new URL(text);
             var mb = url.pathname.match(/verifica-biglietto\/([a-f0-9]{64})/i);
-            if (mb) { doCheckinBiglietto({ qr_token: mb[1].toLowerCase() }); return; }
+            if (mb) { return doCheckinBiglietto({ qr_token: mb[1].toLowerCase() }); }
             raw = url.searchParams.get('t') || '';
             if (!raw) {
                 var m = url.pathname.match(/verifica-tessera\/([a-f0-9-]{36})/i);
@@ -173,22 +187,21 @@
             raw = text;
         }
 
-        if (!raw) { scanCooldown = false; return; }
+        if (!raw) { return null; }
 
         if (/^[a-f0-9]{64}$/i.test(raw)) {
-            doCheckinBiglietto({ qr_token: raw.toLowerCase() });
+            return doCheckinBiglietto({ qr_token: raw.toLowerCase() });
         } else if (/^PRN-/i.test(raw)) {
-            doCheckinBiglietto({ codice: raw.toUpperCase() });
+            return doCheckinBiglietto({ codice: raw.toUpperCase() });
         } else if (/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(raw)) {
-            doCheckin({ tessera_id: raw });
-        } else {
-            doCheckin({ numero_tessera: raw });
+            return doCheckin({ tessera_id: raw });
         }
+        return doCheckin({ numero_tessera: raw });
     }
 
     // ---- Check-in tessera socio ----
     function doCheckin(identifier) {
-        post(CHECKIN_URL, identifier, function (data) {
+        return post(CHECKIN_URL, identifier, function (data) {
             if (data.success && !data.already_checked_in) {
                 bumpCounter();
                 showResult('ok', 'bi-check-circle-fill', nomeSocio(data), 'Benvenuto! Check-in registrato.');
@@ -202,7 +215,7 @@
 
     // ---- Check-in biglietto (prenotazione frontend pubblico) ----
     function doCheckinBiglietto(identifier) {
-        post(BIGLIETTO_CHECKIN_URL, identifier, function (data) {
+        return post(BIGLIETTO_CHECKIN_URL, identifier, function (data) {
             var b = data.biglietto || null;
             var nome = b ? ((b.account_nome || '') + ' ' + (b.account_cognome || '')).trim() : '';
             var posti = b && b.posti ? (b.posti === 1 ? '1 posto' : b.posti + ' posti') : '';
@@ -225,7 +238,7 @@
     function post(url, identifier, onData) {
         var payload = Object.assign({ evento_id: EVENTO_ID }, identifier);
 
-        fetch(url, {
+        return fetch(url, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -251,6 +264,7 @@
 
     // ---- Esito fullscreen verde/rosso con auto-reset 3s ----
     function showResult(tipo, iconCls, nameText, msgText) {
+        lettore.segnala(tipo);
         clearTimeout(resetTimer);
         resultEl.textContent = '';
         resultEl.className = 'kiosk-result ' + tipo;
@@ -272,6 +286,7 @@
         resetTimer = setTimeout(function () {
             resultEl.classList.add('d-none');
             scanCooldown = false;
+            lettore.rifocalizza();
         }, RESET_MS);
     }
 

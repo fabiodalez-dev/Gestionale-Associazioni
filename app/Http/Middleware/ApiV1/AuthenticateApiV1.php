@@ -32,6 +32,12 @@ use Symfony\Component\HttpFoundation\Response;
  * Uso: ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':soci:read'])
  * (il throttle va PRIMA, così anche i tentativi falliti sono limitati).
  * Il contesto autenticato è in $request->attributes->get('api_client').
+ *
+ * Modalità facoltativa (AuthenticateApiV1::class.':opzionale', issue #75):
+ * senza alcuna credenziale la richiesta passa senza `api_client`; se una
+ * credenziale è presente viene validata come sempre (senza permesso
+ * specifico), quindi un token sbagliato risponde 401/403 invece di ricadere
+ * in silenzio sulla risposta pubblica.
  */
 class AuthenticateApiV1
 {
@@ -47,12 +53,24 @@ class AuthenticateApiV1
         'soci' => [Utente::RUOLO_OPERATORE],
     ];
 
+    /** Parametro del middleware che rende facoltativa l'autenticazione. */
+    public const OPZIONALE = 'opzionale';
+
     public function handle(Request $request, Closure $next, ?string $permesso = null): Response
     {
         $bearer = $request->bearerToken();
         $headerKey = $request->header('X-API-Key');
 
+        $opzionale = $permesso === self::OPZIONALE;
+        if ($opzionale) {
+            $permesso = null;
+        }
+
         if (($bearer === null || $bearer === '') && ($headerKey === null || $headerKey === '')) {
+            if ($opzionale) {
+                return $next($request);
+            }
+
             return $this->error(
                 401,
                 'auth_missing',

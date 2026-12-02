@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AssociazioneApiController;
+use App\Http\Controllers\Api\V1\HealthApiController;
 use App\Http\Controllers\Api\V1\QuotaApiController;
 use App\Http\Controllers\Api\V1\SocioApiController;
 use App\Http\Controllers\Api\V1\TesseraApiController;
@@ -30,6 +31,14 @@ $uuidPattern = '[a-fA-F0-9-]{36}';
 Route::get('/tessere/verify', [TesseraApiController::class, 'verify'])
     ->middleware('throttle:api-v1-public')
     ->name('api.v1.tessere.verify');
+
+// Stato del servizio e versioni (issue #75): autenticazione FACOLTATIVA.
+// Senza credenziali risponde con stato e versioni; con una credenziale
+// valida aggiunge associazione e moduli; una credenziale sbagliata dà 401.
+// Il limiter api-v1 ripiega sulla quota per IP quando manca la credenziale.
+Route::get('/health', HealthApiController::class)
+    ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':'.AuthenticateApiV1::OPZIONALE])
+    ->name('api.v1.health');
 
 // ---- Endpoint autenticati (chiave api_keys o token Sanctum) ----
 // Ordine dei middleware: throttle PRIMA di AuthenticateApiV1, così

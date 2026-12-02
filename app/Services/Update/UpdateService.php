@@ -31,7 +31,8 @@ use ZipArchive;
  *  5. manutenzione, backup dei file che verranno sovrascritti, copia del
  *     pacchetto (preservando .env, storage, upload), rimozione dei file
  *     orfani nelle cartelle di codice;
- *  6. php artisan migrate --force, allineamento permessi, pulizia cache,
+ *  6. php artisan migrate --force, allineamento permessi, rielaborazione delle
+ *     foto dei soci, pulizia cache,
  *     riavvio coda, collegamento storage; fine manutenzione;
  *  7. su errore dopo la copia: ripristino dei file dal backup e stato
  *     'rollback'; altrimenti 'fallito'. Un errore fatale toglie comunque la
@@ -878,6 +879,15 @@ class UpdateService
         $this->artisanSeparato(['optimize:clear']);
         $this->artisanSeparato(['migrate', '--force', '--no-interaction']);
         $this->artisanSeparato(['app:aggiorna-permessi']);
+        // Foto dei soci caricate prima dell'elaborazione automatica (issue #48):
+        // ritaglio 4:5 e niente EXIF/GPS. Salta quelle già elaborate, quindi
+        // dopo il primo aggiornamento non fa quasi nulla; una foto che non si
+        // riesce a elaborare non deve bloccare l'aggiornamento.
+        try {
+            $this->artisanSeparato(['soci:rielabora-foto']);
+        } catch (\Throwable $e) {
+            Log::warning('UpdateService: soci:rielabora-foto non riuscito', ['error' => $e->getMessage()]);
+        }
         try {
             $this->artisanSeparato(['queue:restart']);
         } catch (\Throwable $e) {

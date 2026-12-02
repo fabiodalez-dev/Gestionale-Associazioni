@@ -80,7 +80,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::post('/inventario/revisioni/{revisione}/letture', [RevisioneInventarioController::class, 'lettura'])
         ->whereUuid('revisione')->middleware('throttle:240,1')->name('revisioni-inventario.letture');
     Route::post('/inventario/revisioni/{revisione}/importa', [RevisioneInventarioController::class, 'importa'])
-        ->whereUuid('revisione')->name('revisioni-inventario.importa');
+        ->whereUuid('revisione')->middleware('throttle:20,1')->name('revisioni-inventario.importa');
     Route::get('/inventario/revisioni/{revisione}/report.pdf', [RevisioneInventarioController::class, 'reportPdf'])
         ->whereUuid('revisione')->name('revisioni-inventario.report-pdf');
     Route::get('/inventario/revisioni/{revisione}/report.csv', [RevisioneInventarioController::class, 'reportCsv'])

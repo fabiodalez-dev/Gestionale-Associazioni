@@ -315,4 +315,28 @@ class PresenzeSedeTest extends TestCase
         // Chi vede l'anagrafica cerca anche per contatto
         $this->assertSame([$socio->id], array_column($cerca($this->admin, 'dora.segreta'), 'id'));
     }
+
+    public function test_super_admin_senza_associazione_scelta_non_registra(): void
+    {
+        [, $tessera] = $this->socioConTessera();
+        $superAdmin = Utente::factory()->superAdmin()->create();
+
+        // Il middleware tenant blocca la vista globale prima del controller:
+        // niente ospite senza associazione né sede di un altro tenant
+        foreach ([['metodo' => 'ospite', 'nome_ospite' => 'Mario Rossi'], ['metodo' => 'tessera', 'tessera_id' => $tessera->id]] as $dati) {
+            $this->actingAs($superAdmin)
+                ->withSession([PresenzeSedeController::SESSIONE_SEDE => $this->padova->id])
+                ->postJson(route('presenze-sede.store'), $dati)
+                ->assertForbidden()
+                ->assertJson(['success' => false, 'code' => 'TENANT_NOT_SELECTED']);
+        }
+        $this->assertSame(0, PresenzaSede::withoutGlobalScopes()->count());
+
+        // Con l'associazione scelta registra normalmente
+        $this->actingAs($superAdmin)
+            ->withSession(['associazione_id' => $this->associazione->id, PresenzeSedeController::SESSIONE_SEDE => $this->padova->id])
+            ->postJson(route('presenze-sede.store'), ['metodo' => 'ospite', 'nome_ospite' => 'Mario Rossi'])
+            ->assertOk();
+        $this->assertDatabaseHas('presenze_sede', ['associazione_id' => $this->associazione->id, 'sede_id' => $this->padova->id]);
+    }
 }

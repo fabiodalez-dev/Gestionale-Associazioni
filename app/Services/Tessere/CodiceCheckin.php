@@ -14,6 +14,10 @@ namespace App\Services\Tessere;
  * - PRN-… → biglietto (codice);
  * - UUID → tessera_id;
  * - altro testo → numero tessera, poi numero socio.
+ *
+ * Con gli stessi limiti di lunghezza delle richieste dello scanner
+ * (CheckinBigliettoRequest, CheckinTesseraRequest): un codice più lungo
+ * non è riconosciuto.
  */
 final class CodiceCheckin
 {
@@ -21,10 +25,16 @@ final class CodiceCheckin
 
     public const TESSERA = 'tessera';
 
+    /** Come codice max:20 di CheckinBigliettoRequest. */
+    public const MAX_CODICE_BIGLIETTO = 20;
+
+    /** Come numero_tessera e numero_socio max:50 di CheckinTesseraRequest. */
+    public const MAX_NUMERO = 50;
+
     private const UUID = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
 
     /**
-     * @return array{tipo: string, dati: array<string, string>}|null null se è un URL non riconosciuto
+     * @return array{tipo: string, dati: array<string, string>}|null null se è un URL non riconosciuto o un codice troppo lungo
      */
     public static function classifica(string $letto): ?array
     {
@@ -58,11 +68,17 @@ final class CodiceCheckin
         }
 
         if (preg_match('/^PRN-/i', $testo) === 1) {
-            return self::biglietto(['codice' => strtoupper($testo)]);
+            return mb_strlen($testo) > self::MAX_CODICE_BIGLIETTO
+                ? null
+                : self::biglietto(['codice' => strtoupper($testo)]);
         }
 
         if (preg_match('/^'.self::UUID.'$/i', $testo) === 1) {
             return ['tipo' => self::TESSERA, 'dati' => ['tessera_id' => strtolower($testo)]];
+        }
+
+        if (mb_strlen($testo) > self::MAX_NUMERO) {
+            return null;
         }
 
         return ['tipo' => self::TESSERA, 'dati' => ['numero_tessera' => $testo, 'numero_socio' => $testo]];

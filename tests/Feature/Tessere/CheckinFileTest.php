@@ -131,6 +131,25 @@ class CheckinFileTest extends TessereTestCase
         $this->assertSame(0, EventoPartecipante::query()->withoutGlobalScopes()->count());
     }
 
+    public function test_codici_oltre_i_limiti_dello_scanner_non_validi(): void
+    {
+        $assoc = Associazione::factory()->create();
+        $admin = $this->creaAdmin($assoc);
+        $evento = Evento::factory()->create(['associazione_id' => $assoc->id]);
+
+        $righe = ['PRN-'.str_repeat('A', 17), str_repeat('9', 51)];
+
+        $this->actingAs($admin)->post(route('tessere.checkin.file'), [
+            'evento_id' => $evento->id,
+            'file' => UploadedFile::fake()->createWithContent('l.txt', implode("\n", $righe)),
+        ])->assertRedirect(route('tessere.checkin'));
+
+        $esito = session('esito_file');
+        $this->assertSame(2, $esito['conteggi']['non_valido']);
+        $this->assertSame([1, 2], array_column($esito['errori'], 'riga'));
+        $this->assertSame(0, EventoPartecipante::query()->withoutGlobalScopes()->count());
+    }
+
     public function test_file_troppo_lungo_o_non_testuale_rifiutato(): void
     {
         $assoc = Associazione::factory()->create();

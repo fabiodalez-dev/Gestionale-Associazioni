@@ -28,6 +28,18 @@ class CodiceCheckinTest extends TestCase
         $this->assertNull(CodiceCheckin::classifica('   '));
     }
 
+    public function test_codici_troppo_lunghi_non_riconosciuti_come_dallo_scanner(): void
+    {
+        // PRN-: max 20 caratteri come CheckinBigliettoRequest
+        $this->assertSame('biglietto', CodiceCheckin::classifica('PRN-'.str_repeat('A', 16))['tipo'] ?? null);
+        $this->assertNull(CodiceCheckin::classifica('PRN-'.str_repeat('A', 17)));
+
+        // Numero tessera/socio: max 50 caratteri come CheckinTesseraRequest
+        $this->assertSame('tessera', CodiceCheckin::classifica(str_repeat('9', 50))['tipo'] ?? null);
+        $this->assertNull(CodiceCheckin::classifica(str_repeat('9', 51)));
+        $this->assertNull(CodiceCheckin::classifica(str_repeat('è', 51)));
+    }
+
     public function test_chiave_normalizzata_per_i_ripetuti(): void
     {
         $this->assertSame(CodiceCheckin::chiave('PRN-AB12'), CodiceCheckin::chiave('prn-ab12'));

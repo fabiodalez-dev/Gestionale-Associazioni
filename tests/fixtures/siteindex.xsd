@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Schema del sitemapindex del protocollo Sitemap 0.9 (sitemaps.org),
+    riscritto per i test di SitemapTest (issue #39): stessi elementi e
+    vincoli dello schema ufficiale .../sitemap/0.9/siteindex.xsd.
+-->
+<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+            targetNamespace="http://www.sitemaps.org/schemas/sitemap/0.9"
+            xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+            elementFormDefault="qualified">
+
+    <xsd:element name="sitemapindex">
+        <xsd:complexType>
+            <xsd:sequence>
+                <xsd:element ref="sitemap" minOccurs="0" maxOccurs="unbounded"/>
+            </xsd:sequence>
+        </xsd:complexType>
+    </xsd:element>
+
+    <xsd:element name="sitemap">
+        <xsd:complexType>
+            <xsd:all>
+                <xsd:element name="loc" type="tLocSitemap"/>
+                <xsd:element name="lastmod" type="tLastmodSitemap" minOccurs="0"/>
+            </xsd:all>
+        </xsd:complexType>
+    </xsd:element>
+
+    <xsd:simpleType name="tLocSitemap">
+        <xsd:restriction base="xsd:anyURI">
+            <xsd:minLength value="12"/>
+            <xsd:maxLength value="2048"/>
+        </xsd:restriction>
+    </xsd:simpleType>
+
+    <xsd:simpleType name="tLastmodSitemap">
+        <xsd:union>
+            <xsd:simpleType>
+                <xsd:restriction base="xsd:date"/>
+            </xsd:simpleType>
+            <xsd:simpleType>
+                <xsd:restriction base="xsd:dateTime"/>
+            </xsd:simpleType>
+        </xsd:union>
+    </xsd:simpleType>
+</xsd:schema>

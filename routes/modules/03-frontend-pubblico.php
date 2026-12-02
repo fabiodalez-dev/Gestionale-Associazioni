@@ -15,6 +15,7 @@ use App\Http\Controllers\FrontendPubblico\PagamentoPrenotazioneController;
 use App\Http\Controllers\FrontendPubblico\PasswordResetController;
 use App\Http\Controllers\FrontendPubblico\PrenotazioneController;
 use App\Http\Controllers\FrontendPubblico\RegistrazioneController;
+use App\Http\Controllers\FrontendPubblico\SitemapController;
 use App\Http\Controllers\FrontendPubblico\VerificaEmailController;
 use App\Http\Controllers\Privacy\DatiPersonaliController;
 use App\Http\Middleware\FrontendPubblico\AutenticaAccount;
@@ -42,6 +43,21 @@ use Spatie\Honeypot\ProtectAgainstSpam;
 |
 */
 
+/*
+|--------------------------------------------------------------------------
+| Indicizzazione della piattaforma (issue #39)
+|--------------------------------------------------------------------------
+|
+| robots.txt dinamico (con la riga Sitemap) e indice delle sitemap delle
+| associazioni con il mini-sito visibile. Fuori dal gruppo /a/{slug}.
+|
+*/
+
+Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
+Route::get('/sitemap.xml', [SitemapController::class, 'indice'])
+    ->middleware('throttle:60,1')
+    ->name('sitemap');
+
 Route::prefix('a/{associazione:slug}')
     ->name('pubblico.')
     ->middleware(RisolviTenantPubblico::class)
@@ -57,6 +73,11 @@ Route::prefix('a/{associazione:slug}')
 
         Route::get('/eventi', [CatalogoEventiController::class, 'index'])->name('eventi.index');
         Route::get('/eventi/{evento}', [CatalogoEventiController::class, 'show'])->name('eventi.show');
+
+        // Sitemap del mini-sito (issue #39): pagine fisse + eventi pubblici
+        Route::get('/sitemap.xml', [SitemapController::class, 'associazione'])
+            ->middleware('throttle:60,1')
+            ->name('sitemap');
 
         /*
         |------------------------------------------------------------------

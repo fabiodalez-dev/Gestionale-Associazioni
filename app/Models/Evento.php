@@ -150,6 +150,18 @@ class Evento extends Model implements HasMedia
     }
 
     /**
+     * Eventi pubblicati aperti a tutti (esclusi i riservati ai soci): sono
+     * quelli da esporre fuori dal mini-sito (sitemap, feed RSS, llms.txt).
+     *
+     * @param  Builder<Evento>  $query
+     * @return Builder<Evento>
+     */
+    public function scopePubblici(Builder $query): Builder
+    {
+        return $query->pubblicati()->where($query->qualifyColumn('solo_soci'), false);
+    }
+
+    /**
      * Posti ancora disponibili (null = capienza illimitata).
      *
      * SOLA LETTURA (liste, dettaglio evento): per decidere se accettare una

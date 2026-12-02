@@ -114,6 +114,18 @@ class CheckinController extends Controller
             ], 404);
         }
 
+        // L'addetto al check-in non vede l'anagrafica: il rifiuto non dice se
+        // il socio è sospeso, radiato o con la tessera scaduta. Chi vede i
+        // soci riceve il motivo preciso, come prima.
+        if (! $request->user()?->can('view', $socio)
+            && (! $socio->isAttivo() || ! $this->haTesseraValidaOppureNessuna($socio))) {
+            return response()->json([
+                'success' => false,
+                'error' => 'Check-in non consentito per questo socio: rivolgiti alla segreteria.',
+                'code' => 'checkin_non_consentito',
+            ], 400);
+        }
+
         if (! $socio->isAttivo()) {
             return response()->json([
                 'success' => false,
@@ -125,14 +137,7 @@ class CheckinController extends Controller
         // Socio con tessere ma nessuna valida (scadute, annullate, sospese):
         // il tesseramento non è stato rinnovato, il check-in va rifiutato con
         // lo stesso criterio della verifica pubblica (Tessera::isValida).
-        // Un socio senza alcuna tessera emessa resta identificabile per numero socio.
-        // Tutte le tessere del socio, anche fuori dal perimetro di sede
-        // dell'operatore: una tessera valida emessa altrove vale comunque
-        $tessereSocio = Tessera::withoutGlobalScopes()
-            ->where('associazione_id', $socio->associazione_id)
-            ->where('socio_id', $socio->id);
-
-        if ((clone $tessereSocio)->exists() && ! (clone $tessereSocio)->valide()->exists()) {
+        if (! $this->haTesseraValidaOppureNessuna($socio)) {
             return response()->json([
                 'success' => false,
                 'error' => 'Tessera scaduta o non rinnovata: il socio non ha una tessera valida.',
@@ -229,5 +234,19 @@ class CheckinController extends Controller
             ],
             'evento' => $evento->titolo,
         ]);
+    }
+
+    /**
+     * Tutte le tessere del socio, anche fuori dal perimetro di sede
+     * dell'operatore: una tessera valida emessa altrove vale comunque. Un
+     * socio senza alcuna tessera emessa resta identificabile per numero socio.
+     */
+    private function haTesseraValidaOppureNessuna(Socio $socio): bool
+    {
+        $tessereSocio = Tessera::withoutGlobalScopes()
+            ->where('associazione_id', $socio->associazione_id)
+            ->where('socio_id', $socio->id);
+
+        return ! (clone $tessereSocio)->exists() || (clone $tessereSocio)->valide()->exists();
     }
 }

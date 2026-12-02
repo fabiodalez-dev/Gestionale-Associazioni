@@ -361,6 +361,43 @@ class AddettoCheckinTest extends TestCase
         ])->assertStatus(429);
     }
 
+    /**
+     * L'addetto non vede l'anagrafica: il rifiuto non dice se il socio è
+     * sospeso, dimesso o con la tessera scaduta. Chi vede i soci continua a
+     * ricevere il motivo preciso.
+     */
+    public function test_il_rifiuto_del_check_in_non_rivela_lo_stato_del_socio_all_addetto(): void
+    {
+        $evento = Evento::factory()->create(['associazione_id' => $this->associazione->id]);
+        $sospeso = $this->socioConTessera(['stato' => Socio::STATO_SOSPESO, 'numero_socio' => 'SOS-1']);
+        $scaduto = Socio::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'stato' => Socio::STATO_ATTIVO,
+            'numero_socio' => 'SCA-1',
+        ]);
+        Tessera::factory()->create(['socio_id' => $scaduto->id, 'stato' => Tessera::STATO_SCADUTA, 'data_scadenza' => now()->subYear()->toDateString()]);
+
+        $rispostaSospeso = $this->comeAddetto()->postJson(route('tessere.checkin.store'), [
+            'evento_id' => $evento->id,
+            'numero_socio' => 'SOS-1',
+        ])->assertStatus(400)->assertJson(['success' => false, 'code' => 'checkin_non_consentito']);
+        $rispostaScaduto = $this->comeAddetto()->postJson(route('tessere.checkin.store'), [
+            'evento_id' => $evento->id,
+            'numero_socio' => 'SCA-1',
+        ])->assertStatus(400)->assertJson(['success' => false, 'code' => 'checkin_non_consentito']);
+
+        $this->assertSame($rispostaSospeso->json('error'), $rispostaScaduto->json('error'));
+        $this->assertStringNotContainsString(Socio::STATO_SOSPESO, (string) $rispostaSospeso->getContent());
+        $this->assertStringNotContainsString('scadut', (string) $rispostaScaduto->getContent());
+
+        $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $operatore->syncRoles(['operatore']);
+        $this->actingAs($operatore)->withSession(['associazione_id' => $this->associazione->id])
+            ->postJson(route('tessere.checkin.store'), ['evento_id' => $evento->id, 'numero_socio' => 'SOS-1'])
+            ->assertStatus(400)
+            ->assertJson(['code' => 'socio_not_active']);
+    }
+
     public function test_il_login_non_riaggiunge_operatore(): void
     {
         event(new Login('web', $this->addetto, false));

@@ -1,0 +1,188 @@
+<?php
+
+namespace Tests\Feature\Integrita;
+
+use App\Health\IntegritaDatiCheck;
+use App\Models\Associazione;
+use App\Models\Evento;
+use App\Models\Prenotazione;
+use App\Models\Quota;
+use App\Models\Socio;
+use App\Models\Tessera;
+use App\Models\Utente;
+use App\Services\Integrita\IntegritaService;
+use Database\Seeders\RolesSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Spatie\Health\Enums\Status;
+use Tests\TestCase;
+
+/**
+ * Issue #67: controllo unificato dell'integrità dei dati.
+ */
+class IntegritaTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Associazione $associazione;
+
+    private Utente $admin;
+
+    private IntegritaService $servizio;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RolesSeeder::class);
+        $this->associazione = Associazione::factory()->create();
+        $this->admin = Utente::factory()->adminAssociazione()->create(['associazione_id' => $this->associazione->id]);
+        $this->admin->assignRole(Utente::RUOLO_ADMIN_ASSOCIAZIONE);
+        $this->servizio = app(IntegritaService::class);
+    }
+
+    private function conteggio(string $codice, ?string $associazioneId = null): int
+    {
+        return $this->servizio->rileva($associazioneId ?? $this->associazione->id)[$codice]['conteggio'];
+    }
+
+    private function comeAdmin(): self
+    {
+        return $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+    }
+
+    public function test_prenotazione_su_evento_eliminato_rilevata_e_riparata(): void
+    {
+        $evento = Evento::factory()->create(['associazione_id' => $this->associazione->id]);
+        $prenotazione = Prenotazione::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'evento_id' => $evento->id,
+            'stato' => Prenotazione::STATO_CONFERMATA,
+        ]);
+        $this->assertSame(0, $this->conteggio('prenotazioni-evento-eliminato'));
+
+        $evento->delete();
+        $this->assertSame(1, $this->conteggio('prenotazioni-evento-eliminato'));
+
+        $this->comeAdmin()->get(route('integrita.index'))
+            ->assertOk()
+            ->assertSee('data-conteggio="1"', false)
+            ->assertSee('Ripara');
+
+        $this->comeAdmin()->post(route('integrita.ripara'), ['codice' => 'prenotazioni-evento-eliminato'])
+            ->assertRedirect(route('integrita.index'))
+            ->assertSessionHas('success');
+
+        $this->assertSame(Prenotazione::STATO_ANNULLATA, DB::table('prenotazioni')->where('id', $prenotazione->id)->value('stato'));
+        $this->assertSame(0, $this->conteggio('prenotazioni-evento-eliminato'));
+    }
+
+    public function test_quote_doppie_riparate_solo_se_copie_da_pagare_con_stesso_importo(): void
+    {
+        $socio = Socio::factory()->create(['associazione_id' => $this->associazione->id]);
+        $base = ['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'anno' => 2026, 'tipo' => 'Tesseramento', 'importo' => 30];
+        Quota::factory()->create($base + ['data_pagamento' => '2026-01-10', 'metodo_pagamento' => 'contanti']);
+        $copia = Quota::factory()->create($base);
+        $this->assertSame(1, $this->conteggio('quote-doppie'));
+
+        $this->assertSame(1, $this->servizio->ripara('quote-doppie', $this->associazione->id));
+        $this->assertNull(Quota::allTenants()->find($copia->id));
+        $this->assertSame(0, $this->conteggio('quote-doppie'));
+
+        // Importo diverso: resta da guardare a mano
+        Quota::factory()->create(array_merge($base, ['importo' => 45]));
+        $this->assertSame(0, $this->servizio->ripara('quote-doppie', $this->associazione->id));
+        $this->assertSame(1, $this->conteggio('quote-doppie'));
+    }
+
+    public function test_tessere_di_soci_nel_cestino_non_riparabili(): void
+    {
+        $socio = Socio::factory()->create(['associazione_id' => $this->associazione->id]);
+        Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'stato' => Tessera::STATO_ATTIVA]);
+        $this->assertSame(0, $this->conteggio('tessere-senza-socio'));
+
+        $socio->delete();
+        $this->assertSame(1, $this->conteggio('tessere-senza-socio'));
+
+        $this->comeAdmin()->get(route('integrita.index'))
+            ->assertOk()
+            ->assertSee('Ripristina il socio dal cestino');
+        $this->comeAdmin()->post(route('integrita.ripara'), ['codice' => 'tessere-senza-socio'])
+            ->assertSessionHas('error');
+    }
+
+    public function test_tessere_doppie_rimandano_alla_pagina_tessere(): void
+    {
+        $socio = Socio::factory()->create(['associazione_id' => $this->associazione->id]);
+        $anno = (int) now()->year;
+        // La tabella può avere il vincolo socio/anno: si inserisce la copia
+        // solo se il database lo permette, come le tessere legacy
+        Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'anno_validita' => $anno, 'stato' => Tessera::STATO_ATTIVA]);
+
+        try {
+            Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'anno_validita' => $anno, 'stato' => Tessera::STATO_ATTIVA]);
+        } catch (\Throwable) {
+            $this->markTestSkipped('Il vincolo socio/anno impedisce di creare il doppione.');
+        }
+
+        $this->assertSame(1, $this->conteggio('tessere-doppie'));
+        $this->assertFalse($this->servizio->rileva($this->associazione->id)['tessere-doppie']['riparabile']);
+    }
+
+    public function test_movimento_con_origine_inesistente(): void
+    {
+        DB::table('movimenti')->insert([
+            'id' => (string) Str::uuid(),
+            'associazione_id' => $this->associazione->id,
+            'tipo' => 'entrata',
+            'importo' => 20,
+            'data' => '2026-03-01',
+            'descrizione' => 'Quota 2026',
+            'origine_type' => (new Quota)->getMorphClass(),
+            'origine_id' => (string) Str::uuid(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->assertSame(1, $this->conteggio('movimenti-senza-origine'));
+    }
+
+    public function test_permessi_e_isolamento_tra_associazioni(): void
+    {
+        $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $operatore->assignRole(Utente::RUOLO_OPERATORE);
+        $this->actingAs($operatore)->get(route('integrita.index'))->assertForbidden();
+        $this->actingAs($operatore)->post(route('integrita.ripara'), ['codice' => 'quote-doppie'])->assertForbidden();
+
+        // Anomalia in un'altra associazione: non si vede né si ripara da qui
+        $altra = Associazione::factory()->create();
+        $socio = Socio::factory()->create(['associazione_id' => $altra->id]);
+        $base = ['associazione_id' => $altra->id, 'socio_id' => $socio->id, 'anno' => 2026, 'tipo' => 'Tesseramento', 'importo' => 30];
+        Quota::factory()->create($base);
+        Quota::factory()->create($base);
+
+        $this->assertSame(0, $this->conteggio('quote-doppie'));
+        $this->assertSame(1, $this->conteggio('quote-doppie', $altra->id));
+
+        $this->comeAdmin()->post(route('integrita.ripara'), ['codice' => 'quote-doppie'])->assertSessionHas('success');
+        $this->assertSame(2, Quota::allTenants()->where('associazione_id', $altra->id)->count());
+    }
+
+    public function test_comando_notturno_e_check_di_salute(): void
+    {
+        $this->assertSame(Status::ok()->value, IntegritaDatiCheck::new()->run()->status->value);
+
+        $this->artisan('integrita:verifica')->assertSuccessful();
+        $this->assertSame(Status::ok()->value, IntegritaDatiCheck::new()->run()->status->value);
+
+        $socio = Socio::factory()->create(['associazione_id' => $this->associazione->id]);
+        $base = ['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'anno' => 2026, 'tipo' => 'Tesseramento', 'importo' => 30];
+        Quota::factory()->create($base);
+        Quota::factory()->create($base);
+
+        $this->artisan('integrita:verifica')->assertSuccessful();
+        $risultato = IntegritaDatiCheck::new()->run();
+        $this->assertSame(Status::warning()->value, $risultato->status->value);
+        $this->assertSame(1, $risultato->meta['totale']);
+    }
+}

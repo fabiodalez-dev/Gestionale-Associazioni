@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Health\IntegritaDatiCheck;
 use App\Health\JobFallitiCheck;
 use App\Health\RiferimentiOrfaniCheck;
 use App\Listeners\RegistraAccesso;
@@ -94,6 +95,7 @@ class AppServiceProvider extends ServiceProvider
                 ->failWhenUsedSpaceIsAbovePercentage(90),
             JobFallitiCheck::new()->label('Job falliti (24 ore)')->failWhenMoreThan(10),
             RiferimentiOrfaniCheck::new()->label('Riferimenti a dati eliminati'),
+            IntegritaDatiCheck::new()->label('Integrità dei dati'),
         ];
 
         if ($this->app->environment('production')) {

@@ -413,6 +413,13 @@
                     <i class="bi bi-gear"></i>Impostazioni
                 </a>
             </li>
+            @if (\Illuminate\Support\Facades\Route::has('integrita.index') && (auth()->user()?->isSuperAdmin() || auth()->user()?->isAdminAssociazione()))
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('integrita.*') ? 'active' : '' }}" href="{{ $nav('integrita.index') }}">
+                    <i class="bi bi-clipboard2-check"></i>Integrità dei dati
+                </a>
+            </li>
+            @endif
             <li class="nav-item">
                 <a class="nav-link {{ request()->routeIs('amministratori.*') ? 'active' : '' }}" href="{{ $nav('amministratori.index') }}">
                     <i class="bi bi-person-badge"></i>Utenti

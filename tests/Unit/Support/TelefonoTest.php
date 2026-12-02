@@ -27,6 +27,19 @@ class TelefonoTest extends TestCase
         $this->assertSame('393123', Telefono::normalizza('393123'));
     }
 
+    public function test_il_prefisso_esplicito_si_toglie_anche_dai_numeri_corti(): void
+    {
+        // Ricerca per parte del numero con il prefisso internazionale
+        $this->assertSame('3331234', Telefono::normalizza('+39 333 1234'));
+        $this->assertSame('3331234', Telefono::normalizza('0039 333 1234'));
+        $this->assertSame('3331234', Telefono::normalizza('(+39) 333 1234'));
+        // Fisso breve salvato con il prefisso: si trova digitando '06 12345'
+        $this->assertSame('0612345', Telefono::normalizza('+39 06 12345'));
+        $this->assertSame(Telefono::normalizza('06 12345'), Telefono::normalizza('+39 06 12345'));
+        // Solo il prefisso: nessuna cifra utile
+        $this->assertNull(Telefono::normalizza('+39'));
+    }
+
     public function test_vuoto_o_senza_cifre_diventa_null(): void
     {
         $this->assertNull(Telefono::normalizza(null));

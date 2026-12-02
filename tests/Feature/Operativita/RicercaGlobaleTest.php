@@ -172,6 +172,26 @@ class RicercaGlobaleTest extends TestCase
         }
     }
 
+    public function test_parte_del_numero_con_il_prefisso_internazionale_trova_il_socio(): void
+    {
+        Socio::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'nome' => 'Lucia',
+            'cognome' => 'Telefonini',
+            'telefono' => '3331234567',
+        ]);
+        // Fisso breve salvato con il prefisso
+        Socio::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'nome' => 'Marco',
+            'cognome' => 'Fissi',
+            'telefono' => '+39 06 12345',
+        ]);
+
+        $this->assertSame(['Telefonini Lucia'], $this->titoliSoci('+39 333 1234'));
+        $this->assertSame(['Fissi Marco'], $this->titoliSoci('06 12345'));
+    }
+
     public function test_il_telefono_normalizzato_segue_le_modifiche(): void
     {
         $socio = Socio::factory()->create([
@@ -262,7 +282,7 @@ class RicercaGlobaleTest extends TestCase
         $responsabile = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
         $responsabile->assegnaSedi([$padova->id]);
 
-        $dentro = Socio::factory()->create([
+        Socio::factory()->create([
             'associazione_id' => $this->associazione->id, 'sede_id' => $padova->id,
             'nome' => 'Dora', 'cognome' => 'Perimetrali', 'telefono' => '3471112222',
         ]);
@@ -277,7 +297,6 @@ class RicercaGlobaleTest extends TestCase
         $this->assertSame(['Perimetrali Dora'], $this->titoliSoci('+39 347 111 2222', $responsabile));
         $this->assertSame([], $this->titoliSoci('FUORI-77', $responsabile));
         $this->assertSame([], $this->titoliSoci('TV-0077', $responsabile));
-        $this->assertNotNull($dentro);
     }
 
     public function test_prenotazione_di_altro_tenant_non_visibile(): void

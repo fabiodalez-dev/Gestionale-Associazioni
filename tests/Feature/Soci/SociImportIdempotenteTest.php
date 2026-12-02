@@ -246,4 +246,26 @@ class SociImportIdempotenteTest extends TestCase
         // Un'altra associazione non viene mai abbinata
         $this->assertNull($abbinamento->trova(Associazione::factory()->create()->id, $dati)['socio']);
     }
+
+    public function test_numero_automatico_salta_i_numeri_scritti_nel_file(): void
+    {
+        Socio::factory()->create(['associazione_id' => $this->associazione->id, 'numero_socio' => '004', 'email' => 'quattro@example.com']);
+        $esistente = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'numero_socio' => '001', 'nome' => 'Luca', 'cognome' => 'Verdi', 'email' => 'luca@example.com']);
+
+        // Il prossimo numero libero è 005: la riga 2 non lo porta, la riga 3
+        // lo scrive esplicitamente, la riga 4 sposta un socio esistente su 006
+        $this->importaSoci($this->csv([
+            'nome,cognome,email,numero_socio',
+            'Anna,Bianchi,anna@example.com,',
+            'Paolo,Neri,paolo@example.com,005',
+            'Luca,Verdi,luca@example.com,006',
+        ]))->assertRedirect(route('soci.import'));
+
+        $report = $this->report();
+        $this->assertSame([], $report['errori']);
+        $this->assertSame([2, 1], [$report['creati'], $report['aggiornati']]);
+        $this->assertSame('005', Socio::query()->where('email', 'paolo@example.com')->value('numero_socio'));
+        $this->assertSame('006', $esistente->fresh()->numero_socio);
+        $this->assertSame('007', Socio::query()->where('email', 'anna@example.com')->value('numero_socio'));
+    }
 }

@@ -97,6 +97,9 @@ class SociImport implements ToCollection, WithMultipleSheets, WithStartRow
      */
     public array $errori = [];
 
+    /** @var array<string, true> numeri socio scritti nel file, per la numerazione automatica */
+    private array $numeriDelFile = [];
+
     /** @var Collection<string, CampoPersonalizzato>|null */
     private ?Collection $campiPersonalizzati = null;
 
@@ -219,6 +222,7 @@ class SociImport implements ToCollection, WithMultipleSheets, WithStartRow
         DB::transaction(function () use ($valutate): void {
             $prossimoNumero = (int) $this->progressivi->prossimoNumeroSocio($this->associazione->id);
             $this->righeLette = count($valutate);
+            $this->numeriDelFile = $this->numeriDelFile($valutate);
 
             foreach ($valutate as $riga) {
                 switch ($riga['azione']) {
@@ -257,8 +261,7 @@ class SociImport implements ToCollection, WithMultipleSheets, WithStartRow
         $valido = $riga['valori'];
 
         if (blank($valido['numero_socio'] ?? null)) {
-            $valido['numero_socio'] = str_pad((string) $prossimoNumero, 3, '0', STR_PAD_LEFT);
-            $prossimoNumero++;
+            $valido['numero_socio'] = $this->numeroLibero($prossimoNumero);
         }
 
         $socio = new Socio($valido);
@@ -272,6 +275,51 @@ class SociImport implements ToCollection, WithMultipleSheets, WithStartRow
             SocioActivityLogger::TIPO_ISCRIZIONE,
             "Socio importato da file con n. {$socio->numero_socio}"
         );
+    }
+
+    /**
+     * Numeri socio che le righe del file (create e aggiornamenti) portano
+     * esplicitamente: la numerazione automatica li salta.
+     *
+     * @param  list<RigaValutata>  $valutate
+     * @return array<string, true>
+     */
+    private function numeriDelFile(array $valutate): array
+    {
+        $numeri = [];
+
+        foreach ($valutate as $riga) {
+            $numero = $riga['valori']['numero_socio'] ?? null;
+
+            if (filled($numero) && in_array($riga['azione'], [self::AZIONE_CREA, self::AZIONE_AGGIORNA], true)) {
+                $numeri[mb_strtolower((string) $numero)] = true;
+            }
+        }
+
+        return $numeri;
+    }
+
+    /**
+     * Primo numero progressivo non usato né da una riga del file né da un
+     * socio già salvato (cestino compreso): la valutazione controlla
+     * l'unicità solo dei numeri scritti nel file, non di quelli assegnati
+     * qui, quindi senza questo controllo la conferma andrebbe contro
+     * l'indice unique e annullerebbe l'intero import.
+     */
+    private function numeroLibero(int &$prossimoNumero): string
+    {
+        do {
+            $numero = str_pad((string) $prossimoNumero, 3, '0', STR_PAD_LEFT);
+            $prossimoNumero++;
+        } while (
+            isset($this->numeriDelFile[mb_strtolower($numero)])
+            || Socio::query()->withoutGlobalScopes()
+                ->where('associazione_id', $this->associazione->id)
+                ->where('numero_socio', $numero)
+                ->exists()
+        );
+
+        return $numero;
     }
 
     /**

@@ -7,6 +7,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', $associazione->nome)</title>
+    @if (Route::has('pubblico.feed'))
+        <link rel="alternate" type="application/rss+xml" title="{{ $associazione->nome }}: eventi e novità" href="{{ route('pubblico.feed', $associazione->slug) }}">
+    @endif
     @if (filled($associazione->descrizione_pubblica))
         <meta name="description" content="{{ \Illuminate\Support\Str::limit(strip_tags($associazione->descrizione_pubblica), 160) }}">
     @endif

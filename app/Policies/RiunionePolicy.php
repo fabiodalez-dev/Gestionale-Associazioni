@@ -37,23 +37,26 @@ class RiunionePolicy
 
     /**
      * Pagina dell'appello di riunioni e assemblee (issue #74): chi vede le
-     * riunioni oppure l'addetto al check-in (checkin.view).
+     * riunioni oppure l'addetto al check-in (checkin.view), quest'ultimo
+     * solo per le assemblee.
      */
     public function appello(Utente $utente, Riunione $riunione): bool
     {
         return ($this->allowed($utente, 'riunioni.view', self::FALLBACK)
-            || ($this->allowed($utente, 'checkin.view', self::FALLBACK) && $this->senzaLimiteDiSede($utente)))
+            || ($this->allowed($utente, 'checkin.view', self::FALLBACK) && $this->appelloDaCheckin($utente, $riunione)))
             && $this->stessoTenant($utente, $riunione);
     }
 
     /**
      * Registrazione delle presenze all'appello (codice letto o presenza a un
-     * clic): chi modifica la riunione oppure chi registra i check-in.
+     * clic): chi modifica la riunione oppure chi registra i check-in, ma
+     * con i soli permessi del check-in unicamente sulle assemblee; le
+     * presenze del direttivo restano a chi ha riunioni.update.
      */
     public function registraPresenze(Utente $utente, Riunione $riunione): bool
     {
         return ($this->allowed($utente, 'riunioni.update', self::FALLBACK)
-            || ($this->allowed($utente, 'checkin.create', self::FALLBACK) && $this->senzaLimiteDiSede($utente)))
+            || ($this->allowed($utente, 'checkin.create', self::FALLBACK) && $this->appelloDaCheckin($utente, $riunione)))
             && $this->stessoTenant($utente, $riunione);
     }
 
@@ -77,11 +80,12 @@ class RiunionePolicy
     /**
      * L'appello elenca e registra gli aventi diritto di tutta l'associazione
      * (soci e deleghe fuori dallo scope di sede): chi ci arriva solo con i
-     * permessi del check-in non deve essere limitato a qualche sede.
+     * permessi del check-in non deve essere limitato a qualche sede, e quei
+     * permessi valgono solo per le assemblee, non per il direttivo.
      */
-    private function senzaLimiteDiSede(Utente $utente): bool
+    private function appelloDaCheckin(Utente $utente, Riunione $riunione): bool
     {
-        return PerimetroSedi::sediDi($utente) === null;
+        return $riunione->isAssemblea() && PerimetroSedi::sediDi($utente) === null;
     }
 
     private function stessoTenant(Utente $utente, Riunione $riunione): bool

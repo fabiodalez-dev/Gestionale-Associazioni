@@ -255,6 +255,50 @@ class AddettoCheckinTest extends TestCase
         }
     }
 
+    /**
+     * I permessi del check-in valgono solo per l'appello delle assemblee: le
+     * presenze di una riunione del direttivo richiedono riunioni.update.
+     */
+    public function test_presenze_del_direttivo_vietate_con_i_soli_permessi_del_check_in(): void
+    {
+        $direttivo = Riunione::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'organo' => Riunione::ORGANO_DIRETTIVO,
+            'data_ora' => now()->addDay(),
+        ]);
+        $socio = $this->socioConTessera(['numero_socio' => 'DIR-1']);
+        $partecipante = RiunionePartecipante::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'riunione_id' => $direttivo->id,
+            'socio_id' => $socio->id,
+            'stato' => RiunionePartecipante::STATO_INVITATO,
+        ]);
+
+        $this->comeAddetto()
+            ->put(route('riunioni.partecipanti.presenza', [$direttivo, $partecipante]), ['stato' => RiunionePartecipante::STATO_CONFERMATO])
+            ->assertForbidden();
+        $this->assertSame(RiunionePartecipante::STATO_INVITATO, $partecipante->fresh()->stato);
+
+        $this->comeAddetto()->get(route('riunioni.appello', $direttivo))->assertForbidden();
+
+        // Sull'assemblea la presenza a un clic resta consentita
+        $assemblea = Riunione::factory()->assemblea()->create([
+            'associazione_id' => $this->associazione->id,
+            'data_ora' => now()->addDay(),
+        ]);
+        $inAssemblea = RiunionePartecipante::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'riunione_id' => $assemblea->id,
+            'socio_id' => $socio->id,
+            'carica_ruolo' => null,
+            'stato' => RiunionePartecipante::STATO_INVITATO,
+        ]);
+        $this->comeAddetto()
+            ->put(route('riunioni.partecipanti.presenza', [$assemblea, $inAssemblea]), ['stato' => RiunionePartecipante::STATO_CONFERMATO, 'ritorno' => 'appello'])
+            ->assertRedirect(route('riunioni.appello', $assemblea));
+        $this->assertTrue($inAssemblea->fresh()->isPresente());
+    }
+
     public function test_gli_eventi_selezionabili_rispettano_le_sedi(): void
     {
         $padova = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Padova']);

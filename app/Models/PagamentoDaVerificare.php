@@ -1,0 +1,96 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\BelongsToAssociazione;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * Secondo incasso su una quota già pagata (issue #62): un pagamento online
+ * arrivato dopo quello registrato in sede, oppure un pagamento manuale
+ * registrato comunque dall'operatore. La quota non cambia e non si emette
+ * una seconda ricevuta; il record resta "da verificare" finché qualcuno non
+ * decide se rimborsarlo (a mano, fuori dal gestionale), tenerlo come credito
+ * o archiviarlo.
+ *
+ * Idempotenza: unique su gateway + transaction_id, così il replay dello
+ * stesso webhook non crea un secondo record.
+ */
+class PagamentoDaVerificare extends Model
+{
+    use BelongsToAssociazione;
+    use HasUuids;
+
+    public const STATO_DA_VERIFICARE = 'da_verificare';
+
+    public const STATO_RIMBORSATO = 'rimborsato';
+
+    public const STATO_CREDITO = 'credito';
+
+    public const STATO_ARCHIVIATO = 'archiviato';
+
+    /** Esiti ammessi dalla risoluzione, con etichetta. */
+    public const ESITI = [
+        self::STATO_RIMBORSATO => 'Rimborsato',
+        self::STATO_CREDITO => 'Tenuto come credito',
+        self::STATO_ARCHIVIATO => 'Archiviato',
+    ];
+
+    protected $table = 'pagamenti_da_verificare';
+
+    protected $fillable = [
+        'associazione_id',
+        'quota_id',
+        'socio_id',
+        'gateway',
+        'transaction_id',
+        'importo',
+        'ricevuto_il',
+        'stato',
+        'nota',
+        'registrato_da',
+        'risolto_da',
+        'risolto_il',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'importo' => 'decimal:2',
+            'ricevuto_il' => 'datetime',
+            'risolto_il' => 'datetime',
+        ];
+    }
+
+    /** @return BelongsTo<Quota, $this> */
+    public function quota(): BelongsTo
+    {
+        return $this->belongsTo(Quota::class)->withoutGlobalScopes();
+    }
+
+    /** @return BelongsTo<Socio, $this> */
+    public function socio(): BelongsTo
+    {
+        return $this->belongsTo(Socio::class)->withoutGlobalScopes()->withTrashed();
+    }
+
+    /** @return BelongsTo<Utente, $this> */
+    public function risoltoDa(): BelongsTo
+    {
+        return $this->belongsTo(Utente::class, 'risolto_da');
+    }
+
+    /** @param Builder<PagamentoDaVerificare> $query */
+    public function scopeDaVerificare(Builder $query): void
+    {
+        $query->where('stato', self::STATO_DA_VERIFICARE);
+    }
+
+    public function isDaVerificare(): bool
+    {
+        return $this->stato === self::STATO_DA_VERIFICARE;
+    }
+}

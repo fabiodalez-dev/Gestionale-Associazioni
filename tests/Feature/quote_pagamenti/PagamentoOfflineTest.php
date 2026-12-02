@@ -2,8 +2,11 @@
 
 namespace Tests\Feature\quote_pagamenti;
 
+use App\Models\PagamentoDaVerificare;
 use App\Models\Quota;
 use App\Notifications\Quote\PagamentoQuotaNotification;
+use App\Services\Pagamenti\PaymentService;
+use App\Services\Pagamenti\QuotaGiaPagataException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -62,8 +65,78 @@ class PagamentoOfflineTest extends TestCase
             'payment_date' => '2026-06-01',
         ]);
 
-        $response->assertSessionHas('error', 'Questa quota risulta già pagata.');
+        // Issue #62: il rifiuto mostra data e metodo del pagamento esistente
+        $response->assertSessionHas('error', fn (string $m) => str_contains($m, 'già pagata') && str_contains($m, '15/01/2026') && str_contains($m, 'contanti'));
+        $response->assertSessionHas('pagamento_doppio', fn (array $d) => $d['quota_id'] === $quota->id && $d['payment_method'] === 'bonifico');
         $this->assertSame('2026-01-15', $quota->fresh()->data_pagamento?->toDateString());
+        $this->assertSame(0, PagamentoDaVerificare::query()->count());
+
+        $this->actingAs($this->admin)->get(route('quote.index'))
+            ->assertOk()
+            ->assertSee('Registra comunque');
+    }
+
+    public function test_registra_comunque_crea_un_pagamento_da_verificare_senza_toccare_la_quota(): void
+    {
+        $socio = $this->creaSocio();
+        $quota = $this->creaQuota($socio, [
+            'data_pagamento' => '2026-01-15',
+            'metodo_pagamento' => 'contanti',
+        ]);
+
+        $this->actingAs($this->admin)->post(route('quote.pagamento', $quota), [
+            'payment_method' => 'bonifico',
+            'payment_date' => '2026-06-01',
+            'conferma_doppio' => '1',
+        ])->assertRedirect(route('quote.da-verificare'));
+
+        $quota->refresh();
+        $this->assertSame('2026-01-15', $quota->data_pagamento?->toDateString());
+        $this->assertSame('contanti', $quota->metodo_pagamento);
+
+        $record = PagamentoDaVerificare::query()->sole();
+        $this->assertSame('bonifico', $record->gateway);
+        $this->assertSame(PagamentoDaVerificare::STATO_DA_VERIFICARE, $record->stato);
+        $this->assertDatabaseHas('storico_attivita_socio', ['socio_id' => $socio->id, 'tipo_attivita' => 'Pagamento doppio da verificare']);
+
+        $this->actingAs($this->admin)->get(route('quote.index'))->assertSee('data-da-verificare="1"', false);
+        $this->actingAs($this->admin)->get(route('quote.da-verificare'))->assertOk()->assertSee('bonifico');
+
+        $this->actingAs($this->admin)->post(route('quote.da-verificare.risolvi', $record->id), ['esito' => 'rimborsato', 'nota' => 'Restituiti in sede'])
+            ->assertRedirect(route('quote.da-verificare'));
+        $record->refresh();
+        $this->assertSame(PagamentoDaVerificare::STATO_RIMBORSATO, $record->stato);
+        $this->assertSame($this->admin->id, $record->risolto_da);
+
+        // Già risolto: non si cambia più
+        $this->actingAs($this->admin)->post(route('quote.da-verificare.risolvi', $record->id), ['esito' => 'credito'])
+            ->assertSessionHas('error');
+    }
+
+    public function test_doppia_registrazione_concorrente_rifiutata_dal_servizio(): void
+    {
+        $socio = $this->creaSocio();
+        $quota = $this->creaQuota($socio);
+        // Un altro operatore ha già registrato il pagamento: l'istanza in mano
+        // al secondo è ancora "da pagare"
+        $vecchia = $quota->replicate();
+        $vecchia->id = $quota->id;
+        $vecchia->exists = true;
+        Quota::query()->whereKey($quota->id)->update(['data_pagamento' => '2026-02-01', 'metodo_pagamento' => 'carta']);
+
+        try {
+            app(PaymentService::class)->registerOfflinePayment($vecchia, 'contanti', '2026-03-01');
+            $this->fail('Il secondo pagamento doveva essere rifiutato');
+        } catch (QuotaGiaPagataException $e) {
+            $this->assertSame('carta', $e->quota->metodo_pagamento);
+        }
+
+        $this->assertSame('2026-02-01', $quota->fresh()->data_pagamento?->toDateString());
+    }
+
+    public function test_da_verificare_riservata_a_chi_registra_pagamenti(): void
+    {
+        $this->get(route('quote.da-verificare'))->assertRedirect();
     }
 
     public function test_validazione_metodo_e_data(): void

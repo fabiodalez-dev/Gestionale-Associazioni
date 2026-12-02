@@ -1324,6 +1324,33 @@ CREATE TABLE `nuclei` (
   CONSTRAINT `nuclei_capofamiglia_id_foreign` FOREIGN KEY (`capofamiglia_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `pagamenti_da_verificare`;
+CREATE TABLE `pagamenti_da_verificare` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `quota_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `gateway` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `transaction_id` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `importo` decimal(10,2) DEFAULT NULL,
+  `ricevuto_il` datetime NOT NULL,
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'da_verificare',
+  `nota` text COLLATE utf8mb4_unicode_ci,
+  `registrato_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `risolto_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `risolto_il` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_pagamenti_da_verificare_transazione` (`gateway`,`transaction_id`),
+  KEY `pagamenti_da_verificare_associazione_id_stato_index` (`associazione_id`,`stato`),
+  KEY `pagamenti_da_verificare_quota_id_foreign` (`quota_id`),
+  KEY `pagamenti_da_verificare_socio_id_foreign` (`socio_id`),
+  CONSTRAINT `pagamenti_da_verificare_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `pagamenti_da_verificare_quota_id_foreign` FOREIGN KEY (`quota_id`) REFERENCES `quote` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `pagamenti_da_verificare_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `password_reset_tokens`;
 CREATE TABLE `password_reset_tokens` (
   `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -2566,6 +2593,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_11_13_150000_create_iscrizioni_da_confermare_table', 1),
 ('2026_11_16_100000_sospendi_chiavi_api_globali_preesistenti', 1),
 ('2026_12_02_100000_add_dati_nascita_to_soci_table', 1),
-('2026_12_02_110000_create_estratto_conto_righe_table', 1);
+('2026_12_02_110000_create_estratto_conto_righe_table', 1),
+('2026_12_02_120000_create_pagamenti_da_verificare_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -42,6 +42,12 @@ class FeedRssController extends Controller
             ->limit(self::MAX_ANNUNCI)
             ->get();
 
+        // Posizione di ogni annuncio nella pagina Novità (paginata e con gli
+        // annunci in evidenza in testa): il link punta alla pagina che lo contiene
+        $posizioni = $annunci->isEmpty() ? [] : array_flip(
+            NovitaPubblicheController::elenco($associazione)->pluck('id')->map(fn ($id) => (string) $id)->all()
+        );
+
         $home = route('pubblico.home.show', $associazione->slug);
         $descrizione = $this->testo($associazione->descrizione_pubblica) ?? 'Eventi e novità di '.$associazione->nome;
 
@@ -93,7 +99,7 @@ class FeedRssController extends Controller
         foreach ($annunci as $annuncio) {
             $xml->startElement('item');
             $xml->writeElement('title', (string) $annuncio->titolo);
-            $xml->writeElement('link', route('pubblico.novita', $associazione->slug).'#annuncio-'.$annuncio->id);
+            $xml->writeElement('link', NovitaPubblicheController::urlAnnuncio($associazione, $annuncio, $posizioni));
             $xml->startElement('guid');
             $xml->writeAttribute('isPermaLink', 'false');
             $xml->text('annuncio-'.$annuncio->id);

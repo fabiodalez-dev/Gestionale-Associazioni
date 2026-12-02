@@ -176,6 +176,29 @@ class FeedRssTest extends TestCase
         $this->assertCount(40, $this->feed()->channel->item);
     }
 
+    public function test_il_link_di_ogni_annuncio_porta_alla_pagina_novita_che_lo_contiene(): void
+    {
+        // Uno in evidenza ma vecchio: nella pagina Novità sta in testa, nel feed in fondo
+        $evidenza = $this->annuncio(['pubblicato_dal' => now()->subDays(30), 'in_evidenza' => true]);
+        for ($i = 1; $i <= 15; $i++) {
+            $this->annuncio(['pubblicato_dal' => now()->subMinutes($i), 'in_evidenza' => false]);
+        }
+
+        $link = [];
+        foreach ($this->feed()->channel->item as $item) {
+            $link[] = (string) $item->link;
+        }
+        $this->assertCount(16, $link);
+
+        foreach ($link as $url) {
+            [$pagina, $ancora] = explode('#', $url, 2);
+            $this->get($pagina)->assertOk()->assertSee('id="'.$ancora.'"', false);
+        }
+
+        $this->assertContains(route('pubblico.novita', 'circolo-feed').'#annuncio-'.$evidenza->id, $link);
+        $this->assertSame(6, collect($link)->filter(fn ($url) => str_contains($url, 'page=2'))->count());
+    }
+
     public function test_404_per_slug_inesistente_frontend_spento_o_associazione_sospesa(): void
     {
         $this->get('/a/non-esiste/feed.xml')->assertNotFound();

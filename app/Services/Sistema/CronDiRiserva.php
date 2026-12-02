@@ -2,6 +2,7 @@
 
 namespace App\Services\Sistema;
 
+use App\Support\ContestoDiSistema;
 use App\Support\LockNominato;
 use Cron\CronExpression;
 use Illuminate\Console\Application as ConsoleApplication;
@@ -33,6 +34,8 @@ use function Illuminate\Support\defer;
  * - Prima le attività che non possono aspettare (scadenze delle
  *   prenotazioni, coda email), poi le altre, poi queue:work con il tempo che
  *   resta. Quello che non ci sta nel budget passa alla visita successiva.
+ * - Girano in un contesto di sistema (ContestoDiSistema): né l'utente né
+ *   la sessione né il tenant pubblico della visita che le fa partire.
  * - Un lock con nome (GET_LOCK su MySQL) impedisce due esecuzioni insieme;
  *   il mutex withoutOverlapping di ogni attività evita di sovrapporsi al
  *   cron se riparte proprio in quel momento.
@@ -120,6 +123,24 @@ class CronDiRiserva
         $inizio = microtime(true);
         $eseguite = [];
 
+        // Come dal cron: senza l'utente, la sessione e il tenant pubblico
+        // della richiesta, che lo scope di BelongsToAssociazione leggerebbe
+        ContestoDiSistema::esegui(function () use (&$eseguite, $inizio, $budgetSecondi): void {
+            $this->eseguiNelBudget($eseguite, $inizio, $budgetSecondi);
+        });
+
+        if ($eseguite !== []) {
+            Log::info('CronDiRiserva: attività eseguite dal web in assenza di cron', ['attivita' => $eseguite]);
+        }
+
+        return $eseguite;
+    }
+
+    /**
+     * @param  list<string>  $eseguite
+     */
+    private function eseguiNelBudget(array &$eseguite, float $inizio, int $budgetSecondi): void
+    {
         LockNominato::tenta(self::LOCK, function () use (&$eseguite, $inizio, $budgetSecondi): void {
             // Dal web: il lavoro continua anche se il visitatore chiude la
             // pagina, con un tempo massimo nuovo. In console (test, worker)
@@ -151,12 +172,6 @@ class CronDiRiserva
                 }
             }
         }, $budgetSecondi + 60);
-
-        if ($eseguite !== []) {
-            Log::info('CronDiRiserva: attività eseguite dal web in assenza di cron', ['attivita' => $eseguite]);
-        }
-
-        return $eseguite;
     }
 
     /** @return list<Event> prima le prioritarie, poi le altre nell'ordine di routes/console.php */

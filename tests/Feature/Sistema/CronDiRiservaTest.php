@@ -8,6 +8,8 @@ use App\Models\EmailQueue;
 use App\Models\Evento;
 use App\Models\Prenotazione;
 use App\Models\SmtpSetting;
+use App\Models\Socio;
+use App\Models\Utente;
 use App\Services\Email\TenantMailer;
 use App\Services\Prenotazioni\PrenotazioneService;
 use App\Services\Sistema\CronDiRiserva;
@@ -194,6 +196,87 @@ class CronDiRiservaTest extends TestCase
 
         File::delete($this->lockFile);
         $this->assertFalse(app(CronDiRiserva::class)->necessario());
+    }
+
+    // ------------------------------------------------------------------
+    // Contesto: le attività girano come dal cron, non come il visitatore
+    // ------------------------------------------------------------------
+
+    /**
+     * Pianifica un'attività che annota chi vede e cosa vede; i GET che
+     * seguono la fanno partire dopo la risposta, come in produzione.
+     *
+     * @return \ArrayObject<string, mixed>
+     */
+    private function attivitaCheAnnotaIlContesto(): \ArrayObject
+    {
+        /** @var \ArrayObject<string, mixed> $visto */
+        $visto = new \ArrayObject([]);
+        $schedule = new Schedule;
+        $this->app->instance(Schedule::class, $schedule);
+        $schedule->call(function () use ($visto): void {
+            $nuovo = Socio::factory()->make(['associazione_id' => null]);
+            $visto['utente'] = auth()->id();
+            $visto['tenant'] = Socio::currentAssociazioneId();
+            $visto['tenant_pubblico'] = app()->bound('tenant.pubblico');
+            $visto['soci'] = Socio::count();
+            $visto['associazione_nuovo'] = (function () use ($nuovo) {
+                $nuovo->getConnection()->beginTransaction();
+                try {
+                    $nuovo->save();
+
+                    return $nuovo->associazione_id;
+                } catch (\Throwable) {
+                    return 'errore';
+                } finally {
+                    $nuovo->getConnection()->rollBack();
+                }
+            })();
+        })->everyFiveMinutes()->name('prova-contesto');
+
+        $this->travelTo(now()->setTime(10, 7));
+        $this->ultimoGiro('prova-contesto', now()->subMinutes(10));
+        $this->withDefer();
+
+        return $visto;
+    }
+
+    public function test_la_visita_di_un_utente_staff_non_restringe_le_attivita_al_suo_tenant(): void
+    {
+        $a = Associazione::factory()->create();
+        $b = Associazione::factory()->create();
+        Socio::factory()->create(['associazione_id' => $a->id]);
+        Socio::factory()->create(['associazione_id' => $b->id]);
+        $staff = Utente::factory()->adminAssociazione()->create(['associazione_id' => $b->id]);
+        $visto = $this->attivitaCheAnnotaIlContesto();
+
+        $this->actingAs($staff)->get('/login');
+
+        $this->assertArrayHasKey('soci', $visto->getArrayCopy(), 'L\'attività è partita dopo la risposta');
+        $this->assertNull($visto['utente'], 'Nessun utente autenticato durante le attività');
+        $this->assertNull($visto['tenant'], 'Nessuno scope di tenant: le attività vedono tutte le associazioni');
+        $this->assertSame(2, $visto['soci']);
+        $this->assertNotSame($b->id, $visto['associazione_nuovo'], 'L\'hook creating non usa il tenant del visitatore');
+
+        // Dopo, il visitatore è ancora lui
+        $this->assertAuthenticatedAs($staff);
+    }
+
+    public function test_una_pagina_pubblica_con_slug_non_restringe_le_attivita_al_suo_tenant(): void
+    {
+        $a = Associazione::factory()->create();
+        $b = Associazione::factory()->create(['slug' => 'tenant-pubblico-b', 'frontend_pubblico_attivo' => true]);
+        Socio::factory()->create(['associazione_id' => $a->id]);
+        Socio::factory()->create(['associazione_id' => $b->id]);
+        $visto = $this->attivitaCheAnnotaIlContesto();
+
+        $this->get('/a/tenant-pubblico-b')->assertOk();
+
+        $this->assertArrayHasKey('soci', $visto->getArrayCopy(), 'L\'attività è partita dopo la risposta');
+        $this->assertFalse($visto['tenant_pubblico']);
+        $this->assertNull($visto['tenant']);
+        $this->assertSame(2, $visto['soci']);
+        $this->assertSame($b->id, app('tenant.pubblico'), 'Il tenant della pagina torna al suo posto');
     }
 
     // ------------------------------------------------------------------

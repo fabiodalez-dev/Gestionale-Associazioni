@@ -33,7 +33,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Guardia installer PRIMA di EncryptCookies (genera APP_KEY se manca)
         // X-Robots-Tag noindex su tutto tranne le pagine pubbliche del mini-sito
         // (#45): in testa al gruppo, così copre anche i redirect al login, i 404
-        // del binding e le firme non valide dei middleware successivi
+        // del binding e le firme non valide dei middleware successivi. Non copre
+        // gli URL che non corrispondono a nessuna rotta: il 404 del router nasce
+        // prima del gruppo web, ma per i motori basta lo status
         $middleware->web(prepend: [
             RobotsNoIndex::class,
             EnsureInstalled::class,

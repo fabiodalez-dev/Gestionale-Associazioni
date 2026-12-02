@@ -14,6 +14,10 @@ use Symfony\Component\HttpFoundation\Response;
  * L'header copre anche le risposte non HTML (PDF, .ics, download firmati);
  * per le pagine HTML le viste ricevono anche `$robotsNoIndex`, che il
  * partial partials.robots-meta trasforma nel meta robots.
+ *
+ * È un middleware del gruppo web, quindi gira solo per le richieste che
+ * corrispondono a una rotta: il 404 di un URL inesistente (dal router)
+ * non riceve l'header, e non serve, perché i motori non indicizzano un 404.
  */
 class RobotsNoIndex
 {

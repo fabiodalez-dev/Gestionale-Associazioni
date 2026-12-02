@@ -327,4 +327,17 @@ class RobotsNoIndexTest extends TestCase
             ->assertNotFound()
             ->assertHeaderMissing('X-Robots-Tag');
     }
+
+    public function test_404_del_binding_non_indicizzabile_ma_url_senza_rotta_senza_header(): void
+    {
+        // 404 del binding su una rotta del gruppo web: il middleware gira, header presente
+        $this->get('/a/'.$this->associazione->slug.'/eventi/999999/evento.ics')
+            ->assertNotFound()
+            ->assertHeader('X-Robots-Tag', RobotsNoIndex::VALORE);
+
+        // URL che non corrisponde a nessuna rotta: 404 del router, fuori dal gruppo web
+        $this->get('/percorso-che-non-esiste-'.str_repeat('x', 8))
+            ->assertNotFound()
+            ->assertHeaderMissing('X-Robots-Tag');
+    }
 }

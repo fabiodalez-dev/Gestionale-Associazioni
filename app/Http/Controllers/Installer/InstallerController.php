@@ -8,6 +8,7 @@ use App\Http\Requests\Installer\DatabaseRequest;
 use App\Http\Requests\Installer\EmailRequest;
 use App\Rules\HostnameOIp;
 use App\Services\Installer\InstallerService;
+use App\Services\Sistema\StatoCron;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Log;
@@ -259,6 +260,7 @@ class InstallerController extends Controller
             'storageCollegato' => $this->installer->collegaStorage(),
             // Mostrata una sola volta: il segnale in sessione sparisce alla lettura
             'passwordBackup' => $this->installer->passwordBackupDaMostrare(),
+            'comandoCron' => app(StatoCron::class)->comando(),
         ]);
     }
 }

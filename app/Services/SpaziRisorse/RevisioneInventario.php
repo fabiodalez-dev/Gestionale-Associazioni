@@ -88,7 +88,10 @@ class RevisioneInventario
         ?string $spazioRilevatoId = null,
         ?Utente $utente = null,
     ): Lettura {
-        $codice = CodiceAttrezzatura::normalizza($codice);
+        // Codice nudo normalizzato in maiuscolo; l'URL letto dal QR resta com'è
+        $codice = preg_match('#^https?://#i', trim($codice)) === 1
+            ? trim($codice)
+            : CodiceAttrezzatura::normalizza($codice);
 
         return DB::transaction(function () use ($revisione, $codice, $sorgente, $spazioRilevatoId, $utente): Lettura {
             $bloccata = Revisione::query()->whereKey($revisione->id)->lockForUpdate()->first();

@@ -54,6 +54,11 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     // ---- f.9 Inventario attrezzature (CRUD + ricerca) ----
     Route::get('/attrezzature', [AttrezzaturaController::class, 'index'])->name('attrezzature.index');
     Route::post('/attrezzature', [AttrezzaturaController::class, 'store'])->name('attrezzature.store');
+    // #65 Etichette adesive (Code 128 + QR) e scheda aperta dal QR
+    Route::post('/attrezzature/etichette', [AttrezzaturaController::class, 'etichette'])
+        ->name('attrezzature.etichette');
+    Route::get('/attrezzature/{attrezzatura}', [AttrezzaturaController::class, 'show'])
+        ->whereUuid('attrezzatura')->name('attrezzature.show');
     Route::put('/attrezzature/{attrezzatura}', [AttrezzaturaController::class, 'update'])
         ->whereUuid('attrezzatura')->name('attrezzature.update');
     Route::delete('/attrezzature/{attrezzatura}', [AttrezzaturaController::class, 'destroy'])

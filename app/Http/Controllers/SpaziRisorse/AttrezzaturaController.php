@@ -6,11 +6,18 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\SpaziRisorse\AttrezzaturaRequest;
 use App\Models\Attrezzatura;
 use App\Models\Spazio;
+use App\Services\SpaziRisorse\CodiceAttrezzatura;
+use App\Services\SpaziRisorse\EtichetteAttrezzatureService;
+use App\Services\Stampa\FoglioEtichette;
+use App\Services\Tessere\TesseraQrService;
+use App\Support\Code128;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Inventario attrezzature (f.9 piano "Organizzazione 3"): CRUD con ricerca
@@ -63,8 +70,53 @@ class AttrezzaturaController extends Controller
             'statoAttivo' => $stato,
             'categoriaAttiva' => $categoria,
             'categorie' => Attrezzatura::categorieUsate(),
+            'formatiEtichette' => FoglioEtichette::elenco(),
             'stati' => Attrezzatura::STATI,
         ]);
+    }
+
+    /**
+     * Scheda dell'attrezzatura: è la pagina aperta dal QR dell'etichetta (#65).
+     */
+    public function show(Attrezzatura $attrezzatura, CodiceAttrezzatura $codici, TesseraQrService $qr): View
+    {
+        $this->authorize('view', $attrezzatura);
+
+        $codice = (string) $attrezzatura->codice_inventario;
+
+        return view('spazi-risorse.attrezzature.show', [
+            'attrezzatura' => $attrezzatura->load('spazio'),
+            'inPrestito' => $attrezzatura->quantitaInPrestito(),
+            'barcodeSvg' => $codice !== '' && preg_match('/^[\x20-\x7E]+$/', $codice) === 1 ? Code128::svg($codice) : null,
+            'qrSvg' => $qr->generateSvg($codici->urlQr($attrezzatura), 4),
+            'formati' => FoglioEtichette::elenco(),
+        ]);
+    }
+
+    /**
+     * PDF delle etichette adesive delle attrezzature selezionate (#65).
+     */
+    public function etichette(Request $request, EtichetteAttrezzatureService $etichette): Response
+    {
+        $this->authorize('viewAny', Attrezzatura::class);
+
+        $dati = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:500'],
+            'ids.*' => ['required', 'uuid'],
+            'formato' => ['required', Rule::in(FoglioEtichette::codici())],
+        ]);
+
+        // Global scope del tenant: gli id di altre associazioni restano fuori
+        $attrezzature = Attrezzatura::query()
+            ->whereIn('id', array_unique($dati['ids']))
+            ->orderBy('codice_inventario')
+            ->get();
+
+        if ($attrezzature->isEmpty()) {
+            return redirect()->route('attrezzature.index')->with('error', 'Nessuna attrezzatura selezionata.');
+        }
+
+        return $etichette->render($attrezzature, FoglioEtichette::formato($dati['formato']));
     }
 
     public function store(AttrezzaturaRequest $request): RedirectResponse

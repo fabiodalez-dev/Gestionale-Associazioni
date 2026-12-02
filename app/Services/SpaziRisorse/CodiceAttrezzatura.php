@@ -60,15 +60,35 @@ class CodiceAttrezzatura
     }
 
     /**
-     * Attrezzatura dell'associazione corrente con il codice letto, o null.
+     * URL della scheda dell'attrezzatura, stampato nel QR dell'etichetta.
+     * Non è firmato: la scheda richiede login e permesso spazi.view.
+     */
+    public function urlQr(Attrezzatura $attrezzatura): string
+    {
+        return route('attrezzature.show', $attrezzatura);
+    }
+
+    /**
+     * Attrezzatura dell'associazione corrente letta da un'etichetta, o null.
+     * Accetta sia l'URL della scheda (dal QR) sia il codice nudo (dal
+     * Code 128 o digitato), senza distinguere maiuscole e minuscole.
      */
     public function risolvi(string $letto): ?Attrezzatura
     {
-        $codice = self::normalizza($letto);
-        if ($codice === '') {
+        $letto = trim($letto);
+        if ($letto === '') {
             return null;
         }
 
-        return Attrezzatura::query()->where('codice_inventario', $codice)->first();
+        if (preg_match('#^https?://#i', $letto) === 1) {
+            $percorso = (string) parse_url($letto, PHP_URL_PATH);
+            if (preg_match('#/attrezzature/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/?$#i', $percorso, $m) === 1) {
+                return Attrezzatura::query()->find(strtolower($m[1]));
+            }
+
+            return null;
+        }
+
+        return Attrezzatura::query()->where('codice_inventario', self::normalizza($letto))->first();
     }
 }

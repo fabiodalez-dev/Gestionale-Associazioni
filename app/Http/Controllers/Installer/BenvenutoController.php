@@ -29,8 +29,10 @@ class BenvenutoController extends Controller
             // Mostrata una sola volta: il segnale in sessione sparisce alla lettura
             'passwordBackup' => $installer->passwordBackupDaMostrare(),
             'emailDaConfigurare' => MailerDiPiattaforma::daConfigurare(),
-            // .htaccess non funzionante: meglio scoprirlo adesso che dai 404
-            'riscritture' => $sonda->verifica($request->root()),
+            // .htaccess non funzionante: meglio scoprirlo adesso che dai 404.
+            // Su APP_URL (scritto dal wizard), come RiscrittureCheck: mai
+            // sull'Host della richiesta, che sceglie chi la manda
+            'riscritture' => $sonda->verifica((string) config('app.url')),
         ]);
     }
 }

@@ -212,13 +212,27 @@ class RiscrittureCheckTest extends TestCase
             'password' => 'SuperSegreta123', 'password_confirmation' => 'SuperSegreta123',
         ])->assertRedirect(route('benvenuto'));
 
-        // Riscrittura rotta (il root dei test è http://localhost)
+        // Riscrittura rotta (APP_URL dei test: http://localhost)
+        config(['app.url' => 'http://localhost']);
         Http::fake([
             'http://localhost/up' => Http::response('', 500),
             'http://localhost/public/index.php/up' => Http::response('ok', 200),
             'http://localhost/robots.txt' => Http::response('', 404),
         ]);
         $this->get('/benvenuto')->assertOk()->assertSee('avviso-riscritture', false)->assertSee('public/.htaccess');
+    }
+
+    public function test_pagina_di_benvenuto_sonda_app_url_e_non_l_host_della_richiesta(): void
+    {
+        $this->seed(RolesSeeder::class);
+        config(['app.url' => self::BASE]);
+        Http::fake(['*' => Http::response('', 200)]);
+
+        $this->actingAs(Utente::factory()->superAdmin()->create())
+            ->get('http://altro-host.example/benvenuto')->assertOk();
+
+        Http::assertSent(fn (Request $r) => $r->url() === self::BASE.'/up');
+        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'altro-host.example'));
     }
 
     public function test_pagina_di_benvenuto_senza_avviso_se_non_verificabile(): void

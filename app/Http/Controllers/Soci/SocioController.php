@@ -303,11 +303,16 @@ class SocioController extends Controller
     /**
      * Controlli automatici della nuova iscrizione: email e codice fiscale già
      * presenti nell'associazione, validità del codice fiscale e dati che se ne
-     * ricavano (data di nascita, sesso).
+     * ricavano (data di nascita, sesso). Usata anche dal form di modifica,
+     * che passa il socio in "escludi": lì basta poter modificare quel socio.
      */
     public function verificaDati(Request $request, CodiceFiscaleDecoder $decoder): JsonResponse
     {
-        $this->authorize('create', Socio::class);
+        if ($request->filled('escludi')) {
+            $this->authorize('update', Socio::query()->findOrFail((string) $request->query('escludi')));
+        } else {
+            $this->authorize('create', Socio::class);
+        }
 
         $email = mb_strtolower(trim((string) $request->query('email', '')));
         $cf = mb_strtoupper(trim((string) $request->query('codice_fiscale', '')));

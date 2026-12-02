@@ -164,6 +164,29 @@ class CodiceFiscaleDecoderTest extends TestCase
             ->assertJsonPath('codice_fiscale.estero', true);
     }
 
+    public function test_verifica_dati_dal_form_di_modifica_basta_poter_modificare(): void
+    {
+        $associazione = Associazione::factory()->create();
+        $this->seed(RolesSeeder::class);
+        $socio = Socio::factory()->create(['associazione_id' => $associazione->id]);
+
+        // Può modificare i soci ma non crearli
+        $utente = Utente::factory()->operatore()->create(['associazione_id' => $associazione->id]);
+        $utente->givePermissionTo(['soci.view', 'soci.update']);
+        $this->actingAs($utente)->withSession(['associazione_id' => $associazione->id]);
+
+        $this->getJson(route('soci.verifica-dati', ['codice_fiscale' => self::CF_MASCHIO_ROMA, 'escludi' => $socio->id]))
+            ->assertOk()
+            ->assertJsonPath('codice_fiscale.codice_catastale_nascita', 'H501');
+
+        // Senza socio da escludere è la verifica della nuova iscrizione: serve la creazione
+        $this->getJson(route('soci.verifica-dati', ['codice_fiscale' => self::CF_MASCHIO_ROMA]))->assertForbidden();
+
+        // Socio di un'altra associazione: non trovato
+        $estraneo = Socio::factory()->create(['associazione_id' => Associazione::factory()->create()->id]);
+        $this->getJson(route('soci.verifica-dati', ['codice_fiscale' => self::CF_MASCHIO_ROMA, 'escludi' => $estraneo->id]))->assertNotFound();
+    }
+
     public function test_form_socio_compila_i_vuoti_e_non_sovrascrive(): void
     {
         $associazione = Associazione::factory()->create();

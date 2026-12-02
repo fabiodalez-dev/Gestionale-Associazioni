@@ -3,8 +3,8 @@
 namespace App\Http\Requests\SpaziRisorse;
 
 use App\Models\Attrezzatura;
-use App\Models\Sede;
 use App\Models\Spazio;
+use App\Rules\SedeNelPerimetro;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -40,11 +40,8 @@ class RevisioneInventarioRequest extends FormRequest
 
         return [
             'nome' => ['required', 'string', 'max:150'],
-            'sede_id' => [
-                'nullable',
-                'uuid',
-                Rule::exists((new Sede)->getTable(), 'id')->where('associazione_id', $associazioneId),
-            ],
+            // Per gli utenti limitati a delle sedi: obbligatoria e una delle loro
+            'sede_id' => SedeNelPerimetro::regole($associazioneId),
             'filtro_categoria' => ['nullable', 'string', 'max:100'],
             'filtro_spazio_id' => [
                 'nullable',

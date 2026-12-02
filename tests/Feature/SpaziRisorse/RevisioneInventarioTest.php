@@ -423,6 +423,53 @@ class RevisioneInventarioTest extends TestCase
         $this->assertSame(2, $casse->fresh()->quantita);
     }
 
+    public function test_utente_limitato_lavora_solo_sulle_revisioni_della_sua_sede(): void
+    {
+        $sedeA = $this->sede('Sede Centro');
+        $sedeB = $this->sede('Sede Lido');
+        $this->sala->update(['sede_id' => $sedeA->id]);
+        $limitato = $this->operatoreLimitato($sedeA);
+
+        // Il form propone solo le sue sedi, senza "tutte le sedi"
+        $this->actingAs($limitato)->get(route('revisioni-inventario.create'))
+            ->assertOk()->assertSee('Sede Centro')->assertDontSee('Sede Lido')->assertDontSee('Tutte le sedi');
+
+        // Apertura: sede obbligatoria e solo una delle sue
+        $this->actingAs($limitato)->post(route('revisioni-inventario.store'), ['nome' => 'Tutto'])
+            ->assertSessionHasErrors('sede_id');
+        $this->actingAs($limitato)->post(route('revisioni-inventario.store'), ['nome' => 'Lido', 'sede_id' => $sedeB->id])
+            ->assertSessionHasErrors('sede_id');
+        $this->assertSame(0, RevisioneInventario::query()->withoutGlobalScopes()->count());
+
+        // Revisione di tutta l'associazione: la vede ma non la modifica
+        $generale = $this->apri();
+        $this->actingAs($limitato)->get(route('revisioni-inventario.show', $generale))->assertOk();
+        $this->actingAs($limitato)->postJson(route('revisioni-inventario.letture', $generale), [
+            'codice' => 'ATT-000001',
+            'sorgente' => RevisioneInventarioLettura::SORGENTE_USB,
+        ])->assertForbidden();
+        $this->actingAs($limitato)->post(route('revisioni-inventario.importa', $generale), [
+            'file' => UploadedFile::fake()->createWithContent('letture.txt', "ATT-000001\n"),
+        ])->assertForbidden();
+        $this->actingAs($limitato)->post(route('revisioni-inventario.chiudi', $generale))->assertForbidden();
+        $this->assertTrue($generale->fresh()->isAperta());
+        $this->assertSame(0, $generale->letture()->count());
+
+        // Revisione della sua sede: letture e chiusura consentite
+        $this->actingAs($limitato)
+            ->post(route('revisioni-inventario.store'), ['nome' => 'Centro', 'sede_id' => $sedeA->id])
+            ->assertSessionHasNoErrors();
+        $centro = RevisioneInventario::query()->withoutGlobalScopes()->where('nome', 'Centro')->sole();
+        $this->actingAs($limitato)->get(route('revisioni-inventario.show', $centro))->assertOk();
+        $this->actingAs($limitato)->postJson(route('revisioni-inventario.letture', $centro), [
+            'codice' => 'ATT-000001',
+            'sorgente' => RevisioneInventarioLettura::SORGENTE_USB,
+        ])->assertOk()->assertJsonPath('esito', 'trovata');
+        $this->actingAs($limitato)->post(route('revisioni-inventario.chiudi', $centro))
+            ->assertRedirect(route('revisioni-inventario.show', $centro));
+        $this->assertFalse($centro->fresh()->isAperta());
+    }
+
     public function test_utente_senza_permessi_non_accede(): void
     {
         $this->seed(RolesSeeder::class);

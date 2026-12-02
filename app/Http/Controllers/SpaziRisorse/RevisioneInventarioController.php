@@ -16,6 +16,7 @@ use App\Models\Utente;
 use App\Services\SpaziRisorse\RevisioneChiusaException;
 use App\Services\SpaziRisorse\RevisioneInventario as RevisioneService;
 use App\Support\CellaSicura;
+use App\Support\PerimetroSedi;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
@@ -59,8 +60,12 @@ class RevisioneInventarioController extends Controller
     {
         $this->authorize('create', RevisioneInventario::class);
 
+        // Utente limitato a delle sedi: solo le sue, senza "tutte le sedi"
+        $perimetro = PerimetroSedi::sedi();
+
         return view('spazi-risorse.revisioni.create', [
-            'sedi' => Sede::query()->orderBy('nome')->get(),
+            'sedi' => Sede::query()->when($perimetro !== null, fn ($q) => $q->whereKey($perimetro))->orderBy('nome')->get(),
+            'sedeObbligatoria' => $perimetro !== null,
             'spazi' => Spazio::query()->orderBy('nome')->get(),
             'categorie' => Attrezzatura::categorieUsate(),
         ]);

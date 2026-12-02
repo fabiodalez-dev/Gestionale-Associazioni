@@ -26,11 +26,11 @@
 
                 <p class="text-muted small mb-2">Perimetro facoltativo: senza filtri si contano tutte le attrezzature non perse.</p>
                 <div class="row">
-                    @if ($sedi->isNotEmpty())
+                    @if ($sedi->isNotEmpty() || $sedeObbligatoria)
                         <div class="col-md-6 mb-3">
                             <label for="revisione_sede" class="form-label">Sede</label>
-                            <select class="form-select @error('sede_id') is-invalid @enderror" id="revisione_sede" name="sede_id">
-                                <option value="">Tutte le sedi</option>
+                            <select class="form-select @error('sede_id') is-invalid @enderror" id="revisione_sede" name="sede_id" @required($sedeObbligatoria)>
+                                <option value="">{{ $sedeObbligatoria ? 'Scegli una sede' : 'Tutte le sedi' }}</option>
                                 @foreach ($sedi as $sede)
                                     <option value="{{ $sede->id }}" @selected(old('sede_id') === $sede->id)>{{ $sede->nome }}</option>
                                 @endforeach

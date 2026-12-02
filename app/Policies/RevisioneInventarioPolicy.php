@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Models\RevisioneInventario;
 use App\Models\Utente;
 use App\Policies\Concerns\AuthorizesModulePermissions;
+use App\Support\PerimetroSedi;
 
 /**
  * Policy delle revisioni inventariali (issue #64): stessi permessi spazi.*
@@ -39,12 +40,15 @@ class RevisioneInventarioPolicy
     }
 
     /**
-     * Registrare letture, importare file e chiudere la revisione.
+     * Registrare letture, importare file e chiudere la revisione. Un utente
+     * limitato a delle sedi lavora solo sulle revisioni di una sua sede, non
+     * su quelle di tutta l'associazione (che vede ma non modifica).
      */
     public function update(Utente $utente, RevisioneInventario $revisione): bool
     {
         return $this->allowed($utente, 'spazi.update', self::FALLBACK)
-            && $this->stessoTenant($utente, $revisione);
+            && $this->stessoTenant($utente, $revisione)
+            && PerimetroSedi::puoModificare($utente, $revisione);
     }
 
     public function segnaPerse(Utente $utente, RevisioneInventario $revisione): bool

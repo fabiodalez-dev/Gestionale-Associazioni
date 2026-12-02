@@ -113,6 +113,14 @@ class EstrattoContoPrenotazioniTest extends TestCase
         $this->servizio->storna($pagamento, 'Rimborso con bonifico', $this->admin);
         $this->assertSame(0.0, $this->servizio->saldo($this->socio));
 
+        // Il rimborso resta anche dopo una nuova sincronizzazione (account
+        // scollegato e ricollegato, riallineamento delle prenotazioni)
+        $this->servizio->sincronizzaPrenotazione($pagata->fresh());
+        $this->account->forceFill(['socio_id' => null])->save();
+        $this->account->forceFill(['socio_id' => $this->socio->id])->save();
+        $this->servizio->sincronizzaPrenotazioniAccount($this->account->id);
+        $this->assertSame(0.0, $this->servizio->saldo($this->socio));
+
         // Addebito, storno (scaduta); addebito, pagamento, storno addebito, storno pagamento
         $this->assertSame(6, EstrattoContoRiga::query()->withoutGlobalScopes()->count());
         $this->assertSame(3, EstrattoContoRiga::query()->withoutGlobalScopes()->where('tipo', 'storno')->count());

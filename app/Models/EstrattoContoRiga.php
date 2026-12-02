@@ -20,6 +20,8 @@ use LogicException;
  *
  * Le righe non si modificano né si cancellano mai: per correggere si storna
  * (una sola volta, storno_di_id è unico) e si registra la riga giusta.
+ * manuale distingue lo storno deciso da un operatore da quello automatico
+ * della sincronizzazione: il primo non viene annullato dalla successiva.
  */
 class EstrattoContoRiga extends Model
 {
@@ -48,6 +50,7 @@ class EstrattoContoRiga extends Model
         'origine_id',
         'progressivo',
         'storno_di_id',
+        'manuale',
         'registrato_da',
     ];
 
@@ -57,6 +60,7 @@ class EstrattoContoRiga extends Model
             'importo' => 'decimal:2',
             'data' => 'date',
             'progressivo' => 'integer',
+            'manuale' => 'boolean',
         ];
     }
 

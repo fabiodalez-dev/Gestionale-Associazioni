@@ -126,6 +126,47 @@ class EstrattoContoTest extends TestCase
         $this->servizio->storna($storno, 'storno dello storno');
     }
 
+    public function test_la_sincronizzazione_non_annulla_uno_storno_manuale(): void
+    {
+        $quota = $this->quota(['importo' => 50]);
+        $quota->forceFill(['data_pagamento' => now()->subDays(3)->toDateString(), 'metodo_pagamento' => 'contanti'])->save();
+        $this->assertSame(0.0, $this->servizio->saldo($this->socio));
+
+        // Pagamento stornato a mano: il socio torna a dovere 50
+        $pagamento = EstrattoContoRiga::query()->where('tipo', EstrattoContoRiga::TIPO_PAGAMENTO)->sole();
+        $this->servizio->storna($pagamento, 'Assegno risultato scoperto', $this->admin);
+        $this->assertSame(50.0, $this->servizio->saldo($this->socio));
+
+        // Cambia la data del pagamento: la sincronizzazione non lo registra di nuovo
+        $quota->forceFill(['data_pagamento' => now()->toDateString()])->save();
+        $this->assertSame(50.0, $this->servizio->saldo($this->socio));
+        $this->servizio->sincronizzaQuota($quota->fresh());
+        $this->assertSame(50.0, $this->servizio->saldo($this->socio));
+        $this->assertSame(1, EstrattoContoRiga::query()->where('tipo', EstrattoContoRiga::TIPO_PAGAMENTO)->count());
+    }
+
+    public function test_un_addebito_condonato_a_mano_resta_condonato(): void
+    {
+        $quota = $this->quota(['importo' => 50]);
+        $addebito = EstrattoContoRiga::query()->sole();
+        $this->servizio->storna($addebito, 'Quota condonata dal consiglio', $this->admin);
+        $this->assertTrue(EstrattoContoRiga::query()->where('tipo', EstrattoContoRiga::TIPO_STORNO)->sole()->manuale);
+
+        $quota->update(['importo' => 60]);
+        $this->servizio->sincronizzaQuota($quota->fresh());
+        $this->assertSame(0.0, $this->servizio->saldo($this->socio));
+        $this->assertSame(1, EstrattoContoRiga::query()->where('tipo', EstrattoContoRiga::TIPO_ADDEBITO)->count());
+
+        // Gli storni automatici invece non chiudono l'origine: annullato e
+        // poi registrato di nuovo, il pagamento torna
+        $altra = $this->quota(['importo' => 30, 'anno' => 2020]);
+        $altra->forceFill(['data_pagamento' => now()->toDateString(), 'metodo_pagamento' => 'contanti'])->save();
+        $altra->forceFill(['data_pagamento' => null])->save();
+        $this->assertSame(30.0, $this->servizio->saldo($this->socio));
+        $altra->forceFill(['data_pagamento' => now()->toDateString()])->save();
+        $this->assertSame(0.0, $this->servizio->saldo($this->socio));
+    }
+
     public function test_le_righe_non_si_modificano_ne_si_cancellano(): void
     {
         $this->quota();

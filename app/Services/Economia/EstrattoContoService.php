@@ -136,6 +136,11 @@ class EstrattoContoService
      * registra la differenza. Ogni riga attesa ha importo positivo: il
      * pagamento si registra con il segno opposto.
      *
+     * Uno storno manuale è una decisione dell'operatore (quota condonata,
+     * rimborso della prenotazione annullata): se l'ultima riga di quel tipo
+     * per l'origine è stata stornata a mano, la sincronizzazione non la
+     * registra di nuovo, qualunque cosa cambi dopo sull'origine.
+     *
      * @param  array{importo: float, data: string, descrizione: string, metodo: ?string}|null  $addebito
      * @param  array{importo: float, data: string, descrizione: string, metodo: ?string}|null  $pagamento
      * @param  callable(EstrattoContoRiga): string  $motivo
@@ -158,7 +163,7 @@ class EstrattoContoService
                     $riga = null;
                 }
 
-                if ($riga === null && $attesa !== null && $importo !== null && $socioId !== null) {
+                if ($riga === null && $attesa !== null && $importo !== null && $socioId !== null && ! $this->stornataAMano($origine, $tipo)) {
                     $this->nuovaRiga($origine, $associazioneId, $socioId, $tipo, $importo, $attesa, $registratoDa);
                 }
             }
@@ -188,7 +193,7 @@ class EstrattoContoService
                 throw new InvalidArgumentException('Questa riga è già stata stornata.');
             }
 
-            return $this->registraStorno($bloccata, $motivo, $utente?->id);
+            return $this->registraStorno($bloccata, $motivo, $utente?->id, manuale: true);
         });
     }
 
@@ -254,7 +259,7 @@ class EstrattoContoService
         ]);
     }
 
-    private function registraStorno(EstrattoContoRiga $riga, string $motivo, ?string $registratoDa): EstrattoContoRiga
+    private function registraStorno(EstrattoContoRiga $riga, string $motivo, ?string $registratoDa, bool $manuale = false): EstrattoContoRiga
     {
         return EstrattoContoRiga::query()->create([
             'associazione_id' => $riga->associazione_id,
@@ -271,8 +276,28 @@ class EstrattoContoService
                 ? $this->prossimoProgressivo($riga->origine_type, (string) $riga->origine_id, EstrattoContoRiga::TIPO_STORNO)
                 : 1,
             'storno_di_id' => $riga->id,
+            'manuale' => $manuale,
             'registrato_da' => $registratoDa ?? auth()->id(),
         ]);
+    }
+
+    /**
+     * L'ultima riga di questo tipo registrata per l'origine è stata stornata
+     * a mano da un operatore.
+     */
+    private function stornataAMano(Model $origine, string $tipo): bool
+    {
+        $ultima = EstrattoContoRiga::query()->withoutGlobalScopes()
+            ->where('origine_type', $origine->getMorphClass())
+            ->where('origine_id', $origine->getKey())
+            ->where('tipo', $tipo)
+            ->orderByDesc('progressivo')
+            ->value('id');
+
+        return $ultima !== null && EstrattoContoRiga::query()->withoutGlobalScopes()
+            ->where('storno_di_id', $ultima)
+            ->where('manuale', true)
+            ->exists();
     }
 
     private function prossimoProgressivo(string $tipoOrigine, string $idOrigine, string $tipo): int

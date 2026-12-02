@@ -853,6 +853,7 @@ CREATE TABLE `estratto_conto_righe` (
   `origine_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `progressivo` smallint unsigned NOT NULL DEFAULT '1',
   `storno_di_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `manuale` tinyint(1) NOT NULL DEFAULT '0',
   `registrato_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
@@ -2598,6 +2599,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_02_100000_add_dati_nascita_to_soci_table', 1),
 ('2026_12_02_110000_create_estratto_conto_righe_table', 1),
 ('2026_12_02_120000_create_pagamenti_da_verificare_table', 1),
-('2026_12_02_130000_add_prenotazioni_to_estratto_conto_e_ricevute', 1);
+('2026_12_02_130000_add_prenotazioni_to_estratto_conto_e_ricevute', 1),
+('2026_12_02_140000_add_manuale_to_estratto_conto_righe', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

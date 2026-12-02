@@ -23,7 +23,8 @@ use function Illuminate\Support\defer;
  * da più di MINUTI_SILENZIO minuti, al più una richiesta web al minuto, dopo
  * aver inviato la risposta, recupera le attività programmate che nel
  * frattempo sarebbero dovute partire e svuota la coda dei job. Con il cron
- * attivo non fa nulla.
+ * attivo non fa nulla, e nemmeno dove la risposta non si può chiudere prima
+ * (Apache mod_php, CGI): il visitatore aspetterebbe la fine del lavoro.
  *
  * - Ogni attività saltata si recupera una volta sola, non una per ogni
  *   occorrenza persa: si confronta l'ultima occorrenza prevista
@@ -101,11 +102,12 @@ class CronDiRiserva
 
     /**
      * Dalla richiesta web: al più un tentativo al minuto, eseguito dopo la
-     * risposta. Niente durante l'installer, in manutenzione o su /up.
+     * risposta. Niente durante l'installer, in manutenzione, su /up e dove
+     * la risposta non si chiude prima del lavoro differito.
      */
     public function pianifica(Request $request): void
     {
-        if ($request->is('up', 'install', 'install/*') || app()->isDownForMaintenance() || ! $this->necessario()) {
+        if ($request->is('up', 'install', 'install/*') || app()->isDownForMaintenance() || ! $this->rispostaChiusaPrima() || ! $this->necessario()) {
             return;
         }
 
@@ -120,6 +122,20 @@ class CronDiRiserva
                 Log::warning('CronDiRiserva: esecuzione fallita', ['error' => $e->getMessage()]);
             }
         }, 'cron-di-riserva', always: true);
+    }
+
+    /**
+     * Il visitatore riceve la risposta prima del lavoro differito solo con
+     * PHP-FPM (fastcgi_finish_request) o LiteSpeed (litespeed_finish_request).
+     * Con Apache mod_php o CGI la connessione resterebbe aperta per tutto il
+     * budget: lì le attività restano al cron, che la dashboard chiede comunque
+     * di configurare. In console (test) nessun visitatore aspetta.
+     */
+    protected function rispostaChiusaPrima(): bool
+    {
+        return function_exists('fastcgi_finish_request')
+            || function_exists('litespeed_finish_request')
+            || app()->runningInConsole();
     }
 
     /**

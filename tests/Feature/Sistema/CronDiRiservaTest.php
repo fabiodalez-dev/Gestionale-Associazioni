@@ -280,6 +280,26 @@ class CronDiRiservaTest extends TestCase
         $this->assertSame($b->id, app('tenant.pubblico'), 'Il tenant della pagina torna al suo posto');
     }
 
+    public function test_dove_la_risposta_non_si_chiude_prima_il_visitatore_non_aspetta(): void
+    {
+        $this->schedulerDiProva();
+        $this->travelTo(now()->setTime(9, 0));
+        $this->ultimoGiro('prova-giornaliera', now()->subDay());
+        // Apache mod_php o CGI: niente fastcgi_finish_request né litespeed_finish_request
+        $this->app->instance(CronDiRiserva::class, new class(app(StatoCron::class)) extends CronDiRiserva
+        {
+            protected function rispostaChiusaPrima(): bool
+            {
+                return false;
+            }
+        });
+
+        $this->get('/login')->assertOk();
+
+        $this->assertSame(0, $this->giornaliera, 'Senza chiusura anticipata le attività restano al cron');
+        $this->assertTrue(app(CronDiRiserva::class)->necessario());
+    }
+
     // ------------------------------------------------------------------
     // Recupero delle occorrenze
     // ------------------------------------------------------------------

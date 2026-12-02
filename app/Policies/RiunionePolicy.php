@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Models\Riunione;
 use App\Models\Utente;
 use App\Policies\Concerns\AuthorizesModulePermissions;
+use App\Support\PerimetroSedi;
 
 /**
  * Riunioni del direttivo (f.17-18 del piano "Organizzazione 3"): la
@@ -41,7 +42,7 @@ class RiunionePolicy
     public function appello(Utente $utente, Riunione $riunione): bool
     {
         return ($this->allowed($utente, 'riunioni.view', self::FALLBACK)
-            || $this->allowed($utente, 'checkin.view', self::FALLBACK))
+            || ($this->allowed($utente, 'checkin.view', self::FALLBACK) && $this->senzaLimiteDiSede($utente)))
             && $this->stessoTenant($utente, $riunione);
     }
 
@@ -52,7 +53,7 @@ class RiunionePolicy
     public function registraPresenze(Utente $utente, Riunione $riunione): bool
     {
         return ($this->allowed($utente, 'riunioni.update', self::FALLBACK)
-            || $this->allowed($utente, 'checkin.create', self::FALLBACK))
+            || ($this->allowed($utente, 'checkin.create', self::FALLBACK) && $this->senzaLimiteDiSede($utente)))
             && $this->stessoTenant($utente, $riunione);
     }
 
@@ -71,6 +72,16 @@ class RiunionePolicy
     {
         return $this->allowed($utente, 'riunioni.delete', self::FALLBACK)
             && $this->stessoTenant($utente, $riunione);
+    }
+
+    /**
+     * L'appello elenca e registra gli aventi diritto di tutta l'associazione
+     * (soci e deleghe fuori dallo scope di sede): chi ci arriva solo con i
+     * permessi del check-in non deve essere limitato a qualche sede.
+     */
+    private function senzaLimiteDiSede(Utente $utente): bool
+    {
+        return PerimetroSedi::sediDi($utente) === null;
     }
 
     private function stessoTenant(Utente $utente, Riunione $riunione): bool

@@ -64,11 +64,16 @@ class AddettoCheckinTest extends TestCase
             RuoliAssociazione::permessi('addetto_checkin'),
         );
 
-        foreach (['operatore', 'presidente', 'vicepresidente', 'segretario', 'responsabile_sede', 'admin_associazione', 'super_admin'] as $ruolo) {
+        foreach (['presidente', 'vicepresidente', 'segretario', 'admin_associazione', 'super_admin'] as $ruolo) {
             $this->assertContains('checkin.view', RuoliAssociazione::permessi($ruolo), $ruolo);
             $this->assertContains('checkin.create', RuoliAssociazione::permessi($ruolo), $ruolo);
         }
-        $this->assertNotContains('checkin.create', RuoliAssociazione::permessi('volontario'));
+        // Operatore e responsabile di sede fanno il check-in degli eventi con
+        // eventi.update / tessere.view; checkin.* aprirebbe l'appello delle assemblee
+        foreach (['operatore', 'responsabile_sede', 'volontario'] as $ruolo) {
+            $this->assertNotContains('checkin.view', RuoliAssociazione::permessi($ruolo), $ruolo);
+            $this->assertNotContains('checkin.create', RuoliAssociazione::permessi($ruolo), $ruolo);
+        }
     }
 
     public function test_scanner_kiosk_e_check_in_consentiti(): void
@@ -152,6 +157,44 @@ class AddettoCheckinTest extends TestCase
 
         // La gestione della riunione resta riservata
         $this->comeAddetto()->get(route('riunioni.show', $riunione))->assertForbidden();
+    }
+
+    /**
+     * L'appello carica gli aventi diritto di tutta l'associazione: chi non ha
+     * il modulo riunioni (operatore, responsabile di sede) e l'addetto
+     * limitato a una sede non lo aprono e non registrano presenze.
+     */
+    public function test_appello_vietato_a_chi_non_ha_le_riunioni_o_e_limitato_per_sede(): void
+    {
+        $padova = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Padova']);
+        $riunione = Riunione::factory()->assemblea()->create([
+            'associazione_id' => $this->associazione->id,
+            'data_ora' => now()->addDay(),
+        ]);
+        $socio = $this->socioConTessera(['numero_socio' => 'AP-2', 'cognome' => 'Fuorisede']);
+        RiunionePartecipante::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'riunione_id' => $riunione->id,
+            'socio_id' => $socio->id,
+            'carica_ruolo' => null,
+            'stato' => RiunionePartecipante::STATO_INVITATO,
+        ]);
+
+        $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $operatore->syncRoles(['operatore']);
+        $responsabile = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $responsabile->syncRoles(['responsabile_sede']);
+        $responsabile->assegnaSedi([$padova->id]);
+        $this->addetto->assegnaSedi([$padova->id]);
+
+        foreach (['operatore' => $operatore, 'responsabile_sede' => $responsabile, 'addetto limitato' => $this->addetto] as $chi => $utente) {
+            $sessione = $this->actingAs($utente->fresh())->withSession(['associazione_id' => $this->associazione->id]);
+
+            $sessione->get(route('riunioni.appello', $riunione))->assertForbidden();
+            $sessione->post(route('riunioni.appello.codice', $riunione), ['codice' => 'AP-2'])->assertForbidden();
+            $sessione->get('/tessere/checkin')->assertOk()->assertDontSee(route('riunioni.appello', $riunione), false);
+            $this->assertFalse(RiunionePartecipante::query()->where('socio_id', $socio->id)->firstOrFail()->isPresente(), $chi);
+        }
     }
 
     public function test_gli_eventi_selezionabili_rispettano_le_sedi(): void

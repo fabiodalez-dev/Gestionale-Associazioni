@@ -64,8 +64,11 @@ final class RuoliAssociazione
      */
     private const RUOLI_PERMESSI_SPECIALI = [
         'iscrizioni.incasso' => ['operatore', 'presidente', 'vicepresidente', 'segretario', 'tesoriere', 'responsabile_sede'],
-        'checkin.view' => ['operatore', 'presidente', 'vicepresidente', 'segretario', 'responsabile_sede', 'addetto_checkin'],
-        'checkin.create' => ['operatore', 'presidente', 'vicepresidente', 'segretario', 'responsabile_sede', 'addetto_checkin'],
+        // Non a operatore e responsabile di sede: il check-in degli eventi lo
+        // fanno già con eventi.update / tessere.view, e checkin.* apre anche
+        // l'appello delle assemblee, che è governance (modulo riunioni)
+        'checkin.view' => ['presidente', 'vicepresidente', 'segretario', 'addetto_checkin'],
+        'checkin.create' => ['presidente', 'vicepresidente', 'segretario', 'addetto_checkin'],
     ];
 
     /** Ruoli assegnabili agli utenti staff dalla pagina "Ruoli e permessi" */

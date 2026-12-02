@@ -7,6 +7,7 @@ use App\Models\Sede;
 use App\Support\FestivitaItaliane;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -59,6 +60,16 @@ class CalendarioAperture
         }
 
         return $partenza;
+    }
+
+    /**
+     * Scadenza calcolata che non cade in un giorno chiuso (#35): il primo
+     * giorno aperto, con l'ora originale. Le date inserite a mano non si
+     * spostano: per quelle c'è solo l'avviso (motivoChiusura).
+     */
+    public function slittaSeChiuso(CarbonInterface $scadenza, Sede|string|null $sede = null, ?string $associazioneId = null): Carbon
+    {
+        return Carbon::instance($this->primoGiornoAperto($scadenza, $sede, $associazioneId));
     }
 
     /**

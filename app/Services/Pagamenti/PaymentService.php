@@ -14,6 +14,7 @@ use App\Models\Utente;
 use App\Notifications\Quote\BenvenutoSocioNotification;
 use App\Notifications\Quote\PagamentoQuotaNotification;
 use App\Notifications\Quote\RicevutaQuotaNotification;
+use App\Services\Calendario\CalendarioAperture;
 use App\Services\Economia\DonazioneService;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Pagamenti\Gateways\PayPalGatewayInterface;
@@ -853,8 +854,12 @@ class PaymentService
         $anno = $anno ?? (int) now()->year;
 
         $dataScadenza = $associazione?->tesseramento()->scadenzaAnnuale()
-            ? now()->addYear()->toDateString()
-            : now()->setDate($anno, 12, 31)->toDateString();
+            ? now()->addYear()
+            : now()->setDate($anno, 12, 31);
+        // Scadenza calcolata: se cade in un giorno chiuso per la sede del socio slitta (#35)
+        $dataScadenza = app(CalendarioAperture::class)
+            ->slittaSeChiuso($dataScadenza, $socio->sede_id, $socio->associazione_id)
+            ->toDateString();
 
         $quota = new Quota([
             'socio_id' => $socio->id,

@@ -17,6 +17,7 @@ use App\Notifications\Prenotazioni\PagamentoScadutoNotification;
 use App\Notifications\Prenotazioni\PromemoriaEventoNotification;
 use App\Notifications\Prenotazioni\PromozioneListaAttesaNotification;
 use App\Notifications\Prenotazioni\RifiutataNotification;
+use App\Services\Calendario\CalendarioAperture;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\EventiVita\VitaSocialeService;
 use App\Services\Prenotazioni\Contracts\GestiscePagamentoPrenotazione;
@@ -591,8 +592,14 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
                         ? Prenotazione::STATO_IN_ATTESA_PAGAMENTO
                         : Prenotazione::STATO_CONFERMATA,
                     'promossa_at' => now(),
+                    // Se la scadenza cade in un giorno in cui la sede dell'evento
+                    // è chiusa slitta al primo giorno aperto, stessa ora (#35)
                     'scadenza_pagamento_at' => $aPagamento
-                        ? now()->addHours(self::ORE_FINESTRA_PROMOZIONE)
+                        ? app(CalendarioAperture::class)->slittaSeChiuso(
+                            now()->addHours(self::ORE_FINESTRA_PROMOZIONE),
+                            $evento->sede_id,
+                            $evento->associazione_id,
+                        )
                         : null,
                 ])->save();
             }

@@ -17,6 +17,9 @@ use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
+/**
+ * @property string|null $sede_id Sede dell'evento (colonna aggiunta in ciclo da add_sedi_perimetro, che larastan non legge)
+ */
 class Evento extends Model implements HasMedia
 {
     use NelPerimetroSede;

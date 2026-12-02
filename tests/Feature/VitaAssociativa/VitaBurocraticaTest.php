@@ -2645,7 +2645,7 @@ class VitaBurocraticaTest extends TestCase
             $this->artisan('rinnovi:promemoria')->expectsOutput("Promemoria rinnovo inviati: {$attesi}")->assertSuccessful();
         };
         $giro('2026-12-11', 1);   // A: 30 giorni
-        $giro('2026-12-26', 1);   // A: 15 giorni
+        $giro('2026-12-28', 1);   // A: 15 giorni (il 26 è Santo Stefano: chiuso, niente promemoria, #35)
 
         // 2 gennaio 2027: apertura dell'anno (quote 2027 per i tre soci)
         $this->vai('2027-01-02 09:00:00');

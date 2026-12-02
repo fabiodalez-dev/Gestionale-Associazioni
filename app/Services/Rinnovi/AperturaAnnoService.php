@@ -5,6 +5,7 @@ namespace App\Services\Rinnovi;
 use App\Models\Associazione;
 use App\Models\Quota;
 use App\Models\Socio;
+use App\Services\Calendario\CalendarioAperture;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -73,12 +74,19 @@ class AperturaAnnoService
     {
         return DB::transaction(function () use ($associazione, $anno): int {
             $create = 0;
-            $scadenza = Carbon::create($anno, 12, 31)->toDateString();
+            $calendario = app(CalendarioAperture::class);
+            $fineAnno = Carbon::create($anno, 12, 31);
+            // Il 31/12 chiuso per la sede del socio slitta al primo giorno aperto (#35)
+            $scadenze = [];
 
             $this->querySociDaAprire($associazione, $anno)
                 ->with('tipoSocio')
-                ->chunkById(200, function ($soci) use ($associazione, $anno, $scadenza, &$create): void {
+                ->chunkById(200, function ($soci) use ($associazione, $anno, $calendario, $fineAnno, &$scadenze, &$create): void {
                     foreach ($soci as $socio) {
+                        $scadenza = $scadenze[$socio->sede_id ?? ''] ??= $calendario
+                            ->slittaSeChiuso($fineAnno, $socio->sede_id, $associazione->id)
+                            ->toDateString();
+
                         Quota::create([
                             'associazione_id' => $associazione->id,
                             'socio_id' => $socio->id,

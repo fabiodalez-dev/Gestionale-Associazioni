@@ -8,6 +8,7 @@ use App\Models\EmailQueue;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Services\Calendario\CalendarioAperture;
 use App\Services\Email\EmailLayout;
 use App\Services\Email\EmailPlaceholders;
 use App\Services\Email\EmailService;
@@ -28,7 +29,7 @@ class EmailsSendReminders extends Command
 
     protected $description = 'Accoda i promemoria di scadenza tessere e quote per tutte le associazioni';
 
-    public function handle(EmailService $emailService, EmailLayout $layout): int
+    public function handle(EmailService $emailService, EmailLayout $layout, CalendarioAperture $calendario): int
     {
         $window = max(1, (int) $this->option('window'));
         $totale = 0;
@@ -40,6 +41,15 @@ class EmailsSendReminders extends Command
 
         foreach ($associazioni as $associazione) {
             if (! $emailService->isConfigured($associazione)) {
+                continue;
+            }
+
+            // Niente solleciti nei giorni in cui l'associazione è chiusa (#35):
+            // le finestre di invio li recuperano al primo giorno aperto
+            $motivo = $calendario->motivoChiusura(today(), null, $associazione->id);
+            if ($motivo !== null) {
+                $this->line(sprintf('[%s] %s: chiuso oggi (%s), promemoria rimandati.', now()->format('Y-m-d H:i:s'), $associazione->nome, $motivo));
+
                 continue;
             }
 

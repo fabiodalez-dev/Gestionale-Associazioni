@@ -7,6 +7,7 @@ use App\Models\PromemoriaInviato;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Notifications\Rinnovi\PromemoriaRinnovoNotification;
+use App\Services\Calendario\CalendarioAperture;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
@@ -29,6 +30,13 @@ class PromemoriaRinnoviService
         $steps = $associazione->promemoriaRinnovoSteps(); // decrescenti
 
         if ($steps === []) {
+            return 0;
+        }
+
+        // Nei giorni in cui l'associazione è chiusa non parte nulla (#35): gli
+        // step sono "giorni residui <= step", quindi il primo giorno aperto
+        // recupera quelli saltati
+        if (! app(CalendarioAperture::class)->aperto(now(), null, $associazione->id)) {
             return 0;
         }
 

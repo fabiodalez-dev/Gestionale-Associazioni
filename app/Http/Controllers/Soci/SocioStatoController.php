@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Soci\ConfermaPagamentoRequest;
 use App\Models\Quota;
 use App\Models\Socio;
+use App\Services\Calendario\CalendarioAperture;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Soci\EmailBenvenutoService;
 use App\Services\Soci\SocioActivityLogger;
@@ -82,6 +83,10 @@ class SocioStatoController extends Controller
         $metodo = (string) $request->validated('metodo');
         $tipo = $request->validated('tipo') ?: 'Quota Associativa';
         $dataPagamento = $request->validated('data_pagamento') ?: now()->toDateString();
+        // Fine anno, o il primo giorno aperto dopo se la sede del socio è chiusa (#35)
+        $scadenza = app(CalendarioAperture::class)
+            ->slittaSeChiuso(now()->endOfYear()->startOfDay(), $socio->sede_id, $socio->associazione_id)
+            ->toDateString();
 
         if ($request->isMetodoOnline()) {
             $quota = Quota::create([
@@ -89,7 +94,7 @@ class SocioStatoController extends Controller
                 'associazione_id' => $socio->associazione_id,
                 'anno' => (int) now()->year,
                 'importo' => $importo,
-                'data_scadenza' => now()->endOfYear()->toDateString(),
+                'data_scadenza' => $scadenza,
                 'stato' => Quota::STATO_DA_PAGARE,
                 'tipo' => $tipo,
                 'metodo_pagamento' => $metodo,
@@ -106,7 +111,7 @@ class SocioStatoController extends Controller
                 ->with('payment_link', $link);
         }
 
-        $quota = DB::transaction(function () use ($socio, $importo, $metodo, $tipo, $dataPagamento): ?Quota {
+        $quota = DB::transaction(function () use ($socio, $importo, $metodo, $tipo, $dataPagamento, $scadenza): ?Quota {
             $quota = null;
 
             if ($importo > 0) {
@@ -115,7 +120,7 @@ class SocioStatoController extends Controller
                     'associazione_id' => $socio->associazione_id,
                     'anno' => (int) now()->year,
                     'importo' => $importo,
-                    'data_scadenza' => now()->endOfYear()->toDateString(),
+                    'data_scadenza' => $scadenza,
                     'data_pagamento' => $dataPagamento,
                     'stato' => Quota::STATO_PAGATA,
                     'tipo' => $tipo,

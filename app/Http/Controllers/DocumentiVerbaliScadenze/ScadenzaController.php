@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\DocumentiVerbaliScadenze;
 
+use App\Http\Controllers\Concerns\AvvisaGiornoChiuso;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DocumentiVerbaliScadenze\SalvaScadenzaRequest;
 use App\Models\Scadenza;
@@ -28,6 +29,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class ScadenzaController extends Controller
 {
     use AuthorizesRequests;
+    use AvvisaGiornoChiuso;
 
     public function index(Request $request): View
     {
@@ -81,9 +83,15 @@ class ScadenzaController extends Controller
 
     public function store(SalvaScadenzaRequest $request): RedirectResponse
     {
-        Scadenza::create($request->validated());
+        $scadenza = Scadenza::create($request->validated());
 
-        return redirect()->route('scadenze.index')->with('success', 'Scadenza aggiunta con successo!');
+        // Data scelta a mano: resta com'è, con un avviso se il giorno è chiuso (#35)
+        return $this->avvisaSeGiornoChiuso(
+            redirect()->route('scadenze.index')->with('success', 'Scadenza aggiunta con successo!'),
+            $scadenza->data_scadenza,
+            null,
+            $scadenza->associazione_id,
+        );
     }
 
     public function update(SalvaScadenzaRequest $request, Scadenza $scadenza): RedirectResponse
@@ -98,8 +106,11 @@ class ScadenzaController extends Controller
         }
 
         $scadenza->update($dati);
+        $risposta = redirect()->route('scadenze.index')->with('success', 'Scadenza aggiornata con successo!');
 
-        return redirect()->route('scadenze.index')->with('success', 'Scadenza aggiornata con successo!');
+        return $scadenza->wasChanged('data_scadenza')
+            ? $this->avvisaSeGiornoChiuso($risposta, $scadenza->data_scadenza, null, $scadenza->associazione_id)
+            : $risposta;
     }
 
     /**

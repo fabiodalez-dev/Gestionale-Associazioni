@@ -877,6 +877,15 @@ class UpdateService
 
         $this->artisanSeparato(['optimize:clear']);
         $this->artisanSeparato(['migrate', '--force', '--no-interaction']);
+        // Tabelle e colonne che le migration non hanno prodotto (update
+        // interrotti, tabelle toccate a mano): solo aggiunte. Un errore qui
+        // non annulla l'aggiornamento (le migration sono già passate): resta
+        // nel log e nella pagina di salute, e il middleware riprova
+        try {
+            $this->artisanSeparato(['app:allinea-schema']);
+        } catch (\Throwable $e) {
+            Log::warning('UpdateService: app:allinea-schema non riuscito', ['error' => $e->getMessage()]);
+        }
         $this->artisanSeparato(['app:aggiorna-permessi']);
         try {
             $this->artisanSeparato(['queue:restart']);
@@ -893,7 +902,7 @@ class UpdateService
     }
 
     /** @param  list<string>  $argomenti */
-    private function artisanSeparato(array $argomenti): void
+    protected function artisanSeparato(array $argomenti): void
     {
         $processo = new Process(array_merge([PHP_BINARY, $this->root.'/artisan'], $argomenti), $this->root, null, null, 600);
         $processo->run();

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AllineaSchemaDopoAggiornamento;
 use App\Http\Middleware\EnsureInstalled;
 use App\Http\Middleware\EnsureSuperAdmin2fa;
 use App\Http\Middleware\EnsureTenantSelected;
@@ -43,6 +44,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // + revoca immediata per gli utenti staff disattivati (gira dopo
         //   StartSession/AuthenticateSession del gruppo web)
         $middleware->web(append: [
+            // Primo caricamento dopo un cambio di versione: aggiunge tabelle
+            // e colonne mancanti rispetto a schema.sql (dopo EnsureInstalled,
+            // solo ad app installata)
+            AllineaSchemaDopoAggiornamento::class,
             EnsureUtenteAttivo::class,
             // 2FA obbligatoria per il super admin (SUPER_ADMIN_2FA_OBBLIGATORIA)
             EnsureSuperAdmin2fa::class,

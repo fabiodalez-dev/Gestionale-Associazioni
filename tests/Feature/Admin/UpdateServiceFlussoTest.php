@@ -155,6 +155,29 @@ class UpdateServiceFlussoTest extends TestCase
         $this->assertFalse($updater->inCorso());
     }
 
+    public function test_post_installazione_allinea_lo_schema_subito_dopo_migrate(): void
+    {
+        $updater = new UpdateServiceComandiRegistrati($this->root);
+
+        (new \ReflectionMethod(UpdateService::class, 'postInstallazione'))->invoke($updater);
+
+        $comandi = array_map(fn (array $a): string => implode(' ', $a), $updater->comandi);
+        $migrate = array_search('migrate --force --no-interaction', $comandi, true);
+        $this->assertNotFalse($migrate);
+        $this->assertSame('app:allinea-schema', $comandi[$migrate + 1] ?? null);
+        $this->assertSame('optimize:clear', $comandi[0]);
+    }
+
+    public function test_allineamento_fallito_non_annulla_l_aggiornamento(): void
+    {
+        $updater = new UpdateServiceComandiRegistrati($this->root);
+        $updater->fallisce = 'app:allinea-schema';
+
+        (new \ReflectionMethod(UpdateService::class, 'postInstallazione'))->invoke($updater);
+
+        $this->assertContains(['app:aggiorna-permessi'], $updater->comandi, 'Dopo l\'allineamento fallito si prosegue');
+    }
+
     public function test_rollback_fallito_lascia_il_sito_in_manutenzione_e_indica_il_backup(): void
     {
         $updater = new UpdateServiceDiProva($this->root);
@@ -443,5 +466,22 @@ class UpdateServiceDiProva extends UpdateService
             throw new \RuntimeException('disco pieno durante il ripristino');
         }
         parent::ripristinaFile($backupDir);
+    }
+}
+
+/** Doppio di prova: registra i comandi artisan della post-installazione invece di eseguirli. */
+class UpdateServiceComandiRegistrati extends UpdateService
+{
+    /** @var list<list<string>> */
+    public array $comandi = [];
+
+    public ?string $fallisce = null;
+
+    protected function artisanSeparato(array $argomenti): void
+    {
+        $this->comandi[] = $argomenti;
+        if ($this->fallisce === ($argomenti[0] ?? null)) {
+            throw new \RuntimeException('php artisan '.implode(' ', $argomenti).' fallito');
+        }
     }
 }

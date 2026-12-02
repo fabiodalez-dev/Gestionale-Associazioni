@@ -12,6 +12,7 @@ use App\Models\Ricevuta;
 use App\Models\Sede;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Services\AnagraficaPro\MergeSociService;
 use App\Services\Economia\EstrattoContoService;
 use App\Services\Integrita\IntegritaService;
 use App\Services\Pagamenti\RicevutaService;
@@ -274,6 +275,72 @@ class EstrattoContoPrenotazioniTest extends TestCase
         $this->actingAs($altro, 'account')
             ->get(route('pubblico.account.prenotazioni.ricevuta', ['associazione' => $this->associazione->slug, 'prenotazione' => $prenotazione->id]))
             ->assertNotFound();
+    }
+
+    public function test_ricevuta_dell_area_soci_solo_al_socio_intestatario(): void
+    {
+        $prenotazione = $this->prenotazione();
+        $this->paga($prenotazione);
+        $this->actingAs($this->socio, 'socio')
+            ->get(route('area-soci.prenotazioni.ricevuta', $prenotazione->id))
+            ->assertOk();
+        $ricevuta = Ricevuta::allTenants()->where('prenotazione_id', $prenotazione->id)->sole();
+        $this->assertSame($this->socio->id, $ricevuta->socio_id);
+
+        // L'account passa a un altro socio: la ricevuta già emessa porta nome e
+        // codice fiscale del primo e non si serve al nuovo titolare
+        $nuovo = Socio::factory()->conAccessoAreaSoci()->create(['associazione_id' => $this->associazione->id]);
+        $this->account->forceFill(['socio_id' => $nuovo->id])->save();
+
+        $this->actingAs($nuovo, 'socio')
+            ->get(route('area-soci.prenotazioni.ricevuta', $prenotazione->id))
+            ->assertNotFound();
+        $this->actingAs($this->socio, 'socio')
+            ->get(route('area-soci.prenotazioni.ricevuta', $prenotazione->id))
+            ->assertNotFound();
+        $this->assertSame(1, Ricevuta::allTenants()->count());
+    }
+
+    public function test_ricevuta_dell_area_account_non_espone_il_socio_scollegato(): void
+    {
+        $this->associazione->update(['frontend_pubblico_attivo' => true]);
+        $this->account->forceFill(['email_verified_at' => now()])->save();
+        $url = fn (Prenotazione $p) => route('pubblico.account.prenotazioni.ricevuta', ['associazione' => $this->associazione->slug, 'prenotazione' => $p->id]);
+
+        $prenotazione = $this->prenotazione();
+        $this->paga($prenotazione);
+        $this->actingAs($this->account, 'account')->get($url($prenotazione))->assertOk();
+
+        // Account scollegato dal socio: la ricevuta con i dati del socio non si scarica più
+        $this->account->forceFill(['socio_id' => null])->save();
+        $this->actingAs($this->account->fresh(), 'account')->get($url($prenotazione))->assertNotFound();
+
+        // Collegato a un altro socio: nemmeno
+        $altro = Socio::factory()->create(['associazione_id' => $this->associazione->id]);
+        $this->account->forceFill(['socio_id' => $altro->id])->save();
+        $this->actingAs($this->account->fresh(), 'account')->get($url($prenotazione))->assertNotFound();
+
+        // Una ricevuta emessa senza socio (intestata all'account) resta scaricabile
+        $this->account->forceFill(['socio_id' => null])->save();
+        $senzaSocio = $this->prenotazione(['importo_totale' => 10, 'posti' => 1]);
+        $this->paga($senzaSocio);
+        $this->actingAs($this->account->fresh(), 'account')->get($url($senzaSocio))->assertOk();
+        $this->assertNull(Ricevuta::allTenants()->where('prenotazione_id', $senzaSocio->id)->value('socio_id'));
+    }
+
+    public function test_unione_dei_duplicati_sposta_l_intestatario_delle_ricevute(): void
+    {
+        $prenotazione = $this->prenotazione();
+        $this->paga($prenotazione);
+        $ricevuta = app(RicevutaService::class)->emettiPerPrenotazione($prenotazione->fresh());
+
+        $principale = Socio::factory()->conAccessoAreaSoci()->create(['associazione_id' => $this->associazione->id]);
+        app(MergeSociService::class)->merge($principale, $this->socio, $this->admin);
+
+        $this->assertSame($principale->id, $ricevuta->fresh()->socio_id);
+        $this->actingAs($principale, 'socio')
+            ->get(route('area-soci.prenotazioni.ricevuta', $prenotazione->id))
+            ->assertOk();
     }
 
     public function test_riparazione_di_integrita_storna_l_addebito(): void

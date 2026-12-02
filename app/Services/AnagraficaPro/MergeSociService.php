@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\DocumentoSocio;
 use App\Models\EventoPartecipante;
 use App\Models\Quota;
+use App\Models\Ricevuta;
 use App\Models\Socio;
 use App\Models\StoricoAttivitaSocio;
 use App\Models\Tessera;
@@ -143,6 +144,13 @@ class MergeSociService
             // (accounts.socio_id unique) — si re-collega l'account del duplicato
             // se il principale non ne ha già uno.
             $accountSpostato = $this->spostaAccount($associazioneId, $principale, $duplicato, $avvisi);
+
+            // Ricevute delle prenotazioni intestate al duplicato: passano al
+            // principale, l'area soci le serve solo al socio intestatario
+            Ricevuta::allTenants()
+                ->where('associazione_id', $associazioneId)
+                ->where('socio_id', $duplicato->id)
+                ->update(['socio_id' => $principale->id]);
 
             // Completa i campi anagrafici vuoti del principale con quelli del duplicato
             $this->completaCampiMancanti($principale, $duplicato);

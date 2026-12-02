@@ -132,6 +132,7 @@ class RicevutaService
                 return Ricevuta::create([
                     'associazione_id' => $prenotazione->associazione_id,
                     'prenotazione_id' => $prenotazione->id,
+                    'socio_id' => $socio?->id,
                     'numero' => $maxNumero + 1,
                     'anno' => $anno,
                     'importo' => $prenotazione->importo_totale,

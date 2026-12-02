@@ -75,7 +75,7 @@ class RicevutaAreaRiservataController extends Controller
 
         abort_if($record === null || $estrattoConto->socioDellaPrenotazione($record) !== $socio->id, 404);
 
-        return $this->pdfPrenotazione($record);
+        return $this->pdfPrenotazione($record, $socio->id);
     }
 
     /**
@@ -93,7 +93,7 @@ class RicevutaAreaRiservataController extends Controller
 
         abort_if($record === null, 404);
 
-        return $this->pdfPrenotazione($record);
+        return $this->pdfPrenotazione($record, $account->socio_id);
     }
 
     protected function pdf(Quota $quota): Response
@@ -107,11 +107,19 @@ class RicevutaAreaRiservataController extends Controller
         return $this->download($ricevuta);
     }
 
-    protected function pdfPrenotazione(Prenotazione $prenotazione): Response
+    /**
+     * La ricevuta di una prenotazione resta del socio a cui è stata emessa:
+     * se l'account è poi passato a un altro socio o è stato scollegato, la
+     * ricevuta già emessa (nome e codice fiscale del primo) non si serve
+     * (404). Una ricevuta emessa senza socio è intestata all'account e
+     * resta scaricabile dall'account.
+     */
+    protected function pdfPrenotazione(Prenotazione $prenotazione, ?string $socioCorrente): Response
     {
         $ricevuta = $this->ricevute->emettiPerPrenotazione($prenotazione);
 
         abort_if($ricevuta === null, 404);
+        abort_if($ricevuta->socio_id !== null && $ricevuta->socio_id !== $socioCorrente, 404);
 
         return $this->download($ricevuta);
     }

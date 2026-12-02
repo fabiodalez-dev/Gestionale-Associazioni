@@ -75,7 +75,7 @@ test.describe('Percorso completo di una nuova associazione', () => {
         await expect(page.getByText('Soci da creare')).toBeVisible();
         await expect(page.locator('td.table-danger')).toHaveCount(1);
         await page.getByRole('button', { name: 'Conferma import' }).click();
-        await expect(page.getByText(/2 soci importati, 1 righe scartate/)).toBeVisible();
+        await expect(page.getByText(/2 soci creati, 0 aggiornati, 0 invariati, 1 righe scartate/)).toBeVisible();
 
         // 6. Una persona si pre-iscrive dal modulo pubblico dell'associazione
         await nuovaSessione(page);

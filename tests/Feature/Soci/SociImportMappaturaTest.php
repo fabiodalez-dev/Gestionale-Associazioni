@@ -90,7 +90,7 @@ class SociImportMappaturaTest extends TestCase
         $this->post(route('soci.import.conferma'), ['token' => $caricamento->viewData('token')])
             ->assertRedirect(route('soci.import'));
 
-        $this->assertSame(2, session('import_report')['importati']);
+        $this->assertSame(2, session('import_report')['creati']);
 
         $mario = Socio::query()->where('email', 'mario.rossi@example.com')->sole();
         $this->assertSame('Rossi', $mario->cognome);
@@ -190,7 +190,7 @@ class SociImportMappaturaTest extends TestCase
         $this->post(route('soci.import.conferma'), ['token' => session('soci_import')['token']]);
 
         $report = session('import_report');
-        $this->assertSame(1, $report['importati']);
+        $this->assertSame(1, $report['creati']);
         $this->assertSame([4], array_column($report['errori'], 'riga'));
     }
 }

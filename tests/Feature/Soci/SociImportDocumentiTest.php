@@ -48,7 +48,7 @@ class SociImportDocumentiTest extends TestCase
         $response->assertRedirect(route('soci.import'));
         $report = session('import_report');
 
-        $this->assertSame(2, $report['importati']);
+        $this->assertSame(2, $report['creati']);
         $this->assertCount(2, $report['errori']);
         $this->assertSame([3, 4], array_column($report['errori'], 'riga'));
 
@@ -136,7 +136,7 @@ class SociImportDocumentiTest extends TestCase
         $this->actingAs($this->admin)->importaSoci($file)
             ->assertRedirect(route('soci.import'));
 
-        $this->assertSame(1, session('import_report')['importati']);
+        $this->assertSame(1, session('import_report')['creati']);
         $this->assertTrue(Socio::query()->where('email', 'carla.import@example.com')->exists());
     }
 }

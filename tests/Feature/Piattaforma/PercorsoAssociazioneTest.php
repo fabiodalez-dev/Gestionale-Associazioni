@@ -208,7 +208,7 @@ class PercorsoAssociazioneTest extends TestCase
         $this->get(route('soci.import'))->assertOk();
         $this->importaSoci($this->fileSoci())
             ->assertRedirect(route('soci.import'))
-            ->assertSessionHas('warning', fn ($m) => str_contains($m, '3 soci importati') && str_contains($m, '1 righe scartate'));
+            ->assertSessionHas('warning', fn ($m) => str_contains($m, '3 soci creati') && str_contains($m, '1 righe scartate'));
 
         $importati = Socio::query()->withoutGlobalScopes()->where('associazione_id', $associazione->id)->orderBy('cognome')->get();
         $this->assertSame(['Bianchi', 'Conti', 'Ferri'], $importati->pluck('cognome')->all());

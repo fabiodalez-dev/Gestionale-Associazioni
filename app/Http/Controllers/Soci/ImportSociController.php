@@ -57,6 +57,8 @@ class ImportSociController extends Controller
     /** Presentazione delle azioni per riga (badge e totali dell'anteprima). */
     private const AZIONI = [
         SociImport::AZIONE_CREA => ['badge' => 'Nuovo socio', 'totale' => 'Soci da creare', 'colore' => 'success'],
+        SociImport::AZIONE_AGGIORNA => ['badge' => 'Aggiorna', 'totale' => 'Soci da aggiornare', 'colore' => 'primary'],
+        SociImport::AZIONE_INVARIATO => ['badge' => 'Invariato', 'totale' => 'Righe già allineate', 'colore' => 'secondary'],
         SociImport::AZIONE_SCARTA => ['badge' => 'Scartata', 'totale' => 'Righe scartate', 'colore' => 'danger'],
     ];
 
@@ -168,7 +170,7 @@ class ImportSociController extends Controller
         $import = $this->nuovoImport($associazione, $mappatura);
         $valutate = $import->valuta($this->leggiRighe($import, $pending));
 
-        $totali = [SociImport::AZIONE_CREA => 0, SociImport::AZIONE_SCARTA => 0];
+        $totali = array_fill_keys(SociImport::AZIONI, 0);
         foreach ($valutate as $riga) {
             $totali[$riga['azione']]++;
         }
@@ -186,7 +188,7 @@ class ImportSociController extends Controller
             'righe' => array_slice($valutate, 0, self::ANTEPRIMA_RIGHE),
             'righeLette' => count($valutate),
             'totali' => $totali,
-            'totaleDaScrivere' => $totali[SociImport::AZIONE_CREA],
+            'totaleDaScrivere' => $totali[SociImport::AZIONE_CREA] + $totali[SociImport::AZIONE_AGGIORNA],
             'colonne' => $colonne,
             'azioni' => self::AZIONI,
         ]);
@@ -224,7 +226,9 @@ class ImportSociController extends Controller
                 return [
                     'intestazioni' => $pending['intestazioni'],
                     'righe_lette' => $import->righeLette,
-                    'create' => $import->importati,
+                    'create' => $import->creati,
+                    'aggiornate' => $import->aggiornati,
+                    'invariate' => $import->invariati,
                     'scartate' => count($import->errori),
                     'errori' => $import->errori,
                 ];
@@ -236,13 +240,18 @@ class ImportSociController extends Controller
         return redirect()
             ->route('soci.import')
             ->with('import_report', [
-                'importati' => $import->importati,
+                'creati' => $import->creati,
+                'aggiornati' => $import->aggiornati,
+                'invariati' => $import->invariati,
                 'errori' => array_map(fn (array $errore) => ['riga' => $errore['riga'], 'errori' => $errore['errori']], $import->errori),
             ])
             ->with('importazione_id', $importazione->id)
             ->with(
                 $import->errori === [] ? 'success' : 'warning',
-                "Import completato: {$import->importati} soci importati, ".count($import->errori).' righe scartate.'
+                sprintf(
+                    'Import completato: %d soci creati, %d aggiornati, %d invariati, %d righe scartate.',
+                    $import->creati, $import->aggiornati, $import->invariati, count($import->errori),
+                )
             );
     }
 

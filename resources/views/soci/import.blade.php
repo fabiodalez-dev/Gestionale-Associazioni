@@ -15,7 +15,7 @@
                 Al passo successivo scegli in quale campo del socio importare ogni colonna: le intestazioni più comuni,
                 in italiano o in inglese (per esempio <code>Cognome</code>/<code>Last name</code>, <code>C.F.</code>/<code>Tax code</code>,
                 <code>E-mail</code>), vengono riconosciute da sole, così come i nomi dei campi personalizzati.
-                Sono obbligatori nome, cognome ed email. Le righe non valide vengono saltate e riportate sotto.
+                Sono obbligatori nome, cognome ed email. Una riga che corrisponde a un socio già presente (per codice fiscale, email o numero socio) lo aggiorna con le sole celle non vuote: reimportare lo stesso file non crea doppioni. Le righe non valide vengono saltate e riportate sotto.
             </p>
             <form method="POST" action="{{ route('soci.import.store') }}" enctype="multipart/form-data" class="row g-2 align-items-end">
                 @csrf
@@ -43,7 +43,9 @@
             </div>
             <div class="card-body">
                 <p>
-                    <span class="badge bg-success">{{ $report['importati'] }} importati</span>
+                    <span class="badge bg-success">{{ $report['creati'] }} creati</span>
+                    <span class="badge bg-primary">{{ $report['aggiornati'] }} aggiornati</span>
+                    <span class="badge bg-secondary">{{ $report['invariati'] }} invariati</span>
                     <span class="badge bg-{{ count($report['errori']) > 0 ? 'danger' : 'secondary' }}">{{ count($report['errori']) }} righe scartate</span>
                 </p>
                 @if (count($report['errori']) > 0)

@@ -806,7 +806,7 @@ class Percorso06_CampiPersonalizzatiModuliTest extends TestCase
         $this->actingAs($this->admin)
             ->importaSoci(UploadedFile::fake()->createWithContent('soci.csv', $csv))
             ->assertRedirect(route('soci.import'));
-        $this->assertSame(1, session('import_report')['importati']);
+        $this->assertSame(1, session('import_report')['creati']);
         $this->assertSame([], session('import_report')['errori']);
         $this->assertDatabaseHas('soci', ['email' => 'paolo.neri@example.com', 'associazione_id' => $this->associazione->id]);
     }

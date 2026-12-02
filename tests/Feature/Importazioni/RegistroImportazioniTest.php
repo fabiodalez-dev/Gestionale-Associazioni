@@ -146,7 +146,7 @@ class RegistroImportazioniTest extends TestCase
         $this->importaSoci($this->csv('errori-corretti.csv', [$corretto]))
             ->assertRedirect(route('soci.import'));
 
-        $this->assertSame(2, session('import_report')['importati']);
+        $this->assertSame(2, session('import_report')['creati']);
         $this->assertSame([], session('import_report')['errori']);
         $this->assertSame(3, Socio::query()->count());
 

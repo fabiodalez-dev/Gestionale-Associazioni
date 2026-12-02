@@ -1125,17 +1125,17 @@ class Percorso02_TesseramentoQuoteTest extends TestCase
         $risposta = $this->actingAs($operatore)->importaSoci(UploadedFile::fake()->createWithContent('soci.csv', $csv));
 
         $risposta->assertRedirect(route('soci.import'));
-        $risposta->assertSessionHas('warning', 'Import completato: 2 soci importati, 1 righe scartate.');
+        $risposta->assertSessionHas('warning', 'Import completato: 2 soci creati, 0 aggiornati, 0 invariati, 1 righe scartate.');
 
         $report = session('import_report');
-        $this->assertSame(2, $report['importati']);
+        $this->assertSame(2, $report['creati']);
         $this->assertCount(1, $report['errori']);
         $this->assertSame(4, $report['errori'][0]['riga'], 'La riga errata è la terza di dati (quarta del file).');
         $this->assertStringContainsStringIgnoringCase('email', implode(' ', $report['errori'][0]['errori']));
 
         $this->followRedirects($risposta)
             ->assertOk()
-            ->assertSee('2 soci importati')
+            ->assertSee('2 creati')
             ->assertSee('1 righe scartate');
 
         // I due soci importati hanno il progressivo che prosegue da quello esistente

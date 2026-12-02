@@ -5,6 +5,7 @@ namespace App\Services\AnagraficaPro;
 use App\Imports\AnagraficaPro\RigheAggiornamentoImport;
 use App\Models\Associazione;
 use App\Models\Socio;
+use App\Services\Soci\AbbinamentoSocio;
 use App\Services\Soci\SocioActivityLogger;
 use App\Support\CellaSicura;
 use Carbon\Carbon;
@@ -43,7 +44,20 @@ class ImportAggiornamentoService
         'note' => 'Note',
     ];
 
-    public function __construct(private readonly SocioActivityLogger $activityLogger) {}
+    /**
+     * Ordine di abbinamento di questo import: il file nasce dall'export,
+     * che ha sempre il numero socio; l'email è il ripiego. Il codice
+     * fiscale non è una chiave qui perché è un campo aggiornabile.
+     */
+    public const ORDINE_ABBINAMENTO = [
+        AbbinamentoSocio::CHIAVE_NUMERO_SOCIO,
+        AbbinamentoSocio::CHIAVE_EMAIL,
+    ];
+
+    public function __construct(
+        private readonly SocioActivityLogger $activityLogger,
+        private readonly AbbinamentoSocio $abbinamento,
+    ) {}
 
     /**
      * Anteprima diff: nessuna scrittura sul database.
@@ -77,7 +91,23 @@ class ImportAggiornamentoService
                 continue;
             }
 
-            [$socio, $match] = $this->trovaSocio($associazione, $dati);
+            $abbinato = $this->abbinamento->trova($associazione->id, $dati, self::ORDINE_ABBINAMENTO);
+            $socio = $abbinato['socio'];
+            $match = (string) $abbinato['chiave'];
+
+            if ($abbinato['conflitti'] !== []) {
+                $altro = reset($abbinato['conflitti']);
+                $errori[] = $this->errore($numeroRiga, ['_riga' => [
+                    "Numero socio ed email indicano soci diversi ({$socio->nome_completo} e {$altro->nome_completo}): riga non applicata.",
+                ]], [], $celle);
+
+                continue;
+            }
+
+            // I soci nel cestino non si aggiornano da file: come prima, non trovati
+            if ($socio?->trashed()) {
+                $socio = null;
+            }
 
             if ($socio === null) {
                 $nonTrovati[] = [
@@ -205,34 +235,6 @@ class ImportAggiornamentoService
         return ($fogli->first() ?? collect())->map(fn ($riga) => collect($riga)->map(
             fn ($cella) => is_string($cella) ? CellaSicura::ripristina($cella) : $cella
         ));
-    }
-
-    /**
-     * @return array{0: ?Socio, 1: string}
-     */
-    private function trovaSocio(Associazione $associazione, array $dati): array
-    {
-        if (filled($dati['numero_socio'])) {
-            $socio = Socio::forAssociazione($associazione->id)
-                ->where('numero_socio', $dati['numero_socio'])
-                ->first();
-
-            if ($socio !== null) {
-                return [$socio, 'numero_socio'];
-            }
-        }
-
-        if (filled($dati['email'])) {
-            $socio = Socio::forAssociazione($associazione->id)
-                ->whereRaw('LOWER(email) = ?', [$dati['email']])
-                ->first();
-
-            if ($socio !== null) {
-                return [$socio, 'email'];
-            }
-        }
-
-        return [null, ''];
     }
 
     /**

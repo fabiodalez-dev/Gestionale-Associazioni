@@ -60,7 +60,7 @@ class SociImportAnteprimaTest extends TestCase
             'nome,cognome,email,codice_fiscale,telefono',
             'Mario,Rossi,mario@example.com,,333 123.45-67',      // 2: valida
             'Luigi,Verdi,non-una-email,,',                       // 3: email non valida
-            'Gianni,Neri,gia.presente@example.com,,',            // 4: email già nel database
+            'Gianni,Neri,gia.presente@example.com,,',            // 4: email già di un altro socio
             'Mario,Bis,MARIO@example.com,,',                     // 5: email ripetuta nel file
             'Carla,Blu,carla@example.com,RSSMRA85T10A562X,',     // 6: codice fiscale non valido
             'Anna,Bianchi,anna@example.com,,0039 02 1234',       // 7: valida
@@ -96,7 +96,7 @@ class SociImportAnteprimaTest extends TestCase
             ->assertSee('Scartata')
             ->assertSee('table-danger', false);
 
-        $this->assertSame(['crea' => 2, 'scarta' => 4], $risposta->viewData('totali'));
+        $this->assertSame(['crea' => 2, 'aggiorna' => 0, 'invariato' => 0, 'scarta' => 4], $risposta->viewData('totali'));
         $this->assertSame($prima, $this->conteggi());
 
         // Nessun numero progressivo consumato: il primo socio importato prende il 002
@@ -126,7 +126,7 @@ class SociImportAnteprimaTest extends TestCase
         $erroriReali = collect($report['errori'])->mapWithKeys(fn ($e) => [$e['riga'] => $e['errori']])->all();
 
         $this->assertSame($erroriAnteprima, $erroriReali);
-        $this->assertSame(2, $report['importati']);
+        $this->assertSame(2, $report['creati']);
 
         // Telefono normalizzato, anche nell'import reale
         $this->assertSame('3331234567', Socio::query()->where('email', 'mario@example.com')->value('telefono'));
@@ -145,7 +145,7 @@ class SociImportAnteprimaTest extends TestCase
 
         $this->assertCount(10, $risposta->viewData('righe'));
         $this->assertSame(16, $risposta->viewData('righeLette'));
-        $this->assertSame(['crea' => 15, 'scarta' => 1], $risposta->viewData('totali'));
+        $this->assertSame(['crea' => 15, 'aggiorna' => 0, 'invariato' => 0, 'scarta' => 1], $risposta->viewData('totali'));
     }
 
     public function test_token_errato_o_scaduto_viene_rifiutato_in_conferma(): void

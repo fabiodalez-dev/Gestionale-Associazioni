@@ -2222,7 +2222,7 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
         $risposta->assertRedirect(route('soci.import'));
 
         $report = session('import_report');
-        $this->assertSame(3, $report['importati'], 'Righe valide: completa, minima e email usata solo da un altro tenant');
+        $this->assertSame(3, $report['creati'], 'Righe valide: completa, minima e email usata solo da un altro tenant');
         $righeScartate = array_column($report['errori'], 'riga');
         sort($righeScartate);
         $this->assertSame([3, 4, 5, 6], $righeScartate, 'Scartate: email duplicata, CAP di 6 cifre, indirizzo oltre 255, CF non valido');

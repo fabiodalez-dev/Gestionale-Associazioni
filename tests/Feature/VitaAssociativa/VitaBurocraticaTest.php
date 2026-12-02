@@ -2168,7 +2168,7 @@ class VitaBurocraticaTest extends TestCase
         $righeCsv[] = 'Giulia Maria,Ferraresi,giulia.ferraresi.bis@soci.test,1980-02-02';
         $this->come($this->segretario)->importaSoci(
             UploadedFile::fake()->createWithContent('soci.csv', implode("\n", $righeCsv)),
-        )->assertRedirect(route('soci.import'))->assertSessionHas('success', 'Import completato: 10 soci importati, 0 righe scartate.');
+        )->assertRedirect(route('soci.import'))->assertSessionHas('success', 'Import completato: 10 soci creati, 0 aggiornati, 0 invariati, 0 righe scartate.');
         $this->assertSame(12, Socio::query()->count());
         $doppione = Socio::query()->where('email', 'giulia.ferraresi.bis@soci.test')->sole();
 

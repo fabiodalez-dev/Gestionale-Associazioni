@@ -639,6 +639,50 @@ class ElezioniTest extends TestCase
         $this->assertSame(0, $this->service->avvisaRisultato($elezione->fresh()));
     }
 
+    public function test_avvisi_non_partiti_si_ritentano_col_comando_giornaliero(): void
+    {
+        $elettore = $this->socio();
+        $elezione = $this->elezione();
+        [$proclamata] = $this->elezioneScrutinata();
+        $fake = Notification::getFacadeRoot();
+
+        // Invio che fallisce: l'avviso non risulta inviato
+        $guasto = \Mockery::mock($fake);
+        $guasto->shouldReceive('send')->andThrow(new \RuntimeException('coda non raggiungibile'));
+        Notification::swap($guasto);
+
+        $this->assertSame(0, $this->service->avvisaCandidatureAperte($elezione));
+        $this->service->proclama($proclamata);
+        $this->assertNull($elezione->fresh()->candidature_avvisate_at);
+        $this->assertNull($proclamata->fresh()->risultato_avvisato_at);
+
+        Notification::swap($fake);
+        $this->artisan('elezioni:avvisa-candidature')->assertSuccessful();
+        $this->artisan('elezioni:avvisa-candidature')->assertSuccessful();
+
+        Notification::assertSentToTimes($elettore, ElezioneCandidatureAperteNotification::class, 1);
+        Notification::assertSentToTimes($elettore, ElezioneRisultatoNotification::class, 1);
+        $this->assertNotNull($elezione->fresh()->candidature_avvisate_at);
+        $this->assertNotNull($proclamata->fresh()->risultato_avvisato_at);
+    }
+
+    public function test_la_migration_non_manda_il_risultato_delle_elezioni_gia_proclamate(): void
+    {
+        [$elezione] = $this->elezioneScrutinata();
+        $elettore = $this->socio();
+        $this->service->proclama($elezione);
+        Elezione::query()->whereKey($elezione->id)->update(['risultato_avvisato_at' => null]);
+        Notification::fake();
+
+        $migration = require database_path('migrations/2026_12_02_100000_add_ballottaggio_liste_avvisi_to_elezioni.php');
+        $migration->down();
+        $migration->up();
+
+        $this->assertNotNull($elezione->fresh()->risultato_avvisato_at);
+        $this->artisan('elezioni:avvisa-candidature')->assertSuccessful();
+        Notification::assertNotSentTo($elettore, ElezioneRisultatoNotification::class);
+    }
+
     /**
      * Elezione con la regola "ballottaggio" scrutinata con A a 2 preferenze e
      * B e C a 1 per 2 posti: parità sull'ultimo posto.

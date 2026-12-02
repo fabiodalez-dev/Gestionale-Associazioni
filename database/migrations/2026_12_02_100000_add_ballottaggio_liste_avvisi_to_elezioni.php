@@ -33,6 +33,10 @@ return new class extends Migration
             $table->dateTime('risultato_avvisato_at')->nullable()->after('candidature_avvisate_at');
         });
 
+        // Le elezioni già proclamate non mandano il risultato a posteriori:
+        // il comando giornaliero ritenta solo gli avvisi rimasti in sospeso
+        DB::table('elezioni')->where('stato', 'proclamata')->update(['risultato_avvisato_at' => DB::raw('proclamata_at')]);
+
         Schema::table('candidature', function (Blueprint $table): void {
             $table->string('lista', 100)->nullable()->after('presentazione');
             $table->boolean('in_ballottaggio')->default(false)->after('eletta');

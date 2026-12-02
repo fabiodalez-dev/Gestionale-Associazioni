@@ -537,7 +537,7 @@ class ElezioniService
 
         $elezione->refresh();
 
-        return $this->avvisa($elezione, new ElezioneCandidatureAperteNotification($elezione), 'apertura delle candidature');
+        return $this->avvisa($elezione, new ElezioneCandidatureAperteNotification($elezione), 'apertura delle candidature', 'candidature_avvisate_at');
     }
 
     /**
@@ -563,14 +563,16 @@ class ElezioniService
 
         $elezione->refresh();
 
-        return $this->avvisa($elezione, new ElezioneRisultatoNotification($elezione), 'risultato');
+        return $this->avvisa($elezione, new ElezioneRisultatoNotification($elezione), 'risultato', 'risultato_avvisato_at');
     }
 
     /**
      * Invio best-effort (in coda): l'operazione sull'elezione è già
-     * registrata e non deve fallire per la posta.
+     * registrata e non deve fallire per la posta. Se l'invio fallisce la
+     * data dell'avviso ($colonna) torna vuota, così il comando giornaliero
+     * elezioni:avvisa-candidature lo ritenta.
      */
-    private function avvisa(Elezione $elezione, BaseNotification $notifica, string $tipo): int
+    private function avvisa(Elezione $elezione, BaseNotification $notifica, string $tipo, string $colonna): int
     {
         try {
             $elettori = $this->elettori($elezione);
@@ -585,6 +587,9 @@ class ElezioniService
                 'elezione_id' => $elezione->id,
                 'error' => $e->getMessage(),
             ]);
+
+            Elezione::query()->withoutGlobalScopes()->whereKey($elezione->id)->update([$colonna => null]);
+            $elezione->setAttribute($colonna, null);
 
             return 0;
         }

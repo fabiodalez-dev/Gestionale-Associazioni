@@ -10,6 +10,7 @@ use App\Http\Controllers\FrontendPubblico\Account\TesseraQuoteController;
 use App\Http\Controllers\FrontendPubblico\CatalogoEventiController;
 use App\Http\Controllers\FrontendPubblico\HomeController;
 use App\Http\Controllers\FrontendPubblico\IscrizioneController;
+use App\Http\Controllers\FrontendPubblico\LlmsTxtController;
 use App\Http\Controllers\FrontendPubblico\LoginController;
 use App\Http\Controllers\FrontendPubblico\PagamentoPrenotazioneController;
 use App\Http\Controllers\FrontendPubblico\PasswordResetController;
@@ -45,11 +46,12 @@ use Spatie\Honeypot\ProtectAgainstSpam;
 
 /*
 |--------------------------------------------------------------------------
-| Indicizzazione della piattaforma (issue #39)
+| Indicizzazione della piattaforma (issue #39, #42)
 |--------------------------------------------------------------------------
 |
-| robots.txt dinamico (con la riga Sitemap) e indice delle sitemap delle
-| associazioni con il mini-sito visibile. Fuori dal gruppo /a/{slug}.
+| robots.txt dinamico (con la riga Sitemap), indice delle sitemap e
+| llms.txt delle associazioni con il mini-sito visibile. Fuori dal gruppo
+| /a/{slug}.
 |
 */
 
@@ -57,6 +59,11 @@ Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
 Route::get('/sitemap.xml', [SitemapController::class, 'indice'])
     ->middleware('throttle:60,1')
     ->name('sitemap');
+
+// llms.txt della piattaforma (issue #42): elenco delle associazioni visibili
+Route::get('/llms.txt', [LlmsTxtController::class, 'piattaforma'])
+    ->middleware('throttle:60,1')
+    ->name('llms');
 
 Route::prefix('a/{associazione:slug}')
     ->name('pubblico.')
@@ -78,6 +85,11 @@ Route::prefix('a/{associazione:slug}')
         Route::get('/sitemap.xml', [SitemapController::class, 'associazione'])
             ->middleware('throttle:60,1')
             ->name('sitemap');
+
+        // llms.txt del mini-sito (issue #42): riassunto Markdown per i modelli linguistici
+        Route::get('/llms.txt', [LlmsTxtController::class, 'associazione'])
+            ->middleware('throttle:60,1')
+            ->name('llms');
 
         /*
         |------------------------------------------------------------------

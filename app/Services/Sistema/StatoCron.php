@@ -58,10 +58,17 @@ class StatoCron
     /**
      * Il comando da incollare nel pannello dell'hosting, con il percorso reale
      * dell'app. Unico punto: lo mostrano sia l'installer sia la dashboard.
+     * Il percorso si quota solo se serve (spazi, apici...): quello comune
+     * resta leggibile così com'è.
      */
     public function comando(): string
     {
-        return 'cd '.base_path().' && php artisan schedule:run >> /dev/null 2>&1 && php artisan queue:work --stop-when-empty --max-time=50 >> /dev/null 2>&1';
+        $percorso = base_path();
+        if (preg_match('#^[A-Za-z0-9_./-]+$#', $percorso) !== 1) {
+            $percorso = escapeshellarg($percorso);
+        }
+
+        return 'cd '.$percorso.' && php artisan schedule:run >> /dev/null 2>&1 && php artisan queue:work --stop-when-empty --max-time=50 >> /dev/null 2>&1';
     }
 
     private function installataIl(): ?CarbonImmutable

@@ -103,6 +103,25 @@ class StatoCronTest extends TestCase
         $this->assertStringContainsString('cd '.base_path().' && php artisan schedule:run', app(StatoCron::class)->comando());
     }
 
+    public function test_il_comando_funziona_incollato_anche_con_spazi_e_apici_nel_percorso(): void
+    {
+        $cartella = sys_get_temp_dir().'/stato cron '.uniqid()."/l'associazione";
+        File::ensureDirectoryExists($cartella);
+        $originale = base_path();
+        try {
+            $this->app->setBasePath($cartella);
+            $comando = app(StatoCron::class)->comando();
+        } finally {
+            $this->app->setBasePath($originale);
+        }
+
+        // Come lo eseguirebbe il cron: la shell deve arrivare nella cartella giusta
+        [$cd] = explode(' && ', $comando, 2);
+        $this->assertSame(realpath($cartella), trim((string) shell_exec($cd.' && pwd -P')));
+
+        File::deleteDirectory(dirname($cartella));
+    }
+
     public function test_avviso_in_dashboard_solo_al_super_admin_e_solo_se_fermo(): void
     {
         $this->installataDa(100);

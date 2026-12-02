@@ -48,17 +48,17 @@ class EventoPolicy
     }
 
     /**
-     * Registrazione delle presenze in blocco: chi modifica l'evento (nel
-     * proprio perimetro di sede) oppure chi registra i check-in.
+     * Registrazione delle presenze in blocco: chi modifica l'evento oppure
+     * chi registra i check-in, in entrambi i casi nel proprio perimetro di
+     * sede (un utente limitato non registra presenze sugli eventi di altre
+     * sedi né su quelli di tutta l'associazione, come per la modifica).
      */
     public function registraPresenze(Utente $utente, Evento $evento): bool
     {
-        if (! $this->stessoTenant($utente, $evento)) {
-            return false;
-        }
-
-        return ($this->allowed($utente, 'eventi.update', self::FALLBACK) && PerimetroSedi::puoModificare($utente, $evento))
-            || $this->allowed($utente, 'checkin.create', self::FALLBACK);
+        return ($this->allowed($utente, 'eventi.update', self::FALLBACK)
+            || $this->allowed($utente, 'checkin.create', self::FALLBACK))
+            && $this->stessoTenant($utente, $evento)
+            && PerimetroSedi::puoModificare($utente, $evento);
     }
 
     public function create(Utente $utente): bool

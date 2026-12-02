@@ -4,6 +4,7 @@ namespace Tests\Feature\Struttura;
 
 use App\Models\Associazione;
 use App\Models\Evento;
+use App\Models\Prenotazione;
 use App\Models\Riunione;
 use App\Models\RiunionePartecipante;
 use App\Models\Sede;
@@ -212,6 +213,30 @@ class AddettoCheckinTest extends TestCase
             ->assertDontSee('Evento Vicenza');
 
         $this->comeAddetto()->get(route('checkin-kiosk.show', $fuori))->assertNotFound();
+    }
+
+    /**
+     * checkin.create non scavalca il perimetro di sede: l'addetto (o qualsiasi
+     * ruolo con checkin.create) limitato a Padova non registra presenze in
+     * blocco sugli eventi di tutta l'associazione o di un'altra sede.
+     */
+    public function test_presenze_in_blocco_nel_perimetro_di_sede(): void
+    {
+        $padova = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Padova']);
+        $this->addetto->assegnaSedi([$padova->id]);
+
+        $diTutti = Evento::factory()->create(['associazione_id' => $this->associazione->id, 'sede_id' => null]);
+        $diPadova = Evento::factory()->create(['associazione_id' => $this->associazione->id, 'sede_id' => $padova->id]);
+        $fuori = Prenotazione::factory()->confermata()->create(['associazione_id' => $this->associazione->id, 'evento_id' => $diTutti->id]);
+        $dentro = Prenotazione::factory()->confermata()->create(['associazione_id' => $this->associazione->id, 'evento_id' => $diPadova->id]);
+
+        $this->comeAddetto()->post(route('eventi.presenze.store', $diTutti), ['prenotazioni' => [$fuori->id]])
+            ->assertForbidden();
+        $this->assertNull($fuori->fresh()->checkin_at);
+
+        $this->comeAddetto()->post(route('eventi.presenze.store', $diPadova), ['prenotazioni' => [$dentro->id]])
+            ->assertRedirect(route('eventi.presenze.index', $diPadova));
+        $this->assertNotNull($dentro->fresh()->checkin_at);
     }
 
     public function test_il_login_non_riaggiunge_operatore(): void

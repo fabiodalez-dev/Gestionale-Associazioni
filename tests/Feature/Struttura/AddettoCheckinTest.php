@@ -106,8 +106,35 @@ class AddettoCheckinTest extends TestCase
         ]);
 
         $this->comeAddetto()->get(route('eventi.presenze.index', $evento))->assertOk();
-        $this->comeAddetto()->post(route('eventi.presenze.store', $evento), ['prenotazioni' => []])
-            ->assertStatus(302);
+
+        // Prenotazione valida: una lista vuota fallirebbe la validazione
+        // (302) prima dell'autorizzazione e non proverebbe nulla
+        $prenotazione = Prenotazione::factory()->confermata()->create([
+            'associazione_id' => $this->associazione->id,
+            'evento_id' => $evento->id,
+        ]);
+        $this->comeAddetto()->post(route('eventi.presenze.store', $evento), ['prenotazioni' => [$prenotazione->id]])
+            ->assertRedirect(route('eventi.presenze.index', $evento))
+            ->assertSessionHas('success', 'Presenze registrate: 1.');
+        $this->assertNotNull($prenotazione->fresh()->checkin_at);
+        $this->assertSame($this->addetto->id, $prenotazione->fresh()->checkin_utente_id);
+    }
+
+    public function test_presenze_in_blocco_vietate_senza_permessi_di_registrazione(): void
+    {
+        // Il volontario vede gli eventi in sola lettura: niente eventi.update né checkin.create
+        $volontario = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $volontario->syncRoles(['volontario']);
+        $evento = Evento::factory()->create(['associazione_id' => $this->associazione->id]);
+        $prenotazione = Prenotazione::factory()->confermata()->create([
+            'associazione_id' => $this->associazione->id,
+            'evento_id' => $evento->id,
+        ]);
+
+        $this->actingAs($volontario)->withSession(['associazione_id' => $this->associazione->id])
+            ->post(route('eventi.presenze.store', $evento), ['prenotazioni' => [$prenotazione->id]])
+            ->assertForbidden();
+        $this->assertNull($prenotazione->fresh()->checkin_at);
     }
 
     public function test_anagrafica_quote_tessere_ed_export_vietati(): void

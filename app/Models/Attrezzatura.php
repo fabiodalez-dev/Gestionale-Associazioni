@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Services\SpaziRisorse\CodiceAttrezzatura;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -14,6 +15,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * Attrezzatura dell'inventario (f.9 del piano "Organizzazione 3"):
  * quantità, stato di conservazione e ubicazione; la disponibilità per i
  * prestiti (f.10) è calcolata come quantita - prestiti attivi.
+ *
+ * Il codice inventario (ATT-000001, unico per associazione) identifica
+ * l'attrezzatura nelle letture delle revisioni inventariali (issue #64):
+ * se non viene inserito a mano lo assegna CodiceAttrezzatura alla creazione.
  */
 class Attrezzatura extends Model
 {
@@ -28,17 +33,23 @@ class Attrezzatura extends Model
 
     public const STATO_FUORI_USO = 'fuori_uso';
 
+    /** Tutti i pezzi risultati mancanti a una revisione inventariale (issue #64). */
+    public const STATO_PERSO = 'perso';
+
     public const STATI = [
         self::STATO_BUONO,
         self::STATO_DA_RIPARARE,
         self::STATO_FUORI_USO,
+        self::STATO_PERSO,
     ];
 
     protected $table = 'attrezzature';
 
     protected $fillable = [
         'associazione_id',
+        'codice_inventario',
         'nome',
+        'categoria',
         'descrizione',
         'quantita',
         'valore_unitario',
@@ -47,12 +58,48 @@ class Attrezzatura extends Model
         'ubicazione',
     ];
 
+    protected static function booted(): void
+    {
+        static::creating(function (self $attrezzatura): void {
+            $codice = CodiceAttrezzatura::normalizza($attrezzatura->codice_inventario);
+
+            $attrezzatura->codice_inventario = $codice !== ''
+                ? $codice
+                : app(CodiceAttrezzatura::class)->prossimo((string) $attrezzatura->associazione_id);
+        });
+
+        static::updating(function (self $attrezzatura): void {
+            if ($attrezzatura->isDirty('codice_inventario')) {
+                $codice = CodiceAttrezzatura::normalizza($attrezzatura->codice_inventario);
+                $attrezzatura->codice_inventario = $codice !== '' ? $codice : null;
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [
             'quantita' => 'integer',
             'valore_unitario' => 'decimal:2',
         ];
+    }
+
+    /**
+     * Categorie già usate nell'associazione corrente, per filtri e suggerimenti.
+     *
+     * @return list<string>
+     */
+    public static function categorieUsate(): array
+    {
+        return static::query()
+            ->whereNotNull('categoria')
+            ->where('categoria', '!=', '')
+            ->distinct()
+            ->orderBy('categoria')
+            ->pluck('categoria')
+            ->map(fn ($c) => (string) $c)
+            ->values()
+            ->all();
     }
 
     /**

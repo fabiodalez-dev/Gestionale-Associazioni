@@ -2,6 +2,17 @@
 
 Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono descritte nelle [release su GitHub](https://github.com/fabiodalez-dev/Gestionale-Associazioni/releases). Il dettaglio operativo per chi aggiorna è in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md).
 
+## [Non rilasciato]
+
+### Novità
+
+- **Revisione inventariale delle attrezzature.** Da Inventario → Revisioni si apre una conta fisica su tutto l'inventario o su un perimetro (sede, categoria, spazio, ubicazione). All'apertura l'elenco viene congelato; i codici si leggono con la fotocamera, con un lettore USB o importando un file .txt/.csv del lettore. Ogni lettura conta un pezzo ed è classificata come trovata, fuori posto, in prestito, sconosciuta o ripetuta; il riepilogo torna sempre (attese = trovate + fuori posto + in prestito + mancanti). Alla chiusura il report PDF e CSV resta quello della conta, e solo l'admin dell'associazione può segnare come persi i pezzi mancanti: se mancano tutti l'attrezzatura passa allo stato "Perso", altrimenti si riduce la quantità, con una nota nel registro attività.
+- **Codice inventario e categoria delle attrezzature.** Ogni attrezzatura ha un codice unico nell'associazione (ATT-000001, assegnato in automatico o inserito a mano) e una categoria facoltativa, entrambi visibili nell'elenco e usabili in ricerca e filtri. Il nuovo stato "Perso" si affianca a buono, da riparare e fuori uso.
+
+### Da sapere prima di aggiornare
+
+- L'aggiornamento assegna un codice ATT-000001, ATT-000002… alle attrezzature già presenti, in ordine di inserimento e separatamente per ogni associazione.
+
 ## [0.3.2] - 2026-11-16
 
 Versione di sicurezza: raccoglie le correzioni del terzo audit del codice. Nessuna correzione è critica o alta; due erano di gravità media, le altre basse. Contiene una migration e nessuna nuova variabile di configurazione.

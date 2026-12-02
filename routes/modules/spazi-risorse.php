@@ -3,8 +3,12 @@
 use App\Http\Controllers\SpaziRisorse\AttrezzaturaController;
 use App\Http\Controllers\SpaziRisorse\PrenotazioneSpazioController;
 use App\Http\Controllers\SpaziRisorse\PrestitoAttrezzaturaController;
+use App\Http\Controllers\SpaziRisorse\RevisioneInventarioController;
 use App\Http\Controllers\SpaziRisorse\SpazioController;
+use App\Http\Middleware\ScannerSecurityHeaders;
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Support\Facades\Route;
+use Spatie\Csp\AddCspHeaders;
 
 /*
 |--------------------------------------------------------------------------
@@ -17,6 +21,8 @@ use Illuminate\Support\Facades\Route;
 | f.9  Inventario attrezzature: CRUD con ricerca e filtro stato.
 | f.10 Prestiti attrezzature ai soci: disponibilità calcolata, blocco se
 |      non disponibile, registra restituzione, storico nella scheda socio.
+| #64  Revisione inventariale: snapshot congelato, conta con fotocamera,
+|      lettore USB o file, report PDF/CSV, chiusura con pezzi persi.
 | f.11 Il select "spazio" sul form evento e il warning conflitti non
 |      bloccante vivono nel modulo eventi (EventoController/EventoRequest).
 |
@@ -52,6 +58,30 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         ->whereUuid('attrezzatura')->name('attrezzature.update');
     Route::delete('/attrezzature/{attrezzatura}', [AttrezzaturaController::class, 'destroy'])
         ->whereUuid('attrezzatura')->name('attrezzature.destroy');
+
+    // ---- #64 Revisione inventariale ----
+    Route::get('/inventario/revisioni', [RevisioneInventarioController::class, 'index'])
+        ->name('revisioni-inventario.index');
+    Route::get('/inventario/revisioni/nuova', [RevisioneInventarioController::class, 'create'])
+        ->name('revisioni-inventario.create');
+    Route::post('/inventario/revisioni', [RevisioneInventarioController::class, 'store'])
+        ->name('revisioni-inventario.store');
+    // Pagina di conta con fotocamera: header di sicurezza dello scanner
+    Route::get('/inventario/revisioni/{revisione}', [RevisioneInventarioController::class, 'show'])
+        ->whereUuid('revisione')
+        ->withoutMiddleware([SecurityHeaders::class, AddCspHeaders::class])
+        ->middleware(ScannerSecurityHeaders::class)
+        ->name('revisioni-inventario.show');
+    Route::post('/inventario/revisioni/{revisione}/letture', [RevisioneInventarioController::class, 'lettura'])
+        ->whereUuid('revisione')->middleware('throttle:240,1')->name('revisioni-inventario.letture');
+    Route::post('/inventario/revisioni/{revisione}/importa', [RevisioneInventarioController::class, 'importa'])
+        ->whereUuid('revisione')->name('revisioni-inventario.importa');
+    Route::get('/inventario/revisioni/{revisione}/report.pdf', [RevisioneInventarioController::class, 'reportPdf'])
+        ->whereUuid('revisione')->name('revisioni-inventario.report-pdf');
+    Route::get('/inventario/revisioni/{revisione}/report.csv', [RevisioneInventarioController::class, 'reportCsv'])
+        ->whereUuid('revisione')->name('revisioni-inventario.report-csv');
+    Route::post('/inventario/revisioni/{revisione}/chiudi', [RevisioneInventarioController::class, 'chiudi'])
+        ->whereUuid('revisione')->name('revisioni-inventario.chiudi');
 
     // ---- f.10 Prestiti attrezzature (disponibilità, restituzione, storico) ----
     Route::get('/prestiti', [PrestitoAttrezzaturaController::class, 'index'])->name('prestiti.index');

@@ -243,7 +243,9 @@ DROP TABLE IF EXISTS `attrezzature`;
 CREATE TABLE `attrezzature` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `codice_inventario` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `categoria` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `descrizione` text COLLATE utf8mb4_unicode_ci,
   `quantita` int unsigned NOT NULL DEFAULT '1',
   `valore_unitario` decimal(10,2) DEFAULT NULL,
@@ -253,8 +255,10 @@ CREATE TABLE `attrezzature` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_attrezzature_codice_inventario` (`associazione_id`,`codice_inventario`),
   KEY `attrezzature_spazio_id_foreign` (`spazio_id`),
   KEY `attrezzature_associazione_id_index` (`associazione_id`),
+  KEY `idx_attrezzature_categoria` (`associazione_id`,`categoria`),
   CONSTRAINT `attrezzature_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `attrezzature_spazio_id_foreign` FOREIGN KEY (`spazio_id`) REFERENCES `spazi` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -1543,6 +1547,92 @@ CREATE TABLE `quote` (
   CONSTRAINT `quote_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `revisioni_inventario`;
+CREATE TABLE `revisioni_inventario` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `sede_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `filtro_categoria` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `filtro_spazio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `filtro_ubicazione` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'aperta',
+  `aperta_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `chiusa_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `chiusa_at` timestamp NULL DEFAULT NULL,
+  `esito_mancanti` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `revisioni_inventario_sede_id_foreign` (`sede_id`),
+  KEY `revisioni_inventario_filtro_spazio_id_foreign` (`filtro_spazio_id`),
+  KEY `revisioni_inventario_aperta_da_foreign` (`aperta_da`),
+  KEY `revisioni_inventario_chiusa_da_foreign` (`chiusa_da`),
+  KEY `revisioni_inventario_associazione_id_index` (`associazione_id`),
+  CONSTRAINT `revisioni_inventario_aperta_da_foreign` FOREIGN KEY (`aperta_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `revisioni_inventario_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `revisioni_inventario_chiusa_da_foreign` FOREIGN KEY (`chiusa_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `revisioni_inventario_filtro_spazio_id_foreign` FOREIGN KEY (`filtro_spazio_id`) REFERENCES `spazi` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `revisioni_inventario_sede_id_foreign` FOREIGN KEY (`sede_id`) REFERENCES `sedi` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `revisioni_inventario_letture`;
+CREATE TABLE `revisioni_inventario_letture` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `revisione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `riga_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `codice` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `attrezzatura_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `esito` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `sorgente` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `spazio_rilevato_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `utente_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_revisioni_letture_esito` (`revisione_id`,`esito`),
+  KEY `revisioni_inventario_letture_riga_id_foreign` (`riga_id`),
+  KEY `revisioni_inventario_letture_attrezzatura_id_foreign` (`attrezzatura_id`),
+  KEY `revisioni_inventario_letture_spazio_rilevato_id_foreign` (`spazio_rilevato_id`),
+  KEY `revisioni_inventario_letture_utente_id_foreign` (`utente_id`),
+  KEY `revisioni_inventario_letture_associazione_id_index` (`associazione_id`),
+  CONSTRAINT `revisioni_inventario_letture_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `revisioni_inventario_letture_attrezzatura_id_foreign` FOREIGN KEY (`attrezzatura_id`) REFERENCES `attrezzature` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `revisioni_inventario_letture_revisione_id_foreign` FOREIGN KEY (`revisione_id`) REFERENCES `revisioni_inventario` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `revisioni_inventario_letture_riga_id_foreign` FOREIGN KEY (`riga_id`) REFERENCES `revisioni_inventario_righe` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `revisioni_inventario_letture_spazio_rilevato_id_foreign` FOREIGN KEY (`spazio_rilevato_id`) REFERENCES `spazi` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `revisioni_inventario_letture_utente_id_foreign` FOREIGN KEY (`utente_id`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `revisioni_inventario_righe`;
+CREATE TABLE `revisioni_inventario_righe` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `revisione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `attrezzatura_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `codice_inventario` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `categoria` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `spazio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `spazio_nome` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `ubicazione` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `attese` int unsigned NOT NULL DEFAULT '0',
+  `in_prestito` int unsigned NOT NULL DEFAULT '0',
+  `trovate` int unsigned NOT NULL DEFAULT '0',
+  `fuori_posto` int unsigned NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_revisioni_righe_attrezzatura` (`revisione_id`,`attrezzatura_id`),
+  KEY `idx_revisioni_righe_codice` (`revisione_id`,`codice_inventario`),
+  KEY `revisioni_inventario_righe_attrezzatura_id_foreign` (`attrezzatura_id`),
+  KEY `revisioni_inventario_righe_associazione_id_index` (`associazione_id`),
+  CONSTRAINT `revisioni_inventario_righe_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `revisioni_inventario_righe_attrezzatura_id_foreign` FOREIGN KEY (`attrezzatura_id`) REFERENCES `attrezzature` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `revisioni_inventario_righe_revisione_id_foreign` FOREIGN KEY (`revisione_id`) REFERENCES `revisioni_inventario` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `ricevute`;
 CREATE TABLE `ricevute` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -2533,6 +2623,8 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_11_13_130000_add_cariche_confermate_at_to_elezioni_table', 1),
 ('2026_11_13_140500_add_globale_to_api_keys_table', 1),
 ('2026_11_13_150000_create_iscrizioni_da_confermare_table', 1),
-('2026_11_16_100000_sospendi_chiavi_api_globali_preesistenti', 1);
+('2026_11_16_100000_sospendi_chiavi_api_globali_preesistenti', 1),
+('2026_12_02_100000_add_codice_categoria_to_attrezzature', 1),
+('2026_12_02_100100_create_revisioni_inventario_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

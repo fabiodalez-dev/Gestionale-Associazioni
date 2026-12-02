@@ -4,6 +4,8 @@ namespace Tests\Feature\quote_pagamenti;
 
 use App\Models\PagamentoDaVerificare;
 use App\Models\Quota;
+use App\Models\Sede;
+use App\Models\Utente;
 use App\Notifications\Quote\PagamentoQuotaNotification;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Pagamenti\QuotaGiaPagataException;
@@ -137,6 +139,41 @@ class PagamentoOfflineTest extends TestCase
     public function test_da_verificare_riservata_a_chi_registra_pagamenti(): void
     {
         $this->get(route('quote.da-verificare'))->assertRedirect();
+    }
+
+    public function test_da_verificare_nel_perimetro_delle_sedi(): void
+    {
+        $padova = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Padova']);
+        $vicenza = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Vicenza']);
+        $socioPadova = $this->creaSocio(['sede_id' => $padova->id, 'cognome' => 'Padovani']);
+        $socioVicenza = $this->creaSocio(['sede_id' => $vicenza->id, 'cognome' => 'Vicentini']);
+
+        $records = [];
+        foreach ([$socioPadova, $socioVicenza] as $socio) {
+            $quota = $this->creaQuota($socio, ['data_pagamento' => '2026-01-15', 'metodo_pagamento' => 'contanti']);
+            $records[$socio->cognome] = app(PaymentService::class)->registraPagamentoDoppioManuale($quota, 'bonifico', '2026-06-01');
+        }
+
+        $responsabile = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $responsabile->assignRole('responsabile_sede');
+        $responsabile->assegnaSedi([$padova->id]);
+
+        $this->actingAs($responsabile)->get(route('quote.da-verificare'))
+            ->assertOk()->assertSee('Padovani')->assertDontSee('Vicentini');
+        $this->actingAs($responsabile)->get(route('quote.index'))->assertSee('data-da-verificare="1"', false);
+
+        $this->actingAs($responsabile)->post(route('quote.da-verificare.risolvi', $records['Vicentini']->id), ['esito' => 'archiviato'])
+            ->assertNotFound();
+        $this->assertTrue($records['Vicentini']->fresh()->isDaVerificare());
+
+        $this->actingAs($responsabile)->post(route('quote.da-verificare.risolvi', $records['Padovani']->id), ['esito' => 'archiviato'])
+            ->assertRedirect(route('quote.da-verificare'));
+        $this->assertSame(PagamentoDaVerificare::STATO_ARCHIVIATO, $records['Padovani']->fresh()->stato);
+
+        // L'admin non è limitato: vede entrambi, anche con il socio eliminato
+        $socioVicenza->delete();
+        $this->actingAs($this->admin)->get(route('quote.da-verificare', ['tutti' => 1]))
+            ->assertOk()->assertSee('Padovani')->assertSee('Vicentini');
     }
 
     public function test_validazione_metodo_e_data(): void

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
+use App\Models\Concerns\NelPerimetroSedeTramite;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -18,11 +19,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * Idempotenza: unique su gateway + transaction_id, così il replay dello
  * stesso webhook non crea un secondo record.
+ *
+ * Perimetro per sede: come le quote, un operatore limitato alle sedi vede
+ * (e risolve) solo i pagamenti dei soci delle sue sedi. Le relazioni con
+ * socio e quota non tolgono gli scope globali, altrimenti il whereHas del
+ * perimetro non filtrerebbe più per sede.
  */
 class PagamentoDaVerificare extends Model
 {
     use BelongsToAssociazione;
     use HasUuids;
+    use NelPerimetroSedeTramite;
 
     public const STATO_DA_VERIFICARE = 'da_verificare';
 
@@ -68,13 +75,13 @@ class PagamentoDaVerificare extends Model
     /** @return BelongsTo<Quota, $this> */
     public function quota(): BelongsTo
     {
-        return $this->belongsTo(Quota::class)->withoutGlobalScopes();
+        return $this->belongsTo(Quota::class);
     }
 
     /** @return BelongsTo<Socio, $this> */
     public function socio(): BelongsTo
     {
-        return $this->belongsTo(Socio::class)->withoutGlobalScopes()->withTrashed();
+        return $this->belongsTo(Socio::class)->withTrashed();
     }
 
     /** @return BelongsTo<Utente, $this> */

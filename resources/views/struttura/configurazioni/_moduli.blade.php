@@ -78,6 +78,16 @@
                     @endforeach
                 </div>
             @endif
+            {{-- issue #63: campi scelti per la preiscrizione che sono stati eliminati --}}
+            @php
+                $campiPreiscrizioneEliminati = isset($associazione) ? app(\App\Support\RiferimentiOrfani::class)->campiPreiscrizione($associazione->id) : [];
+            @endphp
+            @if ($campiPreiscrizioneEliminati !== [])
+                <div class="alert alert-warning py-2 small mt-2 mb-0" data-campi-eliminati>
+                    {{ count($campiPreiscrizioneEliminati) === 1 ? 'Un campo personalizzato scelto per la preiscrizione è stato eliminato' : count($campiPreiscrizioneEliminati).' campi personalizzati scelti per la preiscrizione sono stati eliminati' }}
+                    e non compare più nel modulo. Salvando questa pagina il riferimento viene tolto.
+                </div>
+            @endif
             <div class="form-text mt-2">Per aggiungere nuovi campi: <a href="{{ route('configurazioni.index', ['section' => 'campi-obbligatori']) }}">campi personalizzati</a>.</div>
         </div>
     </div>

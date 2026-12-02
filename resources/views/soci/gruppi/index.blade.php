@@ -57,7 +57,13 @@
                                 <tr>
                                     <td class="fw-semibold">{{ $gruppo->nome_gruppo }}</td>
                                     <td>{{ $gruppo->descrizione ?: '—' }}</td>
-                                    <td><code class="small">{{ json_encode($gruppo->filtri_json, JSON_UNESCAPED_UNICODE) }}</code></td>
+                                    <td>
+                                        <code class="small">{{ json_encode($gruppo->filtri_json, JSON_UNESCAPED_UNICODE) }}</code>
+                                        {{-- issue #63: filtri che puntano a dati eliminati --}}
+                                        @foreach (array_keys(app(\App\Support\RiferimentiOrfani::class)->mancantiNelGruppo($gruppo->associazione_id, (array) $gruppo->filtri_json)) as $campoEliminato)
+                                            <span class="badge bg-danger-subtle text-danger-emphasis ms-1" data-riferimento-orfano>{{ ['tipo_socio_id' => 'tipo socio eliminato', 'categoria_socio_id' => 'categoria eliminata', 'sede_id' => 'sede eliminata'][$campoEliminato] ?? $campoEliminato.' eliminato' }}</span>
+                                        @endforeach
+                                    </td>
                                     <td class="text-end text-nowrap">
                                         <a href="{{ route('soci.index', ['gruppo_id' => $gruppo->id]) }}" class="btn btn-sm btn-outline-secondary" title="Applica in lista soci">
                                             <i class="bi bi-funnel"></i>

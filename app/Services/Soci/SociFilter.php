@@ -77,11 +77,15 @@ class SociFilter
         if ($this->isGruppoAttivo()) {
             $gruppo = GruppoDinamico::query()->find($this->params['gruppo_id']);
 
-            if ($gruppo !== null) {
-                foreach ((array) $gruppo->filtri_json as $colonna => $valore) {
-                    if (in_array($colonna, self::GRUPPO_WHITELIST, true) && filled($valore)) {
-                        $query->where($colonna, $valore);
-                    }
+            // Gruppo eliminato (preset o link vecchio): nessun socio invece di
+            // tutti, come in RecipientSelector (issue #63)
+            if ($gruppo === null) {
+                return $query->whereRaw('1 = 0');
+            }
+
+            foreach ((array) $gruppo->filtri_json as $colonna => $valore) {
+                if (in_array($colonna, self::GRUPPO_WHITELIST, true) && filled($valore)) {
+                    $query->where($colonna, $valore);
                 }
             }
 

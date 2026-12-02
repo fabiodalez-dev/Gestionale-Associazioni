@@ -30,6 +30,28 @@ class AllineamentoSchemaService
 {
     private const MOTIVO_DRIVER = 'Database non MySQL/MariaDB: l\'allineamento dello schema non si applica.';
 
+    public const MOTIVO_MIGRATION = 'Ci sono migration non ancora eseguite: lancia prima php artisan migrate, l\'allineamento dello schema viene dopo.';
+
+    /**
+     * Migration presenti nel progetto (database/migrations e cartelle
+     * registrate dai pacchetti) ma non ancora registrate nella tabella
+     * migrations. Senza registro (database non installato) la lista è vuota:
+     * a quel caso pensa allineaSenzaLock().
+     *
+     * @return list<string>
+     */
+    public function migrationInSospeso(): array
+    {
+        $migrator = app('migrator');
+        if (! $migrator->repositoryExists()) {
+            return [];
+        }
+
+        $file = $migrator->getMigrationFiles(array_merge([database_path('migrations')], $migrator->paths()));
+
+        return array_values(array_diff(array_keys($file), $migrator->getRepository()->getRan()));
+    }
+
     private static function driverSupportato(): bool
     {
         return in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true);
@@ -44,6 +66,10 @@ class AllineamentoSchemaService
     {
         if (! self::driverSupportato()) {
             return self::esito(false, self::MOTIVO_DRIVER);
+        }
+
+        if ($this->migrationInSospeso() !== []) {
+            return self::esito(false, self::MOTIVO_MIGRATION);
         }
 
         return $this->conLock(fn (Connection $db): array => $this->allineaSenzaLock($db, $sql)) ?? ['lock_occupato' => true] + self::esito(false, 'Un altro processo sta già allineando lo schema: nessuna modifica.');
@@ -69,8 +95,16 @@ class AllineamentoSchemaService
             return self::esito(false, self::MOTIVO_DRIVER);
         }
 
+        // Pacchetto nuovo senza migrate (caricato via FTP): creare adesso le
+        // tabelle e le colonne delle migration in sospeso farebbe fallire
+        // quelle migration al primo migrate (tabella o colonna già
+        // esistente). Niente marcatore: si riprova dopo il migrate
+        if ($this->migrationInSospeso() !== []) {
+            return self::esito(false, self::MOTIVO_MIGRATION);
+        }
+
         return $this->conLock(function (Connection $db): ?array {
-            if (! $this->versioneCambiata()) {
+            if (! $this->versioneCambiata() || $this->migrationInSospeso() !== []) {
                 return null;
             }
 

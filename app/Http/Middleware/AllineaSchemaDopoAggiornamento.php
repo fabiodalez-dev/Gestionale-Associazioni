@@ -12,7 +12,9 @@ use Symfony\Component\HttpFoundation\Response;
  * Primo caricamento dopo un cambio di versione (pacchetto caricato via FTP,
  * aggiornamento interrotto prima di app:allinea-schema): se il marcatore
  * storage/app/schema-allineato.json è di un'altra versione, aggiunge le
- * tabelle e le colonne mancanti e aggiorna il marcatore. Solo ad app
+ * tabelle e le colonne mancanti e aggiorna il marcatore. Se ci sono
+ * migration non ancora eseguite non tocca nulla (le farebbe fallire al primo
+ * migrate) e riprova alle richieste successive. Solo ad app
  * installata e fuori dalla manutenzione; un errore va nel log e non blocca
  * mai la richiesta. A regime costa la lettura di due file piccoli.
  *

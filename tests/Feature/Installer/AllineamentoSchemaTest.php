@@ -7,6 +7,7 @@ use App\Models\Utente;
 use App\Services\Installer\AllineamentoSchemaService;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Spatie\Health\Enums\Status;
 use Tests\TestCase;
@@ -68,6 +69,17 @@ class AllineamentoSchemaTest extends TestCase
         // Il comando registra comunque l'esito
         $this->artisan('app:allinea-schema')->assertSuccessful();
         $this->assertFileExists(AllineamentoSchemaService::fileMarcatore());
+    }
+
+    public function test_migration_in_sospeso_confronta_i_file_con_il_registro(): void
+    {
+        $servizio = app(AllineamentoSchemaService::class);
+        $this->assertSame([], $servizio->migrationInSospeso());
+
+        $ultima = (string) DB::table('migrations')->orderByDesc('id')->value('migration');
+        DB::table('migrations')->where('migration', $ultima)->delete();
+
+        $this->assertSame([$ultima], $servizio->migrationInSospeso());
     }
 
     public function test_health_check_senza_marcatore_e_warning(): void

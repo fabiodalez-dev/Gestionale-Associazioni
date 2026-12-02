@@ -21,6 +21,15 @@ class AllineaSchema extends Command
     {
         $esito = $servizio->allinea();
 
+        // Migration in sospeso: nessun marcatore, così il primo caricamento
+        // dopo il migrate allinea ancora
+        if ($esito['motivo'] === AllineamentoSchemaService::MOTIVO_MIGRATION) {
+            AllineamentoSchemaService::registra($esito, 'app:allinea-schema');
+            $this->error($esito['motivo']);
+
+            return self::FAILURE;
+        }
+
         // Lock occupato: un altro processo sta allineando e il marcatore lo
         // scrive lui
         if (! $esito['lock_occupato']) {

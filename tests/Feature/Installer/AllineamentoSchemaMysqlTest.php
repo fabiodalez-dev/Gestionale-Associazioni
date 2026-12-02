@@ -201,4 +201,47 @@ class AllineamentoSchemaMysqlTest extends TestCase
         $this->get('/login')->assertOk();
         $this->assertFalse(DB::connection('mysql')->getSchemaBuilder()->hasColumn('accessi', 'user_agent'));
     }
+
+    public function test_con_migration_in_sospeso_il_middleware_e_il_comando_non_toccano_lo_schema(): void
+    {
+        config([
+            'installer.enforce_in_tests' => true,
+            'installer.lock_file' => $this->lockFile,
+            'session.driver' => 'array',
+        ]);
+        File::put($this->lockFile, 'test');
+        app(InstallerService::class)->createAdmin([
+            'associazione_nome' => 'APS', 'associazione_email' => 'info@aps.test',
+            'nome' => 'Mario', 'cognome' => 'Rossi', 'email' => 'mario@aps.test', 'password' => 'SuperSegreta123',
+        ]);
+        $servizio = app(AllineamentoSchemaService::class);
+        File::put(AllineamentoSchemaService::fileMarcatore(), (string) json_encode([
+            'versione' => '0.0.0-vecchia', 'data' => now()->toIso8601String(),
+            'esito' => ['eseguito' => true, 'lock_occupato' => false, 'motivo' => null, 'tabelle_aggiunte' => [], 'colonne_aggiunte' => [], 'errori' => []],
+        ]));
+        $this->rovinaLoSchema();
+
+        // Pacchetto nuovo caricato via FTP senza migrate: la migration che
+        // crea `cache` risulta non eseguita
+        $db = DB::connection('mysql');
+        $migration = (string) $db->table('migrations')->where('migration', 'like', '%create_cache_table')->value('migration');
+        $this->assertNotSame('', $migration);
+        $riga = (array) $db->table('migrations')->where('migration', $migration)->first();
+        $db->table('migrations')->where('migration', $migration)->delete();
+
+        $this->get('/login')->assertOk();
+        $this->assertFalse($db->getSchemaBuilder()->hasTable('cache'), 'Lo schema resta alle migration');
+        $this->assertFalse($db->getSchemaBuilder()->hasColumn('accessi', 'user_agent'));
+        $this->assertSame('0.0.0-vecchia', data_get($servizio->marcatore(), 'versione'), 'Marcatore non aggiornato: si riprova');
+
+        $this->assertSame(1, Artisan::call('app:allinea-schema'));
+        $this->assertSame('0.0.0-vecchia', data_get($servizio->marcatore(), 'versione'));
+
+        // Dopo il migrate (qui: registro ripristinato) il caricamento allinea
+        $db->table('migrations')->insert($riga);
+        $this->get('/login')->assertOk();
+        $this->assertTrue($db->getSchemaBuilder()->hasTable('cache'));
+        $this->assertTrue($db->getSchemaBuilder()->hasColumn('accessi', 'user_agent'));
+        $this->assertSame(AllineamentoSchemaService::versioneApp(), data_get($servizio->marcatore(), 'versione'));
+    }
 }

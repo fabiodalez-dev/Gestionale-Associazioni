@@ -348,4 +348,24 @@ class DiscussioniSociTest extends TestCase
         $this->assertSame(1, $discussione->messaggi()->count());
         $this->assertSame([], Storage::disk(DiscussioneMessaggio::DISCO_ALLEGATI)->allFiles());
     }
+
+    public function test_transazione_fallita_dopo_l_upload_non_lascia_file(): void
+    {
+        Storage::fake(DiscussioneMessaggio::DISCO_ALLEGATI);
+        $autore = $this->socio();
+
+        // Errore dopo il salvataggio delle immagini (iscrizione alla discussione)
+        DiscussioneIscrizione::creating(fn () => throw new \RuntimeException('iscrizione fallita'));
+
+        try {
+            $this->service->apri($this->generale, $autore, 'Gita al lago', 'Foto della gita', [UploadedFile::fake()->image('lago.jpg', 200, 150)]);
+            $this->fail('Attesa un\'eccezione dall\'iscrizione.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('iscrizione fallita', $e->getMessage());
+        }
+
+        $this->assertSame(0, Discussione::query()->count());
+        $this->assertSame(0, DiscussioneMessaggio::query()->count());
+        $this->assertSame([], Storage::disk(DiscussioneMessaggio::DISCO_ALLEGATI)->allFiles());
+    }
 }

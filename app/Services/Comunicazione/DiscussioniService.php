@@ -33,6 +33,14 @@ use Throwable;
  */
 class DiscussioniService
 {
+    /**
+     * Cartelle di allegati scritte durante la transazione in corso: se la
+     * transazione fallisce dopo il salvataggio dei file, vanno rimosse.
+     *
+     * @var list<string>
+     */
+    private array $cartelleInCorso = [];
+
     public function profilo(Socio $socio): DiscussioneProfilo
     {
         return DiscussioneProfilo::query()->firstOrCreate(
@@ -73,7 +81,7 @@ class DiscussioniService
         $this->verificaAccesso($spazio, $socio);
         $this->verificaScrittura($socio);
 
-        return DB::transaction(function () use ($spazio, $socio, $titolo, $testo, $immagini): Discussione {
+        return $this->inTransazione(function () use ($spazio, $socio, $titolo, $testo, $immagini): Discussione {
             $discussione = Discussione::create([
                 'associazione_id' => $spazio->associazione_id,
                 'spazio_id' => $spazio->id,
@@ -101,7 +109,7 @@ class DiscussioniService
             throw new DiscussioneNonValidaException('La discussione è chiusa: non si possono aggiungere risposte.');
         }
 
-        return DB::transaction(function () use ($discussione, $socio, $testo, $immagini): DiscussioneMessaggio {
+        return $this->inTransazione(function () use ($discussione, $socio, $testo, $immagini): DiscussioneMessaggio {
             $messaggio = $this->creaMessaggio($discussione, $socio, $testo, $immagini);
             $discussione->update(['ultima_attivita_at' => now()]);
             $this->segui($discussione, $socio);
@@ -271,6 +279,7 @@ class DiscussioniService
 
         $disco = Storage::disk(DiscussioneMessaggio::DISCO_ALLEGATI);
         $percorsi = [];
+        $this->cartelleInCorso[] = $messaggio->cartellaAllegati();
 
         try {
             foreach ($immagini as $immagine) {
@@ -292,6 +301,35 @@ class DiscussioniService
         }
 
         return $messaggio;
+    }
+
+    /**
+     * DB::transaction che, se fallisce, rimuove anche le immagini già scritte
+     * sul disco dai messaggi creati al suo interno: il rollback annulla le
+     * righe, non i file.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $operazione
+     * @return T
+     */
+    private function inTransazione(callable $operazione): mixed
+    {
+        $inizio = count($this->cartelleInCorso);
+
+        try {
+            return DB::transaction($operazione);
+        } catch (Throwable $e) {
+            $disco = Storage::disk(DiscussioneMessaggio::DISCO_ALLEGATI);
+
+            foreach (array_slice($this->cartelleInCorso, $inizio) as $cartella) {
+                $disco->deleteDirectory($cartella);
+            }
+
+            throw $e;
+        } finally {
+            $this->cartelleInCorso = array_slice($this->cartelleInCorso, 0, $inizio);
+        }
     }
 
     private function verificaAccesso(DiscussioneSpazio $spazio, Socio $socio): void

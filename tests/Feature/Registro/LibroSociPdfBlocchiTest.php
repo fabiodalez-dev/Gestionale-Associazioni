@@ -288,6 +288,47 @@ class LibroSociPdfBlocchiTest extends TestCase
         File::deleteDirectory((string) app(StampaMassivaInCoda::class)->cartella($lotto));
     }
 
+    public function test_oltre_il_tetto_della_coda_la_stampa_viene_rifiutata(): void
+    {
+        Bus::fake();
+        $lottiPrima = $this->lotti();
+        $ids = $this->popolaSoci(StampaMassivaTessereController::MAX_TESSERE_IN_CODA + 1);
+        $anno = $this->creaTessere($ids);
+
+        $this->actingAs($this->admin)->get(route('tessere.stampa-massiva', ['anno' => $anno]))
+            ->assertRedirect(route('tessere.index', ['anno' => $anno]))
+            ->assertSessionHas('warning', fn (string $messaggio) => str_contains($messaggio, (string) (StampaMassivaTessereController::MAX_TESSERE_IN_CODA + 1))
+                && str_contains($messaggio, 'al massimo '.StampaMassivaTessereController::MAX_TESSERE_IN_CODA));
+
+        Bus::assertNothingDispatched();
+        $this->assertSame($lottiPrima, $this->lotti());
+    }
+
+    public function test_se_un_blocco_fallisce_arriva_l_avviso_di_stampa_non_riuscita(): void
+    {
+        Notification::fake();
+        $this->mock(StampaMassivaTessereService::class)
+            ->shouldReceive('renderizzaBlocco')->once()->andThrow(new \RuntimeException('dompdf in errore'));
+
+        $lottiPrima = $this->lotti();
+
+        try {
+            // Coda sync nei test: il job fallito rilancia l'eccezione dopo il catch della catena
+            app(StampaMassivaInCoda::class)->avvia($this->associazione, $this->admin, [(string) Str::uuid()]);
+            $this->fail('Il blocco doveva fallire');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('dompdf in errore', $e->getMessage());
+        }
+
+        Notification::assertSentTo($this->admin, StampaMassivaTesserePronta::class, fn (StampaMassivaTesserePronta $notifica) => $notifica->url === null && $notifica->tessere === 0);
+        Notification::assertSentToTimes($this->admin, StampaMassivaTesserePronta::class, 1);
+        $this->assertSame('Stampa massiva delle tessere non riuscita', (new StampaMassivaTesserePronta('x', null, 0))->toMail($this->admin)->subject);
+
+        foreach (array_diff($this->lotti(), $lottiPrima) as $cartella) {
+            File::deleteDirectory($cartella);
+        }
+    }
+
     public function test_se_la_cartella_del_lotto_non_c_e_piu_arriva_l_avviso_di_stampa_non_riuscita(): void
     {
         Notification::fake();

@@ -19,13 +19,15 @@ class RiduciImmagineTest extends TestCase
     {
         parent::setUp();
 
-        if (! extension_loaded('gd')) {
-            $this->markTestSkipped('Serve GD');
+        if (! extension_loaded('gd') || ! extension_loaded('exif') || ! extension_loaded('fileinfo')) {
+            $this->markTestSkipped('Servono GD, exif e fileinfo');
         }
     }
 
     protected function tearDown(): void
     {
+        RiduciImmagine::$estensioni = ['gd', 'exif', 'fileinfo'];
+
         foreach ($this->file as $file) {
             @unlink($file);
         }
@@ -104,6 +106,20 @@ class RiduciImmagineTest extends TestCase
         $this->assertFalse(RiduciImmagine::applica($percorso));
 
         $this->assertSame($prima, hash_file('sha256', $percorso));
+    }
+
+    public function test_senza_l_estensione_exif_la_foto_resta_invariata(): void
+    {
+        // Senza exif spatie non legge l'orientamento: la ricodifica toglierebbe
+        // il tag Orientation=6 senza ruotare i pixel e la foto resterebbe di lato
+        RiduciImmagine::$estensioni = ['gd', 'exif-assente', 'fileinfo'];
+        $percorso = $this->immagine(4000, 3000, 'jpg', exif: true);
+        $prima = hash_file('sha256', $percorso);
+
+        $this->assertFalse(RiduciImmagine::applica($percorso));
+
+        $this->assertSame($prima, hash_file('sha256', $percorso));
+        $this->assertSame(6, exif_read_data($percorso)['Orientation'] ?? null);
     }
 
     public function test_pdf_passa_invariato(): void

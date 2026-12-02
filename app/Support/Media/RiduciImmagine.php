@@ -20,7 +20,10 @@ use Throwable;
  *
  * Usa sempre il driver GD: a differenza di Imagick, la ricodifica GD non
  * copia mai i metadati. Senza GD, o se la ricodifica fallisce, il file
- * resta com'era (l'upload non si blocca).
+ * resta com'era (l'upload non si blocca). Lo stesso senza exif o fileinfo:
+ * spatie ne ha bisogno per leggere l'orientamento, e una ricodifica che
+ * toglie il tag Orientation senza ruotare i pixel salverebbe di lato le
+ * foto verticali del telefono (il viewer non potrebbe più raddrizzarle).
  *
  * Oltre PIXEL_MASSIMI il file resta com'era senza essere decodificato: GD
  * alloca 4 byte per pixel fuori dal memory_limit di PHP, e un PNG
@@ -38,6 +41,15 @@ final class RiduciImmagine
 
     private const QUALITA = 85;
 
+    /**
+     * Estensioni senza le quali il file resta com'era: GD per ricodificare,
+     * exif e fileinfo per l'orientamento (GdDriver::setExif). Pubblica solo
+     * perché i test possano simularne la mancanza.
+     *
+     * @var list<string>
+     */
+    public static array $estensioni = ['gd', 'exif', 'fileinfo'];
+
     /** @var array<string, string> mime => formato di salvataggio */
     private const FORMATI = [
         'image/jpeg' => 'jpg',
@@ -51,8 +63,13 @@ final class RiduciImmagine
     public static function applica(UploadedFile|string $file): bool
     {
         $percorso = $file instanceof UploadedFile ? $file->getRealPath() : $file;
-        if (! is_string($percorso) || ! is_file($percorso) || ! extension_loaded('gd')) {
+        if (! is_string($percorso) || ! is_file($percorso)) {
             return false;
+        }
+        foreach (self::$estensioni as $estensione) {
+            if (! extension_loaded($estensione)) {
+                return false;
+            }
         }
 
         $info = @getimagesize($percorso);

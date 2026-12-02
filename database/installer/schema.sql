@@ -727,10 +727,12 @@ CREATE TABLE `documenti_verificabili` (
   `importo` decimal(10,2) DEFAULT NULL,
   `ore` decimal(8,2) DEFAULT NULL,
   `annullato_at` datetime DEFAULT NULL,
+  `chiave_valida` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `documenti_verificabili_codice_unique` (`codice`),
+  UNIQUE KEY `documenti_verificabili_chiave_valida_unique` (`chiave_valida`),
   KEY `documenti_verificabili_origine_type_origine_id_index` (`origine_type`,`origine_id`),
   KEY `documenti_verificabili_associazione_id_tipo_index` (`associazione_id`,`tipo`),
   CONSTRAINT `documenti_verificabili_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE SET NULL

@@ -32,6 +32,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $importo
  * @property string|null $ore
  * @property Carbon|null $annullato_at
+ * @property string|null $chiave_valida
  */
 class DocumentoVerificabile extends Model
 {
@@ -62,6 +63,7 @@ class DocumentoVerificabile extends Model
         'importo',
         'ore',
         'annullato_at',
+        'chiave_valida',
     ];
 
     protected function casts(): array

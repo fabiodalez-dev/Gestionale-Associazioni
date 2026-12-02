@@ -235,6 +235,76 @@ class VerificaDocumentoTest extends TestCase
         $this->assertSame(1, DocumentoVerificabile::allTenants()->count());
     }
 
+    /**
+     * Simula una richiesta parallela: alla prima insert del servizio, una
+     * seconda chiamata (che non vede ancora la riga della prima) emette il
+     * suo codice prima che la prima completi la propria insert.
+     */
+    private function richiestaParallela(callable $altraRichiesta): void
+    {
+        $giaPartita = false;
+
+        DocumentoVerificabile::creating(function () use (&$giaPartita, $altraRichiesta): void {
+            if ($giaPartita) {
+                return;
+            }
+            $giaPartita = true;
+            $altraRichiesta();
+        });
+    }
+
+    public function test_due_prime_stampe_parallele_della_ricevuta_storica_danno_un_solo_codice(): void
+    {
+        $ricevuta = $this->emettiRicevuta($this->quotaPagata());
+        // Ricevuta emessa prima della verifica: nessun codice finché non si stampa
+        DocumentoVerificabile::allTenants()->delete();
+
+        $altro = null;
+        $this->richiestaParallela(function () use ($ricevuta, &$altro): void {
+            $altro = $this->servizio()->perRicevuta($ricevuta);
+        });
+
+        $documento = $this->servizio()->perRicevuta($ricevuta);
+
+        $this->assertSame(1, DocumentoVerificabile::allTenants()->count());
+        $this->assertSame($altro->codice, $documento->codice);
+    }
+
+    public function test_due_attestati_paralleli_con_lo_stesso_totale_danno_un_solo_codice_valido(): void
+    {
+        $this->oreVolontariato(4);
+        $anno = (int) now()->year;
+
+        $altro = null;
+        $this->richiestaParallela(function () use ($anno, &$altro): void {
+            $altro = $this->servizio()->perAttestatoVolontariato($this->socio, $anno, 4.0);
+        });
+
+        $documento = $this->servizio()->perAttestatoVolontariato($this->socio, $anno, 4.0);
+
+        $this->assertSame(1, DocumentoVerificabile::allTenants()->whereNull('annullato_at')->count());
+        $this->assertSame($altro->codice, $documento->codice);
+    }
+
+    public function test_attestato_parallelo_con_totale_diverso_viene_sostituito(): void
+    {
+        $anno = (int) now()->year;
+
+        // L'altra richiesta ha emesso per prima un attestato da 3 ore, questa
+        // ne calcola 5: vince il totale di questa, l'altro risulta annullato
+        $altro = null;
+        $this->richiestaParallela(function () use ($anno, &$altro): void {
+            $altro = $this->servizio()->perAttestatoVolontariato($this->socio, $anno, 3.0);
+        });
+
+        $documento = $this->servizio()->perAttestatoVolontariato($this->socio, $anno, 5.0);
+
+        $this->assertSame('5.00', $documento->ore);
+        $this->assertNotSame($altro->codice, $documento->codice);
+        $this->assertNotNull($altro->fresh()->annullato_at);
+        $this->assertSame(1, DocumentoVerificabile::allTenants()->whereNull('annullato_at')->count());
+    }
+
     // ---- Annullamento ----
 
     public function test_annullato_dopo_la_cancellazione_della_quota(): void

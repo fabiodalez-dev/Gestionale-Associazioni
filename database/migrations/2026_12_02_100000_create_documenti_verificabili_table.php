@@ -39,6 +39,11 @@ return new class extends Migration
             $table->decimal('importo', 10, 2)->nullable();
             $table->decimal('ore', 8, 2)->nullable();
             $table->dateTime('annullato_at')->nullable();
+            // Un solo codice valido per documento anche con due stampe in
+            // parallelo: "ricevuta:{id}" o "attestato_volontariato:{socio}:{anno}"
+            // finché il codice è valido, NULL quando viene annullato (i NULL
+            // non collidono nell'indice unique)
+            $table->string('chiave_valida', 150)->nullable()->unique();
             $table->timestamps();
 
             $table->index(['origine_type', 'origine_id']);

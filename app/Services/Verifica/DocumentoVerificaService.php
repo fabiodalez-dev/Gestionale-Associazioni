@@ -37,7 +37,9 @@ class DocumentoVerificaService
 
     /**
      * Codice della ricevuta, creato al primo uso (le ricevute emesse prima
-     * di questa funzione lo ricevono alla prima stampa del PDF).
+     * di questa funzione lo ricevono alla prima stampa del PDF). Due prime
+     * stampe in parallelo (invio in coda e download) non creano due codici:
+     * la seconda insert collide su chiave_valida e restituisce il primo.
      */
     public function perRicevuta(Ricevuta $ricevuta, ?Socio $socio = null): DocumentoVerificabile
     {
@@ -54,6 +56,7 @@ class DocumentoVerificaService
         $cognome = $ricevuta->intestatario_cognome ?? $socio?->cognome;
 
         return $this->crea($ricevuta, DocumentoVerificabile::TIPO_RICEVUTA, [
+            'chiave_valida' => DocumentoVerificabile::TIPO_RICEVUTA.':'.$ricevuta->getKey(),
             'associazione_id' => $ricevuta->associazione_id,
             'nominativo_abbreviato' => self::nominativoAbbreviato($nome, $cognome),
             'riferimento' => $ricevuta->numero.'/'.$ricevuta->anno,
@@ -67,38 +70,59 @@ class DocumentoVerificaService
      * totale delle ore non è cambiato riusa il codice già stampato;
      * altrimenti annulla il precedente (che dichiarava un totale diverso)
      * e ne emette uno nuovo.
+     *
+     * Il lockForUpdate non blocca nulla quando non c'è ancora alcuna riga:
+     * l'unicità la garantisce chiave_valida. Se una richiesta parallela ha
+     * emesso il codice per prima si riparte e lo si riusa (stesso totale) o
+     * lo si sostituisce (totale diverso).
      */
     public function perAttestatoVolontariato(Socio $socio, int $anno, float $totale): DocumentoVerificabile
     {
-        return DB::transaction(function () use ($socio, $anno, $totale): DocumentoVerificabile {
-            $validi = $this->perOrigine($socio)
-                ->where('tipo', DocumentoVerificabile::TIPO_ATTESTATO_VOLONTARIATO)
-                ->where('riferimento', (string) $anno)
-                ->whereNull('annullato_at')
-                ->latest()
-                ->lockForUpdate()
-                ->get();
+        $chiave = DocumentoVerificabile::TIPO_ATTESTATO_VOLONTARIATO.':'.$socio->getKey().':'.$anno;
 
-            $corrente = $validi->first();
+        for ($tentativo = 1; ; $tentativo++) {
+            $documento = DB::transaction(function () use ($socio, $anno, $totale, $chiave): DocumentoVerificabile {
+                $validi = $this->perOrigine($socio)
+                    ->where('tipo', DocumentoVerificabile::TIPO_ATTESTATO_VOLONTARIATO)
+                    ->where('riferimento', (string) $anno)
+                    ->whereNull('annullato_at')
+                    ->latest()
+                    ->lockForUpdate()
+                    ->get();
 
-            if ($corrente !== null && round((float) $corrente->ore, 2) === round($totale, 2)) {
-                return $corrente;
+                $corrente = $validi->first();
+
+                if ($corrente !== null && self::stesseOre($corrente, $totale)) {
+                    return $corrente;
+                }
+
+                if ($validi->isNotEmpty()) {
+                    DocumentoVerificabile::allTenants()
+                        ->whereKey($validi->modelKeys())
+                        ->update(['annullato_at' => now(), 'chiave_valida' => null]);
+                }
+
+                return $this->crea($socio, DocumentoVerificabile::TIPO_ATTESTATO_VOLONTARIATO, [
+                    'chiave_valida' => $chiave,
+                    'associazione_id' => $socio->associazione_id,
+                    'nominativo_abbreviato' => self::nominativoAbbreviato($socio->nome, $socio->cognome),
+                    'riferimento' => (string) $anno,
+                    'data_documento' => now()->toDateString(),
+                    'ore' => round($totale, 2),
+                ]);
+            });
+
+            // Codice emesso da una richiesta parallela con un totale diverso:
+            // si ripete il giro, che lo annulla e ne emette uno corretto
+            if (self::stesseOre($documento, $totale) || $tentativo >= 3) {
+                return $documento;
             }
+        }
+    }
 
-            if ($validi->isNotEmpty()) {
-                DocumentoVerificabile::allTenants()
-                    ->whereKey($validi->modelKeys())
-                    ->update(['annullato_at' => now()]);
-            }
-
-            return $this->crea($socio, DocumentoVerificabile::TIPO_ATTESTATO_VOLONTARIATO, [
-                'associazione_id' => $socio->associazione_id,
-                'nominativo_abbreviato' => self::nominativoAbbreviato($socio->nome, $socio->cognome),
-                'riferimento' => (string) $anno,
-                'data_documento' => now()->toDateString(),
-                'ore' => round($totale, 2),
-            ]);
-        });
+    private static function stesseOre(DocumentoVerificabile $documento, float $totale): bool
+    {
+        return round((float) $documento->ore, 2) === round($totale, 2);
     }
 
     /**
@@ -110,7 +134,7 @@ class DocumentoVerificaService
     {
         return $this->perOrigine($origine)
             ->whereNull('annullato_at')
-            ->update(['annullato_at' => now()]);
+            ->update(['annullato_at' => now(), 'chiave_valida' => null]);
     }
 
     /**
@@ -138,7 +162,7 @@ class DocumentoVerificaService
             ->where('origine_type', (new Ricevuta)->getMorphClass())
             ->whereIn('origine_id', $ricevute)
             ->whereNull('annullato_at')
-            ->update(['annullato_at' => now()]);
+            ->update(['annullato_at' => now(), 'chiave_valida' => null]);
 
         return $annullati + $this->annullaPerOrigine($socio);
     }
@@ -154,7 +178,7 @@ class DocumentoVerificaService
             ->where('associazione_id', $associazione->getKey());
 
         $annullati = $documenti()->whereNull('annullato_at')->update(['annullato_at' => now()]);
-        $documenti()->update(['nominativo_abbreviato' => null]);
+        $documenti()->update(['nominativo_abbreviato' => null, 'chiave_valida' => null]);
 
         return $annullati;
     }
@@ -249,6 +273,9 @@ class DocumentoVerificaService
     }
 
     /**
+     * Nuovo codice. Se $dati['chiave_valida'] è già occupata (richiesta
+     * parallela arrivata prima) restituisce il documento che la occupa.
+     *
      * @param  array<string, mixed>  $dati
      */
     private function crea(Model $origine, string $tipo, array $dati): DocumentoVerificabile
@@ -268,6 +295,16 @@ class DocumentoVerificaService
                     'origine_id' => $origine->getKey(),
                 ]);
             } catch (UniqueConstraintViolationException $e) {
+                // Lettura con lock: in REPEATABLE READ vede la riga appena
+                // confermata dall'altra transazione, non la fotografia iniziale
+                $vincitore = isset($dati['chiave_valida'])
+                    ? DocumentoVerificabile::allTenants()->where('chiave_valida', $dati['chiave_valida'])->lockForUpdate()->first()
+                    : null;
+
+                if ($vincitore !== null) {
+                    return $vincitore;
+                }
+
                 // Collisione concorrente sul codice (60 bit: praticamente mai)
                 if ($tentativo >= 5) {
                     throw $e;

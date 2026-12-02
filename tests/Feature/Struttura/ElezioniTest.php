@@ -872,4 +872,22 @@ class ElezioniTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder(['Lista: Futuro', 'Lista: Insieme']);
     }
+
+    public function test_stessa_lista_scritta_in_modo_diverso_resta_un_solo_gruppo(): void
+    {
+        $elezione = $this->elezione();
+        $this->candida($elezione, 'Insieme  per il Futuro');
+        $this->candida($elezione, ' insieme per   il futuro ');
+        $this->candida($elezione, 'Altra');
+
+        $this->assertEqualsCanonicalizing(
+            ['Insieme per il Futuro', 'Insieme per il Futuro', 'Altra'],
+            Candidatura::query()->pluck('lista')->all(),
+        );
+    }
+
+    private function candida(Elezione $elezione, string $lista): Candidatura
+    {
+        return $this->service->candida($elezione, $this->socio(), 'segreteria', null, accettata: true, lista: $lista);
+    }
 }

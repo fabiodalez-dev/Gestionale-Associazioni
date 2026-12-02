@@ -72,7 +72,7 @@ class ElezioniService
 
         $dati = [
             'presentazione' => filled($presentazione) ? trim($presentazione) : null,
-            'lista' => filled($lista) ? trim($lista) : null,
+            'lista' => $this->normalizzaLista($elezione, $lista),
             'origine' => $origine,
             'accettata_at' => ($daAreaSoci || $accettata) ? now() : null,
             'ritirata_at' => null,
@@ -93,6 +93,28 @@ class ElezioniService
         } catch (UniqueConstraintViolationException) {
             throw new ElezioneNonValidaException("{$socio->nome_completo} è già candidato/a.");
         }
+    }
+
+    /**
+     * Nome della lista con gli spazi normalizzati e, se un'altra candidatura
+     * dell'elezione indica già la stessa lista con maiuscole diverse, con la
+     * sua grafia: sulla scheda i candidati si raggruppano per nome esatto.
+     */
+    private function normalizzaLista(Elezione $elezione, ?string $lista): ?string
+    {
+        $lista = trim((string) preg_replace('/\s+/u', ' ', (string) $lista));
+
+        if ($lista === '') {
+            return null;
+        }
+
+        $esistente = Candidatura::query()
+            ->where('elezione_id', $elezione->id)
+            ->whereNotNull('lista')
+            ->pluck('lista')
+            ->first(fn (string $nome) => mb_strtolower($nome) === mb_strtolower($lista));
+
+        return $esistente ?? $lista;
     }
 
     public function accetta(Candidatura $candidatura): void

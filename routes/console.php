@@ -1,5 +1,6 @@
 <?php
 
+use App\Console\Commands\LogPulisci;
 use App\Models\IscrizioneDaConfermare;
 use App\Models\RichiestaRegistrazione;
 use Illuminate\Foundation\Inspiring;
@@ -68,8 +69,10 @@ Schedule::command('queue:retry all')
 
 // I failed_jobs più vecchi di 7 giorni vengono eliminati (sono già stati
 // ritentati dal retry quotidiano: se falliscono ancora dopo una settimana
-// restano tracciati nei log applicativi).
-Schedule::command('queue:prune-failed', ['--hours' => 168])
+// restano tracciati nei log applicativi). La durata sta in LogPulisci con le
+// altre regole di conservazione (#70): failed_jobs non ha uno stato
+// "risolto", retry ed elimina tolgono già la riga.
+Schedule::command('queue:prune-failed', ['--hours' => LogPulisci::ORE_JOB_FALLITI])
     ->daily()
     ->withoutOverlapping();
 
@@ -135,6 +138,21 @@ Schedule::command('model:prune', [
 */
 Schedule::command('activitylog:clean --force')
     ->dailyAt('04:30')
+    ->withoutOverlapping();
+
+/*
+|--------------------------------------------------------------------------
+| Conservazione dei log e dei file temporanei (#70)
+|--------------------------------------------------------------------------
+|
+| log:pulisci cancella email_log oltre 12 mesi (i totali restano in
+| email_log_conteggi), i tentativi di accesso falliti oltre 90 giorni e i
+| file temporanei di import ed export oltre 7 giorni. Durate in LogPulisci,
+| riportate nell'informativa predefinita. Non tocca activity_log.
+|
+*/
+Schedule::command('log:pulisci')
+    ->dailyAt('03:45')
     ->withoutOverlapping();
 
 /*

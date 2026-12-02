@@ -40,6 +40,7 @@
 
 <h4>Conservazione</h4>
 <p>Per la durata del rapporto associativo e, dopo la sua cessazione, per il tempo previsto dagli obblighi di legge (di norma dieci anni per i documenti contabili). Le richieste di iscrizione non accolte sono cancellate entro dodici mesi.</p>
+<p>I registri tecnici hanno tempi più brevi: il registro delle email inviate è conservato per dodici mesi, poi ne restano solo i totali mensili senza destinatari né contenuti; i tentativi di accesso non riusciti per novanta giorni; le operazioni in background non riuscite per sette giorni; i file temporanei di importazione ed esportazione per sette giorni. Il registro delle attività svolte sul gestionale è conservato per un anno.</p>
 
 <h4>Diritti dell'interessato</h4>
 <p>In ogni momento è possibile chiedere l'accesso ai propri dati, la rettifica, la cancellazione, la limitazione del trattamento, la portabilità e opporsi al trattamento (artt. 15-22 GDPR), scrivendo a {{ $associazione->email }}. È inoltre possibile proporre reclamo al Garante per la protezione dei dati personali (www.garanteprivacy.it).</p>

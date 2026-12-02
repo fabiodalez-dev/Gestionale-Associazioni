@@ -11,6 +11,7 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
 /**
@@ -220,6 +221,44 @@ class CalendarioApertureTest extends TestCase
         $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
         $this->actingAs($operatore)->get(route('chiusure.index'))->assertForbidden();
         $this->actingAs($operatore)->post(route('chiusure.store'), ['descrizione' => 'X', 'dal' => '2026-08-10'])->assertForbidden();
+    }
+
+    public function test_perimetro_delle_sedi_sulle_modifiche(): void
+    {
+        $this->travelTo('2026-11-10 09:00:00');
+        $padova = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Padova']);
+        $vicenza = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Vicenza']);
+        $diTutti = $this->chiusura(['descrizione' => 'Patrono', 'dal' => '2026-06-13']);
+        $diVicenza = $this->chiusura(['sede_id' => $vicenza->id, 'descrizione' => 'Lavori', 'dal' => '2026-11-11']);
+        $diPadova = $this->chiusura(['sede_id' => $padova->id, 'descrizione' => 'Inventario', 'dal' => '2026-11-12']);
+
+        $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id, 'limitato_sedi' => true]);
+        $operatore->givePermissionTo([Permission::findOrCreate('struttura.view', 'web'), Permission::findOrCreate('struttura.update', 'web')]);
+        $operatore->sedi()->attach($padova->id);
+        $this->actingAs($operatore);
+
+        // Nuove chiusure: solo della sua sede, la sede è obbligatoria
+        $this->post(route('chiusure.store'), ['descrizione' => 'Di tutti', 'dal' => '2026-12-07'])->assertSessionHasErrors('sede_id');
+        $this->post(route('chiusure.store'), ['descrizione' => 'Altrui', 'dal' => '2026-12-07', 'sede_id' => $vicenza->id])->assertSessionHasErrors('sede_id');
+        $this->post(route('chiusure.store'), ['descrizione' => 'Pulizie', 'dal' => '2026-12-07', 'sede_id' => $padova->id])->assertSessionHasNoErrors();
+        $this->assertSame(4, Chiusura::query()->withoutGlobalScopes()->count());
+
+        // Chiusura di tutta l'associazione: visibile ma non modificabile
+        $this->put(route('chiusure.update', $diTutti), ['descrizione' => 'X', 'dal' => '2026-06-13', 'sede_id' => $padova->id])->assertForbidden();
+        $this->post(route('chiusure.sospendi', $diTutti))->assertForbidden();
+        $this->delete(route('chiusure.destroy', $diTutti))->assertForbidden();
+        $this->assertFalse($diTutti->fresh()->sospesa);
+        $this->get(route('chiusure.index', ['edit' => $diTutti->id]))->assertOk()->assertViewHas('editChiusura', fn ($c) => $c === null);
+
+        // Chiusura di un'altra sede: fuori dal perimetro
+        $this->put(route('chiusure.update', $diVicenza), ['descrizione' => 'X', 'dal' => '2026-11-11', 'sede_id' => $padova->id])->assertNotFound();
+        $this->delete(route('chiusure.destroy', $diVicenza))->assertNotFound();
+        $this->assertSame('Lavori', $diVicenza->fresh()->descrizione);
+
+        // La sua sede sì
+        $this->get(route('chiusure.index', ['edit' => $diPadova->id]))->assertViewHas('editChiusura', fn ($c) => $c?->id === $diPadova->id);
+        $this->put(route('chiusure.update', $diPadova), ['descrizione' => 'Inventario annuale', 'dal' => '2026-11-12', 'sede_id' => $padova->id])->assertSessionHasNoErrors();
+        $this->assertSame('Inventario annuale', $diPadova->fresh()->descrizione);
     }
 
     public function test_voce_di_sidebar_accanto_a_sedi(): void

@@ -36,6 +36,12 @@ class ChiusuraController extends Controller
         $editChiusura = $request->filled('edit')
             ? Chiusura::query()->find($request->query('edit'))
             : null;
+        // Una chiusura visibile ma non modificabile (di tutta l'associazione,
+        // per un utente limitato a delle sedi) non apre il form: il salvataggio
+        // finirebbe in 403
+        if ($editChiusura !== null && $request->user()?->cannot('update', $editChiusura)) {
+            $editChiusura = null;
+        }
 
         return view('struttura.chiusure.index', [
             'chiusure' => Chiusura::query()->with('sede')->orderByDesc('annuale')->orderBy('dal')->get(),

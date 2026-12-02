@@ -168,7 +168,7 @@ class ImportAggiornamentoService
     {
         return [
             'riga' => $numeroRiga,
-            'errori' => array_values(array_merge(...array_values($campi))),
+            'errori' => array_merge(...array_values($campi)),
             'campi' => $campi,
             'valori' => array_map(fn ($valore) => (string) $valore, $valori),
             'celle' => $celle,

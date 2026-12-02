@@ -75,9 +75,9 @@ class StampaMassivaTessereService
      * Dati delle pagine di un blocco di tessere (socio già precaricato).
      *
      * @param  Collection<int, Tessera>  $tessere
-     * @return Collection<int, array<string, mixed>>
+     * @return list<array<string, mixed>>
      */
-    private function pagine(Associazione $associazione, Collection $tessere): Collection
+    private function pagine(Associazione $associazione, Collection $tessere): array
     {
         return $tessere->values()->map(function (Tessera $tessera) use ($associazione) {
             $socio = $tessera->socio;
@@ -95,7 +95,7 @@ class StampaMassivaTessereService
                 'testoTessera' => $this->renderer->testoTessera($tessera, $socio, $associazione, $qrSvg, $qrUrl),
                 'validoFinoAl' => $tessera->data_scadenza->format('d/m/Y'),
             ];
-        });
+        })->values()->all();
     }
 
     /** Tag <img> del logo per dompdf (LogoAssociazione). */

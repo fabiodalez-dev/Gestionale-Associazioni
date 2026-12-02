@@ -82,7 +82,7 @@ class Importazione extends Model
      */
     public function prunable(): Builder
     {
-        return static::withoutGlobalScopes()->where('created_at', '<', now()->subMonths(self::MESI_CONSERVAZIONE));
+        return static::query()->withoutGlobalScopes()->where('created_at', '<', now()->subMonths(self::MESI_CONSERVAZIONE));
     }
 
     /**

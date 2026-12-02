@@ -368,7 +368,7 @@ class ImportSociController extends Controller
 
         $id = Str::after($campo, IntestazioniImportSoci::PREFISSO_CAMPO_PERSONALIZZATO);
 
-        return $campiPersonalizzati->firstWhere('id', $id)?->nome_campo ?? $campo;
+        return $campiPersonalizzati->firstWhere('id', $id)->nome_campo ?? $campo;
     }
 
     /**

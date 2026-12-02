@@ -60,7 +60,7 @@ class ImportazioneController extends Controller
     {
         $this->authorize('create', Socio::class);
 
-        $intestazioni = array_values($importazione->intestazioni ?? []);
+        $intestazioni = $importazione->intestazioni ?? [];
         $nomeFile = 'errori-import-'.$importazione->created_at?->format('Ymd-His').'.csv';
 
         return response()->streamDownload(function () use ($importazione, $intestazioni): void {
@@ -72,7 +72,7 @@ class ImportazioneController extends Controller
             $perRiga = $importazione->errori()->get()->groupBy('riga');
 
             foreach ($perRiga as $riga => $errori) {
-                $celle = array_pad(array_values($errori->first()?->dati ?? []), count($intestazioni), '');
+                $celle = array_pad($errori->first()->dati ?? [], count($intestazioni), '');
 
                 fputcsv($out, CellaSicura::riga([
                     ...array_map(fn ($cella) => $cella === null ? '' : (string) $cella, $celle),

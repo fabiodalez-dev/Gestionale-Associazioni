@@ -4,17 +4,23 @@ namespace Tests\Feature\Registro;
 
 use App\Http\Controllers\Registro\LibroSociController;
 use App\Http\Controllers\Rinnovi\StampaMassivaTessereController;
+use App\Jobs\CompletaStampaMassivaTessere;
+use App\Jobs\RenderBloccoTessere;
 use App\Models\Associazione;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
+use App\Notifications\Rinnovi\StampaMassivaTesserePronta;
 use App\Services\Pdf\PdfABlocchi;
 use App\Services\Registro\LibroSociService;
+use App\Services\Rinnovi\StampaMassivaInCoda;
 use App\Services\Rinnovi\StampaMassivaTessereService;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -210,16 +216,75 @@ class LibroSociPdfBlocchiTest extends TestCase
         $this->assertLessThanOrEqual(2, $querySoci, 'Soci precaricati per blocco, non una query per tessera');
     }
 
-    public function test_oltre_la_soglia_la_stampa_viene_rifiutata_con_un_avviso(): void
+    public function test_oltre_la_soglia_la_stampa_di_2000_tessere_va_in_coda_a_blocchi(): void
     {
         $this->assertSame(500, StampaMassivaTessereController::MAX_TESSERE);
+        Bus::fake();
 
-        $ids = $this->popolaSoci(StampaMassivaTessereController::MAX_TESSERE + 1);
+        $ids = $this->popolaSoci(2000);
         $anno = $this->creaTessere($ids);
 
         $this->actingAs($this->admin)->get(route('tessere.stampa-massiva', ['anno' => $anno]))
             ->assertRedirect()
-            ->assertSessionHas('warning', fn (string $messaggio) => str_contains($messaggio, '501') && str_contains($messaggio, '500'));
+            ->assertSessionHas('success', fn (string $messaggio) => str_contains($messaggio, '2000') && str_contains($messaggio, 'in coda'));
+
+        $blocchi = array_fill(0, 2000 / StampaMassivaTessereService::TESSERE_PER_BLOCCO, RenderBloccoTessere::class);
+        Bus::assertChained([...$blocchi, CompletaStampaMassivaTessere::class]);
+    }
+
+    public function test_la_stampa_in_coda_produce_lo_zip_e_lo_scarica_solo_chi_l_ha_chiesta(): void
+    {
+        Notification::fake();
+        $ids = $this->popolaSoci(StampaMassivaTessereService::TESSERE_PER_BLOCCO + 20);
+        $this->creaTessere($ids);
+        $tessere = Tessera::query()->withoutGlobalScopes()->orderBy('numero_tessera')->pluck('id')->all();
+
+        // Coda sync nei test: la catena gira subito
+        $lotto = app(StampaMassivaInCoda::class)->avvia($this->associazione, $this->admin, $tessere);
+
+        $url = null;
+        Notification::assertSentTo($this->admin, StampaMassivaTesserePronta::class, function (StampaMassivaTesserePronta $notifica) use (&$url, $lotto, $tessere) {
+            $url = $notifica->url;
+
+            return $notifica->lotto === $lotto && $notifica->tessere === count($tessere);
+        });
+        $this->assertNotNull($url);
+
+        $risposta = $this->actingAs($this->admin)->get($url);
+        $risposta->assertOk();
+        $this->assertSame(['parte-001.pdf', 'parte-002.pdf'], $this->nomiNelloZip($risposta));
+
+        // Senza firma, o da un altro utente, niente download
+        $this->actingAs($this->admin)->get(route('tessere.stampa-massiva.scarica', ['lotto' => $lotto]))->assertForbidden();
+        $altro = Utente::factory()->adminAssociazione()->create(['associazione_id' => $this->associazione->id]);
+        $altro->assignRole('admin_associazione');
+        $this->actingAs($altro)->get($url)->assertNotFound();
+
+        File::deleteDirectory((string) app(StampaMassivaInCoda::class)->cartella($lotto));
+    }
+
+    public function test_un_blocco_in_coda_resta_entro_la_memoria_di_un_blocco(): void
+    {
+        $ids = $this->popolaSoci(StampaMassivaTessereService::TESSERE_PER_BLOCCO);
+        $this->creaTessere($ids);
+        $tessere = Tessera::query()->withoutGlobalScopes()->pluck('id')->all();
+        $percorso = tempnam(sys_get_temp_dir(), 'blocco');
+
+        gc_collect_cycles();
+        $base = memory_get_usage(true);
+        memory_reset_peak_usage();
+        $limitePrecedente = ini_set('memory_limit', (string) ($base + 128 * 1024 * 1024));
+
+        try {
+            app(StampaMassivaTessereService::class)->renderizzaBlocco($this->associazione, $tessere, $percorso);
+            $incremento = memory_get_peak_usage(true) - $base;
+        } finally {
+            ini_set('memory_limit', (string) $limitePrecedente);
+        }
+
+        $this->assertStringStartsWith('%PDF', (string) file_get_contents($percorso));
+        $this->assertLessThan(64 * 1024 * 1024, $incremento, 'Picco di un blocco della stampa in coda');
+        unlink($percorso);
     }
 
     public function test_pulizia_dei_temporanei_vecchi(): void

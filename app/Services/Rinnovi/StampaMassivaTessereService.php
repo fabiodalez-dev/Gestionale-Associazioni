@@ -72,6 +72,31 @@ class StampaMassivaTessereService
     }
 
     /**
+     * Un blocco della stampa in coda (#58): le tessere indicate, nell'ordine
+     * dato, in un PDF scritto in $percorso. Le tessere si cercano solo
+     * nell'associazione indicata: il job gira senza utente né sessione.
+     *
+     * @param  list<string>  $ids
+     */
+    public function renderizzaBlocco(Associazione $associazione, array $ids, string $percorso): void
+    {
+        $tessere = Tessera::query()->withoutGlobalScopes()
+            ->where('associazione_id', $associazione->id)
+            ->whereIn('id', $ids)
+            ->with(['socio' => fn ($q) => $q->withoutGlobalScopes()->with(['tipoSocio', 'categoriaSocio'])])
+            ->get()
+            ->sortBy(fn (Tessera $tessera) => array_search($tessera->id, $ids, true))
+            ->filter(fn (Tessera $tessera) => $tessera->socio !== null);
+
+        $this->pdf->renderizzaBlocco('rinnovi.stampa-massiva-pdf', [
+            'associazione' => $associazione,
+            'pagine' => $this->pagine($associazione, $tessere),
+            'logoImg' => $this->logoImg($associazione),
+            'dataOggi' => now()->format('d/m/Y'),
+        ], $percorso, ['paper' => 'a4', 'orientation' => 'portrait']);
+    }
+
+    /**
      * Dati delle pagine di un blocco di tessere (socio già precaricato).
      *
      * @param  Collection<int, Tessera>  $tessere

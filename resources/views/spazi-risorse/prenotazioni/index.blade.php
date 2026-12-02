@@ -244,8 +244,18 @@
             return null;
         }
 
+        // In modifica, come sul server, il controllo vale solo se spazio o intervallo cambiano
+        let originale = null;
+
+        function invariata() {
+            return originale !== null
+                && originale.spazio_id === campoSpazio.value
+                && originale.dal === campoDal.value
+                && originale.al === campoAl.value;
+        }
+
         function controllaChiusure() {
-            const messaggio = giornoChiuso(campoDal.value, campoAl.value) || '';
+            const messaggio = invariata() ? '' : (giornoChiuso(campoDal.value, campoAl.value) || '');
             campoDal.setCustomValidity(messaggio);
             campoAl.setCustomValidity(messaggio);
         }
@@ -260,6 +270,7 @@
             metodo.value = 'POST';
             titolo.textContent = 'Nuova prenotazione';
             form.reset();
+            originale = null;
             // Prima fascia aperta e libera dello spazio selezionato
             if (chiusi.proposta) {
                 campoDal.value = chiusi.proposta.dal;
@@ -279,6 +290,9 @@
                 document.getElementById('prenotazione_dal').value = p.dal ?? '';
                 document.getElementById('prenotazione_al').value = p.al ?? '';
                 document.getElementById('prenotazione_note').value = p.note ?? '';
+                // I valori impostati da codice non scatenano change/input
+                originale = { spazio_id: campoSpazio.value, dal: campoDal.value, al: campoAl.value };
+                controllaChiusure();
             });
         });
 
@@ -303,6 +317,8 @@
                 document.getElementById('prenotazione_dal').value = p.dal;
                 document.getElementById('prenotazione_al').value = p.al;
                 document.getElementById('prenotazione_note').value = p.note ?? '';
+                originale = { spazio_id: campoSpazio.value, dal: campoDal.value, al: campoAl.value };
+                controllaChiusure();
                 new bootstrap.Modal(document.getElementById('prenotazioneModal')).show();
             })();
         @elseif ($errors->any())

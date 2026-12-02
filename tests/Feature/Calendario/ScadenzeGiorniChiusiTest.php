@@ -165,6 +165,66 @@ class ScadenzeGiorniChiusiTest extends RinnoviTestCase
         Notification::assertSentTo($socio, PromemoriaRinnovoNotification::class);
     }
 
+    private function chiusuraNatalizia(): void
+    {
+        Chiusura::create(['associazione_id' => $this->associazione->id, 'descrizione' => 'Chiusura natalizia', 'dal' => '2026-12-24', 'al' => '2027-01-06']);
+    }
+
+    public function test_inizio_chiusura_precedente(): void
+    {
+        $this->chiusuraNatalizia();
+        $calendario = app(CalendarioAperture::class);
+
+        $this->assertSame('2026-12-24', $calendario->inizioChiusuraPrecedente(CarbonImmutable::parse('2027-01-07 08:00'), null, $this->associazione->id)->toDateString());
+        // Ieri aperto: si parte da oggi
+        $this->assertSame('2026-12-23', $calendario->inizioChiusuraPrecedente(CarbonImmutable::parse('2026-12-23 08:00'), null, $this->associazione->id)->toDateString());
+    }
+
+    public function test_promemoria_rinnovo_recupera_le_tessere_scadute_durante_la_chiusura(): void
+    {
+        Notification::fake();
+        $this->chiusuraNatalizia();
+        $this->associazione->update(['promemoria_rinnovo_config' => [30, 7, 1]]);
+        $socio = $this->creaSocio(['stato' => 'Attivo']);
+        $tessera = Tessera::factory()->create([
+            'socio_id' => $socio->id, 'associazione_id' => $this->associazione->id,
+            'stato' => 'Attiva', 'data_scadenza' => '2026-12-31',
+        ]);
+
+        // 23/12: 8 giorni alla scadenza, parte lo step 30
+        $this->travelTo('2026-12-23 08:00:00');
+        $this->artisan('rinnovi:promemoria')->assertSuccessful();
+        Notification::assertSentToTimes($socio, PromemoriaRinnovoNotification::class, 1);
+
+        // 07/01: primo giorno aperto, la tessera è scaduta durante la chiusura
+        $this->travelTo('2027-01-07 08:00:00');
+        $this->artisan('rinnovi:promemoria')->assertSuccessful();
+        Notification::assertSentToTimes($socio, PromemoriaRinnovoNotification::class, 2);
+        Notification::assertSentTo($socio, PromemoriaRinnovoNotification::class, fn ($n) => $n->tessera->id === $tessera->id && $n->step === 1);
+    }
+
+    public function test_sollecito_tessera_recupera_le_scadenze_della_chiusura(): void
+    {
+        $this->chiusuraNatalizia();
+        SmtpSetting::create([
+            'associazione_id' => $this->associazione->id,
+            'smtp_host' => 'smtp.example.com', 'smtp_port' => 587, 'smtp_user' => 'utente',
+            'smtp_pass_encrypted' => 'segretissima', 'smtp_encryption' => 'tls',
+            'from_email' => 'noreply@example.com', 'from_name' => 'Associazione Test', 'max_per_hour' => 100,
+        ]);
+        DefaultEmailTemplates::seedFor($this->associazione->id);
+        $durante = $this->creaSocio(['stato' => 'Attivo', 'email' => 'durante@example.com']);
+        $prima = $this->creaSocio(['stato' => 'Attivo', 'email' => 'prima@example.com']);
+        Tessera::factory()->create(['socio_id' => $durante->id, 'associazione_id' => $this->associazione->id, 'stato' => 'Attiva', 'data_scadenza' => '2026-12-31']);
+        Tessera::factory()->create(['socio_id' => $prima->id, 'associazione_id' => $this->associazione->id, 'stato' => 'Attiva', 'data_scadenza' => '2026-12-20']);
+
+        $this->travelTo('2027-01-07 08:00:00');
+        $this->artisan('emails:send-reminders')->assertSuccessful();
+
+        $destinatari = EmailQueue::allTenants()->where('template_codice', 'scadenza_tessera')->pluck('to_email')->all();
+        $this->assertSame(['durante@example.com'], $destinatari);
+    }
+
     public function test_data_manuale_resta_invariata_e_compare_l_avviso(): void
     {
         $this->travelTo('2026-11-10 09:00:00');

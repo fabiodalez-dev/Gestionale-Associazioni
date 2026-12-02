@@ -12,6 +12,7 @@ use App\Services\Calendario\CalendarioAperture;
 use App\Services\Email\EmailLayout;
 use App\Services\Email\EmailPlaceholders;
 use App\Services\Email\EmailService;
+use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 
@@ -53,7 +54,10 @@ class EmailsSendReminders extends Command
                 continue;
             }
 
-            $accodate = $this->remindTessere($associazione, $emailService, $layout, $window)
+            // Le tessere scadute mentre l'associazione era chiusa si recuperano oggi
+            $recuperoDal = $calendario->inizioChiusuraPrecedente(today(), null, $associazione->id);
+
+            $accodate = $this->remindTessere($associazione, $emailService, $layout, $window, $recuperoDal)
                 + $this->remindQuote($associazione, $emailService, $layout, $window);
 
             $totale += $accodate;
@@ -67,8 +71,9 @@ class EmailsSendReminders extends Command
 
     /**
      * Promemoria tessere in scadenza, con link rinnovo (token 30 giorni).
+     * $recuperoDal è oggi, o il primo giorno della chiusura appena finita.
      */
-    private function remindTessere(Associazione $associazione, EmailService $emailService, EmailLayout $layout, int $window): int
+    private function remindTessere(Associazione $associazione, EmailService $emailService, EmailLayout $layout, int $window, CarbonInterface $recuperoDal): int
     {
         $settings = $emailService->settings($associazione);
 
@@ -88,7 +93,7 @@ class EmailsSendReminders extends Command
         $tessere = Tessera::forAssociazione($associazione->id)
             ->with('socio')
             ->where('stato', 'Attiva')
-            ->whereBetween('data_scadenza', [today(), $deadline])
+            ->whereBetween('data_scadenza', [$recuperoDal, $deadline])
             ->whereHas('socio', fn ($q) => $this->eligibleSocio($q))
             ->get();
 

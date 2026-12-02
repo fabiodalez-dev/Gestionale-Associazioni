@@ -63,6 +63,25 @@ class CalendarioAperture
     }
 
     /**
+     * Primo giorno della chiusura appena finita (#35): risalendo da ieri,
+     * il primo dei giorni chiusi consecutivi prima di $oggi. $oggi stesso
+     * (a mezzanotte) se ieri era aperto. Serve ai promemoria per recuperare
+     * le scadenze cadute mentre l'associazione era chiusa. Al massimo
+     * LIMITE_GIORNI indietro.
+     */
+    public function inizioChiusuraPrecedente(CarbonInterface $oggi, Sede|string|null $sede = null, ?string $associazioneId = null): CarbonImmutable
+    {
+        $giorno = CarbonImmutable::instance($oggi)->startOfDay();
+        $chiusi = $this->giorniChiusi($giorno->subDays(self::LIMITE_GIORNI), $giorno->subDay(), $sede, $associazioneId);
+
+        for ($i = 0; $i < self::LIMITE_GIORNI && isset($chiusi[$giorno->subDay()->toDateString()]); $i++) {
+            $giorno = $giorno->subDay();
+        }
+
+        return $giorno;
+    }
+
+    /**
      * Scadenza calcolata che non cade in un giorno chiuso (#35): il primo
      * giorno aperto, con l'ora originale. Le date inserite a mano non si
      * spostano: per quelle c'è solo l'avviso (motivoChiusura).

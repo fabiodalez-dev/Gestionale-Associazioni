@@ -19,6 +19,7 @@ use App\Models\TipoSocio;
 use App\Services\Soci\RequiredFieldsConfig;
 use App\Services\Soci\SociFilter;
 use App\Services\Soci\SocioService;
+use App\Support\CellaSicura;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -27,10 +28,14 @@ use Illuminate\View\View;
 use Maatwebsite\Excel\Excel as ExcelFormat;
 use Maatwebsite\Excel\Facades\Excel;
 use robertogallea\LaravelCodiceFiscale\CodiceFiscale;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SocioController extends Controller
 {
     use AuthorizesRequests;
+
+    /** Soci letti per blocco nell'export CSV in streaming. */
+    private const EXPORT_BLOCCO = 500;
 
     public function __construct(private readonly SocioService $socioService) {}
 
@@ -239,10 +244,38 @@ class SocioController extends Controller
         $associazione = Associazione::find(Socio::currentAssociazioneId());
         $filter = new SociFilter($request->query(), $associazione);
 
-        $formato = $request->query('format', 'xlsx') === 'csv' ? 'csv' : 'xlsx';
-        $writer = $formato === 'csv' ? ExcelFormat::CSV : ExcelFormat::XLSX;
+        $nomeFile = 'soci_'.now()->format('Ymd_His');
 
-        return Excel::download(new SociExport($filter), 'soci_'.now()->format('Ymd_His').'.'.$formato, $writer);
+        if ($request->query('format', 'xlsx') === 'csv') {
+            return $this->exportCsv($filter, $nomeFile.'.csv');
+        }
+
+        return Excel::download(new SociExport($filter), $nomeFile.'.xlsx', ExcelFormat::XLSX);
+    }
+
+    /**
+     * CSV in streaming (#57): righe scritte man mano, a blocchi di
+     * EXPORT_BLOCCO soci con le relazioni precaricate, senza tenere in
+     * memoria né l'elenco né il foglio. Separatore ';' e BOM come gli altri
+     * CSV dell'app; CellaSicura contro le formule.
+     */
+    private function exportCsv(SociFilter $filter, string $nomeFile): StreamedResponse
+    {
+        // Scope di tenant e perimetro fissati ora, non quando parte lo stream;
+        // ordine stabile (cognome, nome, id) per la paginazione a blocchi
+        $query = $filter->build()->applyScopes()->orderBy((new Socio)->qualifyColumn('id'));
+
+        return response()->streamDownload(function () use ($query): void {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, CellaSicura::riga(SociExport::intestazioni()), ';');
+
+            foreach ($query->lazy(self::EXPORT_BLOCCO) as $socio) {
+                fputcsv($out, CellaSicura::riga(SociExport::riga($socio)), ';');
+            }
+
+            fclose($out);
+        }, $nomeFile, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     /**

@@ -2022,7 +2022,7 @@ class VitaBurocraticaTest extends TestCase
         $json = $this->get(route('soci.index', ['tessera_stato' => 'all', 'ajax' => 1]))->assertOk()->json();
         $this->assertSame(3, $json['count']);
         $csv = $this->get(route('soci.export', ['format' => 'csv', 'tessera_stato' => 'all']))->assertOk();
-        $contenuto = file_get_contents($csv->baseResponse->getFile()->getPathname());
+        $contenuto = $csv->streamedContent();
         $this->assertSame(1 + 3, count(array_filter(preg_split('/\R/', trim($contenuto)))), 'Intestazione + 3 soci della sede: '.$contenuto);
         $this->assertStringContainsString('SedeNord', $contenuto);
         $this->assertStringNotContainsString('SedeCentro', $contenuto);

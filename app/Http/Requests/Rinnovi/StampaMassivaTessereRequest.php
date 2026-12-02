@@ -3,7 +3,9 @@
 namespace App\Http\Requests\Rinnovi;
 
 use App\Models\Tessera;
+use App\Services\Tessere\FormatoStampaTessera;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
  * Stampa massiva tessere in PDF (f.4): filtri della lista tessere
@@ -27,6 +29,13 @@ class StampaMassivaTessereRequest extends FormRequest
             'stato' => ['nullable', 'string', 'max:30'],
             'ids' => ['nullable', 'array', 'max:500'],
             'ids.*' => ['uuid'],
+            'formato' => ['nullable', Rule::enum(FormatoStampaTessera::class)],
         ];
+    }
+
+    /** Formato di stampa richiesto (issue #47), A4 se assente. */
+    public function formato(): FormatoStampaTessera
+    {
+        return FormatoStampaTessera::daValore($this->validated('formato'));
     }
 }

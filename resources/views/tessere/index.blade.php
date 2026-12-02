@@ -13,10 +13,21 @@
             <i class="bi bi-qr-code-scan me-1"></i>Check-in
         </a>
         {{-- Stampa massiva (f.4 piano Vita sociale — modulo rinnovi): PDF unico con i filtri correnti --}}
-        <a href="{{ route('tessere.stampa-massiva', ['anno' => $anno, 'search' => $search, 'stato' => $stato]) }}"
-           class="btn btn-outline-secondary" target="_blank" rel="noopener">
-            <i class="bi bi-printer me-1"></i>Stampa PDF
-        </a>
+        <div class="btn-group">
+            <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                <i class="bi bi-printer me-1"></i>Stampa PDF
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                @foreach ($formatiStampa as $valoreFormato => $etichettaFormato)
+                <li>
+                    <a class="dropdown-item" target="_blank" rel="noopener"
+                       href="{{ route('tessere.stampa-massiva', ['anno' => $anno, 'search' => $search, 'stato' => $stato, 'formato' => $valoreFormato]) }}">
+                        {{ $etichettaFormato }}
+                    </a>
+                </li>
+                @endforeach
+            </ul>
+        </div>
         <a href="{{ route('tessere.export', ['anno' => $anno, 'search' => $search, 'stato' => $stato]) }}" class="btn btn-outline-secondary">
             <i class="bi bi-download me-1"></i>CSV
         </a>

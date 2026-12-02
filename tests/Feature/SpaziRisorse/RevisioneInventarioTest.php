@@ -7,6 +7,8 @@ use App\Models\Attrezzatura;
 use App\Models\PrestitoAttrezzatura;
 use App\Models\RevisioneInventario;
 use App\Models\RevisioneInventarioLettura;
+use App\Models\Sede;
+use App\Models\Socio;
 use App\Models\Spazio;
 use App\Models\Utente;
 use Database\Seeders\RolesSeeder;
@@ -392,6 +394,35 @@ class RevisioneInventarioTest extends TestCase
         ])->assertUnprocessable();
     }
 
+    public function test_prestiti_a_soci_di_altre_sedi_non_risultano_mancanti(): void
+    {
+        $sedeA = $this->sede('Sede Centro');
+        $sedeB = $this->sede('Sede Lido');
+        $this->sala->update(['sede_id' => $sedeA->id]);
+        $limitato = $this->operatoreLimitato($sedeA);
+
+        // Due casse, entrambe in prestito a un socio della sede B
+        $casse = $this->attrezzatura('Cassa', 2, $this->sala, 'Audio');
+        $socioB = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'sede_id' => $sedeB->id]);
+        PrestitoAttrezzatura::factory()->create(['attrezzatura_id' => $casse->id, 'socio_id' => $socioB->id, 'quantita' => 2]);
+
+        $this->actingAs($limitato)
+            ->post(route('revisioni-inventario.store'), ['nome' => 'Conta del Centro', 'sede_id' => $sedeA->id])
+            ->assertSessionHasNoErrors();
+        $revisione = RevisioneInventario::query()->withoutGlobalScopes()->latest()->firstOrFail();
+
+        $riga = $revisione->righe()->where('attrezzatura_id', $casse->id)->sole();
+        $this->assertSame(2, $riga->in_prestito);
+        $this->assertSame(0, $riga->mancanti());
+
+        $this->actingAs($this->admin)
+            ->post(route('revisioni-inventario.chiudi', $revisione), ['segna_perse' => 1])
+            ->assertRedirect(route('revisioni-inventario.show', $revisione));
+
+        $this->assertSame(Attrezzatura::STATO_BUONO, $casse->fresh()->stato);
+        $this->assertSame(2, $casse->fresh()->quantita);
+    }
+
     public function test_utente_senza_permessi_non_accede(): void
     {
         $this->seed(RolesSeeder::class);
@@ -411,6 +442,19 @@ class RevisioneInventarioTest extends TestCase
             ->assertSessionHasNoErrors();
 
         return RevisioneInventario::query()->latest()->firstOrFail();
+    }
+
+    private function sede(string $nome): Sede
+    {
+        return Sede::query()->create(['associazione_id' => $this->associazione->id, 'nome' => $nome, 'citta' => 'Ferrara']);
+    }
+
+    private function operatoreLimitato(Sede $sede): Utente
+    {
+        $utente = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id, 'limitato_sedi' => true]);
+        $utente->sedi()->attach($sede->id);
+
+        return $utente;
     }
 
     private function leggi(RevisioneInventario $revisione, string $codice): void

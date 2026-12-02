@@ -47,7 +47,9 @@ class RevisioneInventario
 
             $this->attrezzatureNelPerimetro($revisione)
                 ->with('spazio')
-                ->withSum(['prestiti as quantita_in_prestito' => fn ($q) => $q->whereNull('restituito_at')], 'quantita')
+                // Tutti i prestiti attivi, anche a soci di sedi fuori dal perimetro di
+                // chi apre: altrimenti quei pezzi risulterebbero mancanti
+                ->withSum(['prestiti as quantita_in_prestito' => fn ($q) => $q->withoutGlobalScope('sede')->whereNull('restituito_at')], 'quantita')
                 ->orderBy('nome')
                 ->get()
                 ->each(function (Attrezzatura $a) use ($revisione): void {

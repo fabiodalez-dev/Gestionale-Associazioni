@@ -103,11 +103,13 @@ class Attrezzatura extends Model
     }
 
     /**
-     * Quantità in prestito non ancora restituita (f.10).
+     * Quantità in prestito non ancora restituita (f.10). Conta tutti i
+     * prestiti, anche quelli a soci fuori dal perimetro di sede dell'utente:
+     * è un vincolo dell'inventario, non un dato da mostrare.
      */
     public function quantitaInPrestito(): int
     {
-        return (int) $this->prestiti()->attivi()->sum('quantita');
+        return (int) $this->prestiti()->withoutGlobalScope('sede')->attivi()->sum('quantita');
     }
 
     /**

@@ -23,9 +23,11 @@ class RicercaSociCheckinService
 
     /**
      * @param  (callable(Builder<Socio>): void)|null  $vincolo  restringe i soci (es. solo gli aventi diritto)
+     * @param  bool  $perContatti  cerca anche in email e telefono: false per chi non vede l'anagrafica
+     *                             (non deve poter verificare se un indirizzo appartiene a un socio)
      * @return list<array{id: string, nome: string, numero_socio: string|null, contatto: string, stato: string}>
      */
-    public function cerca(string $testo, ?callable $vincolo = null): array
+    public function cerca(string $testo, ?callable $vincolo = null, bool $perContatti = true): array
     {
         $testo = trim((string) preg_replace('/\s+/u', ' ', $testo));
         if (mb_strlen($testo) < self::MIN_CARATTERI) {
@@ -39,11 +41,10 @@ class RicercaSociCheckinService
 
         foreach (explode(' ', $testo) as $parola) {
             $like = '%'.addcslashes($parola, '%_\\').'%';
-            $query->where(function (Builder $q) use ($like) {
+            $query->where(function (Builder $q) use ($like, $perContatti) {
                 $q->where('cognome', 'like', $like)
                     ->orWhere('nome', 'like', $like)
-                    ->orWhere('email', 'like', $like)
-                    ->orWhere('telefono', 'like', $like)
+                    ->when($perContatti, fn (Builder $c) => $c->orWhere('email', 'like', $like)->orWhere('telefono', 'like', $like))
                     ->orWhere('numero_socio', 'like', $like)
                     ->orWhereHas('tessere', fn (Builder $t) => $t->where('numero_tessera', 'like', $like));
             });

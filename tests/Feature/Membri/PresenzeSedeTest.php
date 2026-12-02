@@ -284,4 +284,35 @@ class PresenzeSedeTest extends TestCase
         $this->nelKiosk()->deleteJson(route('presenze-sede.destroy', $esito['presenza']))->assertOk();
         $this->assertDatabaseCount('presenze_sede', 0);
     }
+
+    public function test_la_ricerca_del_kiosk_propone_solo_soci_attivi(): void
+    {
+        [$attivo] = $this->socioConTessera([], ['cognome' => 'Quarantotti', 'nome' => 'Anna']);
+        $this->socioConTessera([], ['cognome' => 'Quarantotti', 'nome' => 'Bruno', 'stato' => 'Radiato']);
+        $this->socioConTessera([], ['cognome' => 'Quarantotti', 'nome' => 'Carla', 'stato' => 'Deceduto']);
+
+        $risultati = $this->nelKiosk()->getJson(route('presenze-sede.cerca', ['q' => 'quarant']))
+            ->assertOk()->json('risultati');
+
+        $this->assertSame([$attivo->id], array_column($risultati, 'id'));
+    }
+
+    public function test_il_volontario_cerca_per_nome_ma_non_per_email_o_telefono(): void
+    {
+        [$socio] = $this->socioConTessera([], [
+            'cognome' => 'Pellizzari', 'nome' => 'Dora', 'email' => 'dora.segreta@example.org', 'telefono' => '3471234567',
+        ]);
+        $volontario = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $volontario->syncRoles(['volontario']);
+
+        $cerca = fn (Utente $utente, string $q) => $this->nelKiosk(null, $utente)
+            ->getJson(route('presenze-sede.cerca', ['q' => $q]))->assertOk()->json('risultati');
+
+        $this->assertSame([$socio->id], array_column($cerca($volontario, 'pelliz'), 'id'));
+        $this->assertSame([], $cerca($volontario, 'dora.segreta@example.org'));
+        $this->assertSame([], $cerca($volontario, '3471234567'));
+
+        // Chi vede l'anagrafica cerca anche per contatto
+        $this->assertSame([$socio->id], array_column($cerca($this->admin, 'dora.segreta'), 'id'));
+    }
 }

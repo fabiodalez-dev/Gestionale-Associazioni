@@ -11,6 +11,7 @@ use App\Services\Membri\RegistroPresenzeService;
 use App\Services\Tessere\IdentificaSocio;
 use App\Services\Tessere\RicercaSociCheckinService;
 use App\Services\Tessere\SocioNonAmmessoException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
@@ -137,13 +138,24 @@ class PresenzeSedeController extends Controller
         return $this->risposta($esito, $sede, $socio->nome_completo, $socio);
     }
 
-    /** Ricerca dei soci per nome (menu del kiosk). */
+    /**
+     * Ricerca dei soci per nome (menu del kiosk). Solo i soci attivi, gli
+     * unici che il kiosk registra: chi usa il kiosk senza vedere l'anagrafica
+     * (il volontario all'ingresso) non deve scoprire radiati o deceduti, né
+     * cercare per email o telefono.
+     */
     public function cerca(Request $request, RicercaSociCheckinService $ricerca): JsonResponse
     {
         $this->authorize('create', PresenzaSede::class);
 
         return response()->json([
-            'risultati' => $ricerca->cerca((string) $request->query('q', '')),
+            'risultati' => $ricerca->cerca(
+                (string) $request->query('q', ''),
+                function (Builder $query): void {
+                    $query->where('stato', Socio::STATO_ATTIVO);
+                },
+                $request->user()?->can('viewAny', Socio::class) ?? false,
+            ),
         ]);
     }
 

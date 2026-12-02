@@ -9,6 +9,7 @@ use Dotenv\Dotenv;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class InstallerTest extends TestCase
@@ -179,6 +180,16 @@ class InstallerTest extends TestCase
         // Anche aggirando il middleware il controller rifiuta
         config(['installer.enforce_in_tests' => false]);
         $this->get('/install/diagnosi')->assertNotFound();
+    }
+
+    public function test_diagnosi_con_lock_mancante_e_super_admin_presente_riscrive_il_lock(): void
+    {
+        $this->seed(RolesSeeder::class);
+        Utente::factory()->superAdmin()->create();
+
+        // La diagnosi non vede mai questo stato: il middleware chiude prima
+        $this->get('/install/diagnosi')->assertRedirect('/login');
+        $this->assertFileExists($this->lockFile);
     }
 
     public function test_diagnosi_non_mostra_password_ne_percorsi_assoluti(): void
@@ -491,9 +502,9 @@ class InstallerTest extends TestCase
 
     public function test_le_rotte_email_e_done_del_vecchio_wizard_non_esistono_piu(): void
     {
-        $this->assertFalse(\Illuminate\Support\Facades\Route::has('installer.email'));
-        $this->assertFalse(\Illuminate\Support\Facades\Route::has('installer.email.store'));
-        $this->assertFalse(\Illuminate\Support\Facades\Route::has('installer.done'));
+        $this->assertFalse(Route::has('installer.email'));
+        $this->assertFalse(Route::has('installer.email.store'));
+        $this->assertFalse(Route::has('installer.done'));
 
         // Non installata: la rotta non c'è (il middleware lascia passare /install*)
         $this->get('/install/email')->assertNotFound();

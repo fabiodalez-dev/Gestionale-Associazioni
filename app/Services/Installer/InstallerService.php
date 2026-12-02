@@ -172,12 +172,11 @@ class InstallerService
 
         $controlli = [];
 
-        // Lock
+        // Lock. Il caso "lock mancante con super admin presente" qui non
+        // arriva: EnsureInstalled riscrive il lock e rimanda a /login prima
+        // del controller
         if (is_file($lock)) {
             $controlli[] = self::controllo('lock', 'Lock di installazione', 'ok', sprintf('Presente (%s): l\'installazione è completata.', self::percorsoVisibile($lock)));
-        } elseif ($admin) {
-            $controlli[] = self::controllo('lock', 'Lock di installazione', 'attenzione', sprintf('Manca %s ma il database contiene già un super amministratore.', self::percorsoVisibile($lock)),
-                'Apri la pagina di accesso del sito: il lock viene riscritto da solo. Per reinstallare da zero usa "php artisan app:disinstalla" (fa prima il backup e svuota il database).');
         } else {
             $controlli[] = self::controllo('lock', 'Lock di installazione', 'ok', 'Assente: l\'installazione non è ancora completata.');
         }

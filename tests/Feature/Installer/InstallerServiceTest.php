@@ -187,15 +187,13 @@ class InstallerServiceTest extends TestCase
         $this->assertStringNotContainsString($this->cartella, $json, 'Mai percorsi assoluti');
     }
 
-    public function test_diagnosi_lock_mancante_con_super_admin_presente(): void
+    public function test_diagnosi_con_super_admin_presente_lo_segnala(): void
     {
         $this->preparaDiagnosi();
         Utente::factory()->superAdmin()->create();
 
         $c = $this->diagnosi();
 
-        $this->assertSame('attenzione', $c['lock']['stato']);
-        $this->assertStringContainsString('app:disinstalla', (string) $c['lock']['rimedio']);
         $this->assertSame('ok', $c['admin']['stato']);
         $this->assertStringContainsString('Presente', $c['admin']['descrizione']);
     }

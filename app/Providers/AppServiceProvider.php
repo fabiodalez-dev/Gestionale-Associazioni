@@ -5,7 +5,9 @@ namespace App\Providers;
 use App\Health\JobFallitiCheck;
 use App\Listeners\RegistraAccesso;
 use App\Models\Evento;
+use App\Models\Quota;
 use App\Observers\EventoGoogleCalendarObserver;
+use App\Observers\QuotaObserver;
 use App\Services\Calendario\CalendarioEsterno;
 use App\Services\Calendario\GoogleCalendarSpatie;
 use App\Services\Email\SmtpPinnedTransport;
@@ -62,6 +64,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Sincronizzazione eventi → Google Calendar (solo associazioni che l'hanno attivata)
         Evento::observe(EventoGoogleCalendarObserver::class);
+
+        // Estratto conto del socio (issue #61): righe dalle quote
+        Quota::observe(QuotaObserver::class);
     }
 
     /**

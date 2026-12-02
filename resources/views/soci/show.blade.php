@@ -95,6 +95,10 @@
         if (\Illuminate\Support\Facades\Route::has('prestiti.index')) {
             $tabs['prestiti'] = 'Prestiti';
         }
+        // Tab Estratto conto (issue #61)
+        if (\Illuminate\Support\Facades\Route::has('soci.estratto-conto.export') && auth()->user()?->can('viewAny', \App\Models\Quota::class)) {
+            $tabs['estratto-conto'] = 'Estratto conto';
+        }
         $tabs['storico'] = 'Storico';
     @endphp
         <ul class="nav nav-tabs" role="tablist">
@@ -414,6 +418,13 @@
         @if (\Illuminate\Support\Facades\Route::has('volontari.profilo.update'))
             <div class="tab-pane fade {{ $tab === 'volontariato' ? 'show active' : '' }}" id="tab-volontariato" role="tabpanel">
                 @includeIf('volontari-turni.partials._tab-volontariato', ['socio' => $socio])
+            </div>
+        @endif
+
+        {{-- Tab Estratto conto (issue #61) --}}
+        @if (isset($tabs['estratto-conto']))
+            <div class="tab-pane fade {{ $tab === 'estratto-conto' ? 'show active' : '' }}" id="tab-estratto-conto" role="tabpanel">
+                @include('soci.partials.estratto-conto', ['socio' => $socio])
             </div>
         @endif
 

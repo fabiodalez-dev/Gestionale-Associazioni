@@ -838,6 +838,33 @@ CREATE TABLE `email_templates` (
   CONSTRAINT `email_templates_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `estratto_conto_righe`;
+CREATE TABLE `estratto_conto_righe` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `sede_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `tipo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `importo` decimal(10,2) NOT NULL,
+  `data` date NOT NULL,
+  `descrizione` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `metodo` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `origine_type` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `origine_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `progressivo` smallint unsigned NOT NULL DEFAULT '1',
+  `storno_di_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `registrato_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_estratto_conto_origine` (`origine_type`,`origine_id`,`tipo`,`progressivo`),
+  UNIQUE KEY `estratto_conto_righe_storno_di_id_unique` (`storno_di_id`),
+  KEY `estratto_conto_righe_associazione_id_socio_id_index` (`associazione_id`,`socio_id`),
+  KEY `estratto_conto_righe_socio_id_foreign` (`socio_id`),
+  CONSTRAINT `estratto_conto_righe_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `estratto_conto_righe_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `eventi`;
 CREATE TABLE `eventi` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -2538,6 +2565,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_11_13_140500_add_globale_to_api_keys_table', 1),
 ('2026_11_13_150000_create_iscrizioni_da_confermare_table', 1),
 ('2026_11_16_100000_sospendi_chiavi_api_globali_preesistenti', 1),
-('2026_12_02_100000_add_dati_nascita_to_soci_table', 1);
+('2026_12_02_100000_add_dati_nascita_to_soci_table', 1),
+('2026_12_02_110000_create_estratto_conto_righe_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

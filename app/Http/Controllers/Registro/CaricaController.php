@@ -111,9 +111,22 @@ class CaricaController extends Controller
 
     public function update(SalvaCaricaRequest $request, Carica $carica): RedirectResponse
     {
+        $socioPrecedente = $carica->socio_id;
         $carica->update($request->validated());
 
-        return redirect()->route('organi-sociali.index')->with('success', 'Carica aggiornata con successo!');
+        $messaggio = 'Carica aggiornata con successo!';
+
+        // Cambio di titolare: è una nuova nomina anche per la dichiarazione
+        // sui conflitti di interesse
+        if ($carica->socio_id !== $socioPrecedente) {
+            $dichiarazione = $this->conflitti->testoNomina($this->conflitti->richiediANuovoTitolare($carica), $carica);
+
+            if ($dichiarazione !== null) {
+                $messaggio .= ' '.$dichiarazione;
+            }
+        }
+
+        return redirect()->route('organi-sociali.index')->with('success', $messaggio);
     }
 
     public function destroy(Request $request, Carica $carica): RedirectResponse

@@ -403,6 +403,27 @@ class ConflittiInteresseTest extends TestCase
         Notification::assertSentToTimes($nuovo, DichiarazioneInteressiNotification::class, 1);
     }
 
+    public function test_cambio_di_titolare_della_carica_chiede_la_dichiarazione_al_nuovo(): void
+    {
+        app(ConflittiService::class)->avviaRaccolta($this->associazione, (int) now()->year);
+        $uscente = $this->titolare();
+        $carica = Carica::query()->where('socio_id', $uscente->id)->firstOrFail();
+        $nuovo = Socio::factory()->conAccessoAreaSoci()->create(['associazione_id' => $this->associazione->id]);
+        $dati = [
+            'ruolo' => $carica->ruolo,
+            'inizio' => $carica->inizio->toDateString(),
+            'fine' => $carica->fine?->toDateString(),
+        ];
+
+        // Modifica senza cambio di titolare: nessuna nuova richiesta
+        $this->actAsAdmin()->put(route('organi-sociali.update', $carica), $dati + ['socio_id' => $uscente->id])
+            ->assertSessionHas('success', 'Carica aggiornata con successo!');
+
+        $this->actAsAdmin()->put(route('organi-sociali.update', $carica), $dati + ['socio_id' => $nuovo->id])
+            ->assertSessionHas('success', fn (string $m) => str_contains($m, 'mancante, richiesta inviata'));
+        Notification::assertSentToTimes($nuovo, DichiarazioneInteressiNotification::class, 1);
+    }
+
     public function test_nuova_nomina_senza_raccolta_non_invia_nulla(): void
     {
         $nuovo = Socio::factory()->conAccessoAreaSoci()->create(['associazione_id' => $this->associazione->id]);

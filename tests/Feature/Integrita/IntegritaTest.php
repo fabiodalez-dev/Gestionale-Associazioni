@@ -11,9 +11,13 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Integrita\IntegritaService;
+use App\Services\Struttura\LogoAssociazione;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Spatie\Health\Enums\Status;
 use Tests\TestCase;
@@ -145,6 +149,86 @@ class IntegritaTest extends TestCase
         ]);
 
         $this->assertSame(1, $this->conteggio('movimenti-senza-origine'));
+    }
+
+    public function test_posti_oltre_capienza_rilevati_e_non_riparabili(): void
+    {
+        $evento = Evento::factory()->create(['associazione_id' => $this->associazione->id, 'capienza' => 2]);
+        $base = ['associazione_id' => $this->associazione->id, 'evento_id' => $evento->id, 'stato' => Prenotazione::STATO_CONFERMATA];
+        Prenotazione::factory()->create($base + ['posti' => 2]);
+        $this->assertSame(0, $this->conteggio('posti-oltre-capienza'));
+
+        // Pagamento arrivato dopo la scadenza: riconfermata anche se pieno
+        Prenotazione::factory()->create($base + ['posti' => 1]);
+        $esito = $this->servizio->rileva($this->associazione->id)['posti-oltre-capienza'];
+        $this->assertSame(1, $esito['conteggio']);
+        $this->assertStringContainsString('3 posti occupati su 2', $esito['esempi'][0]);
+        $this->assertFalse($esito['riparabile']);
+
+        // Gli eventi già passati non contano più
+        $evento->forceFill(['data_evento' => now()->subDay()])->save();
+        $this->assertSame(0, $this->conteggio('posti-oltre-capienza'));
+    }
+
+    public function test_lista_attesa_con_posti_liberi_rilevata_e_promossa(): void
+    {
+        Notification::fake();
+        $evento = Evento::factory()->create(['associazione_id' => $this->associazione->id, 'capienza' => 2, 'lista_attesa_attiva' => true]);
+        $base = ['associazione_id' => $this->associazione->id, 'evento_id' => $evento->id];
+        Prenotazione::factory()->create($base + ['stato' => Prenotazione::STATO_CONFERMATA, 'posti' => 2]);
+        $inAttesa = Prenotazione::factory()->create($base + ['stato' => Prenotazione::STATO_LISTA_ATTESA, 'posti' => 1]);
+        $this->assertSame(0, $this->conteggio('lista-attesa-promuovibile'));
+
+        // La capienza sale ma la coda resta ferma
+        $evento->forceFill(['capienza' => 3])->save();
+        $this->assertSame(1, $this->conteggio('lista-attesa-promuovibile'));
+
+        $this->comeAdmin()->post(route('integrita.ripara'), ['codice' => 'lista-attesa-promuovibile'])
+            ->assertRedirect(route('integrita.index'))
+            ->assertSessionHas('success', 'Sistemata 1 anomalia.');
+
+        $this->assertSame(Prenotazione::STATO_CONFERMATA, DB::table('prenotazioni')->where('id', $inAttesa->id)->value('stato'));
+        $this->assertSame(0, $this->conteggio('lista-attesa-promuovibile'));
+    }
+
+    public function test_lista_attesa_ferma_se_il_primo_non_entra(): void
+    {
+        $evento = Evento::factory()->create(['associazione_id' => $this->associazione->id, 'capienza' => 3, 'lista_attesa_attiva' => true]);
+        $base = ['associazione_id' => $this->associazione->id, 'evento_id' => $evento->id];
+        Prenotazione::factory()->create($base + ['stato' => Prenotazione::STATO_CONFERMATA, 'posti' => 2]);
+        // FIFO stretto: il primo chiede 2 posti e ne resta 1, il secondo entrerebbe ma aspetta
+        Prenotazione::factory()->create($base + ['stato' => Prenotazione::STATO_LISTA_ATTESA, 'posti' => 2, 'created_at' => now()->subMinutes(5)]);
+        Prenotazione::factory()->create($base + ['stato' => Prenotazione::STATO_LISTA_ATTESA, 'posti' => 1]);
+
+        $this->assertSame(0, $this->conteggio('lista-attesa-promuovibile'));
+    }
+
+    public function test_file_allegato_mancante_su_disco(): void
+    {
+        Storage::fake('public');
+        Storage::fake('local');
+        Storage::fake('media_private');
+
+        app(LogoAssociazione::class)->salva($this->associazione, UploadedFile::fake()->image('logo.png', 300, 300));
+        $media = $this->associazione->fresh()->getFirstMedia('logo');
+        $this->assertNotNull($media);
+        $this->assertSame(0, $this->conteggio('file-allegati-mancanti'));
+
+        Storage::disk($media->disk)->delete($media->getPathRelativeToRoot());
+
+        $esito = $this->servizio->rileva($this->associazione->id)['file-allegati-mancanti'];
+        $this->assertSame(1, $esito['conteggio']);
+        $this->assertStringContainsString($media->file_name, $esito['esempi'][0]);
+        $this->assertFalse($esito['riparabile']);
+
+        // Un'altra associazione non lo vede
+        $altra = Associazione::factory()->create();
+        $this->assertSame(0, $this->conteggio('file-allegati-mancanti', $altra->id));
+
+        $this->comeAdmin()->get(route('integrita.index'))
+            ->assertOk()
+            ->assertSee('Allegati senza file su disco')
+            ->assertSee('Ricarica il file');
     }
 
     public function test_permessi_e_isolamento_tra_associazioni(): void

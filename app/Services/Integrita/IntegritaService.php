@@ -2,7 +2,10 @@
 
 namespace App\Services\Integrita;
 
+use App\Services\Integrita\Regole\FileAllegatiMancanti;
+use App\Services\Integrita\Regole\ListaAttesaPromuovibile;
 use App\Services\Integrita\Regole\MovimentiSenzaOrigine;
+use App\Services\Integrita\Regole\PostiOltreCapienza;
 use App\Services\Integrita\Regole\PrenotazioniSuEventoEliminato;
 use App\Services\Integrita\Regole\QuoteDoppie;
 use App\Services\Integrita\Regole\TessereDoppie;
@@ -29,10 +32,13 @@ class IntegritaService
     /** @var list<class-string<RegolaIntegrita>> */
     public const REGOLE = [
         PrenotazioniSuEventoEliminato::class,
+        PostiOltreCapienza::class,
+        ListaAttesaPromuovibile::class,
         TessereSenzaSocio::class,
         TessereDoppie::class,
         QuoteDoppie::class,
         MovimentiSenzaOrigine::class,
+        FileAllegatiMancanti::class,
     ];
 
     /** @return array<string, RegolaIntegrita> */
@@ -61,21 +67,53 @@ class IntegritaService
         $esito = [];
 
         foreach ($this->regole() as $codice => $regola) {
-            $query = $regola->query($associazioneId);
-            $conteggio = DB::query()->fromSub($query, 'anomalie')->count();
+            [$conteggio, $esempi] = $regola instanceof RegolaIntegritaConVerifica
+                ? $this->rilevaConVerifica($regola, $associazioneId)
+                : $this->rilevaConQuery($regola, $associazioneId);
 
             $esito[$codice] = [
                 'titolo' => $regola->titolo(),
                 'conteggio' => $conteggio,
-                'esempi' => $conteggio > 0
-                    ? $query->limit(self::ESEMPI)->get()->map(fn ($riga) => $regola->descrivi($riga))->all()
-                    : [],
+                'esempi' => array_map(fn ($riga) => $regola->descrivi($riga), $esempi),
                 'riparabile' => $regola->riparabile(),
                 'istruzioni' => $regola->istruzioniManuali(),
             ];
         }
 
         return $esito;
+    }
+
+    /** @return array{0: int, 1: list<object>} */
+    private function rilevaConQuery(RegolaIntegrita $regola, ?string $associazioneId): array
+    {
+        $query = $regola->query($associazioneId);
+        $conteggio = DB::query()->fromSub($query, 'anomalie')->count();
+
+        return [$conteggio, $conteggio > 0 ? array_values($query->limit(self::ESEMPI)->get()->all()) : []];
+    }
+
+    /**
+     * I candidati della query si scorrono uno alla volta: conta solo chi
+     * passa la verifica (per esempio il file che manca davvero sul disco).
+     *
+     * @return array{0: int, 1: list<object>}
+     */
+    private function rilevaConVerifica(RegolaIntegritaConVerifica $regola, ?string $associazioneId): array
+    {
+        $conteggio = 0;
+        $esempi = [];
+
+        foreach ($regola->query($associazioneId)->cursor() as $riga) {
+            if (! $regola->verifica($riga)) {
+                continue;
+            }
+            $conteggio++;
+            if (count($esempi) < self::ESEMPI) {
+                $esempi[] = $riga;
+            }
+        }
+
+        return [$conteggio, $esempi];
     }
 
     public function ripara(string $codice, string $associazioneId): int

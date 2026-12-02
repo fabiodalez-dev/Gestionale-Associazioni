@@ -11,6 +11,7 @@
         ? \Illuminate\Support\Str::limit(trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $evento->descrizione))), 200)
         : $evento->data_evento->locale('it')->translatedFormat('j F Y, \o\r\e H:i').(filled($evento->luogo) ? ' — '.$evento->luogo : '');
 @endphp
+@section('canonical', route('pubblico.eventi.show', ['associazione' => $associazione->slug, 'evento' => $evento->id]))
 @section('og_type', 'event')
 @section('og_title', $evento->titolo)
 @section('og_description', $descrizioneOg)
@@ -46,13 +47,11 @@
         }
     @endphp
 
-    <nav aria-label="breadcrumb" class="mb-3">
-        <ol class="breadcrumb small">
-            <li class="breadcrumb-item"><a href="{{ route('pubblico.home.show', $associazione->slug) }}">Home</a></li>
-            <li class="breadcrumb-item"><a href="{{ route('pubblico.eventi.index', $associazione->slug) }}">Eventi</a></li>
-            <li class="breadcrumb-item active" aria-current="page">{{ $evento->titolo }}</li>
-        </ol>
-    </nav>
+    @include('pubblico._breadcrumb', ['voci' => [
+        ['nome' => 'Home', 'url' => route('pubblico.home.show', $associazione->slug)],
+        ['nome' => 'Eventi', 'url' => route('pubblico.eventi.index', $associazione->slug)],
+        ['nome' => $evento->titolo, 'url' => route('pubblico.eventi.show', ['associazione' => $associazione->slug, 'evento' => $evento->id])],
+    ]])
 
     <div class="row g-4">
         <div class="col-lg-8">

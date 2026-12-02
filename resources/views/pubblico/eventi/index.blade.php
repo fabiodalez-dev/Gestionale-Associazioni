@@ -3,6 +3,11 @@
 @section('title', 'Eventi — '.$associazione->nome)
 
 @section('content')
+    @include('pubblico._breadcrumb', ['voci' => [
+        ['nome' => 'Home', 'url' => route('pubblico.home.show', $associazione->slug)],
+        ['nome' => 'Eventi', 'url' => route('pubblico.eventi.index', $associazione->slug)],
+    ]])
+
     <div class="d-flex justify-content-between flex-wrap align-items-center mb-4 gap-2">
         <h1 class="h3 mb-0">Eventi in programma</h1>
         @if (Route::has('pubblico.calendario'))

@@ -32,7 +32,7 @@
     @elseif ($descrizioneMeta !== null)
         <meta property="og:description" content="{{ $descrizioneMeta }}">
     @endif
-    <meta property="og:url" content="{{ url()->current() }}">
+    <meta property="og:url" content="@yield('canonical', url()->current())">
     @hasSection('og_image')
         <meta property="og:image" content="@yield('og_image')">
     @elseif (filled($logoMeta))
@@ -40,6 +40,9 @@
     @endif
     <meta name="twitter:card" content="@yield('twitter_card', 'summary')">
     @stack('meta')
+    {{-- URL canonico: di default la pagina senza query string (utm, fbclid, ...) --}}
+    <link rel="canonical" href="@yield('canonical', url()->current())">
+    @stack('head')
     <script @cspNonce>
         // Applica il tema salvato prima del paint per evitare flash
         (function () {

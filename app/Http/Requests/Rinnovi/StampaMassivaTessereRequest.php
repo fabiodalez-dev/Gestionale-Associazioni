@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Rinnovi;
 
+use App\Http\Controllers\Rinnovi\StampaMassivaTessereController;
 use App\Models\Tessera;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -25,7 +26,7 @@ class StampaMassivaTessereRequest extends FormRequest
             'anno' => ['nullable', 'integer', 'min:2000', 'max:2100'],
             'search' => ['nullable', 'string', 'max:255'],
             'stato' => ['nullable', 'string', 'max:30'],
-            'ids' => ['nullable', 'array', 'max:500'],
+            'ids' => ['nullable', 'array', 'max:'.StampaMassivaTessereController::MAX_TESSERE],
             'ids.*' => ['uuid'],
         ];
     }

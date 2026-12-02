@@ -18,7 +18,12 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class StampaMassivaTessereController extends Controller
 {
-    /** Limite difensivo per richiesta (dompdf su PDF molto grandi). */
+    /**
+     * Soglia della stampa sincrona: fino a qui le tessere si stampano nella
+     * richiesta (PDF a blocchi, ZIP oltre un blocco). Oltre, la richiesta
+     * viene rifiutata con un avviso invece di troncare in silenzio come
+     * prima: la stampa in coda per numeri maggiori non c'è ancora (#58).
+     */
     public const MAX_TESSERE = 500;
 
     public function __construct(private readonly StampaMassivaTessereService $stampa) {}
@@ -31,18 +36,30 @@ class StampaMassivaTessereController extends Controller
             return redirect()->route('dashboard')->with('warning', 'Seleziona prima un\'associazione.');
         }
 
-        $tessere = $this->queryFiltrata($request)
-            ->orderBy('soci.cognome')
-            ->orderBy('soci.nome')
-            ->select('tessere.*')
-            ->limit(self::MAX_TESSERE)
-            ->get();
+        $query = $this->queryFiltrata($request);
+        $totale = (clone $query)->count();
 
-        if ($tessere->isEmpty()) {
+        if ($totale === 0) {
             return redirect()
                 ->route('tessere.index', $request->only(['anno', 'search', 'stato']))
                 ->with('warning', 'Nessuna tessera da stampare con i filtri selezionati.');
         }
+
+        if ($totale > self::MAX_TESSERE) {
+            return redirect()
+                ->route('tessere.index', $request->only(['anno', 'search', 'stato']))
+                ->with('warning', sprintf(
+                    'Le tessere da stampare sono %d: se ne possono stampare al massimo %d alla volta. Restringi i filtri (per esempio con la ricerca) e stampa in più volte.',
+                    $totale,
+                    self::MAX_TESSERE,
+                ));
+        }
+
+        $tessere = $query
+            ->orderBy('soci.cognome')
+            ->orderBy('soci.nome')
+            ->orderBy('tessere.id')
+            ->select('tessere.*');
 
         return $this->stampa->render($associazione, $tessere);
     }

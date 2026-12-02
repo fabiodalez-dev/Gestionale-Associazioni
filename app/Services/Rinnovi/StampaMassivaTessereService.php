@@ -3,44 +3,84 @@
 namespace App\Services\Rinnovi;
 
 use App\Models\Associazione;
-use App\Models\Socio;
 use App\Models\Tessera;
+use App\Services\Pdf\PdfABlocchi;
 use App\Services\Struttura\LogoAssociazione;
 use App\Services\Tessere\TesseraPdfRenderer;
 use App\Services\Tessere\TesseraQrService;
-use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Stampa massiva tessere (f.4 del piano Vita sociale): un unico PDF
- * multi-tessera (una tessera per pagina, stesso layout A4 del PDF
- * singolo) per la stampa in blocco.
+ * Stampa massiva tessere (f.4 del piano Vita sociale): PDF multi-tessera
+ * (una tessera per pagina, stesso layout A4 del PDF singolo) per la stampa
+ * in blocco.
+ *
+ * A blocchi (#58): le tessere si leggono TESSERE_PER_BLOCCO alla volta,
+ * con il socio e le sue relazioni precaricati per blocco (niente query per
+ * tessera); i dati delle pagine si costruiscono dentro il blocco e ogni
+ * blocco diventa un PDF (PdfABlocchi). Fino a un blocco si riceve il PDF,
+ * oltre uno ZIP di parti.
  *
  * Riusa TesseraPdfRenderer (testo template con placeholder risolti)
  * e TesseraQrService per i QR di verifica.
  */
 class StampaMassivaTessereService
 {
+    /** Tessere per PDF: un blocco = un file della ZIP. */
+    public const TESSERE_PER_BLOCCO = 100;
+
     public function __construct(
         private readonly TesseraPdfRenderer $renderer,
         private readonly TesseraQrService $qr,
+        private readonly PdfABlocchi $pdf,
     ) {}
 
     /**
-     * Risposta HTTP con il PDF multi-tessera inline.
+     * Risposta HTTP con il PDF (inline) o lo ZIP delle parti.
      *
-     * @param  Collection<int, Tessera>  $tessere
+     * @param  Builder<Tessera>  $tessere  query ordinata delle tessere da stampare
      */
-    public function render(Associazione $associazione, Collection $tessere): Response
+    public function render(Associazione $associazione, Builder $tessere): Response
     {
         $logoImg = $this->logoImg($associazione);
+        $dataOggi = now()->format('d/m/Y');
 
-        $pagine = $tessere->map(function (Tessera $tessera) use ($associazione) {
-            /** @var Socio $socio */
-            $socio = $tessera->socio()->withoutGlobalScopes()
-                ->with(['tipoSocio', 'categoriaSocio'])
-                ->firstOrFail();
+        $query = $tessere->with([
+            'socio' => fn ($q) => $q->withoutGlobalScopes()->with(['tipoSocio', 'categoriaSocio']),
+        ]);
+
+        $blocchi = function () use ($query, $associazione, $logoImg, $dataOggi) {
+            foreach ($query->lazy(self::TESSERE_PER_BLOCCO)->chunk(self::TESSERE_PER_BLOCCO) as $blocco) {
+                yield [
+                    'associazione' => $associazione,
+                    'pagine' => $this->pagine($associazione, $blocco->collect()),
+                    'logoImg' => $logoImg,
+                    'dataOggi' => $dataOggi,
+                ];
+            }
+        };
+
+        return $this->pdf->rispondi(
+            $blocchi(),
+            'rinnovi.stampa-massiva-pdf',
+            'tessere_'.now()->format('Ymd_His'),
+            ['paper' => 'a4', 'orientation' => 'portrait'],
+            inline: true,
+        );
+    }
+
+    /**
+     * Dati delle pagine di un blocco di tessere (socio già precaricato).
+     *
+     * @param  Collection<int, Tessera>  $tessere
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function pagine(Associazione $associazione, Collection $tessere): Collection
+    {
+        return $tessere->values()->map(function (Tessera $tessera) use ($associazione) {
+            $socio = $tessera->socio;
 
             $qrUrl = $this->qr->urlPerStampa($tessera);
             $qrSvg = $this->qr->generateSvg($qrUrl, 3);
@@ -56,18 +96,6 @@ class StampaMassivaTessereService
                 'validoFinoAl' => $tessera->data_scadenza->format('d/m/Y'),
             ];
         });
-
-        $pdf = Pdf::loadView('rinnovi.stampa-massiva-pdf', [
-            'associazione' => $associazione,
-            'pagine' => $pagine,
-            'logoImg' => $logoImg,
-            'dataOggi' => now()->format('d/m/Y'),
-        ])
-            ->setPaper('a4', 'portrait')
-            ->setOption('isRemoteEnabled', false)
-            ->setOption('defaultFont', 'DejaVu Sans');
-
-        return $pdf->stream('tessere_'.now()->format('Ymd_His').'.pdf');
     }
 
     /** Tag <img> del logo per dompdf (LogoAssociazione). */

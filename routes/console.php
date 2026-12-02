@@ -3,6 +3,7 @@
 use App\Models\Importazione;
 use App\Models\IscrizioneDaConfermare;
 use App\Models\RichiestaRegistrazione;
+use App\Services\Pdf\PdfABlocchi;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -82,6 +83,15 @@ Schedule::command('queue:prune-batches', ['--hours' => 168])
 // e iscrizioni da ospite non confermate (48 ore); storico importazioni
 // con le righe scartate dei file (dati personali) dopo 12 mesi
 Schedule::command('model:prune', ['--model' => [RichiestaRegistrazione::class, IscrizioneDaConfermare::class, Importazione::class]])
+    ->daily()
+    ->withoutOverlapping();
+
+// PDF massivi a blocchi (#58): file temporanei rimasti da risposte interrotte
+Artisan::command('pdf:pulisci-temporanei', function (PdfABlocchi $pdf): void {
+    $this->info('Cartelle temporanee cancellate: '.$pdf->pulisciTemporanei());
+})->purpose('Cancella i PDF temporanei a blocchi più vecchi di 24 ore');
+
+Schedule::command('pdf:pulisci-temporanei')
     ->daily()
     ->withoutOverlapping();
 

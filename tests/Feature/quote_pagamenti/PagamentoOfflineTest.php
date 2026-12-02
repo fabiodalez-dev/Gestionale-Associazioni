@@ -5,6 +5,7 @@ namespace Tests\Feature\quote_pagamenti;
 use App\Models\PagamentoDaVerificare;
 use App\Models\Quota;
 use App\Models\Sede;
+use App\Models\StoricoAttivitaSocio;
 use App\Models\Utente;
 use App\Notifications\Quote\PagamentoQuotaNotification;
 use App\Services\Pagamenti\PaymentService;
@@ -134,6 +135,28 @@ class PagamentoOfflineTest extends TestCase
         }
 
         $this->assertSame('2026-02-01', $quota->fresh()->data_pagamento?->toDateString());
+    }
+
+    public function test_registra_comunque_reinviato_non_duplica_il_pagamento(): void
+    {
+        $socio = $this->creaSocio();
+        $quota = $this->creaQuota($socio, ['data_pagamento' => '2026-01-15', 'metodo_pagamento' => 'contanti']);
+        $dati = ['payment_method' => 'bonifico', 'payment_date' => '2026-06-01', 'conferma_doppio' => '1'];
+
+        // Doppio clic / reinvio del form: un solo pagamento da verificare
+        $this->actingAs($this->admin)->post(route('quote.pagamento', $quota), $dati)->assertRedirect(route('quote.da-verificare'));
+        $this->actingAs($this->admin)->post(route('quote.pagamento', $quota), $dati)->assertRedirect(route('quote.da-verificare'));
+        $this->assertSame(1, PagamentoDaVerificare::query()->count());
+        $this->assertSame(1, StoricoAttivitaSocio::query()->where('socio_id', $socio->id)->where('tipo_attivita', 'Pagamento doppio da verificare')->count());
+
+        // Una volta risolto, un nuovo incasso uguale è un nuovo caso da verificare
+        PagamentoDaVerificare::query()->sole()->forceFill(['stato' => PagamentoDaVerificare::STATO_ARCHIVIATO])->save();
+        $this->actingAs($this->admin)->post(route('quote.pagamento', $quota), $dati);
+        $this->assertSame(2, PagamentoDaVerificare::query()->count());
+
+        // Metodo o data diversi: incasso diverso
+        $this->actingAs($this->admin)->post(route('quote.pagamento', $quota), [...$dati, 'payment_method' => 'contanti']);
+        $this->assertSame(3, PagamentoDaVerificare::query()->count());
     }
 
     public function test_conferma_doppio_ignorata_con_metodo_online(): void

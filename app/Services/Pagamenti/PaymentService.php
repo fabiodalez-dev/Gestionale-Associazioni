@@ -136,21 +136,48 @@ class PaymentService
      * Pagamento manuale registrato comunque su una quota già pagata (issue
      * #62, conferma esplicita dell'operatore): la quota resta com'è, nessuna
      * seconda ricevuta né movimento; nasce un PagamentoDaVerificare.
+     *
+     * Idempotente: senza transaction_id il vincolo unico non aiuta, quindi
+     * sotto lock della quota un doppio clic o un reinvio del form (stessa
+     * quota, stesso metodo, stessa data, ancora da verificare) restituisce il
+     * record già creato invece di aggiungerne un secondo.
      */
     public function registraPagamentoDoppioManuale(Quota $quota, string $metodo, string $dataPagamento, ?Utente $utente = null, ?string $nota = null): PagamentoDaVerificare
     {
-        $record = PagamentoDaVerificare::query()->create([
-            'associazione_id' => $quota->associazione_id,
-            'quota_id' => $quota->id,
-            'socio_id' => $quota->socio_id,
-            'gateway' => $metodo,
-            'transaction_id' => null,
-            'importo' => $quota->importo,
-            'ricevuto_il' => Carbon::parse($dataPagamento)->startOfDay(),
-            'stato' => PagamentoDaVerificare::STATO_DA_VERIFICARE,
-            'nota' => $nota,
-            'registrato_da' => $utente?->id,
-        ]);
+        $ricevutoIl = Carbon::parse($dataPagamento)->startOfDay();
+
+        [$record, $nuovo] = DB::transaction(function () use ($quota, $metodo, $ricevutoIl, $utente, $nota): array {
+            Quota::query()->withoutGlobalScopes()->whereKey($quota->getKey())->lockForUpdate()->first();
+
+            $esistente = PagamentoDaVerificare::query()->withoutGlobalScopes()
+                ->where('quota_id', $quota->id)
+                ->where('gateway', $metodo)
+                ->whereNull('transaction_id')
+                ->where('ricevuto_il', $ricevutoIl)
+                ->where('stato', PagamentoDaVerificare::STATO_DA_VERIFICARE)
+                ->first();
+
+            if ($esistente !== null) {
+                return [$esistente, false];
+            }
+
+            return [PagamentoDaVerificare::query()->create([
+                'associazione_id' => $quota->associazione_id,
+                'quota_id' => $quota->id,
+                'socio_id' => $quota->socio_id,
+                'gateway' => $metodo,
+                'transaction_id' => null,
+                'importo' => $quota->importo,
+                'ricevuto_il' => $ricevutoIl,
+                'stato' => PagamentoDaVerificare::STATO_DA_VERIFICARE,
+                'nota' => $nota,
+                'registrato_da' => $utente?->id,
+            ]), true];
+        });
+
+        if (! $nuovo) {
+            return $record;
+        }
 
         $socio = $quota->socio()->withTrashed()->first();
         if ($socio !== null) {

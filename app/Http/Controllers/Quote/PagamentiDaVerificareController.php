@@ -8,6 +8,7 @@ use App\Models\Quota;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -43,23 +44,33 @@ class PagamentiDaVerificareController extends Controller
     {
         $this->authorize('registraPagamento', new Quota);
 
-        $record = PagamentoDaVerificare::query()->findOrFail($pagamento);
-
         $dati = $request->validate([
             'esito' => ['required', Rule::in(array_keys(PagamentoDaVerificare::ESITI))],
             'nota' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        if (! $record->isDaVerificare()) {
+        // Lock sulla riga: due operatori in contemporanea non si sovrascrivono
+        // l'esito, il secondo trova il pagamento già risolto
+        $risolto = DB::transaction(function () use ($pagamento, $dati, $request): bool {
+            $record = PagamentoDaVerificare::query()->lockForUpdate()->findOrFail($pagamento);
+
+            if (! $record->isDaVerificare()) {
+                return false;
+            }
+
+            $record->forceFill([
+                'stato' => $dati['esito'],
+                'nota' => filled($dati['nota'] ?? null) ? trim(($record->nota ? $record->nota."\n" : '').$dati['nota']) : $record->nota,
+                'risolto_da' => $request->user()?->id,
+                'risolto_il' => now(),
+            ])->save();
+
+            return true;
+        });
+
+        if (! $risolto) {
             return back()->with('error', 'Questo pagamento è già stato risolto.');
         }
-
-        $record->forceFill([
-            'stato' => $dati['esito'],
-            'nota' => filled($dati['nota'] ?? null) ? trim(($record->nota ? $record->nota."\n" : '').$dati['nota']) : $record->nota,
-            'risolto_da' => $request->user()?->id,
-            'risolto_il' => now(),
-        ])->save();
 
         return redirect()->route('quote.da-verificare')
             ->with('success', 'Pagamento segnato come "'.PagamentoDaVerificare::ESITI[$dati['esito']].'".');

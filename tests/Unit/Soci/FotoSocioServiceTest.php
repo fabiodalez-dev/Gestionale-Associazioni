@@ -138,6 +138,61 @@ class FotoSocioServiceTest extends TestCase
         file_put_contents($png, "\x89PNG\r\n\x1a\n".pack('N', 13).'IHDR'.$ihdr.pack('N', crc32('IHDR'.$ihdr)));
 
         $this->expectException(FotoNonElaborabileException::class);
-        (new FotoSocioService(limiteMemoria: 256 * 1024 * 1024))->elabora($png);
+        (new FotoSocioService(limiteMemoria: memory_get_usage(true) + 200 * 1024 * 1024))->elabora($png);
+    }
+
+    public function test_una_foto_da_12_mp_ruotata_sta_in_100_mb_liberi(): void
+    {
+        // 4000 × 3000 è lo scatto standard di un telefono: con un memory_limit
+        // da 128M e una richiesta che usa già 20-30 MB deve passare
+        $jpeg = tempnam(sys_get_temp_dir(), 'grande-');
+        $this->temporanei[] = $jpeg;
+        $immagine = imagecreatetruecolor(4000, 3000);
+        imagefill($immagine, 0, 0, (int) imagecolorallocate($immagine, 0, 0, 255));
+        imagefilledrectangle($immagine, 0, 0, 499, 499, (int) imagecolorallocate($immagine, 255, 0, 0));
+        imagejpeg($immagine, $jpeg, 70);
+        imagedestroy($immagine);
+
+        $risultato = (new FotoSocioService(limiteMemoria: memory_get_usage(true) + 100 * 1024 * 1024))->elabora($jpeg);
+        $this->temporanei[] = $risultato;
+
+        $info = getimagesize($risultato);
+        $this->assertSame([480, 600, IMAGETYPE_JPEG], [$info[0], $info[1], $info[2]]);
+    }
+
+    public function test_la_riduzione_prima_della_rotazione_non_sposta_il_ritaglio(): void
+    {
+        // Come la fixture (rosso in alto a sinistra, Orientation=6) ma 3000 × 2000:
+        // passa da riduci e il quadrato rosso deve finire comunque in alto a destra
+        $piccola = imagecreatefromjpeg(self::FIXTURE);
+        $grande = imagecreatetruecolor(3000, 2000);
+        imagecopyresampled($grande, $piccola, 0, 0, 0, 0, 3000, 2000, 600, 400);
+        $jpeg = tempnam(sys_get_temp_dir(), 'grande-');
+        $this->temporanei[] = $jpeg;
+        imagejpeg($grande, $jpeg, 90);
+        // Riporta il segmento APP1 (EXIF) della fixture nel file grande
+        $exif = $this->segmentoApp1((string) file_get_contents(self::FIXTURE));
+        $dati = (string) file_get_contents($jpeg);
+        file_put_contents($jpeg, substr($dati, 0, 2).$exif.substr($dati, 2));
+        $this->assertSame(6, exif_read_data($jpeg)['Orientation']);
+
+        $immagine = imagecreatefromjpeg($this->elabora($jpeg));
+        $this->assertRosso($immagine, 470, 10);
+        $this->assertBlu($immagine, 10, 10);
+        $this->assertBlu($immagine, 10, 590);
+    }
+
+    private function segmentoApp1(string $jpeg): string
+    {
+        $pos = 2;
+        while ($pos + 4 <= strlen($jpeg) && $jpeg[$pos] === "\xFF") {
+            $marcatore = ord($jpeg[$pos + 1]);
+            $lunghezza = unpack('n', substr($jpeg, $pos + 2, 2))[1];
+            if ($marcatore === 0xE1) {
+                return substr($jpeg, $pos, $lunghezza + 2);
+            }
+            $pos += $lunghezza + 2;
+        }
+        $this->fail('La fixture non ha il segmento APP1');
     }
 }

@@ -17,6 +17,9 @@ use GdImage;
  * Prima di decodificare controlla i pixel, perché GD tiene in memoria
  * l'immagine intera (una foto da 48 MP vale ~240 MB): oltre il limite di
  * memoria disponibile la foto viene rifiutata invece di far cadere la richiesta.
+ * Dopo la decodifica la riduce subito, così rotazione e ritaglio non ne
+ * fanno una seconda copia a piena risoluzione: una foto da 12 MP sta in un
+ * memory_limit da 128M.
  */
 class FotoSocioService
 {
@@ -57,6 +60,9 @@ class FotoSocioService
         $this->verificaMemoria((int) $larghezza, (int) $altezza);
 
         $immagine = $this->carica($percorso, (int) $tipo);
+        // Subito giù di scala: la rotazione lavora sulla copia piccola, così
+        // in memoria resta una sola immagine a piena risoluzione.
+        $immagine = $this->riduci($immagine);
 
         if ($tipo === IMAGETYPE_JPEG) {
             $immagine = $this->raddrizza($immagine, $this->orientamento($percorso));
@@ -87,8 +93,9 @@ class FotoSocioService
             return;
         }
 
-        // Originale più una copia (rotazione o canvas del ritaglio)
-        $necessaria = $pixel * self::BYTE_PER_PIXEL * 2;
+        // Solo l'originale decodificato: rotazione e ritaglio lavorano sulla
+        // copia ridotta (riduci), che pesa pochi MB
+        $necessaria = $pixel * self::BYTE_PER_PIXEL;
         if (memory_get_usage(true) + $necessaria > $limite) {
             throw new FotoNonElaborabileException('La foto ha troppi pixel per essere elaborata su questo server: riducila (ad esempio a 3000 pixel sul lato lungo) e riprova.');
         }
@@ -114,6 +121,31 @@ class FotoSocioService
             'k' => $numero * 1024,
             default => $numero,
         };
+    }
+
+    /**
+     * Riduce l'immagine finché il lato corto è ALTEZZA px (mai ingrandisce):
+     * comunque venga ruotata, il ritaglio 4:5 resta almeno 480 × 600.
+     * Libera l'originale.
+     */
+    private function riduci(GdImage $immagine): GdImage
+    {
+        $w = imagesx($immagine);
+        $h = imagesy($immagine);
+        $scala = self::ALTEZZA / min($w, $h);
+        if ($scala >= 1) {
+            return $immagine;
+        }
+
+        $nuovaW = max(1, (int) round($w * $scala));
+        $nuovaH = max(1, (int) round($h * $scala));
+        $ridotta = imagecreatetruecolor($nuovaW, $nuovaH);
+        // Fondo bianco per le PNG/WebP trasparenti (il JPEG non ha alfa)
+        imagefill($ridotta, 0, 0, (int) imagecolorallocate($ridotta, 255, 255, 255));
+        imagecopyresampled($ridotta, $immagine, 0, 0, 0, 0, $nuovaW, $nuovaH, $w, $h);
+        imagedestroy($immagine);
+
+        return $ridotta;
     }
 
     private function carica(string $percorso, int $tipo): GdImage
@@ -209,7 +241,7 @@ class FotoSocioService
         $y = intdiv($h - $ritaglioH, 2);
 
         $finale = imagecreatetruecolor(self::LARGHEZZA, self::ALTEZZA);
-        // Fondo bianco per le PNG/WebP trasparenti (il JPEG non ha alfa)
+        // Fondo bianco per le PNG/WebP trasparenti piccole, non passate da riduci
         imagefill($finale, 0, 0, (int) imagecolorallocate($finale, 255, 255, 255));
         imagecopyresampled($finale, $immagine, 0, 0, $x, $y, self::LARGHEZZA, self::ALTEZZA, $ritaglioW, $ritaglioH);
 

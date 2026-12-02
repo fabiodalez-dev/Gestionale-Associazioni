@@ -21,6 +21,7 @@ use App\Services\Struttura\ElezioniService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Testing\Fakes\NotificationFake;
 use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
@@ -647,9 +648,13 @@ class ElezioniTest extends TestCase
         $fake = Notification::getFacadeRoot();
 
         // Invio che fallisce: l'avviso non risulta inviato
-        $guasto = \Mockery::mock($fake);
-        $guasto->shouldReceive('send')->andThrow(new \RuntimeException('coda non raggiungibile'));
-        Notification::swap($guasto);
+        Notification::swap(new class extends NotificationFake
+        {
+            public function send($notifiables, $notification)
+            {
+                throw new \RuntimeException('invio non riuscito');
+            }
+        });
 
         $this->assertSame(0, $this->service->avvisaCandidatureAperte($elezione));
         $this->service->proclama($proclamata);

@@ -593,6 +593,8 @@ class ElezioniService
      * registrata e non deve fallire per la posta. Se l'invio fallisce la
      * data dell'avviso ($colonna) torna vuota, così il comando giornaliero
      * elezioni:avvisa-candidature lo ritenta.
+     *
+     * @param  'candidature_avvisate_at'|'risultato_avvisato_at'  $colonna
      */
     private function avvisa(Elezione $elezione, BaseNotification $notifica, string $tipo, string $colonna): int
     {

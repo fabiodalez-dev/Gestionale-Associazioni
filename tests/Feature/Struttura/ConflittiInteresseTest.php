@@ -23,6 +23,7 @@ use App\Services\Struttura\VotoAssembleaService;
 use App\Services\Struttura\VotoNonValidoException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Testing\Fakes\NotificationFake;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -391,9 +392,13 @@ class ConflittiInteresseTest extends TestCase
         $nuovo = Socio::factory()->conAccessoAreaSoci()->create(['associazione_id' => $this->associazione->id]);
 
         $fake = Notification::getFacadeRoot();
-        $guasto = \Mockery::mock($fake);
-        $guasto->shouldReceive('send')->andThrow(new \RuntimeException('SMTP non raggiungibile'));
-        Notification::swap($guasto);
+        Notification::swap(new class extends NotificationFake
+        {
+            public function send($notifiables, $notification)
+            {
+                throw new \RuntimeException('invio non riuscito');
+            }
+        });
 
         $this->nuovaCarica($nuovo)->assertSessionHas('success', fn (string $m) => str_contains($m, 'ritentata con il promemoria mensile'));
         $this->assertTrue(Carica::query()->where('socio_id', $nuovo->id)->exists());

@@ -255,6 +255,14 @@ Schedule::command('personal-data-export:clean')
     ->withoutOverlapping();
 
 /*
+| Registro presenze in sede (issue #52): dopo 365 giorni le presenze perdono
+| socio e dati dell'ospite e restano solo per le statistiche.
+*/
+Schedule::command('presenze:anonimizza')
+    ->dailyAt('03:45')
+    ->withoutOverlapping();
+
+/*
 |--------------------------------------------------------------------------
 | Tessere — vincolo una tessera non annullata per socio e anno (issue #21)
 |--------------------------------------------------------------------------

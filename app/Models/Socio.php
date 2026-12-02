@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSede;
+use App\Services\PresenzeSede\AnonimizzaPresenzeService;
 use App\Services\Privacy\ArchivioDatiPersonali;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Scout\Searchable;
 use Spatie\MediaLibrary\HasMedia;
@@ -154,6 +156,19 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         // media resterebbero senza un record a cui appartengono
         static::forceDeleting(function (self $socio): void {
             $socio->documenti()->withoutGlobalScopes()->get()->each->forceDelete();
+        });
+
+        // Presenze in sede (issue #52): anonimizzate subito quando il socio
+        // viene eliminato (anche solo nel cestino) o cessa (radiato, deceduto,
+        // trasferito), da qualunque punto (CessazioneService, form, API).
+        // Dopo il commit, così un rollback non anonimizza nulla.
+        static::deleted(function (self $socio): void {
+            DB::afterCommit(fn () => app(AnonimizzaPresenzeService::class)->anonimizzaSocio($socio));
+        });
+        static::updated(function (self $socio): void {
+            if ($socio->wasChanged('stato') && $socio->isCessato()) {
+                DB::afterCommit(fn () => app(AnonimizzaPresenzeService::class)->anonimizzaSocio($socio));
+            }
         });
     }
 

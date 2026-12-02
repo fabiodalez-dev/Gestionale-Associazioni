@@ -119,7 +119,9 @@
                         <tr>
                             <td class="text-nowrap small">{{ $p->entrata_at->format('d/m H:i') }}</td>
                             <td>
-                                @if ($p->isOspite())
+                                @if ($p->anonimizzata_at)
+                                    <span class="text-muted">{{ $p->isOspite() ? 'Ospite' : 'Socio' }} (anonimizzato)</span>
+                                @elseif ($p->isOspite())
                                     {{ $p->nome_ospite }} <span class="badge bg-secondary">ospite</span>
                                     @if ($p->motivo)<div class="small text-muted">{{ $p->motivo }}</div>@endif
                                 @else

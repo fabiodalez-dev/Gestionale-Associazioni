@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $motivo
  * @property Carbon $entrata_at
  * @property string|null $registrata_da
+ * @property Carbon|null $anonimizzata_at issue #52: socio e dati dell'ospite rimossi
  */
 class PresenzaSede extends Model
 {
@@ -63,6 +64,7 @@ class PresenzaSede extends Model
     {
         return [
             'entrata_at' => 'datetime',
+            'anonimizzata_at' => 'datetime',
         ];
     }
 

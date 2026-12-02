@@ -1433,6 +1433,7 @@ CREATE TABLE `presenze_sede` (
   `motivo` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `entrata_at` datetime NOT NULL,
   `registrata_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `anonimizzata_at` datetime DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -1440,6 +1441,7 @@ CREATE TABLE `presenze_sede` (
   KEY `presenze_sede_socio_id_entrata_at_index` (`socio_id`,`entrata_at`),
   KEY `presenze_sede_sede_id_foreign` (`sede_id`),
   KEY `presenze_sede_registrata_da_foreign` (`registrata_da`),
+  KEY `presenze_sede_anonimizzata_at_entrata_at_index` (`anonimizzata_at`,`entrata_at`),
   CONSTRAINT `presenze_sede_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `presenze_sede_registrata_da_foreign` FOREIGN KEY (`registrata_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
   CONSTRAINT `presenze_sede_sede_id_foreign` FOREIGN KEY (`sede_id`) REFERENCES `sedi` (`id`) ON DELETE SET NULL,
@@ -2558,6 +2560,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_11_13_140500_add_globale_to_api_keys_table', 1),
 ('2026_11_13_150000_create_iscrizioni_da_confermare_table', 1),
 ('2026_11_16_100000_sospendi_chiavi_api_globali_preesistenti', 1),
-('2026_12_02_100000_create_presenze_sede_table', 1);
+('2026_12_02_100000_create_presenze_sede_table', 1),
+('2026_12_02_110000_add_anonimizzata_at_to_presenze_sede_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

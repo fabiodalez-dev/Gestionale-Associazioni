@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\SpaziRisorse\PrenotazioneSpazioRequest;
 use App\Models\PrenotazioneSpazio;
 use App\Models\Spazio;
+use App\Services\SpaziRisorse\DisponibilitaSpazio;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,6 +26,8 @@ use Illuminate\View\View;
 class PrenotazioneSpazioController extends Controller
 {
     use AuthorizesRequests;
+
+    public function __construct(private readonly DisponibilitaSpazio $disponibilita) {}
 
     /**
      * Lista prenotazioni + calendario settimanale dello spazio selezionato.
@@ -76,6 +79,13 @@ class PrenotazioneSpazioController extends Controller
             ->paginate(25)
             ->withQueryString();
 
+        // Giorni chiusi (#36): colonne grigie nella settimana, blocco nella
+        // modale per i prossimi 12 mesi, proposta della prima data libera
+        $giorniChiusiSettimana = $spazioSelezionato !== null
+            ? $this->disponibilita->giorniChiusi($spazioSelezionato, $inizioSettimana, $fineSettimana)
+            : [];
+        [$chiusurePerSede, $sedeDiSpazio] = $this->chiusureProssimiMesi($spazi);
+
         return view('spazi-risorse.prenotazioni.index', [
             'spazi' => $spazi,
             'spazioSelezionato' => $spazioSelezionato,
@@ -85,7 +95,55 @@ class PrenotazioneSpazioController extends Controller
             'prenotazioniPerGiorno' => $this->raggruppaPerGiorno($prenotazioniSettimana),
             'prossime' => $prossime,
             'editPrenotazione' => $editPrenotazione,
+            'giorniChiusiSettimana' => $giorniChiusiSettimana,
+            'chiusurePerSede' => $chiusurePerSede,
+            'sedeDiSpazio' => $sedeDiSpazio,
+            'proposta' => $this->proposta($spazioSelezionato),
         ]);
+    }
+
+    /**
+     * Giorni chiusi dei prossimi 12 mesi per ogni sede degli spazi (una
+     * lettura per sede) e la sede di ogni spazio, per la modale.
+     *
+     * @param  Collection<int, Spazio>  $spazi
+     * @return array{0: array<string, array<string, string>>, 1: array<string, string>}
+     */
+    private function chiusureProssimiMesi(Collection $spazi): array
+    {
+        $da = Carbon::today();
+        $a = $da->copy()->addMonths(12);
+        $perSede = [];
+        $sedeDiSpazio = [];
+
+        foreach ($spazi as $spazio) {
+            $chiave = $spazio->associazione_id.'|'.($spazio->sede_id ?? '');
+            $perSede[$chiave] ??= $this->disponibilita->giorniChiusi($spazio, $da, $a);
+            $sedeDiSpazio[$spazio->id] = $chiave;
+        }
+
+        return [$perSede, $sedeDiSpazio];
+    }
+
+    /**
+     * Prima fascia libera proposta per "Nuova prenotazione": un'ora dalle
+     * 9 di domani, o del primo giorno aperto e libero dopo.
+     *
+     * @return array{dal: string, al: string}|null
+     */
+    private function proposta(?Spazio $spazio): ?array
+    {
+        if ($spazio === null) {
+            return null;
+        }
+
+        $dal = Carbon::tomorrow()->setTime(9, 0);
+        $prima = $this->disponibilita->primaDataDisponibile($spazio, $dal, $dal->copy()->addHour());
+
+        return $prima === null ? null : [
+            'dal' => $prima->format('Y-m-d\TH:i'),
+            'al' => $prima->addHour()->format('Y-m-d\TH:i'),
+        ];
     }
 
     public function store(PrenotazioneSpazioRequest $request): RedirectResponse

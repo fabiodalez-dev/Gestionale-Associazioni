@@ -122,6 +122,19 @@ class CalendarioFeedToken extends Model
     }
 
     /**
+     * Revoca i token attivi del proprietario in tutti i tenant: cambio o
+     * recupero password, disattivazione, perdita dell'accesso. Come per i
+     * token API, l'URL del calendario non sopravvive a questi eventi.
+     */
+    public static function revocaTutti(Utente|Socio $proprietario): int
+    {
+        return static::allTenants()
+            ->di($proprietario)
+            ->attivi()
+            ->update(['revoked_at' => now()]);
+    }
+
+    /**
      * Token attivo del proprietario (senza il valore in chiaro).
      */
     public static function attivoDi(Utente|Socio $proprietario, string $associazioneId): ?self

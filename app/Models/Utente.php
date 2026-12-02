@@ -88,6 +88,19 @@ class Utente extends Authenticatable
     }
 
     /**
+     * Calendario personale (#38): come i token API, l'URL non sopravvive a
+     * cambio o recupero password né alla disattivazione dell'utente.
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (self $utente): void {
+            if ($utente->wasChanged('password_hash') || ($utente->wasChanged('attivo') && ! $utente->attivo)) {
+                CalendarioFeedToken::revocaTutti($utente);
+            }
+        });
+    }
+
+    /**
      * La colonna password legacy si chiama password_hash.
      */
     public function getAuthPasswordName(): string

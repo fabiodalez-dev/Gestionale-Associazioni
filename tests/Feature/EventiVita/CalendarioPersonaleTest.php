@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\EventiVita;
 
+use App\Actions\Fortify\ResetUserPassword;
+use App\Actions\Fortify\UpdateUserPassword;
 use App\Models\Account;
 use App\Models\Adempimento;
 use App\Models\AdempimentoAnno;
@@ -462,5 +464,68 @@ class CalendarioPersonaleTest extends TestCase
     {
         $this->get(route('calendario-personale.show'))->assertRedirect('/login');
         $this->post(route('calendario-personale.genera'))->assertRedirect('/login');
+    }
+
+    // ------------------------------------------------------------------
+    // Revoca automatica
+    // ------------------------------------------------------------------
+
+    private function attivo(Utente|Socio $proprietario): bool
+    {
+        return CalendarioFeedToken::allTenants()->di($proprietario)->attivi()->exists();
+    }
+
+    public function test_sospensione_cessazione_o_perdita_dell_accesso_revocano_il_token_del_socio(): void
+    {
+        foreach ([Socio::STATO_SOSPESO, Socio::STATO_RADIATO, Socio::STATO_IN_ATTESA] as $stato) {
+            $this->socio->forceFill(['stato' => Socio::STATO_ATTIVO])->save();
+            $token = CalendarioFeedToken::genera($this->socio, $this->associazione->id);
+
+            $this->socio->forceFill(['stato' => $stato])->save();
+
+            $this->assertFalse($this->attivo($this->socio), 'Token ancora attivo dopo il passaggio a '.$stato);
+            $this->feed($token)->assertNotFound();
+        }
+
+        // Un passaggio tra stati con accesso, o un'altra modifica, non revoca
+        $this->socio->forceFill(['stato' => Socio::STATO_IN_ATTESA_DI_PAGAMENTO])->save();
+        $token = CalendarioFeedToken::genera($this->socio, $this->associazione->id);
+        $this->socio->forceFill(['stato' => Socio::STATO_ATTIVO, 'telefono' => '3330000000'])->save();
+        $this->feed($token)->assertOk();
+
+        // Password azzerata (accesso revocato) o cambiata
+        $this->socio->forceFill(['password_hash' => null])->save();
+        $this->assertFalse($this->attivo($this->socio));
+
+        $this->socio->forceFill(['password_hash' => 'Nuova-Password-Sicura-2026!'])->save();
+        $token = CalendarioFeedToken::genera($this->socio, $this->associazione->id);
+        $this->socio->forceFill(['password_hash' => 'Altra-Password-Sicura-2026!'])->save();
+        $this->feed($token)->assertNotFound();
+    }
+
+    public function test_recupero_e_cambio_password_o_disattivazione_revocano_il_token_dello_staff(): void
+    {
+        $admin = $this->staff('admin_associazione');
+        $password = 'Nuova-Password-Sicura-2026!';
+
+        $token = CalendarioFeedToken::genera($admin, $this->associazione->id);
+        app(ResetUserPassword::class)->reset($admin, ['password' => $password, 'password_confirmation' => $password]);
+        $this->feed($token)->assertNotFound();
+
+        $token = CalendarioFeedToken::genera($admin->fresh(), $this->associazione->id);
+        $this->actingAs($admin);
+        app(UpdateUserPassword::class)->update($admin->fresh(), [
+            'current_password' => $password,
+            'password' => 'Altra-Password-Sicura-2026!',
+            'password_confirmation' => 'Altra-Password-Sicura-2026!',
+        ]);
+        $this->feed($token)->assertNotFound();
+
+        $token = CalendarioFeedToken::genera($admin->fresh(), $this->associazione->id);
+        $admin->fresh()->forceFill(['last_login' => now()])->save();
+        $this->feed($token)->assertOk();
+
+        $admin->fresh()->forceFill(['attivo' => false])->save();
+        $this->assertFalse($this->attivo($admin));
     }
 }

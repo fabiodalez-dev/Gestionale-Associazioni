@@ -293,6 +293,28 @@ class PrestitoAttrezzaturaTest extends TestCase
         $this->assertNull($this->prestito($this->attrezzatura, '2026-08-10')->sedeId(), 'Senza spazio vale il calendario dell\'associazione');
     }
 
+    public function test_utente_limitato_a_un_altra_sede_usa_il_calendario_della_sede_dello_spazio(): void
+    {
+        $this->travelTo('2026-08-05 10:00:00');
+        $attrezzatura = $this->attrezzaturaInSedeChiusaIl16Agosto();
+        $prestito = $this->prestito($attrezzatura, '2026-08-10');
+        $centro = $attrezzatura->spazio->sede_id;
+
+        // Operatore della sede Periferia: lo spazio della sede Centro non è nel suo perimetro
+        $periferia = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Periferia']);
+        $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id, 'limitato_sedi' => true]);
+        $operatore->sedi()->attach($periferia->id);
+        $this->socio->update(['sede_id' => $periferia->id]);
+        $this->actingAs($operatore);
+
+        $this->assertNull(Spazio::query()->find($attrezzatura->spazio_id), 'Lo spazio è fuori dal perimetro');
+        $this->assertSame($centro, PrestitoAttrezzatura::query()->findOrFail($prestito->id)->sedeId());
+        $this->assertSame($centro, (new PrestitoAttrezzatura(['attrezzatura_id' => $attrezzatura->id]))->sedeId());
+
+        $this->post(route('prestiti.proroga', $prestito), ['nuova_data' => '2026-08-16'])->assertSessionHasNoErrors();
+        $this->assertSame('2026-08-17', $prestito->fresh()->restituzione_prevista->toDateString());
+    }
+
     public function test_restituzione_proposta_a_ferragosto_slitta(): void
     {
         $this->travelTo('2026-08-08 10:00:00'); // tra una settimana è Ferragosto

@@ -14,6 +14,11 @@
             <p class="text-muted mb-0">{{ $nomiMesi[(int) $mese->format('n')] }} {{ $mese->format('Y') }}</p>
         </div>
         <div class="d-flex gap-2">
+            @if (Route::has('calendario-personale.show'))
+                <a href="{{ route('calendario-personale.show') }}" class="btn btn-outline-secondary">
+                    <i class="bi bi-calendar-check me-1"></i>Calendario personale
+                </a>
+            @endif
             @if (Route::has('eventi-ricorrenti.create'))
                 <a href="{{ route('eventi-ricorrenti.create') }}" class="btn btn-outline-primary">
                     <i class="bi bi-arrow-repeat me-1"></i>Nuovo evento ricorrente

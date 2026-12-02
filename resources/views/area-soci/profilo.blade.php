@@ -138,5 +138,13 @@
                 </div>
             </div>
         </div>
+        <div class="col-lg-4">
+            @include('eventi-vita._calendario-personale-box', [
+                'tokenAttivo' => $calendarioToken ?? null,
+                'urlFeed' => $calendarioUrl ?? null,
+                'azioneGenera' => route('area-soci.calendario.genera'),
+                'azioneRevoca' => route('area-soci.calendario.revoca'),
+            ])
+        </div>
     </div>
 @endsection

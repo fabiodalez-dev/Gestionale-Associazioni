@@ -302,6 +302,23 @@ CREATE TABLE `cache_locks` (
   KEY `cache_locks_expiration_index` (`expiration`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `calendario_feed_tokens`;
+CREATE TABLE `calendario_feed_tokens` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `proprietario_type` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `proprietario_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `token_hash` char(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `last_used_at` timestamp NULL DEFAULT NULL,
+  `revoked_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `calendario_feed_tokens_token_hash_unique` (`token_hash`),
+  KEY `calendario_feed_tokens_proprietario_type_proprietario_id_index` (`proprietario_type`,`proprietario_id`),
+  KEY `calendario_feed_tokens_proprietario_idx` (`associazione_id`,`proprietario_type`,`proprietario_id`),
+  CONSTRAINT `calendario_feed_tokens_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `campi_personalizzati`;
 CREATE TABLE `campi_personalizzati` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -2533,6 +2550,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_11_13_130000_add_cariche_confermate_at_to_elezioni_table', 1),
 ('2026_11_13_140500_add_globale_to_api_keys_table', 1),
 ('2026_11_13_150000_create_iscrizioni_da_confermare_table', 1),
-('2026_11_16_100000_sospendi_chiavi_api_globali_preesistenti', 1);
+('2026_11_16_100000_sospendi_chiavi_api_globali_preesistenti', 1),
+('2026_12_01_100000_create_calendario_feed_tokens_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

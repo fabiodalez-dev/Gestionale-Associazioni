@@ -173,7 +173,8 @@ class ImportSociABlocchi
     /**
      * Righe del primo foglio, intestazione compresa, per la barra di
      * avanzamento (PhpSpreadsheet le conta senza caricare le celle). Solo
-     * una stima: la fine del file la decide il blocco che torna corto.
+     * una stima: la fine del file la decide il blocco dopo il quale non ci
+     * sono più celle piene (SociImport::fileFinito()).
      */
     private function contaRighe(string $percorso, string $tipo): ?int
     {

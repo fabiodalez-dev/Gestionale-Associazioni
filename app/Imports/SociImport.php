@@ -18,12 +18,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Concerns\ToCollection;
-use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithLimit;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 use Maatwebsite\Excel\Concerns\WithReadFilter;
 use Maatwebsite\Excel\Concerns\WithStartRow;
-use Maatwebsite\Excel\Events\BeforeSheet;
 use PhpOffice\PhpSpreadsheet\Reader\IReadFilter;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 
@@ -64,7 +62,7 @@ use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
  *
  * @phpstan-type RigaValutata array{riga: int, azione: string, socio_id: string|null, valori: array<string, mixed>, modifiche: array<string, array{da: mixed, a: mixed}>, personalizzati: array<string, string>, grezzi: array<string, string>, celle: list<string>, errori: array<string, list<string>>}
  */
-class SociImport implements ToCollection, WithEvents, WithLimit, WithMultipleSheets, WithReadFilter, WithStartRow
+class SociImport implements ToCollection, WithLimit, WithMultipleSheets, WithReadFilter, WithStartRow
 {
     public const AZIONE_CREA = 'crea';
 
@@ -111,11 +109,10 @@ class SociImport implements ToCollection, WithEvents, WithLimit, WithMultipleShe
     public array $errori = [];
 
     /**
-     * Ultima riga con celle caricate dal foglio (col filtro di lettura, al
-     * massimo l'ultima del blocco): se è prima della fine del blocco, il
-     * file è finito.
+     * Filtro di lettura dell'ultimo import a blocchi: sa se dopo il blocco
+     * il file ha ancora righe piene.
      */
-    public int $ultimaRigaLetta = 0;
+    private ?FiltroRighe $filtro = null;
 
     /** @var array<string, true> numeri socio scritti nel file, per la numerazione automatica */
     private array $numeriDelFile = [];
@@ -192,30 +189,20 @@ class SociImport implements ToCollection, WithEvents, WithLimit, WithMultipleShe
 
     public function readFilter(): IReadFilter
     {
-        return new FiltroRighe(
+        return $this->filtro = new FiltroRighe(
             $this->primaRiga,
             $this->limite === null ? null : $this->primaRiga + $this->limite - 1,
         );
     }
 
     /**
-     * @return array<class-string, callable>
-     */
-    public function registerEvents(): array
-    {
-        return [
-            BeforeSheet::class => function (BeforeSheet $evento): void {
-                $this->ultimaRigaLetta = $evento->getSheet()->getDelegate()->getHighestRow();
-            },
-        ];
-    }
-
-    /**
-     * Il blocco chiesto con limitaRighe() arriva alla fine del file?
+     * Il blocco chiesto con limitaRighe() arriva alla fine del file? Sì se
+     * dopo il blocco non c'è più nessuna cella piena: le righe vuote in
+     * fondo al blocco non bastano a dirlo, quelle dopo sì.
      */
     public function fileFinito(): bool
     {
-        return $this->limite === null || $this->ultimaRigaLetta < $this->primaRiga + $this->limite - 1;
+        return $this->limite === null || ! ($this->filtro?->contenutoOltre() ?? false);
     }
 
     /**

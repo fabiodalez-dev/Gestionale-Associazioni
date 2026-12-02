@@ -207,6 +207,68 @@ class SociImportBlocchiTest extends TestCase
         $this->assertSame(Importazione::STATO_COMPLETATA, $this->ultima()->stato);
     }
 
+    public function test_righe_vuote_in_fondo_a_un_blocco_non_chiudono_l_import(): void
+    {
+        // Le ultime righe del primo blocco sono vuote (una del tutto, una di
+        // sole virgole): il lettore non crea celle, ma il file prosegue
+        $file = $this->csv(250, [
+            self::BLOCCO => ',,',
+            self::BLOCCO + 1 => '',
+        ]);
+
+        $this->importaSoci($file);
+        $importazione = $this->ultima();
+        $this->assertTrue($importazione->inCorso());
+
+        $this->completaPassi($importazione);
+
+        $importazione->refresh();
+        $this->assertSame(Importazione::STATO_COMPLETATA, $importazione->stato);
+        $this->assertSame(248, Socio::query()->count());
+        $this->assertSame([248, 248, 0], [$importazione->righe_lette, $importazione->create, $importazione->scartate]);
+        $this->assertSame('Nome250', Socio::query()->where('email', 'socio250@example.com')->sole()->nome);
+    }
+
+    public function test_righe_vuote_in_fondo_al_file_chiudono_l_import(): void
+    {
+        $file = $this->csv(self::BLOCCO + 3, [
+            self::BLOCCO + 2 => ',,',
+            self::BLOCCO + 3 => '',
+            self::BLOCCO + 4 => ',,',
+        ]);
+
+        $this->importaSoci($file);
+
+        $importazione = $this->ultima();
+        $this->assertSame(Importazione::STATO_COMPLETATA, $importazione->stato);
+        $this->assertSame(self::BLOCCO, Socio::query()->count());
+    }
+
+    public function test_un_xlsx_con_righe_vuote_in_fondo_a_un_blocco_prosegue(): void
+    {
+        $foglio = new Spreadsheet;
+        $celle = [['Nome', 'Cognome', 'Email']];
+        foreach (range(1, 250) as $n) {
+            // Righe 199-201 del file vuote: le ultime due del primo blocco e la prima del secondo
+            $celle[] = in_array($n + 1, [self::BLOCCO, self::BLOCCO + 1, self::BLOCCO + 2], true)
+                ? [null, null, null]
+                : ["Nome{$n}", "Cognome{$n}", "socio{$n}@example.com"];
+        }
+        $foglio->getActiveSheet()->fromArray($celle);
+        $percorso = tempnam(sys_get_temp_dir(), 'xlsx');
+        (new Xlsx($foglio))->save($percorso);
+        $file = new UploadedFile($percorso, 'soci.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+
+        $this->importaSoci($file);
+        $importazione = $this->ultima();
+        $this->assertTrue($importazione->inCorso());
+        $this->completaPassi($importazione);
+
+        $this->assertSame(Importazione::STATO_COMPLETATA, $importazione->fresh()->stato);
+        $this->assertSame(247, Socio::query()->count());
+        @unlink($percorso);
+    }
+
     public function test_solo_chi_ha_avviato_l_import_lo_porta_avanti(): void
     {
         $this->importaSoci($this->csv(250));

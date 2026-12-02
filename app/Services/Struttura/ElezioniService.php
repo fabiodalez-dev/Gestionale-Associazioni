@@ -404,7 +404,9 @@ class ElezioniService
      * Esito del ballottaggio: i candidati in ballottaggio occupano le stesse
      * posizioni del primo turno, riordinati per preferenze del secondo turno
      * (a ulteriore parità prevale chi è iscritto da più tempo); eletti i
-     * primi "posti_ballottaggio" con almeno una preferenza.
+     * primi "posti_ballottaggio". Non serve una preferenza al secondo turno:
+     * i candidati in ballottaggio ne hanno già al primo, e un ballottaggio
+     * senza voti (0 a 0) è anch'esso una parità decisa dall'anzianità.
      *
      * @param  Collection<int, array{candidatura: Candidatura, totale: int}>  $classifica
      * @param  array<string, int>  $preferenzeSala
@@ -418,7 +420,7 @@ class ElezioniService
                 'preferenze_sala_ballottaggio' => (int) ($preferenzeSala[$riga['candidatura']->id] ?? 0),
                 'preferenze_ballottaggio' => $riga['totale'],
                 'posizione' => $prima + $i,
-                'eletta' => $i < (int) $elezione->posti_ballottaggio && $riga['totale'] > 0,
+                'eletta' => $i < (int) $elezione->posti_ballottaggio,
             ]);
         }
     }

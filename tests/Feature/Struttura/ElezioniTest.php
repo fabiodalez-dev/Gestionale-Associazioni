@@ -759,6 +759,22 @@ class ElezioniTest extends TestCase
         $this->assertSame(Elezione::STATO_SCRUTINIO, $elezione->fresh()->stato);
     }
 
+    public function test_ballottaggio_senza_voti_assegna_il_posto_per_anzianita(): void
+    {
+        [$elezione, $candidature] = $this->elezioneInBallottaggio();
+        $candidature[1]->socio->update(['data_iscrizione' => now()->subYears(6)->toDateString()]);
+        $candidature[2]->socio->update(['data_iscrizione' => now()->subYears(1)->toDateString()]);
+
+        $this->service->apriBallottaggio($elezione);
+        // Nessuna scheda online, solo schede bianche in sala: 0 a 0
+        $this->service->scrutina($elezione, [], 0, 1, 0);
+
+        $this->assertTrue($candidature[1]->fresh()->eletta);
+        $this->assertFalse($candidature[2]->fresh()->eletta);
+        $this->assertSame(0, $candidature[1]->fresh()->preferenze_ballottaggio);
+        $this->assertSame(2, Candidatura::query()->where('eletta', true)->count());
+    }
+
     public function test_senza_parita_sull_ultimo_posto_niente_ballottaggio(): void
     {
         [$elezione, $candidature] = $this->elezioneAlVoto(3, ['regola_parita' => 'ballottaggio']);

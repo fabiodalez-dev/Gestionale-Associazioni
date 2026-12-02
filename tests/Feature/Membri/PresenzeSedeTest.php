@@ -11,6 +11,7 @@ use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Membri\RegistroPresenzeService;
 use Database\Seeders\RolesSeeder;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -338,5 +339,32 @@ class PresenzeSedeTest extends TestCase
             ->postJson(route('presenze-sede.store'), ['metodo' => 'ospite', 'nome_ospite' => 'Mario Rossi'])
             ->assertOk();
         $this->assertDatabaseHas('presenze_sede', ['associazione_id' => $this->associazione->id, 'sede_id' => $this->padova->id]);
+    }
+
+    public function test_lock_occupato_risponde_json_e_non_500(): void
+    {
+        $this->mock(RegistroPresenzeService::class, function ($mock): void {
+            $mock->shouldReceive('registraOspite')->andThrow(new LockTimeoutException);
+        });
+
+        $this->nelKiosk()->postJson(route('presenze-sede.store'), ['metodo' => 'ospite', 'nome_ospite' => 'Mario Rossi'])
+            ->assertStatus(409)
+            ->assertJson(['success' => false, 'code' => 'occupato']);
+    }
+
+    public function test_gli_ultimi_ingressi_rispettano_il_periodo_scelto(): void
+    {
+        $registro = app(RegistroPresenzeService::class);
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+
+        Carbon::setTestNow(Carbon::parse('2026-10-05 10:00:00'));
+        $registro->registraOspite($this->associazione->id, 'Ospite Di Ottobre', null, $this->padova);
+        Carbon::setTestNow(Carbon::parse('2026-11-10 10:00:00'));
+        $registro->registraOspite($this->associazione->id, 'Ospite Di Novembre', null, $this->padova);
+
+        $this->get(route('presenze-sede.index', ['da' => '2026-11-01', 'a' => '2026-11-30']))
+            ->assertOk()->assertSee('Ospite Di Novembre')->assertDontSee('Ospite Di Ottobre');
+
+        Carbon::setTestNow();
     }
 }

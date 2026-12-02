@@ -11,6 +11,7 @@ use App\Services\Membri\RegistroPresenzeService;
 use App\Services\Tessere\IdentificaSocio;
 use App\Services\Tessere\RicercaSociCheckinService;
 use App\Services\Tessere\SocioNonAmmessoException;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -112,30 +113,40 @@ class PresenzeSedeController extends Controller
         /** @var Utente $operatore */
         $operatore = $request->user();
 
-        if ($dati['metodo'] === PresenzaSede::METODO_OSPITE) {
-            $esito = $this->registro->registraOspite(
-                (string) PresenzaSede::currentAssociazioneId(),
-                (string) $dati['nome_ospite'],
-                $dati['motivo'] ?? null,
-                $sede,
-                $operatore,
-            );
-
-            return $this->risposta($esito, $sede, (string) $esito['presenza']->nome_ospite, null);
-        }
-
         try {
-            // Ricerca per nome: solo il socio scelto; tessera: solo i codici letti
-            $socio = $this->identifica->identifica($dati['metodo'] === PresenzaSede::METODO_NOME
-                ? ['socio_id' => $dati['socio_id']]
-                : Arr::except($dati, ['socio_id']));
-        } catch (SocioNonAmmessoException $e) {
-            return $e->risposta();
+            if ($dati['metodo'] === PresenzaSede::METODO_OSPITE) {
+                $esito = $this->registro->registraOspite(
+                    (string) PresenzaSede::currentAssociazioneId(),
+                    (string) $dati['nome_ospite'],
+                    $dati['motivo'] ?? null,
+                    $sede,
+                    $operatore,
+                );
+
+                return $this->risposta($esito, $sede, (string) $esito['presenza']->nome_ospite, null);
+            }
+
+            try {
+                // Ricerca per nome: solo il socio scelto; tessera: solo i codici letti
+                $socio = $this->identifica->identifica($dati['metodo'] === PresenzaSede::METODO_NOME
+                    ? ['socio_id' => $dati['socio_id']]
+                    : Arr::except($dati, ['socio_id']));
+            } catch (SocioNonAmmessoException $e) {
+                return $e->risposta();
+            }
+
+            $esito = $this->registro->registraSocio($socio, $sede, $dati['metodo'], $operatore);
+
+            return $this->risposta($esito, $sede, $socio->nome_completo, $socio);
+        } catch (LockTimeoutException) {
+            // Un'altra registrazione della stessa persona tiene il lock da oltre 5 s:
+            // il kiosk mostra il messaggio invece di un 500
+            return response()->json([
+                'success' => false,
+                'error' => 'Registrazione in corso per la stessa persona: riprova tra qualche secondo.',
+                'code' => 'occupato',
+            ], 409);
         }
-
-        $esito = $this->registro->registraSocio($socio, $sede, $dati['metodo'], $operatore);
-
-        return $this->risposta($esito, $sede, $socio->nome_completo, $socio);
     }
 
     /**
@@ -179,9 +190,11 @@ class PresenzeSedeController extends Controller
             $da = $a->copy()->subDays(366);
         }
 
+        // Ultimi ingressi dello stesso periodo del riepilogo
         $ultimi = PresenzaSede::query()
             ->with(['socio:id,nome,cognome,numero_socio', 'sede:id,nome'])
             ->when($sede !== null, fn ($q) => $q->where('sede_id', $sede?->id))
+            ->whereBetween('entrata_at', [$da->copy()->startOfDay(), $a->copy()->endOfDay()])
             ->orderByDesc('entrata_at')
             ->limit(50)
             ->get();

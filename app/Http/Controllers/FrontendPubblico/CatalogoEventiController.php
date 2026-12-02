@@ -6,7 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Services\Eventi\ImmagineSocialEvento;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -16,19 +19,67 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  */
 class CatalogoEventiController extends Controller
 {
-    public function index(Associazione $associazione): View
+    /** Header con cui il JavaScript del catalogo chiede solo l'elenco. */
+    public const HEADER_ELENCO = 'X-Elenco-Eventi';
+
+    public const PER_PAGINA = 12;
+
+    private const PERIODI = ['settimana', 'mese', 'intervallo'];
+
+    /**
+     * Catalogo con ricerca e filtri (#46): testo, periodo, gratuiti o a
+     * pagamento, solo con posti liberi. I filtri stanno nell'URL; senza
+     * JavaScript è un form GET, con JavaScript la stessa rotta restituisce
+     * solo l'elenco. I parametri non validi vengono ignorati, senza 422.
+     */
+    public function index(Request $request, Associazione $associazione): Response
     {
-        $eventi = Evento::query()
+        $filtri = $this->filtri($request);
+
+        $query = Evento::query()
             ->where('associazione_id', $associazione->id)
             ->pubblicati()
             ->where('data_evento', '>=', now())
-            ->orderBy('data_evento')
-            ->get();
+            ->conPostiOccupati()
+            ->orderBy('data_evento');
 
-        return view('pubblico.eventi.index', [
+        foreach (preg_split('/\s+/u', $filtri['q'], -1, PREG_SPLIT_NO_EMPTY) ?: [] as $parola) {
+            $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $parola).'%';
+            $query->where(fn (Builder $w) => $w
+                ->whereRaw("titolo LIKE ? ESCAPE '!'", [$like])
+                ->orWhereRaw("descrizione LIKE ? ESCAPE '!'", [$like])
+                ->orWhereRaw("luogo LIKE ? ESCAPE '!'", [$like]));
+        }
+
+        [$dal, $al] = $this->intervallo($filtri);
+        if ($dal !== null) {
+            $query->where('data_evento', '>=', $dal);
+        }
+        if ($al !== null) {
+            $query->where('data_evento', '<=', $al);
+        }
+
+        // Stessa soglia di Evento::isAPagamento() (prezzo > 0)
+        if ($filtri['prezzo'] === 'gratuiti') {
+            $query->where(fn (Builder $w) => $w->whereNull('prezzo')->orWhere('prezzo', '<=', 0));
+        } elseif ($filtri['prezzo'] === 'a_pagamento') {
+            $query->where('prezzo', '>', 0);
+        }
+
+        if ($filtri['disponibili']) {
+            $query->conPostiLiberi();
+        }
+
+        $dati = [
             'associazione' => $associazione,
-            'eventi' => $eventi,
-        ]);
+            'eventi' => $query->paginate(self::PER_PAGINA)->withQueryString(),
+            'filtri' => $filtri,
+            'filtriAttivi' => $filtri['q'] !== '' || $filtri['periodo'] !== '' || $filtri['prezzo'] !== '' || $filtri['disponibili'],
+        ];
+
+        $vista = $request->header(self::HEADER_ELENCO) === '1' ? 'pubblico.eventi._elenco' : 'pubblico.eventi.index';
+
+        return response()->view($vista, $dati)->header('Vary', self::HEADER_ELENCO, false);
     }
 
     public function show(Associazione $associazione, Evento $evento): View
@@ -60,6 +111,62 @@ class CatalogoEventiController extends Controller
         $risposta->isNotModified($request);
 
         return $risposta;
+    }
+
+    /**
+     * Filtri dalla query string, normalizzati: un valore non valido vale
+     * come filtro assente.
+     *
+     * @return array{q: string, periodo: string, dal: string, al: string, prezzo: string, disponibili: bool}
+     */
+    private function filtri(Request $request): array
+    {
+        $testo = fn (string $chiave): string => is_string($request->query($chiave)) ? trim((string) $request->query($chiave)) : '';
+
+        $periodo = $testo('periodo');
+        $prezzo = $testo('prezzo');
+        $dal = $this->data($testo('dal')) !== null ? $testo('dal') : '';
+        $al = $this->data($testo('al')) !== null ? $testo('al') : '';
+
+        if ($periodo === 'intervallo' && ($dal === '' && $al === '' || ($dal !== '' && $al !== '' && $dal > $al))) {
+            $periodo = '';
+        }
+        if (! in_array($periodo, self::PERIODI, true)) {
+            $periodo = '';
+        }
+
+        return [
+            'q' => mb_substr($testo('q'), 0, 100),
+            'periodo' => $periodo,
+            'dal' => $periodo === 'intervallo' ? $dal : '',
+            'al' => $periodo === 'intervallo' ? $al : '',
+            'prezzo' => in_array($prezzo, ['gratuiti', 'a_pagamento'], true) ? $prezzo : '',
+            'disponibili' => $testo('disponibili') === '1',
+        ];
+    }
+
+    /**
+     * @param  array{periodo: string, dal: string, al: string}  $filtri
+     * @return array{0: ?Carbon, 1: ?Carbon}
+     */
+    private function intervallo(array $filtri): array
+    {
+        return match ($filtri['periodo']) {
+            'settimana' => [null, now()->endOfWeek()],
+            'mese' => [null, now()->endOfMonth()],
+            'intervallo' => [$this->data($filtri['dal'])?->startOfDay(), $this->data($filtri['al'])?->endOfDay()],
+            default => [null, null],
+        };
+    }
+
+    /** Data AAAA-MM-GG valida, altrimenti null. */
+    private function data(string $valore): ?Carbon
+    {
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $valore, $m) !== 1 || ! checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            return null;
+        }
+
+        return Carbon::createFromFormat('Y-m-d', $valore)->startOfDay();
     }
 
     /**

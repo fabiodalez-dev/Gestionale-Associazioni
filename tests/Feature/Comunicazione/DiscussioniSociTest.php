@@ -368,4 +368,42 @@ class DiscussioniSociTest extends TestCase
         $this->assertSame(0, DiscussioneMessaggio::query()->count());
         $this->assertSame([], Storage::disk(DiscussioneMessaggio::DISCO_ALLEGATI)->allFiles());
     }
+
+    public function test_eliminazione_definitiva_del_socio_rimuove_le_sue_immagini(): void
+    {
+        Storage::fake(DiscussioneMessaggio::DISCO_ALLEGATI);
+        $disco = Storage::disk(DiscussioneMessaggio::DISCO_ALLEGATI);
+        $autore = $this->socio();
+        $altro = $this->socio();
+
+        // Discussione aperta dal socio, con una risposta illustrata di un altro
+        $sua = $this->service->apri($this->generale, $autore, 'Gita', 'Foto mie', [UploadedFile::fake()->image('mia.jpg')]);
+        $rispostaAltrui = $this->service->rispondi($sua, $altro, 'Foto mie anche', [UploadedFile::fake()->image('altrui.jpg')]);
+        // Discussione di un altro socio: la risposta del socio sparisce, il resto resta
+        $altrui = $this->service->apri($this->generale, $altro, 'Cena', 'Foto della cena', [UploadedFile::fake()->image('cena.jpg')]);
+        $rispostaSua = $this->service->rispondi($altrui, $autore, 'Io c\'ero', [UploadedFile::fake()->image('io.jpg')]);
+
+        $primo = $sua->messaggi()->orderBy('created_at')->firstOrFail();
+        $daTenere = $altrui->messaggi()->whereKeyNot($rispostaSua->id)->firstOrFail();
+
+        $autore->delete();
+        $this->assertCount(4, $disco->allFiles(), 'Il cestino non tocca i file.');
+
+        $autore->forceDelete();
+
+        $disco->assertMissing($primo->percorsiAllegati()[0]);
+        $disco->assertMissing($rispostaAltrui->percorsiAllegati()[0]);
+        $disco->assertMissing($rispostaSua->percorsiAllegati()[0]);
+        $disco->assertExists($daTenere->percorsiAllegati()[0]);
+        $this->assertSame(1, DiscussioneMessaggio::query()->count());
+
+        // Messaggio eliminato via Eloquent e associazione eliminata
+        $daTenere->delete();
+        $disco->assertMissing($daTenere->percorsiAllegati()[0]);
+
+        $ultimo = $this->service->rispondi($altrui, $altro, 'Ancora', [UploadedFile::fake()->image('ancora.jpg')]);
+        $disco->assertExists($ultimo->percorsiAllegati()[0]);
+        $this->associazione->delete();
+        $this->assertSame([], $disco->allFiles());
+    }
 }

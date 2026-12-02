@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\HasMedia;
@@ -198,6 +199,12 @@ class Associazione extends Model implements HasMedia
             if (blank($associazione->slug) && filled($associazione->nome)) {
                 $associazione->slug = static::generaSlugUnivoco($associazione->nome);
             }
+        });
+
+        // I dati figli vanno via per cascade FK, senza eventi Eloquent: le
+        // immagini allegate alle discussioni del tenant si tolgono qui
+        static::deleted(function (self $associazione): void {
+            Storage::disk(DiscussioneMessaggio::DISCO_ALLEGATI)->deleteDirectory(DiscussioneMessaggio::cartellaTenant($associazione->id));
         });
     }
 

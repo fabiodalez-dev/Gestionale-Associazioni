@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Messaggio di una discussione (issue #13): testo semplice, mostrato con
@@ -39,6 +40,39 @@ class DiscussioneMessaggio extends Model
         'nascosto_at',
         'nascosto_da',
     ];
+
+    protected static function booted(): void
+    {
+        // Un messaggio eliminato porta via le sue immagini dal disco privato
+        static::deleted(function (self $messaggio): void {
+            if ($messaggio->percorsiAllegati() !== []) {
+                Storage::disk(self::DISCO_ALLEGATI)->deleteDirectory($messaggio->cartellaAllegati());
+            }
+        });
+    }
+
+    /**
+     * Rimuove dal disco le immagini dei messaggi che il cascade del database
+     * cancellerà con il socio: i suoi messaggi e quelli (anche di altri) delle
+     * discussioni che ha aperto. Il cascade non emette eventi Eloquent.
+     */
+    public static function eliminaAllegatiDelSocio(Socio $socio): void
+    {
+        $disco = Storage::disk(self::DISCO_ALLEGATI);
+
+        static::query()
+            ->withoutGlobalScopes()
+            ->whereNotNull('allegati')
+            ->where(fn (Builder $q) => $q
+                ->where('socio_id', $socio->id)
+                ->orWhereIn('discussione_id', Discussione::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->select('id')))
+            ->get(['id', 'associazione_id', 'allegati'])
+            ->each(function (self $messaggio) use ($disco): void {
+                if ($messaggio->percorsiAllegati() !== []) {
+                    $disco->deleteDirectory($messaggio->cartellaAllegati());
+                }
+            });
+    }
 
     protected function casts(): array
     {
@@ -75,7 +109,13 @@ class DiscussioneMessaggio extends Model
     /** Cartella delle immagini del messaggio, dentro quella del tenant. */
     public function cartellaAllegati(): string
     {
-        return 'discussioni/'.$this->associazione_id.'/'.$this->id;
+        return self::cartellaTenant((string) $this->associazione_id).'/'.$this->id;
+    }
+
+    /** Cartella delle immagini delle discussioni di un'associazione. */
+    public static function cartellaTenant(string $associazioneId): string
+    {
+        return 'discussioni/'.$associazioneId;
     }
 
     /**

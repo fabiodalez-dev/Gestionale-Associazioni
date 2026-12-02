@@ -11,6 +11,12 @@ window.compilaDaCodiceFiscale = function (root, c) {
         var el = root.querySelector('[name="' + campo + '"]');
         var valore = c[campo];
         if (!el || valore === null || valore === undefined || valore === '') return;
+        // Il codice catastale è un campo nascosto ricavato solo dal codice
+        // fiscale: segue sempre l'ultimo codice inserito, anche se corretto
+        if (campo === 'codice_catastale_nascita') {
+            if (el.value !== valore) { el.value = valore; el.dispatchEvent(new Event('change', { bubbles: true })); }
+            return;
+        }
         if (!el.value) {
             el.value = valore;
             el.dispatchEvent(new Event('change', { bubbles: true }));

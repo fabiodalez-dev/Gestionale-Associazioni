@@ -205,6 +205,34 @@ class CodiceFiscaleDecoderTest extends TestCase
         $this->assertSame('1985-12-11', $socio->fresh()->data_nascita->toDateString());
     }
 
+    public function test_codice_catastale_segue_il_codice_fiscale_corretto(): void
+    {
+        $associazione = Associazione::factory()->create();
+        $this->actingAs($this->admin($associazione))->withSession(['associazione_id' => $associazione->id]);
+
+        $socio = Socio::factory()->create([
+            'associazione_id' => $associazione->id,
+            'codice_fiscale' => self::CF_MASCHIO_ROMA,
+            'codice_catastale_nascita' => 'H501',
+        ]);
+
+        // Codice fiscale corretto nel form: il campo nascosto porta ancora il
+        // codice catastale del codice vecchio
+        $this->put(route('soci.update', $socio), [
+            'numero_socio' => $socio->numero_socio,
+            'nome' => $socio->nome,
+            'cognome' => $socio->cognome,
+            'email' => $socio->email,
+            'codice_fiscale' => self::CF_FEMMINA_MILANO,
+            'codice_catastale_nascita' => 'H501',
+            'data_iscrizione' => now()->toDateString(),
+            'stato' => Socio::STATO_ATTIVO,
+        ])->assertRedirect()->assertSessionHasNoErrors()
+            ->assertSessionMissing('warning');
+
+        $this->assertSame('F205', $socio->fresh()->codice_catastale_nascita);
+    }
+
     // ------------------------------------------------------------------
     // Modulo pubblico
     // ------------------------------------------------------------------

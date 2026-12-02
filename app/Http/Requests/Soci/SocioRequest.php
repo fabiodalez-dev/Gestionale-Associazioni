@@ -62,6 +62,13 @@ abstract class SocioRequest extends FormRequest
         $decoder = app(CodiceFiscaleDecoder::class);
         $dati = $this->only(array_merge(['codice_fiscale'], CodiceFiscaleDecoder::CAMPI));
 
+        // Il codice catastale di nascita non si scrive a mano (campo nascosto):
+        // con un codice fiscale valido si ricava sempre da quello, così se il
+        // codice fiscale viene corretto non resta quello del codice vecchio
+        if ($decoder->decodifica(is_string($dati['codice_fiscale'] ?? null) ? $dati['codice_fiscale'] : null) !== null) {
+            $dati['codice_catastale_nascita'] = null;
+        }
+
         $avvisi = $decoder->incoerenze($dati);
         $compilati = $decoder->compila($dati);
 

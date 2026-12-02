@@ -979,6 +979,12 @@ class UpdateService
             Log::warning('UpdateService: app:allinea-schema non riuscito', ['error' => $e->getMessage()]);
         }
         $this->artisanSeparato(['app:aggiorna-permessi']);
+        // Template email mai personalizzati portati ai nuovi predefiniti
+        try {
+            $this->artisanSeparato(['app:sincronizza-template-email']);
+        } catch (\Throwable $e) {
+            Log::warning('UpdateService: app:sincronizza-template-email non riuscito', ['error' => $e->getMessage()]);
+        }
         try {
             $this->artisanSeparato(['queue:restart']);
         } catch (\Throwable $e) {

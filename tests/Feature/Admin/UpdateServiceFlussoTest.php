@@ -210,6 +210,8 @@ class UpdateServiceFlussoTest extends TestCase
         $this->assertNotFalse($migrate);
         $this->assertSame('app:allinea-schema', $comandi[$migrate + 1] ?? null);
         $this->assertSame('optimize:clear', $comandi[0]);
+        // Template email intatti portati ai nuovi predefiniti, dopo le migration
+        $this->assertGreaterThan($migrate, array_search('app:sincronizza-template-email', $comandi, true));
     }
 
     public function test_allineamento_fallito_non_annulla_l_aggiornamento(): void

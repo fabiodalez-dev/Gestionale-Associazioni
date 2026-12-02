@@ -48,6 +48,15 @@ class CronDiRiserva
     /** Tempo massimo di lavoro per richiesta, coda compresa. */
     public const SECONDI_BUDGET = 20;
 
+    /**
+     * Scadenza del mutex withoutOverlapping preso dal web. Se PHP o FPM
+     * uccidono il processo a metà di un'attività il finally che lo rilascia
+     * non gira: con la scadenza predefinita (1440 minuti) l'attività
+     * resterebbe ferma un giorno intero, per la riserva e per il cron vero.
+     * Nessun processo web vive tanto.
+     */
+    public const MINUTI_MUTEX = 10;
+
     public const PREFISSO_ULTIMO_GIRO = 'ultimo_giro:';
 
     private const CHIAVE_TENTATIVO = 'cron-di-riserva:tentativo';
@@ -228,6 +237,19 @@ class CronDiRiserva
      * si ripete a ogni visita, aspetta la prossima occorrenza.
      */
     private function eseguiEvento(Event $event): bool
+    {
+        // Il mutex preso da qui scade presto anche se il processo muore prima
+        // del finally (MINUTI_MUTEX); per il cron vero resta quella pianificata
+        $scadenza = $event->expiresAt;
+        $event->expiresAt = min($scadenza, self::MINUTI_MUTEX);
+        try {
+            return $this->avviaEvento($event);
+        } finally {
+            $event->expiresAt = $scadenza;
+        }
+    }
+
+    private function avviaEvento(Event $event): bool
     {
         if ($event instanceof CallbackEvent) {
             Cache::forever(self::chiaveUltimoGiro($event), now()->getTimestamp());

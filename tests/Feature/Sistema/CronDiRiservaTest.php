@@ -21,6 +21,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -361,6 +362,38 @@ class CronDiRiservaTest extends TestCase
         app(CronDiRiserva::class)->esegui();
 
         $this->assertFalse($eseguito);
+    }
+
+    public function test_se_il_processo_muore_a_meta_il_mutex_scade_in_pochi_minuti_non_in_24_ore(): void
+    {
+        $schedule = $this->schedulerDiProva();
+        $scadenze = [];
+        // Il processo web ucciso a metà (timeout di PHP o di FPM) non arriva
+        // al finally che rilascia il mutex: conta quando scade da solo
+        $controlla = function (string $nome) use (&$scadenze): void {
+            $evento = $this->evento($nome);
+            $adesso = now();
+            Date::setTestNow($adesso->copy()->addMinutes(CronDiRiserva::MINUTI_MUTEX)->addSecond());
+            // Il cron vero, ripartito, riesce a prenderlo?
+            $scadenze[] = ! $evento->mutex->create($evento);
+            Date::setTestNow($adesso);
+        };
+        Artisan::command('prova:interrotta', fn () => $controlla('prova:interrotta'));
+        $schedule->command('prova:interrotta')->everyMinute()->withoutOverlapping();
+        $schedule->call(fn () => $controlla('prova-interrotta-callback'))
+            ->everyMinute()->name('prova-interrotta-callback')->withoutOverlapping();
+        $this->travelTo(now()->setTime(8, 30));
+        $this->ultimoGiro('prova:interrotta', now()->subMinutes(5));
+        $this->ultimoGiro('prova-interrotta-callback', now()->subMinutes(5));
+
+        $eseguite = app(CronDiRiserva::class)->esegui();
+
+        $this->assertContains('prova:interrotta', $eseguite);
+        $this->assertContains('prova-interrotta-callback', $eseguite);
+        $this->assertSame([false, false], $scadenze, 'Oltre MINUTI_MUTEX il mutex preso dal web è già scaduto');
+        // Per il cron vero resta la scadenza scelta in routes/console.php
+        $this->assertSame(1440, $this->evento('prova-interrotta-callback')->expiresAt);
+        $this->assertSame(1440, $this->evento('prova:interrotta')->expiresAt);
     }
 
     public function test_esclusi_i_battiti_di_health_e_il_backup(): void

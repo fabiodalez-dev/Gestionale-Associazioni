@@ -17,16 +17,18 @@
     <div class="col-lg-8">
         {{-- Lettura tessera: i lettori QR/barcode scrivono il codice e premono invio --}}
         @can('update', $riunione)
-        <form method="POST" action="{{ route('riunioni.appello.codice', $riunione) }}" class="card mb-3">
+        <form method="POST" action="{{ route('riunioni.appello.codice', $riunione) }}" class="card mb-3" id="formAppello">
             @csrf
+            <input type="hidden" name="socio_id" id="socioIdAppello" value="">
             <div class="card-body">
                 <label for="codiceAppello" class="form-label fw-semibold">Registra presenza</label>
                 <div class="input-group">
                     <span class="input-group-text"><i class="bi bi-qr-code-scan"></i></span>
                     <input type="text" name="codice" id="codiceAppello" class="form-control" autocomplete="off" autofocus
-                           placeholder="Leggi il QR della tessera o scrivi il numero tessera / numero socio" maxlength="255" required>
+                           placeholder="Leggi il QR della tessera, scrivi il numero tessera / socio o cerca per cognome" maxlength="255" required>
                     <button type="submit" class="btn btn-primary">Registra</button>
                 </div>
+                <div class="form-text">Dai 3 caratteri in su compaiono gli aventi diritto che corrispondono: scegli il socio e conferma.</div>
             </div>
         </form>
         @endcan
@@ -122,3 +124,29 @@
     </div>
 </div>
 @endsection
+
+@can('update', $riunione)
+@push('scripts')
+<script src="{{ asset('assets/js/ricerca-soci-checkin.js') }}"></script>
+<script @cspNonce>
+(function () {
+    // Ricerca per nome tra gli aventi diritto (issue #50): il socio scelto e
+    // confermato viene registrato con socio_id al posto del codice
+    var form = document.getElementById('formAppello');
+    var codice = document.getElementById('codiceAppello');
+    var socioId = document.getElementById('socioIdAppello');
+    if (!form || !window.RicercaSociCheckin) return;
+
+    RicercaSociCheckin.collega(codice, {
+        url: @json(route('riunioni.appello.cerca', $riunione)),
+        onScelta: function (socio) {
+            socioId.value = socio.id;
+            codice.required = false;
+            codice.value = '';
+            form.submit();
+        }
+    });
+})();
+</script>
+@endpush
+@endcan

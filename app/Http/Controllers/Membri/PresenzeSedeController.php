@@ -16,6 +16,7 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -123,9 +124,10 @@ class PresenzeSedeController extends Controller
         }
 
         try {
-            $socio = $dati['metodo'] === PresenzaSede::METODO_NOME
-                ? $this->identifica->ammesso(Socio::query()->whereKey($dati['socio_id'])->first())
-                : $this->identifica->identifica($dati);
+            // Ricerca per nome: solo il socio scelto; tessera: solo i codici letti
+            $socio = $this->identifica->identifica($dati['metodo'] === PresenzaSede::METODO_NOME
+                ? ['socio_id' => $dati['socio_id']]
+                : Arr::except($dati, ['socio_id']));
         } catch (SocioNonAmmessoException $e) {
             return $e->risposta();
         }

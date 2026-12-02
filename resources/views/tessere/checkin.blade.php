@@ -108,7 +108,7 @@
 
         <!-- Input manuale -->
         <form id="manualForm" class="d-flex gap-2 mb-4" style="max-width:400px;margin:0 auto">
-            <input type="text" id="manualInput" class="form-control" placeholder="Numero tessera o codice PRN-..." style="min-height:44px;font-size:16px">
+            <input type="text" id="manualInput" class="form-control" placeholder="Numero tessera, PRN-... o cognome" aria-label="Codice o cognome del socio" autocomplete="off" style="min-height:44px;font-size:16px">
             <button type="submit" class="btn" style="background:var(--brand);color:#fff;white-space:nowrap;min-height:44px"><i class="bi bi-check-lg"></i> OK</button>
         </form>
 
@@ -124,6 +124,7 @@
 <div id="result-overlay" class="result-overlay d-none" role="alert"></div>
 
 <script src="{{ asset('assets/vendor/html5-qrcode/html5-qrcode.min.js') }}"></script>
+<script src="{{ asset('assets/js/ricerca-soci-checkin.js') }}"></script>
 <script @cspNonce>
 (function() {
     'use strict';
@@ -247,6 +248,14 @@
             doCheckin({ numero_tessera: val });
         }
     });
+
+    // ---- Ricerca per nome (issue #50): socio scelto e confermato ----
+    if (window.RicercaSociCheckin) {
+        RicercaSociCheckin.collega(manualInput, {
+            url: @json(route('tessere.checkin.cerca')),
+            onScelta: function(socio) { doCheckin({ socio_id: socio.id }); }
+        });
+    }
 
     // ---- Check-in ----
     function doCheckin(identifier) {

@@ -226,6 +226,14 @@ class AssembleaService
             return null;
         }
 
+        return $this->partecipantePerSocio($riunione, $socioId);
+    }
+
+    /**
+     * Partecipante (avente diritto) dell'assemblea per il socio indicato.
+     */
+    public function partecipantePerSocio(Riunione $riunione, string $socioId): ?RiunionePartecipante
+    {
         return RiunionePartecipante::query()
             ->with(['socio' => fn ($q) => $q->withoutGlobalScope('sede')->withTrashed()])
             ->where('riunione_id', $riunione->id)

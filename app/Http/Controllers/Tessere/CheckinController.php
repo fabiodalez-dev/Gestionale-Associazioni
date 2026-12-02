@@ -9,9 +9,11 @@ use App\Models\EventoPartecipante;
 use App\Models\Prenotazione;
 use App\Services\EventiVita\PresenzeSociService;
 use App\Services\Tessere\IdentificaSocio;
+use App\Services\Tessere\RicercaSociCheckinService;
 use App\Services\Tessere\SocioNonAmmessoException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -34,6 +36,19 @@ class CheckinController extends Controller
 
         return view('tessere.checkin', [
             'eventi' => $eventi,
+        ]);
+    }
+
+    /**
+     * Ricerca dei soci per nome per il check-in (pagina check-in, check-in
+     * dell'evento e kiosk): stessa autorizzazione della registrazione.
+     */
+    public function cerca(Request $request, RicercaSociCheckinService $ricerca): JsonResponse
+    {
+        abort_unless(CheckinTesseraRequest::puoFareCheckin($request->user()), 403);
+
+        return response()->json([
+            'risultati' => $ricerca->cerca((string) $request->query('q', '')),
         ]);
     }
 

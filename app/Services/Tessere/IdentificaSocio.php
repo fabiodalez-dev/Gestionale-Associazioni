@@ -18,16 +18,21 @@ class IdentificaSocio
     /**
      * Socio ammesso al check-in.
      *
-     * Ordine di ricerca: tessera_id (dal QR) → numero_tessera → numero_socio.
+     * Ordine di ricerca: socio_id (scelto dalla ricerca per nome, issue #50)
+     * → tessera_id (dal QR) → numero_tessera → numero_socio.
      * Il socio è cercato con Socio::query(): valgono il tenant e il perimetro
-     * di sede dell'operatore.
+     * di sede dell'operatore, quindi un socio_id fuori perimetro è "non trovato".
      *
-     * @param  array{tessera_id?: string|null, numero_tessera?: string|null, numero_socio?: string|null}  $dati
+     * @param  array{socio_id?: string|null, tessera_id?: string|null, numero_tessera?: string|null, numero_socio?: string|null}  $dati
      *
      * @throws SocioNonAmmessoException
      */
     public function identifica(array $dati): Socio
     {
+        if (! empty($dati['socio_id'])) {
+            return $this->ammesso(Socio::query()->whereKey($dati['socio_id'])->first());
+        }
+
         $socioId = $this->socioIdDaIdentificativi($dati);
 
         if ($socioId === null) {

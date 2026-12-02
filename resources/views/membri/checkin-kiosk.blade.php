@@ -41,6 +41,7 @@
         #qr-reader { width: 100%; max-width: 480px; border-radius: 16px; overflow: hidden; background: #000; }
         #qr-reader video { border-radius: 16px; }
         .kiosk-hint { color: #aaa; font-size: 1.05rem; text-align: center; }
+        .kiosk-manuale { width: 100%; max-width: 480px; }
 
         .kiosk-footer { padding: 10px 22px; display: flex; justify-content: space-between; align-items: center; }
         .kiosk-footer a, .kiosk-footer button { color: #888; font-size: .85rem; text-decoration: none; background: none; border: 0; }
@@ -84,6 +85,13 @@
         <i class="bi bi-camera me-1"></i>Inquadra il QR della tessera o del biglietto:
         il check-in è automatico.
     </div>
+    {{-- Tessera dimenticata o QR illeggibile: codice o ricerca per nome (issue #50) --}}
+    <form id="kioskManuale" class="kiosk-manuale" autocomplete="off">
+        <div class="input-group">
+            <input type="text" id="kioskManualeInput" class="form-control form-control-lg" placeholder="Numero tessera o cognome" aria-label="Numero tessera o cognome del socio">
+            <button class="btn btn-light" type="submit">OK</button>
+        </div>
+    </form>
 </main>
 
 <footer class="kiosk-footer">
@@ -94,6 +102,7 @@
 <div id="kioskResult" class="kiosk-result d-none" role="alert" aria-live="assertive"></div>
 
 <script src="{{ asset('assets/vendor/html5-qrcode/html5-qrcode.min.js') }}"></script>
+<script src="{{ asset('assets/js/ricerca-soci-checkin.js') }}"></script>
 <script @cspNonce>
 (function () {
     'use strict';
@@ -125,6 +134,23 @@
         warn.textContent = 'Fotocamera non disponibile su questo dispositivo.';
         el.appendChild(warn);
     });
+
+    // ---- Codice digitato o ricerca per nome (issue #50) ----
+    var manualeInput = document.getElementById('kioskManualeInput');
+    document.getElementById('kioskManuale').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var valore = manualeInput.value.trim();
+        manualeInput.value = '';
+        if (!valore) return;
+        scanCooldown = false;
+        onQrScanned(valore);
+    });
+    if (window.RicercaSociCheckin) {
+        RicercaSociCheckin.collega(manualeInput, {
+            url: @json(route('tessere.checkin.cerca')),
+            onScelta: function (socio) { scanCooldown = true; doCheckin({ socio_id: socio.id }); }
+        });
+    }
 
     function onQrScanned(text) {
         if (scanCooldown) return;

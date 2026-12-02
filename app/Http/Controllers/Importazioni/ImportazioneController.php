@@ -7,6 +7,8 @@ use App\Models\Importazione;
 use App\Models\ImportazioneErrore;
 use App\Models\Socio;
 use App\Support\CellaSicura;
+use App\Support\PerimetroSedi;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
@@ -18,6 +20,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * Stesso permesso degli import (SocioPolicy::create); il tenant è filtrato
  * dal global scope di Importazione (un'importazione di un'altra
  * associazione risponde 404).
+ *
+ * Le importazioni contengono le righe grezze scartate (dati personali di
+ * soci di qualunque sede): chi è limitato ad alcune sedi (PerimetroSedi)
+ * vede solo le proprie, le altre rispondono 404.
  */
 class ImportazioneController extends Controller
 {
@@ -31,7 +37,7 @@ class ImportazioneController extends Controller
         $this->authorize('create', Socio::class);
 
         return view('importazioni.index', [
-            'importazioni' => Importazione::query()
+            'importazioni' => $this->visibili()
                 ->with('utente')
                 ->latest()
                 ->paginate(25),
@@ -41,6 +47,7 @@ class ImportazioneController extends Controller
     public function show(Importazione $importazione): View
     {
         $this->authorize('create', Socio::class);
+        $this->verificaPerimetro($importazione);
 
         $importazione->load('utente');
 
@@ -59,6 +66,7 @@ class ImportazioneController extends Controller
     public function erroriCsv(Importazione $importazione): StreamedResponse
     {
         $this->authorize('create', Socio::class);
+        $this->verificaPerimetro($importazione);
 
         $intestazioni = $importazione->intestazioni ?? [];
         $nomeFile = 'errori-import-'.$importazione->created_at?->format('Ymd-His').'.csv';
@@ -84,5 +92,22 @@ class ImportazioneController extends Controller
 
             fclose($out);
         }, $nomeFile, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * Importazioni che l'utente può vedere: tutte, o solo le sue se è
+     * limitato ad alcune sedi.
+     *
+     * @return Builder<Importazione>
+     */
+    private function visibili(): Builder
+    {
+        return Importazione::query()
+            ->when(PerimetroSedi::limitato(), fn (Builder $query) => $query->where('utente_id', auth()->id()));
+    }
+
+    private function verificaPerimetro(Importazione $importazione): void
+    {
+        abort_unless($this->visibili()->whereKey($importazione->getKey())->exists(), 404);
     }
 }

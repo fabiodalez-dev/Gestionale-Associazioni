@@ -4,6 +4,7 @@ namespace Tests\Feature\Importazioni;
 
 use App\Models\Associazione;
 use App\Models\Importazione;
+use App\Models\Sede;
 use App\Models\Socio;
 use App\Models\Utente;
 use Database\Seeders\RolesSeeder;
@@ -120,5 +121,27 @@ class ImportAutorizzazioniTest extends TestCase
         $this->come($lettore)->get(route('importazioni.index'))->assertForbidden();
         $this->come($lettore)->get(route('importazioni.show', $importazione))->assertForbidden();
         $this->come($lettore)->get(route('importazioni.errori-csv', $importazione))->assertForbidden();
+    }
+
+    public function test_chi_e_limitato_a_delle_sedi_vede_solo_le_sue_importazioni(): void
+    {
+        $sede = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Padova']);
+        $responsabile = $this->utente([Utente::RUOLO_OPERATORE]);
+        $responsabile->assegnaSedi([$sede->id]);
+        $this->assertTrue($responsabile->fresh()->limitato_sedi);
+
+        $sua = $this->importazione($responsabile);
+        $altrui = $this->importazione($this->admin, Importazione::TIPO_AGGIORNAMENTO_SOCI);
+
+        $this->come($responsabile)->get(route('importazioni.index'))
+            ->assertOk()->assertSee($sua->nome_file)->assertDontSee($altrui->nome_file);
+        $this->come($responsabile)->get(route('importazioni.show', $sua))->assertOk();
+        $this->come($responsabile)->get(route('importazioni.show', $altrui))->assertNotFound();
+        $this->come($responsabile)->get(route('importazioni.errori-csv', $altrui))->assertNotFound();
+
+        // Un operatore senza sedi e l'admin vedono tutto lo storico
+        $this->come($this->utente([Utente::RUOLO_OPERATORE]))->get(route('importazioni.index'))
+            ->assertOk()->assertSee($sua->nome_file)->assertSee($altrui->nome_file);
+        $this->come($this->admin)->get(route('importazioni.show', $sua))->assertOk();
     }
 }

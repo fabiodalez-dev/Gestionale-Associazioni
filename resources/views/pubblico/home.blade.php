@@ -2,6 +2,11 @@
 
 @section('title', $associazione->nome.' — Eventi e prenotazioni')
 
+@push('dati-strutturati')
+    @php $datiStrutturati = app(\App\Services\FrontendPubblico\DatiStrutturati::class); @endphp
+    {!! $datiStrutturati->script($datiStrutturati->organizzazione($associazione)) !!}
+@endpush
+
 @section('content')
     {{-- Hero brandizzato --}}
     <section class="pubblico-hero p-4 p-md-5 mb-5 text-center text-md-start">

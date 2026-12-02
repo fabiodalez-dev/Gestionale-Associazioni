@@ -37,6 +37,8 @@
         .evento-card-placeholder { height: 170px; background: var(--ds-accent-subtle); display: flex; align-items: center; justify-content: center; }
     </style>
     @stack('styles')
+    {{-- Dati strutturati schema.org in JSON-LD (issue #40) --}}
+    @stack('dati-strutturati')
 </head>
 <body class="pubblico-body d-flex flex-column min-vh-100">
 

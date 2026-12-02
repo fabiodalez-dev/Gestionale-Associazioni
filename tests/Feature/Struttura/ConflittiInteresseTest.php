@@ -385,6 +385,24 @@ class ConflittiInteresseTest extends TestCase
         Notification::assertNotSentTo($dichiarato, DichiarazioneInteressiNotification::class);
     }
 
+    public function test_nuova_nomina_con_l_invio_che_fallisce_registra_la_carica_e_ritenta_col_promemoria(): void
+    {
+        app(ConflittiService::class)->avviaRaccolta($this->associazione, (int) now()->year);
+        $nuovo = Socio::factory()->conAccessoAreaSoci()->create(['associazione_id' => $this->associazione->id]);
+
+        $fake = Notification::getFacadeRoot();
+        $guasto = \Mockery::mock($fake);
+        $guasto->shouldReceive('send')->andThrow(new \RuntimeException('SMTP non raggiungibile'));
+        Notification::swap($guasto);
+
+        $this->nuovaCarica($nuovo)->assertSessionHas('success', fn (string $m) => str_contains($m, 'ritentata con il promemoria mensile'));
+        $this->assertTrue(Carica::query()->where('socio_id', $nuovo->id)->exists());
+
+        Notification::swap($fake);
+        $this->artisan('conflitti:promemoria-dichiarazioni')->assertSuccessful();
+        Notification::assertSentToTimes($nuovo, DichiarazioneInteressiNotification::class, 1);
+    }
+
     public function test_nuova_nomina_senza_raccolta_non_invia_nulla(): void
     {
         $nuovo = Socio::factory()->conAccessoAreaSoci()->create(['associazione_id' => $this->associazione->id]);

@@ -271,6 +271,12 @@ class ElezioneController extends Controller
             $testo .= " {$senzaEmail} ".($senzaEmail === 1 ? 'eletto non ha' : 'eletti non hanno').' un indirizzo email: registra la dichiarazione dal registro dei conflitti.';
         }
 
+        $falliti = (int) ($esiti[ConflittiService::NOMINA_INVIO_FALLITO] ?? 0);
+
+        if ($falliti > 0) {
+            $testo .= " Richiesta della dichiarazione sui conflitti di interesse non inviata a {$falliti} ".($falliti === 1 ? 'eletto' : 'eletti').': verrà ritentata con il promemoria mensile.';
+        }
+
         return $testo;
     }
 

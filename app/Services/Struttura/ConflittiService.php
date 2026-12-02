@@ -15,6 +15,8 @@ use App\Models\VotazioneRiunione;
 use App\Notifications\Struttura\DichiarazioneInteressiNotification;
 use App\Settings\PartecipazioneSettings;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Conflitti di interesse (issue #11).
@@ -39,6 +41,8 @@ class ConflittiService
     public const NOMINA_GIA_RICHIESTA = 'gia_richiesta';
 
     public const NOMINA_SENZA_EMAIL = 'senza_email';
+
+    public const NOMINA_INVIO_FALLITO = 'invio_fallito';
 
     /**
      * Soci con una carica attiva in qualche giorno dell'anno.
@@ -209,7 +213,20 @@ class ConflittiService
             return self::NOMINA_GIA_RICHIESTA;
         }
 
-        $socio->notify(new DichiarazioneInteressiNotification($associazione, $anno));
+        // Best-effort: la nomina è già registrata e non deve fallire per la
+        // posta; senza il promemoria del mese la richiesta riparte con il
+        // comando mensile
+        try {
+            $socio->notify(new DichiarazioneInteressiNotification($associazione, $anno));
+        } catch (Throwable $e) {
+            Log::error('Conflitti di interesse: richiesta al nuovo titolare non inviata', [
+                'carica_id' => $carica->id,
+                'socio_id' => $socio->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return self::NOMINA_INVIO_FALLITO;
+        }
 
         PromemoriaInviato::create([
             'associazione_id' => $associazione->id,
@@ -233,6 +250,7 @@ class ConflittiService
             self::NOMINA_DICHIARATA => "Dichiarazione sui conflitti di interesse {$anno}: già presentata.",
             self::NOMINA_RICHIESTA, self::NOMINA_GIA_RICHIESTA => "Dichiarazione sui conflitti di interesse {$anno}: mancante, richiesta inviata al nuovo titolare.",
             self::NOMINA_SENZA_EMAIL => "Dichiarazione sui conflitti di interesse {$anno}: mancante, e il socio non ha un indirizzo email. Registrala dal registro dei conflitti.",
+            self::NOMINA_INVIO_FALLITO => "Dichiarazione sui conflitti di interesse {$anno}: mancante; l'email con la richiesta non è partita, verrà ritentata con il promemoria mensile.",
             default => null,
         };
     }

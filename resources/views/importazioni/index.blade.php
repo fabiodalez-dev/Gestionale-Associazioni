@@ -31,7 +31,12 @@
                             <tr>
                                 <td>{{ $importazione->created_at?->format('d/m/Y H:i') }}</td>
                                 <td>{{ $importazione->etichettaTipo() }}</td>
-                                <td class="text-break">{{ $importazione->nome_file }}</td>
+                                <td class="text-break">
+                                    {{ $importazione->nome_file }}
+                                    @unless ($importazione->stato === \App\Models\Importazione::STATO_COMPLETATA)
+                                        <span class="badge bg-{{ $importazione->inCorso() ? 'info' : 'warning' }}">{{ $importazione->etichettaStato() }}</span>
+                                    @endunless
+                                </td>
                                 <td>{{ $importazione->utente?->nome_completo ?? $importazione->utente?->email ?? '—' }}</td>
                                 <td class="text-end">{{ $importazione->righe_lette }}</td>
                                 <td class="text-end">{{ $importazione->create }}</td>

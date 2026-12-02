@@ -18,8 +18,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Concerns\ToCollection;
+use Maatwebsite\Excel\Concerns\WithEvents;
+use Maatwebsite\Excel\Concerns\WithLimit;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
+use Maatwebsite\Excel\Concerns\WithReadFilter;
 use Maatwebsite\Excel\Concerns\WithStartRow;
+use Maatwebsite\Excel\Events\BeforeSheet;
+use PhpOffice\PhpSpreadsheet\Reader\IReadFilter;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 
 /**
@@ -50,9 +55,16 @@ use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
  * scarta), controllando anche i doppioni interni al file. collection()
  * riusa valuta(), così anteprima e import reale dicono la stessa cosa.
  *
+ * A blocchi (#57): limitaRighe() fa leggere solo un intervallo di righe
+ * (filtro di lettura, la memoria dipende dal blocco e non dal file) e
+ * riprendi() passa lo stato dei blocchi precedenti: i soci già toccati
+ * (una riga successiva sullo stesso socio è un doppione del file, come in
+ * un import unico) e i numeri socio scritti nel file, che la numerazione
+ * automatica deve saltare anche se arrivano in un blocco successivo.
+ *
  * @phpstan-type RigaValutata array{riga: int, azione: string, socio_id: string|null, valori: array<string, mixed>, modifiche: array<string, array{da: mixed, a: mixed}>, personalizzati: array<string, string>, grezzi: array<string, string>, celle: list<string>, errori: array<string, list<string>>}
  */
-class SociImport implements ToCollection, WithMultipleSheets, WithStartRow
+class SociImport implements ToCollection, WithEvents, WithLimit, WithMultipleSheets, WithReadFilter, WithStartRow
 {
     public const AZIONE_CREA = 'crea';
 
@@ -98,8 +110,32 @@ class SociImport implements ToCollection, WithMultipleSheets, WithStartRow
      */
     public array $errori = [];
 
+    /**
+     * Ultima riga con celle caricate dal foglio (col filtro di lettura, al
+     * massimo l'ultima del blocco): se è prima della fine del blocco, il
+     * file è finito.
+     */
+    public int $ultimaRigaLetta = 0;
+
     /** @var array<string, true> numeri socio scritti nel file, per la numerazione automatica */
     private array $numeriDelFile = [];
+
+    /** Numeri del file già noti (riprendi): non si ricalcolano dal blocco. */
+    private bool $numeriNoti = false;
+
+    /**
+     * Soci creati, aggiornati o lasciati invariati dall'import, con la riga
+     * del file: socio_id => riga. Fra un blocco e l'altro passa da riprendi().
+     *
+     * @var array<string, int>
+     */
+    public array $sociToccati = [];
+
+    /** Prima riga del file da leggere (la 1 è l'intestazione). */
+    private int $primaRiga = 2;
+
+    /** Righe da leggere da primaRiga; null = fino alla fine del file. */
+    private ?int $limite = null;
 
     /** @var Collection<string, CampoPersonalizzato>|null */
     private ?Collection $campiPersonalizzati = null;
@@ -142,7 +178,74 @@ class SociImport implements ToCollection, WithMultipleSheets, WithStartRow
 
     public function startRow(): int
     {
-        return 2;
+        return $this->primaRiga;
+    }
+
+    /**
+     * Con WithLimit di maatwebsite un limite oltre la fine del file vuol
+     * dire "tutto": PHP_INT_MAX quando non c'è limite.
+     */
+    public function limit(): int
+    {
+        return $this->limite ?? PHP_INT_MAX;
+    }
+
+    public function readFilter(): IReadFilter
+    {
+        return new FiltroRighe(
+            $this->primaRiga,
+            $this->limite === null ? null : $this->primaRiga + $this->limite - 1,
+        );
+    }
+
+    /**
+     * @return array<class-string, callable>
+     */
+    public function registerEvents(): array
+    {
+        return [
+            BeforeSheet::class => function (BeforeSheet $evento): void {
+                $this->ultimaRigaLetta = $evento->getSheet()->getDelegate()->getHighestRow();
+            },
+        ];
+    }
+
+    /**
+     * Il blocco chiesto con limitaRighe() arriva alla fine del file?
+     */
+    public function fileFinito(): bool
+    {
+        return $this->limite === null || $this->ultimaRigaLetta < $this->primaRiga + $this->limite - 1;
+    }
+
+    /**
+     * Legge solo le righe da $primaRiga (numero di riga del file) per
+     * $limite righe; null = fino alla fine.
+     */
+    public function limitaRighe(int $primaRiga, ?int $limite): static
+    {
+        $this->primaRiga = max(2, $primaRiga);
+        $this->limite = $limite;
+
+        return $this;
+    }
+
+    /**
+     * Stato dei blocchi precedenti dello stesso import.
+     *
+     * @param  array<string, int>  $sociToccati  socio_id => riga
+     * @param  array<string, true>|null  $numeriDelFile  numeri socio scritti nel file (minuscoli); null = calcolati dal blocco
+     */
+    public function riprendi(array $sociToccati, ?array $numeriDelFile): static
+    {
+        $this->sociToccati = $sociToccati;
+
+        if ($numeriDelFile !== null) {
+            $this->numeriDelFile = $numeriDelFile;
+            $this->numeriNoti = true;
+        }
+
+        return $this;
     }
 
     /**
@@ -157,8 +260,8 @@ class SociImport implements ToCollection, WithMultipleSheets, WithStartRow
         $risultati = [];
         /** @var array<string, array<string, int>> $visti campo => valore => riga della prima occorrenza */
         $visti = array_fill_keys(array_keys(self::CAMPI_UNIVOCI), []);
-        /** @var array<string, int> $sociVisti socio_id => riga che lo modifica */
-        $sociVisti = [];
+        /** @var array<string, int> $sociVisti socio_id => riga che lo modifica (blocchi precedenti compresi) */
+        $sociVisti = $this->sociToccati;
 
         foreach ($rows as $indice => $row) {
             $numeroRiga = $indice + $this->startRow();
@@ -234,7 +337,10 @@ class SociImport implements ToCollection, WithMultipleSheets, WithStartRow
         DB::transaction(function () use ($valutate): void {
             $prossimoNumero = (int) $this->progressivi->prossimoNumeroSocio($this->associazione->id);
             $this->righeLette = count($valutate);
-            $this->numeriDelFile = $this->numeriDelFile($valutate);
+
+            if (! $this->numeriNoti) {
+                $this->numeriDelFile = $this->numeriDelFile($valutate);
+            }
 
             foreach ($valutate as $riga) {
                 switch ($riga['azione']) {
@@ -249,16 +355,19 @@ class SociImport implements ToCollection, WithMultipleSheets, WithStartRow
                         break;
 
                     case self::AZIONE_INVARIATO:
+                        $this->sociToccati[(string) $riga['socio_id']] = $riga['riga'];
                         $this->invariati++;
                         break;
 
                     case self::AZIONE_AGGIORNA:
                         $this->aggiorna($riga);
+                        $this->sociToccati[(string) $riga['socio_id']] = $riga['riga'];
                         $this->aggiornati++;
                         break;
 
                     default:
-                        $this->crea($riga, $prossimoNumero);
+                        $socio = $this->crea($riga, $prossimoNumero);
+                        $this->sociToccati[$socio->id] = $riga['riga'];
                         $this->creati++;
                 }
             }
@@ -268,7 +377,7 @@ class SociImport implements ToCollection, WithMultipleSheets, WithStartRow
     /**
      * @param  RigaValutata  $riga
      */
-    private function crea(array $riga, int &$prossimoNumero): void
+    private function crea(array $riga, int &$prossimoNumero): Socio
     {
         $valido = $riga['valori'];
 
@@ -287,6 +396,8 @@ class SociImport implements ToCollection, WithMultipleSheets, WithStartRow
             SocioActivityLogger::TIPO_ISCRIZIONE,
             "Socio importato da file con n. {$socio->numero_socio}"
         );
+
+        return $socio;
     }
 
     /**

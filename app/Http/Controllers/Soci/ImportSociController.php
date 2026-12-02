@@ -10,12 +10,13 @@ use App\Models\Associazione;
 use App\Models\CampoPersonalizzato;
 use App\Models\Importazione;
 use App\Models\Socio;
-use App\Services\Importazioni\RegistroImportazioni;
+use App\Services\Importazioni\ImportSociABlocchi;
 use App\Services\Soci\IntestazioniImportSoci;
 use App\Services\Soci\NumeroProgressivoService;
 use App\Services\Soci\SocioActivityLogger;
 use Closure;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -35,10 +36,17 @@ use Maatwebsite\Excel\Facades\Excel;
  *    select per colonna già preselezionata (sinonimi IT/EN);
  * 2. POST /soci/import/anteprima: si valida la mappatura e si mostra
  *    l'anteprima (SociImport::valuta, nessuna scrittura);
- * 3. POST /soci/import/conferma: import reale, in una transazione, con
- *    la stessa valutazione dell'anteprima.
+ * 3. POST /soci/import/conferma: import reale con la stessa valutazione
+ *    dell'anteprima, a blocchi (#57): il file passa dalla sessione a
+ *    un'Importazione "in corso" e la conferma fa il primo blocco. Un file
+ *    che sta in un blocco finisce subito come prima; uno più lungo prosegue
+ *    dalla pagina di avanzamento, che chiama un passo alla volta e
+ *    riprende da dove era arrivata se viene ricaricata.
  *
  * Il file in attesa è legato alla sessione da un token con scadenza.
+ * L'anteprima valuta al massimo ANTEPRIMA_MAX_RIGHE righe, per restare nei
+ * limiti di memoria e tempo di una richiesta: le altre si controllano
+ * durante l'import, con le stesse regole.
  */
 class ImportSociController extends Controller
 {
@@ -55,6 +63,9 @@ class ImportSociController extends Controller
 
     /** Righe mostrate nella tabella dell'anteprima. */
     public const ANTEPRIMA_RIGHE = 10;
+
+    /** Righe valutate dall'anteprima (i totali valgono per queste). */
+    public const ANTEPRIMA_MAX_RIGHE = 1000;
 
     /** Presentazione delle azioni per riga (badge e totali dell'anteprima). */
     private const AZIONI = [
@@ -170,7 +181,10 @@ class ImportSociController extends Controller
         session()->put(self::SESSION_KEY, $pending);
 
         $import = $this->nuovoImport($associazione, $mappatura);
-        $valutate = $import->valuta($this->leggiRighe($import, $pending));
+        // Una riga in più del massimo per sapere se il file prosegue
+        $valutate = $import->valuta($this->leggiRighe($import->limitaRighe(2, self::ANTEPRIMA_MAX_RIGHE + 1), $pending));
+        $parziale = count($valutate) > self::ANTEPRIMA_MAX_RIGHE;
+        $valutate = array_slice($valutate, 0, self::ANTEPRIMA_MAX_RIGHE);
 
         $totali = array_fill_keys(SociImport::AZIONI, 0);
         foreach ($valutate as $riga) {
@@ -189,6 +203,7 @@ class ImportSociController extends Controller
             'nomeFile' => $pending['nome_file'],
             'righe' => array_slice($valutate, 0, self::ANTEPRIMA_RIGHE),
             'righeLette' => count($valutate),
+            'parziale' => $parziale,
             'totali' => $totali,
             'totaleDaScrivere' => $totali[SociImport::AZIONE_CREA] + $totali[SociImport::AZIONE_AGGIORNA],
             'colonne' => $colonne,
@@ -197,14 +212,10 @@ class ImportSociController extends Controller
     }
 
     /**
-     * Passo 3: import reale del file dell'anteprima confermata.
+     * Passo 3: import reale del file dell'anteprima confermata, a blocchi.
      */
-    public function conferma(
-        Request $request,
-        NumeroProgressivoService $progressivi,
-        SocioActivityLogger $activityLogger,
-        RegistroImportazioni $registro,
-    ): RedirectResponse {
+    public function conferma(Request $request, ImportSociABlocchi $blocchi): RedirectResponse
+    {
         $this->authorize('create', Socio::class);
 
         $request->validate(['token' => ['required', 'uuid']]);
@@ -216,45 +227,132 @@ class ImportSociController extends Controller
             return $this->tokenNonValido();
         }
 
-        $import = new SociImport($associazione, $progressivi, $activityLogger, $pending['mappatura'], puoModificare: $this->puoModificare());
+        // Il file ora appartiene all'importazione: la sessione non lo cancella più
+        $importazione = $blocchi->avvia($associazione, $pending);
+        session()->forget(self::SESSION_KEY);
 
-        $importazione = $registro->registra(
-            $associazione,
-            Importazione::TIPO_SOCI,
-            $pending['nome_file'],
-            function () use ($import, $pending): array {
-                Excel::import($import, $pending['percorso'], self::DISK, $pending['tipo']);
+        // Il primo blocco subito. Se era pieno ma la stima dice che il file
+        // è finito (esattamente RIGHE_PER_BLOCCO righe), un secondo passo
+        // a vuoto lo chiude senza passare dalla pagina di avanzamento
+        $errori = [];
+        $passi = 0;
+        do {
+            [$importazione, $import] = $blocchi->passo($importazione, $this->puoModificare());
+            array_push($errori, ...($import->errori ?? []));
+            $passi++;
+            $altreRighe = $importazione->righe_totali === null || $importazione->riga_successiva <= $importazione->righe_totali;
+        } while ($importazione->inCorso() && ! $altreRighe && $passi < 2);
 
-                return [
-                    'intestazioni' => $pending['intestazioni'],
-                    'righe_lette' => $import->righeLette,
-                    'create' => $import->creati,
-                    'aggiornate' => $import->aggiornati,
-                    'invariate' => $import->invariati,
-                    'scartate' => count($import->errori),
-                    'errori' => $import->errori,
-                ];
-            },
-        );
-
-        $this->scartaInAttesa();
+        if ($importazione->inCorso()) {
+            return redirect()
+                ->route('soci.import.avanzamento', $importazione)
+                ->with('message', 'Il file è lungo: lo importo a blocchi. Lascia aperta questa pagina fino alla fine; se la chiudi, puoi riprendere dallo storico delle importazioni.');
+        }
 
         return redirect()
             ->route('soci.import')
             ->with('import_report', [
-                'creati' => $import->creati,
-                'aggiornati' => $import->aggiornati,
-                'invariati' => $import->invariati,
-                'errori' => array_map(fn (array $errore) => ['riga' => $errore['riga'], 'errori' => $errore['errori']], $import->errori),
+                'creati' => $importazione->create,
+                'aggiornati' => $importazione->aggiornate,
+                'invariati' => $importazione->invariate,
+                'errori' => array_map(fn (array $errore) => ['riga' => $errore['riga'], 'errori' => $errore['errori']], $errori),
             ])
             ->with('importazione_id', $importazione->id)
             ->with(
-                $import->errori === [] ? 'success' : 'warning',
-                sprintf(
-                    'Import completato: %d soci creati, %d aggiornati, %d invariati, %d righe scartate.',
-                    $import->creati, $import->aggiornati, $import->invariati, count($import->errori),
-                )
+                $importazione->scartate === 0 ? 'success' : 'warning',
+                $this->messaggioFinale($importazione),
             );
+    }
+
+    /**
+     * Pagina di avanzamento di un import a blocchi: la barra chiama un passo
+     * alla volta; ricaricandola si riprende dalla riga a cui era arrivato.
+     */
+    public function avanzamento(Importazione $importazione): View|RedirectResponse
+    {
+        $this->autorizzaImportazione($importazione);
+
+        if (! $importazione->inCorso()) {
+            return redirect()->route('importazioni.show', $importazione);
+        }
+
+        return view('soci.import-avanzamento', ['importazione' => $importazione]);
+    }
+
+    /**
+     * Un blocco dell'import. In JSON per la barra di avanzamento; senza
+     * JavaScript il pulsante "Continua" torna alla pagina di avanzamento.
+     */
+    public function passo(Request $request, Importazione $importazione, ImportSociABlocchi $blocchi): JsonResponse|RedirectResponse
+    {
+        $this->autorizzaImportazione($importazione);
+
+        [$importazione] = $blocchi->passo($importazione, $this->puoModificare());
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'stato' => $importazione->stato,
+                'completata' => ! $importazione->inCorso(),
+                'percentuale' => $importazione->percentuale(),
+                'riga_successiva' => $importazione->riga_successiva,
+                'righe_totali' => $importazione->righe_totali,
+                'righe_lette' => $importazione->righe_lette,
+                'create' => $importazione->create,
+                'aggiornate' => $importazione->aggiornate,
+                'invariate' => $importazione->invariate,
+                'scartate' => $importazione->scartate,
+                'messaggio' => $importazione->inCorso() ? null : $this->messaggioFinale($importazione),
+                'url_dettaglio' => route('importazioni.show', $importazione),
+            ]);
+        }
+
+        if ($importazione->inCorso()) {
+            return redirect()->route('soci.import.avanzamento', $importazione);
+        }
+
+        return redirect()
+            ->route('importazioni.show', $importazione)
+            ->with($importazione->scartate === 0 ? 'success' : 'warning', $this->messaggioFinale($importazione));
+    }
+
+    /**
+     * Ferma un import a blocchi: quello già importato resta.
+     */
+    public function interrompi(Importazione $importazione, ImportSociABlocchi $blocchi): RedirectResponse
+    {
+        $this->autorizzaImportazione($importazione);
+
+        $importazione = $blocchi->interrompi($importazione);
+
+        return redirect()
+            ->route('importazioni.show', $importazione)
+            ->with('warning', sprintf(
+                'Import interrotto: %d soci creati, %d aggiornati, %d righe scartate fino a qui. Il file caricato è stato cancellato.',
+                $importazione->create, $importazione->aggiornate, $importazione->scartate,
+            ));
+    }
+
+    /**
+     * Solo chi ha avviato l'import a blocchi lo porta avanti: è il suo file,
+     * con i suoi permessi sui soci. Le importazioni di altri rispondono 404,
+     * come quelle di un'altra associazione (global scope del tenant).
+     */
+    private function autorizzaImportazione(Importazione $importazione): void
+    {
+        $this->authorize('create', Socio::class);
+
+        abort_unless(
+            $importazione->tipo === Importazione::TIPO_SOCI && $importazione->utente_id !== null && $importazione->utente_id === auth()->id(),
+            404,
+        );
+    }
+
+    private function messaggioFinale(Importazione $importazione): string
+    {
+        return sprintf(
+            'Import completato: %d soci creati, %d aggiornati, %d invariati, %d righe scartate.',
+            $importazione->create, $importazione->aggiornate, $importazione->invariate, $importazione->scartate,
+        );
     }
 
     private function tokenNonValido(): RedirectResponse

@@ -33,7 +33,11 @@
             @else
                 Righe del file
             @endif
-            <span class="text-muted small ms-2">I totali sopra valgono per tutto il file.</span>
+            @if ($parziale ?? false)
+                <span class="text-muted small ms-2">Il file è lungo: i totali sopra valgono per le prime {{ number_format(\App\Http\Controllers\Soci\ImportSociController::ANTEPRIMA_MAX_RIGHE, 0, ',', '.') }} righe. Le altre vengono controllate durante l'import, con le stesse regole.</span>
+            @else
+                <span class="text-muted small ms-2">I totali sopra valgono per tutto il file.</span>
+            @endif
         </div>
         <div class="table-responsive">
             <table class="table table-sm table-bordered align-middle mb-0">
@@ -75,7 +79,7 @@
     <form method="POST" action="{{ route('soci.import.conferma') }}" class="mb-4">
         @csrf
         <input type="hidden" name="token" value="{{ $token }}">
-        <button type="submit" class="btn btn-primary" @disabled($totaleDaScrivere === 0)>
+        <button type="submit" class="btn btn-primary" @disabled($totaleDaScrivere === 0 && ! ($parziale ?? false))>
             <i class="bi bi-check-lg me-1"></i>Conferma import
         </button>
         <a href="{{ route('soci.import') }}" class="btn btn-outline-secondary ms-2">Annulla</a>

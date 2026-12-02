@@ -14,6 +14,17 @@
         — durata {{ number_format($importazione->durata_ms / 1000, 2, ',', '.') }} s
     </p>
 
+    @if ($importazione->inCorso())
+        <div class="alert alert-info d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span><i class="bi bi-hourglass-split me-1"></i>Import a blocchi in corso: {{ $importazione->percentuale() }}% del file.</span>
+            @if ($importazione->utente_id === auth()->id())
+                <a href="{{ route('soci.import.avanzamento', $importazione) }}" class="btn btn-sm btn-primary">Riprendi</a>
+            @endif
+        </div>
+    @elseif ($importazione->stato === \App\Models\Importazione::STATO_INTERROTTA)
+        <div class="alert alert-warning"><i class="bi bi-stop-circle me-1"></i>Import interrotto alla riga {{ max(1, $importazione->riga_successiva - 1) }} del file: le righe successive non sono state importate.</div>
+    @endif
+
     <div class="row g-3 mb-3">
         @foreach (['righe_lette' => ['Righe lette', ''], 'create' => ['Create', 'text-success'], 'aggiornate' => ['Aggiornate', 'text-primary'], 'invariate' => ['Invariate', 'text-muted'], 'non_trovate' => ['Non trovate', 'text-warning'], 'scartate' => ['Scartate', 'text-danger']] as $campo => [$etichetta, $colore])
             <div class="col-6 col-md-2">

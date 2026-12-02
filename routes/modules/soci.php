@@ -39,6 +39,10 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::post('/soci/import', [ImportSociController::class, 'store'])->name('soci.import.store');
     Route::post('/soci/import/anteprima', [ImportSociController::class, 'anteprima'])->name('soci.import.anteprima');
     Route::post('/soci/import/conferma', [ImportSociController::class, 'conferma'])->name('soci.import.conferma');
+    // Import a blocchi (#57): avanzamento, un passo alla volta, interruzione
+    Route::get('/soci/import/{importazione}/avanzamento', [ImportSociController::class, 'avanzamento'])->name('soci.import.avanzamento');
+    Route::post('/soci/import/{importazione}/passo', [ImportSociController::class, 'passo'])->name('soci.import.passo');
+    Route::post('/soci/import/{importazione}/interrompi', [ImportSociController::class, 'interrompi'])->name('soci.import.interrompi');
     Route::get('/soci/search', [SocioController::class, 'search'])->name('soci.search');
     Route::get('/soci/verifica-dati', [SocioController::class, 'verificaDati'])->middleware('throttle:60,1')->name('soci.verifica-dati');
 

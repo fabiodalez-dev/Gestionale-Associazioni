@@ -41,11 +41,8 @@ class RegistroImportazioni
             $esito = $esegui();
             $durataMs = (int) round((hrtime(true) - $inizio) / 1_000_000);
 
-            $utente = auth()->user();
-
-            $importazione = new Importazione([
-                'tipo' => $tipo,
-                'nome_file' => mb_substr($nomeFile, 0, 255),
+            $importazione = $this->nuova($associazione, $tipo, $nomeFile);
+            $importazione->fill([
                 'intestazioni' => $esito['intestazioni'] ?? null,
                 'righe_lette' => $esito['righe_lette'],
                 'create' => $esito['create'] ?? 0,
@@ -55,23 +52,66 @@ class RegistroImportazioni
                 'non_trovate' => $esito['non_trovate'] ?? 0,
                 'durata_ms' => $durataMs,
             ]);
-            $importazione->associazione_id = $associazione->id;
-            $importazione->utente_id = $utente instanceof Utente ? $utente->id : null;
             $importazione->save();
 
-            $righe = [];
-            foreach ($esito['errori'] ?? [] as $errore) {
-                foreach ($this->erroriPerColonna($errore) as $riga) {
-                    $righe[] = $riga + ['importazione_id' => $importazione->id];
-                }
-            }
-
-            foreach (array_chunk($righe, 200) as $blocco) {
-                ImportazioneErrore::query()->insert($blocco);
-            }
+            $this->salvaErrori($importazione, $esito['errori'] ?? []);
 
             return $importazione;
         });
+    }
+
+    /**
+     * Importazione non ancora salvata, con associazione e utente corrente.
+     */
+    public function nuova(Associazione $associazione, string $tipo, string $nomeFile): Importazione
+    {
+        $utente = auth()->user();
+
+        $importazione = new Importazione([
+            'tipo' => $tipo,
+            'nome_file' => mb_substr($nomeFile, 0, 255),
+        ]);
+        $importazione->associazione_id = $associazione->id;
+        $importazione->utente_id = $utente instanceof Utente ? $utente->id : null;
+
+        return $importazione;
+    }
+
+    /**
+     * Aggiunge a un'importazione in corso l'esito di un blocco (#57):
+     * conteggi e durata si sommano, gli errori si accodano. Va chiamato
+     * nella stessa transazione del blocco.
+     *
+     * @param  EsitoImport  $esito
+     */
+    public function aggiungiBlocco(Importazione $importazione, array $esito, int $durataMs): void
+    {
+        foreach (['create', 'aggiornate', 'scartate', 'invariate', 'non_trovate'] as $contatore) {
+            $importazione->{$contatore} += $esito[$contatore] ?? 0;
+        }
+
+        $importazione->righe_lette += $esito['righe_lette'];
+        $importazione->durata_ms += $durataMs;
+        $importazione->save();
+
+        $this->salvaErrori($importazione, $esito['errori'] ?? []);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $errori
+     */
+    private function salvaErrori(Importazione $importazione, array $errori): void
+    {
+        $righe = [];
+        foreach ($errori as $errore) {
+            foreach ($this->erroriPerColonna($errore) as $riga) {
+                $righe[] = $riga + ['importazione_id' => $importazione->id];
+            }
+        }
+
+        foreach (array_chunk($righe, 200) as $blocco) {
+            ImportazioneErrore::query()->insert($blocco);
+        }
     }
 
     /**

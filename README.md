@@ -123,7 +123,7 @@ Registrazione autonoma delle associazioni (conferma email, revisione del super a
 
 - PHP **8.4 o successivo** con `pdo_mysql`, `mbstring`, `openssl`, `tokenizer`, `xml`, `ctype`, `json`, `curl`, `fileinfo`, `gd`, `zip`, `intl`
 - **MySQL 5.7.8+** o **MariaDB 10.2.7+** (colonne `json`, collation `utf8mb4_unicode_ci`); consigliato MySQL 8
-- Un cron ogni minuto (vedi sotto)
+- Consigliato: un cron ogni minuto (vedi sotto). Non è obbligatorio: senza, le attività programmate partono dalle visite al sito
 - Solo per lavorare sui sorgenti: Composer 2, Node.js 22 e npm
 
 ---
@@ -136,7 +136,7 @@ Registrazione autonoma delle associazioni (conferma email, revisione del super a
 2. Estrai lo zip: trovi una cartella `gestionale-associazioni/`. Carica via FTP o File Manager **il contenuto** di quella cartella in `public_html` (l'app risponde su `https://tuodominio.it`), oppure l'intera cartella (risponde su `https://tuodominio.it/gestionale-associazioni`).
 3. Nel pannello dell'hosting seleziona **PHP 8.4 o successivo** e crea un database MySQL con un utente.
 4. Apri il sito nel browser: parte il wizard `/install`, che crea `.env` e chiave dell'applicazione, verifica i requisiti, inietta lo schema nel database e crea la prima associazione con il super admin.
-5. Alla fine il wizard mostra il comando per il cron (cPanel → Cron Jobs, ogni minuto): manda le email in coda, i promemoria e i backup.
+5. Alla fine il wizard mostra il comando per il cron (cPanel → Cron Jobs, ogni minuto), già con il percorso dell'app: è consigliato perché manda le email in coda, i promemoria e i backup puntuali anche quando nessuno apre il sito.
 
 Il `.htaccess` nella radice fa passare tutte le richieste da `public/`; `app/`, `storage/`, `vendor/` e `.env` non sono raggiungibili dal browser e ogni cartella interna ha il proprio `.htaccess` di diniego, valido anche senza mod_rewrite (in quel caso l'app risponde su `/public/`). Se puoi scegliere la document root, puntala a `public/`.
 
@@ -183,6 +183,10 @@ Su hosting condiviso, dove un worker permanente non si può tenere acceso, basta
 ```bash
 cd /home/utente/public_html && php artisan schedule:run >> /dev/null 2>&1 && php artisan queue:work --stop-when-empty --max-time=50 >> /dev/null 2>&1
 ```
+
+Il percorso esatto lo mostrano la pagina finale dell'installer e, se il cron si ferma per più di un giorno, l'avviso in dashboard del super admin.
+
+**Senza cron.** Se lo scheduler non dà segni di vita da più di 5 minuti, una visita al sito al minuto recupera dopo la risposta, entro 20 secondi, le attività che sarebbero dovute partire: prima le scadenze delle prenotazioni (con l'avanzamento della lista d'attesa) e la coda email, poi le altre, ciascuna una volta sola anche se ne ha saltate diverse, infine la coda dei job. I comandi girano nello stesso processo PHP, quindi funziona anche dove `exec` e `proc_open` sono disabilitati. Restano fuori il backup (`backup:run`, troppo lungo per una richiesta web) e i battiti di `/health`, che così continua a segnalare che il cron manca. Le attività partono solo quando qualcuno apre il sito, quindi in ritardo nelle ore senza visite: per questo il cron resta consigliato.
 
 ### Comandi utili
 

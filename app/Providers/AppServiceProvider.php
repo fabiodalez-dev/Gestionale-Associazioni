@@ -9,8 +9,11 @@ use App\Observers\EventoGoogleCalendarObserver;
 use App\Services\Calendario\CalendarioEsterno;
 use App\Services\Calendario\GoogleCalendarSpatie;
 use App\Services\Email\SmtpPinnedTransport;
+use App\Services\Sistema\CronDiRiserva;
 use App\Support\LegameSessione;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Console\Events\ScheduledTaskFinished;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
@@ -46,6 +49,12 @@ class AppServiceProvider extends ServiceProvider
         // Audit accessi (f.25 piano "Gestione 2"): Login/Failed/Logout
         // di tutte le guard registrati best-effort nella tabella accessi
         Event::subscribe(RegistraAccesso::class);
+
+        // Ultimo giro di ogni attività eseguita dal cron: senza cron la
+        // CronDiRiserva recupera dal web solo quelle rimaste indietro (#68)
+        Event::listen(ScheduledTaskFinished::class, function (ScheduledTaskFinished $evento): void {
+            Cache::forever(CronDiRiserva::chiaveUltimoGiro($evento->task), now()->getTimestamp());
+        });
 
         // Sessioni di account pubblici e soci legate alla credenziale con cui nascono:
         // si legano al login, così un cambio di password o di verifica email

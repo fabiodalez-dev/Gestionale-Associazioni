@@ -129,13 +129,18 @@ class EstrattoContoPrenotazioniTest extends TestCase
     public function test_conta_solo_l_account_collegato_al_socio(): void
     {
         $anonimo = Account::factory()->create(['associazione_id' => $this->associazione->id]);
+        $this->travelTo(now()->subDays(15));
         $this->prenotazione([], $anonimo);
+        $prenotata = now()->toDateString();
+        $this->travelBack();
         $this->assertSame(0, EstrattoContoRiga::query()->withoutGlobalScopes()->count());
 
         // Collegato in seguito: le prenotazioni passano all'estratto conto
         $altro = Socio::factory()->create(['associazione_id' => $this->associazione->id]);
         $anonimo->forceFill(['socio_id' => $altro->id])->save();
         $this->assertSame(25.0, $this->servizio->saldo($altro));
+        // L'addebito porta la data della prenotazione, non quella del collegamento
+        $this->assertSame($prenotata, EstrattoContoRiga::query()->withoutGlobalScopes()->where('tipo', 'addebito')->sole()->data->toDateString());
 
         // Scollegato: l'addebito si storna
         $anonimo->forceFill(['socio_id' => null])->save();

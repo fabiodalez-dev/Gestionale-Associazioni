@@ -167,6 +167,21 @@ class EstrattoContoTest extends TestCase
         $this->assertSame(0.0, $this->servizio->saldo($this->socio));
     }
 
+    public function test_l_addebito_registrato_di_nuovo_mantiene_la_data_della_quota(): void
+    {
+        $this->travelTo(now()->subDays(20));
+        $quota = $this->quota(['importo' => 50]);
+        $creata = now()->toDateString();
+        $this->travelBack();
+
+        $quota->update(['importo' => 40]);
+
+        $addebiti = EstrattoContoRiga::query()->where('tipo', EstrattoContoRiga::TIPO_ADDEBITO)->orderBy('progressivo')->get();
+        $this->assertCount(2, $addebiti);
+        $this->assertSame($creata, $addebiti[1]->data->toDateString());
+        $this->assertSame(now()->toDateString(), EstrattoContoRiga::query()->where('tipo', EstrattoContoRiga::TIPO_STORNO)->sole()->data->toDateString());
+    }
+
     public function test_le_righe_non_si_modificano_ne_si_cancellano(): void
     {
         $this->quota();

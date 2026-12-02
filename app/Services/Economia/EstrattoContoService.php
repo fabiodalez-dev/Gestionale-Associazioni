@@ -9,6 +9,7 @@ use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Utente;
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -47,7 +48,7 @@ class EstrattoContoService
             $quota,
             (string) $quota->associazione_id,
             $quota->socio_id,
-            $dovuta ? ['importo' => $importo, 'data' => now()->toDateString(), 'descrizione' => "Quota {$quota->anno}".($quota->tipo ? " ({$quota->tipo})" : ''), 'metodo' => null] : null,
+            $dovuta ? ['importo' => $importo, 'data' => $this->dataAddebito($quota), 'descrizione' => "Quota {$quota->anno}".($quota->tipo ? " ({$quota->tipo})" : ''), 'metodo' => null] : null,
             $dovuta && $quota->isPagata() ? [
                 'importo' => $importo,
                 'data' => ($quota->data_pagamento ?? now())->toDateString(),
@@ -83,7 +84,7 @@ class EstrattoContoService
             $socioId,
             $dovuta ? [
                 'importo' => $importo,
-                'data' => now()->toDateString(),
+                'data' => $this->dataAddebito($prenotazione),
                 'descrizione' => "Evento {$titolo} (prenotazione {$prenotazione->codice}, ".$prenotazione->posti.' '.($prenotazione->posti === 1 ? 'posto' : 'posti').')',
                 'metodo' => null,
             ] : null,
@@ -279,6 +280,19 @@ class EstrattoContoService
             'manuale' => $manuale,
             'registrato_da' => $registratoDa ?? auth()->id(),
         ]);
+    }
+
+    /**
+     * Data dell'addebito: quella di creazione dell'origine, come nel backfill,
+     * anche quando l'addebito viene registrato di nuovo dopo un cambio di
+     * importo o di socio, così l'ordine delle righe e il saldo progressivo
+     * restano coerenti.
+     */
+    private function dataAddebito(Model $origine): string
+    {
+        $creata = $origine->getAttribute('created_at');
+
+        return ($creata instanceof DateTimeInterface ? $creata : now())->format('Y-m-d');
     }
 
     /**

@@ -1820,3 +1820,13 @@ details.card[open] > summary::after { transform: rotate(180deg); }
     .table-schede td .btn + .btn, .table-schede td form + .btn, .table-schede td .btn + form { margin-left: 4px; }
     .table-schede td .d-flex { flex-wrap: wrap; }
 }
+
+/* ----------------------------------------------------------------------------
+   24. PULSANTE "SCATTA" (partials/scatta-foto)
+   Solo con puntatore grossolano (telefono, tablet): sul computer resta
+   l'input file normale.
+---------------------------------------------------------------------------- */
+.btn.scatta-foto { display: none; }
+@media (pointer: coarse) {
+    .btn.scatta-foto { display: inline-flex; align-items: center; }
+}

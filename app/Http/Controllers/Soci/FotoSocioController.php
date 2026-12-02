@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Soci;
 use App\Http\Controllers\Controller;
 use App\Models\Socio;
 use App\Support\Media\NomeFileSicuro;
+use App\Support\Media\RiduciImmagine;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -28,6 +29,8 @@ class FotoSocioController extends Controller
             'foto.max' => 'La foto supera i 5 MB.',
             'foto.dimensions' => 'La foto deve essere di almeno 150×150 pixel e al massimo 8000×8000.',
         ]);
+
+        RiduciImmagine::applica($request->file('foto'));
 
         $socio->addMedia($request->file('foto'))
             ->usingFileName(NomeFileSicuro::per($request->file('foto'), 'foto-', NomeFileSicuro::IMMAGINI, 'jpg'))

@@ -169,6 +169,7 @@
                                         <label for="foto" class="form-label small mb-1">{{ $haFoto ? 'Sostituisci foto' : 'Foto per la tessera' }}</label>
                                         <input type="file" name="foto" id="foto" accept="image/jpeg,image/png,image/webp" class="form-control form-control-sm @error('foto') is-invalid @enderror" required>
                                         @error('foto')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                        @include('partials.scatta-foto', ['per' => 'foto'])
                                     </div>
                                     <button type="submit" class="btn btn-sm btn-outline-primary mt-4"><i class="bi bi-upload me-1"></i>Carica</button>
                                 </form>
@@ -320,6 +321,7 @@
                 <div class="col-md-4">
                     <label class="form-label" for="doc_file">File *</label>
                     <input type="file" class="form-control" id="doc_file" name="file" required>
+                    @include('partials.scatta-foto', ['per' => 'doc_file'])
                 </div>
                 <div class="col-md-3">
                     <label class="form-label" for="doc_descrizione">Descrizione</label>

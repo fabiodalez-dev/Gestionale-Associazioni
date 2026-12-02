@@ -122,6 +122,69 @@ class RiduciImmagineTest extends TestCase
         $this->assertSame(6, exif_read_data($percorso)['Orientation'] ?? null);
     }
 
+    public function test_gps_solo_nell_xmp_del_jpeg_rimosso(): void
+    {
+        $percorso = $this->immagine(800, 600, 'jpg');
+        $this->inserisciSegmentoJpeg($percorso, "\xFF\xE1", "http://ns.adobe.com/xap/1.0/\0".$this->xmpConGps());
+
+        $this->assertTrue(RiduciImmagine::applica($percorso));
+
+        $this->assertStringNotContainsString('GPSLatitude', (string) file_get_contents($percorso));
+    }
+
+    public function test_gps_nell_xmp_del_png_rimosso(): void
+    {
+        $percorso = $this->immagine(800, 600, 'png');
+        $png = (string) file_get_contents($percorso);
+        $dati = "XML:com.adobe.xmp\0\0\0\0\0".$this->xmpConGps();
+        $chunk = pack('N', strlen($dati)).'iTXt'.$dati.pack('N', crc32('iTXt'.$dati));
+        // subito dopo IHDR (8 byte di firma + 25 di chunk)
+        file_put_contents($percorso, substr($png, 0, 33).$chunk.substr($png, 33));
+        $this->assertNotFalse(getimagesize($percorso));
+
+        $this->assertTrue(RiduciImmagine::applica($percorso));
+
+        $this->assertStringNotContainsString('GPSLatitude', (string) file_get_contents($percorso));
+        $this->assertSame([800, 600, IMAGETYPE_PNG], array_slice(getimagesize($percorso), 0, 3));
+    }
+
+    public function test_gps_nell_xmp_del_webp_rimosso(): void
+    {
+        $percorso = $this->immagine(800, 600, 'webp');
+        $webp = (string) file_get_contents($percorso);
+        $xmp = $this->xmpConGps();
+        $chunk = 'XMP '.pack('V', strlen($xmp)).$xmp.(strlen($xmp) % 2 === 1 ? "\0" : '');
+        $corpo = substr($webp, 12).$chunk;
+        file_put_contents($percorso, 'RIFF'.pack('V', strlen($corpo) + 4).'WEBP'.$corpo);
+
+        $this->assertTrue(RiduciImmagine::applica($percorso));
+
+        $this->assertStringNotContainsString('GPSLatitude', (string) file_get_contents($percorso));
+    }
+
+    public function test_la_parola_exif_fuori_dai_metadati_non_fa_ricodificare(): void
+    {
+        // Un commento (COM) che contiene "EXIF": non è un blocco di metadati
+        $percorso = $this->immagine(800, 600, 'jpg');
+        $this->inserisciSegmentoJpeg($percorso, "\xFF\xFE", 'EXIF Exif eXIf');
+        $prima = hash_file('sha256', $percorso);
+
+        $this->assertFalse(RiduciImmagine::applica($percorso));
+
+        $this->assertSame($prima, hash_file('sha256', $percorso));
+    }
+
+    public function test_png_e_webp_piccoli_senza_metadati_restano_invariati(): void
+    {
+        foreach (['png', 'webp'] as $formato) {
+            $percorso = $this->immagine(800, 600, $formato);
+            $prima = hash_file('sha256', $percorso);
+
+            $this->assertFalse(RiduciImmagine::applica($percorso), $formato);
+            $this->assertSame($prima, hash_file('sha256', $percorso), $formato);
+        }
+    }
+
     public function test_pdf_passa_invariato(): void
     {
         $percorso = $this->temporaneo('pdf');
@@ -166,6 +229,20 @@ class RiduciImmagineTest extends TestCase
         }
 
         return $percorso;
+    }
+
+    /** Segmento JPEG (marker + lunghezza + dati) subito dopo SOI. */
+    private function inserisciSegmentoJpeg(string $percorso, string $marker, string $dati): void
+    {
+        $jpeg = (string) file_get_contents($percorso);
+        file_put_contents($percorso, substr($jpeg, 0, 2).$marker.pack('n', strlen($dati) + 2).$dati.substr($jpeg, 2));
+    }
+
+    private function xmpConGps(): string
+    {
+        return '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+            .'<rdf:Description xmlns:exif="http://ns.adobe.com/exif/1.0/" exif:GPSLatitude="45,26.0N" exif:GPSLongitude="9,11.0E"/>'
+            .'</rdf:RDF></x:xmpmeta>';
     }
 
     /**

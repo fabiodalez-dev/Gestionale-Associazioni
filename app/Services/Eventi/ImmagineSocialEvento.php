@@ -33,6 +33,22 @@ class ImmagineSocialEvento
 
     public function __construct(private readonly LogoAssociazione $logo) {}
 
+    /**
+     * Vero se il server può generare l'immagine: GD con FreeType e i font
+     * DejaVu di dompdf. Senza, il mini-sito ripiega sull'immagine
+     * predefinita (logo dell'associazione) invece di rispondere 500.
+     */
+    public function disponibile(): bool
+    {
+        foreach (['imagecreatetruecolor', 'imagettftext', 'imagettfbbox', 'imagepng'] as $funzione) {
+            if (! function_exists($funzione)) {
+                return false;
+            }
+        }
+
+        return is_file($this->font(true)) && is_file($this->font(false));
+    }
+
     /** Hash dei dati che compaiono nell'immagine (anche ETag della risposta). */
     public function chiave(Evento $evento): string
     {

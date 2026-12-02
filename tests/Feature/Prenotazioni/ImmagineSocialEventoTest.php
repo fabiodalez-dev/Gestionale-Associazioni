@@ -9,6 +9,7 @@ use App\Services\Struttura\LogoAssociazione;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Tests\TestCase;
 
 /**
@@ -71,6 +72,7 @@ class ImmagineSocialEventoTest extends TestCase
         $chiave = app(ImmagineSocialEvento::class)->chiave($evento->fresh());
         $this->assertSame('"'.$chiave.'"', $risposta->headers->get('ETag'));
 
+        $this->assertInstanceOf(BinaryFileResponse::class, $risposta->baseResponse);
         $file = $risposta->baseResponse->getFile()->getPathname();
         $info = getimagesize($file);
         $this->assertNotFalse($info);
@@ -209,5 +211,68 @@ class ImmagineSocialEventoTest extends TestCase
             ->assertSee('<meta property="og:description" content="La polisportiva del quartiere dal 1980.">', false)
             ->assertSee('<meta property="og:image" content="'.e($logo).'">', false)
             ->assertSee('<meta name="twitter:card" content="summary">', false);
+    }
+
+    /** Simula un server senza GD/FreeType: il generatore non è disponibile. */
+    private function senzaGd(): void
+    {
+        $this->app->instance(ImmagineSocialEvento::class, new class(app(LogoAssociazione::class)) extends ImmagineSocialEvento
+        {
+            public function disponibile(): bool
+            {
+                return false;
+            }
+
+            public function genera(Evento $evento): string
+            {
+                throw new \RuntimeException('GD non deve essere usata se non disponibile.');
+            }
+        });
+    }
+
+    public function test_senza_gd_l_immagine_ripiega_sul_logo(): void
+    {
+        app(LogoAssociazione::class)->salva($this->associazione, UploadedFile::fake()->image('logo.png', 300, 300));
+        $logo = (string) $this->associazione->fresh()->logoUrl();
+        $evento = $this->eventoPubblicato();
+        $this->senzaGd();
+
+        $this->get($this->urlImmagine($evento))->assertRedirect($logo);
+        $this->assertSame([], Storage::disk('public')->files('og/eventi'));
+
+        $this->get('/a/'.$this->associazione->slug.'/eventi/'.$evento->id)
+            ->assertOk()
+            ->assertSee('<meta property="og:image" content="'.e(url($logo)).'">', false)
+            ->assertDontSee('immagine-social.png', false)
+            ->assertDontSee('og:image:width', false)
+            ->assertSee('<meta name="twitter:card" content="summary">', false);
+    }
+
+    public function test_senza_gd_e_senza_logo_404_e_nessun_og_image(): void
+    {
+        $evento = $this->eventoPubblicato();
+        $this->senzaGd();
+
+        $this->get($this->urlImmagine($evento))->assertNotFound();
+
+        $this->get('/a/'.$this->associazione->slug.'/eventi/'.$evento->id)
+            ->assertOk()
+            ->assertDontSee('og:image', false);
+    }
+
+    public function test_errore_di_gd_in_generazione_ripiega_senza_500(): void
+    {
+        app(LogoAssociazione::class)->salva($this->associazione, UploadedFile::fake()->image('logo.png', 300, 300));
+        $logo = (string) $this->associazione->fresh()->logoUrl();
+        $evento = $this->eventoPubblicato();
+        $this->app->instance(ImmagineSocialEvento::class, new class(app(LogoAssociazione::class)) extends ImmagineSocialEvento
+        {
+            public function genera(Evento $evento): string
+            {
+                throw new \RuntimeException('imagettftext fallita');
+            }
+        });
+
+        $this->get($this->urlImmagine($evento))->assertRedirect($logo);
     }
 }

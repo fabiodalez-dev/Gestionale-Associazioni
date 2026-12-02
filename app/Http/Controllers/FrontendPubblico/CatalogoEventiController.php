@@ -11,7 +11,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Response as RispostaHttp;
+use Throwable;
 
 /**
  * Catalogo eventi del frontend pubblico: lista e dettaglio dei SOLI
@@ -82,7 +83,7 @@ class CatalogoEventiController extends Controller
         return response()->view($vista, $dati)->header('Vary', self::HEADER_ELENCO, false);
     }
 
-    public function show(Associazione $associazione, Evento $evento): View
+    public function show(Associazione $associazione, Evento $evento, ImmagineSocialEvento $immagini): View
     {
         $this->verificaVisibile($associazione, $evento);
 
@@ -90,20 +91,38 @@ class CatalogoEventiController extends Controller
             'associazione' => $associazione,
             'evento' => $evento,
             'postiDisponibili' => $evento->postiDisponibili(),
+            // null se il server non può generarla (GD/FreeType assenti): il layout usa il logo
+            'immagineSocial' => $immagini->disponibile()
+                ? route('pubblico.eventi.immagine-social', ['associazione' => $associazione->slug, 'evento' => $evento->id])
+                : null,
         ]);
     }
 
     /**
      * Immagine Open Graph 1200x630 dell'evento, generata al primo accesso e
      * poi servita dalla cache su disco. L'ETag è la chiave dei contenuti.
+     * Se il server non può generarla (GD/FreeType assenti, errore di GD)
+     * ripiega sull'immagine predefinita: redirect al logo, altrimenti 404.
      */
-    public function immagineSocial(Request $request, Associazione $associazione, Evento $evento, ImmagineSocialEvento $immagini): BinaryFileResponse
+    public function immagineSocial(Request $request, Associazione $associazione, Evento $evento, ImmagineSocialEvento $immagini): RispostaHttp
     {
         $this->verificaVisibile($associazione, $evento);
         $evento->setRelation('associazione', $associazione);
 
+        if (! $immagini->disponibile()) {
+            return $this->immaginePredefinita($associazione);
+        }
+
+        try {
+            $file = $immagini->percorso($evento);
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->immaginePredefinita($associazione);
+        }
+
         $chiave = $immagini->chiave($evento);
-        $risposta = response()->file($immagini->percorso($evento), [
+        $risposta = response()->file($file, [
             'Content-Type' => 'image/png',
             'Cache-Control' => 'public, max-age=86400',
         ]);
@@ -111,6 +130,15 @@ class CatalogoEventiController extends Controller
         $risposta->isNotModified($request);
 
         return $risposta;
+    }
+
+    /** Ripiego dell'immagine social: il logo dell'associazione, se c'è. */
+    private function immaginePredefinita(Associazione $associazione): RispostaHttp
+    {
+        $logo = $associazione->moduli()->mostra_logo ? $associazione->logoUrl() : null;
+        abort_if(blank($logo), 404);
+
+        return redirect()->to((string) $logo, 302, ['Cache-Control' => 'no-cache']);
     }
 
     /**

@@ -18,10 +18,8 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Laravel\Scout\Searchable;
-use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
-use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\PersonalDataExport\ExportsPersonalData;
 use Spatie\PersonalDataExport\PersonalDataSelection;
 
@@ -552,22 +550,19 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
             ->singleFile();
     }
 
-    public function registerMediaConversions(?Media $media = null): void
-    {
-        $this->addMediaConversion('tessera')
-            ->performOnCollections(self::COLLEZIONE_FOTO)
-            ->nonQueued()
-            ->fit(Fit::Crop, 300, 300);
-    }
-
-    /** File locale della foto in formato tessera (quadrato), null se assente. */
+    /**
+     * File locale della foto in formato tessera, null se assente. Non ci sono
+     * conversioni: FotoSocioService salva già il JPEG 480 × 600 (4:5) senza
+     * metadati (issue #48); le foto caricate prima si rielaborano con
+     * `soci:rielabora-foto`.
+     */
     public function fotoPercorso(): ?string
     {
         $media = $this->getFirstMedia(self::COLLEZIONE_FOTO);
         if ($media === null) {
             return null;
         }
-        $path = $media->hasGeneratedConversion('tessera') ? $media->getPath('tessera') : $media->getPath();
+        $path = $media->getPath();
 
         return is_file($path) ? $path : null;
     }

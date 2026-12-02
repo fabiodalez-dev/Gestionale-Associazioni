@@ -163,12 +163,20 @@
                             <div class="section-label">Foto</div>
                             <div class="d-flex flex-wrap align-items-start gap-3">
                 @can('update', $socio)
-                                <form method="POST" action="{{ route('soci.foto.store', $socio) }}" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-start">
+                                <form method="POST" action="{{ route('soci.foto.store', $socio) }}" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-start" id="formFotoSocio">
                                     @csrf
                                     <div>
                                         <label for="foto" class="form-label small mb-1">{{ $haFoto ? 'Sostituisci foto' : 'Foto per la tessera' }}</label>
                                         <input type="file" name="foto" id="foto" accept="image/jpeg,image/png,image/webp" class="form-control form-control-sm @error('foto') is-invalid @enderror" required>
                                         @error('foto')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                        {{-- Fotocamera frontale, solo su mobile: il file scattato passa nel campo "foto" --}}
+                                        <input type="file" id="fotoCamera" accept="image/*" capture="user" class="d-none" aria-hidden="true" tabindex="-1">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary mt-2 d-md-none" id="btnScattaFoto"><i class="bi bi-camera me-1"></i>Scatta foto</button>
+                                        <div class="form-text">Viene ritagliata in 4:5 (480 × 600 px) e raddrizzata; posizione GPS e altri metadati vengono tolti.</div>
+                                    </div>
+                                    <div class="d-none text-center" id="fotoAnteprimaBox">
+                                        <canvas id="fotoAnteprima" width="96" height="120" class="border rounded" aria-label="Anteprima del ritaglio 4:5"></canvas>
+                                        <div class="small text-muted">Anteprima</div>
                                     </div>
                                     <button type="submit" class="btn btn-sm btn-outline-primary mt-4"><i class="bi bi-upload me-1"></i>Carica</button>
                                 </form>
@@ -437,3 +445,77 @@
         </div>
     </div>
 @endsection
+
+@can('update', $socio)
+@push('scripts')
+<script @cspNonce>
+(function () {
+    // Foto del socio (issue #48): anteprima del ritaglio 4:5, scatto da mobile
+    // e riduzione lato client sopra i 5 MB. Il ritaglio vero lo fa il server.
+    var input = document.getElementById('foto');
+    var camera = document.getElementById('fotoCamera');
+    var bottone = document.getElementById('btnScattaFoto');
+    var box = document.getElementById('fotoAnteprimaBox');
+    var canvas = document.getElementById('fotoAnteprima');
+    if (!input || !canvas) return;
+
+    var MAX_BYTE = 5 * 1024 * 1024;
+    var LATO_MAX = 2400;
+
+    function impostaFile(file) {
+        if (typeof DataTransfer === 'undefined') return false;
+        var dt = new DataTransfer();
+        dt.items.add(file);
+        input.files = dt.files;
+        return true;
+    }
+
+    function anteprima(bitmap) {
+        var ctx = canvas.getContext('2d');
+        var rapporto = 4 / 5;
+        var w = bitmap.width, h = bitmap.height, rw, rh;
+        if (w / h > rapporto) { rh = h; rw = Math.round(h * rapporto); } else { rw = w; rh = Math.round(w / rapporto); }
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(bitmap, Math.round((w - rw) / 2), Math.round((h - rh) / 2), rw, rh, 0, 0, canvas.width, canvas.height);
+        box.classList.remove('d-none');
+    }
+
+    function riduci(bitmap, nome) {
+        var scala = Math.min(1, LATO_MAX / Math.max(bitmap.width, bitmap.height));
+        var c = document.createElement('canvas');
+        c.width = Math.round(bitmap.width * scala);
+        c.height = Math.round(bitmap.height * scala);
+        c.getContext('2d').drawImage(bitmap, 0, 0, c.width, c.height);
+        return new Promise(function (resolve) {
+            c.toBlob(function (blob) {
+                resolve(blob ? new File([blob], (nome || 'foto').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }) : null);
+            }, 'image/jpeg', 0.9);
+        });
+    }
+
+    function gestisci(file, daFotocamera) {
+        if (!file || typeof createImageBitmap !== 'function') {
+            if (file && daFotocamera) impostaFile(file);
+            return;
+        }
+        createImageBitmap(file).then(function (bitmap) {
+            anteprima(bitmap);
+            if (file.size > MAX_BYTE || daFotocamera && !/^image\/(jpeg|png|webp)$/.test(file.type)) {
+                return riduci(bitmap, file.name).then(function (ridotto) { if (ridotto) impostaFile(ridotto); });
+            }
+            if (daFotocamera) impostaFile(file);
+        }).catch(function () {
+            box.classList.add('d-none');
+        });
+    }
+
+    input.addEventListener('change', function () { gestisci(input.files[0], false); });
+    if (camera && bottone) {
+        bottone.addEventListener('click', function () { camera.click(); });
+        camera.addEventListener('change', function () { gestisci(camera.files[0], true); });
+    }
+})();
+</script>
+@endpush
+@endcan

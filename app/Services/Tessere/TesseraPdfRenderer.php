@@ -185,7 +185,7 @@ class TesseraPdfRenderer
             return '';
         }
 
-        return '<img src="'.e($uri).'" style="width:90px; height:90px; border:1px solid #ccc;" alt="">';
+        return '<img src="'.e($uri).'" style="width:80px; height:100px; border:1px solid #ccc;" alt="">';
     }
 
     /** Data URI della foto del socio, stringa vuota se assente. */

@@ -23,7 +23,9 @@ use Illuminate\Support\Facades\Schema;
  * - 'saltate': sarebbe una pagina, ma l'URL non si può costruire qui (URL
  *   firmato, token monouso, nessun record del tenant), con il motivo.
  *
- * La copertura completa è verificata da tests/Feature/E2e/RotteMobileTest.
+ * tests/Feature/E2e/RotteMobileTest confronta le esclusioni con il tipo di
+ * ritorno delle azioni: una pagina (View) esclusa per errore da una delle
+ * regex, o una risposta JSON finita tra le pagine, fanno fallire il test.
  */
 final class RotteMobile
 {
@@ -42,7 +44,8 @@ final class RotteMobile
         '#kiosk#' => 'kiosk a schermo intero',
         '#(^|/)(export|esporta-csv|excel|pdf|report-pdf|download|ricevuta|file|foto|stampa|tessere-stampa-massiva|backup|dati-personali|attestato-volontariato|foglio-presenze\.pdf|biglietto\.pdf)(/|$)#' => 'export, PDF o download',
         '#\.(ics|pdf|json)$#' => 'export, PDF o download',
-        '#(^|/)(search|soci-search|utenti-search|conteggio-destinatari|contatore|controlla|stato|confirmed-password-status)$#' => 'risposta JSON',
+        '#(^|/)(search|soci-search|utenti-search|ricerca-globale|verifica-dati|conteggio-destinatari|contatore|controlla|stato|confirmed-password-status)$#' => 'risposta JSON',
+        '#^email/log/\{log\}$#' => 'risposta JSON (dettaglio aperto nel modale)',
         '#^user/two-factor-#' => 'risposta JSON',
         '#^email/anteprime/\{codice\}$#' => "anteprima di un'email (layout email, non pagina dell'app)",
     ];

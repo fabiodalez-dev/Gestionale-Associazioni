@@ -8,36 +8,90 @@ use App\Models\Socio;
 use App\Models\Utente;
 use App\Support\E2e\RotteMobile;
 use App\Support\E2e\RotteMobileDati;
+use Illuminate\Contracts\Support\Renderable;
+use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Artisan;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Tests\TestCase;
 
 /**
  * Elenco delle pagine della spec E2E 21-mobile-390 (azione e2e:fixture
- * rotte-mobile): ogni rotta GET è coperta, cioè aperta a 390 px, esclusa
- * (API, installer, export...) o saltata con un motivo.
+ * rotte-mobile). Le esclusioni per regex sono confrontate con il tipo di
+ * ritorno delle azioni: una vista esclusa è una pagina che la spec non
+ * aprirebbe mai, una risposta solo JSON/file tra le aree non è una pagina.
  */
 class RotteMobileTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_ogni_rotta_get_e_nell_elenco_o_nelle_esclusioni(): void
+    /**
+     * Rotte escluse anche se rispondono con una vista HTML, o di cui il tipo
+     * di ritorno non dice nulla (closure, pacchetti, azioni senza tipo):
+     * ognuna è stata controllata a mano. Una nuova rotta esclusa che non è
+     * qui deve dichiarare un tipo di ritorno che non sia una View.
+     *
+     * @var array<string, string> regex sull'URI => perché resta esclusa
+     */
+    private const ESCLUSE_VERIFICATE = [
+        '#^install(/|$)#' => 'installer: raggiungibile solo prima dell\'installazione',
+        '#^checkin-kiosk/\{evento\}$#' => 'kiosk a schermo intero su tablet',
+        '#^tessere/\{tessera\}/stampa$#' => 'pagina di stampa della tessera (layout per la carta)',
+        '#^health$#' => 'endpoint tecnico (JSON, HTML solo per il browser)',
+        '#^(api/v1/\{path\}|docs/api|docs/api\.json|sanctum/csrf-cookie)$#' => 'API e documentazione generata da Scramble',
+        '#^(up|storage/\{path\})$#' => 'endpoint del framework',
+        '#^user/(two-factor-|confirmed-password-status)#' => 'JSON di Fortify',
+        '#^(soci|export-import)/export$#' => 'export senza tipo di ritorno (download CSV/Excel)',
+    ];
+
+    public function test_nessuna_pagina_html_esclusa_dalle_regex(): void
     {
         $rotte = app(RotteMobile::class);
-        $elenco = $rotte->elenco(null, false);
+        $perUri = collect($rotte->rotteGet())->keyBy(fn (Route $r) => $r->uri());
 
-        $coperte = array_merge(
-            array_column(array_merge(...array_values($elenco['aree'])), 'uri'),
-            array_column($elenco['saltate'], 'uri'),
-            array_column($elenco['escluse'], 'uri'),
-        );
-        $tutte = array_map(fn ($r) => $r->uri(), $rotte->rotteGet());
+        $errori = [];
+        foreach ($rotte->elenco(null, false)['escluse'] as $voce) {
+            $this->assertNotSame('', $voce['motivo'], $voce['uri']);
+            if ($this->verificataAMano($voce['uri'])) {
+                continue;
+            }
 
-        sort($coperte);
-        sort($tutte);
-        $this->assertSame($tutte, $coperte, 'Ogni rotta GET deve comparire una sola volta');
+            $tipi = $this->tipiDiRitorno($perUri[$voce['uri']]);
+            if ($tipi === []) {
+                $errori[] = "{$voce['uri']} ({$voce['motivo']}): l'azione non dichiara il tipo di ritorno";
+            } elseif ($this->haVista($tipi)) {
+                $errori[] = "{$voce['uri']} ({$voce['motivo']}): risponde con una vista, è una pagina";
+            }
+        }
 
-        foreach (array_merge($elenco['saltate'], $elenco['escluse']) as $voce) {
+        $this->assertSame([], $errori, 'Rotte escluse da controllare');
+    }
+
+    public function test_nelle_aree_nessuna_rotta_che_risponde_solo_json_o_file(): void
+    {
+        $rotte = app(RotteMobile::class);
+        $perUri = collect($rotte->rotteGet())->keyBy(fn (Route $r) => $r->uri());
+
+        $errori = [];
+        foreach ($rotte->elenco(null, false)['aree'] as $area => $voci) {
+            foreach ($voci as $voce) {
+                $tipi = $this->tipiDiRitorno($perUri[$voce['uri']]);
+                $soloDati = $tipi !== [] && array_diff($tipi, [JsonResponse::class, StreamedResponse::class, BinaryFileResponse::class]) === [];
+                if ($soloDati) {
+                    $errori[] = "{$area}: {$voce['uri']} risponde ".implode('|', $tipi);
+                }
+            }
+        }
+
+        $this->assertSame([], $errori, 'Rotte che non sono pagine');
+    }
+
+    public function test_ogni_rotta_saltata_ha_un_motivo(): void
+    {
+        foreach (app(RotteMobile::class)->elenco(null, false)['saltate'] as $voce) {
             $this->assertNotSame('', $voce['motivo'], $voce['uri']);
         }
     }
@@ -106,5 +160,58 @@ class RotteMobileTest extends TestCase
         config(['app.e2e_fixtures' => false]);
 
         $this->assertSame(1, Artisan::call('e2e:fixture', ['azione' => 'rotte-mobile']));
+    }
+
+    private function verificataAMano(string $uri): bool
+    {
+        foreach (array_keys(self::ESCLUSE_VERIFICATE) as $regex) {
+            if (preg_match($regex, $uri) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Classi del tipo di ritorno dichiarato dall'azione (union comprese);
+     * vuoto se l'azione non lo dichiara.
+     *
+     * @return list<string>
+     */
+    private function tipiDiRitorno(Route $route): array
+    {
+        $azione = $route->getAction('uses');
+        if ($azione instanceof \Closure) {
+            $riflessione = new \ReflectionFunction($azione);
+        } elseif (is_string($azione) && str_contains($azione, '@')) {
+            [$classe, $metodo] = explode('@', $azione, 2);
+            $riflessione = new \ReflectionMethod($classe, $metodo);
+        } elseif (is_string($azione) && method_exists($azione, '__invoke')) {
+            $riflessione = new \ReflectionMethod($azione, '__invoke');
+        } else {
+            return [];
+        }
+
+        $tipo = $riflessione->getReturnType();
+        $tipi = match (true) {
+            $tipo instanceof \ReflectionNamedType => [$tipo],
+            $tipo instanceof \ReflectionUnionType => $tipo->getTypes(),
+            default => [],
+        };
+
+        return array_values(array_map(fn (\ReflectionType $t): string => $t instanceof \ReflectionNamedType ? $t->getName() : (string) $t, $tipi));
+    }
+
+    /** @param list<string> $tipi */
+    private function haVista(array $tipi): bool
+    {
+        foreach ($tipi as $tipo) {
+            if (is_a($tipo, View::class, true) || is_a($tipo, Renderable::class, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

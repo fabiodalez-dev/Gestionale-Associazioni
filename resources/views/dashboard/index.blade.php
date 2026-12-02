@@ -22,6 +22,19 @@
         <div class="text-muted small">Aggiornata alle {{ now('Europe/Rome')->format('H:i') }} del {{ now('Europe/Rome')->format('d/m/Y') }}</div>
     </div>
 
+    {{-- Email di piattaforma non configurate (mailer log/array): l'installer
+         non ha più lo step email, lo ricorda qui al super admin --}}
+    @if ($utente->isSuperAdmin() && \App\Support\Sistema\MailerDiPiattaforma::daConfigurare())
+        <div class="alert alert-warning d-flex gap-3 align-items-start" id="avviso-smtp" role="alert">
+            <i class="bi bi-envelope-exclamation fs-5"></i>
+            <div>
+                <strong>Le email non partono.</strong>
+                Il server di posta della piattaforma non è configurato: inviti, ricevute, conferme e promemoria finiscono nel log invece di arrivare ai destinatari.
+                <a href="{{ route('impostazioni-sistema.index', ['sezione' => 'email']) }}" class="alert-link">Configura l'SMTP in Impostazioni di sistema</a>.
+            </div>
+        </div>
+    @endif
+
     {{-- Card onboarding admin: checklist configurazione tenant (piano Gestione 2, f.23) --}}
     @includeIf('piattaforma._onboarding-card')
 

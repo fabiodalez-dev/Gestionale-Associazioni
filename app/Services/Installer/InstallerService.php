@@ -94,7 +94,7 @@ class InstallerService
 
     /**
      * Collegamento public/storage → storage/app/public (immagini caricate):
-     * senza terminale lo fa l'installer a fine wizard. Ritorna false se il
+     * senza terminale lo fa l'installer allo step admin, subito dopo il lock. Ritorna false se il
      * link non si può creare (si rimedia dopo con php artisan storage:link).
      */
     public function collegaStorage(): bool
@@ -112,9 +112,10 @@ class InstallerService
     }
 
     /**
-     * Segna che il wizard ha installato lo schema e sta proseguendo con gli
-     * step successivi (admin, email): finché il marcatore è valido le rotte
-     * /install restano aperte anche se nel frattempo esiste un super admin.
+     * Segna che il wizard ha installato lo schema e sta proseguendo con lo
+     * step admin: finché il marcatore esiste, quello step resta riservato al
+     * browser con il token. Lo step admin scrive il lock e cancella il
+     * marcatore nella stessa richiesta che crea il super admin.
      */
     public function segnaWizardInCorso(): string
     {
@@ -529,7 +530,7 @@ class InstallerService
     }
 
     /**
-     * Password del wizard da mostrare una sola volta nella pagina finale:
+     * Password del wizard da mostrare una sola volta nella pagina di benvenuto:
      * la sessione conserva solo il segnale "generata adesso", il valore si
      * rilegge dal .env. Dopo la lettura il segnale sparisce.
      */

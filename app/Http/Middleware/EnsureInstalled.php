@@ -63,21 +63,12 @@ class EnsureInstalled
         $token = is_string($token) ? $token : null;
 
         if ($installer->adminExists()) {
-            // Il wizard stesso ha appena creato il super admin e sta
-            // completando gli ultimi step dallo stesso browser (token nel
-            // cookie): restano aperti solo email e fine, non più il database
-            if ($installer->wizardInCorso($token)) {
-                // Fuori dal wizard (es. apre / in un'altra scheda) o indietro
-                // allo step database: si torna allo step email, senza chiudere
-                // il wizard a metà
-                return $rottaInstaller && ! $request->is('install/database*')
-                    ? $next($request)
-                    : redirect()->route('installer.email');
-            }
-
-            // Lock assente ma database già installato (installazione manuale
-            // via CLI, oppure lock perso in un deploy): scrive il lock e
-            // chiude il wizard, che altrimenti resterebbe aperto senza login
+            // Lock assente ma super admin presente (installazione manuale via
+            // CLI, lock perso in un deploy, o un wizard interrotto tra la
+            // creazione dell'admin e la scrittura del lock): scrive il lock e
+            // chiude il wizard, che altrimenti resterebbe aperto senza login.
+            // Nessuna eccezione per il browser che installava: lo step admin
+            // chiude l'installazione nella stessa richiesta
             $installer->markInstalled();
 
             return $rottaInstaller ? redirect('/login') : $next($request);

@@ -1,14 +1,14 @@
 @extends('installer.layout')
 
 @section('title', 'Completata')
-@section('step-label', '5 di 5')
+@section('step-label', '3 di 3')
 
 @section('content')
     <div class="text-center py-2">
         <i class="bi bi-check-circle-fill check-ok" style="font-size: 2.5rem;"></i>
         <h2 class="mt-3">Installazione completata</h2>
         <p class="subtitle mb-4">
-            L'applicazione è pronta. L'installer è stato disattivato:
+            L'applicazione è pronta e sei già collegato come super amministratore. L'installer è stato disattivato:
             per ripeterlo elimina <code>storage/app/installed.lock</code>.
         </p>
         @if (! ($storageCollegato ?? true))
@@ -24,8 +24,14 @@
                 <p class="mb-0">Copiala e conservala in un posto sicuro, fuori da questo server: senza non potrai aprire i backup per un ripristino. Non verrà mostrata di nuovo; resta salvata nel <code>.env</code> come <code>BACKUP_ARCHIVE_PASSWORD</code>.</p>
             </div>
         @endif
-        <a href="{{ route('login') }}" class="btn btn-primary w-100">
-            <i class="bi bi-box-arrow-in-right me-2"></i>Vai al login
+        @if ($emailDaConfigurare ?? false)
+            <div class="alert alert-warning text-start mb-3" style="font-size: 0.8125rem;" id="avviso-email">
+                <strong>Le email non partono ancora.</strong> Il server di posta non è configurato: inviti, ricevute e promemoria restano nel log.
+                Configuralo da <a href="{{ route('impostazioni-sistema.index', ['sezione' => 'email']) }}">Impostazioni di sistema → Email</a>.
+            </div>
+        @endif
+        <a href="{{ route('dashboard') }}" class="btn btn-primary w-100">
+            <i class="bi bi-speedometer2 me-2"></i>Vai alla dashboard
         </a>
         <div class="text-start text-muted mt-3 mb-0" style="font-size: 0.78125rem;">
             <p class="mb-1"><strong>Ultimo passo: le attività in background.</strong> Nel pannello del tuo hosting (cPanel → Cron Jobs) aggiungi un'attività <strong>ogni minuto</strong> con questo comando, sostituendo il percorso dell'app:</p>

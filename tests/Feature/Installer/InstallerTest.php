@@ -53,13 +53,18 @@ class InstallerTest extends TestCase
         parent::tearDown();
     }
 
-    /** Simula un wizard che ha già installato lo schema e creato l'admin, dallo stesso browser */
-    private function wizardInCorso(): void
+    /** Dati validi dello step admin */
+    private function datiAdmin(array $extra = []): array
     {
-        $this->seed(RolesSeeder::class);
-        Utente::factory()->superAdmin()->create();
-        $token = app(InstallerService::class)->segnaWizardInCorso();
-        $this->withUnencryptedCookie('installer_token', $token);
+        return $extra + [
+            'associazione_nome' => 'APS Demo',
+            'associazione_email' => 'info@apsdemo.it',
+            'nome' => 'Mario',
+            'cognome' => 'Rossi',
+            'email' => 'mario@apsdemo.it',
+            'password' => 'SuperSegreta123',
+            'password_confirmation' => 'SuperSegreta123',
+        ];
     }
 
     public function test_app_non_installata_redirige_tutte_le_rotte_a_install(): void
@@ -165,12 +170,9 @@ class InstallerTest extends TestCase
         $env = (string) file_get_contents((string) config('installer.env_file'));
 
         $this->get('/install')->assertNotFound();
-        $this->get('/install/email')->assertNotFound();
+        $this->get('/install/admin')->assertNotFound();
         $this->get('/install/database')->assertNotFound();
-        $this->post('/install/email', [
-            'driver' => 'smtp', 'from_address' => 'a@b.test', 'from_name' => 'X',
-            'smtp_host' => 'evil.test', 'smtp_port' => 25,
-        ])->assertNotFound();
+        $this->post('/install/admin', $this->datiAdmin())->assertNotFound();
         $this->post('/install/database', [
             'host' => '127.0.0.1', 'port' => 3306, 'database' => 'x', 'username' => 'u',
         ])->assertNotFound();
@@ -303,17 +305,6 @@ class InstallerTest extends TestCase
             ->assertSessionHasErrors('host');
         $this->from('/install/database')->post('/install/database/test', ['host' => 'mysql://evil'] + $base)
             ->assertSessionHasErrors('host');
-
-        // Lo step email ha la stessa protezione
-        $this->wizardInCorso();
-        $this->from('/install/email')->post('/install/email', [
-            'driver' => 'smtp', 'from_address' => 'a@b.test', 'from_name' => 'X',
-            'smtp_host' => 'smtp.example.com', 'smtp_port' => 587, 'smtp_password' => "p\nMAIL_MAILER=log",
-        ])->assertSessionHasErrors('smtp_password');
-        $this->from('/install/email')->post('/install/email', [
-            'driver' => 'smtp', 'from_address' => 'a@b.test', 'from_name' => 'X',
-            'smtp_host' => 'smtp host', 'smtp_port' => 587,
-        ])->assertSessionHasErrors('smtp_host');
     }
 
     public function test_host_locali_e_di_rete_privata_passano_la_validazione(): void
@@ -328,32 +319,26 @@ class InstallerTest extends TestCase
         }
     }
 
-    public function test_wizard_in_corso_resta_aperto_solo_al_browser_che_lo_sta_facendo(): void
+    public function test_con_il_super_admin_creato_il_wizard_e_chiuso_anche_per_il_browser_che_installava(): void
     {
         $this->seed(RolesSeeder::class);
         Utente::factory()->superAdmin()->create();
         $token = app(InstallerService::class)->segnaWizardInCorso();
 
-        // Altro browser (nessun token o token sbagliato): wizard chiuso, lock scritto
-        $this->get('/install/email')->assertRedirect('/login');
-        $this->assertFileExists($this->lockFile);
-        File::delete($this->lockFile);
-        app(InstallerService::class)->segnaWizardInCorso(); // nuovo marcatore, il token vecchio non vale più
-        $this->withUnencryptedCookie('installer_token', $token)->get('/install/email')->assertRedirect('/login');
-        File::delete($this->lockFile);
+        // Prima il browser con il cookie restava sul wizard (email, fine) per
+        // due ore: ora ogni rotta /install* chiude e scrive il lock
+        foreach (['/install', '/install/database', '/install/admin'] as $url) {
+            $this->withUnencryptedCookie('installer_token', $token)->get($url)->assertRedirect('/login');
+            $this->assertFileExists($this->lockFile, $url);
+            $this->assertFileDoesNotExist($this->inCorsoFile, $url);
+            File::delete($this->lockFile);
+            $token = app(InstallerService::class)->segnaWizardInCorso();
+        }
 
-        // Browser giusto: prosegue, ma lo step database non è più raggiungibile
-        $token = app(InstallerService::class)->segnaWizardInCorso();
-        $this->withUnencryptedCookie('installer_token', $token)->get('/install/email')->assertOk();
-        $this->withUnencryptedCookie('installer_token', $token)->get('/install/database')->assertRedirect(route('installer.email'));
         $this->withUnencryptedCookie('installer_token', $token)->post('/install/database', [
             'host' => '127.0.0.1', 'port' => 3306, 'database' => 'demo', 'username' => 'root',
-        ])->assertRedirect(route('installer.email'));
-        $this->assertFileDoesNotExist($this->lockFile);
-
-        // Marcatore scaduto: chiuso anche con il token giusto
-        touch($this->inCorsoFile, time() - 3 * 3600);
-        $this->withUnencryptedCookie('installer_token', $token)->get('/install/email')->assertRedirect('/login');
+        ])->assertRedirect('/login');
+        $this->assertFileExists($this->lockFile);
     }
 
     public function test_import_schema_fallito_mostra_l_errore_e_non_tocca_env(): void
@@ -399,15 +384,7 @@ class InstallerTest extends TestCase
     {
         $this->seed(RolesSeeder::class);
 
-        $this->post('/install/admin', [
-            'associazione_nome' => 'APS Demo',
-            'associazione_email' => 'info@apsdemo.it',
-            'nome' => 'Mario',
-            'cognome' => 'Rossi',
-            'email' => 'mario@apsdemo.it',
-            'password' => 'SuperSegreta123',
-            'password_confirmation' => 'SuperSegreta123',
-        ])->assertRedirect(route('installer.email'));
+        $this->post('/install/admin', $this->datiAdmin())->assertRedirect(route('benvenuto'));
 
         $admin = Utente::query()->where('email', 'mario@apsdemo.it')->firstOrFail();
         $this->assertSame('super_admin', $admin->ruolo);
@@ -415,22 +392,102 @@ class InstallerTest extends TestCase
         $this->assertDatabaseHas('associazioni', ['nome' => 'APS Demo', 'email' => 'info@apsdemo.it']);
     }
 
-    public function test_step_done_scrive_il_lock(): void
+    public function test_step_admin_chiude_l_installazione_nella_stessa_richiesta(): void
     {
-        $this->wizardInCorso();
+        $this->seed(RolesSeeder::class);
+        $token = app(InstallerService::class)->segnaWizardInCorso();
+        $this->partialMock(InstallerService::class, function ($mock) {
+            $mock->shouldReceive('collegaStorage')->once()->andReturnTrue();
+        });
 
+        $risposta = $this->withUnencryptedCookie('installer_token', $token)
+            ->post('/install/admin', $this->datiAdmin());
+
+        $risposta->assertRedirect(route('benvenuto'));
+        // Lock scritto, marcatore eliminato, cookie del wizard dimenticato
+        $this->assertFileExists($this->lockFile);
+        $this->assertFileDoesNotExist($this->inCorsoFile);
+        $cookie = $risposta->getCookie('installer_token', false);
+        $this->assertNotNull($cookie);
+        $this->assertTrue($cookie->isCleared(), 'Il cookie installer_token va scaduto');
+        // Amministratore già autenticato
+        $this->assertAuthenticatedAs(Utente::query()->where('email', 'mario@apsdemo.it')->firstOrFail());
+
+        // Ogni rotta del wizard, anche con il cookie vecchio, porta al login
+        foreach (['/install', '/install/database', '/install/admin'] as $url) {
+            $this->withUnencryptedCookie('installer_token', $token)->get($url)->assertRedirect('/login');
+        }
+        $this->withUnencryptedCookie('installer_token', $token)
+            ->post('/install/admin', $this->datiAdmin(['email' => 'altro@apsdemo.it']))
+            ->assertRedirect('/login');
+        $this->assertSame(1, Utente::query()->where('ruolo', 'super_admin')->count());
+    }
+
+    public function test_le_rotte_email_e_done_del_vecchio_wizard_non_esistono_piu(): void
+    {
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('installer.email'));
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('installer.email.store'));
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('installer.done'));
+
+        // Non installata: la rotta non c'è (il middleware lascia passare /install*)
+        $this->get('/install/email')->assertNotFound();
+        $this->get('/install/done')->assertNotFound();
+    }
+
+    public function test_pagina_di_benvenuto_mostra_storage_cron_e_avviso_email(): void
+    {
+        $this->seed(RolesSeeder::class);
         $this->partialMock(InstallerService::class, function ($mock) {
             $mock->shouldReceive('collegaStorage')->once()->andReturnFalse();
         });
+        config(['mail.default' => 'log']);
 
-        $this->get('/install/done')
+        $this->post('/install/admin', $this->datiAdmin())->assertRedirect(route('benvenuto'));
+
+        $this->get(route('benvenuto'))
             ->assertOk()
             ->assertSee('Installazione completata')
             ->assertSee('Cron Jobs')
-            ->assertSee('storage:link');
+            ->assertSee('storage:link')
+            ->assertSee('avviso-email', false)
+            ->assertSee(route('impostazioni-sistema.index', ['sezione' => 'email']), false);
+    }
 
-        $this->assertFileExists($this->lockFile);
-        $this->assertFileDoesNotExist($this->inCorsoFile);
+    public function test_pagina_di_benvenuto_raggiungibile_anche_con_2fa_obbligatoria(): void
+    {
+        config(['sicurezza.super_admin_2fa_obbligatoria' => true]);
+        $this->seed(RolesSeeder::class);
+
+        $this->post('/install/admin', $this->datiAdmin())->assertRedirect(route('benvenuto'));
+        $this->get(route('benvenuto'))->assertOk()->assertSee('Installazione completata');
+        // Il resto porta al profilo per attivarla
+        $this->get('/dashboard')->assertRedirect(route('profile.show'));
+    }
+
+    public function test_pagina_di_benvenuto_solo_per_il_super_admin(): void
+    {
+        file_put_contents($this->lockFile, 'test');
+        $this->seed(RolesSeeder::class);
+
+        $this->get('/benvenuto')->assertRedirect('/login');
+        $this->actingAs(Utente::factory()->create())->get('/benvenuto')->assertForbidden();
+    }
+
+    public function test_dashboard_avvisa_il_super_admin_se_le_email_non_partono(): void
+    {
+        file_put_contents($this->lockFile, 'test');
+        $this->seed(RolesSeeder::class);
+        $admin = Utente::factory()->superAdmin()->create();
+
+        foreach (['log', 'array'] as $mailer) {
+            config(['mail.default' => $mailer]);
+            $this->actingAs($admin)->get('/dashboard')->assertOk()
+                ->assertSee('avviso-smtp', false)
+                ->assertSee(route('impostazioni-sistema.index', ['sezione' => 'email']), false);
+        }
+
+        config(['mail.default' => 'smtp']);
+        $this->actingAs($admin)->get('/dashboard')->assertOk()->assertDontSee('avviso-smtp', false);
     }
 
     public function test_installazione_manuale_da_cli_viene_riconosciuta_e_crea_il_lock(): void
@@ -544,45 +601,13 @@ class InstallerTest extends TestCase
             'password' => 'SuperSegreta123',
             'password_confirmation' => 'SuperSegreta123',
             'dati_demo' => 1,
-        ])->assertRedirect(route('installer.email'));
+        ])->assertRedirect(route('benvenuto'));
 
         $this->assertDatabaseHas('associazioni', ['nome' => 'Associazione Demo']);
         $this->assertDatabaseHas('soci', ['cognome' => 'Verdi', 'email' => 'anna.verdi@demo.test']);
         $this->assertDatabaseHas('eventi', ['titolo' => 'Assemblea annuale']);
         // Nessun account utente demo
         $this->assertSame(1, Utente::query()->count());
-    }
-
-    public function test_step_email_puo_essere_saltato(): void
-    {
-        $this->wizardInCorso();
-
-        $this->post('/install/email', ['driver' => 'log'])
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('installer.done'));
-    }
-
-    public function test_step_email_salva_le_impostazioni_smtp(): void
-    {
-        $this->wizardInCorso();
-
-        $this->partialMock(InstallerService::class, function ($mock) {
-            $mock->shouldReceive('writeEnv')->once()->withArgs(function (array $valori) {
-                return ($valori['MAIL_MAILER'] ?? null) === 'smtp'
-                    && ($valori['MAIL_HOST'] ?? null) === 'smtp.example.com';
-            });
-        });
-
-        $response = $this->post('/install/email', [
-            'driver' => 'smtp',
-            'from_address' => 'noreply@example.com',
-            'from_name' => 'Demo',
-            'smtp_host' => 'smtp.example.com',
-            'smtp_port' => 587,
-            'smtp_encryption' => 'tls',
-        ]);
-
-        $response->assertSessionHasNoErrors()->assertRedirect(route('installer.done'));
     }
 
     /** .env di prova isolato con BACKUP_ARCHIVE_PASSWORD vuota (come .env.example) */
@@ -601,29 +626,21 @@ class InstallerTest extends TestCase
         $env = $this->envConPasswordBackupVuota();
         $this->seed(RolesSeeder::class);
 
-        $this->post('/install/admin', [
-            'associazione_nome' => 'APS Demo',
-            'associazione_email' => 'info@apsdemo.it',
-            'nome' => 'Mario',
-            'cognome' => 'Rossi',
-            'email' => 'mario@apsdemo.it',
-            'password' => 'SuperSegreta123',
-            'password_confirmation' => 'SuperSegreta123',
-        ])->assertRedirect(route('installer.email'));
-
-        $password = (string) (Dotenv::parse((string) file_get_contents($env))['BACKUP_ARCHIVE_PASSWORD'] ?? '');
-        $this->assertMatchesRegularExpression('/^[A-Za-z0-9]{32}$/', $password);
-        $this->assertTrue(session(InstallerService::SESSIONE_PASSWORD_BACKUP));
-
-        $token = app(InstallerService::class)->segnaWizardInCorso();
-        $this->withUnencryptedCookie('installer_token', $token);
         $this->partialMock(InstallerService::class, function ($mock) {
             $mock->shouldReceive('collegaStorage')->andReturnTrue();
         });
 
-        $this->get('/install/done')->assertOk()->assertSee($password)->assertSee('BACKUP_ARCHIVE_PASSWORD');
+        $this->post('/install/admin', $this->datiAdmin())->assertRedirect(route('benvenuto'));
+
+        $password = (string) (Dotenv::parse((string) file_get_contents($env))['BACKUP_ARCHIVE_PASSWORD'] ?? '');
+        $this->assertMatchesRegularExpression('/^[A-Za-z0-9]{32}$/', $password);
+        // Il segnale sopravvive alla rigenerazione della sessione del login
+        $this->assertTrue(session(InstallerService::SESSIONE_PASSWORD_BACKUP));
+
+        $this->get('/benvenuto')->assertOk()->assertSee($password)->assertSee('BACKUP_ARCHIVE_PASSWORD');
         // Mostrata una sola volta: il segnale in sessione è consumato
         $this->assertNull(session(InstallerService::SESSIONE_PASSWORD_BACKUP));
+        $this->get('/benvenuto')->assertOk()->assertDontSee($password);
     }
 
     public function test_installazione_esistente_senza_password_backup_non_la_riceve_in_automatico(): void

@@ -1,7 +1,7 @@
 @extends('installer.layout')
 
 @section('title', 'Amministratore')
-@section('step-label', '3 di 5')
+@section('step-label', '3 di 3')
 
 @section('content')
     <h2>Super amministratore</h2>
@@ -24,8 +24,12 @@
             </label>
         </div>
 
+        <p class="text-muted mt-3 mb-0" style="font-size: 0.78125rem;">
+            È l'ultimo passo: l'installazione si chiude qui ed entri subito come super amministratore. Il server di posta lo configuri poi da Impostazioni di sistema.
+        </p>
+
         <button type="submit" class="btn btn-primary w-100 mt-4">
-            <i class="bi bi-person-plus me-2"></i>Crea account e continua
+            <i class="bi bi-person-plus me-2"></i>Crea account e completa l'installazione
         </button>
     </form>
 @endsection

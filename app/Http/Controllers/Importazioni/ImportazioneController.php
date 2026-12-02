@@ -10,7 +10,6 @@ use App\Support\CellaSicura;
 use App\Support\PerimetroSedi;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
-use Illuminate\Support\Collection;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -31,6 +30,9 @@ class ImportazioneController extends Controller
 
     /** Colonne aggiunte in coda al CSV degli errori. */
     public const COLONNE_ERRORI = ['riga_originale', 'colonne_errate', 'motivi'];
+
+    /** Errori letti per query nel CSV degli errori. */
+    private const ERRORI_PER_BLOCCO = 500;
 
     public function index(): View
     {
@@ -76,29 +78,53 @@ class ImportazioneController extends Controller
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, CellaSicura::riga([...$intestazioni, ...self::COLONNE_ERRORI]), ';');
 
-            /** @var Collection<int, Collection<int, ImportazioneErrore>> $perRiga */
-            $perRiga = $importazione->errori()->get()->groupBy('riga');
-
-            foreach ($perRiga as $riga => $errori) {
-                $celle = array_pad($errori->first()->dati ?? [], count($intestazioni), '');
-
-                // Celle oltre l'ultima intestazione (colonne senza titolo,
-                // tagliate dall'intestazione salvata): sposterebbero
-                // riga_originale, colonne_errate e motivi sotto le colonne sbagliate
-                if ($intestazioni !== []) {
-                    $celle = array_slice($celle, 0, count($intestazioni));
+            // A blocchi ordinati per riga (un import a blocchi può lasciare
+            // decine di migliaia di errori): in memoria solo un blocco e gli
+            // errori della riga in corso, scritta quando arriva la successiva
+            /** @var list<ImportazioneErrore> $errori */
+            $errori = [];
+            foreach ($importazione->errori()->lazy(self::ERRORI_PER_BLOCCO) as $errore) {
+                if ($errori !== [] && $errori[0]->riga !== $errore->riga) {
+                    $this->scriviRigaErrori($out, $intestazioni, $errori);
+                    $errori = [];
                 }
-
-                fputcsv($out, CellaSicura::riga([
-                    ...array_map(fn ($cella) => $cella === null ? '' : (string) $cella, $celle),
-                    (string) $riga,
-                    $errori->pluck('colonna')->filter()->unique()->implode(', '),
-                    $errori->pluck('motivo')->implode(' | '),
-                ]), ';');
+                $errori[] = $errore;
+            }
+            if ($errori !== []) {
+                $this->scriviRigaErrori($out, $intestazioni, $errori);
             }
 
             fclose($out);
         }, $nomeFile, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * Una riga del CSV degli errori: celle grezze della riga del file, poi
+     * riga_originale, colonne_errate e motivi.
+     *
+     * @param  resource  $out
+     * @param  list<string>  $intestazioni
+     * @param  non-empty-list<ImportazioneErrore>  $errori  errori della stessa riga
+     */
+    private function scriviRigaErrori($out, array $intestazioni, array $errori): void
+    {
+        $celle = array_pad($errori[0]->dati ?? [], count($intestazioni), '');
+
+        // Celle oltre l'ultima intestazione (colonne senza titolo, tagliate
+        // dall'intestazione salvata): sposterebbero riga_originale,
+        // colonne_errate e motivi sotto le colonne sbagliate
+        if ($intestazioni !== []) {
+            $celle = array_slice($celle, 0, count($intestazioni));
+        }
+
+        $perRiga = collect($errori);
+
+        fputcsv($out, CellaSicura::riga([
+            ...array_map(fn ($cella) => $cella === null ? '' : (string) $cella, $celle),
+            (string) $errori[0]->riga,
+            $perRiga->pluck('colonna')->filter()->unique()->implode(', '),
+            $perRiga->pluck('motivo')->implode(' | '),
+        ]), ';');
     }
 
     /**

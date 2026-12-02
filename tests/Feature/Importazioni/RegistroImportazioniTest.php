@@ -10,6 +10,7 @@ use App\Models\Utente;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\ImportaSoci;
 use Tests\TestCase;
@@ -174,6 +175,57 @@ class RegistroImportazioniTest extends TestCase
         $this->assertSame(['Nome', 'Cognome', 'E-mail', 'riga_originale', 'colonne_errate', 'motivi'], $righe[0]);
         $this->assertCount(6, $righe[1]);
         $this->assertSame(['Luigi', 'Verdi', 'email-sbagliata', '2', 'email'], array_slice($righe[1], 0, 5));
+    }
+
+    public function test_csv_degli_errori_letto_a_blocchi_ordinati_per_riga(): void
+    {
+        // Più errori per riga, inseriti fuori ordine: le righe a cavallo di
+        // due blocchi devono restare una riga sola del CSV
+        $importazione = new Importazione([
+            'tipo' => Importazione::TIPO_SOCI,
+            'nome_file' => 'soci.csv',
+            'intestazioni' => ['Nome', 'Cognome', 'E-mail'],
+        ]);
+        $importazione->associazione_id = $this->associazione->id;
+        $importazione->save();
+
+        $righe = 700;
+        $errori = [];
+        foreach ([['email', 'Email non valida'], [null, 'Socio non trovato']] as [$colonna, $motivo]) {
+            foreach (range($righe + 1, 2, -1) as $riga) {
+                $errori[] = [
+                    'importazione_id' => $importazione->id,
+                    'riga' => $riga,
+                    'colonna' => $colonna,
+                    'motivo' => $motivo,
+                    'valore' => null,
+                    'dati' => json_encode(["Nome{$riga}", "Cognome{$riga}", "x{$riga}"]),
+                ];
+            }
+        }
+        foreach (array_chunk($errori, 200) as $blocco) {
+            ImportazioneErrore::query()->insert($blocco);
+        }
+
+        DB::enableQueryLog();
+        $contenuto = $this->actingAs($this->admin)->get(route('importazioni.errori-csv', $importazione))->assertOk()->streamedContent();
+        $letture = collect(DB::getQueryLog())->pluck('query')->filter(fn (string $query) => str_contains($query, 'from "importazioni_errori"'));
+
+        $csv = array_map(
+            fn (string $riga) => str_getcsv($riga, ';', '"', ''),
+            array_values(array_filter(explode("\n", preg_replace('/^\xEF\xBB\xBF/', '', $contenuto)))),
+        );
+
+        $this->assertCount($righe + 1, $csv);
+        $this->assertSame(['Nome2', 'Cognome2', 'x2', '2', 'email', 'Email non valida | Socio non trovato'], $csv[1]);
+        $this->assertSame(array_map('strval', range(2, $righe + 1)), array_column(array_slice($csv, 1), 3));
+        foreach (array_slice($csv, 1) as $riga) {
+            $this->assertSame('Email non valida | Socio non trovato', $riga[5]);
+        }
+
+        // Letti a blocchi, mai tutti insieme
+        $this->assertGreaterThan(1, $letture->count());
+        $letture->each(fn (string $query) => $this->assertStringContainsString('limit', $query));
     }
 
     public function test_se_lo_storico_non_si_salva_l_import_viene_annullato_e_si_puo_ripetere(): void

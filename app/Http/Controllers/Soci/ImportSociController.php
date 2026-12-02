@@ -20,6 +20,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -227,8 +228,27 @@ class ImportSociController extends Controller
             return $this->tokenNonValido();
         }
 
+        // Il token si consuma una volta sola, in modo atomico: due conferme
+        // concorrenti (doppio clic, due schede) leggono entrambe la sessione
+        // prima che venga svuotata, ma solo la prima avvia l'import
+        $chiaveConferma = 'soci_import_conferma:'.$pending['token'];
+        if (! Cache::add($chiaveConferma, true, now()->addMinutes(self::SCADENZA_MINUTI))) {
+            session()->forget(self::SESSION_KEY);
+
+            return redirect()
+                ->route('importazioni.index')
+                ->with('warning', 'Questo file è già stato confermato: trovi l\'import nello storico delle importazioni.');
+        }
+
         // Il file ora appartiene all'importazione: la sessione non lo cancella più
-        $importazione = $blocchi->avvia($associazione, $pending);
+        try {
+            $importazione = $blocchi->avvia($associazione, $pending);
+        } catch (\Throwable $e) {
+            // Import non avviato: la conferma si può ripetere
+            Cache::forget($chiaveConferma);
+
+            throw $e;
+        }
         session()->forget(self::SESSION_KEY);
 
         // Il primo blocco subito. Se era pieno ma la stima dice che il file

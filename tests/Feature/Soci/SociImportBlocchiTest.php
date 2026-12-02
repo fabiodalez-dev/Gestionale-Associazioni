@@ -269,6 +269,32 @@ class SociImportBlocchiTest extends TestCase
         @unlink($percorso);
     }
 
+    public function test_due_conferme_concorrenti_avviano_un_solo_import(): void
+    {
+        $caricamento = $this->post(route('soci.import.store'), ['file' => $this->csv(450)])->assertOk();
+        $token = $caricamento->viewData('token');
+        $this->post(route('soci.import.anteprima'), ['token' => $token, 'mappatura' => $caricamento->viewData('mappatura')])->assertOk();
+
+        // La seconda richiesta (doppio clic, altra scheda) ha letto la
+        // sessione prima che la prima la svuotasse
+        $inAttesa = session('soci_import');
+        $this->post(route('soci.import.conferma'), ['token' => $token])->assertRedirect();
+        $importazione = $this->ultima();
+        $this->assertTrue($importazione->inCorso());
+
+        $this->withSession(['soci_import' => $inAttesa])
+            ->post(route('soci.import.conferma'), ['token' => $token])
+            ->assertRedirect(route('importazioni.index'))
+            ->assertSessionHas('warning');
+
+        $this->assertSame(1, Importazione::query()->count());
+        $this->assertSame(self::BLOCCO, Socio::query()->count());
+        Storage::disk('local')->assertExists((string) $importazione->percorso_file);
+
+        $this->completaPassi($importazione);
+        $this->assertSame(450, Socio::query()->count());
+    }
+
     public function test_solo_chi_ha_avviato_l_import_lo_porta_avanti(): void
     {
         $this->importaSoci($this->csv(250));

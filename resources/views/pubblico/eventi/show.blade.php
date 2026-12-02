@@ -2,6 +2,28 @@
 
 @section('title', $evento->titolo.' — '.$associazione->nome)
 
+@php
+    // Anteprima social: immagine dell'evento se c'è, altrimenti quella generata (1200x630)
+    $immagineOg = filled($evento->immagine_url)
+        ? (preg_match('~^https?://~i', (string) $evento->immagine_url) ? (string) $evento->immagine_url : url((string) $evento->immagine_url))
+        : route('pubblico.eventi.immagine-social', ['associazione' => $associazione->slug, 'evento' => $evento->id]);
+    $descrizioneOg = filled($evento->descrizione)
+        ? \Illuminate\Support\Str::limit(trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $evento->descrizione))), 200)
+        : $evento->data_evento->locale('it')->translatedFormat('j F Y, \o\r\e H:i').(filled($evento->luogo) ? ' — '.$evento->luogo : '');
+@endphp
+@section('og_type', 'event')
+@section('og_title', $evento->titolo)
+@section('og_description', $descrizioneOg)
+@section('og_image', $immagineOg)
+@section('twitter_card', 'summary_large_image')
+@unless (filled($evento->immagine_url))
+    @push('meta')
+        <meta property="og:image:width" content="1200">
+        <meta property="og:image:height" content="630">
+        <meta property="og:image:type" content="image/png">
+    @endpush
+@endunless
+
 @section('content')
     @php
         $esaurito = $postiDisponibili !== null && $postiDisponibili <= 0;

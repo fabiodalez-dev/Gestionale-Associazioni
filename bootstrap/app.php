@@ -4,6 +4,7 @@ use App\Http\Middleware\EnsureInstalled;
 use App\Http\Middleware\EnsureSuperAdmin2fa;
 use App\Http\Middleware\EnsureTenantSelected;
 use App\Http\Middleware\EnsureUtenteAttivo;
+use App\Http\Middleware\RobotsNoIndex;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -30,7 +31,11 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         // Guardia installer PRIMA di EncryptCookies (genera APP_KEY se manca)
+        // X-Robots-Tag noindex su tutto tranne le pagine pubbliche del mini-sito
+        // (#45): in testa al gruppo, così copre anche i redirect al login, i 404
+        // del binding e le firme non valide dei middleware successivi
         $middleware->web(prepend: [
+            RobotsNoIndex::class,
             EnsureInstalled::class,
         ]);
 

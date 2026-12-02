@@ -154,6 +154,28 @@ class RegistroImportazioniTest extends TestCase
         $this->assertSame('=SOMMA(A1)', Socio::query()->where('email', 'luigi@example.com')->value('note'));
     }
 
+    public function test_csv_degli_errori_allineato_con_colonne_senza_intestazione(): void
+    {
+        // Colonna in coda senza intestazione (o celle formattate in un xlsx):
+        // l'intestazione salvata la scarta, la riga grezza la conserva
+        $this->actingAs($this->admin)->importaSoci($this->csv('soci.csv', [
+            'Nome,Cognome,E-mail,',
+            'Luigi,Verdi,email-sbagliata,appunto a margine',
+        ]));
+        $importazione = Importazione::query()->sole();
+        $this->assertSame(['Nome', 'Cognome', 'E-mail'], $importazione->intestazioni);
+
+        $contenuto = $this->get(route('importazioni.errori-csv', $importazione))->assertOk()->streamedContent();
+        $righe = array_map(
+            fn (string $riga) => str_getcsv($riga, ';', '"', ''),
+            array_values(array_filter(explode("\n", preg_replace('/^\xEF\xBB\xBF/', '', $contenuto)))),
+        );
+
+        $this->assertSame(['Nome', 'Cognome', 'E-mail', 'riga_originale', 'colonne_errate', 'motivi'], $righe[0]);
+        $this->assertCount(6, $righe[1]);
+        $this->assertSame(['Luigi', 'Verdi', 'email-sbagliata', '2', 'email'], array_slice($righe[1], 0, 5));
+    }
+
     public function test_isolamento_tra_associazioni(): void
     {
         $this->actingAs($this->admin)->importaSoci($this->fileConErrori());

@@ -82,6 +82,13 @@ class ImportazioneController extends Controller
             foreach ($perRiga as $riga => $errori) {
                 $celle = array_pad($errori->first()->dati ?? [], count($intestazioni), '');
 
+                // Celle oltre l'ultima intestazione (colonne senza titolo,
+                // tagliate dall'intestazione salvata): sposterebbero
+                // riga_originale, colonne_errate e motivi sotto le colonne sbagliate
+                if ($intestazioni !== []) {
+                    $celle = array_slice($celle, 0, count($intestazioni));
+                }
+
                 fputcsv($out, CellaSicura::riga([
                     ...array_map(fn ($cella) => $cella === null ? '' : (string) $cella, $celle),
                     (string) $riga,

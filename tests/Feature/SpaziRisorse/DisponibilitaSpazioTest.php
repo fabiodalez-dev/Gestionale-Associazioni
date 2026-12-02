@@ -147,4 +147,30 @@ class DisponibilitaSpazioTest extends TestCase
             ->assertViewHas('proposta', ['dal' => '2026-11-12T09:00', 'al' => '2026-11-12T10:00'])
             ->assertViewHas('chiusurePerSede', fn (array $perSede) => isset($perSede[$this->associazione->id.'|'.$this->padova->id]['2026-12-25']));
     }
+
+    public function test_durata_enorme_non_scorre_i_giorni(): void
+    {
+        $spazio = $this->spazio($this->padova);
+        $servizio = app(DisponibilitaSpazio::class);
+
+        // Prima del limite la ricerca non parte: niente cicli su millenni
+        $inizio = microtime(true);
+        $this->assertNull($servizio->primaDataDisponibile($spazio, CarbonImmutable::parse('2026-11-11 18:00'), CarbonImmutable::parse('9999-12-31 20:00')));
+        $this->assertLessThan(2, microtime(true) - $inizio);
+
+        // La richiesta HTTP si ferma alla validazione
+        $this->prenota($spazio, '2026-11-11T18:00', '9999-12-31T20:00')
+            ->assertSessionHasErrors(['al' => 'La prenotazione non può durare più di 90 giorni.']);
+        // 90 giorni esatti passano la durata (poi li ferma l'Immacolata)
+        $this->prenota($spazio, '2026-11-11T18:00', '2027-02-09T18:00')
+            ->assertSessionDoesntHaveErrors('al')->assertSessionHasErrors('dal');
+        $this->prenota($spazio, '2026-11-11T18:00', '2027-02-09T18:01')->assertSessionHasErrors('al');
+
+        // Dal entro due anni da oggi
+        $this->prenota($spazio, '2029-11-11T18:00', '2029-11-11T20:00')->assertSessionHasErrors('dal');
+        $this->prenota($spazio, '2023-11-11T18:00', '2023-11-11T20:00')->assertSessionHasErrors('dal');
+        $this->prenota($spazio, '0001-01-01T00:00', '9999-12-31T00:00')->assertSessionHasErrors(['dal', 'al']);
+
+        $this->assertSame(0, PrenotazioneSpazio::query()->count());
+    }
 }

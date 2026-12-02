@@ -41,10 +41,26 @@ class PrenotazioneSpazioRequest extends FormRequest
                 },
             ],
             'titolo' => ['required', 'string', 'max:200'],
-            'dal' => ['required', 'date'],
-            'al' => ['required', 'date', 'after:dal'],
+            // Intervallo limitato: dal entro due anni da oggi, al entro
+            // DURATA_MASSIMA_GIORNI da dal (il controllo chiusure scorre i giorni)
+            'dal' => ['required', 'date', 'after_or_equal:'.now()->subYears(2)->toDateString(), 'before_or_equal:'.now()->addYears(2)->toDateString()],
+            'al' => ['required', 'date', 'after:dal', $this->alEntroDurataMassima(...)],
             'note' => ['nullable', 'string', 'max:5000'],
         ];
+    }
+
+    /** Al non oltre DURATA_MASSIMA_GIORNI dopo dal. */
+    private function alEntroDurataMassima(string $attribute, mixed $value, \Closure $fail): void
+    {
+        $dal = strtotime((string) $this->input('dal'));
+        $al = strtotime((string) $value);
+        if ($dal === false || $al === false) {
+            return;
+        }
+
+        if ($al - $dal > DisponibilitaSpazio::DURATA_MASSIMA_GIORNI * 86400) {
+            $fail(sprintf('La prenotazione non può durare più di %d giorni.', DisponibilitaSpazio::DURATA_MASSIMA_GIORNI));
+        }
     }
 
     public function withValidator(Validator $validator): void

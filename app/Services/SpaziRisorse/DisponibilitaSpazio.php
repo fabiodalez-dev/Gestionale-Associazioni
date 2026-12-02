@@ -15,6 +15,12 @@ use Carbon\CarbonInterface;
  */
 class DisponibilitaSpazio
 {
+    /**
+     * Durata massima di una prenotazione in giorni: oltre, la ricerca della
+     * prima data libera non parte (cicli e letture proporzionali alla durata).
+     */
+    public const DURATA_MASSIMA_GIORNI = 90;
+
     public function __construct(private readonly CalendarioAperture $calendario) {}
 
     /**
@@ -30,13 +36,20 @@ class DisponibilitaSpazio
     /**
      * Primo intervallo con la stessa fascia oraria di dal→al, a partire da
      * dal, in cui tutti i giorni sono aperti e non ci sono altre
-     * prenotazioni sullo spazio. Null se non c'è entro un anno.
+     * prenotazioni sullo spazio. Null se non c'è entro un anno, o se
+     * l'intervallo supera DURATA_MASSIMA_GIORNI.
      */
     public function primaDataDisponibile(Spazio $spazio, CarbonInterface $dal, CarbonInterface $al, ?string $ignoraId = null): ?CarbonImmutable
     {
         $inizio = CarbonImmutable::instance($dal);
         $durata = CarbonImmutable::instance($dal)->diffInSeconds(CarbonImmutable::instance($al), true);
         $giorniDurata = (int) $inizio->startOfDay()->diffInDays(CarbonImmutable::instance($al)->startOfDay(), true);
+
+        // Durata scelta dall'utente: senza limite giorniChiusi() e tocca()
+        // girerebbero per migliaia di anni
+        if ($giorniDurata > self::DURATA_MASSIMA_GIORNI) {
+            return null;
+        }
 
         // Una sola lettura delle chiusure per tutto l'anno esaminato
         $chiusi = $this->giorniChiusi($spazio, $inizio, $inizio->addDays(CalendarioAperture::LIMITE_GIORNI + $giorniDurata));

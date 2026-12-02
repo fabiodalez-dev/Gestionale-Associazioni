@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Quote;
 use App\Http\Controllers\Controller;
 use App\Models\PagamentoDaVerificare;
 use App\Models\Quota;
+use App\Services\Economia\EstrattoContoService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,7 +16,8 @@ use Illuminate\View\View;
 /**
  * Pagamenti doppi da verificare (issue #62): secondi incassi su quote già
  * pagate. L'operatore decide se sono stati rimborsati (il rimborso si fa a
- * mano dal gateway o in sede), tenuti come credito o archiviati.
+ * mano dal gateway o in sede), tenuti come credito o archiviati. Il credito
+ * entra nell'estratto conto del socio (issue #61) come pagamento.
  */
 class PagamentiDaVerificareController extends Controller
 {
@@ -40,7 +42,7 @@ class PagamentiDaVerificareController extends Controller
         ]);
     }
 
-    public function risolvi(Request $request, string $pagamento): RedirectResponse
+    public function risolvi(Request $request, string $pagamento, EstrattoContoService $estrattoConto): RedirectResponse
     {
         $this->authorize('registraPagamento', new Quota);
 
@@ -51,7 +53,7 @@ class PagamentiDaVerificareController extends Controller
 
         // Lock sulla riga: due operatori in contemporanea non si sovrascrivono
         // l'esito, il secondo trova il pagamento già risolto
-        $risolto = DB::transaction(function () use ($pagamento, $dati, $request): bool {
+        $risolto = DB::transaction(function () use ($pagamento, $dati, $request, $estrattoConto): bool {
             $record = PagamentoDaVerificare::query()->lockForUpdate()->findOrFail($pagamento);
 
             if (! $record->isDaVerificare()) {
@@ -64,6 +66,9 @@ class PagamentiDaVerificareController extends Controller
                 'risolto_da' => $request->user()?->id,
                 'risolto_il' => now(),
             ])->save();
+
+            // Tenuto come credito: il socio lo vede nel suo estratto conto
+            $estrattoConto->sincronizzaCredito($record, $request->user()?->id);
 
             return true;
         });

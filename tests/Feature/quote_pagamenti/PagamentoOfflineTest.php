@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\quote_pagamenti;
 
+use App\Models\EstrattoContoRiga;
 use App\Models\PagamentoDaVerificare;
 use App\Models\Quota;
 use App\Models\Sede;
 use App\Models\StoricoAttivitaSocio;
 use App\Models\Utente;
 use App\Notifications\Quote\PagamentoQuotaNotification;
+use App\Services\Economia\EstrattoContoService;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Pagamenti\QuotaGiaPagataException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -114,6 +116,53 @@ class PagamentoOfflineTest extends TestCase
         // Già risolto: non si cambia più
         $this->actingAs($this->admin)->post(route('quote.da-verificare.risolvi', $record->id), ['esito' => 'credito'])
             ->assertSessionHas('error');
+    }
+
+    public function test_pagamento_doppio_tenuto_come_credito_entra_nell_estratto_conto(): void
+    {
+        $socio = $this->creaSocio();
+        $quota = $this->creaQuota($socio, [
+            'importo' => 40,
+            'data_pagamento' => '2026-01-15',
+            'metodo_pagamento' => 'contanti',
+        ]);
+        $estrattoConto = app(EstrattoContoService::class);
+        $this->assertSame(0.0, $estrattoConto->saldo($socio));
+
+        $this->actingAs($this->admin)->post(route('quote.pagamento', $quota), [
+            'payment_method' => 'bonifico',
+            'payment_date' => '2026-06-01',
+            'conferma_doppio' => '1',
+        ])->assertRedirect(route('quote.da-verificare'));
+        $record = PagamentoDaVerificare::query()->sole();
+        // Da verificare: ancora nessuna riga
+        $this->assertSame(0.0, $estrattoConto->saldo($socio));
+
+        $this->actingAs($this->admin)->post(route('quote.da-verificare.risolvi', $record->id), ['esito' => 'credito'])
+            ->assertRedirect(route('quote.da-verificare'));
+
+        $this->assertSame(-40.0, $estrattoConto->saldo($socio));
+        $riga = EstrattoContoRiga::query()->withoutGlobalScopes()->where('origine_id', $record->id)->sole();
+        $this->assertSame(EstrattoContoRiga::TIPO_PAGAMENTO, $riga->tipo);
+        $this->assertSame('bonifico', $riga->metodo);
+        $this->assertSame('2026-06-01', $riga->data->toDateString());
+    }
+
+    public function test_pagamento_doppio_rimborsato_non_lascia_righe(): void
+    {
+        $socio = $this->creaSocio();
+        $quota = $this->creaQuota($socio, ['data_pagamento' => '2026-01-15', 'metodo_pagamento' => 'contanti']);
+        $this->actingAs($this->admin)->post(route('quote.pagamento', $quota), [
+            'payment_method' => 'bonifico',
+            'payment_date' => '2026-06-01',
+            'conferma_doppio' => '1',
+        ]);
+        $record = PagamentoDaVerificare::query()->sole();
+
+        $this->actingAs($this->admin)->post(route('quote.da-verificare.risolvi', $record->id), ['esito' => 'rimborsato']);
+
+        $this->assertSame(0, EstrattoContoRiga::query()->withoutGlobalScopes()->where('origine_id', $record->id)->count());
+        $this->assertSame(0.0, app(EstrattoContoService::class)->saldo($socio));
     }
 
     public function test_doppia_registrazione_concorrente_rifiutata_dal_servizio(): void

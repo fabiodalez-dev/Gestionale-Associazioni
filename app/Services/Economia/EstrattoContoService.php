@@ -5,6 +5,7 @@ namespace App\Services\Economia;
 use App\Models\Account;
 use App\Models\EstrattoContoRiga;
 use App\Models\Evento;
+use App\Models\PagamentoDaVerificare;
 use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\Socio;
@@ -17,9 +18,10 @@ use InvalidArgumentException;
 
 /**
  * Estratto conto del socio (issue #61): addebiti, pagamenti e storni in un
- * registro a sola aggiunta. Le righe nascono dalle quote (QuotaObserver) e
- * dalle prenotazioni a pagamento degli eventi (PrenotazioneObserver), dentro
- * la stessa transazione della modifica; le correzioni sono storni.
+ * registro a sola aggiunta. Le righe nascono dalle quote (QuotaObserver),
+ * dalle prenotazioni a pagamento degli eventi (PrenotazioneObserver) e dai
+ * pagamenti doppi tenuti come credito (PagamentiDaVerificareController),
+ * dentro la stessa transazione della modifica; le correzioni sono storni.
  *
  * Le prenotazioni contano solo se l'account è collegato a un socio della
  * stessa associazione; quando il collegamento cambia, AccountObserver
@@ -95,6 +97,38 @@ class EstrattoContoService
                 'metodo' => $prenotazione->gateway,
             ] : null,
             fn (EstrattoContoRiga $riga) => $this->motivoPrenotazione($prenotazione, $riga, $socioId, $eliminata),
+            $registratoDa,
+        );
+    }
+
+    /**
+     * Pagamento doppio tenuto come credito (issue #62): un incasso in più
+     * sulla quota, che lascia il socio a credito. Conta solo quando
+     * l'operatore lo risolve come credito; rimborsato o archiviato non
+     * lasciano righe.
+     */
+    public function sincronizzaCredito(PagamentoDaVerificare $pagamento, ?string $registratoDa = null): void
+    {
+        $quota = $pagamento->quota_id !== null
+            ? Quota::query()->withoutGlobalScopes()->find($pagamento->quota_id)
+            : null;
+        $importo = round((float) ($pagamento->importo ?? $quota->importo ?? 0), 2);
+        $socioId = $pagamento->socio_id ?? $quota?->socio_id;
+        $credito = $pagamento->stato === PagamentoDaVerificare::STATO_CREDITO && $importo > 0;
+        $riferimento = $quota !== null ? "quota {$quota->anno}" : 'quota';
+
+        $this->allinea(
+            $pagamento,
+            (string) $pagamento->associazione_id,
+            $socioId !== null ? (string) $socioId : null,
+            null,
+            $credito ? [
+                'importo' => $importo,
+                'data' => ($pagamento->ricevuto_il ?? now())->toDateString(),
+                'descrizione' => "Pagamento doppio della {$riferimento} tenuto come credito",
+                'metodo' => $pagamento->gateway,
+            ] : null,
+            fn (EstrattoContoRiga $riga) => "pagamento doppio della {$riferimento} non più tenuto come credito",
             $registratoDa,
         );
     }

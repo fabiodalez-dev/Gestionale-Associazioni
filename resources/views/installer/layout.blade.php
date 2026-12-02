@@ -59,7 +59,7 @@
             <span class="installer-brand-icon"><i class="bi bi-people-fill"></i></span>
             <div>
                 <h1>Gestione Associazioni</h1>
-                <p>Installazione guidata &middot; passo @yield('step-label')</p>
+                <p>Installazione guidata @hasSection('step-label')&middot; passo @yield('step-label')@endif</p>
             </div>
         </div>
 
@@ -76,7 +76,12 @@
             <div class="alert alert-warning mb-3">{{ session('warning') }}</div>
         @endif
         @if ($errors->any())
-            <div class="alert alert-danger mb-3">{{ $errors->first() }}</div>
+            <div class="alert alert-danger mb-3">
+                {{ $errors->first() }}
+                @unless (request()->routeIs('installer.diagnosi'))
+                    <div class="mt-1 small">Non capisci cosa blocca l'installazione? Apri la <a href="{{ route('installer.diagnosi') }}" class="alert-link">diagnosi</a>.</div>
+                @endunless
+            </div>
         @endif
 
         <div class="installer-card">

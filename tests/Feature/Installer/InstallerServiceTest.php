@@ -2,8 +2,12 @@
 
 namespace Tests\Feature\Installer;
 
+use App\Models\Utente;
 use App\Services\Installer\InstallerService;
+use Database\Seeders\RolesSeeder;
 use Dotenv\Dotenv;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
@@ -15,6 +19,8 @@ use Tests\TestCase;
  */
 class InstallerServiceTest extends TestCase
 {
+    use RefreshDatabase;
+
     private string $cartella;
 
     private string $env;
@@ -147,5 +153,102 @@ class InstallerServiceTest extends TestCase
         session()->put(InstallerService::SESSIONE_PASSWORD_BACKUP, true);
         $this->assertSame('Backup-Prova-Generata-42', $installer->passwordBackupDaMostrare());
         $this->assertNull($installer->passwordBackupDaMostrare());
+    }
+
+    /** @return array<string, array{chiave: string, titolo: string, stato: string, descrizione: string, rimedio: ?string}> */
+    private function diagnosi(?string $token = null): array
+    {
+        return collect(app(InstallerService::class)->diagnosi($token))->keyBy('chiave')->all();
+    }
+
+    private function preparaDiagnosi(): void
+    {
+        $this->seed(RolesSeeder::class);
+        config([
+            'installer.lock_file' => $this->cartella.'/installed.lock',
+            'installer.in_progress_file' => $this->cartella.'/installer-in-corso',
+        ]);
+        file_put_contents($this->env, "APP_KEY=base64:prova\nDB_CONNECTION=mysql\nDB_HOST=127.0.0.1\nDB_DATABASE=demo\nDB_USERNAME=utente\nDB_PASSWORD=Segretissima-Diagnosi-1\n");
+    }
+
+    public function test_diagnosi_ha_un_controllo_per_ogni_aspetto_e_niente_valori_del_env(): void
+    {
+        $this->preparaDiagnosi();
+
+        $controlli = $this->diagnosi();
+
+        $this->assertSame(['lock', 'marcatore', 'env', 'database', 'schema', 'admin'], array_keys($controlli));
+        foreach ($controlli as $c) {
+            $this->assertSame('ok', $c['stato'], $c['chiave'].': '.$c['descrizione']);
+        }
+        $json = (string) json_encode($controlli);
+        $this->assertStringNotContainsString('Segretissima-Diagnosi-1', $json);
+        $this->assertStringNotContainsString('demo', $json);
+        $this->assertStringNotContainsString($this->cartella, $json, 'Mai percorsi assoluti');
+    }
+
+    public function test_diagnosi_lock_mancante_con_super_admin_presente(): void
+    {
+        $this->preparaDiagnosi();
+        Utente::factory()->superAdmin()->create();
+
+        $c = $this->diagnosi();
+
+        $this->assertSame('attenzione', $c['lock']['stato']);
+        $this->assertStringContainsString('app:disinstalla', (string) $c['lock']['rimedio']);
+        $this->assertSame('ok', $c['admin']['stato']);
+        $this->assertStringContainsString('Presente', $c['admin']['descrizione']);
+    }
+
+    public function test_diagnosi_schema_parziale(): void
+    {
+        $this->preparaDiagnosi();
+        DB::table('migrations')->delete();
+
+        $c = $this->diagnosi();
+
+        $this->assertSame('errore', $c['schema']['stato']);
+        $this->assertStringContainsString('a metà', $c['schema']['descrizione']);
+        $this->assertStringContainsString('Sovrascrivi', (string) $c['schema']['rimedio']);
+    }
+
+    public function test_diagnosi_marcatore_scaduto_valido_o_di_un_altro_browser(): void
+    {
+        $this->preparaDiagnosi();
+        $token = app(InstallerService::class)->segnaWizardInCorso();
+
+        $this->assertSame('ok', $this->diagnosi($token)['marcatore']['stato']);
+        $altro = $this->diagnosi('token-di-un-altro-browser')['marcatore'];
+        $this->assertSame('attenzione', $altro['stato']);
+        $this->assertStringContainsString('altro browser', $altro['descrizione']);
+
+        touch($this->cartella.'/installer-in-corso', time() - 3 * 3600);
+        $scaduto = $this->diagnosi($token)['marcatore'];
+        $this->assertSame('attenzione', $scaduto['stato']);
+        $this->assertStringContainsString('scaduto', $scaduto['descrizione']);
+        // Percorso mostrato senza la cartella (fuori dall'app: solo il nome)
+        $this->assertStringContainsString('installer-in-corso', (string) $scaduto['rimedio']);
+        $this->assertStringNotContainsString($this->cartella, (string) $scaduto['rimedio']);
+    }
+
+    public function test_diagnosi_env_senza_database(): void
+    {
+        $this->preparaDiagnosi();
+        file_put_contents($this->env, "APP_KEY=base64:prova\nDB_CONNECTION=mysql\nDB_HOST=\nDB_DATABASE=\nDB_USERNAME=\nDB_PASSWORD=Segretissima-Diagnosi-1\n");
+
+        $env = $this->diagnosi()['env'];
+
+        $this->assertSame('attenzione', $env['stato']);
+        $this->assertStringContainsString('DB_HOST, DB_DATABASE, DB_USERNAME', $env['descrizione']);
+        $this->assertStringContainsString('step database', (string) $env['rimedio']);
+
+        File::delete($this->env);
+        $this->assertSame('errore', $this->diagnosi()['env']['stato']);
+    }
+
+    public function test_diagnosi_percorsi_relativi_alla_cartella_dell_app(): void
+    {
+        $this->assertSame('storage/app/installer-in-corso', InstallerService::percorsoVisibile(base_path('storage/app/installer-in-corso')));
+        $this->assertSame('x.lock', InstallerService::percorsoVisibile('/altrove/x.lock'));
     }
 }

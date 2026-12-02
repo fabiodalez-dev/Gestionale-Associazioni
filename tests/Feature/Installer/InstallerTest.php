@@ -121,11 +121,14 @@ class InstallerTest extends TestCase
         $this->seed(RolesSeeder::class); // schema pronto (migrations + utenti), nessun admin
         $token = app(InstallerService::class)->segnaWizardInCorso();
 
-        // Altro browser: niente admin né database, solo la pagina requisiti
+        // Altro browser: niente admin né database, solo la pagina requisiti;
+        // il resto porta alla diagnosi, che spiega il blocco
+        $diagnosi = route('installer.diagnosi', ['motivo' => 'altro-browser']);
         $this->get('/install')->assertOk();
-        $this->get('/install/admin')->assertForbidden();
-        $this->post('/install/admin', ['nome' => 'x'])->assertForbidden();
-        $this->get('/install/database')->assertForbidden();
+        $this->get('/install/admin')->assertRedirect($diagnosi);
+        $this->post('/install/admin', ['nome' => 'x'])->assertRedirect($diagnosi);
+        $this->get('/install/database')->assertRedirect($diagnosi);
+        $this->assertSame(0, Utente::query()->count());
 
         // Browser giusto: prosegue
         $this->withUnencryptedCookie('installer_token', $token)->get('/install/admin')->assertOk();
@@ -134,16 +137,73 @@ class InstallerTest extends TestCase
         // (schema pronto, nessun super admin: il primo che passa diventa
         // amministratore). Ora il marcatore resta una rivendicazione finché
         // esiste: scade solo il token del browser, e la via d'uscita è
-        // quella del messaggio 403, eliminare il file in-corso
+        // quella indicata dalla diagnosi, eliminare il file in-corso
         touch($this->inCorsoFile, time() - 3 * 3600);
-        $this->get('/install/admin')->assertForbidden()->assertSee('installer-in-corso');
-        $this->post('/install/admin', ['nome' => 'x'])->assertForbidden();
-        $this->withUnencryptedCookie('installer_token', $token)->get('/install/admin')->assertForbidden();
+        $this->get('/install/admin')->assertRedirect($diagnosi);
+        $this->get($diagnosi)->assertOk()->assertSee(basename($this->inCorsoFile))->assertSee('scaduto');
+        $this->post('/install/admin', ['nome' => 'x'])->assertRedirect($diagnosi);
+        $this->withUnencryptedCookie('installer_token', $token)->get('/install/admin')->assertRedirect($diagnosi);
         $this->assertTrue(app(InstallerService::class)->wizardRivendicato());
         $this->assertFalse(app(InstallerService::class)->wizardInCorso($token));
 
         File::delete($this->inCorsoFile);
         $this->get('/install/admin')->assertOk();
+    }
+
+    public function test_wizard_rivendicato_da_un_altro_browser_porta_alla_diagnosi(): void
+    {
+        $this->seed(RolesSeeder::class);
+        app(InstallerService::class)->segnaWizardInCorso();
+
+        $risposta = $this->followingRedirects()->get('/install/admin');
+
+        $risposta->assertOk()
+            ->assertSee('<h2>Diagnosi dell', false)
+            ->assertSee('avviso-altro-browser', false)
+            ->assertSee('data-controllo="marcatore" data-stato="attenzione"', false);
+    }
+
+    public function test_diagnosi_raggiungibile_solo_senza_lock(): void
+    {
+        $this->get('/install/diagnosi')->assertOk()->assertSee('data-controllo="lock" data-stato="ok"', false);
+
+        file_put_contents($this->lockFile, 'test');
+        $this->get('/install/diagnosi')->assertRedirect('/login');
+
+        // Anche aggirando il middleware il controller rifiuta
+        config(['installer.enforce_in_tests' => false]);
+        $this->get('/install/diagnosi')->assertNotFound();
+    }
+
+    public function test_diagnosi_non_mostra_password_ne_percorsi_assoluti(): void
+    {
+        $env = sys_get_temp_dir().'/installer_test_'.uniqid().'.env';
+        file_put_contents($env, "APP_KEY=base64:prova\nDB_CONNECTION=mysql\nDB_HOST=db.interno.example\nDB_DATABASE=gestionale_prod\nDB_USERNAME=utente_prod\nDB_PASSWORD=Password-Che-Non-Si-Vede-9\n");
+        config(['installer.env_file' => $env]);
+        $this->beforeApplicationDestroyed(fn () => File::delete($env));
+        $this->seed(RolesSeeder::class);
+        app(InstallerService::class)->segnaWizardInCorso();
+        touch($this->inCorsoFile, time() - 3 * 3600);
+
+        $html = (string) $this->get('/install/diagnosi')->assertOk()->getContent();
+
+        foreach (['Password-Che-Non-Si-Vede-9', 'db.interno.example', 'gestionale_prod', 'utente_prod', base_path(), sys_get_temp_dir()] as $segreto) {
+            $this->assertStringNotContainsString($segreto, $html);
+        }
+        $this->assertStringContainsString(basename($this->inCorsoFile), $html);
+    }
+
+    public function test_gli_errori_degli_step_portano_alla_diagnosi(): void
+    {
+        $this->partialMock(InstallerService::class, function ($mock) {
+            $mock->shouldReceive('testDatabase')->once()->andReturn(['ok' => false, 'error' => 'Access denied', 'tables' => 0]);
+        });
+
+        $this->from('/install/database')->post('/install/database', [
+            'host' => '127.0.0.1', 'port' => 3306, 'database' => 'demo', 'username' => 'root', 'password' => 'x',
+        ]);
+
+        $this->get('/install/database')->assertOk()->assertSee(route('installer.diagnosi'), false);
     }
 
     public function test_pagina_requisiti_raggiungibile_quando_non_installata(): void

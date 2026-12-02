@@ -16,6 +16,10 @@ use Illuminate\Support\Facades\Route;
 */
 Route::prefix('install')->name('installer.')->group(function () {
     Route::get('/', [InstallerController::class, 'requirements'])->name('requirements');
+    // Sempre raggiungibile finché l'app non è installata, anche con il
+    // wizard rivendicato da un altro browser
+    Route::get('/diagnosi', [InstallerController::class, 'diagnosi'])
+        ->middleware('throttle:30,1')->name('diagnosi');
     Route::get('/database', [InstallerController::class, 'database'])->name('database');
     Route::post('/database/test', [InstallerController::class, 'databaseTest'])
         ->middleware('throttle:20,1')->name('database.test');

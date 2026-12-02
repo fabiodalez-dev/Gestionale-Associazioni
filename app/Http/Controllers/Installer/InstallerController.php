@@ -9,6 +9,7 @@ use App\Rules\HostnameOIp;
 use App\Services\Installer\InstallerService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
@@ -35,6 +36,24 @@ class InstallerController extends Controller
     private function rifiutaSeInstallata(): void
     {
         abort_if(file_exists((string) config('installer.lock_file')), 404);
+    }
+
+    /**
+     * Diagnosi dell'installazione (sola lettura): stato di lock, marcatore
+     * del wizard, .env, connessione, schema e super admin, con il rimedio per
+     * ogni anomalia. Solo finché l'app non è installata.
+     */
+    public function diagnosi(Request $request): View
+    {
+        $this->rifiutaSeInstallata();
+
+        $token = $request->cookies->get((string) config('installer.in_progress_cookie'));
+
+        return view('installer.diagnosi', [
+            'step' => 0,
+            'controlli' => $this->installer->diagnosi(is_string($token) ? $token : null),
+            'altroBrowser' => $request->query('motivo') === 'altro-browser',
+        ]);
     }
 
     /** Step 1 — requisiti di sistema */

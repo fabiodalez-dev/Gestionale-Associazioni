@@ -75,12 +75,21 @@ class EnsureInstalled
         }
 
         if ($rottaInstaller) {
+            // La diagnosi (sola lettura) resta aperta a chiunque finché l'app
+            // non è installata: serve proprio quando il wizard è bloccato
+            if ($request->is('install/diagnosi')) {
+                return $next($request);
+            }
+
             // Schema installato da un wizard in corso (marcatore presente) ma
             // super admin non ancora creato: gli step successivi restano al
             // browser che ha il token, altrimenti chiunque potrebbe creare
-            // l'amministratore o rifare il database nel frattempo
+            // l'amministratore o rifare il database nel frattempo. Si finisce
+            // nella diagnosi, che spiega il blocco e come uscirne
             if (! $request->is('install') && $installer->wizardRivendicato() && $installer->databaseReady() && ! $installer->wizardInCorso($token)) {
-                abort(403, 'Installazione in corso da un altro browser: completala da lì oppure, se è stata interrotta, elimina storage/app/installer-in-corso e ricomincia.');
+                // (la sessione qui non è ancora partita: il motivo va
+                // nell'URL, la diagnosi lo traduce in un testo fisso)
+                return redirect()->route('installer.diagnosi', ['motivo' => 'altro-browser']);
             }
 
             return $next($request);

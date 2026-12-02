@@ -215,6 +215,47 @@ class EstrattoContoTest extends TestCase
         $this->assertStringContainsString(';50,00;', $contenuto);
     }
 
+    public function test_storno_vietato_senza_permesso_di_modificare_le_quote(): void
+    {
+        $this->quota();
+        $riga = EstrattoContoRiga::query()->sole();
+
+        $soloSoci = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $soloSoci->givePermissionTo(['soci.view', 'quote.view']);
+        $this->assertFalse($soloSoci->can('quote.update'));
+
+        $this->actingAs($soloSoci)->withSession(['associazione_id' => $this->associazione->id])
+            ->post(route('soci.estratto-conto.storna', [$this->socio, $riga->id]), ['motivo' => 'Prova'])
+            ->assertForbidden();
+        $this->assertSame(1, EstrattoContoRiga::query()->count());
+        $this->assertSame(50.0, $this->servizio->saldo($this->socio));
+    }
+
+    public function test_operatore_limitato_alle_sedi_non_raggiunge_socio_di_un_altra_sede(): void
+    {
+        $milano = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Milano']);
+        $padova = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Padova']);
+        $this->socio->forceFill(['sede_id' => $milano->id])->save();
+        $this->quota();
+        $riga = EstrattoContoRiga::query()->sole();
+
+        $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $operatore->givePermissionTo(['soci.view', 'quote.view', 'quote.update']);
+        $operatore->assegnaSedi([$padova->id]);
+
+        $this->actingAs($operatore)->withSession(['associazione_id' => $this->associazione->id])
+            ->post(route('soci.estratto-conto.storna', [$this->socio, $riga->id]), ['motivo' => 'Prova'])
+            ->assertNotFound();
+        $this->get(route('soci.estratto-conto.export', $this->socio))->assertNotFound();
+        $this->assertSame(1, EstrattoContoRiga::query()->withoutGlobalScopes()->count());
+
+        // Nella propria sede invece può
+        $operatore->assegnaSedi([$milano->id]);
+        $this->actingAs($operatore->fresh())
+            ->get(route('soci.estratto-conto.export', $this->socio))
+            ->assertOk();
+    }
+
     public function test_isolamento_per_tenant_e_per_sede(): void
     {
         $this->quota();

@@ -9,6 +9,7 @@ use App\Models\Evento;
 use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\Ricevuta;
+use App\Models\Sede;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\Economia\EstrattoContoService;
@@ -199,6 +200,30 @@ class EstrattoContoPrenotazioniTest extends TestCase
             ->get(route('eventi.prenotazioni.index', $this->evento))
             ->assertOk()
             ->assertDontSee(route('prenotazioni.ricevuta', $prenotazione->id), false);
+    }
+
+    public function test_ricevuta_della_prenotazione_di_un_evento_di_un_altra_sede(): void
+    {
+        $milano = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Milano']);
+        $padova = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Padova']);
+        $this->evento->forceFill(['sede_id' => $milano->id])->save();
+        $prenotazione = $this->prenotazione();
+        $this->paga($prenotazione);
+
+        $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $operatore->givePermissionTo(['eventi.view', 'quote.view']);
+        $operatore->assegnaSedi([$padova->id]);
+
+        $this->actingAs($operatore)->withSession(['associazione_id' => $this->associazione->id])
+            ->get(route('prenotazioni.ricevuta', $prenotazione->id))
+            ->assertNotFound();
+        $this->assertSame(0, Ricevuta::allTenants()->count());
+
+        // Nella sede dell'evento la ricevuta si scarica
+        $operatore->assegnaSedi([$milano->id]);
+        $this->actingAs($operatore->fresh())
+            ->get(route('prenotazioni.ricevuta', $prenotazione->id))
+            ->assertOk();
     }
 
     public function test_pagina_dell_area_soci_con_ricevute_ed_export(): void

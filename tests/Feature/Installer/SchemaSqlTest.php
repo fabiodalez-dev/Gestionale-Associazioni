@@ -184,7 +184,28 @@ class SchemaSqlTest extends TestCase
                 'id' => 'bigint unsigned NOT NULL AUTO_INCREMENT',
                 'nome' => "varchar(10) NOT NULL DEFAULT 'a,b'",
             ],
+            'indici' => [
+                'PRIMARY KEY (`id`)',
+                'UNIQUE KEY `t_nome_unique` (`nome`)',
+                'KEY `t_k` (`nome`)',
+                'CONSTRAINT `t_fk` FOREIGN KEY (`id`) REFERENCES `x` (`id`)',
+            ],
         ]], SchemaSql::definizioni($sql));
+    }
+
+    public function test_indici_della_colonna_guardano_solo_l_elenco_delle_colonne(): void
+    {
+        $indici = [
+            'PRIMARY KEY (`id`)',
+            'UNIQUE KEY `nome` (`codice`)',
+            'KEY `t_k` (`nome`(191),`data`)',
+            'CONSTRAINT `t_fk` FOREIGN KEY (`socio_id`) REFERENCES `nome` (`id`)',
+        ];
+
+        $this->assertSame(['KEY `t_k` (`nome`(191),`data`)'], SchemaSql::indiciDellaColonna($indici, 'nome'));
+        $this->assertSame(['CONSTRAINT `t_fk` FOREIGN KEY (`socio_id`) REFERENCES `nome` (`id`)'], SchemaSql::indiciDellaColonna($indici, 'SOCIO_ID'));
+        $this->assertSame(['PRIMARY KEY (`id`)'], SchemaSql::indiciDellaColonna($indici, 'id'));
+        $this->assertSame([], SchemaSql::indiciDellaColonna($indici, 'note'));
     }
 
     public function test_definizioni_rifiuta_righe_non_riconosciute(): void

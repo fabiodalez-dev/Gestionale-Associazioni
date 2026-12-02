@@ -9,8 +9,9 @@ use Spatie\Health\Checks\Result;
 /**
  * Esito dell'ultimo allineamento dello schema (app:allinea-schema o primo
  * caricamento dopo un aggiornamento), letto dal marcatore: errori → failed,
- * marcatore assente o di un'altra versione → warning, altrimenti ok. Le
- * tabelle e colonne aggiunte finiscono nei meta.
+ * marcatore assente o di un'altra versione → warning, colonne aggiunte
+ * senza i loro indici o vincoli (UNIQUE, KEY, FOREIGN KEY) → warning,
+ * altrimenti ok. Tabelle, colonne e indici finiscono nei meta.
  */
 class SchemaAllineatoCheck extends Check
 {
@@ -20,6 +21,7 @@ class SchemaAllineatoCheck extends Check
         $esito = $marcatore['esito'] ?? null;
         $versione = AllineamentoSchemaService::versioneApp();
         $errori = (array) ($esito['errori'] ?? []);
+        $indici = (array) ($esito['indici_non_applicati'] ?? []);
 
         $risultato = Result::make()->meta([
             'versione_installata' => $versione,
@@ -27,6 +29,7 @@ class SchemaAllineatoCheck extends Check
             'data' => $marcatore['data'] ?? null,
             'tabelle_aggiunte' => (array) ($esito['tabelle_aggiunte'] ?? []),
             'colonne_aggiunte' => (array) ($esito['colonne_aggiunte'] ?? []),
+            'indici_non_applicati' => $indici,
             'errori' => $errori,
         ]);
 
@@ -43,6 +46,11 @@ class SchemaAllineatoCheck extends Check
         if (($marcatore['versione'] ?? null) !== $versione) {
             return $risultato->shortSummary('da rifare')
                 ->warning(sprintf('Schema allineato per la versione %s, installata la %s: si riallinea al prossimo caricamento o con php artisan app:allinea-schema.', (string) ($marcatore['versione'] ?? '?'), $versione));
+        }
+
+        if ($indici !== []) {
+            return $risultato->shortSummary(count($indici).' indici mancanti')
+                ->warning('Colonne ricreate senza i loro indici o vincoli (da aggiungere a mano, i duplicati non sono più bloccati): '.implode(' | ', array_slice($indici, 0, 3)));
         }
 
         $aggiunte = count((array) ($esito['tabelle_aggiunte'] ?? [])) + count((array) ($esito['colonne_aggiunte'] ?? []));

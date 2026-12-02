@@ -16,7 +16,9 @@ use Illuminate\Support\Str;
  * Serve quando una migration è stata registrata ma non ha prodotto tutto
  * (aggiornamento interrotto, migration modificata dopo il rilascio, tabella
  * cancellata a mano). Fa SOLO aggiunte: mai DROP, mai modifiche di tipo,
- * mai dati toccati. Gira sotto GET_LOCK('<db>_allinea_schema', 0): se un
+ * mai dati toccati. Gli indici e i vincoli (UNIQUE, KEY, FOREIGN KEY) di
+ * una colonna aggiunta non vengono creati: finiscono in indici_non_applicati
+ * e la pagina di salute li segnala. Gira sotto GET_LOCK('<db>_allinea_schema', 0): se un
  * altro processo sta già allineando, non fa nulla.
  *
  * L'esito dell'ultimo giro sta nel marcatore storage/app/schema-allineato.json
@@ -24,7 +26,7 @@ use Illuminate\Support\Str;
  * confronta con VERSION al primo caricamento dopo un cambio di versione,
  * SchemaAllineatoCheck lo mostra nella pagina di salute.
  *
- * @phpstan-type Esito array{eseguito: bool, lock_occupato: bool, motivo: ?string, tabelle_aggiunte: list<string>, colonne_aggiunte: list<string>, errori: list<string>}
+ * @phpstan-type Esito array{eseguito: bool, lock_occupato: bool, motivo: ?string, tabelle_aggiunte: list<string>, colonne_aggiunte: list<string>, indici_non_applicati: list<string>, errori: list<string>}
  */
 class AllineamentoSchemaService
 {
@@ -251,6 +253,7 @@ class AllineamentoSchemaService
 
         $tabelleAggiunte = [];
         $colonneAggiunte = [];
+        $indiciNonApplicati = [];
         $errori = [];
 
         // Le tabelle mancanti possono avere foreign key verso altre mancanti
@@ -281,6 +284,9 @@ class AllineamentoSchemaService
                                 $posizione,
                             ));
                             $colonneAggiunte[] = $tabella.'.'.$colonna;
+                            foreach (SchemaSql::indiciDellaColonna($def['indici'], $colonna) as $indice) {
+                                $indiciNonApplicati[] = $tabella.': '.$indice;
+                            }
                             $presenti[$tabella][$colonna] = true;
                         } catch (\Throwable $e) {
                             $errori[] = sprintf('ALTER TABLE `%s` ADD COLUMN `%s`: %s', $tabella, $colonna, self::messaggio($e));
@@ -301,6 +307,8 @@ class AllineamentoSchemaService
             'motivo' => null,
             'tabelle_aggiunte' => $tabelleAggiunte,
             'colonne_aggiunte' => $colonneAggiunte,
+            // Un indice su più colonne aggiunte compare una volta sola
+            'indici_non_applicati' => array_values(array_unique($indiciNonApplicati)),
             'errori' => $errori,
         ];
     }
@@ -308,7 +316,7 @@ class AllineamentoSchemaService
     /** @return Esito */
     private static function esito(bool $eseguito, ?string $motivo): array
     {
-        return ['eseguito' => $eseguito, 'lock_occupato' => false, 'motivo' => $motivo, 'tabelle_aggiunte' => [], 'colonne_aggiunte' => [], 'errori' => []];
+        return ['eseguito' => $eseguito, 'lock_occupato' => false, 'motivo' => $motivo, 'tabelle_aggiunte' => [], 'colonne_aggiunte' => [], 'indici_non_applicati' => [], 'errori' => []];
     }
 
     private static function messaggio(\Throwable $e): string

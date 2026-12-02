@@ -97,6 +97,20 @@ class AllineamentoSchemaTest extends TestCase
         $this->assertSame(['soci.note'], $risultato->meta['colonne_aggiunte']);
     }
 
+    public function test_health_check_colonne_senza_i_loro_indici_e_warning(): void
+    {
+        $this->marcatore(AllineamentoSchemaService::versioneApp(), [
+            'colonne_aggiunte' => ['soci.codice_fiscale'],
+            'indici_non_applicati' => ['soci: UNIQUE KEY `soci_codice_fiscale_unique` (`codice_fiscale`)'],
+        ]);
+
+        $risultato = SchemaAllineatoCheck::new()->run();
+
+        $this->assertTrue($risultato->status->equals(Status::warning()));
+        $this->assertStringContainsString('soci_codice_fiscale_unique', $risultato->getNotificationMessage());
+        $this->assertSame(['soci: UNIQUE KEY `soci_codice_fiscale_unique` (`codice_fiscale`)'], $risultato->meta['indici_non_applicati']);
+    }
+
     public function test_health_check_versione_vecchia_e_warning_versione_attuale_e_ok(): void
     {
         $this->marcatore('0.0.1');

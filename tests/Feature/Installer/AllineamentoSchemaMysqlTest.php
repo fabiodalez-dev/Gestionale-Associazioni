@@ -143,6 +143,13 @@ class AllineamentoSchemaMysqlTest extends TestCase
         $this->assertSame([], $esito['tabelle_aggiunte']);
         $this->assertSame([], $esito['colonne_aggiunte']);
         $this->assertSame([], $esito['errori']);
+        $this->assertSame([], $marcatore['esito']['indici_non_applicati']);
+
+        // Colonna con un indice: torna la colonna, l'indice viene segnalato
+        DB::connection('mysql')->statement('ALTER TABLE `accessi` DROP COLUMN `email_tentata`');
+        $esito = app(AllineamentoSchemaService::class)->allinea();
+        $this->assertSame(['accessi.email_tentata'], $esito['colonne_aggiunte']);
+        $this->assertSame(['accessi: KEY `idx_accessi_email_data` (`email_tentata`,`created_at`)'], $esito['indici_non_applicati']);
     }
 
     public function test_con_il_lock_occupato_non_cambia_nulla(): void

@@ -16,6 +16,7 @@ use App\Http\Controllers\FrontendPubblico\PasswordResetController;
 use App\Http\Controllers\FrontendPubblico\PrenotazioneController;
 use App\Http\Controllers\FrontendPubblico\RegistrazioneController;
 use App\Http\Controllers\FrontendPubblico\VerificaEmailController;
+use App\Http\Controllers\IndirizziController;
 use App\Http\Controllers\Privacy\DatiPersonaliController;
 use App\Http\Middleware\FrontendPubblico\AutenticaAccount;
 use App\Http\Middleware\FrontendPubblico\EnsureAccountValido;
@@ -152,6 +153,12 @@ Route::prefix('a/{associazione:slug}')
         Route::post('/iscriviti', [IscrizioneController::class, 'store'])
             ->middleware([ProtectAgainstSpam::class, 'throttle:5,1'])
             ->name('iscriviti.store');
+
+        // Comuni per CAP e per nome (issue #60) per il modulo di iscrizione
+        Route::middleware('throttle:30,1')->group(function (): void {
+            Route::get('/indirizzi/cap/{cap}', [IndirizziController::class, 'cap'])->where('cap', '[0-9]{1,5}')->name('indirizzi.cap');
+            Route::get('/indirizzi/comuni', [IndirizziController::class, 'comuni'])->name('indirizzi.comuni');
+        });
 
         Route::middleware([
             AutenticaAccount::class.':account',

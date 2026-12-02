@@ -10,6 +10,7 @@ use App\Http\Controllers\AreaSoci\ProfiloController;
 use App\Http\Controllers\AreaSoci\QuoteController;
 use App\Http\Controllers\AreaSoci\SetPasswordController;
 use App\Http\Controllers\AreaSoci\TessereController;
+use App\Http\Controllers\IndirizziController;
 use App\Http\Controllers\Privacy\DatiPersonaliController;
 use App\Http\Middleware\AreaSoci\AutenticaSocio;
 use App\Http\Middleware\AreaSoci\EnsureSocioValido;
@@ -79,6 +80,12 @@ Route::prefix('area-soci')->name('area-soci.')->group(function () {
 
         Route::get('/profilo', [ProfiloController::class, 'show'])->name('profilo');
         Route::patch('/profilo', [ProfiloController::class, 'update'])->name('profilo.update');
+
+        // Comuni per CAP e per nome (issue #60), per l'indirizzo del profilo
+        Route::middleware('throttle:60,1')->group(function () {
+            Route::get('/indirizzi/cap/{cap}', [IndirizziController::class, 'cap'])->where('cap', '[0-9]{1,5}')->name('indirizzi.cap');
+            Route::get('/indirizzi/comuni', [IndirizziController::class, 'comuni'])->name('indirizzi.comuni');
+        });
 
         Route::get('/quote', [QuoteController::class, 'index'])->name('quote');
 

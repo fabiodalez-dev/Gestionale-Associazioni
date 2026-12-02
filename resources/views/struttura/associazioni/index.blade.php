@@ -424,3 +424,7 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 @endpush
+
+@push('scripts')
+<script src="{{ asset('assets/js/indirizzo-comuni.js') }}" defer></script>
+@endpush

@@ -125,16 +125,16 @@
                                 </div>
                                 <div class="col-md-3">
                                     <label class="form-label" for="citta">Città{{ $star('citta') }}</label>
-                                    <input type="text" class="form-control @error('citta') is-invalid @enderror" id="citta" name="citta" maxlength="100" @required($req('citta')) value="{{ old('citta') }}">
+                                    <input type="text" class="form-control @error('citta') is-invalid @enderror" id="citta" name="citta" data-indirizzo="citta" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="100" @required($req('citta')) value="{{ old('citta') }}">
                                     @error('citta')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                 </div>
                                 <div class="col-md-1 col-4">
                                     <label class="form-label" for="provincia">Prov.{{ $star('provincia') }}</label>
-                                    <input type="text" class="form-control text-uppercase @error('provincia') is-invalid @enderror" id="provincia" name="provincia" maxlength="2" @required($req('provincia')) value="{{ old('provincia') }}">
+                                    <input type="text" class="form-control text-uppercase @error('provincia') is-invalid @enderror" id="provincia" name="provincia" data-indirizzo="provincia" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="2" @required($req('provincia')) value="{{ old('provincia') }}">
                                 </div>
                                 <div class="col-md-2 col-8">
                                     <label class="form-label" for="cap">CAP{{ $star('cap') }}</label>
-                                    <input type="text" class="form-control @error('cap') is-invalid @enderror" id="cap" name="cap" maxlength="5" inputmode="numeric" @required($req('cap')) value="{{ old('cap') }}">
+                                    <input type="text" class="form-control @error('cap') is-invalid @enderror" id="cap" name="cap" data-indirizzo="cap" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="5" inputmode="numeric" @required($req('cap')) value="{{ old('cap') }}">
                                 </div>
                             </div>
 
@@ -365,4 +365,8 @@
 
 @push('scripts')
 <script src="{{ asset('assets/js/nuova-iscrizione.js') }}"></script>
+@endpush
+
+@push('scripts')
+<script src="{{ asset('assets/js/indirizzo-comuni.js') }}" defer></script>
 @endpush

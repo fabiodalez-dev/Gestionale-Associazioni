@@ -97,6 +97,7 @@
                                            class="form-control @error($campo) is-invalid @enderror"
                                            @required($riga['obbligatorio'])
                                            @if ($campo === 'cap') inputmode="numeric" maxlength="5" @endif
+                                           @if (in_array($campo, ['cap', 'citta', 'provincia'], true)) data-indirizzo="{{ $campo }}" data-indirizzi-url="{{ url('a/'.$associazione->slug.'/indirizzi') }}" @endif
                                            @if ($campo === 'provincia') maxlength="2" @endif
                                            @if ($campo === 'codice_fiscale') maxlength="16" style="text-transform: uppercase;" @endif
                                            @if ($campo === 'provincia_nascita') maxlength="2" style="text-transform: uppercase;" @endif>
@@ -270,4 +271,8 @@
     aggiorna();
 })();
 </script>
+@endpush
+
+@push('scripts')
+<script src="{{ asset('assets/js/indirizzo-comuni.js') }}" defer></script>
 @endpush

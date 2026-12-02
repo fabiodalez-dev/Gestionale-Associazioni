@@ -27,7 +27,7 @@
             <div class="card-body">
                 <form method="POST" action="{{ route('area-soci.modifica-dati.store') }}">
                     @csrf
-                    @include('membri.partials.form-modifica-dati', ['socio' => $socio, 'service' => $service])
+                    @include('membri.partials.form-modifica-dati', ['socio' => $socio, 'service' => $service, 'indirizziUrl' => url('area-soci/indirizzi')])
                     <div class="mt-4">
                         <button type="submit" class="btn btn-primary">
                             <i class="bi bi-send me-1"></i>Invia richiesta

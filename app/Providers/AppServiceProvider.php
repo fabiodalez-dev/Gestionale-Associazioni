@@ -9,6 +9,7 @@ use App\Observers\EventoGoogleCalendarObserver;
 use App\Services\Calendario\CalendarioEsterno;
 use App\Services\Calendario\GoogleCalendarSpatie;
 use App\Services\Email\SmtpPinnedTransport;
+use App\Services\Sistema\ComuniItalianiService;
 use App\Support\LegameSessione;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Event;
@@ -30,6 +31,9 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(CalendarioEsterno::class, GoogleCalendarSpatie::class);
+
+        // Dataset dei comuni caricato una volta per processo (issue #60)
+        $this->app->singleton(ComuniItalianiService::class, fn () => new ComuniItalianiService);
     }
 
     /**

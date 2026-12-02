@@ -162,5 +162,6 @@
             setTimeout(function () { btn.disabled = true; }, 0);
         });
     </script>
+    <script src="{{ asset('assets/js/indirizzo-comuni.js') }}" defer></script>
 </body>
 </html>

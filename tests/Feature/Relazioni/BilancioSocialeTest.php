@@ -23,6 +23,7 @@ use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\View;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
@@ -250,7 +251,7 @@ class BilancioSocialeTest extends TestCase
         $this->assertSame(['Sede Nord' => 2, 'Sede Sud' => 2, 'Senza sede' => 1], $dati['persone']['soci_per_sede']);
         $this->assertSame(['volontari' => 1, 'ore' => 3.5], $dati['persone']['mansioni_volontari']['Cucina']);
         // Lo snapshot passa da JSON: 2.0 torna come intero
-        $this->assertEquals(['volontari' => 1, 'ore' => 2],$dati['persone']['mansioni_volontari']['Senza mansione']);
+        $this->assertEquals(['volontari' => 1, 'ore' => 2], $dati['persone']['mansioni_volontari']['Senza mansione']);
         $this->assertSame(3, $dati['attivita']['eventi']);
         $this->assertSame([
             'Aperti al pubblico, gratuiti' => 2,
@@ -321,5 +322,49 @@ class BilancioSocialeTest extends TestCase
         $this->assertStringContainsString('<table class="immagini">', $html);
 
         $this->actAsAdmin()->get(route('bilancio-sociale.pdf', $bilancio))->assertOk()->assertHeader('content-type', 'application/pdf');
+    }
+
+    /**
+     * Dati passati alla vista del PDF dalla rotta vera (renderPdf), senza
+     * dover leggere il binario compresso di dompdf.
+     *
+     * @return array<string, mixed>
+     */
+    private function datiVistaPdf(callable $richiesta): array
+    {
+        $dati = [];
+        View::composer('relazioni.bilancio-sociale.pdf', function ($view) use (&$dati): void {
+            $dati = $view->getData();
+        });
+
+        $richiesta()->assertOk()->assertHeader('content-type', 'application/pdf');
+
+        return $dati;
+    }
+
+    public function test_foto_di_altre_sedi_restano_nel_pdf_di_uno_staff_limitato(): void
+    {
+        $this->seed(RolesSeeder::class);
+        Storage::fake('media_private');
+        $anno = (int) now()->year - 1;
+
+        $nord = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Sede Nord']);
+        $sud = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Sede Sud']);
+        $evento = Evento::factory()->pubblicato()->create(['associazione_id' => $this->associazione->id, 'sede_id' => $nord->id, 'galleria_pubblica' => true, 'data_evento' => "{$anno}-06-15 17:00"]);
+        $foto = $evento->addMedia(UploadedFile::fake()->image('festa.jpg', 640, 480))->toMediaCollection(Evento::COLLEZIONE_GALLERIA);
+
+        $bilancio = app(BilancioSocialeService::class)->genera($this->associazione, $anno);
+        $bilancio->update(['immagini' => ['attivita' => [$foto->id]]]);
+
+        $ruolo = Role::findOrCreate('documenti_test', 'web');
+        $ruolo->syncPermissions(['documenti.view']);
+        $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $operatore->syncRoles([$ruolo]);
+        $operatore->assegnaSedi([$sud->id]);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $dati = $this->datiVistaPdf(fn () => $this->actingAs($operatore)->withSession(['associazione_id' => $this->associazione->id])->get(route('bilancio-sociale.pdf', $bilancio)));
+
+        $this->assertCount(1, $dati['immagini']['attivita'] ?? []);
     }
 }

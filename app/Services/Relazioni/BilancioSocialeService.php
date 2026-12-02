@@ -245,13 +245,20 @@ class BilancioSocialeService
 
     /**
      * Foto delle gallerie degli eventi dell'anno, tra cui scegliere le
-     * immagini delle sezioni.
+     * immagini delle sezioni. Il bilancio è di tutta l'associazione: le foto
+     * non dipendono dal perimetro di sede di chi lo consulta, altrimenti il
+     * PDF scaricato da uno staff limitato perderebbe le foto delle altre sedi.
      *
      * @return Collection<int, Media>
      */
     public function fotoDisponibili(int $anno): Collection
     {
-        $eventi = Evento::query()->whereYear('data_evento', $anno)->orderBy('data_evento')->get(['id', 'titolo', 'data_evento'])->keyBy('id');
+        $eventi = Evento::query()
+            ->withoutGlobalScope('sede')
+            ->whereYear('data_evento', $anno)
+            ->orderBy('data_evento')
+            ->get(['id', 'titolo', 'data_evento'])
+            ->keyBy('id');
 
         if ($eventi->isEmpty()) {
             return collect();

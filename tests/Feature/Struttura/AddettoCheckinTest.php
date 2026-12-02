@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Struttura;
 
+use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\Prenotazione;
@@ -118,6 +119,35 @@ class AddettoCheckinTest extends TestCase
             ->assertSessionHas('success', 'Presenze registrate: 1.');
         $this->assertNotNull($prenotazione->fresh()->checkin_at);
         $this->assertSame($this->addetto->id, $prenotazione->fresh()->checkin_utente_id);
+    }
+
+    public function test_la_pagina_presenze_non_mostra_l_email_all_addetto(): void
+    {
+        $evento = Evento::factory()->create(['associazione_id' => $this->associazione->id]);
+        $account = Account::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'nome' => 'Giulia',
+            'cognome' => 'Prenotante',
+            'email' => 'giulia.prenotante@example.test',
+        ]);
+        Prenotazione::factory()->confermata()->create([
+            'associazione_id' => $this->associazione->id,
+            'evento_id' => $evento->id,
+            'account_id' => $account->id,
+        ]);
+
+        $this->comeAddetto()->get(route('eventi.presenze.index', $evento))
+            ->assertOk()
+            ->assertSee('Prenotante')
+            ->assertDontSee('giulia.prenotante@example.test');
+
+        // Chi vede gli eventi continua a vedere l'email dell'account
+        $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $operatore->syncRoles(['operatore']);
+        $this->actingAs($operatore)->withSession(['associazione_id' => $this->associazione->id])
+            ->get(route('eventi.presenze.index', $evento))
+            ->assertOk()
+            ->assertSee('giulia.prenotante@example.test');
     }
 
     public function test_presenze_in_blocco_vietate_senza_permessi_di_registrazione(): void

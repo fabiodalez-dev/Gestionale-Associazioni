@@ -10,6 +10,9 @@
         // Anche le prenotazioni entrate in parte (il socio con la tessera,
         // i compagni ancora fuori): la registrazione completa i posti
         $daRegistrare = $prenotazioni->filter(fn ($p) => $p->postiDaEntrare() > 0);
+        // La pagina è aperta anche all'addetto al check-in (checkin.view), che
+        // non vede i contatti: l'email dell'account solo a chi vede gli eventi
+        $puoVedereContatti = auth()->user()?->can('view', $evento) ?? false;
     @endphp
 
     <div class="d-flex justify-content-between flex-wrap align-items-center pt-3 pb-2 mb-3 border-bottom">
@@ -91,7 +94,7 @@
                                 </td>
                                 <td>
                                     <span class="fw-semibold">{{ $prenotazione->account?->nome_completo ?: 'Account rimosso' }}</span>
-                                    @if ($prenotazione->account?->email)
+                                    @if ($prenotazione->account?->email && $puoVedereContatti)
                                         <div class="text-muted small">{{ $prenotazione->account->email }}</div>
                                     @endif
                                 </td>

@@ -3,10 +3,12 @@
 namespace Tests\Feature\Struttura;
 
 use App\Models\Associazione;
+use App\Models\Candidatura;
 use App\Models\Carica;
 use App\Models\ConflittoRiunione;
 use App\Models\DelegaRiunione;
 use App\Models\DichiarazioneInteressi;
+use App\Models\Elezione;
 use App\Models\Riunione;
 use App\Models\RiunionePartecipante;
 use App\Models\Socio;
@@ -21,6 +23,7 @@ use App\Services\Struttura\VotoAssembleaService;
 use App\Services\Struttura\VotoNonValidoException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
@@ -320,5 +323,112 @@ class ConflittiInteresseTest extends TestCase
         $this->actAsAdmin()->delete(route('riunioni.conflitti.destroy', [$riunione, $esistente]))
             ->assertSessionHas('error', fn (string $m) => str_contains($m, 'già chiuso'));
         $this->assertSame(2, ConflittoRiunione::query()->count());
+    }
+
+    public function test_stato_della_dichiarazione_nell_elenco_cariche_solo_per_chi_gestisce_le_riunioni(): void
+    {
+        $dichiarato = $this->titolare('Presidente');
+        $this->titolare('Tesoriere');
+        app(ConflittiService::class)->dichiara($dichiarato, (int) now()->year, true, null);
+
+        $this->actAsAdmin()->get(route('organi-sociali.index'))
+            ->assertOk()
+            ->assertSee('Dichiarazione '.now()->year)
+            ->assertSee('Dichiarato')
+            ->assertSee('Mancante')
+            ->assertSee(route('conflitti.index', ['anno' => now()->year]), false);
+
+        // Chi vede le cariche ma non le riunioni non vede lo stato delle dichiarazioni
+        $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $this->actingAs($operatore)->withSession(['associazione_id' => $this->associazione->id])
+            ->get(route('organi-sociali.index'))
+            ->assertOk()
+            ->assertSee('Presidente')
+            ->assertDontSee('Dichiarato')
+            ->assertDontSee('Mancante');
+    }
+
+    public function test_la_colonna_segue_l_anno_della_raccolta_in_corso(): void
+    {
+        $this->titolare();
+        app(ConflittiService::class)->avviaRaccolta($this->associazione, (int) now()->year + 1);
+
+        $this->actAsAdmin()->get(route('organi-sociali.index'))->assertOk()->assertSee('Dichiarazione '.(now()->year + 1));
+    }
+
+    private function nuovaCarica(Socio $socio, string $ruolo = 'Consigliere'): TestResponse
+    {
+        return $this->actAsAdmin()->post(route('organi-sociali.store'), [
+            'socio_id' => $socio->id,
+            'ruolo' => $ruolo,
+            'inizio' => now()->toDateString(),
+        ]);
+    }
+
+    public function test_nuova_nomina_con_la_raccolta_attiva_chiede_la_dichiarazione_una_volta(): void
+    {
+        $this->actAsAdmin()->post(route('conflitti.raccolta'), ['anno' => now()->year])->assertSessionHas('success');
+        $nuovo = Socio::factory()->conAccessoAreaSoci()->create(['associazione_id' => $this->associazione->id]);
+
+        $this->nuovaCarica($nuovo)->assertSessionHas('success', fn (string $m) => str_contains($m, 'mancante, richiesta inviata'));
+        Notification::assertSentToTimes($nuovo, DichiarazioneInteressiNotification::class, 1);
+
+        // Seconda carica dello stesso socio e promemoria mensile: nessun doppione nel mese
+        $this->nuovaCarica($nuovo, 'Segretario')->assertSessionHas('success');
+        $this->artisan('conflitti:promemoria-dichiarazioni')->assertSuccessful();
+        Notification::assertSentToTimes($nuovo, DichiarazioneInteressiNotification::class, 1);
+
+        // Chi ha già dichiarato non riceve la richiesta
+        $dichiarato = $this->titolare();
+        app(ConflittiService::class)->dichiara($dichiarato, (int) now()->year, true, null);
+        $this->nuovaCarica($dichiarato, 'Vicepresidente')->assertSessionHas('success', fn (string $m) => str_contains($m, 'già presentata'));
+        Notification::assertNotSentTo($dichiarato, DichiarazioneInteressiNotification::class);
+    }
+
+    public function test_nuova_nomina_senza_raccolta_non_invia_nulla(): void
+    {
+        $nuovo = Socio::factory()->conAccessoAreaSoci()->create(['associazione_id' => $this->associazione->id]);
+
+        $this->nuovaCarica($nuovo)->assertSessionHas('success', 'Carica registrata con successo!');
+        Notification::assertNothingSentTo($nuovo);
+    }
+
+    public function test_cariche_create_dall_elezione_chiedono_la_dichiarazione_agli_eletti(): void
+    {
+        app(ConflittiService::class)->avviaRaccolta($this->associazione, (int) now()->year);
+        $riunione = Riunione::factory()->assemblea()->create([
+            'associazione_id' => $this->associazione->id,
+            'data_ora' => now()->setTime(18, 0),
+        ]);
+        $elezione = Elezione::create([
+            'associazione_id' => $this->associazione->id,
+            'riunione_id' => $riunione->id,
+            'organo' => 'direttivo',
+            'posti' => 1,
+            'max_preferenze' => 1,
+            'candidature_dal' => now()->subWeek()->toDateString(),
+            'candidature_al' => now()->toDateString(),
+            'stato' => Elezione::STATO_SCRUTINIO,
+        ]);
+        $eletto = Socio::factory()->conAccessoAreaSoci()->create(['associazione_id' => $this->associazione->id]);
+        $nonEletto = Socio::factory()->conAccessoAreaSoci()->create(['associazione_id' => $this->associazione->id]);
+        foreach ([$eletto, $nonEletto] as $i => $socio) {
+            Candidatura::create([
+                'associazione_id' => $this->associazione->id,
+                'elezione_id' => $elezione->id,
+                'socio_id' => $socio->id,
+                'origine' => 'segreteria',
+                'accettata_at' => now(),
+                'preferenze_totali' => 2 - $i,
+                'posizione' => $i + 1,
+                'eletta' => $i === 0,
+            ]);
+        }
+
+        $this->actAsAdmin()->post(route('elezioni.proclama', $elezione))
+            ->assertSessionHas('success', fn (string $m) => str_contains($m, 'richiesta a 1 nuovo titolare'));
+
+        Notification::assertSentToTimes($eletto, DichiarazioneInteressiNotification::class, 1);
+        Notification::assertNotSentTo($nonEletto, DichiarazioneInteressiNotification::class);
     }
 }

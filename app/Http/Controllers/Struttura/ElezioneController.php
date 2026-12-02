@@ -10,6 +10,7 @@ use App\Models\Riunione;
 use App\Models\SchedaElezione;
 use App\Models\Socio;
 use App\Services\Struttura\AssembleaService;
+use App\Services\Struttura\ConflittiService;
 use App\Services\Struttura\ElezioneNonValidaException;
 use App\Services\Struttura\ElezioniService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -31,6 +32,7 @@ class ElezioneController extends Controller
     public function __construct(
         private readonly ElezioniService $elezioni,
         private readonly AssembleaService $assemblea,
+        private readonly ConflittiService $conflitti,
     ) {}
 
     public function store(Request $request, Riunione $riunione): RedirectResponse
@@ -214,7 +216,7 @@ class ElezioneController extends Controller
             return $this->indietro($elezione, 'success', "Eletti proclamati: {$eletti}. L'aggiornamento delle cariche nel registro degli organi sociali va confermato da un amministratore dell'associazione, che è stato avvisato.");
         }
 
-        return $this->indietro($elezione, 'success', "Eletti proclamati: {$eletti} nuove cariche registrate, cariche uscenti chiuse. Assegna ora i ruoli interni dalla pagina degli organi sociali.");
+        return $this->indietro($elezione, 'success', "Eletti proclamati: {$eletti} nuove cariche registrate, cariche uscenti chiuse. Assegna ora i ruoli interni dalla pagina degli organi sociali.".$this->richiediDichiarazioni($elezione));
     }
 
     /**
@@ -233,7 +235,41 @@ class ElezioneController extends Controller
             return $this->indietro($elezione, 'error', $e->getMessage());
         }
 
-        return $this->indietro($elezione, 'success', "Cariche aggiornate: {$create} nuove cariche registrate, cariche uscenti chiuse. Assegna ora i ruoli interni dalla pagina degli organi sociali.");
+        return $this->indietro($elezione, 'success', "Cariche aggiornate: {$create} nuove cariche registrate, cariche uscenti chiuse. Assegna ora i ruoli interni dalla pagina degli organi sociali.".$this->richiediDichiarazioni($elezione));
+    }
+
+    /**
+     * Conflitti di interesse (issue #11): con la raccolta dell'anno in corso
+     * le cariche appena create dall'elezione chiedono la dichiarazione ai
+     * nuovi titolari che non l'hanno presentata. Restituisce il testo da
+     * aggiungere al messaggio (vuoto se non c'è nulla da dire).
+     */
+    private function richiediDichiarazioni(Elezione $elezione): string
+    {
+        $eletti = Candidatura::query()->where('elezione_id', $elezione->id)->where('eletta', true)->pluck('socio_id');
+
+        $cariche = Carica::query()
+            ->withoutGlobalScope('sede')
+            ->whereIn('socio_id', $eletti)
+            ->where('ruolo', $elezione->ruoloEletti())
+            ->whereDate('inizio', $elezione->riunione->data_ora->toDateString())
+            ->get();
+
+        $esiti = $cariche->map(fn (Carica $carica) => $this->conflitti->richiediANuovoTitolare($carica))->countBy();
+        $richieste = (int) ($esiti[ConflittiService::NOMINA_RICHIESTA] ?? 0) + (int) ($esiti[ConflittiService::NOMINA_GIA_RICHIESTA] ?? 0);
+        $senzaEmail = (int) ($esiti[ConflittiService::NOMINA_SENZA_EMAIL] ?? 0);
+
+        $testo = '';
+
+        if ($richieste > 0) {
+            $testo .= " Dichiarazione sui conflitti di interesse richiesta a {$richieste} ".($richieste === 1 ? 'nuovo titolare' : 'nuovi titolari').'.';
+        }
+
+        if ($senzaEmail > 0) {
+            $testo .= " {$senzaEmail} ".($senzaEmail === 1 ? 'eletto non ha' : 'eletti non hanno').' un indirizzo email: registra la dichiarazione dal registro dei conflitti.';
+        }
+
+        return $testo;
     }
 
     private function esegui(Elezione $elezione, callable $azione, string $successo): RedirectResponse

@@ -29,6 +29,17 @@ use Illuminate\Support\Collection;
  */
 class ConflittiService
 {
+    /** Esiti di richiediANuovoTitolare(). */
+    public const NOMINA_SENZA_RACCOLTA = 'senza_raccolta';
+
+    public const NOMINA_DICHIARATA = 'dichiarata';
+
+    public const NOMINA_RICHIESTA = 'richiesta';
+
+    public const NOMINA_GIA_RICHIESTA = 'gia_richiesta';
+
+    public const NOMINA_SENZA_EMAIL = 'senza_email';
+
     /**
      * Soci con una carica attiva in qualche giorno dell'anno.
      *
@@ -103,6 +114,127 @@ class ConflittiService
             ->flip();
 
         return $this->titolari($associazione, $anno)->reject(fn (Socio $s) => $dichiarati->has($s->id))->values();
+    }
+
+    /**
+     * Stato della dichiarazione dell'anno per i soci indicati (per esempio i
+     * titolari delle cariche attive): socio_id => dichiarazione, o null se
+     * manca.
+     *
+     * @param  iterable<string>  $sociId
+     * @return array<string, DichiarazioneInteressi|null>
+     */
+    public function statoDichiarazioni(Associazione $associazione, int $anno, iterable $sociId): array
+    {
+        $ids = collect($sociId)->filter()->unique()->values();
+
+        $dichiarazioni = DichiarazioneInteressi::query()
+            ->withoutGlobalScopes()
+            ->where('associazione_id', $associazione->id)
+            ->where('anno', $anno)
+            ->whereIn('socio_id', $ids)
+            ->get()
+            ->keyBy('socio_id');
+
+        $stato = [];
+
+        foreach ($ids as $id) {
+            $stato[$id] = $dichiarazioni->get($id);
+        }
+
+        return $stato;
+    }
+
+    /**
+     * Anno della raccolta in corso, o null se la segreteria non l'ha avviata.
+     */
+    public function annoRaccolta(Associazione $associazione): ?int
+    {
+        return $associazione->impostazioni(PartecipazioneSettings::class)->dichiarazioni_anno_campagna;
+    }
+
+    /**
+     * Nuova nomina: se la raccolta di un anno è in corso e il mandato tocca
+     * quell'anno, chiede subito la dichiarazione al nuovo titolare che non
+     * l'ha ancora presentata. La richiesta conta come promemoria del mese,
+     * così il comando mensile non la ripete e una seconda carica dello
+     * stesso socio non la reinvia.
+     *
+     * @return string uno degli esiti NOMINA_*
+     */
+    public function richiediANuovoTitolare(Carica $carica): string
+    {
+        $associazione = Associazione::query()->find($carica->associazione_id);
+        $anno = $associazione !== null ? $this->annoRaccolta($associazione) : null;
+
+        if ($associazione === null || $anno === null) {
+            return self::NOMINA_SENZA_RACCOLTA;
+        }
+
+        $inizioMandato = $carica->inizio->toDateString();
+        $fineMandato = $carica->fine?->toDateString();
+
+        if ($inizioMandato > "{$anno}-12-31" || ($fineMandato !== null && $fineMandato < "{$anno}-01-01")) {
+            return self::NOMINA_SENZA_RACCOLTA;
+        }
+
+        $socio = Socio::query()
+            ->withoutGlobalScopes()
+            ->whereNull('deleted_at')
+            ->where('associazione_id', $associazione->id)
+            ->find($carica->socio_id);
+
+        if ($socio === null) {
+            return self::NOMINA_SENZA_RACCOLTA;
+        }
+
+        if (($this->statoDichiarazioni($associazione, $anno, [$socio->id])[$socio->id] ?? null) !== null) {
+            return self::NOMINA_DICHIARATA;
+        }
+
+        if (blank($socio->email)) {
+            return self::NOMINA_SENZA_EMAIL;
+        }
+
+        $mese = (int) now()->format('Ym');
+
+        $giaRichiesta = PromemoriaInviato::query()
+            ->withoutGlobalScopes()
+            ->where('socio_id', $socio->id)
+            ->where('tipo', PromemoriaInviato::TIPO_DICHIARAZIONE_INTERESSI)
+            ->where('step', $mese)
+            ->exists();
+
+        if ($giaRichiesta) {
+            return self::NOMINA_GIA_RICHIESTA;
+        }
+
+        $socio->notify(new DichiarazioneInteressiNotification($associazione, $anno));
+
+        PromemoriaInviato::create([
+            'associazione_id' => $associazione->id,
+            'socio_id' => $socio->id,
+            'tipo' => PromemoriaInviato::TIPO_DICHIARAZIONE_INTERESSI,
+            'step' => $mese,
+            'inviato_at' => now(),
+        ]);
+
+        return self::NOMINA_RICHIESTA;
+    }
+
+    /**
+     * Testo per la segreteria sull'esito di richiediANuovoTitolare().
+     */
+    public function testoNomina(string $esito, Carica $carica): ?string
+    {
+        $anno = $this->annoRaccolta(Associazione::query()->findOrFail($carica->associazione_id));
+
+        return match ($esito) {
+            self::NOMINA_DICHIARATA => "Dichiarazione sui conflitti di interesse {$anno}: già presentata.",
+            self::NOMINA_RICHIESTA, self::NOMINA_GIA_RICHIESTA => "Dichiarazione sui conflitti di interesse {$anno}: mancante, richiesta inviata al nuovo titolare.",
+            self::NOMINA_SENZA_EMAIL => "Dichiarazione sui conflitti di interesse {$anno}: mancante, e il socio non ha un indirizzo email. Registrala dal registro dei conflitti.",
+            default => null,
+        };
     }
 
     /**

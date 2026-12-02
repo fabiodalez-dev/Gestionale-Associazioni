@@ -72,9 +72,10 @@
                                     {{-- Proroga (#37): se la data cade in un giorno chiuso slitta al primo aperto --}}
                                     <form method="POST" action="{{ route('prestiti.proroga', $p) }}" class="d-inline-flex gap-1 align-middle">
                                         @csrf
+                                        @php $minimoProroga = $p->restituzione_prevista->max(today()); @endphp
                                         <input type="date" name="nuova_data" class="form-control form-control-sm" style="width: 9.5rem"
-                                               min="{{ $p->restituzione_prevista->format('Y-m-d') }}"
-                                               value="{{ $p->restituzione_prevista->copy()->addWeek()->format('Y-m-d') }}"
+                                               min="{{ $minimoProroga->format('Y-m-d') }}"
+                                               value="{{ $minimoProroga->copy()->addWeek()->format('Y-m-d') }}"
                                                aria-label="Nuova data di restituzione" required>
                                         <button class="btn btn-sm btn-outline-primary" type="submit" title="Proroga la restituzione">
                                             <i class="bi bi-calendar-plus me-1"></i>Proroga

@@ -7,7 +7,7 @@ use Illuminate\Foundation\Http\FormRequest;
 
 /**
  * Proroga di un prestito (#37): la nuova data non può essere prima della
- * restituzione prevista attuale. L'autorizzazione (policy update) è nel
+ * restituzione prevista attuale né prima di oggi (prestito in ritardo). L'autorizzazione (policy update) è nel
  * controller.
  */
 class ProrogaPrestitoRequest extends FormRequest
@@ -28,7 +28,17 @@ class ProrogaPrestitoRequest extends FormRequest
             : 'today';
 
         return [
-            'nuova_data' => ['required', 'date', 'after_or_equal:'.$attuale],
+            'nuova_data' => [
+                'required', 'date', 'after_or_equal:'.$attuale,
+                // Un prestito in ritardo non si proroga a una data già passata:
+                // resterebbe in ritardo con una "proroga" nel registro
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $data = strtotime((string) $value);
+                    if ($data !== false && $data < now()->startOfDay()->getTimestamp()) {
+                        $fail('La proroga non può fissare la restituzione in una data già passata.');
+                    }
+                },
+            ],
         ];
     }
 

@@ -374,6 +374,23 @@ class PrestitoAttrezzaturaTest extends TestCase
         $this->assertSame('2026-08-20', $prestito->fresh()->restituzione_prevista->toDateString());
     }
 
+    public function test_proroga_di_un_prestito_in_ritardo_arriva_almeno_a_oggi(): void
+    {
+        $this->travelTo('2026-12-02 10:00:00');
+        $prestito = $this->prestito($this->attrezzatura, '2026-11-01');
+
+        $this->actingAs($this->admin)->post(route('prestiti.proroga', $prestito), ['nuova_data' => '2026-11-02'])
+            ->assertSessionHasErrors(['nuova_data' => 'La proroga non può fissare la restituzione in una data già passata.']);
+        $this->assertSame('2026-11-01', $prestito->fresh()->restituzione_prevista->toDateString());
+        $this->assertDatabaseMissing('activity_log', ['subject_id' => $prestito->id, 'event' => 'proroga']);
+
+        // Il form propone e accetta da oggi in poi
+        $this->actingAs($this->admin)->get('/prestiti')->assertSee('min="2026-12-02"', false);
+        $this->actingAs($this->admin)->post(route('prestiti.proroga', $prestito), ['nuova_data' => '2026-12-02'])->assertSessionHasNoErrors();
+        $this->assertSame('2026-12-02', $prestito->fresh()->restituzione_prevista->toDateString());
+        $this->assertFalse($prestito->fresh()->isInRitardo());
+    }
+
     public function test_data_scelta_a_mano_in_un_giorno_chiuso_resta_con_l_avviso(): void
     {
         $this->travelTo('2026-08-05 10:00:00');

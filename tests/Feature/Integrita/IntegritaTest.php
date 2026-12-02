@@ -11,6 +11,7 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Integrita\IntegritaService;
+use App\Services\Prenotazioni\PrenotazioneService;
 use App\Services\Struttura\LogoAssociazione;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Spatie\Health\Enums\Status;
 use Tests\TestCase;
 
@@ -189,6 +191,44 @@ class IntegritaTest extends TestCase
 
         $this->assertSame(Prenotazione::STATO_CONFERMATA, DB::table('prenotazioni')->where('id', $inAttesa->id)->value('stato'));
         $this->assertSame(0, $this->conteggio('lista-attesa-promuovibile'));
+    }
+
+    public function test_promozione_fallita_non_invia_notifiche_di_promozioni_annullate(): void
+    {
+        Notification::fake();
+        $inAttesa = [];
+        foreach (['2027-01-10', '2027-01-20'] as $data) {
+            $evento = Evento::factory()->create(['associazione_id' => $this->associazione->id, 'capienza' => 3, 'lista_attesa_attiva' => true, 'data_evento' => $data]);
+            $base = ['associazione_id' => $this->associazione->id, 'evento_id' => $evento->id];
+            Prenotazione::factory()->create($base + ['stato' => Prenotazione::STATO_CONFERMATA, 'posti' => 2]);
+            $inAttesa[] = Prenotazione::factory()->create($base + ['stato' => Prenotazione::STATO_LISTA_ATTESA, 'posti' => 1]);
+        }
+        $this->assertSame(2, $this->conteggio('lista-attesa-promuovibile'));
+
+        // La promozione del secondo evento fallisce: la riparazione torna indietro
+        $this->app->bind(PrenotazioneService::class, fn () => new class extends PrenotazioneService
+        {
+            private int $chiamate = 0;
+
+            public function promuoviListaAttesa(string $eventoId): array
+            {
+                if (++$this->chiamate === 2) {
+                    throw new RuntimeException('Promozione fallita');
+                }
+
+                return parent::promuoviListaAttesa($eventoId);
+            }
+        });
+
+        try {
+            app(IntegritaService::class)->ripara('lista-attesa-promuovibile', $this->associazione->id);
+            $this->fail('La riparazione doveva fallire');
+        } catch (RuntimeException) {
+        }
+
+        // Il primo evento è tornato in lista d'attesa e nessuno ha ricevuto l'avviso di promozione
+        $this->assertSame(Prenotazione::STATO_LISTA_ATTESA, DB::table('prenotazioni')->where('id', $inAttesa[0]->id)->value('stato'));
+        Notification::assertNothingSent();
     }
 
     public function test_lista_attesa_ferma_se_il_primo_non_entra(): void

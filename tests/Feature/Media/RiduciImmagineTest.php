@@ -83,10 +83,27 @@ class RiduciImmagineTest extends TestCase
         $this->assertTrue(RiduciImmagine::applica($percorso));
 
         $this->assertStringNotContainsString("Exif\0\0", (string) file_get_contents($percorso));
-        $dopo = @exif_read_data($percorso);
-        $this->assertArrayNotHasKey('GPSLatitudeRef', is_array($dopo) ? $dopo : []);
+        // exif_read_data dà false (con un warning) se non trova più l'EXIF
+        $this->assertArrayNotHasKey('GPSLatitudeRef', (array) @exif_read_data($percorso));
         // Raddrizzata: ora è verticale
         $this->assertSame([600, 800], array_slice(getimagesize($percorso), 0, 2));
+    }
+
+    public function test_oltre_il_tetto_di_pixel_il_file_non_viene_decodificato(): void
+    {
+        // PNG palettizzato di pochi KB ma 7100x7100 (50,4 MP): decodificarlo
+        // in GD costerebbe più di 200 MB fuori dal memory_limit
+        $percorso = $this->temporaneo('png');
+        $gd = imagecreate(7100, 7100);
+        imagecolorallocate($gd, 255, 255, 255);
+        imagepng($gd, $percorso, 9);
+        imagedestroy($gd);
+        $prima = hash_file('sha256', $percorso);
+        $this->assertGreaterThan(RiduciImmagine::PIXEL_MASSIMI, 7100 * 7100);
+
+        $this->assertFalse(RiduciImmagine::applica($percorso));
+
+        $this->assertSame($prima, hash_file('sha256', $percorso));
     }
 
     public function test_pdf_passa_invariato(): void

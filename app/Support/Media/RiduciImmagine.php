@@ -21,10 +21,20 @@ use Throwable;
  * Usa sempre il driver GD: a differenza di Imagick, la ricodifica GD non
  * copia mai i metadati. Senza GD, o se la ricodifica fallisce, il file
  * resta com'era (l'upload non si blocca).
+ *
+ * Oltre PIXEL_MASSIMI il file resta com'era senza essere decodificato: GD
+ * alloca 4 byte per pixel fuori dal memory_limit di PHP, e un PNG
+ * palettizzato di pochi KB può dichiarare 20000x20000 pixel (1,6 GB).
  */
 final class RiduciImmagine
 {
     public const LATO_MASSIMO = 2000;
+
+    /**
+     * Pixel oltre i quali l'immagine non viene decodificata: 50 MP (circa
+     * 200 MB in GD) comprendono le foto dei telefoni da 50 MP (8160x6120).
+     */
+    public const PIXEL_MASSIMI = 50_000_000;
 
     private const QUALITA = 85;
 
@@ -48,6 +58,10 @@ final class RiduciImmagine
         $info = @getimagesize($percorso);
         $formato = $info !== false ? (self::FORMATI[$info['mime']] ?? null) : null;
         if ($formato === null) {
+            return false;
+        }
+
+        if ($info[0] * $info[1] > self::PIXEL_MASSIMI) {
             return false;
         }
 

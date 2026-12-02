@@ -972,7 +972,10 @@ class UpdateService
         // Tabelle e colonne che le migration non hanno prodotto (update
         // interrotti, tabelle toccate a mano): solo aggiunte. Un errore qui
         // non annulla l'aggiornamento (le migration sono già passate): resta
-        // nel log e nella pagina di salute, e il middleware riprova
+        // nel log e nella pagina di salute (failed). Con errori sul DDL il
+        // marcatore porta già la versione nuova e il middleware non riprova:
+        // si rilancia a mano php artisan app:allinea-schema. Riprova solo se
+        // il comando è terminato senza scrivere il marcatore
         try {
             $this->artisanSeparato(['app:allinea-schema']);
         } catch (\Throwable $e) {

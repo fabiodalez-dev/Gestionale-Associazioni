@@ -173,7 +173,8 @@ class ImmagineSocialEventoTest extends TestCase
     {
         $evento = $this->eventoPubblicato(['descrizione' => 'Una serata di carte e amicizia.']);
 
-        $immagine = route('pubblico.eventi.immagine-social', ['associazione' => $this->associazione->slug, 'evento' => $evento->id]);
+        $chiave = app(ImmagineSocialEvento::class)->chiave($evento->fresh());
+        $immagine = route('pubblico.eventi.immagine-social', ['associazione' => $this->associazione->slug, 'evento' => $evento->id, 'v' => $chiave]);
 
         $this->get('/a/'.$this->associazione->slug.'/eventi/'.$evento->id)
             ->assertOk()
@@ -274,5 +275,33 @@ class ImmagineSocialEventoTest extends TestCase
         });
 
         $this->get($this->urlImmagine($evento))->assertRedirect($logo);
+    }
+
+    public function test_og_image_versionato_cambia_con_i_contenuti(): void
+    {
+        $evento = $this->eventoPubblicato();
+        $servizio = app(ImmagineSocialEvento::class);
+        $pagina = '/a/'.$this->associazione->slug.'/eventi/'.$evento->id;
+
+        $prima = $servizio->chiave($evento->fresh());
+        $this->get($pagina)->assertOk()->assertSee('immagine-social.png?v='.$prima, false);
+
+        // URL con la versione attuale: cache immutabile
+        $this->get($this->urlImmagine($evento).'?v='.$prima)
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'immutable, max-age=31536000, public');
+
+        $evento->update(['titolo' => 'Torneo di burraco — finale']);
+        $dopo = $servizio->chiave($evento->fresh());
+        $this->assertNotSame($prima, $dopo);
+
+        $this->get($pagina)->assertOk()
+            ->assertSee('immagine-social.png?v='.$dopo, false)
+            ->assertDontSee('?v='.$prima, false);
+
+        // Versione vecchia: si serve l'immagine attuale, ma con la cache breve
+        $vecchia = $this->get($this->urlImmagine($evento).'?v='.$prima)->assertOk();
+        $this->assertStringContainsString('max-age=86400', (string) $vecchia->headers->get('Cache-Control'));
+        $this->assertStringNotContainsString('immutable', (string) $vecchia->headers->get('Cache-Control'));
     }
 }

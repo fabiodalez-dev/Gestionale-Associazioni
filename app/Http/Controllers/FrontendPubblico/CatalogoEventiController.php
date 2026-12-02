@@ -86,21 +86,26 @@ class CatalogoEventiController extends Controller
     public function show(Associazione $associazione, Evento $evento, ImmagineSocialEvento $immagini): View
     {
         $this->verificaVisibile($associazione, $evento);
+        $evento->setRelation('associazione', $associazione);
 
         return view('pubblico.eventi.show', [
             'associazione' => $associazione,
             'evento' => $evento,
             'postiDisponibili' => $evento->postiDisponibili(),
-            // null se il server non può generarla (GD/FreeType assenti): il layout usa il logo
+            // null se il server non può generarla (GD/FreeType assenti): il layout usa il logo.
+            // ?v=chiave: a ogni modifica l'URL cambia, così browser, proxy e crawler social
+            // (che mettono in cache per URL) non servono la versione vecchia
             'immagineSocial' => $immagini->disponibile()
-                ? route('pubblico.eventi.immagine-social', ['associazione' => $associazione->slug, 'evento' => $evento->id])
+                ? route('pubblico.eventi.immagine-social', ['associazione' => $associazione->slug, 'evento' => $evento->id, 'v' => $immagini->chiave($evento)])
                 : null,
         ]);
     }
 
     /**
      * Immagine Open Graph 1200x630 dell'evento, generata al primo accesso e
-     * poi servita dalla cache su disco. L'ETag è la chiave dei contenuti.
+     * poi servita dalla cache su disco. L'ETag è la chiave dei contenuti:
+     * richiesta con ?v= uguale alla chiave attuale è immutabile (un anno),
+     * altrimenti (URL senza versione o versione vecchia) un giorno.
      * Se il server non può generarla (GD/FreeType assenti, errore di GD)
      * ripiega sull'immagine predefinita: redirect al logo, altrimenti 404.
      */
@@ -122,9 +127,10 @@ class CatalogoEventiController extends Controller
         }
 
         $chiave = $immagini->chiave($evento);
+        $versionata = $request->query('v') === $chiave;
         $risposta = response()->file($file, [
             'Content-Type' => 'image/png',
-            'Cache-Control' => 'public, max-age=86400',
+            'Cache-Control' => $versionata ? 'public, max-age=31536000, immutable' : 'public, max-age=86400',
         ]);
         $risposta->setEtag($chiave);
         $risposta->isNotModified($request);

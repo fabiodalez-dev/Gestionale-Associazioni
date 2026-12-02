@@ -129,8 +129,6 @@ class DiscussioniModerazioneController extends Controller
     {
         $this->authorize('update', $discussione->spazio);
 
-        $associazioneId = session('associazione_id') ?? $request->user()->associazione_id;
-
         $dati = $request->validate([
             'chiusa' => ['sometimes', 'boolean'],
             'fissata' => ['sometimes', 'boolean'],
@@ -144,8 +142,6 @@ class DiscussioniModerazioneController extends Controller
     public function sospendi(Request $request, Socio $socio): RedirectResponse
     {
         $this->authorize('create', DiscussioneSpazio::class);
-
-        $associazioneId = session('associazione_id') ?? $request->user()->associazione_id;
 
         $dati = $request->validate(['motivo' => ['nullable', 'string', 'max:500']]);
         $this->discussioni->sospendi($socio, $dati['motivo'] ?? null);
@@ -165,8 +161,6 @@ class DiscussioniModerazioneController extends Controller
     public function regolamento(Request $request): RedirectResponse
     {
         $this->authorize('create', DiscussioneSpazio::class);
-
-        $associazioneId = session('associazione_id') ?? $request->user()->associazione_id;
 
         $dati = $request->validate(['discussioni_regolamento' => ['required', 'string', 'max:10000']]);
         $this->associazione($request)->impostazioni(PartecipazioneSettings::class)->aggiorna($dati);

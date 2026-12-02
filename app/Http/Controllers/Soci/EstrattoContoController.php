@@ -52,13 +52,17 @@ class EstrattoContoController extends Controller
     /**
      * Ricevuta numerata di una prenotazione pagata (stessa serie delle quote),
      * emessa al primo download. La prenotazione si cerca con gli scope di
-     * tenant e sede: chi non vede l'evento riceve 404.
+     * tenant e sede: chi non vede l'evento riceve 404. Emettere la ricevuta
+     * consuma un numero della serie fiscale e mostra i dati dell'intestatario:
+     * serve anche il permesso di vedere le quote, come per le ricevute delle
+     * quote.
      */
     public function ricevutaPrenotazione(string $prenotazione, RicevutaService $ricevute): Response|RedirectResponse
     {
         $record = Prenotazione::query()->findOrFail($prenotazione);
         $evento = Evento::query()->withTrashed()->findOrFail($record->evento_id);
         $this->authorize('view', $evento);
+        $this->authorize('viewAny', Quota::class);
 
         $ricevuta = $ricevute->emettiPerPrenotazione($record);
 

@@ -180,6 +180,27 @@ class EstrattoContoPrenotazioniTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_ricevuta_della_prenotazione_richiede_il_permesso_sulle_quote(): void
+    {
+        $prenotazione = $this->prenotazione();
+        $this->paga($prenotazione);
+
+        // Vede gli eventi ma non le quote: niente ricevuta e nessun numero consumato
+        $soloEventi = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $soloEventi->givePermissionTo('eventi.view');
+        $this->assertFalse($soloEventi->can('quote.view'));
+
+        $this->actingAs($soloEventi)->withSession(['associazione_id' => $this->associazione->id])
+            ->get(route('prenotazioni.ricevuta', $prenotazione->id))
+            ->assertForbidden();
+        $this->assertSame(0, Ricevuta::allTenants()->count());
+
+        $this->actingAs($soloEventi)
+            ->get(route('eventi.prenotazioni.index', $this->evento))
+            ->assertOk()
+            ->assertDontSee(route('prenotazioni.ricevuta', $prenotazione->id), false);
+    }
+
     public function test_pagina_dell_area_soci_con_ricevute_ed_export(): void
     {
         $prenotazione = $this->prenotazione();

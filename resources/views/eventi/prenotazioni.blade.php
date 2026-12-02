@@ -156,7 +156,7 @@
                                             <div class="text-success small">
                                                 <i class="bi bi-check-circle me-1"></i>{{ ucfirst($prenotazione->gateway ?? 'pagata') }}
                                                 {{ $prenotazione->pagata_at->format('d/m/Y H:i') }}
-                                                @if (\Illuminate\Support\Facades\Route::has('prenotazioni.ricevuta'))
+                                                @if (\Illuminate\Support\Facades\Route::has('prenotazioni.ricevuta') && auth()->user()?->can('viewAny', \App\Models\Quota::class))
                                                     <a href="{{ route('prenotazioni.ricevuta', $prenotazione->id) }}" class="ms-1" title="Ricevuta numerata"><i class="bi bi-receipt"></i></a>
                                                 @endif
                                             </div>

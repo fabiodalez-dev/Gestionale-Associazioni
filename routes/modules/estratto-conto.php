@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\Route;
 |
 | Scheda "Estratto conto" nella scheda socio: storno manuale di una riga
 | (permesso quote.update, motivo obbligatorio), export CSV e ricevuta
-| delle prenotazioni pagate degli eventi (permesso di vedere l'evento).
+| delle prenotazioni pagate degli eventi (permesso di vedere l'evento e
+| le quote).
 | La pagina dell'area soci è in 02-area-soci.php.
 |
 */

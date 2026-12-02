@@ -12,6 +12,7 @@ use App\Services\Soci\NumeroProgressivoService;
 use App\Services\Soci\SocioActivityLogger;
 use App\Support\CellaSicura;
 use Carbon\Carbon;
+use Closure;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -106,6 +107,15 @@ class SociImport implements ToCollection, WithMultipleSheets, WithStartRow
     private readonly AbbinamentoSocio $abbinamento;
 
     /**
+     * Chi importa può modificare questo socio esistente? null = sì. Creare
+     * soci (soci.create) non basta per cambiarne l'anagrafica: le righe che
+     * aggiornerebbero un socio senza il permesso vengono scartate.
+     *
+     * @var (Closure(Socio): bool)|null
+     */
+    private readonly ?Closure $puoModificare;
+
+    /**
      * @param  array<int, string|null>  $mappatura  indice colonna (base 0) => campo
      */
     public function __construct(
@@ -114,8 +124,10 @@ class SociImport implements ToCollection, WithMultipleSheets, WithStartRow
         private readonly SocioActivityLogger $activityLogger,
         private readonly array $mappatura,
         ?AbbinamentoSocio $abbinamento = null,
+        ?Closure $puoModificare = null,
     ) {
         $this->abbinamento = $abbinamento ?? new AbbinamentoSocio;
+        $this->puoModificare = $puoModificare;
     }
 
     /**
@@ -427,6 +439,10 @@ class SociImport implements ToCollection, WithMultipleSheets, WithStartRow
         }
 
         $modifiche = $this->diff($socio, $validator->validated(), $personalizzati);
+
+        if ($modifiche !== [] && $this->puoModificare !== null && ! ($this->puoModificare)($socio)) {
+            return $scarta("Non hai il permesso di modificare il socio {$socio->nome_completo} (n. {$socio->numero_socio}): la riga ne cambierebbe i dati.");
+        }
 
         return [
             'azione' => $modifiche === [] ? self::AZIONE_INVARIATO : self::AZIONE_AGGIORNA,

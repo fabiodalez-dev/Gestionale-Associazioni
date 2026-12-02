@@ -14,10 +14,12 @@ use App\Services\Importazioni\RegistroImportazioni;
 use App\Services\Soci\IntestazioniImportSoci;
 use App\Services\Soci\NumeroProgressivoService;
 use App\Services\Soci\SocioActivityLogger;
+use Closure;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -214,7 +216,7 @@ class ImportSociController extends Controller
             return $this->tokenNonValido();
         }
 
-        $import = new SociImport($associazione, $progressivi, $activityLogger, $pending['mappatura']);
+        $import = new SociImport($associazione, $progressivi, $activityLogger, $pending['mappatura'], puoModificare: $this->puoModificare());
 
         $importazione = $registro->registra(
             $associazione,
@@ -272,7 +274,19 @@ class ImportSociController extends Controller
             app(NumeroProgressivoService::class),
             app(SocioActivityLogger::class),
             $mappatura,
+            puoModificare: $this->puoModificare(),
         );
+    }
+
+    /**
+     * L'import aggiorna anche i soci esistenti: serve il permesso di
+     * modifica sul singolo socio, non solo quello di creazione.
+     *
+     * @return Closure(Socio): bool
+     */
+    private function puoModificare(): Closure
+    {
+        return fn (Socio $socio): bool => Gate::allows('update', $socio);
     }
 
     /**

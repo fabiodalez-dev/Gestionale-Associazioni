@@ -19,6 +19,7 @@ use App\Models\TurnoAssegnazione;
 use App\Models\Utente;
 use App\Models\Verbale;
 use App\Services\Relazioni\BilancioSocialeService;
+use App\Services\Struttura\LogoAssociazione;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -270,6 +271,7 @@ class BilancioSocialeTest extends TestCase
     public function test_immagini_dalla_galleria_eventi_e_pdf_con_il_brand(): void
     {
         Storage::fake('media_private');
+        Storage::fake('public');
         $anno = (int) now()->year - 1;
         $this->associazione->moduli()->aggiorna(['colore_primario' => '#AA3311']);
 
@@ -309,19 +311,19 @@ class BilancioSocialeTest extends TestCase
         $this->assertCount(1, $pdf['attivita']);
         $this->assertStringStartsWith('<img src="data:image/', $pdf['attivita'][0]);
 
-        $html = view('relazioni.bilancio-sociale.pdf', [
-            'bilancio' => $bilancio->fresh(),
-            'associazione' => $this->associazione,
-            'logoImg' => '<img src="data:image/png;base64,AAAA" alt="logo-test">',
-            'colore' => $this->associazione->moduli()->colore_primario,
-            'immagini' => $pdf,
-        ])->render();
+        // Brand e immagini come li passa davvero renderPdf() alla rotta del PDF
+        app(LogoAssociazione::class)->salva($this->associazione, UploadedFile::fake()->image('logo.png', 300, 150));
+        $dati = $this->datiVistaPdf(fn () => $this->actAsAdmin()->get(route('bilancio-sociale.pdf', $bilancio)));
+
+        $this->assertStringStartsWith('<img src="data:image/', $dati['logoImg']);
+        $this->assertSame('#AA3311', $dati['colore']);
+        $this->assertCount(1, $dati['immagini']['attivita']);
+
+        $html = view('relazioni.bilancio-sociale.pdf', $dati)->render();
         $this->assertStringContainsString('color: #AA3311', $html);
         $this->assertStringNotContainsString('#0D9488', $html);
-        $this->assertStringContainsString('alt="logo-test"', $html);
+        $this->assertStringContainsString($dati['logoImg'], $html);
         $this->assertStringContainsString('<table class="immagini">', $html);
-
-        $this->actAsAdmin()->get(route('bilancio-sociale.pdf', $bilancio))->assertOk()->assertHeader('content-type', 'application/pdf');
     }
 
     /**

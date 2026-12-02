@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\Storage;
  * i tenant e a blocchi per non tenere bloccate tabelle grandi.
  *
  * - email_log: righe oltre 12 mesi, dopo averne sommato i totali per mese ed
- *   esito in email_log_conteggi;
+ *   esito in email_log_conteggi (quelle senza sent_at contano da quando la
+ *   pulizia le trova);
  * - accessi: solo i tentativi falliti oltre 90 giorni (login e logout
  *   restano: sono la traccia degli accessi riusciti dell'audit);
  * - file temporanei oltre 7 giorni: import di anagrafica-pro rimasti in
@@ -60,6 +61,12 @@ class LogPulisci extends Command
      */
     private function pulisciEmailLog(): int
     {
+        // sent_at è nullable: una riga senza data (importata o ripristinata)
+        // non risulterebbe mai oltre il limite e resterebbe per sempre. La
+        // conservazione parte da quando la pulizia la trova: niente
+        // cancellazione immediata di dati di cui non si conosce l'età
+        DB::table('email_log')->whereNull('sent_at')->update(['sent_at' => now()]);
+
         $limite = now()->subMonths(self::MESI_EMAIL_LOG);
         $totale = 0;
 

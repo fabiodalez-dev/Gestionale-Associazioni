@@ -31,7 +31,7 @@ class LogPulisciTest extends TestCase
         $this->associazione = Associazione::factory()->create();
     }
 
-    private function emailLog(string $quando, string $status = EmailLog::STATUS_SENT, ?Associazione $associazione = null): string
+    private function emailLog(?string $quando, string $status = EmailLog::STATUS_SENT, ?Associazione $associazione = null): string
     {
         $id = (string) Str::uuid();
         DB::table('email_log')->insert([
@@ -85,6 +85,24 @@ class LogPulisciTest extends TestCase
         $this->artisan('log:pulisci')->assertSuccessful();
         $this->assertSame(3, (int) DB::table('email_log_conteggi')->where(['associazione_id' => $this->associazione->id, 'mese' => '2025-06', 'status' => 'failed'])->value('totale'));
         $this->assertSame(4, DB::table('email_log_conteggi')->count());
+    }
+
+    public function test_email_log_senza_data_di_invio_non_resta_per_sempre(): void
+    {
+        // sent_at è nullable: una riga senza data (dati importati o ripristinati)
+        // non è mai "oltre 12 mesi" e resterebbe per sempre
+        $senzaData = $this->emailLog(null, EmailLog::STATUS_FAILED);
+
+        $this->artisan('log:pulisci')->assertSuccessful();
+        // Non si cancella subito: la conservazione parte da quando la pulizia la trova
+        $this->assertDatabaseHas('email_log', ['id' => $senzaData, 'sent_at' => now()->toDateTimeString()]);
+
+        $this->travel(LogPulisci::MESI_EMAIL_LOG)->months();
+        $this->travel(1)->minutes();
+        $this->artisan('log:pulisci')->expectsOutputToContain('email_log: 1 righe')->assertSuccessful();
+
+        $this->assertDatabaseMissing('email_log', ['id' => $senzaData]);
+        $this->assertSame(1, (int) DB::table('email_log_conteggi')->where(['associazione_id' => $this->associazione->id, 'mese' => '2026-06', 'status' => 'failed'])->value('totale'));
     }
 
     public function test_le_fallite_totali_in_impostazioni_email_contano_anche_gli_aggregati(): void

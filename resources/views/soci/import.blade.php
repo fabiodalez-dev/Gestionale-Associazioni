@@ -33,7 +33,14 @@
     @if (session('import_report'))
         @php $report = session('import_report'); @endphp
         <div class="card">
-            <div class="card-header bg-white"><i class="bi bi-clipboard-data me-1"></i>Report import</div>
+            <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span><i class="bi bi-clipboard-data me-1"></i>Report import</span>
+                @if (session('importazione_id'))
+                    <a href="{{ route('importazioni.show', session('importazione_id')) }}" class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-clock-history me-1"></i>Dettaglio nello storico importazioni
+                    </a>
+                @endif
+            </div>
             <div class="card-body">
                 <p>
                     <span class="badge bg-success">{{ $report['importati'] }} importati</span>

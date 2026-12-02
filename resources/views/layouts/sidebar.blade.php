@@ -27,7 +27,7 @@
     $relazioniActive = request()->routeIs('contatti-esterni.*', 'sponsor.*', 'ambasciatori.*');
     $configurazioneActive = request()->routeIs('config-campi.*', 'config-tags.*', 'categorie-socio.*', 'tipi-socio.*', 'config-gruppi.*')
         || (request()->routeIs('configurazioni.*') && request('section') === 'sedi');
-    $datiActive = request()->routeIs('registro-modifiche.*', 'audit-accessi.*', 'soci-duplicati.*', 'export-import.*', 'cestino.*');
+    $datiActive = request()->routeIs('registro-modifiche.*', 'audit-accessi.*', 'soci-duplicati.*', 'export-import.*', 'importazioni.*', 'cestino.*');
 
     $sediPerimetro = \App\Support\PerimetroSedi::sedi();
 @endphp
@@ -475,6 +475,9 @@
                         @if ($can('soci.view'))
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('soci-duplicati.*') ? 'active' : '' }}" href="{{ $nav('soci-duplicati.index') }}"><i class="bi bi-people-fill"></i>Duplicati</a></li>
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('export-import.*') ? 'active' : '' }}" href="{{ $nav('export-import.index') }}"><i class="bi bi-arrow-down-up"></i>Export/Import</a></li>
+                        @if ($can('soci.create'))
+                        <li class="nav-item"><a class="nav-link {{ request()->routeIs('importazioni.*') ? 'active' : '' }}" href="{{ $nav('importazioni.index') }}"><i class="bi bi-clock-history"></i>Storico importazioni</a></li>
+                        @endif
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('cestino.*') ? 'active' : '' }}" href="{{ $nav('cestino.index') }}"><i class="bi bi-trash3"></i>Cestino</a></li>
                         @endif
                     </ul>

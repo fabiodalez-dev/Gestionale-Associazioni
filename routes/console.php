@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Importazione;
 use App\Models\IscrizioneDaConfermare;
 use App\Models\RichiestaRegistrazione;
 use Illuminate\Foundation\Inspiring;
@@ -78,8 +79,9 @@ Schedule::command('queue:prune-batches', ['--hours' => 168])
     ->withoutOverlapping();
 
 // Richieste di iscrizione delle associazioni mai confermate via email (7 giorni)
-// e iscrizioni da ospite non confermate (48 ore)
-Schedule::command('model:prune', ['--model' => [RichiestaRegistrazione::class, IscrizioneDaConfermare::class]])
+// e iscrizioni da ospite non confermate (48 ore); storico importazioni
+// con le righe scartate dei file (dati personali) dopo 12 mesi
+Schedule::command('model:prune', ['--model' => [RichiestaRegistrazione::class, IscrizioneDaConfermare::class, Importazione::class]])
     ->daily()
     ->withoutOverlapping();
 

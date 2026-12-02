@@ -1,0 +1,56 @@
+@extends('layouts.app')
+
+@section('title', 'Dettaglio importazione - '.session('app_name', config('app.name')))
+
+@section('content')
+    <div class="d-flex justify-content-between flex-wrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2"><i class="bi bi-file-earmark-spreadsheet me-2"></i>{{ $importazione->etichettaTipo() }}: {{ $importazione->nome_file }}</h1>
+        <a href="{{ route('importazioni.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Storico importazioni</a>
+    </div>
+
+    <p class="text-muted">
+        {{ $importazione->created_at?->format('d/m/Y H:i') }}
+        — {{ $importazione->utente?->nome_completo ?? $importazione->utente?->email ?? 'utente non più presente' }}
+        — durata {{ number_format($importazione->durata_ms / 1000, 2, ',', '.') }} s
+    </p>
+
+    <div class="row g-3 mb-3">
+        @foreach (['righe_lette' => ['Righe lette', ''], 'create' => ['Create', 'text-success'], 'aggiornate' => ['Aggiornate', 'text-primary'], 'invariate' => ['Invariate', 'text-muted'], 'non_trovate' => ['Non trovate', 'text-warning'], 'scartate' => ['Scartate', 'text-danger']] as $campo => [$etichetta, $colore])
+            <div class="col-6 col-md-2">
+                <div class="card text-center"><div class="card-body">
+                    <div class="h3 mb-0 {{ $colore }}">{{ $importazione->{$campo} }}</div>
+                    <div class="text-muted small">{{ $etichetta }}</div>
+                </div></div>
+            </div>
+        @endforeach
+    </div>
+
+    @if ($errori->total() > 0)
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span><i class="bi bi-exclamation-triangle me-2"></i>Righe con problemi</span>
+                <a href="{{ route('importazioni.errori-csv', $importazione) }}" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-download me-1"></i>Scarica le righe scartate (CSV) da correggere e reimportare
+                </a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th style="width:80px">Riga</th><th>Colonna</th><th>Valore</th><th>Motivo</th></tr></thead>
+                    <tbody>
+                        @foreach ($errori as $errore)
+                            <tr>
+                                <td>{{ $errore->riga }}</td>
+                                <td>{{ $errore->colonna ?? 'intera riga' }}</td>
+                                <td class="text-break"><code>{{ $errore->valore ?? '' }}</code></td>
+                                <td>{{ $errore->motivo }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {{ $errori->links() }}
+    @else
+        <div class="alert alert-success"><i class="bi bi-check-circle me-1"></i>Nessuna riga scartata.</div>
+    @endif
+@endsection

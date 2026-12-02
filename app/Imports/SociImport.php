@@ -9,6 +9,7 @@ use App\Models\ValoreCampoPersonalizzato;
 use App\Services\Soci\IntestazioniImportSoci;
 use App\Services\Soci\NumeroProgressivoService;
 use App\Services\Soci\SocioActivityLogger;
+use App\Support\CellaSicura;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -38,7 +39,7 @@ use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
  * doppioni interni al file. collection() riusa valuta() e scrive solo le
  * righe da creare, così anteprima e import reale riportano gli stessi errori.
  *
- * @phpstan-type RigaValutata array{riga: int, azione: string, valori: array<string, mixed>, personalizzati: array<string, string>, grezzi: array<string, string>, errori: array<string, list<string>>}
+ * @phpstan-type RigaValutata array{riga: int, azione: string, valori: array<string, mixed>, personalizzati: array<string, string>, grezzi: array<string, string>, celle: list<string>, errori: array<string, list<string>>}
  */
 class SociImport implements ToCollection, WithMultipleSheets, WithStartRow
 {
@@ -55,7 +56,16 @@ class SociImport implements ToCollection, WithMultipleSheets, WithStartRow
 
     public int $importati = 0;
 
-    /** @var list<array{riga: int, errori: list<string>}> */
+    /** Righe non vuote lette dal file nell'ultimo import. */
+    public int $righeLette = 0;
+
+    /**
+     * Righe scartate. errori resta la lista piatta dei messaggi (report in
+     * sessione); campi li raggruppa per campo, valori sono le celle grezze
+     * per campo e celle la riga grezza nell'ordine del file (storico #55).
+     *
+     * @var list<array{riga: int, errori: list<string>, campi: array<string, list<string>>, valori: array<string, string>, celle: list<string>}>
+     */
     public array $errori = [];
 
     /** @var Collection<string, CampoPersonalizzato>|null */
@@ -106,6 +116,8 @@ class SociImport implements ToCollection, WithMultipleSheets, WithStartRow
                 continue;
             }
 
+            // Un file di errori riscaricato (CellaSicura) ha l'apostrofo anti-formula
+            $celle = array_map(fn ($cella) => is_string($cella) ? CellaSicura::ripristina($cella) : $cella, $celle);
             $grezzi = $this->applicaMappatura($celle);
             [$dati, $personalizzati] = $this->normalizza($grezzi);
 
@@ -144,6 +156,7 @@ class SociImport implements ToCollection, WithMultipleSheets, WithStartRow
                 'valori' => $azione === self::AZIONE_CREA ? $validator->validated() : [],
                 'personalizzati' => $personalizzati,
                 'grezzi' => array_map(fn ($cella) => trim((string) $cella), $grezzi),
+                'celle' => array_values(array_map(fn ($cella) => trim((string) $cella), $celle)),
                 'errori' => array_map('array_values', $errori),
             ];
         }
@@ -158,11 +171,16 @@ class SociImport implements ToCollection, WithMultipleSheets, WithStartRow
         DB::transaction(function () use ($valutate): void {
             $prossimoNumero = (int) $this->progressivi->prossimoNumeroSocio($this->associazione->id);
 
+            $this->righeLette = count($valutate);
+
             foreach ($valutate as $riga) {
                 if ($riga['azione'] !== self::AZIONE_CREA) {
                     $this->errori[] = [
                         'riga' => $riga['riga'],
                         'errori' => array_merge(...array_values($riga['errori'])),
+                        'campi' => $riga['errori'],
+                        'valori' => $riga['grezzi'],
+                        'celle' => $riga['celle'],
                     ];
 
                     continue;

@@ -8,7 +8,9 @@ use App\Imports\IntestazioneSociImport;
 use App\Imports\SociImport;
 use App\Models\Associazione;
 use App\Models\CampoPersonalizzato;
+use App\Models\Importazione;
 use App\Models\Socio;
+use App\Services\Importazioni\RegistroImportazioni;
 use App\Services\Soci\IntestazioniImportSoci;
 use App\Services\Soci\NumeroProgressivoService;
 use App\Services\Soci\SocioActivityLogger;
@@ -197,6 +199,7 @@ class ImportSociController extends Controller
         Request $request,
         NumeroProgressivoService $progressivi,
         SocioActivityLogger $activityLogger,
+        RegistroImportazioni $registro,
     ): RedirectResponse {
         $this->authorize('create', Socio::class);
 
@@ -211,7 +214,22 @@ class ImportSociController extends Controller
 
         $import = new SociImport($associazione, $progressivi, $activityLogger, $pending['mappatura']);
 
-        Excel::import($import, $pending['percorso'], self::DISK, $pending['tipo']);
+        $importazione = $registro->registra(
+            $associazione,
+            Importazione::TIPO_SOCI,
+            $pending['nome_file'],
+            function () use ($import, $pending): array {
+                Excel::import($import, $pending['percorso'], self::DISK, $pending['tipo']);
+
+                return [
+                    'intestazioni' => $pending['intestazioni'],
+                    'righe_lette' => $import->righeLette,
+                    'create' => $import->importati,
+                    'scartate' => count($import->errori),
+                    'errori' => $import->errori,
+                ];
+            },
+        );
 
         $this->scartaInAttesa();
 
@@ -219,8 +237,9 @@ class ImportSociController extends Controller
             ->route('soci.import')
             ->with('import_report', [
                 'importati' => $import->importati,
-                'errori' => $import->errori,
+                'errori' => array_map(fn (array $errore) => ['riga' => $errore['riga'], 'errori' => $errore['errori']], $import->errori),
             ])
+            ->with('importazione_id', $importazione->id)
             ->with(
                 $import->errori === [] ? 'success' : 'warning',
                 "Import completato: {$import->importati} soci importati, ".count($import->errori).' righe scartate.'

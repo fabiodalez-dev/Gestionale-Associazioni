@@ -970,6 +970,44 @@ CREATE TABLE `health_check_result_history_items` (
   KEY `health_check_result_history_items_batch_index` (`batch`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `importazioni`;
+CREATE TABLE `importazioni` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `utente_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `tipo` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nome_file` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `intestazioni` json DEFAULT NULL,
+  `righe_lette` int unsigned NOT NULL DEFAULT '0',
+  `create` int unsigned NOT NULL DEFAULT '0',
+  `aggiornate` int unsigned NOT NULL DEFAULT '0',
+  `scartate` int unsigned NOT NULL DEFAULT '0',
+  `invariate` int unsigned NOT NULL DEFAULT '0',
+  `non_trovate` int unsigned NOT NULL DEFAULT '0',
+  `durata_ms` int unsigned NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `importazioni_associazione_id_created_at_index` (`associazione_id`,`created_at`),
+  KEY `importazioni_utente_id_foreign` (`utente_id`),
+  CONSTRAINT `importazioni_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `importazioni_utente_id_foreign` FOREIGN KEY (`utente_id`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `importazioni_errori`;
+CREATE TABLE `importazioni_errori` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `importazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `riga` int unsigned NOT NULL,
+  `colonna` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `motivo` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `valore` text COLLATE utf8mb4_unicode_ci,
+  `dati` json DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `importazioni_errori_importazione_id_riga_index` (`importazione_id`,`riga`),
+  CONSTRAINT `importazioni_errori_importazione_id_foreign` FOREIGN KEY (`importazione_id`) REFERENCES `importazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `iscrizioni_da_confermare`;
 CREATE TABLE `iscrizioni_da_confermare` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -2533,6 +2571,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_11_13_130000_add_cariche_confermate_at_to_elezioni_table', 1),
 ('2026_11_13_140500_add_globale_to_api_keys_table', 1),
 ('2026_11_13_150000_create_iscrizioni_da_confermare_table', 1),
-('2026_11_16_100000_sospendi_chiavi_api_globali_preesistenti', 1);
+('2026_11_16_100000_sospendi_chiavi_api_globali_preesistenti', 1),
+('2026_12_02_100000_create_importazioni_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

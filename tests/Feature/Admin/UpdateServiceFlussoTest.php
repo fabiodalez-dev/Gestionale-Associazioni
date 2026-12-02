@@ -7,6 +7,7 @@ use App\Services\Update\UpdateService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -153,6 +154,49 @@ class UpdateServiceFlussoTest extends TestCase
         $this->assertFileDoesNotExist($this->root.'/storage/framework/down');
         $this->assertDatabaseHas('update_logs', ['stato' => 'rollback']);
         $this->assertFalse($updater->inCorso());
+    }
+
+    public function test_opcache_svuotata_dopo_la_copia_e_prima_della_post_installazione(): void
+    {
+        $updater = new UpdateServiceDiProva($this->root);
+
+        $esito = $updater->applicaAggiornamento('0.0.0', null, $this->pacchetto);
+
+        $this->assertTrue($esito['success'], (string) $esito['error']);
+        $this->assertSame(['copia', 'opcache', 'post'], $updater->sequenza);
+        // Il ripiego con opcache_invalidate riceve i .php copiati nella radice
+        $file = $updater->fileOpcache[0];
+        $this->assertContains($this->root.'/app/nuovo.php', $file);
+        $this->assertContains($this->root.'/vendor/nuovo/lib.php', $file);
+        $this->assertNotContains($this->root.'/VERSION', $file);
+        $this->assertNotContains($this->root.'/storage/app/dati.txt', $file);
+    }
+
+    public function test_opcache_svuotata_di_nuovo_dopo_il_rollback(): void
+    {
+        $updater = new UpdateServiceDiProva($this->root);
+        $updater->fallisciPostInstallazione = true;
+
+        $esito = $updater->applicaAggiornamento('0.0.0', null, $this->pacchetto);
+
+        $this->assertFalse($esito['success']);
+        $this->assertSame(['copia', 'opcache', 'post', 'ripristino', 'opcache'], $updater->sequenza);
+        $this->assertSame($updater->fileOpcache[0], $updater->fileOpcache[1]);
+    }
+
+    public function test_svuota_opcache_reale_non_lancia_eccezioni_e_registra_l_esito(): void
+    {
+        Log::spy();
+        $metodo = new \ReflectionMethod(UpdateService::class, 'svuotaOpcache');
+
+        // In CLI OPcache di norma è spenta (opcache.enable_cli=0): nessuna
+        // eccezione, esito nel log con la nota sulla cache del web server
+        $esito = $metodo->invoke(new UpdateService($this->root), [$this->root.'/app/comune.php', $this->root.'/non-esiste.php']);
+
+        $this->assertIsString($esito);
+        $this->assertStringContainsString('OPcache', $esito);
+        $this->assertStringContainsString('riga di comando', $esito, 'In CLI la cache di PHP-FPM non viene toccata: va detto');
+        Log::shouldHaveReceived('info')->once()->with(\Mockery::on(fn ($m): bool => is_string($m) && str_contains($m, 'OPcache') && str_contains($m, 'riga di comando')));
     }
 
     public function test_post_installazione_allinea_lo_schema_subito_dopo_migrate(): void
@@ -438,6 +482,12 @@ class UpdateServiceDiProva extends UpdateService
 
     public int $postInstallazioneEseguita = 0;
 
+    /** @var list<string> ordine di copia, svuotamento OPcache, post-installazione e ripristino */
+    public array $sequenza = [];
+
+    /** @var list<list<string>> file passati a ogni svuotaOpcache() */
+    public array $fileOpcache = [];
+
     /** Contenuto del file di manutenzione mentre girano migration e comandi. */
     public ?string $manutenzioneDuranteIlPost = null;
 
@@ -448,6 +498,7 @@ class UpdateServiceDiProva extends UpdateService
 
     protected function postInstallazione(): void
     {
+        $this->sequenza[] = 'post';
         if ($this->fallisciPostInstallazione) {
             throw new \RuntimeException('migrate fallita');
         }
@@ -460,8 +511,21 @@ class UpdateServiceDiProva extends UpdateService
         return \Closure::bind(fn (): string => $this->root, $this, UpdateService::class)();
     }
 
+    protected function svuotaOpcache(array $file = []): string
+    {
+        // La copia è avvenuta se app/nuovo.php è già nella radice
+        if ($this->sequenza === []) {
+            $this->sequenza[] = is_file($this->rootDiProva().'/app/nuovo.php') ? 'copia' : 'senza-copia';
+        }
+        $this->sequenza[] = 'opcache';
+        $this->fileOpcache[] = $file;
+
+        return 'finto';
+    }
+
     protected function ripristinaFile(string $backupDir): void
     {
+        $this->sequenza[] = 'ripristino';
         if ($this->fallisciRipristino) {
             throw new \RuntimeException('disco pieno durante il ripristino');
         }

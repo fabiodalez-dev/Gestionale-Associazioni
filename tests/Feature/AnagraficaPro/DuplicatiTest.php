@@ -4,6 +4,7 @@ namespace Tests\Feature\AnagraficaPro;
 
 use App\Models\Associazione;
 use App\Models\DocumentoSocio;
+use App\Models\EstrattoContoRiga;
 use App\Models\Evento;
 use App\Models\EventoPartecipante;
 use App\Models\Quota;
@@ -11,6 +12,8 @@ use App\Models\Socio;
 use App\Models\StoricoAttivitaSocio;
 use App\Models\Tessera;
 use App\Models\Utente;
+use App\Services\AnagraficaPro\MergeSociService;
+use App\Services\Economia\EstrattoContoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -141,6 +144,24 @@ class DuplicatiTest extends TestCase
             'socio_id' => $principale->id,
             'tipo_attivita' => 'Unione duplicati',
         ]);
+    }
+
+    public function test_merge_sposta_l_estratto_conto_delle_quote(): void
+    {
+        $principale = $this->socio(['email' => 'conto@example.com']);
+        $duplicato = $this->socio(['email' => 'conto2@example.com']);
+        Quota::factory()->create(['socio_id' => $duplicato->id, 'associazione_id' => $this->associazione->id, 'importo' => 50, 'anno' => 2025]);
+        $pagata = Quota::factory()->create(['socio_id' => $duplicato->id, 'associazione_id' => $this->associazione->id, 'importo' => 30, 'anno' => 2024]);
+        $pagata->forceFill(['data_pagamento' => now()->toDateString(), 'metodo_pagamento' => 'contanti'])->save();
+        $estrattoConto = app(EstrattoContoService::class);
+        $this->assertSame(50.0, $estrattoConto->saldo($duplicato));
+
+        app(MergeSociService::class)->merge($principale, $duplicato, $this->admin);
+
+        $this->assertSame(50.0, $estrattoConto->saldo($principale));
+        $this->assertSame(0.0, $estrattoConto->saldo($duplicato));
+        // Sul principale: addebiti di entrambe le quote e il pagamento
+        $this->assertSame(3, EstrattoContoRiga::query()->withoutGlobalScopes()->where('socio_id', $principale->id)->count());
     }
 
     public function test_merge_non_sposta_partecipazioni_in_conflitto(): void

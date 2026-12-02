@@ -10,6 +10,7 @@ use App\Models\Socio;
 use App\Models\StoricoAttivitaSocio;
 use App\Models\Tessera;
 use App\Models\Utente;
+use App\Services\Economia\EstrattoContoService;
 use App\Services\Soci\SocioActivityLogger;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -34,7 +35,10 @@ class MergeSociService
      */
     private const CAMPI_UNIQUE = ['email', 'codice_fiscale'];
 
-    public function __construct(private readonly SocioActivityLogger $activityLogger) {}
+    public function __construct(
+        private readonly SocioActivityLogger $activityLogger,
+        private readonly EstrattoContoService $estrattoConto,
+    ) {}
 
     /**
      * @return array{tessere: int, quote: int, documenti: int, storico: int, partecipazioni: int, account_spostato: bool, avvisi: list<string>}
@@ -86,10 +90,20 @@ class MergeSociService
                 $avvisi[] = "{$conflittiTessere} tessere spostate come annullate (il principale aveva già una tessera valida per lo stesso anno).";
             }
 
-            $quote = Quota::allTenants()
+            $idQuote = Quota::allTenants()
                 ->where('associazione_id', $associazioneId)
                 ->where('socio_id', $duplicato->id)
+                ->pluck('id');
+
+            $quote = Quota::allTenants()
+                ->whereIn('id', $idQuote)
                 ->update(['socio_id' => $principale->id]);
+
+            // L'update in blocco salta QuotaObserver: l'estratto conto delle
+            // quote spostate si riallinea qui (storno sul duplicato, addebito
+            // e pagamento sul principale)
+            Quota::allTenants()->whereIn('id', $idQuote)->get()
+                ->each(fn (Quota $quota) => $this->estrattoConto->sincronizzaQuota($quota));
 
             // Documenti del fascicolo (inclusi quelli nel cestino soft delete)
             $documenti = DocumentoSocio::allTenants()

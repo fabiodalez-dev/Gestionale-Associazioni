@@ -95,6 +95,40 @@ class RiscrittureCheckTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_redirect_relativo_verso_public_e_riscrittura_rotta(): void
+    {
+        $base = 'https://host.example/gestionale';
+        Http::fake([
+            $base.'/up' => Http::response('ok', 200),
+            $base.'/login/' => Http::response('', 301, ['Location' => '/gestionale/public/login']),
+        ]);
+
+        $this->assertSame(SondaRiscritture::ROTTA, $this->sonda($base)['esito']);
+    }
+
+    public function test_app_in_un_percorso_che_contiene_public_non_e_un_allarme(): void
+    {
+        $base = 'https://host.example/public/gestionale';
+        Http::fake([
+            $base.'/up' => Http::response('ok', 200),
+            $base.'/login/' => Http::response('', 301, ['Location' => $base.'/login']),
+        ]);
+        $this->assertSame(SondaRiscritture::OK, $this->sonda($base)['esito']);
+    }
+
+    public function test_app_in_un_percorso_che_contiene_public_con_location_relativo_non_e_un_allarme(): void
+    {
+        $base = 'https://host.example/public/gestionale';
+        Http::fake([
+            $base.'/up' => Http::response('ok', 200),
+            $base.'/login/' => Http::response('', 301, ['Location' => '/public/gestionale/login']),
+        ]);
+
+        $esito = $this->sonda($base);
+        $this->assertSame('/public/gestionale/login', $esito['prove'][1]['location']);
+        $this->assertSame(SondaRiscritture::OK, $esito['esito']);
+    }
+
     public function test_redirect_normale_di_login_non_e_un_allarme(): void
     {
         Http::fake([

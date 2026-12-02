@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Http;
  * dall'app portano a errori 404 o 500.
  *
  * - GET {base}/up risponde 200 → ok (salvo un redirect di /login/ verso
- *   /public/, il classico segno della riscrittura a metà);
+ *   {base}/public/, il classico segno della riscrittura a metà);
  * - altrimenti, se GET {base}/public/index.php/up risponde 200 → rotta:
  *   l'app c'è ma gli URL puliti non arrivano al front controller. /robots.txt
  *   dice quale .htaccess non lavora (quello di radice o public/.htaccess);
@@ -56,7 +56,7 @@ final class SondaRiscritture
 
         if ($up?->status() === 200) {
             $login = $this->prova($base.'/login/', $prove);
-            if ($login !== null && $login->redirect() && str_contains((string) $login->header('Location'), '/public/')) {
+            if ($login !== null && $login->redirect() && self::versoPublic((string) $login->header('Location'), $base)) {
                 return self::esito(self::ROTTA, 'La riscrittura degli URL è a metà: gli indirizzi con la barra finale vengono rimandati a URL che contengono /public/. Ricarica public/.htaccess dal pacchetto di installazione (e il file .htaccess nella cartella principale dell\'app).', $prove);
             }
 
@@ -74,6 +74,27 @@ final class SondaRiscritture
         }
 
         return self::esito(self::NON_VERIFICABILE, 'Il server non riesce a chiamare sé stesso: la riscrittura degli URL non si può verificare da qui.', $prove);
+    }
+
+    /**
+     * Il redirect porta a {base}/public/…? Confronto con la base (assoluta o
+     * solo percorso, per un Location relativo), non con la semplice
+     * sottostringa: un'app installata in un percorso che contiene davvero
+     * /public/ non è un allarme.
+     */
+    private static function versoPublic(string $location, string $base): bool
+    {
+        if ($location === '') {
+            return false;
+        }
+
+        if (preg_match('#^https?://#i', $location)) {
+            return str_starts_with(strtolower($location), strtolower($base).'/public/');
+        }
+
+        $percorso = rtrim((string) parse_url($base, PHP_URL_PATH), '/');
+
+        return str_starts_with($location, $percorso.'/public/');
     }
 
     /**

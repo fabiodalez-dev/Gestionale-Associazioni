@@ -5,18 +5,22 @@ namespace App\Support\E2e;
 use App\Models\Account;
 use App\Models\Annuncio;
 use App\Models\Associazione;
+use App\Models\Attrezzatura;
 use App\Models\BilancioSociale;
 use App\Models\Discussione;
 use App\Models\DiscussioneSpazio;
 use App\Models\Elezione;
 use App\Models\EmailLog;
 use App\Models\Evento;
+use App\Models\Importazione;
+use App\Models\ImportazioneErrore;
 use App\Models\ManualeEsecuzione;
 use App\Models\ManualePagina;
 use App\Models\Prenotazione;
 use App\Models\Progetto;
 use App\Models\Proposta;
 use App\Models\Quota;
+use App\Models\RevisioneInventario;
 use App\Models\Riunione;
 use App\Models\RubricaContatto;
 use App\Models\Socio;
@@ -199,5 +203,44 @@ final class RotteMobileDati
             'stato' => BilancioSociale::STATO_BOZZA,
         ]);
 
+        // Import soci "in corso" dell'admin delle fixture: pagina di
+        // avanzamento (solo per chi l'ha avviato) e dettaglio nello storico.
+        // Il file non esiste: il blocco chiesto dalla pagina fallisce, l'import
+        // resta in corso e la pagina mostra l'avviso di errore.
+        $adminE2e = Utente::query()->where('email', 'admin-e2e@example.com')->first();
+        $importazione = Importazione::withoutGlobalScopes()->create([
+            'associazione_id' => $id,
+            'utente_id' => $adminE2e?->id,
+            'tipo' => Importazione::TIPO_SOCI,
+            'stato' => Importazione::STATO_IN_CORSO,
+            'nome_file' => 'soci-mobile-con-un-nome-di-file-lungo.csv',
+            'intestazioni' => ['nome', 'cognome', 'email'],
+            'righe_lette' => 40,
+            'create' => 35,
+            'scartate' => 5,
+        ]);
+        $importazione->forceFill([
+            'percorso_file' => 'import-soci/e2e-mobile-inesistente.csv',
+            'formato_file' => 'Csv',
+            'riga_successiva' => 42,
+            'righe_totali' => 120,
+        ])->save();
+        ImportazioneErrore::query()->create([
+            'importazione_id' => $importazione->id,
+            'riga' => 7,
+            'colonna' => 'email',
+            'motivo' => 'Email non valida',
+            'valore' => 'mario.rossi@@example',
+        ]);
+
+        // Scheda attrezzatura: nella suite completa la crea la spec 17, così
+        // la spec 21 regge anche da sola
+        Attrezzatura::factory()->create(['associazione_id' => $id]);
+        RevisioneInventario::withoutGlobalScopes()->create([
+            'associazione_id' => $id,
+            'nome' => 'Revisione mobile di fine anno del magazzino',
+            'stato' => RevisioneInventario::STATO_APERTA,
+            'aperta_da' => $adminE2e?->id,
+        ]);
     }
 }

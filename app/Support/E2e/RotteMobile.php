@@ -44,6 +44,7 @@ final class RotteMobile
         '#kiosk#' => 'kiosk a schermo intero',
         '#(^|/)(export|esporta-csv|excel|pdf|report-pdf|download|ricevuta|file|foto|stampa|tessere-stampa-massiva|backup|dati-personali|attestato-volontariato|foglio-presenze\.pdf|biglietto\.pdf)(/|$)#' => 'export, PDF o download',
         '#\.(ics|pdf|json|csv)$#' => 'export, PDF o download',
+        '#\.xml$#' => 'sitemap o feed XML, non una pagina',
         '#(^|/)(search|soci-search|utenti-search|ricerca-globale|verifica-dati|conteggio-destinatari|contatore|controlla|stato|confirmed-password-status|cerca|comuni)$#' => 'risposta JSON',
         '#^email/log/\{log\}$#' => 'risposta JSON (dettaglio aperto nel modale)',
         '#^user/two-factor-#' => 'risposta JSON',
@@ -67,6 +68,9 @@ final class RotteMobile
      */
     private const RECORD_CON = [
         'eventi/{evento}/serie' => ['evento' => 'serie_id'],
+        // Solo un import ancora in corso ha la pagina di avanzamento (gli
+        // altri rimandano al dettaglio): ha ancora il file parcheggiato
+        'soci/import/{importazione}/avanzamento' => ['importazione' => 'percorso_file'],
     ];
 
     private function router(): Router

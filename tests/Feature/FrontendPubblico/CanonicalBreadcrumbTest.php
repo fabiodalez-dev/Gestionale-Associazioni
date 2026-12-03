@@ -53,6 +53,32 @@ class CanonicalBreadcrumbTest extends TestCase
         return array_map(fn (string $json) => json_decode($json, true, 512, JSON_THROW_ON_ERROR), $m[1]);
     }
 
+    /**
+     * Tipi dei blocchi JSON-LD della pagina, in ordine alfabetico.
+     *
+     * @param  list<array<string, mixed>>  $blocchi
+     * @return list<string>
+     */
+    private function tipi(array $blocchi): array
+    {
+        $tipi = array_map(fn (array $blocco) => (string) $blocco['@type'], $blocchi);
+        sort($tipi);
+
+        return $tipi;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $blocchi
+     * @return array<string, mixed>
+     */
+    private function blocco(array $blocchi, string $tipo): array
+    {
+        $trovati = array_values(array_filter($blocchi, fn (array $blocco) => ($blocco['@type'] ?? null) === $tipo));
+        $this->assertCount(1, $trovati, "Un solo blocco {$tipo}");
+
+        return $trovati[0];
+    }
+
     private function evento(array $attributi = []): Evento
     {
         return Evento::factory()->pubblicato()->create(array_merge([
@@ -96,8 +122,9 @@ class CanonicalBreadcrumbTest extends TestCase
 
         $blocchi = $this->jsonLd($this->get('/a/'.$this->associazione->slug.'/eventi/'.$evento->id)->assertOk());
 
-        $this->assertCount(1, $blocchi);
-        $lista = $blocchi[0];
+        // Accanto al blocco Event dei dati strutturati dell'evento
+        $this->assertSame(['BreadcrumbList', 'Event'], $this->tipi($blocchi));
+        $lista = $this->blocco($blocchi, 'BreadcrumbList');
         $this->assertSame('https://schema.org', $lista['@context']);
         $this->assertSame('BreadcrumbList', $lista['@type']);
         $this->assertCount(3, $lista['itemListElement']);
@@ -126,8 +153,9 @@ class CanonicalBreadcrumbTest extends TestCase
 
         $this->assertStringNotContainsString('<script>alert(1)</script>', $html);
         $blocchi = $this->jsonLd($risposta);
-        $this->assertCount(1, $blocchi);
-        $this->assertSame($titolo, $blocchi[0]['itemListElement'][2]['name']);
+        $this->assertSame(['BreadcrumbList', 'Event'], $this->tipi($blocchi));
+        $this->assertSame($titolo, $this->blocco($blocchi, 'BreadcrumbList')['itemListElement'][2]['name']);
+        $this->assertSame($titolo, $this->blocco($blocchi, 'Event')['name']);
         $this->assertStringContainsString('</script>', $html);
     }
 

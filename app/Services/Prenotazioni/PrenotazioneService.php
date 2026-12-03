@@ -868,12 +868,30 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
      * Smaltisce le notifiche accodate. Chiamato dai metodi pubblici DOPO
      * il commit della transazione: un fallimento di invio non fa mai
      * rollback dei posti.
+     *
+     * Se il metodo pubblico gira a sua volta dentro una transazione più
+     * esterna (per esempio la riparazione di integrità, che promuove le liste
+     * d'attesa di più eventi in un'unica transazione), l'invio aspetta il
+     * commit di quella: se torna indietro, le notifiche vengono scartate e
+     * nessuno riceve l'avviso di una promozione annullata.
      */
     protected function inviaNotifichePendenti(): void
     {
         $pendenti = $this->notifichePendenti;
         $this->notifichePendenti = [];
 
+        if ($pendenti === []) {
+            return;
+        }
+
+        DB::afterCommit(fn () => $this->invia($pendenti));
+    }
+
+    /**
+     * @param  list<array{0: string, 1: Prenotazione}>  $pendenti
+     */
+    private function invia(array $pendenti): void
+    {
         foreach ($pendenti as [$metodo, $prenotazione]) {
             try {
                 $this->{$metodo}($prenotazione);

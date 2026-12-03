@@ -7,6 +7,7 @@ use App\Models\CampoPersonalizzato;
 use App\Models\Socio;
 use App\Models\ValoreCampoPersonalizzato;
 use App\Services\Soci\AbbinamentoSocio;
+use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\IntestazioniImportSoci;
 use App\Services\Soci\NumeroProgressivoService;
 use App\Services\Soci\SocioActivityLogger;
@@ -60,7 +61,12 @@ use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
  * un import unico) e i numeri socio scritti nel file, che la numerazione
  * automatica deve saltare anche se arrivano in un blocco successivo.
  *
- * @phpstan-type RigaValutata array{riga: int, azione: string, socio_id: string|null, valori: array<string, mixed>, modifiche: array<string, array{da: mixed, a: mixed}>, personalizzati: array<string, string>, grezzi: array<string, string>, celle: list<string>, errori: array<string, list<string>>}
+ * Codice fiscale (#59): dal codice fiscale si compilano data, sesso e luogo
+ * di nascita lasciati vuoti (per un socio esistente solo quelli ancora vuoti
+ * anche sul socio, così il reimport resta idempotente); i dati del file che
+ * non coincidono producono un avviso di riga, non bloccante (avvisi).
+ *
+ * @phpstan-type RigaValutata array{riga: int, azione: string, socio_id: string|null, valori: array<string, mixed>, modifiche: array<string, array{da: mixed, a: mixed}>, personalizzati: array<string, string>, grezzi: array<string, string>, celle: list<string>, errori: array<string, list<string>>, avvisi: list<string>}
  */
 class SociImport implements ToCollection, WithLimit, WithMultipleSheets, WithReadFilter, WithStartRow
 {
@@ -107,6 +113,9 @@ class SociImport implements ToCollection, WithLimit, WithMultipleSheets, WithRea
      * @var list<array{riga: int, errori: list<string>, campi: array<string, list<string>>, valori: array<string, string>, celle: list<string>}>
      */
     public array $errori = [];
+
+    /** @var list<array{riga: int, avvisi: list<string>}> */
+    public array $avvisi = [];
 
     /**
      * Filtro di lettura dell'ultimo import a blocchi: sa se dopo il blocco
@@ -158,6 +167,7 @@ class SociImport implements ToCollection, WithLimit, WithMultipleSheets, WithRea
         private readonly array $mappatura,
         ?AbbinamentoSocio $abbinamento = null,
         ?Closure $puoModificare = null,
+        private readonly CodiceFiscaleDecoder $decoder = new CodiceFiscaleDecoder,
     ) {
         $this->abbinamento = $abbinamento ?? new AbbinamentoSocio;
         $this->puoModificare = $puoModificare;
@@ -267,6 +277,10 @@ class SociImport implements ToCollection, WithLimit, WithMultipleSheets, WithRea
             /** @var Socio|null $socio */
             $socio = $abbinato['socio'];
 
+            // Codice fiscale (#59): avvisi sui dati diversi e vuoti compilati
+            $avvisi = $this->decoder->incoerenze($dati);
+            $dati = $this->compilaDalCodiceFiscale($dati, $socio);
+
             $esito = $socio === null
                 ? $this->valutaCreazione($dati)
                 : $this->valutaAggiornamento($socio, (string) $abbinato['chiave'], $abbinato['conflitti'], $dati, $personalizzati);
@@ -311,10 +325,37 @@ class SociImport implements ToCollection, WithLimit, WithMultipleSheets, WithRea
                 'grezzi' => array_map(fn ($cella) => trim((string) $cella), $grezzi),
                 'celle' => array_values(array_map(fn ($cella) => trim((string) $cella), $celle)),
                 'errori' => array_map('array_values', $errori),
+                'avvisi' => $azione === self::AZIONE_SCARTA ? [] : $avvisi,
             ];
         }
 
         return $risultati;
+    }
+
+    /**
+     * Campi ricavabili dal codice fiscale (data, sesso, luogo di nascita)
+     * lasciati vuoti nella riga. Per un socio nuovo si compilano tutti; per
+     * uno esistente solo quelli vuoti anche sul socio: un dato già salvato
+     * non si sovrascrive e reimportare lo stesso file non cambia nulla.
+     *
+     * @param  array<string, mixed>  $dati
+     * @return array<string, mixed>
+     */
+    private function compilaDalCodiceFiscale(array $dati, ?Socio $socio): array
+    {
+        $compilati = $this->decoder->compila($dati);
+
+        if ($socio === null) {
+            return $compilati;
+        }
+
+        foreach (CodiceFiscaleDecoder::CAMPI as $campo) {
+            if (blank($dati[$campo] ?? null) && blank($socio->{$campo}) && filled($compilati[$campo] ?? null)) {
+                $dati[$campo] = $compilati[$campo];
+            }
+        }
+
+        return $dati;
     }
 
     public function collection(Collection $rows): void
@@ -356,6 +397,11 @@ class SociImport implements ToCollection, WithLimit, WithMultipleSheets, WithRea
                         $socio = $this->crea($riga, $prossimoNumero);
                         $this->sociToccati[$socio->id] = $riga['riga'];
                         $this->creati++;
+                }
+
+                // Dati del file diversi da quelli del codice fiscale (#59)
+                if ($riga['avvisi'] !== []) {
+                    $this->avvisi[] = ['riga' => $riga['riga'], 'avvisi' => $riga['avvisi']];
                 }
             }
         });
@@ -526,7 +572,8 @@ class SociImport implements ToCollection, WithLimit, WithMultipleSheets, WithRea
         }
 
         $presenti = array_filter(
-            array_intersect_key($dati, IntestazioniImportSoci::CAMPI),
+            // codice_catastale_nascita non è una colonna: arriva dal codice fiscale
+            array_intersect_key($dati, IntestazioniImportSoci::CAMPI + ['codice_catastale_nascita' => true]),
             fn ($valore) => $valore !== null && $valore !== ''
         );
 
@@ -651,6 +698,9 @@ class SociImport implements ToCollection, WithLimit, WithMultipleSheets, WithRea
             'codice_fiscale' => $cf === '' ? null : $cf,
             'telefono' => $this->normalizzaTelefono($row['telefono'] ?? null),
             'data_nascita' => $this->parseData($row['data_nascita'] ?? null),
+            'sesso' => strtoupper(trim((string) ($row['sesso'] ?? ''))) ?: null,
+            'luogo_nascita' => trim((string) ($row['luogo_nascita'] ?? '')) ?: null,
+            'provincia_nascita' => strtoupper(trim((string) ($row['provincia_nascita'] ?? ''))) ?: null,
             'data_iscrizione' => $this->parseData($row['data_iscrizione'] ?? null),
             'stato' => trim((string) ($row['stato'] ?? '')) ?: null,
             'numero_socio' => trim((string) ($row['numero_socio'] ?? '')) ?: null,
@@ -763,6 +813,10 @@ class SociImport implements ToCollection, WithLimit, WithMultipleSheets, WithRea
             ],
             'telefono' => ['nullable', 'string', 'max:20'],
             'data_nascita' => ['nullable', 'date'],
+            'sesso' => ['nullable', Rule::in(['M', 'F'])],
+            'luogo_nascita' => ['nullable', 'string', 'max:100'],
+            'provincia_nascita' => ['nullable', 'string', 'size:2'],
+            'codice_catastale_nascita' => ['nullable', 'string', 'size:4'],
             'data_iscrizione' => ['nullable', 'date'],
             'stato' => ['nullable', Rule::in(Socio::STATI)],
             'numero_socio' => [
@@ -798,6 +852,23 @@ class SociImport implements ToCollection, WithLimit, WithMultipleSheets, WithRea
         }
 
         return $telefono;
+    }
+
+    /**
+     * Primo valore non vuoto tra le intestazioni alternative di una colonna.
+     *
+     * @param  array<string, mixed>  $row
+     * @param  list<string>  $intestazioni
+     */
+    public static function colonna(array $row, array $intestazioni): mixed
+    {
+        foreach ($intestazioni as $intestazione) {
+            if (filled($row[$intestazione] ?? null)) {
+                return $row[$intestazione];
+            }
+        }
+
+        return null;
     }
 
     private function parseData(mixed $valore): ?string

@@ -1,0 +1,243 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Services\Sistema\ComuniItalianiService;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\File;
+
+/**
+ * Rigenera resources/data/comuni.json (issue #60) da file locali, senza
+ * scaricare nulla: il dataset viaggia con il codice e a runtime non ci sono
+ * chiamate esterne.
+ *
+ * --sorgente  CSV dei comuni (separatore ";" o ","), per esempio l'elenco
+ *             ISTAT "Elenco-comuni-italiani.csv". Colonne riconosciute per
+ *             nome: "Denominazione in italiano"/nome/comune, "Sigla
+ *             automobilistica"/sigla/provincia, "Codice Catastale del
+ *             comune"/codice_catastale, e facoltativa cap. Senza sorgente si
+ *             usano i comuni in vigore di database/data/codici-catastali.csv.
+ * --cap       CSV facoltativo con codice_catastale e cap (una riga per CAP o
+ *             più CAP separati da spazio, virgola o ";"; gli intervalli tipo
+ *             00118-00199 vengono espansi).
+ *
+ * I CAP già presenti nel comuni.json attuale si conservano per i comuni a cui
+ * la nuova sorgente non ne assegna.
+ */
+class ComuniAggiorna extends Command
+{
+    protected $signature = 'app:comuni-aggiorna
+        {--sorgente= : CSV locale dei comuni (predefinito: database/data/codici-catastali.csv)}
+        {--cap= : CSV locale con codice_catastale e cap}
+        {--output= : File da scrivere (predefinito: resources/data/comuni.json)}';
+
+    protected $description = 'Rigenera il dataset locale dei comuni italiani (nome, sigla, codice catastale, CAP)';
+
+    public function handle(): int
+    {
+        $output = (string) ($this->option('output') ?: ComuniItalianiService::percorsoPredefinito());
+        $sorgente = $this->option('sorgente');
+
+        $comuni = is_string($sorgente) && $sorgente !== ''
+            ? $this->leggiSorgente($sorgente)
+            : $this->leggiCatastali(database_path('data/codici-catastali.csv'));
+
+        if ($comuni === null) {
+            return self::FAILURE;
+        }
+
+        $capFile = $this->option('cap');
+        if (is_string($capFile) && $capFile !== '') {
+            $cap = $this->leggiCap($capFile);
+            if ($cap === null) {
+                return self::FAILURE;
+            }
+            foreach ($cap as $codice => $elenco) {
+                if (isset($comuni[$codice])) {
+                    $comuni[$codice]['cap'] = array_values(array_unique(array_merge($comuni[$codice]['cap'], $elenco)));
+                }
+            }
+        }
+
+        // CAP del dataset attuale per i comuni rimasti senza
+        $attuale = is_readable($output) ? json_decode((string) file_get_contents($output), true) : null;
+        foreach (is_array($attuale) ? $attuale : [] as $voce) {
+            $codice = $voce['codice_catastale'] ?? null;
+            if (is_string($codice) && isset($comuni[$codice]) && $comuni[$codice]['cap'] === [] && is_array($voce['cap'] ?? null)) {
+                $comuni[$codice]['cap'] = array_values($voce['cap']);
+            }
+        }
+
+        foreach ($comuni as &$comune) {
+            sort($comune['cap']);
+        }
+        unset($comune);
+
+        $elenco = array_values($comuni);
+        usort($elenco, fn ($a, $b) => strcmp(ComuniItalianiService::normalizza($a['nome']), ComuniItalianiService::normalizza($b['nome'])) ?: strcmp((string) $a['sigla'], (string) $b['sigla']));
+
+        File::ensureDirectoryExists(dirname($output));
+        $righe = array_map(fn (array $c) => json_encode($c, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $elenco);
+        File::put($output, "[\n".implode(",\n", $righe)."\n]\n");
+
+        $conCap = count(array_filter($elenco, fn ($c) => $c['cap'] !== []));
+        $this->info(sprintf('Scritto %s: %d comuni, %d con CAP.', $output, count($elenco), $conCap));
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * @return array<string, array{nome: string, sigla: ?string, codice_catastale: string, cap: list<string>}>|null
+     */
+    private function leggiCatastali(string $percorso): ?array
+    {
+        $righe = $this->leggiCsv($percorso);
+        if ($righe === null) {
+            return null;
+        }
+
+        $comuni = [];
+        foreach ($righe as $riga) {
+            if (($riga['stato'] ?? '') !== 'attivo') {
+                continue;
+            }
+            $codice = strtoupper((string) ($riga['codice_catastale'] ?? ''));
+            $comuni[$codice] = [
+                'nome' => (string) $riga['nome'],
+                'sigla' => ($riga['provincia'] ?? '') !== '' ? (string) $riga['provincia'] : null,
+                'codice_catastale' => $codice,
+                'cap' => [],
+            ];
+        }
+
+        return $comuni;
+    }
+
+    /**
+     * @return array<string, array{nome: string, sigla: ?string, codice_catastale: string, cap: list<string>}>|null
+     */
+    private function leggiSorgente(string $percorso): ?array
+    {
+        $righe = $this->leggiCsv($percorso);
+        if ($righe === null) {
+            return null;
+        }
+
+        $comuni = [];
+        foreach ($righe as $riga) {
+            $nome = $this->valore($riga, ['denominazione in italiano', 'denominazione italiana', 'denominazione', 'nome', 'comune']);
+            $codice = strtoupper($this->valore($riga, ['codice catastale del comune', 'codice catastale', 'codice_catastale', 'belfiore']));
+            if ($nome === '' || ! preg_match('/^[A-Z]\d{3}$/', $codice)) {
+                continue;
+            }
+            $sigla = strtoupper($this->valore($riga, ['sigla automobilistica', 'sigla', 'provincia', 'sigla_provincia']));
+            $comuni[$codice] = [
+                'nome' => $nome,
+                'sigla' => preg_match('/^[A-Z]{2}$/', $sigla) ? $sigla : null,
+                'codice_catastale' => $codice,
+                'cap' => self::cap($this->valore($riga, ['cap'])),
+            ];
+        }
+
+        if ($comuni === []) {
+            $this->error('Nessun comune riconosciuto: servono almeno le colonne del nome e del codice catastale.');
+
+            return null;
+        }
+
+        return $comuni;
+    }
+
+    /**
+     * @return array<string, list<string>>|null
+     */
+    private function leggiCap(string $percorso): ?array
+    {
+        $righe = $this->leggiCsv($percorso);
+        if ($righe === null) {
+            return null;
+        }
+
+        $cap = [];
+        foreach ($righe as $riga) {
+            $codice = strtoupper($this->valore($riga, ['codice catastale del comune', 'codice catastale', 'codice_catastale', 'belfiore']));
+            if (preg_match('/^[A-Z]\d{3}$/', $codice)) {
+                $cap[$codice] = array_merge($cap[$codice] ?? [], self::cap($this->valore($riga, ['cap'])));
+            }
+        }
+
+        return $cap;
+    }
+
+    /** @return list<string> */
+    public static function cap(string $valore): array
+    {
+        $cap = [];
+        foreach (preg_split('/[\s,;|]+/', trim($valore)) ?: [] as $parte) {
+            if (preg_match('/^(\d{5})-(\d{5})$/', $parte, $m) && (int) $m[2] >= (int) $m[1] && (int) $m[2] - (int) $m[1] <= 500) {
+                for ($n = (int) $m[1]; $n <= (int) $m[2]; $n++) {
+                    $cap[] = str_pad((string) $n, 5, '0', STR_PAD_LEFT);
+                }
+            } elseif (preg_match('/^\d{5}$/', $parte)) {
+                $cap[] = $parte;
+            }
+        }
+
+        return array_values(array_unique($cap));
+    }
+
+    /**
+     * @return list<array<string, string>>|null righe indicizzate per intestazione in minuscolo
+     */
+    private function leggiCsv(string $percorso): ?array
+    {
+        if (! is_readable($percorso)) {
+            $this->error("File non leggibile: {$percorso}");
+
+            return null;
+        }
+
+        $testo = (string) file_get_contents($percorso);
+        if (! mb_check_encoding($testo, 'UTF-8')) {
+            $testo = mb_convert_encoding($testo, 'UTF-8', 'Windows-1252');
+        }
+        $testo = preg_replace('/^\xEF\xBB\xBF/', '', $testo) ?? $testo;
+        $linee = preg_split('/\r\n|\n|\r/', trim($testo)) ?: [];
+        if ($linee === []) {
+            return [];
+        }
+
+        $separatore = substr_count($linee[0], ';') > substr_count($linee[0], ',') ? ';' : ',';
+        $intestazioni = array_map(fn ($h) => mb_strtolower(trim((string) $h)), str_getcsv(array_shift($linee), $separatore, '"', ''));
+
+        $righe = [];
+        foreach ($linee as $linea) {
+            if (trim($linea) === '') {
+                continue;
+            }
+            $valori = str_getcsv($linea, $separatore, '"', '');
+            $riga = [];
+            foreach ($intestazioni as $i => $intestazione) {
+                $riga[$intestazione] = trim((string) ($valori[$i] ?? ''));
+            }
+            $righe[] = $riga;
+        }
+
+        return $righe;
+    }
+
+    /**
+     * @param  array<string, string>  $riga
+     * @param  list<string>  $alias
+     */
+    private function valore(array $riga, array $alias): string
+    {
+        foreach ($alias as $nome) {
+            if (($riga[$nome] ?? '') !== '') {
+                return $riga[$nome];
+            }
+        }
+
+        return '';
+    }
+}

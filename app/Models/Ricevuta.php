@@ -13,6 +13,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Ricevuta di pagamento quota (f.21 del piano): una sola ricevuta per
  * quota (unique a DB), numerazione progressiva per tenant e anno
  * (unique associazione+anno+numero), es. "12/2026".
+ *
+ * Dall'estratto conto del socio (issue #61) anche le prenotazioni pagate
+ * degli eventi hanno la loro ricevuta (prenotazione_id, quota_id null), con la
+ * stessa numerazione; la causale è nell'istantanea (tipo_quota).
  */
 class Ricevuta extends Model
 {
@@ -25,6 +29,10 @@ class Ricevuta extends Model
     protected $fillable = [
         'associazione_id',
         'quota_id',
+        'prenotazione_id',
+        // Socio intestatario della ricevuta di una prenotazione all'emissione:
+        // le aree riservate la servono solo a lui (issue #61)
+        'socio_id',
         'numero',
         'anno',
         'importo',
@@ -126,5 +134,18 @@ class Ricevuta extends Model
     public function quota(): BelongsTo
     {
         return $this->belongsTo(Quota::class, 'quota_id');
+    }
+
+    /**
+     * @return BelongsTo<Prenotazione, $this>
+     */
+    public function prenotazione(): BelongsTo
+    {
+        return $this->belongsTo(Prenotazione::class, 'prenotazione_id');
+    }
+
+    public function isPerPrenotazione(): bool
+    {
+        return $this->prenotazione_id !== null;
     }
 }

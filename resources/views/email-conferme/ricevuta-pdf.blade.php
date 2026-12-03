@@ -5,6 +5,8 @@
 --}}
 @php
     $dati ??= $ricevuta->datiStampa($quota ?? null, $socio ?? null);
+    // Ricevuta di una prenotazione pagata (issue #61): la causale è nell'istantanea
+    $perPrenotazione = $ricevuta->prenotazione_id !== null;
 @endphp
 <!DOCTYPE html>
 <html lang="it">
@@ -44,11 +46,11 @@
         Si attesta che <strong>{{ filled($dati['intestatario']) ? $dati['intestatario'] : '—' }}</strong>
         @if (filled($dati['numero_socio'])) (socio n. {{ $dati['numero_socio'] }}) @endif
         @if (filled($dati['codice_fiscale'])) &mdash; C.F. {{ $dati['codice_fiscale'] }} @endif
-        ha versato la quota di seguito dettagliata.
+        ha versato {{ $perPrenotazione ? "l'importo" : 'la quota' }} di seguito {{ $perPrenotazione ? 'dettagliato' : 'dettagliata' }}.
     </p>
 
     <table class="dettagli">
-        <tr><th>Tipo quota</th><td>{{ $dati['tipo_quota'] ?? 'Quota Associativa' }}</td></tr>
+        <tr><th>{{ $perPrenotazione ? 'Causale' : 'Tipo quota' }}</th><td>{{ $dati['tipo_quota'] ?? ($perPrenotazione ? 'Prenotazione evento' : 'Quota Associativa') }}</td></tr>
         <tr><th>Anno di riferimento</th><td>{{ $ricevuta->anno }}</td></tr>
         <tr><th>Importo</th><td class="importo">&euro; {{ number_format((float) $ricevuta->importo, 2, ',', '.') }}</td></tr>
         <tr><th>Data pagamento</th><td>{{ $dati['data_pagamento']?->format('d/m/Y') ?? '—' }}</td></tr>

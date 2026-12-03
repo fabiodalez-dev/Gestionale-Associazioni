@@ -3,9 +3,11 @@
 namespace App\Services\AnagraficaPro;
 
 use App\Imports\AnagraficaPro\RigheAggiornamentoImport;
+use App\Imports\SociImport;
 use App\Models\Associazione;
 use App\Models\Socio;
 use App\Services\Soci\AbbinamentoSocio;
+use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\SocioActivityLogger;
 use App\Support\CellaSicura;
 use Carbon\Carbon;
@@ -25,6 +27,11 @@ use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
  * nome, cognome, telefono, codice_fiscale, data_nascita, indirizzo,
  * citta, provincia, cap, stato, note. Le celle VUOTE vengono ignorate
  * (mai svuotare un campo esistente).
+ *
+ * Issue #59: dopo la normalizzazione, il codice fiscale (del file o già
+ * salvato) compila data, sesso e luogo di nascita solo dove sia il file sia
+ * il socio non hanno nulla; i dati del file che non coincidono con il codice
+ * diventano avvisi di riga nell'anteprima.
  */
 class ImportAggiornamentoService
 {
@@ -36,6 +43,10 @@ class ImportAggiornamentoService
         'telefono' => 'Telefono',
         'codice_fiscale' => 'Codice Fiscale',
         'data_nascita' => 'Data di Nascita',
+        'sesso' => 'Sesso',
+        'luogo_nascita' => 'Luogo di Nascita',
+        'provincia_nascita' => 'Provincia di Nascita',
+        'codice_catastale_nascita' => 'Codice catastale di nascita',
         'indirizzo' => 'Indirizzo',
         'citta' => 'Città',
         'provincia' => 'Provincia',
@@ -57,6 +68,7 @@ class ImportAggiornamentoService
     public function __construct(
         private readonly SocioActivityLogger $activityLogger,
         private readonly AbbinamentoSocio $abbinamento,
+        private readonly CodiceFiscaleDecoder $decoder = new CodiceFiscaleDecoder,
     ) {}
 
     /**
@@ -68,7 +80,8 @@ class ImportAggiornamentoService
      *     non_trovati: list<array{riga: int, identificativo: string, celle: list<string>}>,
      *     errori: list<array{riga: int, errori: list<string>, campi: array<string, list<string>>, valori: array<string, string>, celle: list<string>}>,
      *     intestazioni: list<string>,
-     *     righe_lette: int
+     *     righe_lette: int,
+     *     avvisi: list<array{riga: int, avvisi: list<string>}>
      * }
      */
     public function anteprima(Associazione $associazione, string $percorsoAssoluto): array
@@ -78,6 +91,7 @@ class ImportAggiornamentoService
         $modifiche = [];
         $nonTrovati = [];
         $errori = [];
+        $avvisi = [];
         $invariati = 0;
 
         foreach ($righe as $indice => $riga) {
@@ -125,7 +139,13 @@ class ImportAggiornamentoService
                 continue;
             }
 
-            $diff = $this->diff($socio, $campiValidi);
+            $codiceFiscale = $campiValidi['codice_fiscale'] ?? $socio->codice_fiscale;
+            $incoerenze = $this->decoder->incoerenze($campiValidi, $codiceFiscale);
+            if ($incoerenze !== []) {
+                $avvisi[] = ['riga' => $numeroRiga, 'avvisi' => $incoerenze];
+            }
+
+            $diff = $this->diff($socio, $this->compilaDalCodiceFiscale($socio, $campiValidi, $codiceFiscale));
 
             if ($diff === []) {
                 $invariati++;
@@ -150,6 +170,7 @@ class ImportAggiornamentoService
             'errori' => $errori,
             'intestazioni' => array_map('strval', array_keys(collect($righe->first() ?? [])->all())),
             'righe_lette' => $righe->count(),
+            'avvisi' => $avvisi,
         ];
     }
 
@@ -173,6 +194,33 @@ class ImportAggiornamentoService
             'valori' => array_map(fn ($valore) => (string) $valore, $valori),
             'celle' => $celle,
         ];
+    }
+
+    /**
+     * Aggiunge i dati di nascita ricavati dal codice fiscale per i soli campi
+     * vuoti sia nel file sia nel socio: un valore già salvato non si tocca.
+     *
+     * @param  array<string, mixed>  $campiValidi
+     * @return array<string, mixed>
+     */
+    private function compilaDalCodiceFiscale(Socio $socio, array $campiValidi, ?string $codiceFiscale): array
+    {
+        $attuali = [];
+        foreach (CodiceFiscaleDecoder::CAMPI as $campo) {
+            $attuali[$campo] = $campiValidi[$campo] ?? ($campo === 'data_nascita'
+                ? $socio->data_nascita?->toDateString()
+                : $socio->{$campo});
+        }
+
+        $compilati = $this->decoder->compila($attuali, $codiceFiscale);
+
+        foreach (CodiceFiscaleDecoder::CAMPI as $campo) {
+            if (blank($attuali[$campo]) && filled($compilati[$campo] ?? null)) {
+                $campiValidi[$campo] = $compilati[$campo];
+            }
+        }
+
+        return $campiValidi;
     }
 
     /**
@@ -270,6 +318,10 @@ class ImportAggiornamentoService
                 Rule::unique('soci', 'codice_fiscale')->where('associazione_id', $associazione->id)->ignore($socio->id),
             ],
             'data_nascita' => ['sometimes', 'date'],
+            'sesso' => ['sometimes', Rule::in(['M', 'F'])],
+            'luogo_nascita' => ['sometimes', 'string', 'max:100'],
+            'provincia_nascita' => ['sometimes', 'string', 'size:2'],
+            'codice_catastale_nascita' => ['sometimes', 'string', 'size:4'],
             'indirizzo' => ['sometimes', 'string', 'max:255'],
             'citta' => ['sometimes', 'string', 'max:100'],
             'provincia' => ['sometimes', 'string', 'size:2'],
@@ -327,6 +379,9 @@ class ImportAggiornamentoService
             'telefono' => trim((string) ($row['telefono'] ?? '')) ?: null,
             'codice_fiscale' => $cf === '' ? null : $cf,
             'data_nascita' => $this->parseData($row['data_nascita'] ?? null),
+            'sesso' => strtoupper(trim((string) SociImport::colonna($row, ['sesso', 'genere']))) ?: null,
+            'luogo_nascita' => trim((string) SociImport::colonna($row, ['luogo_nascita', 'luogo_di_nascita', 'comune_di_nascita', 'comune_nascita', 'nato_a'])) ?: null,
+            'provincia_nascita' => strtoupper(trim((string) SociImport::colonna($row, ['provincia_nascita', 'provincia_di_nascita', 'prov_nascita', 'prov_di_nascita']))) ?: null,
             'indirizzo' => trim((string) ($row['indirizzo'] ?? '')) ?: null,
             'citta' => trim((string) ($row['citta'] ?? '')) ?: null,
             'provincia' => strtoupper(trim((string) ($row['provincia'] ?? ''))) ?: null,

@@ -2,16 +2,25 @@
 
 namespace App\Providers;
 
+use App\Health\IntegritaDatiCheck;
 use App\Health\JobFallitiCheck;
+use App\Health\RiferimentiOrfaniCheck;
 use App\Health\RiscrittureCheck;
 use App\Health\SchemaAllineatoCheck;
 use App\Listeners\RegistraAccesso;
+use App\Models\Account;
 use App\Models\Evento;
+use App\Models\Prenotazione;
+use App\Models\Quota;
+use App\Observers\AccountObserver;
 use App\Observers\EventoGoogleCalendarObserver;
+use App\Observers\PrenotazioneObserver;
+use App\Observers\QuotaObserver;
 use App\Services\Calendario\CalendarioAperture;
 use App\Services\Calendario\CalendarioEsterno;
 use App\Services\Calendario\GoogleCalendarSpatie;
 use App\Services\Email\SmtpPinnedTransport;
+use App\Services\Sistema\ComuniItalianiService;
 use App\Support\LegameSessione;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Event;
@@ -35,6 +44,9 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(CalendarioEsterno::class, GoogleCalendarSpatie::class);
         // Calendario chiusure (#34): senza stato, sostituibile nei test con un finto
         $this->app->singleton(CalendarioAperture::class);
+
+        // Dataset dei comuni caricato una volta per processo (issue #60)
+        $this->app->singleton(ComuniItalianiService::class, fn () => new ComuniItalianiService);
     }
 
     /**
@@ -63,6 +75,12 @@ class AppServiceProvider extends ServiceProvider
 
         // Sincronizzazione eventi → Google Calendar (solo associazioni che l'hanno attivata)
         Evento::observe(EventoGoogleCalendarObserver::class);
+
+        // Estratto conto del socio (issue #61): righe dalle quote e dalle
+        // prenotazioni a pagamento, riallineate quando l'account cambia socio
+        Quota::observe(QuotaObserver::class);
+        Prenotazione::observe(PrenotazioneObserver::class);
+        Account::observe(AccountObserver::class);
     }
 
     /**
@@ -92,6 +110,8 @@ class AppServiceProvider extends ServiceProvider
             JobFallitiCheck::new()->label('Job falliti (24 ore)')->failWhenMoreThan(10),
             SchemaAllineatoCheck::new()->label('Schema del database allineato'),
             RiscrittureCheck::new()->label('Riscrittura degli URL (.htaccess)'),
+            RiferimentiOrfaniCheck::new()->label('Riferimenti a dati eliminati'),
+            IntegritaDatiCheck::new()->label('Integrità dei dati'),
         ];
 
         if ($this->app->environment('production')) {

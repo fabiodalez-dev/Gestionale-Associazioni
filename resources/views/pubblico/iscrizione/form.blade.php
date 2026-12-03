@@ -85,13 +85,23 @@
                                         {{ $label }}
                                         @if ($riga['obbligatorio'])<span class="text-danger">*</span>@endif
                                     </label>
+                                    @if ($campo === 'sesso')
+                                    <select name="sesso" id="campo-sesso" class="form-select @error('sesso') is-invalid @enderror" @required($riga['obbligatorio'])>
+                                        <option value="">—</option>
+                                        <option value="F" @selected(old('sesso') === 'F')>Femmina</option>
+                                        <option value="M" @selected(old('sesso') === 'M')>Maschio</option>
+                                    </select>
+                                    @else
                                     <input type="{{ $tipo }}" name="{{ $campo }}" id="campo-{{ $campo }}"
                                            value="{{ old($campo) }}"
                                            class="form-control @error($campo) is-invalid @enderror"
                                            @required($riga['obbligatorio'])
                                            @if ($campo === 'cap') inputmode="numeric" maxlength="5" @endif
+                                           @if (in_array($campo, ['cap', 'citta', 'provincia'], true)) data-indirizzo="{{ $campo }}" data-indirizzi-url="{{ url('a/'.$associazione->slug.'/indirizzi') }}" @endif
                                            @if ($campo === 'provincia') maxlength="2" @endif
-                                           @if ($campo === 'codice_fiscale') maxlength="16" style="text-transform: uppercase;" @endif>
+                                           @if ($campo === 'codice_fiscale') maxlength="16" style="text-transform: uppercase;" @endif
+                                           @if ($campo === 'provincia_nascita') maxlength="2" style="text-transform: uppercase;" @endif>
+                                    @endif
                                     @error($campo)
                                         <div class="invalid-feedback">{{ $message }}</div>
                                     @enderror
@@ -261,4 +271,8 @@
     aggiorna();
 })();
 </script>
+@endpush
+
+@push('scripts')
+<script src="{{ asset('assets/js/indirizzo-comuni.js') }}" defer></script>
 @endpush

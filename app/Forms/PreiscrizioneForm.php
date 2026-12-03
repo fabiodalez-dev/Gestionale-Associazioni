@@ -43,6 +43,9 @@ class PreiscrizioneForm extends ModuloFormello
             return $obbligatorio($nome) ? $f->required() : $f;
         };
 
+        // Comuni per CAP e per nome (issue #60): endpoint pubblici del tenant
+        $urlIndirizzi = url('a/'.$associazione->slug.'/indirizzi');
+
         $dataNascita = $campo('data_nascita', 'Data di nascita', 6)->type('date');
         $nascita = $this->model->getAttribute('data_nascita');
         if ($rinnovo && $nascita !== null) {
@@ -57,9 +60,9 @@ class PreiscrizioneForm extends ModuloFormello
             $dataNascita,
             $campo('codice_fiscale', 'Codice fiscale', 6, ['maxlength' => 16, 'style' => 'text-transform: uppercase']),
             $campo('indirizzo', 'Indirizzo', 6, ['autocomplete' => 'street-address']),
-            $campo('citta', 'Città', 6, ['maxlength' => 100, 'autocomplete' => 'address-level2']),
-            $campo('provincia', 'Prov.', 3, ['maxlength' => 2, 'style' => 'text-transform: uppercase']),
-            $campo('cap', 'CAP', 3, ['maxlength' => 5, 'inputmode' => 'numeric', 'autocomplete' => 'postal-code']),
+            $campo('citta', 'Città', 6, ['maxlength' => 100, 'autocomplete' => 'address-level2', 'data-indirizzo' => 'citta', 'data-indirizzi-url' => $urlIndirizzi]),
+            $campo('provincia', 'Prov.', 3, ['maxlength' => 2, 'style' => 'text-transform: uppercase', 'data-indirizzo' => 'provincia', 'data-indirizzi-url' => $urlIndirizzi]),
+            $campo('cap', 'CAP', 3, ['maxlength' => 5, 'inputmode' => 'numeric', 'autocomplete' => 'postal-code', 'data-indirizzo' => 'cap', 'data-indirizzi-url' => $urlIndirizzi]),
         ];
 
         // Campi anagrafici nascosti dall'associazione (Configurazioni → Moduli pubblici)

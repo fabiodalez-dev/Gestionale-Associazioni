@@ -59,6 +59,9 @@
                                 @foreach ($riga['errori']['_riga'] ?? [] as $messaggio)
                                     <div class="small text-danger">{{ $messaggio }}</div>
                                 @endforeach
+                                @foreach ($riga['avvisi'] ?? [] as $avviso)
+                                    <div class="small text-warning-emphasis">{{ $avviso }}</div>
+                                @endforeach
                             </td>
                             @foreach ($colonne as $campo => $etichetta)
                                 @php $errori = $riga['errori'][$campo] ?? []; @endphp

@@ -1766,9 +1766,9 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
         $config = $associazione->iscrizioni()->iscrizione_form_config;
         $this->assertSame(Associazione::MODALITA_DIRETTA, $associazione->iscrizioni()->modalita_iscrizione);
         $this->assertTrue($associazione->iscrizioni()->iscrizioni_socio_aperte);
-        $this->assertSame(['citta', 'indirizzo', 'telefono', 'codice_fiscale', 'data_nascita', 'provincia', 'cap'], array_column($config['campi_standard'], 'campo'), 'Ordine del builder');
+        $this->assertSame(['citta', 'indirizzo', 'telefono', 'codice_fiscale', 'data_nascita', 'provincia', 'cap', 'luogo_nascita', 'provincia_nascita', 'sesso'], array_column($config['campi_standard'], 'campo'), 'Ordine del builder');
         $this->assertSame(
-            ['citta' => [true, true], 'indirizzo' => [true, false], 'telefono' => [true, true], 'codice_fiscale' => [false, false], 'data_nascita' => [false, false], 'provincia' => [false, false], 'cap' => [true, false]],
+            ['citta' => [true, true], 'indirizzo' => [true, false], 'telefono' => [true, true], 'codice_fiscale' => [false, false], 'data_nascita' => [false, false], 'provincia' => [false, false], 'cap' => [true, false], 'luogo_nascita' => [false, false], 'provincia_nascita' => [false, false], 'sesso' => [false, false]],
             collect($config['campi_standard'])->mapWithKeys(fn ($r) => [$r['campo'] => [$r['visibile'], $r['obbligatorio']]])->all(),
             'Un campo nascosto non può essere obbligatorio'
         );

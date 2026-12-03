@@ -398,7 +398,7 @@ class Percorso02_TesseramentoQuoteTest extends TestCase
                 'payment_date' => '2026-03-13',
             ])
             ->assertRedirect(route('quote.index'))
-            ->assertSessionHas('error', 'Questa quota risulta già pagata.');
+            ->assertSessionHas('error', 'Questa quota risulta già pagata: pagata il 12/03/2026 (contanti), ricevuta n. 1/2026.');
 
         $this->assertSame('contanti', $quota->fresh()->metodo_pagamento);
     }

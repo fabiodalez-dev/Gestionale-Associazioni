@@ -255,10 +255,12 @@ class ImportSociController extends Controller
         // è finito (esattamente RIGHE_PER_BLOCCO righe), un secondo passo
         // a vuoto lo chiude senza passare dalla pagina di avanzamento
         $errori = [];
+        $avvisi = [];
         $passi = 0;
         do {
             [$importazione, $import] = $blocchi->passo($importazione, $this->puoModificare());
             array_push($errori, ...($import->errori ?? []));
+            array_push($avvisi, ...($import->avvisi ?? []));
             $passi++;
             $altreRighe = $importazione->righe_totali === null || $importazione->riga_successiva <= $importazione->righe_totali;
         } while ($importazione->inCorso() && ! $altreRighe && $passi < 2);
@@ -276,6 +278,8 @@ class ImportSociController extends Controller
                 'aggiornati' => $importazione->aggiornate,
                 'invariati' => $importazione->invariate,
                 'errori' => array_map(fn (array $errore) => ['riga' => $errore['riga'], 'errori' => $errore['errori']], $errori),
+                // Dati diversi da quelli del codice fiscale (#59), non bloccanti
+                'avvisi' => $avvisi,
             ])
             ->with('importazione_id', $importazione->id)
             ->with(

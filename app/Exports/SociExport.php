@@ -30,6 +30,7 @@ class SociExport implements FromQuery, WithColumnWidths, WithHeadings, WithMappi
         14, 14, 24, 30,
         10, 22, 16, 26,
         20,
+        8, 22, 10,
     ];
 
     public function __construct(private readonly SociFilter $filter) {}
@@ -84,6 +85,8 @@ class SociExport implements FromQuery, WithColumnWidths, WithHeadings, WithMappi
             'Minorenne', 'Tutore', 'Telefono Tutore', 'Email Tutore',
             // f.20 (piano "Gestione 2"): nucleo familiare
             'Nucleo Familiare',
+            // issue #59: dati di nascita ricavati dal codice fiscale
+            'Sesso', 'Luogo di Nascita', 'Provincia di Nascita',
         ];
     }
 
@@ -118,6 +121,9 @@ class SociExport implements FromQuery, WithColumnWidths, WithHeadings, WithMappi
             $socio->tutore_telefono,
             $socio->tutore_email,
             $socio->nucleo?->nome,
+            $socio->sesso,
+            $socio->luogo_nascita,
+            $socio->provincia_nascita,
         ];
     }
 }

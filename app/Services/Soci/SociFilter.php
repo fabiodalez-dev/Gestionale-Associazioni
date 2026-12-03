@@ -77,7 +77,13 @@ class SociFilter
         if ($this->isGruppoAttivo()) {
             $gruppo = GruppoDinamico::query()->find($this->params['gruppo_id']);
 
-            $gruppo?->applicaFiltri($query);
+            // Gruppo eliminato (preset o link vecchio): nessun socio invece di
+            // tutti, come in RecipientSelector (issue #63)
+            if ($gruppo === null) {
+                return $query->whereRaw('1 = 0');
+            }
+
+            $gruppo->applicaFiltri($query);
 
             return $query;
         }

@@ -95,6 +95,10 @@
         if (\Illuminate\Support\Facades\Route::has('prestiti.index')) {
             $tabs['prestiti'] = 'Prestiti';
         }
+        // Tab Estratto conto (issue #61)
+        if (\Illuminate\Support\Facades\Route::has('soci.estratto-conto.export') && auth()->user()?->can('viewAny', \App\Models\Quota::class)) {
+            $tabs['estratto-conto'] = 'Estratto conto';
+        }
         $tabs['storico'] = 'Storico';
     @endphp
         <ul class="nav nav-tabs" role="tablist">
@@ -202,6 +206,9 @@
                                 <dt>Telefono</dt><dd>{{ $socio->telefono ?: 'N/D' }}</dd>
                                 <dt>Codice Fiscale</dt><dd>{{ $socio->codice_fiscale ?: 'N/D' }}</dd>
                                 <dt>Data di Nascita</dt><dd>{{ $socio->data_nascita?->format('d/m/Y') ?? 'N/D' }}</dd>
+                                <dt>Sesso</dt><dd>{{ match ($socio->sesso) { 'F' => 'Femmina', 'M' => 'Maschio', default => 'N/D' } }}</dd>
+                                <dt>Luogo di Nascita</dt>
+                                <dd>{{ $socio->luogo_nascita ?: 'N/D' }}@if ($socio->provincia_nascita && $socio->provincia_nascita !== 'EE') ({{ $socio->provincia_nascita }})@elseif ($socio->provincia_nascita === 'EE') <span class="text-muted">· estero</span>@endif</dd>
                                 @if ($socio->isMinorenne() || $socio->hasTutore())
                                     <dt>Tutore</dt>
                                     <dd>
@@ -419,6 +426,13 @@
         @if (\Illuminate\Support\Facades\Route::has('volontari.profilo.update'))
             <div class="tab-pane fade {{ $tab === 'volontariato' ? 'show active' : '' }}" id="tab-volontariato" role="tabpanel">
                 @includeIf('volontari-turni.partials._tab-volontariato', ['socio' => $socio])
+            </div>
+        @endif
+
+        {{-- Tab Estratto conto (issue #61) --}}
+        @if (isset($tabs['estratto-conto']))
+            <div class="tab-pane fade {{ $tab === 'estratto-conto' ? 'show active' : '' }}" id="tab-estratto-conto" role="tabpanel">
+                @include('soci.partials.estratto-conto', ['socio' => $socio])
             </div>
         @endif
 

@@ -48,20 +48,24 @@
     </div>
     <div class="col-md-3">
         <label class="form-label" for="md-citta">Città</label>
-        <input type="text" class="form-control @error('citta') is-invalid @enderror" id="md-citta" name="citta"
+        <input type="text" class="form-control @error('citta') is-invalid @enderror" id="md-citta" name="citta" data-indirizzo="citta" data-indirizzi-url="{{ $indirizziUrl ?? '' }}"
                maxlength="100" value="{{ old('citta', $socio->citta) }}">
         @error('citta')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
     <div class="col-md-1">
         <label class="form-label" for="md-provincia">Prov.</label>
         <input type="text" class="form-control text-uppercase @error('provincia') is-invalid @enderror"
-               id="md-provincia" name="provincia" maxlength="2" value="{{ old('provincia', $socio->provincia) }}">
+               id="md-provincia" name="provincia" data-indirizzo="provincia" data-indirizzi-url="{{ $indirizziUrl ?? '' }}" maxlength="2" value="{{ old('provincia', $socio->provincia) }}">
         @error('provincia')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
     </div>
     <div class="col-md-2">
         <label class="form-label" for="md-cap">CAP</label>
-        <input type="text" class="form-control @error('cap') is-invalid @enderror" id="md-cap" name="cap"
+        <input type="text" class="form-control @error('cap') is-invalid @enderror" id="md-cap" name="cap" data-indirizzo="cap" data-indirizzi-url="{{ $indirizziUrl ?? '' }}"
                maxlength="5" inputmode="numeric" value="{{ old('cap', $socio->cap) }}">
         @error('cap')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
 </div>
+
+@push('scripts')
+<script src="{{ asset('assets/js/indirizzo-comuni.js') }}" defer></script>
+@endpush

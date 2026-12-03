@@ -305,3 +305,9 @@ Schedule::command('presenze:anonimizza')
 Schedule::command('tessere:applica-vincolo-anno')
     ->dailyAt('04:15')
     ->withoutOverlapping();
+
+// Integrità dei dati (issue #67): solo rilevazione, dopo il vincolo delle
+// tessere; il riepilogo lo legge il check di salute IntegritaDatiCheck
+Schedule::command('integrita:verifica')
+    ->dailyAt('04:30')
+    ->withoutOverlapping();

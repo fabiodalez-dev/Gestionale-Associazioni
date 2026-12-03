@@ -891,6 +891,34 @@ CREATE TABLE `email_templates` (
   CONSTRAINT `email_templates_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `estratto_conto_righe`;
+CREATE TABLE `estratto_conto_righe` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `sede_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `tipo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `importo` decimal(10,2) NOT NULL,
+  `data` date NOT NULL,
+  `descrizione` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `metodo` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `origine_type` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `origine_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `progressivo` smallint unsigned NOT NULL DEFAULT '1',
+  `storno_di_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `manuale` tinyint(1) NOT NULL DEFAULT '0',
+  `registrato_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_estratto_conto_origine` (`origine_type`,`origine_id`,`tipo`,`progressivo`),
+  UNIQUE KEY `estratto_conto_righe_storno_di_id_unique` (`storno_di_id`),
+  KEY `estratto_conto_righe_associazione_id_socio_id_index` (`associazione_id`,`socio_id`),
+  KEY `estratto_conto_righe_socio_id_foreign` (`socio_id`),
+  CONSTRAINT `estratto_conto_righe_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `estratto_conto_righe_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `eventi`;
 CREATE TABLE `eventi` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -1396,6 +1424,33 @@ CREATE TABLE `nuclei` (
   CONSTRAINT `nuclei_capofamiglia_id_foreign` FOREIGN KEY (`capofamiglia_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `pagamenti_da_verificare`;
+CREATE TABLE `pagamenti_da_verificare` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `quota_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `gateway` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `transaction_id` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `importo` decimal(10,2) DEFAULT NULL,
+  `ricevuto_il` datetime NOT NULL,
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'da_verificare',
+  `nota` text COLLATE utf8mb4_unicode_ci,
+  `registrato_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `risolto_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `risolto_il` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_pagamenti_da_verificare_transazione` (`gateway`,`transaction_id`),
+  KEY `pagamenti_da_verificare_associazione_id_stato_index` (`associazione_id`,`stato`),
+  KEY `pagamenti_da_verificare_quota_id_foreign` (`quota_id`),
+  KEY `pagamenti_da_verificare_socio_id_foreign` (`socio_id`),
+  CONSTRAINT `pagamenti_da_verificare_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `pagamenti_da_verificare_quota_id_foreign` FOREIGN KEY (`quota_id`) REFERENCES `quote` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `pagamenti_da_verificare_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `password_reset_tokens`;
 CREATE TABLE `password_reset_tokens` (
   `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -1672,7 +1727,9 @@ DROP TABLE IF EXISTS `ricevute`;
 CREATE TABLE `ricevute` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `quota_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `quota_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `prenotazione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `numero` int NOT NULL,
   `anno` int NOT NULL,
   `importo` decimal(10,2) NOT NULL,
@@ -1690,8 +1747,11 @@ CREATE TABLE `ricevute` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_ricevute_assoc_anno_numero` (`associazione_id`,`anno`,`numero`),
   UNIQUE KEY `ricevute_quota_id_unique` (`quota_id`),
+  UNIQUE KEY `ricevute_prenotazione_id_unique` (`prenotazione_id`),
   KEY `ricevute_associazione_id_index` (`associazione_id`),
+  KEY `ricevute_socio_id_index` (`socio_id`),
   CONSTRAINT `ricevute_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `ricevute_prenotazione_id_foreign` FOREIGN KEY (`prenotazione_id`) REFERENCES `prenotazioni` (`id`) ON DELETE SET NULL,
   CONSTRAINT `ricevute_quota_id_foreign` FOREIGN KEY (`quota_id`) REFERENCES `quote` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -2064,6 +2124,10 @@ CREATE TABLE `soci` (
   `nome` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
   `cognome` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
   `data_nascita` date DEFAULT NULL,
+  `sesso` char(1) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `luogo_nascita` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `provincia_nascita` char(2) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `codice_catastale_nascita` char(4) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `codice_fiscale` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `telefono` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -2671,5 +2735,11 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_02_110000_add_anonimizzata_at_to_presenze_sede_table', 1);
 ('2026_12_02_100000_create_importazioni_table', 1),
 ('2026_12_02_110000_add_avanzamento_to_importazioni_table', 1);
+('2026_12_02_100000_add_dati_nascita_to_soci_table', 1),
+('2026_12_02_110000_create_estratto_conto_righe_table', 1),
+('2026_12_02_120000_create_pagamenti_da_verificare_table', 1),
+('2026_12_02_130000_add_prenotazioni_to_estratto_conto_e_ricevute', 1),
+('2026_12_02_140000_add_manuale_to_estratto_conto_righe', 1),
+('2026_12_02_150000_add_socio_id_to_ricevute_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -165,6 +165,34 @@ class Evento extends Model implements HasMedia
     }
 
     /**
+     * Somma dei posti delle prenotazioni attive in `posti_occupati`, letta da
+     * postiDisponibili() al posto di una query per evento.
+     */
+    public function scopeConPostiOccupati(Builder $query): Builder
+    {
+        return $query->withSum(['prenotazioni as posti_occupati' => fn (Builder $q) => $q
+            ->withoutGlobalScope('associazione')
+            ->whereIn('stato', Prenotazione::STATI_ATTIVI)], 'posti');
+    }
+
+    /**
+     * Solo eventi con almeno un posto libero (capienza null = illimitata),
+     * con lo stesso conteggio di Prenotazione::postiOccupati().
+     */
+    public function scopeConPostiLiberi(Builder $query): Builder
+    {
+        $occupati = Prenotazione::query()
+            ->withoutGlobalScope('associazione')
+            ->selectRaw('COALESCE(SUM(posti), 0)')
+            ->whereColumn('prenotazioni.evento_id', 'eventi.id')
+            ->whereIn('stato', Prenotazione::STATI_ATTIVI);
+
+        return $query->where(fn (Builder $w) => $w
+            ->whereNull('capienza')
+            ->orWhere('capienza', '>', $occupati));
+    }
+
+    /**
      * Posti ancora disponibili (null = capienza illimitata).
      *
      * SOLA LETTURA (liste, dettaglio evento): per decidere se accettare una
@@ -177,7 +205,12 @@ class Evento extends Model implements HasMedia
             return null;
         }
 
-        return max(0, $this->capienza - Prenotazione::postiOccupati($this->id));
+        // Elenchi: posti già sommati in query con scopeConPostiOccupati (niente N+1)
+        $occupati = array_key_exists('posti_occupati', $this->attributes)
+            ? (int) $this->attributes['posti_occupati']
+            : Prenotazione::postiOccupati($this->id);
+
+        return max(0, $this->capienza - $occupati);
     }
 
     /**

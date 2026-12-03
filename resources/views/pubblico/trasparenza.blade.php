@@ -3,6 +3,11 @@
 @section('title', 'Trasparenza — '.$associazione->nome)
 
 @section('content')
+    @include('pubblico._breadcrumb', ['voci' => [
+        ['nome' => 'Home', 'url' => route('pubblico.home.show', $associazione->slug)],
+        ['nome' => 'Trasparenza', 'url' => route('pubblico.trasparenza', $associazione->slug)],
+    ]])
+
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h1 class="h3 mb-0"><i class="bi bi-journal-check me-2"></i>Trasparenza</h1>
         <a href="{{ route('pubblico.home.show', $associazione->slug) }}" class="small">Torna alla home</a>

@@ -7,6 +7,32 @@
     {!! $datiStrutturati->script($datiStrutturati->evento($evento, $associazione, $postiDisponibili)) !!}
 @endpush
 
+@php
+    // Anteprima social: immagine dell'evento se c'è, altrimenti quella generata (1200x630);
+    // se il server non può generarla ($immagineSocial null) resta quella predefinita del layout
+    $immagineOg = filled($evento->immagine_url)
+        ? (preg_match('~^https?://~i', (string) $evento->immagine_url) ? (string) $evento->immagine_url : url((string) $evento->immagine_url))
+        : $immagineSocial;
+    $descrizioneOg = filled($evento->descrizione)
+        ? \Illuminate\Support\Str::limit(trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $evento->descrizione))), 200)
+        : $evento->data_evento->locale('it')->translatedFormat('j F Y, \o\r\e H:i').(filled($evento->luogo) ? ' — '.$evento->luogo : '');
+@endphp
+@section('canonical', route('pubblico.eventi.show', ['associazione' => $associazione->slug, 'evento' => $evento->id]))
+@section('og_type', 'event')
+@section('og_title', $evento->titolo)
+@section('og_description', $descrizioneOg)
+@if ($immagineOg !== null)
+    @section('og_image', $immagineOg)
+    @section('twitter_card', 'summary_large_image')
+@endif
+@if (! filled($evento->immagine_url) && $immagineOg !== null)
+    @push('meta')
+        <meta property="og:image:width" content="1200">
+        <meta property="og:image:height" content="630">
+        <meta property="og:image:type" content="image/png">
+    @endpush
+@endif
+
 @section('content')
     @php
         $esaurito = $postiDisponibili !== null && $postiDisponibili <= 0;
@@ -29,13 +55,11 @@
         }
     @endphp
 
-    <nav aria-label="breadcrumb" class="mb-3">
-        <ol class="breadcrumb small">
-            <li class="breadcrumb-item"><a href="{{ route('pubblico.home.show', $associazione->slug) }}">Home</a></li>
-            <li class="breadcrumb-item"><a href="{{ route('pubblico.eventi.index', $associazione->slug) }}">Eventi</a></li>
-            <li class="breadcrumb-item active" aria-current="page">{{ $evento->titolo }}</li>
-        </ol>
-    </nav>
+    @include('pubblico._breadcrumb', ['voci' => [
+        ['nome' => 'Home', 'url' => route('pubblico.home.show', $associazione->slug)],
+        ['nome' => 'Eventi', 'url' => route('pubblico.eventi.index', $associazione->slug)],
+        ['nome' => $evento->titolo, 'url' => route('pubblico.eventi.show', ['associazione' => $associazione->slug, 'evento' => $evento->id])],
+    ]])
 
     <div class="row g-4">
         <div class="col-lg-8">

@@ -85,6 +85,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::post('{elezione}/candidature/{candidatura}/accetta', [ElezioneController::class, 'accetta'])->name('candidature.accetta');
         Route::post('{elezione}/candidature/{candidatura}/ritira', [ElezioneController::class, 'ritira'])->name('candidature.ritira');
         Route::post('{elezione}/apri-voto', [ElezioneController::class, 'apriVoto'])->name('apri-voto');
+        Route::post('{elezione}/apri-ballottaggio', [ElezioneController::class, 'apriBallottaggio'])->name('apri-ballottaggio');
         Route::post('{elezione}/scrutinio', [ElezioneController::class, 'scrutinio'])->name('scrutinio');
         Route::post('{elezione}/proclama', [ElezioneController::class, 'proclama'])->name('proclama');
         Route::post('{elezione}/conferma-cariche', [ElezioneController::class, 'confermaCariche'])->name('conferma-cariche');

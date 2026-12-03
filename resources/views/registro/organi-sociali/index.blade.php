@@ -37,6 +37,9 @@
                     <th>Socio</th>
                     <th>Inizio mandato</th>
                     <th>Fine mandato</th>
+                    @if ($dichiarazioni !== null)
+                        <th title="Dichiarazione annuale sui conflitti di interesse">Dichiarazione {{ $annoDichiarazioni }}</th>
+                    @endif
                     <th>Note</th>
                     <th class="text-end">Azioni</th>
                 </tr>
@@ -63,6 +66,15 @@
                                 <span class="text-muted">In corso</span>
                             @endif
                         </td>
+                        @if ($dichiarazioni !== null)
+                            <td>
+                                @if (($dichiarazioni[$carica->socio_id] ?? null) !== null)
+                                    <a href="{{ route('conflitti.index', ['anno' => $annoDichiarazioni]) }}" class="badge bg-success text-decoration-none" title="Presentata il {{ $dichiarazioni[$carica->socio_id]->dichiarata_at?->format('d/m/Y') }}">Dichiarato</a>
+                                @else
+                                    <a href="{{ route('conflitti.index', ['anno' => $annoDichiarazioni]) }}" class="badge bg-warning text-dark text-decoration-none">Mancante</a>
+                                @endif
+                            </td>
+                        @endif
                         <td>{{ $carica->note ? \Illuminate\Support\Str::limit($carica->note, 60) : '—' }}</td>
                         <td class="text-end">
                             @can('update', $carica)
@@ -85,7 +97,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="text-center text-muted py-4">
+                        <td colspan="{{ $dichiarazioni !== null ? 7 : 6 }}" class="text-center text-muted py-4">
                             <i class="bi bi-inbox fs-3 d-block mb-2"></i>Nessuna carica attiva.
                         </td>
                     </tr>

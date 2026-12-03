@@ -20,6 +20,7 @@ class VotanteElezione extends Model
     protected $fillable = [
         'associazione_id',
         'elezione_id',
+        'turno',
         'votante_socio_id',
         'rappresentato_socio_id',
     ];

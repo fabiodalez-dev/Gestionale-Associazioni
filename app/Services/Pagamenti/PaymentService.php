@@ -53,6 +53,12 @@ class PaymentService
     /** Durata della deduplica per id evento dei webhook Stripe. */
     public const WEBHOOK_DEDUP_TTL_HOURS = 24;
 
+    /**
+     * Tentativi della transazione di onPaymentCompleted su deadlock o riga
+     * cambiata dopo lo snapshot (1213/1020).
+     */
+    private const TENTATIVI_PAGAMENTO = 3;
+
     public function __construct(
         protected StripeGatewayInterface $stripe,
         protected PayPalGatewayInterface $paypal,
@@ -749,12 +755,26 @@ class PaymentService
      * Aggiorna la quota come pagata, logga, auto-attiva il socio (+ tessera)
      * e invia le notifiche. Idempotente: un webhook duplicato viene ack-ato
      * senza ripetere effetti collaterali.
+     *
+     * La transazione si ritenta da capo su deadlock (1213) e, su MariaDB con
+     * innodb_snapshot_isolation, su riga cambiata dopo lo snapshot (1020,
+     * tipicamente il contatore delle tessere aggiornato da un pagamento
+     * concorrente): entrambi annullano tutta la transazione, e dentro ci sono
+     * solo scritture sul database (le notifiche partono dopo il commit),
+     * quindi ripeterla è sicuro. Il contatore delle tessere si blocca prima
+     * dello snapshot, quindi il 1020 resta una rete di sicurezza; se anche
+     * l'ultimo tentativo fallisce il webhook risponde errore e il gateway lo
+     * rimanda.
      */
     public function onPaymentCompleted(string $quotaId, string $associazioneId, string $gateway, string $transactionId, ?float $importoIncassato = null): bool
     {
         $notifiche = [];
 
         $ok = DB::transaction(function () use ($quotaId, $associazioneId, $gateway, $transactionId, $importoIncassato, &$notifiche): bool {
+            // Nuovo tentativo dopo un deadlock: si riparte senza le notifiche
+            // raccolte da quello annullato
+            $notifiche = [];
+
             /** @var Quota|null $quota */
             $quota = Quota::allTenants()
                 ->where('id', $quotaId)
@@ -801,6 +821,21 @@ class PaymentService
             // key presi dal log attività
             /** @var Socio|null $socio */
             $socio = Socio::allTenants()->withTrashed()->lockForUpdate()->find($quota->socio_id);
+
+            // Contatore delle tessere dell'anno che il pagamento può emettere
+            // (rinnovo del socio attivo o attivazione di quello in attesa),
+            // bloccato subito dopo il socio e prima di ogni lettura non
+            // bloccante: l'attesa dietro i pagamenti concorrenti avviene prima
+            // che nasca lo snapshot, quindi con innodb_snapshot_isolation
+            // (MariaDB ≥ 11.6) il contatore aggiornato da loro non dà 1020
+            $annoTessera = match ($socio?->trashed() === false ? $socio->stato : null) {
+                Socio::STATO_ATTIVO => (int) $quota->anno,
+                Socio::STATO_IN_ATTESA_DI_PAGAMENTO => (int) now()->year,
+                default => null,
+            };
+            if ($annoTessera !== null) {
+                app(TesseraIssuer::class)->bloccaContatore($quota->associazione_id, $annoTessera);
+            }
 
             $quota->forceFill([
                 'stato' => Quota::STATO_PAGATA,
@@ -861,7 +896,7 @@ class PaymentService
             $notifiche[] = [$socio, new PagamentoQuotaNotification($quota->fresh() ?? $quota)];
 
             return true;
-        });
+        }, self::TENTATIVI_PAGAMENTO);
 
         // Notifiche fuori transaction, sempre best-effort (mai bloccanti)
         foreach ($notifiche as [$socio, $notification]) {

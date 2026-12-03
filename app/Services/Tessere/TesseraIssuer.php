@@ -35,6 +35,14 @@ use Illuminate\Support\Str;
  */
 class TesseraIssuer
 {
+    /**
+     * Tentativi delle transazioni di emissione: deadlock (1213) e, su
+     * MariaDB con innodb_snapshot_isolation, riga cambiata dopo lo snapshot
+     * (1020) annullano l'intera transazione, che si ripete da capo (Laravel
+     * ritenta solo la transazione più esterna).
+     */
+    private const TENTATIVI = 3;
+
     public function __construct(private readonly TesseraQrService $qr) {}
 
     /**
@@ -65,33 +73,13 @@ class TesseraIssuer
 
     /**
      * Prossimo numero tessera per (associazione, anno) nel formato {anno}{NNNN}.
-     * Concorrenza-safe: contatore con lockForUpdate, inizializzato dal massimo
-     * progressivo già esistente (compatibilità con i dati legacy).
+     * Concorrenza-safe: riga contatore bloccata per chiave (bloccaContatore),
+     * inizializzata dal massimo progressivo già esistente (dati legacy).
      */
     public function prossimoNumero(string $associazioneId, int $anno): string
     {
         return DB::transaction(function () use ($associazioneId, $anno): string {
-            $contatore = fn () => TesseraCounter::query()
-                ->withoutGlobalScope('associazione')
-                ->where('associazione_id', $associazioneId)
-                ->where('anno', $anno);
-
-            // Prima tessera dell'anno: la riga del contatore nasce con un
-            // upsert sul vincolo unique (associazione, anno). Con due emissioni
-            // concorrenti la seconda attende la prima invece di fallire per
-            // chiave duplicata (o deadlock sul gap lock di un SELECT FOR
-            // UPDATE a vuoto), che annullerebbe la transazione del chiamante.
-            if (! $contatore()->exists()) {
-                TesseraCounter::query()->withoutGlobalScope('associazione')->upsert([[
-                    'id' => (string) Str::uuid(),
-                    'associazione_id' => $associazioneId,
-                    'anno' => $anno,
-                    'ultimo_numero' => $this->massimoProgressivoEsistente($associazioneId, $anno),
-                ]], ['associazione_id', 'anno'], ['anno']);
-            }
-
-            /** @var TesseraCounter $counter */
-            $counter = $contatore()->lockForUpdate()->firstOrFail();
+            $counter = $this->bloccaContatore($associazioneId, $anno);
 
             do {
                 $counter->ultimo_numero++;
@@ -105,7 +93,51 @@ class TesseraIssuer
             $counter->save();
 
             return $numero;
-        });
+        }, self::TENTATIVI);
+    }
+
+    /**
+     * Blocca (creandola se manca) la riga del contatore di (associazione,
+     * anno) e la restituisce. Va chiamato dentro una transazione.
+     *
+     * Prima del lock ci sono solo operazioni bloccanti: un upsert sul
+     * vincolo unique (associazione, anno) e il SELECT ... FOR UPDATE per
+     * chiave. Con due emissioni concorrenti la seconda attende la prima
+     * invece di fallire per chiave duplicata o andare in deadlock sul gap
+     * lock di un SELECT FOR UPDATE a vuoto. E nessuna lettura normale fissa
+     * lo snapshot prima del lock: su MariaDB ≥ 11.6 con
+     * innodb_snapshot_isolation=ON il lock di una riga aggiornata da un'altra
+     * transazione dopo lo snapshot fallisce con 1020 ("Record has changed
+     * since last read"). Se la transazione esterna ha già letto qualcosa lo
+     * snapshot esiste comunque: lì il 1020 annulla tutta la transazione, che
+     * va ritentata dall'esterno, oppure il chiamante blocca il contatore
+     * prima della sua prima lettura (vedi PaymentService::onPaymentCompleted).
+     *
+     * Contatore a zero (riga appena creata): parte dal massimo progressivo
+     * delle tessere già emesse per l'anno.
+     */
+    public function bloccaContatore(string $associazioneId, int $anno): TesseraCounter
+    {
+        TesseraCounter::query()->withoutGlobalScope('associazione')->upsert([[
+            'id' => (string) Str::uuid(),
+            'associazione_id' => $associazioneId,
+            'anno' => $anno,
+            'ultimo_numero' => 0,
+        ]], ['associazione_id', 'anno'], ['anno']);
+
+        /** @var TesseraCounter $counter */
+        $counter = TesseraCounter::query()
+            ->withoutGlobalScope('associazione')
+            ->where('associazione_id', $associazioneId)
+            ->where('anno', $anno)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        if ($counter->ultimo_numero === 0) {
+            $counter->ultimo_numero = $this->massimoProgressivoEsistente($associazioneId, $anno);
+        }
+
+        return $counter;
     }
 
     /**
@@ -321,12 +353,20 @@ class TesseraIssuer
                     return null;
                 }
 
+                // Transazione propria (non annidata): il contatore si blocca
+                // subito dopo il socio, prima di ogni lettura non bloccante,
+                // così con innodb_snapshot_isolation lo snapshot nasce dopo il
+                // lock e non c'è 1020 (l'ordine socio → contatore non cambia)
+                if (DB::transactionLevel() === 1 && empty($attrs['numero_tessera'])) {
+                    $this->bloccaContatore($bloccato->associazione_id, $anno);
+                }
+
                 if ($controllaEsistente && $this->tesseraDellAnno($socio, $anno, $conAnnullate) !== null) {
                     return null;
                 }
 
                 return $this->crea($socio, $attrs, $accodaEmail);
-            }, 3);
+            }, self::TENTATIVI);
         } catch (UniqueConstraintViolationException $e) {
             if ($controllaEsistente && $this->tesseraDellAnno($socio, $anno, $conAnnullate, bloccante: DB::transactionLevel() > 0) !== null) {
                 return null;

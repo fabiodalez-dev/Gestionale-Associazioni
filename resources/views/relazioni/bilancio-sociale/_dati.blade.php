@@ -7,6 +7,7 @@
 @if ($sezione === 'ente')
         <ul class="mb-0">
             <li>{{ $d['ente']['nome'] ?? '' }}@if (! empty($d['ente']['codice_fiscale'])) — C.F. {{ $d['ente']['codice_fiscale'] }}@endif</li>
+            @if (! empty($d['ente']['missione']))<li>Missione: {{ $d['ente']['missione'] }}</li>@endif
             @if (! empty($d['ente']['indirizzo']))<li>Sede legale: {{ $d['ente']['indirizzo'] }}</li>@endif
             @if (! empty($d['ente']['sedi']))<li>Sedi operative: {{ implode(', ', $d['ente']['sedi']) }}</li>@endif
         </ul>
@@ -25,11 +26,20 @@
             @if (! empty($d['persone']['soci_per_tipo']))
                 <li>Per tipo: {{ collect($d['persone']['soci_per_tipo'])->map(fn ($n, $t) => "{$t} {$n}")->join(', ') }}.</li>
             @endif
+            @if (! empty($d['persone']['soci_per_sede']))
+                <li>Per sede: {{ collect($d['persone']['soci_per_sede'])->map(fn ($n, $s) => "{$s} {$n}")->join(', ') }}.</li>
+            @endif
             <li>Volontari impegnati nei turni: {{ $d['persone']['volontari'] ?? 0 }}, per {{ number_format((float) ($d['persone']['ore_volontariato'] ?? 0), 1, ',', '.') }} ore{{ $var('ore_volontariato') }}.</li>
+            @if (! empty($d['persone']['mansioni_volontari']))
+                <li>Mansioni svolte: {{ collect($d['persone']['mansioni_volontari'])->map(fn ($m, $nome) => $nome.' ('.$m['volontari'].' volontari, '.number_format((float) $m['ore'], 1, ',', '.').' ore)')->join('; ') }}.</li>
+            @endif
         </ul>
 @elseif ($sezione === 'attivita')
         <ul class="mb-0">
             <li>Eventi: {{ $d['attivita']['eventi'] ?? 0 }}, con {{ $d['attivita']['partecipazioni'] ?? 0 }} partecipazioni{{ $var('partecipazioni') }}.</li>
+            @if (! empty($d['attivita']['eventi_per_tipo']))
+                <li>Per tipo: {{ collect($d['attivita']['eventi_per_tipo'])->map(fn ($n, $t) => "{$t} {$n}")->join('; ') }}{{ ! empty($d['attivita']['eventi_in_serie']) ? '; '.$d['attivita']['eventi_in_serie'].' in serie ricorrenti' : '' }}.</li>
+            @endif
             @foreach ($d['attivita']['progetti'] ?? [] as $progetto)
                 <li>Progetto {{ $progetto['nome'] }}: {{ $progetto['stato'] }}, avanzamento {{ $progetto['avanzamento'] }}%.</li>
             @endforeach

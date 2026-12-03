@@ -267,6 +267,7 @@ CREATE TABLE `bilanci_sociali` (
   `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'bozza',
   `dati` json DEFAULT NULL,
   `testi` json DEFAULT NULL,
+  `immagini` json DEFAULT NULL,
   `verbale_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `documento_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `generato_at` datetime DEFAULT NULL,
@@ -602,6 +603,7 @@ CREATE TABLE `discussioni_messaggi` (
   `discussione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `testo` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `allegati` json DEFAULT NULL,
   `nascosto_at` datetime DEFAULT NULL,
   `nascosto_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
@@ -661,6 +663,7 @@ CREATE TABLE `discussioni_spazi` (
   `descrizione` text COLLATE utf8mb4_unicode_ci,
   `accesso` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'tutti',
   `tag_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `gruppo_dinamico_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `ordine` smallint unsigned NOT NULL DEFAULT '0',
   `archiviato` tinyint(1) NOT NULL DEFAULT '0',
   `created_at` timestamp NULL DEFAULT NULL,
@@ -668,7 +671,9 @@ CREATE TABLE `discussioni_spazi` (
   PRIMARY KEY (`id`),
   KEY `discussioni_spazi_tag_id_foreign` (`tag_id`),
   KEY `discussioni_spazi_associazione_id_index` (`associazione_id`),
+  KEY `discussioni_spazi_gruppo_dinamico_id_foreign` (`gruppo_dinamico_id`),
   CONSTRAINT `discussioni_spazi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `discussioni_spazi_gruppo_dinamico_id_foreign` FOREIGN KEY (`gruppo_dinamico_id`) REFERENCES `gruppi_dinamici` (`id`) ON DELETE SET NULL,
   CONSTRAINT `discussioni_spazi_tag_id_foreign` FOREIGN KEY (`tag_id`) REFERENCES `tags` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -2550,5 +2555,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_11_16_100000_sospendi_chiavi_api_globali_preesistenti', 1),
 ('2026_12_02_100000_add_default_hash_to_email_templates_table', 1);
 ('2026_12_02_100000_add_ballottaggio_liste_avvisi_to_elezioni', 1);
+('2026_12_01_100000_add_gruppo_e_allegati_to_discussioni', 1),
+('2026_12_01_110000_add_immagini_to_bilanci_sociali_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

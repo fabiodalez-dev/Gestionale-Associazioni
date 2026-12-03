@@ -13,7 +13,9 @@ use App\Services\Comunicazione\DiscussioniService;
 use App\Settings\PartecipazioneSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Discussioni tra soci nell'area riservata (issue #13): spazi accessibili,
@@ -94,10 +96,11 @@ class DiscussioniController extends Controller
         $dati = $request->validate([
             'titolo' => ['required', 'string', 'max:200'],
             'testo' => ['required', 'string', 'max:5000'],
+            ...self::regoleImmagini(),
         ]);
 
         try {
-            $discussione = $this->discussioni->apri($spazio, $request->user('socio'), $dati['titolo'], $dati['testo']);
+            $discussione = $this->discussioni->apri($spazio, $request->user('socio'), $dati['titolo'], $dati['testo'], $this->immagini($request));
         } catch (DiscussioneNonValidaException $e) {
             return redirect()->route('area-soci.discussioni.spazio', $spazio)->withInput()->with('error', $e->getMessage());
         }
@@ -107,10 +110,10 @@ class DiscussioniController extends Controller
 
     public function rispondi(Request $request, Discussione $discussione): RedirectResponse
     {
-        $dati = $request->validate(['testo' => ['required', 'string', 'max:5000']]);
+        $dati = $request->validate(['testo' => ['required', 'string', 'max:5000'], ...self::regoleImmagini()]);
 
         try {
-            $this->discussioni->rispondi($discussione, $request->user('socio'), $dati['testo']);
+            $this->discussioni->rispondi($discussione, $request->user('socio'), $dati['testo'], $this->immagini($request));
         } catch (DiscussioneNonValidaException $e) {
             return redirect()->route('area-soci.discussioni.show', $discussione)->withInput()->with('error', $e->getMessage());
         }
@@ -119,6 +122,19 @@ class DiscussioniController extends Controller
         $pagine = (int) ceil($discussione->messaggi()->visibili()->count() / 30);
 
         return redirect()->route('area-soci.discussioni.show', ['discussione' => $discussione, 'page' => max(1, $pagine)])->with('success', 'Risposta pubblicata.');
+    }
+
+    /**
+     * Immagine allegata a un messaggio: solo a chi accede allo spazio e solo
+     * se il messaggio non è stato nascosto dalla moderazione.
+     */
+    public function allegato(Request $request, DiscussioneMessaggio $messaggio, int $indice): StreamedResponse
+    {
+        /** @var Socio $socio */
+        $socio = $request->user('socio');
+        abort_unless($messaggio->nascosto_at === null && $messaggio->discussione?->spazio?->accessibileA($socio), 404);
+
+        return $this->discussioni->rispostaAllegato($messaggio, $indice);
     }
 
     public function segnala(Request $request, DiscussioneMessaggio $messaggio): RedirectResponse
@@ -150,6 +166,27 @@ class DiscussioniController extends Controller
         $this->discussioni->smettiDiSeguire($discussione, $request->user('socio'));
 
         return redirect()->route('area-soci.discussioni.show', $discussione)->with('success', 'Non segui più la discussione.');
+    }
+
+    /**
+     * Immagini facoltative: jpg, png o webp, al massimo 2 MB l'una.
+     *
+     * @return array<string, list<string>>
+     */
+    private static function regoleImmagini(): array
+    {
+        return [
+            'immagini' => ['nullable', 'array', 'max:'.DiscussioneMessaggio::MAX_ALLEGATI],
+            'immagini.*' => ['file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ];
+    }
+
+    /**
+     * @return list<UploadedFile>
+     */
+    private function immagini(Request $request): array
+    {
+        return array_values(array_filter((array) $request->file('immagini', [])));
     }
 
     public function accettaRegolamento(Request $request): RedirectResponse

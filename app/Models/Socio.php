@@ -156,6 +156,9 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         // media resterebbero senza un record a cui appartengono
         static::forceDeleting(function (self $socio): void {
             $socio->documenti()->withoutGlobalScopes()->get()->each->forceDelete();
+
+            // Stesso discorso per le immagini allegate ai messaggi delle discussioni
+            DiscussioneMessaggio::eliminaAllegatiDelSocio($socio);
         });
     }
 

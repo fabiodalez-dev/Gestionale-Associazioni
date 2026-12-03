@@ -82,7 +82,9 @@ class OperazioniScaduteConcorrenteMysqlTest extends TestCase
 
     public function test_due_richieste_contemporanee_eseguono_l_attivita_una_volta_sola(): void
     {
-        $this->segnaUltimoGiro(now()->subHour()->getTimestamp());
+        // Attività giornaliera: la richiesta successiva non la ritrova dovuta
+        // anche se cade nel minuto dopo (con everyMinute il test dipendeva dai tempi)
+        $this->segnaUltimoGiro(now()->subDays(2)->getTimestamp());
 
         $esiti = $this->avviaWorker(['esegui', 'esegui']);
 
@@ -119,7 +121,7 @@ class OperazioniScaduteConcorrenteMysqlTest extends TestCase
 
     private function segnaUltimoGiro(int $timestamp): void
     {
-        $evento = (new Schedule)->call(fn () => null)->everyMinute()->name(self::ATTIVITA);
+        $evento = (new Schedule)->call(fn () => null)->daily()->name(self::ATTIVITA);
         Cache::store('database')->forever(CronDiRiserva::chiaveUltimoGiro($evento), $timestamp);
     }
 
@@ -186,7 +188,7 @@ require \$base.'/vendor/autoload.php';
 \$schedule->call(function (): void {
     Illuminate\Support\Facades\DB::table('esecuzioni_prova')->insert(['pid' => getmypid()]);
     usleep(1000000);
-})->everyMinute()->name('{$attivita}');
+})->daily()->name('{$attivita}');
 
 while (microtime(true) < (float) \$avvio) {
     usleep(1000);

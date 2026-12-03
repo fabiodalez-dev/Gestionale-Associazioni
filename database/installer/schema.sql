@@ -1850,6 +1850,19 @@ CREATE TABLE `revisioni_inventario_righe` (
   CONSTRAINT `revisioni_inventario_righe_revisione_id_foreign` FOREIGN KEY (`revisione_id`) REFERENCES `revisioni_inventario` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `ricevuta_counters`;
+CREATE TABLE `ricevuta_counters` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `anno` int NOT NULL,
+  `ultimo_numero` int unsigned NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `ricevuta_counters_associazione_id_anno_unique` (`associazione_id`,`anno`),
+  CONSTRAINT `ricevuta_counters_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `ricevute`;
 CREATE TABLE `ricevute` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -2874,6 +2887,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_02_120000_create_pagamenti_da_verificare_table', 1),
 ('2026_12_02_130000_add_prenotazioni_to_estratto_conto_e_ricevute', 1),
 ('2026_12_02_140000_add_manuale_to_estratto_conto_righe', 1),
-('2026_12_02_150000_add_socio_id_to_ricevute_table', 1);
+('2026_12_02_150000_add_socio_id_to_ricevute_table', 1),
+('2026_12_03_120000_create_ricevuta_counters_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

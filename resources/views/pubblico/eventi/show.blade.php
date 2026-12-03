@@ -2,6 +2,11 @@
 
 @section('title', $evento->titolo.' — '.$associazione->nome)
 
+@push('dati-strutturati')
+    @php $datiStrutturati = app(\App\Services\FrontendPubblico\DatiStrutturati::class); @endphp
+    {!! $datiStrutturati->script($datiStrutturati->evento($evento, $associazione, $postiDisponibili)) !!}
+@endpush
+
 @section('content')
     @php
         $esaurito = $postiDisponibili !== null && $postiDisponibili <= 0;

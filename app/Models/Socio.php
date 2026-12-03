@@ -151,6 +151,15 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
             }
         });
 
+        // Calendario personale (#38): l'URL non sopravvive a un cambio o
+        // azzeramento della password né al passaggio a uno stato sospeso,
+        // cessato o comunque senza accesso all'area soci
+        static::updated(function (self $socio): void {
+            if ($socio->wasChanged('password_hash') || ($socio->wasChanged('stato') && $socio->statoChiudeCalendario())) {
+                CalendarioFeedToken::revocaTutti($socio);
+            }
+        });
+
         // Eliminazione definitiva: i documenti del fascicolo vanno via con i loro file.
         // Il cascade del database non emette eventi Eloquent, quindi il file e la riga
         // media resterebbero senza un record a cui appartengono
@@ -259,6 +268,17 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         return ! $this->trashed()
             && $this->password_hash !== null
             && in_array($this->stato, self::STATI_CON_ACCESSO_AREA_SOCI, true);
+    }
+
+    /**
+     * Vero se lo stato attuale revoca il calendario personale: sospeso,
+     * cessato o senza accesso all'area soci.
+     */
+    public function statoChiudeCalendario(): bool
+    {
+        return $this->stato === self::STATO_SOSPESO
+            || $this->isCessato()
+            || ! in_array($this->stato, self::STATI_CON_ACCESSO_AREA_SOCI, true);
     }
 
     /**

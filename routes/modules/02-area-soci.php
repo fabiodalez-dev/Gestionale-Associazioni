@@ -80,6 +80,14 @@ Route::prefix('area-soci')->name('area-soci.')->group(function () {
         Route::get('/profilo', [ProfiloController::class, 'show'])->name('profilo');
         Route::patch('/profilo', [ProfiloController::class, 'update'])->name('profilo.update');
 
+        // Calendario personale .ics (issue #38): genera/rigenera e disattiva l'URL segreto
+        Route::post('/profilo/calendario', [ProfiloController::class, 'generaCalendario'])
+            ->middleware('throttle:10,1')
+            ->name('calendario.genera');
+        Route::delete('/profilo/calendario', [ProfiloController::class, 'revocaCalendario'])
+            ->middleware('throttle:10,1')
+            ->name('calendario.revoca');
+
         Route::get('/quote', [QuoteController::class, 'index'])->name('quote');
 
         Route::get('/tessere', [TessereController::class, 'index'])->name('tessere');

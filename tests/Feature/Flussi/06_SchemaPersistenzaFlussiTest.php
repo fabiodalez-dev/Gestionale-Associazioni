@@ -61,6 +61,7 @@ use App\Models\VerbaleFirmatario;
 use App\Services\Installer\InstallerService;
 use App\Services\Installer\SchemaSql;
 use App\Services\Update\DumpDatabasePhp;
+use App\Support\Telefono;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -2299,9 +2300,11 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
         $dopoAnna = Socio::query()->findOrFail($anna->id)->getAttributes();
         $this->assertSame('+39 340 5556677', $dopoAnna['telefono']);
         $this->assertSame('Livorno', $dopoAnna['citta']);
+        // telefono_normalizzato (ricerca globale, #73) segue il telefono
+        $this->assertSame(Telefono::normalizza('+39 340 5556677'), $dopoAnna['telefono_normalizzato']);
         $diff = array_keys(array_diff_assoc(
-            Arr::except($dopoAnna, ['updated_at']),
-            Arr::except($primaAnna, ['updated_at'])
+            Arr::except($dopoAnna, ['updated_at', 'telefono_normalizzato']),
+            Arr::except($primaAnna, ['updated_at', 'telefono_normalizzato'])
         ));
         sort($diff);
         $this->assertSame(['citta', 'telefono'], $diff, 'Nessun altro campo di Anna modificato');

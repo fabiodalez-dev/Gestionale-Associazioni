@@ -36,6 +36,17 @@
         @endforeach
     </div>
 
+    @if ($importazione->avvisi() !== [])
+        <div class="card mb-3 border-warning">
+            <div class="card-header"><i class="bi bi-info-circle me-2"></i>Dati diversi dal codice fiscale ({{ count($importazione->avvisi()) }} righe importate comunque): controlla le schede dei soci</div>
+            <ul class="list-group list-group-flush">
+                @foreach ($importazione->avvisi() as $avviso)
+                    <li class="list-group-item small">Riga {{ $avviso['riga'] }}: {{ implode(' ', $avviso['avvisi']) }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     @if ($errori->total() > 0)
         <div class="card mb-3">
             <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">

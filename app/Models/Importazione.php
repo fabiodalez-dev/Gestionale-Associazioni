@@ -35,7 +35,7 @@ use Illuminate\Support\Facades\Storage;
  * @property array<int, string|null>|null $mappatura
  * @property int $riga_successiva
  * @property int|null $righe_totali
- * @property array{soci: array<string, int>, numeri: array<string, true>}|null $stato_blocchi
+ * @property array{soci?: array<string, int>, numeri?: array<string, true>, avvisi?: list<array{riga: int, avvisi: list<string>}>}|null $stato_blocchi
  */
 class Importazione extends Model
 {
@@ -149,6 +149,18 @@ class Importazione extends Model
         $fatte = max(0, $this->riga_successiva - 2);
 
         return (int) min(99, floor($fatte * 100 / ($totale - 1)));
+    }
+
+    /**
+     * Avvisi non bloccanti sul codice fiscale (#59) delle righe importate,
+     * accumulati blocco per blocco (#57) in stato_blocchi: restano anche a
+     * import concluso o interrotto, per il resoconto nel dettaglio.
+     *
+     * @return list<array{riga: int, avvisi: list<string>}>
+     */
+    public function avvisi(): array
+    {
+        return $this->stato_blocchi['avvisi'] ?? [];
     }
 
     /**

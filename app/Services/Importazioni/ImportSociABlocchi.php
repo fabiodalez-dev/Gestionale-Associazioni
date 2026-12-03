@@ -31,8 +31,10 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
  * i soci già presenti.
  *
  * Fra un blocco e l'altro sopravvivono, in stato_blocchi, i soci toccati
- * (i doppioni del file si riconoscono anche fra blocchi diversi) e i numeri
- * socio scritti nel file, letti all'avvio dalla sola colonna del numero.
+ * (i doppioni del file si riconoscono anche fra blocchi diversi), i numeri
+ * socio scritti nel file, letti all'avvio dalla sola colonna del numero, e
+ * gli avvisi sul codice fiscale (#59) delle righe importate: questi restano
+ * anche a import chiuso e compaiono nel dettaglio dell'importazione.
  */
 class ImportSociABlocchi
 {
@@ -113,11 +115,15 @@ class ImportSociABlocchi
             ], (int) round((hrtime(true) - $inizio) / 1_000_000));
 
             $corrente->riga_successiva += self::RIGHE_PER_BLOCCO;
+            $corrente->stato_blocchi = [
+                'soci' => $import->sociToccati,
+                'numeri' => $stato['numeri'] ?? [],
+                'avvisi' => [...($stato['avvisi'] ?? []), ...$import->avvisi],
+            ];
 
             if ($import->fileFinito()) {
                 $this->chiudi($corrente, Importazione::STATO_COMPLETATA);
             } else {
-                $corrente->stato_blocchi = ['soci' => $import->sociToccati, 'numeri' => $stato['numeri'] ?? []];
                 $corrente->save();
             }
 
@@ -162,10 +168,15 @@ class ImportSociABlocchi
         return $chiuse;
     }
 
+    /**
+     * Dello stato fra i blocchi restano solo gli avvisi sul codice fiscale,
+     * per il resoconto nel dettaglio dell'importazione.
+     */
     private function chiudi(Importazione $importazione, string $stato): void
     {
+        $avvisi = $importazione->avvisi();
         $importazione->stato = $stato;
-        $importazione->stato_blocchi = null;
+        $importazione->stato_blocchi = $avvisi === [] ? null : ['avvisi' => $avvisi];
         $importazione->eliminaFile();
         $importazione->save();
     }

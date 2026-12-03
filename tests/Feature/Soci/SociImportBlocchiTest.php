@@ -332,6 +332,48 @@ class SociImportBlocchiTest extends TestCase
         $this->assertSame(450, Socio::query()->count());
     }
 
+    public function test_gli_avvisi_del_codice_fiscale_restano_fra_i_blocchi_e_compaiono_nel_resoconto(): void
+    {
+        // Codici fiscali di Mario Rossi (Roma, 1985) e Anna Bianchi (Milano,
+        // 1990): data e luogo scritti nel file sono diversi
+        $this->importaSoci($this->csv(450, [
+            1 => 'nome,cognome,email,codice_fiscale,data_nascita,Luogo di nascita',
+            5 => 'Mario,Rossi,mario@example.com,RSSMRA85T10H501O,01/01/1991,Monza',
+            300 => 'Anna,Bianchi,anna@example.com,BNCNNA90C55F205O,01/01/1991,Monza',
+        ]));
+
+        $importazione = $this->ultima();
+        $this->assertTrue($importazione->inCorso());
+
+        $this->completaPassi($importazione);
+
+        $importazione->refresh();
+        $this->assertSame(Importazione::STATO_COMPLETATA, $importazione->stato);
+        $this->assertSame(450, $importazione->create);
+        $this->assertSame([5, 300], array_column($importazione->avvisi(), 'riga'));
+        $this->assertCount(2, $importazione->avvisi()[1]['avvisi']); // data e luogo
+
+        $this->get(route('importazioni.show', $importazione))
+            ->assertOk()
+            ->assertSee('Dati diversi dal codice fiscale')
+            ->assertSeeInOrder(['Riga 5', 'data di nascita', 'Riga 300', 'luogo di nascita']);
+    }
+
+    public function test_interrompere_tiene_anche_gli_avvisi_dei_blocchi_fatti(): void
+    {
+        $this->importaSoci($this->csv(450, [
+            1 => 'nome,cognome,email,codice_fiscale,data_nascita',
+            7 => 'Anna,Bianchi,anna@example.com,BNCNNA90C55F205O,01/01/1991',
+        ]));
+        $importazione = $this->ultima();
+
+        $this->post(route('soci.import.interrompi', $importazione))->assertRedirect();
+
+        $importazione->refresh();
+        $this->assertSame(Importazione::STATO_INTERROTTA, $importazione->stato);
+        $this->assertSame([7], array_column($importazione->avvisi(), 'riga'));
+    }
+
     public function test_interrompere_tiene_i_blocchi_fatti_e_cancella_il_file(): void
     {
         $this->importaSoci($this->csv(450));

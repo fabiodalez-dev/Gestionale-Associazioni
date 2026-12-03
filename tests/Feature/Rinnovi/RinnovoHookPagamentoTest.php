@@ -122,7 +122,8 @@ class RinnovoHookPagamentoTest extends RinnoviTestCase
             'associazione_id' => $this->associazione->id,
             'anno' => (int) now()->year,
         ]);
-        $this->mock(TesseraIssuer::class)
+        // Parziale: il lock sul contatore resta quello vero, fallisce solo l'emissione
+        $this->partialMock(TesseraIssuer::class)
             ->shouldReceive('emettiSeAssente')
             ->andThrow(new \RuntimeException('template tessera mancante'));
 
@@ -142,7 +143,7 @@ class RinnovoHookPagamentoTest extends RinnoviTestCase
             'associazione_id' => $this->associazione->id,
             'anno' => (int) now()->year,
         ]);
-        $this->mock(TesseraIssuer::class)
+        $this->partialMock(TesseraIssuer::class)
             ->shouldReceive('emettiSeAssente')
             ->andThrow(new QueryException('mysql', 'select 1', [], new \PDOException(
                 'SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock; try restarting transaction'

@@ -43,6 +43,10 @@ class LibroSociPdfBlocchiTest extends TestCase
     {
         parent::setUp();
 
+        // App non installata per il cron di riserva (niente lock): la stampa
+        // in coda non dipende da un installed.lock rimasto nella cartella
+        config(['installer.lock_file' => sys_get_temp_dir().'/stampa_non_installata_'.uniqid().'.lock']);
+
         $this->seed(RolesSeeder::class);
 
         $this->associazione = Associazione::factory()->create();

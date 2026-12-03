@@ -563,10 +563,14 @@ class SociImport implements ToCollection, WithLimit, WithMultipleSheets, WithRea
         // un'altra persona, non si rinomina nessuno. Per l'email basta che
         // cambi il nome o il cognome (un indirizzo di famiglia è condiviso da
         // persone con lo stesso cognome); il numero socio arriva dall'export,
-        // quindi lì serve che cambino tutti e due (correzione di un refuso)
+        // quindi lì serve che cambino tutti e due (correzione di un refuso).
+        // Anche una riga abbinata per email vale come il numero socio se porta
+        // lo stesso numero del socio: è l'export reimportato, con l'email
+        $confermataDalNumero = filled($dati['numero_socio'] ?? null)
+            && trim((string) $dati['numero_socio']) === trim((string) $socio->numero_socio);
         $nomeDiverso = filled($dati['nome'] ?? null) && mb_strtolower((string) $dati['nome']) !== mb_strtolower((string) $socio->nome);
         $cognomeDiverso = filled($dati['cognome'] ?? null) && mb_strtolower((string) $dati['cognome']) !== mb_strtolower((string) $socio->cognome);
-        $altraPersona = $chiave === AbbinamentoSocio::CHIAVE_EMAIL
+        $altraPersona = $chiave === AbbinamentoSocio::CHIAVE_EMAIL && ! $confermataDalNumero
             ? ($nomeDiverso || $cognomeDiverso)
             : ($chiave !== AbbinamentoSocio::CHIAVE_CODICE_FISCALE && $nomeDiverso && $cognomeDiverso);
         if ($altraPersona) {

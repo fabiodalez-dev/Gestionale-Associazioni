@@ -237,6 +237,27 @@ class SociImportIdempotenteTest extends TestCase
         $this->assertSame('Mario', $socio->fresh()->nome);
     }
 
+    public function test_export_reimportato_con_email_corregge_il_refuso_nel_nome(): void
+    {
+        $socio = Socio::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'nome' => 'Mraio',
+            'cognome' => 'Rossi',
+            'numero_socio' => '778',
+            'email' => 'mario.rossi@example.com',
+            'codice_fiscale' => null,
+        ]);
+
+        // Abbinata per email, ma con lo stesso numero socio: è l'export
+        $this->importaSoci($this->csv([
+            'numero_socio,nome,cognome,email',
+            '778,Mario,Rossi,mario.rossi@example.com',
+        ]));
+
+        $this->assertSame([], $this->report()['errori']);
+        $this->assertSame('Mario', $socio->fresh()->nome);
+    }
+
     public function test_campo_personalizzato_aggiornato_e_riga_ripetuta_scartata(): void
     {
         $campo = CampoPersonalizzato::create([

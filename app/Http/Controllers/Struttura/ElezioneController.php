@@ -10,6 +10,7 @@ use App\Models\Riunione;
 use App\Models\SchedaElezione;
 use App\Models\Socio;
 use App\Services\Struttura\AssembleaService;
+use App\Services\Struttura\ConflittiService;
 use App\Services\Struttura\ElezioneNonValidaException;
 use App\Services\Struttura\ElezioniService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -31,6 +32,7 @@ class ElezioneController extends Controller
     public function __construct(
         private readonly ElezioniService $elezioni,
         private readonly AssembleaService $assemblea,
+        private readonly ConflittiService $conflitti,
     ) {}
 
     public function store(Request $request, Riunione $riunione): RedirectResponse
@@ -61,7 +63,18 @@ class ElezioneController extends Controller
             'anzianita_minima_mesi' => (int) ($dati['anzianita_minima_mesi'] ?? 0),
         ]);
 
-        return redirect()->route('elezioni.show', $elezione)->with('success', 'Elezione creata: le candidature si raccolgono nel periodo indicato.');
+        // Candidature già aperte: avviso subito ai soci con diritto di voto;
+        // altrimenti parte il primo giorno del periodo (elezioni:avvisa-candidature)
+        $avvisati = $this->elezioni->avvisaCandidatureAperte($elezione);
+        $messaggio = 'Elezione creata: le candidature si raccolgono nel periodo indicato.';
+
+        if ($avvisati > 0) {
+            $messaggio .= " Avviso dell'apertura inviato a {$avvisati} soci.";
+        } elseif (! $elezione->candidatureAperte()) {
+            $messaggio .= ' I soci con diritto di voto riceveranno l\'avviso il primo giorno del periodo.';
+        }
+
+        return redirect()->route('elezioni.show', $elezione)->with('success', $messaggio);
     }
 
     public function show(Elezione $elezione): View
@@ -77,7 +90,9 @@ class ElezioneController extends Controller
         return view('struttura.elezioni.show', [
             'elezione' => $elezione,
             'riunione' => $elezione->riunione,
-            'schedeOnline' => SchedaElezione::query()->where('elezione_id', $elezione->id)->count(),
+            // Solo le schede del turno corrente: al ballottaggio quelle del
+            // primo turno sono già scrutinate
+            'schedeOnline' => SchedaElezione::query()->where('elezione_id', $elezione->id)->where('turno', $elezione->turno)->count(),
             'quorum' => $this->assemblea->quorum($elezione->riunione),
         ]);
     }
@@ -103,6 +118,7 @@ class ElezioneController extends Controller
         $dati = $request->validate([
             'codice' => ['required', 'string', 'max:255'],
             'presentazione' => ['nullable', 'string', 'max:2000'],
+            'lista' => ['nullable', 'string', 'max:100'],
             'accettata' => ['nullable', 'boolean'],
         ]);
 
@@ -119,6 +135,7 @@ class ElezioneController extends Controller
             'segreteria',
             $dati['presentazione'] ?? null,
             (bool) ($dati['accettata'] ?? false),
+            $dati['lista'] ?? null,
         ), "Candidatura di {$socio->nome_completo} registrata.");
     }
 
@@ -159,13 +176,32 @@ class ElezioneController extends Controller
 
         $preferenze = array_map('intval', array_filter($dati['preferenze'] ?? [], fn ($v) => $v !== null && $v !== ''));
 
-        return $this->esegui($elezione, fn () => $this->elezioni->scrutina(
-            $elezione,
-            $preferenze,
-            (int) ($dati['schede_valide'] ?? 0),
-            (int) ($dati['schede_bianche'] ?? 0),
-            (int) ($dati['schede_nulle'] ?? 0),
-        ), 'Scrutinio completato: controlla i risultati e proclama gli eletti.');
+        try {
+            $this->elezioni->scrutina(
+                $elezione,
+                $preferenze,
+                (int) ($dati['schede_valide'] ?? 0),
+                (int) ($dati['schede_bianche'] ?? 0),
+                (int) ($dati['schede_nulle'] ?? 0),
+            );
+        } catch (ElezioneNonValidaException $e) {
+            return $this->indietro($elezione, 'error', $e->getMessage());
+        }
+
+        if ($elezione->refresh()->stato === Elezione::STATO_BALLOTTAGGIO) {
+            $posti = $elezione->posti_ballottaggio === 1 ? '1 posto' : "{$elezione->posti_ballottaggio} posti";
+
+            return $this->indietro($elezione, 'warning', "Scrutinio completato con una parità sull'ultimo posto: apri il ballottaggio tra i candidati a pari preferenze per {$posti}.");
+        }
+
+        return $this->indietro($elezione, 'success', 'Scrutinio completato: controlla i risultati e proclama gli eletti.');
+    }
+
+    public function apriBallottaggio(Elezione $elezione): RedirectResponse
+    {
+        $this->authorize('update', $elezione->riunione);
+
+        return $this->esegui($elezione, fn () => $this->elezioni->apriBallottaggio($elezione), 'Ballottaggio aperto: si vota tra i soli candidati a pari preferenze.');
     }
 
     public function proclama(Request $request, Elezione $elezione): RedirectResponse
@@ -182,7 +218,7 @@ class ElezioneController extends Controller
             return $this->indietro($elezione, 'success', "Eletti proclamati: {$eletti}. L'aggiornamento delle cariche nel registro degli organi sociali va confermato da un amministratore dell'associazione, che è stato avvisato.");
         }
 
-        return $this->indietro($elezione, 'success', "Eletti proclamati: {$eletti} nuove cariche registrate, cariche uscenti chiuse. Assegna ora i ruoli interni dalla pagina degli organi sociali.");
+        return $this->indietro($elezione, 'success', "Eletti proclamati: {$eletti} nuove cariche registrate, cariche uscenti chiuse. Assegna ora i ruoli interni dalla pagina degli organi sociali.".$this->richiediDichiarazioni($elezione));
     }
 
     /**
@@ -201,7 +237,47 @@ class ElezioneController extends Controller
             return $this->indietro($elezione, 'error', $e->getMessage());
         }
 
-        return $this->indietro($elezione, 'success', "Cariche aggiornate: {$create} nuove cariche registrate, cariche uscenti chiuse. Assegna ora i ruoli interni dalla pagina degli organi sociali.");
+        return $this->indietro($elezione, 'success', "Cariche aggiornate: {$create} nuove cariche registrate, cariche uscenti chiuse. Assegna ora i ruoli interni dalla pagina degli organi sociali.".$this->richiediDichiarazioni($elezione));
+    }
+
+    /**
+     * Conflitti di interesse (issue #11): con la raccolta dell'anno in corso
+     * le cariche appena create dall'elezione chiedono la dichiarazione ai
+     * nuovi titolari che non l'hanno presentata. Restituisce il testo da
+     * aggiungere al messaggio (vuoto se non c'è nulla da dire).
+     */
+    private function richiediDichiarazioni(Elezione $elezione): string
+    {
+        $eletti = Candidatura::query()->where('elezione_id', $elezione->id)->where('eletta', true)->pluck('socio_id');
+
+        $cariche = Carica::query()
+            ->withoutGlobalScope('sede')
+            ->whereIn('socio_id', $eletti)
+            ->where('ruolo', $elezione->ruoloEletti())
+            ->whereDate('inizio', $elezione->riunione->data_ora->toDateString())
+            ->get();
+
+        $esiti = $cariche->map(fn (Carica $carica) => $this->conflitti->richiediANuovoTitolare($carica))->countBy();
+        $richieste = (int) ($esiti[ConflittiService::NOMINA_RICHIESTA] ?? 0) + (int) ($esiti[ConflittiService::NOMINA_GIA_RICHIESTA] ?? 0);
+        $senzaEmail = (int) ($esiti[ConflittiService::NOMINA_SENZA_EMAIL] ?? 0);
+
+        $testo = '';
+
+        if ($richieste > 0) {
+            $testo .= " Dichiarazione sui conflitti di interesse richiesta a {$richieste} ".($richieste === 1 ? 'nuovo titolare' : 'nuovi titolari').'.';
+        }
+
+        if ($senzaEmail > 0) {
+            $testo .= " {$senzaEmail} ".($senzaEmail === 1 ? 'eletto non ha' : 'eletti non hanno').' un indirizzo email: registra la dichiarazione dal registro dei conflitti.';
+        }
+
+        $falliti = (int) ($esiti[ConflittiService::NOMINA_INVIO_FALLITO] ?? 0);
+
+        if ($falliti > 0) {
+            $testo .= " Richiesta della dichiarazione sui conflitti di interesse non inviata a {$falliti} ".($falliti === 1 ? 'eletto' : 'eletti').': verrà ritentata con il promemoria mensile.';
+        }
+
+        return $testo;
     }
 
     private function esegui(Elezione $elezione, callable $azione, string $successo): RedirectResponse

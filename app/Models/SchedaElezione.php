@@ -24,6 +24,7 @@ class SchedaElezione extends Model
     protected $fillable = [
         'associazione_id',
         'elezione_id',
+        'turno',
         'preferenze',
     ];
 

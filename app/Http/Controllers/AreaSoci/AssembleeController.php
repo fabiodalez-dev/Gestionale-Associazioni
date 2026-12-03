@@ -165,11 +165,16 @@ class AssembleeController extends Controller
 
         // Elezioni con il voto aperto: scheda per i rappresentati che non hanno votato
         $elezioni = $riunione->elezioni()
-            ->whereIn('stato', [Elezione::STATO_VOTO, Elezione::STATO_SCRUTINIO, Elezione::STATO_PROCLAMATA])
+            ->whereIn('stato', [Elezione::STATO_VOTO, Elezione::STATO_SCRUTINIO, Elezione::STATO_BALLOTTAGGIO, Elezione::STATO_PROCLAMATA])
             ->with(['candidature' => fn ($q) => $q->valide()->orderBy('created_at'), 'candidature.socio:id,nome,cognome'])
             ->get()
             ->map(fn (Elezione $e) => [
                 'elezione' => $e,
+                // Sulla scheda: al ballottaggio solo i candidati a pari preferenze, raggruppati per lista
+                'scheda' => $e->candidature
+                    ->when($e->isBallottaggio(), fn ($c) => $c->where('in_ballottaggio', true))
+                    ->sortBy(fn (Candidatura $c) => [$c->lista === null ? 1 : 0, (string) $c->lista])
+                    ->groupBy(fn (Candidatura $c) => (string) $c->lista),
                 'daVotare' => $e->stato === Elezione::STATO_VOTO ? $this->elezioni->daVotare($e, $socio) : collect(),
             ]);
 
@@ -234,10 +239,13 @@ class AssembleeController extends Controller
      */
     public function candida(Request $request, Elezione $elezione): RedirectResponse
     {
-        $dati = $request->validate(['presentazione' => ['nullable', 'string', 'max:2000']]);
+        $dati = $request->validate([
+            'presentazione' => ['nullable', 'string', 'max:2000'],
+            'lista' => ['nullable', 'string', 'max:100'],
+        ]);
 
         try {
-            $this->elezioni->candida($elezione, $request->user('socio'), 'area_soci', $dati['presentazione'] ?? null);
+            $this->elezioni->candida($elezione, $request->user('socio'), 'area_soci', $dati['presentazione'] ?? null, lista: $dati['lista'] ?? null);
         } catch (ElezioneNonValidaException $e) {
             return $this->indietro('error', $e->getMessage());
         }

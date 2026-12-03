@@ -69,12 +69,12 @@
                             </div>
                             <div class="col-md-8">
                                 <label for="citta" class="form-label">Citt&agrave;</label>
-                                <input type="text" class="form-control @error('citta') is-invalid @enderror" id="citta" name="citta" value="{{ old('citta', $socio->citta) }}" maxlength="100">
+                                <input type="text" class="form-control @error('citta') is-invalid @enderror" id="citta" name="citta" data-indirizzo="citta" data-indirizzi-url="{{ url('area-soci/indirizzi') }}" value="{{ old('citta', $socio->citta) }}" maxlength="100">
                                 @error('citta')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
                             <div class="col-md-4">
                                 <label for="cap" class="form-label">CAP</label>
-                                <input type="text" class="form-control @error('cap') is-invalid @enderror" id="cap" name="cap" value="{{ old('cap', $socio->cap) }}" maxlength="5" inputmode="numeric">
+                                <input type="text" class="form-control @error('cap') is-invalid @enderror" id="cap" name="cap" data-indirizzo="cap" data-indirizzi-url="{{ url('area-soci/indirizzi') }}" value="{{ old('cap', $socio->cap) }}" maxlength="5" inputmode="numeric">
                                 @error('cap')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
                             <div class="col-12">
@@ -138,5 +138,17 @@
                 </div>
             </div>
         </div>
+        <div class="col-lg-4">
+            @include('eventi-vita._calendario-personale-box', [
+                'tokenAttivo' => $calendarioToken ?? null,
+                'urlFeed' => $calendarioUrl ?? null,
+                'azioneGenera' => route('area-soci.calendario.genera'),
+                'azioneRevoca' => route('area-soci.calendario.revoca'),
+            ])
+        </div>
     </div>
 @endsection
+
+@push('scripts')
+<script src="{{ asset('assets/js/indirizzo-comuni.js') }}" defer></script>
+@endpush

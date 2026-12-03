@@ -59,6 +59,15 @@ return [
 
     // Cartelle di codice in cui i file non più presenti nel pacchetto vengono
     // cancellati dopo la copia (classi rimosse, dipendenze dismesse).
+    // File fuori dalle cartelle di codice che una versione ha smesso di
+    // distribuire e che, se restano, fanno danni: si cancellano solo se il
+    // contenuto è identico (sha256) a una copia distribuita, mai se
+    // personalizzati. public/robots.txt (fino alla 0.3.2) coprirebbe la
+    // rotta che dalla 0.4.0 genera robots.txt con l'indirizzo della sitemap.
+    'obsolete_files' => [
+        'public/robots.txt' => ['e5c4b84484ee4216e9373be99380320c25dd94805f99f0a805846f087636553f'],
+    ],
+
     'orphan_dirs' => ['app', 'config', 'database', 'lang', 'resources', 'routes', 'vendor', 'public/assets', 'public/build', 'bin'],
 
     // Area di lavoro: pacchetto scaricato, estrazione, backup dei file.

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Comunicazione;
 use App\Http\Controllers\Controller;
 use App\Models\Annuncio;
 use App\Models\Associazione;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\View\View;
 
 /**
@@ -13,18 +14,43 @@ use Illuminate\View\View;
  */
 class NovitaPubblicheController extends Controller
 {
+    /** Annunci per pagina: il feed RSS lo usa per linkare la pagina giusta. */
+    public const PER_PAGINA = 10;
+
     public function index(Associazione $associazione): View
     {
-        $annunci = Annuncio::query()
+        return view('comunicazione.pubblico.novita', [
+            'associazione' => $associazione,
+            'annunci' => self::elenco($associazione)->paginate(self::PER_PAGINA),
+        ]);
+    }
+
+    /**
+     * Annunci pubblici nell'ordine della pagina (in evidenza prima, poi i
+     * più recenti; l'id rende stabile l'ordine a parità di data).
+     *
+     * @return Builder<Annuncio>
+     */
+    public static function elenco(Associazione $associazione): Builder
+    {
+        return Annuncio::query()
             ->where('associazione_id', $associazione->id)
             ->pubblici()
             ->orderByDesc('in_evidenza')
             ->orderByDesc('pubblicato_dal')
-            ->paginate(10);
+            ->orderByDesc('id');
+    }
 
-        return view('comunicazione.pubblico.novita', [
-            'associazione' => $associazione,
-            'annunci' => $annunci,
-        ]);
+    /**
+     * URL della pagina Novità che contiene l'annuncio, con l'ancora.
+     *
+     * @param  array<int|string, int>  $posizioni  id annuncio => indice (da 0) nell'elenco
+     */
+    public static function urlAnnuncio(Associazione $associazione, Annuncio $annuncio, array $posizioni): string
+    {
+        $pagina = intdiv($posizioni[$annuncio->id] ?? 0, self::PER_PAGINA) + 1;
+        $parametri = $pagina > 1 ? ['associazione' => $associazione->slug, 'page' => $pagina] : ['associazione' => $associazione->slug];
+
+        return route('pubblico.novita', $parametri).'#annuncio-'.$annuncio->id;
     }
 }

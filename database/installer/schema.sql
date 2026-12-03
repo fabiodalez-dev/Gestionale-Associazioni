@@ -243,7 +243,9 @@ DROP TABLE IF EXISTS `attrezzature`;
 CREATE TABLE `attrezzature` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `codice_inventario` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `categoria` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `descrizione` text COLLATE utf8mb4_unicode_ci,
   `quantita` int unsigned NOT NULL DEFAULT '1',
   `valore_unitario` decimal(10,2) DEFAULT NULL,
@@ -253,8 +255,10 @@ CREATE TABLE `attrezzature` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_attrezzature_codice_inventario` (`associazione_id`,`codice_inventario`),
   KEY `attrezzature_spazio_id_foreign` (`spazio_id`),
   KEY `attrezzature_associazione_id_index` (`associazione_id`),
+  KEY `idx_attrezzature_categoria` (`associazione_id`,`categoria`),
   CONSTRAINT `attrezzature_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `attrezzature_spazio_id_foreign` FOREIGN KEY (`spazio_id`) REFERENCES `spazi` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -267,6 +271,7 @@ CREATE TABLE `bilanci_sociali` (
   `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'bozza',
   `dati` json DEFAULT NULL,
   `testi` json DEFAULT NULL,
+  `immagini` json DEFAULT NULL,
   `verbale_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `documento_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `generato_at` datetime DEFAULT NULL,
@@ -302,6 +307,23 @@ CREATE TABLE `cache_locks` (
   KEY `cache_locks_expiration_index` (`expiration`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `calendario_feed_tokens`;
+CREATE TABLE `calendario_feed_tokens` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `proprietario_type` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `proprietario_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `token_hash` char(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `last_used_at` timestamp NULL DEFAULT NULL,
+  `revoked_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `calendario_feed_tokens_token_hash_unique` (`token_hash`),
+  KEY `calendario_feed_tokens_proprietario_type_proprietario_id_index` (`proprietario_type`,`proprietario_id`),
+  KEY `calendario_feed_tokens_proprietario_idx` (`associazione_id`,`proprietario_type`,`proprietario_id`),
+  CONSTRAINT `calendario_feed_tokens_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `campi_personalizzati`;
 CREATE TABLE `campi_personalizzati` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -327,6 +349,7 @@ CREATE TABLE `candidature` (
   `elezione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `presentazione` text COLLATE utf8mb4_unicode_ci,
+  `lista` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `origine` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
   `accettata_at` datetime DEFAULT NULL,
   `ritirata_at` datetime DEFAULT NULL,
@@ -334,6 +357,9 @@ CREATE TABLE `candidature` (
   `preferenze_totali` smallint unsigned DEFAULT NULL,
   `posizione` smallint unsigned DEFAULT NULL,
   `eletta` tinyint(1) NOT NULL DEFAULT '0',
+  `in_ballottaggio` tinyint(1) NOT NULL DEFAULT '0',
+  `preferenze_sala_ballottaggio` smallint unsigned NOT NULL DEFAULT '0',
+  `preferenze_ballottaggio` smallint unsigned DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -413,6 +439,25 @@ CREATE TABLE `cessazioni` (
   CONSTRAINT `cessazioni_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `cessazioni_registrata_da_foreign` FOREIGN KEY (`registrata_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
   CONSTRAINT `cessazioni_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `chiusure`;
+CREATE TABLE `chiusure` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `sede_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `descrizione` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `dal` date NOT NULL,
+  `al` date NOT NULL,
+  `annuale` tinyint(1) NOT NULL DEFAULT '0',
+  `sospesa` tinyint(1) NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `chiusure_sede_id_foreign` (`sede_id`),
+  KEY `chiusure_associazione_id_dal_index` (`associazione_id`,`dal`),
+  CONSTRAINT `chiusure_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chiusure_sede_id_foreign` FOREIGN KEY (`sede_id`) REFERENCES `sedi` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `conflitti_riunione`;
@@ -598,6 +643,7 @@ CREATE TABLE `discussioni_messaggi` (
   `discussione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `testo` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `allegati` json DEFAULT NULL,
   `nascosto_at` datetime DEFAULT NULL,
   `nascosto_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
@@ -657,6 +703,7 @@ CREATE TABLE `discussioni_spazi` (
   `descrizione` text COLLATE utf8mb4_unicode_ci,
   `accesso` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'tutti',
   `tag_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `gruppo_dinamico_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `ordine` smallint unsigned NOT NULL DEFAULT '0',
   `archiviato` tinyint(1) NOT NULL DEFAULT '0',
   `created_at` timestamp NULL DEFAULT NULL,
@@ -664,7 +711,9 @@ CREATE TABLE `discussioni_spazi` (
   PRIMARY KEY (`id`),
   KEY `discussioni_spazi_tag_id_foreign` (`tag_id`),
   KEY `discussioni_spazi_associazione_id_index` (`associazione_id`),
+  KEY `discussioni_spazi_gruppo_dinamico_id_foreign` (`gruppo_dinamico_id`),
   CONSTRAINT `discussioni_spazi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `discussioni_spazi_gruppo_dinamico_id_foreign` FOREIGN KEY (`gruppo_dinamico_id`) REFERENCES `gruppi_dinamici` (`id`) ON DELETE SET NULL,
   CONSTRAINT `discussioni_spazi_tag_id_foreign` FOREIGN KEY (`tag_id`) REFERENCES `tags` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -713,6 +762,31 @@ CREATE TABLE `documenti_socio` (
   CONSTRAINT `documenti_socio_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `documenti_verificabili`;
+CREATE TABLE `documenti_verificabili` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `codice` varchar(12) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tipo` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `origine_type` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `origine_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nominativo_abbreviato` varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `riferimento` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `data_documento` date DEFAULT NULL,
+  `importo` decimal(10,2) DEFAULT NULL,
+  `ore` decimal(8,2) DEFAULT NULL,
+  `annullato_at` datetime DEFAULT NULL,
+  `chiave_valida` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `documenti_verificabili_codice_unique` (`codice`),
+  UNIQUE KEY `documenti_verificabili_chiave_valida_unique` (`chiave_valida`),
+  KEY `documenti_verificabili_origine_type_origine_id_index` (`origine_type`,`origine_id`),
+  KEY `documenti_verificabili_associazione_id_tipo_index` (`associazione_id`,`tipo`),
+  CONSTRAINT `documenti_verificabili_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `donazioni`;
 CREATE TABLE `donazioni` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -748,13 +822,20 @@ CREATE TABLE `elezioni` (
   `anzianita_minima_mesi` smallint unsigned NOT NULL DEFAULT '0',
   `regola_parita` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'anzianita_iscrizione',
   `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'candidature',
+  `turno` tinyint unsigned NOT NULL DEFAULT '1',
+  `posti_ballottaggio` tinyint unsigned DEFAULT NULL,
   `voto_aperto_at` datetime DEFAULT NULL,
   `voto_chiuso_at` datetime DEFAULT NULL,
   `schede_valide_sala` smallint unsigned NOT NULL DEFAULT '0',
   `schede_bianche_sala` smallint unsigned NOT NULL DEFAULT '0',
   `schede_nulle_sala` smallint unsigned NOT NULL DEFAULT '0',
+  `ballottaggio_schede_valide_sala` smallint unsigned NOT NULL DEFAULT '0',
+  `ballottaggio_schede_bianche_sala` smallint unsigned NOT NULL DEFAULT '0',
+  `ballottaggio_schede_nulle_sala` smallint unsigned NOT NULL DEFAULT '0',
   `proclamata_at` datetime DEFAULT NULL,
   `cariche_confermate_at` datetime DEFAULT NULL,
+  `candidature_avvisate_at` datetime DEFAULT NULL,
+  `risultato_avvisato_at` datetime DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -789,6 +870,18 @@ CREATE TABLE `email_log` (
   CONSTRAINT `email_log_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `email_log_sent_by_foreign` FOREIGN KEY (`sent_by`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
   CONSTRAINT `email_log_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `email_log_conteggi`;
+CREATE TABLE `email_log_conteggi` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `mese` char(7) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `status` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `totale` int unsigned NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_email_log_conteggi` (`associazione_id`,`mese`,`status`),
+  CONSTRAINT `email_log_conteggi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `email_queue`;
@@ -829,6 +922,7 @@ CREATE TABLE `email_templates` (
   `oggetto` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
   `corpo_html` text COLLATE utf8mb4_unicode_ci NOT NULL,
   `corpo_json` text COLLATE utf8mb4_unicode_ci,
+  `default_hash` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `attivo` tinyint(1) NOT NULL DEFAULT '1',
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
@@ -836,6 +930,34 @@ CREATE TABLE `email_templates` (
   UNIQUE KEY `uniq_template` (`associazione_id`,`codice`),
   KEY `email_templates_associazione_id_index` (`associazione_id`),
   CONSTRAINT `email_templates_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `estratto_conto_righe`;
+CREATE TABLE `estratto_conto_righe` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `sede_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `tipo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `importo` decimal(10,2) NOT NULL,
+  `data` date NOT NULL,
+  `descrizione` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `metodo` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `origine_type` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `origine_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `progressivo` smallint unsigned NOT NULL DEFAULT '1',
+  `storno_di_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `manuale` tinyint(1) NOT NULL DEFAULT '0',
+  `registrato_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_estratto_conto_origine` (`origine_type`,`origine_id`,`tipo`,`progressivo`),
+  UNIQUE KEY `estratto_conto_righe_storno_di_id_unique` (`storno_di_id`),
+  KEY `estratto_conto_righe_associazione_id_socio_id_index` (`associazione_id`,`socio_id`),
+  KEY `estratto_conto_righe_socio_id_foreign` (`socio_id`),
+  CONSTRAINT `estratto_conto_righe_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `estratto_conto_righe_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `eventi`;
@@ -968,6 +1090,52 @@ CREATE TABLE `health_check_result_history_items` (
   PRIMARY KEY (`id`),
   KEY `health_check_result_history_items_created_at_index` (`created_at`),
   KEY `health_check_result_history_items_batch_index` (`batch`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `importazioni`;
+CREATE TABLE `importazioni` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `utente_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `tipo` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'completata',
+  `nome_file` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `percorso_file` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `formato_file` varchar(10) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `intestazioni` json DEFAULT NULL,
+  `mappatura` json DEFAULT NULL,
+  `riga_successiva` int unsigned NOT NULL DEFAULT '0',
+  `righe_totali` int unsigned DEFAULT NULL,
+  `stato_blocchi` longtext COLLATE utf8mb4_unicode_ci,
+  `righe_lette` int unsigned NOT NULL DEFAULT '0',
+  `create` int unsigned NOT NULL DEFAULT '0',
+  `aggiornate` int unsigned NOT NULL DEFAULT '0',
+  `scartate` int unsigned NOT NULL DEFAULT '0',
+  `invariate` int unsigned NOT NULL DEFAULT '0',
+  `non_trovate` int unsigned NOT NULL DEFAULT '0',
+  `durata_ms` int unsigned NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `importazioni_associazione_id_created_at_index` (`associazione_id`,`created_at`),
+  KEY `importazioni_utente_id_foreign` (`utente_id`),
+  KEY `importazioni_stato_updated_at_index` (`stato`,`updated_at`),
+  CONSTRAINT `importazioni_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `importazioni_utente_id_foreign` FOREIGN KEY (`utente_id`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `importazioni_errori`;
+CREATE TABLE `importazioni_errori` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `importazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `riga` int unsigned NOT NULL,
+  `colonna` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `motivo` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `valore` text COLLATE utf8mb4_unicode_ci,
+  `dati` json DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `importazioni_errori_importazione_id_riga_index` (`importazione_id`,`riga`),
+  CONSTRAINT `importazioni_errori_importazione_id_foreign` FOREIGN KEY (`importazione_id`) REFERENCES `importazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `iscrizioni_da_confermare`;
@@ -1297,6 +1465,33 @@ CREATE TABLE `nuclei` (
   CONSTRAINT `nuclei_capofamiglia_id_foreign` FOREIGN KEY (`capofamiglia_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `pagamenti_da_verificare`;
+CREATE TABLE `pagamenti_da_verificare` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `quota_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `gateway` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `transaction_id` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `importo` decimal(10,2) DEFAULT NULL,
+  `ricevuto_il` datetime NOT NULL,
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'da_verificare',
+  `nota` text COLLATE utf8mb4_unicode_ci,
+  `registrato_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `risolto_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `risolto_il` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_pagamenti_da_verificare_transazione` (`gateway`,`transaction_id`),
+  KEY `pagamenti_da_verificare_associazione_id_stato_index` (`associazione_id`,`stato`),
+  KEY `pagamenti_da_verificare_quota_id_foreign` (`quota_id`),
+  KEY `pagamenti_da_verificare_socio_id_foreign` (`socio_id`),
+  CONSTRAINT `pagamenti_da_verificare_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `pagamenti_da_verificare_quota_id_foreign` FOREIGN KEY (`quota_id`) REFERENCES `quote` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `pagamenti_da_verificare_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `password_reset_tokens`;
 CREATE TABLE `password_reset_tokens` (
   `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -1422,6 +1617,32 @@ CREATE TABLE `prenotazioni_spazi` (
   CONSTRAINT `prenotazioni_spazi_spazio_id_foreign` FOREIGN KEY (`spazio_id`) REFERENCES `spazi` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `presenze_sede`;
+CREATE TABLE `presenze_sede` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `sede_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `metodo` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nome_ospite` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `motivo` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `entrata_at` datetime NOT NULL,
+  `registrata_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `anonimizzata_at` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `presenze_sede_associazione_id_entrata_at_index` (`associazione_id`,`entrata_at`),
+  KEY `presenze_sede_socio_id_entrata_at_index` (`socio_id`,`entrata_at`),
+  KEY `presenze_sede_sede_id_foreign` (`sede_id`),
+  KEY `presenze_sede_registrata_da_foreign` (`registrata_da`),
+  KEY `presenze_sede_anonimizzata_at_entrata_at_index` (`anonimizzata_at`,`entrata_at`),
+  CONSTRAINT `presenze_sede_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `presenze_sede_registrata_da_foreign` FOREIGN KEY (`registrata_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `presenze_sede_sede_id_foreign` FOREIGN KEY (`sede_id`) REFERENCES `sedi` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `presenze_sede_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `prestiti_attrezzature`;
 CREATE TABLE `prestiti_attrezzature` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -1543,11 +1764,112 @@ CREATE TABLE `quote` (
   CONSTRAINT `quote_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `revisioni_inventario`;
+CREATE TABLE `revisioni_inventario` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `sede_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `filtro_categoria` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `filtro_spazio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `filtro_ubicazione` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'aperta',
+  `aperta_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `chiusa_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `chiusa_at` timestamp NULL DEFAULT NULL,
+  `esito_mancanti` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `revisioni_inventario_sede_id_foreign` (`sede_id`),
+  KEY `revisioni_inventario_filtro_spazio_id_foreign` (`filtro_spazio_id`),
+  KEY `revisioni_inventario_aperta_da_foreign` (`aperta_da`),
+  KEY `revisioni_inventario_chiusa_da_foreign` (`chiusa_da`),
+  KEY `revisioni_inventario_associazione_id_index` (`associazione_id`),
+  CONSTRAINT `revisioni_inventario_aperta_da_foreign` FOREIGN KEY (`aperta_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `revisioni_inventario_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `revisioni_inventario_chiusa_da_foreign` FOREIGN KEY (`chiusa_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `revisioni_inventario_filtro_spazio_id_foreign` FOREIGN KEY (`filtro_spazio_id`) REFERENCES `spazi` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `revisioni_inventario_sede_id_foreign` FOREIGN KEY (`sede_id`) REFERENCES `sedi` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `revisioni_inventario_letture`;
+CREATE TABLE `revisioni_inventario_letture` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `revisione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `riga_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `codice` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `attrezzatura_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `esito` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `sorgente` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `spazio_rilevato_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `utente_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_revisioni_letture_esito` (`revisione_id`,`esito`),
+  KEY `revisioni_inventario_letture_riga_id_foreign` (`riga_id`),
+  KEY `revisioni_inventario_letture_attrezzatura_id_foreign` (`attrezzatura_id`),
+  KEY `revisioni_inventario_letture_spazio_rilevato_id_foreign` (`spazio_rilevato_id`),
+  KEY `revisioni_inventario_letture_utente_id_foreign` (`utente_id`),
+  KEY `revisioni_inventario_letture_associazione_id_index` (`associazione_id`),
+  CONSTRAINT `revisioni_inventario_letture_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `revisioni_inventario_letture_attrezzatura_id_foreign` FOREIGN KEY (`attrezzatura_id`) REFERENCES `attrezzature` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `revisioni_inventario_letture_revisione_id_foreign` FOREIGN KEY (`revisione_id`) REFERENCES `revisioni_inventario` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `revisioni_inventario_letture_riga_id_foreign` FOREIGN KEY (`riga_id`) REFERENCES `revisioni_inventario_righe` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `revisioni_inventario_letture_spazio_rilevato_id_foreign` FOREIGN KEY (`spazio_rilevato_id`) REFERENCES `spazi` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `revisioni_inventario_letture_utente_id_foreign` FOREIGN KEY (`utente_id`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `revisioni_inventario_righe`;
+CREATE TABLE `revisioni_inventario_righe` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `revisione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `attrezzatura_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `codice_inventario` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `categoria` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `spazio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `spazio_nome` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `ubicazione` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `attese` int unsigned NOT NULL DEFAULT '0',
+  `in_prestito` int unsigned NOT NULL DEFAULT '0',
+  `trovate` int unsigned NOT NULL DEFAULT '0',
+  `fuori_posto` int unsigned NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_revisioni_righe_attrezzatura` (`revisione_id`,`attrezzatura_id`),
+  KEY `idx_revisioni_righe_codice` (`revisione_id`,`codice_inventario`),
+  KEY `revisioni_inventario_righe_attrezzatura_id_foreign` (`attrezzatura_id`),
+  KEY `revisioni_inventario_righe_associazione_id_index` (`associazione_id`),
+  CONSTRAINT `revisioni_inventario_righe_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `revisioni_inventario_righe_attrezzatura_id_foreign` FOREIGN KEY (`attrezzatura_id`) REFERENCES `attrezzature` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `revisioni_inventario_righe_revisione_id_foreign` FOREIGN KEY (`revisione_id`) REFERENCES `revisioni_inventario` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `ricevuta_counters`;
+CREATE TABLE `ricevuta_counters` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `anno` int NOT NULL,
+  `ultimo_numero` int unsigned NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `ricevuta_counters_associazione_id_anno_unique` (`associazione_id`,`anno`),
+  CONSTRAINT `ricevuta_counters_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `ricevute`;
 CREATE TABLE `ricevute` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `quota_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `quota_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `prenotazione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `numero` int NOT NULL,
   `anno` int NOT NULL,
   `importo` decimal(10,2) NOT NULL,
@@ -1565,8 +1887,11 @@ CREATE TABLE `ricevute` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_ricevute_assoc_anno_numero` (`associazione_id`,`anno`,`numero`),
   UNIQUE KEY `ricevute_quota_id_unique` (`quota_id`),
+  UNIQUE KEY `ricevute_prenotazione_id_unique` (`prenotazione_id`),
   KEY `ricevute_associazione_id_index` (`associazione_id`),
+  KEY `ricevute_socio_id_index` (`socio_id`),
   CONSTRAINT `ricevute_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `ricevute_prenotazione_id_foreign` FOREIGN KEY (`prenotazione_id`) REFERENCES `prenotazioni` (`id`) ON DELETE SET NULL,
   CONSTRAINT `ricevute_quota_id_foreign` FOREIGN KEY (`quota_id`) REFERENCES `quote` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -1846,6 +2171,7 @@ CREATE TABLE `schede_elezione` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `elezione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `turno` tinyint unsigned NOT NULL DEFAULT '1',
   `preferenze` json NOT NULL,
   PRIMARY KEY (`id`),
   KEY `schede_elezione_elezione_id_foreign` (`elezione_id`),
@@ -1938,9 +2264,14 @@ CREATE TABLE `soci` (
   `nome` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
   `cognome` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
   `data_nascita` date DEFAULT NULL,
+  `sesso` char(1) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `luogo_nascita` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `provincia_nascita` char(2) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `codice_catastale_nascita` char(4) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `codice_fiscale` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `telefono` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `telefono_normalizzato` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `indirizzo` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `citta` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `provincia` varchar(2) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -1979,6 +2310,7 @@ CREATE TABLE `soci` (
   KEY `soci_categoria_socio_id_index` (`categoria_socio_id`),
   KEY `soci_rinnovo_token_index` (`rinnovo_token`),
   KEY `soci_nucleo_id_index` (`nucleo_id`),
+  KEY `soci_associazione_id_telefono_normalizzato_index` (`associazione_id`,`telefono_normalizzato`),
   CONSTRAINT `soci_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `soci_categoria_socio_id_foreign` FOREIGN KEY (`categoria_socio_id`) REFERENCES `categorie_socio` (`id`) ON DELETE SET NULL,
   CONSTRAINT `soci_nucleo_id_foreign` FOREIGN KEY (`nucleo_id`) REFERENCES `nuclei` (`id`) ON DELETE SET NULL,
@@ -2372,12 +2704,13 @@ CREATE TABLE `votanti_elezione` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `elezione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `turno` tinyint unsigned NOT NULL DEFAULT '1',
   `votante_socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `rappresentato_socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_votanti_elezione_rappresentato` (`elezione_id`,`rappresentato_socio_id`),
+  UNIQUE KEY `uq_votanti_elezione_turno_rappresentato` (`elezione_id`,`turno`,`rappresentato_socio_id`),
   KEY `votanti_elezione_votante_socio_id_foreign` (`votante_socio_id`),
   KEY `votanti_elezione_rappresentato_socio_id_foreign` (`rappresentato_socio_id`),
   KEY `votanti_elezione_associazione_id_index` (`associazione_id`),
@@ -2533,6 +2866,28 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_11_13_130000_add_cariche_confermate_at_to_elezioni_table', 1),
 ('2026_11_13_140500_add_globale_to_api_keys_table', 1),
 ('2026_11_13_150000_create_iscrizioni_da_confermare_table', 1),
-('2026_11_16_100000_sospendi_chiavi_api_globali_preesistenti', 1);
+('2026_11_16_100000_sospendi_chiavi_api_globali_preesistenti', 1),
+('2026_12_01_100000_add_gruppo_e_allegati_to_discussioni', 1),
+('2026_12_01_100000_create_calendario_feed_tokens_table', 1),
+('2026_12_01_110000_add_immagini_to_bilanci_sociali_table', 1),
+('2026_12_02_100000_add_ballottaggio_liste_avvisi_to_elezioni', 1),
+('2026_12_02_100000_add_codice_categoria_to_attrezzature', 1),
+('2026_12_02_100000_add_dati_nascita_to_soci_table', 1),
+('2026_12_02_100000_add_default_hash_to_email_templates_table', 1),
+('2026_12_02_100000_add_telefono_normalizzato_to_soci_table', 1),
+('2026_12_02_100000_create_chiusure_table', 1),
+('2026_12_02_100000_create_documenti_verificabili_table', 1),
+('2026_12_02_100000_create_email_log_conteggi_table', 1),
+('2026_12_02_100000_create_importazioni_table', 1),
+('2026_12_02_100000_create_presenze_sede_table', 1),
+('2026_12_02_100100_create_revisioni_inventario_tables', 1),
+('2026_12_02_110000_add_anonimizzata_at_to_presenze_sede_table', 1),
+('2026_12_02_110000_add_avanzamento_to_importazioni_table', 1),
+('2026_12_02_110000_create_estratto_conto_righe_table', 1),
+('2026_12_02_120000_create_pagamenti_da_verificare_table', 1),
+('2026_12_02_130000_add_prenotazioni_to_estratto_conto_e_ricevute', 1),
+('2026_12_02_140000_add_manuale_to_estratto_conto_righe', 1),
+('2026_12_02_150000_add_socio_id_to_ricevute_table', 1),
+('2026_12_03_120000_create_ricevuta_counters_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -8,6 +8,7 @@ use App\Models\BilancioSociale;
 use App\Models\Documento;
 use App\Models\Verbale;
 use App\Services\Relazioni\BilancioSocialeService;
+use App\Services\Struttura\LogoAssociazione;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -61,6 +62,7 @@ class BilancioSocialeController extends Controller
 
         return view('relazioni.bilancio-sociale.show', [
             'bilancio' => $bilancio->load(['verbale', 'documento']),
+            'foto' => $this->bilanci->fotoDisponibili($bilancio->anno),
             'verbali' => Verbale::query()
                 ->whereIn('tipo_riunione', ['Assemblea Ordinaria', 'Assemblea Straordinaria'])
                 ->orderByDesc('data_riunione')
@@ -81,12 +83,18 @@ class BilancioSocialeController extends Controller
         $dati = $request->validate([
             'testi' => ['nullable', 'array'],
             'testi.*' => ['nullable', 'string', 'max:20000'],
+            'immagini' => ['nullable', 'array'],
+            'immagini.*' => ['nullable', 'array', 'max:'.BilancioSocialeService::MAX_IMMAGINI_SEZIONE],
+            'immagini.*.*' => ['integer'],
         ]);
 
         $testi = array_intersect_key($dati['testi'] ?? [], BilancioSociale::SEZIONI);
-        $bilancio->update(['testi' => array_map(fn ($t) => $t === null ? null : trim($t), $testi)]);
+        $bilancio->update([
+            'testi' => array_map(fn ($t) => $t === null ? null : trim($t), $testi),
+            'immagini' => $this->bilanci->immaginiValide($bilancio, $dati['immagini'] ?? []),
+        ]);
 
-        return redirect()->route('bilancio-sociale.show', $bilancio)->with('success', 'Testi salvati.');
+        return redirect()->route('bilancio-sociale.show', $bilancio)->with('success', 'Testi e immagini salvati.');
     }
 
     public function rigenera(Request $request, BilancioSociale $bilancio): RedirectResponse
@@ -188,10 +196,16 @@ class BilancioSocialeController extends Controller
 
     private function renderPdf(Request $request, BilancioSociale $bilancio): \Barryvdh\DomPDF\PDF
     {
+        $associazione = $this->associazione($request);
+
+        // Stesso brand degli altri PDF: logo (LogoAssociazione) e colore dei moduli
         return Pdf::loadView('relazioni.bilancio-sociale.pdf', [
             'bilancio' => $bilancio->load('verbale'),
-            'associazione' => $this->associazione($request),
-        ]);
+            'associazione' => $associazione,
+            'logoImg' => app(LogoAssociazione::class)->imgPdf($associazione, 'height:90px; width:auto;'),
+            'colore' => $associazione->moduli()->colore_primario,
+            'immagini' => $this->bilanci->immaginiPdf($bilancio),
+        ])->setOption('isRemoteEnabled', false);
     }
 
     private function associazione(Request $request): Associazione

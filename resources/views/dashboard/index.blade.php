@@ -22,6 +22,42 @@
         <div class="text-muted small">Aggiornata alle {{ now('Europe/Rome')->format('H:i') }} del {{ now('Europe/Rome')->format('d/m/Y') }}</div>
     </div>
 
+    {{-- Email di piattaforma non configurate (mailer log/array): l'installer
+         non ha più lo step email, lo ricorda qui al super admin --}}
+    @if ($utente->isSuperAdmin() && \App\Support\Sistema\MailerDiPiattaforma::daConfigurare())
+        <div class="alert alert-warning d-flex gap-3 align-items-start" id="avviso-smtp" role="alert">
+            <i class="bi bi-envelope-exclamation fs-5"></i>
+            <div>
+                <strong>Le email non partono.</strong>
+                Il server di posta della piattaforma non è configurato: inviti, ricevute, conferme e promemoria finiscono nel log invece di arrivare ai destinatari.
+                <a href="{{ route('impostazioni-sistema.index', ['sezione' => 'email']) }}" class="alert-link">Configura l'SMTP in Impostazioni di sistema</a>.
+            </div>
+        </div>
+    @endif
+
+    @if ($cronFermo ?? false)
+        <div class="alert alert-warning" role="alert" data-testid="avviso-cron-fermo">
+            <div class="d-flex gap-3">
+                <i class="bi bi-alarm fs-4" aria-hidden="true"></i>
+                <div class="flex-fill" style="min-width: 0;">
+                    <strong>Il cron non gira da più di un giorno.</strong>
+                    @if ($cronUltimoBattito)
+                        Ultimo passaggio dello scheduler: {{ $cronUltimoBattito->timezone('Europe/Rome')->format('d/m/Y H:i') }}.
+                    @else
+                        Lo scheduler non è mai partito da quando l'app è installata.
+                    @endif
+                    Email in coda, promemoria, scadenze e backup partono solo quando qualcuno apre il sito, e quindi in ritardo.
+                    Nel pannello del tuo hosting (cPanel → Cron Jobs) aggiungi un'attività <strong>ogni minuto</strong> con questo comando:
+                    <pre class="mb-0 mt-2 p-2 bg-body rounded small user-select-all" style="white-space: pre-wrap; word-break: break-all;">{{ $comandoCron }}</pre>
+                    <div class="small mt-1">
+                        L'avviso sparisce da solo appena il cron riparte.
+                        <a href="{{ $guidaCron }}" target="_blank" rel="noopener">Guida alla configurazione</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
+
     {{-- Card onboarding admin: checklist configurazione tenant (piano Gestione 2, f.23) --}}
     @includeIf('piattaforma._onboarding-card')
 

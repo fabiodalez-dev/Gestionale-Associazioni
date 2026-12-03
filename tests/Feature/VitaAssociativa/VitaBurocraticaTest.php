@@ -92,6 +92,7 @@ use Illuminate\Testing\TestResponse;
 use Maatwebsite\Excel\Facades\Excel;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Honeypot\ProtectAgainstSpam;
+use Tests\Concerns\ImportaSoci;
 use Tests\TestCase;
 
 /**
@@ -112,6 +113,7 @@ use Tests\TestCase;
  */
 class VitaBurocraticaTest extends TestCase
 {
+    use ImportaSoci;
     use RefreshDatabase;
 
     private const PASSWORD = 'Quercia-Lanterna-Fiume-27';
@@ -2020,7 +2022,7 @@ class VitaBurocraticaTest extends TestCase
         $json = $this->get(route('soci.index', ['tessera_stato' => 'all', 'ajax' => 1]))->assertOk()->json();
         $this->assertSame(3, $json['count']);
         $csv = $this->get(route('soci.export', ['format' => 'csv', 'tessera_stato' => 'all']))->assertOk();
-        $contenuto = file_get_contents($csv->baseResponse->getFile()->getPathname());
+        $contenuto = $csv->streamedContent();
         $this->assertSame(1 + 3, count(array_filter(preg_split('/\R/', trim($contenuto)))), 'Intestazione + 3 soci della sede: '.$contenuto);
         $this->assertStringContainsString('SedeNord', $contenuto);
         $this->assertStringNotContainsString('SedeCentro', $contenuto);
@@ -2164,9 +2166,9 @@ class VitaBurocraticaTest extends TestCase
             $righeCsv[] = "Importato{$n},Archivio,importato{$n}@soci.test,1980-01-0{$n}";
         }
         $righeCsv[] = 'Giulia Maria,Ferraresi,giulia.ferraresi.bis@soci.test,1980-02-02';
-        $this->come($this->segretario)->post(route('soci.import.store'), [
-            'file' => UploadedFile::fake()->createWithContent('soci.csv', implode("\n", $righeCsv)),
-        ])->assertRedirect(route('soci.import'))->assertSessionHas('success', 'Import completato: 10 soci importati, 0 righe scartate.');
+        $this->come($this->segretario)->importaSoci(
+            UploadedFile::fake()->createWithContent('soci.csv', implode("\n", $righeCsv)),
+        )->assertRedirect(route('soci.import'))->assertSessionHas('success', 'Import completato: 10 soci creati, 0 aggiornati, 0 invariati, 0 righe scartate.');
         $this->assertSame(12, Socio::query()->count());
         $doppione = Socio::query()->where('email', 'giulia.ferraresi.bis@soci.test')->sole();
 
@@ -2645,7 +2647,7 @@ class VitaBurocraticaTest extends TestCase
             $this->artisan('rinnovi:promemoria')->expectsOutput("Promemoria rinnovo inviati: {$attesi}")->assertSuccessful();
         };
         $giro('2026-12-11', 1);   // A: 30 giorni
-        $giro('2026-12-26', 1);   // A: 15 giorni
+        $giro('2026-12-28', 1);   // A: 15 giorni (il 26 è Santo Stefano: chiuso, niente promemoria, #35)
 
         // 2 gennaio 2027: apertura dell'anno (quote 2027 per i tre soci)
         $this->vai('2027-01-02 09:00:00');

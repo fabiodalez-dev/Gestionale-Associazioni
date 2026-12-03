@@ -6,15 +6,22 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\SpaziRisorse\AttrezzaturaRequest;
 use App\Models\Attrezzatura;
 use App\Models\Spazio;
+use App\Services\SpaziRisorse\CodiceAttrezzatura;
+use App\Services\SpaziRisorse\EtichetteAttrezzatureService;
+use App\Services\Stampa\FoglioEtichette;
+use App\Services\Tessere\TesseraQrService;
+use App\Support\Code128;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Inventario attrezzature (f.9 piano "Organizzazione 3"): CRUD con ricerca
- * (nome/descrizione/ubicazione) e filtro per stato. La disponibilità per i
+ * (nome/descrizione/ubicazione/codice/categoria) e filtri per stato e categoria. La disponibilità per i
  * prestiti (f.10) è calcolata sul modello (quantita - prestiti attivi).
  *
  * Isolamento tenant garantito dal global scope BelongsToAssociazione.
@@ -30,6 +37,7 @@ class AttrezzaturaController extends Controller
         $search = trim((string) $request->query('search', ''));
         $stato = (string) $request->query('stato', '');
         $stato = in_array($stato, Attrezzatura::STATI, true) ? $stato : '';
+        $categoria = trim((string) $request->query('categoria', ''));
 
         $attrezzature = Attrezzatura::query()
             ->with('spazio')
@@ -38,10 +46,13 @@ class AttrezzaturaController extends Controller
                 $query->where(function ($q) use ($search) {
                     $q->where('nome', 'like', "%{$search}%")
                         ->orWhere('descrizione', 'like', "%{$search}%")
-                        ->orWhere('ubicazione', 'like', "%{$search}%");
+                        ->orWhere('ubicazione', 'like', "%{$search}%")
+                        ->orWhere('codice_inventario', 'like', "%{$search}%")
+                        ->orWhere('categoria', 'like', "%{$search}%");
                 });
             })
             ->when($stato !== '', fn ($query) => $query->where('stato', $stato))
+            ->when($categoria !== '', fn ($query) => $query->where('categoria', $categoria))
             ->orderBy('nome')
             ->paginate(25)
             ->withQueryString();
@@ -57,15 +68,64 @@ class AttrezzaturaController extends Controller
             'spazi' => Spazio::query()->orderBy('nome')->get(),
             'search' => $search,
             'statoAttivo' => $stato,
+            'categoriaAttiva' => $categoria,
+            'categorie' => Attrezzatura::categorieUsate(),
+            'formatiEtichette' => FoglioEtichette::elenco(),
             'stati' => Attrezzatura::STATI,
         ]);
+    }
+
+    /**
+     * Scheda dell'attrezzatura: è la pagina aperta dal QR dell'etichetta (#65).
+     */
+    public function show(Attrezzatura $attrezzatura, CodiceAttrezzatura $codici, TesseraQrService $qr): View
+    {
+        $this->authorize('view', $attrezzatura);
+
+        $codice = (string) $attrezzatura->codice_inventario;
+
+        return view('spazi-risorse.attrezzature.show', [
+            'attrezzatura' => $attrezzatura->load('spazio'),
+            'inPrestito' => $attrezzatura->quantitaInPrestito(),
+            'barcodeSvg' => $codice !== '' && preg_match('/^[\x20-\x7E]+$/', $codice) === 1 ? Code128::svg($codice) : null,
+            'qrSvg' => $qr->generateSvg($codici->urlQr($attrezzatura), 4),
+            'formati' => FoglioEtichette::elenco(),
+        ]);
+    }
+
+    /**
+     * PDF delle etichette adesive delle attrezzature selezionate (#65).
+     */
+    public function etichette(Request $request, EtichetteAttrezzatureService $etichette): Response
+    {
+        $this->authorize('viewAny', Attrezzatura::class);
+
+        $dati = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:500'],
+            'ids.*' => ['required', 'uuid'],
+            'formato' => ['required', Rule::in(FoglioEtichette::codici())],
+        ]);
+
+        // Global scope del tenant: gli id di altre associazioni restano fuori
+        $attrezzature = Attrezzatura::query()
+            ->whereIn('id', array_unique($dati['ids']))
+            ->orderBy('codice_inventario')
+            ->get();
+
+        if ($attrezzature->isEmpty()) {
+            return redirect()->route('attrezzature.index')->with('error', 'Nessuna attrezzatura selezionata.');
+        }
+
+        return $etichette->render($attrezzature, FoglioEtichette::formato($dati['formato']));
     }
 
     public function store(AttrezzaturaRequest $request): RedirectResponse
     {
         $this->authorize('create', Attrezzatura::class);
 
-        Attrezzatura::create($request->validated());
+        // Transazione: CodiceAttrezzatura blocca la riga dell'associazione
+        // mentre calcola il prossimo codice ATT- libero
+        DB::transaction(fn () => Attrezzatura::create($request->validated()));
 
         return redirect()
             ->route('attrezzature.index')
@@ -77,6 +137,11 @@ class AttrezzaturaController extends Controller
         $this->authorize('update', $attrezzatura);
 
         $validated = $request->validated();
+
+        // Codice lasciato vuoto in modifica: resta quello già assegnato
+        if (($validated['codice_inventario'] ?? null) === null) {
+            unset($validated['codice_inventario']);
+        }
 
         // Check (quantità non sotto i pezzi in prestito) + save DENTRO una
         // transazione con lock applicativo sulla riga attrezzatura: un prestito

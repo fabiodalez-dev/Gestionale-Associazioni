@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Services\EventiVita;
+
+use DateTimeInterface;
+
+/**
+ * Voce neutra di un calendario iCalendar (VEVENT), indipendente dal modello
+ * di origine: eventi, turni, riunioni, scadenze… (issue #38).
+ *
+ * Con $giornaliero = true l'evento è "tutto il giorno": DTSTART/DTEND
+ * diventano VALUE=DATE e $fine, se assente, vale il giorno stesso.
+ */
+final readonly class VoceCalendario
+{
+    public function __construct(
+        public string $uid,
+        public DateTimeInterface $inizio,
+        public string $titolo,
+        public ?DateTimeInterface $fine = null,
+        public bool $giornaliero = false,
+        public ?string $luogo = null,
+        public ?string $url = null,
+        public ?string $descrizione = null,
+        public ?DateTimeInterface $aggiornatoIl = null,
+    ) {}
+}

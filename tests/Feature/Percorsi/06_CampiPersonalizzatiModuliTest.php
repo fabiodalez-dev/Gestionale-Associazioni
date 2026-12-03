@@ -18,6 +18,7 @@ use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\ConfermaIscrizioneOspite;
+use Tests\Concerns\ImportaSoci;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -35,6 +36,7 @@ use ZipArchive;
 class Percorso06_CampiPersonalizzatiModuliTest extends TestCase
 {
     use ConfermaIscrizioneOspite;
+    use ImportaSoci;
     use RefreshDatabase;
 
     private const URL_CAMPI = '/config-campi';
@@ -802,9 +804,9 @@ class Percorso06_CampiPersonalizzatiModuliTest extends TestCase
             'Paolo,Neri,paolo.neri@example.com,Attivo',
         ]);
         $this->actingAs($this->admin)
-            ->post(route('soci.import.store'), ['file' => UploadedFile::fake()->createWithContent('soci.csv', $csv)])
+            ->importaSoci(UploadedFile::fake()->createWithContent('soci.csv', $csv))
             ->assertRedirect(route('soci.import'));
-        $this->assertSame(1, session('import_report')['importati']);
+        $this->assertSame(1, session('import_report')['creati']);
         $this->assertSame([], session('import_report')['errori']);
         $this->assertDatabaseHas('soci', ['email' => 'paolo.neri@example.com', 'associazione_id' => $this->associazione->id]);
     }

@@ -44,6 +44,15 @@
             </div>
         </form>
         <a href="{{ route('quote.export', ['year' => $filtroAnno, 'status' => $filtroStato]) }}" class="btn btn-outline-secondary"><i class="bi bi-download"></i>CSV</a>
+        @can('registraPagamento', new \App\Models\Quota)
+            @php
+                $daVerificare = \App\Models\PagamentoDaVerificare::query()->daVerificare()->count();
+            @endphp
+            <a href="{{ route('quote.da-verificare') }}" class="btn btn-outline-secondary" data-da-verificare="{{ $daVerificare }}">
+                <i class="bi bi-exclamation-diamond"></i>Da verificare
+                @if ($daVerificare > 0)<span class="badge bg-warning text-dark ms-1">{{ $daVerificare }}</span>@endif
+            </a>
+        @endcan
         @if (Route::has('solleciti-quote.index'))
             <a href="{{ route('solleciti-quote.index') }}" class="btn btn-outline-secondary"><i class="bi bi-bell"></i>Solleciti</a>
         @endif
@@ -54,6 +63,21 @@
         @endcan
     </div>
 </div>
+
+{{-- Issue #62: pagamento su quota già pagata, conferma esplicita --}}
+@if (is_array(session('pagamento_doppio')))
+    @php $doppio = session('pagamento_doppio'); @endphp
+    <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2" data-pagamento-doppio>
+        <span><i class="bi bi-exclamation-triangle me-1"></i>La quota è già {{ $doppio['dettagli'] }}. Se il socio ha pagato davvero una seconda volta, registra il pagamento tra quelli da verificare: la quota non cambia.</span>
+        <form method="POST" action="{{ route('quote.pagamento', $doppio['quota_id']) }}" class="m-0">
+            @csrf
+            <input type="hidden" name="payment_method" value="{{ $doppio['payment_method'] }}">
+            <input type="hidden" name="payment_date" value="{{ $doppio['payment_date'] }}">
+            <input type="hidden" name="conferma_doppio" value="1">
+            <button type="submit" class="btn btn-sm btn-warning">Registra comunque</button>
+        </form>
+    </div>
+@endif
 
 <div class="kpi-strip mb-4">
     <div class="kpi-cell">

@@ -10,6 +10,7 @@ use App\Models\RiunionePartecipante;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\VotazioneRiunione;
+use App\Support\EsitoLettura;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -215,6 +216,34 @@ class AssembleaService
     }
 
     /**
+     * Registra la presenza dell'avente diritto identificato dal codice letto
+     * (QR della tessera, numero tessera o numero socio). Le presenze bloccate
+     * (motivoPresenzeBloccate) vanno controllate prima dal chiamante.
+     */
+    public function registraPresenza(Riunione $riunione, string $codice): EsitoLettura
+    {
+        $codice = trim($codice);
+        $partecipante = $this->partecipanteDaCodice($riunione, $codice);
+
+        if ($partecipante === null) {
+            return new EsitoLettura(EsitoLettura::NON_TROVATO, "Nessun avente diritto corrisponde al codice \"{$codice}\".");
+        }
+
+        $nome = $partecipante->nomeCompleto();
+
+        if ($partecipante->isPresente()) {
+            return new EsitoLettura(EsitoLettura::GIA_REGISTRATO, "{$nome} risulta già presente.");
+        }
+
+        $partecipante->update([
+            'stato' => RiunionePartecipante::STATO_CONFERMATO,
+            'presente_at' => now(),
+        ]);
+
+        return new EsitoLettura(EsitoLettura::REGISTRATO, "Presenza registrata: {$nome}.");
+    }
+
+    /**
      * Partecipante dell'assemblea dal codice letto: QR della tessera (URL di
      * verifica o id), numero tessera dell'anno più recente o numero socio.
      */
@@ -226,6 +255,14 @@ class AssembleaService
             return null;
         }
 
+        return $this->partecipantePerSocio($riunione, $socioId);
+    }
+
+    /**
+     * Partecipante (avente diritto) dell'assemblea per il socio indicato.
+     */
+    public function partecipantePerSocio(Riunione $riunione, string $socioId): ?RiunionePartecipante
+    {
         return RiunionePartecipante::query()
             ->with(['socio' => fn ($q) => $q->withoutGlobalScope('sede')->withTrashed()])
             ->where('riunione_id', $riunione->id)

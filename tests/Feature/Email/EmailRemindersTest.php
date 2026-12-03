@@ -10,6 +10,14 @@ use App\Services\Email\DefaultEmailTemplates;
 
 class EmailRemindersTest extends EmailTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Un martedì feriale fisso: nei giorni chiusi i promemoria non partono (#35)
+        $this->travelTo('2026-11-10 09:00:00');
+    }
+
     private function preparaTenant(): Socio
     {
         $this->configuraSmtp();

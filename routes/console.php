@@ -1,7 +1,11 @@
 <?php
 
+use App\Console\Commands\LogPulisci;
+use App\Models\Importazione;
 use App\Models\IscrizioneDaConfermare;
 use App\Models\RichiestaRegistrazione;
+use App\Services\Importazioni\ImportSociABlocchi;
+use App\Services\Pdf\PdfABlocchi;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -68,8 +72,10 @@ Schedule::command('queue:retry all')
 
 // I failed_jobs più vecchi di 7 giorni vengono eliminati (sono già stati
 // ritentati dal retry quotidiano: se falliscono ancora dopo una settimana
-// restano tracciati nei log applicativi).
-Schedule::command('queue:prune-failed', ['--hours' => 168])
+// restano tracciati nei log applicativi). La durata sta in LogPulisci con le
+// altre regole di conservazione (#70): failed_jobs non ha uno stato
+// "risolto", retry ed elimina tolgono già la riga.
+Schedule::command('queue:prune-failed', ['--hours' => LogPulisci::ORE_JOB_FALLITI])
     ->daily()
     ->withoutOverlapping();
 
@@ -78,9 +84,29 @@ Schedule::command('queue:prune-batches', ['--hours' => 168])
     ->withoutOverlapping();
 
 // Richieste di iscrizione delle associazioni mai confermate via email (7 giorni)
-// e iscrizioni da ospite non confermate (48 ore)
-Schedule::command('model:prune', ['--model' => [RichiestaRegistrazione::class, IscrizioneDaConfermare::class]])
+// e iscrizioni da ospite non confermate (48 ore); storico importazioni
+// con le righe scartate dei file (dati personali) dopo 12 mesi
+Schedule::command('model:prune', ['--model' => [RichiestaRegistrazione::class, IscrizioneDaConfermare::class, Importazione::class]])
     ->daily()
+    ->withoutOverlapping();
+
+// PDF massivi a blocchi (#58): file temporanei rimasti da risposte interrotte
+Artisan::command('pdf:pulisci-temporanei', function (PdfABlocchi $pdf): void {
+    $this->info('Cartelle temporanee cancellate: '.$pdf->pulisciTemporanei());
+})->purpose('Cancella i PDF temporanei a blocchi più vecchi di 24 ore');
+
+Schedule::command('pdf:pulisci-temporanei')
+    ->daily()
+    ->withoutOverlapping();
+
+// Import soci a blocchi (#57) abbandonati a metà: si chiudono come
+// interrotti e il file caricato (dati personali) viene cancellato
+Artisan::command('importazioni:chiudi-abbandonate', function (ImportSociABlocchi $blocchi): void {
+    $this->info('Import interrotti: '.$blocchi->chiudiAbbandonate());
+})->purpose('Interrompe gli import soci a blocchi fermi da più di 48 ore e ne cancella il file');
+
+Schedule::command('importazioni:chiudi-abbandonate')
+    ->hourly()
     ->withoutOverlapping();
 
 /*
@@ -135,6 +161,21 @@ Schedule::command('model:prune', [
 */
 Schedule::command('activitylog:clean --force')
     ->dailyAt('04:30')
+    ->withoutOverlapping();
+
+/*
+|--------------------------------------------------------------------------
+| Conservazione dei log e dei file temporanei (#70)
+|--------------------------------------------------------------------------
+|
+| log:pulisci cancella email_log oltre 12 mesi (i totali restano in
+| email_log_conteggi), i tentativi di accesso falliti oltre 90 giorni e i
+| file temporanei di import ed export oltre 7 giorni. Durate in LogPulisci,
+| riportate nell'informativa predefinita. Non tocca activity_log.
+|
+*/
+Schedule::command('log:pulisci')
+    ->dailyAt('03:45')
     ->withoutOverlapping();
 
 /*
@@ -241,6 +282,11 @@ Schedule::command('discussioni:riepilogo')
     ->dailyAt('18:00')
     ->withoutOverlapping();
 
+// Elezioni (issue #9): email ai soci all'apertura delle candidature
+Schedule::command('elezioni:avvisa-candidature')
+    ->dailyAt('08:15')
+    ->withoutOverlapping();
+
 // Conflitti di interesse (issue #11): promemoria mensile ai titolari di cariche
 Schedule::command('conflitti:promemoria-dichiarazioni')
     ->monthlyOn(1, '08:30')
@@ -252,6 +298,14 @@ Schedule::command('conflitti:promemoria-dichiarazioni')
 */
 Schedule::command('personal-data-export:clean')
     ->dailyAt('03:30')
+    ->withoutOverlapping();
+
+/*
+| Registro presenze in sede (issue #52): dopo 365 giorni le presenze perdono
+| socio e dati dell'ospite e restano solo per le statistiche.
+*/
+Schedule::command('presenze:anonimizza')
+    ->dailyAt('03:45')
     ->withoutOverlapping();
 
 /*
@@ -268,4 +322,10 @@ Schedule::command('personal-data-export:clean')
 */
 Schedule::command('tessere:applica-vincolo-anno')
     ->dailyAt('04:15')
+    ->withoutOverlapping();
+
+// Integrità dei dati (issue #67): solo rilevazione, dopo il vincolo delle
+// tessere; il riepilogo lo legge il check di salute IntegritaDatiCheck
+Schedule::command('integrita:verifica')
+    ->dailyAt('04:30')
     ->withoutOverlapping();

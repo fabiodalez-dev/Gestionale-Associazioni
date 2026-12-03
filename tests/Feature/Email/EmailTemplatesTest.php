@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\EmailTemplate;
 use App\Services\Email\DefaultEmailTemplates;
 use App\Services\Email\EmailHtmlSanitizer;
+use Illuminate\Support\Facades\Artisan;
 use Mews\Purifier\Facades\Purifier;
 
 class EmailTemplatesTest extends EmailTestCase
@@ -193,5 +194,148 @@ class EmailTemplatesTest extends EmailTestCase
             ->first();
 
         $this->assertSame('Benvenuto in {NOME_ASSOCIAZIONE}, {NOME}!', $templateB->oggetto);
+    }
+
+    // ------------------------------------------------------------------
+    // Aggiornamento dei predefiniti (default_hash, sincronizza)
+    // ------------------------------------------------------------------
+
+    /** Testo di una versione "precedente" del predefinito di benvenuto */
+    private const VECCHIO = ['nome' => 'Benvenuto nuovo socio', 'oggetto' => 'Benvenuto!', 'corpo_html' => '<p>Ciao {NOME}, testo della versione precedente.</p>'];
+
+    private function template(string $associazioneId, string $codice = 'benvenuto'): ?EmailTemplate
+    {
+        return EmailTemplate::allTenants()->where('associazione_id', $associazioneId)->where('codice', $codice)->first();
+    }
+
+    /** Simula un template nato da un predefinito precedente e mai toccato */
+    private function natoDalVecchioPredefinito(string $associazioneId): EmailTemplate
+    {
+        $t = $this->template($associazioneId);
+        $t->forceFill(self::VECCHIO + ['default_hash' => DefaultEmailTemplates::hash(self::VECCHIO)])->save();
+
+        return $t->fresh();
+    }
+
+    public function test_seed_salva_l_hash_del_predefinito(): void
+    {
+        DefaultEmailTemplates::seedFor($this->associazione->id);
+
+        $t = $this->template($this->associazione->id);
+        $this->assertSame(DefaultEmailTemplates::hashPredefinito('benvenuto'), $t->default_hash);
+        $this->assertSame(hash('sha256', $t->nome.'|'.$t->oggetto.'|'.$t->corpo_html), $t->default_hash);
+    }
+
+    public function test_template_intatto_viene_aggiornato_al_nuovo_predefinito(): void
+    {
+        DefaultEmailTemplates::seedFor($this->associazione->id);
+        $this->natoDalVecchioPredefinito($this->associazione->id);
+
+        $esito = DefaultEmailTemplates::sincronizza();
+
+        $this->assertSame(['aggiornati' => 1, 'saltati' => 0], $esito);
+        $t = $this->template($this->associazione->id);
+        $this->assertSame(DefaultEmailTemplates::all()['benvenuto']['corpo_html'], $t->corpo_html);
+        $this->assertSame(DefaultEmailTemplates::all()['benvenuto']['oggetto'], $t->oggetto);
+        $this->assertSame(DefaultEmailTemplates::hashPredefinito('benvenuto'), $t->default_hash);
+    }
+
+    public function test_template_personalizzato_resta_invariato_anche_con_corpo_json(): void
+    {
+        DefaultEmailTemplates::seedFor($this->associazione->id);
+        $t = $this->natoDalVecchioPredefinito($this->associazione->id);
+        $t->forceFill(['oggetto' => 'Oggetto scelto da noi'])->save();
+        $altro = $this->template($this->associazione->id, 'assemblea');
+        // Testo uguale al vecchio predefinito, ma salvato dall'editor visuale
+        $altro->forceFill(self::VECCHIO + ['default_hash' => DefaultEmailTemplates::hash(self::VECCHIO), 'corpo_json' => '{"pagine":[]}'])->save();
+
+        $esito = DefaultEmailTemplates::sincronizza();
+
+        $this->assertSame(0, $esito['aggiornati']);
+        $this->assertSame(2, $esito['saltati']);
+        $this->assertSame('Oggetto scelto da noi', $this->template($this->associazione->id)->oggetto);
+        $this->assertSame(self::VECCHIO['corpo_html'], $this->template($this->associazione->id, 'assemblea')->corpo_html);
+    }
+
+    public function test_template_cancellato_non_viene_ricreato(): void
+    {
+        DefaultEmailTemplates::seedFor($this->associazione->id);
+        $this->template($this->associazione->id, 'comunicazione')->delete();
+
+        DefaultEmailTemplates::sincronizza();
+
+        $this->assertNull($this->template($this->associazione->id, 'comunicazione'));
+        $this->assertSame(7, EmailTemplate::allTenants()->where('associazione_id', $this->associazione->id)->count());
+    }
+
+    public function test_sincronizzazione_isolata_tra_associazioni_e_idempotente(): void
+    {
+        $altra = Associazione::factory()->create();
+        DefaultEmailTemplates::seedFor($this->associazione->id);
+        DefaultEmailTemplates::seedFor($altra->id);
+        $this->natoDalVecchioPredefinito($this->associazione->id);
+        $this->natoDalVecchioPredefinito($altra->id)->forceFill(['corpo_html' => '<p>Personalizzato da B</p>'])->save();
+
+        $this->assertSame(['aggiornati' => 1, 'saltati' => 1], DefaultEmailTemplates::sincronizza());
+
+        $this->assertSame(DefaultEmailTemplates::all()['benvenuto']['corpo_html'], $this->template($this->associazione->id)->corpo_html);
+        $this->assertSame('<p>Personalizzato da B</p>', $this->template($altra->id)->corpo_html);
+
+        // Secondo giro: niente da fare
+        $this->assertSame(['aggiornati' => 0, 'saltati' => 1], DefaultEmailTemplates::sincronizza());
+        $this->assertSame(0, Artisan::call('app:sincronizza-template-email'));
+    }
+
+    public function test_backfill_della_migration_assegna_l_hash_solo_ai_template_identici_al_predefinito(): void
+    {
+        DefaultEmailTemplates::seedFor($this->associazione->id);
+        EmailTemplate::allTenants()->update(['default_hash' => null]);
+        $this->template($this->associazione->id, 'assemblea')->forceFill(['oggetto' => 'Personalizzato'])->save();
+
+        $migrazione = require database_path('migrations/2026_12_02_100000_add_default_hash_to_email_templates_table.php');
+        $migrazione->up();
+
+        $this->assertSame(DefaultEmailTemplates::hashPredefinito('benvenuto'), $this->template($this->associazione->id)->default_hash);
+        $this->assertNull($this->template($this->associazione->id, 'assemblea')->default_hash);
+        $this->assertSame('Personalizzato', $this->template($this->associazione->id, 'assemblea')->oggetto);
+    }
+
+    public function test_pagina_propone_il_nuovo_predefinito_ai_template_personalizzati_e_lo_ripristina(): void
+    {
+        DefaultEmailTemplates::seedFor($this->associazione->id);
+        $t = $this->natoDalVecchioPredefinito($this->associazione->id);
+        $t->forceFill(['corpo_html' => '<p>Ciao {NOME}, testo nostro.</p>', 'corpo_json' => '{"x":1}'])->save();
+        $this->assertTrue($t->fresh()->aggiornamentoDisponibile());
+
+        $this->actingAs($this->admin)->get(route('email-templates.index', ['t' => 'benvenuto']))
+            ->assertOk()
+            ->assertSee('aggiornamento-predefinito', false)
+            ->assertSee('+ Siamo lieti di accoglierti', false)
+            ->assertSee('- Ciao {NOME}, testo nostro.', false);
+
+        // L'operatore vede ma non ripristina
+        $this->actingAs($this->creaOperatore())
+            ->put(route('email-templates.ripristina-predefinito', ['codice' => 'benvenuto']))
+            ->assertForbidden();
+
+        $this->actingAs($this->admin)
+            ->put(route('email-templates.ripristina-predefinito', ['codice' => 'benvenuto']))
+            ->assertRedirect(route('email-templates.index', ['t' => 'benvenuto']));
+
+        $t = $t->fresh();
+        $this->assertSame(DefaultEmailTemplates::all()['benvenuto']['corpo_html'], $t->corpo_html);
+        $this->assertNull($t->corpo_json);
+        $this->assertFalse($t->aggiornamentoDisponibile());
+        $this->actingAs($this->admin)->get(route('email-templates.index', ['t' => 'benvenuto']))
+            ->assertOk()->assertDontSee('aggiornamento-predefinito', false);
+    }
+
+    public function test_template_intatto_al_predefinito_attuale_non_propone_nulla(): void
+    {
+        DefaultEmailTemplates::seedFor($this->associazione->id);
+
+        $this->assertFalse($this->template($this->associazione->id)->aggiornamentoDisponibile());
+        $this->actingAs($this->admin)->get(route('email-templates.index'))
+            ->assertOk()->assertDontSee('aggiornamento-predefinito', false);
     }
 }

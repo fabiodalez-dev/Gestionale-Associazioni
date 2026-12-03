@@ -21,7 +21,8 @@ return [
     // Il TTL vale per il token del browser: scaduto, nemmeno chi ha avviato
     // il wizard può proseguire. Il marcatore invece non scade mai da solo
     // (altrimenti lo step admin si riaprirebbe a chiunque): per ricominciare
-    // si elimina a mano il file in-corso, come indica il messaggio 403.
+    // si elimina a mano il file in-corso, come indica la pagina di diagnosi
+    // (/install/diagnosi) a cui viene mandato un altro browser.
     'in_progress_file' => env('INSTALLER_IN_PROGRESS_FILE', storage_path('app/installer-in-corso')),
     'in_progress_ttl_minutes' => 120,
     'in_progress_cookie' => 'installer_token',
@@ -47,7 +48,7 @@ return [
         'php' => '8.4.1',
         'extensions' => [
             'pdo_mysql', 'mbstring', 'openssl', 'tokenizer', 'xml',
-            'ctype', 'json', 'curl', 'fileinfo', 'gd', 'zip', 'intl',
+            'ctype', 'json', 'curl', 'fileinfo', 'gd', 'exif', 'zip', 'intl',
         ],
         'writable' => [
             'storage/framework',

@@ -22,7 +22,21 @@
         ])->filter(fn ($t) => $t[2] > 0 || in_array($t[0], ['all', \App\Models\Socio::STATO_ATTIVO], true) || $filtri['status'] === $t[0]);
         $avanzatiAttivi = collect(['tessera_template', 'tessera_scadenza', 'gruppo_id', 'nucleo', 'has_tessera'])
             ->filter(fn ($k) => ($filtri[$k] ?? 'all') !== 'all' && filled($filtri[$k] ?? null))->count();
+        // Valori del preset o del link che puntano a dati eliminati (issue #63)
+        $associazioneFiltri = \App\Models\Socio::currentAssociazioneId();
+        $filtriEliminati = $associazioneFiltri !== null
+            ? app(\App\Support\RiferimentiOrfani::class)->mancantiNelPreset($associazioneFiltri, $filtri)
+            : [];
     @endphp
+
+    @if ($filtriEliminati !== [])
+        <div class="alert alert-warning" role="alert" data-riferimenti-orfani>
+            <i class="bi bi-exclamation-triangle me-1"></i>
+            {{ $presetCorrente ? 'Il preset «'.$presetCorrente->name.'»' : 'Il filtro' }} usa
+            {{ collect(array_keys($filtriEliminati))->map(fn ($c) => ['gruppo_id' => 'un gruppo dinamico', 'sede_id' => 'una sede', 'categoria_ids' => 'una categoria', 'nucleo' => 'un nucleo familiare'][$c] ?? $c)->join(', ', ' e ') }}
+            che non esiste più: {{ isset($filtriEliminati['gruppo_id']) ? 'nessun socio corrisponde.' : 'quel filtro non trova nessun socio.' }} Aggiorna o elimina il preset.
+        </div>
+    @endif
 
     <div class="page-head">
         <div>
@@ -147,6 +161,9 @@
                             @foreach ($categorie as $categoria)
                                 <option value="{{ $categoria->id }}" @selected(in_array($categoria->id, (array) $filtri['categoria_ids'], true))>{{ $categoria->nome }}</option>
                             @endforeach
+                            @foreach ($filtriEliminati['categoria_ids'] ?? [] as $idEliminato)
+                                <option value="{{ $idEliminato }}" disabled selected>(eliminata)</option>
+                            @endforeach
                         </select>
                     </div>
                     <div class="col-6 col-lg-2">
@@ -156,6 +173,9 @@
                             @foreach ($sedi as $sede)
                                 <option value="{{ $sede->id }}" @selected($filtri['sede_id'] === $sede->id)>{{ $sede->nome }}</option>
                             @endforeach
+                            @if (! empty($filtriEliminati['sede_id']))
+                                <option value="{{ $filtriEliminati['sede_id'][0] }}" disabled selected>(eliminata)</option>
+                            @endif
                         </select>
                     </div>
                     <div class="col-6 col-lg-2">
@@ -217,6 +237,9 @@
                             @foreach ($gruppi as $gruppo)
                                 <option value="{{ $gruppo->id }}" @selected($filtri['gruppo_id'] === $gruppo->id)>{{ $gruppo->nome_gruppo }}</option>
                             @endforeach
+                            @if (! empty($filtriEliminati['gruppo_id']))
+                                <option value="{{ $filtriEliminati['gruppo_id'][0] }}" disabled selected>(eliminato)</option>
+                            @endif
                         </select>
                     </div>
                     {{-- Filtro nucleo familiare (f.20 piano "Gestione 2" — modulo membri) --}}
@@ -229,6 +252,9 @@
                             @foreach (\App\Models\Nucleo::query()->orderBy('nome')->get(['id', 'nome']) as $nucleoOpzione)
                                 <option value="{{ $nucleoOpzione->id }}" @selected(($filtri['nucleo'] ?? '') === $nucleoOpzione->id)>{{ $nucleoOpzione->nome }}</option>
                             @endforeach
+                            @if (! empty($filtriEliminati['nucleo']))
+                                <option value="{{ $filtriEliminati['nucleo'][0] }}" disabled selected>(eliminato)</option>
+                            @endif
                         </select>
                     </div>
                     </div>

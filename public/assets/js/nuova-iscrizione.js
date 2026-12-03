@@ -1,4 +1,71 @@
 // Nuova iscrizione a passi: navigazione, validazione per passo, riepilogo e controlli automatici.
+// Contiene anche la compilazione dal codice fiscale del form di modifica socio (issue #59).
+
+// Compila dal codice fiscale i soli campi vuoti con data-cf-campo e restituisce
+// le etichette dei dati scritti a mano che non coincidono (avviso, non errore).
+window.compilaDaCodiceFiscale = function (root, c) {
+    var etichette = { data_nascita: 'data di nascita', sesso: 'sesso', luogo_nascita: 'luogo di nascita', provincia_nascita: 'provincia di nascita' };
+    var norm = function (v) { return String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); };
+    var diversi = [];
+    Object.keys(etichette).concat(['codice_catastale_nascita']).forEach(function (campo) {
+        var el = root.querySelector('[name="' + campo + '"]');
+        var valore = c[campo];
+        if (!el || valore === null || valore === undefined || valore === '') return;
+        // Il codice catastale è un campo nascosto ricavato solo dal codice
+        // fiscale: segue sempre l'ultimo codice inserito, anche se corretto
+        if (campo === 'codice_catastale_nascita') {
+            if (el.value !== valore) { el.value = valore; el.dispatchEvent(new Event('change', { bubbles: true })); }
+            return;
+        }
+        if (!el.value) {
+            el.value = valore;
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+        } else if (etichette[campo] && norm(el.value) !== norm(valore)) {
+            diversi.push(etichette[campo]);
+        }
+    });
+    return diversi;
+};
+
+// Form di modifica: stessi controlli del codice fiscale della nuova iscrizione
+(function () {
+    'use strict';
+
+    var form = document.querySelector('form[data-cf-compila]');
+    if (!form || document.getElementById('wizardIscrizione')) return;
+    var cf = form.querySelector('[name="codice_fiscale"]');
+    if (!cf) return;
+    var avviso = document.createElement('div');
+    avviso.className = 'form-text';
+    avviso.setAttribute('aria-live', 'polite');
+    cf.parentNode.appendChild(avviso);
+    var ultimo = '';
+
+    function verifica() {
+        var valore = cf.value.trim().toUpperCase();
+        if (valore === ultimo) return;
+        ultimo = valore;
+        avviso.textContent = '';
+        avviso.classList.remove('text-warning', 'text-danger');
+        if (valore.length !== 16) return;
+        var url = form.dataset.verificaUrl + '?' + new URLSearchParams({ codice_fiscale: valore, escludi: form.dataset.socioId || '' }).toString();
+        fetch(url, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) {
+                if (!d || !d.codice_fiscale) return;
+                var c = d.codice_fiscale;
+                if (!c.valido) { avviso.textContent = 'Il codice fiscale non è valido.'; avviso.classList.add('text-danger'); return; }
+                var diversi = window.compilaDaCodiceFiscale(form, c);
+                if (c.duplicato) { avviso.textContent = 'Esiste già un altro socio con questo codice fiscale.'; avviso.classList.add('text-danger'); }
+                else if (diversi.length) { avviso.textContent = 'Non coincide con il codice fiscale: ' + diversi.join(', ') + '.'; avviso.classList.add('text-warning'); }
+                else { avviso.textContent = 'Codice fiscale valido' + (c.luogo_nascita ? ' (nato/a a ' + c.luogo_nascita + ')' : '') + '.'; }
+            })
+            .catch(function () {});
+    }
+    cf.addEventListener('blur', verifica);
+    cf.addEventListener('change', verifica);
+})();
+
 (function () {
     'use strict';
 
@@ -106,6 +173,7 @@
             ['Email', $('email').value],
             ['Codice fiscale', $('codice_fiscale').value.toUpperCase()],
             ['Data di nascita', $('data_nascita').value ? new Date($('data_nascita').value).toLocaleDateString('it-IT') : ''],
+            ['Nato/a a', [$('luogo_nascita').value, $('provincia_nascita').value ? '(' + $('provincia_nascita').value.toUpperCase() + ')' : ''].filter(Boolean).join(' ')],
             ['Telefono', $('telefono').value],
             ['Indirizzo', [$('indirizzo').value, $('cap').value, $('citta').value, $('provincia').value.toUpperCase()].filter(Boolean).join(' ')],
             ['Tipo di adesione', (form.querySelector('input[name="tipo_socio_id"]:checked') || {}).dataset ? form.querySelector('input[name="tipo_socio_id"]:checked').dataset.nome : ''],
@@ -165,8 +233,9 @@
                     else {
                         check('cf', 'ok', 'Codice fiscale valido' + (c.sesso ? ' (' + (c.sesso === 'F' ? 'femmina' : 'maschio') + ')' : ''));
                         marca($('codice_fiscale'), '', 'codice_fiscale');
-                        if (c.data_nascita && !$('data_nascita').value) { $('data_nascita').value = c.data_nascita; aggiornaEta(); }
-                        else if (c.data_nascita && $('data_nascita').value !== c.data_nascita) { check('cf', 'warn', 'Data di nascita diversa da quella del codice fiscale'); }
+                        // compilare la data lancia "change", che aggiorna l'età
+                        var diversi = window.compilaDaCodiceFiscale(form, c);
+                        if (diversi.length) { check('cf', 'warn', 'Non coincide con il codice fiscale: ' + diversi.join(', ')); }
                     }
                 }
             })

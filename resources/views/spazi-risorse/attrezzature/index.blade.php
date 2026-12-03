@@ -7,6 +7,7 @@
         \App\Models\Attrezzatura::STATO_BUONO => ['Buono', 'success'],
         \App\Models\Attrezzatura::STATO_DA_RIPARARE => ['Da riparare', 'warning'],
         \App\Models\Attrezzatura::STATO_FUORI_USO => ['Fuori uso', 'danger'],
+        \App\Models\Attrezzatura::STATO_PERSO => ['Perso', 'dark'],
     ];
 @endphp
 
@@ -17,6 +18,11 @@
             <p class="text-muted mb-0">Attrezzature di {{ session('associazione_nome', 'Manager') }}</p>
         </div>
         <div class="d-flex gap-2">
+            @if (Route::has('revisioni-inventario.index'))
+                <a href="{{ route('revisioni-inventario.index') }}" class="btn btn-outline-secondary">
+                    <i class="bi bi-clipboard-check me-1"></i>Revisioni
+                </a>
+            @endif
             @if (Route::has('prestiti.index'))
                 <a href="{{ route('prestiti.index') }}" class="btn btn-outline-secondary">
                     <i class="bi bi-arrow-left-right me-1"></i>Prestiti
@@ -33,7 +39,7 @@
             <div class="input-group">
                 <span class="input-group-text"><i class="bi bi-search"></i></span>
                 <input type="text" name="search" value="{{ $search }}" class="form-control"
-                       placeholder="Cerca per nome, descrizione o ubicazione...">
+                       placeholder="Cerca per nome, codice, categoria o ubicazione...">
             </div>
         </div>
         <div class="col-auto">
@@ -44,12 +50,37 @@
                 @endforeach
             </select>
         </div>
+        @if ($categorie !== [])
+            <div class="col-auto">
+                <select name="categoria" class="form-select" aria-label="Categoria">
+                    <option value="">Tutte le categorie</option>
+                    @foreach ($categorie as $cat)
+                        <option value="{{ $cat }}" @selected($categoriaAttiva === $cat)>{{ $cat }}</option>
+                    @endforeach
+                </select>
+            </div>
+        @endif
         <div class="col-auto">
             <button type="submit" class="btn btn-outline-primary">Filtra</button>
-            @if ($search !== '' || $statoAttivo !== '')
+            @if ($search !== '' || $statoAttivo !== '' || $categoriaAttiva !== '')
                 <a href="{{ route('attrezzature.index') }}" class="btn btn-outline-secondary">Azzera</a>
             @endif
         </div>
+    </form>
+
+    {{-- Stampa etichette: le checkbox delle righe appartengono a questo form (attributo form) --}}
+    <form method="POST" action="{{ route('attrezzature.etichette') }}" id="etichetteForm" target="_blank"
+          class="d-flex flex-wrap gap-2 align-items-center mb-2">
+        @csrf
+        <select name="formato" class="form-select form-select-sm w-auto" aria-label="Formato del foglio di etichette">
+            @foreach ($formatiEtichette as $codiceFormato => $descrizioneFormato)
+                <option value="{{ $codiceFormato }}">{{ $descrizioneFormato }}</option>
+            @endforeach
+        </select>
+        <button type="submit" class="btn btn-sm btn-outline-primary" id="btnStampaEtichette" disabled>
+            <i class="bi bi-printer me-1"></i>Stampa etichette (<span id="contaSelezionate">0</span>)
+        </button>
+        <span class="small text-muted">Un'etichetta per attrezzatura, con codice a barre e QR della scheda.</span>
     </form>
 
     <div class="card">
@@ -57,7 +88,12 @@
             <table class="table table-hover align-middle mb-0">
                 <thead>
                     <tr>
+                        <th class="text-center" style="width: 1%">
+                            <input type="checkbox" class="form-check-input" id="selezionaTutte" aria-label="Seleziona tutte">
+                        </th>
+                        <th>Codice</th>
                         <th>Nome</th>
+                        <th>Categoria</th>
                         <th class="text-center">Quantità</th>
                         <th class="text-center">Disponibili</th>
                         <th>Stato</th>
@@ -74,12 +110,18 @@
                             [$statoLabel, $statoColor] = $etichetteStato[$a->stato] ?? [$a->stato, 'secondary'];
                         @endphp
                         <tr>
+                            <td class="text-center">
+                                <input type="checkbox" class="form-check-input seleziona-etichetta" name="ids[]" value="{{ $a->id }}"
+                                       form="etichetteForm" aria-label="Seleziona {{ $a->nome }}">
+                            </td>
+                            <td><code>{{ $a->codice_inventario ?: '-' }}</code></td>
                             <td>
-                                <strong>{{ $a->nome }}</strong>
+                                <a href="{{ route('attrezzature.show', $a) }}"><strong>{{ $a->nome }}</strong></a>
                                 @if ($a->descrizione)
                                     <div class="text-muted small">{{ \Illuminate\Support\Str::limit($a->descrizione, 60) }}</div>
                                 @endif
                             </td>
+                            <td>{{ $a->categoria ?: '-' }}</td>
                             <td class="text-center">{{ $a->quantita }}</td>
                             <td class="text-center">
                                 <span class="badge {{ $disponibili > 0 ? 'bg-success' : 'bg-secondary' }}">{{ $disponibili }}</span>
@@ -92,6 +134,8 @@
                                     $aJson = json_encode([
                                         'id' => $a->id,
                                         'nome' => $a->nome,
+                                        'codice_inventario' => $a->codice_inventario,
+                                        'categoria' => $a->categoria,
                                         'descrizione' => $a->descrizione,
                                         'quantita' => $a->quantita,
                                         'valore_unitario' => $a->valore_unitario,
@@ -100,6 +144,14 @@
                                         'ubicazione' => $a->ubicazione,
                                     ]);
                                 @endphp
+                                <form method="POST" action="{{ route('attrezzature.etichette') }}" class="d-inline" target="_blank">
+                                    @csrf
+                                    <input type="hidden" name="ids[]" value="{{ $a->id }}">
+                                    <input type="hidden" name="formato" value="{{ array_key_first($formatiEtichette) }}">
+                                    <button class="btn btn-sm btn-outline-secondary" type="submit" title="Stampa etichetta">
+                                        <i class="bi bi-printer"></i><span class="visually-hidden">Stampa etichetta</span>
+                                    </button>
+                                </form>
                                 <button class="btn btn-sm btn-outline-primary btn-edit-attrezzatura" type="button"
                                         data-bs-toggle="modal" data-bs-target="#attrezzaturaModal"
                                         data-attrezzatura="{{ $aJson }}">
@@ -114,7 +166,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="text-center text-muted py-4">Nessuna attrezzatura nell'inventario.</td></tr>
+                        <tr><td colspan="10" class="text-center text-muted py-4">Nessuna attrezzatura nell'inventario.</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -140,6 +192,25 @@
                             <input type="text" class="form-control @error('nome') is-invalid @enderror" id="attrezzatura_nome" name="nome"
                                    value="{{ old('nome') }}" maxlength="150" required>
                             @error('nome')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="attrezzatura_codice" class="form-label">Codice inventario</label>
+                                <input type="text" class="form-control @error('codice_inventario') is-invalid @enderror" id="attrezzatura_codice"
+                                       name="codice_inventario" value="{{ old('codice_inventario') }}" maxlength="40" placeholder="Automatico (ATT-000001)">
+                                @error('codice_inventario')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="attrezzatura_categoria" class="form-label">Categoria</label>
+                                <input type="text" class="form-control @error('categoria') is-invalid @enderror" id="attrezzatura_categoria"
+                                       name="categoria" value="{{ old('categoria') }}" maxlength="100" list="attrezzatura_categorie" placeholder="Es. Audio">
+                                <datalist id="attrezzatura_categorie">
+                                    @foreach ($categorie as $cat)
+                                        <option value="{{ $cat }}"></option>
+                                    @endforeach
+                                </datalist>
+                                @error('categoria')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
                         </div>
                         <div class="mb-3">
                             <label for="attrezzatura_descrizione" class="form-label">Descrizione</label>
@@ -224,6 +295,8 @@
                 metodo.value = 'PUT';
                 titolo.textContent = 'Modifica attrezzatura';
                 document.getElementById('attrezzatura_nome').value = a.nome ?? '';
+                document.getElementById('attrezzatura_codice').value = a.codice_inventario ?? '';
+                document.getElementById('attrezzatura_categoria').value = a.categoria ?? '';
                 document.getElementById('attrezzatura_descrizione').value = a.descrizione ?? '';
                 document.getElementById('attrezzatura_quantita').value = a.quantita ?? 1;
                 document.getElementById('attrezzatura_valore').value = a.valore_unitario ?? '';
@@ -231,6 +304,22 @@
                 document.getElementById('attrezzatura_spazio_id').value = a.spazio_id ?? '';
                 document.getElementById('attrezzatura_ubicazione').value = a.ubicazione ?? '';
             });
+        });
+
+        // Selezione per la stampa delle etichette
+        const caselle = document.querySelectorAll('.seleziona-etichetta');
+        const btnStampa = document.getElementById('btnStampaEtichette');
+        const conta = document.getElementById('contaSelezionate');
+        const aggiornaSelezione = function () {
+            const n = Array.from(caselle).filter(function (c) { return c.checked; }).length;
+            conta.textContent = String(n);
+            btnStampa.disabled = n === 0;
+        };
+        caselle.forEach(function (c) { c.addEventListener('change', aggiornaSelezione); });
+        document.getElementById('selezionaTutte')?.addEventListener('change', function () {
+            const stato = this.checked;
+            caselle.forEach(function (c) { c.checked = stato; });
+            aggiornaSelezione();
         });
 
         @if ($errors->any())

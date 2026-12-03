@@ -90,15 +90,15 @@
                             </div>
                             <div class="col-md-3">
                                 <label class="form-label" for="cfg_citta">Città</label>
-                                <input type="text" class="form-control" id="cfg_citta" name="citta" value="{{ old('citta', $associazione->citta) }}">
+                                <input type="text" class="form-control" id="cfg_citta" name="citta" data-indirizzo="citta" data-indirizzi-url="{{ url('indirizzi') }}" value="{{ old('citta', $associazione->citta) }}">
                             </div>
                             <div class="col-md-2">
                                 <label class="form-label" for="cfg_prov">Provincia</label>
-                                <input type="text" class="form-control" id="cfg_prov" name="provincia" maxlength="2" value="{{ old('provincia', $associazione->provincia) }}">
+                                <input type="text" class="form-control" id="cfg_prov" name="provincia" data-indirizzo="provincia" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="2" value="{{ old('provincia', $associazione->provincia) }}">
                             </div>
                             <div class="col-md-2">
                                 <label class="form-label" for="cfg_cap">CAP</label>
-                                <input type="text" class="form-control" id="cfg_cap" name="cap" maxlength="5" value="{{ old('cap', $associazione->cap) }}">
+                                <input type="text" class="form-control" id="cfg_cap" name="cap" data-indirizzo="cap" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="5" value="{{ old('cap', $associazione->cap) }}">
                             </div>
                         </div>
                         <button class="btn btn-primary mt-3" type="submit">Salva dati anagrafici</button>
@@ -199,15 +199,15 @@
                                     </div>
                                     <div class="col-md-6">
                                         <label class="form-label" for="sede_citta">Città</label>
-                                        <input type="text" class="form-control" id="sede_citta" name="citta" value="{{ old('citta') }}">
+                                        <input type="text" class="form-control" id="sede_citta" name="citta" data-indirizzo="citta" data-indirizzi-url="{{ url('indirizzi') }}" value="{{ old('citta') }}">
                                     </div>
                                     <div class="col-md-3">
                                         <label class="form-label" for="sede_provincia">Provincia</label>
-                                        <input type="text" class="form-control" id="sede_provincia" name="provincia" maxlength="2" value="{{ old('provincia') }}">
+                                        <input type="text" class="form-control" id="sede_provincia" name="provincia" data-indirizzo="provincia" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="2" value="{{ old('provincia') }}">
                                     </div>
                                     <div class="col-md-3">
                                         <label class="form-label" for="sede_cap">CAP</label>
-                                        <input type="text" class="form-control" id="sede_cap" name="cap" maxlength="5" value="{{ old('cap') }}">
+                                        <input type="text" class="form-control" id="sede_cap" name="cap" data-indirizzo="cap" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="5" value="{{ old('cap') }}">
                                     </div>
                                     <div class="col-12">
                                         <label class="form-label" for="sede_responsabile">Responsabile</label>
@@ -590,4 +590,8 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 });
 </script>
+@endpush
+
+@push('scripts')
+<script src="{{ asset('assets/js/indirizzo-comuni.js') }}" defer></script>
 @endpush

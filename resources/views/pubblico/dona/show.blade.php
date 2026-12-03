@@ -3,6 +3,11 @@
 @section('title', 'Sostienici — '.$associazione->nome)
 
 @section('content')
+    @include('pubblico._breadcrumb', ['voci' => [
+        ['nome' => 'Home', 'url' => route('pubblico.home.show', $associazione->slug)],
+        ['nome' => 'Sostienici', 'url' => route('pubblico.dona.show', $associazione->slug)],
+    ]])
+
     <div class="row justify-content-center">
         <div class="col-lg-7">
             <div class="text-center mb-4">

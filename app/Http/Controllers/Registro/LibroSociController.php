@@ -6,14 +6,14 @@ use App\Exports\LibroSociExport;
 use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\Socio;
+use App\Services\Pdf\PdfABlocchi;
 use App\Services\Registro\LibroSociService;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\View\View;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Libro soci ufficiale (f.13 del piano vita sociale): vista read-only del
@@ -24,6 +24,9 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 class LibroSociController extends Controller
 {
     use AuthorizesRequests;
+
+    /** Righe del libro per ogni PDF (un blocco = un file della ZIP). */
+    public const PDF_BLOCCO = 150;
 
     public function __construct(private readonly LibroSociService $libro) {}
 
@@ -43,22 +46,49 @@ class LibroSociController extends Controller
     }
 
     /**
-     * Export PDF intestato (f.13).
+     * Export PDF intestato (f.13), a blocchi di PDF_BLOCCO righe (#58): un
+     * solo blocco risponde con il PDF, più blocchi con uno ZIP di parti.
      */
-    public function pdf(Request $request): Response
+    public function pdf(Request $request, PdfABlocchi $pdf): Response
     {
         $this->authorize('viewAny', Socio::class);
 
         $anno = $this->annoFiltro($request);
-        $righe = $this->libro->righe($anno);
+        $totaliPerAnno = $this->libro->totaliPerAnno($anno);
+        $totaleParti = max(1, (int) ceil(array_sum($totaliPerAnno) / self::PDF_BLOCCO));
 
-        $pdf = Pdf::loadView('registro.libro-soci.pdf', [
-            'perAnno' => collect($righe)->groupBy('anno')->sortKeysDesc(),
+        $comuni = [
             'anno' => $anno,
             'associazione' => Associazione::query()->find(session('associazione_id')),
-        ])->setPaper('a4', 'landscape');
+            'totaliPerAnno' => $totaliPerAnno,
+            'totaleParti' => $totaleParti,
+            'generatoIl' => now()->format('d/m/Y H:i'),
+        ];
 
-        return $pdf->download('libro-soci'.($anno !== null ? '-'.$anno : '').'-'.now()->format('Ymd').'.pdf');
+        $blocchi = function () use ($anno, $comuni) {
+            $annoPrecedente = null;
+            $parte = 0;
+
+            foreach ($this->libro->righeLazy($anno)->chunk(self::PDF_BLOCCO) as $righe) {
+                $righe = $righe->values()->all();
+
+                yield $comuni + ['righe' => $righe, 'parte' => ++$parte, 'annoPrecedente' => $annoPrecedente];
+
+                $annoPrecedente = end($righe)['anno'];
+            }
+
+            // Libro vuoto: un PDF con il solo avviso
+            if ($parte === 0) {
+                yield $comuni + ['righe' => [], 'parte' => 1, 'annoPrecedente' => null];
+            }
+        };
+
+        return $pdf->rispondi(
+            $blocchi(),
+            'registro.libro-soci.pdf',
+            'libro-soci'.($anno !== null ? '-'.$anno : '').'-'.now()->format('Ymd'),
+            ['paper' => 'a4', 'orientation' => 'landscape'],
+        );
     }
 
     /**

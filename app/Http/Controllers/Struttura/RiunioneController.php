@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Struttura;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\CaricaLettureFileRequest;
 use App\Http\Requests\Struttura\SalvaRiunioneRequest;
 use App\Http\Requests\Struttura\SalvaVotazioneRiunioneRequest;
 use App\Models\Carica;
@@ -23,7 +24,12 @@ use App\Services\Struttura\DelegaNonValidaException;
 use App\Services\Struttura\DelegheService;
 use App\Services\Struttura\ElezioniService;
 use App\Services\Struttura\ProposteService;
+use App\Services\Tessere\CodiceCheckin;
+use App\Services\Tessere\RicercaSociCheckinService;
+use App\Support\RiepilogoLettureFile;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -169,7 +175,7 @@ class RiunioneController extends Controller
      */
     public function appello(Request $request, Riunione $riunione): View|RedirectResponse
     {
-        $this->authorize('view', $riunione);
+        $this->authorize('appello', $riunione);
 
         if (! $riunione->isAssemblea()) {
             return redirect()->route('riunioni.show', $riunione);
@@ -221,36 +227,62 @@ class RiunioneController extends Controller
     /**
      * Registra la presenza in assemblea dal codice letto (QR della tessera,
      * numero tessera o numero socio): pensato per i lettori che "scrivono"
-     * il codice nel campo e premono invio.
+     * il codice nel campo e premono invio. In alternativa al codice accetta
+     * socio_id, il socio scelto dalla ricerca per nome (issue #50).
      */
-    public function registraPresenzaCodice(Request $request, Riunione $riunione): RedirectResponse
+    public function registraPresenzaCodice(Request $request, Riunione $riunione): RedirectResponse|JsonResponse
     {
-        $this->authorize('update', $riunione);
+        $this->authorize('registraPresenze', $riunione);
 
         abort_unless($riunione->isAssemblea(), 404);
 
-        $codice = trim((string) $request->validate([
-            'codice' => ['required', 'string', 'max:255'],
-        ])['codice']);
+        // Con un client fetch (lettori USB, issue #51) la risposta è JSON e la
+        // pagina non si ricarica: le letture che arrivano intanto non si perdono.
+        // Il redirect con il messaggio flash resta per il form classico.
+        $json = $request->expectsJson();
+
+        $validatore = validator($request->all(), [
+            'codice' => ['nullable', 'string', 'max:255', 'required_without:socio_id'],
+            'socio_id' => ['nullable', 'uuid'],
+        ]);
+        if ($validatore->fails()) {
+            if (! $json) {
+                $validatore->validate();
+            }
+
+            return $this->esitoAppello($riunione, 'err', $validatore->errors()->first(), null, 422);
+        }
+        $dati = $validatore->validated();
+        $codice = trim((string) ($dati['codice'] ?? ''));
+        $socioId = $dati['socio_id'] ?? null;
 
         if (($motivo = $this->assemblea->motivoPresenzeBloccate($riunione)) !== null) {
-            return redirect()->route('riunioni.appello', $riunione)->with('error', $motivo);
+            return $json
+                ? $this->esitoAppello($riunione, 'err', $motivo, null, 409)
+                : redirect()->route('riunioni.appello', $riunione)->with('error', $motivo);
         }
 
-        $partecipante = $this->assemblea->partecipanteDaCodice($riunione, $codice);
+        // Il socio scelto per nome deve essere nel perimetro di sede dell'operatore
+        $partecipante = $socioId !== null
+            ? (Socio::query()->whereKey($socioId)->exists() ? $this->assemblea->partecipantePerSocio($riunione, $socioId) : null)
+            : $this->assemblea->partecipanteDaCodice($riunione, $codice);
 
         if ($partecipante === null) {
-            return redirect()
-                ->route('riunioni.appello', $riunione)
-                ->with('error', "Nessun avente diritto corrisponde al codice \"{$codice}\".");
+            $messaggio = $socioId !== null
+                ? 'Il socio scelto non è tra gli aventi diritto di questa assemblea.'
+                : "Nessun avente diritto corrisponde al codice \"{$codice}\".";
+
+            return $json
+                ? $this->esitoAppello($riunione, 'err', $messaggio, null, 404)
+                : redirect()->route('riunioni.appello', $riunione)->with('error', $messaggio);
         }
 
         $nome = $partecipante->nomeCompleto();
 
         if ($partecipante->isPresente()) {
-            return redirect()
-                ->route('riunioni.appello', $riunione)
-                ->with('warning', "{$nome} risulta già presente.");
+            return $json
+                ? $this->esitoAppello($riunione, 'dup', "{$nome} risulta già presente.", $partecipante)
+                : redirect()->route('riunioni.appello', $riunione)->with('warning', "{$nome} risulta già presente.");
         }
 
         $partecipante->update([
@@ -258,9 +290,89 @@ class RiunioneController extends Controller
             'presente_at' => now(),
         ]);
 
+        return $json
+            ? $this->esitoAppello($riunione, 'ok', "Presenza registrata: {$nome}.", $partecipante)
+            : redirect()->route('riunioni.appello', $riunione)->with('success', "Presenza registrata: {$nome}.");
+    }
+
+    /**
+     * Esito JSON dell'appello: esito ok/dup/err, nome, messaggio, socio e il
+     * riquadro del quorum già aggiornato (partial _quorum).
+     */
+    private function esitoAppello(Riunione $riunione, string $esito, string $messaggio, ?RiunionePartecipante $partecipante, int $status = 200): JsonResponse
+    {
+        return response()->json([
+            'esito' => $esito,
+            'nome' => $partecipante?->nomeCompleto(),
+            'socio_id' => $partecipante?->socio_id,
+            'presente_dalle' => $partecipante?->presente_at?->format('H:i'),
+            'messaggio' => $messaggio,
+            'quorum' => view('struttura.riunioni._quorum', [
+                'riunione' => $riunione,
+                'quorum' => $this->assemblea->quorum($riunione),
+            ])->render(),
+        ], $status);
+    }
+
+    /**
+     * Ricerca per nome tra gli aventi diritto dell'assemblea (issue #50):
+     * chi non è avente diritto non viene proposto. Chi fa solo il check-in
+     * (#74) trova solo i soci attivi, senza stato né contatto, come al kiosk
+     * e al check-in degli eventi.
+     */
+    public function cercaAppello(Request $request, Riunione $riunione, RicercaSociCheckinService $ricerca): JsonResponse
+    {
+        $this->authorize('registraPresenze', $riunione);
+
+        abort_unless($riunione->isAssemblea(), 404);
+
+        $aventiDiritto = RiunionePartecipante::query()
+            ->where('riunione_id', $riunione->id)
+            ->whereNotNull('socio_id')
+            ->select('socio_id');
+        $vedeSoci = $request->user()?->can('viewAny', Socio::class) ?? false;
+
+        return response()->json([
+            'risultati' => $ricerca->cerca(
+                (string) $request->query('q', ''),
+                function (Builder $query) use ($aventiDiritto, $vedeSoci): void {
+                    $query->whereIn('id', $aventiDiritto)
+                        ->when(! $vedeSoci, fn (Builder $q) => $q->where('stato', Socio::STATO_ATTIVO));
+                },
+                $vedeSoci,
+            ),
+        ]);
+    }
+
+    /**
+     * Appello da un file del lettore (.txt/.csv, issue #66): un codice per
+     * riga, registrato come dal campo del lettore. Un codice ripetuto nel
+     * file conta una volta sola.
+     */
+    public function registraPresenzeFile(CaricaLettureFileRequest $request, Riunione $riunione): RedirectResponse
+    {
+        $this->authorize('registraPresenze', $riunione);
+
+        abort_unless($riunione->isAssemblea(), 404);
+
+        if (($motivo = $this->assemblea->motivoPresenzeBloccate($riunione)) !== null) {
+            return redirect()->route('riunioni.appello', $riunione)->with('error', $motivo);
+        }
+
+        $riepilogo = new RiepilogoLettureFile;
+
+        foreach ($request->codici() as $riga => $codice) {
+            // Stessa normalizzazione del check-in: UUID del QR in minuscolo
+            if ($riepilogo->ripetuto(CodiceCheckin::chiave($codice))) {
+                continue;
+            }
+
+            $riepilogo->aggiungi($riga, $codice, $this->assemblea->registraPresenza($riunione, $codice));
+        }
+
         return redirect()
             ->route('riunioni.appello', $riunione)
-            ->with('success', "Presenza registrata: {$nome}.");
+            ->with('esito_file', $riepilogo->perSessione('Appello da file'));
     }
 
     public function store(SalvaRiunioneRequest $request): RedirectResponse
@@ -480,7 +592,7 @@ class RiunioneController extends Controller
      */
     public function aggiornaPresenza(Request $request, Riunione $riunione, RiunionePartecipante $partecipante): RedirectResponse
     {
-        $this->authorize('update', $riunione);
+        $this->authorize('registraPresenze', $riunione);
 
         abort_unless($partecipante->riunione_id === $riunione->id, 404);
 

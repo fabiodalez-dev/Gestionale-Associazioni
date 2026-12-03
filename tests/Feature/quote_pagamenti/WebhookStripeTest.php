@@ -2,7 +2,10 @@
 
 namespace Tests\Feature\quote_pagamenti;
 
+use App\Models\Movimento;
+use App\Models\PagamentoDaVerificare;
 use App\Models\Quota;
+use App\Models\Ricevuta;
 use App\Models\Socio;
 use App\Models\StoricoAttivitaSocio;
 use App\Models\Tessera;
@@ -456,6 +459,39 @@ class WebhookStripeTest extends TestCase
                 && ($contesto['transaction_id_duplicato'] ?? null) === 'pi_test_456'
                 && ($contesto['quota_id'] ?? null) === $quota->id)
             ->once();
+    }
+
+    public function test_webhook_stripe_dopo_il_pagamento_in_sede_crea_un_solo_pagamento_da_verificare(): void
+    {
+        $socio = $this->creaSocio();
+        $quota = $this->creaQuota($socio, ['importo' => '30.00']);
+        $this->actingAs($this->admin)->post(route('quote.pagamento', $quota), [
+            'payment_method' => 'contanti',
+            'payment_date' => now()->toDateString(),
+        ]);
+        $ricevute = Ricevuta::allTenants()->count();
+        $movimenti = Movimento::allTenants()->count();
+
+        $this->configuraStripe();
+        $this->mockFirmaValida();
+        $payload = $this->stripePayload($quota);
+        $payload['data']['object']['amount_total'] = 3000;
+
+        $this->inviaStripe($payload)->assertOk();
+        // Replay dello stesso evento: nessun secondo record
+        $this->inviaStripe($payload)->assertOk();
+
+        $quota->refresh();
+        $this->assertSame('contanti', $quota->metodo_pagamento);
+        $this->assertNull($quota->gateway_transaction_id);
+        $this->assertSame($ricevute, Ricevuta::allTenants()->count());
+        $this->assertSame($movimenti, Movimento::allTenants()->count());
+
+        $record = PagamentoDaVerificare::query()->withoutGlobalScopes()->sole();
+        $this->assertSame('stripe', $record->gateway);
+        $this->assertSame('pi_test_456', $record->transaction_id);
+        $this->assertSame('30.00', (string) $record->importo);
+        $this->assertSame(1, StoricoAttivitaSocio::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->where('tipo_attivita', 'Pagamento doppio da verificare')->count());
     }
 
     public function test_il_replay_della_stessa_transazione_non_logga_un_duplicato(): void

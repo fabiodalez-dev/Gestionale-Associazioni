@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Tests\Concerns\ImportaSoci;
 use Tests\TestCase;
 
 /**
@@ -31,6 +32,7 @@ use Tests\TestCase;
  */
 class PercorsoAssociazioneTest extends TestCase
 {
+    use ImportaSoci;
     use RefreshDatabase;
 
     private const PASSWORD_ADMIN = 'Lanterna-Velluto-Fiume-42';
@@ -204,9 +206,9 @@ class PercorsoAssociazioneTest extends TestCase
 
         // 4. Carica i soci da Excel: 3 righe valide importate, 1 scartata
         $this->get(route('soci.import'))->assertOk();
-        $this->post(route('soci.import.store'), ['file' => $this->fileSoci()])
+        $this->importaSoci($this->fileSoci())
             ->assertRedirect(route('soci.import'))
-            ->assertSessionHas('warning', fn ($m) => str_contains($m, '3 soci importati') && str_contains($m, '1 righe scartate'));
+            ->assertSessionHas('warning', fn ($m) => str_contains($m, '3 soci creati') && str_contains($m, '1 righe scartate'));
 
         $importati = Socio::query()->withoutGlobalScopes()->where('associazione_id', $associazione->id)->orderBy('cognome')->get();
         $this->assertSame(['Bianchi', 'Conti', 'Ferri'], $importati->pluck('cognome')->all());

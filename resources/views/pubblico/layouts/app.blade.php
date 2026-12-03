@@ -4,12 +4,49 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
+    @include('partials.robots-meta')
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', $associazione->nome)</title>
-    @if (filled($associazione->descrizione_pubblica))
-        <meta name="description" content="{{ \Illuminate\Support\Str::limit(strip_tags($associazione->descrizione_pubblica), 160) }}">
+    @if (Route::has('pubblico.feed'))
+        <link rel="alternate" type="application/rss+xml" title="{{ $associazione->nome }}: eventi e novità" href="{{ route('pubblico.feed', $associazione->slug) }}">
     @endif
+    @php
+        $descrizioneMeta = filled($associazione->descrizione_pubblica)
+            ? \Illuminate\Support\Str::limit(strip_tags($associazione->descrizione_pubblica), 160)
+            : null;
+        $logoMeta = $associazione->moduli()->mostra_logo ? $associazione->logoUrl() : null;
+        if (filled($logoMeta) && ! preg_match('~^https?://~i', (string) $logoMeta)) {
+            $logoMeta = url($logoMeta);
+        }
+    @endphp
+    @if ($descrizioneMeta !== null)
+        <meta name="description" content="{{ $descrizioneMeta }}">
+    @endif
+    {{-- Anteprima social (Open Graph / Twitter): le pagine sovrascrivono le sezioni og_* --}}
+    <meta property="og:type" content="@yield('og_type', 'website')">
+    <meta property="og:site_name" content="{{ $associazione->nome }}">
+    @hasSection('og_title')
+        <meta property="og:title" content="@yield('og_title')">
+    @else
+        <meta property="og:title" content="@yield('title', $associazione->nome)">
+    @endif
+    @hasSection('og_description')
+        <meta property="og:description" content="@yield('og_description')">
+    @elseif ($descrizioneMeta !== null)
+        <meta property="og:description" content="{{ $descrizioneMeta }}">
+    @endif
+    <meta property="og:url" content="@yield('canonical', url()->current())">
+    @hasSection('og_image')
+        <meta property="og:image" content="@yield('og_image')">
+    @elseif (filled($logoMeta))
+        <meta property="og:image" content="{{ $logoMeta }}">
+    @endif
+    <meta name="twitter:card" content="@yield('twitter_card', 'summary')">
+    @stack('meta')
+    {{-- URL canonico: di default la pagina senza query string (utm, fbclid, ...) --}}
+    <link rel="canonical" href="@yield('canonical', url()->current())">
+    @stack('head')
     <script @cspNonce>
         // Applica il tema salvato prima del paint per evitare flash
         (function () {
@@ -37,6 +74,8 @@
         .evento-card-placeholder { height: 170px; background: var(--ds-accent-subtle); display: flex; align-items: center; justify-content: center; }
     </style>
     @stack('styles')
+    {{-- Dati strutturati schema.org in JSON-LD (issue #40) --}}
+    @stack('dati-strutturati')
 </head>
 <body class="pubblico-body d-flex flex-column min-vh-100">
 
@@ -139,6 +178,7 @@
     <script src="{{ asset('assets/vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
 
     <script src="{{ asset('assets/js/azioni-dichiarative.js') }}"></script>
+    <script src="{{ asset('assets/js/tabelle-schede.js') }}"></script>
     <script @cspNonce>
         // Toggle tema chiaro/scuro (stessa chiave localStorage dell'app)
         document.getElementById('themeToggle').addEventListener('click', function () {

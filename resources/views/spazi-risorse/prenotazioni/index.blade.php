@@ -58,11 +58,12 @@
                 {{ $spazioSelezionato?->nome }} — settimana dal {{ $inizioSettimana->format('d/m/Y') }} al {{ $fineSettimana->format('d/m/Y') }}
             </div>
             <div class="table-responsive">
-                <table class="table table-bordered mb-0 text-center align-top">
+                <table class="table table-bordered mb-0 text-center align-top" data-no-schede>
                     <thead>
                         <tr>
                             @foreach ($giorniSettimana as $giorno)
-                                <th class="{{ $giorno->isToday() ? 'table-warning' : '' }}" style="width: 14.28%">
+                                @php $motivoChiuso = $giorniChiusiSettimana[$giorno->format('Y-m-d')] ?? null; @endphp
+                                <th @class(['table-warning' => $giorno->isToday() && ! $motivoChiuso, 'table-secondary text-muted giorno-chiuso' => $motivoChiuso]) style="width: 14.28%">
                                     {{ ucfirst($giorno->locale('it')->isoFormat('ddd')) }}<br>
                                     <span class="small text-muted">{{ $giorno->format('d/m') }}</span>
                                 </th>
@@ -72,8 +73,16 @@
                     <tbody>
                         <tr>
                             @foreach ($giorniSettimana as $giorno)
-                                @php $delGiorno = $prenotazioniPerGiorno->get($giorno->format('Y-m-d'), collect()); @endphp
-                                <td class="{{ $giorno->isToday() ? 'table-warning' : '' }}" style="min-height: 90px; height: 90px;">
+                                @php
+                                    $delGiorno = $prenotazioniPerGiorno->get($giorno->format('Y-m-d'), collect());
+                                    $motivoChiuso = $giorniChiusiSettimana[$giorno->format('Y-m-d')] ?? null;
+                                @endphp
+                                <td @class(['table-warning' => $giorno->isToday() && ! $motivoChiuso, 'table-secondary giorno-chiuso' => $motivoChiuso]) style="min-height: 90px; height: 90px;">
+                                    @if ($motivoChiuso)
+                                        <div class="small text-muted mb-1" title="{{ $motivoChiuso }}">
+                                            <i class="bi bi-lock me-1"></i><strong>Chiuso</strong><br>{{ $motivoChiuso }}
+                                        </div>
+                                    @endif
                                     @forelse ($delGiorno as $p)
                                         <a href="{{ route('spazi.prenotazioni.index', ['spazio' => $spazioSelezionato->id, 'settimana' => $inizioSettimana->format('Y-m-d'), 'edit' => $p->id]) }}"
                                            class="d-block text-start text-decoration-none mb-1">
@@ -83,7 +92,7 @@
                                             </span>
                                         </a>
                                     @empty
-                                        <span class="text-muted small">&mdash;</span>
+                                        @unless ($motivoChiuso)<span class="text-muted small">&mdash;</span>@endunless
                                     @endforelse
                                 </td>
                             @endforeach
@@ -150,7 +159,9 @@
     <div class="modal fade" id="prenotazioneModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content">
-                <form method="POST" action="{{ route('spazi.prenotazioni.store') }}" id="prenotazioneForm">
+                {{-- Giorni chiusi dei prossimi 12 mesi per sede (#36): il browser blocca dal/al prima dell'invio --}}
+                <form method="POST" action="{{ route('spazi.prenotazioni.store') }}" id="prenotazioneForm"
+                      data-giorni-chiusi="{{ json_encode(['perSede' => $chiusurePerSede, 'sedeDiSpazio' => $sedeDiSpazio, 'proposta' => $proposta]) }}">
                     @csrf
                     <input type="hidden" name="_method" id="prenotazione_method" value="POST">
                     <div class="modal-header">
@@ -213,11 +224,59 @@
         const azioneBase = "{{ route('spazi.prenotazioni.store') }}";
         const azioneBaseUpd = "{{ url('spazi/prenotazioni') }}";
 
+        // Giorni chiusi (#36): dal/al non validi se l'intervallo tocca un giorno chiuso della sede
+        const chiusi = JSON.parse(form.dataset.giorniChiusi || '{}');
+        const campoSpazio = document.getElementById('prenotazione_spazio_id');
+        const campoDal = document.getElementById('prenotazione_dal');
+        const campoAl = document.getElementById('prenotazione_al');
+
+        function giornoChiuso(dal, al) {
+            const giorni = (chiusi.perSede || {})[(chiusi.sedeDiSpazio || {})[campoSpazio.value]] || {};
+            if (!dal) { return null; }
+            const inizio = new Date(dal.slice(0, 10) + 'T00:00');
+            const fine = al && al > dal ? new Date(al) : new Date(dal);
+            for (let g = inizio; g < fine || g.getTime() === inizio.getTime(); g = new Date(g.getFullYear(), g.getMonth(), g.getDate() + 1)) {
+                const chiave = g.getFullYear() + '-' + String(g.getMonth() + 1).padStart(2, '0') + '-' + String(g.getDate()).padStart(2, '0');
+                if (giorni[chiave]) {
+                    return 'Il ' + chiave.split('-').reverse().join('/') + ' la sede è chiusa (' + giorni[chiave] + ').';
+                }
+            }
+            return null;
+        }
+
+        // In modifica, come sul server, il controllo vale solo se spazio o intervallo cambiano
+        let originale = null;
+
+        function invariata() {
+            return originale !== null
+                && originale.spazio_id === campoSpazio.value
+                && originale.dal === campoDal.value
+                && originale.al === campoAl.value;
+        }
+
+        function controllaChiusure() {
+            const messaggio = invariata() ? '' : (giornoChiuso(campoDal.value, campoAl.value) || '');
+            campoDal.setCustomValidity(messaggio);
+            campoAl.setCustomValidity(messaggio);
+        }
+
+        [campoSpazio, campoDal, campoAl].forEach(function (campo) {
+            campo?.addEventListener('change', controllaChiusure);
+            campo?.addEventListener('input', controllaChiusure);
+        });
+
         document.getElementById('btnNuovaPrenotazione')?.addEventListener('click', function () {
             form.action = azioneBase;
             metodo.value = 'POST';
             titolo.textContent = 'Nuova prenotazione';
             form.reset();
+            originale = null;
+            // Prima fascia aperta e libera dello spazio selezionato
+            if (chiusi.proposta) {
+                campoDal.value = chiusi.proposta.dal;
+                campoAl.value = chiusi.proposta.al;
+            }
+            controllaChiusure();
         });
 
         document.querySelectorAll('.btn-edit-prenotazione').forEach(function (btn) {
@@ -231,6 +290,9 @@
                 document.getElementById('prenotazione_dal').value = p.dal ?? '';
                 document.getElementById('prenotazione_al').value = p.al ?? '';
                 document.getElementById('prenotazione_note').value = p.note ?? '';
+                // I valori impostati da codice non scatenano change/input
+                originale = { spazio_id: campoSpazio.value, dal: campoDal.value, al: campoAl.value };
+                controllaChiusure();
             });
         });
 
@@ -255,6 +317,8 @@
                 document.getElementById('prenotazione_dal').value = p.dal;
                 document.getElementById('prenotazione_al').value = p.al;
                 document.getElementById('prenotazione_note').value = p.note ?? '';
+                originale = { spazio_id: campoSpazio.value, dal: campoDal.value, al: campoAl.value };
+                controllaChiusure();
                 new bootstrap.Modal(document.getElementById('prenotazioneModal')).show();
             })();
         @elseif ($errors->any())

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\EventiVita\CalendarioEventiController;
+use App\Http\Controllers\EventiVita\CalendarioPersonaleController;
 use App\Http\Controllers\EventiVita\CalendarioPubblicoController;
 use App\Http\Controllers\EventiVita\EventoRicorrenteController;
 use App\Http\Controllers\EventiVita\FeedbackEventoController;
@@ -33,6 +34,16 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
         ->name('calendario-eventi.index');
     Route::get('/eventi/{evento}/evento.ics', [CalendarioEventiController::class, 'ics'])
         ->name('eventi.ics');
+
+    // Issue #38 — calendario personale .ics dello staff: genera/rigenera/disattiva
+    Route::get('/calendario-personale', [CalendarioPersonaleController::class, 'show'])
+        ->name('calendario-personale.show');
+    Route::post('/calendario-personale', [CalendarioPersonaleController::class, 'genera'])
+        ->middleware('throttle:10,1')
+        ->name('calendario-personale.genera');
+    Route::delete('/calendario-personale', [CalendarioPersonaleController::class, 'revoca'])
+        ->middleware('throttle:10,1')
+        ->name('calendario-personale.revoca');
 
     // f.8 — eventi ricorrenti: creazione serie e gestione dell'intera serie
     Route::get('/eventi-ricorrenti/nuovo', [EventoRicorrenteController::class, 'create'])
@@ -72,6 +83,12 @@ Route::prefix('a/{associazione:slug}')
         Route::get('/eventi/{evento}/evento.ics', [CalendarioPubblicoController::class, 'evento'])
             ->name('eventi.ics');
     });
+
+// ---- Feed .ics personale (issue #38): fuori da auth, tenant dal token ----
+Route::get('/calendario/{token}.ics', [CalendarioPersonaleController::class, 'feed'])
+    ->middleware('throttle:60,1')
+    ->where('token', '[a-f0-9]{64}')
+    ->name('calendario-personale.feed');
 
 // ---- Form pubblico di feedback post-evento (fuori dal contesto tenant) ----
 Route::get('/feedback-eventi/{token}', [FeedbackPubblicoController::class, 'show'])

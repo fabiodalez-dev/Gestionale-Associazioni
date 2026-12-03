@@ -8,11 +8,13 @@ use App\Settings\ImpostazioniAssociazione;
 use App\Settings\IscrizioniSettings;
 use App\Settings\ModuliSettings;
 use App\Settings\TesseramentoSettings;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\HasMedia;
@@ -199,6 +201,30 @@ class Associazione extends Model implements HasMedia
                 $associazione->slug = static::generaSlugUnivoco($associazione->nome);
             }
         });
+
+        // I dati figli vanno via per cascade FK, senza eventi Eloquent: le
+        // immagini allegate alle discussioni del tenant si tolgono qui
+        static::deleted(function (self $associazione): void {
+            Storage::disk(DiscussioneMessaggio::DISCO_ALLEGATI)->deleteDirectory(DiscussioneMessaggio::cartellaTenant($associazione->id));
+        });
+    }
+
+    /**
+     * Associazioni con il mini-sito pubblico raggiungibile: attive e con il
+     * frontend pubblico acceso (sitemap, llms.txt, RisolviTenantPubblico).
+     *
+     * @param  Builder<Associazione>  $query
+     * @return Builder<Associazione>
+     */
+    public function scopeVisibiliPubblicamente(Builder $query): Builder
+    {
+        return $query->where('attiva', true)->where('frontend_pubblico_attivo', true);
+    }
+
+    /** Il mini-sito pubblico è raggiungibile? (vedi scopeVisibiliPubblicamente) */
+    public function isVisibilePubblicamente(): bool
+    {
+        return (bool) $this->attiva && (bool) $this->frontend_pubblico_attivo;
     }
 
     /**

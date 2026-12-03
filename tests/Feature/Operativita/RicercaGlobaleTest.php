@@ -6,8 +6,11 @@ use App\Models\Associazione;
 use App\Models\Documento;
 use App\Models\Evento;
 use App\Models\Prenotazione;
+use App\Models\Sede;
 use App\Models\Socio;
+use App\Models\Tessera;
 use App\Models\Utente;
+use App\Services\Tessere\TesseraQrService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -137,6 +140,163 @@ class RicercaGlobaleTest extends TestCase
 
         $this->assertNotNull($route);
         $this->assertContains('throttle:30,1', $route->middleware());
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function titoliSoci(string $q, ?Utente $utente = null): array
+    {
+        $response = $this->actingAs($utente ?? $this->admin)
+            ->getJson('/ricerca-globale?q='.urlencode($q))
+            ->assertOk();
+
+        $soci = collect($response->json('gruppi'))->firstWhere('gruppo', 'Soci');
+
+        return $soci === null ? [] : array_column($soci['risultati'], 'titolo');
+    }
+
+    public function test_tre_formati_di_telefono_trovano_lo_stesso_socio(): void
+    {
+        $socio = Socio::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'nome' => 'Lucia',
+            'cognome' => 'Telefonini',
+            'telefono' => '+39 333 123 4567',
+        ]);
+
+        $this->assertSame('3331234567', $socio->fresh()->telefono_normalizzato);
+
+        foreach (['333 12 34 567', '+393331234567', '3331234567'] as $formato) {
+            $this->assertSame(['Telefonini Lucia'], $this->titoliSoci($formato), $formato);
+        }
+    }
+
+    public function test_parte_del_numero_con_il_prefisso_internazionale_trova_il_socio(): void
+    {
+        Socio::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'nome' => 'Lucia',
+            'cognome' => 'Telefonini',
+            'telefono' => '3331234567',
+        ]);
+        // Fisso breve salvato con il prefisso
+        Socio::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'nome' => 'Marco',
+            'cognome' => 'Fissi',
+            'telefono' => '+39 06 12345',
+        ]);
+
+        $this->assertSame(['Telefonini Lucia'], $this->titoliSoci('+39 333 1234'));
+        $this->assertSame(['Fissi Marco'], $this->titoliSoci('06 12345'));
+    }
+
+    public function test_il_telefono_normalizzato_segue_le_modifiche(): void
+    {
+        $socio = Socio::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'telefono' => '333 1234567',
+        ]);
+
+        $socio->update(['telefono' => '0039 347 7654321']);
+        $this->assertSame('3477654321', $socio->fresh()->telefono_normalizzato);
+
+        $socio->update(['telefono' => null]);
+        $this->assertNull($socio->fresh()->telefono_normalizzato);
+    }
+
+    public function test_trova_il_socio_per_numero_di_tessera(): void
+    {
+        $socio = Socio::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'nome' => 'Piero',
+            'cognome' => 'Tesserati',
+        ]);
+        Tessera::factory()->create(['socio_id' => $socio->id, 'numero_tessera' => 'T-2026-0042']);
+
+        $this->assertSame(['Tesserati Piero'], $this->titoliSoci('T-2026-0042'));
+    }
+
+    public function test_trova_il_socio_dall_url_del_qr(): void
+    {
+        $socio = Socio::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'nome' => 'Quirino',
+            'cognome' => 'Scansionati',
+        ]);
+        $tessera = Tessera::factory()->create(['socio_id' => $socio->id]);
+
+        $url = app(TesseraQrService::class)->verificationUrl($tessera);
+
+        $this->assertSame(['Scansionati Quirino'], $this->titoliSoci($url));
+    }
+
+    public function test_url_del_qr_di_una_tessera_di_altro_tenant_non_trova_nulla(): void
+    {
+        $altra = Associazione::factory()->create();
+        $estraneo = Socio::factory()->create(['associazione_id' => $altra->id, 'cognome' => 'Forestieri']);
+        $tessera = Tessera::factory()->create(['socio_id' => $estraneo->id]);
+
+        $url = app(TesseraQrService::class)->verificationUrl($tessera);
+
+        $this->assertSame([], $this->titoliSoci($url));
+    }
+
+    public function test_trova_il_socio_per_codice_fiscale_parziale_in_minuscolo(): void
+    {
+        Socio::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'nome' => 'Carla',
+            'cognome' => 'Fiscali',
+            'codice_fiscale' => 'FSCCRL80A41H501Z',
+        ]);
+
+        $this->assertSame(['Fiscali Carla'], $this->titoliSoci('crl80a41'));
+    }
+
+    public function test_la_corrispondenza_esatta_compare_prima_delle_parziali(): void
+    {
+        // Per cognome verrebbe prima "Abate" (parziale sul numero socio)
+        Socio::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'nome' => 'Anna',
+            'cognome' => 'Abate',
+            'numero_socio' => 'S1200',
+        ]);
+        Socio::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'nome' => 'Zeno',
+            'cognome' => 'Zanetti',
+            'numero_socio' => '1200',
+        ]);
+
+        $this->assertSame(['Zanetti Zeno', 'Abate Anna'], $this->titoliSoci('1200'));
+    }
+
+    public function test_un_socio_fuori_sede_non_viene_restituito(): void
+    {
+        $padova = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Padova']);
+        $vicenza = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Vicenza']);
+
+        $responsabile = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $responsabile->assegnaSedi([$padova->id]);
+
+        Socio::factory()->create([
+            'associazione_id' => $this->associazione->id, 'sede_id' => $padova->id,
+            'nome' => 'Dora', 'cognome' => 'Perimetrali', 'telefono' => '3471112222',
+        ]);
+        $fuori = Socio::factory()->create([
+            'associazione_id' => $this->associazione->id, 'sede_id' => $vicenza->id,
+            'nome' => 'Fabio', 'cognome' => 'Perimetrali', 'telefono' => '3471112222',
+            'numero_socio' => 'FUORI-77',
+        ]);
+        Tessera::factory()->create(['socio_id' => $fuori->id, 'numero_tessera' => 'TV-0077']);
+
+        $this->assertSame(['Perimetrali Dora'], $this->titoliSoci('Perimetrali', $responsabile));
+        $this->assertSame(['Perimetrali Dora'], $this->titoliSoci('+39 347 111 2222', $responsabile));
+        $this->assertSame([], $this->titoliSoci('FUORI-77', $responsabile));
+        $this->assertSame([], $this->titoliSoci('TV-0077', $responsabile));
     }
 
     public function test_prenotazione_di_altro_tenant_non_visibile(): void

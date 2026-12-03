@@ -28,7 +28,7 @@ class CheckinKioskController extends Controller
 
     public function show(Evento $evento): View
     {
-        $this->authorize('view', $evento);
+        $this->authorize('checkin', $evento);
 
         return view('membri.checkin-kiosk', [
             'evento' => $evento,
@@ -41,7 +41,7 @@ class CheckinKioskController extends Controller
      */
     public function contatore(Evento $evento): JsonResponse
     {
-        $this->authorize('view', $evento);
+        $this->authorize('checkin', $evento);
 
         return response()->json(['presenze' => $this->presenze($evento)]);
     }

@@ -7,6 +7,7 @@ use App\Http\Requests\Relazioni\GalleriaUploadRequest;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Support\Media\NomeFileSicuro;
+use App\Support\Media\RiduciImmagine;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\UploadedFile;
@@ -54,6 +55,9 @@ class GalleriaEventoController extends Controller
         $files = array_slice($request->file('foto'), 0, $disponibili);
 
         foreach ($files as $file) {
+            // Lato lungo a 2000 px, orientamento applicato, niente EXIF/GPS
+            RiduciImmagine::applica($file);
+
             // Nome su disco casuale con estensione dal contenuto; il nome
             // originale resta solo come etichetta (colonna name)
             $evento->addMedia($file)

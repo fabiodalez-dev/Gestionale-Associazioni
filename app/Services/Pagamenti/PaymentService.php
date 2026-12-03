@@ -4,6 +4,7 @@ namespace App\Services\Pagamenti;
 
 use App\Models\Associazione;
 use App\Models\Donazione;
+use App\Models\PagamentoDaVerificare;
 use App\Models\PaymentGatewaySetting;
 use App\Models\Prenotazione;
 use App\Models\Quota;
@@ -14,6 +15,7 @@ use App\Models\Utente;
 use App\Notifications\Quote\BenvenutoSocioNotification;
 use App\Notifications\Quote\PagamentoQuotaNotification;
 use App\Notifications\Quote\RicevutaQuotaNotification;
+use App\Services\Calendario\CalendarioAperture;
 use App\Services\Economia\DonazioneService;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Pagamenti\Gateways\PayPalGatewayInterface;
@@ -22,6 +24,7 @@ use App\Services\Prenotazioni\Contracts\GestiscePagamentoPrenotazione;
 use App\Services\Tessere\TesseraIssuer;
 use Carbon\CarbonInterface;
 use Illuminate\Database\DetectsConcurrencyErrors;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -49,6 +52,12 @@ class PaymentService
 
     /** Durata della deduplica per id evento dei webhook Stripe. */
     public const WEBHOOK_DEDUP_TTL_HOURS = 24;
+
+    /**
+     * Tentativi della transazione di onPaymentCompleted su deadlock o riga
+     * cambiata dopo lo snapshot (1213/1020).
+     */
+    private const TENTATIVI_PAGAMENTO = 3;
 
     public function __construct(
         protected StripeGatewayInterface $stripe,
@@ -97,10 +106,22 @@ class PaymentService
      */
     public function registerOfflinePayment(Quota $quota, string $metodo, string $dataPagamento, ?Utente $utente = null): void
     {
-        $quota->forceFill([
-            'data_pagamento' => $dataPagamento,
-            'metodo_pagamento' => $metodo,
-        ])->save();
+        // Issue #62: il controllo "già pagata" sta sotto lock, così due
+        // operatori con la pagina non aggiornata non registrano due volte
+        // (il secondo sovrascriverebbe data e metodo del primo)
+        DB::transaction(function () use ($quota, $metodo, $dataPagamento): void {
+            /** @var Quota $bloccata */
+            $bloccata = Quota::allTenants()->lockForUpdate()->findOrFail($quota->id);
+
+            if ($bloccata->isPagata()) {
+                throw new QuotaGiaPagataException($bloccata);
+            }
+
+            $quota->forceFill([
+                'data_pagamento' => $dataPagamento,
+                'metodo_pagamento' => $metodo,
+            ])->save();
+        });
 
         $socio = $quota->socio()->withTrashed()->first();
 
@@ -116,6 +137,66 @@ class PaymentService
         }
 
         $this->completaPagamentoOffline($quota, $socio);
+    }
+
+    /**
+     * Pagamento manuale registrato comunque su una quota già pagata (issue
+     * #62, conferma esplicita dell'operatore): la quota resta com'è, nessuna
+     * seconda ricevuta né movimento; nasce un PagamentoDaVerificare.
+     *
+     * Idempotente: senza transaction_id il vincolo unico non aiuta, quindi
+     * sotto lock della quota un doppio clic o un reinvio del form (stessa
+     * quota, stesso metodo, stessa data, ancora da verificare) restituisce il
+     * record già creato invece di aggiungerne un secondo.
+     */
+    public function registraPagamentoDoppioManuale(Quota $quota, string $metodo, string $dataPagamento, ?Utente $utente = null, ?string $nota = null): PagamentoDaVerificare
+    {
+        $ricevutoIl = Carbon::parse($dataPagamento)->startOfDay();
+
+        [$record, $nuovo] = DB::transaction(function () use ($quota, $metodo, $ricevutoIl, $utente, $nota): array {
+            Quota::query()->withoutGlobalScopes()->whereKey($quota->getKey())->lockForUpdate()->first();
+
+            $esistente = PagamentoDaVerificare::query()->withoutGlobalScopes()
+                ->where('quota_id', $quota->id)
+                ->where('gateway', $metodo)
+                ->whereNull('transaction_id')
+                ->where('ricevuto_il', $ricevutoIl)
+                ->where('stato', PagamentoDaVerificare::STATO_DA_VERIFICARE)
+                ->first();
+
+            if ($esistente !== null) {
+                return [$esistente, false];
+            }
+
+            return [PagamentoDaVerificare::query()->create([
+                'associazione_id' => $quota->associazione_id,
+                'quota_id' => $quota->id,
+                'socio_id' => $quota->socio_id,
+                'gateway' => $metodo,
+                'transaction_id' => null,
+                'importo' => $quota->importo,
+                'ricevuto_il' => $ricevutoIl,
+                'stato' => PagamentoDaVerificare::STATO_DA_VERIFICARE,
+                'nota' => $nota,
+                'registrato_da' => $utente?->id,
+            ]), true];
+        });
+
+        if (! $nuovo) {
+            return $record;
+        }
+
+        $socio = $quota->socio()->withTrashed()->first();
+        if ($socio !== null) {
+            $this->logSocioActivity(
+                $socio,
+                'Pagamento doppio da verificare',
+                sprintf('Secondo pagamento (%s) registrato sulla quota %d già pagata: da verificare.', $metodo, $quota->anno),
+                $utente
+            );
+        }
+
+        return $record;
     }
 
     /**
@@ -361,7 +442,7 @@ class PaymentService
         $ok = match ($tipo) {
             Pagabile::TIPO_PRENOTAZIONE => $this->onPagamentoPrenotazioneCompletato($pagabileId, $associazioneId, 'stripe', $transactionId),
             Pagabile::TIPO_DONAZIONE => $this->onPagamentoDonazioneCompletato($pagabileId, $associazioneId, 'stripe', $transactionId),
-            default => $this->onPaymentCompleted($pagabileId, $associazioneId, 'stripe', $transactionId),
+            default => $this->onPaymentCompleted($pagabileId, $associazioneId, 'stripe', $transactionId, is_numeric(data_get($session, 'amount_total')) ? ((int) data_get($session, 'amount_total')) / 100 : null),
         };
 
         return $ok ? EsitoWebhook::OK : EsitoWebhook::FALLITO;
@@ -504,7 +585,7 @@ class PaymentService
         $ok = match ($tipo) {
             Pagabile::TIPO_PRENOTAZIONE => $this->onPagamentoPrenotazioneCompletato($pagabileId, $associazioneId, 'paypal', $transactionId),
             Pagabile::TIPO_DONAZIONE => $this->onPagamentoDonazioneCompletato($pagabileId, $associazioneId, 'paypal', $transactionId),
-            default => $this->onPaymentCompleted($pagabileId, $associazioneId, 'paypal', $transactionId),
+            default => $this->onPaymentCompleted($pagabileId, $associazioneId, 'paypal', $transactionId, is_numeric(data_get($capture, 'purchase_units.0.payments.captures.0.amount.value')) ? (float) data_get($capture, 'purchase_units.0.payments.captures.0.amount.value') : null),
         };
 
         return $ok ? EsitoWebhook::OK : EsitoWebhook::FALLITO;
@@ -637,15 +718,63 @@ class PaymentService
     // ------------------------------------------------------------------
 
     /**
+     * Secondo incasso online su una quota già pagata (issue #62). Idempotente:
+     * il vincolo unico gateway + transaction_id evita il doppio record sul
+     * replay dello stesso webhook; l'attività del socio si scrive solo alla
+     * prima ricezione.
+     */
+    protected function registraPagamentoDoppioOnline(Quota $quota, string $gateway, string $transactionId, ?float $importo): void
+    {
+        $record = PagamentoDaVerificare::query()->withoutGlobalScopes()->firstOrCreate(
+            ['gateway' => $gateway, 'transaction_id' => $transactionId],
+            [
+                'associazione_id' => $quota->associazione_id,
+                'quota_id' => $quota->id,
+                'socio_id' => $quota->socio_id,
+                'importo' => $importo ?? $quota->importo,
+                'ricevuto_il' => now(),
+                'stato' => PagamentoDaVerificare::STATO_DA_VERIFICARE,
+            ]
+        );
+
+        if (! $record->wasRecentlyCreated) {
+            return;
+        }
+
+        $socio = Socio::allTenants()->withTrashed()->find($quota->socio_id);
+        if ($socio !== null) {
+            $this->logSocioActivity(
+                $socio,
+                'Pagamento doppio da verificare',
+                sprintf('Pagamento online (%s, transazione %s) arrivato sulla quota %d già pagata: da verificare per il rimborso.', $gateway, $transactionId, $quota->anno)
+            );
+        }
+    }
+
+    /**
      * Aggiorna la quota come pagata, logga, auto-attiva il socio (+ tessera)
      * e invia le notifiche. Idempotente: un webhook duplicato viene ack-ato
      * senza ripetere effetti collaterali.
+     *
+     * La transazione si ritenta da capo su deadlock (1213) e, su MariaDB con
+     * innodb_snapshot_isolation, su riga cambiata dopo lo snapshot (1020,
+     * tipicamente il contatore delle tessere aggiornato da un pagamento
+     * concorrente): entrambi annullano tutta la transazione, e dentro ci sono
+     * solo scritture sul database (le notifiche partono dopo il commit),
+     * quindi ripeterla è sicuro. Il contatore delle tessere si blocca prima
+     * dello snapshot, quindi il 1020 resta una rete di sicurezza; se anche
+     * l'ultimo tentativo fallisce il webhook risponde errore e il gateway lo
+     * rimanda.
      */
-    public function onPaymentCompleted(string $quotaId, string $associazioneId, string $gateway, string $transactionId): bool
+    public function onPaymentCompleted(string $quotaId, string $associazioneId, string $gateway, string $transactionId, ?float $importoIncassato = null): bool
     {
         $notifiche = [];
 
-        $ok = DB::transaction(function () use ($quotaId, $associazioneId, $gateway, $transactionId, &$notifiche): bool {
+        $ok = DB::transaction(function () use ($quotaId, $associazioneId, $gateway, $transactionId, $importoIncassato, &$notifiche): bool {
+            // Nuovo tentativo dopo un deadlock: si riparte senza le notifiche
+            // raccolte da quello annullato
+            $notifiche = [];
+
             /** @var Quota|null $quota */
             $quota = Quota::allTenants()
                 ->where('id', $quotaId)
@@ -675,6 +804,10 @@ class PaymentService
                         'metodo_registrato' => $quota->metodo_pagamento,
                         'data_pagamento' => $quota->data_pagamento?->toDateString(),
                     ]);
+
+                    // Issue #62: il doppio incasso resta in evidenza nella
+                    // pagina "Da verificare" (idempotente sul replay)
+                    $this->registraPagamentoDoppioOnline($quota, $gateway, $transactionId, $importoIncassato);
                 }
 
                 return true;
@@ -688,6 +821,21 @@ class PaymentService
             // key presi dal log attività
             /** @var Socio|null $socio */
             $socio = Socio::allTenants()->withTrashed()->lockForUpdate()->find($quota->socio_id);
+
+            // Contatore delle tessere dell'anno che il pagamento può emettere
+            // (rinnovo del socio attivo o attivazione di quello in attesa),
+            // bloccato subito dopo il socio e prima di ogni lettura non
+            // bloccante: l'attesa dietro i pagamenti concorrenti avviene prima
+            // che nasca lo snapshot, quindi con innodb_snapshot_isolation
+            // (MariaDB ≥ 11.6) il contatore aggiornato da loro non dà 1020
+            $annoTessera = match ($socio?->trashed() === false ? $socio->stato : null) {
+                Socio::STATO_ATTIVO => (int) $quota->anno,
+                Socio::STATO_IN_ATTESA_DI_PAGAMENTO => (int) now()->year,
+                default => null,
+            };
+            if ($annoTessera !== null) {
+                app(TesseraIssuer::class)->bloccaContatore($quota->associazione_id, $annoTessera);
+            }
 
             $quota->forceFill([
                 'stato' => Quota::STATO_PAGATA,
@@ -748,7 +896,7 @@ class PaymentService
             $notifiche[] = [$socio, new PagamentoQuotaNotification($quota->fresh() ?? $quota)];
 
             return true;
-        });
+        }, self::TENTATIVI_PAGAMENTO);
 
         // Notifiche fuori transaction, sempre best-effort (mai bloccanti)
         foreach ($notifiche as [$socio, $notification]) {
@@ -853,8 +1001,12 @@ class PaymentService
         $anno = $anno ?? (int) now()->year;
 
         $dataScadenza = $associazione?->tesseramento()->scadenzaAnnuale()
-            ? now()->addYear()->toDateString()
-            : now()->setDate($anno, 12, 31)->toDateString();
+            ? now()->addYear()
+            : now()->setDate($anno, 12, 31);
+        // Scadenza calcolata: se cade in un giorno chiuso per la sede del socio slitta (#35)
+        $dataScadenza = app(CalendarioAperture::class)
+            ->slittaSeChiuso($dataScadenza, $socio->sede_id, $socio->associazione_id)
+            ->toDateString();
 
         $quota = new Quota([
             'socio_id' => $socio->id,

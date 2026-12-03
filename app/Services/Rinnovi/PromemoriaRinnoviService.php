@@ -7,6 +7,7 @@ use App\Models\PromemoriaInviato;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Notifications\Rinnovi\PromemoriaRinnovoNotification;
+use App\Services\Calendario\CalendarioAperture;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
@@ -32,14 +33,24 @@ class PromemoriaRinnoviService
             return 0;
         }
 
+        // Nei giorni in cui l'associazione è chiusa non parte nulla (#35): gli
+        // step sono "giorni residui <= step", quindi il primo giorno aperto
+        // recupera quelli saltati, anche delle tessere scadute durante la
+        // chiusura (il limite inferiore risale al suo primo giorno)
+        $calendario = app(CalendarioAperture::class);
+        if (! $calendario->aperto(now(), null, $associazione->id)) {
+            return 0;
+        }
+
         $oggi = now()->startOfDay();
+        $dal = $calendario->inizioChiusuraPrecedente($oggi, null, $associazione->id);
         $limite = $oggi->copy()->addDays(max($steps));
         $inviati = 0;
 
         Tessera::allTenants()
             ->where('tessere.associazione_id', $associazione->id)
             ->where('tessere.stato', Tessera::STATO_ATTIVA)
-            ->whereDate('tessere.data_scadenza', '>=', $oggi->toDateString())
+            ->whereDate('tessere.data_scadenza', '>=', $dal->toDateString())
             ->whereDate('tessere.data_scadenza', '<=', $limite->toDateString())
             ->with(['socio' => fn ($q) => $q->withoutGlobalScopes()])
             ->orderBy('tessere.data_scadenza')

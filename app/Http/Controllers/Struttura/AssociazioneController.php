@@ -8,6 +8,7 @@ use App\Http\Requests\Struttura\UpdateAssociazioneRequest;
 use App\Models\Accesso;
 use App\Models\ApiKey;
 use App\Models\Associazione;
+use App\Models\CalendarioFeedToken;
 use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\RichiestaRegistrazione;
@@ -15,6 +16,7 @@ use App\Models\Sede;
 use App\Models\Utente;
 use App\Services\Struttura\CloneAssociazioneConfigService;
 use App\Services\Struttura\LogoAssociazione;
+use App\Services\Verifica\DocumentoVerificaService;
 use App\Support\RuoliAssociazione;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -280,8 +282,11 @@ class AssociazioneController extends Controller
             }
 
             // I token Sanctum dell'utente scollegato vanno revocati: non
-            // devono restare spendibili se l'utente viene poi riattivato
+            // devono restare spendibili se l'utente viene poi riattivato.
+            // Lo stesso per l'URL del calendario personale (l'UPDATE più
+            // sotto non emette eventi del modello)
             $utente->tokens()->delete();
+            CalendarioFeedToken::revocaTutti($utente);
 
             return Utente::query()->whereKey($utente->id)
                 ->update(['associazione_id' => null, 'attivo' => false, 'remember_token' => null]);
@@ -322,6 +327,7 @@ class AssociazioneController extends Controller
             $utenti = Utente::query()->where('associazione_id', $associazione->id)->get();
             foreach ($utenti as $utente) {
                 $utente->tokens()->delete();
+                CalendarioFeedToken::revocaTutti($utente);
             }
             Utente::query()->whereKey($utenti->modelKeys())
                 ->update(['associazione_id' => null, 'attivo' => false, 'remember_token' => null]);
@@ -332,6 +338,10 @@ class AssociazioneController extends Controller
 
             // Dipendenze delle prenotazioni (feedback, ...) già in cascade
             Prenotazione::allTenants()->where('associazione_id', $associazione->id)->delete();
+
+            // Codici di verifica di ricevute e attestati (#77): restano (FK
+            // SET NULL) e risultano annullati, senza il nominativo
+            app(DocumentoVerificaService::class)->annullaPerAssociazione($associazione);
 
             $associazione->delete();
         });

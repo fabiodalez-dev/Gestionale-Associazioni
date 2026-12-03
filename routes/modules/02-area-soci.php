@@ -4,12 +4,14 @@ use App\Http\Controllers\AreaSoci\AssembleeController;
 use App\Http\Controllers\AreaSoci\DashboardController;
 use App\Http\Controllers\AreaSoci\DichiarazioneInteressiController;
 use App\Http\Controllers\AreaSoci\EmailOptOutController;
+use App\Http\Controllers\AreaSoci\EstrattoContoController;
 use App\Http\Controllers\AreaSoci\LoginController;
 use App\Http\Controllers\AreaSoci\PasswordResetController;
 use App\Http\Controllers\AreaSoci\ProfiloController;
 use App\Http\Controllers\AreaSoci\QuoteController;
 use App\Http\Controllers\AreaSoci\SetPasswordController;
 use App\Http\Controllers\AreaSoci\TessereController;
+use App\Http\Controllers\IndirizziController;
 use App\Http\Controllers\Privacy\DatiPersonaliController;
 use App\Http\Middleware\AreaSoci\AutenticaSocio;
 use App\Http\Middleware\AreaSoci\EnsureSocioValido;
@@ -80,7 +82,23 @@ Route::prefix('area-soci')->name('area-soci.')->group(function () {
         Route::get('/profilo', [ProfiloController::class, 'show'])->name('profilo');
         Route::patch('/profilo', [ProfiloController::class, 'update'])->name('profilo.update');
 
+        // Calendario personale .ics (issue #38): genera/rigenera e disattiva l'URL segreto
+        Route::post('/profilo/calendario', [ProfiloController::class, 'generaCalendario'])
+            ->middleware('throttle:10,1')
+            ->name('calendario.genera');
+        Route::delete('/profilo/calendario', [ProfiloController::class, 'revocaCalendario'])
+            ->middleware('throttle:10,1')
+            ->name('calendario.revoca');
+        // Comuni per CAP e per nome (issue #60), per l'indirizzo del profilo
+        Route::middleware('throttle:60,1')->group(function () {
+            Route::get('/indirizzi/cap/{cap}', [IndirizziController::class, 'cap'])->where('cap', '[0-9]{1,5}')->name('indirizzi.cap');
+            Route::get('/indirizzi/comuni', [IndirizziController::class, 'comuni'])->name('indirizzi.comuni');
+        });
+
         Route::get('/quote', [QuoteController::class, 'index'])->name('quote');
+        // Estratto conto: quote e prenotazioni a pagamento (issue #61)
+        Route::get('/estratto-conto', [EstrattoContoController::class, 'index'])->name('estratto-conto');
+        Route::get('/estratto-conto/export', [EstrattoContoController::class, 'export'])->name('estratto-conto.export');
 
         Route::get('/tessere', [TessereController::class, 'index'])->name('tessere');
         Route::get('/tessere/{tessera}/pdf', [TessereController::class, 'pdf'])->name('tessere.pdf');

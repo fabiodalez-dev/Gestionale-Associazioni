@@ -48,6 +48,11 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     // f.4 — Stampa massiva tessere (GET idempotente come il PDF singolo)
     Route::get('/tessere-stampa-massiva', [StampaMassivaTessereController::class, 'pdf'])
         ->name('tessere.stampa-massiva');
+    // Stampa in coda (#58): ZIP pronto, link firmato dalla notifica
+    Route::get('/tessere-stampa-massiva/{lotto}/scarica', [StampaMassivaTessereController::class, 'scarica'])
+        ->whereUuid('lotto')
+        ->middleware('signed')
+        ->name('tessere.stampa-massiva.scarica');
 
     // f.6 — Export Excel storico tesseramento del singolo socio
     Route::get('/soci/{socio}/storico-tesseramento/export', [StoricoTesseramentoController::class, 'export'])

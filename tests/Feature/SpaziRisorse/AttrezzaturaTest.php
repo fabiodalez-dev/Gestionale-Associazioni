@@ -8,7 +8,9 @@ use App\Models\PrestitoAttrezzatura;
 use App\Models\Spazio;
 use App\Models\Utente;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class AttrezzaturaTest extends TestCase
@@ -248,6 +250,97 @@ class AttrezzaturaTest extends TestCase
 
         $response->assertSessionHas('error');
         $this->assertDatabaseHas('attrezzature', ['id' => $attrezzatura->id]);
+    }
+
+    public function test_codice_inventario_assegnato_in_automatico_e_progressivo(): void
+    {
+        $altra = Associazione::factory()->create();
+        Attrezzatura::factory()->create(['associazione_id' => $altra->id]);
+
+        $this->actingAs($this->admin)->post('/attrezzature', ['nome' => 'Primo', 'quantita' => 1, 'stato' => Attrezzatura::STATO_BUONO]);
+        $this->actingAs($this->admin)->post('/attrezzature', ['nome' => 'Secondo', 'quantita' => 1, 'stato' => Attrezzatura::STATO_BUONO, 'codice_inventario' => 'att-000041']);
+        $this->actingAs($this->admin)->post('/attrezzature', ['nome' => 'Terzo', 'quantita' => 1, 'stato' => Attrezzatura::STATO_BUONO]);
+
+        $codici = Attrezzatura::allTenants()->where('associazione_id', $this->associazione->id)->pluck('codice_inventario', 'nome')->all();
+        $this->assertSame('ATT-000001', $codici['Primo']);
+        // Inserito a mano: normalizzato in maiuscolo
+        $this->assertSame('ATT-000041', $codici['Secondo']);
+        // Il progressivo riparte dal massimo già usato
+        $this->assertSame('ATT-000042', $codici['Terzo']);
+        // Le altre associazioni hanno la loro numerazione
+        $this->assertSame('ATT-000001', Attrezzatura::allTenants()->where('associazione_id', $altra->id)->value('codice_inventario'));
+    }
+
+    public function test_codice_inventario_unico_per_associazione(): void
+    {
+        $esistente = Attrezzatura::factory()->create(['associazione_id' => $this->associazione->id, 'codice_inventario' => 'MIC-1']);
+        $altra = Associazione::factory()->create();
+        Attrezzatura::factory()->create(['associazione_id' => $altra->id, 'codice_inventario' => 'CASSA-1']);
+
+        $this->actingAs($this->admin)->from('/attrezzature')->post('/attrezzature', [
+            'nome' => 'Doppione', 'quantita' => 1, 'stato' => Attrezzatura::STATO_BUONO, 'codice_inventario' => 'mic-1',
+        ])->assertSessionHasErrors('codice_inventario');
+
+        // Lo stesso codice in un'altra associazione è ammesso
+        $this->actingAs($this->admin)->post('/attrezzature', [
+            'nome' => 'Cassa', 'quantita' => 1, 'stato' => Attrezzatura::STATO_BUONO, 'codice_inventario' => 'CASSA-1',
+        ])->assertSessionHasNoErrors();
+
+        // In modifica il proprio codice non conta come doppione, e lasciarlo vuoto lo mantiene
+        $this->actingAs($this->admin)->put("/attrezzature/{$esistente->id}", [
+            'nome' => 'Microfono', 'quantita' => 1, 'stato' => Attrezzatura::STATO_BUONO, 'codice_inventario' => 'MIC-1',
+        ])->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->put("/attrezzature/{$esistente->id}", [
+            'nome' => 'Microfono', 'quantita' => 1, 'stato' => Attrezzatura::STATO_BUONO, 'codice_inventario' => '',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('MIC-1', $esistente->fresh()->codice_inventario);
+
+        $this->actingAs($this->admin)->from('/attrezzature')->post('/attrezzature', [
+            'nome' => 'Spazi', 'quantita' => 1, 'stato' => Attrezzatura::STATO_BUONO, 'codice_inventario' => 'CON SPAZI',
+        ])->assertSessionHasErrors('codice_inventario');
+    }
+
+    public function test_categoria_stato_perso_e_ricerca_per_codice(): void
+    {
+        $this->actingAs($this->admin)->post('/attrezzature', [
+            'nome' => 'Cassa persa',
+            'quantita' => 1,
+            'stato' => Attrezzatura::STATO_PERSO,
+            'categoria' => ' Audio ',
+            'codice_inventario' => 'AUD-7',
+        ])->assertSessionHasNoErrors();
+        Attrezzatura::factory()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Sedia', 'categoria' => 'Arredi']);
+
+        $this->assertDatabaseHas('attrezzature', ['nome' => 'Cassa persa', 'stato' => 'perso', 'categoria' => 'Audio']);
+
+        $response = $this->actingAs($this->admin)->get('/attrezzature?search=AUD-7');
+        $this->assertCount(1, $response->viewData('attrezzature'));
+        $response->assertSee('Perso');
+
+        $response = $this->actingAs($this->admin)->get('/attrezzature?categoria=Arredi');
+        $this->assertCount(1, $response->viewData('attrezzature'));
+        $response->assertSee('Sedia');
+        $this->assertSame(['Arredi', 'Audio'], $response->viewData('categorie'));
+    }
+
+    public function test_la_migration_assegna_i_codici_alle_attrezzature_esistenti(): void
+    {
+        $altra = Associazione::factory()->create();
+        $prima = Attrezzatura::factory()->create(['associazione_id' => $this->associazione->id, 'created_at' => now()->subDays(2)]);
+        $seconda = Attrezzatura::factory()->create(['associazione_id' => $this->associazione->id, 'created_at' => now()->subDay()]);
+        $altrui = Attrezzatura::factory()->create(['associazione_id' => $altra->id]);
+
+        $migration = require database_path('migrations/2026_12_02_100000_add_codice_categoria_to_attrezzature.php');
+        Schema::disableForeignKeyConstraints();
+        Schema::dropIfExists('revisioni_inventario_letture');
+        Schema::dropIfExists('revisioni_inventario_righe');
+        $migration->down();
+        $migration->up();
+        Schema::enableForeignKeyConstraints();
+
+        $this->assertSame('ATT-000001', DB::table('attrezzature')->where('id', $prima->id)->value('codice_inventario'));
+        $this->assertSame('ATT-000002', DB::table('attrezzature')->where('id', $seconda->id)->value('codice_inventario'));
+        $this->assertSame('ATT-000001', DB::table('attrezzature')->where('id', $altrui->id)->value('codice_inventario'));
     }
 
     public function test_eliminazione_senza_prestiti(): void

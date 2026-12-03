@@ -13,6 +13,7 @@ use App\Models\Utente;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -187,6 +188,7 @@ class EstrattoContoService
         }
 
         DB::transaction(function () use ($origine, $associazioneId, $socioId, $addebito, $pagamento, $motivo, $registratoDa): void {
+            $this->bloccaOrigine($origine);
             $attive = $this->righeAttiveDi($origine);
 
             foreach ([EstrattoContoRiga::TIPO_ADDEBITO => $addebito, EstrattoContoRiga::TIPO_PAGAMENTO => $pagamento] as $tipo => $attesa) {
@@ -218,6 +220,15 @@ class EstrattoContoService
         }
 
         return DB::transaction(function () use ($riga, $motivo, $utente): EstrattoContoRiga {
+            // Stesso lock della sincronizzazione (bloccaOrigine), preso prima
+            // della riga: storno manuale e observer non calcolano in parallelo
+            // lo stesso progressivo
+            $classe = $riga->origine_type !== null ? (Relation::getMorphedModel($riga->origine_type) ?? $riga->origine_type) : null;
+            if ($classe !== null && $riga->origine_id !== null && is_subclass_of($classe, Model::class)) {
+                $modello = new $classe;
+                $modello->newQueryWithoutScopes()->whereKey($riga->origine_id)->lockForUpdate()->value($modello->getKeyName());
+            }
+
             $bloccata = EstrattoContoRiga::query()->withoutGlobalScopes()->lockForUpdate()->findOrFail($riga->id);
 
             if ($bloccata->isStorno()) {
@@ -259,6 +270,35 @@ class EstrattoContoService
     }
 
     /**
+     * Serializza le sincronizzazioni della stessa origine con il lock sulla
+     * sua riga (quota, prenotazione, pagamento doppio): un lock di record
+     * sulla chiave primaria, già tenuto da chi ha appena salvato l'origine.
+     *
+     * Non un SELECT FOR UPDATE sulle righe dell'estratto conto: in
+     * REPEATABLE READ prende gap lock sull'indice uq_estratto_conto_origine
+     * e due transazioni su origini vicine (es. pagamenti concorrenti di soci
+     * diversi) inserendo poi nello stesso gap vanno in deadlock. Un'origine
+     * appena eliminata non si blocca: la riga è già sotto il lock del DELETE.
+     */
+    private function bloccaOrigine(Model $origine): void
+    {
+        if (! $origine->exists) {
+            return;
+        }
+
+        $origine->newQueryWithoutScopes()
+            ->whereKey($origine->getKey())
+            ->lockForUpdate()
+            ->value($origine->getKeyName());
+    }
+
+    /**
+     * Lettura senza lock: la serializzazione per origine la dà bloccaOrigine
+     * (e storna, che prende lo stesso lock). Il vincolo
+     * uq_estratto_conto_origine resta la rete di sicurezza contro un doppio
+     * inserimento se la lettura vede uno snapshot precedente al commit di
+     * un'altra sincronizzazione della stessa origine.
+     *
      * @return Collection<int, EstrattoContoRiga>
      */
     private function righeAttiveDi(Model $origine): Collection
@@ -267,7 +307,6 @@ class EstrattoContoService
             ->where('origine_type', $origine->getMorphClass())
             ->where('origine_id', $origine->getKey())
             ->attive()
-            ->lockForUpdate()
             ->get();
     }
 

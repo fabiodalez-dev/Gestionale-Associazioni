@@ -8,17 +8,20 @@ use App\Models\Evento;
 use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\Ricevuta;
+use App\Models\RicevutaCounter;
 use App\Models\Socio;
 use App\Services\Economia\EstrattoContoService;
 use App\Services\Verifica\DocumentoVerificaService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Ricevute di pagamento quota (f.21 PIANO-VITA-SOCIALE): una sola
  * ricevuta per quota (unique a DB), numero progressivo per tenant e
- * anno (es. "12/2026") generato sotto lock, PDF dompdf con il layout
+ * anno (es. "12/2026") dalla riga contatore bloccata (ricevuta_counters,
+ * una serie per quote e prenotazioni), PDF dompdf con il layout
  * della ricevuta legacy + numerazione. All'emissione si salva l'istantanea
  * dell'intestatario e del pagamento, che il PDF stampa al posto dei dati
  * correnti (issue #20). Ogni ricevuta ha un codice di verifica pubblica
@@ -26,6 +29,15 @@ use Illuminate\Support\Facades\DB;
  */
 class RicevutaService
 {
+    /**
+     * Tentativi della transazione di emissione: un deadlock (1213) o, su
+     * MariaDB con innodb_snapshot_isolation, una riga cambiata dopo lo
+     * snapshot (1020) annullano l'intera transazione, che si può ripetere da
+     * capo senza effetti collaterali (Laravel ritenta solo la transazione
+     * più esterna).
+     */
+    private const TENTATIVI = 3;
+
     public function __construct(private readonly DocumentoVerificaService $verifiche) {}
 
     /**
@@ -57,24 +69,21 @@ class RicevutaService
                     return null;
                 }
 
+                $anno = (int) $quota->anno;
+
+                // Numero dal contatore bloccato subito dopo la quota, prima di
+                // ogni lettura non bloccante della transazione
+                $numero = $this->prossimoNumero($quota->associazione_id, $anno);
+
                 // Istantanea dell'intestatario e del pagamento al momento
                 // dell'emissione (issue #20): una correzione successiva del
                 // socio o della quota non cambia la ricevuta già emessa
                 $socio = $this->socio($quota);
-                $anno = (int) $quota->anno;
-
-                // Progressivo per (associazione, anno) sotto lock:
-                // evita numeri duplicati con webhook concorrenti
-                $maxNumero = (int) (Ricevuta::allTenants()
-                    ->where('associazione_id', $quota->associazione_id)
-                    ->where('anno', $anno)
-                    ->lockForUpdate()
-                    ->max('numero') ?? 0);
 
                 $ricevuta = Ricevuta::create([
                     'associazione_id' => $quota->associazione_id,
                     'quota_id' => $quota->id,
-                    'numero' => $maxNumero + 1,
+                    'numero' => $numero,
                     'anno' => $anno,
                     'importo' => $quota->importo,
                     'emessa_at' => now(),
@@ -92,7 +101,7 @@ class RicevutaService
                 $this->verifiche->perRicevuta($ricevuta, $socio);
 
                 return $ricevuta;
-            });
+            }, self::TENTATIVI);
         } catch (UniqueConstraintViolationException) {
             // Race su quota_id unique: la ricevuta è stata emessa da
             // un processo concorrente, riusala
@@ -126,23 +135,19 @@ class RicevutaService
                 }
 
                 $anno = (int) $prenotazione->pagata_at->year;
+                $numero = $this->prossimoNumero($prenotazione->associazione_id, $anno);
+
                 $socioId = app(EstrattoContoService::class)->socioDellaPrenotazione($prenotazione);
                 $socio = $socioId !== null ? Socio::query()->withoutGlobalScopes()->withTrashed()->find($socioId) : null;
                 $account = Account::query()->withoutGlobalScopes()->find($prenotazione->account_id);
                 $evento = Evento::query()->withoutGlobalScopes()->withTrashed()->find($prenotazione->evento_id);
                 $posti = (int) $prenotazione->posti;
 
-                $maxNumero = (int) (Ricevuta::allTenants()
-                    ->where('associazione_id', $prenotazione->associazione_id)
-                    ->where('anno', $anno)
-                    ->lockForUpdate()
-                    ->max('numero') ?? 0);
-
                 $ricevuta = Ricevuta::create([
                     'associazione_id' => $prenotazione->associazione_id,
                     'prenotazione_id' => $prenotazione->id,
                     'socio_id' => $socio?->id,
-                    'numero' => $maxNumero + 1,
+                    'numero' => $numero,
                     'anno' => $anno,
                     'importo' => $prenotazione->importo_totale,
                     'emessa_at' => now(),
@@ -161,10 +166,61 @@ class RicevutaService
                 $this->verifiche->perRicevuta($ricevuta, $socio);
 
                 return $ricevuta;
-            });
+            }, self::TENTATIVI);
         } catch (UniqueConstraintViolationException) {
             return Ricevuta::allTenants()->where('prenotazione_id', $prenotazione->id)->first();
         }
+    }
+
+    /**
+     * Prossimo numero della serie (associazione, anno), da chiamare dentro
+     * la transazione di emissione subito dopo il lock della quota o della
+     * prenotazione.
+     *
+     * La riga del contatore nasce o viene toccata con un upsert sul vincolo
+     * unique e poi bloccata per chiave: pagamenti concorrenti si mettono in
+     * coda sulla stessa riga invece di prendere gap lock sull'intervallo
+     * delle ricevute (che andavano in deadlock). Prima del lock ci sono solo
+     * operazioni bloccanti: su MariaDB con innodb_snapshot_isolation una
+     * lettura normale fisserebbe lo snapshot e il lock di una riga
+     * aggiornata nel frattempo fallirebbe con 1020.
+     *
+     * Contatore a zero (riga appena creata, serie mai numerata con il
+     * contatore): riparte dal numero più alto già emesso; i numeri già
+     * presenti (es. ricevute inserite a mano) vengono saltati.
+     */
+    private function prossimoNumero(string $associazioneId, int $anno): int
+    {
+        RicevutaCounter::query()->withoutGlobalScope('associazione')->upsert([[
+            'id' => (string) Str::uuid(),
+            'associazione_id' => $associazioneId,
+            'anno' => $anno,
+            'ultimo_numero' => 0,
+        ]], ['associazione_id', 'anno'], ['anno']);
+
+        /** @var RicevutaCounter $contatore */
+        $contatore = RicevutaCounter::query()
+            ->withoutGlobalScope('associazione')
+            ->where('associazione_id', $associazioneId)
+            ->where('anno', $anno)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        $serie = fn () => Ricevuta::allTenants()
+            ->where('associazione_id', $associazioneId)
+            ->where('anno', $anno);
+
+        if ($contatore->ultimo_numero === 0) {
+            $contatore->ultimo_numero = (int) ($serie()->max('numero') ?? 0);
+        }
+
+        do {
+            $contatore->ultimo_numero++;
+        } while ($serie()->where('numero', $contatore->ultimo_numero)->exists());
+
+        $contatore->save();
+
+        return $contatore->ultimo_numero;
     }
 
     /**

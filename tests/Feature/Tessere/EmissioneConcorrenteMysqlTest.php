@@ -4,11 +4,13 @@ namespace Tests\Feature\Tessere;
 
 use App\Models\Associazione;
 use App\Models\Quota;
+use App\Models\Ricevuta;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Installer\InstallerService;
 use App\Services\Tessere\TesseraIssuer;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -62,6 +64,9 @@ class EmissioneConcorrenteMysqlTest extends TestCase
         app(InstallerService::class)->installaSchema($this->cfg);
         config(['database.default' => 'mysql']);
         DB::purge('mysql');
+        // Migration più recenti dello schema dell'installer (es. contatore
+        // delle ricevute prima della rigenerazione di schema.sql)
+        Artisan::call('migrate', ['--database' => 'mysql', '--force' => true]);
 
         $this->worker = sys_get_temp_dir().'/worker_tessere_'.bin2hex(random_bytes(6)).'.php';
         file_put_contents($this->worker, $this->sorgenteWorker());
@@ -118,6 +123,39 @@ class EmissioneConcorrenteMysqlTest extends TestCase
         $this->assertSame(['OK', 'OK', 'OK', 'OK'], $esiti);
         $numeri = Tessera::allTenants()->where('associazione_id', $associazione->id)->where('anno_validita', 2031)->pluck('numero_tessera')->sort()->values()->all();
         $this->assertSame(['20310001', '20310002', '20310003', '20310004'], $numeri);
+
+        // Ogni pagamento ha anche la sua ricevuta, con numeri distinti e consecutivi
+        $this->assertSame([1, 2, 3, 4], $this->numeriRicevute($associazione->id, $quote));
+    }
+
+    public function test_pagamenti_concorrenti_di_soci_diversi_hanno_ognuno_la_sua_ricevuta_numerata(): void
+    {
+        $associazione = Associazione::factory()->create();
+        $quote = [];
+        foreach (range(1, 6) as $_) {
+            $socio = Socio::factory()->create(['associazione_id' => $associazione->id, 'stato' => Socio::STATO_ATTIVO]);
+            $quote[] = Quota::factory()->create([
+                'socio_id' => $socio->id,
+                'associazione_id' => $associazione->id,
+                'anno' => 2031,
+            ])->id;
+        }
+
+        // Ricevuta già emessa prima del contatore (nessuna riga in
+        // ricevuta_counters): la serie riparte dal numero più alto
+        DB::table('ricevute')->insert([
+            'id' => (string) Str::uuid(), 'associazione_id' => $associazione->id, 'numero' => 7, 'anno' => 2031,
+            'importo' => 10, 'emessa_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        // Ogni worker tiene il lock della numerazione per un po': prima
+        // (MAX(numero) con lock sull'intervallo) i pagamenti concorrenti
+        // andavano in deadlock e la ricevuta veniva persa
+        $esiti = $this->avviaWorker('ricevuta', $associazione->id, $quote);
+
+        $this->assertSame(array_fill(0, 6, 'OK'), $esiti);
+        $this->assertSame([8, 9, 10, 11, 12, 13], $this->numeriRicevute($associazione->id, $quote));
+        $this->assertSame(13, (int) DB::table('ricevuta_counters')->where('associazione_id', $associazione->id)->where('anno', 2031)->value('ultimo_numero'));
     }
 
     public function test_generazione_massiva_e_pagamento_concorrente_di_un_socio_del_lotto_non_vanno_in_deadlock(): void
@@ -227,6 +265,23 @@ class EmissioneConcorrenteMysqlTest extends TestCase
     }
 
     /**
+     * Numeri (ordinati) delle ricevute delle quote, dopo aver verificato che
+     * ogni quota ne abbia esattamente una.
+     *
+     * @param  list<string>  $quote
+     * @return list<int>
+     */
+    private function numeriRicevute(string $associazioneId, array $quote): array
+    {
+        $ricevute = Ricevuta::allTenants()->where('associazione_id', $associazioneId)->whereIn('quota_id', $quote)->get();
+
+        $this->assertEqualsCanonicalizing($quote, $ricevute->pluck('quota_id')->all(), 'Ogni pagamento ha la sua ricevuta');
+        $this->assertSame([2031], $ricevute->pluck('anno')->unique()->values()->all());
+
+        return $ricevute->pluck('numero')->map(fn ($n): int => (int) $n)->sort()->values()->all();
+    }
+
+    /**
      * Avvia un worker per quota con partenza sincronizzata e ne raccoglie
      * l'esito (OK oppure ERR con il messaggio dell'eccezione).
      *
@@ -300,6 +355,12 @@ Illuminate\Support\Facades\DB::listen(function ($query) use ($modo): void {
     }
     if ($modo === 'contatore' && str_starts_with($sql, 'select exists') && str_contains($sql, '`tessera_counters`')) {
         usleep(500000);
+    }
+    // Numerazione delle ricevute: dopo il lock del contatore (o, prima, dopo
+    // il MAX(numero) bloccante sulle ricevute)
+    if ($modo === 'ricevuta' && str_contains($sql, 'for update')
+        && (str_contains($sql, '`ricevuta_counters`') || (str_contains($sql, 'max(') && str_contains($sql, '`ricevute`')))) {
+        usleep(300000);
     }
 });
 

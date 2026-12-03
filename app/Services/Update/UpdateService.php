@@ -373,6 +373,7 @@ class UpdateService
             $this->filePhpCopiati = $this->filePhpDelPacchetto($sorgente);
             $this->copia($sorgente, $this->root);
             $this->rimuoviOrfani($sorgente);
+            $this->rimuoviFileDismessi($sorgente);
             // Il codice nuovo è sul disco: le richieste successive (e i
             // processi di postInstallazione) non devono eseguire l'opcode
             // della versione vecchia rimasto in cache
@@ -873,6 +874,26 @@ class UpdateService
                 if (! file_exists($nuovo.'/'.substr($rel, strlen($dir) + 1))) {
                     $item->isDir() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
                 }
+            }
+        }
+    }
+
+    /**
+     * File dismessi fuori dalle cartelle di codice (update.obsolete_files):
+     * via solo se il pacchetto non li contiene più e il contenuto è quello
+     * distribuito. Uno personalizzato resta e finisce nel log.
+     */
+    private function rimuoviFileDismessi(string $sorgente): void
+    {
+        foreach ((array) config('update.obsolete_files', []) as $rel => $hash) {
+            $file = $this->root.'/'.$rel;
+            if (! is_file($file) || file_exists($sorgente.'/'.$rel)) {
+                continue;
+            }
+            if (in_array(hash_file('sha256', $file), (array) $hash, true)) {
+                @unlink($file);
+            } else {
+                Log::warning('UpdateService: file dismesso personalizzato lasciato al suo posto', ['file' => $rel]);
             }
         }
     }

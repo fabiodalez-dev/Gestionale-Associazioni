@@ -76,6 +76,23 @@ class UpdateServiceFlussoTest extends TestCase
         $this->assertSame(1, $updater->postInstallazioneEseguita);
     }
 
+    public function test_file_dismessi_via_solo_se_identici_a_quelli_distribuiti(): void
+    {
+        File::ensureDirectoryExists($this->root.'/public');
+        file_put_contents($this->root.'/public/robots.txt', "User-agent: *\nDisallow:\n");
+        file_put_contents($this->root.'/public/altro.txt', 'personale');
+        config(['update.obsolete_files' => [
+            'public/robots.txt' => [hash('sha256', "User-agent: *\nDisallow:\n")],
+            'public/altro.txt' => [hash('sha256', 'distribuito')],
+        ]]);
+
+        $esito = (new UpdateServiceDiProva($this->root))->applicaAggiornamento('0.0.0', null, $this->pacchetto);
+
+        $this->assertTrue($esito['success'], (string) $esito['error']);
+        $this->assertFileDoesNotExist($this->root.'/public/robots.txt');
+        $this->assertSame('personale', file_get_contents($this->root.'/public/altro.txt'));
+    }
+
     public function test_versione_richiesta_diversa_da_quella_del_pacchetto_scaricato_viene_rifiutata_prima_di_copiare(): void
     {
         config(['update.github.owner' => 'o', 'update.github.repo' => 'gestionale-associazioni', 'update.github.token' => null]);

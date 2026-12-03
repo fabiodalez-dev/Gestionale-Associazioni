@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\Prenotazione;
+use App\Models\PresenzaSede;
 use App\Models\Riunione;
 use App\Models\RiunionePartecipante;
 use App\Models\Sede;
@@ -17,6 +18,8 @@ use Database\Seeders\RolesSeeder;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
 /**
@@ -63,7 +66,7 @@ class AddettoCheckinTest extends TestCase
         $this->assertArrayHasKey('addetto_checkin', RuoliAssociazione::RUOLI_STAFF);
         $this->assertSame('Addetto check-in', RuoliAssociazione::label('addetto_checkin'));
         $this->assertEqualsCanonicalizing(
-            ['checkin.view', 'checkin.create', 'manuale.view'],
+            ['checkin.view', 'checkin.create', 'manuale.view', 'presenze.create'],
             RuoliAssociazione::permessi('addetto_checkin'),
         );
 
@@ -435,6 +438,55 @@ class AddettoCheckinTest extends TestCase
         $this->comeAddetto()->getJson(route('tessere.checkin.cerca', ['q' => 'anna@example']))
             ->assertOk()
             ->assertJson(['risultati' => []]);
+    }
+
+    public function test_kiosk_delle_presenze_in_sede_senza_contatti_ne_riepilogo(): void
+    {
+        $sede = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Sede unica']);
+        $socio = $this->socioConTessera([
+            'cognome' => 'Pellizzari', 'nome' => 'Dora', 'email' => 'dora.segreta@example.org', 'telefono' => '3471234567',
+        ]);
+        $this->socioConTessera(['cognome' => 'Pellizzari', 'nome' => 'Ugo', 'stato' => Socio::STATO_SOSPESO]);
+
+        $this->comeAddetto()->get(route('presenze-sede.kiosk'))->assertOk();
+        $this->comeAddetto()->get(route('dashboard'))->assertSee(route('presenze-sede.kiosk'), false);
+
+        // Ricerca per nome: solo soci attivi, niente email né telefono
+        $cerca = fn (string $q) => $this->comeAddetto()
+            ->getJson(route('presenze-sede.cerca', ['q' => $q]))->assertOk();
+        $risposta = $cerca('pelliz');
+        $this->assertSame([$socio->id], array_column($risposta->json('risultati'), 'id'));
+        $this->assertStringNotContainsString('dora.segreta@example.org', (string) $risposta->getContent());
+        $this->assertStringNotContainsString('3471234567', (string) $risposta->getContent());
+        $this->assertSame([], $cerca('dora.segreta@example.org')->json('risultati'));
+        $this->assertSame([], $cerca('3471234567')->json('risultati'));
+
+        $this->comeAddetto()->postJson(route('presenze-sede.store'), ['metodo' => 'nome', 'socio_id' => $socio->id])
+            ->assertOk()
+            ->assertJson(['success' => true, 'duplicata' => false]);
+        $this->assertDatabaseHas('presenze_sede', [
+            'socio_id' => $socio->id,
+            'sede_id' => $sede->id,
+            'metodo' => 'nome',
+        ]);
+
+        // Riepilogo e cancellazioni restano fuori
+        $this->comeAddetto()->get(route('presenze-sede.index'))->assertForbidden();
+        $presenza = PresenzaSede::query()->where('socio_id', $socio->id)->sole();
+        $this->comeAddetto()->deleteJson(route('presenze-sede.destroy', $presenza))->assertForbidden();
+    }
+
+    public function test_aggiorna_permessi_porta_il_kiosk_agli_addetti_esistenti(): void
+    {
+        // Installazione precedente: il ruolo senza presenze.create
+        Role::findByName('addetto_checkin', 'web')->revokePermissionTo('presenze.create');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        $this->assertFalse($this->addetto->fresh()->can('create', PresenzaSede::class));
+
+        $this->artisan('app:aggiorna-permessi')->assertSuccessful();
+
+        $this->assertTrue($this->addetto->fresh()->can('create', PresenzaSede::class));
+        $this->assertFalse($this->addetto->fresh()->can('viewAny', PresenzaSede::class));
     }
 
     public function test_il_login_non_riaggiunge_operatore(): void

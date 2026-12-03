@@ -82,7 +82,7 @@ final class RuoliAssociazione
         'consigliere' => ['label' => 'Consigliere', 'descrizione' => 'Consultazione di tutte le attività dell\'associazione, senza modifiche.'],
         'responsabile_sede' => ['label' => 'Responsabile di sede', 'descrizione' => 'Soci, tessere, quote, eventi, volontari e spazi della propria sede; prima nota in inserimento. Va assegnato insieme alle sedi.'],
         'volontario' => ['label' => 'Volontario', 'descrizione' => 'Eventi, turni, spazi e documenti in sola lettura.'],
-        'addetto_checkin' => ['label' => 'Addetto check-in', 'descrizione' => 'Solo scanner, kiosk e presenze di eventi e assemblee: nessun accesso ad anagrafica, quote, tessere ed export.'],
+        'addetto_checkin' => ['label' => 'Addetto check-in', 'descrizione' => 'Solo scanner, kiosk e presenze di eventi e assemblee, e kiosk delle presenze in sede: nessun accesso ad anagrafica, quote, tessere ed export.'],
     ];
 
     /**
@@ -136,8 +136,12 @@ final class RuoliAssociazione
             ],
             // Il volontario all'ingresso usa il kiosk, senza riepilogo né cancellazioni
             'volontario' => ['eventi' => 'v', 'volontari' => 'v', 'spazi' => 'v', 'documenti' => 'v', 'manuale' => 'v', 'presenze' => 'c'],
-            // Solo i permessi speciali checkin.* (RUOLI_PERMESSI_SPECIALI)
-            'addetto_checkin' => ['manuale' => 'v'],
+            // I permessi speciali checkin.* (RUOLI_PERMESSI_SPECIALI) e, come il
+            // volontario all'ingresso, il kiosk delle presenze in sede (#49):
+            // registra gli ingressi, senza riepilogo né cancellazioni. La ricerca
+            // del kiosk, senza soci.view, propone solo soci attivi e non cerca
+            // per email o telefono
+            'addetto_checkin' => ['manuale' => 'v', 'presenze' => 'c'],
         ];
     }
 

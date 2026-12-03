@@ -23,6 +23,13 @@ use Throwable;
  * firmato. Su hosting condiviso la coda la smaltisce il cron
  * (queue:work --stop-when-empty), un blocco alla volta.
  *
+ * I job stanno sulla coda dedicata CODA: un blocco dura fino a
+ * RenderBloccoTessere::$timeout secondi, più del tempo che il cron di
+ * riserva dal web (CronDiRiserva) ha per richiesta, e ucciso a metà
+ * fallirebbe la stampa. Il cron di riserva elabora solo la coda
+ * predefinita; questa la elaborano il worker e il cron veri
+ * (StatoCron::code()).
+ *
  * Ogni stampa è un "lotto": una cartella sotto PdfABlocchi::CARTELLA_TMP
  * con un lotto.json (utente, associazione, file, formato) che il download
  * controlla. Il formato di stampa (issue #47) scelto alla richiesta passa
@@ -33,6 +40,9 @@ use Throwable;
 class StampaMassivaInCoda
 {
     public const MANIFESTO = 'lotto.json';
+
+    /** Coda della stampa massiva, fuori dal cron di riserva dal web. */
+    public const CODA = 'stampa';
 
     public function __construct(private readonly PdfABlocchi $pdf) {}
 
@@ -62,6 +72,7 @@ class StampaMassivaInCoda
 
         $utenteId = $utente->id;
         Bus::chain($jobs)
+            ->onQueue(self::CODA)
             ->catch(function (Throwable $e) use ($utenteId, $lotto): void {
                 Utente::query()->find($utenteId)?->notify(new StampaMassivaTesserePronta($lotto, null, 0));
             })

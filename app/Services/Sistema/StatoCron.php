@@ -2,6 +2,7 @@
 
 namespace App\Services\Sistema;
 
+use App\Services\Rinnovi\StampaMassivaInCoda;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Spatie\Health\Checks\Checks\ScheduleCheck;
@@ -68,7 +69,23 @@ class StatoCron
             $percorso = escapeshellarg($percorso);
         }
 
-        return 'cd '.$percorso.' && php artisan schedule:run >> /dev/null 2>&1 && php artisan queue:work --stop-when-empty --max-time=50 >> /dev/null 2>&1';
+        return 'cd '.$percorso.' && php artisan schedule:run >> /dev/null 2>&1 && php artisan queue:work --queue='.$this->code().' --stop-when-empty --max-time=50 >> /dev/null 2>&1';
+    }
+
+    /**
+     * Code che il worker vero (cron o queue:work permanente) deve elaborare:
+     * la predefinita e quella della stampa massiva (StampaMassivaInCoda::CODA),
+     * che il cron di riserva dal web lascia a lui.
+     */
+    public function code(): string
+    {
+        return self::codaPredefinita().','.StampaMassivaInCoda::CODA;
+    }
+
+    /** Coda predefinita della connessione in uso (DB_QUEUE, REDIS_QUEUE...). */
+    public static function codaPredefinita(): string
+    {
+        return (string) config('queue.connections.'.config('queue.default').'.queue', 'default');
     }
 
     private function installataIl(): ?CarbonImmutable

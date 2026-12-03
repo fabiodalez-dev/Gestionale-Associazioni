@@ -34,7 +34,9 @@ use function Illuminate\Support\defer;
  *   binario PHP può essere php-fpm e proc_open spesso è disabilitato.
  * - Prima le attività che non possono aspettare (scadenze delle
  *   prenotazioni, coda email), poi le altre, poi queue:work con il tempo che
- *   resta. Quello che non ci sta nel budget passa alla visita successiva.
+ *   resta, solo sulla coda predefinita: la stampa massiva ha una coda sua
+ *   (StampaMassivaInCoda::CODA) che resta al cron vero. Quello che non ci
+ *   sta nel budget passa alla visita successiva.
  * - Girano in un contesto di sistema (ContestoDiSistema): né l'utente né
  *   la sessione né il tenant pubblico della visita che le fa partire.
  * - Un lock con nome (GET_LOCK su MySQL) impedisce due esecuzioni insieme;
@@ -190,7 +192,14 @@ class CronDiRiserva
             $restante = (int) floor($budgetSecondi - (microtime(true) - $inizio));
             if ($restante >= 1 && ! in_array(config('queue.default'), ['sync', 'null'], true)) {
                 try {
-                    Artisan::call('queue:work', ['--stop-when-empty' => true, '--max-time' => $restante]);
+                    // Solo la coda predefinita: i job lunghi (stampa massiva,
+                    // StampaMassivaInCoda::CODA) supererebbero il tempo della
+                    // richiesta e verrebbero uccisi a metà. Restano al cron vero
+                    Artisan::call('queue:work', [
+                        '--queue' => StatoCron::codaPredefinita(),
+                        '--stop-when-empty' => true,
+                        '--max-time' => $restante,
+                    ]);
                     $eseguite[] = 'queue:work';
                 } catch (\Throwable $e) {
                     Log::warning('CronDiRiserva: queue:work fallito', ['error' => $e->getMessage()]);

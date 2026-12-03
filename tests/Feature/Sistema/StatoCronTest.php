@@ -103,6 +103,13 @@ class StatoCronTest extends TestCase
         $this->assertStringContainsString('cd '.base_path().' && php artisan schedule:run', app(StatoCron::class)->comando());
     }
 
+    /** Il worker del cron elabora anche la coda della stampa massiva, che il cron di riserva lascia a lui. */
+    public function test_il_comando_elabora_anche_la_coda_della_stampa(): void
+    {
+        $this->assertSame('default,stampa', app(StatoCron::class)->code());
+        $this->assertStringContainsString('php artisan queue:work --queue=default,stampa --stop-when-empty', app(StatoCron::class)->comando());
+    }
+
     public function test_il_comando_funziona_incollato_anche_con_spazi_e_apici_nel_percorso(): void
     {
         $cartella = sys_get_temp_dir().'/stato cron '.uniqid()."/l'associazione";

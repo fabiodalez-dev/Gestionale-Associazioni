@@ -20,6 +20,7 @@ use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Notification;
@@ -315,6 +316,44 @@ class LibroSociPdfBlocchiTest extends TestCase
         $this->assertSame(FormatoStampaTessera::CR80->value, app(StampaMassivaInCoda::class)->manifesto(basename($nuovi[0]))['formato'] ?? null);
 
         File::deleteDirectory($nuovi[0]);
+    }
+
+    /**
+     * I job della stampa vanno sulla coda dedicata, che il cron di riserva
+     * dal web non elabora: un blocco supera il tempo di una richiesta.
+     * Senza cron attivo la stampa in coda viene rifiutata invece di restare
+     * ferma per sempre.
+     */
+    public function test_la_stampa_in_coda_usa_la_coda_dedicata_e_senza_cron_viene_rifiutata(): void
+    {
+        Bus::fake();
+        $lottiPrima = $this->lotti();
+        $ids = $this->popolaSoci(StampaMassivaTessereController::MAX_TESSERE + 100);
+        $anno = $this->creaTessere($ids);
+
+        $this->actingAs($this->admin)->get(route('tessere.stampa-massiva', ['anno' => $anno]))
+            ->assertRedirect()
+            ->assertSessionHas('success', fn (string $messaggio) => str_contains($messaggio, 'in coda'));
+        Bus::assertDispatched(RenderBloccoTessere::class, fn (RenderBloccoTessere $primo) => $primo->queue === StampaMassivaInCoda::CODA
+            && $primo->chainQueue === StampaMassivaInCoda::CODA);
+        $nuovi = array_values(array_diff($this->lotti(), $lottiPrima));
+        array_map(fn (string $cartella) => File::deleteDirectory($cartella), $nuovi);
+
+        // App installata e scheduler muto: niente coda, avviso
+        $lock = sys_get_temp_dir().'/stampacoda_'.uniqid().'.lock';
+        file_put_contents($lock, 'installata');
+        config(['installer.lock_file' => $lock]);
+        Cache::forget('health:checks:schedule:latestHeartbeatAt');
+        Bus::fake();
+        try {
+            $this->actingAs($this->admin)->get(route('tessere.stampa-massiva', ['anno' => $anno]))
+                ->assertRedirect()
+                ->assertSessionHas('warning', fn (string $messaggio) => str_contains($messaggio, 'cron'));
+        } finally {
+            File::delete($lock);
+        }
+        Bus::assertNothingDispatched();
+        $this->assertSame([], array_values(array_diff($this->lotti(), $lottiPrima)));
     }
 
     public function test_un_blocco_in_coda_si_stampa_nel_formato_del_lotto(): void

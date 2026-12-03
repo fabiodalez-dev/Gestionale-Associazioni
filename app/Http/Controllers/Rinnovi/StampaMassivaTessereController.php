@@ -10,6 +10,7 @@ use App\Models\Utente;
 use App\Services\Pdf\PdfABlocchi;
 use App\Services\Rinnovi\StampaMassivaInCoda;
 use App\Services\Rinnovi\StampaMassivaTessereService;
+use App\Services\Sistema\CronDiRiserva;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -43,6 +44,7 @@ class StampaMassivaTessereController extends Controller
     public function __construct(
         private readonly StampaMassivaTessereService $stampa,
         private readonly StampaMassivaInCoda $coda,
+        private readonly CronDiRiserva $cronDiRiserva,
     ) {}
 
     public function pdf(StampaMassivaTessereRequest $request): Response|RedirectResponse
@@ -80,6 +82,19 @@ class StampaMassivaTessereController extends Controller
             ->select('tessere.*');
 
         if ($totale > self::MAX_TESSERE) {
+            // La coda della stampa la elabora solo il cron vero: senza, il
+            // cron di riserva dal web non la tocca (un blocco supera il
+            // tempo di una richiesta) e la stampa resterebbe in coda per sempre
+            if ($this->cronDiRiserva->necessario()) {
+                return redirect()
+                    ->route('tessere.index', $request->only(['anno', 'search', 'stato']))
+                    ->with('warning', sprintf(
+                        'Le tessere da stampare sono %d: oltre %d la stampa va in coda e serve il cron, che non risulta attivo. Restringi i filtri e stampa in più volte, oppure configura il cron.',
+                        $totale,
+                        self::MAX_TESSERE,
+                    ));
+            }
+
             /** @var Utente $utente */
             $utente = $request->user();
             $ids = $tessere->toBase()->pluck('tessere.id')->map(fn ($id) => (string) $id)->values()->all();

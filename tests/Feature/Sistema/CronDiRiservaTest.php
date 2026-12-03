@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Sistema;
 
+use App\Jobs\RenderBloccoTessere;
 use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\EmailQueue;
@@ -12,6 +13,7 @@ use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\Email\TenantMailer;
 use App\Services\Prenotazioni\PrenotazioneService;
+use App\Services\Rinnovi\StampaMassivaInCoda;
 use App\Services\Sistema\CronDiRiserva;
 use App\Services\Sistema\StatoCron;
 use Illuminate\Console\Command;
@@ -19,11 +21,14 @@ use Illuminate\Console\Events\ScheduledTaskFinished;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Queue\CallQueuedClosure;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -348,6 +353,32 @@ class CronDiRiservaTest extends TestCase
         $this->assertSame([], app(CronDiRiserva::class)->esegui(0));
         $this->assertSame(1, $this->giornaliera);
         $this->assertContains('prova-giornaliera', app(CronDiRiserva::class)->esegui());
+    }
+
+    /**
+     * Dal web la coda si smaltisce entro il tempo della richiesta: un blocco
+     * della stampa massiva (timeout 300 s) verrebbe ucciso a metà. La sua
+     * coda dedicata resta al worker vero, che la elabora.
+     */
+    public function test_la_coda_della_stampa_resta_al_worker_vero(): void
+    {
+        $this->schedulerDiProva();
+        config(['queue.default' => 'database']);
+        $coda = Queue::connection('database');
+        $coda->push(CallQueuedClosure::create(function (): void {
+            Cache::put('cron-di-riserva-test:job-predefinito', true);
+        }));
+        $coda->pushOn(StampaMassivaInCoda::CODA, new RenderBloccoTessere((string) Str::uuid(), [], (string) Str::uuid(), 1));
+
+        $this->assertContains('queue:work', app(CronDiRiserva::class)->esegui());
+
+        $this->assertTrue(Cache::get('cron-di-riserva-test:job-predefinito'));
+        $this->assertSame([StampaMassivaInCoda::CODA], DB::table('jobs')->pluck('queue')->all());
+
+        // Il worker del cron vero (StatoCron::code) la elabora: il lotto
+        // inesistente fa fallire il job, che esce dalla coda
+        Artisan::call('queue:work', ['--queue' => app(StatoCron::class)->code(), '--stop-when-empty' => true]);
+        $this->assertSame(0, DB::table('jobs')->count());
     }
 
     public function test_i_comandi_girano_nello_stesso_processo_con_gli_argomenti_intatti(): void

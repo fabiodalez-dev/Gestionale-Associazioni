@@ -201,6 +201,42 @@ class SociImportIdempotenteTest extends TestCase
         $this->assertSame('Marco', $socio->fresh()->nome);
     }
 
+    public function test_email_di_famiglia_non_rinomina_il_socio_con_lo_stesso_cognome(): void
+    {
+        $socio = Socio::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'nome' => 'Mario',
+            'cognome' => 'Rossi',
+            'email' => 'famiglia.rossi@example.com',
+        ]);
+
+        $this->importaSoci($this->csv([
+            'nome,cognome,email',
+            'Luigi,Rossi,famiglia.rossi@example.com',
+        ]));
+
+        $this->assertStringContainsString('altra persona', $this->report()['errori'][0]['errori'][0]);
+        $this->assertSame('Mario', $socio->fresh()->nome);
+    }
+
+    public function test_numero_socio_con_il_nome_corretto_aggiorna_il_socio(): void
+    {
+        $socio = Socio::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'nome' => 'Mraio',
+            'cognome' => 'Rossi',
+            'numero_socio' => '777',
+        ]);
+
+        $this->importaSoci($this->csv([
+            'numero_socio,nome,cognome,email',
+            '777,Mario,Rossi,',
+        ]));
+
+        $this->assertSame([], $this->report()['errori']);
+        $this->assertSame('Mario', $socio->fresh()->nome);
+    }
+
     public function test_campo_personalizzato_aggiornato_e_riga_ripetuta_scartata(): void
     {
         $campo = CampoPersonalizzato::create([

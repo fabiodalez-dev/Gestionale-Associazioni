@@ -559,12 +559,17 @@ class SociImport implements ToCollection, WithLimit, WithMultipleSheets, WithRea
             return $scarta("Il socio {$socio->nome_completo} (n. {$socio->numero_socio}) è nel cestino: ripristinalo prima di reimportare la riga.");
         }
 
-        // Email o numero socio di una persona con nome e cognome diversi:
-        // probabilmente un'altra persona, non si rinomina nessuno
-        if ($chiave !== AbbinamentoSocio::CHIAVE_CODICE_FISCALE
-            && filled($dati['nome'] ?? null) && filled($dati['cognome'] ?? null)
-            && mb_strtolower((string) $dati['nome']) !== mb_strtolower((string) $socio->nome)
-            && mb_strtolower((string) $dati['cognome']) !== mb_strtolower((string) $socio->cognome)) {
+        // Email o numero socio di una persona con un altro nome: probabilmente
+        // un'altra persona, non si rinomina nessuno. Per l'email basta che
+        // cambi il nome o il cognome (un indirizzo di famiglia è condiviso da
+        // persone con lo stesso cognome); il numero socio arriva dall'export,
+        // quindi lì serve che cambino tutti e due (correzione di un refuso)
+        $nomeDiverso = filled($dati['nome'] ?? null) && mb_strtolower((string) $dati['nome']) !== mb_strtolower((string) $socio->nome);
+        $cognomeDiverso = filled($dati['cognome'] ?? null) && mb_strtolower((string) $dati['cognome']) !== mb_strtolower((string) $socio->cognome);
+        $altraPersona = $chiave === AbbinamentoSocio::CHIAVE_EMAIL
+            ? ($nomeDiverso || $cognomeDiverso)
+            : ($chiave !== AbbinamentoSocio::CHIAVE_CODICE_FISCALE && $nomeDiverso && $cognomeDiverso);
+        if ($altraPersona) {
             return $scarta(sprintf(
                 '%s %s è già del socio %s (n. %s): la riga sembra un\'altra persona.',
                 ucfirst(self::ETICHETTE_CHIAVI[$chiave]), $dati[$chiave], $socio->nome_completo, $socio->numero_socio,

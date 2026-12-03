@@ -3,6 +3,7 @@
 namespace App\Services\Installer;
 
 use Illuminate\Database\Connection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
@@ -100,8 +101,10 @@ class AllineamentoSchemaService
         // Pacchetto nuovo senza migrate (caricato via FTP): creare adesso le
         // tabelle e le colonne delle migration in sospeso farebbe fallire
         // quelle migration al primo migrate (tabella o colonna già
-        // esistente). Niente marcatore: si riprova dopo il migrate
-        if ($this->migrationInSospeso() !== []) {
+        // esistente). Niente marcatore: si riprova dopo il migrate. Il
+        // controllo legge tutti i file delle migration: l'esito negativo resta
+        // in cache per un minuto, così fino al migrate non lo ripete ogni richiesta
+        if ($this->migrationInSospesoRecenti()) {
             return self::esito(false, self::MOTIVO_MIGRATION);
         }
 
@@ -116,6 +119,40 @@ class AllineamentoSchemaService
 
             return $esito;
         });
+    }
+
+    /** Chiave della cache con l'esito "migration in sospeso" della versione installata. */
+    public static function chiaveCacheMigrationInSospeso(): string
+    {
+        return 'schema:migration-in-sospeso:'.self::versioneApp();
+    }
+
+    /**
+     * migrationInSospeso() con l'esito positivo ricordato per un minuto
+     * (dimenticato a ogni migrate, vedi AppServiceProvider). Una cache non
+     * disponibile, per esempio senza la tabella della cache, fa solo
+     * ripetere il controllo.
+     */
+    private function migrationInSospesoRecenti(): bool
+    {
+        $chiave = self::chiaveCacheMigrationInSospeso();
+        try {
+            if (Cache::get($chiave) === true) {
+                return true;
+            }
+        } catch (\Throwable) {
+        }
+
+        if ($this->migrationInSospeso() === []) {
+            return false;
+        }
+
+        try {
+            Cache::put($chiave, true, 60);
+        } catch (\Throwable) {
+        }
+
+        return true;
     }
 
     /** Il marcatore manca o è di una versione diversa da quella installata? */

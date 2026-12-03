@@ -20,11 +20,13 @@ use App\Services\Calendario\CalendarioAperture;
 use App\Services\Calendario\CalendarioEsterno;
 use App\Services\Calendario\GoogleCalendarSpatie;
 use App\Services\Email\SmtpPinnedTransport;
+use App\Services\Installer\AllineamentoSchemaService;
 use App\Services\Sistema\ComuniItalianiService;
 use App\Services\Sistema\CronDiRiserva;
 use App\Support\LegameSessione;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Console\Events\ScheduledTaskFinished;
+use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
@@ -61,6 +63,16 @@ class AppServiceProvider extends ServiceProvider
         Mail::extend('smtp-pinned', fn (array $config) => SmtpPinnedTransport::crea($config));
 
         $this->registerHealthChecks();
+
+        // Dopo un migrate l'allineamento dello schema non aspetta che scada
+        // l'esito "migration in sospeso" messo in cache
+        Event::listen(MigrationsEnded::class, function (): void {
+            try {
+                Cache::forget(AllineamentoSchemaService::chiaveCacheMigrationInSospeso());
+            } catch (\Throwable) {
+            }
+        });
+
         $this->forzaUrlApplicazione();
 
         // Audit accessi (f.25 piano "Gestione 2"): Login/Failed/Logout

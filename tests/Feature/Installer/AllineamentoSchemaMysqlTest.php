@@ -4,7 +4,9 @@ namespace Tests\Feature\Installer;
 
 use App\Services\Installer\AllineamentoSchemaService;
 use App\Services\Installer\InstallerService;
+use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -244,8 +246,15 @@ class AllineamentoSchemaMysqlTest extends TestCase
         $this->assertSame(1, Artisan::call('app:allinea-schema'));
         $this->assertSame('0.0.0-vecchia', data_get($servizio->marcatore(), 'versione'));
 
-        // Dopo il migrate (qui: registro ripristinato) il caricamento allinea
+        // L'esito "in sospeso" resta in cache per un minuto: la richiesta dopo
+        // non rilegge i file delle migration
+        $this->assertTrue(Cache::get(AllineamentoSchemaService::chiaveCacheMigrationInSospeso()));
+
+        // Dopo il migrate (qui: registro ripristinato, e la cache che il
+        // migrate dimentica) il caricamento allinea
         $db->table('migrations')->insert($riga);
+        event(new MigrationsEnded('up'));
+        $this->assertNull(Cache::get(AllineamentoSchemaService::chiaveCacheMigrationInSospeso()));
         $this->get('/login')->assertOk();
         $this->assertTrue($db->getSchemaBuilder()->hasTable('cache'));
         $this->assertTrue($db->getSchemaBuilder()->hasColumn('accessi', 'user_agent'));

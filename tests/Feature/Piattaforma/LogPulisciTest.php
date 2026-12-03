@@ -6,6 +6,7 @@ use App\Console\Commands\LogPulisci;
 use App\Models\Accesso;
 use App\Models\Associazione;
 use App\Models\EmailLog;
+use App\Models\Importazione;
 use App\Models\Utente;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -164,6 +165,44 @@ class LogPulisciTest extends TestCase
         } finally {
             File::deleteDirectory($excel);
         }
+    }
+
+    /**
+     * File dell'import soci caricati e mai confermati: cancellati dopo 7
+     * giorni come gli altri temporanei, tranne quello di un'importazione a
+     * blocchi ancora in corso, che serve ai passi successivi.
+     */
+    public function test_file_dell_import_soci_oltre_7_giorni_tranne_quelli_in_corso(): void
+    {
+        Storage::fake('local');
+        $disco = Storage::disk('local');
+        $cartella = LogPulisci::CARTELLA_IMPORT_SOCI;
+        foreach (['dentro', 'oltre', 'in-corso', 'completata'] as $nome) {
+            $disco->put("{$cartella}/{$nome}.csv", 'cognome;nome');
+        }
+        touch($disco->path("{$cartella}/dentro.csv"), now()->subDays(7)->addMinute()->getTimestamp());
+        foreach (['oltre', 'in-corso', 'completata'] as $nome) {
+            touch($disco->path("{$cartella}/{$nome}.csv"), now()->subDays(7)->subMinute()->getTimestamp());
+        }
+
+        $utente = Utente::factory()->create(['associazione_id' => $this->associazione->id]);
+        foreach ([Importazione::STATO_IN_CORSO => 'in-corso', Importazione::STATO_COMPLETATA => 'completata'] as $stato => $nome) {
+            Importazione::withoutGlobalScopes()->forceCreate([
+                'associazione_id' => $this->associazione->id,
+                'utente_id' => $utente->id,
+                'tipo' => Importazione::TIPO_SOCI,
+                'nome_file' => "{$nome}.csv",
+                'stato' => $stato,
+                'percorso_file' => "{$cartella}/{$nome}.csv",
+            ]);
+        }
+
+        $this->artisan('log:pulisci')->expectsOutputToContain('file temporanei: 2 file')->assertSuccessful();
+
+        $disco->assertExists("{$cartella}/dentro.csv");
+        $disco->assertExists("{$cartella}/in-corso.csv");
+        $disco->assertMissing("{$cartella}/oltre.csv");
+        $disco->assertMissing("{$cartella}/completata.csv");
     }
 
     public function test_activity_log_resta_intatto(): void

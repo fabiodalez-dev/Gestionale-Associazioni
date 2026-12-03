@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Accesso;
+use App\Models\Importazione;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,9 @@ use Illuminate\Support\Facades\Storage;
  * - accessi: solo i tentativi falliti oltre 90 giorni (login e logout
  *   restano: sono la traccia degli accessi riusciti dell'audit);
  * - file temporanei oltre 7 giorni: import di anagrafica-pro rimasti in
- *   anteprima senza essere applicati e residui di Laravel Excel.
+ *   anteprima senza essere applicati, file dell'import soci caricati e mai
+ *   confermati (tranne quelli delle importazioni a blocchi ancora in corso)
+ *   e residui di Laravel Excel.
  *
  * I job falliti (7 giorni, queue:prune-failed) e l'audit activity_log (365
  * giorni, activitylog:clean) hanno già la loro pulizia in routes/console.php.
@@ -38,6 +41,9 @@ class LogPulisci extends Command
     public const ORE_JOB_FALLITI = 168;
 
     public const CARTELLA_IMPORT = 'anagrafica-pro/import-aggiornamenti';
+
+    /** File parcheggiati dall'import soci (ImportSociController::CARTELLA). */
+    public const CARTELLA_IMPORT_SOCI = 'soci/import';
 
     private const BLOCCO = 1000;
 
@@ -134,10 +140,21 @@ class LogPulisci extends Command
         $limite = now()->subDays(self::GIORNI_FILE_TEMPORANEI)->getTimestamp();
         $cancellati = 0;
 
+        // Il file di un import a blocchi (#57) ancora in corso serve ai passi
+        // successivi: resta finché l'import finisce o viene chiuso come
+        // abbandonato (importazioni:chiudi-abbandonate, che lo cancella)
+        $inUso = Importazione::withoutGlobalScopes()
+            ->where('stato', Importazione::STATO_IN_CORSO)
+            ->whereNotNull('percorso_file')
+            ->pluck('percorso_file')
+            ->flip();
+
         $disco = Storage::disk('local');
-        foreach ($disco->files(self::CARTELLA_IMPORT) as $file) {
-            if ($disco->lastModified($file) < $limite && $disco->delete($file)) {
-                $cancellati++;
+        foreach ([self::CARTELLA_IMPORT, self::CARTELLA_IMPORT_SOCI] as $cartella) {
+            foreach ($disco->files($cartella) as $file) {
+                if (! $inUso->has($file) && $disco->lastModified($file) < $limite && $disco->delete($file)) {
+                    $cancellati++;
+                }
             }
         }
 

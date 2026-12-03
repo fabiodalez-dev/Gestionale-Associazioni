@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\EmailTemplate;
 use App\Services\Email\DefaultEmailTemplates;
 use App\Services\Email\EmailHtmlSanitizer;
+use Illuminate\Support\Facades\Artisan;
 use Mews\Purifier\Facades\Purifier;
 
 class EmailTemplatesTest extends EmailTestCase
@@ -282,7 +283,7 @@ class EmailTemplatesTest extends EmailTestCase
 
         // Secondo giro: niente da fare
         $this->assertSame(['aggiornati' => 0, 'saltati' => 1], DefaultEmailTemplates::sincronizza());
-        $this->assertSame(0, \Illuminate\Support\Facades\Artisan::call('app:sincronizza-template-email'));
+        $this->assertSame(0, Artisan::call('app:sincronizza-template-email'));
     }
 
     public function test_backfill_della_migration_assegna_l_hash_solo_ai_template_identici_al_predefinito(): void

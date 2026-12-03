@@ -220,7 +220,7 @@ Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni v
 
 ### Aggiornare alla 0.4.0
 
-È una versione funzionale, con 21 migration. Prima di aggiornare, tieni presente che:
+È una versione funzionale, con 22 migration. Prima di aggiornare, tieni presente che:
 
 - **l'aggiornamento esegue da solo** `migrate`, `app:allinea-schema`, `app:aggiorna-permessi`, `app:sincronizza-template-email` e `soci:rielabora-foto`; chi aggiorna a mano li lancia nello stesso ordine;
 - **la pagina dello scanner non è più aperta a tutti**: servono i nuovi permessi di check-in o quelli sugli eventi o sulle tessere, e il Volontario non la vede più; arrivano il ruolo **Addetto check-in** e il modulo **Presenze in sede**, e i ruoli personalizzati vanno ricontrollati;
@@ -261,7 +261,7 @@ Il pacchetto si può costruire anche in locale con `bash bin/build-release.sh`.
 
 Convenzioni: rotte per modulo in `routes/modules/`, controller in `app/Http/Controllers/<Modulo>/`, validazione con Form Request, viste sul design system condiviso (Bootstrap 5.3, tema chiaro/scuro). Specifiche dei moduli in [docs/specs](docs/specs).
 
-A colpo d'occhio: **112 modelli**, **200 controller**, **745 rotte**, **107 migration**, **35 comandi artisan**, **oltre 3.300 test PHPUnit**, **115 test E2E**.
+A colpo d'occhio: **113 modelli**, **200 controller**, **745 rotte**, **108 migration**, **35 comandi artisan**, **oltre 3.300 test PHPUnit**, **115 test E2E**.
 
 ### Stack e librerie
 

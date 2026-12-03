@@ -4,7 +4,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [0.4.0] - 2026-12-03
 
-Versione funzionale: raccoglie una cinquantina di richieste aperte su GitHub, dalle elezioni con ballottaggio all'estratto conto del socio, dal registro delle presenze in sede alla revisione inventariale, fino a un installer più corto e a un aggiornamento che ripara da solo lo schema del database. Contiene 21 migration e nessuna nuova variabile di configurazione obbligatoria. La ricerca degli indirizzi per CAP richiede un file dei CAP che il pacchetto non include (vedi sotto).
+Versione funzionale: raccoglie una cinquantina di richieste aperte su GitHub, dalle elezioni con ballottaggio all'estratto conto del socio, dal registro delle presenze in sede alla revisione inventariale, fino a un installer più corto e a un aggiornamento che ripara da solo lo schema del database. Contiene 22 migration e nessuna nuova variabile di configurazione obbligatoria. La ricerca degli indirizzi per CAP richiede un file dei CAP che il pacchetto non include (vedi sotto).
 
 ### Da sapere prima di aggiornare
 
@@ -124,6 +124,8 @@ Versione funzionale: raccoglie una cinquantina di richieste aperte su GitHub, da
 - L'import dei soci non sposta più la numerazione delle righe di errore quando il file contiene righe vuote.
 - La stampa massiva delle tessere oltre il limite non tronca più in silenzio l'elenco.
 - Le email di promozione dalla lista d'attesa partono solo quando la promozione è salvata davvero, non più prima di un annullamento della transazione.
+- Con più pagamenti nello stesso momento ogni quota riceve la sua ricevuta: prima il calcolo del numero poteva andare in deadlock e la ricevuta non veniva emessa, pur con il pagamento registrato. Le ricevute prendono ora il numero da un contatore per associazione e anno, creato dall'aggiornamento a partire dal numero più alto già emesso.
+- Su MariaDB 11.6 e successive, dove `innodb_snapshot_isolation` è attivo di default, l'emissione di tessere per pagamenti contemporanei non fallisce più con l'errore 1020.
 
 ### Dipendenze
 

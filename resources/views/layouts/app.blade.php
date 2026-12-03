@@ -51,6 +51,7 @@
 
     <script src="{{ asset('assets/js/azioni-dichiarative.js') }}"></script>
     <script src="{{ asset('assets/js/main.js') }}"></script>
+    <script src="{{ asset('assets/js/tabelle-schede.js') }}"></script>
     @auth
         {{-- Ricerca globale ⌘K (f.1 piano "Gestione 2" — modulo operativita) --}}
         @includeIf('operativita._global-search')

@@ -173,9 +173,8 @@
                                         <label for="foto" class="form-label small mb-1">{{ $haFoto ? 'Sostituisci foto' : 'Foto per la tessera' }}</label>
                                         <input type="file" name="foto" id="foto" accept="image/jpeg,image/png,image/webp" class="form-control form-control-sm @error('foto') is-invalid @enderror" required>
                                         @error('foto')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                                        {{-- Fotocamera frontale, solo su mobile: il file scattato passa nel campo "foto" --}}
-                                        <input type="file" id="fotoCamera" accept="image/*" capture="user" class="d-none" aria-hidden="true" tabindex="-1">
-                                        <button type="button" class="btn btn-sm btn-outline-secondary mt-2 d-md-none" id="btnScattaFoto"><i class="bi bi-camera me-1"></i>Scatta foto</button>
+                                        {{-- Scatto dal telefono: il file passa nel campo "foto" (main.js) e ne riceve l'anteprima --}}
+                                        @include('partials.scatta-foto', ['per' => 'foto'])
                                         <div class="form-text">Viene ritagliata in 4:5 (480 × 600 px) e raddrizzata; posizione GPS e altri metadati vengono tolti.</div>
                                     </div>
                                     <div class="d-none text-center" id="fotoAnteprimaBox">
@@ -335,6 +334,7 @@
                 <div class="col-md-4">
                     <label class="form-label" for="doc_file">File *</label>
                     <input type="file" class="form-control" id="doc_file" name="file" required>
+                    @include('partials.scatta-foto', ['per' => 'doc_file'])
                 </div>
                 <div class="col-md-3">
                     <label class="form-label" for="doc_descrizione">Descrizione</label>
@@ -464,11 +464,10 @@
 @push('scripts')
 <script @cspNonce>
 (function () {
-    // Foto del socio (issue #48): anteprima del ritaglio 4:5, scatto da mobile
-    // e riduzione lato client sopra i 5 MB. Il ritaglio vero lo fa il server.
+    // Foto del socio (issue #48): anteprima del ritaglio 4:5 e riduzione lato
+    // client sopra i 5 MB o per i formati non accettati (scatto dal telefono,
+    // partials/scatta-foto). Il ritaglio vero lo fa il server.
     var input = document.getElementById('foto');
-    var camera = document.getElementById('fotoCamera');
-    var bottone = document.getElementById('btnScattaFoto');
     var box = document.getElementById('fotoAnteprimaBox');
     var canvas = document.getElementById('fotoAnteprima');
     if (!input || !canvas) return;
@@ -508,27 +507,21 @@
         });
     }
 
-    function gestisci(file, daFotocamera) {
+    function gestisci(file) {
         if (!file || typeof createImageBitmap !== 'function') {
-            if (file && daFotocamera) impostaFile(file);
             return;
         }
         createImageBitmap(file).then(function (bitmap) {
             anteprima(bitmap);
-            if (file.size > MAX_BYTE || daFotocamera && !/^image\/(jpeg|png|webp)$/.test(file.type)) {
+            if (file.size > MAX_BYTE || !/^image\/(jpeg|png|webp)$/.test(file.type)) {
                 return riduci(bitmap, file.name).then(function (ridotto) { if (ridotto) impostaFile(ridotto); });
             }
-            if (daFotocamera) impostaFile(file);
         }).catch(function () {
             box.classList.add('d-none');
         });
     }
 
-    input.addEventListener('change', function () { gestisci(input.files[0], false); });
-    if (camera && bottone) {
-        bottone.addEventListener('click', function () { camera.click(); });
-        camera.addEventListener('change', function () { gestisci(camera.files[0], true); });
-    }
+    input.addEventListener('change', function () { gestisci(input.files[0]); });
 })();
 </script>
 @endpush

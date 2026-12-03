@@ -43,7 +43,7 @@
     <div class="card">
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table table-bordered align-top mb-0" style="table-layout: fixed; min-width: 840px;">
+                <table class="table table-bordered align-top mb-0" data-no-schede style="table-layout: fixed; min-width: 840px;">
                     <thead class="table-light">
                         <tr>
                             @foreach (['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'] as $giorno)

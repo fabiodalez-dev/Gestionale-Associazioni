@@ -160,6 +160,7 @@
 
     <script src="{{ asset('assets/js/azioni-dichiarative.js') }}"></script>
     <script src="{{ asset('assets/js/main.js') }}"></script>
+    <script src="{{ asset('assets/js/tabelle-schede.js') }}"></script>
     @stack('scripts')
 </body>
 </html>

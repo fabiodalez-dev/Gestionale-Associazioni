@@ -5,8 +5,11 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 export APP_ENV=local
-export APP_URL=http://127.0.0.1:8011
-export DB_DATABASE=associazione_soci_e2e
+# E2E_PORT / E2E_DB_DATABASE: solo per eseguire la suite in parallelo ad
+# un'altra copia locale (worktree); in CI valgono i default.
+E2E_PORT="${E2E_PORT:-8011}"
+export APP_URL="http://127.0.0.1:${E2E_PORT}"
+export DB_DATABASE="${E2E_DB_DATABASE:-associazione_soci_e2e}"
 export MAIL_MAILER=log
 export QUEUE_CONNECTION=sync
 export CACHE_STORE=file
@@ -27,4 +30,4 @@ php artisan config:clear --quiet || true
 # Symlink public/storage → storage/app/public: serve le immagini caricate via
 # medialibrary (es. galleria foto eventi, f.24) dal disco 'public'.
 php artisan storage:link --quiet || true
-exec php artisan serve --host=127.0.0.1 --port=8011
+exec php artisan serve --host=127.0.0.1 --port="${E2E_PORT}"

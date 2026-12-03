@@ -43,7 +43,7 @@
     <div class="card mb-4">
         <div class="card-header"><i class="bi bi-person-check me-1"></i>Permessi</div>
         <div class="card-body">
-            <table class="table table-sm mb-0">
+            <table class="table table-sm mb-0" data-no-schede>
                 <thead><tr><th>Permesso</th><th>Cosa abilita</th></tr></thead>
                 <tbody>
                     <tr><td><code>tessere:read</code></td><td>GET /tessere, /tessere/{id}, /tessere/search</td></tr>
@@ -63,7 +63,7 @@
         <div class="card-header"><i class="bi bi-exclamation-octagon me-1"></i>Formato errori</div>
         <div class="card-body">
 <pre class="bg-light p-3 rounded"><code>{ "success": false, "error": "Messaggio in italiano", "code": "codice_macchina" }</code></pre>
-            <table class="table table-sm mb-0">
+            <table class="table table-sm mb-0" data-no-schede>
                 <thead><tr><th>HTTP</th><th>Codici</th></tr></thead>
                 <tbody>
                     <tr><td>400</td><td><code>invalid_tessera_id</code>, <code>missing_query</code>, <code>invalid_id</code>, <code>missing_socio</code>, <code>socio_not_active</code>, <code>invalid_stato</code>, <code>empty_body</code>, <code>no_valid_fields</code>, <code>invalid_json</code>, <code>invalid_filter</code></td></tr>
@@ -82,7 +82,7 @@
     <div class="card mb-4">
         <div class="card-header"><i class="bi bi-list-ul me-1"></i>Endpoint</div>
         <div class="card-body">
-            <table class="table table-sm align-middle mb-0">
+            <table class="table table-sm align-middle mb-0" data-no-schede>
                 <thead><tr><th>Endpoint</th><th>Descrizione</th><th>Note</th></tr></thead>
                 <tbody>
                     <tr><td><code>GET /tessere/verify?tessera_id={uuid}&amp;signature={firma}</code></td><td>Verifica tessera (QR)</td><td><span class="badge bg-success">Pubblico</span> <code>valid = stato Attiva e non scaduta</code>; <code>signature</code> è la firma presente nell'URL del QR (senza o errata: 403 <code>invalid_signature</code>)</td></tr>

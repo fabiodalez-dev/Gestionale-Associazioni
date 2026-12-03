@@ -8,6 +8,7 @@ use App\Models\DocumentoSocio;
 use App\Models\Socio;
 use App\Services\Soci\SocioActivityLogger;
 use App\Support\Media\NomeFileSicuro;
+use App\Support\Media\RiduciImmagine;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +36,8 @@ class DocumentoSocioController extends Controller
         $this->authorize('update', $socio);
 
         $file = $request->file('file');
+        // Foto dal telefono: ridotta e senza EXIF (i PDF restano intatti)
+        RiduciImmagine::applica($file);
 
         // File su medialibrary (collezione "file", disco privato local);
         // percorso_file resta valorizzato per download, export GDPR e cestino.

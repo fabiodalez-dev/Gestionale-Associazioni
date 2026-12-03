@@ -421,7 +421,7 @@ class ImpostazioniSistemaController extends Controller
                 'Cache' => config('cache.default'),
                 'Fuso orario' => config('app.timezone'),
             ],
-            'estensioni' => collect(['pdo_mysql', 'openssl', 'mbstring', 'intl', 'gd', 'zip', 'curl', 'bcmath'])
+            'estensioni' => collect(['pdo_mysql', 'openssl', 'mbstring', 'intl', 'gd', 'exif', 'zip', 'curl', 'bcmath'])
                 ->mapWithKeys(fn (string $e) => [$e => extension_loaded($e)])->all(),
             'env' => [
                 'percorso' => $this->env->path(),

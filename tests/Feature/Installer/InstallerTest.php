@@ -4,6 +4,7 @@ namespace Tests\Feature\Installer;
 
 use App\Models\Utente;
 use App\Services\Installer\InstallerService;
+use App\Services\Sistema\StatoCron;
 use Database\Seeders\RolesSeeder;
 use Dotenv\Dotenv;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -526,6 +527,8 @@ class InstallerTest extends TestCase
             ->assertSee('Installazione completata')
             ->assertSee('Cron Jobs')
             ->assertSee('storage:link')
+            // Comando cron con il percorso reale, lo stesso dell'avviso in dashboard (#69)
+            ->assertSee(app(StatoCron::class)->comando())
             ->assertSee('avviso-email', false)
             ->assertSee(route('impostazioni-sistema.index', ['sezione' => 'email']), false);
     }

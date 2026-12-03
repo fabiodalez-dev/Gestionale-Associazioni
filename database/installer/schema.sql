@@ -847,6 +847,18 @@ CREATE TABLE `email_log` (
   CONSTRAINT `email_log_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `email_log_conteggi`;
+CREATE TABLE `email_log_conteggi` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `mese` char(7) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `status` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `totale` int unsigned NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_email_log_conteggi` (`associazione_id`,`mese`,`status`),
+  CONSTRAINT `email_log_conteggi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `email_queue`;
 CREATE TABLE `email_queue` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -2833,5 +2845,6 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_02_150000_add_socio_id_to_ricevute_table', 1);
 ('2026_12_02_100000_add_codice_categoria_to_attrezzature', 1),
 ('2026_12_02_100100_create_revisioni_inventario_tables', 1);
+('2026_12_02_100000_create_email_log_conteggi_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

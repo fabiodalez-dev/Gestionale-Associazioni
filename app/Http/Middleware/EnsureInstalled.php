@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Services\Installer\InstallerService;
+use App\Services\Sistema\CronDiRiserva;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -42,6 +43,9 @@ class EnsureInstalled
             if ($rottaInstaller) {
                 return redirect('/login');
             }
+
+            // Senza cron, le attività programmate partono dal web, dopo la risposta (#68)
+            app(CronDiRiserva::class)->pianifica($request);
 
             return $next($request);
         }

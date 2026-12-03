@@ -1,0 +1,156 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\Accesso;
+use Illuminate\Console\Command;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
+
+/**
+ * Conservazione dei log e dei file temporanei (#70), sul modello di
+ * cestino:svuota: durate fisse (riportate nella sezione Conservazione
+ * dell'informativa predefinita), una riga di output per categoria, su tutti
+ * i tenant e a blocchi per non tenere bloccate tabelle grandi.
+ *
+ * - email_log: righe oltre 12 mesi, dopo averne sommato i totali per mese ed
+ *   esito in email_log_conteggi (quelle senza sent_at contano da quando la
+ *   pulizia le trova);
+ * - accessi: solo i tentativi falliti oltre 90 giorni (login e logout
+ *   restano: sono la traccia degli accessi riusciti dell'audit);
+ * - file temporanei oltre 7 giorni: import di anagrafica-pro rimasti in
+ *   anteprima senza essere applicati e residui di Laravel Excel.
+ *
+ * I job falliti (7 giorni, queue:prune-failed) e l'audit activity_log (365
+ * giorni, activitylog:clean) hanno già la loro pulizia in routes/console.php.
+ */
+class LogPulisci extends Command
+{
+    public const MESI_EMAIL_LOG = 12;
+
+    public const GIORNI_ACCESSI_FALLITI = 90;
+
+    public const GIORNI_FILE_TEMPORANEI = 7;
+
+    /** Usata da queue:prune-failed in routes/console.php. */
+    public const ORE_JOB_FALLITI = 168;
+
+    public const CARTELLA_IMPORT = 'anagrafica-pro/import-aggiornamenti';
+
+    private const BLOCCO = 1000;
+
+    protected $signature = 'log:pulisci';
+
+    protected $description = 'Cancella log email, accessi falliti e file temporanei oltre i tempi di conservazione';
+
+    public function handle(): int
+    {
+        $this->info('email_log: '.$this->pulisciEmailLog().' righe archiviate nei conteggi mensili e cancellate (oltre '.self::MESI_EMAIL_LOG.' mesi)');
+        $this->info('accessi: '.$this->pulisciAccessiFalliti().' tentativi falliti cancellati (oltre '.self::GIORNI_ACCESSI_FALLITI.' giorni)');
+        $this->info('file temporanei: '.$this->pulisciFileTemporanei().' file cancellati (oltre '.self::GIORNI_FILE_TEMPORANEI.' giorni)');
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * Per ogni blocco, nella stessa transazione: totali sommati in
+     * email_log_conteggi e righe cancellate. Un'interruzione a metà non
+     * conta mai due volte né perde righe.
+     */
+    private function pulisciEmailLog(): int
+    {
+        // sent_at è nullable: una riga senza data (importata o ripristinata)
+        // non risulterebbe mai oltre il limite e resterebbe per sempre. La
+        // conservazione parte da quando la pulizia la trova: niente
+        // cancellazione immediata di dati di cui non si conosce l'età
+        DB::table('email_log')->whereNull('sent_at')->update(['sent_at' => now()]);
+
+        $limite = now()->subMonths(self::MESI_EMAIL_LOG);
+        $totale = 0;
+
+        do {
+            $cancellate = DB::transaction(function () use ($limite): int {
+                $righe = DB::table('email_log')
+                    ->where('sent_at', '<', $limite)
+                    ->orderBy('sent_at')
+                    ->limit(self::BLOCCO)
+                    ->lockForUpdate()
+                    ->get(['id', 'associazione_id', 'status', 'sent_at']);
+
+                if ($righe->isEmpty()) {
+                    return 0;
+                }
+
+                $gruppi = $righe->countBy(fn (object $r) => $r->associazione_id.'|'.Carbon::parse($r->sent_at)->format('Y-m').'|'.$r->status);
+                foreach ($gruppi as $chiave => $conteggio) {
+                    [$associazioneId, $mese, $status] = explode('|', (string) $chiave, 3);
+                    $this->sommaConteggio($associazioneId, $mese, $status, $conteggio);
+                }
+
+                DB::table('email_log')->whereIn('id', $righe->pluck('id'))->delete();
+
+                return $righe->count();
+            });
+            $totale += $cancellate;
+        } while ($cancellate === self::BLOCCO);
+
+        return $totale;
+    }
+
+    private function sommaConteggio(string $associazioneId, string $mese, string $status, int $conteggio): void
+    {
+        $chiave = ['associazione_id' => $associazioneId, 'mese' => $mese, 'status' => $status];
+
+        $esistente = DB::table('email_log_conteggi')->where($chiave)->lockForUpdate()->first(['id']);
+        if ($esistente !== null) {
+            DB::table('email_log_conteggi')->where('id', $esistente->id)->increment('totale', $conteggio);
+        } else {
+            DB::table('email_log_conteggi')->insert($chiave + ['totale' => $conteggio]);
+        }
+    }
+
+    private function pulisciAccessiFalliti(): int
+    {
+        $limite = now()->subDays(self::GIORNI_ACCESSI_FALLITI);
+        $totale = 0;
+
+        do {
+            $id = DB::table('accessi')
+                ->where('esito', Accesso::ESITO_FALLITO)
+                ->where('created_at', '<', $limite)
+                ->limit(self::BLOCCO)
+                ->pluck('id');
+            $cancellati = $id->isEmpty() ? 0 : DB::table('accessi')->whereIn('id', $id)->delete();
+            $totale += $cancellati;
+        } while ($id->count() === self::BLOCCO);
+
+        return $totale;
+    }
+
+    private function pulisciFileTemporanei(): int
+    {
+        $limite = now()->subDays(self::GIORNI_FILE_TEMPORANEI)->getTimestamp();
+        $cancellati = 0;
+
+        $disco = Storage::disk('local');
+        foreach ($disco->files(self::CARTELLA_IMPORT) as $file) {
+            if ($disco->lastModified($file) < $limite && $disco->delete($file)) {
+                $cancellati++;
+            }
+        }
+
+        // Laravel Excel lascia qui i file intermedi se un import o un export si interrompe
+        $cartellaExcel = (string) config('excel.temporary_files.local_path', storage_path('framework/cache/laravel-excel'));
+        if (File::isDirectory($cartellaExcel)) {
+            foreach (File::files($cartellaExcel) as $file) {
+                if ($file->getMTime() < $limite && File::delete($file->getPathname())) {
+                    $cancellati++;
+                }
+            }
+        }
+
+        return $cancellati;
+    }
+}

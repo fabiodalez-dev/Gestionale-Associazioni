@@ -73,7 +73,7 @@ class FestivitaItalianeTest extends TestCase
         $this->assertArrayHasKey('2001-06-02', FestivitaItaliane::del(2001));
         $this->assertArrayNotHasKey('1980-01-06', FestivitaItaliane::del(1980), 'L\'Epifania è stata sospesa dal 1978 al 1985');
 
-        $this->assertSame('Ferragosto', FestivitaItaliane::nome('2030-08-15'));
-        $this->assertNull(FestivitaItaliane::nome('2030-08-16'));
+        $this->assertSame('Ferragosto', FestivitaItaliane::del(2030)['2030-08-15'] ?? null);
+        $this->assertArrayNotHasKey('2030-08-16', FestivitaItaliane::del(2030));
     }
 }

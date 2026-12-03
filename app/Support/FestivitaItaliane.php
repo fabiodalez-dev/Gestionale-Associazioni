@@ -67,12 +67,6 @@ final class FestivitaItaliane
         return $giorni;
     }
 
-    /** Nome della festività di quel giorno (Y-m-d), oppure null. */
-    public static function nome(string $giorno): ?string
-    {
-        return self::del((int) substr($giorno, 0, 4))[$giorno] ?? null;
-    }
-
     /**
      * Domenica di Pasqua (calendario gregoriano): easter_days() se c'è
      * l'estensione calendar, altrimenti l'algoritmo di Gauss nella forma

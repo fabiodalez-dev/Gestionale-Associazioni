@@ -50,6 +50,10 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::get('/tessere/checkin/cerca', [CheckinController::class, 'cerca'])
         ->middleware('throttle:60,1')
         ->name('tessere.checkin.cerca');
+    // Check-in da file del lettore (.txt/.csv), evento obbligatorio (issue #66)
+    Route::post('/tessere/checkin/file', [CheckinController::class, 'importa'])
+        ->middleware('throttle:20,1')
+        ->name('tessere.checkin.file');
 
     Route::put('/tessere/{tessera}', [TesseraController::class, 'update'])
         ->whereUuid('tessera')->name('tessere.update');

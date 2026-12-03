@@ -420,6 +420,25 @@ CREATE TABLE `cessazioni` (
   CONSTRAINT `cessazioni_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `chiusure`;
+CREATE TABLE `chiusure` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `sede_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `descrizione` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `dal` date NOT NULL,
+  `al` date NOT NULL,
+  `annuale` tinyint(1) NOT NULL DEFAULT '0',
+  `sospesa` tinyint(1) NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `chiusure_sede_id_foreign` (`sede_id`),
+  KEY `chiusure_associazione_id_dal_index` (`associazione_id`,`dal`),
+  CONSTRAINT `chiusure_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chiusure_sede_id_foreign` FOREIGN KEY (`sede_id`) REFERENCES `sedi` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `conflitti_riunione`;
 CREATE TABLE `conflitti_riunione` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -2557,5 +2576,6 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_02_100000_add_ballottaggio_liste_avvisi_to_elezioni', 1);
 ('2026_12_01_100000_add_gruppo_e_allegati_to_discussioni', 1),
 ('2026_12_01_110000_add_immagini_to_bilanci_sociali_table', 1);
+('2026_12_02_100000_create_chiusure_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Quote;
 
+use App\Http\Controllers\Concerns\AvvisaGiornoChiuso;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Quote\StoreQuotaRequest;
 use App\Http\Requests\Quote\UpdateQuotaRequest;
@@ -23,6 +24,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class QuotaController extends Controller
 {
     use AuthorizesRequests;
+    use AvvisaGiornoChiuso;
 
     /**
      * Lista quote con filtro anno (SQL) e filtro stato.
@@ -161,12 +163,15 @@ class QuotaController extends Controller
     {
         $this->authorize('create', Quota::class);
 
-        Quota::create([
+        $quota = Quota::create([
             ...$request->validated(),
             'stato' => Quota::STATO_DA_PAGARE,
         ]);
 
-        return redirect()->route('quote.index')->with('success', 'Quota creata.');
+        return $this->avvisaScadenzaChiusa(
+            redirect()->route('quote.index')->with('success', 'Quota creata.'),
+            $quota,
+        );
     }
 
     public function update(UpdateQuotaRequest $request, Quota $quota): RedirectResponse
@@ -174,8 +179,17 @@ class QuotaController extends Controller
         $this->authorize('update', $quota);
 
         $quota->update($request->validated());
+        $risposta = redirect()->route('quote.index')->with('success', 'Quota aggiornata.');
 
-        return redirect()->route('quote.index')->with('success', 'Quota aggiornata.');
+        return $quota->wasChanged('data_scadenza') ? $this->avvisaScadenzaChiusa($risposta, $quota) : $risposta;
+    }
+
+    /** Data inserita a mano: resta com'è, con un avviso se cade in un giorno chiuso (#35). */
+    private function avvisaScadenzaChiusa(RedirectResponse $risposta, Quota $quota): RedirectResponse
+    {
+        $sedeId = $quota->socio()->withoutGlobalScopes()->value('sede_id');
+
+        return $this->avvisaSeGiornoChiuso($risposta, $quota->data_scadenza, $sedeId, $quota->associazione_id);
     }
 
     /**

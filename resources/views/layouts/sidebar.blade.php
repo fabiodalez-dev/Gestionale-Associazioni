@@ -25,7 +25,7 @@
     $organizzazioneActive = request()->routeIs('turni.*', 'volontari.*', 'spazi.*', 'attrezzature.*', 'prestiti.*', 'progetti.*', 'riunioni.*', 'decisioni.*', 'elezioni.*', 'proposte.*', 'conflitti.*');
     // Piano "Organizzazione 3": mini-CRM, sponsor e referral
     $relazioniActive = request()->routeIs('contatti-esterni.*', 'sponsor.*', 'ambasciatori.*');
-    $configurazioneActive = request()->routeIs('config-campi.*', 'config-tags.*', 'categorie-socio.*', 'tipi-socio.*', 'config-gruppi.*')
+    $configurazioneActive = request()->routeIs('config-campi.*', 'config-tags.*', 'categorie-socio.*', 'tipi-socio.*', 'config-gruppi.*', 'chiusure.*')
         || (request()->routeIs('configurazioni.*') && request('section') === 'sedi');
     $datiActive = request()->routeIs('registro-modifiche.*', 'audit-accessi.*', 'soci-duplicati.*', 'export-import.*', 'cestino.*');
 
@@ -451,6 +451,7 @@
                 <div class="collapse {{ $configurazioneActive ? 'show' : '' }}" id="configurazioneSubmenu">
                     <ul class="nav flex-column">
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('configurazioni.*') && request('section') === 'sedi' ? 'active' : '' }}" href="{{ $nav('configurazioni.index', ['section' => 'sedi']) }}"><i class="bi bi-geo-alt"></i>Sedi</a></li>
+                        <li class="nav-item"><a class="nav-link {{ request()->routeIs('chiusure.*') ? 'active' : '' }}" href="{{ $nav('chiusure.index') }}"><i class="bi bi-calendar-x"></i>Calendario chiusure</a></li>
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('categorie-socio.*') ? 'active' : '' }}" href="{{ $nav('categorie-socio.index') }}"><i class="bi bi-bookmark-star"></i>Categorie Socio</a></li>
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('tipi-socio.*') ? 'active' : '' }}" href="{{ $nav('tipi-socio.index') }}"><i class="bi bi-person-badge"></i>Tipi Socio</a></li>
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('config-campi.*') ? 'active' : '' }}" href="{{ $nav('config-campi.index') }}"><i class="bi bi-journal-plus"></i>Campi Personalizzati</a></li>

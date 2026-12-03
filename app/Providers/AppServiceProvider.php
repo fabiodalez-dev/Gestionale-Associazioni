@@ -8,6 +8,7 @@ use App\Health\SchemaAllineatoCheck;
 use App\Listeners\RegistraAccesso;
 use App\Models\Evento;
 use App\Observers\EventoGoogleCalendarObserver;
+use App\Services\Calendario\CalendarioAperture;
 use App\Services\Calendario\CalendarioEsterno;
 use App\Services\Calendario\GoogleCalendarSpatie;
 use App\Services\Email\SmtpPinnedTransport;
@@ -32,6 +33,8 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(CalendarioEsterno::class, GoogleCalendarSpatie::class);
+        // Calendario chiusure (#34): senza stato, sostituibile nei test con un finto
+        $this->app->singleton(CalendarioAperture::class);
     }
 
     /**

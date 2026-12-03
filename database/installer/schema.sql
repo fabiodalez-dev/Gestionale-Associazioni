@@ -829,6 +829,7 @@ CREATE TABLE `email_templates` (
   `oggetto` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
   `corpo_html` text COLLATE utf8mb4_unicode_ci NOT NULL,
   `corpo_json` text COLLATE utf8mb4_unicode_ci,
+  `default_hash` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `attivo` tinyint(1) NOT NULL DEFAULT '1',
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
@@ -2533,6 +2534,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_11_13_130000_add_cariche_confermate_at_to_elezioni_table', 1),
 ('2026_11_13_140500_add_globale_to_api_keys_table', 1),
 ('2026_11_13_150000_create_iscrizioni_da_confermare_table', 1),
-('2026_11_16_100000_sospendi_chiavi_api_globali_preesistenti', 1);
+('2026_11_16_100000_sospendi_chiavi_api_globali_preesistenti', 1),
+('2026_12_02_100000_add_default_hash_to_email_templates_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -34,6 +34,9 @@ class EnsureSuperAdmin2fa
         'password.confirm.store',
         'password.confirmation',
         'user-password.update',
+        // Pagina di benvenuto dopo l'installazione: mostra una sola volta la
+        // password dei backup, poi la dashboard porta al profilo per la 2FA
+        'benvenuto',
     ];
 
     public function handle(Request $request, Closure $next): Response

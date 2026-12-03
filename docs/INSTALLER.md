@@ -31,13 +31,24 @@ L'installer web (`/install`) deve funzionare come quello di Pinakes: un dump del
 Il wizard è raggiungibile senza login, e con `DROP TABLE` nel dump un database già in uso va protetto più di prima:
 
 - `testDatabase()` riconosce un database **già installato** (tabella `utenti` con un super admin): in quel caso il wizard rifiuta di procedere anche con la conferma di sovrascrittura e rimanda a `php artisan app:disinstalla`, che fa prima il backup.
-- Il middleware `EnsureInstalled` chiude le rotte `/install` (e scrive il lock) appena rileva un super admin, salvo che il wizard stesso sia in corso: lo segnala un marcatore `storage/app/installer-in-corso`, creato dopo l'import dello schema, valido 2 ore e cancellato dal lock, che contiene l'hash di un token presente solo nel cookie HttpOnly del browser che sta installando (quindi un altro visitatore non può proseguire il wizard al posto suo), e ad admin creato lo step database non è più raggiungibile. Così un lock perso in un deploy non riapre l'installer su un'app in produzione.
+- Il wizard ha tre step (requisiti, database, super admin). Dopo l'import dello schema un marcatore `storage/app/installer-in-corso` contiene l'hash di un token presente solo nel cookie HttpOnly del browser che sta installando: lo step admin resta riservato a quel browser, e un altro visitatore viene mandato alla diagnosi.
+- La diagnosi `/install/diagnosi` (sola lettura, solo finché manca il lock) mostra lo stato di lock, marcatore del wizard (assente, valido per questo browser, di un altro browser, scaduto), `.env` (presente, scrivibile, `APP_KEY` e `DB_*` valorizzate, senza mai mostrarne i valori), connessione al database, schema (assente, parziale, completo) e super admin, con un rimedio fisso per ogni anomalia. I percorsi sono relativi alla cartella dell'app. Gli errori degli step la linkano.
+- Lo step admin chiude l'installazione **nella stessa richiesta** che crea il super admin: scrive il lock, cancella il marcatore, collega `public/storage`, autentica l'amministratore (con sessione rigenerata), dimentica il cookie `installer_token` e porta alla pagina di benvenuto `/benvenuto` (esito di `storage:link`, password dei backup mostrata una volta, istruzioni per il cron). I dati dimostrativi si caricano dopo il lock: se falliscono l'installazione resta chiusa.
+- Il middleware `EnsureInstalled` chiude le rotte `/install` (e scrive il lock) appena rileva un super admin, senza eccezioni per il browser che installava. Così un lock perso in un deploy, o un wizard interrotto dopo la creazione dell'admin, non riapre l'installer su un'app in produzione.
+- Le email di piattaforma non si configurano più nel wizard: finché `MAIL_MAILER` è `log` o `array` la pagina di benvenuto e la dashboard del super admin mostrano un avviso con il link a Impostazioni di sistema → Email.
 - Il `.env` viene scritto **dopo** l'import riuscito: se l'import fallisce la configurazione precedente resta com'era.
 - Il messaggio di conferma elenca le tabelle dell'app che verrebbero cancellate e ricreate vuote; le tabelle estranee non vengono toccate.
 - Il wizard rifiuta server troppo vecchi (MySQL < 5.7.8, MariaDB < 10.2.7).
+
+## Allineamento dello schema dopo un aggiornamento
+
+`schema.sql` serve anche dopo l'installazione: `php artisan app:allinea-schema` (lanciato dall'aggiornamento in-app subito dopo `migrate`) confronta `information_schema` con le definizioni del dump (`SchemaSql::definizioni()`) e aggiunge le tabelle e le colonne mancanti, con la definizione del dump e nella stessa posizione. Solo aggiunte: mai `DROP`, mai modifiche di tipo. Gira sotto `GET_LOCK('<db>_allinea_schema', 0)`, quindi due processi non allineano insieme.
+
+L'esito va in `storage/app/schema-allineato.json` (`versione`, `data`, `esito`). Il middleware `AllineaSchemaDopoAggiornamento` (gruppo web, dopo `EnsureInstalled`) lo confronta con `VERSION`: al primo caricamento dopo un cambio di versione, ad app installata e fuori dalla manutenzione, prende il lock, ricontrolla il marcatore e ripara; un errore va nel log e non blocca la richiesta. `SchemaAllineatoCheck` mostra l'esito nella pagina di salute (errori → failed, marcatore assente o vecchio → warning).
 
 ## Verifica
 
 - `tests/Feature/Installer/SchemaSqlTest.php`: parsing e allineamento dump/migration (gira su SQLite in memoria, sempre).
 - `tests/Feature/Installer/InstallaSchemaMysqlTest.php`: iniezione reale su MySQL, `migrate` senza nulla da fare, creazione admin, reinstallazione con tabella estranea. Si attiva con `INSTALLER_TEST_MYSQL_DSN`.
+- `tests/Feature/Installer/AllineamentoSchemaMysqlTest.php`: colonna e tabella cancellate a mano ricreate identiche, dati intatti, idempotenza, lock occupato, riparazione dal middleware. Si attiva con `INSTALLER_TEST_MYSQL_DSN`.
 - Prova manuale del wizard nel browser su un database inesistente creato dal wizard (MySQL 9.6), più `InstallaSchemaMysqlTest` eseguito anche contro MariaDB 12.3.

@@ -1,7 +1,7 @@
 @extends('installer.layout')
 
 @section('title', 'Requisiti')
-@section('step-label', '1 di 5')
+@section('step-label', '1 di 3')
 
 @section('content')
     <h2>Requisiti di sistema</h2>

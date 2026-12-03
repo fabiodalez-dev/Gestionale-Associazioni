@@ -70,6 +70,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
@@ -719,9 +720,10 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
             $this->assertMatchesRegularExpression('/^DB_HOST='.preg_quote($cfg['host'], '/').'$/m', $contenutoEnv);
             $this->assertMatchesRegularExpression('/^DB_USERNAME='.preg_quote($cfg['username'], '/').'$/m', $contenutoEnv);
 
-            // Super admin + prima associazione + dati demo
+            // Super admin + prima associazione + dati demo: ultimo step,
+            // chiude l'installazione nella stessa richiesta
             $this->get('/install/admin')->assertOk();
-            $this->post('/install/admin', [
+            $risposta = $this->post('/install/admin', [
                 'associazione_nome' => 'APS Prima Installazione',
                 'associazione_email' => 'info@prima.test',
                 'nome' => 'Ada',
@@ -730,7 +732,13 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
                 'password' => 'cavallo batteria graffetta corretta',
                 'password_confirmation' => 'cavallo batteria graffetta corretta',
                 'dati_demo' => '1',
-            ])->assertRedirect(route('installer.email'))->assertSessionHasNoErrors();
+            ]);
+            $risposta->assertRedirect(route('benvenuto'))->assertSessionHasNoErrors();
+            $this->assertTrue($risposta->getCookie('installer_token', false)?->isCleared() ?? false, 'Il cookie del wizard va dimenticato');
+
+            // Lock scritto e marcatore rimosso subito, senza altri step
+            $this->assertFileExists($cartella.'/installed.lock');
+            $this->assertFileDoesNotExist($cartella.'/in-corso');
 
             $db = DB::connection('mysql');
             $this->assertSame(self::DB_WIZARD, $db->getDatabaseName());
@@ -738,37 +746,21 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
             $this->assertNotNull($admin);
             $this->assertSame('super_admin', $admin->ruolo);
             $this->assertTrue($admin->hasRole('super_admin'));
+            $this->assertAuthenticatedAs($admin);
             $this->assertTrue($db->table('associazioni')->where('nome', 'APS Prima Installazione')->where('email', 'info@prima.test')->exists());
             $this->assertGreaterThan(0, $db->table('soci')->count(), 'I dati dimostrativi creano dei soci');
             $this->assertGreaterThan(1, $db->table('associazioni')->count(), 'I dati dimostrativi creano le associazioni demo');
 
-            // Email SMTP di piattaforma
-            $this->post('/install/email', [
-                'driver' => 'smtp',
-                'from_address' => 'noreply@prima.test',
-                'from_name' => 'APS Prima',
-                'smtp_host' => 'smtp.prima.test',
-                'smtp_port' => 587,
-                'smtp_username' => 'utente-smtp',
-                'smtp_password' => 'segreta-smtp',
-                'smtp_encryption' => 'tls',
-            ])->assertRedirect(route('installer.done'));
-
-            $contenutoEnv = (string) file_get_contents($env);
-            $this->assertMatchesRegularExpression('/^MAIL_MAILER=smtp$/m', $contenutoEnv);
-            $this->assertMatchesRegularExpression('/^MAIL_HOST=smtp\.prima\.test$/m', $contenutoEnv);
-            $this->assertMatchesRegularExpression('/^MAIL_PORT=587$/m', $contenutoEnv);
-            $this->assertMatchesRegularExpression('/^MAIL_SCHEME=smtp$/m', $contenutoEnv);
-            $this->assertMatchesRegularExpression('/^MAIL_FROM_ADDRESS=noreply@prima\.test$/m', $contenutoEnv);
-
-            // Fine: lock scritto, marcatore rimosso
-            $this->get('/install/done')->assertOk();
-            $this->assertFileExists($cartella.'/installed.lock');
-            $this->assertFileDoesNotExist($cartella.'/in-corso');
+            // Pagina di benvenuto autenticata: il mailer del .env.example è
+            // log, quindi ricorda di configurare l'SMTP. La sonda della
+            // riscrittura chiama il sito: risposta finta
+            Http::fake(['*' => Http::response('', 200)]);
+            $this->get(route('benvenuto'))->assertOk()->assertSee('Installazione completata')->assertSee('avviso-email', false);
 
             // Secondo passaggio del wizard: chiuso, anche via POST
             $this->get('/install')->assertRedirect('/login');
             $this->get('/install/admin')->assertRedirect('/login');
+            $this->get('/install/database')->assertRedirect('/login');
             $this->post('/install/database', $datiDb)->assertRedirect('/login');
             $this->assertSame(1, Utente::query()->where('ruolo', 'super_admin')->count());
         } finally {

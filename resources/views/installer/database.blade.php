@@ -1,7 +1,7 @@
 @extends('installer.layout')
 
 @section('title', 'Database')
-@section('step-label', '2 di 5')
+@section('step-label', '2 di 3')
 
 @section('content')
     <h2>Configurazione database</h2>

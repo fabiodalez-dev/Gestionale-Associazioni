@@ -7,6 +7,8 @@ use App\Models\DocumentoSocio;
 use App\Models\EstrattoContoRiga;
 use App\Models\Evento;
 use App\Models\EventoPartecipante;
+use App\Models\PagamentoDaVerificare;
+use App\Models\PresenzaSede;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\StoricoAttivitaSocio;
@@ -162,6 +164,53 @@ class DuplicatiTest extends TestCase
         $this->assertSame(0.0, $estrattoConto->saldo($duplicato));
         // Sul principale: addebiti di entrambe le quote e il pagamento
         $this->assertSame(3, EstrattoContoRiga::query()->withoutGlobalScopes()->where('socio_id', $principale->id)->count());
+    }
+
+    /**
+     * Presenze in sede e pagamenti da verificare del duplicato passano al
+     * principale prima del delete: le presenze non vengono anonimizzate
+     * dall'hook deleted e il credito resta nell'estratto conto del principale.
+     */
+    public function test_merge_sposta_presenze_in_sede_pagamenti_da_verificare_e_credito(): void
+    {
+        $principale = $this->socio(['email' => 'pres@example.com']);
+        $duplicato = $this->socio(['email' => 'pres2@example.com']);
+        $presenza = PresenzaSede::withoutGlobalScopes()->create([
+            'associazione_id' => $this->associazione->id,
+            'socio_id' => $duplicato->id,
+            'metodo' => PresenzaSede::METODO_NOME,
+            'entrata_at' => now()->subDay(),
+        ]);
+        $quota = Quota::factory()->create(['socio_id' => $duplicato->id, 'associazione_id' => $this->associazione->id, 'importo' => 40, 'anno' => 2025]);
+        $credito = PagamentoDaVerificare::query()->withoutGlobalScopes()->create([
+            'associazione_id' => $this->associazione->id,
+            'quota_id' => $quota->id,
+            'socio_id' => $duplicato->id,
+            'gateway' => 'stripe',
+            'transaction_id' => 'pi_doppio_1',
+            'importo' => 40,
+            'ricevuto_il' => now(),
+            'stato' => PagamentoDaVerificare::STATO_CREDITO,
+        ]);
+        $estrattoConto = app(EstrattoContoService::class);
+        $estrattoConto->sincronizzaCredito($credito);
+        $this->assertSame(0.0, $estrattoConto->saldo($duplicato));
+
+        app(MergeSociService::class)->merge($principale, $duplicato, $this->admin);
+
+        $presenza->refresh();
+        $this->assertSame($principale->id, $presenza->socio_id);
+        $this->assertNull($presenza->anonimizzata_at);
+        $this->assertSame($principale->id, $credito->fresh()->socio_id);
+        // Addebito della quota e credito del pagamento doppio sul principale
+        $this->assertSame(0.0, $estrattoConto->saldo($principale));
+        $this->assertSame(0.0, $estrattoConto->saldo($duplicato));
+        $this->assertSame(1, EstrattoContoRiga::query()->withoutGlobalScopes()
+            ->where('socio_id', $principale->id)
+            ->where('origine_type', $credito->getMorphClass())
+            ->where('origine_id', $credito->id)
+            ->attive()
+            ->count());
     }
 
     public function test_merge_non_sposta_partecipazioni_in_conflitto(): void

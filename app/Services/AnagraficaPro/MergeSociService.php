@@ -5,6 +5,8 @@ namespace App\Services\AnagraficaPro;
 use App\Models\Account;
 use App\Models\DocumentoSocio;
 use App\Models\EventoPartecipante;
+use App\Models\PagamentoDaVerificare;
+use App\Models\PresenzaSede;
 use App\Models\Quota;
 use App\Models\Ricevuta;
 use App\Models\Socio;
@@ -19,8 +21,10 @@ use InvalidArgumentException;
 /**
  * Merge assistito dei soci duplicati (f.24 PIANO-VITA-SOCIALE):
  * sposta sul socio principale tessere, quote, prenotazioni (via account
- * collegato e partecipazioni eventi), documenti e storico del duplicato,
- * completa i campi anagrafici mancanti e soft-elimina il duplicato.
+ * collegato e partecipazioni eventi), documenti, storico, presenze in sede
+ * e pagamenti da verificare (con le righe di credito dell'estratto conto)
+ * del duplicato, completa i campi anagrafici mancanti e soft-elimina il
+ * duplicato.
  */
 class MergeSociService
 {
@@ -42,7 +46,7 @@ class MergeSociService
     ) {}
 
     /**
-     * @return array{tessere: int, quote: int, documenti: int, storico: int, partecipazioni: int, account_spostato: bool, avvisi: list<string>}
+     * @return array{tessere: int, quote: int, documenti: int, storico: int, partecipazioni: int, presenze: int, pagamenti: int, account_spostato: bool, avvisi: list<string>}
      */
     public function merge(Socio $principale, Socio $duplicato, ?Utente $autore = null): array
     {
@@ -106,6 +110,33 @@ class MergeSociService
             Quota::allTenants()->whereIn('id', $idQuote)->get()
                 ->each(fn (Quota $quota) => $this->estrattoConto->sincronizzaQuota($quota));
 
+            // Pagamenti da verificare (#62) del duplicato o delle sue quote
+            // (già spostate): passano al principale, e il credito tenuto
+            // sull'estratto conto si riallinea (storno sul duplicato, credito
+            // sul principale). Un pagamento lasciato al duplicato perderebbe
+            // il socio_id alla cancellazione definitiva (nullOnDelete)
+            $idPagamenti = PagamentoDaVerificare::query()->withoutGlobalScopes()
+                ->where('associazione_id', $associazioneId)
+                ->where(fn ($q) => $q
+                    ->where('socio_id', $duplicato->id)
+                    ->orWhereIn('quota_id', $idQuote))
+                ->pluck('id');
+
+            $pagamenti = PagamentoDaVerificare::query()->withoutGlobalScopes()
+                ->whereIn('id', $idPagamenti)
+                ->where('socio_id', $duplicato->id)
+                ->update(['socio_id' => $principale->id]);
+
+            PagamentoDaVerificare::query()->withoutGlobalScopes()->whereIn('id', $idPagamenti)->get()
+                ->each(fn (PagamentoDaVerificare $pagamento) => $this->estrattoConto->sincronizzaCredito($pagamento));
+
+            // Presenze in sede (#49): vanno spostate prima del delete, perché
+            // l'hook deleted di Socio anonimizza quelle rimaste al duplicato
+            $presenze = PresenzaSede::withoutGlobalScopes()
+                ->where('associazione_id', $associazioneId)
+                ->where('socio_id', $duplicato->id)
+                ->update(['socio_id' => $principale->id]);
+
             // Documenti del fascicolo (inclusi quelli nel cestino soft delete)
             $documenti = DocumentoSocio::allTenants()
                 ->withTrashed()
@@ -168,6 +199,8 @@ class MergeSociService
                     'documenti' => $documenti,
                     'storico' => $storico,
                     'partecipazioni' => $partecipazioni,
+                    'presenze' => $presenze,
+                    'pagamenti' => $pagamenti,
                 ]
             );
 
@@ -180,6 +213,8 @@ class MergeSociService
                 'documenti' => $documenti,
                 'storico' => $storico,
                 'partecipazioni' => $partecipazioni,
+                'presenze' => $presenze,
+                'pagamenti' => $pagamenti,
                 'account_spostato' => $accountSpostato,
                 'avvisi' => $avvisi,
             ];

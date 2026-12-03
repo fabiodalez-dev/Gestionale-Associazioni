@@ -26,7 +26,8 @@ test.describe('Regressione: il cerchio completo del tesseramento', () => {
 
         // 1. L'utente parte dal catalogo pubblico e arriva al form di iscrizione
         const email = await accountVerificatoLoggato(page, 'cerchio');
-        await page.goto(`/a/${SLUG}/eventi`);
+        // Catalogo paginato (12 per pagina, #46): l'evento si cerca per titolo
+        await page.goto(`/a/${SLUG}/eventi?q=${encodeURIComponent(evento.titolo)}`);
         await expect(page.locator('.evento-card', { hasText: evento.titolo })).toBeVisible();
 
         await inviaIscrizione(page, { telefono: '+39 333 1112233', data_nascita: '1992-04-18' });

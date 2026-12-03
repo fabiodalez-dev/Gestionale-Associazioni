@@ -222,6 +222,47 @@ class AddettoCheckinTest extends TestCase
     }
 
     /**
+     * Ricerca per nome dell'appello: l'addetto trova solo gli aventi diritto
+     * attivi, senza stato né contatto, come al kiosk e al check-in eventi.
+     * Chi vede i soci continua a trovare anche i non attivi con lo stato.
+     */
+    public function test_la_ricerca_dell_appello_non_rivela_stato_e_contatti_all_addetto(): void
+    {
+        $riunione = Riunione::factory()->assemblea()->create([
+            'associazione_id' => $this->associazione->id,
+            'data_ora' => now()->addDay(),
+        ]);
+        $attivo = $this->socioConTessera(['cognome' => 'Zanardelli', 'nome' => 'Anna', 'email' => 'anna.zan@example.org']);
+        $radiato = $this->socioConTessera(['cognome' => 'Zanardelli', 'nome' => 'Bruno', 'stato' => Socio::STATO_RADIATO]);
+        foreach ([$attivo, $radiato] as $socio) {
+            RiunionePartecipante::factory()->create([
+                'associazione_id' => $this->associazione->id,
+                'riunione_id' => $riunione->id,
+                'socio_id' => $socio->id,
+                'carica_ruolo' => null,
+                'stato' => RiunionePartecipante::STATO_INVITATO,
+            ]);
+        }
+
+        $risposta = $this->comeAddetto()
+            ->getJson(route('riunioni.appello.cerca', [$riunione, 'q' => 'Zanardelli']))
+            ->assertOk();
+        $this->assertSame([$attivo->id], array_column($risposta->json('risultati'), 'id'));
+        $this->assertArrayNotHasKey('stato', $risposta->json('risultati.0'));
+        $this->assertArrayNotHasKey('contatto', $risposta->json('risultati.0'));
+        $this->assertStringNotContainsString('example.org', (string) $risposta->getContent());
+
+        $admin = Utente::factory()->adminAssociazione()->create(['associazione_id' => $this->associazione->id]);
+        $admin->syncRoles(['admin_associazione']);
+        $risultati = $this->actingAs($admin)->withSession(['associazione_id' => $this->associazione->id])
+            ->getJson(route('riunioni.appello.cerca', [$riunione, 'q' => 'Zanardelli']))
+            ->assertOk()
+            ->json('risultati');
+        $this->assertEqualsCanonicalizing([$attivo->id, $radiato->id], array_column($risultati, 'id'));
+        $this->assertContains(Socio::STATO_RADIATO, array_column($risultati, 'stato'));
+    }
+
+    /**
      * L'appello carica gli aventi diritto di tutta l'associazione: chi non ha
      * il modulo riunioni (operatore, responsabile di sede) e l'addetto
      * limitato a una sede non lo aprono e non registrano presenze.

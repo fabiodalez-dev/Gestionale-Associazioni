@@ -14,6 +14,10 @@ use Illuminate\Database\Eloquent\Builder;
  * dell'operatore. Ogni parola deve trovarsi in uno dei campi (cognome, nome,
  * email, telefono, numero socio, numero tessera). Il contatto è mascherato:
  * il kiosk sta in un luogo pubblico e il menu è visibile a chi è in fila.
+ *
+ * Chi non vede l'anagrafica (addetto al check-in, volontario, #74) non cerca
+ * per email o telefono e non riceve né il contatto né lo stato del socio:
+ * i chiamanti limitano anche la ricerca ai soci attivi.
  */
 class RicercaSociCheckinService
 {
@@ -23,11 +27,12 @@ class RicercaSociCheckinService
 
     /**
      * @param  (callable(Builder<Socio>): void)|null  $vincolo  restringe i soci (es. solo gli aventi diritto)
-     * @param  bool  $perContatti  cerca anche in email e telefono: false per chi non vede l'anagrafica
-     *                             (non deve poter verificare se un indirizzo appartiene a un socio)
-     * @return list<array{id: string, nome: string, numero_socio: string|null, contatto: string, stato: string}>
+     * @param  bool  $vedeAnagrafica  cerca anche in email e telefono e restituisce contatto e stato:
+     *                                false per chi non vede l'anagrafica (non deve poter verificare se un
+     *                                indirizzo appartiene a un socio né scoprire chi è radiato o sospeso)
+     * @return list<array{id: string, nome: string, numero_socio: string|null, contatto?: string, stato?: string}>
      */
-    public function cerca(string $testo, ?callable $vincolo = null, bool $perContatti = true): array
+    public function cerca(string $testo, ?callable $vincolo = null, bool $vedeAnagrafica = true): array
     {
         $testo = trim((string) preg_replace('/\s+/u', ' ', $testo));
         if (mb_strlen($testo) < self::MIN_CARATTERI) {
@@ -41,10 +46,10 @@ class RicercaSociCheckinService
 
         foreach (explode(' ', $testo) as $parola) {
             $like = '%'.addcslashes($parola, '%_\\').'%';
-            $query->where(function (Builder $q) use ($like, $perContatti) {
+            $query->where(function (Builder $q) use ($like, $vedeAnagrafica) {
                 $q->where('cognome', 'like', $like)
                     ->orWhere('nome', 'like', $like)
-                    ->when($perContatti, fn (Builder $c) => $c->orWhere('email', 'like', $like)->orWhere('telefono', 'like', $like))
+                    ->when($vedeAnagrafica, fn (Builder $c) => $c->orWhere('email', 'like', $like)->orWhere('telefono', 'like', $like))
                     ->orWhere('numero_socio', 'like', $like)
                     ->orWhereHas('tessere', fn (Builder $t) => $t->where('numero_tessera', 'like', $like));
             });
@@ -59,9 +64,10 @@ class RicercaSociCheckinService
                 'id' => (string) $socio->id,
                 'nome' => $socio->nome_completo,
                 'numero_socio' => $socio->numero_socio,
+            ] + ($vedeAnagrafica ? [
                 'contatto' => $this->contattoMascherato($socio),
                 'stato' => (string) $socio->stato,
-            ])
+            ] : []))
             ->values()
             ->all();
     }

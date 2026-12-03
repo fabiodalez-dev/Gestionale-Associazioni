@@ -316,7 +316,9 @@ class RiunioneController extends Controller
 
     /**
      * Ricerca per nome tra gli aventi diritto dell'assemblea (issue #50):
-     * chi non è avente diritto non viene proposto.
+     * chi non è avente diritto non viene proposto. Chi fa solo il check-in
+     * (#74) trova solo i soci attivi, senza stato né contatto, come al kiosk
+     * e al check-in degli eventi.
      */
     public function cercaAppello(Request $request, Riunione $riunione, RicercaSociCheckinService $ricerca): JsonResponse
     {
@@ -328,15 +330,16 @@ class RiunioneController extends Controller
             ->where('riunione_id', $riunione->id)
             ->whereNotNull('socio_id')
             ->select('socio_id');
+        $vedeSoci = $request->user()?->can('viewAny', Socio::class) ?? false;
 
         return response()->json([
             'risultati' => $ricerca->cerca(
                 (string) $request->query('q', ''),
-                function (Builder $query) use ($aventiDiritto): void {
-                    $query->whereIn('id', $aventiDiritto);
+                function (Builder $query) use ($aventiDiritto, $vedeSoci): void {
+                    $query->whereIn('id', $aventiDiritto)
+                        ->when(! $vedeSoci, fn (Builder $q) => $q->where('stato', Socio::STATO_ATTIVO));
                 },
-                // Chi fa solo il check-in (#74) non cerca per email o telefono
-                $request->user()?->can('viewAny', Socio::class) ?? false,
+                $vedeSoci,
             ),
         ]);
     }

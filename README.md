@@ -174,19 +174,19 @@ Per un ambiente di sviluppo `php artisan migrate --seed` aggiunge anche utenti e
 
 ```bash
 php artisan serve            # applicazione
-php artisan queue:work       # coda email e job
+php artisan queue:work --queue=default,stampa   # coda email, job e stampa massiva
 # cron: * * * * * php artisan schedule:run
 ```
 
 Su hosting condiviso, dove un worker permanente non si può tenere acceso, basta un cron ogni minuto:
 
 ```bash
-cd /home/utente/public_html && php artisan schedule:run >> /dev/null 2>&1 && php artisan queue:work --stop-when-empty --max-time=50 >> /dev/null 2>&1
+cd /home/utente/public_html && php artisan schedule:run >> /dev/null 2>&1 && php artisan queue:work --queue=default,stampa --stop-when-empty --max-time=50 >> /dev/null 2>&1
 ```
 
 Il percorso esatto lo mostrano la pagina finale dell'installer e, se il cron si ferma per più di un giorno, l'avviso in dashboard del super admin.
 
-**Senza cron.** Se lo scheduler non dà segni di vita da più di 5 minuti, una visita al sito al minuto recupera dopo la risposta, entro 20 secondi, le attività che sarebbero dovute partire: prima le scadenze delle prenotazioni (con l'avanzamento della lista d'attesa) e la coda email, poi le altre, ciascuna una volta sola anche se ne ha saltate diverse, infine la coda dei job. I comandi girano nello stesso processo PHP, quindi funziona anche dove `exec` e `proc_open` sono disabilitati. Serve però PHP-FPM o LiteSpeed, che chiudono la risposta prima del lavoro: con Apache mod_php o CGI il visitatore aspetterebbe fino alla fine, quindi lì il recupero dal web resta spento e serve il cron. Restano fuori il backup (`backup:run`, troppo lungo per una richiesta web) e i battiti di `/health`, che così continua a segnalare che il cron manca. Le attività partono solo quando qualcuno apre il sito, quindi in ritardo nelle ore senza visite: per questo il cron resta consigliato.
+**Senza cron.** Se lo scheduler non dà segni di vita da più di 5 minuti, una visita al sito al minuto recupera dopo la risposta, entro 20 secondi, le attività che sarebbero dovute partire: prima le scadenze delle prenotazioni (con l'avanzamento della lista d'attesa) e la coda email, poi le altre, ciascuna una volta sola anche se ne ha saltate diverse, infine la coda dei job (non la stampa massiva delle tessere, che ha una coda sua lasciata al cron: senza cron la stampa oltre le 500 tessere viene rifiutata). I comandi girano nello stesso processo PHP, quindi funziona anche dove `exec` e `proc_open` sono disabilitati. Serve però PHP-FPM o LiteSpeed, che chiudono la risposta prima del lavoro: con Apache mod_php o CGI il visitatore aspetterebbe fino alla fine, quindi lì il recupero dal web resta spento e serve il cron. Restano fuori il backup (`backup:run`, troppo lungo per una richiesta web) e i battiti di `/health`, che così continua a segnalare che il cron manca. Le attività partono solo quando qualcuno apre il sito, quindi in ritardo nelle ore senza visite: per questo il cron resta consigliato.
 
 ### Comandi utili
 
@@ -225,8 +225,8 @@ Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni v
 - **l'aggiornamento esegue da solo** `migrate`, `app:allinea-schema`, `app:aggiorna-permessi`, `app:sincronizza-template-email` e `soci:rielabora-foto`; chi aggiorna a mano li lancia nello stesso ordine;
 - **la pagina dello scanner non è più aperta a tutti**: servono i nuovi permessi di check-in o quelli sugli eventi o sulle tessere, e il Volontario non la vede più; arrivano il ruolo **Addetto check-in** e il modulo **Presenze in sede**, e i ruoli personalizzati vanno ricontrollati;
 - **le foto dei soci vengono rielaborate** (ritaglio 4:5, niente EXIF e GPS) e l'estensione PHP `exif` entra tra i requisiti;
-- **`public/robots.txt` va cancellato a mano**: ora lo genera l'applicazione con la sitemap;
-- **il cron resta consigliato**: senza, le attività partono dalle visite al sito solo con PHP-FPM o LiteSpeed; la stampa massiva oltre le 500 tessere passa dalla coda, e un `DB_QUEUE_RETRY_AFTER` fissato nel `.env` va portato almeno a 360;
+- **`public/robots.txt` ora lo genera l'applicazione** con la sitemap: l'aggiornamento cancella il vecchio file solo se non l'avevi personalizzato, altrimenti va tolto a mano;
+- **il cron resta consigliato**: senza, le attività partono dalle visite al sito solo con PHP-FPM o LiteSpeed; la stampa massiva oltre le 500 tessere passa dalla coda `stampa`, quindi cron e worker vanno lanciati con `--queue=default,stampa`, e un `DB_QUEUE_RETRY_AFTER` fissato nel `.env` va portato almeno a 360;
 - **log email, accessi falliti e presenze in sede hanno una durata massima**, applicata ogni notte;
 - **la ricerca per CAP** funziona solo dopo `php artisan app:comuni-aggiorna --cap` con un file dei CAP, da rilanciare dopo ogni aggiornamento.
 
@@ -261,7 +261,7 @@ Il pacchetto si può costruire anche in locale con `bash bin/build-release.sh`.
 
 Convenzioni: rotte per modulo in `routes/modules/`, controller in `app/Http/Controllers/<Modulo>/`, validazione con Form Request, viste sul design system condiviso (Bootstrap 5.3, tema chiaro/scuro). Specifiche dei moduli in [docs/specs](docs/specs).
 
-A colpo d'occhio: **71 modelli**, **170 controller**, **574 rotte**, **66 migration**, **23 comandi artisan**, **1.962 test PHPUnit**, **110 test E2E**.
+A colpo d'occhio: **112 modelli**, **200 controller**, **745 rotte**, **107 migration**, **35 comandi artisan**, **oltre 3.300 test PHPUnit**, **115 test E2E**.
 
 ### Stack e librerie
 
@@ -272,8 +272,8 @@ A colpo d'occhio: **71 modelli**, **170 controller**, **574 rotte**, **66 migrat
 ## Sviluppo e test
 
 ```bash
-php artisan test            # 2.085 test PHPUnit (SQLite in memoria)
-npm run test:e2e            # 110 test E2E Playwright (DB dedicato, server automatico)
+php artisan test            # oltre 3.300 test PHPUnit (SQLite in memoria)
+npm run test:e2e            # 115 test E2E Playwright (DB dedicato, server automatico)
 composer analyse            # phpstan: larastan livello 5 + rilevatore di codice morto, zero errori
 vendor/bin/pint             # stile del codice
 ```

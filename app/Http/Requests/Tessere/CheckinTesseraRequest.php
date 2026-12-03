@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Tessere;
 
+use App\Models\Utente;
+use App\Support\AccessoCheckin;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -29,8 +31,8 @@ class CheckinTesseraRequest extends FormRequest
             return false;
         }
 
-        return (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin())
-            || (method_exists($user, 'can') && ($user->can('eventi.update') || $user->can('tessere.view')));
+        // checkin.create (addetto al check-in) oppure i permessi di prima
+        return $user instanceof Utente && AccessoCheckin::puoRegistrare($user);
     }
 
     /**

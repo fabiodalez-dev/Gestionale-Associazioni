@@ -6,12 +6,18 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Tessere\CheckinFileRequest;
 use App\Http\Requests\Tessere\CheckinTesseraRequest;
 use App\Models\Evento;
+use App\Models\Riunione;
+use App\Models\Socio;
+use App\Models\Tessera;
+use App\Models\Utente;
 use App\Services\Prenotazioni\CheckinBigliettoService;
 use App\Services\Tessere\CheckinTesseraService;
 use App\Services\Tessere\CodiceCheckin;
 use App\Services\Tessere\RicercaSociCheckinService;
+use App\Support\AccessoCheckin;
 use App\Support\EsitoLettura;
 use App\Support\RiepilogoLettureFile;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,15 +36,35 @@ class CheckinController extends Controller
     /**
      * Pagina check-in: selezione evento + scanner QR + input manuale.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
+        /** @var Utente $utente */
+        $utente = $request->user();
+        abort_unless(AccessoCheckin::puoVedere($utente), 403);
+
+        // Evento::query() resta nel perimetro di sede dell'utente (le sue
+        // sedi più gli eventi di tutta l'associazione)
         $eventi = Evento::query()
             ->orderByDesc('data_evento')
             ->limit(50)
             ->get(['id', 'titolo', 'data_evento', 'luogo']);
 
+        // Assemblee vicine con l'appello (issue #74): l'addetto al check-in
+        // non ha il menu delle riunioni, ci arriva da qui
+        $assemblee = Riunione::query()
+            ->whereIn('organo', [Riunione::ORGANO_ASSEMBLEA_ORDINARIA, Riunione::ORGANO_ASSEMBLEA_STRAORDINARIA])
+            ->where('stato', '!=', Riunione::STATO_ANNULLATA)
+            ->whereBetween('data_ora', [now()->subDays(7)->startOfDay(), now()->addDays(30)->endOfDay()])
+            ->orderBy('data_ora')
+            ->limit(10)
+            ->get()
+            ->filter(fn (Riunione $riunione) => $utente->can('appello', $riunione))
+            ->values();
+
         return view('tessere.checkin', [
             'eventi' => $eventi,
+            'assemblee' => $assemblee,
+            'uscita' => $utente->can('viewAny', Tessera::class) ? route('tessere.index') : route('dashboard'),
         ]);
     }
 
@@ -50,8 +76,18 @@ class CheckinController extends Controller
     {
         abort_unless(CheckinTesseraRequest::puoFareCheckin($request->user()), 403);
 
+        // Chi non vede l'anagrafica (addetto al check-in, #74) trova solo i
+        // soci attivi e non cerca per email o telefono, come al kiosk
+        $vedeSoci = $request->user()?->can('viewAny', Socio::class) ?? false;
+
         return response()->json([
-            'risultati' => $ricerca->cerca((string) $request->query('q', '')),
+            'risultati' => $ricerca->cerca(
+                (string) $request->query('q', ''),
+                $vedeSoci ? null : function (Builder $query): void {
+                    $query->where('stato', Socio::STATO_ATTIVO);
+                },
+                $vedeSoci,
+            ),
         ]);
     }
 
@@ -78,6 +114,7 @@ class CheckinController extends Controller
             ],
             self::idUtente($request->user()?->getAuthIdentifier()),
             (string) session('associazione_id'),
+            self::operatore($request),
         );
 
         return response()->json($esito->corpo, $esito->stato);
@@ -98,6 +135,7 @@ class CheckinController extends Controller
         $evento = Evento::query()->findOrFail($request->validated('evento_id'));
         $utenteId = self::idUtente($request->user()?->getAuthIdentifier());
         $associazioneId = (string) session('associazione_id');
+        $operatore = self::operatore($request);
 
         $riepilogo = new RiepilogoLettureFile;
 
@@ -110,7 +148,7 @@ class CheckinController extends Controller
 
             $esito = match ($classificato['tipo'] ?? null) {
                 CodiceCheckin::BIGLIETTO => $biglietti->registra($classificato['dati'], $evento->id, $utenteId),
-                CodiceCheckin::TESSERA => $tessere->registra($evento, $classificato['dati'], $utenteId, $associazioneId),
+                CodiceCheckin::TESSERA => $tessere->registra($evento, $classificato['dati'], $utenteId, $associazioneId, $operatore),
                 default => new EsitoLettura(EsitoLettura::NON_VALIDO, 'Codice non riconosciuto.'),
             };
 
@@ -125,5 +163,12 @@ class CheckinController extends Controller
     private static function idUtente(mixed $id): ?string
     {
         return $id === null ? null : (string) $id;
+    }
+
+    private static function operatore(Request $request): ?Utente
+    {
+        $utente = $request->user();
+
+        return $utente instanceof Utente ? $utente : null;
     }
 }

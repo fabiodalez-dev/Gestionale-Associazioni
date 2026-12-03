@@ -25,6 +25,15 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 ### Da sapere prima di aggiornare
 
 - L'aggiornamento assegna un codice ATT-000001, ATT-000002… alle attrezzature già presenti, in ordine di inserimento e separatamente per ogni associazione.
+### Da sapere prima di aggiornare
+
+- **Nuovo ruolo "Addetto check-in" e permessi del check-in.** I permessi puntuali "Scanner, kiosk e presenze" (`checkin.view`) e "Registrare check-in e presenze" (`checkin.create`) arrivano con `app:aggiorna-permessi`, che l'updater esegue da solo; non serve una migration. Li hanno admin, Presidente, Vicepresidente e Segretario. Operatore e Responsabile di sede non li ricevono, perché aprirebbero anche l'appello delle assemblee, che resta nel modulo riunioni: continuano a usare scanner, kiosk e presenze con i permessi sugli eventi o sulle tessere, come chiunque usasse già lo scanner. La pagina dello scanner, prima aperta a qualsiasi utente del pannello, ora richiede uno di questi permessi: il Volontario, che non poteva comunque registrare ingressi, non la vede più.
+- **Ricerca dei soci per telefono.** Una migration aggiunge ai soci la colonna `telefono_normalizzato` e la calcola per i numeri già presenti.
+
+### Novità
+
+- Ruolo **Addetto check-in**: scanner, kiosk, presenze degli eventi e appello delle assemblee, senza accesso ad anagrafica, quote, tessere ed export. Si assegna dalla pagina Ruoli e permessi come gli altri ruoli, si può combinare con altri ruoli e limitare per sede (l'addetto limitato a qualche sede non apre l'appello delle assemblee, che elenca gli aventi diritto di tutta l'associazione); i suoi permessi sono fissati nella matrice dei ruoli. Nel menu compare la voce "Check-in", e la pagina dello scanner elenca le assemblee vicine con il link all'appello.
+- Ricerca globale (⌘K) dei soci: trova il socio per telefono in qualsiasi formato (`333 12 34 567`, `+393331234567`, `3331234567`), per numero di tessera, incollando l'URL del QR della tessera e per codice fiscale anche parziale e in minuscolo. Le corrispondenze esatte compaiono prima delle parziali; i risultati restano nel perimetro di sede dell'utente.
 
 ## [0.3.2] - 2026-11-16
 

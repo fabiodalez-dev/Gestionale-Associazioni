@@ -99,7 +99,7 @@
 </main>
 
 <footer class="kiosk-footer">
-    <a href="{{ route('eventi.index') }}"><i class="bi bi-box-arrow-left me-1"></i>Esci dal kiosk</a>
+    <a href="{{ auth()->user()?->can('viewAny', \App\Models\Evento::class) ? route('eventi.index') : route('tessere.checkin') }}"><i class="bi bi-box-arrow-left me-1"></i>Esci dal kiosk</a>
     <button type="button" id="btnFullscreen"><i class="bi bi-arrows-fullscreen me-1"></i>Schermo intero</button>
 </footer>
 

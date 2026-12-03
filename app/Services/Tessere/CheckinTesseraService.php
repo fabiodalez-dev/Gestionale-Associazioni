@@ -5,6 +5,7 @@ namespace App\Services\Tessere;
 use App\Models\Evento;
 use App\Models\EventoPartecipante;
 use App\Models\Prenotazione;
+use App\Models\Utente;
 use App\Services\EventiVita\PresenzeSociService;
 use App\Support\EsitoLettura;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -28,14 +29,27 @@ class CheckinTesseraService
 
     /**
      * @param  array{socio_id?: ?string, tessera_id?: ?string, numero_tessera?: ?string, numero_socio?: ?string}  $identificativo
+     * @param  Utente|null  $operatore  chi registra: senza il permesso di vedere il socio riceve un rifiuto generico
      */
-    public function registra(Evento $evento, array $identificativo, ?string $utenteId, string $associazioneId): EsitoLettura
+    public function registra(Evento $evento, array $identificativo, ?string $utenteId, string $associazioneId, ?Utente $operatore = null): EsitoLettura
     {
         // Socio dagli identificativi, attivo e con tessera valida: stesse
         // verifiche e stessi messaggi di tutti gli scanner (IdentificaSocio)
         try {
             $socio = $this->identifica->identifica($identificativo);
         } catch (SocioNonAmmessoException $e) {
+            // L'addetto al check-in non vede l'anagrafica (#74): il rifiuto non
+            // dice se il socio è sospeso, radiato o con la tessera scaduta. Chi
+            // vede il socio riceve il motivo preciso, come prima.
+            if ($e->socio !== null && $operatore !== null && ! $operatore->can('view', $e->socio)) {
+                return $this->errore(
+                    EsitoLettura::NON_VALIDO,
+                    'Check-in non consentito per questo socio: rivolgiti alla segreteria.',
+                    'checkin_non_consentito',
+                    400,
+                );
+            }
+
             return $this->errore(
                 $e->codice === SocioNonAmmessoException::NON_TROVATO ? EsitoLettura::NON_TROVATO : EsitoLettura::NON_VALIDO,
                 $e->getMessage(),

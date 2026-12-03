@@ -2,6 +2,7 @@
 
 namespace App\Services\Tessere;
 
+use App\Models\Socio;
 use Illuminate\Http\JsonResponse;
 use RuntimeException;
 
@@ -17,8 +18,15 @@ class SocioNonAmmessoException extends RuntimeException
 
     public const TESSERA_NON_VALIDA = 'tessera_non_valida';
 
-    public function __construct(string $messaggio, public readonly string $codice, public readonly int $status)
-    {
+    /**
+     * @param  Socio|null  $socio  il socio trovato ma non ammesso (non attivo, tessera non valida)
+     */
+    public function __construct(
+        string $messaggio,
+        public readonly string $codice,
+        public readonly int $status,
+        public readonly ?Socio $socio = null,
+    ) {
         parent::__construct($messaggio);
     }
 

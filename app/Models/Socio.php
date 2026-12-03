@@ -7,6 +7,7 @@ use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSede;
 use App\Services\PresenzeSede\AnonimizzaPresenzeService;
 use App\Services\Privacy\ArchivioDatiPersonali;
+use App\Support\Telefono;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -162,6 +163,11 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
             if ($socio->wasChanged('password_hash') || ($socio->wasChanged('stato') && $socio->statoChiudeCalendario())) {
                 CalendarioFeedToken::revocaTutti($socio);
             }
+        });
+
+        // Forma canonica del telefono per la ricerca globale (issue #73)
+        static::saving(function (self $socio): void {
+            $socio->telefono_normalizzato = Telefono::normalizza($socio->telefono);
         });
 
         // Eliminazione definitiva: i documenti del fascicolo vanno via con i loro file.

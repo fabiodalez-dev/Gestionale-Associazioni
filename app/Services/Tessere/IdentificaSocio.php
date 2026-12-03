@@ -66,6 +66,7 @@ class IdentificaSocio
                 'Il socio non è attivo (stato: '.$socio->stato.').',
                 SocioNonAmmessoException::NON_ATTIVO,
                 400,
+                $socio,
             );
         }
 
@@ -84,6 +85,7 @@ class IdentificaSocio
                 'Tessera scaduta o non rinnovata: il socio non ha una tessera valida.',
                 SocioNonAmmessoException::TESSERA_NON_VALIDA,
                 400,
+                $socio,
             );
         }
 

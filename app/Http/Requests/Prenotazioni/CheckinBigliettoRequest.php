@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Prenotazioni;
 
+use App\Models\Utente;
+use App\Support\AccessoCheckin;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -22,9 +24,8 @@ class CheckinBigliettoRequest extends FormRequest
             return false;
         }
 
-        return (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin())
-            || $user->can('eventi.update')
-            || $user->can('tessere.view');
+        // checkin.create (addetto al check-in) oppure i permessi di prima
+        return $user instanceof Utente && AccessoCheckin::puoRegistrare($user);
     }
 
     /**

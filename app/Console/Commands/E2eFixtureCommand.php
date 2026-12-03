@@ -37,6 +37,7 @@ use App\Services\Iscrizioni\ApprovazioneIscrizioneService;
 use App\Services\Piattaforma\RegistrazioneAssociazioni;
 use App\Services\Prenotazioni\BigliettoService;
 use App\Services\Prenotazioni\PrenotazioneService;
+use App\Services\Rinnovi\RinnovoService;
 use App\Services\Soci\NumeroProgressivoService;
 use App\Services\Tessere\TesseraQrService;
 use App\Support\E2e\RotteMobile;
@@ -60,7 +61,7 @@ class E2eFixtureCommand extends Command
 {
     protected $signature = 'e2e:fixture {azione} {--email=} {--password=} {--titolo=} {--capienza=} {--prezzo=0} {--posti-prenotati=0} {--passato=0} {--evento=}
         {--richiede-approvazione=0} {--iscrizioni-chiuse=0} {--apertura-futura=0}
-        {--tessera=} {--scaduta=0} {--senza-tessera=0} {--con-quota=0}
+        {--tessera=} {--scaduta=0} {--senza-tessera=0} {--con-quota=0} {--tessera-anno-rinnovo=0}
         {--aperte=} {--modalita=} {--intro=} {--config=}
         {--genera-tessera=0} {--motivo=}
         {--solo-soci=0} {--socio=} {--quota=} {--codice-fiscale=} {--data-nascita=} {--quota-scadenza=}
@@ -485,7 +486,11 @@ class E2eFixtureCommand extends Command
      * Crea un Socio 'Attivo' con (di default) una tessera per l'anno
      * corrente. Opzioni: --password (abilita il login area-soci),
      * --scaduta=1 (tessera dell'anno scorso, scadenza passata),
-     * --senza-tessera=1, --con-quota=1 (quota da pagare anno corrente).
+     * --senza-tessera=1, --con-quota=1 (quota da pagare anno corrente),
+     * --tessera-anno-rinnovo=1 (emette anche la tessera dell'anno per cui
+     * il socio potrebbe rinnovare: a fine anno, con il rinnovo anticipato
+     * aperto, è l'anno successivo; così "nessun rinnovo dovuto" non
+     * dipende dal mese in cui gira la suite).
      *
      * @return array<string, mixed>
      */
@@ -525,6 +530,20 @@ class E2eFixtureCommand extends Command
                 'stato' => Tessera::STATO_ATTIVA,
                 'tipo_scadenza' => Tessera::TIPO_SCADENZA_SOLARE,
             ]);
+
+            $annoRinnovo = $this->option('tessera-anno-rinnovo') ? app(RinnovoService::class)->annoRinnovo($socio) : null;
+            if ($annoRinnovo !== null && $annoRinnovo !== (int) $tessera->anno_validita) {
+                Tessera::withoutGlobalScopes()->create([
+                    'associazione_id' => $associazione->id,
+                    'socio_id' => $socio->id,
+                    'numero_tessera' => app(NumeroProgressivoService::class)->prossimoNumeroTessera($associazione->id),
+                    'anno_validita' => $annoRinnovo,
+                    'data_emissione' => now()->toDateString(),
+                    'data_scadenza' => now()->setYear($annoRinnovo)->endOfYear()->toDateString(),
+                    'stato' => Tessera::STATO_ATTIVA,
+                    'tipo_scadenza' => Tessera::TIPO_SCADENZA_SOLARE,
+                ]);
+            }
         }
 
         $quota = null;

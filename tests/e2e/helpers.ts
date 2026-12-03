@@ -157,7 +157,7 @@ export type SocioConTessera = {
  */
 export function creaSocioConTessera(
     email: string,
-    opzioni: { password?: string; scaduta?: number; 'senza-tessera'?: number; 'con-quota'?: number; 'codice-fiscale'?: string; 'data-nascita'?: string; 'quota-scadenza'?: string } = {},
+    opzioni: { password?: string; scaduta?: number; 'senza-tessera'?: number; 'con-quota'?: number; 'codice-fiscale'?: string; 'data-nascita'?: string; 'quota-scadenza'?: string; 'tessera-anno-rinnovo'?: number } = {},
 ): SocioConTessera {
     return fixture<SocioConTessera>('crea-socio-con-tessera', { email, ...opzioni });
 }

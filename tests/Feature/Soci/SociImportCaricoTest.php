@@ -71,8 +71,9 @@ class SociImportCaricoTest extends TestCase
         $this->assertSame(Importazione::STATO_COMPLETATA, $importazione->stato);
         $this->assertSame([self::RIGHE, self::RIGHE, 0], [$importazione->righe_lette, $importazione->create, $importazione->scartate]);
         $this->assertSame(self::RIGHE, Socio::query()->count());
-        // Il primo blocco lo fa la conferma; l'ultimo passo, a vuoto, chiude il file
-        $this->assertSame((int) ceil(self::RIGHE / ImportSociABlocchi::RIGHE_PER_BLOCCO), $passi);
+        // Il primo blocco lo fa la conferma; il blocco che arriva alla fine del
+        // file chiude l'import da solo, senza un passo a vuoto
+        $this->assertSame((int) ceil(self::RIGHE / ImportSociABlocchi::RIGHE_PER_BLOCCO) - 1, $passi);
         $this->assertLessThan(self::PICCO_MASSIMO, $this->piccoPeggiore, 'Picco di una richiesta oltre la base');
     }
 

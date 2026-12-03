@@ -39,6 +39,7 @@ class RotteMobileTest extends TestCase
     private const ESCLUSE_VERIFICATE = [
         '#^install(/|$)#' => 'installer: raggiungibile solo prima dell\'installazione',
         '#^checkin-kiosk/\{evento\}$#' => 'kiosk a schermo intero su tablet',
+        '#^presenze-sede/kiosk$#' => 'kiosk delle presenze in sede, a schermo intero all\'ingresso',
         '#^tessere/\{tessera\}/stampa$#' => 'pagina di stampa della tessera (layout per la carta)',
         '#^health$#' => 'endpoint tecnico (JSON, HTML solo per il browser)',
         '#^(api/v1/\{path\}|docs/api|docs/api\.json|sanctum/csrf-cookie)$#' => 'API e documentazione generata da Scramble',

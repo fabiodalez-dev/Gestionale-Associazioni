@@ -1,11 +1,17 @@
 import { test, expect } from '@playwright/test';
-import { creaEvento, loginAdmin } from '../helpers';
+import { azzeraThrottle, creaEvento, loginAdmin } from '../helpers';
 
 /**
  * Pulsante "Scatta" (#72): visibile solo su touch (pointer: coarse); la
  * foto scattata finisce nell'input principale, che nella galleria la
  * aggiunge ai file già scelti invece di sostituirli.
+ *
+ * Throttle azzerato prima di ogni test, come nelle altre spec: il limite
+ * del login (5 al minuto per email e IP) conta anche gli accessi riusciti,
+ * e la spec 21 che gira subito prima rifà il login admin a ogni test
+ * fallito (il worker riparte e rilancia il beforeAll).
  */
+test.beforeEach(() => azzeraThrottle());
 
 // PNG 1x1: basta come "foto scattata" per il passaggio di file tra input
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');

@@ -132,7 +132,9 @@ class PresenzeSedeController extends Controller
                     ? ['socio_id' => $dati['socio_id']]
                     : Arr::except($dati, ['socio_id']));
             } catch (SocioNonAmmessoException $e) {
-                return $e->risposta();
+                // Chi non vede il socio (addetto, volontario) riceve il rifiuto
+                // generico, come allo scanner degli eventi
+                return $e->rispostaPer($operatore);
             }
 
             $esito = $this->registro->registraSocio($socio, $sede, $dati['metodo'], $operatore);

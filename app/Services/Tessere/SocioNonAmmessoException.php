@@ -3,6 +3,7 @@
 namespace App\Services\Tessere;
 
 use App\Models\Socio;
+use App\Models\Utente;
 use Illuminate\Http\JsonResponse;
 use RuntimeException;
 
@@ -18,6 +19,11 @@ class SocioNonAmmessoException extends RuntimeException
 
     public const TESSERA_NON_VALIDA = 'tessera_non_valida';
 
+    /** Rifiuto generico per chi non può vedere il socio (#74). */
+    public const NON_CONSENTITO = 'checkin_non_consentito';
+
+    public const MESSAGGIO_NON_CONSENTITO = 'Check-in non consentito per questo socio: rivolgiti alla segreteria.';
+
     /**
      * @param  Socio|null  $socio  il socio trovato ma non ammesso (non attivo, tessera non valida)
      */
@@ -30,13 +36,41 @@ class SocioNonAmmessoException extends RuntimeException
         parent::__construct($messaggio);
     }
 
-    /** Risposta JSON nel formato degli endpoint di check-in. */
-    public function risposta(): JsonResponse
+    /**
+     * Il motivo preciso (stato del socio, tessera scaduta) va nascosto a chi
+     * registra senza poter vedere il socio: l'addetto al check-in e il
+     * volontario all'ingresso (#74) ricevono un rifiuto generico che non dice
+     * se il socio è sospeso, radiato o con la tessera scaduta. "Non trovato"
+     * non riguarda un socio identificato e resta com'è.
+     */
+    public function nascondeIlMotivoA(?Utente $operatore): bool
     {
+        return $this->socio !== null && $operatore !== null && ! $operatore->can('view', $this->socio);
+    }
+
+    /**
+     * Messaggio, codice e stato HTTP del rifiuto per questo operatore.
+     *
+     * @return array{error: string, code: string, status: int}
+     */
+    public function rifiutoPer(?Utente $operatore): array
+    {
+        if ($this->nascondeIlMotivoA($operatore)) {
+            return ['error' => self::MESSAGGIO_NON_CONSENTITO, 'code' => self::NON_CONSENTITO, 'status' => 400];
+        }
+
+        return ['error' => $this->getMessage(), 'code' => $this->codice, 'status' => $this->status];
+    }
+
+    /** Risposta JSON nel formato degli endpoint di check-in, filtrata per l'operatore. */
+    public function rispostaPer(?Utente $operatore): JsonResponse
+    {
+        $rifiuto = $this->rifiutoPer($operatore);
+
         return response()->json([
             'success' => false,
-            'error' => $this->getMessage(),
-            'code' => $this->codice,
-        ], $this->status);
+            'error' => $rifiuto['error'],
+            'code' => $rifiuto['code'],
+        ], $rifiuto['status']);
     }
 }

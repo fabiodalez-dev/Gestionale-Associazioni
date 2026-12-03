@@ -440,6 +440,42 @@ class AddettoCheckinTest extends TestCase
             ->assertJson(['risultati' => []]);
     }
 
+    /**
+     * Il kiosk delle presenze in sede rifiuta con lo stesso messaggio generico
+     * dello scanner: all'addetto non dice se il socio è radiato o con la
+     * tessera scaduta. Chi vede i soci riceve il motivo preciso.
+     */
+    public function test_il_rifiuto_del_kiosk_presenze_non_rivela_lo_stato_del_socio_all_addetto(): void
+    {
+        Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Sede unica']);
+        $radiato = $this->socioConTessera(['stato' => Socio::STATO_RADIATO, 'numero_socio' => 'RAD-1']);
+        $scaduto = Socio::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'stato' => Socio::STATO_ATTIVO,
+            'numero_socio' => 'SCA-2',
+        ]);
+        Tessera::factory()->create(['socio_id' => $scaduto->id, 'stato' => Tessera::STATO_SCADUTA, 'data_scadenza' => now()->subYear()->toDateString()]);
+
+        $rispostaRadiato = $this->comeAddetto()->postJson(route('presenze-sede.store'), ['metodo' => 'nome', 'socio_id' => $radiato->id])
+            ->assertStatus(400)
+            ->assertJson(['success' => false, 'code' => 'checkin_non_consentito']);
+        $rispostaScaduto = $this->comeAddetto()->postJson(route('presenze-sede.store'), ['metodo' => 'tessera', 'numero_socio' => 'SCA-2'])
+            ->assertStatus(400)
+            ->assertJson(['success' => false, 'code' => 'checkin_non_consentito']);
+
+        $this->assertSame($rispostaRadiato->json('error'), $rispostaScaduto->json('error'));
+        $this->assertStringNotContainsString(Socio::STATO_RADIATO, (string) $rispostaRadiato->getContent());
+        $this->assertStringNotContainsString('scadut', (string) $rispostaScaduto->getContent());
+        $this->assertDatabaseCount('presenze_sede', 0);
+
+        $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $operatore->syncRoles(['operatore']);
+        $this->actingAs($operatore)->withSession(['associazione_id' => $this->associazione->id])
+            ->postJson(route('presenze-sede.store'), ['metodo' => 'nome', 'socio_id' => $radiato->id])
+            ->assertStatus(400)
+            ->assertJson(['code' => 'socio_not_active']);
+    }
+
     public function test_kiosk_delle_presenze_in_sede_senza_contatti_ne_riepilogo(): void
     {
         $sede = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Sede unica']);

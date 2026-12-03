@@ -7,6 +7,7 @@ use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSede;
 use App\Services\PresenzeSede\AnonimizzaPresenzeService;
 use App\Services\Privacy\ArchivioDatiPersonali;
+use App\Services\Verifica\DocumentoVerificaService;
 use App\Support\Telefono;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -41,6 +42,13 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
     use Notifiable;
     use Searchable;
     use SoftDeletes;
+
+    /**
+     * Ricevute lette in forceDeleting e annullate in forceDeleted.
+     *
+     * @var list<string>|null
+     */
+    protected ?array $ricevuteDaAnnullare = null;
 
     public const STATO_ATTIVO = 'Attivo';
 
@@ -178,6 +186,19 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
 
             // Stesso discorso per le immagini allegate ai messaggi delle discussioni
             DiscussioneMessaggio::eliminaAllegatiDelSocio($socio);
+
+            // Quote e ricevute vanno via per cascade: le ricevute si leggono
+            // ora, i codici (#77) si annullano solo a DELETE riuscito
+            $socio->ricevuteDaAnnullare = app(DocumentoVerificaService::class)->ricevuteDelSocio($socio);
+        });
+
+        // Dopo il DELETE: se fallisce (FK, eccezione in un altro listener) i
+        // codici di ricevute e attestati di un socio che esiste ancora
+        // restano validi. Dentro una transazione del chiamante seguono il
+        // suo commit o rollback.
+        static::forceDeleted(function (self $socio): void {
+            app(DocumentoVerificaService::class)->annullaPerSocio($socio, $socio->ricevuteDaAnnullare);
+            $socio->ricevuteDaAnnullare = null;
         });
 
         // Presenze in sede (issue #52): anonimizzate subito quando il socio

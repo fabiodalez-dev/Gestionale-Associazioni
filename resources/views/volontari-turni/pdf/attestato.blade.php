@@ -18,6 +18,9 @@
         table.voci td.ore { text-align: right; }
         .riga-firma { margin-top: 50px; }
         .riga-firma .linea { display: inline-block; width: 240px; border-top: 1px solid #333; padding-top: 3px; font-size: 10px; text-align: center; }
+        .verifica { margin-top: 30px; border: 1px solid #ddd; padding: 8px; }
+        .verifica td { vertical-align: middle; font-size: 10px; }
+        .verifica .codice { font-family: DejaVu Sans Mono, monospace; font-size: 13px; font-weight: bold; letter-spacing: 1px; }
         .footer { position: fixed; bottom: 0; left: 0; right: 0; font-size: 9px; color: #999; text-align: center; }
     </style>
 </head>
@@ -64,6 +67,19 @@
         <br><br><br>
         <span class="linea">Il legale rappresentante</span>
     </div>
+
+    @if (! empty($verifica))
+        <table class="verifica">
+            <tr>
+                <td style="width: 130px;">{!! $qrSvg !!}</td>
+                <td>
+                    Codice di verifica: <span class="codice">{{ $verifica->codice_formattato }}</span><br>
+                    Per verificare l'autenticità dell'attestato inquadra il QR oppure apri<br>
+                    {{ $verificaUrl }}
+                </td>
+            </tr>
+        </table>
+    @endif
 
     <div class="footer">Documento generato da {{ config('app.name') }} il {{ now()->format('d/m/Y') }}</div>
 </body>

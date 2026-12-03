@@ -21,7 +21,7 @@
     <div class="card mb-4">
         <div class="card-header"><i class="bi bi-shield-lock me-1"></i>Autenticazione</div>
         <div class="card-body">
-            <p>Ogni richiesta (eccetto <code>GET /tessere/verify</code>) richiede una credenziale, in una di due forme:</p>
+            <p>Ogni richiesta (eccetto <code>GET /tessere/verify</code>, e <code>GET /health</code> dove è facoltativa) richiede una credenziale, in una di due forme:</p>
             <ol>
                 <li>
                     <strong>Chiave API</strong> (64 caratteri esadecimali, generata dalla pagina Chiavi API):<br>
@@ -85,6 +85,7 @@
             <table class="table table-sm align-middle mb-0" data-no-schede>
                 <thead><tr><th>Endpoint</th><th>Descrizione</th><th>Note</th></tr></thead>
                 <tbody>
+                    <tr><td><code>GET /health</code></td><td>Stato del servizio e versioni</td><td><span class="badge bg-success">Credenziale facoltativa</span> vedi la sezione <a href="#health">Stato del servizio</a></td></tr>
                     <tr><td><code>GET /tessere/verify?tessera_id={uuid}&amp;signature={firma}</code></td><td>Verifica tessera (QR)</td><td><span class="badge bg-success">Pubblico</span> <code>valid = stato Attiva e non scaduta</code>; <code>signature</code> è la firma presente nell'URL del QR (senza o errata: 403 <code>invalid_signature</code>)</td></tr>
                     <tr><td><code>GET /tessere</code></td><td>Lista paginata</td><td><code>page</code>, <code>limit</code> (1-100), <code>anno</code>, <code>stato</code></td></tr>
                     <tr><td><code>GET /tessere/search?q=</code></td><td>Ricerca (max 50)</td><td>q min 1 carattere</td></tr>
@@ -104,6 +105,29 @@
             <p class="text-muted small mt-2 mb-0">
                 Le liste supportano anche filtri e ordinamenti avanzati in stile JSON:API
                 (<code>filter[stato]=Attiva</code>, <code>sort=-anno_validita</code>) — vedi la reference OpenAPI.
+            </p>
+        </div>
+    </div>
+
+    <div class="card mb-4" id="health">
+        <div class="card-header"><i class="bi bi-heart-pulse me-1"></i>Stato del servizio (<code>GET /health</code>)</div>
+        <div class="card-body">
+            <p>
+                Serve a un client per capire se il servizio risponde, con quale versione del gestionale e dell'API,
+                e cosa può fare con la propria credenziale. La credenziale è <strong>facoltativa</strong>: se manca, la
+                risposta contiene solo stato e versioni; se è presente ma non valida, la risposta è un errore
+                401/403 come per gli altri endpoint, non la risposta pubblica.
+            </p>
+<pre class="bg-light p-3 rounded"><code>{ "success": true, "status": "ok", "app_version": "{{ config('update.version') }}", "api_version": "v1" }</code></pre>
+            <p>Con una credenziale valida si aggiungono:</p>
+            <ul>
+                <li><code>associazione</code>: <code>id</code> e <code>nome</code> dell'associazione della credenziale (<code>null</code> per le chiavi e i token globali; omesso se la credenziale non può leggere alcuna risorsa);</li>
+                <li><code>moduli.risorse</code>: per <code>soci</code>, <code>tessere</code>, <code>quote</code> ed <code>eventi</code>, se la credenziale ha i permessi <code>read</code> e <code>write</code>;</li>
+                <li><code>moduli.flag</code> (solo credenziali di un'associazione con almeno un permesso <code>read</code>): <code>frontend_pubblico</code>, <code>iscrizioni_aperte</code>, <code>rubrica</code>, <code>google_calendar</code>, gli interruttori già presenti nelle impostazioni dell'associazione.</li>
+            </ul>
+            <p class="mb-0 text-muted small">
+                Se il database non risponde, l'endpoint restituisce HTTP 503 con <code>status: "error"</code>.
+                Il rate limit è quello degli endpoint autenticati, per IP quando manca la credenziale.
             </p>
         </div>
     </div>

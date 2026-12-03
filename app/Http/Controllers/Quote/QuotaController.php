@@ -12,6 +12,7 @@ use App\Models\PaymentGatewaySetting;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\TipoSocio;
+use App\Services\Verifica\DocumentoVerificaService;
 use App\Support\CellaSicura;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
@@ -225,6 +226,11 @@ class QuotaController extends Controller
                 ->where('origine_id', $quota->getKey())
                 ->get()
                 ->each(fn (Movimento $movimento) => $movimento->delete());
+
+            // La ricevuta va via per cascade, senza eventi Eloquent: il suo
+            // codice di verifica (#77) si annulla qui, così risulta
+            // "annullato" e non "non trovato"
+            app(DocumentoVerificaService::class)->annullaPerQuota($quota);
 
             $quota->delete();
 

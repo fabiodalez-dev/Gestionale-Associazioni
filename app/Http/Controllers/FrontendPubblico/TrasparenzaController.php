@@ -5,6 +5,8 @@ namespace App\Http\Controllers\FrontendPubblico;
 use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\Documento;
+use App\Support\CellaSicura;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -16,33 +18,98 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * dall'admin, raggruppati per categoria ('bilancio' per prima), con
  * download anonimo SOLO per i documenti pubblici del tenant (404 uniforme
  * negli altri casi — niente link firmati: la pubblicazione è esplicita).
+ *
+ * Lo stesso elenco è scaricabile in CSV e JSON (#76): pagina ed export
+ * leggono le stesse righe (righe()), così non possono divergere.
  */
 class TrasparenzaController extends Controller
 {
+    /**
+     * Campi di ogni riga, nell'ordine delle colonne del CSV, con la
+     * descrizione riportata nel JSON (chiave 'campi').
+     */
+    private const CAMPI = [
+        'categoria' => 'Categoria del documento (bilancio, statuto, verbale, …; "altro" se non riconosciuta).',
+        'titolo' => 'Nome del file pubblicato.',
+        'descrizione' => 'Descrizione inserita dall\'associazione (vuota se assente).',
+        'pubblicato_il' => 'Data di caricamento, formato ISO 8601 (AAAA-MM-GG).',
+        'dimensione_kb' => 'Dimensione del file in kilobyte (null se non nota).',
+        'url' => 'Indirizzo per scaricare il documento.',
+    ];
+
     public function index(Associazione $associazione): View
     {
-        $documenti = Documento::query()
-            ->where('associazione_id', $associazione->id)
-            ->pubblici()
-            ->orderByDesc('created_at')
-            ->get();
-
         // Raggruppa per categoria nell'ordine di CATEGORIE_PUBBLICHE (bilancio prima);
         // categorie non riconosciute finiscono in coda sotto 'altro'.
         $gruppi = collect(Documento::CATEGORIE_PUBBLICHE)
             ->mapWithKeys(fn (string $categoria) => [$categoria => collect()]);
 
-        foreach ($documenti as $documento) {
-            $categoria = in_array($documento->categoria_pubblica, Documento::CATEGORIE_PUBBLICHE, true)
-                ? $documento->categoria_pubblica
-                : 'altro';
-            $gruppi[$categoria]->push($documento);
+        foreach ($this->righe($associazione) as $riga) {
+            $gruppi[$riga['categoria']]->push($riga);
         }
 
         return view('pubblico.trasparenza', [
             'associazione' => $associazione,
-            'gruppi' => $gruppi->filter(fn ($docs) => $docs->isNotEmpty()),
+            'gruppi' => $gruppi->filter(fn ($righe) => $righe->isNotEmpty()),
         ]);
+    }
+
+    /**
+     * Gli stessi dati della pagina come file (#76): CSV in UTF-8 con BOM e
+     * separatore ";" (si apre bene in Excel, celle neutralizzate contro la
+     * formula injection), oppure JSON con date ISO e descrizione dei campi.
+     */
+    public function esporta(Associazione $associazione, string $formato): StreamedResponse|JsonResponse
+    {
+        $righe = $this->righe($associazione);
+        $nome = 'trasparenza-'.$associazione->slug;
+
+        if ($formato === 'json') {
+            return response()->json([
+                'associazione' => $associazione->nome,
+                'generato_il' => now()->toIso8601String(),
+                'campi' => self::CAMPI,
+                'documenti' => $righe,
+            ], 200, ['Content-Disposition' => 'attachment; filename="'.$nome.'.json"'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
+
+        return response()->streamDownload(function () use ($righe): void {
+            $out = fopen('php://output', 'w');
+            // BOM UTF-8 per compatibilità Excel
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, CellaSicura::riga(array_keys(self::CAMPI)), ';');
+            foreach ($righe as $riga) {
+                fputcsv($out, CellaSicura::riga(array_values($riga)), ';');
+            }
+            fclose($out);
+        }, $nome.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * Documenti pubblici del tenant, dal più recente, già nella forma
+     * esportata: una riga per documento con le chiavi di CAMPI.
+     *
+     * @return list<array{categoria: 'bilancio'|'statuto'|'regolamento'|'verbale'|'altro', titolo: string, descrizione: string, pubblicato_il: string|null, dimensione_kb: int|null, url: string}>
+     */
+    private function righe(Associazione $associazione): array
+    {
+        return Documento::query()
+            ->where('associazione_id', $associazione->id)
+            ->pubblici()
+            ->orderByDesc('created_at')
+            ->get()
+            ->map(fn (Documento $documento) => [
+                'categoria' => in_array($documento->categoria_pubblica, Documento::CATEGORIE_PUBBLICHE, true)
+                    ? $documento->categoria_pubblica
+                    : 'altro',
+                'titolo' => (string) $documento->nome_file,
+                'descrizione' => (string) $documento->descrizione,
+                'pubblicato_il' => $documento->created_at?->toDateString(),
+                'dimensione_kb' => $documento->dimensione_kb,
+                'url' => route('pubblico.trasparenza.download', [$associazione->slug, $documento->id]),
+            ])
+            ->values()
+            ->all();
     }
 
     /**

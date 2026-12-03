@@ -762,6 +762,31 @@ CREATE TABLE `documenti_socio` (
   CONSTRAINT `documenti_socio_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `documenti_verificabili`;
+CREATE TABLE `documenti_verificabili` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `codice` varchar(12) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tipo` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `origine_type` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `origine_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nominativo_abbreviato` varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `riferimento` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `data_documento` date DEFAULT NULL,
+  `importo` decimal(10,2) DEFAULT NULL,
+  `ore` decimal(8,2) DEFAULT NULL,
+  `annullato_at` datetime DEFAULT NULL,
+  `chiave_valida` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `documenti_verificabili_codice_unique` (`codice`),
+  UNIQUE KEY `documenti_verificabili_chiave_valida_unique` (`chiave_valida`),
+  KEY `documenti_verificabili_origine_type_origine_id_index` (`origine_type`,`origine_id`),
+  KEY `documenti_verificabili_associazione_id_tipo_index` (`associazione_id`,`tipo`),
+  CONSTRAINT `documenti_verificabili_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `donazioni`;
 CREATE TABLE `donazioni` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -2849,5 +2874,6 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_02_100100_create_revisioni_inventario_tables', 1);
 ('2026_12_02_100000_create_email_log_conteggi_table', 1);
 ('2026_12_02_100000_add_telefono_normalizzato_to_soci_table', 1);
+('2026_12_02_100000_create_documenti_verificabili_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

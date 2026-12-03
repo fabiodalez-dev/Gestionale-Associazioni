@@ -14,6 +14,9 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 ### Aggiornamento
 
 - Una migration aggiunge le colonne per turno di voto, ballottaggio, lista e avvisi alle tabelle delle elezioni. Le elezioni esistenti restano al primo turno, senza liste.
+### Da sapere prima di aggiornare
+
+- **Foto dei soci rielaborate.** Le foto vengono ora raddrizzate, ritagliate in 4:5 e salvate senza metadati EXIF/GPS. L'aggiornamento rielabora anche quelle già caricate con `php artisan soci:rielabora-foto`; chi aggiorna a mano lo lancia dopo `migrate`. Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md).
 
 ## [0.3.2] - 2026-11-16
 

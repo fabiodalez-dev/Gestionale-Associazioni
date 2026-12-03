@@ -7,11 +7,13 @@ use App\Http\Requests\Tessere\CheckinTesseraRequest;
 use App\Models\Evento;
 use App\Models\EventoPartecipante;
 use App\Models\Prenotazione;
-use App\Models\Socio;
-use App\Models\Tessera;
 use App\Services\EventiVita\PresenzeSociService;
+use App\Services\Tessere\IdentificaSocio;
+use App\Services\Tessere\RicercaSociCheckinService;
+use App\Services\Tessere\SocioNonAmmessoException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -38,11 +40,24 @@ class CheckinController extends Controller
     }
 
     /**
+     * Ricerca dei soci per nome per il check-in (pagina check-in, check-in
+     * dell'evento e kiosk): stessa autorizzazione della registrazione.
+     */
+    public function cerca(Request $request, RicercaSociCheckinService $ricerca): JsonResponse
+    {
+        abort_unless(CheckinTesseraRequest::puoFareCheckin($request->user()), 403);
+
+        return response()->json([
+            'risultati' => $ricerca->cerca((string) $request->query('q', '')),
+        ]);
+    }
+
+    /**
      * Registra il check-in (stato_partecipazione 'Confermato') e segna
      * l'eventuale prenotazione confermata del socio per lo stesso evento.
      * Identificazione socio: tessera_id (dal QR) → numero_tessera → numero_socio.
      */
-    public function store(CheckinTesseraRequest $request, PresenzeSociService $presenze): JsonResponse
+    public function store(CheckinTesseraRequest $request, PresenzeSociService $presenze, IdentificaSocio $identifica): JsonResponse
     {
         $dati = $request->validated();
         $associazioneId = (string) session('associazione_id');
@@ -50,70 +65,11 @@ class CheckinController extends Controller
         /** @var Evento $evento */
         $evento = Evento::query()->findOrFail($dati['evento_id']);
 
-        $socioId = null;
-
-        if (! empty($dati['tessera_id'])) {
-            $socioId = Tessera::query()
-                ->whereKey($dati['tessera_id'])
-                ->value('socio_id');
-        }
-
-        if ($socioId === null && ! empty($dati['numero_tessera'])) {
-            $socioId = Tessera::query()
-                ->where('numero_tessera', $dati['numero_tessera'])
-                ->orderByDesc('anno_validita')
-                ->value('socio_id');
-        }
-
-        if ($socioId === null && ! empty($dati['numero_socio'])) {
-            $socioId = Socio::query()
-                ->where('numero_socio', $dati['numero_socio'])
-                ->value('id');
-        }
-
-        if ($socioId === null) {
-            return response()->json([
-                'success' => false,
-                'error' => 'Socio non identificato. Fornisci tessera, numero tessera o numero socio.',
-                'code' => 'socio_not_found',
-            ], 404);
-        }
-
-        /** @var Socio|null $socio */
-        $socio = Socio::query()->find($socioId);
-
-        if ($socio === null) {
-            return response()->json([
-                'success' => false,
-                'error' => 'Socio non trovato nell\'associazione.',
-                'code' => 'socio_not_found',
-            ], 404);
-        }
-
-        if (! $socio->isAttivo()) {
-            return response()->json([
-                'success' => false,
-                'error' => 'Il socio non è attivo (stato: '.$socio->stato.').',
-                'code' => 'socio_not_active',
-            ], 400);
-        }
-
-        // Socio con tessere ma nessuna valida (scadute, annullate, sospese):
-        // il tesseramento non è stato rinnovato, il check-in va rifiutato con
-        // lo stesso criterio della verifica pubblica (Tessera::isValida).
-        // Un socio senza alcuna tessera emessa resta identificabile per numero socio.
-        // Tutte le tessere del socio, anche fuori dal perimetro di sede
-        // dell'operatore: una tessera valida emessa altrove vale comunque
-        $tessereSocio = Tessera::withoutGlobalScopes()
-            ->where('associazione_id', $socio->associazione_id)
-            ->where('socio_id', $socio->id);
-
-        if ((clone $tessereSocio)->exists() && ! (clone $tessereSocio)->valide()->exists()) {
-            return response()->json([
-                'success' => false,
-                'error' => 'Tessera scaduta o non rinnovata: il socio non ha una tessera valida.',
-                'code' => 'tessera_non_valida',
-            ], 400);
+        // Socio dalla tessera o dagli identificativi, attivo e con tessera valida
+        try {
+            $socio = $identifica->identifica($dati);
+        } catch (SocioNonAmmessoException $e) {
+            return $e->risposta();
         }
 
         // Prenotazione e partecipazione nella stessa transazione: un errore

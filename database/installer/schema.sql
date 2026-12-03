@@ -1475,6 +1475,32 @@ CREATE TABLE `prenotazioni_spazi` (
   CONSTRAINT `prenotazioni_spazi_spazio_id_foreign` FOREIGN KEY (`spazio_id`) REFERENCES `spazi` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `presenze_sede`;
+CREATE TABLE `presenze_sede` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `sede_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `metodo` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nome_ospite` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `motivo` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `entrata_at` datetime NOT NULL,
+  `registrata_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `anonimizzata_at` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `presenze_sede_associazione_id_entrata_at_index` (`associazione_id`,`entrata_at`),
+  KEY `presenze_sede_socio_id_entrata_at_index` (`socio_id`,`entrata_at`),
+  KEY `presenze_sede_sede_id_foreign` (`sede_id`),
+  KEY `presenze_sede_registrata_da_foreign` (`registrata_da`),
+  KEY `presenze_sede_anonimizzata_at_entrata_at_index` (`anonimizzata_at`,`entrata_at`),
+  CONSTRAINT `presenze_sede_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `presenze_sede_registrata_da_foreign` FOREIGN KEY (`registrata_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `presenze_sede_sede_id_foreign` FOREIGN KEY (`sede_id`) REFERENCES `sedi` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `presenze_sede_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `prestiti_attrezzature`;
 CREATE TABLE `prestiti_attrezzature` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -2595,5 +2621,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_01_110000_add_immagini_to_bilanci_sociali_table', 1);
 ('2026_12_02_100000_create_chiusure_table', 1);
 ('2026_12_01_100000_create_calendario_feed_tokens_table', 1);
+('2026_12_02_100000_create_presenze_sede_table', 1),
+('2026_12_02_110000_add_anonimizzata_at_to_presenze_sede_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

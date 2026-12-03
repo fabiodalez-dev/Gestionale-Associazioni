@@ -48,7 +48,7 @@ return [
         'php' => '8.4.1',
         'extensions' => [
             'pdo_mysql', 'mbstring', 'openssl', 'tokenizer', 'xml',
-            'ctype', 'json', 'curl', 'fileinfo', 'gd', 'zip', 'intl',
+            'ctype', 'json', 'curl', 'fileinfo', 'gd', 'exif', 'zip', 'intl',
         ],
         'writable' => [
             'storage/framework',

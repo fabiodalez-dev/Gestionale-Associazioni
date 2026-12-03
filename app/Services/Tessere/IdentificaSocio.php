@@ -1,0 +1,121 @@
+<?php
+
+namespace App\Services\Tessere;
+
+use App\Models\Socio;
+use App\Models\Tessera;
+
+/**
+ * Identificazione del socio per i check-in (eventi, kiosk delle presenze in
+ * sede): dalla tessera letta (QR) o dagli identificativi digitati, con le
+ * verifiche comuni (socio attivo, tessera valida).
+ *
+ * Estratto da Tessere\CheckinController (issue #49): stessi codici e stessi
+ * messaggi di errore per tutti gli scanner.
+ */
+class IdentificaSocio
+{
+    /**
+     * Socio ammesso al check-in.
+     *
+     * Ordine di ricerca: socio_id (scelto dalla ricerca per nome, issue #50)
+     * → tessera_id (dal QR) → numero_tessera → numero_socio.
+     * Il socio è cercato con Socio::query(): valgono il tenant e il perimetro
+     * di sede dell'operatore, quindi un socio_id fuori perimetro è "non trovato".
+     *
+     * @param  array{socio_id?: string|null, tessera_id?: string|null, numero_tessera?: string|null, numero_socio?: string|null}  $dati
+     *
+     * @throws SocioNonAmmessoException
+     */
+    public function identifica(array $dati): Socio
+    {
+        if (! empty($dati['socio_id'])) {
+            return $this->ammesso(Socio::query()->whereKey($dati['socio_id'])->first());
+        }
+
+        $socioId = $this->socioIdDaIdentificativi($dati);
+
+        if ($socioId === null) {
+            throw new SocioNonAmmessoException(
+                'Socio non identificato. Fornisci tessera, numero tessera o numero socio.',
+                SocioNonAmmessoException::NON_TROVATO,
+                404,
+            );
+        }
+
+        return $this->ammesso(Socio::query()->find($socioId));
+    }
+
+    /**
+     * Verifica un socio già risolto (o null se non trovato nel perimetro).
+     *
+     * @throws SocioNonAmmessoException
+     */
+    public function ammesso(?Socio $socio): Socio
+    {
+        if ($socio === null) {
+            throw new SocioNonAmmessoException(
+                'Socio non trovato nell\'associazione.',
+                SocioNonAmmessoException::NON_TROVATO,
+                404,
+            );
+        }
+
+        if (! $socio->isAttivo()) {
+            throw new SocioNonAmmessoException(
+                'Il socio non è attivo (stato: '.$socio->stato.').',
+                SocioNonAmmessoException::NON_ATTIVO,
+                400,
+            );
+        }
+
+        // Socio con tessere ma nessuna valida (scadute, annullate, sospese):
+        // il tesseramento non è stato rinnovato, il check-in va rifiutato con
+        // lo stesso criterio della verifica pubblica (Tessera::isValida).
+        // Un socio senza alcuna tessera emessa resta identificabile per numero socio.
+        // Tutte le tessere del socio, anche fuori dal perimetro di sede
+        // dell'operatore: una tessera valida emessa altrove vale comunque
+        $tessereSocio = Tessera::withoutGlobalScopes()
+            ->where('associazione_id', $socio->associazione_id)
+            ->where('socio_id', $socio->id);
+
+        if ((clone $tessereSocio)->exists() && ! (clone $tessereSocio)->valide()->exists()) {
+            throw new SocioNonAmmessoException(
+                'Tessera scaduta o non rinnovata: il socio non ha una tessera valida.',
+                SocioNonAmmessoException::TESSERA_NON_VALIDA,
+                400,
+            );
+        }
+
+        return $socio;
+    }
+
+    /**
+     * @param  array{tessera_id?: string|null, numero_tessera?: string|null, numero_socio?: string|null}  $dati
+     */
+    private function socioIdDaIdentificativi(array $dati): ?string
+    {
+        $socioId = null;
+
+        if (! empty($dati['tessera_id'])) {
+            $socioId = Tessera::query()
+                ->whereKey($dati['tessera_id'])
+                ->value('socio_id');
+        }
+
+        if ($socioId === null && ! empty($dati['numero_tessera'])) {
+            $socioId = Tessera::query()
+                ->where('numero_tessera', $dati['numero_tessera'])
+                ->orderByDesc('anno_validita')
+                ->value('socio_id');
+        }
+
+        if ($socioId === null && ! empty($dati['numero_socio'])) {
+            $socioId = Socio::query()
+                ->where('numero_socio', $dati['numero_socio'])
+                ->value('id');
+        }
+
+        return $socioId !== null ? (string) $socioId : null;
+    }
+}

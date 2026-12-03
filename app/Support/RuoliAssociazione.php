@@ -27,6 +27,7 @@ final class RuoliAssociazione
         'quote' => 'Quote associative',
         'economia' => 'Prima nota e donazioni',
         'eventi' => 'Eventi e prenotazioni',
+        'presenze' => 'Presenze in sede (kiosk)',
         'volontari' => 'Volontari e turni',
         'spazi' => 'Spazi e inventario',
         'progetti' => 'Progetti',
@@ -98,7 +99,7 @@ final class RuoliAssociazione
                 'soci' => 'vcud', 'tessere' => 'vcud', 'quote' => 'vcud', 'eventi' => 'vcud',
                 'verbali' => 'vcud', 'scadenze' => 'vcud', 'documenti' => 'vc', 'email' => 'v',
                 'economia' => 'vcud', 'iscrizioni' => 'vcud', 'volontari' => 'vcud', 'spazi' => 'vcud',
-                'comunicazione' => 'v', 'manuale' => 'v',
+                'comunicazione' => 'v', 'manuale' => 'v', 'presenze' => 'vcd',
             ],
             'presidente' => $presidente,
             'vicepresidente' => array_map(fn (string $a) => str_replace('d', '', $a), $presidente),
@@ -107,6 +108,7 @@ final class RuoliAssociazione
                 'eventi' => 'vcu', 'volontari' => 'v', 'spazi' => 'v', 'progetti' => 'v',
                 'riunioni' => 'vcud', 'proposte' => 'vcud', 'verbali' => 'vcud', 'documenti' => 'vcud', 'manuale' => 'vcud', 'scadenze' => 'vcud',
                 'email' => 'vcu', 'comunicazione' => 'vcud', 'relazioni' => 'vcu', 'struttura' => 'v',
+                'presenze' => 'vcd',
             ],
             'tesoriere' => [
                 'soci' => 'v', 'iscrizioni' => 'v', 'tessere' => 'vu', 'quote' => 'vcud', 'economia' => 'vcud',
@@ -114,15 +116,16 @@ final class RuoliAssociazione
                 'documenti' => 'vc', 'manuale' => 'v', 'scadenze' => 'vcu', 'relazioni' => 'vcu',
             ],
             'consigliere' => array_fill_keys(
-                ['soci', 'iscrizioni', 'tessere', 'quote', 'economia', 'eventi', 'volontari', 'spazi', 'progetti', 'riunioni', 'proposte', 'verbali', 'documenti', 'manuale', 'scadenze', 'comunicazione', 'relazioni'],
+                ['soci', 'iscrizioni', 'tessere', 'quote', 'economia', 'eventi', 'presenze', 'volontari', 'spazi', 'progetti', 'riunioni', 'proposte', 'verbali', 'documenti', 'manuale', 'scadenze', 'comunicazione', 'relazioni'],
                 'v',
             ),
             'responsabile_sede' => [
                 'soci' => 'vcu', 'iscrizioni' => 'v', 'tessere' => 'vcu', 'quote' => 'vcu', 'economia' => 'vc',
                 'eventi' => 'vcud', 'volontari' => 'vcud', 'spazi' => 'vcu', 'documenti' => 'vc',
-                'manuale' => 'v', 'scadenze' => 'v', 'comunicazione' => 'v',
+                'manuale' => 'v', 'scadenze' => 'v', 'comunicazione' => 'v', 'presenze' => 'vcd',
             ],
-            'volontario' => ['eventi' => 'v', 'volontari' => 'v', 'spazi' => 'v', 'documenti' => 'v', 'manuale' => 'v'],
+            // Il volontario all'ingresso usa il kiosk, senza riepilogo né cancellazioni
+            'volontario' => ['eventi' => 'v', 'volontari' => 'v', 'spazi' => 'v', 'documenti' => 'v', 'manuale' => 'v', 'presenze' => 'c'],
         ];
     }
 

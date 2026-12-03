@@ -3,28 +3,27 @@
 namespace App\Services\Rinnovi;
 
 use App\Models\Associazione;
-use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Struttura\LogoAssociazione;
+use App\Services\Tessere\FormatoStampaTessera;
 use App\Services\Tessere\TesseraPdfRenderer;
-use App\Services\Tessere\TesseraQrService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Collection;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Stampa massiva tessere (f.4 del piano Vita sociale): un unico PDF
- * multi-tessera (una tessera per pagina, stesso layout A4 del PDF
- * singolo) per la stampa in blocco.
+ * multi-tessera per la stampa in blocco. Il formato (issue #47) sceglie
+ * il layout: A4 con una tessera per pagina (default, quello storico),
+ * card CR80 una per pagina, oppure A4 con 10 biglietti per foglio.
  *
- * Riusa TesseraPdfRenderer (testo template con placeholder risolti)
- * e TesseraQrService per i QR di verifica.
+ * Riusa TesseraPdfRenderer::datiCard (testo template con placeholder
+ * risolti, QR di verifica, foto).
  */
 class StampaMassivaTessereService
 {
     public function __construct(
         private readonly TesseraPdfRenderer $renderer,
-        private readonly TesseraQrService $qr,
     ) {}
 
     /**
@@ -32,47 +31,22 @@ class StampaMassivaTessereService
      *
      * @param  Collection<int, Tessera>  $tessere
      */
-    public function render(Associazione $associazione, Collection $tessere): Response
+    public function render(Associazione $associazione, Collection $tessere, FormatoStampaTessera $formato = FormatoStampaTessera::A4): Response
     {
-        $logoImg = $this->logoImg($associazione);
+        $conImmaginiCard = $formato !== FormatoStampaTessera::A4;
+        $pagine = $tessere->map(fn (Tessera $tessera) => $this->renderer->datiCard($tessera, $associazione, $conImmaginiCard));
 
-        $pagine = $tessere->map(function (Tessera $tessera) use ($associazione) {
-            /** @var Socio $socio */
-            $socio = $tessera->socio()->withoutGlobalScopes()
-                ->with(['tipoSocio', 'categoriaSocio'])
-                ->firstOrFail();
-
-            $qrUrl = $this->qr->urlPerStampa($tessera);
-            $qrSvg = $this->qr->generateSvg($qrUrl, 3);
-
-            $costo = $socio->tipoSocio->costo_tessera ?? $associazione->costo_tessera;
-
-            return [
-                'tessera' => $tessera,
-                'socio' => $socio,
-                'qrSvg' => $qrSvg,
-                'costoStr' => $costo !== null ? '€ '.number_format((float) $costo, 2, ',', '.') : '',
-                'testoTessera' => $this->renderer->testoTessera($tessera, $socio, $associazione, $qrSvg, $qrUrl),
-                'validoFinoAl' => $tessera->data_scadenza->format('d/m/Y'),
-            ];
-        });
-
-        $pdf = Pdf::loadView('rinnovi.stampa-massiva-pdf', [
+        $pdf = Pdf::loadView($formato->vistaMassiva(), [
             'associazione' => $associazione,
             'pagine' => $pagine,
-            'logoImg' => $logoImg,
+            'layout' => $formato->layout(),
+            'logoImg' => app(LogoAssociazione::class)->imgPdf($associazione, $formato->stileLogo()),
             'dataOggi' => now()->format('d/m/Y'),
         ])
-            ->setPaper('a4', 'portrait')
+            ->setPaper($formato->carta(), $formato->orientamento())
             ->setOption('isRemoteEnabled', false)
             ->setOption('defaultFont', 'DejaVu Sans');
 
         return $pdf->stream('tessere_'.now()->format('Ymd_His').'.pdf');
-    }
-
-    /** Tag <img> del logo per dompdf (LogoAssociazione). */
-    private function logoImg(Associazione $associazione): string
-    {
-        return app(LogoAssociazione::class)->imgPdf($associazione);
     }
 }

@@ -146,7 +146,7 @@
                 @endif
             </ul>
 
-            @if ($can('soci.view') || $can('tessere.view') || $can('quote.view'))
+            @if ($can('soci.view') || $can('tessere.view') || $can('quote.view') || $can('presenze.create'))
             <p class="sidebar-heading">Soci</p>
             <ul class="nav flex-column">
                 @if ($can('soci.view'))
@@ -195,6 +195,13 @@
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('campagna-rinnovi.*') ? 'active' : '' }}" href="{{ $nav('campagna-rinnovi.index') }}">
                         <i class="bi bi-arrow-repeat"></i>Campagna rinnovi
+                    </a>
+                </li>
+                @endif
+                @if ($can('presenze.view') || $can('presenze.create'))
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('presenze-sede.*') ? 'active' : '' }}" href="{{ $can('presenze.view') ? $nav('presenze-sede.index') : $nav('presenze-sede.kiosk') }}">
+                        <i class="bi bi-door-open"></i>Presenze in sede
                     </a>
                 </li>
                 @endif

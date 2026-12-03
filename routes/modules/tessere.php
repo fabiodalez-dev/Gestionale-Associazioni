@@ -46,6 +46,10 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         ->middleware(ScannerSecurityHeaders::class)
         ->name('tessere.checkin');
     Route::post('/tessere/checkin', [CheckinController::class, 'store'])->name('tessere.checkin.store');
+    // Ricerca del socio per nome (tessera dimenticata, QR illeggibile): issue #50
+    Route::get('/tessere/checkin/cerca', [CheckinController::class, 'cerca'])
+        ->middleware('throttle:60,1')
+        ->name('tessere.checkin.cerca');
 
     Route::put('/tessere/{tessera}', [TesseraController::class, 'update'])
         ->whereUuid('tessera')->name('tessere.update');

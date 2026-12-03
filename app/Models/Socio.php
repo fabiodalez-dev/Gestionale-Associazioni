@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSede;
+use App\Services\PresenzeSede\AnonimizzaPresenzeService;
 use App\Services\Privacy\ArchivioDatiPersonali;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,12 +17,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Scout\Searchable;
-use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
-use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\PersonalDataExport\ExportsPersonalData;
 use Spatie\PersonalDataExport\PersonalDataSelection;
 
@@ -168,6 +168,19 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
 
             // Stesso discorso per le immagini allegate ai messaggi delle discussioni
             DiscussioneMessaggio::eliminaAllegatiDelSocio($socio);
+        });
+
+        // Presenze in sede (issue #52): anonimizzate subito quando il socio
+        // viene eliminato (anche solo nel cestino) o cessa (radiato, deceduto,
+        // trasferito), da qualunque punto (CessazioneService, form, API).
+        // Dopo il commit, così un rollback non anonimizza nulla.
+        static::deleted(function (self $socio): void {
+            DB::afterCommit(fn () => app(AnonimizzaPresenzeService::class)->anonimizzaSocio($socio));
+        });
+        static::updated(function (self $socio): void {
+            if ($socio->wasChanged('stato') && $socio->isCessato()) {
+                DB::afterCommit(fn () => app(AnonimizzaPresenzeService::class)->anonimizzaSocio($socio));
+            }
         });
     }
 
@@ -575,22 +588,19 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
             ->singleFile();
     }
 
-    public function registerMediaConversions(?Media $media = null): void
-    {
-        $this->addMediaConversion('tessera')
-            ->performOnCollections(self::COLLEZIONE_FOTO)
-            ->nonQueued()
-            ->fit(Fit::Crop, 300, 300);
-    }
-
-    /** File locale della foto in formato tessera (quadrato), null se assente. */
+    /**
+     * File locale della foto in formato tessera, null se assente. Non ci sono
+     * conversioni: FotoSocioService salva già il JPEG 480 × 600 (4:5) senza
+     * metadati (issue #48); le foto caricate prima si rielaborano con
+     * `soci:rielabora-foto`.
+     */
     public function fotoPercorso(): ?string
     {
         $media = $this->getFirstMedia(self::COLLEZIONE_FOTO);
         if ($media === null) {
             return null;
         }
-        $path = $media->hasGeneratedConversion('tessera') ? $media->getPath('tessera') : $media->getPath();
+        $path = $media->getPath();
 
         return is_file($path) ? $path : null;
     }

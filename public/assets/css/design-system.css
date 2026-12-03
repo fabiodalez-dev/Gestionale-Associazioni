@@ -1120,6 +1120,8 @@ textarea.form-control { min-height: 80px; }
     --bs-pagination-disabled-border-color: transparent;
     font-size: 0.8125rem;
     gap: 6px;
+    /* Molte pagine a 390 px: i numeri vanno a capo invece di allargare la pagina */
+    flex-wrap: wrap;
     margin: 0;
 }
 .page-link { border-radius: 7px !important; min-width: 34px; height: 34px; display: grid; place-items: center; padding: 0 10px; margin: 0; }

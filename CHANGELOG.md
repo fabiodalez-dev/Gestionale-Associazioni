@@ -67,7 +67,7 @@ Versione funzionale: raccoglie una cinquantina di richieste aperte su GitHub, da
 #### Import ed export
 
 - **Import dei soci in più passi.** Dopo il caricamento si sceglie a quale campo corrisponde ogni colonna, già proposta riconoscendo le intestazioni in italiano e inglese e i campi personalizzati; poi un'anteprima mostra le prime righe con gli errori e i totali, e solo la conferma scrive.
-- **Import che aggiorna.** Un socio già presente (riconosciuto per codice fiscale, email o numero socio) viene aggiornato con le sole celle piene invece di essere scartato come doppione: reimportare lo stesso file non crea doppioni e non cambia nulla. Una riga che indicherebbe un'altra persona (nome e cognome entrambi diversi) viene scartata.
+- **Import che aggiorna.** Un socio già presente (riconosciuto per codice fiscale, email o numero socio) viene aggiornato con le sole celle piene invece di essere scartato come doppione: reimportare lo stesso file non crea doppioni e non cambia nulla. Una riga che indicherebbe un'altra persona viene scartata: abbinata per email basta un nome o un cognome diverso (un indirizzo di famiglia non rinomina il socio), abbinata per numero socio servono nome e cognome entrambi diversi, così si può correggere un refuso reimportando l'export.
 - **File grandi.** L'import procede a blocchi di 200 righe con la barra di avanzamento e riprende da dove si era fermato se la pagina si chiude; un import fermo da più di 48 ore viene chiuso da solo. L'export CSV dei soci esce in streaming e l'XLSX senza il calcolo automatico delle colonne, e il libro soci in PDF esce a blocchi (uno ZIP di parti quando è lungo) per non esaurire la memoria con migliaia di soci.
 - **Storico delle importazioni.** Ogni import resta in una pagina con chi, quando, file, conteggi (creati, aggiornati, invariati, scartati) ed errori per riga e colonna, e il CSV delle righe scartate con i motivi si corregge e si reimporta così com'è. Chi è limitato ad alcune sedi vede solo le importazioni fatte da lui.
 
@@ -124,6 +124,10 @@ Versione funzionale: raccoglie una cinquantina di richieste aperte su GitHub, da
 - L'import dei soci non sposta più la numerazione delle righe di errore quando il file contiene righe vuote.
 - La stampa massiva delle tessere oltre il limite non tronca più in silenzio l'elenco.
 - Le email di promozione dalla lista d'attesa partono solo quando la promozione è salvata davvero, non più prima di un annullamento della transazione.
+
+### Dipendenze
+
+- Laravel 13.45 e Symfony 8.2, con le librerie WebAuthn delle passkey (`web-auth/webauthn-lib` 5.3.17, `web-auth/cose-lib`, `spomky-labs/pki-framework`, `spomky-labs/cbor-php`) aggiornate: risolvono gli avvisi di sicurezza pubblicati dopo la 0.3.2 e segnalati da `composer audit`.
 
 ## [0.3.2] - 2026-11-16
 

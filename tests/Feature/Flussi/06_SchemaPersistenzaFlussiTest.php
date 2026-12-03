@@ -81,6 +81,7 @@ use PDO;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Spatie\Health\ResultStores\EloquentHealthResultStore;
 use Tests\Concerns\ConfermaIscrizioneOspite;
+use Tests\Concerns\ImportaSoci;
 use Tests\TestCase;
 
 /**
@@ -101,6 +102,7 @@ use Tests\TestCase;
 class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
 {
     use ConfermaIscrizioneOspite;
+    use ImportaSoci;
     use RefreshDatabase;
 
     /** Database di prova: migration, schema.sql e reimport del backup. */
@@ -2207,12 +2209,12 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
             ['Email', 'DiB', 'b@vicina.test', '', '', '', '', '', '', '', '', '', '', ''],
         ]);
 
-        $risposta = $this->comeAdmin()->post('/soci/import', ['file' => $file]);
+        $risposta = $this->comeAdmin()->importaSoci($file);
         $this->assertNon500($risposta, 'import CSV soci');
         $risposta->assertRedirect(route('soci.import'));
 
         $report = session('import_report');
-        $this->assertSame(3, $report['importati'], 'Righe valide: completa, minima e email usata solo da un altro tenant');
+        $this->assertSame(3, $report['creati'], 'Righe valide: completa, minima e email usata solo da un altro tenant');
         $righeScartate = array_column($report['errori'], 'riga');
         sort($righeScartate);
         $this->assertSame([3, 4, 5, 6], $righeScartate, 'Scartate: email duplicata, CAP di 6 cifre, indirizzo oltre 255, CF non valido');

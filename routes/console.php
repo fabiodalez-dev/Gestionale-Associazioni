@@ -1,7 +1,10 @@
 <?php
 
+use App\Models\Importazione;
 use App\Models\IscrizioneDaConfermare;
 use App\Models\RichiestaRegistrazione;
+use App\Services\Importazioni\ImportSociABlocchi;
+use App\Services\Pdf\PdfABlocchi;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -78,9 +81,29 @@ Schedule::command('queue:prune-batches', ['--hours' => 168])
     ->withoutOverlapping();
 
 // Richieste di iscrizione delle associazioni mai confermate via email (7 giorni)
-// e iscrizioni da ospite non confermate (48 ore)
-Schedule::command('model:prune', ['--model' => [RichiestaRegistrazione::class, IscrizioneDaConfermare::class]])
+// e iscrizioni da ospite non confermate (48 ore); storico importazioni
+// con le righe scartate dei file (dati personali) dopo 12 mesi
+Schedule::command('model:prune', ['--model' => [RichiestaRegistrazione::class, IscrizioneDaConfermare::class, Importazione::class]])
     ->daily()
+    ->withoutOverlapping();
+
+// PDF massivi a blocchi (#58): file temporanei rimasti da risposte interrotte
+Artisan::command('pdf:pulisci-temporanei', function (PdfABlocchi $pdf): void {
+    $this->info('Cartelle temporanee cancellate: '.$pdf->pulisciTemporanei());
+})->purpose('Cancella i PDF temporanei a blocchi più vecchi di 24 ore');
+
+Schedule::command('pdf:pulisci-temporanei')
+    ->daily()
+    ->withoutOverlapping();
+
+// Import soci a blocchi (#57) abbandonati a metà: si chiudono come
+// interrotti e il file caricato (dati personali) viene cancellato
+Artisan::command('importazioni:chiudi-abbandonate', function (ImportSociABlocchi $blocchi): void {
+    $this->info('Import interrotti: '.$blocchi->chiudiAbbandonate());
+})->purpose('Interrompe gli import soci a blocchi fermi da più di 48 ore e ne cancella il file');
+
+Schedule::command('importazioni:chiudi-abbandonate')
+    ->hourly()
     ->withoutOverlapping();
 
 /*

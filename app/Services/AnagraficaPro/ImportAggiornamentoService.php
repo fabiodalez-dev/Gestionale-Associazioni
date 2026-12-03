@@ -5,7 +5,9 @@ namespace App\Services\AnagraficaPro;
 use App\Imports\AnagraficaPro\RigheAggiornamentoImport;
 use App\Models\Associazione;
 use App\Models\Socio;
+use App\Services\Soci\AbbinamentoSocio;
 use App\Services\Soci\SocioActivityLogger;
+use App\Support\CellaSicura;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -42,7 +44,20 @@ class ImportAggiornamentoService
         'note' => 'Note',
     ];
 
-    public function __construct(private readonly SocioActivityLogger $activityLogger) {}
+    /**
+     * Ordine di abbinamento di questo import: il file nasce dall'export,
+     * che ha sempre il numero socio; l'email è il ripiego. Il codice
+     * fiscale non è una chiave qui perché è un campo aggiornabile.
+     */
+    public const ORDINE_ABBINAMENTO = [
+        AbbinamentoSocio::CHIAVE_NUMERO_SOCIO,
+        AbbinamentoSocio::CHIAVE_EMAIL,
+    ];
+
+    public function __construct(
+        private readonly SocioActivityLogger $activityLogger,
+        private readonly AbbinamentoSocio $abbinamento,
+    ) {}
 
     /**
      * Anteprima diff: nessuna scrittura sul database.
@@ -50,8 +65,10 @@ class ImportAggiornamentoService
      * @return array{
      *     modifiche: list<array{riga: int, socio_id: string, numero_socio: ?string, nome_completo: string, match: string, campi: array<string, array{da: mixed, a: mixed}>}>,
      *     invariati: int,
-     *     non_trovati: list<array{riga: int, identificativo: string}>,
-     *     errori: list<array{riga: int, errori: list<string>}>
+     *     non_trovati: list<array{riga: int, identificativo: string, celle: list<string>}>,
+     *     errori: list<array{riga: int, errori: list<string>, campi: array<string, list<string>>, valori: array<string, string>, celle: list<string>}>,
+     *     intestazioni: list<string>,
+     *     righe_lette: int
      * }
      */
     public function anteprima(Associazione $associazione, string $percorsoAssoluto): array
@@ -66,25 +83,43 @@ class ImportAggiornamentoService
         foreach ($righe as $indice => $riga) {
             $numeroRiga = $indice + 2; // +1 heading row, +1 base 1
             $dati = $this->normalizza($riga);
+            $celle = array_values(array_map(fn ($cella) => trim((string) $cella), collect($riga)->all()));
 
             if (blank($dati['numero_socio']) && blank($dati['email'])) {
-                $errori[] = ['riga' => $numeroRiga, 'errori' => ['Riga senza numero socio né email: impossibile abbinarla a un socio.']];
+                $errori[] = $this->errore($numeroRiga, ['_riga' => ['Riga senza numero socio né email: impossibile abbinarla a un socio.']], [], $celle);
 
                 continue;
             }
 
-            [$socio, $match] = $this->trovaSocio($associazione, $dati);
+            $abbinato = $this->abbinamento->trova($associazione->id, $dati, self::ORDINE_ABBINAMENTO);
+            $socio = $abbinato['socio'];
+            $match = (string) $abbinato['chiave'];
+
+            if ($abbinato['conflitti'] !== []) {
+                $altro = reset($abbinato['conflitti']);
+                $errori[] = $this->errore($numeroRiga, ['_riga' => [
+                    "Numero socio ed email indicano soci diversi ({$socio->nome_completo} e {$altro->nome_completo}): riga non applicata.",
+                ]], [], $celle);
+
+                continue;
+            }
+
+            // I soci nel cestino non si aggiornano da file: come prima, non trovati
+            if ($socio?->trashed()) {
+                $socio = null;
+            }
 
             if ($socio === null) {
                 $nonTrovati[] = [
                     'riga' => $numeroRiga,
                     'identificativo' => $dati['numero_socio'] ?: $dati['email'],
+                    'celle' => $celle,
                 ];
 
                 continue;
             }
 
-            $campiValidi = $this->valida($associazione, $socio, $dati, $numeroRiga, $errori);
+            $campiValidi = $this->valida($associazione, $socio, $dati, $numeroRiga, $errori, $celle);
 
             if ($campiValidi === null) {
                 continue;
@@ -113,6 +148,30 @@ class ImportAggiornamentoService
             'invariati' => $invariati,
             'non_trovati' => $nonTrovati,
             'errori' => $errori,
+            'intestazioni' => array_map('strval', array_keys(collect($righe->first() ?? [])->all())),
+            'righe_lette' => $righe->count(),
+        ];
+    }
+
+    /**
+     * Errore di riga nel formato del resoconto: errori è la lista piatta
+     * dei messaggi (compatibile con l'anteprima), campi li raggruppa per
+     * campo ("_riga" = errore dell'intera riga), valori e celle sono i dati
+     * grezzi per lo storico importazioni (#55).
+     *
+     * @param  array<string, list<string>>  $campi
+     * @param  array<string, mixed>  $valori
+     * @param  list<string>  $celle
+     * @return array{riga: int, errori: list<string>, campi: array<string, list<string>>, valori: array<string, string>, celle: list<string>}
+     */
+    private function errore(int $numeroRiga, array $campi, array $valori, array $celle): array
+    {
+        return [
+            'riga' => $numeroRiga,
+            'errori' => array_merge(...array_values($campi)),
+            'campi' => $campi,
+            'valori' => array_map(fn ($valore) => (string) $valore, $valori),
+            'celle' => $celle,
         ];
     }
 
@@ -120,7 +179,7 @@ class ImportAggiornamentoService
      * Applica le modifiche calcolate dall'anteprima (il file viene riletto:
      * il diff è deterministico a parità di file e stato del database).
      *
-     * @return array{aggiornati: int, campi_aggiornati: int, invariati: int, non_trovati: int, errori: int}
+     * @return array{aggiornati: int, campi_aggiornati: int, invariati: int, non_trovati: int, errori: int, anteprima: array<string, mixed>}
      */
     public function applica(Associazione $associazione, string $percorsoAssoluto): array
     {
@@ -158,6 +217,7 @@ class ImportAggiornamentoService
             'invariati' => $anteprima['invariati'],
             'non_trovati' => count($anteprima['non_trovati']),
             'errori' => count($anteprima['errori']),
+            'anteprima' => $anteprima,
         ];
     }
 
@@ -171,45 +231,21 @@ class ImportAggiornamentoService
     {
         $fogli = Excel::toCollection(new RigheAggiornamentoImport, $percorsoAssoluto);
 
-        return $fogli->first() ?? collect();
-    }
-
-    /**
-     * @return array{0: ?Socio, 1: string}
-     */
-    private function trovaSocio(Associazione $associazione, array $dati): array
-    {
-        if (filled($dati['numero_socio'])) {
-            $socio = Socio::forAssociazione($associazione->id)
-                ->where('numero_socio', $dati['numero_socio'])
-                ->first();
-
-            if ($socio !== null) {
-                return [$socio, 'numero_socio'];
-            }
-        }
-
-        if (filled($dati['email'])) {
-            $socio = Socio::forAssociazione($associazione->id)
-                ->whereRaw('LOWER(email) = ?', [$dati['email']])
-                ->first();
-
-            if ($socio !== null) {
-                return [$socio, 'email'];
-            }
-        }
-
-        return [null, ''];
+        // Un file di errori riscaricato (CellaSicura) ha l'apostrofo anti-formula
+        return ($fogli->first() ?? collect())->map(fn ($riga) => collect($riga)->map(
+            fn ($cella) => is_string($cella) ? CellaSicura::ripristina($cella) : $cella
+        ));
     }
 
     /**
      * Valida i soli campi PRESENTI nella riga; ritorna NULL (e accoda
      * l'errore) se la riga non è valida.
      *
-     * @param  list<array{riga: int, errori: list<string>}>  $errori
+     * @param  list<array<string, mixed>>  $errori
+     * @param  list<string>  $celle
      * @return array<string, mixed>|null
      */
-    private function valida(Associazione $associazione, Socio $socio, array $dati, int $numeroRiga, array &$errori): ?array
+    private function valida(Associazione $associazione, Socio $socio, array $dati, int $numeroRiga, array &$errori, array $celle = []): ?array
     {
         // Solo i campi valorizzati nel file: le celle vuote non toccano nulla
         $presenti = array_filter(
@@ -243,7 +279,7 @@ class ImportAggiornamentoService
         ]);
 
         if ($validator->fails()) {
-            $errori[] = ['riga' => $numeroRiga, 'errori' => array_values($validator->errors()->all())];
+            $errori[] = $this->errore($numeroRiga, array_map('array_values', $validator->errors()->messages()), $presenti, $celle);
 
             return null;
         }

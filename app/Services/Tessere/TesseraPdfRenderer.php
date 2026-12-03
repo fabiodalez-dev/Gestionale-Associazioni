@@ -70,12 +70,21 @@ class TesseraPdfRenderer
      * vuote, così l'A4 storico, anche in stampa massiva, non tiene in memoria
      * una foto per tessera.
      *
+     * Se il socio è già precaricato sulla tessera (stampa massiva a blocchi,
+     * #58) si usa quello, senza una query per tessera.
+     *
      * @return array{tessera: Tessera, socio: Socio, qrSvg: string, qrUri: string, costoStr: string, testoTessera: string, testoRidotto: string, fotoUri: string, validoFinoAl: string}
      */
     public function datiCard(Tessera $tessera, Associazione $associazione, bool $conImmaginiCard = true): array
     {
-        /** @var Socio $socio */
-        $socio = $tessera->socio()->withoutGlobalScopes()->with(['tipoSocio', 'categoriaSocio'])->firstOrFail();
+        if ($tessera->relationLoaded('socio') && $tessera->socio !== null) {
+            /** @var Socio $socio */
+            $socio = $tessera->socio;
+            $socio->loadMissing(['tipoSocio', 'categoriaSocio']);
+        } else {
+            /** @var Socio $socio */
+            $socio = $tessera->socio()->withoutGlobalScopes()->with(['tipoSocio', 'categoriaSocio'])->firstOrFail();
+        }
 
         $qrUrl = $this->qr->urlPerStampa($tessera);
         $qrSvg = $this->qr->generateSvg($qrUrl, 3);

@@ -6,8 +6,10 @@ use App\Exports\AnagraficaPro\AnagraficaProExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AnagraficaPro\ImportAggiornamentoRequest;
 use App\Models\Associazione;
+use App\Models\Importazione;
 use App\Models\Socio;
 use App\Services\AnagraficaPro\ImportAggiornamentoService;
+use App\Services\Importazioni\RegistroImportazioni;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -95,7 +97,7 @@ class ExportImportController extends Controller
     /**
      * Step 2 import: applica le modifiche dell'anteprima confermata.
      */
-    public function applica(Request $request): RedirectResponse
+    public function applica(Request $request, RegistroImportazioni $registro): RedirectResponse
     {
         // Stesso permesso dell'import soci esistente (SocioPolicy::create)
         $this->authorize('create', Socio::class);
@@ -116,13 +118,48 @@ class ExportImportController extends Controller
                 ->with('error', 'Anteprima non più valida: ricarica il file e ripeti l\'import.');
         }
 
-        $esito = $this->importService->applica($associazione, Storage::disk(self::DISK)->path($pending['percorso']));
+        $esito = [];
+        $importazione = $registro->registra(
+            $associazione,
+            Importazione::TIPO_AGGIORNAMENTO_SOCI,
+            (string) ($pending['nome_file'] ?? 'import.xlsx'),
+            function () use ($associazione, $pending, &$esito): array {
+                $esito = $this->importService->applica($associazione, Storage::disk(self::DISK)->path($pending['percorso']));
+                $anteprima = $esito['anteprima'];
+
+                // I non trovati sono errori dell'intera riga (colonna null)
+                $nonTrovati = array_map(function (array $voce): array {
+                    $motivo = "Nessun socio trovato con numero socio o email {$voce['identificativo']}.";
+
+                    return [
+                        'riga' => $voce['riga'],
+                        'errori' => [$motivo],
+                        'campi' => [RegistroImportazioni::RIGA_INTERA => [$motivo]],
+                        'celle' => $voce['celle'],
+                    ];
+                }, $anteprima['non_trovati']);
+
+                $errori = array_merge($anteprima['errori'], $nonTrovati);
+                usort($errori, fn (array $a, array $b) => $a['riga'] <=> $b['riga']);
+
+                return [
+                    'intestazioni' => $anteprima['intestazioni'],
+                    'righe_lette' => $anteprima['righe_lette'],
+                    'aggiornate' => $esito['aggiornati'],
+                    'invariate' => $esito['invariati'],
+                    'non_trovate' => $esito['non_trovati'],
+                    'scartate' => $esito['errori'],
+                    'errori' => $errori,
+                ];
+            },
+        );
 
         Storage::disk(self::DISK)->delete($pending['percorso']);
         session()->forget(self::SESSION_KEY);
 
         return redirect()
             ->route('export-import.index')
+            ->with('importazione_id', $importazione->id)
             ->with('success', sprintf(
                 'Import applicato: %d soci aggiornati (%d campi), %d invariati, %d non trovati, %d righe con errori.',
                 $esito['aggiornati'],

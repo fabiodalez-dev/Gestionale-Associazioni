@@ -63,7 +63,8 @@ class FormatiStampaTest extends TessereTestCase
         $response->assertOk();
         $response->assertHeader('content-type', 'application/pdf');
 
-        return (string) $response->getContent();
+        // Stampa a blocchi (#58): fino a un blocco il PDF arriva come file su disco
+        return (string) $response->streamedContent();
     }
 
     public function test_a4_10_raggruppa_23_tessere_in_3_fogli(): void

@@ -586,6 +586,10 @@ class Percorso01_AdesioneAccountTest extends TestCase
 
     public function test_percorso_5_in_modalita_diretta_la_persona_diventa_socia_subito_senza_admin(): void
     {
+        // A dicembre si apre il rinnovo anticipato dell'anno dopo e la quota
+        // dell'anno risulta "In scadenza": il test vale per il resto dell'anno
+        $this->travelTo(now()->setDate((int) now()->year, 6, 15));
+
         $this->associazione->update(['modalita_iscrizione' => Associazione::MODALITA_DIRETTA]);
 
         $account = $this->registraEVerifica();

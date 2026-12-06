@@ -21,9 +21,19 @@ Il sistema di aggiornamento è modellato su quello di [Pinakes](https://github.c
 4. **Pacchetto**: dalla release GitHub del tag richiesto si prende l'asset `gestionale-associazioni-vX.Y.Z.zip` e il suo **digest sha256 dall'API GitHub** (campo `digest`, servito via TLS da `api.github.com`). Il download va direttamente su file, lo sha256 del file deve coincidere, altrimenti rifiuto. Niente digest = niente aggiornamento (il `.sha256` pubblicato a fianco serve a chi scarica a mano: arriva dallo stesso CDN e non proverebbe nulla). Nessun ripiego sullo zipball dei sorgenti, che non contiene `vendor/`. In alternativa, un pacchetto caricato dall'utente (pagina) o indicato da CLI: stesso flusso, senza verifica del digest.
 5. **Estrazione** in `storage/app/updates/extract_*` con controllo anti zip-slip; la radice del pacchetto deve contenere `artisan`, `VERSION`, `vendor/autoload.php`, `public/index.php`, `bootstrap/app.php`; la versione nel pacchetto deve essere quella richiesta.
 6. **Prova a secco**: ogni destinazione che il processo PHP non potrebbe scrivere viene elencata (con tentativo di `chmod u+w` dove il proprietario coincide) e l'aggiornamento si ferma prima di toccare un byte, suggerendo `php artisan app:aggiorna` da terminale (gira come proprietario dei file). Spazio richiesto: due volte il pacchetto estratto più 50 MB.
-7. **Manutenzione** (`artisan down`), **backup dei file** che verranno sovrascritti in `storage/app/updates/filebackup_*`, **copia** del pacchetto sulla radice saltando i percorsi preservati (`config('update.preserve_paths')`: `.env`, `storage`, `public/storage`, `public/uploads`…: un file nuovo del pacchetto dentro un percorso preservato viene aggiunto, uno esistente non viene toccato), **pulizia degli orfani** nelle cartelle di codice (`config('update.orphan_dirs')`: `app`, `config`, `database`, `resources`, `routes`, `vendor`, `public/assets`, `public/build`, `bin`, `lang`).
-8. **Post-installazione** in un processo PHP separato (`php artisan …` con il binario corrente), perché il processo che ha copiato i file ha ancora in memoria il kernel e le classi della versione vecchia: cancellazione delle cache di bootstrap (config, rotte, eventi; `packages.php` e `services.php` arrivano freschi dal pacchetto), `optimize:clear`, `migrate --force`, `app:aggiorna-permessi`, `queue:restart`, `storage:link` se manca. Poi `artisan up`.
-9. **Esito** in `update_logs` (`completato`, `fallito`, `rollback`). Se qualcosa fallisce dopo l'inizio della copia, i file tornano com'erano dal backup e il messaggio ricorda che il database (migration già eseguite) va eventualmente ripristinato dal backup del passo 3; se anche il ripristino dei file fallisce, **il sito resta in manutenzione** e il messaggio indica la cartella `filebackup_*` da rimettere a mano. Un errore fatale a metà copia (limite di tempo, memoria) passa dalla funzione di shutdown, che tenta lo stesso rollback con la stessa regola. Una manutenzione rimasta accesa da più di 30 minuti senza aggiornamento in corso si sblocca dalla pagina, ma solo dopo aver controllato lo storico.
+7. **Manutenzione** (`artisan down`), **backup dei file** che verranno sovrascritti in `storage/app/updates/filebackup_*`, **copia** del pacchetto sulla radice saltando i percorsi preservati (`config('update.preserve_paths')`: `.env`, `storage`, `public/storage`, `public/uploads`…: un file nuovo del pacchetto dentro un percorso preservato viene aggiunto, uno esistente non viene toccato), **pulizia degli orfani** nelle cartelle di codice (`config('update.orphan_dirs')`: `app`, `config`, `database`, `resources`, `routes`, `vendor`, `public/assets`, `public/build`, `bin`, `lang`). Poi **svuotamento di OPcache** (`svuotaOpcache()`): `opcache_reset()` o, se `opcache.restrict_api` lo blocca, `opcache_invalidate()` dei file PHP copiati, perché con `opcache.validate_timestamps=0` PHP continuerebbe a eseguire la versione vecchia; non fallisce mai e scrive l'esito nel log. Da riga di comando tocca solo la cache della CLI, non quella di PHP-FPM.
+8. **Post-installazione** in un processo PHP separato (`php artisan …` con il binario corrente), perché il processo che ha copiato i file ha ancora in memoria il kernel e le classi della versione vecchia, nell'ordine:
+   - cancellazione delle cache di bootstrap (config, rotte, eventi; `packages.php` e `services.php` arrivano freschi dal pacchetto) e `optimize:clear`;
+   - `migrate --force`;
+   - `app:allinea-schema`: confronta il database con `database/installer/schema.sql` e crea tabelle e colonne mancanti (solo aggiunte, mai DROP né cambi di tipo; gli indici delle colonne aggiunte non vengono ricreati e la pagina di salute li elenca). Scrive l'esito in `storage/app/schema-allineato.json`;
+   - `app:aggiorna-permessi` (permessi e ruoli nuovi);
+   - `app:sincronizza-template-email`: porta ai nuovi predefiniti i template email mai personalizzati;
+   - `soci:rielabora-foto`: ritaglio 4:5 e niente EXIF/GPS per le foto dei soci caricate prima della 0.4.0 (salta quelle già elaborate);
+   - `queue:restart`;
+   - `storage:link --force` se `public/storage` manca.
+
+   Un errore in `optimize:clear`, `migrate` o `app:aggiorna-permessi` fa fallire l'aggiornamento e avvia il rollback dei file; un errore negli altri passi finisce nel log come avviso, senza fermare l'aggiornamento. Poi `artisan up`.
+9. **Esito** in `update_logs` (`completato`, `fallito`, `rollback`). Se qualcosa fallisce dopo l'inizio della copia, i file tornano com'erano dal backup (seguito da un nuovo svuotamento di OPcache) e il messaggio ricorda che il database (migration già eseguite) va eventualmente ripristinato dal backup del passo 3; se anche il ripristino dei file fallisce, **il sito resta in manutenzione** e il messaggio indica la cartella `filebackup_*` da rimettere a mano. Un errore fatale a metà copia (limite di tempo, memoria) passa dalla funzione di shutdown, che tenta lo stesso rollback con la stessa regola. Una manutenzione rimasta accesa da più di 30 minuti senza aggiornamento in corso si sblocca dalla pagina, ma solo dopo aver controllato lo storico.
 
 Un pacchetto caricato a mano con una versione più vecchia di quella installata viene rifiutato: le migration non sono reversibili, per tornare indietro si ripristina un backup.
 
@@ -47,6 +57,29 @@ Regole:
 - mai modificare una migration già rilasciata: se ne aggiunge una nuova;
 - una migration che tocca molti dati va provata su una copia del database di produzione;
 - se una migration fallisce, l'updater fa il rollback dei file ma **non** del database: si ripristina il backup del passo 3 (`storage/app/private/<nome app>/*.zip` di spatie o il `.sql.gz` dell'updater), si corregge e si riprova.
+
+## Aggiornare a mano (copia dei file o `git pull`)
+
+Senza l'updater i passi della post-installazione vanno lanciati a mano, dopo aver copiato i file, nello stesso ordine:
+
+```bash
+php artisan optimize:clear
+php artisan migrate --force
+php artisan app:allinea-schema
+php artisan app:aggiorna-permessi
+php artisan app:sincronizza-template-email
+php artisan soci:rielabora-foto
+php artisan queue:restart
+```
+
+Se `app:allinea-schema` viene dimenticato, il middleware `AllineaSchemaDopoAggiornamento` lo esegue al primo caricamento di una pagina con la versione nuova, ma solo quando non restano migration da eseguire (altrimenti creerebbe tabelle che il `migrate` successivo troverebbe già esistenti). Con PHP-FPM e `opcache.validate_timestamps=0` va riavviato PHP-FPM, o svuotata OPcache dal pannello dell'hosting.
+
+Note specifiche della 0.4.0:
+
+- **`public/robots.txt`**: il `robots.txt` ora è una rotta con l'indirizzo della sitemap. Né l'updater né la copia dei file cancellano il vecchio file statico (`public/` non è tra le cartelle ripulite dagli orfani), e finché esiste il server lo serve al posto della rotta: va cancellato a mano.
+- **Dataset dei comuni**: `resources/data/comuni.json` arriva dal pacchetto senza CAP e ogni aggiornamento lo sovrascrive. Chi ha aggiunto i CAP con `php artisan app:comuni-aggiorna --cap=/percorso/cap.csv` rilancia il comando dopo ogni aggiornamento.
+- **Coda**: il `retry_after` predefinito delle code database, redis e beanstalkd passa a 360 secondi, più del timeout dei blocchi della stampa massiva delle tessere (300 secondi). Un valore fissato nel `.env` (`DB_QUEUE_RETRY_AFTER`, `REDIS_QUEUE_RETRY_AFTER`, `BEANSTALKD_QUEUE_RETRY_AFTER`) prevale e va portato almeno a 360.
+- **Estensione `exif`**: entra tra i requisiti dell'installer; l'updater non la controlla. Senza, le foto dei soci vengono ritagliate ma non raddrizzate e le altre immagini caricate restano come sono.
 
 ## Note per chi aggiorna da una versione precedente alle correzioni di sicurezza
 
@@ -89,6 +122,7 @@ Correzioni del terzo giro di audit (branch `fix/security-audit-run-3`), con una 
 - **Webhook PayPal**: una chiamata senza tutti gli header di firma di PayPal viene rifiutata subito, senza richiedere il token OAuth né la verifica con le credenziali dell'associazione. I webhook veri di PayPal li hanno sempre.
 - **SMTP dell'associazione nelle notifiche in coda**: un worker di coda che resta acceso usa subito le impostazioni SMTP aggiornate dell'associazione, senza bisogno di `php artisan queue:restart` dopo averle cambiate.
 - **Conferma pagamento delle pre-iscrizioni**: il pulsante "Conferma pagamento" sui soci in attesa di pagamento richiede ora il permesso puntuale `iscrizioni.incasso` ("Incasso allo sportello delle pre-iscrizioni"), perché crea quota pagata, ricevuta e movimento di prima nota. Lo ricevono, con `app:aggiorna-permessi` eseguito dall'aggiornamento, admin, Operatore, Presidente, Vicepresidente, Segretario, Tesoriere e Responsabile di sede: chi confermava i pagamenti continua a farlo, e il Segretario resta con le quote in sola lettura (non può modificare le quote esistenti). Consigliere e Volontario non lo hanno.
+- **Foto dei soci** (issue #48): le foto caricate da ora vengono raddrizzate secondo l'EXIF, ritagliate in 4:5 a 480 × 600 e salvate senza metadati, e la vecchia conversione quadrata `tessera` non esiste più. Le foto già presenti vengono rielaborate allo stesso modo da `php artisan soci:rielabora-foto`, che l'aggiornamento esegue da solo; chi aggiorna a mano (copia dei file o `git pull`) lo lancia dopo `migrate`. Finché non gira, tessere e export GDPR usano l'originale, con i suoi metadati EXIF e GPS. Il comando salta le foto già elaborate, quindi si può rilanciare; esce con errore se una foto non si riesce a elaborare (file mancante o troppo grande per il `memory_limit`) e la elenca. Sostituendo l'originale cancella anche i file della vecchia conversione.
 - **Chiavi API globali esistenti** (migration `2026_11_16_100000_sospendi_chiavi_api_globali_preesistenti`): prima della 0.3.1 le chiavi di un'associazione eliminata diventavano globali, e la 0.3.1 le ha marcate come tali insieme a quelle globali vere, senza poterle distinguere. L'aggiornamento disattiva quindi tutte le chiavi globali presenti (l'elenco finisce nel log come avviso); le chiavi delle singole associazioni non cambiano. Il super admin riattiva dalla pagina Chiavi API solo quelle che riconosce: fino ad allora un'integrazione che usa una chiave globale risponde 403 `key_disabled`.
 
 ## Dove guardare quando qualcosa va storto

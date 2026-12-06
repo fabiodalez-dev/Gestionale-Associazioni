@@ -2,6 +2,7 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
+    @include('partials.robots-meta')
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Check-in Evento</title>
@@ -56,9 +57,28 @@
 <div id="screen-events">
     <div class="checkin-header d-flex justify-content-between align-items-center">
         <h1><i class="bi bi-calendar-event me-2"></i>Seleziona Evento</h1>
-        <a class="btn btn-sm btn-outline-light" href="{{ route('tessere.index') }}"><i class="bi bi-box-arrow-left"></i></a>
+        <a class="btn btn-sm btn-outline-light" href="{{ $uscita }}" aria-label="Esci dal check-in"><i class="bi bi-box-arrow-left"></i></a>
     </div>
     <div class="container py-3">
+        @include('partials.riepilogo-letture-file')
+        @if ($errors->any())
+            <div class="alert alert-danger" role="alert">
+                @foreach ($errors->all() as $errore)<div>{{ $errore }}</div>@endforeach
+            </div>
+        @endif
+        @if ($assemblee->isNotEmpty())
+            <h2 class="h6 text-muted"><i class="bi bi-people me-1"></i>Appello delle assemblee</h2>
+            <div class="list-group mb-4">
+                @foreach ($assemblee as $assemblea)
+                    <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
+                       href="{{ route('riunioni.appello', $assemblea) }}">
+                        <span>{{ $assemblea->titolo }}</span>
+                        <small class="text-muted">{{ $assemblea->data_ora?->format('d/m/Y H:i') }}</small>
+                    </a>
+                @endforeach
+            </div>
+            <h2 class="h6 text-muted"><i class="bi bi-calendar-event me-1"></i>Eventi</h2>
+        @endif
         @if ($eventi->isEmpty())
             <div class="text-center py-5">
                 <i class="bi bi-calendar-x" style="font-size:3rem;color:#ccc"></i>
@@ -108,9 +128,23 @@
 
         <!-- Input manuale -->
         <form id="manualForm" class="d-flex gap-2 mb-4" style="max-width:400px;margin:0 auto">
-            <input type="text" id="manualInput" class="form-control" placeholder="Numero tessera o codice PRN-..." style="min-height:44px;font-size:16px">
+            <input type="text" id="manualInput" class="form-control" placeholder="Numero tessera, PRN-... o cognome" aria-label="Codice o cognome del socio" autocomplete="off" style="min-height:44px;font-size:16px">
             <button type="submit" class="btn" style="background:var(--brand);color:#fff;white-space:nowrap;min-height:44px"><i class="bi bi-check-lg"></i> OK</button>
         </form>
+
+        <!-- Check-in da file del lettore (issue #66) -->
+        <details class="mb-4" style="max-width:400px;margin:0 auto">
+            <summary class="text-muted small"><i class="bi bi-file-earmark-arrow-up me-1"></i>Carica le letture da file (.txt o .csv)</summary>
+            <form method="POST" action="{{ route('tessere.checkin.file') }}" enctype="multipart/form-data" class="mt-2" id="fileForm">
+                @csrf
+                <input type="hidden" name="evento_id" id="fileEventoId" value="">
+                <p class="small text-muted mb-2">Un codice per riga (tessere, numeri tessera o socio, biglietti), al massimo {{ \App\Support\LettureDaFile::MAX_RIGHE }} righe. I codici ripetuti contano una volta.</p>
+                <div class="input-group">
+                    <input type="file" name="file" accept=".txt,.csv,text/plain,text/csv" class="form-control" required aria-label="File delle letture">
+                    <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-upload"></i> Carica</button>
+                </div>
+            </form>
+        </details>
 
         <!-- Ultimi check-in -->
         <div style="max-width:400px;margin:0 auto">
@@ -124,6 +158,8 @@
 <div id="result-overlay" class="result-overlay d-none" role="alert"></div>
 
 <script src="{{ asset('assets/vendor/html5-qrcode/html5-qrcode.min.js') }}"></script>
+<script src="{{ asset('assets/js/ricerca-soci-checkin.js') }}"></script>
+<script src="{{ asset('assets/js/lettore-codici.js') }}"></script>
 <script @cspNonce>
 (function() {
     'use strict';
@@ -149,6 +185,7 @@
     document.querySelectorAll('.event-card').forEach(function(card) {
         function select() {
             currentEventId = card.dataset.eventoId;
+            document.getElementById('fileEventoId').value = currentEventId;
             checkinEventName.textContent = card.dataset.eventoTitolo;
             checkinCount = 0;
             checkinCounter.textContent = '0';
@@ -156,6 +193,7 @@
             screenEvents.classList.add('d-none');
             screenCheckin.classList.remove('d-none');
             startScanner();
+            lettore.rifocalizza();
         }
         card.addEventListener('click', select);
         card.addEventListener('keydown', function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(); } });
@@ -199,7 +237,10 @@
         if (scanCooldown) return;
         scanCooldown = true;
         setTimeout(function() { scanCooldown = false; }, 3000);
+        riconosci(text);
+    }
 
+    function riconosci(text) {
         // Auto-riconoscimento payload:
         // - URL con /verifica-biglietto/{64 hex} → flusso biglietto;
         // - URL di verifica tessera → uuid tessera;
@@ -209,8 +250,7 @@
             var url = new URL(text);
             var mb = url.pathname.match(/verifica-biglietto\/([a-f0-9]{64})/i);
             if (mb) {
-                doCheckinBiglietto({ qr_token: mb[1].toLowerCase() });
-                return;
+                return doCheckinBiglietto({ qr_token: mb[1].toLowerCase() });
             }
             uuid = url.searchParams.get('t') || '';
             if (!uuid) {
@@ -221,32 +261,43 @@
             uuid = text;
         }
 
-        if (!uuid) return;
+        if (!uuid) return null;
 
         if (/^[a-f0-9]{64}$/i.test(uuid)) {
-            doCheckinBiglietto({ qr_token: uuid.toLowerCase() });
+            return doCheckinBiglietto({ qr_token: uuid.toLowerCase() });
         } else if (/^PRN-/i.test(uuid)) {
-            doCheckinBiglietto({ codice: uuid.toUpperCase() });
+            return doCheckinBiglietto({ codice: uuid.toUpperCase() });
         } else if (/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(uuid)) {
-            doCheckin({ tessera_id: uuid });
-        } else {
-            doCheckin({ numero_tessera: uuid });
+            return doCheckin({ tessera_id: uuid });
         }
+        return doCheckin({ numero_tessera: uuid });
     }
 
-    // ---- Input manuale (numero tessera, numero socio o codice biglietto PRN) ----
-    document.getElementById('manualForm').addEventListener('submit', function(e) {
-        e.preventDefault();
-        var val = manualInput.value.trim();
-        if (!val) return;
+    // ---- Input manuale e lettori USB (numero tessera, numero socio, codice PRN, QR letto) ----
+    // LettoreCodici (issue #51) tiene il focus, svuota il campo prima della
+    // richiesta e accoda le letture; il testo digitato a mano aspetta conferma.
+    function codiceManuale(val) {
         if (/^PRN-/i.test(val)) {
-            doCheckinBiglietto({ codice: val.toUpperCase() });
-        } else if (/^[a-f0-9]{64}$/i.test(val)) {
-            doCheckinBiglietto({ qr_token: val.toLowerCase() });
-        } else {
-            doCheckin({ numero_tessera: val });
+            return doCheckinBiglietto({ codice: val.toUpperCase() });
         }
-    });
+        if (/^[a-f0-9]{64}$/i.test(val)) {
+            return doCheckinBiglietto({ qr_token: val.toLowerCase() });
+        }
+        // URL di verifica (lettore QR USB): stesso riconoscimento della fotocamera
+        if (/^https?:\/\//i.test(val) || /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(val)) {
+            return riconosci(val);
+        }
+        return doCheckin({ numero_tessera: val });
+    }
+    var lettore = LettoreCodici.collega(manualInput, { onCodice: codiceManuale });
+
+    // ---- Ricerca per nome (issue #50): socio scelto e confermato ----
+    if (window.RicercaSociCheckin) {
+        RicercaSociCheckin.collega(manualInput, {
+            url: @json(route('tessere.checkin.cerca')),
+            onScelta: function(socio) { doCheckin({ socio_id: socio.id }); }
+        });
+    }
 
     // ---- Check-in ----
     function doCheckin(identifier) {
@@ -254,7 +305,7 @@
 
         var payload = Object.assign({ evento_id: currentEventId }, identifier);
 
-        fetch(CHECKIN_URL, {
+        return fetch(CHECKIN_URL, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -276,7 +327,7 @@
 
         var payload = Object.assign({ evento_id: currentEventId }, identifier);
 
-        fetch(BIGLIETTO_CHECKIN_URL, {
+        return fetch(BIGLIETTO_CHECKIN_URL, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -313,7 +364,6 @@
             var errMsg = data.error || (data.errors ? Object.values(data.errors)[0][0] : 'Errore durante il check-in.');
             showOverlay('result-err', 'bi-x-circle-fill', nome || 'Biglietto non valido', errMsg);
         }
-        manualInput.value = '';
     }
 
     function showResult(data) {
@@ -331,10 +381,11 @@
             var errMsg = data.error || (data.errors ? Object.values(data.errors)[0][0] : 'Errore durante il check-in.');
             showOverlay('result-err', 'bi-x-circle-fill', 'Errore', errMsg);
         }
-        manualInput.value = '';
     }
 
     function showOverlay(cls, iconCls, nameText, msgText) {
+        // Riscontro sonoro e sul campo per chi usa il lettore senza guardare
+        lettore.segnala(cls.replace('result-', ''));
         overlay.textContent = '';
         var card = document.createElement('div');
         card.className = 'result-card ' + cls;
@@ -355,7 +406,7 @@
 
         overlay.appendChild(card);
         overlay.classList.remove('d-none');
-        setTimeout(function() { overlay.classList.add('d-none'); }, 2000);
+        setTimeout(function() { overlay.classList.add('d-none'); lettore.rifocalizza(); }, 2000);
     }
 
     function addRecent(iconCls, text) {

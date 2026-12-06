@@ -1,10 +1,13 @@
 {{--
     Ricevuta di pagamento quota NUMERATA per anno (f.21 PIANO-VITA-SOCIALE).
     Variabili: $ricevuta (Ricevuta), $quota (?Quota), $associazione (?Associazione), $socio (?Socio),
-    $dati (Ricevuta::datiStampa: istantanea salvata all'emissione, dati correnti per le ricevute storiche).
+    $dati (Ricevuta::datiStampa: istantanea salvata all'emissione, dati correnti per le ricevute storiche),
+    $verifica (?DocumentoVerificabile), $verificaUrl (?string), $qrSvg (?string): codice e QR di verifica pubblica (#77).
 --}}
 @php
     $dati ??= $ricevuta->datiStampa($quota ?? null, $socio ?? null);
+    // Ricevuta di una prenotazione pagata (issue #61): la causale è nell'istantanea
+    $perPrenotazione = $ricevuta->prenotazione_id !== null;
 @endphp
 <!DOCTYPE html>
 <html lang="it">
@@ -21,6 +24,9 @@
         table.dettagli th, table.dettagli td { border: 1px solid #ddd; padding: 8px 10px; text-align: left; }
         table.dettagli th { background: #f8f9fa; width: 40%; }
         .importo { font-size: 18px; font-weight: bold; color: #0D9488; }
+        .verifica { margin-top: 28px; border: 1px solid #ddd; padding: 10px; }
+        .verifica td { vertical-align: middle; font-size: 11px; }
+        .verifica .codice { font-family: DejaVu Sans Mono, monospace; font-size: 14px; font-weight: bold; letter-spacing: 1px; }
         .footer { margin-top: 40px; font-size: 10px; color: #888; border-top: 1px solid #ddd; padding-top: 8px; }
     </style>
 </head>
@@ -44,11 +50,11 @@
         Si attesta che <strong>{{ filled($dati['intestatario']) ? $dati['intestatario'] : '—' }}</strong>
         @if (filled($dati['numero_socio'])) (socio n. {{ $dati['numero_socio'] }}) @endif
         @if (filled($dati['codice_fiscale'])) &mdash; C.F. {{ $dati['codice_fiscale'] }} @endif
-        ha versato la quota di seguito dettagliata.
+        ha versato {{ $perPrenotazione ? "l'importo" : 'la quota' }} di seguito {{ $perPrenotazione ? 'dettagliato' : 'dettagliata' }}.
     </p>
 
     <table class="dettagli">
-        <tr><th>Tipo quota</th><td>{{ $dati['tipo_quota'] ?? 'Quota Associativa' }}</td></tr>
+        <tr><th>{{ $perPrenotazione ? 'Causale' : 'Tipo quota' }}</th><td>{{ $dati['tipo_quota'] ?? ($perPrenotazione ? 'Prenotazione evento' : 'Quota Associativa') }}</td></tr>
         <tr><th>Anno di riferimento</th><td>{{ $ricevuta->anno }}</td></tr>
         <tr><th>Importo</th><td class="importo">&euro; {{ number_format((float) $ricevuta->importo, 2, ',', '.') }}</td></tr>
         <tr><th>Data pagamento</th><td>{{ $dati['data_pagamento']?->format('d/m/Y') ?? '—' }}</td></tr>
@@ -57,6 +63,19 @@
             <tr><th>Riferimento transazione</th><td>{{ $dati['riferimento_transazione'] }}</td></tr>
         @endif
     </table>
+
+    @if (! empty($verifica))
+        <table class="verifica">
+            <tr>
+                <td style="width: 130px;">{!! $qrSvg !!}</td>
+                <td>
+                    Codice di verifica: <span class="codice">{{ $verifica->codice_formattato }}</span><br>
+                    Per verificare l'autenticità della ricevuta inquadra il QR oppure apri<br>
+                    {{ $verificaUrl }}
+                </td>
+            </tr>
+        </table>
+    @endif
 
     <div class="footer">
         Ricevuta n. {{ $ricevuta->numero }}/{{ $ricevuta->anno }} generata il {{ now()->format('d/m/Y H:i') }} — {{ $associazione?->nome }}.

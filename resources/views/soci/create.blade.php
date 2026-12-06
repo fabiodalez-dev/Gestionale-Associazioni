@@ -17,7 +17,7 @@
         ];
         // Passo da riaprire dopo un errore di validazione
         $campiPasso = [
-            1 => ['nome', 'cognome', 'email', 'codice_fiscale', 'data_nascita', 'telefono', 'indirizzo', 'citta', 'provincia', 'cap', 'tutore_nome', 'tutore_telefono', 'tutore_email'],
+            1 => ['nome', 'cognome', 'email', 'codice_fiscale', 'data_nascita', 'sesso', 'luogo_nascita', 'provincia_nascita', 'codice_catastale_nascita', 'telefono', 'indirizzo', 'citta', 'provincia', 'cap', 'tutore_nome', 'tutore_telefono', 'tutore_email'],
             2 => ['tipo_socio_id', 'categoria_socio_id', 'sede_id', 'data_iscrizione', 'stato', 'tag_ids'],
             3 => ['custom_field', 'note'],
             4 => ['privacy_consenso'],
@@ -94,13 +94,14 @@
                                     <label class="form-label" for="codice_fiscale">Codice fiscale{{ $star('codice_fiscale') }}</label>
                                     <input type="text" class="form-control mono text-uppercase @error('codice_fiscale') is-invalid @enderror" id="codice_fiscale" name="codice_fiscale" maxlength="16" @required($req('codice_fiscale')) autocomplete="off" value="{{ old('codice_fiscale') }}">
                                     <div class="invalid-feedback" data-feedback="codice_fiscale">@error('codice_fiscale'){{ $message }}@enderror</div>
-                                    <div class="form-text" data-hint="codice_fiscale">Se valido, compila da solo la data di nascita.</div>
+                                    <div class="form-text" data-hint="codice_fiscale">Se valido, compila da solo data, sesso e luogo di nascita.</div>
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label" for="data_nascita">Data di nascita{{ $star('data_nascita') }}</label>
                                     <input type="date" class="form-control @error('data_nascita') is-invalid @enderror" id="data_nascita" name="data_nascita" @required($req('data_nascita')) max="{{ now()->toDateString() }}" value="{{ old('data_nascita') }}">
                                     @error('data_nascita')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                 </div>
+                                @include('soci.partials.campi-nascita', ['valori' => null, 'colonna' => 'col-md-4 col-sm-6'])
                                 <div class="col-md-6">
                                     <label class="form-label" for="email">Email *</label>
                                     <div class="input-group has-validation">
@@ -124,16 +125,16 @@
                                 </div>
                                 <div class="col-md-3">
                                     <label class="form-label" for="citta">Città{{ $star('citta') }}</label>
-                                    <input type="text" class="form-control @error('citta') is-invalid @enderror" id="citta" name="citta" maxlength="100" @required($req('citta')) value="{{ old('citta') }}">
+                                    <input type="text" class="form-control @error('citta') is-invalid @enderror" id="citta" name="citta" data-indirizzo="citta" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="100" @required($req('citta')) value="{{ old('citta') }}">
                                     @error('citta')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                 </div>
                                 <div class="col-md-1 col-4">
                                     <label class="form-label" for="provincia">Prov.{{ $star('provincia') }}</label>
-                                    <input type="text" class="form-control text-uppercase @error('provincia') is-invalid @enderror" id="provincia" name="provincia" maxlength="2" @required($req('provincia')) value="{{ old('provincia') }}">
+                                    <input type="text" class="form-control text-uppercase @error('provincia') is-invalid @enderror" id="provincia" name="provincia" data-indirizzo="provincia" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="2" @required($req('provincia')) value="{{ old('provincia') }}">
                                 </div>
                                 <div class="col-md-2 col-8">
                                     <label class="form-label" for="cap">CAP{{ $star('cap') }}</label>
-                                    <input type="text" class="form-control @error('cap') is-invalid @enderror" id="cap" name="cap" maxlength="5" inputmode="numeric" @required($req('cap')) value="{{ old('cap') }}">
+                                    <input type="text" class="form-control @error('cap') is-invalid @enderror" id="cap" name="cap" data-indirizzo="cap" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="5" inputmode="numeric" @required($req('cap')) value="{{ old('cap') }}">
                                 </div>
                             </div>
 
@@ -364,4 +365,8 @@
 
 @push('scripts')
 <script src="{{ asset('assets/js/nuova-iscrizione.js') }}"></script>
+@endpush
+
+@push('scripts')
+<script src="{{ asset('assets/js/indirizzo-comuni.js') }}" defer></script>
 @endpush

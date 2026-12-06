@@ -8,6 +8,7 @@ use App\Models\Documento;
 use App\Models\DocumentoSocio;
 use App\Models\Socio;
 use App\Support\Media\NomeFileSicuro;
+use App\Support\Media\RiduciImmagine;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -63,6 +64,8 @@ class DocumentoSocioController extends Controller
     public function store(StoreDocumentoSocioRequest $request): RedirectResponse
     {
         $file = $request->file('document_file');
+        // Foto dal telefono: ridotta e senza EXIF (i PDF restano intatti)
+        RiduciImmagine::applica($file);
 
         try {
             DB::transaction(function () use ($request, $file) {

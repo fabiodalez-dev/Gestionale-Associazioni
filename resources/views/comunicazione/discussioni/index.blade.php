@@ -16,7 +16,7 @@
 <div class="collapse mb-4 @if ($errors->hasAny(['nome', 'tag_id'])) show @endif" id="nuovoSpazio">
     <form method="POST" action="{{ route('discussioni.spazi.store') }}" class="card card-body">
         @csrf
-        @include('comunicazione.discussioni._spazio-campi', ['spazio' => null, 'tags' => $tags, 'prefisso' => 'nuovo'])
+        @include('comunicazione.discussioni._spazio-campi', ['spazio' => null, 'tags' => $tags, 'gruppi' => $gruppi, 'prefisso' => 'nuovo'])
         <div><button type="submit" class="btn btn-primary btn-sm">Crea spazio</button></div>
     </form>
 </div>
@@ -83,13 +83,13 @@
                             <span class="fw-semibold {{ $spazio->archiviato ? 'text-muted' : '' }}">{{ $spazio->nome }}{{ $spazio->archiviato ? ' (archiviato)' : '' }}</span>
                             <span class="small text-muted">{{ $spazio->discussioni_count }} discussioni</span>
                         </div>
-                        <div class="small text-muted">{{ $spazio->accesso === 'tag' ? 'Solo tag: '.($spazio->tag?->nome_tag ?? '—') : 'Tutti i soci attivi' }}</div>
+                        <div class="small text-muted">{{ $spazio->descrizioneAccesso() }}</div>
                         @can('update', $spazio)
                             <details class="mt-1">
                                 <summary class="small">Modifica</summary>
                                 <form method="POST" action="{{ route('discussioni.spazi.update', $spazio) }}" class="mt-2">
                                     @csrf @method('PUT')
-                                    @include('comunicazione.discussioni._spazio-campi', ['spazio' => $spazio, 'tags' => $tags, 'prefisso' => $spazio->id])
+                                    @include('comunicazione.discussioni._spazio-campi', ['spazio' => $spazio, 'tags' => $tags, 'gruppi' => $gruppi, 'prefisso' => $spazio->id])
                                     <input type="hidden" name="archiviato" value="0">
                                     <div class="form-check mb-2">
                                         <input class="form-check-input" type="checkbox" name="archiviato" value="1" id="arch-{{ $spazio->id }}" @checked($spazio->archiviato)>

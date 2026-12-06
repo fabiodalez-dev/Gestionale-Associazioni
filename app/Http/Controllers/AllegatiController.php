@@ -6,6 +6,7 @@ use App\Models\Progetto;
 use App\Models\Riunione;
 use App\Models\Verbale;
 use App\Support\Media\NomeFileSicuro;
+use App\Support\Media\RiduciImmagine;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -60,6 +61,8 @@ class AllegatiController extends Controller
         // Su disco un nome casuale con l'estensione ricavata dal contenuto; il
         // nome scelto dal client resta solo come etichetta (elenco e download)
         $file = $request->file('file');
+        // Solo le immagini (JPEG, PNG, WebP) vengono ridotte e ripulite
+        RiduciImmagine::applica($file);
         $modello->addMedia($file)
             ->usingName(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME))
             ->usingFileName(NomeFileSicuro::per($file, '', explode(',', self::ESTENSIONI)))

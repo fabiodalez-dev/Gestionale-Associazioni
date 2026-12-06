@@ -30,6 +30,9 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::put('/email/templates/{codice}', [EmailTemplateController::class, 'update'])
         ->where('codice', '[a-z0-9_]+')
         ->name('email-templates.update');
+    Route::put('/email/templates/{codice}/ripristina-predefinito', [EmailTemplateController::class, 'ripristinaPredefinito'])
+        ->where('codice', '[a-z0-9_]+')
+        ->name('email-templates.ripristina-predefinito');
 
     // Coda di invio
     Route::get('/email/coda', [EmailCodaController::class, 'index'])->name('email-coda.index');

@@ -27,8 +27,18 @@
         </div>
     </div>
 
-    @forelse ($perAnno as $annoGruppo => $righeAnno)
-        <h2 class="anno">Anno {{ $annoGruppo }} — {{ count($righeAnno) }} {{ count($righeAnno) === 1 ? 'iscrizione' : 'iscrizioni' }}</h2>
+    {{-- Un blocco di righe (#58): intestazione dell'anno a ogni cambio di
+         gruppo; se il blocco riprende un anno iniziato nel blocco precedente
+         l'intestazione dice "(segue)". --}}
+    @if ($righe === [])
+        <p>Nessun socio ammesso{{ $anno !== null ? ' nell\'anno '.$anno : '' }}.</p>
+    @endif
+
+    @foreach (collect($righe)->groupBy('anno', true) as $annoGruppo => $righeAnno)
+        @php $totaleAnno = $totaliPerAnno[$annoGruppo] ?? count($righeAnno); @endphp
+        <h2 class="anno">
+            Anno {{ $annoGruppo }} — {{ $totaleAnno }} {{ $totaleAnno === 1 ? 'iscrizione' : 'iscrizioni' }}@if ($loop->first && $annoPrecedente === $annoGruppo) (segue)@endif
+        </h2>
         <table class="registro">
             <thead>
                 <tr>
@@ -79,12 +89,10 @@
                 @endforeach
             </tbody>
         </table>
-    @empty
-        <p>Nessun socio ammesso{{ $anno !== null ? ' nell\'anno '.$anno : '' }}.</p>
-    @endforelse
+    @endforeach
 
     <div class="footer">
-        Libro soci generato il {{ now()->format('d/m/Y H:i') }} — {{ $associazione?->nome ?? 'Associazione' }}
+        Libro soci generato il {{ $generatoIl }} — {{ $associazione?->nome ?? 'Associazione' }}@if ($totaleParti > 1) — parte {{ $parte }} di {{ $totaleParti }}@endif
     </div>
 </body>
 </html>

@@ -27,13 +27,13 @@ Costruita con **Laravel 13 / PHP 8.4+**. Si installa anche su un **hosting condi
 ## Caratteristiche principali
 
 - 🏢 **Multi-tenant** — isolamento dei dati per associazione a livello di framework; il super admin passa da un'associazione all'altra; le associazioni possono iscriversi da sole alla piattaforma (con conferma email e approvazione).
-- 🌐 **Mini-sito pubblico per associazione** — catalogo eventi, iscrizione soci con modulo configurabile, prenotazioni, donazioni, trasparenza, sostenitori, galleria, calendario ICS.
+- 🌐 **Mini-sito pubblico per associazione** — catalogo eventi con ricerca e filtri, iscrizione soci con modulo configurabile, prenotazioni, donazioni, trasparenza, sostenitori, galleria, calendario ICS, sitemap, feed RSS e anteprime per i social.
 - 📝 **Iscrizioni** — modulo pubblico costruito dall'associazione (campi standard e personalizzati, consensi, testi), richieste da approvare con tutti i dati della persona in vista, modalità diretta o con approvazione, preiscrizione via QR.
-- 🎫 **Tesseramento** — tessere con QR e PDF, verifica pubblica, check-in con scanner e kiosk, rinnovi self-service, campagna rinnovi, apertura anno sociale, stampa massiva.
-- 💶 **Quote e pagamenti** — quote per tipo socio, link di pagamento, Stripe e PayPal con credenziali per associazione, ricevute numerate, solleciti, prima nota automatica.
+- 🎫 **Tesseramento** — tessere con QR e PDF (A4, CR80, A4 da 10), verifica pubblica, check-in con scanner, kiosk, lettori USB e file dei lettori offline, registro delle presenze in sede, rinnovi self-service, campagna rinnovi, apertura anno sociale, stampa massiva anche in coda.
+- 💶 **Quote e pagamenti** — quote per tipo socio, link di pagamento, Stripe e PayPal con credenziali per associazione, ricevute numerate con verifica pubblica, estratto conto del socio, pagamenti doppi da verificare, solleciti, prima nota automatica.
 - 🗓️ **Eventi** — capienza e lista d'attesa con promozione automatica, approvazione, eventi a pagamento, biglietti con QR, presenze, serie ricorrenti, feedback, galleria, budget e spese.
 - 📋 **Registro e governance** — libro soci ufficiale (PDF/Excel), cessazioni, organi sociali e cariche, riunioni del direttivo con votazioni e verbale, assemblee dei soci con aventi diritto, appello, quorum, deleghe, voto online ed elezioni, verbali firmati, decisioni, adempimenti, scadenzario.
-- 🤝 **Organizzazione** — volontari con turni, candidature e registro ore con attestato; spazi con prenotazioni e conflitti; attrezzature e prestiti; progetti con milestone e report; CRM a colonne, contatti esterni, sponsor, referral.
+- 🤝 **Organizzazione** — volontari con turni, candidature e registro ore con attestato; spazi con prenotazioni, conflitti e calendario delle chiusure; attrezzature con codici, etichette, prestiti e revisione inventariale; progetti con milestone e report; CRM a colonne, contatti esterni, sponsor, referral.
 - ✉️ **Comunicazione** — email brandizzate con SMTP per associazione, coda e log, template, newsletter con opt-out, annunci e convocazioni, sondaggi, compleanni, notifiche.
 - 👤 **Account e area soci** — registrazione con verifica email, area riservata (tessera, quote, prenotazioni, dati personali), richieste di modifica dati, **rubrica interna dei soci** con consenso e contatto mediato, export e cancellazione GDPR.
 - 🔐 **Sicurezza** — 2FA, ruoli e permessi per modulo, perimetro per sede, audit di accessi e modifiche, blocco tentativi, CSP, honeypot, backup pianificati, API REST documentate con token.
@@ -88,42 +88,42 @@ Requisiti del server e configurazione del database: lo schema viene iniettato ne
 ## Funzionalità in dettaglio
 
 ### Soci
-Anagrafica completa con stati (in attesa, attivo, sospeso, radiato…), tipi e categorie, sedi, tag, gruppi dinamici, filtri salvati, ricerca globale ⌘K, note interne, storico attività, documenti del socio, foto. **Campi personalizzati** di nove tipi (testo, email, telefono, numero, data, url, area di testo, scelta, casella) con validazione per tipo, obbligatorietà separata per segreteria e modulo pubblico, modificabili anche con dati già inseriti. Import CSV con report degli errori, export CSV/Excel, rilevazione e unione dei duplicati, azioni in blocco, nuclei familiari, soci minorenni con tutore, cestino con ripristino, registro delle modifiche.
+Anagrafica completa con stati (in attesa, attivo, sospeso, radiato…), tipi e categorie, sedi, tag, gruppi dinamici, filtri salvati, ricerca globale ⌘K, note interne, storico attività, documenti del socio, foto. **Campi personalizzati** di nove tipi (testo, email, telefono, numero, data, url, area di testo, scelta, casella) con validazione per tipo, obbligatorietà separata per segreteria e modulo pubblico, modificabili anche con dati già inseriti. Dati di nascita ricavati dal codice fiscale, città, provincia e CAP dal dataset dei comuni, ricerca globale anche per telefono, tessera e QR. Import CSV/Excel con mappatura delle colonne, anteprima, aggiornamento dei soci già presenti, avanzamento a blocchi e storico delle importazioni con il CSV degli errori da reimportare, export CSV/Excel, rilevazione e unione dei duplicati, azioni in blocco, nuclei familiari, soci minorenni con tutore, cestino con ripristino, registro delle modifiche, controllo di integrità dei dati con riparazione guidata.
 
 ### Iscrizioni dal sito
 Ogni associazione costruisce il proprio modulo (`/a/{slug}/iscriviti`): campi standard da mostrare o nascondere, campi personalizzati, obbligatorietà, testi e consensi. La richiesta crea un socio preiscritto e arriva agli admin con tutti i dati della persona in vista; approvazione con delibera, tessera e quota in un clic (email di benvenuto con link di pagamento), oppure rifiuto motivato. Modalità diretta senza approvazione. Preiscrizione da QR di invito, anche senza account. Richieste di modifica dati dall'area soci con approvazione.
 
 ### Tessere e rinnovi
-Tessere con numero progressivo, QR e PDF da template configurabile, verifica pubblica (HTML e JSON), scanner e kiosk per il check-in, tessere automatiche all'approvazione. Rinnovo dall'area soci con pagamento online, campagna rinnovi con email personalizzate e promemoria multi-step, apertura del nuovo anno sociale con generazione delle quote, stampa massiva, storico tesseramento esportabile.
+Tessere con numero progressivo, QR e PDF da template configurabile in A4, CR80 o A4 da 10 biglietti, verifica pubblica (HTML e JSON), scanner, kiosk, lettori di codici USB, ricerca per nome e file dei lettori offline per il check-in, ruolo Addetto check-in, registro delle presenze in sede con kiosk all'ingresso, tessere automatiche all'approvazione. Rinnovo dall'area soci con pagamento online, campagna rinnovi con email personalizzate e promemoria multi-step, apertura del nuovo anno sociale con generazione delle quote, stampa massiva (in coda oltre le 500 tessere, con il link allo ZIP), storico tesseramento esportabile.
 
 ### Quote e pagamenti
-Quote per anno e tipo socio, pagamento registrato in sede o online (Stripe, PayPal, credenziali per associazione), link pubblico di pagamento, ricevute PDF numerate, solleciti ai morosi con tracciamento, webhook idempotenti. Ogni incasso finisce in prima nota.
+Quote per anno e tipo socio, pagamento registrato in sede o online (Stripe, PayPal, credenziali per associazione), link pubblico di pagamento, ricevute PDF numerate con codice di verifica pubblica (anche per le prenotazioni degli eventi), solleciti ai morosi con tracciamento, webhook idempotenti, pagamenti doppi messi da parte per la verifica. **Estratto conto del socio** con saldo, storni ed export, anche nell'area soci. Ogni incasso finisce in prima nota.
 
 ### Eventi
-Eventi pubblici o riservati ai soci, bozze, capienza con **lista d'attesa e promozione automatica**, prenotazioni con o senza approvazione, eventi a pagamento con conferma offline o online, biglietti PDF con QR e check-in la sera dell'evento (doppio passaggio rifiutato), partecipanti e foglio presenze, serie ricorrenti modificabili in blocco, feedback post-evento solo a chi ha partecipato, galleria pubblica o privata, budget e spese, sincronizzazione con Google Calendar, export ICS.
+Eventi pubblici o riservati ai soci, bozze, catalogo pubblico con ricerca e filtri, immagine per i social generata per ogni evento, capienza con **lista d'attesa e promozione automatica**, prenotazioni con o senza approvazione, eventi a pagamento con conferma offline o online, biglietti PDF con QR e check-in la sera dell'evento (doppio passaggio rifiutato), partecipanti e foglio presenze, serie ricorrenti modificabili in blocco, feedback post-evento solo a chi ha partecipato, galleria pubblica o privata, budget e spese, sincronizzazione con Google Calendar, export ICS.
 
 ### Economia
 Prima nota con categorie e movimenti automatici da quote, prenotazioni e donazioni, report economico per anno con export, donazioni dal sito pubblico, scadenzario unificato, solleciti.
 
 ### Registro e governance
-Libro soci ufficiale in PDF ed Excel, cessazioni formali con delibera, organi sociali e cariche con mandati in scadenza, riunioni del direttivo (convocazione, presenze, votazioni, bozza del verbale), **assemblee dei soci** (elenco degli aventi diritto con quota pagata, appello con lettura della tessera, quorum in prima e seconda convocazione, maggioranze per punto con esito calcolato, deleghe dall'area soci o dalla segreteria con limite per delegato, voto online dallo smartphone palese o segreto anche per i deleganti, partecipazione a distanza), **elezioni** degli organi (candidature dall'area soci, scheda segreta con preferenze, scrutinio con schede cartacee e regola di parità, proclamazione che aggiorna le cariche), **conflitti di interesse** (dichiarazione annuale dei titolari di cariche con raccolta e promemoria, conflitti per punto che escludono dal voto, registro PDF), verbali numerati con firmatari e approvazione, archivio delle decisioni, adempimenti ricorrenti con promemoria, documenti con cestino e link temporanei, sezione pubblica **Trasparenza**.
+Libro soci ufficiale in PDF ed Excel, cessazioni formali con delibera, organi sociali e cariche con mandati in scadenza, riunioni del direttivo (convocazione, presenze, votazioni, bozza del verbale), **assemblee dei soci** (elenco degli aventi diritto con quota pagata, appello con lettura della tessera, quorum in prima e seconda convocazione, maggioranze per punto con esito calcolato, deleghe dall'area soci o dalla segreteria con limite per delegato, voto online dallo smartphone palese o segreto anche per i deleganti, partecipazione a distanza), **elezioni** degli organi (avviso email ai soci all'apertura delle candidature, candidature dall'area soci anche per liste, scheda segreta con preferenze, scrutinio con schede cartacee e regola di parità o ballottaggio tra i candidati a pari preferenze, proclamazione che aggiorna le cariche e comunica il risultato ai soci), **conflitti di interesse** (dichiarazione annuale dei titolari di cariche con raccolta e promemoria, stato della dichiarazione nell'elenco delle cariche e richiesta automatica ai nuovi titolari, conflitti per punto che escludono dal voto, registro PDF), verbali numerati con firmatari e approvazione, archivio delle decisioni, adempimenti ricorrenti con promemoria, documenti con cestino e link temporanei, sezione pubblica **Trasparenza**.
 
 ### Organizzazione
-Volontari con mansioni, disponibilità, turni a posti limitati, candidature dall'area soci, conferme, presenze, registro ore e attestato PDF. Spazi con prenotazioni e rilevazione dei conflitti. Attrezzature con prestiti e restituzioni. Progetti con milestone, avanzamento e report PDF. CRM a colonne (kanban), contatti esterni, sponsor con sezione pubblica, referral porta-un-amico, statistiche annuali con confronto e PDF, **bilancio sociale** annuale con le sezioni delle linee guida, dati calcolati dal gestionale, testi per sezione, approvazione con il verbale e pubblicazione in Trasparenza.
+Volontari con mansioni, disponibilità, turni a posti limitati, candidature dall'area soci, conferme, presenze, registro ore e attestato PDF. Spazi con prenotazioni, rilevazione dei conflitti e **calendario delle chiusure** per sede con le festività italiane, che vale anche per scadenze, promemoria e prestiti. Attrezzature con codice inventario, categorie, etichette con codice a barre e QR, prestiti con proroga e **revisione inventariale** con fotocamera, lettore USB o file. Progetti con milestone, avanzamento e report PDF. CRM a colonne (kanban), contatti esterni, sponsor con sezione pubblica, referral porta-un-amico, statistiche annuali con confronto e PDF, **bilancio sociale** annuale con le sezioni delle linee guida, dati calcolati dal gestionale, testi per sezione, approvazione con il verbale e pubblicazione in Trasparenza.
 
 ### Comunicazione
 SMTP per associazione, layout email brandizzato, template modificabili, centro anteprime, coda con retry e log, notifiche di piattaforma. Annunci in bacheca, convocazioni di assemblea con email ai soci, **proposte dei soci** con raccolta di adesioni, soglia configurabile e inserimento nell'ordine del giorno, newsletter con anteprima e opt-out (doppio), sondaggi votabili dall'area soci e dagli account, **discussioni tra soci** per spazi tematici (anche per tag) con regolamento, segnalazioni, moderazione e riepilogo email, auguri di compleanno, contatti rapidi.
 
 ### Piattaforma e amministrazione
-Registrazione autonoma delle associazioni (conferma email, revisione del super admin), sedi e **perimetro per sede** (operatori che vedono solo la propria sede), amministratori su invito, ruoli dell'associazione (presidente, tesoriere, segretario…) con matrice dei permessi, configurazioni (dati, logo, tesseramento, campi obbligatori, pagamenti, email, moduli pubblici), impostazioni di sistema, audit accessi, job falliti, cestino unificato, health check, **manuale operativo** interno (procedure per sezione, checklist da spuntare, collegamento agli adempimenti, guide per i soci, storico delle revisioni), backup pianificati, API REST v1 (Sanctum e chiavi API) con documentazione OpenAPI, app installabile (PWA).
+Registrazione autonoma delle associazioni (conferma email, revisione del super admin), sedi e **perimetro per sede** (operatori che vedono solo la propria sede), amministratori su invito, ruoli dell'associazione (presidente, tesoriere, segretario…, fino all'addetto al check-in che usa solo scanner, kiosk, presenze e appello) con matrice dei permessi, configurazioni (dati, logo, tesseramento, campi obbligatori, pagamenti, email, moduli pubblici), impostazioni di sistema, audit accessi, job falliti, cestino unificato, health check, **manuale operativo** interno (procedure per sezione, checklist da spuntare, collegamento agli adempimenti, guide per i soci, storico delle revisioni), calendario personale .ics per staff e soci, backup pianificati, API REST v1 (Sanctum e chiavi API) con documentazione OpenAPI ed endpoint `/api/v1/health`, sitemap, `robots.txt`, dati strutturati e `llms.txt` per i motori di ricerca, pagine provate alla larghezza di un telefono, app installabile (PWA).
 
 ---
 
 ## Requisiti
 
-- PHP **8.4 o successivo** con `pdo_mysql`, `mbstring`, `openssl`, `tokenizer`, `xml`, `ctype`, `json`, `curl`, `fileinfo`, `gd`, `zip`, `intl`
+- PHP **8.4 o successivo** con `pdo_mysql`, `mbstring`, `openssl`, `tokenizer`, `xml`, `ctype`, `json`, `curl`, `fileinfo`, `gd`, `exif`, `zip`, `intl`
 - **MySQL 5.7.8+** o **MariaDB 10.2.7+** (colonne `json`, collation `utf8mb4_unicode_ci`); consigliato MySQL 8
-- Un cron ogni minuto (vedi sotto)
+- Consigliato: un cron ogni minuto (vedi sotto). Non è obbligatorio: senza, le attività programmate partono dalle visite al sito
 - Solo per lavorare sui sorgenti: Composer 2, Node.js 22 e npm
 
 ---
@@ -135,12 +135,12 @@ Registrazione autonoma delle associazioni (conferma email, revisione del super a
 1. Scarica `gestionale-associazioni-vX.Y.Z.zip` dall'ultima [release](https://github.com/fabiodalez-dev/Gestionale-Associazioni/releases): contiene già tutto (`vendor/`, asset compilati), non serve né Composer né npm.
 2. Estrai lo zip: trovi una cartella `gestionale-associazioni/`. Carica via FTP o File Manager **il contenuto** di quella cartella in `public_html` (l'app risponde su `https://tuodominio.it`), oppure l'intera cartella (risponde su `https://tuodominio.it/gestionale-associazioni`).
 3. Nel pannello dell'hosting seleziona **PHP 8.4 o successivo** e crea un database MySQL con un utente.
-4. Apri il sito nel browser: parte il wizard `/install`, che crea `.env` e chiave dell'applicazione, verifica i requisiti, inietta lo schema nel database e crea la prima associazione con il super admin.
-5. Alla fine il wizard mostra il comando per il cron (cPanel → Cron Jobs, ogni minuto): manda le email in coda, i promemoria e i backup.
+4. Apri il sito nel browser: parte il wizard `/install`, che crea `.env` e chiave dell'applicazione, verifica i requisiti, inietta lo schema nel database e crea la prima associazione con il super admin. La creazione del super admin chiude l'installazione ed entra subito nel gestionale.
+5. La pagina di benvenuto mostra il comando per il cron (cPanel → Cron Jobs, ogni minuto), già con il percorso dell'app: è consigliato perché manda le email in coda, i promemoria e i backup puntuali anche quando nessuno apre il sito. Il server di posta si configura da Impostazioni di sistema → Email: finché non lo fai la dashboard lo ricorda.
 
 Il `.htaccess` nella radice fa passare tutte le richieste da `public/`; `app/`, `storage/`, `vendor/` e `.env` non sono raggiungibili dal browser e ogni cartella interna ha il proprio `.htaccess` di diniego, valido anche senza mod_rewrite (in quel caso l'app risponde su `/public/`). Se puoi scegliere la document root, puntala a `public/`.
 
-Se la home risponde ma `/install`, `/login` e le altre pagine danno **errore 500** (succede su IONOS, dove la document root è un symlink), controlla che sul server ci siano i `.htaccess` di una versione 0.2.1 o successiva, **sia quello di radice sia `public/.htaccess`**: le versioni precedenti usavano riscritture relative che su quegli hosting falliscono. Molti client FTP nascondono i file che iniziano con il punto: abilita la visualizzazione dei file nascosti prima di caricare. Per verificare che PHP e l'app funzionino a prescindere dal `.htaccess`, apri `https://tuodominio.it/public/index.php/install`.
+Se la home risponde ma `/install`, `/login` e le altre pagine danno **errore 500** (succede su IONOS, dove la document root è un symlink), controlla che sul server ci siano i `.htaccess` di una versione 0.2.1 o successiva, **sia quello di radice sia `public/.htaccess`**: le versioni precedenti usavano riscritture relative che su quegli hosting falliscono. Molti client FTP nascondono i file che iniziano con il punto: abilita la visualizzazione dei file nascosti prima di caricare. Per verificare che PHP e l'app funzionino a prescindere dal `.htaccess`, apri `https://tuodominio.it/public/index.php/install`. L'app lo controlla anche da sola: la pagina di benvenuto alla fine dell'installazione e il controllo "Riscrittura degli URL" nella pagina di salute (`/health`) chiamano `/up` e `/public/index.php/up` e dicono quale `.htaccess` ricaricare; se il server non riesce a chiamare sé stesso il controllo risulta non verificabile, senza allarme.
 
 Lo schema non viene creato eseguendo le migration a runtime ma importando `database/installer/schema.sql`, un dump del database vuoto (struttura più registro delle migration) eseguito istruzione per istruzione via PDO: funziona anche senza `exec()` né client `mysql`, in pochi secondi, sempre uguale. Le tabelle dell'applicazione già presenti vengono ricreate vuote solo dietro conferma esplicita; un database con un'installazione completa non viene mai toccato dal wizard; le tabelle estranee restano intatte. Dettagli in [docs/INSTALLER.md](docs/INSTALLER.md).
 
@@ -174,15 +174,19 @@ Per un ambiente di sviluppo `php artisan migrate --seed` aggiunge anche utenti e
 
 ```bash
 php artisan serve            # applicazione
-php artisan queue:work       # coda email e job
+php artisan queue:work --queue=default,stampa   # coda email, job e stampa massiva
 # cron: * * * * * php artisan schedule:run
 ```
 
 Su hosting condiviso, dove un worker permanente non si può tenere acceso, basta un cron ogni minuto:
 
 ```bash
-cd /home/utente/public_html && php artisan schedule:run >> /dev/null 2>&1 && php artisan queue:work --stop-when-empty --max-time=50 >> /dev/null 2>&1
+cd /home/utente/public_html && php artisan schedule:run >> /dev/null 2>&1 && php artisan queue:work --queue=default,stampa --stop-when-empty --max-time=50 >> /dev/null 2>&1
 ```
+
+Il percorso esatto lo mostrano la pagina finale dell'installer e, se il cron si ferma per più di un giorno, l'avviso in dashboard del super admin.
+
+**Senza cron.** Se lo scheduler non dà segni di vita da più di 5 minuti, una visita al sito al minuto recupera dopo la risposta, entro 20 secondi, le attività che sarebbero dovute partire: prima le scadenze delle prenotazioni (con l'avanzamento della lista d'attesa) e la coda email, poi le altre, ciascuna una volta sola anche se ne ha saltate diverse, infine la coda dei job (non la stampa massiva delle tessere, che ha una coda sua lasciata al cron: senza cron la stampa oltre le 500 tessere viene rifiutata). I comandi girano nello stesso processo PHP, quindi funziona anche dove `exec` e `proc_open` sono disabilitati. Serve però PHP-FPM o LiteSpeed, che chiudono la risposta prima del lavoro: con Apache mod_php o CGI il visitatore aspetterebbe fino alla fine, quindi lì il recupero dal web resta spento e serve il cron. Restano fuori il backup (`backup:run`, troppo lungo per una richiesta web) e i battiti di `/health`, che così continua a segnalare che il cron manca. Le attività partono solo quando qualcuno apre il sito, quindi in ritardo nelle ore senza visite: per questo il cron resta consigliato.
 
 ### Comandi utili
 
@@ -190,6 +194,8 @@ cd /home/utente/public_html && php artisan schedule:run >> /dev/null 2>&1 && php
 php artisan app:disinstalla          # backup, poi svuota database e file caricati e riapre l'installer
 php artisan admin:recupera-accesso   # recupero dell'accesso di un amministratore
 php artisan installer:genera-schema  # rigenera database/installer/schema.sql dopo una migration
+php artisan app:allinea-schema       # aggiunge tabelle e colonne mancanti rispetto allo schema della versione
+php artisan app:comuni-aggiorna --cap=/percorso/cap.csv  # aggiunge i CAP al dataset dei comuni (da rilanciare dopo ogni aggiornamento)
 ```
 
 ---
@@ -198,7 +204,7 @@ php artisan installer:genera-schema  # rigenera database/installer/schema.sql do
 
 Il **super admin** trova in `/aggiornamenti` la versione installata e l'ultima release GitHub, i requisiti per aggiornare (PHP, zip, cartelle scrivibili, spazio libero, prova di scrittura reale), il pulsante di aggiornamento, il caricamento di un pacchetto per i server che non raggiungono GitHub, i backup scaricabili e lo storico.
 
-L'aggiornamento, sul modello dell'updater di Pinakes: lock esclusivo, backup del database (spatie/laravel-backup, altrimenti dump in PHP puro se manca `mysqldump`), download del pacchetto della release verificato con il **digest sha256 dell'API GitHub** (fail-closed), estrazione con controllo anti zip-slip, prova a secco dei permessi prima di toccare un byte, manutenzione, backup dei file, copia preservando `.env`, `storage/` e upload, pulizia dei file orfani, `migrate` e pulizia cache in un processo separato, riavvio della coda. Se qualcosa fallisce dopo la copia i file tornano com'erano; se anche il ripristino fallisce il sito resta in manutenzione con il percorso del backup nel messaggio. Un pacchetto più vecchio di quello installato viene rifiutato.
+L'aggiornamento, sul modello dell'updater di Pinakes: lock esclusivo, backup del database (spatie/laravel-backup, altrimenti dump in PHP puro se manca `mysqldump`), download del pacchetto della release verificato con il **digest sha256 dell'API GitHub** (fail-closed), estrazione con controllo anti zip-slip, prova a secco dei permessi prima di toccare un byte, manutenzione, backup dei file, copia preservando `.env`, `storage/` e upload, pulizia dei file orfani, svuotamento di OPcache, `migrate`, allineamento dello schema, permessi, template email e pulizia cache in un processo separato, riavvio della coda. Se qualcosa fallisce dopo la copia i file tornano com'erano; se anche il ripristino fallisce il sito resta in manutenzione con il percorso del backup nel messaggio. Un pacchetto più vecchio di quello installato viene rifiutato.
 
 Da terminale, come proprietario dei file (utile dove PHP del web server non può scrivere l'app):
 
@@ -212,14 +218,17 @@ php artisan app:aggiorna --pacchetto=/percorso/gestionale-associazioni-vX.Y.Z.zi
 
 Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni versione sono nel [CHANGELOG](CHANGELOG.md).
 
-### Aggiornare alla 0.3.2
+### Aggiornare alla 0.4.0
 
-È una versione di sicurezza. Prima di aggiornare, tieni presente che:
+È una versione funzionale, con 22 migration. Prima di aggiornare, tieni presente che:
 
-- **le chiavi API globali vengono disattivate**: prima della 0.3.1 le chiavi di un'associazione eliminata diventavano globali e non si distinguono da quelle vere. Dopo l'aggiornamento il super admin riattiva dalla pagina Chiavi API solo quelle che riconosce; fino ad allora le integrazioni che le usano ricevono 403;
-- **la conferma del pagamento di una pre-iscrizione richiede il nuovo permesso "Incasso allo sportello"**: lo hanno tutti i ruoli che incassavano già (Segretario compreso, che resta con le quote in sola lettura), non Consigliere e Volontario;
-- **il modulo Documenti dei soci richiede anche i permessi sui soci**: il Volontario non vi accede più e il Tesoriere non può caricare; i ruoli personalizzati vanno ricontrollati;
-- **i token API personali vengono eliminati** a ogni recupero o cambio password e vanno rigenerati.
+- **l'aggiornamento esegue da solo** `migrate`, `app:allinea-schema`, `app:aggiorna-permessi`, `app:sincronizza-template-email` e `soci:rielabora-foto`; chi aggiorna a mano li lancia nello stesso ordine;
+- **la pagina dello scanner non è più aperta a tutti**: servono i nuovi permessi di check-in o quelli sugli eventi o sulle tessere, e il Volontario non la vede più; arrivano il ruolo **Addetto check-in** e il modulo **Presenze in sede**, e i ruoli personalizzati vanno ricontrollati;
+- **le foto dei soci vengono rielaborate** (ritaglio 4:5, niente EXIF e GPS) e l'estensione PHP `exif` entra tra i requisiti;
+- **`public/robots.txt` ora lo genera l'applicazione** con la sitemap: l'aggiornamento cancella il vecchio file solo se non l'avevi personalizzato, altrimenti va tolto a mano;
+- **il cron resta consigliato**: senza, le attività partono dalle visite al sito solo con PHP-FPM o LiteSpeed; la stampa massiva oltre le 500 tessere passa dalla coda `stampa`, quindi cron e worker vanno lanciati con `--queue=default,stampa`, e un `DB_QUEUE_RETRY_AFTER` fissato nel `.env` va portato almeno a 360;
+- **log email, accessi falliti e presenze in sede hanno una durata massima**, applicata ogni notte;
+- **la ricerca per CAP** funziona solo dopo `php artisan app:comuni-aggiorna --cap` con un file dei CAP, da rilanciare dopo ogni aggiornamento.
 
 L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
 
@@ -252,7 +261,7 @@ Il pacchetto si può costruire anche in locale con `bash bin/build-release.sh`.
 
 Convenzioni: rotte per modulo in `routes/modules/`, controller in `app/Http/Controllers/<Modulo>/`, validazione con Form Request, viste sul design system condiviso (Bootstrap 5.3, tema chiaro/scuro). Specifiche dei moduli in [docs/specs](docs/specs).
 
-A colpo d'occhio: **71 modelli**, **170 controller**, **574 rotte**, **66 migration**, **23 comandi artisan**, **1.962 test PHPUnit**, **110 test E2E**.
+A colpo d'occhio: **113 modelli**, **200 controller**, **745 rotte**, **108 migration**, **35 comandi artisan**, **oltre 3.300 test PHPUnit**, **115 test E2E**.
 
 ### Stack e librerie
 
@@ -263,8 +272,8 @@ A colpo d'occhio: **71 modelli**, **170 controller**, **574 rotte**, **66 migrat
 ## Sviluppo e test
 
 ```bash
-php artisan test            # 2.085 test PHPUnit (SQLite in memoria)
-npm run test:e2e            # 110 test E2E Playwright (DB dedicato, server automatico)
+php artisan test            # oltre 3.300 test PHPUnit (SQLite in memoria)
+npm run test:e2e            # 115 test E2E Playwright (DB dedicato, server automatico)
 composer analyse            # phpstan: larastan livello 5 + rilevatore di codice morto, zero errori
 vendor/bin/pint             # stile del codice
 ```
@@ -299,7 +308,7 @@ Le action sono fissate per SHA e nessun checkout conserva le credenziali; i work
 ## Sicurezza e privacy
 
 - Nessun dato dell'installazione nel repository: `.env` ignorato, il pacchetto di release non contiene `.env`; il wizard lo crea in produzione (`APP_DEBUG=false`).
-- Il wizard non sovrascrive mai un database già installato; a schema installato gli step successivi restano al browser che ha avviato l'installazione; a installazione finita `/install` si chiude da solo.
+- Il wizard non sovrascrive mai un database già installato; a schema installato lo step admin resta al browser che ha avviato l'installazione; la creazione del super admin chiude `/install` nella stessa richiesta.
 - Export CSV/Excel protetti dalla formula injection, CSP, honeypot, blocco dei tentativi di accesso con audit per associazione, 2FA.
 - Export dei dati personali e cancellazione dell'account (GDPR) dall'area riservata, con anonimizzazione e rimozione dei dati non ancora approvati.
 - Backup del database prima di ogni aggiornamento; backup pianificati con spatie/laravel-backup.

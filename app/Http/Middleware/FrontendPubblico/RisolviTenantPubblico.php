@@ -13,8 +13,9 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Risolve il tenant del frontend pubblico dallo slug nell'URL (/a/{slug}):
- * - 404 uniforme (anti-enumerazione) se lo slug non esiste o il frontend
- *   pubblico dell'associazione è disattivato;
+ * - 404 uniforme (anti-enumerazione) se lo slug non esiste, il frontend
+ *   pubblico dell'associazione è disattivato o l'associazione è sospesa
+ *   (attiva = false);
  * - logout forzato della guard 'account' se la sessione appartiene a un
  *   account di un ALTRO tenant (navigazione cross-tenant nello stesso browser);
  *   se la rotta richiede l'account, la richiesta non prosegue con un account
@@ -32,7 +33,7 @@ class RisolviTenantPubblico
             $associazione = Associazione::query()->where('slug', $associazione)->first();
         }
 
-        if ($associazione === null || ! $associazione->frontend_pubblico_attivo) {
+        if ($associazione === null || ! $associazione->isVisibilePubblicamente()) {
             abort(404);
         }
 

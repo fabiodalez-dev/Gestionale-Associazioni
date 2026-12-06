@@ -37,8 +37,11 @@ use App\Services\Iscrizioni\ApprovazioneIscrizioneService;
 use App\Services\Piattaforma\RegistrazioneAssociazioni;
 use App\Services\Prenotazioni\BigliettoService;
 use App\Services\Prenotazioni\PrenotazioneService;
+use App\Services\Rinnovi\RinnovoService;
 use App\Services\Soci\NumeroProgressivoService;
 use App\Services\Tessere\TesseraQrService;
+use App\Support\E2e\RotteMobile;
+use App\Support\E2e\RotteMobileDati;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
@@ -58,7 +61,7 @@ class E2eFixtureCommand extends Command
 {
     protected $signature = 'e2e:fixture {azione} {--email=} {--password=} {--titolo=} {--capienza=} {--prezzo=0} {--posti-prenotati=0} {--passato=0} {--evento=}
         {--richiede-approvazione=0} {--iscrizioni-chiuse=0} {--apertura-futura=0}
-        {--tessera=} {--scaduta=0} {--senza-tessera=0} {--con-quota=0}
+        {--tessera=} {--scaduta=0} {--senza-tessera=0} {--con-quota=0} {--tessera-anno-rinnovo=0}
         {--aperte=} {--modalita=} {--intro=} {--config=}
         {--genera-tessera=0} {--motivo=}
         {--solo-soci=0} {--socio=} {--quota=} {--codice-fiscale=} {--data-nascita=} {--quota-scadenza=}
@@ -67,7 +70,8 @@ class E2eFixtureCommand extends Command
         {--quantita=} {--tutto-in-prestito=0}
         {--progetto=} {--importo=} {--tipo=} {--budget=}
         {--riunione=} {--svolta=0} {--con-carica=0}
-        {--tag=} {--anno=} {--mese=} {--livello=} {--visibile=1}';
+        {--tag=} {--anno=} {--mese=} {--livello=} {--visibile=1}
+        {--senza-dati=0}';
 
     protected $description = 'Fixture deterministiche per i test E2E (richiede E2E_FIXTURES=1)';
 
@@ -125,6 +129,8 @@ class E2eFixtureCommand extends Command
             // ---- Iscrizione delle associazioni alla piattaforma ----
             'link-verifica-registrazione' => $this->linkVerificaRegistrazione(),
             'stato-registrazione' => $this->statoRegistrazione(),
+            // ---- Prova a 390 px (spec 21-mobile-390) ----
+            'rotte-mobile' => $this->rotteMobile(),
             default => ['error' => 'azione sconosciuta'],
         };
 
@@ -157,6 +163,33 @@ class E2eFixtureCommand extends Command
             'verificata' => $richiesta->isVerificata(),
             'associazione_id' => $richiesta->associazione_id,
             'slug' => $richiesta->associazione?->slug,
+        ];
+    }
+
+    /**
+     * Pagine GET da aprire a 390 px, per area (admin, soci, account,
+     * pubblico), con i parametri riempiti dai dati del tenant e2e; in
+     * 'saltate' quelle non risolvibili con il motivo, in 'escluse' API,
+     * installer, export/PDF/download e kiosk. Crea al primo giro i dati
+     * minimi perché le pagine di dettaglio abbiano un record da aprire.
+     * Con --senza-dati=1 non crea nulla e non risolve i parametri: l'elenco
+     * dipende solo dalle rotte (titoli stabili dei test Playwright).
+     *
+     * @return array<string, mixed>
+     */
+    private function rotteMobile(): array
+    {
+        $risolvi = ! $this->option('senza-dati');
+        $tenant = Associazione::where('slug', 'e2e')->first();
+        if ($risolvi && $tenant !== null) {
+            app(RotteMobileDati::class)->prepara($tenant);
+        }
+
+        return [
+            ...app(RotteMobile::class)->elenco($tenant, $risolvi),
+            'socio_email' => RotteMobileDati::SOCIO_EMAIL,
+            'socio_password' => RotteMobileDati::SOCIO_PASSWORD,
+            'account_email' => RotteMobileDati::ACCOUNT_EMAIL,
         ];
     }
 
@@ -453,7 +486,11 @@ class E2eFixtureCommand extends Command
      * Crea un Socio 'Attivo' con (di default) una tessera per l'anno
      * corrente. Opzioni: --password (abilita il login area-soci),
      * --scaduta=1 (tessera dell'anno scorso, scadenza passata),
-     * --senza-tessera=1, --con-quota=1 (quota da pagare anno corrente).
+     * --senza-tessera=1, --con-quota=1 (quota da pagare anno corrente),
+     * --tessera-anno-rinnovo=1 (emette anche la tessera dell'anno per cui
+     * il socio potrebbe rinnovare: a fine anno, con il rinnovo anticipato
+     * aperto, è l'anno successivo; così "nessun rinnovo dovuto" non
+     * dipende dal mese in cui gira la suite).
      *
      * @return array<string, mixed>
      */
@@ -493,6 +530,20 @@ class E2eFixtureCommand extends Command
                 'stato' => Tessera::STATO_ATTIVA,
                 'tipo_scadenza' => Tessera::TIPO_SCADENZA_SOLARE,
             ]);
+
+            $annoRinnovo = $this->option('tessera-anno-rinnovo') ? app(RinnovoService::class)->annoRinnovo($socio) : null;
+            if ($annoRinnovo !== null && $annoRinnovo !== (int) $tessera->anno_validita) {
+                Tessera::withoutGlobalScopes()->create([
+                    'associazione_id' => $associazione->id,
+                    'socio_id' => $socio->id,
+                    'numero_tessera' => app(NumeroProgressivoService::class)->prossimoNumeroTessera($associazione->id),
+                    'anno_validita' => $annoRinnovo,
+                    'data_emissione' => now()->toDateString(),
+                    'data_scadenza' => now()->setYear($annoRinnovo)->endOfYear()->toDateString(),
+                    'stato' => Tessera::STATO_ATTIVA,
+                    'tipo_scadenza' => Tessera::TIPO_SCADENZA_SOLARE,
+                ]);
+            }
         }
 
         $quota = null;

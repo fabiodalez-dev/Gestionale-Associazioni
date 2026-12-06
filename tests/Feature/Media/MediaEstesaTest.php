@@ -152,7 +152,7 @@ class MediaEstesaTest extends TestCase
 
     // ── Foto del socio ───────────────────────────────────────────────
 
-    public function test_foto_del_socio_quadrata_privata_e_nell_archivio_gdpr(): void
+    public function test_foto_del_socio_4_5_privata_e_nell_archivio_gdpr(): void
     {
         $socio = Socio::factory()->create(['associazione_id' => $this->associazione->id]);
 
@@ -163,8 +163,9 @@ class MediaEstesaTest extends TestCase
         $media = $socio->fresh()->getFirstMedia(Socio::COLLEZIONE_FOTO);
         $this->assertNotNull($media);
         $this->assertSame('media_private', $media->disk);
-        [$larghezza, $altezza] = getimagesize($media->getPath('tessera'));
-        $this->assertSame([300, 300], [$larghezza, $altezza]);
+        [$larghezza, $altezza] = getimagesize($media->getPath());
+        $this->assertSame([480, 600], [$larghezza, $altezza]);
+        $this->assertSame($media->getPath(), $socio->fresh()->fotoPercorso());
 
         $this->actingAs($this->admin)->get(route('soci.foto.show', $socio))->assertOk();
         $this->actingAs($this->adminAltraAssociazione())->get(route('soci.foto.show', $socio))->assertNotFound();
@@ -181,6 +182,55 @@ class MediaEstesaTest extends TestCase
 
         $this->actingAs($this->admin)->delete(route('soci.foto.destroy', $socio))->assertRedirect();
         $this->assertNull($socio->fresh()->getFirstMedia(Socio::COLLEZIONE_FOTO));
+    }
+
+    public function test_la_foto_caricata_perde_gps_ed_exif_e_l_originale_non_viene_salvato(): void
+    {
+        $socio = Socio::factory()->create(['associazione_id' => $this->associazione->id]);
+        $fixture = base_path('tests/fixtures/foto-orientation6-gps.jpg');
+
+        $this->actingAs($this->admin)->post(route('soci.foto.store', $socio), [
+            'foto' => new UploadedFile($fixture, 'IMG_0001.jpg', 'image/jpeg', null, true),
+        ])->assertRedirect(route('soci.show', $socio))->assertSessionHasNoErrors();
+
+        $media = $socio->fresh()->getFirstMedia(Socio::COLLEZIONE_FOTO);
+        $this->assertNotNull($media);
+        $this->assertMatchesRegularExpression('/^foto-[0-9a-f]{24}\.jpg$/', $media->file_name);
+        $this->assertSame('image/jpeg', $media->mime_type);
+        $this->assertTrue($media->getCustomProperty('elaborata'));
+
+        $contenuto = (string) file_get_contents($media->getPath());
+        $this->assertStringNotContainsString("Exif\0\0", $contenuto);
+        [$larghezza, $altezza] = getimagesize($media->getPath());
+        $this->assertSame([480, 600], [$larghezza, $altezza]);
+
+        // Sul disco c'è solo il file elaborato
+        $file = Storage::disk('media_private')->allFiles($media->id);
+        $this->assertSame([$media->id.'/'.$media->file_name], $file);
+    }
+
+    public function test_il_comando_rielabora_le_foto_caricate_prima(): void
+    {
+        $socio = Socio::factory()->create(['associazione_id' => $this->associazione->id]);
+        // Foto "vecchia": originale con EXIF e GPS salvato così com'era
+        $socio->addMedia(base_path('tests/fixtures/foto-orientation6-gps.jpg'))
+            ->preservingOriginal()
+            ->usingFileName('foto-vecchia.jpg')
+            ->toMediaCollection(Socio::COLLEZIONE_FOTO);
+        $this->assertStringContainsString("Exif\0\0", (string) file_get_contents($socio->fresh()->fotoPercorso()));
+
+        $this->artisan('soci:rielabora-foto')->assertSuccessful();
+
+        $percorso = $socio->fresh()->fotoPercorso();
+        $this->assertNotNull($percorso);
+        $this->assertStringNotContainsString("Exif\0\0", (string) file_get_contents($percorso));
+        $this->assertSame([480, 600], array_slice(getimagesize($percorso), 0, 2));
+        $this->assertSame(1, $socio->fresh()->getMedia(Socio::COLLEZIONE_FOTO)->count());
+
+        // Rilanciato non tocca più nulla
+        $nome = $socio->fresh()->getFirstMedia(Socio::COLLEZIONE_FOTO)->file_name;
+        $this->artisan('soci:rielabora-foto')->assertSuccessful();
+        $this->assertSame($nome, $socio->fresh()->getFirstMedia(Socio::COLLEZIONE_FOTO)->file_name);
     }
 
     public function test_la_foto_deve_essere_un_immagine(): void

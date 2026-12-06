@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Quote\ImpostazioniPagamentiController;
+use App\Http\Controllers\Quote\PagamentiDaVerificareController;
 use App\Http\Controllers\Quote\PagamentoQuotaController;
 use App\Http\Controllers\Quote\PaginaPagamentoController;
 use App\Http\Controllers\Quote\QuotaController;
@@ -29,6 +30,10 @@ Route::middleware(['auth', 'tenant'])->group(function () {
 
     Route::get('/quote/soci-search', [QuotaController::class, 'sociSearch'])->name('quote.soci-search');
     Route::get('/quote/export', [QuotaController::class, 'export'])->name('quote.export');
+
+    // Pagamenti doppi da verificare (issue #62)
+    Route::get('/quote/da-verificare', [PagamentiDaVerificareController::class, 'index'])->name('quote.da-verificare');
+    Route::post('/quote/da-verificare/{pagamento}/risolvi', [PagamentiDaVerificareController::class, 'risolvi'])->name('quote.da-verificare.risolvi');
 
     Route::post('/quote/{quota}/pagamento', [PagamentoQuotaController::class, 'store'])->name('quote.pagamento');
     Route::post('/quote/{quota}/payment-link', [PagamentoQuotaController::class, 'paymentLink'])->name('quote.payment-link');

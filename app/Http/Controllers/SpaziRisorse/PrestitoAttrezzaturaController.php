@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers\SpaziRisorse;
 
+use App\Http\Controllers\Concerns\AvvisaGiornoChiuso;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SpaziRisorse\PrestitoAttrezzaturaRequest;
+use App\Http\Requests\SpaziRisorse\ProrogaPrestitoRequest;
 use App\Models\Attrezzatura;
 use App\Models\PrestitoAttrezzatura;
 use App\Models\Socio;
+use App\Services\Calendario\CalendarioAperture;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,6 +27,9 @@ use Illuminate\View\View;
 class PrestitoAttrezzaturaController extends Controller
 {
     use AuthorizesRequests;
+    use AvvisaGiornoChiuso;
+
+    public function __construct(private readonly CalendarioAperture $calendario) {}
 
     /**
      * Elenco prestiti con filtro stato (attivi / in ritardo / restituiti)
@@ -46,7 +52,9 @@ class PrestitoAttrezzaturaController extends Controller
             ->withQueryString();
 
         // Attrezzature con disponibilità calcolata per il select del form
+        // (senza quelle perse, fuori circolazione)
         $attrezzature = Attrezzatura::query()
+            ->where('stato', '!=', Attrezzatura::STATO_PERSO)
             ->withSum(['prestiti as quantita_in_prestito' => fn ($q) => $q->whereNull('restituito_at')], 'quantita')
             ->orderBy('nome')
             ->get();
@@ -56,6 +64,8 @@ class PrestitoAttrezzaturaController extends Controller
             'attrezzature' => $attrezzature,
             'soci' => Socio::query()->orderBy('cognome')->orderBy('nome')->get(),
             'filtro' => $filtro,
+            // Restituzione proposta: tra una settimana, o il primo giorno aperto dopo (#37)
+            'restituzioneProposta' => $this->calendario->primoGiornoAperto(now()->addWeek()->startOfDay())->toDateString(),
         ]);
     }
 
@@ -95,9 +105,48 @@ class PrestitoAttrezzaturaController extends Controller
             PrestitoAttrezzatura::create($validated);
         });
 
-        return redirect()
-            ->route('prestiti.index')
-            ->with('success', 'Prestito registrato con successo.');
+        // Data scelta a mano: resta com'è, con un avviso se il giorno è chiuso
+        // per la sede dello spazio dell'attrezzatura (stessa regola di #35)
+        $prestito = new PrestitoAttrezzatura(['attrezzatura_id' => $attrezzaturaId]);
+
+        return $this->avvisaSeGiornoChiuso(
+            redirect()->route('prestiti.index')->with('success', 'Prestito registrato con successo.'),
+            $request->date('restituzione_prevista'),
+            $prestito->sedeId(),
+            PrestitoAttrezzatura::currentAssociazioneId(),
+        );
+    }
+
+    /**
+     * Proroga (#37): la nuova restituzione prevista slitta al primo giorno
+     * in cui la sede dello spazio dell'attrezzatura è aperta.
+     */
+    public function proroga(ProrogaPrestitoRequest $request, PrestitoAttrezzatura $prestito): RedirectResponse
+    {
+        $this->authorize('update', $prestito);
+
+        if (! $prestito->isAttivo()) {
+            return redirect()->back()->with('warning', 'Il prestito è già stato restituito: non si può prorogare.');
+        }
+
+        $precedente = $prestito->restituzione_prevista->toDateString();
+        $richiesta = $request->date('nuova_data');
+        $nuova = $this->calendario->primoGiornoAperto($richiesta, $prestito->sedeId(), $prestito->associazione_id);
+
+        $prestito->update(['restituzione_prevista' => $nuova->toDateString()]);
+
+        activity()
+            ->performedOn($prestito)
+            ->causedBy($request->user())
+            ->withProperties(['da' => $precedente, 'a' => $nuova->toDateString(), 'richiesta' => $richiesta->toDateString()])
+            ->event('proroga')
+            ->log('Proroga del prestito');
+
+        $messaggio = $nuova->isSameDay($richiesta)
+            ? sprintf('Prestito prorogato al %s.', $nuova->format('d/m/Y'))
+            : sprintf('Il %s è chiuso: prestito prorogato al primo giorno aperto, %s.', $richiesta->format('d/m/Y'), $nuova->format('d/m/Y'));
+
+        return redirect()->back()->with('success', $messaggio);
     }
 
     /**

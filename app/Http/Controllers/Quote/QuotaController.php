@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Quote;
 
+use App\Http\Controllers\Concerns\AvvisaGiornoChiuso;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Quote\StoreQuotaRequest;
 use App\Http\Requests\Quote\UpdateQuotaRequest;
@@ -11,6 +12,7 @@ use App\Models\PaymentGatewaySetting;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\TipoSocio;
+use App\Services\Verifica\DocumentoVerificaService;
 use App\Support\CellaSicura;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
@@ -23,6 +25,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class QuotaController extends Controller
 {
     use AuthorizesRequests;
+    use AvvisaGiornoChiuso;
 
     /**
      * Lista quote con filtro anno (SQL) e filtro stato.
@@ -161,12 +164,15 @@ class QuotaController extends Controller
     {
         $this->authorize('create', Quota::class);
 
-        Quota::create([
+        $quota = Quota::create([
             ...$request->validated(),
             'stato' => Quota::STATO_DA_PAGARE,
         ]);
 
-        return redirect()->route('quote.index')->with('success', 'Quota creata.');
+        return $this->avvisaScadenzaChiusa(
+            redirect()->route('quote.index')->with('success', 'Quota creata.'),
+            $quota,
+        );
     }
 
     public function update(UpdateQuotaRequest $request, Quota $quota): RedirectResponse
@@ -174,8 +180,17 @@ class QuotaController extends Controller
         $this->authorize('update', $quota);
 
         $quota->update($request->validated());
+        $risposta = redirect()->route('quote.index')->with('success', 'Quota aggiornata.');
 
-        return redirect()->route('quote.index')->with('success', 'Quota aggiornata.');
+        return $quota->wasChanged('data_scadenza') ? $this->avvisaScadenzaChiusa($risposta, $quota) : $risposta;
+    }
+
+    /** Data inserita a mano: resta com'è, con un avviso se cade in un giorno chiuso (#35). */
+    private function avvisaScadenzaChiusa(RedirectResponse $risposta, Quota $quota): RedirectResponse
+    {
+        $sedeId = $quota->socio()->withoutGlobalScopes()->value('sede_id');
+
+        return $this->avvisaSeGiornoChiuso($risposta, $quota->data_scadenza, $sedeId, $quota->associazione_id);
     }
 
     /**
@@ -211,6 +226,11 @@ class QuotaController extends Controller
                 ->where('origine_id', $quota->getKey())
                 ->get()
                 ->each(fn (Movimento $movimento) => $movimento->delete());
+
+            // La ricevuta va via per cascade, senza eventi Eloquent: il suo
+            // codice di verifica (#77) si annulla qui, così risulta
+            // "annullato" e non "non trovato"
+            app(DocumentoVerificaService::class)->annullaPerQuota($quota);
 
             $quota->delete();
 

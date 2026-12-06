@@ -5,7 +5,10 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSede;
+use App\Services\PresenzeSede\AnonimizzaPresenzeService;
 use App\Services\Privacy\ArchivioDatiPersonali;
+use App\Services\Verifica\DocumentoVerificaService;
+use App\Support\Telefono;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,12 +19,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Scout\Searchable;
-use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
-use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\PersonalDataExport\ExportsPersonalData;
 use Spatie\PersonalDataExport\PersonalDataSelection;
 
@@ -40,6 +42,13 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
     use Notifiable;
     use Searchable;
     use SoftDeletes;
+
+    /**
+     * Ricevute lette in forceDeleting e annullate in forceDeleted.
+     *
+     * @var list<string>|null
+     */
+    protected ?array $ricevuteDaAnnullare = null;
 
     public const STATO_ATTIVO = 'Attivo';
 
@@ -85,6 +94,10 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         'nome',
         'cognome',
         'data_nascita',
+        'sesso',
+        'luogo_nascita',
+        'provincia_nascita',
+        'codice_catastale_nascita',
         'codice_fiscale',
         'email',
         'telefono',
@@ -151,11 +164,54 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
             }
         });
 
+        // Calendario personale (#38): l'URL non sopravvive a un cambio o
+        // azzeramento della password né al passaggio a uno stato sospeso,
+        // cessato o comunque senza accesso all'area soci
+        static::updated(function (self $socio): void {
+            if ($socio->wasChanged('password_hash') || ($socio->wasChanged('stato') && $socio->statoChiudeCalendario())) {
+                CalendarioFeedToken::revocaTutti($socio);
+            }
+        });
+
+        // Forma canonica del telefono per la ricerca globale (issue #73)
+        static::saving(function (self $socio): void {
+            $socio->telefono_normalizzato = Telefono::normalizza($socio->telefono);
+        });
+
         // Eliminazione definitiva: i documenti del fascicolo vanno via con i loro file.
         // Il cascade del database non emette eventi Eloquent, quindi il file e la riga
         // media resterebbero senza un record a cui appartengono
         static::forceDeleting(function (self $socio): void {
             $socio->documenti()->withoutGlobalScopes()->get()->each->forceDelete();
+
+            // Stesso discorso per le immagini allegate ai messaggi delle discussioni
+            DiscussioneMessaggio::eliminaAllegatiDelSocio($socio);
+
+            // Quote e ricevute vanno via per cascade: le ricevute si leggono
+            // ora, i codici (#77) si annullano solo a DELETE riuscito
+            $socio->ricevuteDaAnnullare = app(DocumentoVerificaService::class)->ricevuteDelSocio($socio);
+        });
+
+        // Dopo il DELETE: se fallisce (FK, eccezione in un altro listener) i
+        // codici di ricevute e attestati di un socio che esiste ancora
+        // restano validi. Dentro una transazione del chiamante seguono il
+        // suo commit o rollback.
+        static::forceDeleted(function (self $socio): void {
+            app(DocumentoVerificaService::class)->annullaPerSocio($socio, $socio->ricevuteDaAnnullare);
+            $socio->ricevuteDaAnnullare = null;
+        });
+
+        // Presenze in sede (issue #52): anonimizzate subito quando il socio
+        // viene eliminato (anche solo nel cestino) o cessa (radiato, deceduto,
+        // trasferito), da qualunque punto (CessazioneService, form, API).
+        // Dopo il commit, così un rollback non anonimizza nulla.
+        static::deleted(function (self $socio): void {
+            DB::afterCommit(fn () => app(AnonimizzaPresenzeService::class)->anonimizzaSocio($socio));
+        });
+        static::updated(function (self $socio): void {
+            if ($socio->wasChanged('stato') && $socio->isCessato()) {
+                DB::afterCommit(fn () => app(AnonimizzaPresenzeService::class)->anonimizzaSocio($socio));
+            }
         });
     }
 
@@ -256,6 +312,17 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         return ! $this->trashed()
             && $this->password_hash !== null
             && in_array($this->stato, self::STATI_CON_ACCESSO_AREA_SOCI, true);
+    }
+
+    /**
+     * Vero se lo stato attuale revoca il calendario personale: sospeso,
+     * cessato o senza accesso all'area soci.
+     */
+    public function statoChiudeCalendario(): bool
+    {
+        return $this->stato === self::STATO_SOSPESO
+            || $this->isCessato()
+            || ! in_array($this->stato, self::STATI_CON_ACCESSO_AREA_SOCI, true);
     }
 
     /**
@@ -552,22 +619,19 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
             ->singleFile();
     }
 
-    public function registerMediaConversions(?Media $media = null): void
-    {
-        $this->addMediaConversion('tessera')
-            ->performOnCollections(self::COLLEZIONE_FOTO)
-            ->nonQueued()
-            ->fit(Fit::Crop, 300, 300);
-    }
-
-    /** File locale della foto in formato tessera (quadrato), null se assente. */
+    /**
+     * File locale della foto in formato tessera, null se assente. Non ci sono
+     * conversioni: FotoSocioService salva già il JPEG 480 × 600 (4:5) senza
+     * metadati (issue #48); le foto caricate prima si rielaborano con
+     * `soci:rielabora-foto`.
+     */
     public function fotoPercorso(): ?string
     {
         $media = $this->getFirstMedia(self::COLLEZIONE_FOTO);
         if ($media === null) {
             return null;
         }
-        $path = $media->hasGeneratedConversion('tessera') ? $media->getPath('tessera') : $media->getPath();
+        $path = $media->getPath();
 
         return is_file($path) ? $path : null;
     }

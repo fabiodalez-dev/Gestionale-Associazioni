@@ -31,7 +31,8 @@ use ZipArchive;
  *  5. manutenzione, backup dei file che verranno sovrascritti, copia del
  *     pacchetto (preservando .env, storage, upload), rimozione dei file
  *     orfani nelle cartelle di codice;
- *  6. php artisan migrate --force, allineamento permessi, pulizia cache,
+ *  6. php artisan migrate --force, allineamento permessi, rielaborazione delle
+ *     foto dei soci, pulizia cache,
  *     riavvio coda, collegamento storage; fine manutenzione;
  *  7. su errore dopo la copia: ripristino dei file dal backup e stato
  *     'rollback'; altrimenti 'fallito'. Un errore fatale toglie comunque la
@@ -60,6 +61,14 @@ class UpdateService
     private ?string $backupFileInCorso = null;
 
     private bool $copiaIniziata = false;
+
+    /**
+     * File .php scritti dalla copia in corso: dopo copia e rollback si
+     * invalidano in OPcache se opcache_reset() non è consentita.
+     *
+     * @var list<string>
+     */
+    private array $filePhpCopiati = [];
 
     private bool $shutdownRegistrato = false;
 
@@ -361,8 +370,14 @@ class UpdateService
             $backupFile = $this->backupFile($sorgente, $tmp.'/filebackup_'.now()->format('YmdHis'));
             $this->backupFileInCorso = $backupFile;
             $copiaIniziata = $this->copiaIniziata = true;
+            $this->filePhpCopiati = $this->filePhpDelPacchetto($sorgente);
             $this->copia($sorgente, $this->root);
             $this->rimuoviOrfani($sorgente);
+            $this->rimuoviFileDismessi($sorgente);
+            // Il codice nuovo è sul disco: le richieste successive (e i
+            // processi di postInstallazione) non devono eseguire l'opcode
+            // della versione vecchia rimasto in cache
+            $this->svuotaOpcache($this->filePhpCopiati);
 
             // 6. Post-installazione
             $this->postInstallazione();
@@ -381,6 +396,7 @@ class UpdateService
             if ($copiaIniziata && $backupFile !== null) {
                 try {
                     $this->ripristinaFile($backupFile);
+                    $this->svuotaOpcache($this->filePhpCopiati);
                     $stato = UpdateLog::STATO_ROLLBACK;
                     // I file sono tornati indietro; il database no (le migration
                     // già eseguite restano): il backup del passo 1 serve a questo
@@ -404,6 +420,7 @@ class UpdateService
             $this->ownsUpdate = false;
             $this->copiaIniziata = false;
             $this->backupFileInCorso = null;
+            $this->filePhpCopiati = [];
             $this->rilasciaLock();
         }
     }
@@ -861,7 +878,104 @@ class UpdateService
         }
     }
 
-    /** Comandi dopo la copia dei file. */
+    /**
+     * File dismessi fuori dalle cartelle di codice (update.obsolete_files):
+     * via solo se il pacchetto non li contiene più e il contenuto è quello
+     * distribuito. Uno personalizzato resta e finisce nel log.
+     */
+    private function rimuoviFileDismessi(string $sorgente): void
+    {
+        foreach ((array) config('update.obsolete_files', []) as $rel => $hash) {
+            $file = $this->root.'/'.$rel;
+            if (! is_file($file) || file_exists($sorgente.'/'.$rel)) {
+                continue;
+            }
+            if (in_array(hash_file('sha256', $file), (array) $hash, true)) {
+                @unlink($file);
+            } else {
+                Log::warning('UpdateService: file dismesso personalizzato lasciato al suo posto', ['file' => $rel]);
+            }
+        }
+    }
+
+    /**
+     * Percorsi assoluti, nella radice, dei file .php che la copia scrive:
+     * servono a invalidarli uno per uno quando opcache_reset() non è
+     * consentita.
+     *
+     * @return list<string>
+     */
+    private function filePhpDelPacchetto(string $sorgente): array
+    {
+        $out = [];
+        foreach ($this->fileDelPacchetto($sorgente) as $rel) {
+            if (str_ends_with($rel, '.php') && is_file($sorgente.'/'.$rel)) {
+                $out[] = $this->root.'/'.$rel;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Svuota OPcache dopo che i file PHP sono cambiati sul disco (copia del
+     * pacchetto o rollback). Con opcache.validate_timestamps=0, comune in
+     * produzione, PHP continuerebbe a eseguire l'opcode della versione
+     * precedente fino al riavvio di PHP-FPM: classi vecchie con migration e
+     * viste nuove. Prova opcache_reset(); se opcache.restrict_api la blocca
+     * ripiega su opcache_invalidate() dei file copiati. Non lancia mai
+     * eccezioni: l'esito (testuale) va nel log.
+     *
+     * Da riga di comando (php artisan app:aggiorna) la cache toccata è
+     * quella della CLI, non quella del web server: lo dice la nota nel log.
+     *
+     * @param  list<string>  $file  percorsi assoluti dei file PHP copiati
+     */
+    protected function svuotaOpcache(array $file = []): string
+    {
+        try {
+            $direttiva = PHP_SAPI === 'cli' ? 'opcache.enable_cli' : 'opcache.enable';
+            $attiva = function_exists('opcache_reset') && filter_var(ini_get($direttiva), FILTER_VALIDATE_BOOLEAN);
+
+            if (! $attiva) {
+                $esito = 'OPcache non attiva in questo processo ('.$direttiva.'): niente da svuotare';
+            } elseif (@opcache_reset()) {
+                // Con opcache.restrict_api che la blocca emette un warning
+                // (soppresso, quindi niente eccezione) e restituisce false
+                $esito = 'OPcache svuotata con opcache_reset()';
+            } else {
+                $php = array_values(array_filter($file, fn (string $f): bool => str_ends_with($f, '.php') && is_file($f)));
+                $invalidati = 0;
+                if (function_exists('opcache_invalidate')) {
+                    foreach ($php as $f) {
+                        try {
+                            if (@opcache_invalidate($f, true)) {
+                                $invalidati++;
+                            }
+                        } catch (\Throwable) {
+                            // restrict_api blocca anche questa: si prova il resto
+                        }
+                    }
+                }
+                $esito = sprintf('opcache_reset() non consentita (opcache.restrict_api?): invalidati %d file PHP su %d', $invalidati, count($php));
+            }
+        } catch (\Throwable $e) {
+            $esito = 'OPcache non svuotata: '.$e->getMessage();
+        }
+
+        if (PHP_SAPI === 'cli') {
+            $esito .= '. Nota: aggiornamento da riga di comando, la cache OPcache del web server (PHP-FPM) è separata e non viene toccata; se usa validate_timestamps=0 va riavviato PHP-FPM';
+        }
+
+        try {
+            Log::info('UpdateService: '.$esito);
+        } catch (\Throwable) {
+            // Il log non deve mai interrompere aggiornamento o rollback
+        }
+
+        return $esito;
+    }
+
     /**
      * Comandi dopo la copia dei file, in un processo PHP separato: il
      * processo corrente ha in memoria il kernel e le classi della versione
@@ -877,7 +991,34 @@ class UpdateService
 
         $this->artisanSeparato(['optimize:clear']);
         $this->artisanSeparato(['migrate', '--force', '--no-interaction']);
+        // Tabelle e colonne che le migration non hanno prodotto (update
+        // interrotti, tabelle toccate a mano): solo aggiunte. Un errore qui
+        // non annulla l'aggiornamento (le migration sono già passate): resta
+        // nel log e nella pagina di salute (failed). Con errori sul DDL il
+        // marcatore porta già la versione nuova e il middleware non riprova:
+        // si rilancia a mano php artisan app:allinea-schema. Riprova solo se
+        // il comando è terminato senza scrivere il marcatore
+        try {
+            $this->artisanSeparato(['app:allinea-schema']);
+        } catch (\Throwable $e) {
+            Log::warning('UpdateService: app:allinea-schema non riuscito', ['error' => $e->getMessage()]);
+        }
         $this->artisanSeparato(['app:aggiorna-permessi']);
+        // Template email mai personalizzati portati ai nuovi predefiniti
+        try {
+            $this->artisanSeparato(['app:sincronizza-template-email']);
+        } catch (\Throwable $e) {
+            Log::warning('UpdateService: app:sincronizza-template-email non riuscito', ['error' => $e->getMessage()]);
+        }
+        // Foto dei soci caricate prima dell'elaborazione automatica (issue #48):
+        // ritaglio 4:5 e niente EXIF/GPS. Salta quelle già elaborate, quindi
+        // dopo il primo aggiornamento non fa quasi nulla; una foto che non si
+        // riesce a elaborare non deve bloccare l'aggiornamento.
+        try {
+            $this->artisanSeparato(['soci:rielabora-foto']);
+        } catch (\Throwable $e) {
+            Log::warning('UpdateService: soci:rielabora-foto non riuscito', ['error' => $e->getMessage()]);
+        }
         try {
             $this->artisanSeparato(['queue:restart']);
         } catch (\Throwable $e) {
@@ -893,7 +1034,7 @@ class UpdateService
     }
 
     /** @param  list<string>  $argomenti */
-    private function artisanSeparato(array $argomenti): void
+    protected function artisanSeparato(array $argomenti): void
     {
         $processo = new Process(array_merge([PHP_BINARY, $this->root.'/artisan'], $argomenti), $this->root, null, null, 600);
         $processo->run();
@@ -985,6 +1126,7 @@ class UpdateService
             if ($this->copiaIniziata && $this->backupFileInCorso !== null) {
                 try {
                     $this->ripristinaFile($this->backupFileInCorso);
+                    $this->svuotaOpcache($this->filePhpCopiati);
                     UpdateLog::query()->where('stato', UpdateLog::STATO_AVVIATO)->orderByDesc('avviato_at')->first()
                         ?->update(['stato' => UpdateLog::STATO_ROLLBACK, 'messaggio_errore' => 'Interrotto da un errore fatale; file ripristinati dal backup.', 'completato_at' => now()]);
                 } catch (\Throwable $r) {

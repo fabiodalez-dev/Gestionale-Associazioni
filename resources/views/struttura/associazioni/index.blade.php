@@ -92,7 +92,7 @@
                 </div>
             </div>
             <div class="table-responsive">
-                <table class="table table-sm align-middle matrix">
+                <table class="table table-sm align-middle matrix" data-no-schede>
                     <thead>
                         <tr>
                             <th>Modulo</th>
@@ -423,4 +423,8 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 });
 </script>
+@endpush
+
+@push('scripts')
+<script src="{{ asset('assets/js/indirizzo-comuni.js') }}" defer></script>
 @endpush

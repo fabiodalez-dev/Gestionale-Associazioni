@@ -22,12 +22,12 @@
     $registroActive = request()->routeIs('libro-soci.*', 'cessazioni.*', 'organi-sociali.*');
     $economiaActive = request()->routeIs('prima-nota.*', 'report-economico.*', 'donazioni.*');
     // Piano "Organizzazione 3": volontari/turni, spazi, inventario, progetti, riunioni e decisioni
-    $organizzazioneActive = request()->routeIs('turni.*', 'volontari.*', 'spazi.*', 'attrezzature.*', 'prestiti.*', 'progetti.*', 'riunioni.*', 'decisioni.*', 'elezioni.*', 'proposte.*', 'conflitti.*');
+    $organizzazioneActive = request()->routeIs('turni.*', 'volontari.*', 'spazi.*', 'attrezzature.*', 'revisioni-inventario.*', 'prestiti.*', 'progetti.*', 'riunioni.*', 'decisioni.*', 'elezioni.*', 'proposte.*', 'conflitti.*');
     // Piano "Organizzazione 3": mini-CRM, sponsor e referral
     $relazioniActive = request()->routeIs('contatti-esterni.*', 'sponsor.*', 'ambasciatori.*');
-    $configurazioneActive = request()->routeIs('config-campi.*', 'config-tags.*', 'categorie-socio.*', 'tipi-socio.*', 'config-gruppi.*')
+    $configurazioneActive = request()->routeIs('config-campi.*', 'config-tags.*', 'categorie-socio.*', 'tipi-socio.*', 'config-gruppi.*', 'chiusure.*')
         || (request()->routeIs('configurazioni.*') && request('section') === 'sedi');
-    $datiActive = request()->routeIs('registro-modifiche.*', 'audit-accessi.*', 'soci-duplicati.*', 'export-import.*', 'cestino.*');
+    $datiActive = request()->routeIs('registro-modifiche.*', 'audit-accessi.*', 'soci-duplicati.*', 'export-import.*', 'importazioni.*', 'cestino.*');
 
     $sediPerimetro = \App\Support\PerimetroSedi::sedi();
 @endphp
@@ -146,7 +146,7 @@
                 @endif
             </ul>
 
-            @if ($can('soci.view') || $can('tessere.view') || $can('quote.view'))
+            @if ($can('soci.view') || $can('tessere.view') || $can('quote.view') || $can('presenze.create'))
             <p class="sidebar-heading">Soci</p>
             <ul class="nav flex-column">
                 @if ($can('soci.view'))
@@ -198,6 +198,13 @@
                     </a>
                 </li>
                 @endif
+                @if ($can('presenze.view') || $can('presenze.create'))
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('presenze-sede.*') ? 'active' : '' }}" href="{{ $can('presenze.view') ? $nav('presenze-sede.index') : $nav('presenze-sede.kiosk') }}">
+                        <i class="bi bi-door-open"></i>Presenze in sede
+                    </a>
+                </li>
+                @endif
                 @if ($can('quote.view'))
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('quote.*') ? 'active' : '' }}" href="{{ $nav('quote.index') }}">
@@ -242,6 +249,13 @@
                     </a>
                 </li>
                 @endif
+                @if ($can('checkin.view'))
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('tessere.checkin') ? 'active' : '' }}" href="{{ $nav('tessere.checkin') }}">
+                        <i class="bi bi-qr-code-scan"></i>Check-in
+                    </a>
+                </li>
+                @endif
                 @if ($can('economia.view'))
                 <li class="nav-item">
                     <a class="nav-link {{ $economiaActive ? '' : 'collapsed' }}" data-bs-toggle="collapse" href="#economiaSubmenu" role="button" aria-expanded="{{ $economiaActive ? 'true' : 'false' }}">
@@ -271,6 +285,7 @@
                             @if ($can('spazi.view'))
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('spazi.*') ? 'active' : '' }}" href="{{ $nav('spazi.index') }}"><i class="bi bi-door-open"></i>Spazi</a></li>
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('attrezzature.*') ? 'active' : '' }}" href="{{ $nav('attrezzature.index') }}"><i class="bi bi-box-seam"></i>Inventario</a></li>
+                            <li class="nav-item"><a class="nav-link {{ request()->routeIs('revisioni-inventario.*') ? 'active' : '' }}" href="{{ $nav('revisioni-inventario.index') }}"><i class="bi bi-clipboard-check"></i>Revisioni inventario</a></li>
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('prestiti.*') ? 'active' : '' }}" href="{{ $nav('prestiti.index') }}"><i class="bi bi-arrow-left-right"></i>Prestiti</a></li>
                             @endif
                             @if ($can('progetti.view'))
@@ -413,6 +428,13 @@
                     <i class="bi bi-gear"></i>Impostazioni
                 </a>
             </li>
+            @if (\Illuminate\Support\Facades\Route::has('integrita.index') && (auth()->user()?->isSuperAdmin() || auth()->user()?->isAdminAssociazione()))
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('integrita.*') ? 'active' : '' }}" href="{{ $nav('integrita.index') }}">
+                    <i class="bi bi-clipboard2-check"></i>Integrità dei dati
+                </a>
+            </li>
+            @endif
             <li class="nav-item">
                 <a class="nav-link {{ request()->routeIs('amministratori.*') ? 'active' : '' }}" href="{{ $nav('amministratori.index') }}">
                     <i class="bi bi-person-badge"></i>Utenti
@@ -451,6 +473,7 @@
                 <div class="collapse {{ $configurazioneActive ? 'show' : '' }}" id="configurazioneSubmenu">
                     <ul class="nav flex-column">
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('configurazioni.*') && request('section') === 'sedi' ? 'active' : '' }}" href="{{ $nav('configurazioni.index', ['section' => 'sedi']) }}"><i class="bi bi-geo-alt"></i>Sedi</a></li>
+                        <li class="nav-item"><a class="nav-link {{ request()->routeIs('chiusure.*') ? 'active' : '' }}" href="{{ $nav('chiusure.index') }}"><i class="bi bi-calendar-x"></i>Calendario chiusure</a></li>
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('categorie-socio.*') ? 'active' : '' }}" href="{{ $nav('categorie-socio.index') }}"><i class="bi bi-bookmark-star"></i>Categorie Socio</a></li>
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('tipi-socio.*') ? 'active' : '' }}" href="{{ $nav('tipi-socio.index') }}"><i class="bi bi-person-badge"></i>Tipi Socio</a></li>
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('config-campi.*') ? 'active' : '' }}" href="{{ $nav('config-campi.index') }}"><i class="bi bi-journal-plus"></i>Campi Personalizzati</a></li>
@@ -475,6 +498,9 @@
                         @if ($can('soci.view'))
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('soci-duplicati.*') ? 'active' : '' }}" href="{{ $nav('soci-duplicati.index') }}"><i class="bi bi-people-fill"></i>Duplicati</a></li>
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('export-import.*') ? 'active' : '' }}" href="{{ $nav('export-import.index') }}"><i class="bi bi-arrow-down-up"></i>Export/Import</a></li>
+                        @if ($can('soci.create'))
+                        <li class="nav-item"><a class="nav-link {{ request()->routeIs('importazioni.*') ? 'active' : '' }}" href="{{ $nav('importazioni.index') }}"><i class="bi bi-clock-history"></i>Storico importazioni</a></li>
+                        @endif
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('cestino.*') ? 'active' : '' }}" href="{{ $nav('cestino.index') }}"><i class="bi bi-trash3"></i>Cestino</a></li>
                         @endif
                     </ul>

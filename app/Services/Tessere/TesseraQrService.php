@@ -103,6 +103,32 @@ class TesseraQrService
     }
 
     /**
+     * Id della tessera contenuto nel QR (l'URL di verifica, firmato o legacy),
+     * oppure null se il testo non è un URL di verifica tessera. Serve alla
+     * ricerca globale: chi incolla il contenuto del QR trova il socio. La
+     * firma non viene controllata, perché la ricerca è già riservata allo
+     * staff autenticato e resta nel perimetro di tenant e sede.
+     */
+    public function tesseraIdDaUrl(string $testo): ?string
+    {
+        $percorso = parse_url(trim($testo), PHP_URL_PATH);
+        if (! is_string($percorso) || $percorso === '') {
+            return null;
+        }
+
+        // Prefisso della rotta di verifica (es. /verifica-tessera), da APP_URL
+        $prefisso = rtrim((string) parse_url(route('tessere.verifica'), PHP_URL_PATH), '/');
+
+        $uuid = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
+
+        if (preg_match('#'.preg_quote($prefisso, '#').'/('.$uuid.')/?$#', $percorso, $match) !== 1) {
+            return null;
+        }
+
+        return strtolower($match[1]);
+    }
+
+    /**
      * Vero se la firma presentata è quella dell'URL di verifica della tessera.
      * Il confronto è a tempo costante e non tocca il database: si può fare
      * prima della lookup, così la risposta non rivela se l'UUID esiste.

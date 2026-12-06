@@ -12,7 +12,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Candidatura a un'elezione (issue #9). Valida quando accettata dal
  * candidato (subito per le autocandidature) e non ritirata. Dopo lo
- * scrutinio porta preferenze totali, posizione ed elezione.
+ * scrutinio porta preferenze totali, posizione ed elezione; con un
+ * ballottaggio anche il segno "in ballottaggio" e le preferenze del secondo
+ * turno. La lista è facoltativa e raggruppa i candidati sulla scheda.
  */
 class Candidatura extends Model
 {
@@ -27,6 +29,7 @@ class Candidatura extends Model
         'elezione_id',
         'socio_id',
         'presentazione',
+        'lista',
         'origine',
         'accettata_at',
         'ritirata_at',
@@ -34,6 +37,9 @@ class Candidatura extends Model
         'preferenze_totali',
         'posizione',
         'eletta',
+        'in_ballottaggio',
+        'preferenze_sala_ballottaggio',
+        'preferenze_ballottaggio',
     ];
 
     protected function casts(): array
@@ -45,6 +51,9 @@ class Candidatura extends Model
             'preferenze_totali' => 'integer',
             'posizione' => 'integer',
             'eletta' => 'boolean',
+            'in_ballottaggio' => 'boolean',
+            'preferenze_sala_ballottaggio' => 'integer',
+            'preferenze_ballottaggio' => 'integer',
         ];
     }
 

@@ -65,7 +65,7 @@
                             <span class="small text-muted">{{ $elezione->posti }} posti · candidature dal {{ $elezione->candidature_dal->format('d/m') }} al {{ $elezione->candidature_al->format('d/m/Y') }}</span>
                         </div>
                         @if ($candidati->isNotEmpty())
-                            <p class="small mb-2">Candidati: {{ $candidati->map(fn ($c) => $c->socio?->nome_completo)->filter()->join(', ') }}</p>
+                            <p class="small mb-2">Candidati: {{ $candidati->map(fn ($c) => $c->socio?->nome_completo ? $c->socio->nome_completo.($c->lista ? ' ('.$c->lista.')' : '') : null)->filter()->join(', ') }}</p>
                         @endif
                         @if ($elezione->stato === 'proclamata')
                             <p class="small mb-0">Eletti: {{ $elezione->candidature->where('eletta', true)->map(fn ($c) => $c->socio?->nome_completo)->join(', ') ?: '—' }}</p>
@@ -85,6 +85,9 @@
                                 @csrf
                                 <label class="form-label small" for="pres-{{ $elezione->id }}">Vuoi candidarti? Presentati in poche righe (facoltativo)</label>
                                 <textarea name="presentazione" id="pres-{{ $elezione->id }}" class="form-control mb-2" rows="2" maxlength="2000"></textarea>
+                                <label class="form-label small" for="lista-{{ $elezione->id }}">Lista (facoltativa)</label>
+                                <input type="text" name="lista" id="lista-{{ $elezione->id }}" class="form-control form-control-sm mb-2" maxlength="100">
+
                                 <button type="submit" class="btn btn-sm btn-primary">Mi candido</button>
                             </form>
                         @endif

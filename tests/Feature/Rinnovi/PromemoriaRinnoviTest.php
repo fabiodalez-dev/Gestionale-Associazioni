@@ -19,6 +19,14 @@ class PromemoriaRinnoviTest extends RinnoviTestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Un martedì feriale fisso: nei giorni chiusi i promemoria non partono (#35)
+        $this->travelTo('2026-11-10 09:00:00');
+    }
+
     private function creaTessera(Socio $socio, int $giorniAllaScadenza): Tessera
     {
         return Tessera::factory()->create([

@@ -39,11 +39,13 @@
         @php $elezione = $voceElezione['elezione']; @endphp
         <div class="card mb-3">
             <div class="card-header d-flex justify-content-between align-items-center gap-2">
-                <span class="fw-semibold">Elezione: {{ $elezione->organoLabel() }}</span>
-                <span class="small text-muted">voto segreto · massimo {{ $elezione->max_preferenze }} {{ $elezione->max_preferenze === 1 ? 'preferenza' : 'preferenze' }}</span>
+                <span class="fw-semibold">Elezione: {{ $elezione->organoLabel() }}{{ $elezione->isBallottaggio() ? ' — ballottaggio' : '' }}</span>
+                <span class="small text-muted">voto segreto · massimo {{ $elezione->maxPreferenzeTurno() }} {{ $elezione->maxPreferenzeTurno() === 1 ? 'preferenza' : 'preferenze' }}</span>
             </div>
             <div class="card-body">
-                @if ($elezione->stato !== 'voto')
+                @if ($elezione->stato === 'ballottaggio')
+                    <p class="mb-0 text-muted">Parità sull'ultimo posto: a breve si vota il ballottaggio tra {{ $elezione->candidature->where('in_ballottaggio', true)->map(fn ($c) => $c->socio?->nome_completo)->join(', ', ' e ') }}.</p>
+                @elseif ($elezione->stato !== 'voto')
                     <p class="mb-0 text-muted">Il voto è chiuso.{{ $elezione->stato === 'proclamata' ? ' Eletti: '.$elezione->candidature->where('eletta', true)->map(fn ($c) => $c->socio?->nome_completo)->join(', ') : '' }}</p>
                 @elseif (! $riunione->voto_online)
                     <p class="mb-0 text-muted">Si vota con la scheda cartacea in sala.</p>
@@ -55,14 +57,19 @@
                     <form method="POST" action="{{ route('area-soci.elezioni.vota', $elezione) }}" data-conferma="Confermi la scheda? Non potrai modificarla.">
                         @csrf
                         @foreach ($voceElezione['daVotare'] as $rappresentatoId => $etichetta)
-                            <fieldset class="mb-3 scheda-elezione" data-max="{{ $elezione->max_preferenze }}">
+                            <fieldset class="mb-3 scheda-elezione" data-max="{{ $elezione->maxPreferenzeTurno() }}">
                                 <legend class="fs-6 fw-semibold">{{ $etichetta }}</legend>
                                 <input type="hidden" name="schede[{{ $rappresentatoId }}][]" value="bianca">
-                                @foreach ($elezione->candidature as $candidatura)
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="checkbox" name="schede[{{ $rappresentatoId }}][]" value="{{ $candidatura->id }}" id="pref-{{ $rappresentatoId }}-{{ $candidatura->id }}">
-                                        <label class="form-check-label" for="pref-{{ $rappresentatoId }}-{{ $candidatura->id }}">{{ $candidatura->socio?->nome_completo }}</label>
-                                    </div>
+                                @foreach ($voceElezione['scheda'] as $lista => $candidatiLista)
+                                    @if ($voceElezione['scheda']->count() > 1 || $lista !== '')
+                                        <div class="small text-muted fw-semibold mt-2">{{ $lista !== '' ? 'Lista: '.$lista : 'Senza lista' }}</div>
+                                    @endif
+                                    @foreach ($candidatiLista as $candidatura)
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" name="schede[{{ $rappresentatoId }}][]" value="{{ $candidatura->id }}" id="pref-{{ $rappresentatoId }}-{{ $candidatura->id }}">
+                                            <label class="form-check-label" for="pref-{{ $rappresentatoId }}-{{ $candidatura->id }}">{{ $candidatura->socio?->nome_completo }}</label>
+                                        </div>
+                                    @endforeach
                                 @endforeach
                                 <div class="form-text">Nessuna scelta = scheda bianca.</div>
                             </fieldset>

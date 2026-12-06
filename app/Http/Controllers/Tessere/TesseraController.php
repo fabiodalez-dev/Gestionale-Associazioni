@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Tessere;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Tessere\GeneraMassivoTessereRequest;
+use App\Http\Requests\Tessere\PdfTesseraRequest;
 use App\Http\Requests\Tessere\StoreTesseraRequest;
 use App\Http\Requests\Tessere\UpdateTesseraRequest;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Services\Tessere\FormatoStampaTessera;
 use App\Services\Tessere\TesseraGiaPresenteException;
 use App\Services\Tessere\TesseraIssuer;
 use App\Services\Tessere\TesseraPdfRenderer;
@@ -111,6 +113,7 @@ class TesseraController extends Controller
                 'html' => view('tessere.partials.risultati', [
                     'tessere' => $tessere,
                     'sogliaInScadenza' => $sogliaInScadenza,
+                    'formatiStampa' => FormatoStampaTessera::opzioni(),
                 ])->render(),
             ]);
         }
@@ -165,6 +168,7 @@ class TesseraController extends Controller
             'tipoScadenza' => $associazione ? $this->issuer->tipoScadenza($associazione) : Tessera::TIPO_SCADENZA_SOLARE,
             'sogliaInScadenza' => $sogliaInScadenza,
             'numeroSuggerito' => $annoCorrente.'0001',
+            'formatiStampa' => FormatoStampaTessera::opzioni(),
             'annoCorrente' => $annoCorrente,
         ]);
     }
@@ -321,7 +325,7 @@ class TesseraController extends Controller
     /**
      * Download PDF della tessera (GET idempotente, layout legacy §6.5).
      */
-    public function pdf(Tessera $tessera): Response
+    public function pdf(PdfTesseraRequest $request, Tessera $tessera): Response
     {
         $this->authorize('view', $tessera);
 
@@ -331,7 +335,7 @@ class TesseraController extends Controller
             $tessera->save();
         }
 
-        return $this->pdf->render($tessera);
+        return $this->pdf->render($tessera, $request->formato());
     }
 
     /**

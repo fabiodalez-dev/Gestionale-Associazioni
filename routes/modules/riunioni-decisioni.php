@@ -46,6 +46,14 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::post('{riunione}/appello', [RiunioneController::class, 'registraPresenzaCodice'])
             ->middleware('throttle:120,1')
             ->name('appello.codice');
+        // Ricerca per nome tra gli aventi diritto (issue #50)
+        Route::get('{riunione}/appello/cerca', [RiunioneController::class, 'cercaAppello'])
+            ->middleware('throttle:60,1')
+            ->name('appello.cerca');
+        // Appello da file del lettore (issue #66)
+        Route::post('{riunione}/appello/file', [RiunioneController::class, 'registraPresenzeFile'])
+            ->middleware('throttle:20,1')
+            ->name('appello.file');
 
         // Deleghe registrate dalla segreteria (issue #7)
         Route::post('{riunione}/deleghe', [RiunioneController::class, 'registraDelega'])->name('deleghe.store');
@@ -85,6 +93,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::post('{elezione}/candidature/{candidatura}/accetta', [ElezioneController::class, 'accetta'])->name('candidature.accetta');
         Route::post('{elezione}/candidature/{candidatura}/ritira', [ElezioneController::class, 'ritira'])->name('candidature.ritira');
         Route::post('{elezione}/apri-voto', [ElezioneController::class, 'apriVoto'])->name('apri-voto');
+        Route::post('{elezione}/apri-ballottaggio', [ElezioneController::class, 'apriBallottaggio'])->name('apri-ballottaggio');
         Route::post('{elezione}/scrutinio', [ElezioneController::class, 'scrutinio'])->name('scrutinio');
         Route::post('{elezione}/proclama', [ElezioneController::class, 'proclama'])->name('proclama');
         Route::post('{elezione}/conferma-cariche', [ElezioneController::class, 'confermaCariche'])->name('conferma-cariche');

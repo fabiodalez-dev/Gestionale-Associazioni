@@ -7,8 +7,8 @@ const PROJECT_ROOT = new URL('../..', import.meta.url).pathname;
 const E2E_ENV = {
     ...process.env,
     APP_ENV: 'local',
-    APP_URL: 'http://127.0.0.1:8011',
-    DB_DATABASE: 'associazione_soci_e2e',
+    APP_URL: `http://127.0.0.1:${process.env.E2E_PORT ?? '8011'}`,
+    DB_DATABASE: process.env.E2E_DB_DATABASE ?? 'associazione_soci_e2e',
     MAIL_MAILER: 'log',
     QUEUE_CONNECTION: 'sync',
     CACHE_STORE: 'file',
@@ -157,7 +157,7 @@ export type SocioConTessera = {
  */
 export function creaSocioConTessera(
     email: string,
-    opzioni: { password?: string; scaduta?: number; 'senza-tessera'?: number; 'con-quota'?: number; 'codice-fiscale'?: string; 'data-nascita'?: string; 'quota-scadenza'?: string } = {},
+    opzioni: { password?: string; scaduta?: number; 'senza-tessera'?: number; 'con-quota'?: number; 'codice-fiscale'?: string; 'data-nascita'?: string; 'quota-scadenza'?: string; 'tessera-anno-rinnovo'?: number } = {},
 ): SocioConTessera {
     return fixture<SocioConTessera>('crea-socio-con-tessera', { email, ...opzioni });
 }

@@ -7,6 +7,7 @@ use App\Http\Requests\Quote\RegistraPagamentoRequest;
 use App\Models\PaymentGatewaySetting;
 use App\Models\Quota;
 use App\Services\Pagamenti\PaymentService;
+use App\Services\Pagamenti\QuotaGiaPagataException;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,22 +29,56 @@ class PagamentoQuotaController extends Controller
     {
         $this->authorize('registraPagamento', $quota);
 
+        $metodo = (string) $request->input('payment_method');
+        $data = (string) $request->input('payment_date');
+
+        // Issue #62: conferma esplicita di un secondo pagamento su una quota
+        // già pagata. La quota non cambia: nasce un pagamento da verificare.
+        if ($quota->isPagata() && $request->boolean('conferma_doppio') && ! $request->isOnlineMethod()) {
+            $this->paymentService->registraPagamentoDoppioManuale($quota, $metodo, $data, $request->user());
+
+            return redirect()->route('quote.da-verificare')
+                ->with('success', 'Secondo pagamento registrato tra i pagamenti da verificare: la quota non è cambiata.');
+        }
+
         if ($quota->isPagata()) {
-            return redirect()->route('quote.index')->with('error', 'Questa quota risulta già pagata.');
+            return $this->giaPagata($quota, $metodo, $data);
         }
 
         if ($request->isOnlineMethod()) {
             return $this->generaLink($quota);
         }
 
-        $this->paymentService->registerOfflinePayment(
-            $quota,
-            (string) $request->input('payment_method'),
-            (string) $request->input('payment_date'),
-            $request->user()
-        );
+        try {
+            $this->paymentService->registerOfflinePayment($quota, $metodo, $data, $request->user());
+        } catch (QuotaGiaPagataException $e) {
+            // Pagata da qualcun altro mentre la pagina era aperta
+            return $this->giaPagata($e->quota, $metodo, $data);
+        }
 
         return redirect()->route('quote.index')->with('success', 'Pagamento registrato con successo.');
+    }
+
+    /**
+     * Rifiuto con i dettagli del pagamento già registrato (data, metodo,
+     * ricevuta) e i dati per il pulsante "Registra comunque".
+     */
+    protected function giaPagata(Quota $quota, string $metodo, string $data): RedirectResponse
+    {
+        $ricevuta = $quota->ricevuta()->first();
+
+        $dettagli = 'pagata il '.($quota->data_pagamento?->format('d/m/Y') ?? '—')
+            .' ('.($quota->metodo_pagamento ?: 'metodo non indicato').')'
+            .($ricevuta !== null ? ', ricevuta n. '.$ricevuta->numero_completo : '');
+
+        return redirect()->route('quote.index')
+            ->with('error', 'Questa quota risulta già pagata: '.$dettagli.'.')
+            ->with('pagamento_doppio', [
+                'quota_id' => $quota->id,
+                'dettagli' => $dettagli,
+                'payment_method' => $metodo,
+                'payment_date' => $data,
+            ]);
     }
 
     /**

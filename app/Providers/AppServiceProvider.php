@@ -2,15 +2,32 @@
 
 namespace App\Providers;
 
+use App\Health\IntegritaDatiCheck;
 use App\Health\JobFallitiCheck;
+use App\Health\RiferimentiOrfaniCheck;
+use App\Health\RiscrittureCheck;
+use App\Health\SchemaAllineatoCheck;
 use App\Listeners\RegistraAccesso;
+use App\Models\Account;
 use App\Models\Evento;
+use App\Models\Prenotazione;
+use App\Models\Quota;
+use App\Observers\AccountObserver;
 use App\Observers\EventoGoogleCalendarObserver;
+use App\Observers\PrenotazioneObserver;
+use App\Observers\QuotaObserver;
+use App\Services\Calendario\CalendarioAperture;
 use App\Services\Calendario\CalendarioEsterno;
 use App\Services\Calendario\GoogleCalendarSpatie;
 use App\Services\Email\SmtpPinnedTransport;
+use App\Services\Installer\AllineamentoSchemaService;
+use App\Services\Sistema\ComuniItalianiService;
+use App\Services\Sistema\CronDiRiserva;
 use App\Support\LegameSessione;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Console\Events\ScheduledTaskFinished;
+use Illuminate\Database\Events\MigrationsEnded;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
@@ -30,6 +47,11 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(CalendarioEsterno::class, GoogleCalendarSpatie::class);
+        // Calendario chiusure (#34): senza stato, sostituibile nei test con un finto
+        $this->app->singleton(CalendarioAperture::class);
+
+        // Dataset dei comuni caricato una volta per processo (issue #60)
+        $this->app->singleton(ComuniItalianiService::class, fn () => new ComuniItalianiService);
     }
 
     /**
@@ -41,11 +63,27 @@ class AppServiceProvider extends ServiceProvider
         Mail::extend('smtp-pinned', fn (array $config) => SmtpPinnedTransport::crea($config));
 
         $this->registerHealthChecks();
+
+        // Dopo un migrate l'allineamento dello schema non aspetta che scada
+        // l'esito "migration in sospeso" messo in cache
+        Event::listen(MigrationsEnded::class, function (): void {
+            try {
+                Cache::forget(AllineamentoSchemaService::chiaveCacheMigrationInSospeso());
+            } catch (\Throwable) {
+            }
+        });
+
         $this->forzaUrlApplicazione();
 
         // Audit accessi (f.25 piano "Gestione 2"): Login/Failed/Logout
         // di tutte le guard registrati best-effort nella tabella accessi
         Event::subscribe(RegistraAccesso::class);
+
+        // Ultimo giro di ogni attività eseguita dal cron: senza cron la
+        // CronDiRiserva recupera dal web solo quelle rimaste indietro (#68)
+        Event::listen(ScheduledTaskFinished::class, function (ScheduledTaskFinished $evento): void {
+            Cache::forever(CronDiRiserva::chiaveUltimoGiro($evento->task), now()->getTimestamp());
+        });
 
         // Sessioni di account pubblici e soci legate alla credenziale con cui nascono:
         // si legano al login, così un cambio di password o di verifica email
@@ -58,6 +96,12 @@ class AppServiceProvider extends ServiceProvider
 
         // Sincronizzazione eventi → Google Calendar (solo associazioni che l'hanno attivata)
         Evento::observe(EventoGoogleCalendarObserver::class);
+
+        // Estratto conto del socio (issue #61): righe dalle quote e dalle
+        // prenotazioni a pagamento, riallineate quando l'account cambia socio
+        Quota::observe(QuotaObserver::class);
+        Prenotazione::observe(PrenotazioneObserver::class);
+        Account::observe(AccountObserver::class);
     }
 
     /**
@@ -70,6 +114,8 @@ class AppServiceProvider extends ServiceProvider
      * - scheduler attivo (heartbeat: health:schedule-check-heartbeat);
      * - spazio disco usato (warning oltre 70%, errore oltre 90%);
      * - job falliti nelle ultime 24 ore (warning da 1, errore oltre 10);
+     * - esito dell'ultimo allineamento dello schema (app:allinea-schema);
+     * - riscrittura degli URL funzionante (l'app chiama APP_URL/up);
      * - debug mode spento — registrato solo in produzione, dove
      *   APP_DEBUG=true sarebbe un problema di sicurezza.
      */
@@ -83,6 +129,10 @@ class AppServiceProvider extends ServiceProvider
                 ->warnWhenUsedSpaceIsAbovePercentage(70)
                 ->failWhenUsedSpaceIsAbovePercentage(90),
             JobFallitiCheck::new()->label('Job falliti (24 ore)')->failWhenMoreThan(10),
+            SchemaAllineatoCheck::new()->label('Schema del database allineato'),
+            RiscrittureCheck::new()->label('Riscrittura degli URL (.htaccess)'),
+            RiferimentiOrfaniCheck::new()->label('Riferimenti a dati eliminati'),
+            IntegritaDatiCheck::new()->label('Integrità dei dati'),
         ];
 
         if ($this->app->environment('production')) {

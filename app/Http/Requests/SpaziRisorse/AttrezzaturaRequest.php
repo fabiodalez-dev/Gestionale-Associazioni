@@ -4,6 +4,7 @@ namespace App\Http\Requests\SpaziRisorse;
 
 use App\Models\Attrezzatura;
 use App\Models\Spazio;
+use App\Services\SpaziRisorse\CodiceAttrezzatura;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -26,6 +27,10 @@ class AttrezzaturaRequest extends FormRequest
                 ? str_replace(',', '.', trim((string) $this->input('valore_unitario')))
                 : null,
             'quantita' => $this->filled('quantita') ? $this->input('quantita') : 1,
+            'codice_inventario' => $this->filled('codice_inventario')
+                ? CodiceAttrezzatura::normalizza((string) $this->input('codice_inventario'))
+                : null,
+            'categoria' => $this->filled('categoria') ? trim((string) $this->input('categoria')) : null,
         ]);
     }
 
@@ -34,8 +39,21 @@ class AttrezzaturaRequest extends FormRequest
      */
     public function rules(): array
     {
+        $attrezzatura = $this->route('attrezzatura');
+
         return [
             'nome' => ['required', 'string', 'max:150'],
+            // Vuoto in creazione: il codice ATT-000001 viene assegnato in automatico
+            'codice_inventario' => [
+                'nullable',
+                'string',
+                'max:40',
+                'regex:/^[A-Z0-9][A-Z0-9._\/-]*$/',
+                Rule::unique((new Attrezzatura)->getTable(), 'codice_inventario')
+                    ->where('associazione_id', Attrezzatura::currentAssociazioneId())
+                    ->ignore($attrezzatura instanceof Attrezzatura ? $attrezzatura->id : null),
+            ],
+            'categoria' => ['nullable', 'string', 'max:100'],
             'descrizione' => ['nullable', 'string', 'max:5000'],
             'quantita' => ['required', 'integer', 'min:1', 'max:4294967295'],
             'valore_unitario' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
@@ -53,10 +71,22 @@ class AttrezzaturaRequest extends FormRequest
     /**
      * @return array<string, string>
      */
+    public function messages(): array
+    {
+        return [
+            'codice_inventario.regex' => 'Il codice inventario può contenere solo lettere, numeri e i simboli . _ / -',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
     public function attributes(): array
     {
         return [
             'nome' => 'nome',
+            'codice_inventario' => 'codice inventario',
+            'categoria' => 'categoria',
             'descrizione' => 'descrizione',
             'quantita' => 'quantità',
             'valore_unitario' => 'valore unitario',

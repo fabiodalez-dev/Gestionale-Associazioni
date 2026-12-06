@@ -74,9 +74,9 @@ class AssociazioneForm extends ModuloFormello
             FormelloField::make('codice_fiscale')->label('Codice fiscale')->columns(4)->attributes(['maxlength' => 16]),
             FormelloField::make('telefono')->label('Telefono')->type('tel')->columns(4)->attributes(['maxlength' => 20]),
             FormelloField::make('indirizzo')->label('Indirizzo')->columns(6)->attributes(['maxlength' => 255]),
-            FormelloField::make('citta')->label('Città')->columns(3)->attributes(['maxlength' => 100]),
-            FormelloField::make('provincia')->label('Prov.')->columns(1)->attributes(['maxlength' => 2]),
-            FormelloField::make('cap')->label('CAP')->columns(2)->attributes(['maxlength' => 5, 'inputmode' => 'numeric']),
+            FormelloField::make('citta')->label('Città')->columns(3)->attributes(['maxlength' => 100, 'data-indirizzo' => 'citta', 'data-indirizzi-url' => url('indirizzi')]),
+            FormelloField::make('provincia')->label('Prov.')->columns(1)->attributes(['maxlength' => 2, 'data-indirizzo' => 'provincia', 'data-indirizzi-url' => url('indirizzi')]),
+            FormelloField::make('cap')->label('CAP')->columns(2)->attributes(['maxlength' => 5, 'inputmode' => 'numeric', 'data-indirizzo' => 'cap', 'data-indirizzi-url' => url('indirizzi')]),
 
             $tipoScadenza,
             $giorni,

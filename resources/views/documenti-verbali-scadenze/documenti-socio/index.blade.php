@@ -164,6 +164,7 @@
                         <input type="file" class="form-control @error('document_file') is-invalid @enderror"
                                id="document_file_socio" name="document_file" required
                                accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png">
+                        @include('partials.scatta-foto', ['per' => 'document_file_socio'])
                         <div class="form-text">Max 10MB. Formati: pdf, doc, docx, xls, xlsx, ppt, pptx, jpg, jpeg, png.</div>
                         @error('document_file')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>

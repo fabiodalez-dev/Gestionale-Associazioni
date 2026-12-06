@@ -30,7 +30,7 @@ class PresenzeController extends Controller
 
     public function index(Evento $evento): View
     {
-        $this->authorize('view', $evento);
+        $this->authorize('checkin', $evento);
 
         return view('eventi-vita.presenze', [
             'evento' => $evento,
@@ -49,7 +49,7 @@ class PresenzeController extends Controller
      */
     public function store(PresenzeBulkRequest $request, Evento $evento, PresenzeSociService $presenze): RedirectResponse
     {
-        $this->authorize('update', $evento);
+        $this->authorize('registraPresenze', $evento);
 
         // Check-in e registrazione dei soci nella stessa transazione: se la
         // seconda fallisce le prenotazioni non risultano segnate a metà
@@ -79,7 +79,7 @@ class PresenzeController extends Controller
      */
     public function foglio(Request $request, Evento $evento): Response
     {
-        $this->authorize('view', $evento);
+        $this->authorize('checkin', $evento);
 
         $partecipanti = $evento->partecipanti()
             ->where('stato_partecipazione', EventoPartecipante::STATO_CONFERMATO)

@@ -9,10 +9,12 @@ use App\Models\Utente;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\ImportaSoci;
 use Tests\TestCase;
 
 class SociImportDocumentiTest extends TestCase
 {
+    use ImportaSoci;
     use RefreshDatabase;
 
     private Associazione $associazione;
@@ -41,12 +43,12 @@ class SociImportDocumentiTest extends TestCase
 
         $file = UploadedFile::fake()->createWithContent('soci.csv', $csv);
 
-        $response = $this->actingAs($this->admin)->post('/soci/import', ['file' => $file]);
+        $response = $this->actingAs($this->admin)->importaSoci($file);
 
         $response->assertRedirect(route('soci.import'));
         $report = session('import_report');
 
-        $this->assertSame(2, $report['importati']);
+        $this->assertSame(2, $report['creati']);
         $this->assertCount(2, $report['errori']);
         $this->assertSame([3, 4], array_column($report['errori'], 'riga'));
 
@@ -131,10 +133,10 @@ class SociImportDocumentiTest extends TestCase
         file_put_contents($percorso, $csv);
         $file = new UploadedFile($percorso, 'soci.xlsx', null, null, true);
 
-        $this->actingAs($this->admin)->post('/soci/import', ['file' => $file])
+        $this->actingAs($this->admin)->importaSoci($file)
             ->assertRedirect(route('soci.import'));
 
-        $this->assertSame(1, session('import_report')['importati']);
+        $this->assertSame(1, session('import_report')['creati']);
         $this->assertTrue(Socio::query()->where('email', 'carla.import@example.com')->exists());
     }
 }

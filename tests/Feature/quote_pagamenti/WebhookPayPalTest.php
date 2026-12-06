@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\quote_pagamenti;
 
+use App\Models\PagamentoDaVerificare;
 use App\Models\Quota;
+use App\Models\Ricevuta;
 use App\Services\Pagamenti\Gateways\PayPalGateway;
 use App\Services\Pagamenti\Gateways\PayPalGatewayInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -197,6 +199,36 @@ class WebhookPayPalTest extends TestCase
         ];
 
         return $capture;
+    }
+
+    public function test_webhook_paypal_dopo_il_pagamento_in_sede_non_tocca_la_quota(): void
+    {
+        $socio = $this->creaSocio();
+        $quota = $this->creaQuota($socio, ['importo' => '35.00']);
+        $this->actingAs($this->admin)->post(route('quote.pagamento', $quota), [
+            'payment_method' => 'bonifico',
+            'payment_date' => now()->toDateString(),
+        ]);
+        $ricevute = Ricevuta::allTenants()->count();
+        $this->configuraPayPal();
+
+        $this->mock(PayPalGatewayInterface::class, function ($mock) use ($quota) {
+            $mock->shouldReceive('verifyWebhookSignature')->twice()->andReturnTrue();
+            $mock->shouldReceive('captureOrder')->twice()->andReturn($this->captureConImporto($quota, '35.00'));
+        });
+
+        $this->postJson(route('webhooks.paypal'), $this->paypalPayload($quota))->assertOk();
+        $this->postJson(route('webhooks.paypal'), $this->paypalPayload($quota))->assertOk();
+
+        $quota->refresh();
+        $this->assertSame('bonifico', $quota->metodo_pagamento);
+        $this->assertNull($quota->gateway_transaction_id);
+        $this->assertSame($ricevute, Ricevuta::allTenants()->count());
+
+        $record = PagamentoDaVerificare::query()->withoutGlobalScopes()->sole();
+        $this->assertSame('paypal', $record->gateway);
+        $this->assertSame('CAPTURE-789', $record->transaction_id);
+        $this->assertSame('35.00', (string) $record->importo);
     }
 
     public function test_capture_con_importo_e_valuta_coerenti_accredita_la_quota(): void

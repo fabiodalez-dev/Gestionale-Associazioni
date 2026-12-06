@@ -45,6 +45,7 @@
                 <input type="date" class="form-control" id="data_nascita" name="data_nascita" @required($req('data_nascita'))
                        value="{{ old('data_nascita', $socio?->data_nascita?->toDateString() ?? '') }}">
             </div>
+            @include('soci.partials.campi-nascita', ['valori' => $socio ?? null])
             <div class="col-md-3">
                 <label class="form-label" for="data_iscrizione">Data Iscrizione *</label>
                 <input type="date" class="form-control" id="data_iscrizione" name="data_iscrizione" required
@@ -70,17 +71,17 @@
             </div>
             <div class="col-md-2">
                 <label class="form-label" for="citta">Città{{ $star('citta') }}</label>
-                <input type="text" class="form-control" id="citta" name="citta" maxlength="100" @required($req('citta'))
+                <input type="text" class="form-control" id="citta" name="citta" data-indirizzo="citta" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="100" @required($req('citta'))
                        value="{{ old('citta', $socio->citta ?? '') }}">
             </div>
             <div class="col-md-1">
                 <label class="form-label" for="provincia">Prov.{{ $star('provincia') }}</label>
-                <input type="text" class="form-control text-uppercase" id="provincia" name="provincia" maxlength="2" @required($req('provincia'))
+                <input type="text" class="form-control text-uppercase" id="provincia" name="provincia" data-indirizzo="provincia" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="2" @required($req('provincia'))
                        value="{{ old('provincia', $socio->provincia ?? '') }}">
             </div>
             <div class="col-md-2">
                 <label class="form-label" for="cap">CAP{{ $star('cap') }}</label>
-                <input type="text" class="form-control" id="cap" name="cap" maxlength="5" @required($req('cap'))
+                <input type="text" class="form-control" id="cap" name="cap" data-indirizzo="cap" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="5" @required($req('cap'))
                        value="{{ old('cap', $socio->cap ?? '') }}">
             </div>
             <div class="col-md-4">
@@ -267,3 +268,7 @@
         </div>
     </div>
 @endif
+
+@push('scripts')
+<script src="{{ asset('assets/js/indirizzo-comuni.js') }}" defer></script>
+@endpush

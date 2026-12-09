@@ -2,6 +2,32 @@
 
 Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono descritte nelle [release su GitHub](https://github.com/fabiodalez-dev/Gestionale-Associazioni/releases). Il dettaglio operativo per chi aggiorna è in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md).
 
+## [Non rilasciato]
+
+Prima parte della modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantistiche: interruttore nelle configurazioni e certificati medici. Contiene una migration; nessuna nuova variabile di configurazione.
+
+### Da sapere prima di aggiornare
+
+- **Migration.** `documenti_socio` riceve le colonne `sottotipo` e `data_rilascio` e un indice su associazione, tipo e scadenza; i documenti esistenti non cambiano.
+- **Nulla cambia finché la modalità resta spenta**, ed è spenta per tutte le associazioni: niente menu nuovo, niente controlli al check-in, promemoria dei documenti come prima.
+- **Promemoria dei certificati.** Con la modalità attiva i certificati medici escono dal riepilogo giornaliero dei documenti in scadenza (`documenti:promemoria-scadenze`, alle 7:45) e hanno promemoria propri; gli altri documenti restano come prima. Un certificato già scaduto da più di una settimana oltre l'ultimo promemoria configurato non genera email all'attivazione.
+- **Certificati senza scadenza.** Per la modalità ASD conta solo un certificato con la data di scadenza: quelli caricati in passato senza scadenza risultano "mancanti" finché non se ne carica uno nuovo.
+
+### Novità
+
+#### Modalità ASD/SSD
+
+- **Interruttore.** Nuova sezione Configurazioni → Modalità ASD/SSD (solo chi gestisce le impostazioni): attivazione, tipo di ente (ASD o SSD), promemoria e controllo dei certificati. Accesa, compare il gruppo **Sport** nel menu e l'API `/api/v1/health` riporta il flag `asd`; spenta, le sue pagine rispondono 404.
+- **Certificati medici.** Il documento "Certificato medico" del socio ha tipo (non agonistico, agonistico, esenzione sotto i 6 anni), data di rilascio e scadenza, obbligatori con la modalità attiva. Vale il certificato con la scadenza più lontana; sotto l'età di esenzione configurata (6 anni di default, calcolata dalla data di nascita) il socio risulta esente. La scheda del socio mostra lo stato del certificato a chi vede i documenti.
+- **Elenco dei certificati.** Nuova pagina Sport → Certificati medici con lo stato di ogni socio attivo (scaduto, mancante, in scadenza, valido, esente), filtri, ricerca ed export CSV; in dashboard un riquadro con i conteggi e i certificati da sistemare.
+- **Promemoria.** Email al socio prima della scadenza (default 30 e 7 giorni) e dopo (default 1 giorno), anche al tutore per i minorenni, senza scrivere a chi ha chiesto di non ricevere email; una sola email per giro anche se si sono saltati dei giorni. Gli amministratori ricevono un riepilogo nei giorni in cui parte almeno un promemoria.
+- **Controllo al check-in.** Con "Rifiuta il check-in" scanner, kiosk degli eventi, presenze in sede e API v1 non registrano chi ha il certificato scaduto o mancante (codice `certificato_non_valido`); con "Mostra un avviso" il check-in passa e l'esito diventa giallo con il motivo. Motivo e avvisi sono dati sanitari: l'addetto al check-in, il volontario e le chiavi API senza `soci:read` ricevono il rifiuto generico `checkin_non_consentito` e nessun avviso.
+
+### Correzioni
+
+- Il caricamento dalla pagina Documenti soci chiede anche il tipo di documento, come il tab Documenti della scheda socio: senza, un certificato caricato da lì non risultava tale.
+- Il docblock di `documenti:promemoria-scadenze` diceva che il comando non era nello scheduler: gira ogni giorno alle 7:45.
+
 ## [0.4.0] - 2026-12-03
 
 Versione funzionale: raccoglie una cinquantina di richieste aperte su GitHub, dalle elezioni con ballottaggio all'estratto conto del socio, dal registro delle presenze in sede alla revisione inventariale, fino a un installer più corto e a un aggiornamento che ripara da solo lo schema del database. Contiene 22 migration e nessuna nuova variabile di configurazione obbligatoria. La ricerca degli indirizzi per CAP richiede un file dei CAP che il pacchetto non include (vedi sotto).

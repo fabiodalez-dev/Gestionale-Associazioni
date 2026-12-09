@@ -2,6 +2,7 @@
 
 namespace App\Forms;
 
+use App\Models\Associazione;
 use App\Support\PasswordPolicy;
 use Metalogico\Formello\FormelloField;
 
@@ -46,8 +47,13 @@ class AssociazioneForm extends ModuloFormello
 
         $giorni = FormelloField::make('giorni_notifica_scadenza')->label('Giorni preavviso notifica')->type('number')->columns(4)
             ->attributes(['min' => 1, 'max' => 365]);
+        $tipiScadenza = ['solare' => 'Anno Solare (31 Dicembre)', 'annuale' => 'Annuale (365 giorni da iscrizione)'];
+        // Stagione sportiva: solo per un'associazione in modalità ASD/SSD (issue #83)
+        if (! $nuova && $this->model instanceof Associazione && $this->model->asd()->attiva) {
+            $tipiScadenza['stagione'] = 'Stagione sportiva';
+        }
         $tipoScadenza = FormelloField::make('tipo_scadenza_default')->label('Tipo scadenza tessere')->widget('select')->columns(4)
-            ->choices(['solare' => 'Anno Solare (31 Dicembre)', 'annuale' => 'Annuale (365 giorni da iscrizione)']);
+            ->choices($tipiScadenza);
         $attiva = FormelloField::make('attiva')->label('Associazione attiva')->widget('consenso')->columns(4)
             ->extra('interruttore', true);
         // Mini-sito pubblico /a/{slug} (iscrizioni, eventi, prenotazioni)

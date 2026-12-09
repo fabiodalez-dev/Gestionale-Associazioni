@@ -13,7 +13,11 @@ class TesseramentoSettings extends ImpostazioniAssociazione
 {
     public const GIORNI_PREAVVISO_DEFAULT = 30;
 
-    /** 'solare' (31 dicembre) o 'annuale' (365 giorni dall'emissione). */
+    /**
+     * 'solare' (31 dicembre), 'annuale' (365 giorni dall'emissione) o
+     * 'stagione' (fine della stagione sportiva, solo in modalità ASD/SSD:
+     * spenta la modalità vale come 'solare', vedi AnnoSociale).
+     */
     public string $tipo_scadenza_default;
 
     /** Giorni prima della scadenza da cui una tessera è "in scadenza". */
@@ -55,7 +59,7 @@ class TesseramentoSettings extends ImpostazioniAssociazione
         $promemoria = $valori['promemoria_rinnovo_config'] ?? null;
 
         return [
-            'tipo_scadenza_default' => in_array($tipo, [Tessera::TIPO_SCADENZA_SOLARE, Tessera::TIPO_SCADENZA_ANNUALE], true)
+            'tipo_scadenza_default' => in_array($tipo, Tessera::TIPI_SCADENZA, true)
                 ? $tipo
                 : Tessera::TIPO_SCADENZA_SOLARE,
             'giorni_notifica_scadenza' => $giorni > 0 ? $giorni : self::GIORNI_PREAVVISO_DEFAULT,

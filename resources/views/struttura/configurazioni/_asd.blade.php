@@ -35,6 +35,29 @@
                 </div>
             </div>
 
+            <h3 class="h6">Stagione sportiva</h3>
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <label class="form-label" for="asd_mese_stagione">La stagione comincia il 1°</label>
+                    <select class="form-select @error('mese_inizio_stagione') is-invalid @enderror" id="asd_mese_stagione" name="mese_inizio_stagione">
+                        @foreach (\App\Settings\AsdSettings::MESI as $numero => $mese)
+                            <option value="{{ $numero }}" @selected((int) old('mese_inizio_stagione', $asd->mese_inizio_stagione) === $numero)>{{ $mese }}</option>
+                        @endforeach
+                    </select>
+                    @error('mese_inizio_stagione')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+                <div class="col-md-6">
+                    <div class="form-text mt-md-4">
+                        @if ($associazione->tesseramento()->tipo_scadenza_default === \App\Models\Tessera::TIPO_SCADENZA_STAGIONE)
+                            Tessere e quote seguono la stagione: l'anno della tessera è quello in cui comincia la stagione.
+                        @else
+                            Conta solo con il tipo scadenza "Stagione sportiva", da scegliere nella sezione
+                            <a href="{{ route('configurazioni.index', ['section' => 'tesseramento']) }}">Tesseramento</a>.
+                        @endif
+                    </div>
+                </div>
+            </div>
+
             <h3 class="h6">Certificati medici</h3>
             <p class="text-muted small">
                 Il certificato si carica come documento del socio di tipo "Certificato medico", con sottotipo e scadenza.
@@ -85,5 +108,7 @@
 
             <button type="submit" class="btn btn-primary mt-4"><i class="bi bi-save me-1"></i>Salva</button>
         </form>
+
+        @include('struttura.configurazioni._avviso-stagione')
     </div>
 </div>

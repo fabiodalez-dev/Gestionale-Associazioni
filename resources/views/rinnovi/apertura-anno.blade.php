@@ -1,18 +1,21 @@
 @extends('layouts.app')
 
-@section('title', 'Apri anno sociale '.$anno.' - '.session('app_name', config('app.name')))
+@php
+    $titoloApertura = $annoSociale->stagionale() ? 'Apri la stagione '.$annoSociale->etichetta($anno) : 'Apri anno sociale '.$anno;
+@endphp
+@section('title', $titoloApertura.' - '.session('app_name', config('app.name')))
 
 @section('content')
     <div class="d-flex justify-content-between flex-wrap align-items-center pt-3 pb-2 mb-3 border-bottom">
         <div>
-            <h1 class="h2 mb-1">Apri anno sociale {{ $anno }}</h1>
-            <p class="text-muted mb-0">Genera in blocco le quote {{ $anno }} per i soci attivi (i soci con quota già presente vengono saltati).</p>
+            <h1 class="h2 mb-1">{{ $titoloApertura }}</h1>
+            <p class="text-muted mb-0">Genera in blocco le quote {{ $annoSociale->etichetta($anno) }} per i soci attivi (i soci con quota già presente vengono saltati).</p>
         </div>
         <form method="GET" action="{{ route('apertura-anno.index') }}" class="d-flex gap-2 align-items-center">
             <label class="form-label mb-0" for="selettoreAnno">Anno</label>
             <select class="form-select" id="selettoreAnno" name="anno" data-invio-automatico style="width: auto;">
                 @foreach ([$annoCorrente, $annoProssimo] as $a)
-                    <option value="{{ $a }}" @selected($a === $anno)>{{ $a }}</option>
+                    <option value="{{ $a }}" @selected($a === $anno)>{{ $annoSociale->etichetta($a) }}</option>
                 @endforeach
             </select>
         </form>
@@ -31,7 +34,7 @@
         <div class="col-6 col-lg-3">
             <div class="card h-100">
                 <div class="card-body">
-                    <div class="text-muted small">Quote {{ $anno }} già presenti</div>
+                    <div class="text-muted small">Quote {{ $annoSociale->etichetta($anno) }} già presenti</div>
                     <div class="fs-3 fw-semibold text-muted" data-testid="anteprima-gia-aperte">{{ $anteprima['gia_aperte'] }}</div>
                 </div>
             </div>
@@ -58,7 +61,7 @@
         <div class="card-header fw-semibold">Dettaglio per tipo socio</div>
         @if (empty($anteprima['per_tipo']))
             <div class="card-body text-center text-muted py-4">
-                Nessuna quota da generare per l'anno {{ $anno }}.
+                Nessuna quota da generare per {{ $annoSociale->conArticolo($anno) }}.
             </div>
         @else
             <div class="table-responsive">
@@ -87,11 +90,11 @@
     </div>
 
     <form method="POST" action="{{ route('apertura-anno.genera') }}"
-          data-conferma="Generare {{ $anteprima['da_generare'] }} quote per l'anno {{ $anno }}?">
+          data-conferma="Generare {{ $anteprima['da_generare'] }} quote per {{ $annoSociale->conArticolo($anno) }}?">
         @csrf
         <input type="hidden" name="anno" value="{{ $anno }}">
         <button type="submit" class="btn btn-primary" @disabled($anteprima['da_generare'] === 0)>
-            <i class="bi bi-calendar-plus me-1"></i>Apri anno {{ $anno }}: genera {{ $anteprima['da_generare'] }} quote
+            <i class="bi bi-calendar-plus me-1"></i>{{ $annoSociale->stagionale() ? 'Apri la stagione '.$annoSociale->etichetta($anno) : 'Apri anno '.$anno }}: genera {{ $anteprima['da_generare'] }} quote
         </button>
         <span class="text-muted small ms-2">Operazione idempotente: può essere ripetuta senza creare duplicati.</span>
     </form>

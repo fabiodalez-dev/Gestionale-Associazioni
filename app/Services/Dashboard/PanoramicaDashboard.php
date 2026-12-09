@@ -12,6 +12,7 @@ use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Asd\CertificatiMedici;
 use App\Services\Asd\CertificatoSocio;
+use App\Services\Tessere\AnnoSociale;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -43,7 +44,10 @@ class PanoramicaDashboard
         $vediTessere = $puo('tessere.view');
 
         $oggi = now()->startOfDay();
-        $anno = (int) $oggi->year;
+        // Anno sociale del tenant (stagione sportiva per le ASD a stagione,
+        // issue #83); anno solare nella vista globale del super admin
+        $annoSociale = AnnoSociale::delTenant();
+        $anno = $annoSociale->corrente($oggi);
 
         $sociAttivi = $vediSoci || $vediTessere ? Socio::query()->where('stato', 'Attivo')->count() : 0;
         $tesserati = $vediTessere
@@ -59,6 +63,8 @@ class PanoramicaDashboard
             $incassatoAnno = (float) Quota::query()->whereNotNull('data_pagamento')->where('anno', $anno)->sum('importo');
             $incassatoPrecedente = (float) Quota::query()->whereNotNull('data_pagamento')->where('anno', $anno - 1)->sum('importo');
             $incassi = [
+                'etichetta_anno' => $annoSociale->etichetta($anno),
+                'etichetta_precedente' => $annoSociale->etichetta($anno - 1),
                 'incassato_anno' => $incassatoAnno,
                 'variazione' => $this->variazione($incassatoAnno, $incassatoPrecedente),
                 'da_incassare' => (float) Quota::query()->whereNull('data_pagamento')->where('anno', $anno)->sum('importo'),

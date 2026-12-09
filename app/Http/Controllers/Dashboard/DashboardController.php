@@ -14,6 +14,7 @@ use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Dashboard\PanoramicaDashboard;
 use App\Services\Sistema\StatoCron;
+use App\Services\Tessere\AnnoSociale;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -42,7 +43,7 @@ class DashboardController extends Controller
                 ->count(),
             'quote_pagate' => Quota::query()
                 ->whereNotNull('data_pagamento')
-                ->where('anno', now()->year)
+                ->where('anno', AnnoSociale::delTenant()->corrente())
                 ->count(),
             'scadenze_imminenti' => Tessera::query()
                 ->where('stato', 'Attiva')

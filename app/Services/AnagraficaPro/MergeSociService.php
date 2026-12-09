@@ -12,6 +12,7 @@ use App\Models\Ricevuta;
 use App\Models\Socio;
 use App\Models\StoricoAttivitaSocio;
 use App\Models\Tessera;
+use App\Models\TesseramentoSportivo;
 use App\Models\Utente;
 use App\Services\Economia\EstrattoContoService;
 use App\Services\Soci\SocioActivityLogger;
@@ -22,8 +23,8 @@ use InvalidArgumentException;
  * Merge assistito dei soci duplicati (f.24 PIANO-VITA-SOCIALE):
  * sposta sul socio principale tessere, quote, prenotazioni (via account
  * collegato e partecipazioni eventi), documenti, storico, presenze in sede
- * e pagamenti da verificare (con le righe di credito dell'estratto conto)
- * del duplicato, completa i campi anagrafici mancanti e soft-elimina il
+ * pagamenti da verificare (con le righe di credito dell'estratto conto)
+ * e tesseramenti sportivi (modalità ASD/SSD) del duplicato, completa i campi anagrafici mancanti e soft-elimina il
  * duplicato.
  */
 class MergeSociService
@@ -46,7 +47,7 @@ class MergeSociService
     ) {}
 
     /**
-     * @return array{tessere: int, quote: int, documenti: int, storico: int, partecipazioni: int, presenze: int, pagamenti: int, account_spostato: bool, avvisi: list<string>}
+     * @return array{tessere: int, quote: int, documenti: int, storico: int, partecipazioni: int, presenze: int, pagamenti: int, tesseramenti_sportivi: int, account_spostato: bool, avvisi: list<string>}
      */
     public function merge(Socio $principale, Socio $duplicato, ?Utente $autore = null): array
     {
@@ -144,6 +145,13 @@ class MergeSociService
                 ->where('socio_id', $duplicato->id)
                 ->update(['socio_id' => $principale->id]);
 
+            // Tesseramenti sportivi (modalità ASD/SSD, issue #83): nessun
+            // vincolo unique, si spostano tutti
+            $tesseramentiSportivi = TesseramentoSportivo::query()->withoutGlobalScopes()
+                ->where('associazione_id', $associazioneId)
+                ->where('socio_id', $duplicato->id)
+                ->update(['socio_id' => $principale->id]);
+
             $storico = StoricoAttivitaSocio::allTenants()
                 ->where('associazione_id', $associazioneId)
                 ->where('socio_id', $duplicato->id)
@@ -201,6 +209,7 @@ class MergeSociService
                     'partecipazioni' => $partecipazioni,
                     'presenze' => $presenze,
                     'pagamenti' => $pagamenti,
+                    'tesseramenti_sportivi' => $tesseramentiSportivi,
                 ]
             );
 
@@ -215,6 +224,7 @@ class MergeSociService
                 'partecipazioni' => $partecipazioni,
                 'presenze' => $presenze,
                 'pagamenti' => $pagamenti,
+                'tesseramenti_sportivi' => $tesseramentiSportivi,
                 'account_spostato' => $accountSpostato,
                 'avvisi' => $avvisi,
             ];

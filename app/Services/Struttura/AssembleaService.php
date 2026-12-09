@@ -2,6 +2,7 @@
 
 namespace App\Services\Struttura;
 
+use App\Models\Associazione;
 use App\Models\DelegaRiunione;
 use App\Models\Elezione;
 use App\Models\Quota;
@@ -10,6 +11,7 @@ use App\Models\RiunionePartecipante;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\VotazioneRiunione;
+use App\Services\Tessere\AnnoSociale;
 use App\Support\EsitoLettura;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -41,6 +43,9 @@ class AssembleaService
     public function generaAventiDiritto(Riunione $riunione): array
     {
         $dataRiferimento = $riunione->data_ora;
+        // Quota dell'anno sociale della riunione: la stagione sportiva per
+        // le ASD con tesseramento a stagione (issue #83)
+        $annoQuota = AnnoSociale::per(Associazione::query()->find($riunione->associazione_id))->corrente($dataRiferimento);
 
         // Tutti i soci dell'associazione, anche fuori dal perimetro di sede
         // dell'operatore: l'assemblea è dell'intera associazione
@@ -48,10 +53,12 @@ class AssembleaService
             ->withoutGlobalScope('sede')
             ->where('associazione_id', $riunione->associazione_id)
             ->where('stato', Socio::STATO_ATTIVO)
+            // I soli tesserati sportivi non hanno diritti associativi (issue #83)
+            ->sociEffettivi()
             ->when($riunione->requisito_quota_pagata, fn ($q) => $q->whereHas(
                 'quote',
                 fn ($quote) => $quote->withoutGlobalScopes()
-                    ->where('anno', (int) $dataRiferimento->year)
+                    ->where('anno', $annoQuota)
                     ->where('stato', Quota::STATO_PAGATA)
             ))
             ->get(['id', 'data_nascita'])

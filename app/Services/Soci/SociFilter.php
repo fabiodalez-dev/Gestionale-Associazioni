@@ -37,6 +37,8 @@ class SociFilter
         'gruppo_id' => 'all',
         // f.20 (piano "Gestione 2"): 'all' | 'con' | 'senza' | uuid nucleo
         'nucleo' => 'all',
+        // Modalità ASD/SSD (issue #83): 'all' | 'socio' | 'tesserato' | 'socio_tesserato'
+        'qualifica' => 'all',
     ];
 
     /** @var array<string, mixed> */
@@ -116,6 +118,12 @@ class SociFilter
 
         if ($categoriaIds !== []) {
             $query->whereIn('categoria_socio_id', $categoriaIds);
+        }
+
+        $qualifica = (string) $this->params['qualifica'];
+
+        if (array_key_exists($qualifica, Socio::QUALIFICHE)) {
+            $query->where('qualifica', $qualifica);
         }
 
         // Filtro nucleo familiare (f.20 — piano "Gestione 2")

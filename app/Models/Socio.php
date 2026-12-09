@@ -9,6 +9,7 @@ use App\Services\PresenzeSede\AnonimizzaPresenzeService;
 use App\Services\Privacy\ArchivioDatiPersonali;
 use App\Services\Verifica\DocumentoVerificaService;
 use App\Support\Telefono;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -85,6 +86,20 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         self::STATO_TRASFERITO,
     ];
 
+    /** Qualifica (modalità ASD/SSD, issue #83): socio con diritti associativi. */
+    public const QUALIFICA_SOCIO = 'socio';
+
+    /** Solo tesserato sportivo (atleta): fuori da libro soci, assemblee, elezioni e proposte. */
+    public const QUALIFICA_TESSERATO = 'tesserato';
+
+    public const QUALIFICA_SOCIO_TESSERATO = 'socio_tesserato';
+
+    public const QUALIFICHE = [
+        self::QUALIFICA_SOCIO => 'Socio',
+        self::QUALIFICA_TESSERATO => 'Solo tesserato (atleta)',
+        self::QUALIFICA_SOCIO_TESSERATO => 'Socio e tesserato',
+    ];
+
     protected $table = 'soci';
 
     protected $fillable = [
@@ -107,6 +122,7 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         'cap',
         'data_iscrizione',
         'stato',
+        'qualifica',
         'note',
         'privacy_consenso',
         'email_opt_out',
@@ -355,6 +371,35 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
     public function categoriaSocio(): BelongsTo
     {
         return $this->belongsTo(CategoriaSocio::class, 'categoria_socio_id');
+    }
+
+    /**
+     * Tesseramenti sportivi (federazioni ed enti, modalità ASD/SSD).
+     *
+     * @return HasMany<TesseramentoSportivo, $this>
+     */
+    public function tesseramentiSportivi(): HasMany
+    {
+        return $this->hasMany(TesseramentoSportivo::class, 'socio_id');
+    }
+
+    /**
+     * Soci con diritti associativi (libro soci, assemblee, elezioni,
+     * proposte): esclusi i soli tesserati sportivi (issue #83). Senza la
+     * modalità ASD tutti i soci hanno qualifica 'socio', quindi nessun effetto.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeSociEffettivi($query)
+    {
+        return $query->where($query->qualifyColumn('qualifica'), '<>', self::QUALIFICA_TESSERATO);
+    }
+
+    /** Socio con diritti associativi (non solo tesserato sportivo). */
+    public function isSocioEffettivo(): bool
+    {
+        return $this->qualifica !== self::QUALIFICA_TESSERATO;
     }
 
     /**

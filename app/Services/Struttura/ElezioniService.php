@@ -524,7 +524,7 @@ class ElezioniService
                 ->where('avente_diritto_voto', true)
                 ->select('socio_id'));
         } else {
-            $soci->where('stato', Socio::STATO_ATTIVO);
+            $soci->where('stato', Socio::STATO_ATTIVO)->sociEffettivi();
         }
 
         return $soci->get()
@@ -769,6 +769,10 @@ class ElezioniService
 
         if ($socio->stato !== Socio::STATO_ATTIVO) {
             throw new ElezioneNonValidaException("{$socio->nome_completo} non è un socio attivo.");
+        }
+
+        if (! $socio->isSocioEffettivo()) {
+            throw new ElezioneNonValidaException("{$socio->nome_completo} è solo tesserato sportivo: non ha diritti associativi.");
         }
 
         if ($socio->isMinorenne($data)) {

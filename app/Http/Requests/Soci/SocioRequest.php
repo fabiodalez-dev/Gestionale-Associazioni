@@ -103,6 +103,9 @@ abstract class SocioRequest extends FormRequest
             'codice_catastale_nascita' => ['nullable', 'string', 'regex:/^[A-Z][0-9]{3}$/'],
             'data_iscrizione' => ['required', 'date'],
             'stato' => ['required', Rule::in(Socio::STATI)],
+            // Qualifica (modalità ASD/SSD, issue #83): con la modalità spenta il
+            // campo non c'è e la qualifica salvata resta com'è
+            'qualifica' => [Rule::excludeIf(! $this->modalitaAsdAttiva($associazioneId)), 'sometimes', 'required', Rule::in(array_keys(Socio::QUALIFICHE))],
             'codice_fiscale' => [
                 'nullable', 'string', 'max:16', 'codice_fiscale',
                 Rule::unique('soci', 'codice_fiscale')
@@ -178,6 +181,7 @@ abstract class SocioRequest extends FormRequest
             'data_iscrizione' => 'Data di Iscrizione',
             'numero_socio' => 'Numero Socio',
             'stato' => 'Stato',
+            'qualifica' => 'Qualifica',
             'codice_catastale_nascita' => 'Codice catastale di nascita',
             'tutore_nome' => 'Nome del tutore',
             'tutore_telefono' => 'Telefono del tutore',
@@ -239,6 +243,12 @@ abstract class SocioRequest extends FormRequest
         $socio = $this->route('socio');
 
         return $socio instanceof Socio ? $socio : null;
+    }
+
+    private function modalitaAsdAttiva(?string $associazioneId): bool
+    {
+        return $associazioneId !== null
+            && (Associazione::query()->find($associazioneId)?->asd()->attiva ?? false);
     }
 
     protected function associazioneId(): ?string

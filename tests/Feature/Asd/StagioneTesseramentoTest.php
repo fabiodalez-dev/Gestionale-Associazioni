@@ -247,7 +247,8 @@ class StagioneTesseramentoTest extends TestCase
             ->assertSee('stagione 2026/27');
         $this->actingAs($this->admin)->get(route('configurazioni.index', ['section' => 'asd']))
             ->assertOk()
-            ->assertSee('data-avviso-stagione', false);
+            ->assertSee('data-avviso-stagione', false)
+            ->assertSee('id="affiliazioni"', false);
 
         // Un operatore non può prolungare
         $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);

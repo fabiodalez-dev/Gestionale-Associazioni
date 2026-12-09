@@ -130,6 +130,22 @@ CREATE TABLE `adesioni_proposta` (
   CONSTRAINT `adesioni_proposta_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `affiliazioni_sportive`;
+CREATE TABLE `affiliazioni_sportive` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tipo` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `sigla` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `codice_affiliazione` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `attiva` tinyint(1) NOT NULL DEFAULT '1',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `affiliazioni_sportive_associazione_id_foreign` (`associazione_id`),
+  CONSTRAINT `affiliazioni_sportive_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `annunci`;
 CREATE TABLE `annunci` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -2281,6 +2297,7 @@ CREATE TABLE `soci` (
   `cap` varchar(5) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `data_iscrizione` date NOT NULL,
   `stato` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'Attivo',
+  `qualifica` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'socio',
   `note` text COLLATE utf8mb4_unicode_ci,
   `privacy_consenso` tinyint(1) NOT NULL DEFAULT '0',
   `email_opt_out` tinyint(1) NOT NULL DEFAULT '0',
@@ -2478,6 +2495,32 @@ CREATE TABLE `tessera_templates` (
   KEY `tessera_templates_tipo_socio_id_index` (`tipo_socio_id`),
   CONSTRAINT `tessera_templates_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `tessera_templates_tipo_socio_id_foreign` FOREIGN KEY (`tipo_socio_id`) REFERENCES `tipi_socio` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `tesseramenti_sportivi`;
+CREATE TABLE `tesseramenti_sportivi` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `affiliazione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `ente_nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `numero_tessera` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `disciplina` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `qualifica_sportiva` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `agonista` tinyint(1) NOT NULL DEFAULT '0',
+  `stagione` int NOT NULL,
+  `data_inizio` date DEFAULT NULL,
+  `data_scadenza` date DEFAULT NULL,
+  `note` text COLLATE utf8mb4_unicode_ci,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `tesseramenti_sportivi_associazione_id_stagione_index` (`associazione_id`,`stagione`),
+  KEY `tesseramenti_sportivi_socio_id_stagione_index` (`socio_id`,`stagione`),
+  KEY `tesseramenti_sportivi_affiliazione_id_index` (`affiliazione_id`),
+  CONSTRAINT `tesseramenti_sportivi_affiliazione_id_foreign` FOREIGN KEY (`affiliazione_id`) REFERENCES `affiliazioni_sportive` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `tesseramenti_sportivi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `tesseramenti_sportivi_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `tessere`;
@@ -2892,6 +2935,9 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_02_140000_add_manuale_to_estratto_conto_righe', 1),
 ('2026_12_02_150000_add_socio_id_to_ricevute_table', 1),
 ('2026_12_03_120000_create_ricevuta_counters_table', 1),
-('2026_12_09_100000_add_certificato_to_documenti_socio', 1);
+('2026_12_09_100000_add_certificato_to_documenti_socio', 1),
+('2026_12_10_100000_add_qualifica_to_soci', 1),
+('2026_12_10_100100_create_affiliazioni_sportive_table', 1),
+('2026_12_10_100200_create_tesseramenti_sportivi_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -57,6 +57,8 @@ class DatiPersonali
                 ->map(fn (Model $v) => ['campo' => $v->campo?->nome_campo, 'valore' => $v->valore])->all(),
             'tessere' => $this->righe($socio->tessere()->orderBy('data_emissione')->get()),
             'quote' => $this->righe($socio->quote()->orderBy('anno')->get()),
+            // Modalità ASD/SSD (issue #83)
+            'tesseramenti_sportivi' => $this->righe($socio->tesseramentiSportivi()->withoutGlobalScopes()->orderBy('stagione')->get(), ['affiliazione_id']),
             'documenti' => $socio->documenti()->orderBy('created_at')->get()
                 ->map(fn (DocumentoSocio $d) => $this->riga($d, ['file_nell_archivio' => $this->percorsoDocumento($d)]))->all(),
             'eventi' => $socio->partecipazioni()->with(['evento' => fn ($q) => $q->withoutGlobalScopes()])->get()

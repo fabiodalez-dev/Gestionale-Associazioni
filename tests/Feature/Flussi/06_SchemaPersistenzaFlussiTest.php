@@ -4,6 +4,7 @@ namespace Tests\Feature\Flussi;
 
 use App\Models\Account;
 use App\Models\Adempimento;
+use App\Models\AffiliazioneSportiva;
 use App\Models\Annuncio;
 use App\Models\ApiKey;
 use App\Models\Associazione;
@@ -50,6 +51,7 @@ use App\Models\StoricoAttivitaSocio;
 use App\Models\Tag;
 use App\Models\Tessera;
 use App\Models\TesseraCounter;
+use App\Models\TesseramentoSportivo;
 use App\Models\TesseraTemplate;
 use App\Models\TipoSocio;
 use App\Models\Turno;
@@ -2096,6 +2098,9 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
             $turno = Turno::factory()->create(['associazione_id' => $assoc->id]);
             TurnoAssegnazione::factory()->create(['associazione_id' => $assoc->id, 'turno_id' => $turno->id, 'socio_id' => $socio->id]);
             RichiestaIscrizione::factory()->create(['associazione_id' => $assoc->id, 'account_id' => $account->id, 'socio_id' => $socio->id]);
+            // Modalità ASD/SSD (issue #83): affiliazioni e tesseramenti sportivi
+            $affiliazione = AffiliazioneSportiva::create(['associazione_id' => $assoc->id, 'tipo' => 'eps', 'nome' => $prefisso.' ente', 'attiva' => true]);
+            TesseramentoSportivo::create(['associazione_id' => $assoc->id, 'socio_id' => $socio->id, 'affiliazione_id' => $affiliazione->id, 'ente_nome' => $prefisso.' ente', 'qualifica_sportiva' => 'atleta', 'stagione' => 2026]);
             $assoc->tesseramento()->aggiorna(['tipo_scadenza_default' => 'annuale', 'giorni_notifica_scadenza' => 40]);
             $assoc->iscrizioni()->aggiorna(['modalita_iscrizione' => Associazione::MODALITA_DIRETTA]);
             SmtpSetting::create(['associazione_id' => $assoc->id, 'smtp_host' => 'smtp.'.$prefisso.'.test', 'smtp_port' => 587, 'smtp_user' => '', 'smtp_pass_encrypted' => 'x', 'smtp_encryption' => 'tls', 'from_email' => 'no@'.$prefisso.'.test', 'from_name' => '', 'max_per_hour' => 10]);

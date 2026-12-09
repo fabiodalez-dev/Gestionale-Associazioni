@@ -112,3 +112,5 @@
         @include('struttura.configurazioni._avviso-stagione')
     </div>
 </div>
+
+@include('asd.affiliazioni._config', ['associazione' => $associazione])

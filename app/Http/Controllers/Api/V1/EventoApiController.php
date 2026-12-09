@@ -11,6 +11,8 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\ApiV1\ApiClientContext;
 use App\Services\EventiVita\PresenzeSociService;
+use App\Services\Tessere\IdentificaSocio;
+use App\Services\Tessere\SocioNonAmmessoException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -199,6 +201,21 @@ class EventoApiController extends Controller
             );
         }
 
+        // Certificato medico (modalità ASD, issue #83): stesso controllo degli
+        // scanner del gestionale. Motivo e avvisi sono dati sanitari: solo a
+        // una credenziale che può leggere i soci, le altre ricevono il rifiuto
+        // generico come l'addetto al check-in (#74)
+        $identifica = app(IdentificaSocio::class);
+        $vedeSoci = $this->client($request)->hasPermesso('soci:read');
+        try {
+            $identifica->controllaCertificato($socio);
+        } catch (SocioNonAmmessoException $e) {
+            return $vedeSoci
+                ? $this->error(400, $e->codice, $e->getMessage())
+                : $this->error(400, SocioNonAmmessoException::NON_CONSENTITO, SocioNonAmmessoException::MESSAGGIO_NON_CONSENTITO);
+        }
+        $avvisi = $vedeSoci ? $identifica->avvisi($socio) : [];
+
         try {
             $result = DB::transaction(function () use ($evento, $socio, $associazioneId) {
                 // Stesso allineamento del check-in con la tessera da backoffice,
@@ -260,13 +277,15 @@ class EventoApiController extends Controller
             'numero_socio' => $socio->numero_socio,
         ];
 
+        $extra = $avvisi !== [] ? ['avvisi' => $avvisi] : [];
+
         if ($result['already_checked_in']) {
             return response()->json([
                 'success' => true,
                 'already_checked_in' => true,
                 'message' => 'Socio già registrato a questo evento.',
                 'socio' => $socioPayload,
-            ]);
+            ] + $extra);
         }
 
         return response()->json([
@@ -275,7 +294,7 @@ class EventoApiController extends Controller
             'message' => 'Check-in effettuato con successo.',
             'socio' => $socioPayload,
             'evento' => $evento->titolo,
-        ]);
+        ] + $extra);
     }
 
     /**

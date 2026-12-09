@@ -49,6 +49,11 @@ final class RotteMobileDati
 
     public function prepara(Associazione $tenant): void
     {
+        // Modalità ASD/SSD (issue #83): senza, le sue pagine rispondono 404
+        if (! $tenant->asd()->attiva) {
+            $tenant->asd()->aggiorna(['attiva' => true]);
+        }
+
         if (Socio::withoutGlobalScopes()->where('email', self::SOCIO_EMAIL)->exists()) {
             return;
         }

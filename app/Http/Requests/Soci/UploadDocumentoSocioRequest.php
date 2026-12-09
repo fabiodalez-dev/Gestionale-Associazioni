@@ -2,13 +2,17 @@
 
 namespace App\Http\Requests\Soci;
 
+use App\Http\Requests\Concerns\RegoleCertificatoMedico;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
  * Upload documento dal dettaglio socio (spec soci §10.2, tab Documenti).
+ * Certificato medico: sottotipo, rilascio e scadenza (RegoleCertificatoMedico).
  */
 class UploadDocumentoSocioRequest extends FormRequest
 {
+    use RegoleCertificatoMedico;
+
     public function authorize(): bool
     {
         return true; // autorizzazione via SocioPolicy nel controller
@@ -27,7 +31,22 @@ class UploadDocumentoSocioRequest extends FormRequest
             'descrizione' => ['nullable', 'string', 'max:1000'],
             // Tipo documento (f.23): string libera, suggerimenti in DocumentoSocio::TIPI_DOCUMENTO
             'tipo_documento' => ['nullable', 'string', 'max:100'],
-            'data_scadenza' => ['nullable', 'date'],
-        ];
+        ] + $this->regoleCertificato();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return $this->attributiCertificato();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return $this->messaggiCertificato();
     }
 }

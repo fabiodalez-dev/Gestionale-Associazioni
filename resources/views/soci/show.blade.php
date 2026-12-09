@@ -4,7 +4,8 @@
 
 @section('content')
     @php
-        $tab = request('tab', 'anagrafica');
+        // Errori del caricamento documenti: si riapre il tab Documenti
+        $tab = request('tab', $errors->hasAny(['file', 'tipo_documento', 'sottotipo', 'data_rilascio', 'data_scadenza']) ? 'documenti' : 'anagrafica');
         $badgeStato = match ($socio->stato) {
             'Attivo' => 'success',
             'In Attesa' => 'warning',
@@ -41,6 +42,17 @@
                     <span class="badge bg-{{ $badgeStato }}">{{ $socio->stato }}</span>
                     @if ($socio->isMinorenne())
                         <span class="badge bg-info" title="Socio minorenne (f.22)"><i class="bi bi-person-exclamation"></i>Minorenne</span>
+                    @endif
+                    {{-- Certificato medico (modalità ASD/SSD, issue #83): dato sanitario, solo con accesso ai documenti --}}
+                    @if ($associazioneSocio?->asd()->attiva && auth()->user()?->can('viewAny', \App\Models\DocumentoSocio::class))
+                        @php
+                            $certificatiMedici = app(\App\Services\Asd\CertificatiMedici::class);
+                            $certificatoCorrente = $certificatiMedici->documentoCorrente($socio);
+                            $statoCertificato = $certificatiMedici->valuta($socio, $certificatoCorrente, $associazioneSocio->asd());
+                        @endphp
+                        <span class="badge {{ \App\Services\Asd\CertificatiMedici::BADGE[$statoCertificato] }}" title="{{ $certificatiMedici->descrizione($statoCertificato, $certificatoCorrente) }}" data-stato-certificato="{{ $statoCertificato }}">
+                            <i class="bi bi-heart-pulse"></i>Certificato {{ \Illuminate\Support\Str::lower(\App\Services\Asd\CertificatiMedici::ETICHETTE[$statoCertificato]) }}
+                        </span>
                     @endif
                     @if ($documentiScaduti->isNotEmpty())
                         <span class="badge bg-danger" title="Documenti scaduti"><i class="bi bi-exclamation-triangle"></i>{{ $documentiScaduti->count() }} {{ $documentiScaduti->count() === 1 ? 'documento scaduto' : 'documenti scaduti' }}</span>
@@ -329,29 +341,55 @@
 
         {{-- Tab Documenti --}}
         <div class="tab-pane fade {{ $tab === 'documenti' ? 'show active' : '' }}" id="tab-documenti" role="tabpanel">
+            @php
+                $tipoDocVecchio = old('tipo_documento');
+            @endphp
             <form method="POST" action="{{ route('soci.documenti.store', $socio) }}" enctype="multipart/form-data" class="row g-2 align-items-end mb-4">
                 @csrf
                 <div class="col-md-4">
                     <label class="form-label" for="doc_file">File *</label>
-                    <input type="file" class="form-control" id="doc_file" name="file" required>
+                    <input type="file" class="form-control @error('file') is-invalid @enderror" id="doc_file" name="file" required>
                     @include('partials.scatta-foto', ['per' => 'doc_file'])
+                    @error('file')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
                 <div class="col-md-3">
                     <label class="form-label" for="doc_descrizione">Descrizione</label>
-                    <input type="text" class="form-control" id="doc_descrizione" name="descrizione" maxlength="1000">
+                    <input type="text" class="form-control" id="doc_descrizione" name="descrizione" maxlength="1000" value="{{ old('descrizione') }}">
                 </div>
                 <div class="col-md-2">
                     <label class="form-label" for="doc_tipo">Tipo</label>
-                    <select class="form-select" id="doc_tipo" name="tipo_documento">
+                    <select class="form-select" id="doc_tipo" name="tipo_documento"
+                            data-mostra-se-valore="{{ \App\Models\DocumentoSocio::TIPO_CERTIFICATO_MEDICO }}" data-mostra-target="doc_certificato">
                         <option value="">—</option>
                         @foreach (\App\Models\DocumentoSocio::TIPI_DOCUMENTO as $tipoKey => $tipoLabel)
-                            <option value="{{ $tipoKey }}">{{ $tipoLabel }}</option>
+                            <option value="{{ $tipoKey }}" @selected($tipoDocVecchio === $tipoKey)>{{ $tipoLabel }}</option>
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-2">
+                <div class="col-md-3">
                     <label class="form-label" for="doc_scadenza">Scadenza</label>
-                    <input type="date" class="form-control" id="doc_scadenza" name="data_scadenza">
+                    <input type="date" class="form-control @error('data_scadenza') is-invalid @enderror" id="doc_scadenza" name="data_scadenza" value="{{ old('data_scadenza') }}">
+                    @error('data_scadenza')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+                {{-- Certificato medico (modalità ASD/SSD, issue #83): visibile solo con il tipo "Certificato medico" --}}
+                <div class="col-md-7" id="doc_certificato" @style(['display: none' => $tipoDocVecchio !== \App\Models\DocumentoSocio::TIPO_CERTIFICATO_MEDICO])>
+                    <div class="row g-2">
+                        <div class="col-sm-6">
+                            <label class="form-label" for="doc_sottotipo">Tipo di certificato</label>
+                            <select class="form-select @error('sottotipo') is-invalid @enderror" id="doc_sottotipo" name="sottotipo">
+                                <option value="">—</option>
+                                @foreach (\App\Models\DocumentoSocio::SOTTOTIPI_CERTIFICATO as $sottotipoKey => $sottotipoLabel)
+                                    <option value="{{ $sottotipoKey }}" @selected(old('sottotipo') === $sottotipoKey)>{{ $sottotipoLabel }}</option>
+                                @endforeach
+                            </select>
+                            @error('sottotipo')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label" for="doc_rilascio">Data di rilascio</label>
+                            <input type="date" class="form-control @error('data_rilascio') is-invalid @enderror" id="doc_rilascio" name="data_rilascio" value="{{ old('data_rilascio') }}">
+                            @error('data_rilascio')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                    </div>
                 </div>
                 <div class="col-md-2">
                     <button type="submit" class="btn btn-primary w-100"><i class="bi bi-upload me-1"></i>Carica</button>
@@ -369,7 +407,12 @@
                                 <tr>
                                     <td>{{ $documento->nome_file }}</td>
                                     <td>{{ $documento->descrizione ?: '—' }}</td>
-                                    <td>{{ $documento->tipo_documento ? (\App\Models\DocumentoSocio::TIPI_DOCUMENTO[$documento->tipo_documento] ?? $documento->tipo_documento) : '—' }}</td>
+                                    <td>
+                                        {{ $documento->tipo_documento ? (\App\Models\DocumentoSocio::TIPI_DOCUMENTO[$documento->tipo_documento] ?? $documento->tipo_documento) : '—' }}
+                                        @if ($documento->sottotipo)
+                                            <div class="small text-muted">{{ $documento->etichettaSottotipo() }}@if ($documento->data_rilascio) · rilasciato il {{ $documento->data_rilascio->format('d/m/Y') }}@endif</div>
+                                        @endif
+                                    </td>
                                     <td>
                                         {{ $documento->data_scadenza?->format('d/m/Y') ?? '—' }}
                                         @if ($documento->isScaduto())

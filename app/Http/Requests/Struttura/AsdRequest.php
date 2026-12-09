@@ -26,6 +26,7 @@ class AsdRequest extends ConfigurazioniRequest
             'certificati_promemoria_dopo' => ['nullable', 'string', 'max:60', 'regex:'.self::REGEX_GIORNI],
             'certificato_blocco_checkin' => ['required', Rule::in(array_keys(AsdSettings::MODALITA_CHECKIN))],
             'certificato_eta_esenzione' => ['required', 'integer', 'min:0', 'max:18'],
+            'mese_inizio_stagione' => ['nullable', 'integer', 'min:1', 'max:12'],
         ];
     }
 
@@ -40,6 +41,7 @@ class AsdRequest extends ConfigurazioniRequest
             'certificati_promemoria_dopo' => 'promemoria dopo la scadenza',
             'certificato_blocco_checkin' => 'controllo al check-in',
             'certificato_eta_esenzione' => 'età di esenzione',
+            'mese_inizio_stagione' => 'mese di inizio della stagione',
         ];
     }
 

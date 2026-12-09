@@ -6,8 +6,8 @@ use App\Models\Associazione;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Services\Calendario\CalendarioAperture;
+use App\Services\Tessere\AnnoSociale;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -75,8 +75,10 @@ class AperturaAnnoService
         return DB::transaction(function () use ($associazione, $anno): int {
             $create = 0;
             $calendario = app(CalendarioAperture::class);
-            $fineAnno = Carbon::create($anno, 12, 31);
-            // Il 31/12 chiuso per la sede del socio slitta al primo giorno aperto (#35)
+            // Fine dell'anno sociale: 31/12, o fine della stagione sportiva per
+            // le ASD (issue #83). Se chiuso per la sede del socio slitta al
+            // primo giorno aperto (#35)
+            $fineAnno = AnnoSociale::per($associazione)->fine($anno);
             $scadenze = [];
 
             $this->querySociDaAprire($associazione, $anno)

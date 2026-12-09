@@ -11,6 +11,7 @@ use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Services\Tessere\AnnoSociale;
 use App\Services\Tessere\FormatoStampaTessera;
 use App\Services\Tessere\TesseraGiaPresenteException;
 use App\Services\Tessere\TesseraIssuer;
@@ -53,7 +54,7 @@ class TesseraController extends Controller
     {
         $this->authorize('viewAny', Tessera::class);
 
-        $anno = (int) $request->input('anno', now()->year);
+        $anno = (int) $request->input('anno', AnnoSociale::delTenant()->corrente());
         $query = $this->queryFiltrata($anno, trim((string) $request->input('search', '')), (string) $request->input('stato', 'all'))
             ->with(['socio.tipoSocio'])
             ->select('tessere.*')
@@ -91,7 +92,9 @@ class TesseraController extends Controller
 
         $associazione = $this->associazioneCorrente();
 
-        $annoCorrente = (int) now()->year;
+        // Anno sociale in corso: stagione sportiva per le ASD a stagione (issue #83)
+        $annoSociale = AnnoSociale::per($associazione);
+        $annoCorrente = $annoSociale->corrente();
         $anno = (int) $request->input('anno', $annoCorrente);
         $search = trim((string) $request->input('search', ''));
         $stato = (string) $request->input('stato', 'all');
@@ -170,6 +173,8 @@ class TesseraController extends Controller
             'numeroSuggerito' => $annoCorrente.'0001',
             'formatiStampa' => FormatoStampaTessera::opzioni(),
             'annoCorrente' => $annoCorrente,
+            'annoSociale' => $annoSociale,
+            'scadenzaSuggerita' => $annoSociale->fine($annoCorrente)->toDateString(),
         ]);
     }
 
@@ -222,7 +227,7 @@ class TesseraController extends Controller
         $dataScadenza = $dati['data_scadenza'] ?? null;
         if (empty($dataScadenza)) {
             $dataScadenza = $this->issuer
-                ->calcolaScadenza($tipoScadenza, (int) $dati['anno_validita'], Carbon::parse($dati['data_emissione']))
+                ->calcolaScadenza($tipoScadenza, (int) $dati['anno_validita'], Carbon::parse($dati['data_emissione']), $associazione)
                 ->toDateString();
         }
 

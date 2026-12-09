@@ -32,7 +32,7 @@
             <i class="bi bi-download me-1"></i>CSV
         </a>
         <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#generaMassivoModal">
-            <i class="bi bi-stack me-1"></i>Genera Tessere {{ $annoCorrente }}
+            <i class="bi bi-stack me-1"></i>Genera Tessere {{ $annoSociale->etichetta($annoCorrente) }}
         </button>
         <button type="button" class="btn btn-primary" id="btnNuovaTessera">
             <i class="bi bi-plus-lg me-1"></i>Nuova Tessera
@@ -83,7 +83,7 @@
             <label class="form-label" for="filtroAnno">Anno</label>
             <select class="form-select" id="filtroAnno" name="anno">
                 @foreach ($anni as $a)
-                    <option value="{{ $a }}" @selected($a === $anno)>{{ $a }}</option>
+                    <option value="{{ $a }}" @selected($a === $anno)>{{ $annoSociale->etichetta($a) }}</option>
                 @endforeach
             </select>
         </div>
@@ -171,6 +171,9 @@
                         <label class="form-label" for="campoAnno">Anno validità <span class="text-danger">*</span></label>
                         <input type="number" class="form-control" id="campoAnno" name="anno_validita" min="2000" max="2100" required
                                value="{{ $annoCorrente }}">
+                        @if ($annoSociale->stagionale())
+                            <div class="form-text">Anno in cui comincia la stagione: {{ $annoCorrente }} = stagione {{ $annoSociale->etichetta($annoCorrente) }}.</div>
+                        @endif
                     </div>
                 </div>
                 <div class="row">
@@ -182,7 +185,7 @@
                     <div class="col-md-6 mb-3">
                         <label class="form-label" for="campoScadenza">Data scadenza</label>
                         <input type="date" class="form-control" id="campoScadenza" name="data_scadenza"
-                               value="{{ $annoCorrente }}-12-31">
+                               value="{{ $scadenzaSuggerita }}">
                         <div class="form-text">Se vuota, calcolata dal tipo scadenza.</div>
                     </div>
                 </div>
@@ -199,7 +202,7 @@
                     <div class="col-md-6 mb-3">
                         <label class="form-label">Tipo scadenza</label>
                         <div>
-                            <span class="badge bg-light text-dark border">{{ ucfirst($tipoScadenza) }}</span>
+                            <span class="badge bg-light text-dark border">{{ $tipoScadenza === \App\Models\Tessera::TIPO_SCADENZA_STAGIONE ? 'Stagione sportiva' : ucfirst($tipoScadenza) }}</span>
                             <div class="form-text">Impostazione dell'associazione (non modificabile).</div>
                         </div>
                     </div>
@@ -228,12 +231,12 @@
         <form class="modal-content" method="POST" action="{{ route('tessere.genera-massivo') }}">
             @csrf
             <div class="modal-header">
-                <h5 class="modal-title">Genera Tessere {{ $annoCorrente }}</h5>
+                <h5 class="modal-title">Genera Tessere {{ $annoSociale->etichetta($annoCorrente) }}</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
             </div>
             <div class="modal-body">
                 <p>Verrà generata una tessera per ogni socio <strong>Attivo</strong> che non ha ancora
-                   una tessera per l'anno <strong>{{ $annoCorrente }}</strong>.</p>
+                   una tessera per {{ $annoSociale->stagionale() ? 'la stagione' : "l'anno" }} <strong>{{ $annoSociale->etichetta($annoCorrente) }}</strong>.</p>
                 <input type="hidden" name="anno_validita" value="{{ $annoCorrente }}">
                 <div class="mb-2">
                     <label class="form-label" for="campoEventoMassivo">Evento di creazione (opzionale)</label>

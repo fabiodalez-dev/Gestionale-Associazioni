@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Struttura;
 
 use App\Models\Associazione;
+use App\Models\Tessera;
 use App\Support\PasswordPolicy;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -37,7 +38,7 @@ class UpdateAssociazioneRequest extends FormRequest
             'citta' => ['nullable', 'string', 'max:100'],
             'provincia' => ['nullable', 'string', 'size:2', 'alpha'],
             'cap' => ['nullable', 'digits:5'],
-            'tipo_scadenza_default' => ['nullable', Rule::in(['solare', 'annuale'])],
+            'tipo_scadenza_default' => ['nullable', Rule::in($this->tipiScadenza())],
             'giorni_notifica_scadenza' => ['nullable', 'integer', 'min:1', 'max:365'],
             'costo_tessera' => ['nullable', 'numeric', 'min:0'],
             'attiva' => ['nullable', 'boolean'],
@@ -84,9 +85,28 @@ class UpdateAssociazioneRequest extends FormRequest
         ];
     }
 
+    /**
+     * Tipi di scadenza ammessi: la stagione sportiva solo per
+     * un'associazione in modalità ASD/SSD (issue #83), così salvare il form
+     * non la riporta in silenzio all'anno solare.
+     *
+     * @return list<string>
+     */
+    private function tipiScadenza(): array
+    {
+        $associazione = $this->route('associazione');
+        $tipi = [Tessera::TIPO_SCADENZA_SOLARE, Tessera::TIPO_SCADENZA_ANNUALE];
+
+        if ($associazione instanceof Associazione && $associazione->asd()->attiva) {
+            $tipi[] = Tessera::TIPO_SCADENZA_STAGIONE;
+        }
+
+        return $tipi;
+    }
+
     protected function prepareForValidation(): void
     {
-        if (! in_array($this->input('tipo_scadenza_default'), ['solare', 'annuale'], true)) {
+        if (! in_array($this->input('tipo_scadenza_default'), $this->tipiScadenza(), true)) {
             $this->merge(['tipo_scadenza_default' => 'solare']);
         }
 

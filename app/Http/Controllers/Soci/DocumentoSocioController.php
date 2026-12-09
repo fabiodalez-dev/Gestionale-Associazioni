@@ -51,7 +51,7 @@ class DocumentoSocioController extends Controller
                 'tipo_documento' => $request->validated('tipo_documento'),
                 'data_scadenza' => $request->validated('data_scadenza'),
                 'caricato_da' => $request->user()->id,
-            ]);
+            ] + $request->datiCertificato());
 
             $media = $documento->addMedia($file)
                 ->usingFileName(NomeFileSicuro::per($file, '', self::ESTENSIONI_DOCUMENTI))

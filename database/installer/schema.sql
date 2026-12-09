@@ -748,6 +748,8 @@ CREATE TABLE `documenti_socio` (
   `percorso_file` text COLLATE utf8mb4_unicode_ci NOT NULL,
   `descrizione` text COLLATE utf8mb4_unicode_ci,
   `tipo_documento` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `sottotipo` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `data_rilascio` date DEFAULT NULL,
   `data_scadenza` date DEFAULT NULL,
   `caricato_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
@@ -757,6 +759,7 @@ CREATE TABLE `documenti_socio` (
   KEY `documenti_socio_socio_id_index` (`socio_id`),
   KEY `documenti_socio_associazione_id_index` (`associazione_id`),
   KEY `documenti_socio_caricato_da_index` (`caricato_da`),
+  KEY `idx_documenti_socio_tipo_scadenza` (`associazione_id`,`tipo_documento`,`data_scadenza`),
   CONSTRAINT `documenti_socio_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `documenti_socio_caricato_da_foreign` FOREIGN KEY (`caricato_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
   CONSTRAINT `documenti_socio_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
@@ -2888,6 +2891,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_02_130000_add_prenotazioni_to_estratto_conto_e_ricevute', 1),
 ('2026_12_02_140000_add_manuale_to_estratto_conto_righe', 1),
 ('2026_12_02_150000_add_socio_id_to_ricevute_table', 1),
-('2026_12_03_120000_create_ricevuta_counters_table', 1);
+('2026_12_03_120000_create_ricevuta_counters_table', 1),
+('2026_12_09_100000_add_certificato_to_documenti_socio', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -3,6 +3,7 @@
 namespace App\Data\ApiV1;
 
 use App\Models\Associazione;
+use App\Settings\AsdSettings;
 use App\Settings\GoogleCalendarSettings;
 use App\Settings\IscrizioniSettings;
 use App\Settings\PartecipazioneSettings;
@@ -23,6 +24,8 @@ class HealthFlagData extends Data
         public bool $rubrica,
         /** Sincronizzazione con Google Calendar attiva e configurata. */
         public bool $google_calendar,
+        /** Modalità ASD/SSD attiva (issue #83). */
+        public bool $asd,
     ) {}
 
     public static function fromAssociazione(Associazione $associazione): self
@@ -32,6 +35,7 @@ class HealthFlagData extends Data
             iscrizioni_aperte: IscrizioniSettings::per($associazione)->iscrizioni_socio_aperte,
             rubrica: PartecipazioneSettings::per($associazione)->rubrica_attiva,
             google_calendar: GoogleCalendarSettings::per($associazione)->attivaEConfigurata(),
+            asd: AsdSettings::per($associazione)->attiva,
         );
     }
 }

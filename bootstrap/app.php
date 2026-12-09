@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AllineaSchemaDopoAggiornamento;
 use App\Http\Middleware\EnsureInstalled;
+use App\Http\Middleware\EnsureModalitaAsd;
 use App\Http\Middleware\EnsureSuperAdmin2fa;
 use App\Http\Middleware\EnsureTenantSelected;
 use App\Http\Middleware\EnsureUtenteAttivo;
@@ -26,6 +27,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'tenant' => EnsureTenantSelected::class,
+            // Pagine della modalità ASD/SSD (issue #83): 404 se l'associazione non l'ha attivata
+            'asd' => EnsureModalitaAsd::class,
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,

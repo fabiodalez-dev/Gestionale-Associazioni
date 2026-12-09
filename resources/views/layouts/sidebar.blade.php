@@ -29,6 +29,9 @@
         || (request()->routeIs('configurazioni.*') && request('section') === 'sedi');
     $datiActive = request()->routeIs('registro-modifiche.*', 'audit-accessi.*', 'soci-duplicati.*', 'export-import.*', 'importazioni.*', 'cestino.*');
 
+    // Modalità ASD/SSD (issue #83): gruppo "Sport" solo se l'associazione l'ha attivata
+    $asdAttiva = $associazioneCorrente?->asd()->attiva ?? false;
+
     $sediPerimetro = \App\Support\PerimetroSedi::sedi();
 @endphp
 <nav class="sidebar" id="mainSidebar" aria-label="Navigazione principale">
@@ -232,6 +235,17 @@
                     </div>
                 </li>
                 @endif
+            </ul>
+            @endif
+
+            @if ($asdAttiva && $can('soci.view') && $can('documenti.view'))
+            <p class="sidebar-heading">Sport</p>
+            <ul class="nav flex-column" data-gruppo="sport">
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('certificati-medici.*') ? 'active' : '' }}" href="{{ $nav('certificati-medici.index') }}">
+                        <i class="bi bi-heart-pulse"></i>Certificati medici
+                    </a>
+                </li>
             </ul>
             @endif
 

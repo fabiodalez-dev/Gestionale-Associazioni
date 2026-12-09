@@ -122,13 +122,19 @@ class CheckinTesseraService
             'numero_socio' => $socio->numero_socio,
         ];
 
+        // Avvisi sul certificato medico (modalità ASD): dato sanitario, solo
+        // a chi può vedere il socio
+        $avvisi = $operatore !== null && $operatore->can('view', $socio)
+            ? $this->identifica->avvisi($socio)
+            : [];
+
         if ($giaRegistrato) {
             return new EsitoLettura(EsitoLettura::GIA_REGISTRATO, 'Socio già registrato per questo evento.', [
                 'success' => true,
                 'already_checked_in' => true,
                 'message' => 'Socio già registrato per questo evento.',
                 'socio' => $datiSocio,
-            ]);
+            ] + ($avvisi !== [] ? ['avvisi' => $avvisi] : []));
         }
 
         return new EsitoLettura(EsitoLettura::REGISTRATO, 'Check-in effettuato con successo.', [
@@ -137,7 +143,7 @@ class CheckinTesseraService
             'message' => 'Check-in effettuato con successo.',
             'socio' => $datiSocio,
             'evento' => $evento->titolo,
-        ]);
+        ] + ($avvisi !== [] ? ['avvisi' => $avvisi] : []));
     }
 
     private function errore(string $esito, string $messaggio, string $codice, int $stato): EsitoLettura

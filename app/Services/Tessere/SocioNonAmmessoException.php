@@ -19,13 +19,16 @@ class SocioNonAmmessoException extends RuntimeException
 
     public const TESSERA_NON_VALIDA = 'tessera_non_valida';
 
+    /** Certificato medico scaduto o mancante (modalità ASD, blocco al check-in, issue #83). */
+    public const CERTIFICATO_NON_VALIDO = 'certificato_non_valido';
+
     /** Rifiuto generico per chi non può vedere il socio (#74). */
     public const NON_CONSENTITO = 'checkin_non_consentito';
 
     public const MESSAGGIO_NON_CONSENTITO = 'Check-in non consentito per questo socio: rivolgiti alla segreteria.';
 
     /**
-     * @param  Socio|null  $socio  il socio trovato ma non ammesso (non attivo, tessera non valida)
+     * @param  Socio|null  $socio  il socio trovato ma non ammesso (non attivo, tessera o certificato non validi)
      */
     public function __construct(
         string $messaggio,
@@ -37,11 +40,12 @@ class SocioNonAmmessoException extends RuntimeException
     }
 
     /**
-     * Il motivo preciso (stato del socio, tessera scaduta) va nascosto a chi
-     * registra senza poter vedere il socio: l'addetto al check-in e il
-     * volontario all'ingresso (#74) ricevono un rifiuto generico che non dice
-     * se il socio è sospeso, radiato o con la tessera scaduta. "Non trovato"
-     * non riguarda un socio identificato e resta com'è.
+     * Il motivo preciso (stato del socio, tessera scaduta, certificato medico)
+     * va nascosto a chi registra senza poter vedere il socio: l'addetto al
+     * check-in e il volontario all'ingresso (#74) ricevono un rifiuto generico
+     * che non dice se il socio è sospeso, radiato, con la tessera scaduta o
+     * senza certificato (dato sanitario). "Non trovato" non riguarda un socio
+     * identificato e resta com'è.
      */
     public function nascondeIlMotivoA(?Utente $operatore): bool
     {

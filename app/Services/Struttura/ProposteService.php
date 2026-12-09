@@ -41,6 +41,10 @@ class ProposteService
             throw new PropostaNonValidaException('Solo i soci attivi possono presentare proposte.');
         }
 
+        if (! $socio->isSocioEffettivo()) {
+            throw new PropostaNonValidaException('I soli tesserati sportivi non possono presentare proposte.');
+        }
+
         $moderata = $socio->associazione->impostazioni(PartecipazioneSettings::class)->proposte_moderazione;
 
         $proposta = DB::transaction(function () use ($socio, $dati, $moderata): Proposta {
@@ -94,6 +98,10 @@ class ProposteService
             throw new PropostaNonValidaException('Solo i soci attivi possono aderire.');
         }
 
+        if (! $socio->isSocioEffettivo()) {
+            throw new PropostaNonValidaException('I soli tesserati sportivi non possono aderire alle proposte.');
+        }
+
         try {
             AdesioneProposta::create([
                 'associazione_id' => $proposta->associazione_id,
@@ -135,6 +143,7 @@ class ProposteService
             ->withoutGlobalScopes()
             ->where('associazione_id', $associazione->id)
             ->where('stato', Socio::STATO_ATTIVO)
+            ->sociEffettivi()
             ->count();
 
         return max(1, (int) ceil($attivi * min($impostazioni->proposte_soglia, 100) / 100));

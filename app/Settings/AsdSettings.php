@@ -9,9 +9,11 @@ namespace App\Settings;
  * invisibili e l'associazione funziona come prima.
  *
  * Fase 1: certificati medici (promemoria multi-step e controllo al
- * check-in). Fase 2: mese di inizio della stagione sportiva. Le fasi successive (stagione sportiva, corsi, istruttori,
- * fisco) aggiungono qui le loro proprietà: un gruppo nuovo senza colonne
- * su `associazioni`, quindi senza migration delle impostazioni.
+ * check-in). Fase 2: mese di inizio della stagione sportiva. Fase 3: carnet
+ * (ingressi esauriti, scalo al kiosk) e ambito del controllo del
+ * certificato. Le fasi successive (istruttori, fisco) aggiungono qui le
+ * loro proprietà: un gruppo nuovo senza colonne su `associazioni`, quindi
+ * senza migration delle impostazioni.
  */
 class AsdSettings extends ImpostazioniAssociazione
 {
@@ -39,6 +41,30 @@ class AsdSettings extends ImpostazioniAssociazione
         self::CHECKIN_NESSUNO => 'Nessun controllo',
         self::CHECKIN_AVVISO => 'Registra il check-in e mostra un avviso',
         self::CHECKIN_BLOCCO => 'Rifiuta il check-in',
+    ];
+
+    /** Il certificato si controlla a ogni check-in. */
+    public const AMBITO_OVUNQUE = 'ovunque';
+
+    /** Il certificato si controlla solo al check-in delle lezioni dei corsi. */
+    public const AMBITO_SOLO_LEZIONI = 'solo_lezioni';
+
+    /** @var array<string, string> */
+    public const AMBITI_CERTIFICATO = [
+        self::AMBITO_OVUNQUE => 'A ogni check-in (eventi, lezioni, presenze in sede)',
+        self::AMBITO_SOLO_LEZIONI => 'Solo alle lezioni dei corsi',
+    ];
+
+    /** Lezione senza ingressi: check-in registrato con un avviso. */
+    public const CARNET_AVVISO = 'avviso';
+
+    /** Lezione senza ingressi: check-in rifiutato. */
+    public const CARNET_BLOCCO = 'blocco';
+
+    /** @var array<string, string> */
+    public const MODALITA_CARNET = [
+        self::CARNET_AVVISO => 'Registra il check-in e mostra un avviso',
+        self::CARNET_BLOCCO => 'Rifiuta il check-in',
     ];
 
     /** @var list<int> */
@@ -90,6 +116,18 @@ class AsdSettings extends ImpostazioniAssociazione
      */
     public int $mese_inizio_stagione;
 
+    /** 'ovunque' o 'solo_lezioni': dove vale il controllo del certificato al check-in. */
+    public string $certificato_blocco_ambito;
+
+    /**
+     * 'avviso' o 'blocco': check-in a una lezione di chi non è iscritto
+     * con un abbonamento a periodo e non ha ingressi su un carnet.
+     */
+    public string $carnet_senza_ingressi;
+
+    /** Le presenze in sede (kiosk) scalano un ingresso dal carnet. */
+    public bool $carnet_scala_al_kiosk;
+
     public static function group(): string
     {
         return 'asd';
@@ -113,12 +151,23 @@ class AsdSettings extends ImpostazioniAssociazione
             : max(self::PROMEMORIA_PRIMA_DEFAULT);
     }
 
+    /**
+     * Il controllo del certificato vale per questo check-in? Sempre con
+     * ambito "ovunque"; con "solo_lezioni" solo per le lezioni dei corsi.
+     */
+    public function certificatoPerCheckin(bool $lezione): bool
+    {
+        return $this->certificato_blocco_ambito === self::AMBITO_OVUNQUE || $lezione;
+    }
+
     protected static function normalizza(array $valori): array
     {
         $tipo = $valori['tipo_ente'] ?? null;
         $checkin = $valori['certificato_blocco_checkin'] ?? null;
         $eta = $valori['certificato_eta_esenzione'] ?? null;
         $mese = $valori['mese_inizio_stagione'] ?? null;
+        $ambito = $valori['certificato_blocco_ambito'] ?? null;
+        $carnet = $valori['carnet_senza_ingressi'] ?? null;
 
         $prima = self::giorni($valori['certificati_promemoria_prima'] ?? null, self::PROMEMORIA_PRIMA_DEFAULT);
         rsort($prima);
@@ -137,6 +186,13 @@ class AsdSettings extends ImpostazioniAssociazione
             'mese_inizio_stagione' => is_numeric($mese) && (int) $mese >= 1 && (int) $mese <= 12
                 ? (int) $mese
                 : self::MESE_INIZIO_STAGIONE_DEFAULT,
+            'certificato_blocco_ambito' => is_string($ambito) && array_key_exists($ambito, self::AMBITI_CERTIFICATO)
+                ? $ambito
+                : self::AMBITO_OVUNQUE,
+            'carnet_senza_ingressi' => is_string($carnet) && array_key_exists($carnet, self::MODALITA_CARNET)
+                ? $carnet
+                : self::CARNET_AVVISO,
+            'carnet_scala_al_kiosk' => filter_var($valori['carnet_scala_al_kiosk'] ?? false, FILTER_VALIDATE_BOOLEAN),
         ];
     }
 

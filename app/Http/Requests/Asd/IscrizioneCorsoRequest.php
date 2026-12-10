@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Http\Requests\Asd;
+
+use App\Models\IscrizioneCorso;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+/**
+ * Iscrizione di un socio a un corso, dalla scheda del socio (modalità
+ * ASD/SSD, issue #83).
+ */
+class IscrizioneCorsoRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return [
+            'corso_id' => ['required', 'uuid', Rule::exists('corsi', 'id')->where('associazione_id', session('associazione_id'))->whereNull('deleted_at')],
+            'piano_id' => ['nullable', 'uuid', Rule::exists('piani_abbonamento', 'id')->where('associazione_id', session('associazione_id'))->whereNull('deleted_at')],
+            'data_inizio' => ['nullable', 'date'],
+            'periodi' => ['nullable', 'integer', 'min:1', 'max:52'],
+            'genera_quota' => ['nullable', 'boolean'],
+            'note' => ['nullable', 'string', 'max:2000'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'corso_id' => 'corso',
+            'piano_id' => 'piano',
+            'data_inizio' => 'data di inizio',
+            'periodi' => 'numero di periodi',
+            'note' => 'note',
+        ];
+    }
+
+    /**
+     * Stato richiesto dal cambio di stato (PUT).
+     *
+     * @return array<string, mixed>
+     */
+    public static function regoleStato(): array
+    {
+        return ['stato' => ['required', Rule::in(array_keys(IscrizioneCorso::STATI))]];
+    }
+}

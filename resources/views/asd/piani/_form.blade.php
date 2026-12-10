@@ -1,0 +1,62 @@
+@php
+    // I valori vecchi (dopo un errore di validazione) valgono solo per il form che li ha inviati
+    $questoForm = old('_form') === 'piano' && old('_piano_id', '') === ($piano?->id ?? '');
+    $valore = fn (string $campo, mixed $default = null) => $questoForm ? old($campo, $default) : $default;
+    $tipoScelto = $valore('tipo', $piano?->tipo ?? \App\Models\PianoAbbonamento::TIPO_PERIODO);
+@endphp
+<form method="POST" action="{{ $azione }}" class="row g-2">
+    @csrf
+    @if ($metodo !== 'POST')
+        @method($metodo)
+    @endif
+    <input type="hidden" name="_form" value="piano">
+    <input type="hidden" name="_piano_id" value="{{ $piano?->id }}">
+    <div class="col-md-4">
+        <label class="form-label" for="{{ $prefisso }}-nome">Nome</label>
+        <input type="text" class="form-control" id="{{ $prefisso }}-nome" name="nome" maxlength="150" required value="{{ $valore('nome', $piano?->nome) }}" placeholder="es. Trimestrale, 10 ingressi, Settimana">
+    </div>
+    <div class="col-md-4">
+        <label class="form-label" for="{{ $prefisso }}-tipo">Tipo</label>
+        <select class="form-select" id="{{ $prefisso }}-tipo" name="tipo">
+            @foreach (\App\Models\PianoAbbonamento::TIPI as $v => $etichetta)
+                <option value="{{ $v }}" @selected($tipoScelto === $v)>{{ $etichetta }}</option>
+            @endforeach
+        </select>
+    </div>
+    <div class="col-md-4">
+        <label class="form-label" for="{{ $prefisso }}-corso">Corso</label>
+        <select class="form-select" id="{{ $prefisso }}-corso" name="corso_id">
+            <option value="">Tutti i corsi</option>
+            @foreach ($corsi as $c)
+                <option value="{{ $c->id }}" @selected($valore('corso_id', $piano?->corso_id) === $c->id)>{{ $c->nome }}</option>
+            @endforeach
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label" for="{{ $prefisso }}-mesi">Durata in mesi</label>
+        <input type="number" class="form-control" id="{{ $prefisso }}-mesi" name="durata_mesi" min="1" max="24" value="{{ $valore('durata_mesi', $piano?->durata_mesi) }}">
+        <div class="form-text">Solo abbonamenti a periodo.</div>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label" for="{{ $prefisso }}-ingressi">Ingressi</label>
+        <input type="number" class="form-control" id="{{ $prefisso }}-ingressi" name="ingressi" min="1" max="1000" value="{{ $valore('ingressi', $piano?->ingressi) }}">
+        <div class="form-text">Solo carnet.</div>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label" for="{{ $prefisso }}-giorni">Validità in giorni</label>
+        <input type="number" class="form-control" id="{{ $prefisso }}-giorni" name="validita_giorni" min="1" max="1000" value="{{ $valore('validita_giorni', $piano?->validita_giorni) }}">
+        <div class="form-text">Per i periodi in alternativa ai mesi (7 = una settimana).</div>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label" for="{{ $prefisso }}-prezzo">Prezzo (€)</label>
+        <input type="number" class="form-control" id="{{ $prefisso }}-prezzo" name="prezzo" min="0" step="0.01" required value="{{ $valore('prezzo', $piano?->prezzo ?? '0.00') }}">
+    </div>
+    <div class="col-12 d-flex align-items-center gap-3">
+        <div class="form-check">
+            <input type="hidden" name="attivo" value="0">
+            <input class="form-check-input" type="checkbox" id="{{ $prefisso }}-attivo" name="attivo" value="1" @checked((bool) $valore('attivo', $piano?->attivo ?? true))>
+            <label class="form-check-label" for="{{ $prefisso }}-attivo">Attivo (proposto nelle iscrizioni e negli acquisti)</label>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm ms-auto">{{ $etichettaInvio }}</button>
+    </div>
+</form>

@@ -11,7 +11,7 @@
     <div class="card-body">
         <p class="text-muted">
             Funzioni per associazioni e società sportive dilettantistiche: certificati medici con scadenze e promemoria,
-            controllo del certificato al check-in e la sezione <strong>Sport</strong> nel menu.
+            controllo del certificato al check-in, corsi con lezioni e carnet di ingressi e la sezione <strong>Sport</strong> nel menu.
             Spenta, il gestionale funziona come prima e i dati già inseriti restano.
         </p>
 
@@ -103,6 +103,44 @@
                            value="{{ old('certificato_eta_esenzione', $asd->certificato_eta_esenzione) }}">
                     @error('certificato_eta_esenzione')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     <div class="form-text">Calcolata dalla data di nascita del socio. 0 = nessuna esenzione.</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="asd_ambito">Il controllo vale</label>
+                    <select class="form-select @error('certificato_blocco_ambito') is-invalid @enderror" id="asd_ambito" name="certificato_blocco_ambito">
+                        @foreach (\App\Settings\AsdSettings::AMBITI_CERTIFICATO as $valore => $etichetta)
+                            <option value="{{ $valore }}" @selected(old('certificato_blocco_ambito', $asd->certificato_blocco_ambito) === $valore)>{{ $etichetta }}</option>
+                        @endforeach
+                    </select>
+                    @error('certificato_blocco_ambito')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    <div class="form-text">"Solo alle lezioni": eventi normali e presenze in sede non controllano il certificato.</div>
+                </div>
+            </div>
+
+            <h3 class="h6 mt-4">Corsi e carnet</h3>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label" for="asd_carnet">Lezione senza ingressi</label>
+                    <select class="form-select @error('carnet_senza_ingressi') is-invalid @enderror" id="asd_carnet" name="carnet_senza_ingressi">
+                        @foreach (\App\Settings\AsdSettings::MODALITA_CARNET as $valore => $etichetta)
+                            <option value="{{ $valore }}" @selected(old('carnet_senza_ingressi', $asd->carnet_senza_ingressi) === $valore)>{{ $etichetta }}</option>
+                        @endforeach
+                    </select>
+                    @error('carnet_senza_ingressi')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    <div class="form-text">
+                        Il check-in a una lezione scala un ingresso dal carnet, una volta per lezione. Vale per chi non è iscritto al corso
+                        con un abbonamento a periodo e non ha ingressi su un carnet valido.
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-check form-switch mt-md-4">
+                        <input type="hidden" name="carnet_scala_al_kiosk" value="0">
+                        <input class="form-check-input" type="checkbox" role="switch" id="asd_kiosk" name="carnet_scala_al_kiosk" value="1" @checked(old('carnet_scala_al_kiosk', $asd->carnet_scala_al_kiosk))>
+                        <label class="form-check-label" for="asd_kiosk">Scala un ingresso anche alle presenze in sede</label>
+                    </div>
+                    <div class="form-text">
+                        Ogni ingresso registrato dal kiosk delle presenze in sede scala un ingresso da un carnet valido per tutti i corsi.
+                        L'ingresso non viene mai rifiutato.
+                    </div>
                 </div>
             </div>
 

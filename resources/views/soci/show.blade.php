@@ -7,7 +7,7 @@
         // Errori del caricamento documenti: si riapre il tab Documenti
         $tab = request('tab', match (true) {
             // Errori del form del tesseramento sportivo: si riapre il tab Sport
-            old('_form') === 'tesseramento_sportivo' && $errors->any() => 'sport',
+            in_array(old('_form'), ['tesseramento_sportivo', 'iscrizione_corso', 'carnet'], true) && $errors->any() => 'sport',
             $errors->hasAny(['file', 'tipo_documento', 'sottotipo', 'data_rilascio', 'data_scadenza']) => 'documenti',
             default => 'anagrafica',
         });
@@ -104,7 +104,10 @@
     @php
         $tabs = ['anagrafica' => 'Anagrafica', 'quote-tessere' => 'Quote e Tessere', 'tesseramento' => 'Tesseramento', 'vita-sociale' => 'Vita sociale', 'documenti' => 'Documenti'];
         // Tab Sport (modalità ASD/SSD, issue #83): tesseramenti sportivi
-        if ($associazioneSocio?->asd()->attiva && auth()->user()?->can('viewAny', \App\Models\TesseramentoSportivo::class)) {
+        // (permessi delle tessere) e corsi e carnet (modulo corsi)
+        $sportTesseramenti = $associazioneSocio?->asd()->attiva && auth()->user()?->can('viewAny', \App\Models\TesseramentoSportivo::class);
+        $sportCorsi = $associazioneSocio?->asd()->attiva && auth()->user()?->can('viewAny', \App\Models\Corso::class);
+        if ($sportTesseramenti || $sportCorsi) {
             $tabs['sport'] = 'Sport';
         }
         // Tab Note interne (f.3 piano "Gestione 2" — modulo operativita)
@@ -466,7 +469,12 @@
         {{-- Tab Sport (modalità ASD/SSD, issue #83) --}}
         @if (isset($tabs['sport']))
             <div class="tab-pane fade {{ $tab === 'sport' ? 'show active' : '' }}" id="tab-sport" role="tabpanel">
-                @include('asd.tesseramenti._tab-socio', ['socio' => $socio, 'associazione' => $associazioneSocio])
+                @if ($sportTesseramenti)
+                    @include('asd.tesseramenti._tab-socio', ['socio' => $socio, 'associazione' => $associazioneSocio])
+                @endif
+                @if ($sportCorsi)
+                    @include('asd.corsi._tab-socio', ['socio' => $socio, 'associazione' => $associazioneSocio, 'separato' => $sportTesseramenti])
+                @endif
             </div>
         @endif
 

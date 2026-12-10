@@ -10,9 +10,13 @@ use App\Models\Prenotazione;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\ApiV1\ApiClientContext;
+use App\Services\Asd\CarnetSenzaIngressiException;
+use App\Services\Asd\CarnetService;
+use App\Services\Asd\EsitoScalo;
 use App\Services\EventiVita\PresenzeSociService;
 use App\Services\Tessere\IdentificaSocio;
 use App\Services\Tessere\SocioNonAmmessoException;
+use App\Settings\AsdSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -205,19 +209,35 @@ class EventoApiController extends Controller
         // scanner del gestionale. Motivo e avvisi sono dati sanitari: solo a
         // una credenziale che può leggere i soci, le altre ricevono il rifiuto
         // generico come l'addetto al check-in (#74)
+        // Con l'ambito "solo lezioni" il certificato conta solo per le
+        // lezioni dei corsi, che scalano anche il carnet (issue #83)
+        $asd = Associazione::query()->find($associazioneId)?->asd();
+        $asd = $asd !== null && $asd->attiva ? $asd : null;
+        $lezione = $asd !== null && $evento->isLezione();
+        $certificato = $asd === null || $asd->certificatoPerCheckin($lezione);
+
         $identifica = app(IdentificaSocio::class);
         $vedeSoci = $this->client($request)->hasPermesso('soci:read');
         try {
-            $identifica->controllaCertificato($socio);
+            if ($certificato) {
+                $identifica->controllaCertificato($socio);
+            }
         } catch (SocioNonAmmessoException $e) {
             return $vedeSoci
                 ? $this->error(400, $e->codice, $e->getMessage())
                 : $this->error(400, SocioNonAmmessoException::NON_CONSENTITO, SocioNonAmmessoException::MESSAGGIO_NON_CONSENTITO);
         }
-        $avvisi = $vedeSoci ? $identifica->avvisi($socio) : [];
+        $avvisi = $vedeSoci ? $identifica->avvisi($socio, $certificato) : [];
+        $carnet = app(CarnetService::class);
 
         try {
-            $result = DB::transaction(function () use ($evento, $socio, $associazioneId) {
+            $result = DB::transaction(function () use ($evento, $socio, $associazioneId, $lezione, $asd, $carnet) {
+                // Lezione: i carnet del socio si bloccano per primi, così un
+                // check-in concorrente vede lo scalo di questo
+                if ($lezione) {
+                    $carnet->bloccaCarnet($socio);
+                }
+
                 // Stesso allineamento del check-in con la tessera da backoffice,
                 // nella stessa transazione della partecipazione: la prenotazione
                 // confermata dell'account collegato risulta arrivata per il posto
@@ -240,7 +260,7 @@ class EventoApiController extends Controller
                     ->first();
 
                 if ($partecipazione && $partecipazione->stato_partecipazione === EventoPartecipante::STATO_CONFERMATO) {
-                    return ['already_checked_in' => true];
+                    return ['already_checked_in' => true, 'scalo' => null];
                 }
 
                 if ($partecipazione) {
@@ -259,8 +279,16 @@ class EventoApiController extends Controller
                     ]);
                 }
 
-                return ['already_checked_in' => false];
+                $scalo = $lezione ? $carnet->scalaPerLezione($socio, $evento) : null;
+                if ($scalo !== null && $scalo->senzaIngressi() && $asd->carnet_senza_ingressi === AsdSettings::CARNET_BLOCCO) {
+                    // Annulla anche la partecipazione appena registrata
+                    throw new CarnetSenzaIngressiException;
+                }
+
+                return ['already_checked_in' => false, 'scalo' => $scalo];
             });
+        } catch (CarnetSenzaIngressiException $e) {
+            return $this->error(400, CarnetSenzaIngressiException::CODICE, $e->getMessage());
         } catch (\Throwable $e) {
             Log::error('Errore check-in evento', [
                 'evento_id' => $evento->id,
@@ -277,7 +305,15 @@ class EventoApiController extends Controller
             'numero_socio' => $socio->numero_socio,
         ];
 
+        /** @var EsitoScalo|null $scalo */
+        $scalo = $result['scalo'];
+        if ($scalo?->senzaIngressi()) {
+            $avvisi[] = EsitoScalo::avvisoSenzaIngressi();
+        }
         $extra = $avvisi !== [] ? ['avvisi' => $avvisi] : [];
+        if ($scalo?->scalato() && $scalo->carnet !== null) {
+            $extra['carnet'] = ['nome' => $scalo->carnet->nome, 'ingressi_residui' => $scalo->carnet->ingressi_residui];
+        }
 
         if ($result['already_checked_in']) {
             return response()->json([
@@ -291,7 +327,7 @@ class EventoApiController extends Controller
         return response()->json([
             'success' => true,
             'already_checked_in' => false,
-            'message' => 'Check-in effettuato con successo.',
+            'message' => trim('Check-in effettuato con successo. '.($scalo?->messaggio() ?? '')),
             'socio' => $socioPayload,
             'evento' => $evento->titolo,
         ] + $extra);

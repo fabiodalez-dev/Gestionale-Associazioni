@@ -421,6 +421,26 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
     }
 
     /**
+     * Iscrizioni ai corsi (modalità ASD/SSD, issue #83).
+     *
+     * @return HasMany<IscrizioneCorso, $this>
+     */
+    public function iscrizioniCorso(): HasMany
+    {
+        return $this->hasMany(IscrizioneCorso::class, 'socio_id');
+    }
+
+    /**
+     * Carnet di ingressi (modalità ASD/SSD, issue #83).
+     *
+     * @return HasMany<Carnet, $this>
+     */
+    public function carnet(): HasMany
+    {
+        return $this->hasMany(Carnet::class, 'socio_id');
+    }
+
+    /**
      * @return HasMany<Quota, $this>
      */
     public function quote(): HasMany

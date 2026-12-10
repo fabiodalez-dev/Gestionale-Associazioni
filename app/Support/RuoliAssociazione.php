@@ -40,6 +40,8 @@ final class RuoliAssociazione
         'email' => 'Email e SMTP',
         'comunicazione' => 'Annunci, newsletter e sondaggi',
         'relazioni' => 'Contatti esterni e sponsor',
+        // Modalità ASD/SSD (issue #83): pagine visibili solo con la modalità attiva
+        'corsi' => 'Corsi, abbonamenti e carnet',
         'struttura' => 'Configurazione dell\'associazione',
         'api' => 'Chiavi API',
     ];
@@ -109,7 +111,7 @@ final class RuoliAssociazione
                 'soci' => 'vcud', 'tessere' => 'vcud', 'quote' => 'vcud', 'eventi' => 'vcud',
                 'verbali' => 'vcud', 'scadenze' => 'vcud', 'documenti' => 'vc', 'email' => 'v',
                 'economia' => 'vcud', 'iscrizioni' => 'vcud', 'volontari' => 'vcud', 'spazi' => 'vcud',
-                'comunicazione' => 'v', 'manuale' => 'v', 'presenze' => 'vcd',
+                'comunicazione' => 'v', 'manuale' => 'v', 'presenze' => 'vcd', 'corsi' => 'vcud',
             ],
             'presidente' => $presidente,
             'vicepresidente' => array_map(fn (string $a) => str_replace('d', '', $a), $presidente),
@@ -118,21 +120,22 @@ final class RuoliAssociazione
                 'eventi' => 'vcu', 'volontari' => 'v', 'spazi' => 'v', 'progetti' => 'v',
                 'riunioni' => 'vcud', 'proposte' => 'vcud', 'verbali' => 'vcud', 'documenti' => 'vcud', 'manuale' => 'vcud', 'scadenze' => 'vcud',
                 'email' => 'vcu', 'comunicazione' => 'vcud', 'relazioni' => 'vcu', 'struttura' => 'v',
-                'presenze' => 'vcd',
+                'presenze' => 'vcd', 'corsi' => 'vcud',
             ],
             'tesoriere' => [
                 'soci' => 'v', 'iscrizioni' => 'v', 'tessere' => 'vu', 'quote' => 'vcud', 'economia' => 'vcud',
                 'eventi' => 'v', 'progetti' => 'vu', 'riunioni' => 'v', 'verbali' => 'v',
-                'documenti' => 'vc', 'manuale' => 'v', 'scadenze' => 'vcu', 'relazioni' => 'vcu',
+                'documenti' => 'vc', 'manuale' => 'v', 'scadenze' => 'vcu', 'relazioni' => 'vcu', 'corsi' => 'v',
             ],
             'consigliere' => array_fill_keys(
-                ['soci', 'iscrizioni', 'tessere', 'quote', 'economia', 'eventi', 'presenze', 'volontari', 'spazi', 'progetti', 'riunioni', 'proposte', 'verbali', 'documenti', 'manuale', 'scadenze', 'comunicazione', 'relazioni'],
+                ['soci', 'iscrizioni', 'tessere', 'quote', 'economia', 'eventi', 'presenze', 'volontari', 'spazi', 'progetti', 'riunioni', 'proposte', 'verbali', 'documenti', 'manuale', 'scadenze', 'comunicazione', 'relazioni', 'corsi'],
                 'v',
             ),
             'responsabile_sede' => [
                 'soci' => 'vcu', 'iscrizioni' => 'v', 'tessere' => 'vcu', 'quote' => 'vcu', 'economia' => 'vc',
                 'eventi' => 'vcud', 'volontari' => 'vcud', 'spazi' => 'vcu', 'documenti' => 'vc',
                 'manuale' => 'v', 'scadenze' => 'v', 'comunicazione' => 'v', 'presenze' => 'vcd',
+                'corsi' => 'vcud',
             ],
             // Il volontario all'ingresso usa il kiosk, senza riepilogo né cancellazioni
             'volontario' => ['eventi' => 'v', 'volontari' => 'v', 'spazi' => 'v', 'documenti' => 'v', 'manuale' => 'v', 'presenze' => 'c'],

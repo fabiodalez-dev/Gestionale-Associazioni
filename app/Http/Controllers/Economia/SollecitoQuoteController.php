@@ -35,7 +35,9 @@ class SollecitoQuoteController extends Controller
         // Le quote dei soci cessati non sono sollecitabili, e nemmeno quelle
         // dei soci nel cestino: whereHas applica lo scope SoftDeletes, mentre
         // whereDoesntHave lascerebbe passare i soci cessati già eliminati
+        // Solo le quote sociali: corsi e carnet (modalità ASD) non si sollecitano da qui
         $query = Quota::query()
+            ->associative()
             ->with('socio')
             ->whereNull('data_pagamento')
             ->whereHas('socio', fn ($q) => $q->whereNotIn('stato', Socio::STATI_CESSATI))
@@ -51,7 +53,7 @@ class SollecitoQuoteController extends Controller
         return view('economia.solleciti.index', [
             'quote' => $quote,
             'solleciti' => $this->solleciti->statoSolleciti($quote->items()),
-            'anni' => Quota::query()->whereNull('data_pagamento')
+            'anni' => Quota::query()->associative()->whereNull('data_pagamento')
                 ->select('anno')->distinct()->orderByDesc('anno')->pluck('anno'),
             'filtroAnno' => $request->query('anno', 'Tutti'),
         ]);
@@ -89,6 +91,7 @@ class SollecitoQuoteController extends Controller
 
         // Lookup tenant-scoped: gli id di altri tenant semplicemente non esistono
         $quote = Quota::query()
+            ->associative()
             ->with('socio')
             ->whereIn('id', $validated['quota_ids'])
             ->whereNull('data_pagamento')

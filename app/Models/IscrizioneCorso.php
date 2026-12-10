@@ -1,0 +1,120 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\BelongsToAssociazione;
+use App\Models\Concerns\HasDefaultActivityLog;
+use App\Models\Concerns\NelPerimetroSedeTramite;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * Iscrizione di un socio a un corso (modalità ASD/SSD, issue #83): una per
+ * corso e socio, in lista d'attesa oltre la capienza. La quota generata è
+ * di categoria corso o centro estivo, mai associativa.
+ */
+class IscrizioneCorso extends Model
+{
+    use BelongsToAssociazione;
+    use HasDefaultActivityLog;
+    use HasUuids;
+    use NelPerimetroSedeTramite;
+
+    public const STATO_ATTIVA = 'attiva';
+
+    public const STATO_SOSPESA = 'sospesa';
+
+    public const STATO_RITIRATA = 'ritirata';
+
+    public const STATO_LISTA_ATTESA = 'lista_attesa';
+
+    /** @var array<string, string> */
+    public const STATI = [
+        self::STATO_ATTIVA => 'Attiva',
+        self::STATO_SOSPESA => 'Sospesa',
+        self::STATO_LISTA_ATTESA => "In lista d'attesa",
+        self::STATO_RITIRATA => 'Ritirata',
+    ];
+
+    /** Stati che occupano un posto del corso. */
+    public const STATI_OCCUPANO_POSTO = [self::STATO_ATTIVA, self::STATO_SOSPESA];
+
+    protected $table = 'iscrizioni_corso';
+
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'stato' => self::STATO_ATTIVA,
+    ];
+
+    protected $fillable = [
+        'associazione_id',
+        'corso_id',
+        'socio_id',
+        'piano_id',
+        'stato',
+        'data_iscrizione',
+        'data_inizio',
+        'data_fine',
+        'quota_id',
+        'note',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'data_iscrizione' => 'date',
+            'data_inizio' => 'date',
+            'data_fine' => 'date',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<Corso, $this>
+     */
+    public function corso(): BelongsTo
+    {
+        return $this->belongsTo(Corso::class, 'corso_id');
+    }
+
+    /**
+     * @return BelongsTo<Socio, $this>
+     */
+    public function socio(): BelongsTo
+    {
+        return $this->belongsTo(Socio::class, 'socio_id');
+    }
+
+    /**
+     * @return BelongsTo<PianoAbbonamento, $this>
+     */
+    public function piano(): BelongsTo
+    {
+        return $this->belongsTo(PianoAbbonamento::class, 'piano_id');
+    }
+
+    /**
+     * @return BelongsTo<Quota, $this>
+     */
+    public function quota(): BelongsTo
+    {
+        return $this->belongsTo(Quota::class, 'quota_id');
+    }
+
+    /**
+     * Iscrizioni che occupano un posto (attive o sospese).
+     *
+     * @param  Builder<IscrizioneCorso>  $query
+     * @return Builder<IscrizioneCorso>
+     */
+    public function scopeOccupanoPosto(Builder $query): Builder
+    {
+        return $query->whereIn($query->qualifyColumn('stato'), self::STATI_OCCUPANO_POSTO);
+    }
+
+    public function etichettaStato(): string
+    {
+        return self::STATI[$this->stato] ?? (string) $this->stato;
+    }
+}

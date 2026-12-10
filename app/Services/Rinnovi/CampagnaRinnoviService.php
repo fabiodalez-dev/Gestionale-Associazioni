@@ -58,7 +58,9 @@ class CampagnaRinnoviService
             ->get();
 
         $inviate = $this->sociConEmailInviata($associazione, $anno);
+        // Solo la quota sociale: corsi e carnet (modalità ASD) non sono rinnovi
         $quote = Quota::allTenants()
+            ->associative()
             ->where('associazione_id', $associazione->id)
             ->where('anno', $anno)
             ->whereIn('socio_id', $soci->pluck('id'))

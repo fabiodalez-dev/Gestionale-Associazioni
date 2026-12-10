@@ -11,6 +11,7 @@ use App\Models\Utente;
 use App\Notifications\Iscrizioni\ConfermaEmailIscrizioneNotification;
 use App\Notifications\Iscrizioni\ConfermaRichiestaInviataNotification;
 use App\Notifications\Iscrizioni\RichiestaIscrizioneRicevutaNotification;
+use App\Services\Asd\AllegatiIscrizione;
 use App\Services\Iscrizioni\FormIscrizioneService;
 use App\Services\Iscrizioni\IscrizioneException;
 use App\Support\Relazioni\RelazioniReferral;
@@ -40,7 +41,10 @@ use Illuminate\Support\Str;
  */
 class IscrizioneController extends Controller
 {
-    public function __construct(private readonly FormIscrizioneService $form) {}
+    public function __construct(
+        private readonly FormIscrizioneService $form,
+        private readonly AllegatiIscrizione $allegati,
+    ) {}
 
     /** Risposta a un ospite dopo l'invio del modulo, qualunque sia l'esito (niente oracolo). */
     public const MESSAGGIO_CONFERMA_OSPITE = 'Ci siamo quasi! Ti abbiamo inviato un\'email: apri il link per confermare l\'indirizzo e inviare la richiesta di iscrizione (il link vale '.FormIscrizioneService::ORE_VALIDITA_CONFERMA.' ore).';
@@ -83,6 +87,10 @@ class IscrizioneController extends Controller
             'account' => $account,
             'schema' => $this->form->schema($associazione),
             'ultimaRifiutata' => $richiesta !== null && $richiesta->isRifiutata() ? $richiesta : null,
+            // Modalità ASD/SSD: firma e certificato medico, se richiesti
+            'modalitaAllegati' => $this->allegati->modalita($associazione),
+            'conAllegati' => $this->allegati->attivi($associazione),
+            'testoFirma' => $this->allegati->testoFirma($associazione),
         ]);
     }
 
@@ -139,7 +147,7 @@ class IscrizioneController extends Controller
 
         try {
             $referral = $request->input('referral_codice') ?? $request->input('ref') ?? $request->session()->get(RelazioniReferral::SESSION_KEY);
-            $pendente = $this->form->preparaConfermaOspite($dati, $associazione, $request->ip(), is_string($referral) ? $referral : null);
+            $pendente = $this->form->preparaConfermaOspite($dati, $associazione, $request->ip(), is_string($referral) ? $referral : null, $request->userAgent());
         } catch (IscrizioneException $e) {
             // Solo "iscrizioni chiuse": non dice nulla sull'email indicata
             return redirect()

@@ -896,6 +896,8 @@ CREATE TABLE `documenti_socio` (
   `data_rilascio` date DEFAULT NULL,
   `data_scadenza` date DEFAULT NULL,
   `caricato_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `verificato_at` datetime DEFAULT NULL,
+  `verificato_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
@@ -904,9 +906,11 @@ CREATE TABLE `documenti_socio` (
   KEY `documenti_socio_associazione_id_index` (`associazione_id`),
   KEY `documenti_socio_caricato_da_index` (`caricato_da`),
   KEY `idx_documenti_socio_tipo_scadenza` (`associazione_id`,`tipo_documento`,`data_scadenza`),
+  KEY `documenti_socio_verificato_da_index` (`verificato_da`),
   CONSTRAINT `documenti_socio_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `documenti_socio_caricato_da_foreign` FOREIGN KEY (`caricato_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `documenti_socio_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+  CONSTRAINT `documenti_socio_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `documenti_socio_verificato_da_foreign` FOREIGN KEY (`verificato_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `documenti_verificabili`;
@@ -1213,6 +1217,30 @@ CREATE TABLE `feedback_eventi` (
   CONSTRAINT `feedback_eventi_prenotazione_id_foreign` FOREIGN KEY (`prenotazione_id`) REFERENCES `prenotazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `firme_modulo`;
+CREATE TABLE `firme_modulo` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `documento_socio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `firmatario_nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `in_qualita_di` varchar(15) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `origine` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `ip` varchar(45) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `user_agent` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `testo_hash` char(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `firmata_at` datetime NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `firme_modulo_socio_id_index` (`socio_id`),
+  KEY `firme_modulo_documento_socio_id_index` (`documento_socio_id`),
+  KEY `firme_modulo_associazione_id_firmata_at_index` (`associazione_id`,`firmata_at`),
+  CONSTRAINT `firme_modulo_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `firme_modulo_documento_socio_id_foreign` FOREIGN KEY (`documento_socio_id`) REFERENCES `documenti_socio` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `firme_modulo_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `gruppi_dinamici`;
 CREATE TABLE `gruppi_dinamici` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -1325,6 +1353,7 @@ CREATE TABLE `iscrizioni_da_confermare` (
   `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `dati_form` mediumtext COLLATE utf8mb4_unicode_ci NOT NULL,
+  `allegati` text COLLATE utf8mb4_unicode_ci,
   `ip` varchar(45) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `referral_codice` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `scade_at` datetime NOT NULL,
@@ -3198,6 +3227,9 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_12_100100_create_corso_istruttore_table', 1),
 ('2026_12_12_100200_add_istruttore_id_to_eventi', 1),
 ('2026_12_12_100300_create_compensi_istruttori_table', 1),
-('2026_12_12_100400_create_ore_istruttori_table', 1);
+('2026_12_12_100400_create_ore_istruttori_table', 1),
+('2026_12_13_100000_add_verifica_to_documenti_socio', 1),
+('2026_12_13_100100_create_firme_modulo_table', 1),
+('2026_12_13_100200_add_allegati_to_iscrizioni_da_confermare', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

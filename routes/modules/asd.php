@@ -27,7 +27,8 @@ use Illuminate\Support\Facades\Route;
 | stagione, export, gestione dalla scheda del socio). Fase 3: corsi e
 | centri estivi con lezioni e iscrizioni, piani di abbonamento, carnet di
 | ingressi. Fase 4: istruttori con corsi assegnati, ore, compensi e
-| riepilogo annuale (modulo permessi istruttori). Le fasi successive
+| riepilogo annuale (modulo permessi istruttori). Fase 5: verifica dei
+| certificati medici caricati dai moduli pubblici. Le fasi successive
 | aggiungono qui le loro rotte, dentro lo stesso gruppo.
 |
 */
@@ -36,6 +37,8 @@ Route::middleware(['auth', 'tenant', 'asd'])->group(function () {
     // Certificati medici: stato per socio (valido, in scadenza, scaduto, mancante, esente)
     Route::get('/certificati-medici', [CertificatiMediciController::class, 'index'])->name('certificati-medici.index');
     Route::get('/certificati-medici/export', [CertificatiMediciController::class, 'export'])->name('certificati-medici.export');
+    // Fase 5: verifica dei certificati caricati dai moduli pubblici
+    Route::post('/certificati-medici/{documento}/verifica', [CertificatiMediciController::class, 'verifica'])->name('certificati-medici.verifica');
 
     // Tesseramenti sportivi (federazioni ed enti di promozione) per stagione
     Route::get('/tesseramenti-sportivi', [TesseramentoSportivoController::class, 'index'])->name('tesseramenti-sportivi.index');

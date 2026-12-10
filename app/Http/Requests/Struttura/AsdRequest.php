@@ -34,6 +34,9 @@ class AsdRequest extends ConfigurazioniRequest
             'compensi_soglie' => ['nullable', 'array', 'max:'.AsdSettings::MASSIMO_SOGLIE_COMPENSI],
             'compensi_soglie.*.etichetta' => ['nullable', 'string', 'max:80', 'required_with:compensi_soglie.*.importo'],
             'compensi_soglie.*.importo' => ['nullable', 'numeric', 'min:0.01', 'max:99999999', 'required_with:compensi_soglie.*.etichetta'],
+            // Firma e certificato nei moduli pubblici (fase 5)
+            'firma_modulo' => ['nullable', Rule::in(array_keys(AsdSettings::MODALITA_MODULO))],
+            'certificato_modulo' => ['nullable', Rule::in(array_keys(AsdSettings::MODALITA_MODULO))],
         ];
     }
 
@@ -55,6 +58,8 @@ class AsdRequest extends ConfigurazioniRequest
             'compensi_soglie' => 'soglie dei compensi',
             'compensi_soglie.*.etichetta' => 'nome della soglia',
             'compensi_soglie.*.importo' => 'importo della soglia',
+            'firma_modulo' => 'firma nei moduli pubblici',
+            'certificato_modulo' => 'certificato medico nei moduli pubblici',
         ];
     }
 

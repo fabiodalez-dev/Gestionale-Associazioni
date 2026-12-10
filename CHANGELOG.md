@@ -4,7 +4,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
-Prime tre parti della modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantistiche: interruttore nelle configurazioni, certificati medici, stagione sportiva, tesseramento sportivo, corsi, abbonamenti, carnet e centri estivi. Contiene undici migration; nessuna nuova variabile di configurazione.
+Prime quattro parti della modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantistiche: interruttore nelle configurazioni, certificati medici, stagione sportiva, tesseramento sportivo, corsi, abbonamenti, carnet, centri estivi, istruttori e compensi. Contiene sedici migration; nessuna nuova variabile di configurazione.
 
 ### Da sapere prima di aggiornare
 
@@ -19,6 +19,9 @@ Prime tre parti della modalità ASD/SSD (issue #83) per associazioni e società 
 - **Solo la quota associativa vale come quota sociale.** Tessera al pagamento, attivazione automatica del socio in attesa, "in regola" per le assemblee, rinnovi, apertura anno, campagna rinnovi, solleciti, promemoria `scadenza_quota`, controllo delle quote doppie, quota all'ammissione e storico del tesseramento guardano solo le quote di categoria `associativa`. Tutte le quote esistenti lo sono, quindi chi non usa i corsi non vede differenze.
 - **Nuovo modulo di permessi "Corsi, abbonamenti e carnet".** `app:aggiorna-permessi` (lanciato dall'updater) lo porta ad admin e Presidente, completo a Operatore, Segretario e Responsabile di sede, in sola lettura a Tesoriere e Consigliere. I ruoli personalizzati vanno ricontrollati dalla pagina Ruoli e permessi.
 - **Nuovo comando nello scheduler.** `carnet:aggiorna-stati` (ogni giorno alle 6:30) segna come scaduti i carnet con la data di scadenza passata.
+- **Migration della fase 4.** `eventi` riceve `istruttore_id`; nascono le tabelle `istruttori`, `corso_istruttore`, `ore_istruttori` e `compensi_istruttori`, vuote.
+- **Nuovo modulo di permessi "Istruttori e compensi".** `app:aggiorna-permessi` lo porta ad admin e Presidente, completo al Tesoriere, senza eliminazione al Vicepresidente, in sola lettura al Segretario. Operatore, Responsabile di sede, Consigliere e Volontario non lo ricevono: sono dati economici delle persone. I ruoli personalizzati vanno ricontrollati dalla pagina Ruoli e permessi.
+- **Soglie dei compensi vuote.** Il gestionale non contiene importi di legge: le soglie annuali con cui confrontare i compensi si inseriscono in Configurazioni → Modalità ASD/SSD, da far verificare al consulente.
 - **Certificati senza scadenza.** Per la modalità ASD conta solo un certificato con la data di scadenza: quelli caricati in passato senza scadenza risultano "mancanti" finché non se ne carica uno nuovo.
 
 ### Novità
@@ -51,6 +54,15 @@ Prime tre parti della modalità ASD/SSD (issue #83) per associazioni e società 
 - **Carnet.** Acquisto dalla scheda del socio con quota di categoria "Carnet"; nuova pagina Sport → Carnet con ingressi residui, scheda con lo storico, restituzione di un ingresso, rettifica e annullo. Al check-in di una lezione (scanner, kiosk degli eventi, API v1) si scala un ingresso dal carnet valido che scade prima, una sola volta per lezione anche con letture ripetute; chi ha un abbonamento a periodo che copre la lezione non scala nulla. Senza ingressi il check-in passa con un avviso oppure, se scelto nella configurazione, viene rifiutato (codice `carnet_senza_ingressi`). Facoltativo lo scalo anche alle presenze in sede: se la presenza è registrata ma lo scalo non riesce, il nuovo invio lo recupera. Un ingresso si restituisce solo se il carnet non ha già tutti gli ingressi. Nell'area soci il socio vede i suoi carnet.
 - **Certificato solo alle lezioni.** Il controllo del certificato al check-in può valere ovunque (come prima) o solo alle lezioni dei corsi.
 - **In prima nota** gli incassi di corsi, carnet e centri estivi finiscono nella categoria "Corsi e attività sportive", separati dalle quote associative.
+
+#### Istruttori e compensi
+
+- **Istruttori.** Nuova pagina Sport → Istruttori: anagrafica (anche collegata a un socio), qualifica, tipo di rapporto e compenso a ore, fisso a lezione, in percentuale sugli incassi dei corsi o nessuno. Dalla scheda si assegnano i corsi, ciascuno con tariffa e percentuale proprie se servono.
+- **Istruttore delle lezioni.** Generando le lezioni di un corso si sceglie l'istruttore della serie; dalla scheda del corso si cambia per la singola lezione (sostituzioni). Senza istruttore, la lezione vale per tutti gli istruttori del corso.
+- **Ore.** La scheda dell'istruttore propone le lezioni già svolte e non ancora registrate: un clic le registra come ore, con durata e tariffa del momento, una sola volta per lezione. Si possono aggiungere ore a mano, con l'importo calcolato o indicato.
+- **Compensi.** Si calcola e liquida il compenso di un periodo: ore non ancora liquidate più la percentuale sulle quote pagate nel periodo dei corsi dell'istruttore (corso, centro estivo e carnet del corso). Due compensi dello stesso istruttore non possono sovrapporsi. Il pagamento registra un'uscita in prima nota nella categoria "Compensi istruttori", una sola anche con un doppio invio; annullarlo la elimina.
+- **Riepilogo annuale.** Nuova pagina Sport → Compensi istruttori: per anno solare il pagato (per data di pagamento) e il da pagare di ogni istruttore, confrontati con le soglie configurate (sotto, vicina, superata), ed export CSV dei compensi dell'anno.
+- **Dati personali.** Unione dei soci duplicati ed export dei dati personali comprendono la scheda istruttore collegata al socio, con ore e compensi.
 
 ### Correzioni
 

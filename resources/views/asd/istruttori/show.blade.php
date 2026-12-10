@@ -1,0 +1,332 @@
+@extends('layouts.app')
+
+@section('title', $istruttore->nome_completo.' - '.session('app_name', config('app.name')))
+
+@section('content')
+@php
+    $euro = fn ($valore) => '€ '.number_format((float) $valore, 2, ',', '.');
+    $numero = fn ($valore) => number_format((float) $valore, 2, ',', '.');
+    $puoModificare = auth()->user()?->can('update', $istruttore) ?? false;
+    $puoRegistrareOre = auth()->user()?->can('create', \App\Models\OraIstruttore::class) ?? false;
+    $puoEliminareOre = auth()->user()?->can('delete', new \App\Models\OraIstruttore(['associazione_id' => $istruttore->associazione_id])) ?? false;
+    $puoLiquidare = auth()->user()?->can('create', \App\Models\CompensoIstruttore::class) ?? false;
+    $erroriOre = $errors->hasAny(['data', 'ore', 'corso_id', 'importo', 'note']);
+@endphp
+<div class="d-flex justify-content-between flex-wrap align-items-start pt-3 pb-2 mb-3 border-bottom gap-2">
+    <div>
+        <div class="small text-muted"><a href="{{ route('istruttori.index') }}">Istruttori</a></div>
+        <h1 class="h2 mb-1">{{ $istruttore->cognome }} {{ $istruttore->nome }}</h1>
+        <div class="text-muted">
+            {{ $istruttore->qualifica ?? 'Istruttore' }}
+            <span class="badge {{ $istruttore->attivo ? 'bg-success' : 'bg-secondary' }} ms-1">{{ $istruttore->attivo ? 'Attivo' : 'Non attivo' }}</span>
+        </div>
+    </div>
+    <div class="d-flex gap-2">
+        @if ($puoModificare)
+            <a href="{{ route('istruttori.edit', $istruttore) }}" class="btn btn-primary"><i class="bi bi-pencil me-1"></i>Modifica</a>
+        @endif
+        @can('delete', $istruttore)
+            <form method="POST" action="{{ route('istruttori.destroy', $istruttore) }}" data-conferma="Eliminare l'istruttore {{ $istruttore->nome_completo }}? Ore e compensi restano.">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash me-1"></i>Elimina</button>
+            </form>
+        @endcan
+    </div>
+</div>
+
+<dl class="row mb-4">
+    <dt class="col-sm-3">Compenso</dt>
+    <dd class="col-sm-9">{{ $istruttore->etichettaCompenso() }} · {{ $istruttore->descrizioneTariffa() }}</dd>
+    <dt class="col-sm-3">Rapporto</dt>
+    <dd class="col-sm-9">{{ $istruttore->etichettaRapporto() }}</dd>
+    <dt class="col-sm-3">Codice fiscale</dt>
+    <dd class="col-sm-9">{{ $istruttore->codice_fiscale ?? '—' }}</dd>
+    <dt class="col-sm-3">Contatti</dt>
+    <dd class="col-sm-9">{{ collect([$istruttore->email, $istruttore->telefono])->filter()->implode(' · ') ?: '—' }}</dd>
+    @if ($istruttore->socio)
+        <dt class="col-sm-3">Socio</dt>
+        <dd class="col-sm-9">
+            @can('view', $istruttore->socio)
+                <a href="{{ route('soci.show', $istruttore->socio) }}">{{ $istruttore->socio->cognome }} {{ $istruttore->socio->nome }}</a>
+            @else
+                {{ $istruttore->socio->cognome }} {{ $istruttore->socio->nome }}
+            @endcan
+            <span class="text-muted small">n. {{ $istruttore->socio->numero_socio }}</span>
+        </dd>
+    @endif
+    @if ($istruttore->note)
+        <dt class="col-sm-3">Note</dt>
+        <dd class="col-sm-9">{{ $istruttore->note }}</dd>
+    @endif
+</dl>
+
+{{-- Corsi assegnati --}}
+<h2 class="h5">Corsi <span class="text-muted fw-normal">({{ $assegnazioni->count() }})</span></h2>
+<p class="text-muted small">Tariffa e percentuale vuote = quelle dell'istruttore. Le modifiche valgono per le ore registrate da ora in poi.</p>
+@if ($assegnazioni->isNotEmpty())
+    <div class="table-responsive mb-3">
+        <table class="table table-sm align-middle">
+            <thead><tr><th>Corso</th><th>Tariffa del corso (€)</th><th>Percentuale del corso (%)</th><th class="text-end">Azioni</th></tr></thead>
+            <tbody>
+                @foreach ($assegnazioni as $assegnazione)
+                    <tr>
+                        <td>
+                            @if ($assegnazione->corso && ! $assegnazione->corso->trashed())
+                                <a href="{{ route('corsi.show', $assegnazione->corso) }}">{{ $assegnazione->corso->nome }}</a>
+                            @else
+                                {{ $assegnazione->corso->nome ?? '—' }} <span class="badge bg-secondary">Eliminato</span>
+                            @endif
+                        </td>
+                        @if ($puoModificare)
+                            <td colspan="2">
+                                <form method="POST" action="{{ route('istruttori.corsi.update', [$istruttore, $assegnazione]) }}" class="d-flex gap-1" id="assegnazione-{{ $assegnazione->id }}">
+                                    @csrf
+                                    @method('PUT')
+                                    <label class="visually-hidden" for="tariffa-{{ $assegnazione->id }}">Tariffa del corso</label>
+                                    <input type="number" class="form-control form-control-sm" id="tariffa-{{ $assegnazione->id }}" name="tariffa_oraria" min="0" step="0.01" value="{{ $assegnazione->tariffa_oraria }}" placeholder="{{ $istruttore->tariffa_oraria ?? '—' }}" style="max-width: 9rem">
+                                    <label class="visually-hidden" for="percentuale-{{ $assegnazione->id }}">Percentuale del corso</label>
+                                    <input type="number" class="form-control form-control-sm" id="percentuale-{{ $assegnazione->id }}" name="percentuale" min="0" max="100" step="0.01" value="{{ $assegnazione->percentuale }}" placeholder="{{ $istruttore->percentuale ?? '—' }}" style="max-width: 9rem">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">Salva</button>
+                                </form>
+                            </td>
+                            <td class="text-end">
+                                <form method="POST" action="{{ route('istruttori.corsi.destroy', [$istruttore, $assegnazione]) }}" class="d-inline" data-conferma="Togliere il corso all'istruttore? Le ore registrate restano.">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Togli il corso" aria-label="Togli il corso"><i class="bi bi-x-lg"></i></button>
+                                </form>
+                            </td>
+                        @else
+                            <td>{{ $assegnazione->tariffa_oraria !== null ? $numero($assegnazione->tariffa_oraria) : '—' }}</td>
+                            <td>{{ $assegnazione->percentuale !== null ? $numero($assegnazione->percentuale) : '—' }}</td>
+                            <td></td>
+                        @endif
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+@else
+    <p class="text-muted">Nessun corso assegnato.</p>
+@endif
+@if ($puoModificare && $corsiDisponibili->isNotEmpty())
+    <form method="POST" action="{{ route('istruttori.corsi.store', $istruttore) }}" class="row g-2 align-items-end border rounded p-3 mb-4">
+        @csrf
+        <div class="col-md-5">
+            <label class="form-label" for="assegna-corso">Assegna un corso</label>
+            <select class="form-select @error('corso_id') is-invalid @enderror" id="assegna-corso" name="corso_id" required>
+                <option value="">Scegli…</option>
+                @foreach ($corsiDisponibili as $corso)
+                    <option value="{{ $corso->id }}" @selected(old('corso_id') === $corso->id)>{{ $corso->nome }}</option>
+                @endforeach
+            </select>
+            @error('corso_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="assegna-tariffa">Tariffa del corso (€)</label>
+            <input type="number" class="form-control @error('tariffa_oraria') is-invalid @enderror" id="assegna-tariffa" name="tariffa_oraria" min="0" step="0.01">
+            @error('tariffa_oraria')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="assegna-percentuale">Percentuale (%)</label>
+            <input type="number" class="form-control @error('percentuale') is-invalid @enderror" id="assegna-percentuale" name="percentuale" min="0" max="100" step="0.01">
+            @error('percentuale')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-outline-primary w-100">Assegna</button>
+        </div>
+    </form>
+@endif
+
+{{-- Lezioni svolte da registrare --}}
+@if ($puoRegistrareOre && $lezioniDaRegistrare->isNotEmpty())
+    <h2 class="h5 mt-4">Lezioni svolte da registrare <span class="text-muted fw-normal">({{ $lezioniDaRegistrare->count() }})</span></h2>
+    <p class="text-muted small">Lezioni dei suoi corsi già finite e non ancora registrate come ore: quelle con questo istruttore e quelle senza istruttore indicato.</p>
+    <form method="POST" action="{{ route('istruttori.ore.lezioni', $istruttore) }}" class="mb-4">
+        @csrf
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead><tr><th class="w-auto"><span class="visually-hidden">Registra</span></th><th>Data</th><th>Corso</th><th>Orario</th><th class="text-end">Ore</th></tr></thead>
+                <tbody>
+                    @foreach ($lezioniDaRegistrare as $lezione)
+                        <tr>
+                            <td><input class="form-check-input" type="checkbox" name="lezioni[]" value="{{ $lezione->id }}" id="lezione-{{ $lezione->id }}" checked aria-label="Registra la lezione del {{ $lezione->data_evento->format('d/m/Y') }}"></td>
+                            <td class="text-nowrap"><label for="lezione-{{ $lezione->id }}">{{ $lezione->data_evento->translatedFormat('D d/m/Y') }}</label></td>
+                            <td>{{ $lezione->corso->nome ?? $lezione->titolo }}</td>
+                            <td class="text-nowrap">{{ $lezione->data_evento->format('H:i') }}{{ $lezione->data_fine ? '–'.$lezione->data_fine->format('H:i') : '' }}</td>
+                            <td class="text-end">{{ $numero(app(\App\Services\Asd\OreIstruttoriService::class)->durataOre($lezione)) }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+        @error('lezioni')<div class="text-danger small mb-2">{{ $message }}</div>@enderror
+        <button type="submit" class="btn btn-sm btn-primary">Registra le lezioni selezionate</button>
+    </form>
+@endif
+
+{{-- Ore --}}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2 mt-4">
+    <h2 class="h5 mb-0">Ore <span class="text-muted fw-normal">({{ $numero($oreDaLiquidare) }} da liquidare)</span></h2>
+    @if ($puoRegistrareOre)
+        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#ore-manuali" aria-expanded="{{ $erroriOre ? 'true' : 'false' }}" aria-controls="ore-manuali">
+            <i class="bi bi-plus-lg me-1"></i>Aggiungi ore
+        </button>
+    @endif
+</div>
+@if ($puoRegistrareOre)
+    <div class="collapse {{ $erroriOre ? 'show' : '' }} mb-3" id="ore-manuali">
+        <form method="POST" action="{{ route('istruttori.ore.store', $istruttore) }}" class="row g-2 border rounded p-3">
+            @csrf
+            <div class="col-md-3">
+                <label class="form-label" for="ore-data">Data</label>
+                <input type="date" class="form-control @error('data') is-invalid @enderror" id="ore-data" name="data" required value="{{ old('data', today()->toDateString()) }}">
+                @error('data')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" for="ore-ore">Ore</label>
+                <input type="number" class="form-control @error('ore') is-invalid @enderror" id="ore-ore" name="ore" min="0.25" max="24" step="0.25" required value="{{ old('ore') }}">
+                @error('ore')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="ore-corso">Corso</label>
+                <select class="form-select @error('corso_id') is-invalid @enderror" id="ore-corso" name="corso_id">
+                    <option value="">Nessuno</option>
+                    @foreach ($assegnazioni as $assegnazione)
+                        @if ($assegnazione->corso)
+                            <option value="{{ $assegnazione->corso_id }}" @selected(old('corso_id') === $assegnazione->corso_id)>{{ $assegnazione->corso->nome }}</option>
+                        @endif
+                    @endforeach
+                </select>
+                @error('corso_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="ore-importo">Importo (€)</label>
+                <input type="number" class="form-control @error('importo') is-invalid @enderror" id="ore-importo" name="importo" min="0" step="0.01" value="{{ old('importo') }}" placeholder="dalla tariffa">
+                @error('importo')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="col-12">
+                <label class="form-label" for="ore-note">Note</label>
+                <input type="text" class="form-control @error('note') is-invalid @enderror" id="ore-note" name="note" maxlength="1000" value="{{ old('note') }}">
+                @error('note')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="col-12">
+                <button type="submit" class="btn btn-primary btn-sm">Registra</button>
+            </div>
+        </form>
+    </div>
+@endif
+@if ($ore->isEmpty())
+    <p class="text-muted">Nessuna ora registrata.</p>
+@else
+    <div class="table-responsive mb-4">
+        <table class="table table-sm align-middle">
+            <thead><tr><th>Data</th><th>Corso</th><th>Origine</th><th class="text-end">Ore</th><th class="text-end">Importo</th><th>Stato</th><th class="text-end"></th></tr></thead>
+            <tbody>
+                @foreach ($ore as $riga)
+                    <tr>
+                        <td class="text-nowrap">{{ $riga->data->format('d/m/Y') }}</td>
+                        <td>{{ $riga->corso->nome ?? '—' }}@if ($riga->note)<div class="small text-muted">{{ $riga->note }}</div>@endif</td>
+                        <td>{{ \App\Models\OraIstruttore::ORIGINI[$riga->origine] ?? $riga->origine }}</td>
+                        <td class="text-end">{{ $numero($riga->ore) }}</td>
+                        <td class="text-end text-nowrap">{{ $euro($riga->importo) }}</td>
+                        <td>
+                            @if ($riga->compenso)
+                                <a href="{{ route('compensi-istruttori.show', $riga->compenso) }}" class="badge bg-success text-decoration-none">Liquidata</a>
+                            @else
+                                <span class="badge bg-warning">Da liquidare</span>
+                            @endif
+                        </td>
+                        <td class="text-end">
+                            @if (! $riga->isLiquidata() && $puoEliminareOre)
+                                <form method="POST" action="{{ route('istruttori.ore.destroy', [$istruttore, $riga]) }}" class="d-inline" data-conferma="Eliminare le ore del {{ $riga->data->format('d/m/Y') }}?">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Elimina" aria-label="Elimina le ore"><i class="bi bi-trash"></i></button>
+                                </form>
+                            @endif
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+@endif
+
+{{-- Compensi --}}
+<h2 class="h5 mt-4">Compensi</h2>
+@if ($puoLiquidare)
+    <form method="GET" action="{{ route('istruttori.show', $istruttore) }}" class="row g-2 align-items-end mb-3">
+        <div class="col-auto">
+            <label class="form-label" for="calcolo-dal">Dal</label>
+            <input type="date" class="form-control" id="calcolo-dal" name="dal" required value="{{ $dal->toDateString() }}">
+        </div>
+        <div class="col-auto">
+            <label class="form-label" for="calcolo-al">Al</label>
+            <input type="date" class="form-control" id="calcolo-al" name="al" required value="{{ $al->toDateString() }}">
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-outline-primary">Calcola il compenso</button>
+        </div>
+    </form>
+    @if ($anteprima !== null)
+        <div class="border rounded p-3 mb-3">
+            <h3 class="h6">Compenso dal {{ $dal->format('d/m/Y') }} al {{ $al->format('d/m/Y') }}</h3>
+            <dl class="row mb-2">
+                <dt class="col-sm-4">Ore da liquidare fino al {{ $al->format('d/m/Y') }}</dt>
+                <dd class="col-sm-8">{{ $numero($anteprima['ore_totali']) }} ore ({{ $anteprima['ore']->count() }} righe) · {{ $euro($anteprima['importo_ore']) }}</dd>
+                @foreach ($anteprima['percentuali'] as $riga)
+                    <dt class="col-sm-4">{{ $riga['corso']->nome }}</dt>
+                    <dd class="col-sm-8">{{ $numero($riga['percentuale']) }}% di {{ $euro($riga['base']) }} incassati · {{ $euro($riga['importo']) }}</dd>
+                @endforeach
+                <dt class="col-sm-4">Totale</dt>
+                <dd class="col-sm-8 fw-semibold">{{ $euro($anteprima['importo_totale']) }}</dd>
+            </dl>
+            @if ($anteprima['ore']->isEmpty() && $anteprima['importo_totale'] <= 0)
+                <p class="text-muted mb-0">Niente da liquidare nel periodo.</p>
+            @else
+                <form method="POST" action="{{ route('istruttori.compensi.store', $istruttore) }}" class="row g-2 align-items-end">
+                    @csrf
+                    <input type="hidden" name="periodo_dal" value="{{ $dal->toDateString() }}">
+                    <input type="hidden" name="periodo_al" value="{{ $al->toDateString() }}">
+                    <div class="col-md-8">
+                        <label class="form-label" for="liquida-note">Note</label>
+                        <input type="text" class="form-control" id="liquida-note" name="note" maxlength="1000">
+                    </div>
+                    <div class="col-md-4">
+                        <button type="submit" class="btn btn-primary w-100">Liquida</button>
+                    </div>
+                </form>
+            @endif
+        </div>
+    @endif
+    @error('periodo_dal')<div class="alert alert-danger py-2">{{ $message }}</div>@enderror
+    @error('periodo_al')<div class="alert alert-danger py-2">{{ $message }}</div>@enderror
+@endif
+@if ($compensi->isEmpty())
+    <p class="text-muted">Nessun compenso liquidato.</p>
+@else
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead><tr><th>Periodo</th><th class="text-end">Ore</th><th class="text-end">Totale</th><th>Pagamento</th></tr></thead>
+            <tbody>
+                @foreach ($compensi as $compenso)
+                    <tr>
+                        <td class="text-nowrap"><a href="{{ route('compensi-istruttori.show', $compenso) }}">{{ $compenso->periodo_dal->format('d/m/Y') }} – {{ $compenso->periodo_al->format('d/m/Y') }}</a></td>
+                        <td class="text-end">{{ $numero($compenso->ore_totali) }}</td>
+                        <td class="text-end text-nowrap">{{ $euro($compenso->importo_totale) }}</td>
+                        <td>
+                            @if ($compenso->isPagato())
+                                <span class="badge bg-success">Pagato il {{ $compenso->data_pagamento->format('d/m/Y') }}</span>
+                            @else
+                                <span class="badge bg-warning">Da pagare</span>
+                            @endif
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+@endif
+@endsection

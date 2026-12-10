@@ -8,6 +8,7 @@ use App\Http\Requests\Asd\LezioniCorsoRequest;
 use App\Models\Corso;
 use App\Models\Evento;
 use App\Models\IscrizioneCorso;
+use App\Models\Istruttore;
 use App\Models\PianoAbbonamento;
 use App\Models\Sede;
 use App\Services\Asd\CorsiService;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
@@ -102,6 +104,7 @@ class CorsoController extends Controller
             ->values();
 
         $prossimeLezioni = $corso->lezioni()
+            ->with('istruttore:id,nome,cognome')
             ->where('data_evento', '>=', now()->startOfDay())
             ->orderBy('data_evento')
             ->limit(8)
@@ -113,6 +116,12 @@ class CorsoController extends Controller
             'postiOccupati' => $this->corsi->postiOccupati($corso),
             'prossimeLezioni' => $prossimeLezioni,
             'totaleLezioni' => $corso->lezioni()->count(),
+            // Istruttori assegnati (fase 4): nomi per chi vede il corso, tariffe solo nella scheda istruttore
+            'istruttori' => Istruttore::query()
+                ->whereIn('id', $corso->assegnazioniIstruttori()->select('istruttore_id'))
+                ->orderBy('cognome')
+                ->orderBy('nome')
+                ->get(['id', 'nome', 'cognome', 'qualifica', 'attivo']),
             'piani' => PianoAbbonamento::query()
                 ->where(fn (Builder $q) => $q->where('corso_id', $corso->id)->orWhereNull('corso_id'))
                 ->orderByDesc('attivo')
@@ -168,10 +177,31 @@ class CorsoController extends Controller
             (string) $request->validated('ora_fine'),
             Carbon::parse((string) $request->validated('fino_al')),
             $request->validated('luogo'),
+            $request->validated('istruttore_id'),
         );
 
         $n = count($lezioni);
 
         return redirect()->route('corsi.show', $corso)->with('success', $n === 1 ? 'Creata 1 lezione.' : "Create {$n} lezioni.");
+    }
+
+    /**
+     * Istruttore di una singola lezione (sostituzione, fase 4): uno di
+     * quelli assegnati al corso, o vuoto per tutti.
+     */
+    public function istruttoreLezione(Request $request, Corso $corso, Evento $lezione): RedirectResponse
+    {
+        $this->authorize('update', $corso);
+        abort_unless($lezione->corso_id === $corso->id, 404);
+
+        $validati = $request->validate([
+            'istruttore_id' => ['nullable', 'uuid', Rule::in($corso->assegnazioniIstruttori()->pluck('istruttore_id')->all())],
+        ], [
+            'istruttore_id.in' => 'L\'istruttore scelto non è assegnato al corso.',
+        ]);
+
+        $lezione->forceFill(['istruttore_id' => $validati['istruttore_id'] ?? null])->save();
+
+        return redirect()->route('corsi.show', $corso)->with('success', 'Istruttore della lezione del '.$lezione->data_evento->format('d/m/Y').' aggiornato.');
     }
 }

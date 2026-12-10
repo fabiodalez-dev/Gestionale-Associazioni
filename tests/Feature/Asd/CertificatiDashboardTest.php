@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Role;
 use Tests\Concerns\ModalitaAsd;
 use Tests\TestCase;
 
@@ -219,5 +220,118 @@ class CertificatiDashboardTest extends TestCase
         ]);
 
         $this->actingAs($this->admin)->get(route('documenti-socio.index'))->assertOk()->assertSee('Tipo di certificato');
+    }
+
+    public function test_widget_al_massimo_cinque_certificati_da_sistemare(): void
+    {
+        $this->attivaAsd($this->associazione);
+        foreach (range(1, 6) as $i) {
+            $this->certificato($this->socio(['cognome' => 'Xscaduto'.$i]), ['data_scadenza' => '2026-11-0'.$i]);
+        }
+
+        $html = (string) $this->actingAs($this->admin)->get('/dashboard')->assertOk()->getContent();
+        $widget = substr($html, (int) strpos($html, 'data-widget="certificati-medici"'));
+        $widget = substr($widget, 0, (int) strpos($widget, '</ul>'));
+
+        $this->assertSame(5, substr_count($widget, '<li>'));
+        // I più vecchi per primi: resta fuori quello scaduto più di recente
+        $this->assertStringContainsString('Xscaduto1', $widget);
+        $this->assertStringNotContainsString('Xscaduto6', $widget);
+    }
+
+    public function test_senza_permesso_sui_documenti_niente_widget_menu_ne_badge(): void
+    {
+        $this->attivaAsd($this->associazione);
+        $socio = $this->socio();
+        $this->certificato($socio, ['data_scadenza' => '2026-11-30']);
+
+        // Vede i soci ma non i documenti: il certificato è un documento del fascicolo
+        Role::findOrCreate('solo_soci', 'web')->syncPermissions(['soci.view']);
+        $utente = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $utente->syncRoles(['solo_soci']);
+        $this->assertTrue($utente->can('soci.view'));
+        $this->assertFalse($utente->can('documenti.view'));
+
+        $this->actingAs($utente)->get('/dashboard')->assertOk()
+            ->assertDontSee('data-widget="certificati-medici"', false)
+            ->assertDontSee('data-gruppo="sport"', false);
+        $this->actingAs($utente)->get("/soci/{$socio->id}")->assertOk()
+            ->assertDontSee('data-stato-certificato', false);
+    }
+
+    public function test_messaggi_e_nomi_dei_campi_del_certificato_in_italiano(): void
+    {
+        Storage::fake('local');
+        $this->attivaAsd($this->associazione);
+        $socio = $this->socio();
+        $file = fn () => UploadedFile::fake()->create('certificato.pdf', 50, 'application/pdf');
+
+        $richieste = [
+            'scheda del socio' => fn (array $dati) => $this->actingAs($this->admin)->post("/soci/{$socio->id}/documenti", ['file' => $file()] + $dati),
+            'documenti soci' => fn (array $dati) => $this->actingAs($this->admin)->post(route('documenti-socio.store'), ['socio_id' => $socio->id, 'document_file' => $file()] + $dati),
+        ];
+
+        foreach ($richieste as $dove => $invia) {
+            $invia(['tipo_documento' => 'certificato_medico'])->assertSessionHasErrors([
+                'sottotipo' => 'Indica il tipo di certificato medico (agonistico, non agonistico o esenzione).',
+                'data_scadenza' => 'Indica la scadenza del certificato medico.',
+            ]);
+
+            $invia([
+                'tipo_documento' => 'certificato_medico',
+                'sottotipo' => 'sportivo',
+                'data_rilascio' => '2026-12-20',
+                'data_scadenza' => '2026-12-01',
+            ])->assertSessionHasErrors([
+                'sottotipo' => 'Il valore selezionato per tipo di certificato non è valido.',
+                'data_rilascio' => 'La data di rilascio non può essere nel futuro.',
+                'data_scadenza' => 'La scadenza non può essere precedente alla data di rilascio.',
+            ]);
+
+            $this->assertSame(0, DocumentoSocio::query()->count(), $dove);
+        }
+    }
+
+    public function test_errore_nel_caricamento_riapre_il_tab_documenti_con_i_dati_inseriti(): void
+    {
+        Storage::fake('local');
+        $this->attivaAsd($this->associazione);
+        $socio = $this->socio();
+
+        $this->actingAs($this->admin)->from("/soci/{$socio->id}")->followingRedirects()->post("/soci/{$socio->id}/documenti", [
+            'file' => UploadedFile::fake()->create('certificato.pdf', 50, 'application/pdf'),
+            'descrizione' => 'Visita di dicembre',
+            'tipo_documento' => 'certificato_medico',
+            'data_rilascio' => '2026-12-01',
+            'data_scadenza' => '2027-12-01',
+        ])
+            ->assertOk()
+            ->assertSee('class="tab-pane fade show active" id="tab-documenti"', false)
+            ->assertSee('value="Visita di dicembre"', false)
+            ->assertSee('<option value="certificato_medico" selected>', false)
+            ->assertSee('id="doc_rilascio" name="data_rilascio" value="2026-12-01"', false)
+            ->assertSee('id="doc_scadenza" name="data_scadenza" value="2027-12-01"', false)
+            ->assertDontSee('id="doc_certificato" style="display: none;"', false)
+            ->assertSee('<div class="invalid-feedback">Indica il tipo di certificato medico (agonistico, non agonistico o esenzione).</div>', false);
+    }
+
+    public function test_errore_dai_documenti_soci_ripropone_tipo_e_dati_del_certificato(): void
+    {
+        Storage::fake('local');
+        $this->attivaAsd($this->associazione);
+        $socio = $this->socio();
+
+        $this->actingAs($this->admin)->from(route('documenti-socio.index'))->followingRedirects()->post(route('documenti-socio.store'), [
+            'socio_id' => $socio->id,
+            'document_file' => UploadedFile::fake()->create('certificato.pdf', 50, 'application/pdf'),
+            'tipo_documento' => 'certificato_medico',
+            'sottotipo' => 'agonistico',
+            'data_rilascio' => '2026-12-01',
+        ])
+            ->assertOk()
+            ->assertSee('<option value="certificato_medico" selected>', false)
+            ->assertSee('<option value="agonistico" selected>', false)
+            ->assertSee('id="data_rilascio_doc" name="data_rilascio" value="2026-12-01"', false)
+            ->assertDontSee('id="certificato_doc" style="display: none;"', false);
     }
 }

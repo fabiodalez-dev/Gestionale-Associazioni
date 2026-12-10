@@ -10,6 +10,7 @@ use App\Models\Utente;
 use App\Notifications\AnagraficaPro\DocumentiInScadenzaNotification;
 use App\Notifications\Asd\CertificatiDigestNotification;
 use App\Notifications\Asd\CertificatoMedicoInScadenzaNotification;
+use App\Services\Asd\PromemoriaCertificatiService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Carbon;
@@ -253,5 +254,33 @@ class PromemoriaCertificatiTest extends TestCase
         $this->esegui();
 
         Notification::assertNothingSentTo($socio);
+    }
+
+    public function test_un_errore_in_un_associazione_non_ferma_le_altre_ne_il_digest(): void
+    {
+        $seconda = Associazione::factory()->create();
+        $this->attivaAsd($seconda);
+        $socio = $this->socio();
+        DocumentoSocio::withoutGlobalScopes()->create([
+            'associazione_id' => $this->associazione->id,
+            'socio_id' => $socio->id,
+            'nome_file' => 'carta.pdf',
+            'percorso_file' => 'documenti-soci/test/carta.pdf',
+            'tipo_documento' => 'documento_identita',
+            'data_scadenza' => '2026-12-20',
+        ]);
+
+        $this->mock(PromemoriaCertificatiService::class, function ($mock) use ($seconda): void {
+            $mock->shouldReceive('processa')->twice()->andReturnUsing(
+                fn (Associazione $associazione): int => $associazione->is($seconda) ? 2 : throw new \RuntimeException('Promemoria non inviati'),
+            );
+        });
+
+        $this->artisan('documenti:promemoria-scadenze')
+            ->expectsOutputToContain('Promemoria certificati medici (modalità ASD): 2')
+            ->assertSuccessful();
+
+        Notification::assertSentTo($this->admin, DocumentiInScadenzaNotification::class,
+            fn (DocumentiInScadenzaNotification $n) => $n->documenti->pluck('nome_file')->all() === ['carta.pdf']);
     }
 }

@@ -79,6 +79,7 @@ class CarnetService
                     (float) $piano->prezzo,
                     'Carnet '.$piano->nome,
                     $carnet,
+                    natura: $piano->natura ?? $piano->corso()->value('natura'),
                 );
                 $carnet->forceFill(['quota_id' => $quota->id])->save();
             }

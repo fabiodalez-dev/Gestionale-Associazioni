@@ -50,7 +50,7 @@ class PagamentoQuotaController extends Controller
         }
 
         try {
-            $this->paymentService->registerOfflinePayment($quota, $metodo, $data, $request->user());
+            $this->paymentService->registerOfflinePayment($quota, $metodo, $data, $request->user(), $request->pagante());
         } catch (QuotaGiaPagataException $e) {
             // Pagata da qualcun altro mentre la pagina era aperta
             return $this->giaPagata($e->quota, $metodo, $data);

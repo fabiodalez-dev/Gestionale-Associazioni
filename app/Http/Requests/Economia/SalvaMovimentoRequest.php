@@ -4,6 +4,7 @@ namespace App\Http\Requests\Economia;
 
 use App\Models\Movimento;
 use App\Rules\SedeNelPerimetro;
+use App\Settings\AsdFiscoSettings;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -42,6 +43,8 @@ class SalvaMovimentoRequest extends FormRequest
             'sede_id' => SedeNelPerimetro::regole($tenantId),
             'descrizione' => ['nullable', 'string', 'max:500'],
             'metodo' => ['nullable', 'string', 'max:50'],
+            // Natura fiscale (modalità ASD/SSD): vuota = quella della categoria
+            'natura' => ['nullable', Rule::in(array_keys(AsdFiscoSettings::NATURE))],
             // f.13 piano "Organizzazione 3": imputazione opzionale a un progetto del tenant
             'progetto_id' => [
                 'nullable',
@@ -64,6 +67,7 @@ class SalvaMovimentoRequest extends FormRequest
             'descrizione' => 'descrizione',
             'metodo' => 'metodo',
             'sede_id' => 'sede',
+            'natura' => 'natura fiscale',
         ];
     }
 

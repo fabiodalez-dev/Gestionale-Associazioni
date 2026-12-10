@@ -77,7 +77,8 @@ class QuotaApiController extends Controller
      * GET /api/v1/quote — lista paginata con dati socio.
      *
      * Filtri legacy: anno, stato (whitelist). In aggiunta (miglioramento 24):
-     * filter[anno], filter[stato], filter[tipo] e sort (anno, importo, data_scadenza).
+     * filter[anno], filter[stato], filter[tipo], filter[categoria] e sort
+     * (anno, importo, data_scadenza).
      */
     public function index(Request $request): JsonResponse
     {
@@ -96,6 +97,8 @@ class QuotaApiController extends Controller
                     AllowedFilter::exact('anno'),
                     AllowedFilter::exact('stato'),
                     AllowedFilter::partial('tipo'),
+                    // Modalità ASD/SSD: associativa, corso, carnet, centro_estivo
+                    AllowedFilter::exact('categoria'),
                 ])
                 ->allowedSorts(...[
                     AllowedSort::field('anno'),

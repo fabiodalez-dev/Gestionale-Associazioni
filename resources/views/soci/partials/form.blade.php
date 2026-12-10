@@ -174,6 +174,13 @@
                 <input type="email" class="form-control" id="tutore_email" name="tutore_email" maxlength="255"
                        value="{{ old('tutore_email', $socio->tutore_email ?? '') }}">
             </div>
+            <div class="col-md-4">
+                <label class="form-label" for="tutore_codice_fiscale">Codice fiscale del tutore</label>
+                <input type="text" class="form-control text-uppercase @error('tutore_codice_fiscale') is-invalid @enderror" id="tutore_codice_fiscale" name="tutore_codice_fiscale" maxlength="16" autocomplete="off"
+                       value="{{ old('tutore_codice_fiscale', $socio->tutore_codice_fiscale ?? '') }}">
+                @error('tutore_codice_fiscale')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                <div class="form-text">Facoltativo: va sulle ricevute quando paga il tutore.</div>
+            </div>
         </div>
     </div>
 </div>

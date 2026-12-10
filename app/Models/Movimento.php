@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSede;
+use App\Settings\AsdFiscoSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -48,6 +49,8 @@ class Movimento extends Model
         'importo',
         'data',
         'categoria_id',
+        // Natura fiscale (modalità ASD, fase 6); vuota = quella della categoria
+        'natura',
         'progetto_id',
         'descrizione',
         'metodo',
@@ -73,6 +76,15 @@ class Movimento extends Model
         $importo = (float) $this->importo;
 
         return $this->tipo === self::TIPO_USCITA ? -$importo : $importo;
+    }
+
+    /**
+     * Natura fiscale (modalità ASD/SSD): quella del movimento, altrimenti
+     * quella della categoria, altrimenti istituzionale.
+     */
+    public function naturaEffettiva(): string
+    {
+        return $this->natura ?? $this->categoria->natura ?? AsdFiscoSettings::NATURA_ISTITUZIONALE;
     }
 
     /**

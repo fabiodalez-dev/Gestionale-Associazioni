@@ -105,7 +105,10 @@ class PaymentService
      * logga l'attività socio e notifica best-effort. Come per il pagamento
      * online, il socio già attivo ottiene la tessera dell'anno della quota.
      */
-    public function registerOfflinePayment(Quota $quota, string $metodo, string $dataPagamento, ?Utente $utente = null): void
+    /**
+     * @param  array{nome?: string|null, codice_fiscale?: string|null}|null  $pagante  chi ha pagato, per la ricevuta (modalità ASD/SSD)
+     */
+    public function registerOfflinePayment(Quota $quota, string $metodo, string $dataPagamento, ?Utente $utente = null, ?array $pagante = null): void
     {
         // Issue #62: il controllo "già pagata" sta sotto lock, così due
         // operatori con la pagina non aggiornata non registrano due volte
@@ -137,7 +140,7 @@ class PaymentService
             $this->emettiTesseraRinnovoBestEffort($socio, $quota);
         }
 
-        $this->completaPagamentoOffline($quota, $socio);
+        $this->completaPagamentoOffline($quota, $socio, $pagante);
     }
 
     /**
@@ -205,15 +208,17 @@ class PaymentService
      * pagamento, ricevuta numerata (f.21) e movimento di prima nota (f.13).
      * Condiviso da registerOfflinePayment e dalla conferma del pagamento
      * della pre-iscrizione allo sportello. Tutto best-effort e idempotente.
+     *
+     * @param  array{nome?: string|null, codice_fiscale?: string|null}|null  $pagante
      */
-    public function completaPagamentoOffline(Quota $quota, ?Socio $socio): void
+    public function completaPagamentoOffline(Quota $quota, ?Socio $socio, ?array $pagante = null): void
     {
         if ($socio !== null) {
             $this->notifyBestEffort($socio, new PagamentoQuotaNotification($quota->fresh() ?? $quota));
         }
 
         // Ricevuta numerata per anno (f.21): emissione + email best-effort
-        $this->emettiRicevutaBestEffort($quota->id);
+        $this->emettiRicevutaBestEffort($quota->id, $pagante);
 
         // Prima nota (f.13 piano "Gestione 2"): movimento automatico
         // di entrata, idempotente e best-effort
@@ -933,8 +938,10 @@ class PaymentService
      * Emette (idempotente) la ricevuta numerata della quota pagata e invia
      * la notifica con PDF SOLO alla prima emissione (f.21). Best-effort:
      * nessun errore di ricevuta deve far fallire il flusso di pagamento.
+     *
+     * @param  array{nome?: string|null, codice_fiscale?: string|null}|null  $pagante
      */
-    protected function emettiRicevutaBestEffort(string $quotaId): void
+    protected function emettiRicevutaBestEffort(string $quotaId, ?array $pagante = null): void
     {
         try {
             /** @var Quota|null $quota */
@@ -944,7 +951,7 @@ class PaymentService
                 return;
             }
 
-            $ricevuta = app(RicevutaService::class)->emettiPerQuota($quota);
+            $ricevuta = app(RicevutaService::class)->emettiPerQuota($quota, $pagante);
 
             if ($ricevuta === null || ! $ricevuta->wasRecentlyCreated) {
                 // Quota non pagata o ricevuta già emessa in precedenza:

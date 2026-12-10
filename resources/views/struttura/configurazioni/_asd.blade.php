@@ -175,6 +175,13 @@
                         L'ingresso non viene mai rifiutato.
                     </div>
                 </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="asd_soglia_carnet">Carnet in esaurimento con al massimo (ingressi)</label>
+                    <input type="number" class="form-control @error('carnet_soglia_avviso') is-invalid @enderror" id="asd_soglia_carnet" name="carnet_soglia_avviso" min="0" max="100"
+                           value="{{ old('carnet_soglia_avviso', $asd->carnet_soglia_avviso) }}">
+                    @error('carnet_soglia_avviso')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    <div class="form-text">Per il riquadro "Carnet in esaurimento" della dashboard, che mostra anche i carnet che scadono entro 14 giorni.</div>
+                </div>
             </div>
 
             <h3 class="h6 mt-4">Compensi degli istruttori</h3>
@@ -209,5 +216,7 @@
         @include('struttura.configurazioni._avviso-stagione')
     </div>
 </div>
+
+@include('struttura.configurazioni._asd-fisco', ['associazione' => $associazione])
 
 @include('asd.affiliazioni._config', ['associazione' => $associazione])

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Asd;
 
 use App\Models\Corso;
+use App\Settings\AsdFiscoSettings;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -36,6 +37,8 @@ class CorsoRequest extends FormRequest
             'eta_max' => ['nullable', 'integer', 'min:0', 'max:120', 'gte:eta_min'],
             'certificato_richiesto' => ['required', Rule::in(array_keys(Corso::CERTIFICATI))],
             'stato' => ['required', Rule::in(array_keys(Corso::STATI))],
+            // Natura fiscale (fase 6): assente nei form precedenti, resta quella salvata
+            'natura' => ['sometimes', Rule::in(array_keys(AsdFiscoSettings::NATURE))],
         ];
     }
 
@@ -58,6 +61,7 @@ class CorsoRequest extends FormRequest
             'eta_max' => 'età massima',
             'certificato_richiesto' => 'certificato richiesto',
             'stato' => 'stato',
+            'natura' => 'natura fiscale',
         ];
     }
 

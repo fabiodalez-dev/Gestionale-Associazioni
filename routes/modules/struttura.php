@@ -85,6 +85,8 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/configurazioni/google-calendar', [GoogleCalendarController::class, 'update'])->name('configurazioni.google-calendar');
         // Modalità ASD/SSD (issue #83): si accende da qui, le sue pagine sono in routes/modules/asd.php
         Route::post('/configurazioni/asd', [AsdController::class, 'update'])->name('configurazioni.asd');
+        // Fisco della modalità ASD/SSD (fase 6): ricevute, IVA, natura delle categorie
+        Route::post('/configurazioni/asd/fisco', [AsdController::class, 'fisco'])->name('configurazioni.asd.fisco');
         Route::post('/configurazioni/google-calendar/verifica', [GoogleCalendarController::class, 'verifica'])
             ->middleware('throttle:10,1')->name('configurazioni.google-calendar.verifica');
         Route::post('/configurazioni/google-calendar/sincronizza', [GoogleCalendarController::class, 'sincronizzaTutti'])

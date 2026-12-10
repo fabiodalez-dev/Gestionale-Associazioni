@@ -1235,9 +1235,9 @@ CREATE TABLE `firme_modulo` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
+  KEY `firme_modulo_associazione_id_firmata_at_index` (`associazione_id`,`firmata_at`),
   KEY `firme_modulo_socio_id_index` (`socio_id`),
   KEY `firme_modulo_documento_socio_id_index` (`documento_socio_id`),
-  KEY `firme_modulo_associazione_id_firmata_at_index` (`associazione_id`,`firmata_at`),
   CONSTRAINT `firme_modulo_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `firme_modulo_documento_socio_id_foreign` FOREIGN KEY (`documento_socio_id`) REFERENCES `documenti_socio` (`id`) ON DELETE SET NULL,
   CONSTRAINT `firme_modulo_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE

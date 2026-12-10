@@ -10,7 +10,9 @@ use App\Models\Attrezzatura;
 use App\Models\BilancioSociale;
 use App\Models\Carnet;
 use App\Models\CarnetMovimento;
+use App\Models\CompensoIstruttore;
 use App\Models\Corso;
+use App\Models\CorsoIstruttore;
 use App\Models\Discussione;
 use App\Models\DiscussioneSpazio;
 use App\Models\Elezione;
@@ -19,8 +21,10 @@ use App\Models\Evento;
 use App\Models\Importazione;
 use App\Models\ImportazioneErrore;
 use App\Models\IscrizioneCorso;
+use App\Models\Istruttore;
 use App\Models\ManualeEsecuzione;
 use App\Models\ManualePagina;
+use App\Models\OraIstruttore;
 use App\Models\PianoAbbonamento;
 use App\Models\Prenotazione;
 use App\Models\Progetto;
@@ -65,6 +69,7 @@ final class RotteMobileDati
         $esistente = Socio::withoutGlobalScopes()->where('email', self::SOCIO_EMAIL)->first();
         if ($esistente !== null) {
             $this->preparaCorsi($tenant, $esistente);
+            $this->preparaIstruttori($tenant, $esistente);
 
             return;
         }
@@ -116,6 +121,7 @@ final class RotteMobileDati
         ]);
 
         $this->preparaCorsi($tenant, $socio);
+        $this->preparaIstruttori($tenant, $socio);
 
         Quota::factory()->create([
             'associazione_id' => $id,
@@ -342,5 +348,68 @@ final class RotteMobileDati
         ]);
         CarnetMovimento::create(['associazione_id' => $tenant->id, 'carnet_id' => $carnet->id, 'tipo' => CarnetMovimento::TIPO_RICARICA, 'quantita' => 10, 'nota' => 'Acquisto']);
         CarnetMovimento::create(['associazione_id' => $tenant->id, 'carnet_id' => $carnet->id, 'tipo' => CarnetMovimento::TIPO_SCALO, 'quantita' => -1, 'evento_id' => $lezione->id]);
+    }
+
+    /**
+     * Modalità ASD/SSD, fase 4: istruttore (il socio e2e) assegnato al corso
+     * e2e, con una lezione svolta registrata e liquidata in un compenso
+     * (pagine istruttori e compensi). Idempotente sul cognome
+     * dell'istruttore, anche per i tenant e2e preparati prima della fase 4.
+     */
+    private function preparaIstruttori(Associazione $tenant, Socio $socio): void
+    {
+        $cognome = 'Istruttore e2e con un cognome piuttosto lungo';
+        if (Istruttore::withoutGlobalScopes()->where('associazione_id', $tenant->id)->where('cognome', $cognome)->exists()) {
+            return;
+        }
+
+        $corso = Corso::withoutGlobalScopes()->where('associazione_id', $tenant->id)->orderBy('created_at')->first();
+        $istruttore = Istruttore::create([
+            'associazione_id' => $tenant->id,
+            'socio_id' => $socio->id,
+            'nome' => 'Mario',
+            'cognome' => $cognome,
+            'qualifica' => 'Allenatore di primo livello',
+            'tipo_compenso' => Istruttore::COMPENSO_ORARIO,
+            'tariffa_oraria' => 18.5,
+        ]);
+        if ($corso === null) {
+            return;
+        }
+
+        CorsoIstruttore::create(['associazione_id' => $tenant->id, 'corso_id' => $corso->id, 'istruttore_id' => $istruttore->id]);
+        $inizio = now()->subDays(7)->setTime(18, 0);
+        $lezione = Evento::factory()->create([
+            'associazione_id' => $tenant->id,
+            'corso_id' => $corso->id,
+            'istruttore_id' => $istruttore->id,
+            'titolo' => $corso->nome,
+            'data_evento' => $inizio,
+            'data_fine' => $inizio->copy()->addMinutes(90),
+            'stato_pubblicazione' => 'pubblicato',
+            'solo_soci' => true,
+            'iscrizioni_aperte' => false,
+        ]);
+        $compenso = CompensoIstruttore::create([
+            'associazione_id' => $tenant->id,
+            'istruttore_id' => $istruttore->id,
+            'periodo_dal' => $inizio->copy()->startOfMonth()->toDateString(),
+            'periodo_al' => $inizio->toDateString(),
+            'ore_totali' => 1.5,
+            'importo_ore' => 27.75,
+            'importo_totale' => 27.75,
+        ]);
+        OraIstruttore::create([
+            'associazione_id' => $tenant->id,
+            'istruttore_id' => $istruttore->id,
+            'corso_id' => $corso->id,
+            'evento_id' => $lezione->id,
+            'data' => $inizio->toDateString(),
+            'ore' => 1.5,
+            'tariffa_applicata' => 18.5,
+            'importo' => 27.75,
+            'origine' => OraIstruttore::ORIGINE_LEZIONE,
+            'compenso_id' => $compenso->id,
+        ]);
     }
 }

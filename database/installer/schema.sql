@@ -533,6 +533,30 @@ CREATE TABLE `chiusure` (
   CONSTRAINT `chiusure_sede_id_foreign` FOREIGN KEY (`sede_id`) REFERENCES `sedi` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `compensi_istruttori`;
+CREATE TABLE `compensi_istruttori` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `istruttore_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `periodo_dal` date NOT NULL,
+  `periodo_al` date NOT NULL,
+  `ore_totali` decimal(7,2) NOT NULL DEFAULT '0.00',
+  `importo_ore` decimal(10,2) NOT NULL DEFAULT '0.00',
+  `base_percentuale` decimal(10,2) DEFAULT NULL,
+  `importo_percentuale` decimal(10,2) NOT NULL DEFAULT '0.00',
+  `importo_totale` decimal(10,2) NOT NULL DEFAULT '0.00',
+  `data_pagamento` date DEFAULT NULL,
+  `metodo` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `note` text COLLATE utf8mb4_unicode_ci,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `compensi_istruttori_associazione_id_data_pagamento_index` (`associazione_id`,`data_pagamento`),
+  KEY `compensi_istruttori_istruttore_id_periodo_al_index` (`istruttore_id`,`periodo_al`),
+  CONSTRAINT `compensi_istruttori_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `compensi_istruttori_istruttore_id_foreign` FOREIGN KEY (`istruttore_id`) REFERENCES `istruttori` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `conflitti_riunione`;
 CREATE TABLE `conflitti_riunione` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -616,6 +640,25 @@ CREATE TABLE `corsi` (
   KEY `corsi_sede_id_index` (`sede_id`),
   CONSTRAINT `corsi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `corsi_sede_id_foreign` FOREIGN KEY (`sede_id`) REFERENCES `sedi` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `corso_istruttore`;
+CREATE TABLE `corso_istruttore` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `corso_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `istruttore_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tariffa_oraria` decimal(8,2) DEFAULT NULL,
+  `percentuale` decimal(5,2) DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `corso_istruttore_corso_id_istruttore_id_unique` (`corso_id`,`istruttore_id`),
+  KEY `corso_istruttore_associazione_id_index` (`associazione_id`),
+  KEY `corso_istruttore_istruttore_id_index` (`istruttore_id`),
+  CONSTRAINT `corso_istruttore_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `corso_istruttore_corso_id_foreign` FOREIGN KEY (`corso_id`) REFERENCES `corsi` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `corso_istruttore_istruttore_id_foreign` FOREIGN KEY (`istruttore_id`) REFERENCES `istruttori` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `crm_opportunita`;
@@ -1091,6 +1134,7 @@ CREATE TABLE `eventi` (
   `spazio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `progetto_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `corso_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `istruttore_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `galleria_pubblica` tinyint(1) NOT NULL DEFAULT '0',
   `google_event_id` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
@@ -1104,8 +1148,10 @@ CREATE TABLE `eventi` (
   KEY `eventi_progetto_id_foreign` (`progetto_id`),
   KEY `eventi_sede_id_index` (`sede_id`),
   KEY `eventi_corso_id_index` (`corso_id`),
+  KEY `eventi_istruttore_id_index` (`istruttore_id`),
   CONSTRAINT `eventi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `eventi_corso_id_foreign` FOREIGN KEY (`corso_id`) REFERENCES `corsi` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `eventi_istruttore_id_foreign` FOREIGN KEY (`istruttore_id`) REFERENCES `istruttori` (`id`) ON DELETE SET NULL,
   CONSTRAINT `eventi_progetto_id_foreign` FOREIGN KEY (`progetto_id`) REFERENCES `progetti` (`id`) ON DELETE SET NULL,
   CONSTRAINT `eventi_sede_id_foreign` FOREIGN KEY (`sede_id`) REFERENCES `sedi` (`id`) ON DELETE SET NULL,
   CONSTRAINT `eventi_spazio_id_foreign` FOREIGN KEY (`spazio_id`) REFERENCES `spazi` (`id`) ON DELETE SET NULL
@@ -1288,6 +1334,33 @@ CREATE TABLE `iscrizioni_da_confermare` (
   KEY `iscrizioni_da_confermare_associazione_id_email_index` (`associazione_id`,`email`),
   KEY `iscrizioni_da_confermare_scade_at_index` (`scade_at`),
   CONSTRAINT `iscrizioni_da_confermare_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `istruttori`;
+CREATE TABLE `istruttori` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nome` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `cognome` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `codice_fiscale` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `email` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `telefono` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `qualifica` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `tipo_rapporto` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'collaborazione',
+  `tipo_compenso` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'orario',
+  `tariffa_oraria` decimal(8,2) DEFAULT NULL,
+  `percentuale` decimal(5,2) DEFAULT NULL,
+  `attivo` tinyint(1) NOT NULL DEFAULT '1',
+  `note` text COLLATE utf8mb4_unicode_ci,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `istruttori_associazione_id_attivo_index` (`associazione_id`,`attivo`),
+  KEY `istruttori_socio_id_index` (`socio_id`),
+  CONSTRAINT `istruttori_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `istruttori_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `job_batches`;
@@ -1598,6 +1671,38 @@ CREATE TABLE `nuclei` (
   KEY `nuclei_associazione_id_index` (`associazione_id`),
   CONSTRAINT `nuclei_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `nuclei_capofamiglia_id_foreign` FOREIGN KEY (`capofamiglia_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `ore_istruttori`;
+CREATE TABLE `ore_istruttori` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `istruttore_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `corso_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `evento_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `data` date NOT NULL,
+  `ore` decimal(5,2) NOT NULL,
+  `tariffa_applicata` decimal(8,2) DEFAULT NULL,
+  `importo` decimal(10,2) NOT NULL DEFAULT '0.00',
+  `origine` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'manuale',
+  `compenso_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `note` text COLLATE utf8mb4_unicode_ci,
+  `registrato_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `ore_istruttori_istruttore_id_evento_id_unique` (`istruttore_id`,`evento_id`),
+  KEY `ore_istruttori_associazione_id_data_index` (`associazione_id`,`data`),
+  KEY `ore_istruttori_corso_id_index` (`corso_id`),
+  KEY `ore_istruttori_evento_id_index` (`evento_id`),
+  KEY `ore_istruttori_compenso_id_index` (`compenso_id`),
+  KEY `ore_istruttori_registrato_da_index` (`registrato_da`),
+  CONSTRAINT `ore_istruttori_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `ore_istruttori_compenso_id_foreign` FOREIGN KEY (`compenso_id`) REFERENCES `compensi_istruttori` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `ore_istruttori_corso_id_foreign` FOREIGN KEY (`corso_id`) REFERENCES `corsi` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `ore_istruttori_evento_id_foreign` FOREIGN KEY (`evento_id`) REFERENCES `eventi` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `ore_istruttori_istruttore_id_foreign` FOREIGN KEY (`istruttore_id`) REFERENCES `istruttori` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `ore_istruttori_registrato_da_foreign` FOREIGN KEY (`registrato_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `pagamenti_da_verificare`;
@@ -3088,6 +3193,11 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_11_100300_create_piani_abbonamento_table', 1),
 ('2026_12_11_100400_create_iscrizioni_corso_table', 1),
 ('2026_12_11_100500_create_carnet_table', 1),
-('2026_12_11_100600_create_carnet_movimenti_table', 1);
+('2026_12_11_100600_create_carnet_movimenti_table', 1),
+('2026_12_12_100000_create_istruttori_table', 1),
+('2026_12_12_100100_create_corso_istruttore_table', 1),
+('2026_12_12_100200_add_istruttore_id_to_eventi', 1),
+('2026_12_12_100300_create_compensi_istruttori_table', 1),
+('2026_12_12_100400_create_ore_istruttori_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

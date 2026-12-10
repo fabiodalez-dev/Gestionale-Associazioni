@@ -11,8 +11,8 @@ namespace App\Settings;
  * Fase 1: certificati medici (promemoria multi-step e controllo al
  * check-in). Fase 2: mese di inizio della stagione sportiva. Fase 3: carnet
  * (ingressi esauriti, scalo al kiosk) e ambito del controllo del
- * certificato. Le fasi successive (istruttori, fisco) aggiungono qui le
- * loro proprietà: un gruppo nuovo senza colonne su `associazioni`, quindi
+ * certificato. Fase 4: soglie di riferimento per i compensi degli
+ * istruttori. La fase successiva (fisco) aggiunge qui le sue proprietà: un gruppo nuovo senza colonne su `associazioni`, quindi
  * senza migration delle impostazioni.
  */
 class AsdSettings extends ImpostazioniAssociazione
@@ -90,6 +90,9 @@ class AsdSettings extends ImpostazioniAssociazione
         7 => 'luglio', 8 => 'agosto', 9 => 'settembre', 10 => 'ottobre', 11 => 'novembre', 12 => 'dicembre',
     ];
 
+    /** Soglie dei compensi configurabili al massimo. */
+    public const MASSIMO_SOGLIE_COMPENSI = 5;
+
     /** Giorni massimi di uno step di promemoria (prima o dopo la scadenza). */
     public const GIORNI_MASSIMI_STEP = 365;
 
@@ -127,6 +130,19 @@ class AsdSettings extends ImpostazioniAssociazione
 
     /** Le presenze in sede (kiosk) scalano un ingresso dal carnet. */
     public bool $carnet_scala_al_kiosk;
+
+    /**
+     * Soglie annuali di riferimento per i compensi degli istruttori (per
+     * anno solare, crescenti), es. "Soglia esenzione" 15.000. Vuote di
+     * default: gli importi li stabilisce l'associazione con il consulente,
+     * il gestionale non ne fissa nessuno.
+     *
+     * Niente tag var: spatie/laravel-settings lo leggerebbe per i cast e
+     * non conosce le array shape. Il tipo è solo per PHPStan.
+     *
+     * @phpstan-var list<array{etichetta: string, importo: float}>
+     */
+    public array $compensi_soglie;
 
     public static function group(): string
     {
@@ -193,7 +209,42 @@ class AsdSettings extends ImpostazioniAssociazione
                 ? $carnet
                 : self::CARNET_AVVISO,
             'carnet_scala_al_kiosk' => filter_var($valori['carnet_scala_al_kiosk'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            'compensi_soglie' => self::soglie($valori['compensi_soglie'] ?? null),
         ];
+    }
+
+    /**
+     * Soglie con etichetta e importo positivo, al massimo
+     * MASSIMO_SOGLIE_COMPENSI, in ordine di importo. Le righe incomplete
+     * del form si scartano.
+     *
+     * @return list<array{etichetta: string, importo: float}>
+     */
+    private static function soglie(mixed $valore): array
+    {
+        if (! is_array($valore)) {
+            return [];
+        }
+
+        $soglie = [];
+        foreach ($valore as $riga) {
+            if (! is_array($riga)) {
+                continue;
+            }
+            $etichetta = is_string($riga['etichetta'] ?? null) ? trim(mb_substr($riga['etichetta'], 0, 80)) : '';
+            $importo = $riga['importo'] ?? null;
+            if (is_string($importo)) {
+                $importo = str_replace(',', '.', trim($importo));
+            }
+            if ($etichetta === '' || ! is_numeric($importo) || (float) $importo <= 0) {
+                continue;
+            }
+            $soglie[] = ['etichetta' => $etichetta, 'importo' => round((float) $importo, 2)];
+        }
+
+        usort($soglie, fn (array $a, array $b) => $a['importo'] <=> $b['importo']);
+
+        return array_slice($soglie, 0, self::MASSIMO_SOGLIE_COMPENSI);
     }
 
     /**

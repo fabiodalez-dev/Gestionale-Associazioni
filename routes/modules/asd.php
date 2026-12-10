@@ -3,8 +3,11 @@
 use App\Http\Controllers\Asd\AffiliazioneController;
 use App\Http\Controllers\Asd\CarnetController;
 use App\Http\Controllers\Asd\CertificatiMediciController;
+use App\Http\Controllers\Asd\CompensoController;
 use App\Http\Controllers\Asd\CorsoController;
 use App\Http\Controllers\Asd\IscrizioneCorsoController;
+use App\Http\Controllers\Asd\IstruttoreController;
+use App\Http\Controllers\Asd\OreIstruttoriController;
 use App\Http\Controllers\Asd\PianoAbbonamentoController;
 use App\Http\Controllers\Asd\TesseramentoSportivoController;
 use Illuminate\Support\Facades\Route;
@@ -23,8 +26,9 @@ use Illuminate\Support\Facades\Route;
 | sportive (dalla configurazione) e tesseramenti sportivi (elenco per
 | stagione, export, gestione dalla scheda del socio). Fase 3: corsi e
 | centri estivi con lezioni e iscrizioni, piani di abbonamento, carnet di
-| ingressi. Le fasi successive (istruttori) aggiungono qui le loro rotte,
-| dentro lo stesso gruppo.
+| ingressi. Fase 4: istruttori con corsi assegnati, ore, compensi e
+| riepilogo annuale (modulo permessi istruttori). Le fasi successive
+| aggiungono qui le loro rotte, dentro lo stesso gruppo.
 |
 */
 
@@ -54,6 +58,7 @@ Route::middleware(['auth', 'tenant', 'asd'])->group(function () {
     Route::put('/corsi/{corso}', [CorsoController::class, 'update'])->name('corsi.update');
     Route::delete('/corsi/{corso}', [CorsoController::class, 'destroy'])->name('corsi.destroy');
     Route::post('/corsi/{corso}/lezioni', [CorsoController::class, 'lezioni'])->name('corsi.lezioni.store');
+    Route::put('/corsi/{corso}/lezioni/{lezione}/istruttore', [CorsoController::class, 'istruttoreLezione'])->name('corsi.lezioni.istruttore');
     Route::put('/corsi/{corso}/iscrizioni/{iscrizione}', [IscrizioneCorsoController::class, 'update'])->name('corsi.iscrizioni.update');
     Route::delete('/corsi/{corso}/iscrizioni/{iscrizione}', [IscrizioneCorsoController::class, 'destroy'])->name('corsi.iscrizioni.destroy');
     Route::post('/soci/{socio}/iscrizioni-corso', [IscrizioneCorsoController::class, 'store'])->name('soci.iscrizioni-corso.store');
@@ -71,4 +76,28 @@ Route::middleware(['auth', 'tenant', 'asd'])->group(function () {
     Route::post('/carnet/{carnet}/rettifica', [CarnetController::class, 'rettifica'])->name('carnet.rettifica');
     Route::post('/carnet/{carnet}/annulla', [CarnetController::class, 'annulla'])->name('carnet.annulla');
     Route::post('/carnet/{carnet}/movimenti/{movimento}/storno', [CarnetController::class, 'storno'])->name('carnet.storno');
+
+    // Istruttori (fase 4): anagrafica, corsi assegnati, ore e compensi
+    Route::get('/istruttori', [IstruttoreController::class, 'index'])->name('istruttori.index');
+    Route::get('/istruttori/create', [IstruttoreController::class, 'create'])->name('istruttori.create');
+    Route::post('/istruttori', [IstruttoreController::class, 'store'])->name('istruttori.store');
+    Route::get('/istruttori/{istruttore}', [IstruttoreController::class, 'show'])->name('istruttori.show');
+    Route::get('/istruttori/{istruttore}/edit', [IstruttoreController::class, 'edit'])->name('istruttori.edit');
+    Route::put('/istruttori/{istruttore}', [IstruttoreController::class, 'update'])->name('istruttori.update');
+    Route::delete('/istruttori/{istruttore}', [IstruttoreController::class, 'destroy'])->name('istruttori.destroy');
+    Route::post('/istruttori/{istruttore}/corsi', [IstruttoreController::class, 'assegna'])->name('istruttori.corsi.store');
+    Route::put('/istruttori/{istruttore}/corsi/{assegnazione}', [IstruttoreController::class, 'aggiornaAssegnazione'])->name('istruttori.corsi.update');
+    Route::delete('/istruttori/{istruttore}/corsi/{assegnazione}', [IstruttoreController::class, 'rimuoviAssegnazione'])->name('istruttori.corsi.destroy');
+    Route::post('/istruttori/{istruttore}/ore/lezioni', [OreIstruttoriController::class, 'registraLezioni'])->name('istruttori.ore.lezioni');
+    Route::post('/istruttori/{istruttore}/ore', [OreIstruttoriController::class, 'store'])->name('istruttori.ore.store');
+    Route::delete('/istruttori/{istruttore}/ore/{ora}', [OreIstruttoriController::class, 'destroy'])->name('istruttori.ore.destroy');
+    Route::post('/istruttori/{istruttore}/compensi', [CompensoController::class, 'store'])->name('istruttori.compensi.store');
+
+    // Compensi: riepilogo per anno solare con le soglie, export, pagamento
+    Route::get('/compensi-istruttori', [CompensoController::class, 'index'])->name('compensi-istruttori.index');
+    Route::get('/compensi-istruttori/export', [CompensoController::class, 'export'])->name('compensi-istruttori.export');
+    Route::get('/compensi-istruttori/{compenso}', [CompensoController::class, 'show'])->name('compensi-istruttori.show');
+    Route::delete('/compensi-istruttori/{compenso}', [CompensoController::class, 'destroy'])->name('compensi-istruttori.destroy');
+    Route::post('/compensi-istruttori/{compenso}/pagamento', [CompensoController::class, 'paga'])->name('compensi-istruttori.pagamento');
+    Route::delete('/compensi-istruttori/{compenso}/pagamento', [CompensoController::class, 'annullaPagamento'])->name('compensi-istruttori.pagamento.destroy');
 });

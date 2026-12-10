@@ -26,6 +26,8 @@ class LezioniCorsoRequest extends FormRequest
             'ora_fine' => ['required', 'date_format:H:i'],
             'fino_al' => ['required', 'date', 'after_or_equal:prima_lezione', 'before_or_equal:'.now()->addYears(2)->toDateString()],
             'luogo' => ['nullable', 'string', 'max:255'],
+            // Istruttore della serie (fase 4): solo tra quelli assegnati al corso
+            'istruttore_id' => ['nullable', 'uuid'],
         ];
     }
 
@@ -39,6 +41,7 @@ class LezioniCorsoRequest extends FormRequest
             'ora_fine' => 'ora di fine',
             'fino_al' => 'ultima data',
             'luogo' => 'luogo',
+            'istruttore_id' => 'istruttore',
         ];
     }
 

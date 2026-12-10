@@ -36,6 +36,10 @@ class AsdController extends Controller
             'carnet_scala_al_kiosk' => $request->has('carnet_scala_al_kiosk')
                 ? $request->boolean('carnet_scala_al_kiosk')
                 : $attuali->carnet_scala_al_kiosk,
+            // Soglie dei compensi (fase 4): assenti restano quelle salvate
+            'compensi_soglie' => $request->has('compensi_soglie')
+                ? (array) ($request->validated('compensi_soglie') ?? [])
+                : $attuali->compensi_soglie,
         ]);
 
         return redirect()->route('configurazioni.index', ['section' => 'asd'])

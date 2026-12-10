@@ -89,6 +89,44 @@ class ModalitaAsdGateTest extends TestCase
         $this->assertSame(0, $asd->certificato_eta_esenzione);
     }
 
+    public function test_configurazione_di_corsi_e_carnet(): void
+    {
+        $base = [
+            'attiva' => '1',
+            'tipo_ente' => 'asd',
+            'certificati_promemoria_prima' => '30',
+            'certificati_promemoria_dopo' => '1',
+            'certificato_blocco_checkin' => 'blocco',
+            'certificato_eta_esenzione' => '6',
+        ];
+
+        $this->actingAs($this->admin)->get(route('configurazioni.index', ['section' => 'asd']))
+            ->assertOk()->assertSee('Il controllo vale')->assertSee('Lezione senza ingressi');
+
+        $this->actingAs($this->admin)->post(route('configurazioni.asd'), $base + [
+            'certificato_blocco_ambito' => 'solo_lezioni',
+            'carnet_senza_ingressi' => 'blocco',
+            'carnet_scala_al_kiosk' => '1',
+        ])->assertSessionHasNoErrors();
+        $asd = $this->associazione->fresh()->asd();
+        $this->assertSame('solo_lezioni', $asd->certificato_blocco_ambito);
+        $this->assertSame('blocco', $asd->carnet_senza_ingressi);
+        $this->assertTrue($asd->carnet_scala_al_kiosk);
+
+        // Form di una versione precedente, senza i nuovi campi: restano quelli salvati
+        $this->actingAs($this->admin)->post(route('configurazioni.asd'), $base)->assertSessionHasNoErrors();
+        $asd = $this->associazione->fresh()->asd();
+        $this->assertSame('solo_lezioni', $asd->certificato_blocco_ambito);
+        $this->assertTrue($asd->carnet_scala_al_kiosk);
+
+        // Interruttore spento (il campo nascosto invia 0)
+        $this->actingAs($this->admin)->post(route('configurazioni.asd'), $base + ['carnet_scala_al_kiosk' => '0'])->assertSessionHasNoErrors();
+        $this->assertFalse($this->associazione->fresh()->asd()->carnet_scala_al_kiosk);
+
+        $this->actingAs($this->admin)->post(route('configurazioni.asd'), $base + ['certificato_blocco_ambito' => 'mai', 'carnet_senza_ingressi' => 'forse'])
+            ->assertSessionHasErrors(['certificato_blocco_ambito', 'carnet_senza_ingressi']);
+    }
+
     public function test_valori_non_validi_rifiutati(): void
     {
         $this->actingAs($this->admin)->from(route('configurazioni.index', ['section' => 'asd']))->post(route('configurazioni.asd'), [

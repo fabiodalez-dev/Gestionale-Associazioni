@@ -70,4 +70,28 @@ class AsdSettingsTest extends TestCase
 
         $this->assertSame(0, $associazione->asd()->aggiorna(['certificato_eta_esenzione' => -3])->certificato_eta_esenzione);
     }
+
+    public function test_impostazioni_di_corsi_e_carnet(): void
+    {
+        $associazione = Associazione::factory()->create();
+        $asd = $associazione->asd();
+
+        // Default: il certificato si controlla ovunque, carnet esaurito con avviso, kiosk spento
+        $this->assertSame(AsdSettings::AMBITO_OVUNQUE, $asd->certificato_blocco_ambito);
+        $this->assertSame(AsdSettings::CARNET_AVVISO, $asd->carnet_senza_ingressi);
+        $this->assertFalse($asd->carnet_scala_al_kiosk);
+        $this->assertTrue($asd->certificatoPerCheckin(false));
+        $this->assertTrue($asd->certificatoPerCheckin(true));
+
+        $asd = $associazione->asd()->aggiorna(['certificato_blocco_ambito' => 'solo_lezioni', 'carnet_senza_ingressi' => 'blocco', 'carnet_scala_al_kiosk' => '1']);
+        $this->assertFalse($asd->certificatoPerCheckin(false));
+        $this->assertTrue($asd->certificatoPerCheckin(true));
+        $this->assertSame('blocco', $asd->carnet_senza_ingressi);
+        $this->assertTrue($asd->carnet_scala_al_kiosk);
+
+        // Valori sconosciuti: tornano al default
+        $asd = $associazione->asd()->aggiorna(['certificato_blocco_ambito' => 'mai', 'carnet_senza_ingressi' => 'forse']);
+        $this->assertSame(AsdSettings::AMBITO_OVUNQUE, $asd->certificato_blocco_ambito);
+        $this->assertSame(AsdSettings::CARNET_AVVISO, $asd->carnet_senza_ingressi);
+    }
 }

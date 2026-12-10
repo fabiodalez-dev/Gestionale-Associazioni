@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\Membri;
 
 use App\Http\Controllers\Controller;
+use App\Models\Associazione;
 use App\Models\PresenzaSede;
 use App\Models\Sede;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Services\Asd\CarnetService;
+use App\Services\Asd\EsitoScalo;
 use App\Services\Membri\RegistroPresenzeService;
 use App\Services\Tessere\IdentificaSocio;
 use App\Services\Tessere\RicercaSociCheckinService;
@@ -40,6 +43,7 @@ class PresenzeSedeController extends Controller
     public function __construct(
         private readonly RegistroPresenzeService $registro,
         private readonly IdentificaSocio $identifica,
+        private readonly CarnetService $carnet,
     ) {}
 
     public function kiosk(Request $request): View
@@ -126,11 +130,16 @@ class PresenzeSedeController extends Controller
                 return $this->risposta($esito, $sede, (string) $esito['presenza']->nome_ospite, null);
             }
 
+            // Modalità ASD: con l'ambito "solo lezioni" il certificato non
+            // conta per le presenze in sede
+            $asd = Associazione::query()->find(PresenzaSede::currentAssociazioneId())?->asd();
+            $certificato = $asd === null || ! $asd->attiva || $asd->certificatoPerCheckin(false);
+
             try {
                 // Ricerca per nome: solo il socio scelto; tessera: solo i codici letti
                 $socio = $this->identifica->identifica($dati['metodo'] === PresenzaSede::METODO_NOME
                     ? ['socio_id' => $dati['socio_id']]
-                    : Arr::except($dati, ['socio_id']));
+                    : Arr::except($dati, ['socio_id']), $certificato);
             } catch (SocioNonAmmessoException $e) {
                 // Chi non vede il socio (addetto, volontario) riceve il rifiuto
                 // generico, come allo scanner degli eventi
@@ -141,9 +150,16 @@ class PresenzeSedeController extends Controller
 
             // Avvisi sul certificato medico (modalità ASD): dato sanitario,
             // solo a chi può vedere il socio
-            $avvisi = $operatore->can('view', $socio) ? $this->identifica->avvisi($socio) : [];
+            $avvisi = $operatore->can('view', $socio) ? $this->identifica->avvisi($socio, $certificato) : [];
 
-            return $this->risposta($esito, $sede, $socio->nome_completo, $socio, $avvisi);
+            // Scalo dal carnet all'ingresso (modalità ASD, solo se scelto
+            // nelle configurazioni): uno per presenza, mai un rifiuto
+            $scalo = $esito['duplicata'] ? null : $this->carnet->scalaPerPresenza($socio, $esito['presenza'], $operatore);
+            if ($scalo?->senzaIngressi()) {
+                $avvisi[] = EsitoScalo::avvisoSenzaIngressi();
+            }
+
+            return $this->risposta($esito, $sede, $socio->nome_completo, $socio, $avvisi, $scalo);
         } catch (LockTimeoutException) {
             // Un'altra registrazione della stessa persona tiene il lock da oltre 5 s:
             // il kiosk mostra il messaggio invece di un 500
@@ -258,14 +274,14 @@ class PresenzeSedeController extends Controller
      * @param  array{presenza: PresenzaSede, duplicata: bool}  $esito
      * @param  list<string>  $avvisi
      */
-    private function risposta(array $esito, ?Sede $sede, string $nome, ?Socio $socio, array $avvisi = []): JsonResponse
+    private function risposta(array $esito, ?Sede $sede, string $nome, ?Socio $socio, array $avvisi = [], ?EsitoScalo $scalo = null): JsonResponse
     {
         return response()->json(($avvisi !== [] ? ['avvisi' => $avvisi] : []) + [
             'success' => true,
             'duplicata' => $esito['duplicata'],
             'message' => $esito['duplicata']
                 ? 'Ingresso già registrato da pochi minuti.'
-                : 'Ingresso registrato.',
+                : trim('Ingresso registrato. '.($scalo?->messaggio() ?? '')),
             'nome' => $nome,
             'socio' => $socio ? [
                 'nome' => $socio->nome,

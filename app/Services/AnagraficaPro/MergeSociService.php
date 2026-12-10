@@ -3,8 +3,10 @@
 namespace App\Services\AnagraficaPro;
 
 use App\Models\Account;
+use App\Models\Carnet;
 use App\Models\DocumentoSocio;
 use App\Models\EventoPartecipante;
+use App\Models\IscrizioneCorso;
 use App\Models\PagamentoDaVerificare;
 use App\Models\PresenzaSede;
 use App\Models\Quota;
@@ -23,8 +25,9 @@ use InvalidArgumentException;
  * Merge assistito dei soci duplicati (f.24 PIANO-VITA-SOCIALE):
  * sposta sul socio principale tessere, quote, prenotazioni (via account
  * collegato e partecipazioni eventi), documenti, storico, presenze in sede
- * pagamenti da verificare (con le righe di credito dell'estratto conto)
- * e tesseramenti sportivi (modalità ASD/SSD) del duplicato, completa i campi anagrafici mancanti e soft-elimina il
+ * pagamenti da verificare (con le righe di credito dell'estratto conto),
+ * tesseramenti sportivi, iscrizioni ai corsi e carnet (modalità ASD/SSD)
+ * del duplicato, completa i campi anagrafici mancanti e soft-elimina il
  * duplicato.
  */
 class MergeSociService
@@ -47,7 +50,7 @@ class MergeSociService
     ) {}
 
     /**
-     * @return array{tessere: int, quote: int, documenti: int, storico: int, partecipazioni: int, presenze: int, pagamenti: int, tesseramenti_sportivi: int, account_spostato: bool, avvisi: list<string>}
+     * @return array{tessere: int, quote: int, documenti: int, storico: int, partecipazioni: int, presenze: int, pagamenti: int, tesseramenti_sportivi: int, iscrizioni_corso: int, carnet: int, account_spostato: bool, avvisi: list<string>}
      */
     public function merge(Socio $principale, Socio $duplicato, ?Utente $autore = null): array
     {
@@ -152,6 +155,32 @@ class MergeSociService
                 ->where('socio_id', $duplicato->id)
                 ->update(['socio_id' => $principale->id]);
 
+            // Iscrizioni ai corsi: unique (corso_id, socio_id), si spostano
+            // solo quelle dei corsi a cui il principale non è già iscritto;
+            // le altre restano al duplicato (eliminato con lui)
+            $corsiPrincipale = IscrizioneCorso::query()->withoutGlobalScopes()
+                ->where('associazione_id', $associazioneId)
+                ->where('socio_id', $principale->id)
+                ->pluck('corso_id');
+            $iscrizioniCorso = IscrizioneCorso::query()->withoutGlobalScopes()
+                ->where('associazione_id', $associazioneId)
+                ->where('socio_id', $duplicato->id)
+                ->whereNotIn('corso_id', $corsiPrincipale)
+                ->update(['socio_id' => $principale->id]);
+            $iscrizioniDoppie = IscrizioneCorso::query()->withoutGlobalScopes()
+                ->where('associazione_id', $associazioneId)
+                ->where('socio_id', $duplicato->id)
+                ->count();
+            if ($iscrizioniDoppie > 0) {
+                $avvisi[] = "{$iscrizioniDoppie} iscrizioni ai corsi non spostate: il principale era già iscritto agli stessi corsi.";
+            }
+
+            // Carnet (con i loro movimenti): nessun vincolo unique
+            $carnet = Carnet::query()->withoutGlobalScopes()
+                ->where('associazione_id', $associazioneId)
+                ->where('socio_id', $duplicato->id)
+                ->update(['socio_id' => $principale->id]);
+
             $storico = StoricoAttivitaSocio::allTenants()
                 ->where('associazione_id', $associazioneId)
                 ->where('socio_id', $duplicato->id)
@@ -210,6 +239,8 @@ class MergeSociService
                     'presenze' => $presenze,
                     'pagamenti' => $pagamenti,
                     'tesseramenti_sportivi' => $tesseramentiSportivi,
+                    'iscrizioni_corso' => $iscrizioniCorso,
+                    'carnet' => $carnet,
                 ]
             );
 
@@ -225,6 +256,8 @@ class MergeSociService
                 'presenze' => $presenze,
                 'pagamenti' => $pagamenti,
                 'tesseramenti_sportivi' => $tesseramentiSportivi,
+                'iscrizioni_corso' => $iscrizioniCorso,
+                'carnet' => $carnet,
                 'account_spostato' => $accountSpostato,
                 'avvisi' => $avvisi,
             ];

@@ -1,0 +1,1 @@
+<span class="badge {{ match ($carnet->stato) { \App\Models\Carnet::STATO_ATTIVO => 'bg-success', \App\Models\Carnet::STATO_ESAURITO => 'bg-warning', \App\Models\Carnet::STATO_SCADUTO => 'bg-danger', default => 'bg-secondary' } }}">{{ $carnet->etichettaStato() }}</span>

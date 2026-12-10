@@ -1,0 +1,394 @@
+<?php
+
+namespace App\Services\Asd;
+
+use App\Models\Associazione;
+use App\Models\Carnet;
+use App\Models\CarnetMovimento;
+use App\Models\Evento;
+use App\Models\IscrizioneCorso;
+use App\Models\PianoAbbonamento;
+use App\Models\PresenzaSede;
+use App\Models\Quota;
+use App\Models\Socio;
+use App\Models\Utente;
+use App\Settings\AsdSettings;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Carnet di ingressi (modalità ASD/SSD, issue #83): acquisto, scalo al
+ * check-in delle lezioni (o, se l'associazione lo sceglie, alle presenze in
+ * sede), storno, rettifica, annullo e scadenze.
+ *
+ * Concorrenza: ogni modifica degli ingressi blocca prima tutti i carnet del
+ * socio (SELECT … FOR UPDATE in ordine di id), poi legge i movimenti. Due
+ * check-in dello stesso socio si mettono in fila sul lock, e il secondo
+ * vede lo scalo del primo: uno scalo per lezione (o presenza), anche con la
+ * stessa tessera letta due volte o lo stesso modulo inviato due volte. Il
+ * check-in blocca i carnet come prima istruzione della sua transazione, così
+ * le letture successive vedono i dati aggiornati (vedi bloccaCarnet).
+ */
+class CarnetService
+{
+    public function __construct(private readonly QuoteAttivitaSportive $quote) {}
+
+    /**
+     * Acquisto di un carnet dal piano (tipo carnet): ingressi e scadenza dal
+     * piano, movimento di ricarica e, se il prezzo è positivo e richiesto,
+     * la quota di categoria "carnet".
+     */
+    public function acquista(
+        Socio $socio,
+        PianoAbbonamento $piano,
+        ?CarbonInterface $dataAcquisto = null,
+        bool $generaQuota = true,
+        ?Utente $operatore = null,
+    ): Carnet {
+        if (! $piano->isCarnet() || (int) $piano->ingressi < 1) {
+            throw ValidationException::withMessages(['piano_id' => 'Il piano scelto non è un carnet di ingressi.']);
+        }
+
+        $dataAcquisto ??= today();
+
+        return DB::transaction(function () use ($socio, $piano, $dataAcquisto, $generaQuota, $operatore): Carnet {
+            $carnet = Carnet::query()->create([
+                'associazione_id' => $socio->associazione_id,
+                'socio_id' => $socio->id,
+                'piano_id' => $piano->id,
+                'corso_id' => $piano->corso_id,
+                'nome' => $piano->nome,
+                'ingressi_totali' => (int) $piano->ingressi,
+                'ingressi_residui' => (int) $piano->ingressi,
+                'data_acquisto' => $dataAcquisto->toDateString(),
+                'data_scadenza' => $piano->validita_giorni !== null && $piano->validita_giorni > 0
+                    ? $dataAcquisto->copy()->addDays($piano->validita_giorni - 1)->toDateString()
+                    : null,
+                'stato' => Carnet::STATO_ATTIVO,
+            ]);
+
+            $this->movimento($carnet, CarnetMovimento::TIPO_RICARICA, (int) $piano->ingressi, $operatore, nota: 'Acquisto');
+
+            if ($generaQuota && (float) $piano->prezzo > 0) {
+                $quota = $this->quote->crea(
+                    $socio,
+                    Quota::CATEGORIA_CARNET,
+                    (float) $piano->prezzo,
+                    'Carnet '.$piano->nome,
+                    $carnet,
+                );
+                $carnet->forceFill(['quota_id' => $quota->id])->save();
+            }
+
+            return $carnet;
+        });
+    }
+
+    /**
+     * Blocca tutti i carnet del socio (FOR UPDATE, in ordine di id) e li
+     * restituisce. Da chiamare come prima istruzione della transazione: le
+     * letture successive vedono gli scali dei check-in concorrenti.
+     *
+     * @return Collection<int, Carnet>
+     */
+    public function bloccaCarnet(Socio $socio): Collection
+    {
+        return Carnet::query()->withoutGlobalScopes()
+            ->where('associazione_id', $socio->associazione_id)
+            ->where('socio_id', $socio->id)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+    }
+
+    /**
+     * Check-in a una lezione: scala un ingresso, una volta sola per
+     * lezione. Non scala se il socio ha un'iscrizione attiva al corso con
+     * un abbonamento a periodo (o senza piano) che copre il giorno della
+     * lezione. Tra i carnet utilizzabili (del corso o generici) usa quello
+     * che scade prima.
+     */
+    public function scalaPerLezione(Socio $socio, Evento $evento, ?Utente $operatore = null): EsitoScalo
+    {
+        if ($evento->corso_id === null || $this->impostazioni($socio) === null) {
+            return new EsitoScalo(EsitoScalo::NON_APPLICABILE);
+        }
+
+        return DB::transaction(function () use ($socio, $evento, $operatore): EsitoScalo {
+            $carnet = $this->bloccaCarnet($socio);
+
+            $giaScalato = $this->giaScalato($carnet, 'evento_id', (string) $evento->id);
+            if ($giaScalato !== null) {
+                return new EsitoScalo(EsitoScalo::GIA_SCALATO, $giaScalato);
+            }
+
+            if ($this->copertoDaAbbonamento($socio, $evento)) {
+                return new EsitoScalo(EsitoScalo::NON_NECESSARIO);
+            }
+
+            $scelto = $this->scegli($carnet, fn (Carnet $c) => $c->corso_id === null || $c->corso_id === $evento->corso_id);
+            if ($scelto === null) {
+                return new EsitoScalo(EsitoScalo::NESSUN_INGRESSO);
+            }
+
+            $this->scala($scelto, $operatore, eventoId: (string) $evento->id);
+
+            return new EsitoScalo(EsitoScalo::SCALATO, $scelto);
+        });
+    }
+
+    /**
+     * Presenza in sede dal kiosk (solo se l'associazione ha attivato lo
+     * scalo al kiosk): scala un ingresso da un carnet generico (senza
+     * corso), una volta sola per presenza. Non blocca mai l'ingresso.
+     */
+    public function scalaPerPresenza(Socio $socio, PresenzaSede $presenza, ?Utente $operatore = null): EsitoScalo
+    {
+        $asd = $this->impostazioni($socio);
+        if ($asd === null || ! $asd->carnet_scala_al_kiosk) {
+            return new EsitoScalo(EsitoScalo::NON_APPLICABILE);
+        }
+
+        return DB::transaction(function () use ($socio, $presenza, $operatore): EsitoScalo {
+            $carnet = $this->bloccaCarnet($socio);
+
+            $giaScalato = $this->giaScalato($carnet, 'presenza_sede_id', (string) $presenza->id);
+            if ($giaScalato !== null) {
+                return new EsitoScalo(EsitoScalo::GIA_SCALATO, $giaScalato);
+            }
+
+            $scelto = $this->scegli($carnet, fn (Carnet $c) => $c->corso_id === null);
+            if ($scelto === null) {
+                return new EsitoScalo(EsitoScalo::NESSUN_INGRESSO);
+            }
+
+            $this->scala($scelto, $operatore, presenzaId: (string) $presenza->id);
+
+            return new EsitoScalo(EsitoScalo::SCALATO, $scelto);
+        });
+    }
+
+    /**
+     * Storno di uno scalo (ingresso restituito): una volta sola, anche con
+     * un doppio invio (storno_di_id è unico). Restituisce lo storno, nuovo o
+     * già esistente.
+     */
+    public function storna(CarnetMovimento $scalo, ?Utente $operatore = null, ?string $nota = null): CarnetMovimento
+    {
+        if ($scalo->tipo !== CarnetMovimento::TIPO_SCALO) {
+            throw ValidationException::withMessages(['movimento' => 'Si possono stornare solo gli ingressi.']);
+        }
+
+        try {
+            return DB::transaction(function () use ($scalo, $operatore, $nota): CarnetMovimento {
+                /** @var Carnet $carnet */
+                $carnet = Carnet::query()->withoutGlobalScopes()->whereKey($scalo->carnet_id)->lockForUpdate()->firstOrFail();
+
+                $esistente = CarnetMovimento::query()->withoutGlobalScopes()->where('storno_di_id', $scalo->id)->first();
+                if ($esistente !== null) {
+                    return $esistente;
+                }
+
+                if ($carnet->stato === Carnet::STATO_ANNULLATO) {
+                    throw ValidationException::withMessages(['movimento' => 'Il carnet è annullato.']);
+                }
+
+                $carnet->ingressi_residui = min($carnet->ingressi_totali, $carnet->ingressi_residui + 1);
+                $carnet->stato = $this->statoCalcolato($carnet);
+                $carnet->save();
+
+                return $this->movimento($carnet, CarnetMovimento::TIPO_STORNO, 1, $operatore, [
+                    'evento_id' => $scalo->evento_id,
+                    'presenza_sede_id' => $scalo->presenza_sede_id,
+                    'storno_di_id' => $scalo->id,
+                ], $nota);
+            });
+        } catch (UniqueConstraintViolationException) {
+            // Storno concorrente arrivato prima: vale il suo
+            return CarnetMovimento::query()->withoutGlobalScopes()->where('storno_di_id', $scalo->id)->firstOrFail();
+        }
+    }
+
+    /**
+     * Rettifica manuale degli ingressi residui (positiva o negativa), con
+     * una nota obbligatoria. Il saldo resta tra 0 e gli ingressi totali.
+     */
+    public function rettifica(Carnet $carnet, int $quantita, string $nota, ?Utente $operatore = null): CarnetMovimento
+    {
+        if ($quantita === 0) {
+            throw ValidationException::withMessages(['quantita' => 'Indica quanti ingressi aggiungere o togliere.']);
+        }
+
+        return DB::transaction(function () use ($carnet, $quantita, $nota, $operatore): CarnetMovimento {
+            /** @var Carnet $bloccato */
+            $bloccato = Carnet::query()->withoutGlobalScopes()->whereKey($carnet->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($bloccato->stato === Carnet::STATO_ANNULLATO) {
+                throw ValidationException::withMessages(['quantita' => 'Il carnet è annullato.']);
+            }
+
+            $residui = $bloccato->ingressi_residui + $quantita;
+            if ($residui < 0 || $residui > $bloccato->ingressi_totali) {
+                throw ValidationException::withMessages([
+                    'quantita' => "Gli ingressi residui devono restare tra 0 e {$bloccato->ingressi_totali}.",
+                ]);
+            }
+
+            $bloccato->ingressi_residui = $residui;
+            $bloccato->stato = $this->statoCalcolato($bloccato);
+            $bloccato->save();
+            $carnet->setRawAttributes($bloccato->getAttributes(), true);
+
+            return $this->movimento($bloccato, CarnetMovimento::TIPO_RETTIFICA, $quantita, $operatore, nota: $nota);
+        });
+    }
+
+    /** Annulla il carnet: non scala più ingressi. Idempotente. */
+    public function annulla(Carnet $carnet): void
+    {
+        DB::transaction(function () use ($carnet): void {
+            /** @var Carnet $bloccato */
+            $bloccato = Carnet::query()->withoutGlobalScopes()->whereKey($carnet->getKey())->lockForUpdate()->firstOrFail();
+            if ($bloccato->stato !== Carnet::STATO_ANNULLATO) {
+                $bloccato->forceFill(['stato' => Carnet::STATO_ANNULLATO])->save();
+            }
+            $carnet->setRawAttributes($bloccato->getAttributes(), true);
+        });
+    }
+
+    /**
+     * Carnet attivi con la scadenza passata → scaduti (comando
+     * carnet:aggiorna-stati, ogni mattina). Restituisce quanti ne cambia.
+     */
+    public function aggiornaStati(?string $associazioneId = null): int
+    {
+        return Carnet::query()->withoutGlobalScopes()
+            ->when($associazioneId !== null, fn ($q) => $q->where('associazione_id', $associazioneId))
+            ->where('stato', Carnet::STATO_ATTIVO)
+            ->whereNotNull('data_scadenza')
+            ->whereDate('data_scadenza', '<', today()->toDateString())
+            ->update(['stato' => Carnet::STATO_SCADUTO, 'updated_at' => now()]);
+    }
+
+    /**
+     * Stato dagli ingressi e dalla scadenza (l'annullo resta).
+     */
+    public function statoCalcolato(Carnet $carnet): string
+    {
+        return match (true) {
+            $carnet->stato === Carnet::STATO_ANNULLATO => Carnet::STATO_ANNULLATO,
+            $carnet->ingressi_residui <= 0 => Carnet::STATO_ESAURITO,
+            $carnet->data_scadenza !== null && $carnet->data_scadenza->lt(today()) => Carnet::STATO_SCADUTO,
+            default => Carnet::STATO_ATTIVO,
+        };
+    }
+
+    /** Impostazioni ASD del socio, null se la modalità è spenta. */
+    private function impostazioni(Socio $socio): ?AsdSettings
+    {
+        $asd = Associazione::query()->find($socio->associazione_id)?->asd();
+
+        return $asd !== null && $asd->attiva ? $asd : null;
+    }
+
+    /**
+     * Carnet (tra quelli bloccati) con uno scalo non stornato per la stessa
+     * lezione o presenza.
+     *
+     * @param  Collection<int, Carnet>  $carnet
+     */
+    private function giaScalato(Collection $carnet, string $colonna, string $valore): ?Carnet
+    {
+        if ($carnet->isEmpty()) {
+            return null;
+        }
+
+        $saldi = CarnetMovimento::query()->withoutGlobalScopes()
+            ->whereIn('carnet_id', $carnet->modelKeys())
+            ->where($colonna, $valore)
+            ->whereIn('tipo', [CarnetMovimento::TIPO_SCALO, CarnetMovimento::TIPO_STORNO])
+            ->groupBy('carnet_id')
+            ->selectRaw('carnet_id, SUM(quantita) as saldo')
+            ->toBase()
+            ->get();
+
+        foreach ($saldi as $riga) {
+            if ((int) $riga->saldo < 0) {
+                return $carnet->firstWhere('id', $riga->carnet_id);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Iscrizione attiva al corso della lezione con un abbonamento a periodo
+     * (o senza piano) che copre il giorno della lezione.
+     */
+    private function copertoDaAbbonamento(Socio $socio, Evento $evento): bool
+    {
+        $giorno = $evento->data_evento->toDateString();
+
+        return IscrizioneCorso::query()->withoutGlobalScopes()
+            ->where('associazione_id', $socio->associazione_id)
+            ->where('corso_id', $evento->corso_id)
+            ->where('socio_id', $socio->id)
+            ->where('stato', IscrizioneCorso::STATO_ATTIVA)
+            ->where(fn ($q) => $q->whereNull('piano_id')
+                ->orWhereIn('piano_id', PianoAbbonamento::query()->withoutGlobalScopes()->withTrashed()
+                    ->where('tipo', PianoAbbonamento::TIPO_PERIODO)->select('id')))
+            ->where(fn ($q) => $q->whereNull('data_inizio')->orWhereDate('data_inizio', '<=', $giorno))
+            ->where(fn ($q) => $q->whereNull('data_fine')->orWhereDate('data_fine', '>=', $giorno))
+            ->exists();
+    }
+
+    /**
+     * Carnet utilizzabile che scade prima (senza scadenza per ultimi), poi
+     * il più vecchio.
+     *
+     * @param  Collection<int, Carnet>  $carnet
+     * @param  callable(Carnet): bool  $ammesso
+     */
+    private function scegli(Collection $carnet, callable $ammesso): ?Carnet
+    {
+        return $carnet
+            ->filter(fn (Carnet $c) => $c->isUtilizzabile() && $ammesso($c))
+            ->sortBy(fn (Carnet $c) => [
+                $c->data_scadenza === null ? 1 : 0,
+                $c->data_scadenza?->toDateString() ?? '',
+                $c->data_acquisto->toDateString(),
+                (string) $c->id,
+            ])
+            ->first();
+    }
+
+    private function scala(Carnet $carnet, ?Utente $operatore, ?string $eventoId = null, ?string $presenzaId = null): CarnetMovimento
+    {
+        $carnet->ingressi_residui = $carnet->ingressi_residui - 1;
+        $carnet->stato = $this->statoCalcolato($carnet);
+        $carnet->save();
+
+        return $this->movimento($carnet, CarnetMovimento::TIPO_SCALO, -1, $operatore, [
+            'evento_id' => $eventoId,
+            'presenza_sede_id' => $presenzaId,
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $extra
+     */
+    private function movimento(Carnet $carnet, string $tipo, int $quantita, ?Utente $operatore, array $extra = [], ?string $nota = null): CarnetMovimento
+    {
+        return CarnetMovimento::query()->withoutGlobalScopes()->create($extra + [
+            'associazione_id' => $carnet->associazione_id,
+            'carnet_id' => $carnet->id,
+            'tipo' => $tipo,
+            'quantita' => $quantita,
+            'registrato_da' => $operatore?->id,
+            'nota' => $nota !== null ? mb_substr($nota, 0, 255) : null,
+        ]);
+    }
+}

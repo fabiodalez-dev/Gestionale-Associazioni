@@ -6,12 +6,14 @@ use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSedeTramite;
 use App\Services\Pagamenti\Pagabile;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 class Quota extends Model implements Pagabile
 {
@@ -29,6 +31,28 @@ class Quota extends Model implements Pagabile
 
     public const STATO_IN_SCADENZA = 'In Scadenza';
 
+    /**
+     * Quota sociale: l'unica che emette la tessera, attiva il socio in
+     * attesa di pagamento e conta per rinnovi, apertura anno, campagna
+     * rinnovi, solleciti, quote doppie e requisito delle assemblee.
+     */
+    public const CATEGORIA_ASSOCIATIVA = 'associativa';
+
+    /** Quote delle attività sportive (modalità ASD/SSD, issue #83). */
+    public const CATEGORIA_CORSO = 'corso';
+
+    public const CATEGORIA_CARNET = 'carnet';
+
+    public const CATEGORIA_CENTRO_ESTIVO = 'centro_estivo';
+
+    /** @var array<string, string> */
+    public const CATEGORIE = [
+        self::CATEGORIA_ASSOCIATIVA => 'Quota associativa',
+        self::CATEGORIA_CORSO => 'Corso',
+        self::CATEGORIA_CARNET => 'Carnet',
+        self::CATEGORIA_CENTRO_ESTIVO => 'Centro estivo',
+    ];
+
     protected $table = 'quote';
 
     protected $fillable = [
@@ -40,6 +64,9 @@ class Quota extends Model implements Pagabile
         'data_pagamento',
         'stato',
         'tipo',
+        'categoria',
+        'riferimento_type',
+        'riferimento_id',
         'note',
         'metodo_pagamento',
         'gateway',
@@ -50,6 +77,16 @@ class Quota extends Model implements Pagabile
 
     protected $hidden = [
         'payment_token',
+    ];
+
+    /**
+     * Default in memoria allineato al default del database: una quota
+     * creata senza categoria è associativa anche prima di essere riletta.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'categoria' => self::CATEGORIA_ASSOCIATIVA,
     ];
 
     protected function casts(): array
@@ -90,6 +127,37 @@ class Quota extends Model implements Pagabile
     public function movimento(): MorphOne
     {
         return $this->morphOne(Movimento::class, 'origine');
+    }
+
+    /**
+     * Iscrizione al corso o carnet che ha generato la quota (modalità ASD).
+     *
+     * @return MorphTo<Model, $this>
+     */
+    public function riferimento(): MorphTo
+    {
+        return $this->morphTo();
+    }
+
+    /**
+     * Solo le quote sociali (vedi CATEGORIA_ASSOCIATIVA).
+     *
+     * @param  Builder<Quota>  $query
+     * @return Builder<Quota>
+     */
+    public function scopeAssociative(Builder $query): Builder
+    {
+        return $query->where($query->qualifyColumn('categoria'), self::CATEGORIA_ASSOCIATIVA);
+    }
+
+    public function isAssociativa(): bool
+    {
+        return ($this->categoria ?? self::CATEGORIA_ASSOCIATIVA) === self::CATEGORIA_ASSOCIATIVA;
+    }
+
+    public function etichettaCategoria(): string
+    {
+        return self::CATEGORIE[$this->categoria] ?? (string) $this->categoria;
     }
 
     public function isPagata(): bool

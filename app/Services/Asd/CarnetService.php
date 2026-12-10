@@ -197,7 +197,16 @@ class CarnetService
                     throw ValidationException::withMessages(['movimento' => 'Il carnet è annullato.']);
                 }
 
-                $carnet->ingressi_residui = min($carnet->ingressi_totali, $carnet->ingressi_residui + 1);
+                // Il saldo non supera gli ingressi totali: se è già pieno (per
+                // esempio dopo una rettifica +1) lo storno non avrebbe dove
+                // andare, e un movimento +1 non coprirebbe nulla nel saldo
+                if ($carnet->ingressi_residui >= $carnet->ingressi_totali) {
+                    throw ValidationException::withMessages([
+                        'movimento' => 'Il carnet ha già tutti gli ingressi: non c\'è nulla da restituire.',
+                    ]);
+                }
+
+                $carnet->ingressi_residui++;
                 $carnet->stato = $this->statoCalcolato($carnet);
                 $carnet->save();
 

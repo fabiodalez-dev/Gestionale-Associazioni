@@ -1332,6 +1332,7 @@ CREATE TABLE `iscrizioni_corso` (
   `data_iscrizione` date NOT NULL,
   `data_inizio` date DEFAULT NULL,
   `data_fine` date DEFAULT NULL,
+  `periodi` smallint unsigned NOT NULL DEFAULT '1',
   `quota_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `note` text COLLATE utf8mb4_unicode_ci,
   `created_at` timestamp NULL DEFAULT NULL,
@@ -3248,6 +3249,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_13_100200_add_allegati_to_iscrizioni_da_confermare', 1),
 ('2026_12_14_100000_add_natura_fiscale', 1),
 ('2026_12_14_100100_add_dati_fiscali_to_ricevute', 1),
-('2026_12_14_100200_add_tutore_codice_fiscale_to_soci', 1);
+('2026_12_14_100200_add_tutore_codice_fiscale_to_soci', 1),
+('2026_12_14_100300_add_periodi_to_iscrizioni_corso', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

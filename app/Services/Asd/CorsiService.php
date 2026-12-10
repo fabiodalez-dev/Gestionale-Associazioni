@@ -130,6 +130,7 @@ class CorsiService
                     'data_fine' => ($piano !== null && ! $piano->isCarnet()
                         ? $piano->fineDa($dataInizio, $periodi)
                         : $corso->data_fine)?->toDateString(),
+                    'periodi' => max(1, $periodi),
                     'note' => $note,
                 ]);
 
@@ -174,18 +175,40 @@ class CorsiService
             }
 
             $bloccata->forceFill(['stato' => $stato])->save();
-            $iscrizione->setRawAttributes($bloccata->getAttributes(), true);
 
             // Dalla lista d'attesa a un posto: nasce ora la quota (o il carnet)
             if ($precedente === IscrizioneCorso::STATO_LISTA_ATTESA && $occupera && $bloccata->quota_id === null) {
                 $this->attivaDaListaAttesa($bloccata, $corso, $operatore);
             }
+            $iscrizione->setRawAttributes($bloccata->getAttributes(), true);
 
             if ($occupava && ! $occupera) {
                 return $this->promuoviPrimoInAttesa($corso, $operatore);
             }
 
             return null;
+        });
+    }
+
+    /**
+     * Elimina un'iscrizione inserita per errore. Se occupava un posto, il
+     * posto liberato va al primo in lista d'attesa, come per un ritiro.
+     * La quota collegata, se c'è, resta. Restituisce l'iscrizione promossa.
+     */
+    public function elimina(IscrizioneCorso $iscrizione, ?Utente $operatore = null): ?IscrizioneCorso
+    {
+        return DB::transaction(function () use ($iscrizione, $operatore): ?IscrizioneCorso {
+            /** @var Corso $corso */
+            $corso = Corso::query()->withoutGlobalScopes()->withTrashed()->whereKey($iscrizione->corso_id)->lockForUpdate()->firstOrFail();
+            $bloccata = IscrizioneCorso::query()->withoutGlobalScopes()->whereKey($iscrizione->id)->first();
+            if ($bloccata === null) {
+                return null;
+            }
+
+            $occupava = in_array($bloccata->stato, IscrizioneCorso::STATI_OCCUPANO_POSTO, true);
+            $bloccata->delete();
+
+            return $occupava ? $this->promuoviPrimoInAttesa($corso, $operatore) : null;
         });
     }
 
@@ -238,8 +261,22 @@ class CorsiService
             ? PianoAbbonamento::query()->withoutGlobalScopes()->find($iscrizione->piano_id)
             : null;
 
+        // La copertura parte dalla promozione (o dall'inizio del corso, se è
+        // più avanti), non dal giorno in cui si è entrati in lista d'attesa,
+        // e vale per i periodi chiesti all'iscrizione: quelli che si pagano
+        $periodi = max(1, (int) $iscrizione->periodi);
+        $inizio = $iscrizione->data_inizio !== null && $iscrizione->data_inizio->gt(today())
+            ? $iscrizione->data_inizio
+            : today();
+        $iscrizione->forceFill([
+            'data_inizio' => $inizio->toDateString(),
+            'data_fine' => ($piano !== null && ! $piano->isCarnet()
+                ? $piano->fineDa($inizio, $periodi)
+                : $corso->data_fine)?->toDateString(),
+        ])->save();
+
         if ($socio !== null) {
-            $this->attivaPiano($iscrizione, $corso, $socio, $piano, 1, true, $operatore);
+            $this->attivaPiano($iscrizione, $corso, $socio, $piano, $periodi, true, $operatore);
         }
     }
 

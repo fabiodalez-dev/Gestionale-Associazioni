@@ -72,28 +72,35 @@ class IscrizioneCorsoController extends Controller
 
         $promossa = $this->corsi->cambiaStato($iscrizione, (string) $dati['stato'], $operatore);
 
-        $messaggio = 'Iscrizione aggiornata.';
-        if ($promossa !== null) {
-            $promosso = Socio::query()->withoutGlobalScopes()->find($promossa->socio_id);
-            $nome = $promosso instanceof Socio ? $promosso->nome_completo : 'Il primo in lista';
-            $messaggio .= " {$nome} passa dalla lista d'attesa al corso.";
-        }
-
-        return redirect()->route('corsi.show', $corso)->with('success', $messaggio);
+        return redirect()->route('corsi.show', $corso)->with('success', 'Iscrizione aggiornata.'.$this->messaggioPromozione($promossa));
     }
 
     /**
      * Rimozione di un'iscrizione inserita per errore: la quota collegata,
-     * se c'è, resta (si gestisce dalle quote).
+     * se c'è, resta (si gestisce dalle quote). Il posto liberato va al primo
+     * in lista d'attesa.
      */
-    public function destroy(Corso $corso, IscrizioneCorso $iscrizione): RedirectResponse
+    public function destroy(Request $request, Corso $corso, IscrizioneCorso $iscrizione): RedirectResponse
     {
         abort_unless($iscrizione->corso_id === $corso->id, 404);
         $this->authorize('delete', $iscrizione);
 
-        $iscrizione->delete();
+        /** @var Utente $operatore */
+        $operatore = $request->user();
+        $promossa = $this->corsi->elimina($iscrizione, $operatore);
 
-        return redirect()->route('corsi.show', $corso)->with('success', 'Iscrizione eliminata.');
+        return redirect()->route('corsi.show', $corso)->with('success', 'Iscrizione eliminata.'.$this->messaggioPromozione($promossa));
+    }
+
+    private function messaggioPromozione(?IscrizioneCorso $promossa): string
+    {
+        if ($promossa === null) {
+            return '';
+        }
+        $promosso = Socio::query()->withoutGlobalScopes()->find($promossa->socio_id);
+        $nome = $promosso instanceof Socio ? $promosso->nome_completo : 'Il primo in lista';
+
+        return " {$nome} passa dalla lista d'attesa al corso.";
     }
 
     /**

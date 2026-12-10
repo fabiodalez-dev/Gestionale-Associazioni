@@ -83,6 +83,7 @@ class AsdFiscoSettingsTest extends TestCase
     public function test_la_sezione_avvisa_di_far_verificare_i_testi_al_consulente(): void
     {
         $this->associazione->forceFill(['partita_iva' => null])->save();
+        $this->attivaAsd($this->associazione);
 
         $this->come()->get(route('configurazioni.index', ['section' => 'asd']))
             ->assertOk()
@@ -97,6 +98,7 @@ class AsdFiscoSettingsTest extends TestCase
     public function test_salvataggio_dalle_configurazioni(): void
     {
         $this->associazione->forceFill(['partita_iva' => '01234567890'])->save();
+        $this->attivaAsd($this->associazione);
 
         $this->come()->post(route('configurazioni.asd.fisco'), [
             'detrazione_attiva' => '1',
@@ -121,9 +123,10 @@ class AsdFiscoSettingsTest extends TestCase
         $this->assertTrue($fisco->iva_attiva);
         $this->assertSame(10.0, $fisco->aliquota_iva_default);
         $this->assertSame('Nota commerciale', $fisco->nota_commerciale);
-        $this->assertTrue($this->associazione->fresh()->ivaApplicabile() === false, 'IVA solo con la modalità attiva');
-        $this->attivaAsd($this->associazione);
         $this->assertTrue($this->associazione->fresh()->ivaApplicabile());
+        $this->associazione->asd()->aggiorna(['attiva' => false]);
+        $this->assertFalse($this->associazione->fresh()->ivaApplicabile(), 'IVA solo con la modalità attiva');
+        $this->attivaAsd($this->associazione);
 
         // Caselle tutte deselezionate: elenchi vuoti, non i default
         $this->come()->post(route('configurazioni.asd.fisco'), [
@@ -138,6 +141,7 @@ class AsdFiscoSettingsTest extends TestCase
 
     public function test_validazione_e_autorizzazione(): void
     {
+        $this->attivaAsd($this->associazione);
         $this->come()->post(route('configurazioni.asd.fisco'), [
             'detrazione_attiva' => '1',
             'detrazione_testo' => '',
@@ -156,5 +160,25 @@ class AsdFiscoSettingsTest extends TestCase
         $this->come($operatore)->post(route('configurazioni.asd.fisco'), [
             'detrazione_eta_min' => 5, 'detrazione_eta_max' => 18, 'aliquota_iva_default' => 22,
         ])->assertForbidden();
+    }
+
+    /**
+     * Pullfrog su #84: le rotte del fisco e del prolungamento delle tessere
+     * sono dietro il middleware 'asd', come le altre pagine della modalità.
+     * Spenta: 404 e niente salvato; la sezione non mostra il form del fisco.
+     */
+    public function test_a_modalita_spenta_fisco_e_prolungamento_rispondono_404(): void
+    {
+        $this->come()->post(route('configurazioni.asd.fisco'), [
+            'detrazione_testo' => 'Non deve arrivare', 'detrazione_eta_min' => 5, 'detrazione_eta_max' => 18, 'aliquota_iva_default' => 22,
+        ])->assertNotFound();
+        $this->assertSame('', $this->associazione->fresh()->asdFisco()->detrazione_testo);
+
+        $this->come()->post(route('configurazioni.asd.prolunga-tessere'))->assertNotFound();
+
+        $this->come()->get(route('configurazioni.index', ['section' => 'asd']))
+            ->assertOk()
+            ->assertDontSee('data-sezione="asd-fisco"', false)
+            ->assertDontSee(route('configurazioni.asd.fisco'), false);
     }
 }

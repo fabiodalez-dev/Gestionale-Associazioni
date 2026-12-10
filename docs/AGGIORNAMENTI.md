@@ -83,13 +83,14 @@ Note specifiche della 0.4.0:
 
 Note specifiche della prossima versione (modalità ASD/SSD, issue #83). La modalità nasce spenta per tutte le associazioni e, finché resta spenta, menu, check-in, quote, ricevute, prima nota, report e dashboard si comportano come prima.
 
-- **Migration** (ventidue, tutte solo aggiunte; `schema.sql` è aggiornato a mano con le stesse colonne e le righe del registro delle migration):
+- **Migration** (ventitré, tutte solo aggiunte; `schema.sql` è aggiornato a mano con le stesse colonne e le righe del registro delle migration):
   - `2026_12_09_100000_add_certificato_to_documenti_socio`: `sottotipo`, `data_rilascio` e l'indice `idx_documenti_socio_tipo_scadenza` su `documenti_socio`.
   - `2026_12_10_100000` … `2026_12_10_100200`: `soci.qualifica` (default `socio`) e le tabelle `affiliazioni_sportive` e `tesseramenti_sportivi`.
   - `2026_12_11_100000` … `2026_12_11_100600`: `categoria` (default `associativa`), `riferimento_type` e `riferimento_id` su `quote`, `corso_id` su `eventi` e le tabelle `corsi`, `piani_abbonamento`, `iscrizioni_corso`, `carnet`, `carnet_movimenti`.
   - `2026_12_12_100000` … `2026_12_12_100400`: `istruttore_id` su `eventi` e le tabelle `istruttori`, `corso_istruttore`, `compensi_istruttori`, `ore_istruttori`.
   - `2026_12_13_100000` … `2026_12_13_100200`: `verificato_at` e `verificato_da` su `documenti_socio`, con `verificato_at = created_at` per i documenti già presenti (un `UPDATE` su tutta la tabella, veloce anche su archivi grandi); `allegati` (testo cifrato) su `iscrizioni_da_confermare`; tabella `firme_modulo`.
   - `2026_12_14_100000_add_natura_fiscale`, `2026_12_14_100100_add_dati_fiscali_to_ricevute`, `2026_12_14_100200_add_tutore_codice_fiscale_to_soci`: `natura` su `categorie_movimento` e `corsi` (default `istituzionale`) e, vuota, su `movimenti`, `piani_abbonamento` e `quote` (con `aliquota_iva`); dati fiscali e di chi ha pagato su `ricevute`, vuoti per le ricevute esistenti; `soci.tutore_codice_fiscale`.
+  - `2026_12_14_100300_add_periodi_to_iscrizioni_corso`: `periodi` su `iscrizioni_corso` (default 1), i periodi chiesti da chi va in lista d'attesa.
 - **Impostazioni**: stanno nella tabella `settings`, gruppi `asd` (interruttore, certificati, stagione, carnet, soglie dei compensi, moduli pubblici) e `asd_fisco` (ricevute e fisco), senza migration delle impostazioni e senza colonne su `associazioni`. Il tipo scadenza `stagione` usa la colonna esistente `associazioni.tipo_scadenza_default`. I testi fiscali partono vuoti e il piede delle ricevute dalla frase stampata finora.
 - **Permessi**: nuovi moduli `corsi` e `istruttori`. L'updater lancia `app:aggiorna-permessi`; chi aggiorna a mano lo lancia dopo `migrate`, come per ogni aggiornamento.
 - **Scheduler**: `documenti:promemoria-scadenze` (ogni giorno alle 7:45, come prima) manda i promemoria dei certificati medici al posto del riepilogo generico di quei documenti per le associazioni con la modalità attiva; nuovo `carnet:aggiorna-stati` ogni giorno alle 6:30. Niente da configurare se il cron di `schedule:run` è già attivo.

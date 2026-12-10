@@ -217,6 +217,9 @@
     </div>
 </div>
 
-@include('struttura.configurazioni._asd-fisco', ['associazione' => $associazione])
+{{-- Le rotte del fisco sono dietro il middleware 'asd': il form compare solo a modalità attiva --}}
+@if ($asd->attiva)
+    @include('struttura.configurazioni._asd-fisco', ['associazione' => $associazione])
+@endif
 
 @include('asd.affiliazioni._config', ['associazione' => $associazione])

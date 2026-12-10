@@ -12,7 +12,9 @@ use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\AnagraficaPro\MergeSociService;
+use App\Services\Asd\CarnetService;
 use App\Services\Asd\CorsiService;
+use App\Services\Asd\EsitoScalo;
 use App\Services\Privacy\DatiPersonali;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -441,5 +443,92 @@ class CorsiTest extends TestCase
         $this->assertArrayNotHasKey('quota_id', $dati['iscrizioni_corso'][0]);
         $this->assertSame('Carnet dup', $dati['carnet'][0]['nome']);
         $this->assertCount(0, $dati['carnet'][0]['movimenti']);
+    }
+
+    /**
+     * Pullfrog su #84: chi passa dalla lista d'attesa al corso è coperto dal
+     * giorno della promozione, per i periodi chiesti all'iscrizione, e paga
+     * esattamente quei periodi; al check-in della lezione il carnet non scala.
+     */
+    public function test_promozione_dalla_lista_d_attesa_copre_dal_giorno_della_promozione(): void
+    {
+        $corso = $this->corso(['capienza' => 1]);
+        $piano = $this->piano(['corso_id' => $corso->id]);
+        $secondo = $this->socio('Luca', 'Remo');
+
+        $this->come($this->admin)->post(route('soci.iscrizioni-corso.store', $this->socio), ['corso_id' => $corso->id, 'piano_id' => $piano->id]);
+        $this->post(route('soci.iscrizioni-corso.store', $secondo), ['corso_id' => $corso->id, 'piano_id' => $piano->id, 'periodi' => 2])
+            ->assertSessionHasNoErrors();
+        $attesa = IscrizioneCorso::query()->withoutGlobalScopes()->where('socio_id', $secondo->id)->sole();
+        $this->assertSame(IscrizioneCorso::STATO_LISTA_ATTESA, $attesa->stato);
+        $this->assertSame(2, $attesa->periodi);
+        $this->assertSame('2026-11-10', $attesa->data_inizio->toDateString());
+
+        // Due mesi dopo (oltre i due periodi chiesti) il primo si ritira
+        Carbon::setTestNow('2027-01-20 10:00:00');
+        $primaIscr = IscrizioneCorso::query()->withoutGlobalScopes()->where('socio_id', $this->socio->id)->sole();
+        $this->put(route('corsi.iscrizioni.update', [$corso, $primaIscr]), ['stato' => 'ritirata'])->assertSessionHasNoErrors();
+
+        $attesa->refresh();
+        $this->assertSame(IscrizioneCorso::STATO_ATTIVA, $attesa->stato);
+        $this->assertSame('2027-01-20', $attesa->data_inizio->toDateString());
+        $this->assertSame('2027-03-19', $attesa->data_fine->toDateString());
+        $this->assertSame('80.00', Quota::allTenants()->findOrFail($attesa->quota_id)->importo, 'Pagati i due periodi coperti');
+
+        // Lezione nel periodo coperto: abbonamento, il carnet non scala
+        $carnet = Carnet::query()->withoutGlobalScopes()->create([
+            'associazione_id' => $this->associazione->id, 'socio_id' => $secondo->id, 'nome' => '10 ingressi',
+            'ingressi_totali' => 10, 'ingressi_residui' => 10, 'data_acquisto' => '2027-01-01', 'data_scadenza' => '2027-12-31',
+        ]);
+        $lezione = Evento::factory()->create([
+            'associazione_id' => $this->associazione->id, 'corso_id' => $corso->id, 'data_evento' => '2027-02-24 18:00:00', 'solo_soci' => true,
+        ]);
+        $esito = app(CarnetService::class)->scalaPerLezione($secondo, $lezione);
+        $this->assertSame(EsitoScalo::NON_NECESSARIO, $esito->esito);
+        $this->assertSame(10, $carnet->fresh()->ingressi_residui);
+
+        // Promozione prima dell'inizio del corso: la copertura parte dall'inizio del corso
+        $futuro = $this->corso(['nome' => 'Vela estate', 'capienza' => 1, 'data_inizio' => '2027-06-01']);
+        $pianoEstate = $this->piano(['corso_id' => $futuro->id]);
+        $terzo = $this->socio('Sara', 'Onda');
+        $this->post(route('soci.iscrizioni-corso.store', $this->socio), ['corso_id' => $futuro->id, 'piano_id' => $pianoEstate->id])->assertSessionHasNoErrors();
+        $this->post(route('soci.iscrizioni-corso.store', $terzo), ['corso_id' => $futuro->id, 'piano_id' => $pianoEstate->id])->assertSessionHasNoErrors();
+        $occupante = IscrizioneCorso::query()->withoutGlobalScopes()->where('corso_id', $futuro->id)->where('socio_id', $this->socio->id)->sole();
+        $this->put(route('corsi.iscrizioni.update', [$futuro, $occupante]), ['stato' => 'ritirata']);
+        $promossa = IscrizioneCorso::query()->withoutGlobalScopes()->where('corso_id', $futuro->id)->where('socio_id', $terzo->id)->sole();
+        $this->assertSame(IscrizioneCorso::STATO_ATTIVA, $promossa->stato);
+        $this->assertSame('2027-06-01', $promossa->data_inizio->toDateString());
+        $this->assertSame('2027-06-30', $promossa->data_fine->toDateString());
+    }
+
+    /**
+     * Pullfrog su #84: eliminare un'iscrizione che occupava un posto lo
+     * passa al primo in lista d'attesa, come un ritiro; eliminare chi era
+     * in attesa non promuove nessuno.
+     */
+    public function test_eliminare_un_iscrizione_attiva_promuove_la_lista_d_attesa(): void
+    {
+        $corso = $this->corso(['capienza' => 1]);
+        $piano = $this->piano(['corso_id' => $corso->id]);
+        $secondo = $this->socio('Luca', 'Remo');
+        $terzo = $this->socio('Sara', 'Onda');
+
+        $this->come($this->admin)->post(route('soci.iscrizioni-corso.store', $this->socio), ['corso_id' => $corso->id, 'piano_id' => $piano->id]);
+        $this->post(route('soci.iscrizioni-corso.store', $secondo), ['corso_id' => $corso->id, 'piano_id' => $piano->id]);
+        $this->post(route('soci.iscrizioni-corso.store', $terzo), ['corso_id' => $corso->id, 'piano_id' => $piano->id]);
+
+        // Eliminare il terzo (in attesa) non libera posti
+        $delTerzo = IscrizioneCorso::query()->withoutGlobalScopes()->where('socio_id', $terzo->id)->sole();
+        $this->delete(route('corsi.iscrizioni.destroy', [$corso, $delTerzo]))->assertSessionHas('success', 'Iscrizione eliminata.');
+        $this->assertSame(IscrizioneCorso::STATO_LISTA_ATTESA, IscrizioneCorso::query()->withoutGlobalScopes()->where('socio_id', $secondo->id)->sole()->stato);
+
+        $primaIscr = IscrizioneCorso::query()->withoutGlobalScopes()->where('socio_id', $this->socio->id)->sole();
+        $this->delete(route('corsi.iscrizioni.destroy', [$corso, $primaIscr]))
+            ->assertSessionHas('success', "Iscrizione eliminata. Luca Remo passa dalla lista d'attesa al corso.");
+
+        $promossa = IscrizioneCorso::query()->withoutGlobalScopes()->where('socio_id', $secondo->id)->sole();
+        $this->assertSame(IscrizioneCorso::STATO_ATTIVA, $promossa->stato);
+        $this->assertNotNull($promossa->quota_id);
+        $this->assertSame(1, IscrizioneCorso::query()->withoutGlobalScopes()->count());
     }
 }

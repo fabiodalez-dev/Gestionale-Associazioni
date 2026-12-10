@@ -384,4 +384,37 @@ class CertificatoModuloTest extends TestCase
         $this->assertSame(0, FirmaModulo::withoutGlobalScopes()->count());
         $this->assertSame([], Storage::disk('local')->allFiles());
     }
+
+    /**
+     * Pullfrog su #84: il certificato medico (dato sanitario) si scarica
+     * solo con l'accesso ai documenti; con il solo soci.view gli altri
+     * documenti restano scaricabili e il link del certificato non compare.
+     */
+    public function test_download_del_certificato_richiede_l_accesso_ai_documenti(): void
+    {
+        $this->attivaAsd($this->associazione);
+        $socio = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'stato' => Socio::STATO_ATTIVO]);
+        $certificato = $this->certificato($socio);
+        Storage::disk('local')->put($certificato->percorso_file, 'pdf');
+        $altro = DocumentoSocio::withoutGlobalScopes()->create([
+            'associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'nome_file' => 'privacy.pdf',
+            'percorso_file' => 'documenti-soci/test/privacy.pdf', 'tipo_documento' => 'altro',
+        ]);
+        Storage::disk('local')->put($altro->percorso_file, 'pdf');
+
+        $lettore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $lettore->syncRoles([]);
+        $lettore->givePermissionTo(['soci.view']);
+        $sessione = fn (Utente $u) => $this->actingAs($u)->withSession(['associazione_id' => $this->associazione->id]);
+
+        $sessione($lettore)->get(route('soci.documenti.download', [$socio, $certificato]))->assertForbidden();
+        $sessione($lettore)->get(route('soci.documenti.download', [$socio, $altro]))->assertOk();
+        $sessione($lettore)->get(route('soci.show', [$socio, 'tab' => 'documenti']))->assertOk()
+            ->assertDontSee(route('soci.documenti.download', [$socio, $certificato]), false)
+            ->assertSee(route('soci.documenti.download', [$socio, $altro]), false);
+
+        $sessione($this->admin)->get(route('soci.documenti.download', [$socio, $certificato]))->assertOk();
+        $sessione($this->admin)->get(route('soci.show', [$socio, 'tab' => 'documenti']))->assertOk()
+            ->assertSee(route('soci.documenti.download', [$socio, $certificato]), false);
+    }
 }

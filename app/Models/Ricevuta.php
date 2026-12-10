@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
+use App\Settings\AsdFiscoSettings;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -47,6 +48,16 @@ class Ricevuta extends Model
         'metodo_pagamento',
         'data_pagamento',
         'riferimento_transazione',
+        // Dati fiscali dell'istantanea (modalità ASD/SSD, fase 6): vuoti nelle
+        // ricevute emesse prima, che si stampano come allora
+        'natura',
+        'aliquota_iva',
+        'imponibile',
+        'imposta',
+        'nota_fiscale',
+        'piede',
+        'pagante_nome',
+        'pagante_codice_fiscale',
     ];
 
     /**
@@ -59,6 +70,9 @@ class Ricevuta extends Model
             'numero' => 'integer',
             'anno' => 'integer',
             'importo' => 'decimal:2',
+            'aliquota_iva' => 'decimal:2',
+            'imponibile' => 'decimal:2',
+            'imposta' => 'decimal:2',
             'emessa_at' => 'datetime',
             'data_pagamento' => 'date',
         ];
@@ -93,9 +107,30 @@ class Ricevuta extends Model
      * Dati stampati sulla ricevuta: l'istantanea se presente, altrimenti
      * i dati correnti di socio e quota (ricevute storiche).
      *
-     * @return array{intestatario: string|null, codice_fiscale: string|null, numero_socio: string|null, tipo_quota: string|null, metodo_pagamento: string|null, data_pagamento: CarbonInterface|null, riferimento_transazione: string|null}
+     * I dati fiscali (modalità ASD/SSD, fase 6) vengono solo dall'istantanea:
+     * le ricevute emesse prima o con la modalità spenta non li hanno e
+     * stampano il piede di sempre.
+     *
+     * @return array{intestatario: string|null, codice_fiscale: string|null, numero_socio: string|null, tipo_quota: string|null, metodo_pagamento: string|null, data_pagamento: CarbonInterface|null, riferimento_transazione: string|null, pagante: string|null, pagante_codice_fiscale: string|null, natura: string|null, aliquota_iva: string|null, imponibile: string|null, imposta: string|null, nota_fiscale: string|null, piede: string}
      */
     public function datiStampa(?Quota $quota, ?Socio $socio): array
+    {
+        return $this->datiPagamento($quota, $socio) + [
+            'pagante' => $this->pagante_nome,
+            'pagante_codice_fiscale' => $this->pagante_codice_fiscale,
+            'natura' => $this->natura,
+            'aliquota_iva' => $this->aliquota_iva,
+            'imponibile' => $this->imponibile,
+            'imposta' => $this->imposta,
+            'nota_fiscale' => $this->nota_fiscale,
+            'piede' => $this->piede ?? AsdFiscoSettings::PIEDE_PREDEFINITO,
+        ];
+    }
+
+    /**
+     * @return array{intestatario: string|null, codice_fiscale: string|null, numero_socio: string|null, tipo_quota: string|null, metodo_pagamento: string|null, data_pagamento: CarbonInterface|null, riferimento_transazione: string|null}
+     */
+    private function datiPagamento(?Quota $quota, ?Socio $socio): array
     {
         if ($this->haIstantanea()) {
             // Senza intestatario salvato (socio non disponibile all'emissione)

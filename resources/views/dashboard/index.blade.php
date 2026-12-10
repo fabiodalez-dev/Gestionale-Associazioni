@@ -137,6 +137,13 @@
             @else
                 <div class="kpi-trend text-muted">{{ $stats['quote_pagate'] }} {{ $stats['quote_pagate'] === 1 ? 'quota pagata' : 'quote pagate' }}</div>
             @endif
+            @if (count($p['incassi']['per_categoria'] ?? []) > 1)
+                <div class="kpi-trend text-muted" data-incassato-categorie>
+                    @foreach ($p['incassi']['per_categoria'] as $categoriaIncasso => $totaleIncasso)
+                        <span class="text-nowrap">{{ \App\Models\Quota::CATEGORIE[$categoriaIncasso] ?? $categoriaIncasso }} {{ $euro($totaleIncasso) }}</span>@if (! $loop->last) · @endif
+                    @endforeach
+                </div>
+            @endif
         </div>
         @endif
 
@@ -419,9 +426,19 @@
         </div>
     @endif
 
-    {{-- Modalità ASD/SSD (issue #83): certificati medici --}}
-    @if (($p['asd'] ?? null) !== null)
-        @include('asd.dashboard._certificati', ['asd' => $p['asd']])
+    {{-- Modalità ASD/SSD (issue #83): certificati medici, lezioni di oggi, carnet in esaurimento --}}
+    @if (($p['asd']['certificati'] ?? null) !== null)
+        @include('asd.dashboard._certificati', ['asd' => $p['asd']['certificati']])
+    @endif
+    @if (($p['asd']['lezioni'] ?? null) !== null || ($p['asd']['carnet'] ?? null) !== null)
+        <div class="row g-4 mb-4">
+            @if ($p['asd']['lezioni'] !== null)
+                <div class="col-12 col-xl-6">@include('asd.dashboard._lezioni', ['lezioni' => $p['asd']['lezioni']])</div>
+            @endif
+            @if ($p['asd']['carnet'] !== null)
+                <div class="col-12 col-xl-6">@include('asd.dashboard._carnet', ['carnet' => $p['asd']['carnet']])</div>
+            @endif
+        </div>
     @endif
 
     <div class="row g-4">

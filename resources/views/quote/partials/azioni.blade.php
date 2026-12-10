@@ -1,11 +1,17 @@
 {{-- Azioni per riga quota (tabella desktop e card mobile) --}}
 @php
     $socioNome = $quota->socio ? trim($quota->socio->cognome.' '.$quota->socio->nome) : '—';
-    $payData = json_encode([
+    $payData = [
         'pay_url' => route('quote.pagamento', $quota),
         'socio_nome' => $socioNome,
         'importo' => number_format((float) $quota->importo, 2, ',', '.'),
-    ]);
+    ];
+    // Modalità ASD/SSD: chi paga per un socio minorenne è di solito il tutore
+    if (($asdAttiva ?? false) && $quota->socio?->isMinorenne() && $quota->socio->hasTutore()) {
+        $payData['pagante_nome'] = $quota->socio->tutore_nome;
+        $payData['pagante_codice_fiscale'] = $quota->socio->tutore_codice_fiscale;
+    }
+    $payData = json_encode($payData);
     $editData = json_encode([
         'update_url' => route('quote.update', $quota),
         'socio_id' => $quota->socio_id,

@@ -58,6 +58,35 @@
     </div>
 </div>
 
+{{-- Modalità ASD/SSD: attività istituzionale e commerciale --}}
+@if ($perNatura !== null)
+    <div class="card mb-4" data-report-natura>
+        <div class="card-header"><i class="bi bi-diagram-2 me-1"></i>Per natura fiscale</div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr><th>Natura</th><th class="text-end">Entrate</th><th class="text-end">Uscite</th><th class="text-end">Saldo</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($perNatura as $natura => $riga)
+                            <tr data-natura="{{ $natura }}">
+                                <td>{{ $riga['etichetta'] }}</td>
+                                <td class="text-end">&euro; {{ number_format($riga['entrate'], 2, ',', '.') }}</td>
+                                <td class="text-end">&euro; {{ number_format($riga['uscite'], 2, ',', '.') }}</td>
+                                <td class="text-end {{ $riga['saldo'] >= 0 ? '' : 'text-danger' }}">&euro; {{ number_format($riga['saldo'], 2, ',', '.') }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card-footer small text-muted">
+            La natura viene dal movimento o, se vuota, dalla sua categoria (impostazioni fiscali della modalità ASD/SSD). Da far verificare al consulente.
+        </div>
+    </div>
+@endif
+
 <div class="row g-3">
     {{-- Andamento mensile --}}
     <div class="col-lg-7">

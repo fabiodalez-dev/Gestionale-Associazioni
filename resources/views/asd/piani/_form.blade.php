@@ -51,6 +51,15 @@
         <label class="form-label" for="{{ $prefisso }}-prezzo">Prezzo (€)</label>
         <input type="number" class="form-control" id="{{ $prefisso }}-prezzo" name="prezzo" min="0" step="0.01" required value="{{ $valore('prezzo', $piano?->prezzo ?? '0.00') }}">
     </div>
+    <div class="col-md-3">
+        <label class="form-label" for="{{ $prefisso }}-natura">Natura fiscale</label>
+        <select class="form-select" id="{{ $prefisso }}-natura" name="natura">
+            <option value="">Come il corso</option>
+            @foreach (\App\Settings\AsdFiscoSettings::NATURE as $valoreNatura => $etichettaNatura)
+                <option value="{{ $valoreNatura }}" @selected($valore('natura', $piano?->natura) === $valoreNatura)>{{ $etichettaNatura }}</option>
+            @endforeach
+        </select>
+    </div>
     <div class="col-12 d-flex align-items-center gap-3">
         <div class="form-check">
             <input type="hidden" name="attivo" value="0">

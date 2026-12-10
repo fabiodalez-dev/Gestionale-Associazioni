@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Economia;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Economia\SalvaMovimentoRequest;
+use App\Models\Associazione;
 use App\Models\CategoriaMovimento;
 use App\Models\Movimento;
 use App\Models\Progetto;
@@ -79,6 +80,7 @@ class PrimaNotaController extends Controller
             'categorie' => CategoriaMovimento::query()->orderBy('tipo')->orderBy('nome')->get(),
             // f.13 piano "Organizzazione 3": progetti del tenant per select e filtro
             'progetti' => Progetto::query()->orderBy('nome')->get(['id', 'nome']),
+            'asdAttiva' => $this->asdAttiva($tenantId),
             'filtri' => [
                 'dal' => $request->query('dal'),
                 'al' => $request->query('al'),
@@ -102,6 +104,8 @@ class PrimaNotaController extends Controller
             'metodo' => $request->validated('metodo'),
             'progetto_id' => $request->validated('progetto_id'),
             'sede_id' => $request->validated('sede_id'),
+            // Natura fiscale (modalità ASD/SSD): vuota = quella della categoria
+            'natura' => $request->validated('natura'),
             'registrato_da' => $request->user()?->id,
         ]);
 
@@ -137,6 +141,14 @@ class PrimaNotaController extends Controller
 
         return redirect()->route('prima-nota.index')
             ->with('success', 'Movimento eliminato.');
+    }
+
+    /**
+     * Natura fiscale nei form e nell'elenco solo con la modalità ASD/SSD attiva.
+     */
+    protected function asdAttiva(string $tenantId): bool
+    {
+        return $tenantId !== '' && (Associazione::query()->find($tenantId)?->asd()->attiva ?? false);
     }
 
     /**

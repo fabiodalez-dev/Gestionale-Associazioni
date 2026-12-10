@@ -4,7 +4,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
-Prime due parti della modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantistiche: interruttore nelle configurazioni, certificati medici, stagione sportiva e tesseramento sportivo. Contiene quattro migration; nessuna nuova variabile di configurazione.
+Prime tre parti della modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantistiche: interruttore nelle configurazioni, certificati medici, stagione sportiva, tesseramento sportivo, corsi, abbonamenti, carnet e centri estivi. Contiene undici migration; nessuna nuova variabile di configurazione.
 
 ### Da sapere prima di aggiornare
 
@@ -15,6 +15,10 @@ Prime due parti della modalità ASD/SSD (issue #83) per associazioni e società 
 - **Promemoria dei certificati.** Con la modalità attiva i certificati medici escono dal riepilogo giornaliero dei documenti in scadenza (`documenti:promemoria-scadenze`, alle 7:45) e hanno promemoria propri; gli altri documenti restano come prima. Un certificato già scaduto da più di una settimana oltre l'ultimo promemoria configurato non genera email all'attivazione.
 - **Anno sociale invariato per chi non usa la stagione.** Le associazioni ad anno solare o con scadenza annuale, con o senza modalità ASD, continuano a usare l'anno di calendario ovunque (tessere, quote, rinnovi, apertura anno, campagna rinnovi, KPI). Il tesseramento a stagione si sceglie solo con la modalità ASD attiva e, se la modalità si spegne, le nuove tessere tornano a scadere il 31 dicembre.
 - **`rinnovi:apri-anno` senza anno.** Senza argomento apre il prossimo anno sociale di ogni associazione: per quelle a stagione è la prossima stagione (es. 2027 = 2027/28). Con l'anno esplicito il comando fa quello che faceva.
+- **Migration della fase 3.** `quote` riceve le colonne `categoria` (`associativa` per tutte le quote esistenti), `riferimento_type` e `riferimento_id`; `eventi` riceve `corso_id`; nascono le tabelle `corsi`, `piani_abbonamento`, `iscrizioni_corso`, `carnet` e `carnet_movimenti`, vuote.
+- **Solo la quota associativa vale come quota sociale.** Tessera al pagamento, attivazione automatica del socio in attesa, "in regola" per le assemblee, rinnovi, apertura anno, campagna rinnovi, solleciti, promemoria `scadenza_quota`, controllo delle quote doppie, quota all'ammissione e storico del tesseramento guardano solo le quote di categoria `associativa`. Tutte le quote esistenti lo sono, quindi chi non usa i corsi non vede differenze.
+- **Nuovo modulo di permessi "Corsi, abbonamenti e carnet".** `app:aggiorna-permessi` (lanciato dall'updater) lo porta ad admin e Presidente, completo a Operatore, Segretario e Responsabile di sede, in sola lettura a Tesoriere e Consigliere. I ruoli personalizzati vanno ricontrollati dalla pagina Ruoli e permessi.
+- **Nuovo comando nello scheduler.** `carnet:aggiorna-stati` (ogni giorno alle 6:30) segna come scaduti i carnet con la data di scadenza passata.
 - **Certificati senza scadenza.** Per la modalità ASD conta solo un certificato con la data di scadenza: quelli caricati in passato senza scadenza risultano "mancanti" finché non se ne carica uno nuovo.
 
 ### Novità
@@ -38,6 +42,15 @@ Prime due parti della modalità ASD/SSD (issue #83) per associazioni e società 
 - **Qualifica del socio.** Nella scheda del socio (con la modalità attiva): "Socio", "Solo tesserato (atleta)" o "Socio e tesserato", con un filtro nell'elenco soci.
 - **Affiliazioni.** Nuovo riquadro in Configurazioni → Modalità ASD/SSD con le affiliazioni dell'associazione (FSN, DSA, EPS o altro, con sigla e codice di affiliazione); eliminandone una, i tesseramenti già registrati tengono il nome dell'ente.
 - **Tesseramenti sportivi.** Nuovo tab Sport nella scheda del socio per registrare tessera dell'ente, disciplina, qualifica sportiva (atleta, tecnico, dirigente, giudice), agonista e date per stagione; nuova pagina Sport → Tesseramenti sportivi con filtro per stagione, ricerca ed export CSV. Stessi permessi delle tessere; unione dei soci duplicati ed export dei dati personali li comprendono.
+
+#### Corsi, abbonamenti e carnet
+
+- **Corsi e centri estivi.** Nuova pagina Sport → Corsi: disciplina, stagione, date, sede, capienza, fasce d'età e certificato richiesto. Le lezioni si generano dalla scheda del corso come serie settimanale di eventi riservati ai soci; nell'elenco eventi restano nascoste, con l'interruttore "Mostra le lezioni dei corsi".
+- **Piani di abbonamento.** Nuova pagina Sport → Piani di abbonamento: a periodo (mesi o giorni, per esempio la settimana di un centro estivo) o carnet di ingressi con validità in giorni, per un corso o per tutti.
+- **Iscrizioni.** Dal tab Sport della scheda del socio, nel riquadro "Corsi e carnet": oltre la capienza l'iscrizione va in lista d'attesa e, quando si libera un posto, il primo in lista passa al corso. L'iscrizione crea la quota del corso (categoria "Corso" o "Centro estivo", prezzo per il numero di periodi) da pagare entro 30 giorni; se il corso chiede un certificato e quello del socio non va bene, chi vede i documenti riceve un avviso.
+- **Carnet.** Acquisto dalla scheda del socio con quota di categoria "Carnet"; nuova pagina Sport → Carnet con ingressi residui, scheda con lo storico, restituzione di un ingresso, rettifica e annullo. Al check-in di una lezione (scanner, kiosk degli eventi, API v1) si scala un ingresso dal carnet valido che scade prima, una sola volta per lezione anche con letture ripetute; chi ha un abbonamento a periodo che copre la lezione non scala nulla. Senza ingressi il check-in passa con un avviso oppure, se scelto nella configurazione, viene rifiutato (codice `carnet_senza_ingressi`). Facoltativo lo scalo anche alle presenze in sede. Nell'area soci il socio vede i suoi carnet.
+- **Certificato solo alle lezioni.** Il controllo del certificato al check-in può valere ovunque (come prima) o solo alle lezioni dei corsi.
+- **In prima nota** gli incassi di corsi, carnet e centri estivi finiscono nella categoria "Corsi e attività sportive", separati dalle quote associative.
 
 ### Correzioni
 

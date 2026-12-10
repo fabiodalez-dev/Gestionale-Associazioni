@@ -12,6 +12,7 @@ use App\Models\Socio;
 use App\Models\StoricoAttivitaSocio;
 use App\Models\TipoSocio;
 use App\Models\ValoreCampoPersonalizzato;
+use App\Services\Asd\AllegatiIscrizione;
 use App\Services\Moduli\RegistroConsensi;
 use App\Services\Struttura\NumeroSocioGenerator;
 use App\Services\Struttura\RequiredFieldsService;
@@ -28,6 +29,10 @@ use Illuminate\View\View;
  *
  * URL: /preiscrizione/{uuid associazione} (+ ?token=<64 hex> per il rinnovo).
  * Nessun login; CSRF + honeypot (spatie, miglioramento 6) + rate limiting.
+ *
+ * Modalità ASD/SSD (fase 5): firma e certificato medico del modulo
+ * (AllegatiIscrizione) diventano documenti del socio nella stessa
+ * transazione che lo crea o lo aggiorna; un duplicato li scarta.
  */
 class PreiscrizioneController extends Controller
 {
@@ -39,6 +44,7 @@ class PreiscrizioneController extends Controller
         private readonly RequiredFieldsService $requiredFields,
         private readonly NumeroSocioGenerator $numeroSocio,
         private readonly RegistroConsensi $consensi,
+        private readonly AllegatiIscrizione $allegati,
     ) {}
 
     public function show(Request $request, string $associazione): View
@@ -70,7 +76,8 @@ class PreiscrizioneController extends Controller
     public function store(PreiscrizioneRequest $request, string $associazione): RedirectResponse
     {
         $assoc = $this->risolviAssociazione($associazione);
-        $dati = $request->validated();
+        // Firma e certificato a parte: vanno solo nei documenti del socio
+        [$dati, $campiAllegati] = AllegatiIscrizione::separa($request->validated());
 
         // Anti-tamper FK: tipo/categoria devono appartenere al tenant, altrimenti NULL silenzioso
         $tipoSocioId = $this->fkDelTenant(TipoSocio::class, $dati['tipo_socio_id'] ?? null, $assoc->id);
@@ -82,16 +89,63 @@ class PreiscrizioneController extends Controller
             $socio = $this->socioPerToken($assoc, $renewalToken);
 
             if (! $socio) {
-                return back()->withInput()->with('error', 'Link di rinnovo scaduto o non valido. Contatta l\'associazione a '.$assoc->email.'.');
+                return back()->withInput($this->inputDaRiproporre($request))->with('error', 'Link di rinnovo scaduto o non valido. Contatta l\'associazione a '.$assoc->email.'.');
             }
 
-            return $this->aggiornaSocio($request, $assoc, $socio, $dati, $tipoSocioId, $categoriaId);
+            return $this->conAllegati($request, $assoc, $campiAllegati, $dati, 'rinnovo_dati', $socio->id,
+                fn (?array $allegati) => $this->aggiornaSocio($request, $assoc, $socio, $dati, $tipoSocioId, $categoriaId, $allegati));
         }
 
-        return $this->nuovaPreiscrizione($request, $assoc, $dati, $tipoSocioId, $categoriaId);
+        return $this->nuovaPreiscrizione($request, $assoc, $dati, $tipoSocioId, $categoriaId, $campiAllegati);
     }
 
-    private function nuovaPreiscrizione(Request $request, Associazione $assoc, array $dati, ?string $tipoSocioId, ?string $categoriaId): RedirectResponse
+    /**
+     * Firma e certificato parcheggiati prima della transazione e copiati al
+     * socio dentro di essa; il parcheggio si svuota comunque alla fine.
+     *
+     * @param  array<string, mixed>  $campiAllegati
+     * @param  array<string, mixed>  $dati
+     * @param  callable(?array<string, mixed>): RedirectResponse  $salva
+     */
+    private function conAllegati(Request $request, Associazione $assoc, array $campiAllegati, array $dati, string $origine, ?string $socioId, callable $salva): RedirectResponse
+    {
+        if ($campiAllegati === []) {
+            return $salva(null);
+        }
+
+        $cartella = $this->allegati->cartellaTemporanea($assoc);
+
+        try {
+            try {
+                $allegati = $this->allegati->parcheggia($assoc, $cartella, $campiAllegati, $dati, $request->ip(), $request->userAgent());
+            } catch (\Throwable $e) {
+                Log::error('Modulo pubblico: allegati non salvati', ['associazione_id' => $assoc->id, 'socio_id' => $socioId, 'origine' => $origine, 'error' => $e->getMessage()]);
+
+                return back()->withInput($this->inputDaRiproporre($request))->with('error', 'Non è stato possibile salvare la firma o il certificato. Riprova più tardi.');
+            }
+
+            return $salva($allegati);
+        } finally {
+            $this->allegati->pulisci($cartella);
+        }
+    }
+
+    /**
+     * Input da riproporre nel modulo dopo un errore: senza la firma (un
+     * data URL fino a 700 KB non va in sessione; va comunque rifatta).
+     *
+     * @return array<string, mixed>
+     */
+    private function inputDaRiproporre(Request $request): array
+    {
+        return $request->except(AllegatiIscrizione::CAMPO_FIRMA);
+    }
+
+    /**
+     * @param  array<string, mixed>  $dati
+     * @param  array<string, mixed>  $campiAllegati
+     */
+    private function nuovaPreiscrizione(Request $request, Associazione $assoc, array $dati, ?string $tipoSocioId, ?string $categoriaId, array $campiAllegati): RedirectResponse
     {
         // Controllo duplicati: email, poi codice fiscale (spec §6.7.1)
         $esistente = Socio::query()->forAssociazione($assoc->id)
@@ -118,8 +172,18 @@ class PreiscrizioneController extends Controller
             return $this->rispostaInviata($assoc);
         }
 
+        return $this->conAllegati($request, $assoc, $campiAllegati, $dati, 'preiscrizione', null,
+            fn (?array $allegati) => $this->creaSocio($request, $assoc, $dati, $tipoSocioId, $categoriaId, $allegati));
+    }
+
+    /**
+     * @param  array<string, mixed>  $dati
+     * @param  ?array<string, mixed>  $allegati
+     */
+    private function creaSocio(Request $request, Associazione $assoc, array $dati, ?string $tipoSocioId, ?string $categoriaId, ?array $allegati): RedirectResponse
+    {
         try {
-            $socio = DB::transaction(function () use ($request, $assoc, $dati, $tipoSocioId, $categoriaId): Socio {
+            $socio = DB::transaction(function () use ($request, $assoc, $dati, $tipoSocioId, $categoriaId, $allegati): Socio {
                 $socio = Socio::create([
                     'associazione_id' => $assoc->id,
                     'numero_socio' => $this->numeroSocio->next($assoc->id),
@@ -143,6 +207,10 @@ class PreiscrizioneController extends Controller
                 $this->salvaCampiPersonalizzati($assoc, $socio, (array) $request->input('custom_field', []), soloNonVuoti: true);
                 $this->consensi->registra($assoc, $socio, (array) $request->input('consensi', []), 'preiscrizione', $request->ip());
 
+                if ($allegati !== null) {
+                    $this->allegati->registra($socio, $allegati, 'preiscrizione');
+                }
+
                 StoricoAttivitaSocio::create([
                     'associazione_id' => $assoc->id,
                     'socio_id' => $socio->id,
@@ -156,7 +224,7 @@ class PreiscrizioneController extends Controller
         } catch (\Throwable $e) {
             Log::error('Pre-iscrizione fallita: '.$e->getMessage());
 
-            return back()->withInput()->with('error', 'Si è verificato un errore durante l\'invio della richiesta. Riprova più tardi.');
+            return back()->withInput($this->inputDaRiproporre($request))->with('error', 'Si è verificato un errore durante l\'invio della richiesta. Riprova più tardi.');
         }
 
         // Notifica all'associazione: best-effort, un errore non blocca l'iscrizione (spec §6.7.6)
@@ -181,10 +249,14 @@ class PreiscrizioneController extends Controller
             ->with('preiscrizione_inviata', true);
     }
 
-    private function aggiornaSocio(Request $request, Associazione $assoc, Socio $socio, array $dati, ?string $tipoSocioId, ?string $categoriaId): RedirectResponse
+    /**
+     * @param  array<string, mixed>  $dati
+     * @param  ?array<string, mixed>  $allegati
+     */
+    private function aggiornaSocio(Request $request, Associazione $assoc, Socio $socio, array $dati, ?string $tipoSocioId, ?string $categoriaId, ?array $allegati = null): RedirectResponse
     {
         try {
-            DB::transaction(function () use ($request, $assoc, $socio, $dati, $tipoSocioId, $categoriaId): void {
+            DB::transaction(function () use ($request, $assoc, $socio, $dati, $tipoSocioId, $categoriaId, $allegati): void {
                 $socio->update([
                     'nome' => $dati['nome'],
                     'cognome' => $dati['cognome'],
@@ -211,6 +283,10 @@ class PreiscrizioneController extends Controller
                 $this->salvaCampiPersonalizzati($assoc, $socio, $request->input('custom_field', []), soloNonVuoti: false);
                 $this->consensi->registra($assoc, $socio, (array) $request->input('consensi', []), 'rinnovo_dati', $request->ip());
 
+                if ($allegati !== null) {
+                    $this->allegati->registra($socio, $allegati, 'rinnovo_dati');
+                }
+
                 StoricoAttivitaSocio::create([
                     'associazione_id' => $assoc->id,
                     'socio_id' => $socio->id,
@@ -222,7 +298,7 @@ class PreiscrizioneController extends Controller
         } catch (\Throwable $e) {
             Log::error('Rinnovo dati socio fallito: '.$e->getMessage());
 
-            return back()->withInput()->with('error', 'Si è verificato un errore durante l\'aggiornamento dei dati. Riprova più tardi.');
+            return back()->withInput($this->inputDaRiproporre($request))->with('error', 'Si è verificato un errore durante l\'aggiornamento dei dati. Riprova più tardi.');
         }
 
         return redirect()
@@ -329,6 +405,10 @@ class PreiscrizioneController extends Controller
             'categorieSocio' => CategoriaSocio::query()->forAssociazione($assoc->id)->orderBy('nome')->get(),
             'campiPersonalizzati' => $this->campiPersonalizzati($assoc),
             'requiredConfig' => $this->requiredFields->load($assoc),
+            // Modalità ASD/SSD: firma e certificato medico, se richiesti
+            'modalitaAllegati' => $this->allegati->modalita($assoc),
+            'conAllegati' => $this->allegati->attivi($assoc),
+            'testoFirma' => $this->allegati->testoFirma($assoc),
         ];
     }
 

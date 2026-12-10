@@ -9,6 +9,7 @@ use App\Services\Asd\CertificatiMedici;
 use App\Services\Asd\CertificatoSocio;
 use App\Support\CellaSicura;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -20,6 +21,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * per socio con filtro e ricerca, export CSV. Stessa autorizzazione dei
  * documenti del fascicolo (documenti.view + soci.view) e stesso perimetro
  * di sede dei soci.
+ *
+ * Fase 5: i certificati caricati dai moduli pubblici sono "da verificare"
+ * finché chi può caricare documenti del socio non li verifica (verifica()):
+ * solo allora valgono per il controllo al check-in.
  */
 class CertificatiMediciController extends Controller
 {
@@ -90,6 +95,29 @@ class CertificatiMediciController extends Controller
     }
 
     /**
+     * Certificato caricato dal modulo pubblico controllato dalla segreteria:
+     * da ora vale per il controllo al check-in. Serve poter caricare
+     * documenti del socio (documenti.create + soci.update); il binding con
+     * gli scope di tenant e di sede dà 404 fuori dal perimetro.
+     */
+    public function verifica(Request $request, DocumentoSocio $documento): RedirectResponse
+    {
+        $this->authorize('create', DocumentoSocio::class);
+        abort_unless($documento->isCertificatoMedico(), 404);
+
+        if ($documento->isVerificato()) {
+            return back()->with('success', 'Il certificato era già verificato.');
+        }
+
+        $documento->forceFill([
+            'verificato_at' => now(),
+            'verificato_da' => $request->user()?->id,
+        ])->save();
+
+        return back()->with('success', 'Certificato verificato: ora vale per il controllo al check-in.');
+    }
+
+    /**
      * @return array{0: string|null, 1: string}
      */
     private function filtri(Request $request): array
@@ -104,7 +132,8 @@ class CertificatiMediciController extends Controller
 
     /**
      * Righe per stato e testo (cognome, nome o numero socio). Senza filtro di
-     * stato prima i certificati da sistemare: scaduti, mancanti, in scadenza.
+     * stato prima i certificati da sistemare: scaduti, mancanti, da
+     * verificare, in scadenza.
      *
      * @param  Collection<int, CertificatoSocio>  $elenco
      * @return Collection<int, CertificatoSocio>
@@ -115,6 +144,7 @@ class CertificatiMediciController extends Controller
         $priorita = array_flip([
             CertificatiMedici::STATO_SCADUTO,
             CertificatiMedici::STATO_MANCANTE,
+            CertificatiMedici::STATO_DA_VERIFICARE,
             CertificatiMedici::STATO_IN_SCADENZA,
             CertificatiMedici::STATO_VALIDO,
             CertificatiMedici::STATO_ESENTE,

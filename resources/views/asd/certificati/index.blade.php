@@ -14,10 +14,12 @@
     <a href="{{ route('certificati-medici.export', $filtriAttivi) }}" class="btn btn-outline-secondary"><i class="bi bi-download me-1"></i>Esporta CSV</a>
 </div>
 
+@include('partials.flash')
+
 <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Filtra per stato">
     <a href="{{ route('certificati-medici.index', array_filter(['cerca' => $cerca !== '' ? $cerca : null])) }}"
        class="btn btn-sm {{ $stato === null ? 'btn-primary' : 'btn-outline-secondary' }}">Tutti <span class="ms-1">{{ $totale }}</span></a>
-    @foreach (['scaduto', 'mancante', 'in_scadenza', 'valido', 'esente'] as $chiave)
+    @foreach (['scaduto', 'mancante', 'da_verificare', 'in_scadenza', 'valido', 'esente'] as $chiave)
         <a href="{{ route('certificati-medici.index', array_filter(['stato' => $chiave, 'cerca' => $cerca !== '' ? $cerca : null])) }}"
            class="btn btn-sm {{ $stato === $chiave ? 'btn-primary' : 'btn-outline-secondary' }}" data-stato="{{ $chiave }}">
             {{ $etichette[$chiave] }} <span class="ms-1">{{ $conteggi[$chiave] }}</span>
@@ -71,6 +73,16 @@
                     <td class="text-nowrap">{{ $documento?->data_rilascio?->format('d/m/Y') ?? '—' }}</td>
                     <td class="text-nowrap">{{ $documento?->data_scadenza?->format('d/m/Y') ?? '—' }}</td>
                     <td class="text-end text-nowrap">
+                        @if ($riga->stato === 'da_verificare' && $documento)
+                            @can('create', \App\Models\DocumentoSocio::class)
+                                <form method="POST" action="{{ route('certificati-medici.verifica', $documento) }}" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-sm btn-outline-success" data-verifica-certificato aria-label="Segna come verificato il certificato di {{ $socio->nome_completo }}">
+                                        <i class="bi bi-check2 me-1"></i>Verificato
+                                    </button>
+                                </form>
+                            @endcan
+                        @endif
                         @if ($documento)
                             <a href="{{ route('soci.documenti.download', [$socio, $documento]) }}" class="btn btn-sm btn-outline-primary" title="Scarica il certificato" aria-label="Scarica il certificato di {{ $socio->nome_completo }}">
                                 <i class="bi bi-download"></i>

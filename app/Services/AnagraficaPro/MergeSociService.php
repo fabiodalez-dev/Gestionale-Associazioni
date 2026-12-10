@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Carnet;
 use App\Models\DocumentoSocio;
 use App\Models\EventoPartecipante;
+use App\Models\FirmaModulo;
 use App\Models\IscrizioneCorso;
 use App\Models\Istruttore;
 use App\Models\PagamentoDaVerificare;
@@ -27,8 +28,8 @@ use InvalidArgumentException;
  * sposta sul socio principale tessere, quote, prenotazioni (via account
  * collegato e partecipazioni eventi), documenti, storico, presenze in sede
  * pagamenti da verificare (con le righe di credito dell'estratto conto),
- * tesseramenti sportivi, iscrizioni ai corsi, carnet e schede istruttore
- * (modalità ASD/SSD)
+ * tesseramenti sportivi, iscrizioni ai corsi, carnet, schede istruttore e
+ * firme dei moduli pubblici (modalità ASD/SSD)
  * del duplicato, completa i campi anagrafici mancanti e soft-elimina il
  * duplicato.
  */
@@ -52,7 +53,7 @@ class MergeSociService
     ) {}
 
     /**
-     * @return array{tessere: int, quote: int, documenti: int, storico: int, partecipazioni: int, presenze: int, pagamenti: int, tesseramenti_sportivi: int, iscrizioni_corso: int, carnet: int, istruttori: int, account_spostato: bool, avvisi: list<string>}
+     * @return array{tessere: int, quote: int, documenti: int, storico: int, partecipazioni: int, presenze: int, pagamenti: int, tesseramenti_sportivi: int, iscrizioni_corso: int, carnet: int, istruttori: int, firme_modulo: int, account_spostato: bool, avvisi: list<string>}
      */
     public function merge(Socio $principale, Socio $duplicato, ?Utente $autore = null): array
     {
@@ -185,6 +186,13 @@ class MergeSociService
 
             // Schede istruttore collegate al socio (fase 4): nessun vincolo
             // unique, ore e compensi restano legati alla scheda
+            // Firme dei moduli pubblici (fase 5): seguono i documenti del
+            // socio a cui si riferiscono, nessun vincolo unique
+            $firmeModulo = FirmaModulo::query()->withoutGlobalScopes()
+                ->where('associazione_id', $associazioneId)
+                ->where('socio_id', $duplicato->id)
+                ->update(['socio_id' => $principale->id]);
+
             $istruttori = Istruttore::query()->withoutGlobalScopes()
                 ->where('associazione_id', $associazioneId)
                 ->where('socio_id', $duplicato->id)
@@ -251,6 +259,7 @@ class MergeSociService
                     'iscrizioni_corso' => $iscrizioniCorso,
                     'carnet' => $carnet,
                     'istruttori' => $istruttori,
+                    'firme_modulo' => $firmeModulo,
                 ]
             );
 
@@ -269,6 +278,7 @@ class MergeSociService
                 'iscrizioni_corso' => $iscrizioniCorso,
                 'carnet' => $carnet,
                 'istruttori' => $istruttori,
+                'firme_modulo' => $firmeModulo,
                 'account_spostato' => $accountSpostato,
                 'avvisi' => $avvisi,
             ];

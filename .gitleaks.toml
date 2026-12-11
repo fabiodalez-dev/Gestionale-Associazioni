@@ -6,15 +6,24 @@
 [extend]
 useDefault = true
 
-# Password di prova dei test, tutte nella forma Parola-Parola(-Parola)-NN
-# o -AAAA (es. 'Lanterna-Velluto-Fiume-42', 'AreaSoci-Segreta-2026'): la regola
-# generica le scambia per chiavi API. Servono entrambe le condizioni, percorso
-# e forma del valore.
+# Password di prova dei test, tutte nella forma Parola-Parola(-Parola)-N, -NN
+# o -AAAA (es. 'Lanterna-Velluto-Fiume-42', 'AreaSoci-Segreta-2026',
+# 'Segretissima-Diagnosi-1'): la regola generica le scambia per chiavi API.
+# Servono entrambe le condizioni, percorso e forma del valore.
 [[allowlists]]
 description = "Password fittizie dei test"
 condition = "AND"
 paths = ['''^tests/''']
-regexes = ['''^[A-Z][A-Za-z]+(-[A-Z][a-z]+){1,3}-(\d{2}|\d{4})$''']
+regexes = ['''^[A-Z][A-Za-z]+(-[A-Z][a-z]+){1,3}-(\d{1,2}|\d{4})$''']
+
+# Identificativi UUID usati come token nei test (es. il token di un import):
+# la regola generica li scambia per chiavi API. Solo sotto tests/ e solo se il
+# valore è un UUID completo.
+[[allowlists]]
+description = "UUID fittizi dei test"
+condition = "AND"
+paths = ['''^tests/''']
+regexes = ['''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$''']
 
 # Librerie di terze parti minificate copiate in public/assets/vendor.
 [[allowlists]]

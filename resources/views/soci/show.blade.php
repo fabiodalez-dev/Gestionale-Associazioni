@@ -423,9 +423,12 @@
                                     </td>
                                     <td>{{ $documento->created_at?->format('d/m/Y H:i') }}</td>
                                     <td class="text-end text-nowrap">
+                                        {{-- Certificato medico: dato sanitario, si scarica solo con accesso ai documenti --}}
+                                        @if (! $documento->isCertificatoMedico() || auth()->user()?->can('view', $documento))
                                         <a href="{{ route('soci.documenti.download', [$socio, $documento]) }}" class="btn btn-sm btn-outline-primary" title="Scarica">
                                             <i class="bi bi-download"></i>
                                         </a>
+                                        @endif
                                         <form method="POST" action="{{ route('soci.documenti.destroy', [$socio, $documento]) }}" class="d-inline"
                                               data-conferma="Eliminare definitivamente questo documento?">
                                             @csrf

@@ -232,7 +232,7 @@
                                 </form>
                             @endcan
                             @can('delete', $iscrizione)
-                                <form method="POST" action="{{ route('corsi.iscrizioni.destroy', [$corso, $iscrizione]) }}" class="d-inline" data-conferma="Eliminare l'iscrizione? La quota collegata resta.">
+                                <form method="POST" action="{{ route('corsi.iscrizioni.destroy', [$corso, $iscrizione]) }}" class="d-inline" data-conferma="Eliminare l'iscrizione inserita per errore? Se ha una quota, segnala invece come ritirata.">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="btn btn-sm btn-outline-danger" title="Elimina" aria-label="Elimina l'iscrizione"><i class="bi bi-trash"></i></button>

@@ -332,4 +332,25 @@ class TesseramentiSportiviTest extends TestCase
         $this->assertArrayNotHasKey('note', $dati['tesseramenti_sportivi'][0]);
         $this->assertArrayNotHasKey('affiliazione_id', $dati['tesseramenti_sportivi'][0]);
     }
+
+    /**
+     * CodeRabbit su #90: escape vuoto in fputcsv. Un cognome con backslash
+     * e virgolette resta in una cella sola (tredici colonne per riga).
+     */
+    public function test_export_con_virgolette_e_backslash_resta_una_riga_di_tredici_colonne(): void
+    {
+        $socio = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'cognome' => 'Rossi\\";=1+1;X', 'nome' => 'Rita']);
+        $this->tesseramento($socio, ['numero_tessera' => 'T-1']);
+
+        $csv = $this->come($this->admin)->get('/tesseramenti-sportivi/export')->assertOk()->streamedContent();
+
+        $righe = array_values(array_filter(preg_split('/\r?\n/', substr($csv, 3)) ?: []));
+        $riga = collect($righe)->first(fn (string $r) => str_contains($r, 'T-1'));
+        $this->assertNotNull($riga);
+        $colonne = str_getcsv($riga, ';', '"', '');
+        $this->assertCount(13, $colonne);
+        $this->assertSame('Rossi\\";=1+1;X', $colonne[0]);
+        $this->assertSame('Rita', $colonne[1]);
+        $this->assertSame('T-1', $colonne[7]);
+    }
 }

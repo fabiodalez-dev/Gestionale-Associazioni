@@ -16,14 +16,15 @@ condition = "AND"
 paths = ['''^tests/''']
 regexes = ['''^[A-Z][A-Za-z]+(-[A-Z][a-z]+){1,3}-(\d{1,2}|\d{4})$''']
 
-# Identificativi UUID usati come token nei test (es. il token di un import):
-# la regola generica li scambia per chiavi API. Solo sotto tests/ e solo se il
-# valore è un UUID completo.
+# Token fittizio (un UUID) di un test dell'import, nel commit dc11eac: la
+# regola generica lo scambia per una chiave API. Eccezione limitata a quel
+# file e a quel valore: un UUID qualsiasi sotto tests/ può essere una chiave
+# vera (per esempio Heroku) e deve restare segnalato.
 [[allowlists]]
-description = "UUID fittizi dei test"
+description = "Token fittizio di ImportAutorizzazioniTest"
 condition = "AND"
-paths = ['''^tests/''']
-regexes = ['''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$''']
+paths = ['''^tests/Feature/Importazioni/ImportAutorizzazioniTest\.php$''']
+regexes = ['''^9b2c1c7e-0f7a-4c55-9c39-2f5a3c6b1d10$''']
 
 # Librerie di terze parti minificate copiate in public/assets/vendor.
 [[allowlists]]

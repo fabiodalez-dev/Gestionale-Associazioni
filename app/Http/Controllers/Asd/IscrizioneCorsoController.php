@@ -76,9 +76,9 @@ class IscrizioneCorsoController extends Controller
     }
 
     /**
-     * Rimozione di un'iscrizione inserita per errore: la quota collegata,
-     * se c'è, resta (si gestisce dalle quote). Il posto liberato va al primo
-     * in lista d'attesa.
+     * Rimozione di un'iscrizione inserita per errore, senza quota (con una
+     * quota si segna come ritirata). Il posto liberato va al primo in lista
+     * d'attesa.
      */
     public function destroy(Request $request, Corso $corso, IscrizioneCorso $iscrizione): RedirectResponse
     {

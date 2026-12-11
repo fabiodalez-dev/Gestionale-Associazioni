@@ -6,6 +6,7 @@ use App\Models\Corso;
 use App\Models\Evento;
 use App\Models\IscrizioneCorso;
 use App\Models\PianoAbbonamento;
+use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\EventiVita\SerieEventiService;
@@ -193,7 +194,10 @@ class CorsiService
     /**
      * Elimina un'iscrizione inserita per errore. Se occupava un posto, il
      * posto liberato va al primo in lista d'attesa, come per un ritiro.
-     * La quota collegata, se c'è, resta. Restituisce l'iscrizione promossa.
+     * Rifiutata se l'iscrizione ha una quota: la quota resterebbe senza
+     * corso (fuori, per esempio, dalla base dei compensi degli istruttori).
+     * Si segna come ritirata, oppure si elimina prima la quota. Restituisce
+     * l'iscrizione promossa.
      */
     public function elimina(IscrizioneCorso $iscrizione, ?Utente $operatore = null): ?IscrizioneCorso
     {
@@ -203,6 +207,12 @@ class CorsiService
             $bloccata = IscrizioneCorso::query()->withoutGlobalScopes()->whereKey($iscrizione->id)->first();
             if ($bloccata === null) {
                 return null;
+            }
+
+            if ($bloccata->quota_id !== null && Quota::query()->withoutGlobalScopes()->whereKey($bloccata->quota_id)->exists()) {
+                throw ValidationException::withMessages([
+                    'iscrizione' => 'L\'iscrizione ha una quota: segnala come ritirata, oppure elimina prima la quota dalle quote.',
+                ]);
             }
 
             $occupava = in_array($bloccata->stato, IscrizioneCorso::STATI_OCCUPANO_POSTO, true);

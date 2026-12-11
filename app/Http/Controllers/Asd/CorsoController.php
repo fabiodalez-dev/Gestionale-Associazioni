@@ -104,7 +104,7 @@ class CorsoController extends Controller
             ->values();
 
         $prossimeLezioni = $corso->lezioni()
-            ->with('istruttore:id,nome,cognome')
+            ->with(['istruttore' => fn ($q) => $q->withTrashed()->select('id', 'nome', 'cognome')])
             ->where('data_evento', '>=', now()->startOfDay())
             ->orderBy('data_evento')
             ->limit(8)
@@ -195,7 +195,12 @@ class CorsoController extends Controller
         abort_unless($lezione->corso_id === $corso->id, 404);
 
         $validati = $request->validate([
-            'istruttore_id' => ['nullable', 'uuid', Rule::in($corso->assegnazioniIstruttori()->pluck('istruttore_id')->all())],
+            // Gli istruttori assegnati, più quello che la lezione ha già (anche
+            // se nel frattempo è stato tolto dal corso): salvarlo non cambia nulla
+            'istruttore_id' => ['nullable', 'uuid', Rule::in(array_filter([
+                ...$corso->assegnazioniIstruttori()->pluck('istruttore_id')->all(),
+                $lezione->istruttore_id,
+            ]))],
         ], [
             'istruttore_id.in' => 'L\'istruttore scelto non è assegnato al corso.',
         ]);

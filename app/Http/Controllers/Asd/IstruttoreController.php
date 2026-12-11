@@ -31,6 +31,12 @@ class IstruttoreController extends Controller
 {
     use AuthorizesRequests;
 
+    /** Righe di ore per pagina nella scheda. */
+    public const ORE_PER_PAGINA = 50;
+
+    /** Soci proposti per il collegamento (più quello già collegato). */
+    public const MASSIMO_SOCI = 2000;
+
     public function __construct(
         private readonly OreIstruttoriService $ore,
         private readonly CompensiService $compensi,
@@ -101,11 +107,14 @@ class IstruttoreController extends Controller
             ->sortBy(fn (CorsoIstruttore $a) => mb_strtolower($a->corso->nome ?? ''))
             ->values();
 
+        // Paginate: ogni riga, anche la più vecchia, resta raggiungibile
+        // (le ore non liquidate si possono ancora eliminare)
         $ore = $istruttore->ore()
             ->with(['corso' => fn ($q) => $q->withTrashed()->select('id', 'nome'), 'compenso:id,periodo_dal,periodo_al'])
             ->orderByDesc('data')
-            ->limit(100)
-            ->get();
+            ->orderByDesc('created_at')
+            ->paginate(self::ORE_PER_PAGINA, ['*'], 'pagina_ore')
+            ->withQueryString();
 
         [$dal, $al] = $this->periodo($request);
         $anteprima = $request->filled(['dal', 'al']) && $al->gte($dal)
@@ -136,7 +145,7 @@ class IstruttoreController extends Controller
 
         return view('asd.istruttori.form', [
             'istruttore' => $istruttore,
-            'soci' => $this->soci(),
+            'soci' => $this->soci($istruttore->socio_id),
         ]);
     }
 
@@ -151,11 +160,23 @@ class IstruttoreController extends Controller
 
     /**
      * Eliminazione (cestino): ore e compensi restano, le lezioni
-     * mantengono il riferimento.
+     * mantengono il riferimento. Rifiutata finché ci sono ore da liquidare
+     * o compensi da pagare: dopo l'eliminazione la scheda (e quindi la
+     * liquidazione) non è più raggiungibile.
      */
     public function destroy(Istruttore $istruttore): RedirectResponse
     {
         $this->authorize('delete', $istruttore);
+
+        $daLiquidare = $istruttore->ore()->whereNull('compenso_id')->exists();
+        $daPagare = $istruttore->compensi()->whereNull('data_pagamento')->exists();
+        if ($daLiquidare || $daPagare) {
+            return redirect()->route('istruttori.show', $istruttore)->with('error', match (true) {
+                $daLiquidare && $daPagare => "{$istruttore->nome_completo} ha ore da liquidare e compensi da pagare: sistemali prima di eliminarlo, oppure segnalo come non attivo.",
+                $daLiquidare => "{$istruttore->nome_completo} ha ore da liquidare: liquidale o eliminale prima di eliminarlo, oppure segnalo come non attivo.",
+                default => "{$istruttore->nome_completo} ha compensi da pagare: pagali o eliminali prima di eliminarlo, oppure segnalo come non attivo.",
+            });
+        }
 
         $istruttore->delete();
 
@@ -230,17 +251,28 @@ class IstruttoreController extends Controller
     }
 
     /**
-     * Soci attivi per il collegamento facoltativo.
+     * Soci attivi per il collegamento facoltativo. Il socio già collegato
+     * c'è sempre, anche oltre il limite: altrimenti il form mostrerebbe
+     * «Nessuno» e un salvataggio qualsiasi scollegherebbe il socio.
      *
      * @return Collection<int, Socio>
      */
-    private function soci(): Collection
+    private function soci(?string $collegato = null): Collection
     {
-        return Socio::query()
+        $soci = Socio::query()
             ->whereNull('deleted_at')
             ->orderBy('cognome')
             ->orderBy('nome')
-            ->limit(2000)
+            ->limit(self::MASSIMO_SOCI)
             ->get(['id', 'nome', 'cognome', 'numero_socio']);
+
+        if ($collegato !== null && ! $soci->contains('id', $collegato)) {
+            $socio = Socio::query()->whereNull('deleted_at')->find($collegato, ['id', 'nome', 'cognome', 'numero_socio']);
+            if ($socio !== null) {
+                $soci->prepend($socio);
+            }
+        }
+
+        return $soci;
     }
 }

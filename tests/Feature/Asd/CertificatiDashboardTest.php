@@ -334,4 +334,24 @@ class CertificatiDashboardTest extends TestCase
             ->assertSee('id="data_rilascio_doc" name="data_rilascio" value="2026-12-01"', false)
             ->assertDontSee('id="certificato_doc" style="display: none;"', false);
     }
+
+    /**
+     * CodeRabbit su #90: escape vuoto in fputcsv. Un cognome con backslash
+     * e virgolette resta in una cella sola (otto colonne per riga).
+     */
+    public function test_export_con_virgolette_e_backslash_resta_una_riga_di_otto_colonne(): void
+    {
+        $this->attivaAsd($this->associazione);
+        $socio = $this->socio(['nome' => 'Sara', 'cognome' => 'Rossi\\";=1+1;X']);
+        $this->certificato($socio, ['data_scadenza' => '2026-11-30']);
+
+        $csv = $this->actingAs($this->admin)->get('/certificati-medici/export')->assertOk()->streamedContent();
+
+        $righe = array_values(array_filter(preg_split('/\r?\n/', substr($csv, 3)) ?: []));
+        $this->assertCount(2, $righe);
+        $colonne = str_getcsv($righe[1], ';', '"', '');
+        $this->assertCount(8, $colonne);
+        $this->assertSame('Rossi\\";=1+1;X', $colonne[0]);
+        $this->assertSame('Sara', $colonne[1]);
+    }
 }

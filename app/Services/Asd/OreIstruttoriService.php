@@ -40,6 +40,9 @@ class OreIstruttoriService
     /** Durata di una lezione senza ora di fine. */
     public const ORE_LEZIONE_DEFAULT = 1.0;
 
+    /** Oltre questa durata una lezione non si registra in automatico. */
+    public const MASSIMO_MINUTI_LEZIONE = 24 * 60;
+
     /**
      * Lezioni svolte e non ancora registrate per l'istruttore.
      *
@@ -87,6 +90,16 @@ class OreIstruttoriService
         $lezioni = $this->lezioniDaRegistrare($istruttore)->whereIn('id', $eventoIds);
         $registrate = 0;
 
+        // Una lezione di oltre 24 ore è quasi sempre un orario sbagliato:
+        // niente registrazione automatica (né troncata), si corregge la
+        // lezione o si inseriscono le ore a mano
+        $troppoLunga = $lezioni->first(fn (Evento $l) => $this->durataMinuti($l) > self::MASSIMO_MINUTI_LEZIONE);
+        if ($troppoLunga !== null) {
+            throw ValidationException::withMessages([
+                'lezioni' => 'La lezione del '.$troppoLunga->data_evento->format('d/m/Y').' dura più di 24 ore: correggi l\'orario della lezione o registra le ore a mano.',
+            ]);
+        }
+
         foreach ($lezioni as $lezione) {
             $ore = $this->durataOre($lezione);
             $tariffa = $this->tariffa($istruttore, $lezione->corso_id);
@@ -131,13 +144,15 @@ class OreIstruttoriService
         }
 
         $tariffa = $this->tariffa($istruttore, $corsoId);
+        // Le ore salvate e quelle dell'importo sono le stesse
+        $ore = round($ore, 2);
 
         return OraIstruttore::query()->create([
             'associazione_id' => $istruttore->associazione_id,
             'istruttore_id' => $istruttore->id,
             'corso_id' => $corsoId,
             'data' => $data->toDateString(),
-            'ore' => round($ore, 2),
+            'ore' => $ore,
             'tariffa_applicata' => $tariffa,
             'importo' => $importo !== null ? round($importo, 2) : $this->importo($istruttore, $ore, $tariffa),
             'origine' => OraIstruttore::ORIGINE_MANUALE,
@@ -195,11 +210,19 @@ class OreIstruttoriService
 
     public function durataOre(Evento $lezione): float
     {
+        $minuti = $this->durataMinuti($lezione);
+
+        return $minuti === null ? self::ORE_LEZIONE_DEFAULT : round($minuti / 60, 2);
+    }
+
+    /** Minuti tra inizio e fine; null senza un'ora di fine valida. */
+    private function durataMinuti(Evento $lezione): ?float
+    {
         if ($lezione->data_fine === null || $lezione->data_fine->lte($lezione->data_evento)) {
-            return self::ORE_LEZIONE_DEFAULT;
+            return null;
         }
 
-        return round(min(24.0, $lezione->data_evento->diffInMinutes($lezione->data_fine) / 60), 2);
+        return (float) $lezione->data_evento->diffInMinutes($lezione->data_fine);
     }
 
     /**

@@ -69,9 +69,10 @@ class TesseramentoSportivoController extends Controller
 
         return response()->streamDownload(function () use ($query, $annoSociale): void {
             $out = fopen('php://output', 'w');
-            // BOM UTF-8 per Excel
+            // BOM UTF-8 per Excel. Escape vuoto: le virgolette si raddoppiano
+            // sempre (RFC 4180), anche dopo un backslash nel valore
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, CellaSicura::riga(['Cognome', 'Nome', 'Numero socio', 'Codice fiscale', 'Data di nascita', 'Stagione', 'Ente', 'Numero tessera', 'Disciplina', 'Qualifica', 'Agonista', 'Inizio', 'Scadenza']), ';');
+            fputcsv($out, CellaSicura::riga(['Cognome', 'Nome', 'Numero socio', 'Codice fiscale', 'Data di nascita', 'Stagione', 'Ente', 'Numero tessera', 'Disciplina', 'Qualifica', 'Agonista', 'Inizio', 'Scadenza']), ';', escape: '');
 
             foreach ($query->cursor() as $tesseramento) {
                 $socio = $tesseramento->socio;
@@ -89,7 +90,7 @@ class TesseramentoSportivoController extends Controller
                     $tesseramento->agonista ? 'Sì' : 'No',
                     $tesseramento->data_inizio?->format('d/m/Y'),
                     $tesseramento->data_scadenza?->format('d/m/Y'),
-                ]), ';');
+                ]), ';', escape: '');
             }
 
             fclose($out);

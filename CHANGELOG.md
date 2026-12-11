@@ -31,7 +31,7 @@ Prime due parti della modalità ASD/SSD (issue #83) per associazioni e società 
 
 - **Tesseramento a stagione.** Con la modalità ASD attiva, Configurazioni → Tesseramento offre il tipo scadenza "Stagione sportiva"; il mese di inizio (settembre di default) si sceglie nella sezione Modalità ASD/SSD. L'anno di una stagione è quello in cui comincia: tessere e quote emesse da settembre 2026 ad agosto 2027 sono della stagione 2026/27, scadono il 31/08/2027 e hanno numero `2026NNNN`.
 - **Ovunque l'anno sociale.** Emissione automatica e manuale delle tessere, quota di iscrizione e di rinnovo, conferma del pagamento, attivazione al pagamento online, rinnovo dall'area soci, apertura anno, campagna rinnovi, stampa massiva, export, KPI di quote, soci e dashboard usano la stagione in corso al posto dell'anno di calendario, e le pagine la mostrano come "2026/27" (anche il segnaposto `{ANNO_VALIDITA}` di tessere ed email di rinnovo).
-- **Passaggio a metà anno.** Dopo il passaggio alla stagione (o un cambio del mese di inizio) le configurazioni avvisano se ci sono tessere della stagione in corso che scadono prima della sua fine, con il pulsante "Prolunga le tessere a fine stagione" (annullate e a scadenza annuale escluse).
+- **Passaggio a metà anno.** Dopo il passaggio alla stagione (o un cambio del mese di inizio) le configurazioni avvisano se ci sono tessere della stagione in corso che scadono prima della sua fine, con il pulsante "Prolunga le tessere a fine stagione" (annullate e a scadenza annuale escluse); a modalità ASD spenta il prolungamento non risponde.
 
 #### Tesseramento sportivo
 

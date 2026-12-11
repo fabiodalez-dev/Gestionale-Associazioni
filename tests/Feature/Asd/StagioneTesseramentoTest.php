@@ -284,4 +284,18 @@ class StagioneTesseramentoTest extends TestCase
 
         $this->assertSame('2027-09-30', $tessera->fresh()->data_scadenza->toDateString());
     }
+
+    /**
+     * Pullfrog su #84: il prolungamento delle tessere è una pagina della
+     * modalità ASD, dietro il middleware 'asd': spenta risponde 404 e non
+     * tocca le tessere.
+     */
+    public function test_a_modalita_spenta_il_prolungamento_risponde_404(): void
+    {
+        $tessera = app(TesseraAutomaticaService::class)->creaPerAnnoCorrente($this->socio());
+
+        $this->actingAs($this->admin)->post(route('configurazioni.asd.prolunga-tessere'))->assertNotFound();
+
+        $this->assertSame('2026-12-31', $tessera->fresh()->data_scadenza->toDateString());
+    }
 }

@@ -129,6 +129,16 @@ class CompensiService
                 ]);
             }
 
+            // Lock sulle ore da liquidare prima del calcolo: un'eliminazione
+            // concorrente (OreIstruttoriService::elimina) aspetta e poi le
+            // trova liquidate, oppure finisce prima e qui non si vedono
+            OraIstruttore::query()->withoutGlobalScopes()
+                ->where('istruttore_id', $istruttore->id)
+                ->whereNull('compenso_id')
+                ->whereDate('data', '<=', $al->toDateString())
+                ->lockForUpdate()
+                ->get(['id']);
+
             $calcolo = $this->calcola($istruttore, $dal, $al);
             if ($calcolo['ore']->isEmpty() && $calcolo['importo_totale'] <= 0) {
                 throw ValidationException::withMessages(['periodo_dal' => 'Nel periodo non ci sono ore né incassi da liquidare.']);
@@ -147,10 +157,17 @@ class CompensiService
                 'note' => $note,
             ]);
 
-            OraIstruttore::query()->withoutGlobalScopes()
+            $collegate = OraIstruttore::query()->withoutGlobalScopes()
                 ->whereIn('id', $calcolo['ore']->modelKeys())
                 ->whereNull('compenso_id')
                 ->update(['compenso_id' => $compenso->id]);
+
+            // Il compenso vale solo se paga esattamente le ore calcolate:
+            // se nel frattempo qualcuna è sparita o è stata liquidata, tutto
+            // torna indietro e si ricalcola
+            if ($collegate !== $calcolo['ore']->count()) {
+                throw ValidationException::withMessages(['periodo_dal' => 'Le ore dell\'istruttore sono cambiate durante la liquidazione: riprova.']);
+            }
 
             return $compenso;
         });
@@ -206,6 +223,12 @@ class CompensiService
             }
             if ($bloccato->isPagato()) {
                 throw ValidationException::withMessages(['compenso' => 'Il compenso è pagato: annulla prima il pagamento.']);
+            }
+            // Istruttore eliminato: le ore tornerebbero da liquidare senza
+            // una scheda da cui liquidarle
+            // (withoutGlobalScopes toglie anche il filtro del cestino: deleted_at esplicito)
+            if (! Istruttore::query()->withoutGlobalScopes()->whereKey($bloccato->istruttore_id)->whereNull('deleted_at')->exists()) {
+                throw ValidationException::withMessages(['compenso' => 'L\'istruttore è stato eliminato: il compenso non si può più eliminare.']);
             }
 
             OraIstruttore::query()->withoutGlobalScopes()

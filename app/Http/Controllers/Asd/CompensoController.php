@@ -11,6 +11,7 @@ use App\Models\Istruttore;
 use App\Models\Utente;
 use App\Services\Asd\CompensiService;
 use App\Services\Asd\RiepilogoCompensi;
+use App\Services\Economia\UscitaNonRegistrata;
 use App\Support\CellaSicura;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
@@ -63,9 +64,10 @@ class CompensoController extends Controller
 
         return response()->streamDownload(function () use ($compensi): void {
             $out = fopen('php://output', 'w');
-            // BOM UTF-8 per Excel
+            // BOM UTF-8 per Excel. Escape vuoto: le virgolette si raddoppiano
+            // sempre (RFC 4180), anche dopo un backslash nel valore
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, CellaSicura::riga(['Cognome', 'Nome', 'Codice fiscale', 'Rapporto', 'Periodo dal', 'Periodo al', 'Ore', 'Importo ore', 'Base percentuale', 'Importo percentuale', 'Totale', 'Pagato il', 'Metodo']), ';');
+            fputcsv($out, CellaSicura::riga(['Cognome', 'Nome', 'Codice fiscale', 'Rapporto', 'Periodo dal', 'Periodo al', 'Ore', 'Importo ore', 'Base percentuale', 'Importo percentuale', 'Totale', 'Pagato il', 'Metodo']), ';', escape: '');
 
             foreach ($compensi as $compenso) {
                 $istruttore = $compenso->istruttore;
@@ -83,7 +85,7 @@ class CompensoController extends Controller
                     number_format((float) $compenso->importo_totale, 2, ',', ''),
                     $compenso->data_pagamento?->format('d/m/Y'),
                     $compenso->etichettaMetodo(),
-                ]), ';');
+                ]), ';', escape: '');
             }
 
             fclose($out);
@@ -125,12 +127,20 @@ class CompensoController extends Controller
     {
         $this->authorize('update', $compenso);
 
-        $movimento = $this->compensi->registraPagamento(
-            $compenso,
-            Carbon::parse((string) $request->validated('data_pagamento')),
-            $request->validated('metodo'),
-            $this->operatore(),
-        );
+        try {
+            $movimento = $this->compensi->registraPagamento(
+                $compenso,
+                Carbon::parse((string) $request->validated('data_pagamento')),
+                $request->validated('metodo'),
+                $this->operatore(),
+            );
+        } catch (UscitaNonRegistrata $e) {
+            report($e);
+
+            // Pagamento e uscita tornano indietro insieme: il compenso resta da pagare
+            return redirect()->route('compensi-istruttori.show', $compenso)
+                ->with('error', 'Pagamento non registrato: non è stato possibile salvare l\'uscita in prima nota. Riprova.');
+        }
 
         return redirect()->route('compensi-istruttori.show', $compenso)->with('success', $movimento !== null
             ? 'Pagamento registrato, con l\'uscita in prima nota.'

@@ -26,7 +26,7 @@
             <a href="{{ route('istruttori.edit', $istruttore) }}" class="btn btn-primary"><i class="bi bi-pencil me-1"></i>Modifica</a>
         @endif
         @can('delete', $istruttore)
-            <form method="POST" action="{{ route('istruttori.destroy', $istruttore) }}" data-conferma="Eliminare l'istruttore {{ $istruttore->nome_completo }}? Ore e compensi restano.">
+            <form method="POST" action="{{ route('istruttori.destroy', $istruttore) }}" data-conferma="Eliminare l'istruttore {{ $istruttore->nome_completo }}? Ore e compensi già liquidati restano.">
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash me-1"></i>Elimina</button>
@@ -252,6 +252,9 @@
             </tbody>
         </table>
     </div>
+    @if ($ore->hasPages())
+        <div class="mb-4" data-paginazione-ore>{{ $ore->links() }}</div>
+    @endif
 @endif
 
 {{-- Compensi --}}

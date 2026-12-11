@@ -23,6 +23,9 @@ return new class extends Migration
             $table->date('data_iscrizione');
             $table->date('data_inizio')->nullable();
             $table->date('data_fine')->nullable();
+            // Periodi chiesti all'iscrizione: chi va in lista d'attesa li
+            // conserva per la promozione (quota e copertura)
+            $table->unsignedSmallInteger('periodi')->default(1);
             $table->uuid('quota_id')->nullable()->index();
             $table->text('note')->nullable();
             $table->timestamps();

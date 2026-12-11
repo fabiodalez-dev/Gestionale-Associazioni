@@ -454,4 +454,55 @@ class CarnetTest extends TestCase
         $sessione->post(route('carnet.annulla', $carnet))->assertNotFound();
         $this->assertSame(Carnet::STATO_ATTIVO, $carnet->fresh()->stato);
     }
+
+    /**
+     * Pullfrog su #84: con il saldo già pieno (per esempio dopo una
+     * rettifica +1) lo storno è rifiutato, così i movimenti restano in
+     * pari con gli ingressi residui.
+     */
+    public function test_storno_con_carnet_pieno_rifiutato_e_movimenti_in_pari(): void
+    {
+        $carnet = $this->carnet();
+        $this->checkin()->assertOk();
+        $scalo = CarnetMovimento::query()->withoutGlobalScopes()->where('tipo', CarnetMovimento::TIPO_SCALO)->sole();
+        app(CarnetService::class)->rettifica($carnet->fresh(), 1, 'Ingresso regalato');
+        $this->assertSame(10, $carnet->fresh()->ingressi_residui);
+
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id])
+            ->post(route('carnet.storno', [$carnet, $scalo]))
+            ->assertSessionHasErrors('movimento');
+
+        $carnet->refresh();
+        $this->assertSame(10, $carnet->ingressi_residui);
+        $this->assertSame(0, CarnetMovimento::query()->withoutGlobalScopes()->where('storno_di_id', $scalo->id)->count());
+        $dopoAcquisto = (int) CarnetMovimento::query()->withoutGlobalScopes()->where('carnet_id', $carnet->id)
+            ->whereIn('tipo', [CarnetMovimento::TIPO_SCALO, CarnetMovimento::TIPO_STORNO, CarnetMovimento::TIPO_RETTIFICA])->sum('quantita');
+        $this->assertSame($carnet->ingressi_residui - $carnet->ingressi_totali, $dopoAcquisto);
+    }
+
+    /**
+     * Pullfrog su #84: se la presenza è registrata ma lo scalo al kiosk non
+     * è avvenuto (fallito dopo il commit), il nuovo invio, che trova la
+     * presenza duplicata, scala comunque; un altro invio non scala di nuovo.
+     */
+    public function test_kiosk_recupera_lo_scalo_mancato_su_presenza_duplicata(): void
+    {
+        $generico = $this->carnet();
+        $presenza = fn () => $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id])
+            ->postJson(route('presenze-sede.store'), ['metodo' => 'tessera', 'tessera_id' => $this->tessera->id]);
+
+        // Presenza registrata senza scalo (come uno scalo fallito)
+        $presenza()->assertOk()->assertJsonPath('duplicata', false);
+        $this->assertSame(10, $generico->fresh()->ingressi_residui);
+
+        $this->associazione->asd()->aggiorna(['carnet_scala_al_kiosk' => true]);
+        $presenza()->assertOk()
+            ->assertJsonPath('duplicata', true)
+            ->assertJsonPath('message', 'Ingresso già registrato da pochi minuti. Ingresso scalato dal carnet «10 ingressi»: ne restano 9.');
+        $this->assertSame(9, $generico->fresh()->ingressi_residui);
+
+        $presenza()->assertOk()->assertJsonPath('message', 'Ingresso già registrato da pochi minuti.');
+        $this->assertSame(9, $generico->fresh()->ingressi_residui);
+        $this->assertSame(1, $this->scali());
+    }
 }

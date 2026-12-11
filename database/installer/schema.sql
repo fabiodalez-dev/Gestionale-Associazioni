@@ -1256,6 +1256,7 @@ CREATE TABLE `iscrizioni_corso` (
   `data_iscrizione` date NOT NULL,
   `data_inizio` date DEFAULT NULL,
   `data_fine` date DEFAULT NULL,
+  `periodi` smallint unsigned NOT NULL DEFAULT '1',
   `quota_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `note` text COLLATE utf8mb4_unicode_ci,
   `created_at` timestamp NULL DEFAULT NULL,

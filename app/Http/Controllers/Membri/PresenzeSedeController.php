@@ -153,9 +153,12 @@ class PresenzeSedeController extends Controller
             $avvisi = $operatore->can('view', $socio) ? $this->identifica->avvisi($socio, $certificato) : [];
 
             // Scalo dal carnet all'ingresso (modalità ASD, solo se scelto
-            // nelle configurazioni): uno per presenza, mai un rifiuto
-            $scalo = $esito['duplicata'] ? null : $this->carnet->scalaPerPresenza($socio, $esito['presenza'], $operatore);
-            if ($scalo?->senzaIngressi()) {
+            // nelle configurazioni): uno per presenza, mai un rifiuto. Anche
+            // su una presenza duplicata: lo scalo è idempotente (già scalato
+            // = nulla), e se al primo invio era fallito dopo aver registrato
+            // la presenza, il nuovo tentativo lo recupera
+            $scalo = $this->carnet->scalaPerPresenza($socio, $esito['presenza'], $operatore);
+            if ($scalo->senzaIngressi()) {
                 $avvisi[] = EsitoScalo::avvisoSenzaIngressi();
             }
 
@@ -279,9 +282,8 @@ class PresenzeSedeController extends Controller
         return response()->json(($avvisi !== [] ? ['avvisi' => $avvisi] : []) + [
             'success' => true,
             'duplicata' => $esito['duplicata'],
-            'message' => $esito['duplicata']
-                ? 'Ingresso già registrato da pochi minuti.'
-                : trim('Ingresso registrato. '.($scalo?->messaggio() ?? '')),
+            'message' => trim(($esito['duplicata'] ? 'Ingresso già registrato da pochi minuti. ' : 'Ingresso registrato. ')
+                .($scalo?->messaggio() ?? '')),
             'nome' => $nome,
             'socio' => $socio ? [
                 'nome' => $socio->nome,

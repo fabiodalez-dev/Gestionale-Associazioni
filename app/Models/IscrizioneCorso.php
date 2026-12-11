@@ -46,6 +46,7 @@ class IscrizioneCorso extends Model
     /** @var array<string, mixed> */
     protected $attributes = [
         'stato' => self::STATO_ATTIVA,
+        'periodi' => 1,
     ];
 
     protected $fillable = [
@@ -57,6 +58,7 @@ class IscrizioneCorso extends Model
         'data_iscrizione',
         'data_inizio',
         'data_fine',
+        'periodi',
         'quota_id',
         'note',
     ];
@@ -67,6 +69,7 @@ class IscrizioneCorso extends Model
             'data_iscrizione' => 'date',
             'data_inizio' => 'date',
             'data_fine' => 'date',
+            'periodi' => 'integer',
         ];
     }
 

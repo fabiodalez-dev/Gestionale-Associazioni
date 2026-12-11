@@ -351,6 +351,10 @@ class CorsiTest extends TestCase
         $this->delete(route('corsi.iscrizioni.destroy', [$altro, $attesa]))->assertNotFound();
 
         $this->get(route('corsi.show', $corso))->assertOk()->assertSee('Remo Luca')->assertSee('Velista Anna');
+        // Con la quota l'iscrizione non si elimina; eliminata la quota, sì
+        $this->delete(route('corsi.iscrizioni.destroy', [$corso, $primaIscr]))->assertSessionHasErrors('iscrizione');
+        $this->assertSame(2, IscrizioneCorso::query()->withoutGlobalScopes()->count());
+        Quota::allTenants()->findOrFail($primaIscr->fresh()->quota_id)->delete();
         $this->delete(route('corsi.iscrizioni.destroy', [$corso, $primaIscr]))->assertSessionHas('success', 'Iscrizione eliminata.');
         $this->assertSame(1, IscrizioneCorso::query()->withoutGlobalScopes()->count());
     }
@@ -513,7 +517,8 @@ class CorsiTest extends TestCase
         $secondo = $this->socio('Luca', 'Remo');
         $terzo = $this->socio('Sara', 'Onda');
 
-        $this->come($this->admin)->post(route('soci.iscrizioni-corso.store', $this->socio), ['corso_id' => $corso->id, 'piano_id' => $piano->id]);
+        // Il primo è inserito per errore e senza quota: si può eliminare
+        $this->come($this->admin)->post(route('soci.iscrizioni-corso.store', $this->socio), ['corso_id' => $corso->id, 'piano_id' => $piano->id, 'genera_quota' => '0']);
         $this->post(route('soci.iscrizioni-corso.store', $secondo), ['corso_id' => $corso->id, 'piano_id' => $piano->id]);
         $this->post(route('soci.iscrizioni-corso.store', $terzo), ['corso_id' => $corso->id, 'piano_id' => $piano->id]);
 
@@ -530,5 +535,30 @@ class CorsiTest extends TestCase
         $this->assertSame(IscrizioneCorso::STATO_ATTIVA, $promossa->stato);
         $this->assertNotNull($promossa->quota_id);
         $this->assertSame(1, IscrizioneCorso::query()->withoutGlobalScopes()->count());
+    }
+
+    /**
+     * CodeRabbit su #90: un'iscrizione con la quota non si elimina, così la
+     * quota (pagata o no) resta legata al corso, per esempio nella base dei
+     * compensi degli istruttori. Si segna come ritirata.
+     */
+    public function test_iscrizione_con_quota_non_si_elimina_e_la_quota_resta_del_corso(): void
+    {
+        $corso = $this->corso();
+        $piano = $this->piano(['corso_id' => $corso->id]);
+        $this->come($this->admin)->post(route('soci.iscrizioni-corso.store', $this->socio), ['corso_id' => $corso->id, 'piano_id' => $piano->id]);
+        $iscrizione = IscrizioneCorso::query()->withoutGlobalScopes()->sole();
+        $quota = Quota::allTenants()->findOrFail($iscrizione->quota_id);
+        $quota->forceFill(['stato' => Quota::STATO_PAGATA, 'data_pagamento' => '2026-11-10'])->save();
+
+        $this->delete(route('corsi.iscrizioni.destroy', [$corso, $iscrizione]))
+            ->assertSessionHasErrors(['iscrizione' => 'L\'iscrizione ha una quota: segnala come ritirata, oppure elimina prima la quota dalle quote.']);
+        $this->assertNotNull($iscrizione->fresh());
+        $this->assertSame($iscrizione->id, $quota->fresh()->riferimento_id);
+
+        // Ritirata: l'iscrizione e il legame della quota con il corso restano
+        $this->put(route('corsi.iscrizioni.update', [$corso, $iscrizione]), ['stato' => 'ritirata'])->assertSessionHasNoErrors();
+        $this->assertSame(IscrizioneCorso::STATO_RITIRATA, $iscrizione->fresh()->stato);
+        $this->assertSame($iscrizione->id, $quota->fresh()->riferimento_id);
     }
 }

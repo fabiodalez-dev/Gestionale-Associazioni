@@ -235,7 +235,7 @@ class PrimaNotaService
         $istruttore = $compenso->istruttore()->withoutGlobalScopes()->withTrashed()->first();
         $categoria = $this->categoria($compenso->associazione_id, self::CATEGORIA_COMPENSI, CategoriaMovimento::TIPO_USCITA);
 
-        return $this->creaMovimentoPerOrigine($compenso, [
+        $movimento = $this->creaMovimentoPerOrigine($compenso, [
             'associazione_id' => $compenso->associazione_id,
             'tipo' => Movimento::TIPO_USCITA,
             'importo' => (float) $compenso->importo_totale,
@@ -248,6 +248,18 @@ class PrimaNotaService
             'metodo' => $compenso->metodo,
             'registrato_da' => $registratoDa,
         ]);
+
+        // creaMovimentoPerOrigine assorbe gli errori dell'INSERT (pensata per
+        // i webhook): qui null va bene solo se l'uscita esiste già. Altrimenti
+        // l'errore risale e la transazione del pagamento annulla tutto.
+        if ($movimento === null && ! Movimento::allTenants()
+            ->where('origine_type', $compenso->getMorphClass())
+            ->where('origine_id', $compenso->getKey())
+            ->exists()) {
+            throw new UscitaNonRegistrata('Uscita del compenso '.$compenso->getKey().' non registrata in prima nota.');
+        }
+
+        return $movimento;
     }
 
     /**

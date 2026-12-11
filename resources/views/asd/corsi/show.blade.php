@@ -152,6 +152,10 @@
                                     <label class="visually-hidden" for="istruttore-lezione-{{ $lezione->id }}">Istruttore della lezione</label>
                                     <select class="form-select form-select-sm" id="istruttore-lezione-{{ $lezione->id }}" name="istruttore_id">
                                         <option value="">Tutti</option>
+                                        {{-- Istruttore della lezione non più assegnato al corso: resta visibile e selezionato --}}
+                                        @if ($lezione->istruttore_id !== null && ! $istruttori->contains('id', $lezione->istruttore_id))
+                                            <option value="{{ $lezione->istruttore_id }}" selected data-istruttore-conservato>{{ $lezione->istruttore ? $lezione->istruttore->cognome.' '.$lezione->istruttore->nome : 'Istruttore eliminato' }} (non più assegnato)</option>
+                                        @endif
                                         @foreach ($istruttori as $istruttore)
                                             <option value="{{ $istruttore->id }}" @selected($lezione->istruttore_id === $istruttore->id)>{{ $istruttore->cognome }} {{ $istruttore->nome }}</option>
                                         @endforeach
@@ -228,7 +232,7 @@
                                 </form>
                             @endcan
                             @can('delete', $iscrizione)
-                                <form method="POST" action="{{ route('corsi.iscrizioni.destroy', [$corso, $iscrizione]) }}" class="d-inline" data-conferma="Eliminare l'iscrizione? La quota collegata resta.">
+                                <form method="POST" action="{{ route('corsi.iscrizioni.destroy', [$corso, $iscrizione]) }}" class="d-inline" data-conferma="Eliminare l'iscrizione inserita per errore? Se ha una quota, segnala invece come ritirata.">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="btn btn-sm btn-outline-danger" title="Elimina" aria-label="Elimina l'iscrizione"><i class="bi bi-trash"></i></button>

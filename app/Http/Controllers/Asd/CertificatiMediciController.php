@@ -69,9 +69,10 @@ class CertificatiMediciController extends Controller
 
         return response()->streamDownload(function () use ($righe): void {
             $out = fopen('php://output', 'w');
-            // BOM UTF-8 per Excel
+            // BOM UTF-8 per Excel. Escape vuoto: le virgolette si raddoppiano
+            // sempre (RFC 4180), anche dopo un backslash nel valore
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, CellaSicura::riga(['Cognome', 'Nome', 'Numero socio', 'Data di nascita', 'Stato', 'Tipo', 'Rilascio', 'Scadenza']), ';');
+            fputcsv($out, CellaSicura::riga(['Cognome', 'Nome', 'Numero socio', 'Data di nascita', 'Stato', 'Tipo', 'Rilascio', 'Scadenza']), ';', escape: '');
 
             foreach ($righe as $riga) {
                 $socio = $riga->socio;
@@ -85,7 +86,7 @@ class CertificatiMediciController extends Controller
                     $documento?->etichettaSottotipo(),
                     $documento?->data_rilascio?->format('d/m/Y'),
                     $documento?->data_scadenza?->format('d/m/Y'),
-                ]), ';');
+                ]), ';', escape: '');
             }
 
             fclose($out);

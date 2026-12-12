@@ -16,6 +16,7 @@ use App\Models\StoricoAttivitaSocio;
 use App\Models\Tessera;
 use App\Models\TesseramentoSportivo;
 use App\Models\Utente;
+use App\Services\Asd\CorsiService;
 use App\Services\Economia\EstrattoContoService;
 use App\Services\Soci\SocioActivityLogger;
 use Illuminate\Support\Facades\DB;
@@ -62,7 +63,7 @@ class MergeSociService
             throw new InvalidArgumentException('I soci appartengono ad associazioni diverse.');
         }
 
-        return DB::transaction(function () use ($principale, $duplicato): array {
+        return DB::transaction(function () use ($principale, $duplicato, $autore): array {
             $associazioneId = $principale->associazione_id;
             $avvisi = [];
 
@@ -155,9 +156,11 @@ class MergeSociService
                 ->where('socio_id', $duplicato->id)
                 ->update(['socio_id' => $principale->id]);
 
-            // Iscrizioni ai corsi: unique (corso_id, socio_id), si spostano
-            // solo quelle dei corsi a cui il principale non è già iscritto;
-            // le altre restano al duplicato (eliminato con lui)
+            // Iscrizioni ai corsi: unique (corso_id, socio_id). Dove sono
+            // iscritti entrambi resta un'iscrizione sola, con le quote di
+            // tutte e due e il posto liberato al primo in lista d'attesa;
+            // le altre si spostano
+            $iscrizioniUnite = app(CorsiService::class)->unisciIscrizioniDoppie($principale, $duplicato, $autore);
             $corsiPrincipale = IscrizioneCorso::query()->withoutGlobalScopes()
                 ->where('associazione_id', $associazioneId)
                 ->where('socio_id', $principale->id)
@@ -167,12 +170,8 @@ class MergeSociService
                 ->where('socio_id', $duplicato->id)
                 ->whereNotIn('corso_id', $corsiPrincipale)
                 ->update(['socio_id' => $principale->id]);
-            $iscrizioniDoppie = IscrizioneCorso::query()->withoutGlobalScopes()
-                ->where('associazione_id', $associazioneId)
-                ->where('socio_id', $duplicato->id)
-                ->count();
-            if ($iscrizioniDoppie > 0) {
-                $avvisi[] = "{$iscrizioniDoppie} iscrizioni ai corsi non spostate: il principale era già iscritto agli stessi corsi.";
+            if ($iscrizioniUnite > 0) {
+                $avvisi[] = "{$iscrizioniUnite} iscrizioni ai corsi unite: il principale era già iscritto agli stessi corsi (le quote restano collegate al corso).";
             }
 
             // Carnet (con i loro movimenti): nessun vincolo unique
@@ -239,7 +238,7 @@ class MergeSociService
                     'presenze' => $presenze,
                     'pagamenti' => $pagamenti,
                     'tesseramenti_sportivi' => $tesseramentiSportivi,
-                    'iscrizioni_corso' => $iscrizioniCorso,
+                    'iscrizioni_corso' => $iscrizioniCorso + $iscrizioniUnite,
                     'carnet' => $carnet,
                 ]
             );
@@ -256,7 +255,7 @@ class MergeSociService
                 'presenze' => $presenze,
                 'pagamenti' => $pagamenti,
                 'tesseramenti_sportivi' => $tesseramentiSportivi,
-                'iscrizioni_corso' => $iscrizioniCorso,
+                'iscrizioni_corso' => $iscrizioniCorso + $iscrizioniUnite,
                 'carnet' => $carnet,
                 'account_spostato' => $accountSpostato,
                 'avvisi' => $avvisi,

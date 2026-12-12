@@ -40,9 +40,11 @@ class CorsoController extends Controller
 
         $corsi = Corso::query()
             ->with('sede:id,nome')
+            // Posti del corso intero, come CorsiService::postiOccupati(): anche
+            // gli iscritti fuori dal perimetro di sede dell'utente occupano posto
             ->withCount([
-                'iscrizioni as iscritti_count' => fn (Builder $q) => $q->whereIn('stato', IscrizioneCorso::STATI_OCCUPANO_POSTO),
-                'iscrizioni as in_attesa_count' => fn (Builder $q) => $q->where('stato', IscrizioneCorso::STATO_LISTA_ATTESA),
+                'iscrizioni as iscritti_count' => fn (Builder $q) => $q->withoutGlobalScopes()->whereIn('stato', IscrizioneCorso::STATI_OCCUPANO_POSTO),
+                'iscrizioni as in_attesa_count' => fn (Builder $q) => $q->withoutGlobalScopes()->where('stato', IscrizioneCorso::STATO_LISTA_ATTESA),
                 'lezioni',
             ])
             ->when(array_key_exists($stato, Corso::STATI), fn (Builder $q) => $q->where('stato', $stato))

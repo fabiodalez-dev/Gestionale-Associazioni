@@ -57,7 +57,13 @@
                         <div class="small text-muted">{{ $piano->descrizioneDurata() }}</div>
                     </td>
                     <td>{{ \App\Models\PianoAbbonamento::TIPI[$piano->tipo] ?? $piano->tipo }}</td>
-                    <td>{{ $piano->corso?->nome ?? 'Tutti i corsi' }}</td>
+                    <td>
+                        @if ($piano->corso_id === null)
+                            Tutti i corsi
+                        @else
+                            {{ $piano->corso?->nome ?? 'Corso eliminato' }}@if ($piano->corso?->trashed()) <span class="text-muted small">(eliminato)</span>@endif
+                        @endif
+                    </td>
                     <td class="text-end text-nowrap">€ {{ number_format((float) $piano->prezzo, 2, ',', '.') }}</td>
                     <td><span class="badge {{ $piano->attivo ? 'bg-success' : 'bg-secondary' }}">{{ $piano->attivo ? 'Attivo' : 'Non attivo' }}</span></td>
                     <td class="text-end text-nowrap">

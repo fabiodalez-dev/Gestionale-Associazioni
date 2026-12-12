@@ -1,7 +1,7 @@
 {{-- Tab Sport della scheda socio (modalità ASD/SSD, issue #83): corsi e carnet --}}
 @php
     $iscrizioniSocio = $socio->iscrizioniCorso()->with(['corso' => fn ($q) => $q->withTrashed(), 'piano' => fn ($q) => $q->withTrashed(), 'quota'])->latest('data_iscrizione')->get();
-    $carnetSocio = $socio->carnet()->with('corso:id,nome')->orderByRaw("CASE WHEN stato = 'attivo' THEN 0 ELSE 1 END")->orderByDesc('data_acquisto')->get();
+    $carnetSocio = $socio->carnet()->with(['corso' => fn ($q) => $q->withTrashed()->select('id', 'nome', 'deleted_at')])->orderByRaw("CASE WHEN stato = 'attivo' THEN 0 ELSE 1 END")->orderByDesc('data_acquisto')->get();
     $puoIscrivere = auth()->user()?->can('create', \App\Models\IscrizioneCorso::class) ?? false;
     $corsiAperti = $puoIscrivere
         ? \App\Models\Corso::query()->where('stato', '!=', \App\Models\Corso::STATO_ARCHIVIATO)->whereNotIn('id', $iscrizioniSocio->pluck('corso_id'))->orderBy('nome')->get(['id', 'nome', 'tipo'])
@@ -168,7 +168,7 @@
                     <tr>
                         <td>
                             <a href="{{ route('carnet.show', $c) }}">{{ $c->nome }}</a>
-                            <span class="small text-muted">{{ $c->corso?->nome ?? 'tutti i corsi' }}</span>
+                            <span class="small text-muted">{{ $c->corso_id === null ? 'tutti i corsi' : ($c->corso?->nome ?? 'corso eliminato') }}</span>
                         </td>
                         <td class="text-end text-nowrap">{{ $c->ingressi_residui }} / {{ $c->ingressi_totali }}</td>
                         <td class="text-nowrap">{{ $c->data_scadenza?->format('d/m/Y') ?? '—' }}</td>

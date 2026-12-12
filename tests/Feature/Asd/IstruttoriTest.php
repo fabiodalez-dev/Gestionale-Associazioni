@@ -65,7 +65,7 @@ class IstruttoriTest extends TestCase
 
         $this->entraCome($this->admin)->get(route('istruttori.create'))->assertOk()->assertSee('Sara');
         $this->post(route('istruttori.store'), [
-            'cognome' => 'Rossi', 'nome' => 'Maria', 'socio_id' => $socio->id, 'codice_fiscale' => 'rssmra80a41h501x',
+            'cognome' => 'Quarzonelli', 'nome' => 'Maria', 'socio_id' => $socio->id, 'codice_fiscale' => 'rssmra80a41h501x',
             'email' => 'maria@example.test', 'telefono' => '333 123', 'qualifica' => 'Istruttrice di nuoto',
             'tipo_rapporto' => 'collaborazione', 'tipo_compenso' => Istruttore::COMPENSO_ORARIO, 'tariffa_oraria' => '22.50',
             'attivo' => '1', 'note' => 'Brevetto FIN',
@@ -77,25 +77,25 @@ class IstruttoriTest extends TestCase
         $this->assertSame('22.50', $istruttore->tariffa_oraria);
         $this->assertTrue($istruttore->attivo);
 
-        $this->get(route('istruttori.index'))->assertOk()->assertSee('Rossi')->assertSee('€ 22,50/ora');
+        $this->get(route('istruttori.index'))->assertOk()->assertSee('Quarzonelli')->assertSee('€ 22,50/ora');
         $this->get(route('istruttori.show', $istruttore))->assertOk()
             ->assertSee('Istruttrice di nuoto')
             ->assertSee('Collaborazione coordinata e continuativa')
             ->assertSee(route('soci.show', $socio), false);
 
         // Tariffa obbligatoria con il compenso a ore o a lezione, percentuale con quello a percentuale
-        $this->put(route('istruttori.update', $istruttore), ['cognome' => 'Rossi', 'nome' => 'Maria', 'tipo_rapporto' => 'autonomo', 'tipo_compenso' => Istruttore::COMPENSO_FISSO_LEZIONE, 'attivo' => '1'])
+        $this->put(route('istruttori.update', $istruttore), ['cognome' => 'Quarzonelli', 'nome' => 'Maria', 'tipo_rapporto' => 'autonomo', 'tipo_compenso' => Istruttore::COMPENSO_FISSO_LEZIONE, 'attivo' => '1'])
             ->assertSessionHasErrors('tariffa_oraria');
-        $this->put(route('istruttori.update', $istruttore), ['cognome' => 'Rossi', 'nome' => 'Maria', 'tipo_rapporto' => 'autonomo', 'tipo_compenso' => Istruttore::COMPENSO_PERCENTUALE, 'attivo' => '1'])
+        $this->put(route('istruttori.update', $istruttore), ['cognome' => 'Quarzonelli', 'nome' => 'Maria', 'tipo_rapporto' => 'autonomo', 'tipo_compenso' => Istruttore::COMPENSO_PERCENTUALE, 'attivo' => '1'])
             ->assertSessionHasErrors('percentuale');
-        $this->put(route('istruttori.update', $istruttore), ['cognome' => 'Rossi', 'nome' => 'Maria', 'tipo_rapporto' => 'autonomo', 'tipo_compenso' => Istruttore::COMPENSO_PERCENTUALE, 'percentuale' => '12.5', 'attivo' => '0', 'codice_fiscale' => 'CORTO'])
+        $this->put(route('istruttori.update', $istruttore), ['cognome' => 'Quarzonelli', 'nome' => 'Maria', 'tipo_rapporto' => 'autonomo', 'tipo_compenso' => Istruttore::COMPENSO_PERCENTUALE, 'percentuale' => '12.5', 'attivo' => '0', 'codice_fiscale' => 'CORTO'])
             ->assertSessionHasErrors('codice_fiscale');
-        $this->put(route('istruttori.update', $istruttore), ['cognome' => 'Rossi', 'nome' => 'Maria', 'tipo_rapporto' => 'autonomo', 'tipo_compenso' => Istruttore::COMPENSO_PERCENTUALE, 'percentuale' => '12.5', 'attivo' => '0'])
+        $this->put(route('istruttori.update', $istruttore), ['cognome' => 'Quarzonelli', 'nome' => 'Maria', 'tipo_rapporto' => 'autonomo', 'tipo_compenso' => Istruttore::COMPENSO_PERCENTUALE, 'percentuale' => '12.5', 'attivo' => '0'])
             ->assertSessionHasNoErrors();
         $istruttore->refresh();
         $this->assertSame([Istruttore::COMPENSO_PERCENTUALE, '12.50', false], [$istruttore->tipo_compenso, $istruttore->percentuale, $istruttore->attivo]);
-        $this->get(route('istruttori.index'))->assertOk()->assertDontSee('Rossi');
-        $this->get(route('istruttori.index', ['stato' => 'non_attivi']))->assertOk()->assertSee('Rossi')->assertSee('12,5%');
+        $this->get(route('istruttori.index'))->assertOk()->assertDontSee('Quarzonelli');
+        $this->get(route('istruttori.index', ['stato' => 'non_attivi']))->assertOk()->assertSee('Quarzonelli')->assertSee('12,5%');
 
         $this->delete(route('istruttori.destroy', $istruttore))->assertRedirect(route('istruttori.index'));
         $this->assertSoftDeleted('istruttori', ['id' => $istruttore->id]);

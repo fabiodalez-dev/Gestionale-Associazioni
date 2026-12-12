@@ -25,6 +25,14 @@ final class RiepilogoLettureFile
     /** @var list<array{riga: int, codice: string, messaggio: string}> */
     private array $errori = [];
 
+    /**
+     * Ingressi registrati con un avviso (es. certificato medico scaduto in
+     * modalità "avviso"): arrivano già filtrati per chi può vedere il socio.
+     *
+     * @var list<array{riga: int, codice: string, socio: string, avviso: string}>
+     */
+    private array $avvisi = [];
+
     public function __construct()
     {
         $this->conteggi = array_fill_keys(EsitoLettura::ESITI, 0);
@@ -55,10 +63,21 @@ final class RiepilogoLettureFile
             && count($this->errori) < self::MAX_ERRORI) {
             $this->errori[] = ['riga' => $riga, 'codice' => mb_substr($codice, 0, 80), 'messaggio' => $esito->messaggio];
         }
+
+        $avvisi = $esito->corpo['avvisi'] ?? [];
+        if (is_array($avvisi) && $avvisi !== [] && count($this->avvisi) < self::MAX_ERRORI) {
+            $socio = is_array($esito->corpo['socio'] ?? null) ? $esito->corpo['socio'] : [];
+            $this->avvisi[] = [
+                'riga' => $riga,
+                'codice' => mb_substr($codice, 0, 80),
+                'socio' => trim(($socio['cognome'] ?? '').' '.($socio['nome'] ?? '')),
+                'avviso' => implode(' ', array_map('strval', $avvisi)),
+            ];
+        }
     }
 
     /**
-     * @return array{titolo: string, conteggi: array<string, int>, errori: list<array{riga: int, codice: string, messaggio: string}>}
+     * @return array{titolo: string, conteggi: array<string, int>, errori: list<array{riga: int, codice: string, messaggio: string}>, avvisi: list<array{riga: int, codice: string, socio: string, avviso: string}>}
      */
     public function perSessione(string $titolo): array
     {
@@ -66,6 +85,7 @@ final class RiepilogoLettureFile
             'titolo' => $titolo,
             'conteggi' => $this->conteggi,
             'errori' => $this->errori,
+            'avvisi' => $this->avvisi,
         ];
     }
 }

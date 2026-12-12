@@ -436,9 +436,11 @@ class CorsiTest extends TestCase
 
         $esito = app(MergeSociService::class)->merge($this->socio, $duplicato, $this->admin);
 
-        $this->assertSame(1, $esito['iscrizioni_corso']);
+        // Corso B spostato, corso A unito (un'iscrizione sola, del principale)
+        $this->assertSame(2, $esito['iscrizioni_corso']);
         $this->assertSame(1, $esito['carnet']);
-        $this->assertContains('1 iscrizioni ai corsi non spostate: il principale era già iscritto agli stessi corsi.', $esito['avvisi']);
+        $this->assertContains('1 iscrizioni ai corsi unite: il principale era già iscritto agli stessi corsi (le quote restano collegate al corso).', $esito['avvisi']);
+        $this->assertSame(0, IscrizioneCorso::query()->withoutGlobalScopes()->where('socio_id', $duplicato->id)->count());
         $this->assertEqualsCanonicalizing([$corsoA->id, $corsoB->id], IscrizioneCorso::query()->withoutGlobalScopes()->where('socio_id', $this->socio->id)->pluck('corso_id')->all());
         $this->assertSame(1, Carnet::query()->withoutGlobalScopes()->where('socio_id', $this->socio->id)->count());
 

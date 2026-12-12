@@ -24,7 +24,9 @@ class IscrizioneCorsoRequest extends FormRequest
     {
         return [
             'corso_id' => ['required', 'uuid', Rule::exists('corsi', 'id')->where('associazione_id', session('associazione_id'))->whereNull('deleted_at')],
-            'piano_id' => ['nullable', 'uuid', Rule::exists('piani_abbonamento', 'id')->where('associazione_id', session('associazione_id'))->whereNull('deleted_at')],
+            // Solo i piani in listino: uno disattivato dopo l'apertura del
+            // form non genera nuove iscrizioni (le esistenti lo tengono)
+            'piano_id' => ['nullable', 'uuid', Rule::exists('piani_abbonamento', 'id')->where('associazione_id', session('associazione_id'))->where('attivo', true)->whereNull('deleted_at')],
             'data_inizio' => ['nullable', 'date'],
             'periodi' => ['nullable', 'integer', 'min:1', 'max:52'],
             'genera_quota' => ['nullable', 'boolean'],

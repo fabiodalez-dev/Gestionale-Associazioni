@@ -97,7 +97,9 @@ class IscrizioneCorsoController extends Controller
         if ($promossa === null) {
             return '';
         }
-        $promosso = Socio::query()->withoutGlobalScopes()->find($promossa->socio_id);
+        // Con gli scope correnti: un socio fuori dal perimetro di sede
+        // dell'operatore non si nomina
+        $promosso = Socio::query()->find($promossa->socio_id);
         $nome = $promosso instanceof Socio ? $promosso->nome_completo : 'Il primo in lista';
 
         return " {$nome} passa dalla lista d'attesa al corso.";

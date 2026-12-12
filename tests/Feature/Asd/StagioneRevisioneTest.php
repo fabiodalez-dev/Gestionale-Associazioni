@@ -143,8 +143,9 @@ class StagioneRevisioneTest extends TestCase
 
     public function test_spenta_la_modalita_il_filtro_qualifica_di_un_preset_non_si_applica(): void
     {
-        $socio = $this->socio();
-        $atleta = $this->socio(Socio::QUALIFICA_TESSERATO);
+        // Cognomi fissi: quelli casuali possono comparire in indirizzi e città degli altri
+        $socio = $this->socio(attributi: ['cognome' => 'Zuccherodoro']);
+        $atleta = $this->socio(Socio::QUALIFICA_TESSERATO, ['cognome' => 'Quercialta']);
         $preset = SavedFilter::query()->create([
             'associazione_id' => $this->associazione->id,
             'user_id' => $this->admin->id,

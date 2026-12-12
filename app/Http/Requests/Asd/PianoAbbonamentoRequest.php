@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Asd;
 
 use App\Models\PianoAbbonamento;
+use App\Settings\AsdFiscoSettings;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -36,6 +37,8 @@ class PianoAbbonamentoRequest extends FormRequest
             'validita_giorni' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'prezzo' => ['required', 'numeric', 'min:0', 'max:99999.99'],
             'attivo' => ['nullable', 'boolean'],
+            // Natura fiscale (fase 6): vuota = quella del corso
+            'natura' => ['nullable', Rule::in(array_keys(AsdFiscoSettings::NATURE))],
         ];
     }
 
@@ -54,6 +57,7 @@ class PianoAbbonamentoRequest extends FormRequest
         $dati = $this->validated();
         $dati['attivo'] = $this->boolean('attivo', true);
         $dati['corso_id'] = filled($dati['corso_id'] ?? null) ? $dati['corso_id'] : null;
+        $dati['natura'] = filled($dati['natura'] ?? null) ? $dati['natura'] : null;
         foreach (['durata_mesi', 'ingressi', 'validita_giorni'] as $campo) {
             $dati[$campo] = filled($dati[$campo] ?? null) ? (int) $dati[$campo] : null;
         }
@@ -74,6 +78,7 @@ class PianoAbbonamentoRequest extends FormRequest
             'ingressi' => 'ingressi',
             'validita_giorni' => 'giorni di validità',
             'prezzo' => 'prezzo',
+            'natura' => 'natura fiscale',
         ];
     }
 

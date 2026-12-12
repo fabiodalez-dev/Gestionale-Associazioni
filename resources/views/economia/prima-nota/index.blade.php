@@ -114,6 +114,9 @@
                         @if ($movimento->origine_id !== null)
                             <span class="badge bg-secondary ms-1" title="Generato automaticamente dal pagamento">auto</span>
                         @endif
+                        @if ($asdAttiva && $movimento->naturaEffettiva() === \App\Settings\AsdFiscoSettings::NATURA_COMMERCIALE)
+                            <span class="badge bg-warning-subtle text-warning-emphasis ms-1" data-natura-movimento title="Natura fiscale">commerciale</span>
+                        @endif
                         @if ($movimento->progetto)
                             <span class="badge bg-info-subtle text-info-emphasis ms-1" title="Progetto"><i class="bi bi-kanban"></i> {{ $movimento->progetto->nome }}</span>
                         @endif
@@ -141,7 +144,8 @@
                                         data-descrizione="{{ $movimento->descrizione }}"
                                         data-metodo="{{ $movimento->metodo }}"
                                         data-progetto="{{ $movimento->progetto_id }}"
-                                        data-sede="{{ $movimento->sede_id }}">
+                                        data-sede="{{ $movimento->sede_id }}"
+                                        data-natura="{{ $movimento->natura }}">
                                     <i class="bi bi-pencil"></i>
                                 </button>
                             @endcan
@@ -223,6 +227,18 @@
                     <input type="text" name="metodo" id="campoMetodo" class="form-control" maxlength="50"
                            placeholder="contanti, bonifico, POS, ..." value="{{ old('metodo') }}">
                 </div>
+                @if ($asdAttiva)
+                    {{-- Natura fiscale (modalità ASD/SSD): vuota segue la categoria --}}
+                    <div class="mb-3">
+                        <label for="campoNatura" class="form-label">Natura fiscale</label>
+                        <select name="natura" id="campoNatura" class="form-select">
+                            <option value="">Come la categoria</option>
+                            @foreach (\App\Settings\AsdFiscoSettings::NATURE as $valoreNatura => $etichettaNatura)
+                                <option value="{{ $valoreNatura }}" @selected(old('natura') === $valoreNatura)>{{ $etichettaNatura }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
                 @include('partials.campo-sede', ['idCampo' => 'campoSede', 'valore' => null, 'vuoto' => "Tutta l'associazione"])
                 @if (isset($progetti) && $progetti->isNotEmpty())
                     <div class="mb-3">
@@ -302,6 +318,8 @@
             document.getElementById('campoMetodo').value = btn.dataset.metodo || '';
             var campoProgetto = document.getElementById('campoProgetto');
             if (campoProgetto) campoProgetto.value = btn.dataset.progetto || '';
+            var campoNatura = document.getElementById('campoNatura');
+            if (campoNatura) campoNatura.value = btn.dataset.natura || '';
             var campoSede = document.getElementById('campoSede');
             if (campoSede && (btn.dataset.sede || campoSede.querySelector('option[value=""]'))) campoSede.value = btn.dataset.sede || '';
             if (modal) modal.show();

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Services\Struttura\LogoAssociazione;
+use App\Settings\AsdFiscoSettings;
 use App\Settings\AsdSettings;
 use App\Settings\ImpostazioniAssociazione;
 use App\Settings\IscrizioniSettings;
@@ -139,6 +140,21 @@ class Associazione extends Model implements HasMedia
     public function asd(): AsdSettings
     {
         return $this->impostazioni(AsdSettings::class);
+    }
+
+    /** Impostazioni fiscali della modalità ASD/SSD (issue #83, fase 6). */
+    public function asdFisco(): AsdFiscoSettings
+    {
+        return $this->impostazioni(AsdFiscoSettings::class);
+    }
+
+    /**
+     * Lo scorporo dell'IVA si applica solo con la modalità ASD attiva, la
+     * partita IVA dell'associazione e l'IVA attivata nelle impostazioni fiscali.
+     */
+    public function ivaApplicabile(): bool
+    {
+        return $this->asd()->attiva && filled($this->partita_iva) && $this->asdFisco()->iva_attiva;
     }
 
     /**

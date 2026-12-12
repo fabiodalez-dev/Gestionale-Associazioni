@@ -10,6 +10,7 @@ use App\Models\Quota;
 use App\Models\Ricevuta;
 use App\Models\RicevutaCounter;
 use App\Models\Socio;
+use App\Services\Asd\NotaFiscaleRicevuta;
 use App\Services\Economia\EstrattoContoService;
 use App\Services\Verifica\DocumentoVerificaService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -38,15 +39,25 @@ class RicevutaService
      */
     private const TENTATIVI = 3;
 
-    public function __construct(private readonly DocumentoVerificaService $verifiche) {}
+    public function __construct(
+        private readonly DocumentoVerificaService $verifiche,
+        private readonly NotaFiscaleRicevuta $fisco,
+    ) {}
 
     /**
      * Emette (idempotente) la ricevuta per una quota pagata.
      * Ritorna null se la quota non risulta pagata; se la ricevuta esiste
      * già la restituisce senza duplicarla (anche in caso di race sul
      * vincolo unique).
+     *
+     * Con la modalità ASD/SSD attiva l'istantanea comprende anche i dati
+     * fiscali (NotaFiscaleRicevuta) e chi ha pagato: $pagante è quello
+     * indicato da chi registra l'incasso, altrimenti il tutore del socio
+     * minorenne.
+     *
+     * @param  array{nome?: string|null, codice_fiscale?: string|null}|null  $pagante
      */
-    public function emettiPerQuota(Quota $quota): ?Ricevuta
+    public function emettiPerQuota(Quota $quota, ?array $pagante = null): ?Ricevuta
     {
         if (! $quota->isPagata()) {
             return null;
@@ -59,7 +70,7 @@ class RicevutaService
         }
 
         try {
-            return DB::transaction(function () use ($quota): ?Ricevuta {
+            return DB::transaction(function () use ($quota, $pagante): ?Ricevuta {
                 // Quota riletta e bloccata: una riassegnazione o correzione
                 // arrivata dopo il caricamento non lascia nella ricevuta un
                 // intestatario o dei dati diversi da quelli della quota
@@ -95,6 +106,8 @@ class RicevutaService
                     'metodo_pagamento' => $quota->metodo_pagamento,
                     'data_pagamento' => $quota->data_pagamento?->toDateString(),
                     'riferimento_transazione' => $quota->gateway_transaction_id,
+                    // Dati fiscali (modalità ASD/SSD, fase 6): vuoti con la modalità spenta
+                    ...$this->fisco->perQuota($quota, $socio, $pagante),
                 ]);
 
                 // Codice di verifica (#77) nella stessa transazione della ricevuta

@@ -4,7 +4,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
-Prime cinque parti della modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantistiche: interruttore nelle configurazioni, certificati medici, stagione sportiva, tesseramento sportivo, corsi, abbonamenti, carnet, centri estivi, istruttori e compensi, firma e certificato nei moduli pubblici. Contiene diciannove migration; nessuna nuova variabile di configurazione.
+Modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantistiche, spenta di default: certificati medici, stagione sportiva, tesseramento sportivo, corsi, abbonamenti, carnet e centri estivi, istruttori e compensi, firma e certificato nei moduli pubblici, ricevute con dati fiscali, natura istituzionale o commerciale in prima nota e riquadri della dashboard. Contiene ventidue migration; nessuna nuova variabile di configurazione.
 
 ### Da sapere prima di aggiornare
 
@@ -26,6 +26,9 @@ Prime cinque parti della modalità ASD/SSD (issue #83) per associazioni e societ
 - **Moduli pubblici invariati finché non si sceglie altro.** Firma e certificato nei moduli di pre-iscrizione e di iscrizione dal sito sono "Non richiesta" di default e compaiono solo con la modalità ASD attiva: chi non li attiva vede gli stessi campi e la richiesta salva gli stessi dati di prima.
 - **Certificati medici dai moduli pubblici "da verificare".** Un certificato caricato da chi si iscrive non vale per il controllo al check-in finché la segreteria non lo segna come verificato; con il controllo in "Rifiuta il check-in" chi ha solo quello non entra.
 - **Certificati senza scadenza.** Per la modalità ASD conta solo un certificato con la data di scadenza: quelli caricati in passato senza scadenza risultano "mancanti" finché non se ne carica uno nuovo.
+- **Migration della fase 6.** `categorie_movimento` e `corsi` ricevono `natura` (`istituzionale` per le righe esistenti); `movimenti`, `piani_abbonamento` e `quote` ricevono `natura` vuota (le quote anche `aliquota_iva`); `ricevute` riceve natura, aliquota, imponibile, imposta, nota fiscale, piede e dati di chi ha pagato, tutti vuoti; `soci` riceve `tutore_codice_fiscale`.
+- **Ricevute già emesse invariate.** Le ricevute esistenti e quelle emesse con la modalità spenta si stampano come prima, compreso il piede "Documento non valido ai fini fiscali…". Con la modalità attiva il piede diventa modificabile e parte dalla stessa frase; la numerazione resta per anno come oggi.
+- **Testi fiscali vuoti.** Nota per la detrazione delle spese sportive e nota per le attività commerciali partono vuote e spente: il gestionale non contiene testi di legge e non decide cosa sia detraibile o commerciale. La sezione delle configurazioni lo segnala come da far verificare al consulente.
 
 ### Novità
 
@@ -75,6 +78,15 @@ Prime cinque parti della modalità ASD/SSD (issue #83) per associazioni e societ
 - **Iscrizione da ospite.** Firma e certificato aspettano la conferma dell'email su disco privato, cifrati nei riferimenti, e passano al socio al clic sul link; se la conferma scade, la riga e i file vengono eliminati; anche eliminando l'associazione i file in attesa spariscono, dopo il commit. Un invio con l'email di un socio esistente scarta gli allegati senza dirlo, come scarta il resto. Firma e file non entrano mai nei dati del modulo salvati con la richiesta.
 - **Verifica.** Nuovo stato "Da verificare" nella pagina Certificati medici (con filtro), nel riquadro della dashboard e nella scheda del socio; il pulsante "Verificato" (a chi può caricare documenti del socio) lo rende valido; un certificato già scaduto si può verificare, ma il messaggio avvisa che al check-in non vale. Nella scheda Documenti del socio ogni certificato da verificare e non scaduto ha il suo pulsante, anche il rinnovo caricato prima che scada quello verificato. Nella pagina Richieste iscrizione si vedono firma e certificato inviati, con download e verifica; il certificato solo a chi vede i documenti.
 - **Dati personali.** Unione dei soci duplicati ed export dei dati personali comprendono le firme dei moduli.
+
+#### Ricevute, fisco e dashboard
+
+- **Impostazioni fiscali.** Nuovo riquadro "Ricevute e fisco" in Configurazioni → Modalità ASD/SSD: nota per la detrazione con segnaposto (`{intestatario}`, `{codice_fiscale}`, `{pagante}`, `{importo}`, `{anno}`), fascia d'età (5-18 anni di default, all'età compiuta alla data del pagamento), categorie di quota e metodi esclusi (contanti di default); piede delle ricevute; scorporo dell'IVA con aliquota predefinita e nota per le ricevute commerciali; natura delle categorie di prima nota. Tutto vale per le ricevute emesse da quel momento. Il riquadro compare e si salva solo a modalità attiva.
+- **Ricevute.** All'emissione la ricevuta di una quota salva natura, scorporo dell'IVA (prezzi IVA compresa, imponibile arrotondato al centesimo e imposta per differenza; solo con partita IVA dell'associazione e IVA attiva, per le quote commerciali), nota fiscale, piede e chi ha pagato; il PDF li stampa dall'istantanea, quindi cambiare le impostazioni non tocca le ricevute già emesse. La fatturazione elettronica resta fuori.
+- **Chi ha pagato.** Nella registrazione di un pagamento si indicano nome e codice fiscale di chi ha pagato; per un socio minorenne la finestra propone il tutore della scheda. Senza indicazione, per un minorenne vale il tutore (o chi ha firmato il modulo come genitore/tutore). Nella scheda del socio c'è il nuovo campo facoltativo "Codice fiscale del tutore", validato.
+- **Natura istituzionale o commerciale.** Si sceglie su corsi (istituzionale di default), piani di abbonamento (vuoto = come il corso), categorie di prima nota e singoli movimenti (vuoto = come la categoria). Le quote dei corsi e dei carnet la ereditano, l'incasso in prima nota la riporta e il pagamento di un compenso prende quella della categoria "Compensi istruttori". Il report economico divide entrate, uscite e saldo per natura.
+- **Quote per categoria.** L'elenco delle quote mostra la categoria (corso, carnet, centro estivo) accanto alla causale, con un filtro che vale anche per l'export CSV; KPI delle quote e dashboard dividono l'incassato dell'anno per categoria. L'API v1 riporta `categoria` nelle quote e accetta `filter[categoria]`.
+- **Dashboard.** Nuovi riquadri "Lezioni di oggi" (orario, presenti su iscritti, link al kiosk del check-in per chi può usarlo) e "Carnet in esaurimento" (ingressi residui fino alla soglia configurata, 2 di default, o scadenza entro 14 giorni), per chi vede i corsi; come i certificati, solo con la modalità attiva e nella vista di un'associazione.
 
 ### Correzioni
 

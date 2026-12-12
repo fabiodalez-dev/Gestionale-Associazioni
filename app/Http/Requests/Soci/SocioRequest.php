@@ -49,6 +49,11 @@ abstract class SocioRequest extends FormRequest
             'codice_catastale_nascita' => strtoupper(trim((string) $this->input('codice_catastale_nascita', ''))) ?: null,
         ]);
 
+        // Solo se il form lo contiene: un form senza il campo non lo azzera
+        if ($this->has('tutore_codice_fiscale')) {
+            $this->merge(['tutore_codice_fiscale' => strtoupper(trim((string) $this->input('tutore_codice_fiscale'))) ?: null]);
+        }
+
         $this->compilaDalCodiceFiscale();
     }
 
@@ -143,6 +148,8 @@ abstract class SocioRequest extends FormRequest
         $rules['tutore_nome'] = [$tutoreObbligatorio ? 'required' : 'nullable', 'string', 'max:150'];
         $rules['tutore_telefono'] = [$tutoreObbligatorio ? 'required' : 'nullable', 'string', 'max:30', (new Phone)->country(['IT'])->lenient()];
         $rules['tutore_email'] = [$tutoreObbligatorio ? 'required' : 'nullable', 'email', 'max:255'];
+        // Codice fiscale del tutore (issue #83, fase 6): facoltativo, va sulle ricevute come dato di chi paga
+        $rules['tutore_codice_fiscale'] = ['nullable', 'string', 'max:16', 'codice_fiscale'];
 
         if (! $this->isStatoPending()) {
             $rules = $this->applicaCampiObbligatoriConfigurabili($rules);
@@ -186,6 +193,7 @@ abstract class SocioRequest extends FormRequest
             'tutore_nome' => 'Nome del tutore',
             'tutore_telefono' => 'Telefono del tutore',
             'tutore_email' => 'Email del tutore',
+            'tutore_codice_fiscale' => 'Codice fiscale del tutore',
         ]);
 
         // Nei messaggi di errore il campo personalizzato si chiama col suo nome,

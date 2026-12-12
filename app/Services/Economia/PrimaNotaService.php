@@ -8,6 +8,7 @@ use App\Models\Donazione;
 use App\Models\Movimento;
 use App\Models\Prenotazione;
 use App\Models\Quota;
+use App\Settings\AsdFiscoSettings;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
@@ -143,6 +144,8 @@ class PrimaNotaService
                 'descrizione' => ($quota->isAssociativa() ? 'Quota '.$quota->anno : $quota->tipo)
                     .($nomeSocio !== null && $nomeSocio !== '' ? ' — '.$nomeSocio : ''),
                 'metodo' => $quota->metodo_pagamento ?: $quota->gateway,
+                // Natura fiscale della quota (corsi e piani, modalità ASD/SSD); vuota segue la categoria
+                'natura' => $quota->natura,
             ]);
         } catch (\Throwable $e) {
             Log::warning('PrimaNotaService::registraIncassoQuotaBestEffort', [
@@ -230,13 +233,16 @@ class PrimaNotaService
         }
 
         $istruttore = $compenso->istruttore()->withoutGlobalScopes()->withTrashed()->first();
+        $categoria = $this->categoria($compenso->associazione_id, self::CATEGORIA_COMPENSI, CategoriaMovimento::TIPO_USCITA);
 
         $movimento = $this->creaMovimentoPerOrigine($compenso, [
             'associazione_id' => $compenso->associazione_id,
             'tipo' => Movimento::TIPO_USCITA,
             'importo' => (float) $compenso->importo_totale,
             'data' => $compenso->data_pagamento->toDateString(),
-            'categoria_id' => $this->categoria($compenso->associazione_id, self::CATEGORIA_COMPENSI, CategoriaMovimento::TIPO_USCITA)?->id,
+            'categoria_id' => $categoria?->id,
+            // Natura fiscale (fase 6): quella della categoria al momento del pagamento
+            'natura' => $categoria !== null ? $categoria->natura : AsdFiscoSettings::NATURA_ISTITUZIONALE,
             'descrizione' => 'Compenso '.$compenso->periodo_dal->format('d/m/Y').' – '.$compenso->periodo_al->format('d/m/Y')
                 .($istruttore !== null ? ' — '.$istruttore->nome_completo : ''),
             'metodo' => $compenso->metodo,
@@ -261,7 +267,7 @@ class PrimaNotaService
      * Idempotenza a doppio livello: exists-check + unique DB
      * (origine_type, origine_id) con catch della violazione.
      *
-     * @param  array{associazione_id: string, tipo: string, importo: float, data: string, categoria_id: string|null, descrizione: string, metodo: string|null, registrato_da?: string|null}  $attributi
+     * @param  array{associazione_id: string, tipo: string, importo: float, data: string, categoria_id: string|null, descrizione: string, metodo: string|null, registrato_da?: string|null, natura?: string|null}  $attributi
      */
     protected function creaMovimentoPerOrigine(Model $origine, array $attributi): ?Movimento
     {

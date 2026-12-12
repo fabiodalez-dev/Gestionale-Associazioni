@@ -392,6 +392,7 @@ class CorsiService
             $corso->etichettaTipo().' '.$corso->nome.' · '.$piano->nome,
             $iscrizione,
             $corso->stagione,
+            natura: $piano->natura ?? $corso->natura,
         );
         $iscrizione->forceFill(['quota_id' => $quota->id])->save();
     }

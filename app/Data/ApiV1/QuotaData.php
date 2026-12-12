@@ -11,6 +11,9 @@ use Spatie\LaravelData\Optional;
  *
  * I dati del socio (nome/cognome/numero) compaiono solo nella lista paginata
  * /quote; in /quote/{socio_id} il socio è già nel payload esterno.
+ *
+ * `categoria` distingue la quota associativa dalle quote di corsi, carnet e
+ * centri estivi (modalità ASD/SSD, issue #83).
  */
 class QuotaData extends Data
 {
@@ -22,6 +25,7 @@ class QuotaData extends Data
         public ?string $data_pagamento,
         public ?string $stato,
         public ?string $tipo,
+        public string $categoria,
         public ?string $note,
         public string|Optional|null $nome,
         public string|Optional|null $cognome,
@@ -40,6 +44,7 @@ class QuotaData extends Data
             data_pagamento: $quota->data_pagamento?->format('Y-m-d'),
             stato: $quota->stato,
             tipo: $quota->tipo,
+            categoria: (string) ($quota->categoria ?? Quota::CATEGORIA_ASSOCIATIVA),
             note: $quota->note,
             nome: $conSocio ? $quota->socio?->nome : Optional::create(),
             cognome: $conSocio ? $quota->socio?->cognome : Optional::create(),

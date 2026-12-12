@@ -1,6 +1,6 @@
 @php
     // I valori vecchi (dopo un errore di validazione) valgono solo per il form che li ha inviati
-    $questoForm = old('_form') === 'tesseramento_sportivo' && old('_tesseramento_id', '') === ($tesseramento?->id ?? '');
+    $questoForm = old('_form') === 'tesseramento_sportivo' && (old('_tesseramento_id') ?? '') === ($tesseramento?->id ?? '');
     $valore = fn (string $campo, mixed $default = null) => $questoForm ? old($campo, $default) : $default;
     $affiliazioneScelta = $valore('affiliazione_id', $tesseramento?->affiliazione_id);
 @endphp
@@ -19,13 +19,13 @@
                 <option value="{{ $affiliazione->id }}" @selected($affiliazioneScelta === $affiliazione->id)>{{ $affiliazione->etichetta() }}</option>
             @endforeach
             @if ($tesseramento?->affiliazione && ! $affiliazioniAttive->contains('id', $tesseramento->affiliazione_id))
-                <option value="{{ $tesseramento->affiliazione_id }}" selected>{{ $tesseramento->affiliazione->etichetta() }} (non attiva)</option>
+                <option value="{{ $tesseramento->affiliazione_id }}" @selected($affiliazioneScelta === $tesseramento->affiliazione_id)>{{ $tesseramento->affiliazione->etichetta() }} (non attiva)</option>
             @endif
         </select>
     </div>
     <div class="col-md-4">
         <label class="form-label" for="{{ $prefisso }}-ente">Nome dell'ente</label>
-        <input type="text" class="form-control" id="{{ $prefisso }}-ente" name="ente_nome" maxlength="150" value="{{ $tesseramento?->affiliazione_id ? '' : $valore('ente_nome', $tesseramento?->ente_nome) }}">
+        <input type="text" class="form-control" id="{{ $prefisso }}-ente" name="ente_nome" maxlength="150" value="{{ $valore('ente_nome', $tesseramento?->affiliazione_id ? '' : $tesseramento?->ente_nome) }}">
         <div class="form-text">Solo se l'ente non è tra le affiliazioni.</div>
     </div>
     <div class="col-md-4">

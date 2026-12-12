@@ -2647,7 +2647,7 @@ CREATE TABLE `tesseramenti_sportivi` (
   `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `affiliazione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `ente_nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `ente_nome` varchar(180) COLLATE utf8mb4_unicode_ci NOT NULL,
   `numero_tessera` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `disciplina` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `qualifica_sportiva` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,

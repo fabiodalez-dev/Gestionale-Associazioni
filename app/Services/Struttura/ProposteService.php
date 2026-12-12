@@ -143,7 +143,7 @@ class ProposteService
             ->withoutGlobalScopes()
             ->where('associazione_id', $associazione->id)
             ->where('stato', Socio::STATO_ATTIVO)
-            ->sociEffettivi()
+            ->sociEffettivi($associazione->id)
             ->count();
 
         return max(1, (int) ceil($attivi * min($impostazioni->proposte_soglia, 100) / 100));
@@ -259,7 +259,16 @@ class ProposteService
             return;
         }
 
-        $adesioni = AdesioneProposta::query()->where('proposta_id', $proposta->id)->count();
+        // Contano solo le adesioni dei soci effettivi, come la soglia: chi
+        // nel frattempo è passato a solo tesserato non la fa scattare
+        $adesioni = AdesioneProposta::query()
+            ->where('proposta_id', $proposta->id)
+            ->whereIn('socio_id', Socio::query()
+                ->withoutGlobalScopes()
+                ->where('associazione_id', $proposta->associazione_id)
+                ->sociEffettivi($proposta->associazione_id)
+                ->select('id'))
+            ->count();
 
         if ($adesioni < $this->soglia($proposta->associazione)) {
             return;

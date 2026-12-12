@@ -20,7 +20,7 @@ return new class extends Migration
             $table->uuid('associazione_id');
             $table->uuid('socio_id');
             $table->uuid('affiliazione_id')->nullable()->index();
-            $table->string('ente_nome', 150);
+            $table->string('ente_nome', 180);
             $table->string('numero_tessera', 50)->nullable();
             $table->string('disciplina', 100)->nullable();
             // Valori ammessi: 'atleta' | 'tecnico' | 'dirigente' | 'giudice' | 'altro'

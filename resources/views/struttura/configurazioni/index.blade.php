@@ -244,8 +244,8 @@
                                     <option value="solare" @selected(old('tipo_scadenza_default', $associazione->tesseramento()->tipo_scadenza_default) === 'solare')>Anno Solare (31 Dicembre)</option>
                                     <option value="annuale" @selected(old('tipo_scadenza_default', $associazione->tesseramento()->tipo_scadenza_default) === 'annuale')>Annuale (365 giorni da iscrizione)</option>
                                     {{-- Stagione sportiva: solo in modalità ASD/SSD (issue #83) --}}
-                                    @if ($asdTesseramento->attiva)
-                                        <option value="stagione" @selected(old('tipo_scadenza_default', $associazione->tesseramento()->tipo_scadenza_default) === 'stagione')>Stagione sportiva (dal 1° {{ \App\Settings\AsdSettings::MESI[$asdTesseramento->mese_inizio_stagione] }})</option>
+                                    @if ($associazione->stagioneSceglibile())
+                                        <option value="stagione" @selected(old('tipo_scadenza_default', $associazione->tesseramento()->tipo_scadenza_default) === 'stagione')>Stagione sportiva (dal 1° {{ \App\Settings\AsdSettings::MESI[$asdTesseramento->mese_inizio_stagione] }}){{ $asdTesseramento->attiva ? '' : ' — vale con la modalità ASD/SSD attiva' }}</option>
                                     @endif
                                 </select>
                                 @if ($asdTesseramento->attiva)

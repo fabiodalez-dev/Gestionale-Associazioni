@@ -74,7 +74,9 @@ class TesseramentoSportivoController extends Controller
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, CellaSicura::riga(['Cognome', 'Nome', 'Numero socio', 'Codice fiscale', 'Data di nascita', 'Stagione', 'Ente', 'Numero tessera', 'Disciplina', 'Qualifica', 'Agonista', 'Inizio', 'Scadenza']), ';', escape: '');
 
-            foreach ($query->cursor() as $tesseramento) {
+            // A blocchi con i soci caricati per blocco (cursor() non fa
+            // l'eager loading: una query per riga)
+            foreach ($query->lazy(500) as $tesseramento) {
                 $socio = $tesseramento->socio;
                 fputcsv($out, CellaSicura::riga([
                     $socio?->cognome,
@@ -171,7 +173,9 @@ class TesseramentoSportivoController extends Controller
             })
             ->select('tesseramenti_sportivi.*')
             ->orderBy('soci.cognome')
-            ->orderBy('soci.nome');
+            ->orderBy('soci.nome')
+            // Ordine stabile: l'export legge a blocchi
+            ->orderBy('tesseramenti_sportivi.id');
     }
 
     private function allaScheda(Socio $socio, string $messaggio): RedirectResponse

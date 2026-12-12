@@ -54,6 +54,13 @@ class SociFilter
         if (! is_array($this->params['categoria_ids'])) {
             $this->params['categoria_ids'] = [$this->params['categoria_ids']];
         }
+
+        // Con la modalità ASD spenta il selettore qualifica non c'è: un
+        // filtro arrivato da un preset o da un vecchio link non deve
+        // nascondere soci senza modo di toglierlo (issue #83)
+        if ($this->associazione !== null && ! $this->associazione->asd()->attiva) {
+            $this->params['qualifica'] = 'all';
+        }
     }
 
     /** @return array<string, mixed> */

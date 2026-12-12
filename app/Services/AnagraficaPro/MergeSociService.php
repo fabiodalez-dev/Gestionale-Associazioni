@@ -7,6 +7,7 @@ use App\Models\Carnet;
 use App\Models\DocumentoSocio;
 use App\Models\EventoPartecipante;
 use App\Models\IscrizioneCorso;
+use App\Models\Istruttore;
 use App\Models\PagamentoDaVerificare;
 use App\Models\PresenzaSede;
 use App\Models\Quota;
@@ -27,7 +28,8 @@ use InvalidArgumentException;
  * sposta sul socio principale tessere, quote, prenotazioni (via account
  * collegato e partecipazioni eventi), documenti, storico, presenze in sede
  * pagamenti da verificare (con le righe di credito dell'estratto conto),
- * tesseramenti sportivi, iscrizioni ai corsi e carnet (modalità ASD/SSD)
+ * tesseramenti sportivi, iscrizioni ai corsi, carnet e schede istruttore
+ * (modalità ASD/SSD)
  * del duplicato, completa i campi anagrafici mancanti e soft-elimina il
  * duplicato.
  */
@@ -51,7 +53,7 @@ class MergeSociService
     ) {}
 
     /**
-     * @return array{tessere: int, quote: int, documenti: int, storico: int, partecipazioni: int, presenze: int, pagamenti: int, tesseramenti_sportivi: int, iscrizioni_corso: int, carnet: int, account_spostato: bool, avvisi: list<string>}
+     * @return array{tessere: int, quote: int, documenti: int, storico: int, partecipazioni: int, presenze: int, pagamenti: int, tesseramenti_sportivi: int, iscrizioni_corso: int, carnet: int, istruttori: int, account_spostato: bool, avvisi: list<string>}
      */
     public function merge(Socio $principale, Socio $duplicato, ?Utente $autore = null): array
     {
@@ -180,6 +182,13 @@ class MergeSociService
                 ->where('socio_id', $duplicato->id)
                 ->update(['socio_id' => $principale->id]);
 
+            // Schede istruttore collegate al socio (fase 4): nessun vincolo
+            // unique, ore e compensi restano legati alla scheda
+            $istruttori = Istruttore::query()->withoutGlobalScopes()
+                ->where('associazione_id', $associazioneId)
+                ->where('socio_id', $duplicato->id)
+                ->update(['socio_id' => $principale->id]);
+
             $storico = StoricoAttivitaSocio::allTenants()
                 ->where('associazione_id', $associazioneId)
                 ->where('socio_id', $duplicato->id)
@@ -240,6 +249,7 @@ class MergeSociService
                     'tesseramenti_sportivi' => $tesseramentiSportivi,
                     'iscrizioni_corso' => $iscrizioniCorso + $iscrizioniUnite,
                     'carnet' => $carnet,
+                    'istruttori' => $istruttori,
                 ]
             );
 
@@ -257,6 +267,7 @@ class MergeSociService
                 'tesseramenti_sportivi' => $tesseramentiSportivi,
                 'iscrizioni_corso' => $iscrizioniCorso + $iscrizioniUnite,
                 'carnet' => $carnet,
+                'istruttori' => $istruttori,
                 'account_spostato' => $accountSpostato,
                 'avvisi' => $avvisi,
             ];

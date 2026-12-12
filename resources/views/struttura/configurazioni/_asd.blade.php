@@ -146,6 +146,32 @@
                 </div>
             </div>
 
+            <h3 class="h6 mt-4">Compensi degli istruttori</h3>
+            <p class="text-muted small mb-2">
+                Soglie annuali con cui confrontare i compensi pagati a ciascun istruttore nell'anno solare (riepilogo dei compensi).
+                Il gestionale non contiene importi di legge: nome e importo li decidete voi, da far verificare al consulente,
+                e vanno aggiornati quando cambiano le norme. Lasciate vuote le righe che non servono.
+            </p>
+            <div class="row g-2" data-soglie-compensi>
+                @foreach (range(0, min(\App\Settings\AsdSettings::MASSIMO_SOGLIE_COMPENSI, max(2, count($asd->compensi_soglie) + 1)) - 1) as $i)
+                    <div class="col-md-8">
+                        <label class="form-label {{ $i > 0 ? 'visually-hidden' : '' }}" for="asd_soglia_{{ $i }}_etichetta">Nome della soglia</label>
+                        <input type="text" class="form-control @error('compensi_soglie.'.$i.'.etichetta') is-invalid @enderror" id="asd_soglia_{{ $i }}_etichetta"
+                               name="compensi_soglie[{{ $i }}][etichetta]" maxlength="80" autocomplete="off"
+                               value="{{ old('compensi_soglie.'.$i.'.etichetta', $asd->compensi_soglie[$i]['etichetta'] ?? '') }}">
+                        @error('compensi_soglie.'.$i.'.etichetta')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label {{ $i > 0 ? 'visually-hidden' : '' }}" for="asd_soglia_{{ $i }}_importo">Importo annuo (€)</label>
+                        <input type="number" class="form-control @error('compensi_soglie.'.$i.'.importo') is-invalid @enderror" id="asd_soglia_{{ $i }}_importo"
+                               name="compensi_soglie[{{ $i }}][importo]" min="0.01" step="0.01" inputmode="decimal"
+                               value="{{ old('compensi_soglie.'.$i.'.importo', $asd->compensi_soglie[$i]['importo'] ?? '') }}">
+                        @error('compensi_soglie.'.$i.'.importo')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                @endforeach
+            </div>
+            <div class="form-text">Al massimo {{ \App\Settings\AsdSettings::MASSIMO_SOGLIE_COMPENSI }} soglie; dopo il salvataggio compare una riga vuota per aggiungerne un'altra.</div>
+
             <button type="submit" class="btn btn-primary mt-4"><i class="bi bi-save me-1"></i>Salva</button>
         </form>
 

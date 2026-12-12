@@ -459,6 +459,16 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
     }
 
     /**
+     * Schede istruttore collegate al socio (modalità ASD/SSD, fase 4).
+     *
+     * @return HasMany<Istruttore, $this>
+     */
+    public function istruttori(): HasMany
+    {
+        return $this->hasMany(Istruttore::class, 'socio_id');
+    }
+
+    /**
      * @return HasMany<Quota, $this>
      */
     public function quote(): HasMany

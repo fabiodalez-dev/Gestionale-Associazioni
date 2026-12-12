@@ -15,10 +15,12 @@ use App\Models\Carnet;
 use App\Models\CarnetMovimento;
 use App\Models\CategoriaSocio;
 use App\Models\Cessazione;
+use App\Models\CompensoIstruttore;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Consenso;
 use App\Models\ContattoEsterno;
 use App\Models\Corso;
+use App\Models\CorsoIstruttore;
 use App\Models\Documento;
 use App\Models\EmailLog;
 use App\Models\EmailQueue;
@@ -26,12 +28,14 @@ use App\Models\EmailTemplate;
 use App\Models\Evento;
 use App\Models\EventoPartecipante;
 use App\Models\IscrizioneCorso;
+use App\Models\Istruttore;
 use App\Models\Mansione;
 use App\Models\MilestoneProgetto;
 use App\Models\Movimento;
 use App\Models\NotaSocio;
 use App\Models\Nucleo;
 use App\Models\OpportunitaCrm;
+use App\Models\OraIstruttore;
 use App\Models\PaymentGatewaySetting;
 use App\Models\PianoAbbonamento;
 use App\Models\Prenotazione;
@@ -644,7 +648,7 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
         foreach (['tessere', 'quote', 'consensi', 'storico_attivita_socio', 'valori_campi_personalizzati', 'eventi_partecipanti', 'cariche', 'cessazioni', 'turni_assegnazioni', 'prestiti_attrezzature', 'note_socio', 'richieste_modifica_dati'] as $tabella) {
             $this->assertSame('CASCADE', $regole[$tabella.'.socio_id→soci'] ?? null, "{$tabella}.socio_id deve seguire il socio (CASCADE)");
         }
-        foreach (['accounts', 'richieste_iscrizione', 'email_log', 'email_queue', 'verbale_firmatari', 'crm_opportunita'] as $tabella) {
+        foreach (['accounts', 'richieste_iscrizione', 'email_log', 'email_queue', 'verbale_firmatari', 'crm_opportunita', 'istruttori'] as $tabella) {
             $this->assertSame('SET NULL', $regole[$tabella.'.socio_id→soci'] ?? null, "{$tabella}.socio_id deve sopravvivere al socio (SET NULL)");
         }
         $this->assertSame('CASCADE', $regole['richieste_iscrizione.account_id→accounts'] ?? null);
@@ -2113,6 +2117,12 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
             IscrizioneCorso::create(['associazione_id' => $assoc->id, 'corso_id' => $corso->id, 'socio_id' => $socio->id, 'piano_id' => $piano->id, 'data_iscrizione' => '2026-03-10', 'quota_id' => $quota->id]);
             $carnet = Carnet::create(['associazione_id' => $assoc->id, 'socio_id' => $socio->id, 'piano_id' => $piano->id, 'corso_id' => $corso->id, 'nome' => $prefisso.' carnet', 'ingressi_totali' => 10, 'ingressi_residui' => 9, 'data_acquisto' => '2026-03-10']);
             CarnetMovimento::create(['associazione_id' => $assoc->id, 'carnet_id' => $carnet->id, 'tipo' => 'scalo', 'quantita' => -1, 'evento_id' => $lezione->id]);
+            // Fase 4: istruttore (socio) assegnato al corso, lezione, ore e compenso
+            $istruttore = Istruttore::create(['associazione_id' => $assoc->id, 'socio_id' => $socio->id, 'nome' => 'Ivo', 'cognome' => $prefisso.' istruttore', 'tariffa_oraria' => 20]);
+            CorsoIstruttore::create(['associazione_id' => $assoc->id, 'corso_id' => $corso->id, 'istruttore_id' => $istruttore->id]);
+            $lezione->forceFill(['istruttore_id' => $istruttore->id])->save();
+            $compenso = CompensoIstruttore::create(['associazione_id' => $assoc->id, 'istruttore_id' => $istruttore->id, 'periodo_dal' => '2026-03-01', 'periodo_al' => '2026-03-31', 'ore_totali' => 1, 'importo_ore' => 20, 'importo_totale' => 20]);
+            OraIstruttore::create(['associazione_id' => $assoc->id, 'istruttore_id' => $istruttore->id, 'corso_id' => $corso->id, 'evento_id' => $lezione->id, 'data' => '2026-03-10', 'ore' => 1, 'importo' => 20, 'origine' => 'lezione', 'compenso_id' => $compenso->id]);
             $assoc->tesseramento()->aggiorna(['tipo_scadenza_default' => 'annuale', 'giorni_notifica_scadenza' => 40]);
             $assoc->iscrizioni()->aggiorna(['modalita_iscrizione' => Associazione::MODALITA_DIRETTA]);
             SmtpSetting::create(['associazione_id' => $assoc->id, 'smtp_host' => 'smtp.'.$prefisso.'.test', 'smtp_port' => 587, 'smtp_user' => '', 'smtp_pass_encrypted' => 'x', 'smtp_encryption' => 'tls', 'from_email' => 'no@'.$prefisso.'.test', 'from_name' => '', 'max_per_hour' => 10]);

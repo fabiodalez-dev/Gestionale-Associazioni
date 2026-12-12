@@ -3,6 +3,7 @@
 namespace App\Services\Economia;
 
 use App\Models\CategoriaMovimento;
+use App\Models\CompensoIstruttore;
 use App\Models\Donazione;
 use App\Models\Movimento;
 use App\Models\Prenotazione;
@@ -45,6 +46,12 @@ class PrimaNotaService
      * queste quote, così chi non usa la modalità non la vede.
      */
     public const CATEGORIA_CORSI = 'Corsi e attività sportive';
+
+    /**
+     * Compensi pagati agli istruttori (modalità ASD/SSD, fase 4). Come la
+     * categoria dei corsi, nasce al primo pagamento.
+     */
+    public const CATEGORIA_COMPENSI = 'Compensi istruttori';
 
     public const CATEGORIA_EVENTI = 'Eventi';
 
@@ -210,11 +217,51 @@ class PrimaNotaService
     }
 
     /**
+     * Compenso di un istruttore pagato → movimento di uscita in prima nota
+     * (modalità ASD/SSD, fase 4). Non è best-effort: gira nella transazione
+     * del pagamento (CompensiService), così pagamento e uscita nascono o
+     * falliscono insieme. Idempotente come gli altri: al massimo un
+     * movimento per compenso. No-op se il compenso non è pagato o è a zero.
+     */
+    public function registraPagamentoCompenso(CompensoIstruttore $compenso, ?string $registratoDa = null): ?Movimento
+    {
+        if ($compenso->data_pagamento === null || (float) $compenso->importo_totale <= 0) {
+            return null;
+        }
+
+        $istruttore = $compenso->istruttore()->withoutGlobalScopes()->withTrashed()->first();
+
+        $movimento = $this->creaMovimentoPerOrigine($compenso, [
+            'associazione_id' => $compenso->associazione_id,
+            'tipo' => Movimento::TIPO_USCITA,
+            'importo' => (float) $compenso->importo_totale,
+            'data' => $compenso->data_pagamento->toDateString(),
+            'categoria_id' => $this->categoria($compenso->associazione_id, self::CATEGORIA_COMPENSI, CategoriaMovimento::TIPO_USCITA)?->id,
+            'descrizione' => 'Compenso '.$compenso->periodo_dal->format('d/m/Y').' – '.$compenso->periodo_al->format('d/m/Y')
+                .($istruttore !== null ? ' — '.$istruttore->nome_completo : ''),
+            'metodo' => $compenso->metodo,
+            'registrato_da' => $registratoDa,
+        ]);
+
+        // creaMovimentoPerOrigine assorbe gli errori dell'INSERT (pensata per
+        // i webhook): qui null va bene solo se l'uscita esiste già. Altrimenti
+        // l'errore risale e la transazione del pagamento annulla tutto.
+        if ($movimento === null && ! Movimento::allTenants()
+            ->where('origine_type', $compenso->getMorphClass())
+            ->where('origine_id', $compenso->getKey())
+            ->exists()) {
+            throw new UscitaNonRegistrata('Uscita del compenso '.$compenso->getKey().' non registrata in prima nota.');
+        }
+
+        return $movimento;
+    }
+
+    /**
      * Crea il movimento collegato all'origine se non esiste già.
      * Idempotenza a doppio livello: exists-check + unique DB
      * (origine_type, origine_id) con catch della violazione.
      *
-     * @param  array{associazione_id: string, tipo: string, importo: float, data: string, categoria_id: string|null, descrizione: string, metodo: string|null}  $attributi
+     * @param  array{associazione_id: string, tipo: string, importo: float, data: string, categoria_id: string|null, descrizione: string, metodo: string|null, registrato_da?: string|null}  $attributi
      */
     protected function creaMovimentoPerOrigine(Model $origine, array $attributi): ?Movimento
     {

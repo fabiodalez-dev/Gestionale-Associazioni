@@ -34,9 +34,13 @@ class EventoController extends Controller
         $this->authorize('viewAny', Evento::class);
 
         $search = trim((string) $request->query('search', ''));
+        // Lezioni dei corsi (modalità ASD/SSD, issue #83): nascoste finché
+        // non si chiede di vederle, altrimenti riempirebbero l'elenco
+        $conLezioni = $request->boolean('lezioni');
 
         $eventi = Evento::query()
             ->withCount('tessereCreate')
+            ->when(! $conLezioni, fn ($query) => $query->whereNull('corso_id'))
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('titolo', 'like', "%{$search}%")
@@ -57,11 +61,15 @@ class EventoController extends Controller
         // Associazione corrente: serve per il link "anteprima pubblica"
         // /a/{slug}/eventi/{id} (mostrato solo se lo slug esiste)
         $associazioneCorrente = Associazione::query()->find(Evento::currentAssociazioneId());
+        // Il filtro compare solo se ci sono lezioni da mostrare o nascondere
+        $haLezioni = $conLezioni || Evento::query()->whereNotNull('corso_id')->exists();
 
         return view('eventi.index', [
             'eventi' => $eventi,
             'editEvento' => $editEvento,
             'search' => $search,
+            'conLezioni' => $conLezioni,
+            'haLezioni' => $haLezioni,
             'slugAssociazione' => $associazioneCorrente?->slug,
             'frontendAttivo' => (bool) ($associazioneCorrente?->frontend_pubblico_attivo),
         ]);

@@ -19,6 +19,8 @@ class AsdController extends Controller
         $associazione = $request->associazioneCorrente();
         abort_if($associazione === null, 404);
 
+        $attuali = $associazione->asd();
+
         $associazione->asd()->aggiorna([
             'attiva' => $request->boolean('attiva'),
             'tipo_ente' => $request->validated('tipo_ente'),
@@ -27,7 +29,13 @@ class AsdController extends Controller
             'certificato_blocco_checkin' => $request->validated('certificato_blocco_checkin'),
             'certificato_eta_esenzione' => (int) $request->validated('certificato_eta_esenzione'),
             // Assente (form di una versione precedente): resta quello salvato
-            'mese_inizio_stagione' => (int) ($request->validated('mese_inizio_stagione') ?? $associazione->asd()->mese_inizio_stagione),
+            'mese_inizio_stagione' => (int) ($request->validated('mese_inizio_stagione') ?? $attuali->mese_inizio_stagione),
+            // Corsi e carnet (fase 3): assenti restano quelli salvati
+            'certificato_blocco_ambito' => $request->validated('certificato_blocco_ambito') ?? $attuali->certificato_blocco_ambito,
+            'carnet_senza_ingressi' => $request->validated('carnet_senza_ingressi') ?? $attuali->carnet_senza_ingressi,
+            'carnet_scala_al_kiosk' => $request->has('carnet_scala_al_kiosk')
+                ? $request->boolean('carnet_scala_al_kiosk')
+                : $attuali->carnet_scala_al_kiosk,
         ]);
 
         return redirect()->route('configurazioni.index', ['section' => 'asd'])

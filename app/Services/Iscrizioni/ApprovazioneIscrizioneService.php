@@ -163,7 +163,9 @@ class ApprovazioneIscrizioneService
             return null;
         }
 
+        // Una quota di corso o carnet dell'anno (modalità ASD) non è la quota sociale
         $esiste = Quota::allTenants()
+            ->associative()
             ->where('socio_id', $socio->id)
             ->where('anno', AnnoSociale::delSocio($socio)->corrente())
             ->exists();

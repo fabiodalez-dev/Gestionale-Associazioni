@@ -3,9 +3,11 @@
 namespace App\Services\Privacy;
 
 use App\Models\Account;
+use App\Models\Carnet;
 use App\Models\DichiarazioneInteressi;
 use App\Models\DiscussioneMessaggio;
 use App\Models\DocumentoSocio;
+use App\Models\IscrizioneCorso;
 use App\Models\Prenotazione;
 use App\Models\Proposta;
 use App\Models\RichiestaIscrizione;
@@ -59,6 +61,10 @@ class DatiPersonali
             'quote' => $this->righe($socio->quote()->orderBy('anno')->get()),
             // Modalità ASD/SSD (issue #83)
             'tesseramenti_sportivi' => $this->righe($socio->tesseramentiSportivi()->withoutGlobalScopes()->orderBy('stagione')->get(), ['affiliazione_id']),
+            'iscrizioni_corso' => $socio->iscrizioniCorso()->withoutGlobalScopes()->with(['corso' => fn ($q) => $q->withoutGlobalScopes()->withTrashed()])->orderBy('data_iscrizione')->get()
+                ->map(fn (IscrizioneCorso $i) => $this->riga($i, ['corso' => $i->corso?->nome], ['corso_id', 'piano_id', 'quota_id']))->all(),
+            'carnet' => $socio->carnet()->withoutGlobalScopes()->with(['movimenti' => fn ($q) => $q->withoutGlobalScopes()->orderBy('created_at')])->orderBy('data_acquisto')->get()
+                ->map(fn (Carnet $c) => $this->riga($c, ['movimenti' => $this->righe($c->movimenti, ['carnet_id', 'evento_id', 'presenza_sede_id', 'storno_di_id', 'registrato_da'])], ['piano_id', 'corso_id', 'quota_id']))->all(),
             'documenti' => $socio->documenti()->orderBy('created_at')->get()
                 ->map(fn (DocumentoSocio $d) => $this->riga($d, ['file_nell_archivio' => $this->percorsoDocumento($d)]))->all(),
             'eventi' => $socio->partecipazioni()->with(['evento' => fn ($q) => $q->withoutGlobalScopes()])->get()

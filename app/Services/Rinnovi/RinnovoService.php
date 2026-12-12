@@ -81,10 +81,12 @@ class RinnovoService
     /**
      * Esiste già una quota pagata del socio per l'anno? In quel caso il
      * rinnovo non chiede un nuovo pagamento ma emette solo la tessera.
+     * Conta solo la quota sociale: corsi e carnet (modalità ASD) no.
      */
     public function quotaAnnoPagata(Socio $socio, int $anno): bool
     {
         return Quota::allTenants()
+            ->associative()
             ->where('associazione_id', $socio->associazione_id)
             ->where('socio_id', $socio->id)
             ->where('anno', $anno)
@@ -124,6 +126,7 @@ class RinnovoService
 
         /** @var Quota|null $quota */
         $quota = Quota::allTenants()
+            ->associative()
             ->where('associazione_id', $socio->associazione_id)
             ->where('socio_id', $socio->id)
             ->where('anno', $anno)
@@ -164,6 +167,7 @@ class RinnovoService
     private function rinnovoAnticipatoDisponibile(Socio $socio, int $anno): bool
     {
         $quotaAperta = Quota::allTenants()
+            ->associative()
             ->where('associazione_id', $socio->associazione_id)
             ->where('socio_id', $socio->id)
             ->where('anno', $anno)

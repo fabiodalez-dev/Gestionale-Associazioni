@@ -107,6 +107,23 @@
             </div>
         </div>
         <div class="col-lg-5 d-flex flex-column gap-4">
+            @if ($carnet->isNotEmpty())
+                {{-- Ingressi residui dei carnet (modalità ASD/SSD) --}}
+                <div class="card">
+                    <div class="card-body">
+                        <div class="section-label">I tuoi carnet</div>
+                        <dl class="kv mb-0">
+                            @foreach ($carnet as $c)
+                                <dt>{{ $c->nome }}{{ $c->corso ? ' · '.$c->corso->nome : '' }}</dt>
+                                <dd>
+                                    <strong>{{ $c->ingressi_residui }}</strong> {{ $c->ingressi_residui === 1 ? 'ingresso' : 'ingressi' }} su {{ $c->ingressi_totali }}
+                                    @if ($c->data_scadenza)<span class="text-muted"> · entro il {{ $c->data_scadenza->format('d/m/Y') }}</span>@endif
+                                </dd>
+                            @endforeach
+                        </dl>
+                    </div>
+                </div>
+            @endif
             <div class="card">
                 <div class="card-body">
                     <div class="section-label">I miei dati</div>

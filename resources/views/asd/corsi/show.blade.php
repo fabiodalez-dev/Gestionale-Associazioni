@@ -1,0 +1,219 @@
+@extends('layouts.app')
+
+@section('title', $corso->nome.' - '.session('app_name', config('app.name')))
+
+@section('content')
+@php
+    $puoModificare = auth()->user()?->can('update', $corso) ?? false;
+    $puoCreareLezioni = $puoModificare && (auth()->user()?->can('create', \App\Models\Evento::class) ?? false);
+    $badgeIscrizione = [
+        \App\Models\IscrizioneCorso::STATO_ATTIVA => 'bg-success',
+        \App\Models\IscrizioneCorso::STATO_SOSPESA => 'bg-warning',
+        \App\Models\IscrizioneCorso::STATO_LISTA_ATTESA => 'bg-info',
+        \App\Models\IscrizioneCorso::STATO_RITIRATA => 'bg-secondary',
+    ];
+    $erroriLezioni = $errors->hasAny(['prima_lezione', 'ora_fine', 'fino_al', 'luogo']);
+@endphp
+<div class="d-flex justify-content-between flex-wrap align-items-start pt-3 pb-2 mb-3 border-bottom gap-2">
+    <div>
+        <div class="small text-muted"><a href="{{ route('corsi.index') }}">Corsi</a></div>
+        <h1 class="h2 mb-1">{{ $corso->nome }}</h1>
+        <div class="text-muted">
+            {{ $corso->etichettaTipo() }}
+            @if ($corso->disciplina) · {{ $corso->disciplina }} @endif
+            @if ($corso->stagione) · {{ $annoSociale->stagionale() ? 'stagione' : 'anno' }} {{ $annoSociale->etichetta((int) $corso->stagione) }} @endif
+            @if ($corso->sede) · {{ $corso->sede->nome }} @endif
+            <span class="badge {{ $corso->stato === \App\Models\Corso::STATO_ATTIVO ? 'bg-success' : 'bg-secondary' }} ms-1">{{ $corso->etichettaStato() }}</span>
+        </div>
+    </div>
+    <div class="d-flex gap-2">
+        @if ($puoModificare)
+            <a href="{{ route('corsi.edit', $corso) }}" class="btn btn-primary"><i class="bi bi-pencil me-1"></i>Modifica</a>
+        @endif
+        @can('delete', $corso)
+            <form method="POST" action="{{ route('corsi.destroy', $corso) }}" data-conferma="Eliminare il corso {{ $corso->nome }}? Lezioni, iscrizioni e carnet restano.">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash me-1"></i>Elimina</button>
+            </form>
+        @endcan
+    </div>
+</div>
+
+<dl class="row mb-4">
+    <dt class="col-sm-3">Periodo</dt>
+    <dd class="col-sm-9">
+        @if ($corso->data_inizio || $corso->data_fine)
+            {{ $corso->data_inizio?->format('d/m/Y') ?? '…' }} – {{ $corso->data_fine?->format('d/m/Y') ?? '…' }}
+        @else
+            —
+        @endif
+    </dd>
+    <dt class="col-sm-3">Posti</dt>
+    <dd class="col-sm-9">{{ $postiOccupati }} occupati{{ $corso->capienza ? ' su '.$corso->capienza : ', senza limite' }}</dd>
+    @if ($corso->eta_min !== null || $corso->eta_max !== null)
+        <dt class="col-sm-3">Età</dt>
+        <dd class="col-sm-9">{{ $corso->eta_min ?? 0 }}–{{ $corso->eta_max ?? '…' }} anni</dd>
+    @endif
+    <dt class="col-sm-3">Certificato richiesto</dt>
+    <dd class="col-sm-9">{{ \App\Models\Corso::CERTIFICATI[$corso->certificato_richiesto] ?? $corso->certificato_richiesto }}</dd>
+    @if ($corso->descrizione)
+        <dt class="col-sm-3">Descrizione</dt>
+        <dd class="col-sm-9">{{ $corso->descrizione }}</dd>
+    @endif
+</dl>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+    <h2 class="h5 mb-0">Lezioni <span class="text-muted fw-normal">({{ $totaleLezioni }})</span></h2>
+    @if ($puoCreareLezioni)
+        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#genera-lezioni" aria-expanded="{{ $erroriLezioni ? 'true' : 'false' }}" aria-controls="genera-lezioni">
+            <i class="bi bi-calendar-plus me-1"></i>Genera lezioni
+        </button>
+    @endif
+</div>
+@if ($puoCreareLezioni)
+    <div class="collapse {{ $erroriLezioni ? 'show' : '' }} mb-3" id="genera-lezioni">
+        <form method="POST" action="{{ route('corsi.lezioni.store', $corso) }}" class="row g-2 border rounded p-3">
+            @csrf
+            <div class="col-md-4">
+                <label class="form-label" for="lezioni-prima">Prima lezione</label>
+                <input type="datetime-local" class="form-control @error('prima_lezione') is-invalid @enderror" id="lezioni-prima" name="prima_lezione" required value="{{ old('prima_lezione') }}">
+                @error('prima_lezione')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" for="lezioni-fine">Ora di fine</label>
+                <input type="time" class="form-control @error('ora_fine') is-invalid @enderror" id="lezioni-fine" name="ora_fine" required value="{{ old('ora_fine') }}">
+                @error('ora_fine')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="lezioni-fino">Ogni settimana fino al</label>
+                <input type="date" class="form-control @error('fino_al') is-invalid @enderror" id="lezioni-fino" name="fino_al" required value="{{ old('fino_al', $corso->data_fine?->toDateString()) }}">
+                @error('fino_al')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="lezioni-luogo">Luogo</label>
+                <input type="text" class="form-control @error('luogo') is-invalid @enderror" id="lezioni-luogo" name="luogo" maxlength="255" value="{{ old('luogo') }}">
+                @error('luogo')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="col-12">
+                <div class="form-text mb-2">
+                    Una serie per giorno e orario: per un corso il martedì e il giovedì genera due serie.
+                    Le lezioni sono eventi riservati ai soci, senza prenotazioni; il check-in con la tessera scala il carnet.
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">Genera</button>
+            </div>
+        </form>
+    </div>
+@endif
+@if ($prossimeLezioni->isEmpty())
+    <p class="text-muted">{{ $totaleLezioni > 0 ? 'Nessuna lezione in programma.' : 'Nessuna lezione: generale dal pulsante qui sopra.' }}</p>
+@else
+    <div class="table-responsive mb-4">
+        <table class="table table-sm align-middle">
+            <thead><tr><th>Prossime lezioni</th><th>Orario</th><th>Luogo</th><th class="text-end"></th></tr></thead>
+            <tbody>
+                @foreach ($prossimeLezioni as $lezione)
+                    <tr>
+                        <td class="text-nowrap">{{ $lezione->data_evento->translatedFormat('D d/m/Y') }}</td>
+                        <td class="text-nowrap">{{ $lezione->data_evento->format('H:i') }}{{ $lezione->data_fine ? '–'.$lezione->data_fine->format('H:i') : '' }}</td>
+                        <td>{{ $lezione->luogo ?? '—' }}</td>
+                        <td class="text-end">
+                            @can('update', $lezione)
+                                <a href="{{ route('checkin-kiosk.show', $lezione) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-qr-code-scan me-1"></i>Kiosk</a>
+                            @endcan
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+@endif
+
+<h2 class="h5">Iscritti <span class="text-muted fw-normal">({{ $iscrizioni->count() }})</span></h2>
+<p class="text-muted small">Si iscrivono dalla scheda del socio, tab Sport.</p>
+@if ($iscrizioni->isEmpty())
+    <p class="text-muted">Nessun iscritto.</p>
+@else
+    <div class="table-responsive mb-4">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th>Socio</th>
+                    <th>Piano</th>
+                    <th>Periodo</th>
+                    <th>Quota</th>
+                    <th>Stato</th>
+                    <th class="text-end">Azioni</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($iscrizioni as $iscrizione)
+                    <tr>
+                        <td>
+                            @if ($iscrizione->socio)
+                                <a href="{{ route('soci.show', [$iscrizione->socio, 'tab' => 'sport']) }}">{{ $iscrizione->socio->cognome }} {{ $iscrizione->socio->nome }}</a>
+                                <span class="text-muted small">n. {{ $iscrizione->socio->numero_socio }}</span>
+                            @else
+                                —
+                            @endif
+                        </td>
+                        <td>{{ $iscrizione->piano?->nome ?? '—' }}</td>
+                        <td class="text-nowrap small">{{ $iscrizione->data_inizio?->format('d/m/Y') ?? '…' }} – {{ $iscrizione->data_fine?->format('d/m/Y') ?? '…' }}</td>
+                        <td class="text-nowrap">
+                            @if ($iscrizione->quota)
+                                € {{ number_format((float) $iscrizione->quota->importo, 2, ',', '.') }}
+                                <span class="badge {{ $iscrizione->quota->isPagata() ? 'bg-success' : 'bg-warning' }} ms-1">{{ $iscrizione->quota->isPagata() ? 'Pagata' : 'Da pagare' }}</span>
+                            @else
+                                —
+                            @endif
+                        </td>
+                        <td><span class="badge {{ $badgeIscrizione[$iscrizione->stato] ?? 'bg-secondary' }}">{{ $iscrizione->etichettaStato() }}</span></td>
+                        <td class="text-end text-nowrap">
+                            @can('update', $iscrizione)
+                                <form method="POST" action="{{ route('corsi.iscrizioni.update', [$corso, $iscrizione]) }}" class="d-inline-flex gap-1">
+                                    @csrf
+                                    @method('PUT')
+                                    <label class="visually-hidden" for="stato-{{ $iscrizione->id }}">Stato</label>
+                                    <select class="form-select form-select-sm" id="stato-{{ $iscrizione->id }}" name="stato">
+                                        @foreach (\App\Models\IscrizioneCorso::STATI as $valore => $etichetta)
+                                            <option value="{{ $valore }}" @selected($iscrizione->stato === $valore)>{{ $etichetta }}</option>
+                                        @endforeach
+                                    </select>
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">Salva</button>
+                                </form>
+                            @endcan
+                            @can('delete', $iscrizione)
+                                <form method="POST" action="{{ route('corsi.iscrizioni.destroy', [$corso, $iscrizione]) }}" class="d-inline" data-conferma="Eliminare l'iscrizione inserita per errore? Se ha una quota, segnala invece come ritirata.">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Elimina" aria-label="Elimina l'iscrizione"><i class="bi bi-trash"></i></button>
+                                </form>
+                            @endcan
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+@endif
+
+<div class="d-flex justify-content-between align-items-center mb-2">
+    <h2 class="h5 mb-0">Piani</h2>
+    @can('viewAny', \App\Models\PianoAbbonamento::class)
+        <a href="{{ route('piani-abbonamento.index') }}" class="btn btn-sm btn-outline-secondary">Gestisci i piani</a>
+    @endcan
+</div>
+@if ($piani->isEmpty())
+    <p class="text-muted">Nessun piano: senza piano l'iscrizione non genera quote e le lezioni scalano i carnet.</p>
+@else
+    <ul class="list-unstyled">
+        @foreach ($piani as $piano)
+            <li class="{{ $piano->attivo ? '' : 'text-muted' }}">
+                {{ $piano->etichetta() }}
+                @if ($piano->corso_id === null)<span class="badge bg-light text-dark border ms-1">Tutti i corsi</span>@endif
+                @unless ($piano->attivo)<span class="badge bg-secondary ms-1">Non attivo</span>@endunless
+            </li>
+        @endforeach
+    </ul>
+@endif
+@endsection

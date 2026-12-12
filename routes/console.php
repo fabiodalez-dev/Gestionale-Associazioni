@@ -219,6 +219,11 @@ Schedule::command('documenti:promemoria-scadenze')
     ->dailyAt('07:45')
     ->withoutOverlapping();
 
+// Modalità ASD/SSD (issue #83): carnet con la scadenza passata → scaduti
+Schedule::command('carnet:aggiorna-stati')
+    ->dailyAt('06:30')
+    ->withoutOverlapping();
+
 Schedule::command('eventi:invia-feedback')
     ->dailyAt('10:00')
     ->withoutOverlapping();

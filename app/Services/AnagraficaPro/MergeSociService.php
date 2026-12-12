@@ -3,8 +3,10 @@
 namespace App\Services\AnagraficaPro;
 
 use App\Models\Account;
+use App\Models\Carnet;
 use App\Models\DocumentoSocio;
 use App\Models\EventoPartecipante;
+use App\Models\IscrizioneCorso;
 use App\Models\PagamentoDaVerificare;
 use App\Models\PresenzaSede;
 use App\Models\Quota;
@@ -14,6 +16,7 @@ use App\Models\StoricoAttivitaSocio;
 use App\Models\Tessera;
 use App\Models\TesseramentoSportivo;
 use App\Models\Utente;
+use App\Services\Asd\CorsiService;
 use App\Services\Economia\EstrattoContoService;
 use App\Services\Soci\SocioActivityLogger;
 use Illuminate\Support\Facades\DB;
@@ -23,8 +26,9 @@ use InvalidArgumentException;
  * Merge assistito dei soci duplicati (f.24 PIANO-VITA-SOCIALE):
  * sposta sul socio principale tessere, quote, prenotazioni (via account
  * collegato e partecipazioni eventi), documenti, storico, presenze in sede
- * pagamenti da verificare (con le righe di credito dell'estratto conto)
- * e tesseramenti sportivi (modalità ASD/SSD) del duplicato, completa i campi anagrafici mancanti e soft-elimina il
+ * pagamenti da verificare (con le righe di credito dell'estratto conto),
+ * tesseramenti sportivi, iscrizioni ai corsi e carnet (modalità ASD/SSD)
+ * del duplicato, completa i campi anagrafici mancanti e soft-elimina il
  * duplicato.
  */
 class MergeSociService
@@ -47,7 +51,7 @@ class MergeSociService
     ) {}
 
     /**
-     * @return array{tessere: int, quote: int, documenti: int, storico: int, partecipazioni: int, presenze: int, pagamenti: int, tesseramenti_sportivi: int, account_spostato: bool, avvisi: list<string>}
+     * @return array{tessere: int, quote: int, documenti: int, storico: int, partecipazioni: int, presenze: int, pagamenti: int, tesseramenti_sportivi: int, iscrizioni_corso: int, carnet: int, account_spostato: bool, avvisi: list<string>}
      */
     public function merge(Socio $principale, Socio $duplicato, ?Utente $autore = null): array
     {
@@ -59,7 +63,7 @@ class MergeSociService
             throw new InvalidArgumentException('I soci appartengono ad associazioni diverse.');
         }
 
-        return DB::transaction(function () use ($principale, $duplicato): array {
+        return DB::transaction(function () use ($principale, $duplicato, $autore): array {
             $associazioneId = $principale->associazione_id;
             $avvisi = [];
 
@@ -152,6 +156,30 @@ class MergeSociService
                 ->where('socio_id', $duplicato->id)
                 ->update(['socio_id' => $principale->id]);
 
+            // Iscrizioni ai corsi: unique (corso_id, socio_id). Dove sono
+            // iscritti entrambi resta un'iscrizione sola, con le quote di
+            // tutte e due e il posto liberato al primo in lista d'attesa;
+            // le altre si spostano
+            $iscrizioniUnite = app(CorsiService::class)->unisciIscrizioniDoppie($principale, $duplicato, $autore);
+            $corsiPrincipale = IscrizioneCorso::query()->withoutGlobalScopes()
+                ->where('associazione_id', $associazioneId)
+                ->where('socio_id', $principale->id)
+                ->pluck('corso_id');
+            $iscrizioniCorso = IscrizioneCorso::query()->withoutGlobalScopes()
+                ->where('associazione_id', $associazioneId)
+                ->where('socio_id', $duplicato->id)
+                ->whereNotIn('corso_id', $corsiPrincipale)
+                ->update(['socio_id' => $principale->id]);
+            if ($iscrizioniUnite > 0) {
+                $avvisi[] = "{$iscrizioniUnite} iscrizioni ai corsi unite: il principale era già iscritto agli stessi corsi (le quote restano collegate al corso).";
+            }
+
+            // Carnet (con i loro movimenti): nessun vincolo unique
+            $carnet = Carnet::query()->withoutGlobalScopes()
+                ->where('associazione_id', $associazioneId)
+                ->where('socio_id', $duplicato->id)
+                ->update(['socio_id' => $principale->id]);
+
             $storico = StoricoAttivitaSocio::allTenants()
                 ->where('associazione_id', $associazioneId)
                 ->where('socio_id', $duplicato->id)
@@ -210,6 +238,8 @@ class MergeSociService
                     'presenze' => $presenze,
                     'pagamenti' => $pagamenti,
                     'tesseramenti_sportivi' => $tesseramentiSportivi,
+                    'iscrizioni_corso' => $iscrizioniCorso + $iscrizioniUnite,
+                    'carnet' => $carnet,
                 ]
             );
 
@@ -225,6 +255,8 @@ class MergeSociService
                 'presenze' => $presenze,
                 'pagamenti' => $pagamenti,
                 'tesseramenti_sportivi' => $tesseramentiSportivi,
+                'iscrizioni_corso' => $iscrizioniCorso + $iscrizioniUnite,
+                'carnet' => $carnet,
                 'account_spostato' => $accountSpostato,
                 'avvisi' => $avvisi,
             ];

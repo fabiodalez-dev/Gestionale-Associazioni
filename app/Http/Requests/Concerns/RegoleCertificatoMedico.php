@@ -32,7 +32,12 @@ trait RegoleCertificatoMedico
                 $asd ? 'required_if:tipo_documento,'.DocumentoSocio::TIPO_CERTIFICATO_MEDICO : 'nullable',
                 'nullable',
                 'date',
-                'after_or_equal:data_rilascio',
+                // Solo per i certificati: per gli altri documenti il rilascio
+                // (nascosto nel form ma inviato) non conta e non si salva
+                Rule::when(
+                    $this->input('tipo_documento') === DocumentoSocio::TIPO_CERTIFICATO_MEDICO,
+                    ['after_or_equal:data_rilascio'],
+                ),
             ],
         ];
     }

@@ -425,8 +425,9 @@
                                     <td>{{ $documento->descrizione ?: '—' }}</td>
                                     <td>
                                         {{ $documento->tipo_documento ? (\App\Models\DocumentoSocio::TIPI_DOCUMENTO[$documento->tipo_documento] ?? $documento->tipo_documento) : '—' }}
-                                        @if ($documento->sottotipo)
-                                            <div class="small text-muted">{{ $documento->etichettaSottotipo() }}@if ($documento->data_rilascio) · rilasciato il {{ $documento->data_rilascio->format('d/m/Y') }}@endif</div>
+                                        {{-- Sottotipo e rilascio del certificato: dati sanitari, come il download --}}
+                                        @if ($documento->sottotipo && auth()->user()->can('view', $documento))
+                                            <div class="small text-muted" data-dettagli-certificato>{{ $documento->etichettaSottotipo() }}@if ($documento->data_rilascio) · rilasciato il {{ $documento->data_rilascio->format('d/m/Y') }}@endif</div>
                                         @endif
                                     </td>
                                     <td>

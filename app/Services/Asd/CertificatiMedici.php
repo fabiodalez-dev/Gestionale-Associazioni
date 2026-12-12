@@ -80,6 +80,8 @@ class CertificatiMedici
             ->whereNotNull('data_scadenza')
             ->orderByDesc('data_scadenza')
             ->orderByDesc('created_at')
+            // Spareggio univoco, lo stesso dell'elenco
+            ->orderByDesc('id')
             ->get();
 
         return $this->scegli($documenti, $oggi);
@@ -183,6 +185,8 @@ class CertificatiMedici
             ->whereNotNull('data_scadenza')
             ->orderByDesc('data_scadenza')
             ->orderByDesc('created_at')
+            // Stesso spareggio di documentoCorrente()
+            ->orderByDesc('id')
             ->get()
             ->groupBy('socio_id');
 

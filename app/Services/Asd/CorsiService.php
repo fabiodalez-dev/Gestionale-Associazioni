@@ -105,8 +105,13 @@ class CorsiService
         try {
             return DB::transaction(function () use ($corso, $socio, $piano, $dataInizio, $periodi, $generaQuota, $note, $operatore): IscrizioneCorso {
                 // Lock sulla riga del corso: le iscrizioni concorrenti si
-                // mettono in fila e il conteggio dei posti è quello vero
-                Corso::query()->withoutGlobalScopes()->whereKey($corso->id)->lockForUpdate()->first();
+                // mettono in fila e il conteggio dei posti è quello vero;
+                // capienza e stato si leggono dalla riga bloccata
+                $corso = Corso::query()->withoutGlobalScopes()->whereKey($corso->id)->lockForUpdate()->first()
+                    ?? throw ValidationException::withMessages(['socio_id' => 'Corso non trovato.']);
+                if ($corso->stato === Corso::STATO_ARCHIVIATO) {
+                    throw ValidationException::withMessages(['socio_id' => 'Il corso è archiviato: non accetta iscrizioni.']);
+                }
 
                 $esistente = IscrizioneCorso::query()->withoutGlobalScopes()
                     ->where('corso_id', $corso->id)
@@ -132,6 +137,7 @@ class CorsiService
                         ? $piano->fineDa($dataInizio, $periodi)
                         : $corso->data_fine)?->toDateString(),
                     'periodi' => max(1, $periodi),
+                    'genera_quota' => $generaQuota,
                     'note' => $note,
                 ]);
 
@@ -177,8 +183,10 @@ class CorsiService
 
             $bloccata->forceFill(['stato' => $stato])->save();
 
-            // Dalla lista d'attesa a un posto: nasce ora la quota (o il carnet)
-            if ($precedente === IscrizioneCorso::STATO_LISTA_ATTESA && $occupera && $bloccata->quota_id === null) {
+            // Primo posto dell'iscrizione (dalla lista d'attesa, anche dopo
+            // un ritiro): nasce ora la quota (o il carnet). Una
+            // riattivazione tiene quelli già generati
+            if ($occupera && $bloccata->attivata_at === null) {
                 $this->attivaDaListaAttesa($bloccata, $corso, $operatore);
             }
             $iscrizione->setRawAttributes($bloccata->getAttributes(), true);
@@ -222,6 +230,59 @@ class CorsiService
         });
     }
 
+    /**
+     * Unione di due soci duplicati iscritti allo stesso corso (unique
+     * corso/socio): resta una sola iscrizione, del principale. Si tiene
+     * quella che occupa un posto (a parità, quella del principale); le
+     * quote dell'altra passano su quella tenuta, così nessuna quota resta
+     * collegata a un'iscrizione che non c'è più. Se si libera un posto lo
+     * prende il primo in lista d'attesa. Restituisce le iscrizioni unite.
+     */
+    public function unisciIscrizioniDoppie(Socio $principale, Socio $duplicato, ?Utente $operatore = null): int
+    {
+        $doppie = IscrizioneCorso::query()->withoutGlobalScopes()
+            ->where('associazione_id', $principale->associazione_id)
+            ->where('socio_id', $duplicato->id)
+            ->whereIn('corso_id', IscrizioneCorso::query()->withoutGlobalScopes()->where('socio_id', $principale->id)->select('corso_id'))
+            ->get();
+
+        foreach ($doppie as $delDuplicato) {
+            DB::transaction(function () use ($delDuplicato, $principale, $operatore): void {
+                /** @var Corso $corso */
+                $corso = Corso::query()->withoutGlobalScopes()->withTrashed()->whereKey($delDuplicato->corso_id)->lockForUpdate()->firstOrFail();
+                /** @var IscrizioneCorso $delPrincipale */
+                $delPrincipale = IscrizioneCorso::query()->withoutGlobalScopes()
+                    ->where('corso_id', $corso->id)->where('socio_id', $principale->id)->firstOrFail();
+
+                $occupa = fn (IscrizioneCorso $i): bool => in_array($i->stato, IscrizioneCorso::STATI_OCCUPANO_POSTO, true);
+                [$tenuta, $tolta] = $occupa($delDuplicato) && ! $occupa($delPrincipale)
+                    ? [$delDuplicato, $delPrincipale]
+                    : [$delPrincipale, $delDuplicato];
+                $liberaPosto = $occupa($tolta) && $occupa($tenuta);
+
+                // Le quote dell'iscrizione tolta restano al corso, su quella tenuta
+                Quota::query()->withoutGlobalScopes()
+                    ->where('riferimento_type', $tolta->getMorphClass())
+                    ->where('riferimento_id', $tolta->id)
+                    ->update(['riferimento_id' => $tenuta->id]);
+
+                $quotaId = $tenuta->quota_id ?? $tolta->quota_id;
+                $tolta->delete();
+                $tenuta->forceFill([
+                    'socio_id' => $principale->id,
+                    'quota_id' => $quotaId,
+                    'attivata_at' => $tenuta->attivata_at ?? $tolta->attivata_at,
+                ])->save();
+
+                if ($liberaPosto) {
+                    $this->promuoviPrimoInAttesa($corso, $operatore);
+                }
+            });
+        }
+
+        return $doppie->count();
+    }
+
     /** Il corso ha esaurito i posti (capienza vuota = illimitata)? */
     public function postiEsauriti(Corso $corso): bool
     {
@@ -259,7 +320,9 @@ class CorsiService
         }
 
         $prima->forceFill(['stato' => IscrizioneCorso::STATO_ATTIVA])->save();
-        $this->attivaDaListaAttesa($prima, $corso, $operatore);
+        if ($prima->attivata_at === null) {
+            $this->attivaDaListaAttesa($prima, $corso, $operatore);
+        }
 
         return $prima;
     }
@@ -286,7 +349,7 @@ class CorsiService
         ])->save();
 
         if ($socio !== null) {
-            $this->attivaPiano($iscrizione, $corso, $socio, $piano, $periodi, true, $operatore);
+            $this->attivaPiano($iscrizione, $corso, $socio, $piano, $periodi, (bool) $iscrizione->genera_quota, $operatore);
         }
     }
 
@@ -296,6 +359,10 @@ class CorsiService
      */
     private function attivaPiano(IscrizioneCorso $iscrizione, Corso $corso, Socio $socio, ?PianoAbbonamento $piano, int $periodi, bool $generaQuota, ?Utente $operatore): void
     {
+        // Segnata prima di generare: una riattivazione successiva (anche
+        // senza piano o senza quota) non genera nulla
+        $iscrizione->forceFill(['attivata_at' => now()])->save();
+
         if ($piano === null) {
             return;
         }

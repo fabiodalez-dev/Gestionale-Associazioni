@@ -1,6 +1,6 @@
 @php
     // I valori vecchi (dopo un errore di validazione) valgono solo per il form che li ha inviati
-    $questoForm = old('_form') === 'piano' && old('_piano_id', '') === ($piano?->id ?? '');
+    $questoForm = old('_form') === 'piano' && (old('_piano_id') ?? '') === ($piano?->id ?? '');
     $valore = fn (string $campo, mixed $default = null) => $questoForm ? old($campo, $default) : $default;
     $tipoScelto = $valore('tipo', $piano?->tipo ?? \App\Models\PianoAbbonamento::TIPO_PERIODO);
 @endphp
@@ -30,6 +30,10 @@
             @foreach ($corsi as $c)
                 <option value="{{ $c->id }}" @selected($valore('corso_id', $piano?->corso_id) === $c->id)>{{ $c->nome }}</option>
             @endforeach
+            {{-- Il corso già collegato resta scelto anche se archiviato o eliminato --}}
+            @if ($piano?->corso_id !== null && ! $corsi->contains('id', $piano->corso_id))
+                <option value="{{ $piano->corso_id }}" @selected($valore('corso_id', $piano->corso_id) === $piano->corso_id)>{{ $piano->corso?->nome ?? 'Corso eliminato' }} ({{ $piano->corso?->trashed() ? 'eliminato' : 'archiviato' }})</option>
+            @endif
         </select>
     </div>
     <div class="col-md-3">

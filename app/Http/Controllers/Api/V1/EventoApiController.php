@@ -265,11 +265,13 @@ class EventoApiController extends Controller
                     ->lockForUpdate()
                     ->first();
 
-                if ($partecipazione && $partecipazione->stato_partecipazione === EventoPartecipante::STATO_CONFERMATO) {
-                    return ['already_checked_in' => true, 'scalo' => null];
-                }
+                $giaRegistrato = $partecipazione && $partecipazione->stato_partecipazione === EventoPartecipante::STATO_CONFERMATO;
 
-                if ($partecipazione) {
+                if ($giaRegistrato) {
+                    // Confermato può venire anche dall'elenco partecipanti,
+                    // senza check-in: lo scalo si valuta comunque (è
+                    // idempotente, un ingresso già scalato non si riscala)
+                } elseif ($partecipazione) {
                     $partecipazione->update([
                         'stato_partecipazione' => EventoPartecipante::STATO_CONFERMATO,
                         'data_conferma' => now(),
@@ -291,7 +293,7 @@ class EventoApiController extends Controller
                     throw new CarnetSenzaIngressiException;
                 }
 
-                return ['already_checked_in' => false, 'scalo' => $scalo];
+                return ['already_checked_in' => $giaRegistrato, 'scalo' => $scalo];
             });
         } catch (CarnetSenzaIngressiException $e) {
             return $this->error(400, CarnetSenzaIngressiException::CODICE, $e->getMessage());

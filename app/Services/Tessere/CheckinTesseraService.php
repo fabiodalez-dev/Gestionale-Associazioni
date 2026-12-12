@@ -83,7 +83,10 @@ class CheckinTesseraService
 
                 $giaRegistrato = $this->registraPartecipazione($evento, $socio, $utenteId, $associazioneId);
 
-                $scalo = $lezione && ! $giaRegistrato
+                // Anche per chi risulta già Confermato: la conferma può venire
+                // dall'elenco partecipanti, senza check-in. Lo scalo è
+                // idempotente (un ingresso già scalato non si riscala)
+                $scalo = $lezione
                     ? $this->carnet->scalaPerLezione($socio, $evento, $operatore)
                     : null;
 

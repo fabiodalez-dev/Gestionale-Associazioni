@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Asd;
 
 use App\Models\Corso;
+use App\Rules\SedeNelPerimetro;
 use App\Settings\AsdFiscoSettings;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -28,13 +29,16 @@ class CorsoRequest extends FormRequest
             'descrizione' => ['nullable', 'string', 'max:5000'],
             'tipo' => ['required', Rule::in(array_keys(Corso::TIPI))],
             'disciplina' => ['nullable', 'string', 'max:100'],
-            'sede_id' => ['nullable', 'uuid', Rule::exists('sedi', 'id')->where('associazione_id', session('associazione_id'))],
+            // Nel perimetro di sede dell'utente: chi è limitato sceglie una
+            // delle sue sedi, non "tutta l'associazione"
+            'sede_id' => SedeNelPerimetro::regole(Corso::currentAssociazioneId()),
             'stagione' => ['nullable', 'integer', 'between:2000,2100'],
             'data_inizio' => ['nullable', 'date'],
             'data_fine' => ['nullable', 'date', 'after_or_equal:data_inizio'],
             'capienza' => ['nullable', 'integer', 'min:1', 'max:100000'],
             'eta_min' => ['nullable', 'integer', 'min:0', 'max:120'],
-            'eta_max' => ['nullable', 'integer', 'min:0', 'max:120', 'gte:eta_min'],
+            // Il confronto solo con un minimo indicato: "fino a 12 anni" basta
+            'eta_max' => ['nullable', 'integer', 'min:0', 'max:120', Rule::when($this->filled('eta_min'), ['gte:eta_min'])],
             'certificato_richiesto' => ['required', Rule::in(array_keys(Corso::CERTIFICATI))],
             'stato' => ['required', Rule::in(array_keys(Corso::STATI))],
             // Natura fiscale (fase 6): assente nei form precedenti, resta quella salvata

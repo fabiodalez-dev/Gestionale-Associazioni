@@ -28,7 +28,10 @@ class PianoAbbonamentoRequest extends FormRequest
         return [
             'nome' => ['required', 'string', 'max:150'],
             'tipo' => ['required', Rule::in(array_keys(PianoAbbonamento::TIPI))],
-            'corso_id' => ['nullable', 'uuid', Rule::exists('corsi', 'id')->where('associazione_id', session('associazione_id'))->whereNull('deleted_at')],
+            // Il corso già collegato al piano resta valido anche se nel
+            // frattempo è stato eliminato: modificare il prezzo non lo stacca
+            'corso_id' => ['nullable', 'uuid', Rule::exists('corsi', 'id')->where('associazione_id', session('associazione_id'))
+                ->where(fn ($q) => $q->whereNull('deleted_at')->orWhere('id', $this->pianoCorrente()?->corso_id))],
             'durata_mesi' => $carnet ? ['prohibited'] : ['nullable', 'integer', 'min:1', 'max:24', 'prohibits:validita_giorni'],
             'ingressi' => $carnet ? ['required', 'integer', 'min:1', 'max:1000'] : ['prohibited'],
             'validita_giorni' => ['nullable', 'integer', 'min:1', 'max:1000'],
@@ -37,6 +40,13 @@ class PianoAbbonamentoRequest extends FormRequest
             // Natura fiscale (fase 6): vuota = quella del corso
             'natura' => ['nullable', Rule::in(array_keys(AsdFiscoSettings::NATURE))],
         ];
+    }
+
+    private function pianoCorrente(): ?PianoAbbonamento
+    {
+        $piano = $this->route('piano');
+
+        return $piano instanceof PianoAbbonamento ? $piano : null;
     }
 
     /**

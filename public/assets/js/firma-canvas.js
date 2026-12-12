@@ -64,6 +64,11 @@
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             ctx.restore();
             haFirma = false;
+            // Cancella toccato con un secondo dito mentre il primo disegna:
+            // il tratto in corso finisce qui, altrimenti continuerebbe sul
+            // canvas vuoto senza essere salvato
+            disegnando = false;
+            ultimo = null;
         }
 
         function punto(evento) {

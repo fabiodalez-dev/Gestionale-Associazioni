@@ -446,6 +446,17 @@
                                             <i class="bi bi-download"></i>
                                         </a>
                                         @endif
+                                        {{-- Ogni certificato da verificare, anche non corrente: un rinnovo
+                                             anticipato resta dietro al verificato precedente nell'elenco
+                                             dei certificati, e da qui si verifica prima della scadenza --}}
+                                        @if ($associazioneSocio?->asd()->attiva && $documento->isCertificatoMedico() && ! $documento->isVerificato() && ! $documento->isScaduto())
+                                            @can('create', \App\Models\DocumentoSocio::class)
+                                                <form method="POST" action="{{ route('certificati-medici.verifica', $documento) }}" class="d-inline">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-sm btn-outline-success" title="Segna come verificato" data-verifica-documento><i class="bi bi-check2"></i></button>
+                                                </form>
+                                            @endcan
+                                        @endif
                                         <form method="POST" action="{{ route('soci.documenti.destroy', [$socio, $documento]) }}" class="d-inline"
                                               data-conferma="Eliminare definitivamente questo documento?">
                                             @csrf

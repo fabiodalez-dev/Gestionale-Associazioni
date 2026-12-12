@@ -60,6 +60,8 @@ class IscrizioneCorso extends Model
         'data_fine',
         'periodi',
         'quota_id',
+        'genera_quota',
+        'attivata_at',
         'note',
     ];
 
@@ -70,6 +72,8 @@ class IscrizioneCorso extends Model
             'data_inizio' => 'date',
             'data_fine' => 'date',
             'periodi' => 'integer',
+            'genera_quota' => 'boolean',
+            'attivata_at' => 'datetime',
         ];
     }
 
@@ -90,11 +94,14 @@ class IscrizioneCorso extends Model
     }
 
     /**
+     * Piano scelto all'iscrizione, anche se poi eliminato: resta nello
+     * storico (il listino delle nuove iscrizioni esclude i piani eliminati).
+     *
      * @return BelongsTo<PianoAbbonamento, $this>
      */
     public function piano(): BelongsTo
     {
-        return $this->belongsTo(PianoAbbonamento::class, 'piano_id');
+        return $this->belongsTo(PianoAbbonamento::class, 'piano_id')->withTrashed();
     }
 
     /**

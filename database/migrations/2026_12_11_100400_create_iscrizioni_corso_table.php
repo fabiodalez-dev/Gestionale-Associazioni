@@ -27,6 +27,12 @@ return new class extends Migration
             // conserva per la promozione (quota e copertura)
             $table->unsignedSmallInteger('periodi')->default(1);
             $table->uuid('quota_id')->nullable()->index();
+            // Scelta dell'operatore "crea la quota del piano", conservata per
+            // la promozione dalla lista d'attesa
+            $table->boolean('genera_quota')->default(true);
+            // Quando quota o carnet del piano sono stati generati: una
+            // riattivazione non li genera una seconda volta
+            $table->timestamp('attivata_at')->nullable();
             $table->text('note')->nullable();
             $table->timestamps();
 

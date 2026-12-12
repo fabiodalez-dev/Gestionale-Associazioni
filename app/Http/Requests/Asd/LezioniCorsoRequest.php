@@ -3,7 +3,9 @@
 namespace App\Http\Requests\Asd;
 
 use App\Services\EventiVita\SerieEventiService;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Carbon;
 
 /**
  * Generazione delle lezioni settimanali di un corso (modalità ASD/SSD,
@@ -24,11 +26,37 @@ class LezioniCorsoRequest extends FormRequest
         return [
             'prima_lezione' => ['required', 'date'],
             'ora_fine' => ['required', 'date_format:H:i'],
-            'fino_al' => ['required', 'date', 'after_or_equal:prima_lezione', 'before_or_equal:'.now()->addYears(2)->toDateString()],
+            'fino_al' => ['required', 'date', 'before_or_equal:'.now()->addYears(2)->toDateString(), $this->lezioniNelLimite(...)],
             'luogo' => ['nullable', 'string', 'max:255'],
             // Istruttore della serie (fase 4): solo tra quelli assegnati al corso
             'istruttore_id' => ['nullable', 'uuid'],
         ];
+    }
+
+    /**
+     * Si confrontano i giorni, non gli orari: la serie può finire il giorno
+     * della prima lezione (una lezione sola). E non oltre MAX_OCCORRENZE
+     * lezioni settimanali: il servizio non ne genererebbe di più, e le
+     * ultime settimane resterebbero fuori senza avviso.
+     */
+    private function lezioniNelLimite(string $attribute, mixed $value, Closure $fail): void
+    {
+        try {
+            $prima = Carbon::parse((string) $this->input('prima_lezione'))->startOfDay();
+            $fine = Carbon::parse((string) $value)->startOfDay();
+        } catch (\Throwable) {
+            return;
+        }
+
+        if ($fine->lt($prima)) {
+            $fail('L\'ultima data non può essere prima della prima lezione.');
+
+            return;
+        }
+
+        if (intdiv((int) $prima->diffInDays($fine), 7) + 1 > SerieEventiService::MAX_OCCORRENZE) {
+            $fail('Si possono generare al massimo '.SerieEventiService::MAX_OCCORRENZE.' lezioni settimanali: scegli un\'ultima data più vicina.');
+        }
     }
 
     /**

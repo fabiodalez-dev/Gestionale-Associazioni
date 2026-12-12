@@ -146,19 +146,21 @@ class PresenzeSedeController extends Controller
                 return $e->rispostaPer($operatore);
             }
 
-            $esito = $this->registro->registraSocio($socio, $sede, $dati['metodo'], $operatore);
+            // Scalo dal carnet all'ingresso (modalità ASD, solo se scelto
+            // nelle configurazioni): uno per presenza, mai un rifiuto. Nella
+            // stessa transazione della presenza: se fallisce, la presenza non
+            // resta senza scalo. Anche su una presenza duplicata: lo scalo è
+            // idempotente (già scalato = nulla)
+            $scalo = null;
+            $esito = $this->registro->registraSocio($socio, $sede, $dati['metodo'], $operatore, function (PresenzaSede $presenza) use ($socio, $operatore, &$scalo): void {
+                $scalo = $this->carnet->scalaPerPresenza($socio, $presenza, $operatore);
+            });
 
             // Avvisi sul certificato medico (modalità ASD): dato sanitario,
             // solo a chi può vedere il socio
             $avvisi = $operatore->can('view', $socio) ? $this->identifica->avvisi($socio, $certificato) : [];
 
-            // Scalo dal carnet all'ingresso (modalità ASD, solo se scelto
-            // nelle configurazioni): uno per presenza, mai un rifiuto. Anche
-            // su una presenza duplicata: lo scalo è idempotente (già scalato
-            // = nulla), e se al primo invio era fallito dopo aver registrato
-            // la presenza, il nuovo tentativo lo recupera
-            $scalo = $this->carnet->scalaPerPresenza($socio, $esito['presenza'], $operatore);
-            if ($scalo->senzaIngressi()) {
+            if ($scalo?->senzaIngressi()) {
                 $avvisi[] = EsitoScalo::avvisoSenzaIngressi();
             }
 

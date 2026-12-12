@@ -10,6 +10,7 @@ use App\Models\IscrizioneCorso;
 use App\Models\PianoAbbonamento;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -27,11 +28,14 @@ class PianoAbbonamentoController extends Controller
 
         return view('asd.piani.index', [
             'piani' => PianoAbbonamento::query()
-                ->with('corso:id,nome')
+                // Anche i corsi eliminati: il piano resta legato a quel corso
+                ->with(['corso' => fn ($q) => $q->withTrashed()->select('id', 'nome', 'stato', 'deleted_at')])
                 ->orderByDesc('attivo')
                 ->orderBy('tipo')
                 ->orderBy('nome')
                 ->get(),
+            // Per i nuovi piani: i corsi non archiviati. Il form di modifica
+            // aggiunge il corso già collegato, anche archiviato o eliminato
             'corsi' => Corso::query()->where('stato', '!=', Corso::STATO_ARCHIVIATO)->orderBy('nome')->get(['id', 'nome']),
         ]);
     }
@@ -51,7 +55,18 @@ class PianoAbbonamentoController extends Controller
     {
         $this->authorize('update', $piano);
 
-        $piano->update($request->dati());
+        $dati = $request->dati();
+
+        // Il tipo decide come il piano copre le lezioni (abbonamento o
+        // ingressi): cambiarlo su un piano già usato cambierebbe la copertura
+        // di iscrizioni e carnet registrati. Si crea un piano nuovo
+        if ($dati['tipo'] !== $piano->tipo && $this->usato($piano)) {
+            throw ValidationException::withMessages([
+                'tipo' => 'Il piano ha già iscrizioni o carnet: il tipo non si cambia. Crea un nuovo piano.',
+            ]);
+        }
+
+        $piano->update($dati);
 
         return back()->with('success', 'Piano aggiornato.');
     }
@@ -60,13 +75,18 @@ class PianoAbbonamentoController extends Controller
     {
         $this->authorize('delete', $piano);
 
-        $usato = IscrizioneCorso::query()->where('piano_id', $piano->id)->exists()
-            || Carnet::query()->where('piano_id', $piano->id)->exists();
+        $usato = $this->usato($piano);
 
         $piano->delete();
 
         return back()->with('success', $usato
             ? 'Piano eliminato: iscrizioni e carnet già registrati lo mantengono.'
             : 'Piano eliminato.');
+    }
+
+    private function usato(PianoAbbonamento $piano): bool
+    {
+        return IscrizioneCorso::query()->withoutGlobalScopes()->where('piano_id', $piano->id)->exists()
+            || Carnet::query()->withoutGlobalScopes()->where('piano_id', $piano->id)->exists();
     }
 }

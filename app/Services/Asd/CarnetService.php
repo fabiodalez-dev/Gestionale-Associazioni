@@ -54,7 +54,11 @@ class CarnetService
 
         $dataAcquisto ??= today();
 
-        return DB::transaction(function () use ($socio, $piano, $dataAcquisto, $generaQuota, $operatore): Carnet {
+        $scadenza = $piano->validita_giorni !== null && $piano->validita_giorni > 0
+            ? $dataAcquisto->copy()->addDays($piano->validita_giorni - 1)->startOfDay()
+            : null;
+
+        return DB::transaction(function () use ($socio, $piano, $dataAcquisto, $scadenza, $generaQuota, $operatore): Carnet {
             $carnet = Carnet::query()->create([
                 'associazione_id' => $socio->associazione_id,
                 'socio_id' => $socio->id,
@@ -64,10 +68,10 @@ class CarnetService
                 'ingressi_totali' => (int) $piano->ingressi,
                 'ingressi_residui' => (int) $piano->ingressi,
                 'data_acquisto' => $dataAcquisto->toDateString(),
-                'data_scadenza' => $piano->validita_giorni !== null && $piano->validita_giorni > 0
-                    ? $dataAcquisto->copy()->addDays($piano->validita_giorni - 1)->toDateString()
-                    : null,
-                'stato' => Carnet::STATO_ATTIVO,
+                'data_scadenza' => $scadenza?->toDateString(),
+                // Un acquisto retrodatato può essere già scaduto (vale fino a
+                // oggi compreso)
+                'stato' => $scadenza !== null && $scadenza->lt(today()) ? Carnet::STATO_SCADUTO : Carnet::STATO_ATTIVO,
             ]);
 
             $this->movimento($carnet, CarnetMovimento::TIPO_RICARICA, (int) $piano->ingressi, $operatore, nota: 'Acquisto');

@@ -66,7 +66,7 @@
             <table class="table table-sm mb-0" data-no-schede>
                 <thead><tr><th>HTTP</th><th>Codici</th></tr></thead>
                 <tbody>
-                    <tr><td>400</td><td><code>invalid_tessera_id</code>, <code>missing_query</code>, <code>invalid_id</code>, <code>missing_socio</code>, <code>socio_not_active</code>, <code>invalid_stato</code>, <code>empty_body</code>, <code>no_valid_fields</code>, <code>invalid_json</code>, <code>invalid_filter</code></td></tr>
+                    <tr><td>400</td><td><code>invalid_tessera_id</code>, <code>missing_query</code>, <code>invalid_id</code>, <code>missing_socio</code>, <code>socio_not_active</code>, <code>certificato_non_valido</code>, <code>checkin_non_consentito</code>, <code>invalid_stato</code>, <code>empty_body</code>, <code>no_valid_fields</code>, <code>invalid_json</code>, <code>invalid_filter</code></td></tr>
                     <tr><td>401</td><td><code>auth_missing</code>, <code>auth_invalid</code></td></tr>
                     <tr><td>403</td><td><code>key_disabled</code>, <code>association_disabled</code>, <code>key_expired</code>, <code>permission_denied</code>, <code>global_only</code></td></tr>
                     <tr><td>404</td><td><code>not_found</code>, <code>tessera_not_found</code>, <code>socio_not_found</code></td></tr>
@@ -184,7 +184,10 @@ $data = json_decode(curl_exec($ch), true);</code></pre>
                 <li><strong>Verifica</strong> (senza autenticazione): <code>GET {{ $baseUrl }}/tessere/verify?tessera_id={t}&amp;signature={signature}</code> → campo <code>valid</code>. Il solo UUID non basta: senza firma valida la risposta è 403.</li>
                 <li><strong>Check-in evento</strong> (con API key, permesso <code>eventi:write</code>):
                     <code>POST {{ $baseUrl }}/eventi/{evento_id}/checkin</code> con body <code>{"tessera_id": "{t}"}</code>.
-                    La risposta include <code>already_checked_in</code> (il check-in è idempotente).</li>
+                    La risposta include <code>already_checked_in</code> (il check-in è idempotente).
+                    Con la modalità ASD attiva il certificato medico scaduto o mancante può rifiutare il check-in
+                    (<code>certificato_non_valido</code>) o aggiungere alla risposta l'elenco <code>avvisi</code>: motivo e avvisi
+                    arrivano solo a una chiave con il permesso <code>soci:read</code>, le altre ricevono <code>checkin_non_consentito</code>.</li>
             </ol>
             <p class="mb-0 text-muted small">
                 Per la scansione in browser è possibile usare la libreria <code>html5-qrcode</code>; la pagina

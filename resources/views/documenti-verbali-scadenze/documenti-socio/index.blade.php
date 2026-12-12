@@ -169,6 +169,35 @@
                         @error('document_file')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                     <div class="mb-3">
+                        <label for="tipo_documento_doc" class="form-label">Tipo</label>
+                        <select class="form-select @error('tipo_documento') is-invalid @enderror" id="tipo_documento_doc" name="tipo_documento"
+                                data-mostra-se-valore="{{ \App\Models\DocumentoSocio::TIPO_CERTIFICATO_MEDICO }}" data-mostra-target="certificato_doc">
+                            <option value="">—</option>
+                            @foreach (\App\Models\DocumentoSocio::TIPI_DOCUMENTO as $tipoKey => $tipoLabel)
+                                <option value="{{ $tipoKey }}" @selected(old('tipo_documento') === $tipoKey)>{{ $tipoLabel }}</option>
+                            @endforeach
+                        </select>
+                        @error('tipo_documento')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                    {{-- Certificato medico (modalità ASD/SSD, issue #83): visibile solo con il tipo "Certificato medico" --}}
+                    <div class="row g-2 mb-3" id="certificato_doc" @style(['display: none' => old('tipo_documento') !== \App\Models\DocumentoSocio::TIPO_CERTIFICATO_MEDICO])>
+                        <div class="col-sm-6">
+                            <label for="sottotipo_doc" class="form-label">Tipo di certificato</label>
+                            <select class="form-select @error('sottotipo') is-invalid @enderror" id="sottotipo_doc" name="sottotipo">
+                                <option value="">—</option>
+                                @foreach (\App\Models\DocumentoSocio::SOTTOTIPI_CERTIFICATO as $sottotipoKey => $sottotipoLabel)
+                                    <option value="{{ $sottotipoKey }}" @selected(old('sottotipo') === $sottotipoKey)>{{ $sottotipoLabel }}</option>
+                                @endforeach
+                            </select>
+                            @error('sottotipo')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-sm-6">
+                            <label for="data_rilascio_doc" class="form-label">Data di rilascio</label>
+                            <input type="date" class="form-control @error('data_rilascio') is-invalid @enderror" id="data_rilascio_doc" name="data_rilascio" value="{{ old('data_rilascio') }}">
+                            @error('data_rilascio')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                    </div>
+                    <div class="mb-3">
                         <label for="data_scadenza_doc" class="form-label">Scadenza documento</label>
                         <input type="date" class="form-control @error('data_scadenza') is-invalid @enderror"
                                id="data_scadenza_doc" name="data_scadenza" value="{{ old('data_scadenza') }}">

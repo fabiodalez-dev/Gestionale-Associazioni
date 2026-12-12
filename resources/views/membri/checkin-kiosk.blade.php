@@ -203,11 +203,17 @@
     // ---- Check-in tessera socio ----
     function doCheckin(identifier) {
         return post(CHECKIN_URL, identifier, function (data) {
+            // Avvisi (certificato medico, modalità ASD): check-in registrato, esito in giallo
+            var avviso = (data.avvisi || []).join(' ');
             if (data.success && !data.already_checked_in) {
                 bumpCounter();
-                showResult('ok', 'bi-check-circle-fill', nomeSocio(data), 'Benvenuto! Check-in registrato.');
+                if (avviso) {
+                    showResult('dup', 'bi-exclamation-triangle-fill', nomeSocio(data), 'Check-in registrato. ' + avviso);
+                } else {
+                    showResult('ok', 'bi-check-circle-fill', nomeSocio(data), 'Benvenuto! Check-in registrato.');
+                }
             } else if (data.success && data.already_checked_in) {
-                showResult('dup', 'bi-exclamation-circle-fill', nomeSocio(data), 'Già registrato per questo evento.');
+                showResult('dup', 'bi-exclamation-circle-fill', nomeSocio(data), 'Già registrato per questo evento.' + (avviso ? ' ' + avviso : ''));
             } else {
                 showResult('err', 'bi-x-circle-fill', 'Non valido', errore(data));
             }

@@ -51,7 +51,7 @@ class DocumentoSocioController extends Controller
                 'tipo_documento' => $request->validated('tipo_documento'),
                 'data_scadenza' => $request->validated('data_scadenza'),
                 'caricato_da' => $request->user()->id,
-            ]);
+            ] + $request->datiCertificato());
 
             $media = $documento->addMedia($file)
                 ->usingFileName(NomeFileSicuro::per($file, '', self::ESTENSIONI_DOCUMENTI))
@@ -79,6 +79,11 @@ class DocumentoSocioController extends Controller
         $this->authorize('view', $socio);
 
         abort_unless($documento->socio_id === $socio->id, 404);
+        // Il certificato medico è un dato sanitario: serve l'accesso ai
+        // documenti, come per il badge e gli allegati delle richieste
+        if ($documento->isCertificatoMedico()) {
+            $this->authorize('view', $documento);
+        }
         abort_unless(Storage::disk(self::DISK)->exists($documento->percorso_file), 404);
 
         return Storage::disk(self::DISK)->download($documento->percorso_file, $documento->nome_file);

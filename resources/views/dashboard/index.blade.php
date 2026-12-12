@@ -128,11 +128,11 @@
         @if ($p['incassi'] !== null)
         <div class="card kpi-card">
             <span class="icon-tile tone-ok"><i class="bi bi-currency-euro"></i></span>
-            <div class="kpi-label">Quote incassate {{ now()->year }}</div>
+            <div class="kpi-label">Quote incassate {{ $p['incassi']['etichetta_anno'] }}</div>
             <div class="kpi-value">{{ $euro($p['incassi']['incassato_anno']) }}</div>
             @if ($p['incassi']['variazione'] !== null)
                 <div class="kpi-trend {{ $p['incassi']['variazione'] >= 0 ? 'metric-up' : 'metric-down' }}">
-                    {{ $p['incassi']['variazione'] >= 0 ? '+' : '' }}{{ number_format($p['incassi']['variazione'], 1, ',', '.') }}% sul {{ now()->year - 1 }}
+                    {{ $p['incassi']['variazione'] >= 0 ? '+' : '' }}{{ number_format($p['incassi']['variazione'], 1, ',', '.') }}% sul {{ $p['incassi']['etichetta_precedente'] }}
                 </div>
             @else
                 <div class="kpi-trend text-muted">{{ $stats['quote_pagate'] }} {{ $stats['quote_pagate'] === 1 ? 'quota pagata' : 'quote pagate' }}</div>

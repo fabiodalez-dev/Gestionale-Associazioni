@@ -5,7 +5,12 @@
 @section('content')
     @php
         // Errori del caricamento documenti: si riapre il tab Documenti
-        $tab = request('tab', $errors->hasAny(['file', 'tipo_documento', 'sottotipo', 'data_rilascio', 'data_scadenza']) ? 'documenti' : 'anagrafica');
+        $tab = request('tab', match (true) {
+            // Errori del form del tesseramento sportivo: si riapre il tab Sport
+            old('_form') === 'tesseramento_sportivo' && $errors->any() => 'sport',
+            $errors->hasAny(['file', 'tipo_documento', 'sottotipo', 'data_rilascio', 'data_scadenza']) => 'documenti',
+            default => 'anagrafica',
+        });
         $badgeStato = match ($socio->stato) {
             'Attivo' => 'success',
             'In Attesa' => 'warning',
@@ -40,6 +45,9 @@
                 <h1>
                     {{ $socio->nome_completo }}
                     <span class="badge bg-{{ $badgeStato }}">{{ $socio->stato }}</span>
+                    @if ($associazioneSocio?->asd()->attiva && $socio->qualifica !== \App\Models\Socio::QUALIFICA_SOCIO && isset(\App\Models\Socio::QUALIFICHE[$socio->qualifica]))
+                        <span class="badge bg-light text-dark border" title="Qualifica (modalità ASD/SSD)" data-qualifica="{{ $socio->qualifica }}"><i class="bi bi-trophy"></i>{{ \App\Models\Socio::QUALIFICHE[$socio->qualifica] }}</span>
+                    @endif
                     @if ($socio->isMinorenne())
                         <span class="badge bg-info" title="Socio minorenne (f.22)"><i class="bi bi-person-exclamation"></i>Minorenne</span>
                     @endif
@@ -95,6 +103,10 @@
         </div>
     @php
         $tabs = ['anagrafica' => 'Anagrafica', 'quote-tessere' => 'Quote e Tessere', 'tesseramento' => 'Tesseramento', 'vita-sociale' => 'Vita sociale', 'documenti' => 'Documenti'];
+        // Tab Sport (modalità ASD/SSD, issue #83): tesseramenti sportivi
+        if ($associazioneSocio?->asd()->attiva && auth()->user()?->can('viewAny', \App\Models\TesseramentoSportivo::class)) {
+            $tabs['sport'] = 'Sport';
+        }
         // Tab Note interne (f.3 piano "Gestione 2" — modulo operativita)
         if (\Illuminate\Support\Facades\Route::has('soci.note.store')) {
             $tabs['note'] = 'Note';
@@ -454,6 +466,13 @@
         <div class="tab-pane fade {{ $tab === 'vita-sociale' ? 'show active' : '' }}" id="tab-vita-sociale" role="tabpanel">
             @include('eventi-vita._vita-sociale-socio', ['socio' => $socio])
         </div>
+
+        {{-- Tab Sport (modalità ASD/SSD, issue #83) --}}
+        @if (isset($tabs['sport']))
+            <div class="tab-pane fade {{ $tab === 'sport' ? 'show active' : '' }}" id="tab-sport" role="tabpanel">
+                @include('asd.tesseramenti._tab-socio', ['socio' => $socio, 'associazione' => $associazioneSocio])
+            </div>
+        @endif
 
         {{-- Tab Note interne (f.3 piano "Gestione 2" — modulo operativita) --}}
         @if (\Illuminate\Support\Facades\Route::has('soci.note.store'))

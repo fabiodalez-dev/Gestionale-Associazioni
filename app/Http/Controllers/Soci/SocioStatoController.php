@@ -11,6 +11,7 @@ use App\Services\Pagamenti\PaymentService;
 use App\Services\Soci\EmailBenvenutoService;
 use App\Services\Soci\SocioActivityLogger;
 use App\Services\Soci\TesseraAutomaticaService;
+use App\Services\Tessere\AnnoSociale;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -83,16 +84,19 @@ class SocioStatoController extends Controller
         $metodo = (string) $request->validated('metodo');
         $tipo = $request->validated('tipo') ?: 'Quota Associativa';
         $dataPagamento = $request->validated('data_pagamento') ?: now()->toDateString();
-        // Fine anno, o il primo giorno aperto dopo se la sede del socio è chiusa (#35)
+        // Fine dell'anno sociale (31/12, o fine della stagione sportiva per le
+        // ASD, issue #83), o il primo giorno aperto dopo se la sede del socio è chiusa (#35)
+        $annoSociale = AnnoSociale::delSocio($socio);
+        $anno = $annoSociale->corrente();
         $scadenza = app(CalendarioAperture::class)
-            ->slittaSeChiuso(now()->endOfYear()->startOfDay(), $socio->sede_id, $socio->associazione_id)
+            ->slittaSeChiuso($annoSociale->fine($anno), $socio->sede_id, $socio->associazione_id)
             ->toDateString();
 
         if ($request->isMetodoOnline()) {
             $quota = Quota::create([
                 'socio_id' => $socio->id,
                 'associazione_id' => $socio->associazione_id,
-                'anno' => (int) now()->year,
+                'anno' => $anno,
                 'importo' => $importo,
                 'data_scadenza' => $scadenza,
                 'stato' => Quota::STATO_DA_PAGARE,
@@ -111,14 +115,14 @@ class SocioStatoController extends Controller
                 ->with('payment_link', $link);
         }
 
-        $quota = DB::transaction(function () use ($socio, $importo, $metodo, $tipo, $dataPagamento, $scadenza): ?Quota {
+        $quota = DB::transaction(function () use ($socio, $importo, $metodo, $tipo, $dataPagamento, $scadenza, $anno): ?Quota {
             $quota = null;
 
             if ($importo > 0) {
                 $quota = Quota::create([
                     'socio_id' => $socio->id,
                     'associazione_id' => $socio->associazione_id,
-                    'anno' => (int) now()->year,
+                    'anno' => $anno,
                     'importo' => $importo,
                     'data_scadenza' => $scadenza,
                     'data_pagamento' => $dataPagamento,

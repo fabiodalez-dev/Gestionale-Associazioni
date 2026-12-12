@@ -236,10 +236,26 @@
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label class="form-label" for="cfg_scadenza">Tipo scadenza default</label>
+                                @php
+                                    $asdTesseramento = $associazione->asd();
+                                    $annoSocialeCfg = \App\Services\Tessere\AnnoSociale::per($associazione);
+                                @endphp
                                 <select class="form-select" id="cfg_scadenza" name="tipo_scadenza_default">
                                     <option value="solare" @selected(old('tipo_scadenza_default', $associazione->tesseramento()->tipo_scadenza_default) === 'solare')>Anno Solare (31 Dicembre)</option>
                                     <option value="annuale" @selected(old('tipo_scadenza_default', $associazione->tesseramento()->tipo_scadenza_default) === 'annuale')>Annuale (365 giorni da iscrizione)</option>
+                                    {{-- Stagione sportiva: solo in modalità ASD/SSD (issue #83) --}}
+                                    @if ($associazione->stagioneSceglibile())
+                                        <option value="stagione" @selected(old('tipo_scadenza_default', $associazione->tesseramento()->tipo_scadenza_default) === 'stagione')>Stagione sportiva (dal 1° {{ \App\Settings\AsdSettings::MESI[$asdTesseramento->mese_inizio_stagione] }}){{ $asdTesseramento->attiva ? '' : ' — vale con la modalità ASD/SSD attiva' }}</option>
+                                    @endif
                                 </select>
+                                @if ($asdTesseramento->attiva)
+                                    <div class="form-text">
+                                        Con la stagione sportiva tessere e quote valgono per la stagione (es. {{ $annoSocialeCfg->stagionale() ? $annoSocialeCfg->etichetta($annoSocialeCfg->corrente()) : (now()->year).'/'.substr((string) (now()->year + 1), -2) }})
+                                        e scadono l'ultimo giorno prima della stagione successiva. Il mese di inizio si cambia nella sezione Modalità ASD/SSD.
+                                    </div>
+                                @elseif ($associazione->tesseramento()->tipo_scadenza_default === 'stagione')
+                                    <div class="form-text text-warning">La stagione sportiva vale solo con la modalità ASD/SSD attiva: finché è spenta le nuove tessere scadono il 31 dicembre.</div>
+                                @endif
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="cfg_giorni">Giorni di preavviso notifiche scadenza</label>
@@ -249,6 +265,7 @@
                         </div>
                         <button class="btn btn-primary mt-3" type="submit">Salva tesseramento</button>
                     </form>
+                    @include('struttura.configurazioni._avviso-stagione')
                 </div>
             </div>
         @endif

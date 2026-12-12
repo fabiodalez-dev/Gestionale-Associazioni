@@ -12,6 +12,7 @@ use App\Models\Utente;
 use App\Notifications\Iscrizioni\IscrizioneApprovataNotification;
 use App\Notifications\Iscrizioni\IscrizioneRifiutataNotification;
 use App\Services\Pagamenti\PaymentService;
+use App\Services\Tessere\AnnoSociale;
 use Illuminate\Notifications\Notification as NotificationMessage;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -164,7 +165,7 @@ class ApprovazioneIscrizioneService
 
         $esiste = Quota::allTenants()
             ->where('socio_id', $socio->id)
-            ->where('anno', (int) now()->format('Y'))
+            ->where('anno', AnnoSociale::delSocio($socio)->corrente())
             ->exists();
 
         if ($esiste) {

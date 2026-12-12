@@ -6,6 +6,7 @@ use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Pagamenti\PaymentService;
+use App\Services\Tessere\AnnoSociale;
 use App\Services\Tessere\TesseraIssuer;
 
 /**
@@ -34,9 +35,13 @@ class RinnovoService
         private readonly TesseraIssuer $tessere,
     ) {}
 
-    public function annoCorrente(): int
+    /**
+     * Anno sociale in corso del socio: l'anno solare, o la stagione sportiva
+     * per le ASD con tesseramento a stagione (issue #83).
+     */
+    public function annoCorrente(Socio $socio): int
     {
-        return (int) now()->year;
+        return AnnoSociale::delSocio($socio)->corrente();
     }
 
     /**
@@ -46,7 +51,7 @@ class RinnovoService
      */
     public function annoRinnovo(Socio $socio): int
     {
-        $anno = $this->annoCorrente();
+        $anno = $this->annoCorrente($socio);
 
         if (! $this->haTesseraAnno($socio, $anno)) {
             return $anno;

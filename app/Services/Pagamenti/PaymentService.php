@@ -21,6 +21,7 @@ use App\Services\Economia\PrimaNotaService;
 use App\Services\Pagamenti\Gateways\PayPalGatewayInterface;
 use App\Services\Pagamenti\Gateways\StripeGatewayInterface;
 use App\Services\Prenotazioni\Contracts\GestiscePagamentoPrenotazione;
+use App\Services\Tessere\AnnoSociale;
 use App\Services\Tessere\TesseraIssuer;
 use Carbon\CarbonInterface;
 use Illuminate\Database\DetectsConcurrencyErrors;
@@ -770,7 +771,12 @@ class PaymentService
     {
         $notifiche = [];
 
-        $ok = DB::transaction(function () use ($quotaId, $associazioneId, $gateway, $transactionId, $importoIncassato, &$notifiche): bool {
+        // Anno sociale per l'attivazione (stagione sportiva per le ASD, issue
+        // #83), letto prima della transazione: dentro, prima del contatore
+        // delle tessere, sono ammesse solo letture bloccanti
+        $annoAttivazione = AnnoSociale::per(Associazione::query()->find($associazioneId))->corrente();
+
+        $ok = DB::transaction(function () use ($quotaId, $associazioneId, $gateway, $transactionId, $importoIncassato, $annoAttivazione, &$notifiche): bool {
             // Nuovo tentativo dopo un deadlock: si riparte senza le notifiche
             // raccolte da quello annullato
             $notifiche = [];
@@ -830,7 +836,7 @@ class PaymentService
             // (MariaDB ≥ 11.6) il contatore aggiornato da loro non dà 1020
             $annoTessera = match ($socio?->trashed() === false ? $socio->stato : null) {
                 Socio::STATO_ATTIVO => (int) $quota->anno,
-                Socio::STATO_IN_ATTESA_DI_PAGAMENTO => (int) now()->year,
+                Socio::STATO_IN_ATTESA_DI_PAGAMENTO => $annoAttivazione,
                 default => null,
             };
             if ($annoTessera !== null) {
@@ -881,7 +887,7 @@ class PaymentService
                     "Socio attivato dopo pagamento online ({$gateway})."
                 );
 
-                $this->createTesseraForSocio($socio);
+                $this->createTesseraForSocio($socio, $annoAttivazione);
 
                 $notifiche[] = [$socio, new BenvenutoSocioNotification($socio)];
             }
@@ -958,9 +964,11 @@ class PaymentService
      * Emissione delegata a TesseraIssuer: numerazione unificata {anno}{NNNN}
      * (contatore sotto lock), etichetta template e QR di verifica firmato.
      */
-    public function createTesseraForSocio(Socio $socio): ?Tessera
+    public function createTesseraForSocio(Socio $socio, ?int $anno = null): ?Tessera
     {
-        $anno = (int) now()->year;
+        // Anno sociale in corso: la stagione sportiva per le ASD (issue #83);
+        // onPaymentCompleted passa l'anno del contatore già bloccato
+        $anno ??= AnnoSociale::delSocio($socio)->corrente();
 
         // Esistenza ricontrollata sotto lock del socio; una tessera emessa
         // nel frattempo da un altro flusso vale come "già presente" (issue #21)
@@ -986,7 +994,8 @@ class PaymentService
     /**
      * Crea una quota per l'anno corrente o per l'anno indicato (helper usato
      * da altri flussi, es. rinnovo anticipato per l'anno successivo).
-     * Scadenza: 31/12 dell'anno della quota se 'solare', oggi+1 anno se 'annuale'.
+     * Scadenza: fine dell'anno sociale della quota (31/12 se 'solare', fine
+     * della stagione sportiva per le ASD a stagione), oggi+1 anno se 'annuale'.
      */
     public static function createQuotaForSocio(
         Socio $socio,
@@ -998,11 +1007,12 @@ class PaymentService
         /** @var Associazione|null $associazione */
         $associazione = Associazione::find($socio->associazione_id);
 
-        $anno = $anno ?? (int) now()->year;
+        $annoSociale = AnnoSociale::per($associazione);
+        $anno ??= $annoSociale->corrente();
 
         $dataScadenza = $associazione?->tesseramento()->scadenzaAnnuale()
             ? now()->addYear()
-            : now()->setDate($anno, 12, 31);
+            : $annoSociale->fine($anno);
         // Scadenza calcolata: se cade in un giorno chiuso per la sede del socio slitta (#35)
         $dataScadenza = app(CalendarioAperture::class)
             ->slittaSeChiuso($dataScadenza, $socio->sede_id, $socio->associazione_id)

@@ -43,7 +43,8 @@
                         <dt class="col-sm-3">Seconda convocazione</dt><dd class="col-sm-9">{{ $riunione->seconda_convocazione_at?->format('d/m/Y H:i') ?? '—' }}</dd>
                         <dt class="col-sm-3">Aventi diritto</dt>
                         <dd class="col-sm-9">
-                            Soci attivi{{ $riunione->requisito_quota_pagata ? ' con la quota '.$riunione->data_ora->year.' pagata' : '' }}{{ $riunione->escludi_minorenni_voto ? '; i minorenni partecipano senza voto' : '' }}.
+                            @php $annoSocialeRiunione = \App\Services\Tessere\AnnoSociale::per(\App\Models\Associazione::query()->find($riunione->associazione_id)); @endphp
+                            Soci attivi{{ $riunione->requisito_quota_pagata ? ' con la quota '.$annoSocialeRiunione->etichetta($annoSocialeRiunione->corrente($riunione->data_ora)).' pagata' : '' }}{{ $riunione->escludi_minorenni_voto ? '; i minorenni partecipano senza voto' : '' }}.
                         </dd>
                     @else
                         <dt class="col-sm-3">Data e ora</dt><dd class="col-sm-9">{{ $riunione->data_ora?->format('d/m/Y H:i') }}</dd>

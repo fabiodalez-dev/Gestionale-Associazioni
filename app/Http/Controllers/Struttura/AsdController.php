@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Struttura;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Struttura\AsdRequest;
+use App\Http\Requests\Struttura\ProlungaTessereStagioneRequest;
+use App\Services\Asd\ProlungaTessereStagione;
 use Illuminate\Http\RedirectResponse;
 
 /**
@@ -24,11 +26,32 @@ class AsdController extends Controller
             'certificati_promemoria_dopo' => (string) $request->validated('certificati_promemoria_dopo'),
             'certificato_blocco_checkin' => $request->validated('certificato_blocco_checkin'),
             'certificato_eta_esenzione' => (int) $request->validated('certificato_eta_esenzione'),
+            // Assente (form di una versione precedente): resta quello salvato
+            'mese_inizio_stagione' => (int) ($request->validated('mese_inizio_stagione') ?? $associazione->asd()->mese_inizio_stagione),
         ]);
 
         return redirect()->route('configurazioni.index', ['section' => 'asd'])
             ->with('success', $associazione->asd()->attiva
                 ? 'Impostazioni della modalità ASD/SSD salvate.'
                 : 'Impostazioni salvate: la modalità ASD/SSD è spenta.');
+    }
+
+    /**
+     * Porta a fine stagione le tessere dell'anno sociale in corso (e dei
+     * successivi) che scadono prima: serve dopo il passaggio al
+     * tesseramento a stagione o un cambio del mese di inizio.
+     */
+    public function prolungaTessere(ProlungaTessereStagioneRequest $request, ProlungaTessereStagione $prolunga): RedirectResponse
+    {
+        $associazione = $request->associazioneCorrente();
+        abort_if($associazione === null, 404);
+
+        $prolungate = $prolunga->prolunga($associazione);
+
+        return back()->with('success', match ($prolungate) {
+            0 => 'Nessuna tessera da prolungare.',
+            1 => 'Una tessera portata a fine stagione.',
+            default => "{$prolungate} tessere portate a fine stagione.",
+        });
     }
 }

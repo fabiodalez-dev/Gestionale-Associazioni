@@ -5,10 +5,8 @@ namespace App\Services\Tessere;
 use App\Models\Associazione;
 use App\Models\Socio;
 use App\Models\Tessera;
-use App\Models\Utente;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Auth;
 
 /**
  * Anno sociale dell'associazione (issue #83, fase 2): l'anno solare per
@@ -46,14 +44,14 @@ final class AnnoSociale
     }
 
     /**
-     * Associazione del pannello admin: quella in sessione o, se la sessione
-     * non è ancora popolata, quella dell'utente (come la sidebar). Anno
-     * solare senza tenant (vista globale del super admin).
+     * Associazione del pannello admin: la stessa dello scope dei modelli
+     * (sessione o associazione dell'utente). Anno solare senza tenant: nella
+     * vista globale del super admin le query non sono filtrate, quindi non
+     * vale la stagione dell'associazione a cui il suo utente è collegato.
      */
     public static function delTenant(): self
     {
-        $utente = Auth::guard('web')->user();
-        $id = session('associazione_id') ?: ($utente instanceof Utente ? $utente->associazione_id : null);
+        $id = Socio::currentAssociazioneId();
 
         return self::per(filled($id) ? Associazione::query()->find($id) : null);
     }

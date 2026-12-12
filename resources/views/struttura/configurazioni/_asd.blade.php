@@ -48,7 +48,9 @@
                 </div>
                 <div class="col-md-6">
                     <div class="form-text mt-md-4">
-                        @if ($associazione->tesseramento()->tipo_scadenza_default === \App\Models\Tessera::TIPO_SCADENZA_STAGIONE)
+                        @if ($associazione->tesseramento()->tipo_scadenza_default === \App\Models\Tessera::TIPO_SCADENZA_STAGIONE && ! $asd->attiva)
+                            Il tipo scadenza "Stagione sportiva" resta salvato, ma finché la modalità è spenta tessere e quote seguono l'anno solare.
+                        @elseif ($associazione->tesseramento()->tipo_scadenza_default === \App\Models\Tessera::TIPO_SCADENZA_STAGIONE)
                             Tessere e quote seguono la stagione: l'anno della tessera è quello in cui comincia la stagione.
                         @else
                             Conta solo con il tipo scadenza "Stagione sportiva", da scegliere nella sezione

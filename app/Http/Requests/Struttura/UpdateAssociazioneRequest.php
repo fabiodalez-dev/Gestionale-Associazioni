@@ -97,7 +97,7 @@ class UpdateAssociazioneRequest extends FormRequest
         $associazione = $this->route('associazione');
         $tipi = [Tessera::TIPO_SCADENZA_SOLARE, Tessera::TIPO_SCADENZA_ANNUALE];
 
-        if ($associazione instanceof Associazione && $associazione->asd()->attiva) {
+        if ($associazione instanceof Associazione && $associazione->stagioneSceglibile()) {
             $tipi[] = Tessera::TIPO_SCADENZA_STAGIONE;
         }
 

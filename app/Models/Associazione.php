@@ -156,6 +156,18 @@ class Associazione extends Model implements HasMedia
         return $this->asd()->attiva && filled($this->partita_iva) && $this->asdFisco()->iva_attiva;
     }
 
+    /**
+     * Il tipo scadenza "stagione" si può scegliere (e conservare): con la
+     * modalità ASD accesa, oppure se è già salvato. Spegnendo la modalità la
+     * scelta resta, così riaccendendola torna la stagione; finché è spenta
+     * AnnoSociale usa comunque l'anno solare.
+     */
+    public function stagioneSceglibile(): bool
+    {
+        return $this->asd()->attiva
+            || $this->tesseramento()->tipo_scadenza_default === Tessera::TIPO_SCADENZA_STAGIONE;
+    }
+
     /** Usato da ImpostazioniAssociazione::save() perché il modello veda i valori salvati. */
     public function ricordaImpostazioni(ImpostazioniAssociazione $impostazioni): void
     {

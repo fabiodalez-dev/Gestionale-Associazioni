@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\Tessera;
 use App\Services\Tessere\AnnoSociale;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Passaggio al tesseramento a stagione a metà anno (issue #83, fase 2).
@@ -70,16 +71,44 @@ class ProlungaTessereStagione
             $this->query($associazione, $annoSociale, $anno)
                 ->chunkById(200, function ($tessere) use ($fine, &$prolungate): void {
                     foreach ($tessere as $tessera) {
-                        $tessera->update([
-                            'data_scadenza' => $fine,
-                            'tipo_scadenza' => Tessera::TIPO_SCADENZA_STAGIONE,
-                        ]);
-                        $prolungate++;
+                        if ($this->prolungaTessera($tessera->getKey(), $fine)) {
+                            $prolungate++;
+                        }
                     }
                 });
         }
 
         return $prolungate;
+    }
+
+    /**
+     * Rilegge la tessera sotto lock prima di scriverla: una scadenza
+     * allungata a mano dopo la lettura del blocco non va accorciata. Una
+     * tessera "Scaduta" che torna nel periodo di validità torna "Attiva";
+     * sospese e altri stati restano come sono.
+     */
+    private function prolungaTessera(string $id, string $fine): bool
+    {
+        return DB::transaction(function () use ($id, $fine): bool {
+            $tessera = Tessera::query()->withoutGlobalScopes()->lockForUpdate()->find($id);
+
+            if ($tessera === null
+                || $tessera->stato === Tessera::STATO_ANNULLATA
+                || ! in_array($tessera->tipo_scadenza, [Tessera::TIPO_SCADENZA_SOLARE, Tessera::TIPO_SCADENZA_STAGIONE], true)
+                || $tessera->data_scadenza->toDateString() >= $fine) {
+                return false;
+            }
+
+            $valori = ['data_scadenza' => $fine, 'tipo_scadenza' => Tessera::TIPO_SCADENZA_STAGIONE];
+
+            if ($tessera->stato === Tessera::STATO_SCADUTA && $fine >= today()->toDateString()) {
+                $valori['stato'] = Tessera::STATO_ATTIVA;
+            }
+
+            $tessera->update($valori);
+
+            return true;
+        });
     }
 
     /**

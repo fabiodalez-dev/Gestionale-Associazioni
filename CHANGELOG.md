@@ -4,7 +4,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
-Prime quattro parti della modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantistiche: interruttore nelle configurazioni, certificati medici, stagione sportiva, tesseramento sportivo, corsi, abbonamenti, carnet, centri estivi, istruttori e compensi. Contiene sedici migration; nessuna nuova variabile di configurazione.
+Prime cinque parti della modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantistiche: interruttore nelle configurazioni, certificati medici, stagione sportiva, tesseramento sportivo, corsi, abbonamenti, carnet, centri estivi, istruttori e compensi, firma e certificato nei moduli pubblici. Contiene diciannove migration; nessuna nuova variabile di configurazione.
 
 ### Da sapere prima di aggiornare
 
@@ -22,6 +22,9 @@ Prime quattro parti della modalità ASD/SSD (issue #83) per associazioni e socie
 - **Migration della fase 4.** `eventi` riceve `istruttore_id`; nascono le tabelle `istruttori`, `corso_istruttore`, `ore_istruttori` e `compensi_istruttori`, vuote.
 - **Nuovo modulo di permessi "Istruttori e compensi".** `app:aggiorna-permessi` lo porta ad admin e Presidente, completo al Tesoriere, senza eliminazione al Vicepresidente, in sola lettura al Segretario. Operatore, Responsabile di sede, Consigliere e Volontario non lo ricevono: sono dati economici delle persone. I ruoli personalizzati vanno ricontrollati dalla pagina Ruoli e permessi.
 - **Soglie dei compensi vuote.** Il gestionale non contiene importi di legge: le soglie annuali con cui confrontare i compensi si inseriscono in Configurazioni → Modalità ASD/SSD, da far verificare al consulente.
+- **Migration della fase 5.** `documenti_socio` riceve `verificato_at` e `verificato_da`: i documenti esistenti risultano verificati alla data in cui sono stati caricati, quindi il controllo del certificato al check-in non cambia. `iscrizioni_da_confermare` riceve `allegati` (cifrato come `dati_form`) e nasce la tabella `firme_modulo`, vuota.
+- **Moduli pubblici invariati finché non si sceglie altro.** Firma e certificato nei moduli di pre-iscrizione e di iscrizione dal sito sono "Non richiesta" di default e compaiono solo con la modalità ASD attiva: chi non li attiva vede gli stessi campi e la richiesta salva gli stessi dati di prima.
+- **Certificati medici dai moduli pubblici "da verificare".** Un certificato caricato da chi si iscrive non vale per il controllo al check-in finché la segreteria non lo segna come verificato; con il controllo in "Rifiuta il check-in" chi ha solo quello non entra.
 - **Certificati senza scadenza.** Per la modalità ASD conta solo un certificato con la data di scadenza: quelli caricati in passato senza scadenza risultano "mancanti" finché non se ne carica uno nuovo.
 
 ### Novità
@@ -63,6 +66,15 @@ Prime quattro parti della modalità ASD/SSD (issue #83) per associazioni e socie
 - **Compensi.** Si calcola e liquida il compenso di un periodo: ore non ancora liquidate più la percentuale sulle quote pagate nel periodo dei corsi dell'istruttore (corso, centro estivo e carnet del corso). Due compensi dello stesso istruttore non possono sovrapporsi. Il pagamento registra un'uscita in prima nota nella categoria "Compensi istruttori", una sola anche con un doppio invio; annullarlo la elimina.
 - **Riepilogo annuale.** Nuova pagina Sport → Compensi istruttori: per anno solare il pagato (per data di pagamento) e il da pagare di ogni istruttore, confrontati con le soglie configurate (sotto, vicina, superata), ed export CSV dei compensi dell'anno.
 - **Dati personali.** Unione dei soci duplicati ed export dei dati personali comprendono la scheda istruttore collegata al socio, con ore e compensi.
+
+#### Firma e certificato nei moduli pubblici
+
+- **Impostazioni.** In Configurazioni → Modalità ASD/SSD, riquadro "Moduli pubblici": firma e certificato medico non richiesti, facoltativi o obbligatori, per la pre-iscrizione (anche il rinnovo dei dati dal link) e per l'iscrizione dal sito, con o senza account.
+- **Certificato medico.** PDF o foto (JPG, PNG, WebP) fino a 10 MB con tipo, data di rilascio e scadenza (non già passata). Il tipo del file si controlla dal contenuto; le foto vengono ridotte e salvate senza EXIF. Diventa un documento del socio "da verificare".
+- **Firma.** Riquadro in cui firmare con il dito o il mouse, con il pulsante "Cancella" (che chiude anche un tratto ancora in corso), il nome di chi firma e la veste (interessato o genitore/tutore). È una firma elettronica semplice: l'immagine, ricodificata dal server entro limiti di peso e dimensioni, è un documento privato del socio; restano registrati data e ora, indirizzo IP, browser e l'impronta SHA-256 della dichiarazione e dei dati firmati. Se la firma non si scrive sul disco, o i dati non si possono includere nell'impronta, l'invio viene rifiutato invece di finire senza firma.
+- **Iscrizione da ospite.** Firma e certificato aspettano la conferma dell'email su disco privato, cifrati nei riferimenti, e passano al socio al clic sul link; se la conferma scade, la riga e i file vengono eliminati; anche eliminando l'associazione i file in attesa spariscono, dopo il commit. Un invio con l'email di un socio esistente scarta gli allegati senza dirlo, come scarta il resto. Firma e file non entrano mai nei dati del modulo salvati con la richiesta.
+- **Verifica.** Nuovo stato "Da verificare" nella pagina Certificati medici (con filtro), nel riquadro della dashboard e nella scheda del socio; il pulsante "Verificato" (a chi può caricare documenti del socio) lo rende valido; un certificato già scaduto si può verificare, ma il messaggio avvisa che al check-in non vale. Nella scheda Documenti del socio ogni certificato da verificare e non scaduto ha il suo pulsante, anche il rinnovo caricato prima che scada quello verificato. Nella pagina Richieste iscrizione si vedono firma e certificato inviati, con download e verifica; il certificato solo a chi vede i documenti.
+- **Dati personali.** Unione dei soci duplicati ed export dei dati personali comprendono le firme dei moduli.
 
 ### Correzioni
 

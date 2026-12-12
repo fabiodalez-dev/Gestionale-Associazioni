@@ -84,7 +84,7 @@
                         <div class="mb-4 intro-modulo">{!! $associazione->moduli()->intro_preiscrizione_html !!}</div>
                     @endif
 
-                    <form method="POST" action="{{ route('preiscrizione.store', ['associazione' => $associazione->id]) }}" id="formPreiscrizione">
+                    <form method="POST" action="{{ route('preiscrizione.store', ['associazione' => $associazione->id]) }}" id="formPreiscrizione" @if ($conAllegati) enctype="multipart/form-data" @endif>
                         @csrf
                         <x-honeypot />
                         @if ($renewalToken)
@@ -133,6 +133,12 @@
                                 </div>
                             @endforeach
 
+                            @if ($conAllegati)
+                                @include('partials.allegati-modulo-asd', [
+                                    'firmatarioPredefinito' => $socioRinnovo ? trim($socioRinnovo->nome.' '.$socioRinnovo->cognome) : null,
+                                ])
+                            @endif
+
                             <div class="col-12">
                                 @include('formello.campi', ['form' => $formPreiscrizione, 'solo' => ['privacy_consenso']])
                                 @include('partials.consensi-modulo', ['associazione' => $associazione])
@@ -163,5 +169,8 @@
         });
     </script>
     <script src="{{ asset('assets/js/indirizzo-comuni.js') }}" defer></script>
+    @if ($modalitaAllegati['firma'] !== 'no')
+        <script src="{{ asset('assets/js/firma-canvas.js') }}" defer></script>
+    @endif
 </body>
 </html>

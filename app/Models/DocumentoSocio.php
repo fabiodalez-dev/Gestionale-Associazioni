@@ -34,10 +34,14 @@ class DocumentoSocio extends Model implements HasMedia
         'documento_identita' => 'Documento identità',
         'tessera_sanitaria' => 'Tessera sanitaria',
         'autocertificazione' => 'Autocertificazione',
+        'firma_modulo' => 'Firma del modulo di iscrizione',
         'altro' => 'Altro',
     ];
 
     public const TIPO_CERTIFICATO_MEDICO = 'certificato_medico';
+
+    /** Immagine della firma tracciata sul modulo pubblico (modalità ASD/SSD, fase 5). */
+    public const TIPO_FIRMA_MODULO = 'firma_modulo';
 
     /**
      * Sottotipi del certificato medico (modalità ASD/SSD, issue #83). Per
@@ -68,6 +72,8 @@ class DocumentoSocio extends Model implements HasMedia
         'data_rilascio',
         'data_scadenza',
         'caricato_da',
+        'verificato_at',
+        'verificato_da',
     ];
 
     protected function casts(): array
@@ -75,7 +81,30 @@ class DocumentoSocio extends Model implements HasMedia
         return [
             'data_rilascio' => 'date',
             'data_scadenza' => 'date',
+            'verificato_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Un documento caricato dalla segreteria è verificato da chi lo carica.
+     * Solo chi passa esplicitamente verificato_at = null (i moduli pubblici,
+     * AllegatiIscrizione) crea un documento "da verificare": un certificato
+     * così non vale per il controllo al check-in finché qualcuno non lo
+     * verifica (CertificatiMedici).
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (self $documento): void {
+            if (! array_key_exists('verificato_at', $documento->getAttributes())) {
+                $documento->verificato_at = now();
+                $documento->verificato_da ??= $documento->caricato_da;
+            }
+        });
+    }
+
+    public function isVerificato(): bool
+    {
+        return $this->verificato_at !== null;
     }
 
     public function isCertificatoMedico(): bool
@@ -122,5 +151,13 @@ class DocumentoSocio extends Model implements HasMedia
     public function caricatoDa(): BelongsTo
     {
         return $this->belongsTo(Utente::class, 'caricato_da');
+    }
+
+    /**
+     * @return BelongsTo<Utente, $this>
+     */
+    public function verificatoDa(): BelongsTo
+    {
+        return $this->belongsTo(Utente::class, 'verificato_da');
     }
 }

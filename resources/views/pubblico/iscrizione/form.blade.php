@@ -39,7 +39,7 @@
                         <div class="mb-3">{!! $schema['intro_html'] !!}</div>
                     @endif
 
-                    <form method="POST" action="{{ route('pubblico.iscriviti.store', $associazione->slug) }}" novalidate>
+                    <form method="POST" action="{{ route('pubblico.iscriviti.store', $associazione->slug) }}" novalidate @if ($conAllegati) enctype="multipart/form-data" @endif>
                         @csrf
                         <x-honeypot />
                         {{-- Referral "porta un amico" (f.23 piano "Organizzazione 3" — modulo relazioni) --}}
@@ -201,6 +201,12 @@
                                 </div>
                             @endforeach
 
+                            @if ($conAllegati)
+                                @include('partials.allegati-modulo-asd', [
+                                    'firmatarioPredefinito' => $account !== null ? trim($account->nome.' '.$account->cognome) : null,
+                                ])
+                            @endif
+
                             @if ($account === null)
                                 <div class="col-12">
                                     <div class="form-check">
@@ -275,4 +281,7 @@
 
 @push('scripts')
 <script src="{{ asset('assets/js/indirizzo-comuni.js') }}" defer></script>
+@if ($modalitaAllegati['firma'] !== 'no')
+<script src="{{ asset('assets/js/firma-canvas.js') }}" defer></script>
+@endif
 @endpush

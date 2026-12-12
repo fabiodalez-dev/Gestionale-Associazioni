@@ -395,21 +395,39 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
 
     /**
      * Soci con diritti associativi (libro soci, assemblee, elezioni,
-     * proposte): esclusi i soli tesserati sportivi (issue #83). Senza la
-     * modalità ASD tutti i soci hanno qualifica 'socio', quindi nessun effetto.
+     * proposte): esclusi i soli tesserati sportivi (issue #83). La qualifica
+     * conta solo con la modalità ASD accesa: se viene spenta resta salvata
+     * ma non esclude nessuno, come prima della modalità. Senza associazione
+     * indicata vale quella corrente (tenant); nella vista globale del super
+     * admin l'esclusione resta.
      *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
-    public function scopeSociEffettivi($query)
+    public function scopeSociEffettivi($query, ?string $associazioneId = null)
     {
+        $associazioneId ??= static::currentAssociazioneId();
+
+        if ($associazioneId !== null && ! self::qualificaInUso($associazioneId)) {
+            return $query;
+        }
+
         return $query->where($query->qualifyColumn('qualifica'), '<>', self::QUALIFICA_TESSERATO);
     }
 
-    /** Socio con diritti associativi (non solo tesserato sportivo). */
+    /** Socio con diritti associativi (non solo tesserato sportivo, con la modalità ASD accesa). */
     public function isSocioEffettivo(): bool
     {
-        return $this->qualifica !== self::QUALIFICA_TESSERATO;
+        return $this->qualifica !== self::QUALIFICA_TESSERATO
+            || ! self::qualificaInUso($this->associazione_id);
+    }
+
+    /** La qualifica "tesserato" ha effetto solo con la modalità ASD accesa. */
+    private static function qualificaInUso(?string $associazioneId): bool
+    {
+        $associazione = filled($associazioneId) ? Associazione::query()->find($associazioneId) : null;
+
+        return $associazione?->asd()->attiva ?? false;
     }
 
     /**

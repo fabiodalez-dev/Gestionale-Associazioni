@@ -8,6 +8,7 @@ use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Email\EmailService;
+use App\Services\Tessere\AnnoSociale;
 use Illuminate\Support\Collection;
 
 /**
@@ -139,7 +140,7 @@ class CampagnaRinnoviService
                 $associazione->id,
                 (string) $socio->email,
                 $socio->nome_completo,
-                "Rinnovo tesseramento {$anno} — {$associazione->nome}",
+                'Rinnovo tesseramento '.AnnoSociale::per($associazione)->etichetta($anno)." — {$associazione->nome}",
                 $this->bodyEmail($associazione, $socio, $quota, $anno, $link),
                 $socio->id,
                 null,
@@ -174,13 +175,15 @@ class CampagnaRinnoviService
     {
         $importo = number_format((float) $quota->importo, 2, ',', '.');
         $scadenza = $quota->data_scadenza->format('d/m/Y');
+        // "l'anno 2026" o, per le ASD a stagione, "la stagione 2026/27"
+        $annoSociale = AnnoSociale::per($associazione);
 
         return '<p>Ciao '.e($socio->nome).',</p>'
-            .'<p>è tempo di rinnovare il tuo tesseramento a <strong>'.e($associazione->nome).'</strong> per l\'anno <strong>'.$anno.'</strong>.</p>'
+            .'<p>è tempo di rinnovare il tuo tesseramento a <strong>'.e($associazione->nome).'</strong> per <strong>'.e($annoSociale->conArticolo($anno)).'</strong>.</p>'
             .'<p>Quota di rinnovo: <strong>&euro; '.$importo.'</strong> — da pagare entro il <strong>'.$scadenza.'</strong>.</p>'
             .'<p><a href="'.e($link).'" style="display:inline-block;padding:10px 18px;background:#0D9488;color:#fff;border-radius:6px;text-decoration:none;">Rinnova ora online</a></p>'
             .'<p>Oppure copia questo link nel browser:<br>'.e($link).'</p>'
-            .'<p>Al pagamento la tua tessera '.$anno.' sarà emessa automaticamente.</p>'
+            .'<p>Al pagamento la tua tessera '.e($annoSociale->etichetta($anno)).' sarà emessa automaticamente.</p>'
             .'<p>Grazie,<br>'.e($associazione->nome).'</p>';
     }
 }

@@ -75,7 +75,15 @@ class SociFiltriTest extends TestCase
         $target = $this->socio(['nome' => 'Carla', 'cognome' => 'Bianchessi', 'email' => 'unica@example.com', 'numero_socio' => '042']);
         Tessera::factory()->create(['socio_id' => $target->id]);
 
-        $altro = $this->socio(['nome' => 'Ugo', 'cognome' => 'Neri']);
+        // Anche email, CF e numero dell'altro socio sono fissi: valori casuali
+        // potevano contenere "042" e far trovare due soci alla terza ricerca.
+        $altro = $this->socio([
+            'nome' => 'Ugo',
+            'cognome' => 'Neri',
+            'email' => 'ugo.neri@example.com',
+            'codice_fiscale' => 'NREUGO80A01F205X',
+            'numero_socio' => '777',
+        ]);
         Tessera::factory()->create(['socio_id' => $altro->id]);
 
         foreach (['Bianchessi', 'unica@example.com', '042'] as $termine) {

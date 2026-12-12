@@ -53,7 +53,8 @@ class PromemoriaRinnoviService
             ->whereDate('tessere.data_scadenza', '>=', $dal->toDateString())
             ->whereDate('tessere.data_scadenza', '<=', $limite->toDateString())
             ->with(['socio' => fn ($q) => $q->withoutGlobalScopes()])
-            ->orderBy('tessere.data_scadenza')
+            // Solo l'ordine per id: chunkById pagina con id > ultimo id, un
+            // ordine per scadenza davanti all'id faceva saltare delle tessere
             ->chunkById(200, function ($tessere) use ($associazione, $steps, $oggi, &$inviati): void {
                 foreach ($tessere as $tessera) {
                     if ($this->invia($associazione, $tessera, $steps, $oggi)) {

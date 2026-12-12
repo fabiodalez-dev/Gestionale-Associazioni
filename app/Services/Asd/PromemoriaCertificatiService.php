@@ -23,7 +23,10 @@ use Illuminate\Support\Facades\Notification;
  * massimo UNA email per esecuzione, al socio e, se minorenne, al tutore;
  * tutti gli step già raggiunti vengono registrati, così un giorno saltato
  * non manda due email il giorno dopo. Agli admin dell'associazione arriva
- * un riepilogo, solo nei giorni in cui è partito almeno un promemoria.
+ * un riepilogo nei giorni in cui un certificato raggiunge uno step, con
+ * segnati i soci a cui non è partita l'email (opt-out, invio fallito).
+ * Come per i rinnovi, lo step si consuma prima dell'invio: al massimo una
+ * email per step, mai doppioni; un invio fallito non si ripete.
  *
  * Deduplica applicativa su promemoria_inviati con riferimento_id = id del
  * documento e tessera_id NULL (l'unique a DB non scatta con i NULL):
@@ -72,7 +75,8 @@ class PromemoriaCertificatiService
             ->whereDate('data_scadenza', '>=', $dal->toDateString())
             ->whereDate('data_scadenza', '<=', $al->toDateString())
             ->with(['socio' => fn ($q) => $q->withoutGlobalScopes()])
-            ->orderBy('data_scadenza')
+            // Solo l'ordine per id: chunkById pagina con id > ultimo id, un
+            // altro ordinamento prima dell'id farebbe saltare dei certificati
             ->chunkById(200, function ($documenti) use ($asd, $oggi, &$inviati): void {
                 foreach ($documenti as $documento) {
                     $esito = $this->invia($asd, $documento, $oggi);
@@ -109,8 +113,8 @@ class PromemoriaCertificatiService
             return null;
         }
 
-        // Sotto l'età di esenzione il certificato non serve
-        if ($this->certificati->esentePerEta($socio, $asd, $oggi)) {
+        // Esente (per età, o con un'esenzione valida): il certificato non serve
+        if ($this->certificati->valuta($socio, $documento, $asd, $oggi) === CertificatiMedici::STATO_ESENTE) {
             return null;
         }
 
@@ -153,41 +157,57 @@ class PromemoriaCertificatiService
             ]);
         }
 
-        $this->notificaSocioETutore($socio, $documento);
+        $avviato = $this->notificaSocioETutore($socio, $documento);
 
         return new CertificatoSocio(
             $socio,
             $documento,
             $giorniResidui < 0 ? CertificatiMedici::STATO_SCADUTO : CertificatiMedici::STATO_IN_SCADENZA,
+            senzaEmail: ! $avviato,
         );
     }
 
     /**
      * Email al socio e, per un minorenne, al tutore (se ha un indirizzo
-     * diverso). L'opt-out email del socio vale per entrambi.
+     * diverso). L'opt-out email del socio vale per entrambi. I due invii
+     * sono indipendenti: un errore sull'uno non salta l'altro. True se è
+     * partito almeno un invio.
      */
-    private function notificaSocioETutore(Socio $socio, DocumentoSocio $documento): void
+    private function notificaSocioETutore(Socio $socio, DocumentoSocio $documento): bool
     {
         if ($socio->email_opt_out) {
-            return;
+            return false;
         }
 
-        try {
-            if (filled($socio->email)) {
-                $socio->notify(new CertificatoMedicoInScadenzaNotification($socio, $documento));
-            }
+        $avviato = false;
 
-            $tutore = trim((string) $socio->tutore_email);
-            if ($socio->isMinorenne() && $tutore !== '' && mb_strtolower($tutore) !== mb_strtolower((string) $socio->email)) {
-                Notification::route('mail', $tutore)
-                    ->notify(new CertificatoMedicoInScadenzaNotification($socio, $documento, perTutore: true));
-            }
+        if (filled($socio->email)) {
+            $avviato = $this->notifica($socio, $documento, fn () => $socio->notify(new CertificatoMedicoInScadenzaNotification($socio, $documento)));
+        }
+
+        $tutore = trim((string) $socio->tutore_email);
+        if ($socio->isMinorenne() && $tutore !== '' && mb_strtolower($tutore) !== mb_strtolower((string) $socio->email)) {
+            $avviato = $this->notifica($socio, $documento, fn () => Notification::route('mail', $tutore)
+                ->notify(new CertificatoMedicoInScadenzaNotification($socio, $documento, perTutore: true))) || $avviato;
+        }
+
+        return $avviato;
+    }
+
+    private function notifica(Socio $socio, DocumentoSocio $documento, \Closure $invio): bool
+    {
+        try {
+            $invio();
+
+            return true;
         } catch (\Throwable $e) {
             Log::warning('PromemoriaCertificatiService: notifica fallita', [
                 'socio_id' => $socio->id,
                 'documento_id' => $documento->id,
                 'error' => $e->getMessage(),
             ]);
+
+            return false;
         }
     }
 

@@ -69,7 +69,7 @@
                     <input type="text" class="form-control @error('certificati_promemoria_prima') is-invalid @enderror" id="asd_prima" name="certificati_promemoria_prima"
                            value="{{ old('certificati_promemoria_prima', implode(', ', $asd->certificati_promemoria_prima)) }}" placeholder="30, 7" inputmode="numeric" autocomplete="off">
                     @error('certificati_promemoria_prima')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                    <div class="form-text">Il primo valore decide anche da quando un certificato risulta "in scadenza". Vuoto: nessun promemoria prima.</div>
+                    <div class="form-text">Il valore più alto decide anche da quando un certificato risulta "in scadenza". Vuoto: nessun promemoria prima.</div>
                 </div>
                 <div class="col-md-6">
                     <label class="form-label" for="asd_dopo">Promemoria dopo la scadenza (giorni)</label>

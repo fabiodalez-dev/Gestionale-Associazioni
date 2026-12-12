@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\ApiV1\AuthenticateApiV1;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\EventoPartecipante;
 use App\Models\Prenotazione;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Models\Utente;
 use App\Services\ApiV1\ApiClientContext;
 use App\Services\Asd\CarnetSenzaIngressiException;
 use App\Services\Asd\CarnetService;
@@ -208,7 +210,9 @@ class EventoApiController extends Controller
         // Certificato medico (modalità ASD, issue #83): stesso controllo degli
         // scanner del gestionale. Motivo e avvisi sono dati sanitari: solo a
         // una credenziale che può leggere i soci, le altre ricevono il rifiuto
-        // generico come l'addetto al check-in (#74)
+        // generico come l'addetto al check-in (#74). Per un token personale
+        // conta anche il proprietario: le abilities del token non superano i
+        // suoi permessi (stesso controllo di AuthenticateApiV1)
         // Con l'ambito "solo lezioni" il certificato conta solo per le
         // lezioni dei corsi, che scalano anche il carnet (issue #83)
         $asd = Associazione::query()->find($associazioneId)?->asd();
@@ -217,7 +221,9 @@ class EventoApiController extends Controller
         $certificato = $asd === null || $asd->certificatoPerCheckin($lezione);
 
         $identifica = app(IdentificaSocio::class);
-        $vedeSoci = $this->client($request)->hasPermesso('soci:read');
+        $proprietario = $request->attributes->get('api_utente');
+        $vedeSoci = $this->client($request)->hasPermesso('soci:read')
+            && (! $proprietario instanceof Utente || AuthenticateApiV1::proprietarioHaPermesso($proprietario, 'soci:read'));
         try {
             if ($certificato) {
                 $identifica->controllaCertificato($socio);

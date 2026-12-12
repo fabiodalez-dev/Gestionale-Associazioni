@@ -524,7 +524,7 @@ class ElezioniService
                 ->where('avente_diritto_voto', true)
                 ->select('socio_id'));
         } else {
-            $soci->where('stato', Socio::STATO_ATTIVO)->sociEffettivi();
+            $soci->where('stato', Socio::STATO_ATTIVO)->sociEffettivi($elezione->associazione_id);
         }
 
         return $soci->get()

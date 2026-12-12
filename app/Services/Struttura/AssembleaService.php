@@ -54,7 +54,7 @@ class AssembleaService
             ->where('associazione_id', $riunione->associazione_id)
             ->where('stato', Socio::STATO_ATTIVO)
             // I soli tesserati sportivi non hanno diritti associativi (issue #83)
-            ->sociEffettivi()
+            ->sociEffettivi($riunione->associazione_id)
             ->when($riunione->requisito_quota_pagata, fn ($q) => $q->whereHas(
                 'quote',
                 // Solo la quota sociale: un corso pagato non rende "in regola"
@@ -90,6 +90,30 @@ class AssembleaService
                     ->delete();
 
                 RiunionePartecipante::query()->whereKey($daRimuovere)->delete();
+            }
+
+            // Chi è rimasto in elenco (presenza già confermata) ma nel
+            // frattempo è passato a solo tesserato sportivo conserva la
+            // presenza, non il voto né le deleghe (issue #83)
+            $sociTesserati = Socio::query()
+                ->withoutGlobalScopes()
+                ->whereIn('id', $esistenti->whereNotIn('id', $daRimuovere)->pluck('socio_id'))
+                ->where('qualifica', Socio::QUALIFICA_TESSERATO)
+                ->get(['id', 'associazione_id', 'qualifica'])
+                ->reject(fn (Socio $socio) => $socio->isSocioEffettivo())
+                ->pluck('id');
+
+            if ($sociTesserati->isNotEmpty()) {
+                DelegaRiunione::query()
+                    ->where('riunione_id', $riunione->id)
+                    ->where(fn ($q) => $q->whereIn('delegante_socio_id', $sociTesserati)
+                        ->orWhereIn('delegato_socio_id', $sociTesserati))
+                    ->delete();
+
+                RiunionePartecipante::query()
+                    ->where('riunione_id', $riunione->id)
+                    ->whereIn('socio_id', $sociTesserati)
+                    ->update(['avente_diritto_voto' => false]);
             }
 
             // Il diritto di voto segue l'età alla data della riunione anche

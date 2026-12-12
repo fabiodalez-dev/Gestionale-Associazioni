@@ -152,7 +152,9 @@ class VotoAssembleaService
     {
         $inConflitto = $puntoIndice !== null ? $this->conflitti->inConflitto($riunione, $puntoIndice) : [];
 
-        if (in_array($socio->id, $inConflitto, true)) {
+        // I soli tesserati sportivi non votano, nemmeno con un diritto
+        // registrato prima del cambio di qualifica (issue #83)
+        if (in_array($socio->id, $inConflitto, true) || ! $socio->isSocioEffettivo()) {
             return collect();
         }
 
@@ -169,8 +171,9 @@ class VotoAssembleaService
 
         $deleganti = DelegheService::queryValide($riunione)
             ->where('delegato_socio_id', $socio->id)
-            ->with('delegante:id,nome,cognome')
+            ->with('delegante:id,associazione_id,nome,cognome,qualifica')
             ->get()
+            ->filter(fn ($delega) => $delega->delegante?->isSocioEffettivo() ?? true)
             ->mapWithKeys(fn ($delega) => [$delega->delegante_socio_id => 'Per delega di '.$delega->delegante?->nome_completo]);
 
         return collect([$socio->id => 'Il tuo voto'])->union($deleganti)->except($inConflitto);

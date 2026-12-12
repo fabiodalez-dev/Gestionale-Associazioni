@@ -49,8 +49,8 @@ class AssociazioneForm extends ModuloFormello
             ->attributes(['min' => 1, 'max' => 365]);
         $tipiScadenza = ['solare' => 'Anno Solare (31 Dicembre)', 'annuale' => 'Annuale (365 giorni da iscrizione)'];
         // Stagione sportiva: solo per un'associazione in modalità ASD/SSD (issue #83)
-        if (! $nuova && $this->model instanceof Associazione && $this->model->asd()->attiva) {
-            $tipiScadenza['stagione'] = 'Stagione sportiva';
+        if (! $nuova && $this->model instanceof Associazione && $this->model->stagioneSceglibile()) {
+            $tipiScadenza['stagione'] = $this->model->asd()->attiva ? 'Stagione sportiva' : 'Stagione sportiva (vale con la modalità ASD/SSD attiva)';
         }
         $tipoScadenza = FormelloField::make('tipo_scadenza_default')->label('Tipo scadenza tessere')->widget('select')->columns(4)
             ->choices($tipiScadenza);

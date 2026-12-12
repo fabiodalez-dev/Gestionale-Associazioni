@@ -12,9 +12,9 @@ class UpdateTesseramentoRequest extends ConfigurazioniRequest
      */
     public function rules(): array
     {
-        // La stagione sportiva si sceglie solo in modalità ASD/SSD (issue #83)
+        // La stagione sportiva si sceglie in modalità ASD/SSD, e resta se già salvata (issue #83)
         $tipi = [Tessera::TIPO_SCADENZA_SOLARE, Tessera::TIPO_SCADENZA_ANNUALE];
-        if ($this->associazioneCorrente()?->asd()->attiva) {
+        if ($this->associazioneCorrente()?->stagioneSceglibile()) {
             $tipi[] = Tessera::TIPO_SCADENZA_STAGIONE;
         }
 

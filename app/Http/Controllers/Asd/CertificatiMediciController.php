@@ -115,6 +115,12 @@ class CertificatiMediciController extends Controller
             'verificato_da' => $request->user()?->id,
         ])->save();
 
+        // Verificato ma già scaduto (pagina rimasta aperta): la verifica resta
+        // registrata, ma al check-in il certificato non vale
+        if ($documento->data_scadenza !== null && $documento->data_scadenza->lt(today())) {
+            return back()->with('warning', 'Certificato verificato, ma è scaduto il '.$documento->data_scadenza->format('d/m/Y').': al check-in non vale.');
+        }
+
         return back()->with('success', 'Certificato verificato: ora vale per il controllo al check-in.');
     }
 

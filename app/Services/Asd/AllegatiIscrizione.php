@@ -251,7 +251,11 @@ class AllegatiIscrizione
             if (is_string($firma) && $firma !== '') {
                 $png = $this->ricodificaFirma($firma) ?? throw new RuntimeException('Firma non valida.');
                 $percorso = $cartella.'/firma.png';
-                $disco->put($percorso, $png);
+                // Il disco local non lancia eccezioni (throw=false): senza
+                // questo controllo l'iscrizione finirebbe senza firma
+                if ($disco->put($percorso, $png) !== true) {
+                    throw new RuntimeException('Firma non salvata.');
+                }
 
                 $allegati['firma'] = [
                     'percorso' => $percorso,
@@ -405,7 +409,10 @@ class AllegatiIscrizione
         $datiModulo = array_diff_key($datiModulo, array_flip(self::CAMPI));
         self::ordina($datiModulo);
 
-        return hash('sha256', $this->testoFirma($associazione)."\n".json_encode($datiModulo, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        // JSON_THROW_ON_ERROR: con un valore non serializzabile (es. byte non
+        // UTF-8) json_encode darebbe false e l'impronta coprirebbe la sola
+        // dichiarazione, senza i dati firmati. Meglio rifiutare la firma
+        return hash('sha256', $this->testoFirma($associazione)."\n".json_encode($datiModulo, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
     }
 
     /**

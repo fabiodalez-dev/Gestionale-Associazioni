@@ -96,7 +96,8 @@ class NaturaMovimentiTest extends TestCase
         $this->assertSame('commerciale', $movimento?->fresh()?->natura);
 
         $movimento = app(PrimaNotaService::class)->registraIncassoQuotaBestEffort($associativa->id);
-        $this->assertNull($movimento?->fresh()?->natura);
+        // Senza natura, con la modalità attiva: istituzionale come sulla ricevuta
+        $this->assertSame('istituzionale', $movimento?->fresh()?->natura);
         $this->assertSame('istituzionale', $movimento?->fresh()?->naturaEffettiva());
     }
 

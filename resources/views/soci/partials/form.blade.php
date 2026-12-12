@@ -151,7 +151,7 @@
 
 {{-- Tutore per soci minorenni (f.22 piano "Gestione 2" — modulo membri):
      mostrato/obbligatorio dinamicamente quando la data di nascita indica età < 18 --}}
-<div class="card mb-3 {{ ($socio ?? null)?->isMinorenne() || filled(old('tutore_nome', $socio->tutore_nome ?? null)) ? '' : 'd-none' }}" id="cardTutore">
+<div class="card mb-3 {{ ($socio ?? null)?->isMinorenne() || filled(old('tutore_nome', $socio->tutore_nome ?? null)) || filled(old('tutore_codice_fiscale', $socio->tutore_codice_fiscale ?? null)) ? '' : 'd-none' }}" id="cardTutore">
     <div class="card-header bg-white">
         <i class="bi bi-person-exclamation me-1"></i>Tutore
         <span class="badge bg-info text-dark ms-1">Socio minorenne</span>
@@ -209,7 +209,9 @@
 
     function aggiorna() {
         var minore = isMinorenne();
-        var haValori = campi.some(function (c) { return c && c.value.trim() !== ''; });
+        // Il CF del tutore conta per la visibilità (resta modificabile), non è obbligatorio
+        var cfTutore = document.getElementById('tutore_codice_fiscale');
+        var haValori = campi.concat([cfTutore]).some(function (c) { return c && c.value.trim() !== ''; });
         card.classList.toggle('d-none', !minore && !haValori);
         campi.forEach(function (c) { if (c) c.required = minore; });
     }

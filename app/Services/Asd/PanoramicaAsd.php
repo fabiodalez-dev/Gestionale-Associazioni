@@ -5,10 +5,10 @@ namespace App\Services\Asd;
 use App\Models\Associazione;
 use App\Models\Carnet;
 use App\Models\Evento;
-use App\Models\EventoPartecipante;
 use App\Models\IscrizioneCorso;
 use App\Models\Quota;
 use App\Models\Socio;
+use App\Services\EventiVita\PresenzeSociService;
 use Closure;
 use Illuminate\Support\Collection;
 
@@ -133,17 +133,14 @@ class PanoramicaAsd
             ->groupBy('corso_id')
             ->pluck('numero', 'corso_id');
 
-        $presenti = EventoPartecipante::query()
-            ->whereIn('evento_id', $lezioni->pluck('id'))
-            ->where('stato_partecipazione', EventoPartecipante::STATO_CONFERMATO)
-            ->selectRaw('evento_id, count(*) as numero')
-            ->groupBy('evento_id')
-            ->pluck('numero', 'evento_id');
+        // Stesso conteggio del kiosk: anche i posti entrati con le
+        // prenotazioni, se la lezione è aperta alle prenotazioni
+        $presenze = app(PresenzeSociService::class);
 
         return $lezioni->map(fn (Evento $lezione) => [
             'evento' => $lezione,
             'iscritti' => (int) ($iscritti[$lezione->corso_id] ?? 0),
-            'presenti' => (int) ($presenti[$lezione->id] ?? 0),
+            'presenti' => $presenze->presenzeRegistrate($lezione),
         ])->values();
     }
 

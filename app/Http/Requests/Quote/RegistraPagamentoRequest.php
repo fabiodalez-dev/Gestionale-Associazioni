@@ -27,7 +27,8 @@ class RegistraPagamentoRequest extends FormRequest
             'payment_date' => ['required_if:payment_method,'.implode(',', self::METODI_OFFLINE), 'nullable', 'date'],
             // Chi ha pagato, per la ricevuta (modalità ASD/SSD, fase 6): es. il
             // genitore di un socio minorenne. Ignorato con la modalità spenta
-            'pagante_nome' => ['nullable', 'string', 'max:200'],
+            // Il codice fiscale da solo andrebbe perso: serve il nome
+            'pagante_nome' => ['nullable', 'string', 'max:200', 'required_with:pagante_codice_fiscale'],
             'pagante_codice_fiscale' => ['nullable', 'string', 'max:16', 'codice_fiscale'],
         ];
     }

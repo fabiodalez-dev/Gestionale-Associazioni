@@ -32,9 +32,6 @@
     <div class="actions">
         <form method="GET" action="{{ route('quote.index') }}" class="m-0">
             <input type="hidden" name="status" value="{{ $filtroStato }}">
-            @if ($filtroCategoria !== null && ! $asdAttiva)
-                <input type="hidden" name="categoria" value="{{ $filtroCategoria }}">
-            @endif
             <label class="visually-hidden" for="filterYear">Anno</label>
             <div class="filter-field">
                 <span><i class="bi bi-calendar3 me-1"></i>Anno</span>
@@ -45,8 +42,9 @@
                     @endforeach
                 </select>
             </div>
-            {{-- Categoria della quota (modalità ASD/SSD): sociale o attività sportiva --}}
-            @if ($asdAttiva)
+            {{-- Categoria della quota (modalità ASD/SSD): sociale o attività sportiva.
+                 Anche a modalità spenta se il filtro è attivo, per poterlo togliere --}}
+            @if ($asdAttiva || $filtroCategoria !== null)
                 <label class="visually-hidden" for="filterCategoria">Categoria</label>
                 <div class="filter-field">
                     <span><i class="bi bi-tag me-1"></i>Categoria</span>
@@ -407,7 +405,7 @@
                             <label for="paganteCf" class="form-label">Codice fiscale</label>
                             <input type="text" class="form-control text-uppercase" name="pagante_codice_fiscale" id="paganteCf" maxlength="16" autocomplete="off">
                         </div>
-                        <div class="col-12 form-text mt-1">Va sulla ricevuta. Vuoto: ha pagato il socio (per un minorenne, il tutore della scheda).</div>
+                        <div class="col-12 form-text mt-1">Va sulla ricevuta. Vuoto: ha pagato il socio (per un minorenne, il tutore della scheda). Solo per i pagamenti registrati qui, non per i link online.</div>
                     </div>
                 @endif
                 <div class="alert alert-info d-none" id="onlineNote">
@@ -540,6 +538,12 @@ document.addEventListener('DOMContentLoaded', function () {
             const online = this.value === 'stripe' || this.value === 'paypal';
             document.getElementById('paymentDateWrapper').classList.toggle('d-none', online);
             document.getElementById('onlineNote').classList.toggle('d-none', !online);
+            // Il link online non porta il pagante: campi nascosti e non inviati
+            const pagante = document.getElementById('paganteWrapper');
+            if (pagante) {
+                pagante.classList.toggle('d-none', online);
+                pagante.querySelectorAll('input').forEach((campo) => { campo.disabled = online; });
+            }
         });
     }
 });

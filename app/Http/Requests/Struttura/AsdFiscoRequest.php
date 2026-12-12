@@ -31,7 +31,8 @@ class AsdFiscoRequest extends ConfigurazioniRequest
             'detrazione_metodi_esclusi.*' => [Rule::in(array_keys(AsdFiscoSettings::METODI))],
             'ricevuta_piede' => ['nullable', 'string', $massimo],
             'iva_attiva' => ['nullable', 'boolean'],
-            'aliquota_iva_default' => ['required', 'numeric', 'gt:0', 'lt:100'],
+            // Al massimo due decimali: il valore salvato è quello confermato
+            'aliquota_iva_default' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'lt:100'],
             'nota_commerciale' => ['nullable', 'string', $massimo],
             // Natura delle categorie di prima nota del tenant: id => natura
             'categorie_natura' => ['nullable', 'array'],

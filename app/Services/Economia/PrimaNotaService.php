@@ -2,6 +2,7 @@
 
 namespace App\Services\Economia;
 
+use App\Models\Associazione;
 use App\Models\CategoriaMovimento;
 use App\Models\CompensoIstruttore;
 use App\Models\Donazione;
@@ -144,8 +145,13 @@ class PrimaNotaService
                 'descrizione' => ($quota->isAssociativa() ? 'Quota '.$quota->anno : $quota->tipo)
                     .($nomeSocio !== null && $nomeSocio !== '' ? ' — '.$nomeSocio : ''),
                 'metodo' => $quota->metodo_pagamento ?: $quota->gateway,
-                // Natura fiscale della quota (corsi e piani, modalità ASD/SSD); vuota segue la categoria
-                'natura' => $quota->natura,
+                // Natura fiscale della quota (corsi e piani, modalità ASD/SSD).
+                // Con la modalità attiva una quota senza natura è istituzionale,
+                // come sulla ricevuta: il report non deve seguire una categoria
+                // commerciale che la ricevuta non applica. Spenta: segue la categoria
+                'natura' => $quota->natura ?? (Associazione::query()->find($quota->associazione_id)?->asd()->attiva
+                    ? AsdFiscoSettings::NATURA_ISTITUZIONALE
+                    : null),
             ]);
         } catch (\Throwable $e) {
             Log::warning('PrimaNotaService::registraIncassoQuotaBestEffort', [

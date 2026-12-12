@@ -5,6 +5,7 @@ namespace App\Services\Asd;
 use App\Models\Associazione;
 use App\Models\Carnet;
 use App\Models\CarnetMovimento;
+use App\Models\Corso;
 use App\Models\Evento;
 use App\Models\IscrizioneCorso;
 use App\Models\PianoAbbonamento;
@@ -83,7 +84,8 @@ class CarnetService
                     (float) $piano->prezzo,
                     'Carnet '.$piano->nome,
                     $carnet,
-                    natura: $piano->natura ?? $piano->corso()->value('natura'),
+                    // Il corso del piano anche se eliminato o di un'altra sede
+                    natura: $piano->natura ?? ($piano->corso_id !== null ? Corso::withoutGlobalScopes()->withTrashed()->whereKey($piano->corso_id)->value('natura') : null),
                 );
                 $carnet->forceFill(['quota_id' => $quota->id])->save();
             }

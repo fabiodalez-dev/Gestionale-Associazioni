@@ -7,6 +7,7 @@ use App\Models\Carnet;
 use App\Models\Evento;
 use App\Models\EventoPartecipante;
 use App\Models\IscrizioneCorso;
+use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Utente;
@@ -112,6 +113,22 @@ class WidgetAsdTest extends TestCase
     {
         return $this->actingAs($utente)->withSession(['associazione_id' => $utente->associazione_id ?? $this->associazione->id])
             ->get('/dashboard')->assertOk()->getContent();
+    }
+
+    /**
+     * Revisione CodeRabbit di #92: lezione aperta alle prenotazioni, un
+     * biglietto da due posti entrati conta due presenti, come nel kiosk.
+     */
+    public function test_le_presenze_contano_anche_i_posti_entrati_con_le_prenotazioni(): void
+    {
+        $lezione = $this->lezioneConPresenze();
+        Prenotazione::factory()->create([
+            'evento_id' => $lezione->id, 'posti' => 2, 'posti_entrati' => 2, 'checkin_at' => now(),
+        ]);
+
+        $html = $this->dashboard($this->admin);
+        $widget = substr($html, (int) strpos($html, 'data-widget="lezioni-oggi"'));
+        $this->assertStringContainsString('3 presenti su 2 iscritti', $widget);
     }
 
     public function test_lezioni_di_oggi_con_iscritti_presenti_e_kiosk(): void

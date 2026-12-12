@@ -2051,6 +2051,8 @@ CREATE TABLE `quote` (
   `riferimento_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `natura` varchar(15) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `aliquota_iva` decimal(5,2) DEFAULT NULL,
+  `pagante_nome` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `pagante_codice_fiscale` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `note` text COLLATE utf8mb4_unicode_ci,
   `metodo_pagamento` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `gateway` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,

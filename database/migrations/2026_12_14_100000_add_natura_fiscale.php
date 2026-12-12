@@ -35,13 +35,17 @@ return new class extends Migration
         Schema::table('quote', function (Blueprint $table) {
             $table->string('natura', 15)->nullable()->after('riferimento_id');
             $table->decimal('aliquota_iva', 5, 2)->nullable()->after('natura');
+            // Chi ha pagato, indicato da chi registra l'incasso: salvato con il
+            // pagamento, così ogni emissione della ricevuta lo ritrova
+            $table->string('pagante_nome', 200)->nullable()->after('aliquota_iva');
+            $table->string('pagante_codice_fiscale', 16)->nullable()->after('pagante_nome');
         });
     }
 
     public function down(): void
     {
         Schema::table('quote', function (Blueprint $table) {
-            $table->dropColumn(['natura', 'aliquota_iva']);
+            $table->dropColumn(['natura', 'aliquota_iva', 'pagante_nome', 'pagante_codice_fiscale']);
         });
 
         foreach (['piani_abbonamento', 'corsi', 'movimenti', 'categorie_movimento'] as $tabella) {

@@ -113,7 +113,7 @@ class PaymentService
         // Issue #62: il controllo "già pagata" sta sotto lock, così due
         // operatori con la pagina non aggiornata non registrano due volte
         // (il secondo sovrascriverebbe data e metodo del primo)
-        DB::transaction(function () use ($quota, $metodo, $dataPagamento): void {
+        DB::transaction(function () use ($quota, $metodo, $dataPagamento, $pagante): void {
             /** @var Quota $bloccata */
             $bloccata = Quota::allTenants()->lockForUpdate()->findOrFail($quota->id);
 
@@ -124,6 +124,10 @@ class PaymentService
             $quota->forceFill([
                 'data_pagamento' => $dataPagamento,
                 'metodo_pagamento' => $metodo,
+                // Il pagante resta con il pagamento: se l'emissione best-effort
+                // fallisce, o un download la anticipa, la ricevuta lo ritrova
+                'pagante_nome' => filled($pagante['nome'] ?? null) ? (string) $pagante['nome'] : null,
+                'pagante_codice_fiscale' => filled($pagante['nome'] ?? null) && filled($pagante['codice_fiscale'] ?? null) ? (string) $pagante['codice_fiscale'] : null,
             ])->save();
         });
 

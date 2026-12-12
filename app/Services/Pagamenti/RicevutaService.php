@@ -82,6 +82,11 @@ class RicevutaService
 
                 $anno = (int) $quota->anno;
 
+                // Pagante salvato con il pagamento, se chi emette non lo passa
+                if ($pagante === null && filled($quota->pagante_nome)) {
+                    $pagante = ['nome' => (string) $quota->pagante_nome, 'codice_fiscale' => $quota->pagante_codice_fiscale];
+                }
+
                 // Numero dal contatore bloccato subito dopo la quota, prima di
                 // ogni lettura non bloccante della transazione
                 $numero = $this->prossimoNumero($quota->associazione_id, $anno);

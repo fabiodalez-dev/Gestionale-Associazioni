@@ -126,6 +126,8 @@ class AsdFiscoSettings extends ImpostazioniAssociazione
         if (is_string($aliquota)) {
             $aliquota = str_replace(',', '.', trim($aliquota));
         }
+        // Arrotondata prima dei limiti: 0.001 diventerebbe 0 dopo il controllo
+        $aliquota = is_numeric($aliquota) ? round((float) $aliquota, 2) : null;
 
         $piede = $valori['ricevuta_piede'] ?? null;
 
@@ -139,8 +141,8 @@ class AsdFiscoSettings extends ImpostazioniAssociazione
             // Mai salvato: la frase di sempre. Salvato vuoto: nessuna frase
             'ricevuta_piede' => $piede === null ? self::PIEDE_PREDEFINITO : self::testo($piede),
             'iva_attiva' => filter_var($valori['iva_attiva'] ?? false, FILTER_VALIDATE_BOOLEAN),
-            'aliquota_iva_default' => is_numeric($aliquota) && (float) $aliquota > 0 && (float) $aliquota < 100
-                ? round((float) $aliquota, 2)
+            'aliquota_iva_default' => $aliquota !== null && $aliquota > 0 && $aliquota < 100
+                ? $aliquota
                 : self::ALIQUOTA_DEFAULT,
             'nota_commerciale' => self::testo($valori['nota_commerciale'] ?? null),
         ];

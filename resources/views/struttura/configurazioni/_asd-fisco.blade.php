@@ -2,8 +2,12 @@
 @php
     $fisco = $associazione->asdFisco();
     $categorieMovimento = \App\Models\CategoriaMovimento::query()->where('associazione_id', $associazione->id)->orderBy('tipo')->orderBy('nome')->get();
-    $categorieScelte = old('detrazione_categorie', $fisco->detrazione_categorie);
-    $metodiEsclusi = old('detrazione_metodi_esclusi', $fisco->detrazione_metodi_esclusi);
+    // Dopo un errore di questo modulo le caselle tutte deselezionate non
+    // arrivano nell'old input: vuoto, non i valori salvati (che un secondo
+    // invio risalverebbe)
+    $erroreFisco = old('_form') === 'asd-fisco';
+    $categorieScelte = $erroreFisco ? old('detrazione_categorie', []) : $fisco->detrazione_categorie;
+    $metodiEsclusi = $erroreFisco ? old('detrazione_metodi_esclusi', []) : $fisco->detrazione_metodi_esclusi;
 @endphp
 <div class="card mt-4" data-sezione="asd-fisco">
     <div class="card-header"><i class="bi bi-receipt me-2"></i>Ricevute e fisco</div>
@@ -17,6 +21,7 @@
 
         <form method="POST" action="{{ route('configurazioni.asd.fisco') }}">
             @csrf
+            <input type="hidden" name="_form" value="asd-fisco">
             <h3 class="h6">Nota per la detrazione delle spese sportive</h3>
             <div class="form-check form-switch mb-2">
                 <input type="hidden" name="detrazione_attiva" value="0">

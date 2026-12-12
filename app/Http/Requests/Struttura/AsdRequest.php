@@ -22,8 +22,8 @@ class AsdRequest extends ConfigurazioniRequest
         return [
             'attiva' => ['nullable', 'boolean'],
             'tipo_ente' => ['required', Rule::in(array_keys(AsdSettings::TIPI_ENTE))],
-            'certificati_promemoria_prima' => ['nullable', 'string', 'max:60', 'regex:'.self::REGEX_GIORNI],
-            'certificati_promemoria_dopo' => ['nullable', 'string', 'max:60', 'regex:'.self::REGEX_GIORNI],
+            'certificati_promemoria_prima' => ['nullable', 'string', 'max:60', 'regex:'.self::REGEX_GIORNI, $this->giorniNellIntervallo(...)],
+            'certificati_promemoria_dopo' => ['nullable', 'string', 'max:60', 'regex:'.self::REGEX_GIORNI, $this->giorniNellIntervallo(...)],
             'certificato_blocco_checkin' => ['required', Rule::in(array_keys(AsdSettings::MODALITA_CHECKIN))],
             'certificato_eta_esenzione' => ['required', 'integer', 'min:0', 'max:18'],
             'mese_inizio_stagione' => ['nullable', 'integer', 'min:1', 'max:12'],
@@ -35,6 +35,25 @@ class AsdRequest extends ConfigurazioniRequest
             'compensi_soglie.*.etichetta' => ['nullable', 'string', 'max:80', 'required_with:compensi_soglie.*.importo'],
             'compensi_soglie.*.importo' => ['nullable', 'numeric', 'min:0.01', 'max:99999999', 'required_with:compensi_soglie.*.etichetta'],
         ];
+    }
+
+    /**
+     * Ogni giorno da 1 a 365: un valore fuori intervallo verrebbe scartato
+     * in silenzio da AsdSettings e il promemoria sparirebbe senza avviso.
+     */
+    private function giorniNellIntervallo(string $attributo, mixed $valore, \Closure $fail): void
+    {
+        if (! is_string($valore) || preg_match(self::REGEX_GIORNI, $valore) !== 1) {
+            return;
+        }
+
+        foreach (preg_split('/[\s,;]+/', trim($valore), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $giorno) {
+            if ((int) $giorno < 1 || (int) $giorno > AsdSettings::GIORNI_MASSIMI_STEP) {
+                $fail('Ogni valore di :attribute deve essere tra 1 e '.AsdSettings::GIORNI_MASSIMI_STEP.' giorni.');
+
+                return;
+            }
+        }
     }
 
     /**

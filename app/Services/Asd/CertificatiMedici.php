@@ -69,6 +69,7 @@ class CertificatiMedici
             ->whereNotNull('data_scadenza')
             ->orderByDesc('data_scadenza')
             ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->first();
     }
 
@@ -142,6 +143,8 @@ class CertificatiMedici
             ->whereNotNull('data_scadenza')
             ->orderBy('data_scadenza')
             ->orderBy('created_at')
+            // Stesso spareggio (inverso) di documentoCorrente()
+            ->orderBy('id')
             ->get()
             // In ordine crescente l'ultimo di ogni socio è il corrente
             ->keyBy('socio_id');

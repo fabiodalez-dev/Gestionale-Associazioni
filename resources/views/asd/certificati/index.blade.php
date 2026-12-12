@@ -4,7 +4,9 @@
 
 @section('content')
 @php
-    $filtriAttivi = array_filter(['stato' => $stato, 'cerca' => $cerca !== '' ? $cerca : null]);
+    // Ricerca da conservare nei link: anche "0" (array_filter la toglierebbe)
+    $filtroCerca = $cerca !== '' ? ['cerca' => $cerca] : [];
+    $filtriAttivi = ($stato !== null ? ['stato' => $stato] : []) + $filtroCerca;
 @endphp
 <div class="d-flex justify-content-between flex-wrap align-items-center pt-3 pb-2 mb-3 border-bottom gap-2">
     <div>
@@ -15,10 +17,10 @@
 </div>
 
 <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Filtra per stato">
-    <a href="{{ route('certificati-medici.index', array_filter(['cerca' => $cerca !== '' ? $cerca : null])) }}"
+    <a href="{{ route('certificati-medici.index', $filtroCerca) }}"
        class="btn btn-sm {{ $stato === null ? 'btn-primary' : 'btn-outline-secondary' }}">Tutti <span class="ms-1">{{ $totale }}</span></a>
     @foreach (['scaduto', 'mancante', 'in_scadenza', 'valido', 'esente'] as $chiave)
-        <a href="{{ route('certificati-medici.index', array_filter(['stato' => $chiave, 'cerca' => $cerca !== '' ? $cerca : null])) }}"
+        <a href="{{ route('certificati-medici.index', ['stato' => $chiave] + $filtroCerca) }}"
            class="btn btn-sm {{ $stato === $chiave ? 'btn-primary' : 'btn-outline-secondary' }}" data-stato="{{ $chiave }}">
             {{ $etichette[$chiave] }} <span class="ms-1">{{ $conteggi[$chiave] }}</span>
         </a>

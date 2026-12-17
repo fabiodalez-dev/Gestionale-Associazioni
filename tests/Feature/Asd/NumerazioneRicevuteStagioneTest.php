@@ -8,7 +8,10 @@ use App\Models\Ricevuta;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Pagamenti\RicevutaService;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\View;
 use Tests\Concerns\ModalitaAsd;
@@ -116,6 +119,41 @@ class NumerazioneRicevuteStagioneTest extends TestCase
         $ricevuta = $this->ricevuta(2026, '2027-03-10');
 
         $this->assertSame([2026, null], [$ricevuta->anno, $ricevuta->anno_riferimento]);
+    }
+
+    public function test_nessuna_lettura_non_bloccante_tra_la_quota_e_il_contatore(): void
+    {
+        $this->aStagione();
+        $quota = Quota::factory()->create([
+            'associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id, 'anno' => 2026,
+            'importo' => 80, 'tipo' => 'Quota Associativa', 'data_scadenza' => '2027-12-31',
+            'data_pagamento' => '2027-03-10', 'metodo_pagamento' => 'contanti',
+        ]);
+
+        // Su MariaDB con innodb_snapshot_isolation una lettura normale prima
+        // del lock del contatore fisserebbe lo snapshot (errore 1020)
+        $query = [];
+        Event::listen(TransactionBeginning::class, function () use (&$query): void {
+            $query[] = 'BEGIN';
+        });
+        DB::listen(function ($evento) use (&$query): void {
+            $query[] = strtolower($evento->sql);
+        });
+        $ricevuta = app(RicevutaService::class)->emettiPerQuota($quota);
+        $this->assertSame([2027, '2026/27'], [$ricevuta->anno, $ricevuta->anno_riferimento]);
+
+        $inizio = array_search('BEGIN', $query, true);
+        $this->assertIsInt($inizio);
+        $primaDelContatore = [];
+        foreach (array_slice($query, $inizio + 1) as $sql) {
+            if (str_contains($sql, 'ricevuta_counters')) {
+                break;
+            }
+            $primaDelContatore[] = $sql;
+        }
+        // Solo la rilettura della quota (bloccata) prima del contatore
+        $this->assertCount(1, $primaDelContatore, implode("\n", $primaDelContatore));
+        $this->assertStringContainsString('"quote"', $primaDelContatore[0]);
     }
 
     public function test_schema_dell_installer(): void

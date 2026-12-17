@@ -74,8 +74,12 @@ class RicevutaService
             return $esistente;
         }
 
+        // Impostazioni dell'anno sociale lette prima della transazione: dentro,
+        // prima del lock del contatore, sono ammesse solo letture bloccanti
+        $annoSociale = AnnoSociale::per(Associazione::query()->withoutGlobalScopes()->find($quota->associazione_id));
+
         try {
-            return DB::transaction(function () use ($quota, $pagante): ?Ricevuta {
+            return DB::transaction(function () use ($quota, $pagante, $annoSociale): ?Ricevuta {
                 // Quota riletta e bloccata: una riassegnazione o correzione
                 // arrivata dopo il caricamento non lascia nella ricevuta un
                 // intestatario o dei dati diversi da quelli della quota
@@ -85,7 +89,7 @@ class RicevutaService
                     return null;
                 }
 
-                [$anno, $annoRiferimento] = $this->annoDellaSerie($quota);
+                [$anno, $annoRiferimento] = $this->annoDellaSerie($quota, $annoSociale);
 
                 // Pagante salvato con il pagamento, se chi emette non lo passa
                 if ($pagante === null && filled($quota->pagante_nome)) {
@@ -202,11 +206,13 @@ class RicevutaService
      * anno di riferimento a parte). Con la stagione: l'anno solare del
      * pagamento (o di oggi, se manca la data) e la stagione della quota.
      *
+     * Usa solo la quota già bloccata e l'anno sociale letto prima della
+     * transazione: nessuna query tra il lock della quota e il contatore.
+     *
      * @return array{0: int, 1: ?string}
      */
-    private function annoDellaSerie(Quota $quota): array
+    private function annoDellaSerie(Quota $quota, AnnoSociale $annoSociale): array
     {
-        $annoSociale = AnnoSociale::per(Associazione::query()->withoutGlobalScopes()->find($quota->associazione_id));
         if (! $annoSociale->stagionale()) {
             return [(int) $quota->anno, null];
         }

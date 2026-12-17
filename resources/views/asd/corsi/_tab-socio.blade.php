@@ -1,6 +1,6 @@
 {{-- Tab Sport della scheda socio (modalità ASD/SSD, issue #83): corsi e carnet --}}
 @php
-    $iscrizioniSocio = $socio->iscrizioniCorso()->with(['corso' => fn ($q) => $q->withTrashed(), 'piano' => fn ($q) => $q->withTrashed(), 'quota'])->latest('data_iscrizione')->get();
+    $iscrizioniSocio = $socio->iscrizioniCorso()->with(['corso' => fn ($q) => $q->withTrashed(), 'piano' => fn ($q) => $q->withTrashed(), 'quota', 'quote', 'servizi'])->latest('data_iscrizione')->get();
     $carnetSocio = $socio->carnet()->with(['corso' => fn ($q) => $q->withTrashed()->select('id', 'nome', 'deleted_at')])->orderByRaw("CASE WHEN stato = 'attivo' THEN 0 ELSE 1 END")->orderByDesc('data_acquisto')->get();
     $puoIscrivere = auth()->user()?->can('create', \App\Models\IscrizioneCorso::class) ?? false;
     $corsiAperti = $puoIscrivere
@@ -8,6 +8,11 @@
         : collect();
     $pianiAttivi = \App\Models\PianoAbbonamento::query()->where('attivo', true)->with('corso:id,nome')->orderBy('nome')->get();
     $pianiCarnet = $pianiAttivi->filter(fn ($p) => $p->isCarnet());
+    // Servizi opzionali (fase 7) dei corsi aperti, raggruppati per corso
+    $serviziAperti = $corsiAperti->isNotEmpty()
+        ? \App\Models\ServizioCorso::query()->whereIn('corso_id', $corsiAperti->pluck('id'))->where('attivo', true)->orderBy('nome')->get()->groupBy('corso_id')
+        : collect();
+    $serviziScelti = (array) old('servizi', []);
     $erroriIscrizione = old('_form') === 'iscrizione_corso' && $errors->any();
     $erroriCarnet = old('_form') === 'carnet' && $errors->any();
     $badgeIscrizione = [
@@ -75,11 +80,31 @@
                 <label class="form-label" for="ic-periodi">Periodi</label>
                 <input type="number" class="form-control" id="ic-periodi" name="periodi" min="1" max="52" value="{{ old('periodi', 1) }}">
             </div>
+            @if ($serviziAperti->isNotEmpty())
+                <div class="col-12">
+                    <fieldset data-servizi-corso>
+                        <legend class="form-label fs-6 mb-1">Servizi opzionali</legend>
+                        <div class="form-text mt-0 mb-2">Valgono solo quelli del corso scelto; si aggiungono alla quota (a periodo: per il numero di periodi).</div>
+                        @foreach ($corsiAperti as $corso)
+                            @continue(! $serviziAperti->has($corso->id))
+                            <div class="mb-1">
+                                <span class="small fw-semibold me-2">{{ $corso->nome }}:</span>
+                                @foreach ($serviziAperti[$corso->id] as $servizio)
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="checkbox" name="servizi[]" id="ic-servizio-{{ $servizio->id }}" value="{{ $servizio->id }}" @checked(in_array($servizio->id, $serviziScelti, true))>
+                                        <label class="form-check-label" for="ic-servizio-{{ $servizio->id }}">{{ $servizio->etichetta() }}</label>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endforeach
+                    </fieldset>
+                </div>
+            @endif
             <div class="col-12 d-flex flex-wrap align-items-center gap-3">
                 <div class="form-check">
                     <input type="hidden" name="genera_quota" value="0">
                     <input class="form-check-input" type="checkbox" id="ic-quota" name="genera_quota" value="1" @checked(old('genera_quota', '1') === '1')>
-                    <label class="form-check-label" for="ic-quota">Crea la quota del piano</label>
+                    <label class="form-check-label" for="ic-quota">Crea la quota del piano e dei servizi</label>
                 </div>
                 <div class="form-text m-0">Periodi: quante volte il piano (es. 3 settimane di centro estivo). Oltre i posti l'iscrizione va in lista d'attesa.</div>
                 <button type="submit" class="btn btn-primary btn-sm ms-auto">Iscrivi</button>
@@ -138,15 +163,15 @@
                                 {{ $iscrizione->corso?->nome ?? '—' }}
                             @endif
                         </td>
-                        <td>{{ $iscrizione->piano?->nome ?? '—' }}</td>
+                        <td>
+                            {{ $iscrizione->piano?->nome ?? '—' }}
+                            @if ($iscrizione->servizi->isNotEmpty())
+                                <div class="small text-muted" data-servizi-iscrizione>+ {{ $iscrizione->servizi->pluck('nome')->implode(', ') }}</div>
+                            @endif
+                        </td>
                         <td class="text-nowrap small">{{ $iscrizione->data_inizio?->format('d/m/Y') ?? '…' }} – {{ $iscrizione->data_fine?->format('d/m/Y') ?? '…' }}</td>
                         <td class="text-nowrap">
-                            @if ($iscrizione->quota)
-                                € {{ number_format((float) $iscrizione->quota->importo, 2, ',', '.') }}
-                                <span class="badge {{ $iscrizione->quota->isPagata() ? 'bg-success' : 'bg-warning' }} ms-1">{{ $iscrizione->quota->isPagata() ? 'Pagata' : 'Da pagare' }}</span>
-                            @else
-                                —
-                            @endif
+                            @include('asd.corsi._quota-iscrizione')
                         </td>
                         <td><span class="badge {{ $badgeIscrizione[$iscrizione->stato] ?? 'bg-secondary' }}">{{ $iscrizione->etichettaStato() }}</span></td>
                     </tr>

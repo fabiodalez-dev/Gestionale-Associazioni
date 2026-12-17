@@ -9,6 +9,7 @@ use App\Http\Controllers\Asd\IscrizioneCorsoController;
 use App\Http\Controllers\Asd\IstruttoreController;
 use App\Http\Controllers\Asd\OreIstruttoriController;
 use App\Http\Controllers\Asd\PianoAbbonamentoController;
+use App\Http\Controllers\Asd\ServizioCorsoController;
 use App\Http\Controllers\Asd\TesseramentoSportivoController;
 use App\Http\Controllers\Struttura\AsdController;
 use Illuminate\Support\Facades\Route;
@@ -70,6 +71,10 @@ Route::middleware(['auth', 'tenant', 'asd'])->group(function () {
     Route::put('/corsi/{corso}/lezioni/{lezione}/istruttore', [CorsoController::class, 'istruttoreLezione'])->name('corsi.lezioni.istruttore');
     Route::put('/corsi/{corso}/iscrizioni/{iscrizione}', [IscrizioneCorsoController::class, 'update'])->name('corsi.iscrizioni.update');
     Route::delete('/corsi/{corso}/iscrizioni/{iscrizione}', [IscrizioneCorsoController::class, 'destroy'])->name('corsi.iscrizioni.destroy');
+    // Servizi opzionali del corso (fase 7): mensa, pre/post orario, trasporto…
+    Route::post('/corsi/{corso}/servizi', [ServizioCorsoController::class, 'store'])->name('corsi.servizi.store');
+    Route::put('/corsi/{corso}/servizi/{servizio}', [ServizioCorsoController::class, 'update'])->name('corsi.servizi.update');
+    Route::delete('/corsi/{corso}/servizi/{servizio}', [ServizioCorsoController::class, 'destroy'])->name('corsi.servizi.destroy');
     Route::post('/soci/{socio}/iscrizioni-corso', [IscrizioneCorsoController::class, 'store'])->name('soci.iscrizioni-corso.store');
 
     // Piani di abbonamento (a periodo e carnet)

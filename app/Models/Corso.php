@@ -137,6 +137,16 @@ class Corso extends Model
     }
 
     /**
+     * Servizi opzionali (mensa, pre/post orario, trasporto…), fase 7.
+     *
+     * @return HasMany<ServizioCorso, $this>
+     */
+    public function servizi(): HasMany
+    {
+        return $this->hasMany(ServizioCorso::class, 'corso_id')->orderBy('nome');
+    }
+
+    /**
      * Istruttori assegnati al corso (modalità ASD/SSD, fase 4).
      *
      * @return HasMany<CorsoIstruttore, $this>

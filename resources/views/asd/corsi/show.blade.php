@@ -206,15 +206,15 @@
                                 —
                             @endif
                         </td>
-                        <td>{{ $iscrizione->piano?->nome ?? '—' }}</td>
+                        <td>
+                            {{ $iscrizione->piano?->nome ?? '—' }}
+                            @if ($iscrizione->servizi->isNotEmpty())
+                                <div class="small text-muted" data-servizi-iscrizione>+ {{ $iscrizione->servizi->pluck('nome')->implode(', ') }}</div>
+                            @endif
+                        </td>
                         <td class="text-nowrap small">{{ $iscrizione->data_inizio?->format('d/m/Y') ?? '…' }} – {{ $iscrizione->data_fine?->format('d/m/Y') ?? '…' }}</td>
                         <td class="text-nowrap">
-                            @if ($iscrizione->quota)
-                                € {{ number_format((float) $iscrizione->quota->importo, 2, ',', '.') }}
-                                <span class="badge {{ $iscrizione->quota->isPagata() ? 'bg-success' : 'bg-warning' }} ms-1">{{ $iscrizione->quota->isPagata() ? 'Pagata' : 'Da pagare' }}</span>
-                            @else
-                                —
-                            @endif
+                            @include('asd.corsi._quota-iscrizione')
                         </td>
                         <td><span class="badge {{ $badgeIscrizione[$iscrizione->stato] ?? 'bg-secondary' }}">{{ $iscrizione->etichettaStato() }}</span></td>
                         <td class="text-end text-nowrap">
@@ -239,6 +239,83 @@
                                 </form>
                             @endcan
                         </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+@endif
+
+@php($puoGestireServizi = auth()->user()?->can('update', $corso) ?? false)
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2" id="servizi">
+    <h2 class="h5 mb-0">Servizi opzionali</h2>
+    @if ($puoGestireServizi)
+        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#nuovo-servizio" aria-expanded="{{ old('_form') === 'servizio' && $errors->any() ? 'true' : 'false' }}" aria-controls="nuovo-servizio">
+            <i class="bi bi-plus-lg me-1"></i>Aggiungi un servizio
+        </button>
+    @endif
+</div>
+<p class="text-muted small">Mensa, pre e post orario, trasporto…: si scelgono all'iscrizione e si aggiungono alla quota. Le iscrizioni già fatte tengono nome e prezzo del momento.</p>
+@if ($puoGestireServizi)
+    @php($erroriServizio = old('_form') === 'servizio' && $errors->any())
+    <div class="collapse {{ $erroriServizio ? 'show' : '' }} mb-3" id="nuovo-servizio">
+        <form method="POST" action="{{ route('corsi.servizi.store', $corso) }}" class="row g-2 border rounded p-3">
+            @csrf
+            <input type="hidden" name="_form" value="servizio">
+            @if ($erroriServizio)
+                <div class="col-12"><div class="alert alert-danger py-2 mb-0" role="alert">@foreach ($errors->all() as $messaggio)<div>{{ $messaggio }}</div>@endforeach</div></div>
+            @endif
+            <div class="col-md-5">
+                <label class="form-label" for="servizio-nome">Nome</label>
+                <input type="text" class="form-control" id="servizio-nome" name="nome" maxlength="150" required value="{{ $erroriServizio ? old('nome') : '' }}" placeholder="es. Mensa, Pre-orario 7:30">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="servizio-prezzo">Prezzo (€)</label>
+                <input type="number" class="form-control" id="servizio-prezzo" name="prezzo" min="0" step="0.01" required value="{{ $erroriServizio ? old('prezzo') : '' }}">
+            </div>
+            <div class="col-md-4 d-flex align-items-end">
+                <div class="form-check mb-2">
+                    <input type="hidden" name="per_periodo" value="0">
+                    <input class="form-check-input" type="checkbox" id="servizio-periodo" name="per_periodo" value="1" @checked(! $erroriServizio || old('per_periodo') === '1')>
+                    <label class="form-check-label" for="servizio-periodo">Prezzo per ogni periodo (es. a settimana)</label>
+                </div>
+            </div>
+            <div class="col-12 text-end">
+                <button type="submit" class="btn btn-primary btn-sm">Aggiungi</button>
+            </div>
+        </form>
+    </div>
+@endif
+@if ($servizi->isEmpty())
+    <p class="text-muted">Nessun servizio opzionale.</p>
+@else
+    <div class="table-responsive mb-4">
+        <table class="table table-sm align-middle">
+            <thead><tr><th>Servizio</th><th class="text-end">Prezzo</th><th>Stato</th>@if ($puoGestireServizi)<th class="text-end">Azioni</th>@endif</tr></thead>
+            <tbody>
+                @foreach ($servizi as $servizio)
+                    <tr class="{{ $servizio->attivo ? '' : 'text-muted' }}" data-servizio="{{ $servizio->id }}">
+                        <td>{{ $servizio->nome }}</td>
+                        <td class="text-end text-nowrap">€ {{ number_format((float) $servizio->prezzo, 2, ',', '.') }}{{ $servizio->per_periodo ? ' a periodo' : '' }}</td>
+                        <td>@if ($servizio->attivo)<span class="badge bg-success">Proposto</span>@else<span class="badge bg-secondary">Non proposto</span>@endif</td>
+                        @if ($puoGestireServizi)
+                            <td class="text-end text-nowrap">
+                                <form method="POST" action="{{ route('corsi.servizi.update', [$corso, $servizio]) }}" class="d-inline">
+                                    @csrf
+                                    @method('PUT')
+                                    <input type="hidden" name="nome" value="{{ $servizio->nome }}">
+                                    <input type="hidden" name="prezzo" value="{{ $servizio->prezzo }}">
+                                    <input type="hidden" name="per_periodo" value="{{ $servizio->per_periodo ? 1 : 0 }}">
+                                    <input type="hidden" name="attivo" value="{{ $servizio->attivo ? 0 : 1 }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">{{ $servizio->attivo ? 'Togli dal listino' : 'Riproponi' }}</button>
+                                </form>
+                                <form method="POST" action="{{ route('corsi.servizi.destroy', [$corso, $servizio]) }}" class="d-inline" data-conferma="Eliminare il servizio? Le iscrizioni già fatte lo mantengono.">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Elimina" aria-label="Elimina il servizio {{ $servizio->nome }}"><i class="bi bi-trash"></i></button>
+                                </form>
+                            </td>
+                        @endif
                     </tr>
                 @endforeach
             </tbody>

@@ -64,6 +64,16 @@
             @endforeach
         </select>
     </div>
+    <div class="col-md-3">
+        <label class="form-label" for="{{ $prefisso }}-rate">Rate</label>
+        <input type="number" class="form-control" id="{{ $prefisso }}-rate" name="rate" min="1" max="12" value="{{ $valore('rate', $piano?->rate) }}" placeholder="1" aria-describedby="{{ $prefisso }}-rate-aiuto">
+        <div class="form-text" id="{{ $prefisso }}-rate-aiuto">Solo abbonamenti a periodo. Vuoto o 1 = rata unica.</div>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label" for="{{ $prefisso }}-rate-ogni">Una rata ogni (mesi)</label>
+        <input type="number" class="form-control" id="{{ $prefisso }}-rate-ogni" name="rate_ogni_mesi" min="1" max="12" value="{{ $valore('rate_ogni_mesi', $piano?->rate_ogni_mesi) }}" placeholder="1" aria-describedby="{{ $prefisso }}-rate-ogni-aiuto">
+        <div class="form-text" id="{{ $prefisso }}-rate-ogni-aiuto">La prima rata scade entro 30 giorni, le altre a distanza fissa dall'inizio dell'iscrizione.</div>
+    </div>
     <div class="col-12 d-flex align-items-center gap-3">
         <div class="form-check">
             <input type="hidden" name="attivo" value="0">

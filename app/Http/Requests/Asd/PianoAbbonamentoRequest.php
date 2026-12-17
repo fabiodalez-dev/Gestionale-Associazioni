@@ -36,6 +36,9 @@ class PianoAbbonamentoRequest extends FormRequest
             'ingressi' => $carnet ? ['required', 'integer', 'min:1', 'max:1000'] : ['prohibited'],
             'validita_giorni' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'prezzo' => ['required', 'numeric', 'min:0', 'max:99999.99'],
+            // Rate (fase 7): solo per i piani a periodo; vuoto o 1 = rata unica
+            'rate' => $carnet ? ['nullable', 'integer', 'max:1'] : ['nullable', 'integer', 'min:1', 'max:12'],
+            'rate_ogni_mesi' => ['nullable', 'integer', 'min:1', 'max:12'],
             'attivo' => ['nullable', 'boolean'],
             // Natura fiscale (fase 6): vuota = quella del corso
             'natura' => ['nullable', Rule::in(array_keys(AsdFiscoSettings::NATURE))],
@@ -58,8 +61,13 @@ class PianoAbbonamentoRequest extends FormRequest
         $dati['attivo'] = $this->boolean('attivo', true);
         $dati['corso_id'] = filled($dati['corso_id'] ?? null) ? $dati['corso_id'] : null;
         $dati['natura'] = filled($dati['natura'] ?? null) ? $dati['natura'] : null;
-        foreach (['durata_mesi', 'ingressi', 'validita_giorni'] as $campo) {
+        foreach (['durata_mesi', 'ingressi', 'validita_giorni', 'rate', 'rate_ogni_mesi'] as $campo) {
             $dati[$campo] = filled($dati[$campo] ?? null) ? (int) $dati[$campo] : null;
+        }
+        // Rata unica: niente intervallo salvato
+        if (($dati['rate'] ?? null) === null || $dati['rate'] <= 1) {
+            $dati['rate'] = null;
+            $dati['rate_ogni_mesi'] = null;
         }
 
         return $dati;
@@ -78,6 +86,8 @@ class PianoAbbonamentoRequest extends FormRequest
             'ingressi' => 'ingressi',
             'validita_giorni' => 'giorni di validità',
             'prezzo' => 'prezzo',
+            'rate' => 'numero di rate',
+            'rate_ogni_mesi' => 'mesi tra le rate',
             'natura' => 'natura fiscale',
         ];
     }
@@ -91,6 +101,7 @@ class PianoAbbonamentoRequest extends FormRequest
             'durata_mesi.prohibited' => 'Un carnet non ha una durata in mesi: indica i giorni di validità.',
             'durata_mesi.prohibits' => 'Indica la durata in mesi oppure in giorni, non entrambe.',
             'ingressi.prohibited' => 'Gli ingressi valgono solo per i carnet.',
+            'rate.max' => 'Un carnet si paga in una sola rata; un piano a periodo al massimo in 12.',
         ];
     }
 }

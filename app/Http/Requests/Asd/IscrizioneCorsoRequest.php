@@ -30,6 +30,9 @@ class IscrizioneCorsoRequest extends FormRequest
             'data_inizio' => ['nullable', 'date'],
             'periodi' => ['nullable', 'integer', 'min:1', 'max:52'],
             'genera_quota' => ['nullable', 'boolean'],
+            // Servizi opzionali (fase 7): CorsiService controlla che siano del corso scelto
+            'servizi' => ['nullable', 'array', 'max:30'],
+            'servizi.*' => ['uuid', 'distinct'],
             'note' => ['nullable', 'string', 'max:2000'],
         ];
     }
@@ -44,6 +47,7 @@ class IscrizioneCorsoRequest extends FormRequest
             'piano_id' => 'piano',
             'data_inizio' => 'data di inizio',
             'periodi' => 'numero di periodi',
+            'servizi' => 'servizi',
             'note' => 'note',
         ];
     }

@@ -5,14 +5,17 @@ namespace App\Services\Asd;
 use App\Models\Corso;
 use App\Models\Evento;
 use App\Models\IscrizioneCorso;
+use App\Models\IscrizioneCorsoServizio;
 use App\Models\PianoAbbonamento;
 use App\Models\Quota;
+use App\Models\ServizioCorso;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\EventiVita\SerieEventiService;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -28,6 +31,10 @@ use Illuminate\Validation\ValidationException;
  * Capienza: l'iscrizione blocca la riga del corso, così due iscrizioni
  * contemporanee non superano i posti; oltre la capienza si va in lista
  * d'attesa, e un ritiro promuove il primo in attesa.
+ *
+ * Fase 7: un piano a periodo può dividere la quota in rate (scadenze una
+ * ogni N mesi dall'inizio) e all'iscrizione si scelgono i servizi
+ * opzionali del corso (mensa, pre/post orario…), che si sommano alla quota.
  */
 class CorsiService
 {
@@ -79,6 +86,10 @@ class CorsiService
      * d'attesa (senza quota). Con un piano a periodo la quota copre $periodi
      * periodi dal giorno di inizio; con un piano carnet nasce il carnet (con
      * la sua quota). Un secondo invio per lo stesso socio è rifiutato.
+     * I servizi opzionali scelti (del corso, attivi) si salvano con nome e
+     * prezzo del momento e si aggiungono alla quota.
+     *
+     * @param  iterable<ServizioCorso|string>  $servizi  servizi o loro id
      */
     public function iscrivi(
         Corso $corso,
@@ -89,6 +100,7 @@ class CorsiService
         bool $generaQuota = true,
         ?string $note = null,
         ?Utente $operatore = null,
+        iterable $servizi = [],
     ): IscrizioneCorso {
         if ($socio->associazione_id !== $corso->associazione_id) {
             throw ValidationException::withMessages(['socio_id' => 'Socio non trovato.']);
@@ -101,9 +113,10 @@ class CorsiService
         }
 
         $dataInizio ??= $corso->data_inizio !== null && $corso->data_inizio->gt(today()) ? $corso->data_inizio : today();
+        $serviziScelti = $this->serviziDelCorso($corso, $servizi);
 
         try {
-            return DB::transaction(function () use ($corso, $socio, $piano, $dataInizio, $periodi, $generaQuota, $note, $operatore): IscrizioneCorso {
+            return DB::transaction(function () use ($corso, $socio, $piano, $dataInizio, $periodi, $generaQuota, $note, $operatore, $serviziScelti): IscrizioneCorso {
                 // Lock sulla riga del corso: le iscrizioni concorrenti si
                 // mettono in fila e il conteggio dei posti è quello vero;
                 // capienza e stato si leggono dalla riga bloccata
@@ -140,6 +153,17 @@ class CorsiService
                     'genera_quota' => $generaQuota,
                     'note' => $note,
                 ]);
+
+                foreach ($serviziScelti as $servizio) {
+                    IscrizioneCorsoServizio::query()->create([
+                        'associazione_id' => $corso->associazione_id,
+                        'iscrizione_id' => $iscrizione->id,
+                        'servizio_id' => $servizio->id,
+                        'nome' => $servizio->nome,
+                        'prezzo' => $servizio->prezzo,
+                        'per_periodo' => $servizio->per_periodo,
+                    ]);
+                }
 
                 if (! $inAttesa) {
                     $this->attivaPiano($iscrizione, $corso, $socio, $piano, $periodi, $generaQuota, $operatore);
@@ -202,8 +226,9 @@ class CorsiService
     /**
      * Elimina un'iscrizione inserita per errore. Se occupava un posto, il
      * posto liberato va al primo in lista d'attesa, come per un ritiro.
-     * Rifiutata se l'iscrizione ha una quota: la quota resterebbe senza
-     * corso (fuori, per esempio, dalla base dei compensi degli istruttori).
+     * Rifiutata se l'iscrizione ha una quota (o una rata): la quota
+     * resterebbe senza corso (fuori, per esempio, dalla base dei compensi
+     * degli istruttori).
      * Si segna come ritirata, oppure si elimina prima la quota. Restituisce
      * l'iscrizione promossa.
      */
@@ -217,7 +242,12 @@ class CorsiService
                 return null;
             }
 
-            if ($bloccata->quota_id !== null && Quota::query()->withoutGlobalScopes()->whereKey($bloccata->quota_id)->exists()) {
+            $haQuote = ($bloccata->quota_id !== null && Quota::query()->withoutGlobalScopes()->whereKey($bloccata->quota_id)->exists())
+                || Quota::query()->withoutGlobalScopes()
+                    ->where('riferimento_type', $bloccata->getMorphClass())
+                    ->where('riferimento_id', $bloccata->id)
+                    ->exists();
+            if ($haQuote) {
                 throw ValidationException::withMessages([
                     'iscrizione' => 'L\'iscrizione ha una quota: segnala come ritirata, oppure elimina prima la quota dalle quote.',
                 ]);
@@ -265,6 +295,13 @@ class CorsiService
                     ->where('riferimento_type', $tolta->getMorphClass())
                     ->where('riferimento_id', $tolta->id)
                     ->update(['riferimento_id' => $tenuta->id]);
+
+                // I servizi scelti solo sull'iscrizione tolta passano a quella tenuta
+                IscrizioneCorsoServizio::query()->withoutGlobalScopes()
+                    ->where('iscrizione_id', $tolta->id)
+                    ->whereNotIn('servizio_id', IscrizioneCorsoServizio::query()->withoutGlobalScopes()
+                        ->where('iscrizione_id', $tenuta->id)->whereNotNull('servizio_id')->select('servizio_id'))
+                    ->update(['iscrizione_id' => $tenuta->id]);
 
                 $quotaId = $tenuta->quota_id ?? $tolta->quota_id;
                 $tolta->delete();
@@ -354,8 +391,10 @@ class CorsiService
     }
 
     /**
-     * Quota del piano a periodo (prezzo × periodi) o carnet del piano
-     * carnet, collegati all'iscrizione.
+     * Quota del piano a periodo (prezzo × periodi, più i servizi scelti),
+     * divisa nelle rate del piano, o carnet del piano carnet (con una quota
+     * a parte per i servizi), collegati all'iscrizione. Senza piano i
+     * servizi scelti fanno comunque una quota.
      */
     private function attivaPiano(IscrizioneCorso $iscrizione, Corso $corso, Socio $socio, ?PianoAbbonamento $piano, int $periodi, bool $generaQuota, ?Utente $operatore): void
     {
@@ -363,11 +402,16 @@ class CorsiService
         // senza piano o senza quota) non genera nulla
         $iscrizione->forceFill(['attivata_at' => now()])->save();
 
-        if ($piano === null) {
-            return;
-        }
+        $periodi = max(1, $periodi);
+        $servizi = IscrizioneCorsoServizio::query()->withoutGlobalScopes()
+            ->where('iscrizione_id', $iscrizione->id)
+            ->orderBy('nome')
+            ->get();
+        $importoServizi = round((float) $servizi->sum(fn (IscrizioneCorsoServizio $s): float => $s->importo($periodi)), 2);
+        $nomiServizi = $servizi->pluck('nome')->implode(', ');
+        $etichettaCorso = $corso->etichettaTipo().' '.$corso->nome;
 
-        if ($piano->isCarnet()) {
+        if ($piano !== null && $piano->isCarnet()) {
             $carnet = $this->carnet->acquista($socio, $piano, generaQuota: $generaQuota, operatore: $operatore);
             if ($carnet->corso_id === null) {
                 // Piano carnet generico scelto per questo corso: vale per il corso
@@ -377,23 +421,119 @@ class CorsiService
                 $iscrizione->forceFill(['quota_id' => $carnet->quota_id])->save();
             }
 
+            if ($generaQuota && $importoServizi > 0) {
+                $quota = $this->quote->crea($socio, $corso->categoriaQuota(), $importoServizi, $etichettaCorso.' · '.$nomiServizi,
+                    $iscrizione, $corso->stagione, natura: $corso->natura);
+                if ($iscrizione->quota_id === null) {
+                    $iscrizione->forceFill(['quota_id' => $quota->id])->save();
+                }
+            }
+
             return;
         }
 
-        $importo = (float) $piano->prezzo * max(1, $periodi);
+        $importo = round(($piano !== null ? (float) $piano->prezzo * $periodi : 0) + $importoServizi, 2);
         if (! $generaQuota || $importo <= 0) {
             return;
         }
 
-        $quota = $this->quote->crea(
-            $socio,
-            $corso->categoriaQuota(),
-            $importo,
-            $corso->etichettaTipo().' '.$corso->nome.' · '.$piano->nome,
-            $iscrizione,
-            $corso->stagione,
-            natura: $piano->natura ?? $corso->natura,
-        );
-        $iscrizione->forceFill(['quota_id' => $quota->id])->save();
+        $descrizione = $etichettaCorso
+            .($piano !== null ? ' · '.$piano->nome : '')
+            .($nomiServizi !== '' ? ($piano !== null ? ' + ' : ' · ').$nomiServizi : '');
+        $rate = $piano?->numeroRate() ?? 1;
+        $scadenze = $this->scadenzeRate($rate, $piano?->mesiTraRate() ?? 1, $iscrizione->data_inizio);
+
+        $prima = null;
+        foreach (self::dividiInRate($importo, $rate) as $indice => $importoRata) {
+            $quota = $this->quote->crea(
+                $socio,
+                $corso->categoriaQuota(),
+                $importoRata,
+                $rate > 1 ? self::conSuffisso($descrizione, ' · rata '.($indice + 1).'/'.$rate) : $descrizione,
+                $iscrizione,
+                $corso->stagione,
+                $scadenze[$indice],
+                natura: $piano->natura ?? $corso->natura,
+            );
+            $prima ??= $quota;
+        }
+
+        if ($prima !== null) {
+            $iscrizione->forceFill(['quota_id' => $prima->id])->save();
+        }
+    }
+
+    /**
+     * Importi delle rate in centesimi esatti: le prime uguali, l'ultima con
+     * il resto (100 € in 3 rate: 33,33 + 33,33 + 33,34).
+     *
+     * @return list<float>
+     */
+    public static function dividiInRate(float $importo, int $rate): array
+    {
+        $rate = max(1, $rate);
+        $centesimi = (int) round($importo * 100);
+        $base = intdiv($centesimi, $rate);
+        $importi = array_fill(0, $rate, $base);
+        $importi[$rate - 1] += $centesimi - $base * $rate;
+
+        return array_map(fn (int $c): float => $c / 100, $importi);
+    }
+
+    /**
+     * Scadenze delle rate: la prima tra i giorni concessi per il pagamento
+     * (come una quota unica), le altre ogni $ogniMesi mesi dall'inizio
+     * dell'iscrizione (o da oggi, se è già cominciata), sempre dopo la
+     * precedente.
+     *
+     * @return list<CarbonInterface>
+     */
+    private function scadenzeRate(int $rate, int $ogniMesi, ?CarbonInterface $inizio): array
+    {
+        $prima = today()->addDays(QuoteAttivitaSportive::GIORNI_PAGAMENTO);
+        $base = $inizio !== null && $inizio->gt(today()) ? Carbon::instance($inizio)->startOfDay() : today();
+        $scadenze = [$prima];
+
+        for ($i = 1; $i < $rate; $i++) {
+            $prossima = $base->copy()->addMonthsNoOverflow($i * $ogniMesi);
+            $minima = $scadenze[$i - 1]->copy()->addDay();
+            $scadenze[] = $prossima->lt($minima) ? $minima : $prossima;
+        }
+
+        return $scadenze;
+    }
+
+    /** Descrizione tagliata ai 100 caratteri della quota senza perdere il suffisso della rata. */
+    private static function conSuffisso(string $descrizione, string $suffisso): string
+    {
+        return mb_substr($descrizione, 0, 100 - mb_strlen($suffisso)).$suffisso;
+    }
+
+    /**
+     * Servizi scelti: solo quelli attivi del corso (un id di un altro corso
+     * o di un'altra associazione è rifiutato).
+     *
+     * @param  iterable<ServizioCorso|string>  $servizi
+     * @return Collection<int, ServizioCorso>
+     */
+    private function serviziDelCorso(Corso $corso, iterable $servizi): Collection
+    {
+        $ids = collect($servizi)->map(fn ($s) => $s instanceof ServizioCorso ? $s->id : (string) $s)->filter()->unique()->values();
+        if ($ids->isEmpty()) {
+            return collect();
+        }
+
+        $trovati = ServizioCorso::query()->withoutGlobalScopes()
+            ->where('corso_id', $corso->id)
+            ->where('associazione_id', $corso->associazione_id)
+            ->where('attivo', true)
+            ->whereIn('id', $ids)
+            ->get();
+
+        if ($trovati->count() !== $ids->count()) {
+            throw ValidationException::withMessages(['servizi' => 'Uno dei servizi scelti non è del corso o non è più disponibile.']);
+        }
+
+        return $trovati;
     }
 }

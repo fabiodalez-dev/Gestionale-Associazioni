@@ -145,6 +145,8 @@ class UpdateService
 
         $minPhp = (string) config('update.min_php', '8.3.0');
         $righe[] = ['nome' => 'PHP', 'richiesto' => '≥ '.$minPhp, 'attuale' => PHP_VERSION, 'ok' => version_compare(PHP_VERSION, $minPhp, '>=')];
+        $cli = $this->binarioPhpCli();
+        $righe[] = ['nome' => 'PHP da riga di comando', 'richiesto' => 'eseguibile (per php artisan)', 'attuale' => $cli ?? 'non trovato: impostare UPDATE_PHP_BINARY nel .env o usare php artisan app:aggiorna', 'ok' => $cli !== null];
         $righe[] = ['nome' => 'Estensione zip', 'richiesto' => 'presente', 'attuale' => class_exists(ZipArchive::class) ? 'presente' : 'assente', 'ok' => class_exists(ZipArchive::class)];
 
         foreach (['' => 'Radice dell\'app', 'app' => 'Cartella app/', 'vendor' => 'Cartella vendor/', 'public' => 'Cartella public/', 'bootstrap/cache' => 'bootstrap/cache', 'storage' => 'Cartella storage/'] as $rel => $nome) {
@@ -1033,10 +1035,21 @@ class UpdateService
         }
     }
 
+    /**
+     * Eseguibile PHP CLI per i comandi artisan separati: sotto PHP-FPM
+     * PHP_BINARY è php-fpm, non la CLI (issue #85).
+     */
+    protected function binarioPhpCli(): ?string
+    {
+        return BinarioPhpCli::daConfig()->trova();
+    }
+
     /** @param  list<string>  $argomenti */
     protected function artisanSeparato(array $argomenti): void
     {
-        $processo = new Process(array_merge([PHP_BINARY, $this->root.'/artisan'], $argomenti), $this->root, null, null, 600);
+        $php = $this->binarioPhpCli()
+            ?? throw new RuntimeException('Eseguibile PHP da riga di comando non trovato: impostare UPDATE_PHP_BINARY nel .env.');
+        $processo = new Process(array_merge([$php, $this->root.'/artisan'], $argomenti), $this->root, null, null, 600);
         $processo->run();
         if (! $processo->isSuccessful()) {
             throw new RuntimeException('php artisan '.implode(' ', $argomenti).' fallito: '.trim($processo->getErrorOutput().' '.$processo->getOutput()));

@@ -12,6 +12,7 @@ use App\Models\RicevutaCounter;
 use App\Models\Socio;
 use App\Services\Asd\NotaFiscaleRicevuta;
 use App\Services\Economia\EstrattoContoService;
+use App\Services\Tessere\AnnoSociale;
 use App\Services\Verifica\DocumentoVerificaService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -27,6 +28,10 @@ use Illuminate\Support\Str;
  * dell'intestatario e del pagamento, che il PDF stampa al posto dei dati
  * correnti (issue #20). Ogni ricevuta ha un codice di verifica pubblica
  * stampato con il QR sul PDF (issue #77).
+ *
+ * Con il tesseramento a stagione sportiva (modalità ASD/SSD, fase 9) la
+ * serie è quella dell'anno solare del pagamento, come per le prenotazioni:
+ * la stagione della quota ("2026/27") resta nell'anno di riferimento.
  */
 class RicevutaService
 {
@@ -69,8 +74,12 @@ class RicevutaService
             return $esistente;
         }
 
+        // Impostazioni dell'anno sociale lette prima della transazione: dentro,
+        // prima del lock del contatore, sono ammesse solo letture bloccanti
+        $annoSociale = AnnoSociale::per(Associazione::query()->withoutGlobalScopes()->find($quota->associazione_id));
+
         try {
-            return DB::transaction(function () use ($quota, $pagante): ?Ricevuta {
+            return DB::transaction(function () use ($quota, $pagante, $annoSociale): ?Ricevuta {
                 // Quota riletta e bloccata: una riassegnazione o correzione
                 // arrivata dopo il caricamento non lascia nella ricevuta un
                 // intestatario o dei dati diversi da quelli della quota
@@ -80,7 +89,7 @@ class RicevutaService
                     return null;
                 }
 
-                $anno = (int) $quota->anno;
+                [$anno, $annoRiferimento] = $this->annoDellaSerie($quota, $annoSociale);
 
                 // Pagante salvato con il pagamento, se chi emette non lo passa
                 if ($pagante === null && filled($quota->pagante_nome)) {
@@ -101,6 +110,7 @@ class RicevutaService
                     'quota_id' => $quota->id,
                     'numero' => $numero,
                     'anno' => $anno,
+                    'anno_riferimento' => $annoRiferimento,
                     'importo' => $quota->importo,
                     'emessa_at' => now(),
                     'intestatario_nome' => $socio !== null ? (string) $socio->nome : null,
@@ -188,6 +198,29 @@ class RicevutaService
         } catch (UniqueConstraintViolationException) {
             return Ricevuta::allTenants()->where('prenotazione_id', $prenotazione->id)->first();
         }
+    }
+
+    /**
+     * Anno della serie di numerazione e anno di riferimento da stampare.
+     * Senza stagione sportiva: l'anno della quota, come sempre (nessun
+     * anno di riferimento a parte). Con la stagione: l'anno solare del
+     * pagamento (o di oggi, se manca la data) e la stagione della quota.
+     *
+     * Usa solo la quota già bloccata e l'anno sociale letto prima della
+     * transazione: nessuna query tra il lock della quota e il contatore.
+     *
+     * @return array{0: int, 1: ?string}
+     */
+    private function annoDellaSerie(Quota $quota, AnnoSociale $annoSociale): array
+    {
+        if (! $annoSociale->stagionale()) {
+            return [(int) $quota->anno, null];
+        }
+
+        return [
+            (int) ($quota->data_pagamento ?? now())->year,
+            $annoSociale->etichetta((int) $quota->anno),
+        ];
     }
 
     /**

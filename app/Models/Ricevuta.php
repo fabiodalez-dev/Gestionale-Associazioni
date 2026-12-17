@@ -35,7 +35,12 @@ class Ricevuta extends Model
         // le aree riservate la servono solo a lui (issue #61)
         'socio_id',
         'numero',
+        // Anno della numerazione: quello solare del pagamento con la
+        // stagione sportiva (fase 9), altrimenti l'anno della quota
         'anno',
+        // Stagione della quota stampata come anno di riferimento ("2026/27"),
+        // solo con la stagione sportiva (fase 9)
+        'anno_riferimento',
         'importo',
         'emessa_at',
         // Istantanea all'emissione (issue #20): il PDF non cambia se poi

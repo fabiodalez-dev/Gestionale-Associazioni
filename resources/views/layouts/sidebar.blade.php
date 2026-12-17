@@ -242,8 +242,9 @@
                 $asdCertificati = $asdAttiva && $can('soci.view') && $can('documenti.view');
                 $asdTesseramenti = $asdAttiva && $can('tessere.view');
                 $asdCorsi = $asdAttiva && $can('corsi.view');
+                $asdIstruttori = $asdAttiva && $can('istruttori.view');
             @endphp
-            @if ($asdCertificati || $asdTesseramenti || $asdCorsi)
+            @if ($asdCertificati || $asdTesseramenti || $asdCorsi || $asdIstruttori)
             <p class="sidebar-heading">Sport</p>
             <ul class="nav flex-column" data-gruppo="sport">
                 @if ($asdCertificati)
@@ -274,6 +275,18 @@
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('piani-abbonamento.*') ? 'active' : '' }}" href="{{ $nav('piani-abbonamento.index') }}">
                         <i class="bi bi-tags"></i>Piani di abbonamento
+                    </a>
+                </li>
+                @endif
+                @if ($asdIstruttori)
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('istruttori.*') ? 'active' : '' }}" href="{{ $nav('istruttori.index') }}">
+                        <i class="bi bi-person-video3"></i>Istruttori
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('compensi-istruttori.*') ? 'active' : '' }}" href="{{ $nav('compensi-istruttori.index') }}">
+                        <i class="bi bi-cash-stack"></i>Compensi istruttori
                     </a>
                 </li>
                 @endif

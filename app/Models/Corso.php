@@ -132,6 +132,16 @@ class Corso extends Model
         return $this->hasMany(PianoAbbonamento::class, 'corso_id');
     }
 
+    /**
+     * Istruttori assegnati al corso (modalità ASD/SSD, fase 4).
+     *
+     * @return HasMany<CorsoIstruttore, $this>
+     */
+    public function assegnazioniIstruttori(): HasMany
+    {
+        return $this->hasMany(CorsoIstruttore::class, 'corso_id');
+    }
+
     public function isCentroEstivo(): bool
     {
         return $this->tipo === self::TIPO_CENTRO_ESTIVO;

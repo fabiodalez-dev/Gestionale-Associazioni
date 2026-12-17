@@ -30,6 +30,10 @@ class AsdRequest extends ConfigurazioniRequest
             'certificato_blocco_ambito' => ['nullable', Rule::in(array_keys(AsdSettings::AMBITI_CERTIFICATO))],
             'carnet_senza_ingressi' => ['nullable', Rule::in(array_keys(AsdSettings::MODALITA_CARNET))],
             'carnet_scala_al_kiosk' => ['nullable', 'boolean'],
+            // Soglie dei compensi degli istruttori (fase 4): righe vuote scartate
+            'compensi_soglie' => ['nullable', 'array', 'max:'.AsdSettings::MASSIMO_SOGLIE_COMPENSI],
+            'compensi_soglie.*.etichetta' => ['nullable', 'string', 'max:80', 'required_with:compensi_soglie.*.importo'],
+            'compensi_soglie.*.importo' => ['nullable', 'numeric', 'min:0.01', 'max:99999999', 'required_with:compensi_soglie.*.etichetta'],
         ];
     }
 
@@ -67,6 +71,9 @@ class AsdRequest extends ConfigurazioniRequest
             'certificato_blocco_ambito' => 'ambito del controllo',
             'carnet_senza_ingressi' => 'lezione senza ingressi',
             'carnet_scala_al_kiosk' => 'scalo al kiosk delle presenze',
+            'compensi_soglie' => 'soglie dei compensi',
+            'compensi_soglie.*.etichetta' => 'nome della soglia',
+            'compensi_soglie.*.importo' => 'importo della soglia',
         ];
     }
 

@@ -8,6 +8,7 @@ use App\Models\DichiarazioneInteressi;
 use App\Models\DiscussioneMessaggio;
 use App\Models\DocumentoSocio;
 use App\Models\IscrizioneCorso;
+use App\Models\Istruttore;
 use App\Models\Prenotazione;
 use App\Models\Proposta;
 use App\Models\RichiestaIscrizione;
@@ -65,6 +66,17 @@ class DatiPersonali
                 ->map(fn (IscrizioneCorso $i) => $this->riga($i, ['corso' => $i->corso?->nome], ['corso_id', 'piano_id', 'quota_id']))->all(),
             'carnet' => $socio->carnet()->withoutGlobalScopes()->with(['movimenti' => fn ($q) => $q->withoutGlobalScopes()->orderBy('created_at')])->orderBy('data_acquisto')->get()
                 ->map(fn (Carnet $c) => $this->riga($c, ['movimenti' => $this->righe($c->movimenti, ['carnet_id', 'evento_id', 'presenza_sede_id', 'storno_di_id', 'registrato_da'])], ['piano_id', 'corso_id', 'quota_id']))->all(),
+            // Fase 4: scheda istruttore collegata al socio, con ore e compensi
+            'istruttore' => $socio->istruttori()->withoutGlobalScopes()
+                ->with([
+                    'ore' => fn ($q) => $q->withoutGlobalScopes()->orderBy('data'),
+                    'compensi' => fn ($q) => $q->withoutGlobalScopes()->orderBy('periodo_dal'),
+                ])
+                ->orderBy('created_at')->get()
+                ->map(fn (Istruttore $i) => $this->riga($i, [
+                    'ore' => $this->righe($i->ore, ['istruttore_id', 'corso_id', 'evento_id', 'compenso_id', 'registrato_da']),
+                    'compensi' => $this->righe($i->compensi, ['istruttore_id']),
+                ]))->all(),
             'documenti' => $socio->documenti()->orderBy('created_at')->get()
                 ->map(fn (DocumentoSocio $d) => $this->riga($d, ['file_nell_archivio' => $this->percorsoDocumento($d)]))->all(),
             'eventi' => $socio->partecipazioni()->with(['evento' => fn ($q) => $q->withoutGlobalScopes()])->get()

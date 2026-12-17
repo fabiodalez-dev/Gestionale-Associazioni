@@ -57,6 +57,9 @@ class UpdateService
 
     private bool $ownsUpdate = false;
 
+    /** Motivo per cui l'ultima ricerca della CLI di PHP non ha trovato nulla. */
+    private ?string $erroreBinarioPhp = null;
+
     /** Backup dei file della copia in corso: l'handler di shutdown lo usa per il rollback. */
     private ?string $backupFileInCorso = null;
 
@@ -146,7 +149,7 @@ class UpdateService
         $minPhp = (string) config('update.min_php', '8.3.0');
         $righe[] = ['nome' => 'PHP', 'richiesto' => '≥ '.$minPhp, 'attuale' => PHP_VERSION, 'ok' => version_compare(PHP_VERSION, $minPhp, '>=')];
         $cli = $this->binarioPhpCli();
-        $righe[] = ['nome' => 'PHP da riga di comando', 'richiesto' => 'eseguibile (per php artisan)', 'attuale' => $cli ?? 'non trovato: impostare UPDATE_PHP_BINARY nel .env o usare php artisan app:aggiorna', 'ok' => $cli !== null];
+        $righe[] = ['nome' => 'PHP da riga di comando', 'richiesto' => 'eseguibile (per php artisan)', 'attuale' => $cli ?? ($this->erroreBinarioPhp ?? 'non trovato').': impostare UPDATE_PHP_BINARY nel .env (poi php artisan config:clear) o usare php artisan app:aggiorna', 'ok' => $cli !== null];
         $righe[] = ['nome' => 'Estensione zip', 'richiesto' => 'presente', 'attuale' => class_exists(ZipArchive::class) ? 'presente' : 'assente', 'ok' => class_exists(ZipArchive::class)];
 
         foreach (['' => 'Radice dell\'app', 'app' => 'Cartella app/', 'vendor' => 'Cartella vendor/', 'public' => 'Cartella public/', 'bootstrap/cache' => 'bootstrap/cache', 'storage' => 'Cartella storage/'] as $rel => $nome) {
@@ -1041,14 +1044,18 @@ class UpdateService
      */
     protected function binarioPhpCli(): ?string
     {
-        return BinarioPhpCli::daConfig()->trova();
+        $binario = BinarioPhpCli::daConfig();
+        $percorso = $binario->trova();
+        $this->erroreBinarioPhp = $binario->errore();
+
+        return $percorso;
     }
 
     /** @param  list<string>  $argomenti */
     protected function artisanSeparato(array $argomenti): void
     {
         $php = $this->binarioPhpCli()
-            ?? throw new RuntimeException('Eseguibile PHP da riga di comando non trovato: impostare UPDATE_PHP_BINARY nel .env.');
+            ?? throw new RuntimeException('PHP da riga di comando: '.($this->erroreBinarioPhp ?? 'non trovato').'. Impostare UPDATE_PHP_BINARY nel .env.');
         $processo = new Process(array_merge([$php, $this->root.'/artisan'], $argomenti), $this->root, null, null, 600);
         $processo->run();
         if (! $processo->isSuccessful()) {

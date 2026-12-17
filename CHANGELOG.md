@@ -6,7 +6,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ### Correzioni
 
-- **Aggiornamento dalla pagina web su PHP-FPM** (#85). I comandi `php artisan` dell'aggiornamento partivano con il binario di PHP-FPM invece che con la CLI: il primo comando falliva e l'aggiornamento tornava indietro. Ora l'updater cerca la CLI della stessa versione di PHP e poi quella nel PATH; sugli hosting con più versioni si indica con `UPDATE_PHP_BINARY` nel `.env`. Se non la trova, i requisiti lo segnalano prima del backup e della copia dei file.
+- **Aggiornamento dalla pagina web su PHP-FPM** (#85). I comandi `php artisan` dell'aggiornamento partivano con il binario di PHP-FPM invece che con la CLI: il primo comando falliva e l'aggiornamento tornava indietro. Ora l'updater cerca la CLI della stessa versione di PHP e poi quella nel PATH; sugli hosting con più versioni si indica con `UPDATE_PHP_BINARY` nel `.env`. Se non la trova, o se trova un PHP più vecchio del minimo richiesto, i requisiti lo segnalano prima del backup e della copia dei file. Da terminale, `php artisan app:aggiorna` usa sempre il PHP con cui viene lanciato. Chi è sulla 0.4.0 con PHP-FPM installa questa versione da terminale con `php artisan app:aggiorna`, perché l'aggiornamento dalla pagina usa ancora il vecchio updater; dalla versione successiva la pagina funziona. Chi imposta `UPDATE_PHP_BINARY` modificando il `.env` a mano lancia poi `php artisan config:clear` se la configurazione è in cache.
 
 ## [0.4.0] - 2026-12-03
 

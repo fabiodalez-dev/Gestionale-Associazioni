@@ -8,6 +8,9 @@ use App\Models\Annuncio;
 use App\Models\Associazione;
 use App\Models\Attrezzatura;
 use App\Models\BilancioSociale;
+use App\Models\Carnet;
+use App\Models\CarnetMovimento;
+use App\Models\Corso;
 use App\Models\Discussione;
 use App\Models\DiscussioneSpazio;
 use App\Models\Elezione;
@@ -15,8 +18,10 @@ use App\Models\EmailLog;
 use App\Models\Evento;
 use App\Models\Importazione;
 use App\Models\ImportazioneErrore;
+use App\Models\IscrizioneCorso;
 use App\Models\ManualeEsecuzione;
 use App\Models\ManualePagina;
+use App\Models\PianoAbbonamento;
 use App\Models\Prenotazione;
 use App\Models\Progetto;
 use App\Models\Proposta;
@@ -57,7 +62,10 @@ final class RotteMobileDati
             $tenant->asd()->aggiorna(['attiva' => true]);
         }
 
-        if (Socio::withoutGlobalScopes()->where('email', self::SOCIO_EMAIL)->exists()) {
+        $esistente = Socio::withoutGlobalScopes()->where('email', self::SOCIO_EMAIL)->first();
+        if ($esistente !== null) {
+            $this->preparaCorsi($tenant, $esistente);
+
             return;
         }
 
@@ -106,6 +114,8 @@ final class RotteMobileDati
             'agonista' => true,
             'stagione' => AnnoSociale::per($tenant)->corrente(),
         ]);
+
+        $this->preparaCorsi($tenant, $socio);
 
         Quota::factory()->create([
             'associazione_id' => $id,
@@ -271,5 +281,66 @@ final class RotteMobileDati
             'stato' => RevisioneInventario::STATO_APERTA,
             'aperta_da' => $adminE2e?->id,
         ]);
+    }
+
+    /**
+     * Modalità ASD/SSD, fase 3: corso con una lezione e l'iscrizione del
+     * socio, piano carnet e carnet con un ingresso scalato (pagine corsi,
+     * carnet e tab Sport). Idempotente sul nome del corso, anche per i
+     * tenant e2e preparati prima della fase 3.
+     */
+    private function preparaCorsi(Associazione $tenant, Socio $socio): void
+    {
+        $nome = 'Corso di pallavolo e2e con un nome piuttosto lungo';
+        if (Corso::withoutGlobalScopes()->where('associazione_id', $tenant->id)->where('nome', $nome)->exists()) {
+            return;
+        }
+
+        $corso = Corso::create([
+            'associazione_id' => $tenant->id,
+            'nome' => $nome,
+            'disciplina' => 'Pallavolo',
+            'stagione' => AnnoSociale::per($tenant)->corrente(),
+            'capienza' => 20,
+            'stato' => Corso::STATO_ATTIVO,
+        ]);
+        $lezione = Evento::factory()->create([
+            'associazione_id' => $tenant->id,
+            'corso_id' => $corso->id,
+            'titolo' => $nome,
+            'data_evento' => now()->addDays(3)->setTime(18, 0),
+            'stato_pubblicazione' => 'pubblicato',
+            'solo_soci' => true,
+            'iscrizioni_aperte' => false,
+        ]);
+        $piano = PianoAbbonamento::create([
+            'associazione_id' => $tenant->id,
+            'corso_id' => $corso->id,
+            'nome' => '10 ingressi',
+            'tipo' => PianoAbbonamento::TIPO_CARNET,
+            'ingressi' => 10,
+            'validita_giorni' => 90,
+            'prezzo' => 80,
+        ]);
+        IscrizioneCorso::create([
+            'associazione_id' => $tenant->id,
+            'corso_id' => $corso->id,
+            'socio_id' => $socio->id,
+            'piano_id' => $piano->id,
+            'data_iscrizione' => today()->toDateString(),
+        ]);
+        $carnet = Carnet::create([
+            'associazione_id' => $tenant->id,
+            'socio_id' => $socio->id,
+            'piano_id' => $piano->id,
+            'corso_id' => $corso->id,
+            'nome' => $piano->nome,
+            'ingressi_totali' => 10,
+            'ingressi_residui' => 9,
+            'data_acquisto' => today()->toDateString(),
+            'data_scadenza' => today()->addDays(89)->toDateString(),
+        ]);
+        CarnetMovimento::create(['associazione_id' => $tenant->id, 'carnet_id' => $carnet->id, 'tipo' => CarnetMovimento::TIPO_RICARICA, 'quantita' => 10, 'nota' => 'Acquisto']);
+        CarnetMovimento::create(['associazione_id' => $tenant->id, 'carnet_id' => $carnet->id, 'tipo' => CarnetMovimento::TIPO_SCALO, 'quantita' => -1, 'evento_id' => $lezione->id]);
     }
 }

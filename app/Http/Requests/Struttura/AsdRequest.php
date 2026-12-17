@@ -27,6 +27,9 @@ class AsdRequest extends ConfigurazioniRequest
             'certificato_blocco_checkin' => ['required', Rule::in(array_keys(AsdSettings::MODALITA_CHECKIN))],
             'certificato_eta_esenzione' => ['required', 'integer', 'min:0', 'max:18'],
             'mese_inizio_stagione' => ['nullable', 'integer', 'min:1', 'max:12'],
+            'certificato_blocco_ambito' => ['nullable', Rule::in(array_keys(AsdSettings::AMBITI_CERTIFICATO))],
+            'carnet_senza_ingressi' => ['nullable', Rule::in(array_keys(AsdSettings::MODALITA_CARNET))],
+            'carnet_scala_al_kiosk' => ['nullable', 'boolean'],
         ];
     }
 
@@ -61,6 +64,9 @@ class AsdRequest extends ConfigurazioniRequest
             'certificato_blocco_checkin' => 'controllo al check-in',
             'certificato_eta_esenzione' => 'età di esenzione',
             'mese_inizio_stagione' => 'mese di inizio della stagione',
+            'certificato_blocco_ambito' => 'ambito del controllo',
+            'carnet_senza_ingressi' => 'lezione senza ingressi',
+            'carnet_scala_al_kiosk' => 'scalo al kiosk delle presenze',
         ];
     }
 

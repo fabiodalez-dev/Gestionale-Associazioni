@@ -26,7 +26,7 @@ class RegistroPresenzeService
     /**
      * @return array{presenza: PresenzaSede, duplicata: bool}
      */
-    public function registraSocio(Socio $socio, ?Sede $sede, string $metodo, ?Utente $operatore = null): array
+    public function registraSocio(Socio $socio, ?Sede $sede, string $metodo, ?Utente $operatore = null, ?callable $nellaTransazione = null): array
     {
         return $this->registra(
             'socio:'.$socio->id,
@@ -40,6 +40,7 @@ class RegistroPresenzeService
                 'metodo' => $metodo,
             ],
             $operatore,
+            $nellaTransazione,
         );
     }
 
@@ -151,18 +152,28 @@ class RegistroPresenzeService
     }
 
     /**
+     * $nellaTransazione (es. lo scalo dal carnet) gira sulla presenza nella
+     * stessa transazione e sotto lo stesso lock: se fallisce, la presenza
+     * non resta registrata senza. Gira anche su una presenza duplicata, per
+     * operazioni idempotenti.
+     *
      * @param  callable(): ?PresenzaSede  $cercaRecente
      * @param  callable(): array<string, mixed>  $attributi
+     * @param  (callable(PresenzaSede): void)|null  $nellaTransazione
      * @return array{presenza: PresenzaSede, duplicata: bool}
      */
-    private function registra(string $persona, ?Sede $sede, callable $cercaRecente, callable $attributi, ?Utente $operatore): array
+    private function registra(string $persona, ?Sede $sede, callable $cercaRecente, callable $attributi, ?Utente $operatore, ?callable $nellaTransazione = null): array
     {
         $lock = Cache::lock('presenze-sede:'.sha1(($sede !== null ? $sede->id : '-').'|'.$persona), 10);
 
-        return $lock->block(5, function () use ($cercaRecente, $attributi, $sede, $operatore): array {
-            return DB::transaction(function () use ($cercaRecente, $attributi, $sede, $operatore): array {
+        return $lock->block(5, function () use ($cercaRecente, $attributi, $sede, $operatore, $nellaTransazione): array {
+            return DB::transaction(function () use ($cercaRecente, $attributi, $sede, $operatore, $nellaTransazione): array {
                 $recente = $cercaRecente();
                 if ($recente !== null) {
+                    if ($nellaTransazione !== null) {
+                        $nellaTransazione($recente);
+                    }
+
                     return ['presenza' => $recente, 'duplicata' => true];
                 }
 
@@ -172,6 +183,10 @@ class RegistroPresenzeService
                     'entrata_at' => now(),
                     'registrata_da' => $operatore?->id,
                 ]);
+
+                if ($nellaTransazione !== null) {
+                    $nellaTransazione($presenza);
+                }
 
                 return ['presenza' => $presenza, 'duplicata' => false];
             });

@@ -19,7 +19,9 @@ use App\Settings\AsdSettings;
  * Modalità ASD/SSD (issue #83): per le attività sportive conta anche il
  * certificato medico, secondo l'impostazione dell'associazione: nessun
  * controllo, avviso (avvisi()) o blocco del check-in con certificato
- * scaduto o mancante.
+ * scaduto o mancante. Con l'ambito "solo lezioni" i chiamanti passano
+ * $attivitaSportiva = false per eventi non legati a un corso e per le
+ * presenze in sede (vedi AsdSettings::certificatoPerCheckin).
  */
 class IdentificaSocio
 {
@@ -141,12 +143,13 @@ class IdentificaSocio
      * in blocco il check-in è già rifiutato) e in scadenza. Da mostrare solo
      * a chi può vedere il socio.
      *
+     * @param  bool  $attivitaSportiva  il check-in è per un'attività per cui vale il certificato medico
      * @return list<string>
      */
-    public function avvisi(Socio $socio): array
+    public function avvisi(Socio $socio, bool $attivitaSportiva = true): array
     {
         $asd = $this->impostazioniAsd($socio);
-        if ($asd === null || $asd->certificato_blocco_checkin === AsdSettings::CHECKIN_NESSUNO) {
+        if (! $attivitaSportiva || $asd === null || $asd->certificato_blocco_checkin === AsdSettings::CHECKIN_NESSUNO) {
             return [];
         }
 

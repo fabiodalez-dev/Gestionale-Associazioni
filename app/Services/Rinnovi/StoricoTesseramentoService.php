@@ -38,7 +38,9 @@ class StoricoTesseramentoService
             ->get()
             ->groupBy(fn (Tessera $t) => (int) $t->anno_validita);
 
+        // Storico del tesseramento: solo le quote sociali (non corsi e carnet)
         $quote = Quota::allTenants()
+            ->associative()
             ->where('associazione_id', $socio->associazione_id)
             ->where('socio_id', $socio->id)
             ->orderByDesc('data_scadenza')

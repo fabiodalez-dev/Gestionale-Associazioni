@@ -123,7 +123,8 @@ class AperturaAnnoService
     }
 
     /**
-     * Soci attivi SENZA quota per l'anno (qualunque stato della quota).
+     * Soci attivi SENZA quota sociale per l'anno (qualunque stato della
+     * quota): una quota di corso o carnet (modalità ASD) non conta.
      *
      * @return Builder<Socio>
      */
@@ -135,7 +136,8 @@ class AperturaAnnoService
                     ->from('quote')
                     ->whereColumn('quote.socio_id', 'soci.id')
                     ->where('quote.associazione_id', $associazione->id)
-                    ->where('quote.anno', $anno);
+                    ->where('quote.anno', $anno)
+                    ->where('quote.categoria', Quota::CATEGORIA_ASSOCIATIVA);
             });
     }
 }

@@ -241,8 +241,9 @@
             @php
                 $asdCertificati = $asdAttiva && $can('soci.view') && $can('documenti.view');
                 $asdTesseramenti = $asdAttiva && $can('tessere.view');
+                $asdCorsi = $asdAttiva && $can('corsi.view');
             @endphp
-            @if ($asdCertificati || $asdTesseramenti)
+            @if ($asdCertificati || $asdTesseramenti || $asdCorsi)
             <p class="sidebar-heading">Sport</p>
             <ul class="nav flex-column" data-gruppo="sport">
                 @if ($asdCertificati)
@@ -256,6 +257,23 @@
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('tesseramenti-sportivi.*') ? 'active' : '' }}" href="{{ $nav('tesseramenti-sportivi.index') }}">
                         <i class="bi bi-person-badge"></i>Tesseramenti sportivi
+                    </a>
+                </li>
+                @endif
+                @if ($asdCorsi)
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('corsi.*') ? 'active' : '' }}" href="{{ $nav('corsi.index') }}">
+                        <i class="bi bi-calendar2-week"></i>Corsi
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('carnet.*') ? 'active' : '' }}" href="{{ $nav('carnet.index') }}">
+                        <i class="bi bi-ticket-perforated"></i>Carnet
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('piani-abbonamento.*') ? 'active' : '' }}" href="{{ $nav('piani-abbonamento.index') }}">
+                        <i class="bi bi-tags"></i>Piani di abbonamento
                     </a>
                 </li>
                 @endif

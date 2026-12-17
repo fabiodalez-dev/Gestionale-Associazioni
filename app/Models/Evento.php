@@ -92,6 +92,8 @@ class Evento extends Model implements HasMedia
         'spazio_id',
         'progetto_id',
         'galleria_pubblica',
+        // Lezione di un corso (modalità ASD/SSD, issue #83)
+        'corso_id',
     ];
 
     protected function casts(): array
@@ -112,6 +114,22 @@ class Evento extends Model implements HasMedia
             'solo_soci' => 'boolean',
             'galleria_pubblica' => 'boolean',
         ];
+    }
+
+    /**
+     * Corso di cui l'evento è una lezione (modalità ASD/SSD, issue #83).
+     *
+     * @return BelongsTo<Corso, $this>
+     */
+    public function corso(): BelongsTo
+    {
+        return $this->belongsTo(Corso::class, 'corso_id');
+    }
+
+    /** L'evento è la lezione di un corso? */
+    public function isLezione(): bool
+    {
+        return $this->corso_id !== null;
     }
 
     /**

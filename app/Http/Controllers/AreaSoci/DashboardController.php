@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\AreaSoci;
 
 use App\Http\Controllers\Controller;
+use App\Models\Associazione;
+use App\Models\Carnet;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\AreaSoci\TesseraQrService;
@@ -38,12 +40,22 @@ class DashboardController extends Controller
             ->limit(5)
             ->get();
 
+        // Carnet con ingressi ancora da usare (modalità ASD/SSD, issue #83)
+        $carnet = Associazione::query()->find($socio->associazione_id)?->asd()->attiva
+            ? $socio->carnet()->withoutGlobalScopes()->utilizzabili()
+                ->with('corso:id,nome')
+                ->orderByRaw('CASE WHEN data_scadenza IS NULL THEN 1 ELSE 0 END')
+                ->orderBy('data_scadenza')
+                ->get()
+            : collect();
+
         return view('area-soci.dashboard', [
             'socio' => $socio,
             'prossimaQuota' => $prossimaQuota,
             'tessera' => $tessera,
             'tesseraQr' => $tessera !== null ? TesseraQrService::svgDataUri($tessera) : null,
             'prossimiEventi' => $prossimiEventi,
+            'carnet' => $carnet,
         ]);
     }
 }

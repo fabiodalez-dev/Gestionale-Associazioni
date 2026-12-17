@@ -66,7 +66,7 @@
             <table class="table table-sm mb-0" data-no-schede>
                 <thead><tr><th>HTTP</th><th>Codici</th></tr></thead>
                 <tbody>
-                    <tr><td>400</td><td><code>invalid_tessera_id</code>, <code>missing_query</code>, <code>invalid_id</code>, <code>missing_socio</code>, <code>socio_not_active</code>, <code>certificato_non_valido</code>, <code>checkin_non_consentito</code>, <code>invalid_stato</code>, <code>empty_body</code>, <code>no_valid_fields</code>, <code>invalid_json</code>, <code>invalid_filter</code></td></tr>
+                    <tr><td>400</td><td><code>invalid_tessera_id</code>, <code>missing_query</code>, <code>invalid_id</code>, <code>missing_socio</code>, <code>socio_not_active</code>, <code>certificato_non_valido</code>, <code>checkin_non_consentito</code>, <code>carnet_senza_ingressi</code>, <code>invalid_stato</code>, <code>empty_body</code>, <code>no_valid_fields</code>, <code>invalid_json</code>, <code>invalid_filter</code></td></tr>
                     <tr><td>401</td><td><code>auth_missing</code>, <code>auth_invalid</code></td></tr>
                     <tr><td>403</td><td><code>key_disabled</code>, <code>association_disabled</code>, <code>key_expired</code>, <code>permission_denied</code>, <code>global_only</code></td></tr>
                     <tr><td>404</td><td><code>not_found</code>, <code>tessera_not_found</code>, <code>socio_not_found</code></td></tr>
@@ -187,7 +187,10 @@ $data = json_decode(curl_exec($ch), true);</code></pre>
                     La risposta include <code>already_checked_in</code> (il check-in è idempotente).
                     Con la modalità ASD attiva il certificato medico scaduto o mancante può rifiutare il check-in
                     (<code>certificato_non_valido</code>) o aggiungere alla risposta l'elenco <code>avvisi</code>: motivo e avvisi
-                    arrivano solo a una chiave con il permesso <code>soci:read</code>, le altre ricevono <code>checkin_non_consentito</code>.</li>
+                    arrivano solo a una chiave con il permesso <code>soci:read</code>, le altre ricevono <code>checkin_non_consentito</code>.
+                    Il check-in a una lezione di un corso scala un ingresso dal carnet del socio (una volta per lezione; il campo
+                    <code>carnet</code> riporta gli ingressi residui); senza ingressi né abbonamento al corso la risposta ha un avviso
+                    oppure, se l'associazione lo ha scelto, è rifiutata con <code>carnet_senza_ingressi</code>.</li>
             </ol>
             <p class="mb-0 text-muted small">
                 Per la scansione in browser è possibile usare la libreria <code>html5-qrcode</code>; la pagina

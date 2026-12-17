@@ -14,6 +14,7 @@
     ];
     $erroriLezioni = $errors->hasAny(['prima_lezione', 'ora_fine', 'fino_al', 'luogo', 'istruttore_id']);
     $puoVedereIstruttori = auth()->user()?->can('viewAny', \App\Models\Istruttore::class) ?? false;
+    $erroriServizio = old('_form') === 'servizio' && $errors->any();
 @endphp
 <div class="d-flex justify-content-between flex-wrap align-items-start pt-3 pb-2 mb-3 border-bottom gap-2">
     <div>
@@ -246,18 +247,16 @@
     </div>
 @endif
 
-@php($puoGestireServizi = auth()->user()?->can('update', $corso) ?? false)
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2" id="servizi">
     <h2 class="h5 mb-0">Servizi opzionali</h2>
-    @if ($puoGestireServizi)
-        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#nuovo-servizio" aria-expanded="{{ old('_form') === 'servizio' && $errors->any() ? 'true' : 'false' }}" aria-controls="nuovo-servizio">
+    @if ($puoModificare)
+        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#nuovo-servizio" aria-expanded="{{ $erroriServizio ? 'true' : 'false' }}" aria-controls="nuovo-servizio">
             <i class="bi bi-plus-lg me-1"></i>Aggiungi un servizio
         </button>
     @endif
 </div>
 <p class="text-muted small">Mensa, pre e post orario, trasporto…: si scelgono all'iscrizione e si aggiungono alla quota. Le iscrizioni già fatte tengono nome e prezzo del momento.</p>
-@if ($puoGestireServizi)
-    @php($erroriServizio = old('_form') === 'servizio' && $errors->any())
+@if ($puoModificare)
     <div class="collapse {{ $erroriServizio ? 'show' : '' }} mb-3" id="nuovo-servizio">
         <form method="POST" action="{{ route('corsi.servizi.store', $corso) }}" class="row g-2 border rounded p-3">
             @csrf
@@ -291,14 +290,14 @@
 @else
     <div class="table-responsive mb-4">
         <table class="table table-sm align-middle">
-            <thead><tr><th>Servizio</th><th class="text-end">Prezzo</th><th>Stato</th>@if ($puoGestireServizi)<th class="text-end">Azioni</th>@endif</tr></thead>
+            <thead><tr><th>Servizio</th><th class="text-end">Prezzo</th><th>Stato</th>@if ($puoModificare)<th class="text-end">Azioni</th>@endif</tr></thead>
             <tbody>
                 @foreach ($servizi as $servizio)
                     <tr class="{{ $servizio->attivo ? '' : 'text-muted' }}" data-servizio="{{ $servizio->id }}">
                         <td>{{ $servizio->nome }}</td>
                         <td class="text-end text-nowrap">€ {{ number_format((float) $servizio->prezzo, 2, ',', '.') }}{{ $servizio->per_periodo ? ' a periodo' : '' }}</td>
                         <td>@if ($servizio->attivo)<span class="badge bg-success">Proposto</span>@else<span class="badge bg-secondary">Non proposto</span>@endif</td>
-                        @if ($puoGestireServizi)
+                        @if ($puoModificare)
                             <td class="text-end text-nowrap">
                                 <form method="POST" action="{{ route('corsi.servizi.update', [$corso, $servizio]) }}" class="d-inline">
                                     @csrf

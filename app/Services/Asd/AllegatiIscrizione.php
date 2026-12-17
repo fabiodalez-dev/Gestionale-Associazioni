@@ -153,7 +153,10 @@ class AllegatiIscrizione
             $regole[self::CAMPO_FIRMA] = [
                 'bail',
                 // Obbligatoria: disegnata nel riquadro oppure scritta da tastiera
-                $modalita['firma'] === AsdSettings::MODULO_OBBLIGATORIA ? 'required_without:'.self::CAMPO_DIGITATA : 'nullable',
+                // Il modulo invia sempre firma_png, vuoto (null) se si firma da
+                // tastiera: nullable dopo required_without lo lascia passare
+                ...($modalita['firma'] === AsdSettings::MODULO_OBBLIGATORIA ? ['required_without:'.self::CAMPO_DIGITATA] : []),
+                'nullable',
                 'string',
                 'max:'.self::FIRMA_LUNGHEZZA_MASSIMA,
                 function (string $attributo, mixed $valore, Closure $fallisci): void {
@@ -174,6 +177,13 @@ class AllegatiIscrizione
                 'max:'.self::CERTIFICATO_KB_MASSIMI,
                 'mimes:'.implode(',', self::ESTENSIONI_CERTIFICATO),
                 'mimetypes:'.implode(',', self::MIME_CERTIFICATO),
+                // Un'immagine oltre il limite non si ricodifica e resterebbe con
+                // l'EXIF: si chiede una foto più piccola (i PDF non c'entrano)
+                function (string $attributo, mixed $valore, Closure $fallisci): void {
+                    if ($valore instanceof UploadedFile && RiduciImmagine::oltreIlLimite($valore)) {
+                        $fallisci('La foto del certificato è troppo grande: scattala con una risoluzione più bassa o caricala in PDF.');
+                    }
+                },
             ];
             $regole[self::CAMPO_SOTTOTIPO] = ['required_with:'.self::CAMPO_CERTIFICATO, 'nullable', Rule::in(array_keys(DocumentoSocio::SOTTOTIPI_CERTIFICATO))];
             $regole[self::CAMPO_RILASCIO] = ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'];

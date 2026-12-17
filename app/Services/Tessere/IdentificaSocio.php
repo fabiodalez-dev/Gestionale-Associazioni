@@ -2,8 +2,11 @@
 
 namespace App\Services\Tessere;
 
+use App\Models\Associazione;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Services\Asd\CertificatiMedici;
+use App\Settings\AsdSettings;
 
 /**
  * Identificazione del socio per i check-in (eventi, kiosk delle presenze in
@@ -12,9 +15,16 @@ use App\Models\Tessera;
  *
  * Estratto da Tessere\CheckinController (issue #49): stessi codici e stessi
  * messaggi di errore per tutti gli scanner.
+ *
+ * Modalità ASD/SSD (issue #83): per le attività sportive conta anche il
+ * certificato medico, secondo l'impostazione dell'associazione: nessun
+ * controllo, avviso (avvisi()) o blocco del check-in con certificato
+ * scaduto o mancante.
  */
 class IdentificaSocio
 {
+    public function __construct(private readonly CertificatiMedici $certificati) {}
+
     /**
      * Socio ammesso al check-in.
      *
@@ -24,13 +34,14 @@ class IdentificaSocio
      * di sede dell'operatore, quindi un socio_id fuori perimetro è "non trovato".
      *
      * @param  array{socio_id?: string|null, tessera_id?: string|null, numero_tessera?: string|null, numero_socio?: string|null}  $dati
+     * @param  bool  $attivitaSportiva  il check-in è per un'attività per cui vale il certificato medico
      *
      * @throws SocioNonAmmessoException
      */
-    public function identifica(array $dati): Socio
+    public function identifica(array $dati, bool $attivitaSportiva = true): Socio
     {
         if (! empty($dati['socio_id'])) {
-            return $this->ammesso(Socio::query()->whereKey($dati['socio_id'])->first());
+            return $this->ammesso(Socio::query()->whereKey($dati['socio_id'])->first(), $attivitaSportiva);
         }
 
         $socioId = $this->socioIdDaIdentificativi($dati);
@@ -43,15 +54,17 @@ class IdentificaSocio
             );
         }
 
-        return $this->ammesso(Socio::query()->find($socioId));
+        return $this->ammesso(Socio::query()->find($socioId), $attivitaSportiva);
     }
 
     /**
      * Verifica un socio già risolto (o null se non trovato nel perimetro).
      *
+     * @param  bool  $attivitaSportiva  controlla anche il certificato medico (modalità ASD in blocco)
+     *
      * @throws SocioNonAmmessoException
      */
-    public function ammesso(?Socio $socio): Socio
+    public function ammesso(?Socio $socio, bool $attivitaSportiva = true): Socio
     {
         if ($socio === null) {
             throw new SocioNonAmmessoException(
@@ -89,7 +102,74 @@ class IdentificaSocio
             );
         }
 
+        if ($attivitaSportiva) {
+            $this->controllaCertificato($socio);
+        }
+
         return $socio;
+    }
+
+    /**
+     * Certificato medico (modalità ASD in blocco): scaduto o mancante non
+     * entra. Il socio va nell'eccezione perché chi non può vederlo riceva il
+     * rifiuto generico: il certificato è un dato sanitario.
+     *
+     * @throws SocioNonAmmessoException
+     */
+    public function controllaCertificato(Socio $socio): void
+    {
+        $asd = $this->impostazioniAsd($socio);
+        if ($asd === null || $asd->certificato_blocco_checkin !== AsdSettings::CHECKIN_BLOCCO) {
+            return;
+        }
+
+        $documento = $this->certificati->documentoCorrente($socio);
+        $stato = $this->certificati->valuta($socio, $documento, $asd);
+        if (in_array($stato, CertificatiMedici::STATI_NON_VALIDI, true)) {
+            throw new SocioNonAmmessoException(
+                $this->certificati->descrizione($stato, $documento).' Check-in non consentito.',
+                SocioNonAmmessoException::CERTIFICATO_NON_VALIDO,
+                400,
+                $socio,
+            );
+        }
+    }
+
+    /**
+     * Avvisi sul certificato medico per un socio ammesso (modalità ASD in
+     * avviso o in blocco): certificato scaduto o mancante (solo in avviso,
+     * in blocco il check-in è già rifiutato) e in scadenza. Da mostrare solo
+     * a chi può vedere il socio.
+     *
+     * @return list<string>
+     */
+    public function avvisi(Socio $socio): array
+    {
+        $asd = $this->impostazioniAsd($socio);
+        if ($asd === null || $asd->certificato_blocco_checkin === AsdSettings::CHECKIN_NESSUNO) {
+            return [];
+        }
+
+        $documento = $this->certificati->documentoCorrente($socio);
+        $stato = $this->certificati->valuta($socio, $documento, $asd);
+
+        if ($stato === CertificatiMedici::STATO_IN_SCADENZA || in_array($stato, CertificatiMedici::STATI_NON_VALIDI, true)) {
+            return [$this->certificati->descrizione($stato, $documento)];
+        }
+
+        return [];
+    }
+
+    /** Impostazioni ASD dell'associazione del socio, null se la modalità è spenta. */
+    private function impostazioniAsd(Socio $socio): ?AsdSettings
+    {
+        $associazione = $socio->relationLoaded('associazione') && $socio->associazione !== null
+            ? $socio->associazione
+            : Associazione::query()->find($socio->associazione_id);
+
+        $asd = $associazione?->asd();
+
+        return $asd !== null && $asd->attiva ? $asd : null;
     }
 
     /**

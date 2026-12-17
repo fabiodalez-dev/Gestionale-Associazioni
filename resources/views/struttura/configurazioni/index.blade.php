@@ -15,6 +15,7 @@
         'pagamenti' => ['bi-credit-card', 'Pagamenti online'],
         'google-calendar' => ['bi-calendar-week', 'Google Calendar'],
         'moduli' => ['bi-palette', 'Moduli pubblici'],
+        'asd' => ['bi-trophy', 'Modalità ASD/SSD'],
         'comunicazione' => ['bi-megaphone', 'Comunicazione'],
         'invito' => ['bi-qr-code', 'Invita al mini-sito'],
     ];
@@ -509,6 +510,10 @@
 
         @if ($section === 'google-calendar')
             @include('struttura.configurazioni._google-calendar')
+        @endif
+
+        @if ($section === 'asd')
+            @include('struttura.configurazioni._asd')
         @endif
 
         @if ($section === 'invito')

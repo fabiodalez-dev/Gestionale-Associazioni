@@ -81,6 +81,12 @@ Note specifiche della 0.4.0:
 - **Coda**: il `retry_after` predefinito delle code database, redis e beanstalkd passa a 360 secondi, più del timeout dei blocchi della stampa massiva delle tessere (300 secondi). Un valore fissato nel `.env` (`DB_QUEUE_RETRY_AFTER`, `REDIS_QUEUE_RETRY_AFTER`, `BEANSTALKD_QUEUE_RETRY_AFTER`) prevale e va portato almeno a 360.
 - **Estensione `exif`**: entra tra i requisiti dell'installer; l'updater non la controlla. Senza, le foto dei soci vengono ritagliate ma non raddrizzate e le altre immagini caricate restano come sono.
 
+Note specifiche della prossima versione (modalità ASD/SSD, issue #83):
+
+- **Migration `2026_12_09_100000_add_certificato_to_documenti_socio`**: aggiunge `sottotipo` e `data_rilascio` a `documenti_socio` e l'indice `idx_documenti_socio_tipo_scadenza`. Solo aggiunte, nessun dato toccato; `schema.sql` è aggiornato a mano con le stesse colonne.
+- **Nessun passo in più** per chi aggiorna a mano: le impostazioni della modalità stanno nella tabella `settings` (gruppo `asd`) e nascono spente, senza migration delle impostazioni; nessun permesso nuovo.
+- **`documenti:promemoria-scadenze`**: per le associazioni con la modalità ASD attiva manda i promemoria dei certificati medici al posto del riepilogo generico di quei documenti. Lo scheduler non cambia (ogni giorno alle 7:45).
+
 ## Note per chi aggiorna da una versione precedente alle correzioni di sicurezza
 
 Le correzioni dell'audit di sicurezza (branch `fix/security-audit-run-1`) sono pensate per non interrompere le installazioni esistenti. Cosa cambia in pratica:

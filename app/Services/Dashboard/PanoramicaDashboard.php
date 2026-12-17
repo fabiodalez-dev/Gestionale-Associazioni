@@ -10,6 +10,8 @@ use App\Models\RichiestaIscrizione;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
+use App\Services\Asd\CertificatiMedici;
+use App\Services\Asd\CertificatoSocio;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -24,6 +26,11 @@ use Illuminate\Support\Collection;
 class PanoramicaDashboard
 {
     private const MESI = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
+
+    /** Certificati da sistemare mostrati nel widget ASD. */
+    private const RIGHE_CERTIFICATI = 5;
+
+    public function __construct(private readonly CertificatiMedici $certificati) {}
 
     /**
      * @return array<string, mixed>
@@ -81,6 +88,35 @@ class PanoramicaDashboard
             'composizione' => $vediSoci ? $this->composizione($sociAttivi) : null,
             'rinnovi' => $vediTessere ? $this->rinnovi($oggi) : null,
             'attivita' => $this->attivita($vediSoci, $vediQuote, $puo('iscrizioni.view'), $puo('eventi.view')),
+            'asd' => $vediSoci && $puo('documenti.view') ? $this->asd() : null,
+        ];
+    }
+
+    /**
+     * Modalità ASD/SSD (issue #83): certificati medici dei soci attivi per
+     * stato e i primi da sistemare (scaduti, poi in scadenza, per data).
+     * Solo in vista tenant con la modalità attiva, altrimenti null.
+     *
+     * @return array{conteggi: array<string, int>, da_sistemare: Collection<int, CertificatoSocio>}|null
+     */
+    private function asd(): ?array
+    {
+        $tenantId = Socio::currentAssociazioneId();
+        $associazione = $tenantId !== null ? Associazione::query()->find($tenantId) : null;
+        if ($associazione === null || ! $associazione->asd()->attiva) {
+            return null;
+        }
+
+        $elenco = $this->certificati->elenco($associazione->asd());
+        $daSistemare = $elenco
+            ->filter(fn (CertificatoSocio $riga) => in_array($riga->stato, [CertificatiMedici::STATO_SCADUTO, CertificatiMedici::STATO_IN_SCADENZA], true))
+            ->sortBy(fn (CertificatoSocio $riga) => $riga->documento?->data_scadenza?->toDateString() ?? '')
+            ->take(self::RIGHE_CERTIFICATI)
+            ->values();
+
+        return [
+            'conteggi' => $this->certificati->conteggi($elenco),
+            'da_sistemare' => $daSistemare,
         ];
     }
 

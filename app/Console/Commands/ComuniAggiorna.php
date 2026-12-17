@@ -18,7 +18,9 @@ use Illuminate\Support\Facades\File;
  *             nome: "Denominazione in italiano"/nome/comune, "Sigla
  *             automobilistica"/sigla/provincia, "Codice Catastale del
  *             comune"/codice_catastale, e facoltativa cap. Senza sorgente si
- *             usano i comuni in vigore di database/data/codici-catastali.csv.
+ *             parte dal dataset attuale (il file di output), così --cap e
+ *             --geonames aggiungono solo CAP; se manca, dai comuni in vigore
+ *             di database/data/codici-catastali.csv.
  * --cap       CSV facoltativo con codice_catastale e cap (una riga per CAP o
  *             più CAP separati da spazio, virgola o ";"; gli intervalli tipo
  *             00118-00199 vengono espansi).
@@ -37,7 +39,7 @@ use Illuminate\Support\Facades\File;
 class ComuniAggiorna extends Command
 {
     protected $signature = 'app:comuni-aggiorna
-        {--sorgente= : CSV locale dei comuni (predefinito: database/data/codici-catastali.csv)}
+        {--sorgente= : CSV locale dei comuni (predefinito: il dataset attuale)}
         {--cap= : CSV locale con codice_catastale e cap}
         {--geonames= : File IT.txt dei CAP di GeoNames}
         {--output= : File da scrivere (predefinito: resources/data/comuni.json)}';
@@ -70,9 +72,11 @@ class ComuniAggiorna extends Command
         $output = (string) ($this->option('output') ?: ComuniItalianiService::percorsoPredefinito());
         $sorgente = $this->option('sorgente');
 
-        $comuni = is_string($sorgente) && $sorgente !== ''
-            ? $this->leggiSorgente($sorgente)
-            : $this->leggiCatastali(database_path('data/codici-catastali.csv'));
+        $comuni = match (true) {
+            is_string($sorgente) && $sorgente !== '' => $this->leggiSorgente($sorgente),
+            is_readable($output) => $this->leggiDataset($output),
+            default => $this->leggiCatastali(database_path('data/codici-catastali.csv')),
+        };
 
         if ($comuni === null) {
             return self::FAILURE;
@@ -127,6 +131,38 @@ class ComuniAggiorna extends Command
         $this->info(sprintf('Scritto %s: %d comuni, %d con CAP.', $output, count($elenco), $conCap));
 
         return self::SUCCESS;
+    }
+
+    /**
+     * @return array<string, array{nome: string, sigla: ?string, codice_catastale: string, cap: list<string>}>|null
+     */
+    private function leggiDataset(string $percorso): ?array
+    {
+        $voci = json_decode((string) file_get_contents($percorso), true);
+        if (! is_array($voci) || $voci === []) {
+            $this->error("Dataset non leggibile: {$percorso}. Indicare --sorgente.");
+
+            return null;
+        }
+
+        $comuni = [];
+        foreach ($voci as $voce) {
+            if (! is_array($voce)) {
+                continue;
+            }
+            $codice = strtoupper((string) ($voce['codice_catastale'] ?? ''));
+            if (! preg_match('/^[A-Z]\d{3}$/', $codice) || ! filled($voce['nome'] ?? null)) {
+                continue;
+            }
+            $comuni[$codice] = [
+                'nome' => (string) $voce['nome'],
+                'sigla' => is_string($voce['sigla'] ?? null) && $voce['sigla'] !== '' ? $voce['sigla'] : null,
+                'codice_catastale' => $codice,
+                'cap' => array_values(array_filter((array) ($voce['cap'] ?? []), fn ($c) => is_string($c) && preg_match('/^\d{5}$/', $c))),
+            ];
+        }
+
+        return $comuni;
     }
 
     /**

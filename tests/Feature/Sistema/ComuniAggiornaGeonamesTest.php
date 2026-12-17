@@ -107,6 +107,26 @@ class ComuniAggiornaGeonamesTest extends TestCase
         $this->assertSame(['10044'], $cap['G696']);
     }
 
+    public function test_cap_senza_sorgente_parte_dal_dataset_attuale_e_aggiunge_solo_cap(): void
+    {
+        // Comune nato da fusione, assente da codici-catastali.csv
+        file_put_contents($this->dir.'/out.json', json_encode([
+            ['nome' => 'Val di Chy', 'sigla' => 'TO', 'codice_catastale' => 'M405', 'cap' => []],
+            ['nome' => 'Agliè', 'sigla' => 'TO', 'codice_catastale' => 'A074', 'cap' => ['10011']],
+        ]));
+        file_put_contents($this->dir.'/cap.csv', "codice_catastale,cap\nM405,10080\n");
+
+        $this->artisan('app:comuni-aggiorna', ['--cap' => $this->dir.'/cap.csv', '--output' => $this->dir.'/out.json'])
+            ->assertSuccessful();
+
+        $comuni = json_decode((string) file_get_contents($this->dir.'/out.json'), true);
+        $this->assertCount(2, $comuni);
+        $perCodice = array_column($comuni, null, 'codice_catastale');
+        $this->assertSame(['10080'], $perCodice['M405']['cap']);
+        $this->assertSame('TO', $perCodice['M405']['sigla']);
+        $this->assertSame(['10011'], $perCodice['A074']['cap']);
+    }
+
     public function test_file_non_geonames_viene_rifiutato(): void
     {
         file_put_contents($this->dir.'/IT.txt', "non è un file geonames\n");

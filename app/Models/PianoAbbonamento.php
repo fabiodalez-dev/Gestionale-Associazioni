@@ -49,6 +49,8 @@ class PianoAbbonamento extends Model
         'ingressi',
         'validita_giorni',
         'prezzo',
+        // Natura fiscale (fase 6); vuota = quella del corso, o istituzionale
+        'natura',
         'attivo',
     ];
 

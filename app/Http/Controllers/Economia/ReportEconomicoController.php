@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Economia;
 
 use App\Exports\Economia\MovimentiExport;
 use App\Http\Controllers\Controller;
+use App\Models\Associazione;
 use App\Models\Movimento;
+use App\Settings\AsdFiscoSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
@@ -65,7 +67,21 @@ class ReportEconomicoController extends Controller
             $mensile[$mese][$chiave] += (float) $movimento->importo;
         }
 
+        // Modalità ASD/SSD: entrate e uscite per natura fiscale (istituzionale
+        // o commerciale), dal movimento o dalla sua categoria
+        $perNatura = null;
+        if ($this->asdAttiva()) {
+            $perNatura = [];
+            foreach (AsdFiscoSettings::NATURE as $natura => $etichetta) {
+                $gruppo = $movimenti->filter(fn (Movimento $m) => $m->naturaEffettiva() === $natura);
+                $entrate = (float) $gruppo->where('tipo', Movimento::TIPO_ENTRATA)->sum('importo');
+                $uscite = (float) $gruppo->where('tipo', Movimento::TIPO_USCITA)->sum('importo');
+                $perNatura[$natura] = ['etichetta' => $etichetta, 'entrate' => $entrate, 'uscite' => $uscite, 'saldo' => $entrate - $uscite];
+            }
+        }
+
         return view('economia.report.index', [
+            'perNatura' => $perNatura,
             'dal' => $dal,
             'al' => $al,
             'totaleEntrate' => $totaleEntrate,
@@ -125,6 +141,13 @@ class ReportEconomicoController extends Controller
         }
 
         return [$dal, $al];
+    }
+
+    protected function asdAttiva(): bool
+    {
+        $tenantId = Movimento::currentAssociazioneId();
+
+        return $tenantId !== null && (Associazione::query()->find($tenantId)?->asd()->attiva ?? false);
     }
 
     /**

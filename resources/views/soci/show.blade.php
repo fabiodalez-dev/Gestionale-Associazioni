@@ -241,6 +241,7 @@
                                         {{ $socio->tutore_nome ?: 'N/D' }}
                                         @if ($socio->tutore_telefono)<span class="text-muted">· <i class="bi bi-telephone me-1"></i>{{ $socio->tutore_telefono }}</span>@endif
                                         @if ($socio->tutore_email)<span class="text-muted">· <i class="bi bi-envelope me-1"></i>{{ $socio->tutore_email }}</span>@endif
+                                        @if ($socio->tutore_codice_fiscale)<span class="text-muted" data-tutore-cf>· C.F. {{ $socio->tutore_codice_fiscale }}</span>@endif
                                     </dd>
                                 @endif
                                 <dt>Data Iscrizione</dt><dd>{{ $socio->data_iscrizione?->format('d/m/Y') ?? 'N/D' }}</dd>

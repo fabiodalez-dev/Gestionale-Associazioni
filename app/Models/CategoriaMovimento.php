@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Settings\AsdFiscoSettings;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -32,10 +33,17 @@ class CategoriaMovimento extends Model
 
     protected $table = 'categorie_movimento';
 
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'natura' => AsdFiscoSettings::NATURA_ISTITUZIONALE,
+    ];
+
     protected $fillable = [
         'associazione_id',
         'nome',
         'tipo',
+        // Natura fiscale (modalità ASD, fase 6): istituzionale di default
+        'natura',
     ];
 
     /**

@@ -12,9 +12,10 @@ namespace App\Settings;
  * check-in). Fase 2: mese di inizio della stagione sportiva. Fase 3: carnet
  * (ingressi esauriti, scalo al kiosk) e ambito del controllo del
  * certificato. Fase 4: soglie di riferimento per i compensi degli
- * istruttori. Fase 5: firma e certificato medico nei moduli pubblici. La
- * fase successiva (fisco) aggiunge qui le sue proprietà: un gruppo nuovo
- * senza colonne su `associazioni`, quindi senza migration delle impostazioni.
+ * istruttori. Fase 5: firma e certificato medico nei moduli pubblici. Fase
+ * 6: soglia del widget dei carnet in esaurimento; le impostazioni fiscali
+ * stanno in AsdFiscoSettings. Gruppi senza colonne su `associazioni`, quindi
+ * senza migration delle impostazioni.
  */
 class AsdSettings extends ImpostazioniAssociazione
 {
@@ -107,6 +108,9 @@ class AsdSettings extends ImpostazioniAssociazione
         7 => 'luglio', 8 => 'agosto', 9 => 'settembre', 10 => 'ottobre', 11 => 'novembre', 12 => 'dicembre',
     ];
 
+    /** Ingressi residui sotto cui un carnet compare tra quelli in esaurimento. */
+    public const CARNET_SOGLIA_AVVISO_DEFAULT = 2;
+
     /** Soglie dei compensi configurabili al massimo. */
     public const MASSIMO_SOGLIE_COMPENSI = 5;
 
@@ -147,6 +151,12 @@ class AsdSettings extends ImpostazioniAssociazione
 
     /** Le presenze in sede (kiosk) scalano un ingresso dal carnet. */
     public bool $carnet_scala_al_kiosk;
+
+    /**
+     * Widget "Carnet in esaurimento" della dashboard (fase 6): carnet con
+     * al massimo questi ingressi residui.
+     */
+    public int $carnet_soglia_avviso;
 
     /**
      * Soglie annuali di riferimento per i compensi degli istruttori (per
@@ -212,6 +222,7 @@ class AsdSettings extends ImpostazioniAssociazione
         $ambito = $valori['certificato_blocco_ambito'] ?? null;
         $carnet = $valori['carnet_senza_ingressi'] ?? null;
         $firma = $valori['firma_modulo'] ?? null;
+        $soglia = $valori['carnet_soglia_avviso'] ?? null;
         $certificatoModulo = $valori['certificato_modulo'] ?? null;
 
         $prima = self::giorni($valori['certificati_promemoria_prima'] ?? null, self::PROMEMORIA_PRIMA_DEFAULT);
@@ -238,6 +249,7 @@ class AsdSettings extends ImpostazioniAssociazione
                 ? $carnet
                 : self::CARNET_AVVISO,
             'carnet_scala_al_kiosk' => filter_var($valori['carnet_scala_al_kiosk'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            'carnet_soglia_avviso' => is_numeric($soglia) ? max(0, min(100, (int) $soglia)) : self::CARNET_SOGLIA_AVVISO_DEFAULT,
             'compensi_soglie' => self::soglie($valori['compensi_soglie'] ?? null),
             'firma_modulo' => is_string($firma) && array_key_exists($firma, self::MODALITA_MODULO) ? $firma : self::MODULO_NO,
             'certificato_modulo' => is_string($certificatoModulo) && array_key_exists($certificatoModulo, self::MODALITA_MODULO)

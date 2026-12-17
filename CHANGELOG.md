@@ -2,6 +2,12 @@
 
 Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono descritte nelle [release su GitHub](https://github.com/fabiodalez-dev/Gestionale-Associazioni/releases). Il dettaglio operativo per chi aggiorna è in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md).
 
+## [Non rilasciato]
+
+### Novità
+
+- **Certificati medici per ASD e SSD** (#83, prima parte). Nei documenti del socio il certificato medico si distingue in agonistico e non agonistico; i certificati già caricati restano "non agonistico". I promemoria dei certificati partono a più scadenze, di default 30 e 7 giorni prima e il giorno della scadenza, configurabili in Configurazioni › Tesseramento; gli altri documenti restano con il solo preavviso di 30 giorni. Nella stessa pagina si può far rifiutare il check-in (eventi e presenze in sede) ai soci senza un certificato valido: chi registra senza poter vedere il socio riceve il rifiuto generico, senza il motivo. Nessuna migration.
+
 ## [0.4.0] - 2026-12-03
 
 Versione funzionale: raccoglie una cinquantina di richieste aperte su GitHub, dalle elezioni con ballottaggio all'estratto conto del socio, dal registro delle presenze in sede alla revisione inventariale, fino a un installer più corto e a un aggiornamento che ripara da solo lo schema del database. Contiene 22 migration e nessuna nuova variabile di configurazione obbligatoria. La ricerca degli indirizzi per CAP richiede un file dei CAP che il pacchetto non include (vedi sotto).

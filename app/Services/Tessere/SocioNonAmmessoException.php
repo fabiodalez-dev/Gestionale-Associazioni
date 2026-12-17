@@ -19,6 +19,9 @@ class SocioNonAmmessoException extends RuntimeException
 
     public const TESSERA_NON_VALIDA = 'tessera_non_valida';
 
+    /** Certificato medico mancante o scaduto, con il controllo attivo (#83). */
+    public const CERTIFICATO_NON_VALIDO = 'certificato_non_valido';
+
     /** Rifiuto generico per chi non può vedere il socio (#74). */
     public const NON_CONSENTITO = 'checkin_non_consentito';
 

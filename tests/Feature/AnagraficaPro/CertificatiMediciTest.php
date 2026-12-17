@@ -1,0 +1,157 @@
+<?php
+
+namespace Tests\Feature\AnagraficaPro;
+
+use App\Models\Associazione;
+use App\Models\DocumentoSocio;
+use App\Models\Evento;
+use App\Models\PromemoriaInviato;
+use App\Models\Socio;
+use App\Models\Tessera;
+use App\Notifications\AnagraficaPro\DocumentiInScadenzaNotification;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
+use Tests\Feature\Tessere\TessereTestCase;
+
+/**
+ * Certificati medici per ASD e SSD (issue #83): tipo agonistico e non
+ * agonistico, promemoria a più scadenze, controllo facoltativo al check-in.
+ */
+class CertificatiMediciTest extends TessereTestCase
+{
+    use RefreshDatabase;
+
+    private Associazione $associazione;
+
+    private Socio $socio;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Notification::fake();
+        $this->associazione = Associazione::factory()->create();
+        $this->socio = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'email' => 'socio@example.test', 'email_opt_out' => false]);
+    }
+
+    private function documento(int $giorniAllaScadenza, string $tipo = 'certificato_medico_agonistico', array $override = []): DocumentoSocio
+    {
+        return DocumentoSocio::create(array_merge([
+            'associazione_id' => $this->associazione->id,
+            'socio_id' => $this->socio->id,
+            'nome_file' => 'certificato.pdf',
+            'percorso_file' => 'documenti-soci/test/certificato.pdf',
+            'tipo_documento' => $tipo,
+            'data_scadenza' => now()->addDays($giorniAllaScadenza)->toDateString(),
+        ], $override));
+    }
+
+    /** @return list<int> */
+    private function stepInviati(): array
+    {
+        return PromemoriaInviato::allTenants()->where('socio_id', $this->socio->id)
+            ->orderByDesc('step')->pluck('step')->map(fn ($s) => (int) $s)->all();
+    }
+
+    public function test_certificato_riceve_un_promemoria_per_ogni_step(): void
+    {
+        $this->documento(20);
+
+        $this->artisan('documenti:promemoria-scadenze')->assertSuccessful();
+        $this->artisan('documenti:promemoria-scadenze')->assertSuccessful();
+        $this->assertSame([30], $this->stepInviati());
+
+        $this->travel(13)->days();
+        $this->artisan('documenti:promemoria-scadenze')->assertSuccessful();
+        $this->assertSame([30, 7], $this->stepInviati());
+
+        $this->travel(7)->days();
+        $this->artisan('documenti:promemoria-scadenze')->assertSuccessful();
+        $this->artisan('documenti:promemoria-scadenze')->assertSuccessful();
+        $this->assertSame([30, 7, 0], $this->stepInviati());
+
+        Notification::assertSentToTimes($this->socio, DocumentiInScadenzaNotification::class, 3);
+    }
+
+    public function test_altri_documenti_restano_con_il_solo_preavviso_di_30_giorni(): void
+    {
+        $this->documento(5, 'documento_identita');
+
+        $this->artisan('documenti:promemoria-scadenze')->assertSuccessful();
+        $this->travel(5)->days();
+        $this->artisan('documenti:promemoria-scadenze')->assertSuccessful();
+
+        $this->assertSame([30], $this->stepInviati());
+    }
+
+    public function test_gli_step_seguono_le_impostazioni_dell_associazione(): void
+    {
+        $this->associazione->certificatiMedici()->aggiorna(['promemoria' => [10]]);
+        $this->documento(20);
+
+        $this->artisan('documenti:promemoria-scadenze')->assertSuccessful();
+        $this->assertSame([], $this->stepInviati());
+
+        $this->travel(10)->days();
+        $this->artisan('documenti:promemoria-scadenze')->assertSuccessful();
+        $this->assertSame([10], $this->stepInviati());
+    }
+
+    public function test_le_impostazioni_si_salvano_ordinate_e_senza_doppioni(): void
+    {
+        $admin = $this->creaAdmin($this->associazione);
+
+        $this->actingAs($admin)->post('/configurazioni/certificati-medici', ['promemoria' => '7, 30,7 ,0', 'obbligatorio_checkin' => '1'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+
+        $impostazioni = $this->associazione->fresh()->certificatiMedici();
+        $this->assertSame([30, 7, 0], $impostazioni->promemoria);
+        $this->assertTrue($impostazioni->obbligatorio_checkin);
+
+        $this->actingAs($admin)->post('/configurazioni/certificati-medici', ['promemoria' => 'trenta'])
+            ->assertSessionHasErrors('promemoria');
+    }
+
+    /** @return array{0: \App\Models\Utente, 1: Tessera, 2: Evento} */
+    private function preparaCheckin(bool $obbligatorio): array
+    {
+        $admin = $this->creaAdmin($this->associazione);
+        $this->associazione->certificatiMedici()->aggiorna(['obbligatorio_checkin' => $obbligatorio]);
+        $tessera = Tessera::factory()->create(['socio_id' => $this->socio->id, 'associazione_id' => $this->associazione->id]);
+        $evento = Evento::factory()->create(['associazione_id' => $this->associazione->id]);
+
+        return [$admin, $tessera, $evento];
+    }
+
+    public function test_senza_controllo_il_check_in_non_guarda_il_certificato(): void
+    {
+        [$admin, $tessera, $evento] = $this->preparaCheckin(false);
+
+        $this->actingAs($admin)->postJson('/tessere/checkin', ['evento_id' => $evento->id, 'tessera_id' => $tessera->id])
+            ->assertOk()->assertJson(['success' => true]);
+    }
+
+    public function test_con_controllo_il_check_in_rifiuta_senza_certificato_valido(): void
+    {
+        [$admin, $tessera, $evento] = $this->preparaCheckin(true);
+        $richiesta = fn () => $this->actingAs($admin)->postJson('/tessere/checkin', ['evento_id' => $evento->id, 'tessera_id' => $tessera->id]);
+
+        $richiesta()->assertStatus(400)->assertJson(['success' => false, 'code' => 'certificato_non_valido']);
+
+        $this->documento(-1);
+        $this->documento(30, 'certificato_medico', ['data_scadenza' => null]);
+        $this->documento(30, 'documento_identita');
+        $richiesta()->assertStatus(400)->assertJson(['code' => 'certificato_non_valido']);
+
+        $this->documento(0, 'certificato_medico');
+        $richiesta()->assertOk()->assertJson(['success' => true]);
+    }
+
+    public function test_un_certificato_cancellato_non_vale(): void
+    {
+        [$admin, $tessera, $evento] = $this->preparaCheckin(true);
+        $this->documento(60)->delete();
+
+        $this->actingAs($admin)->postJson('/tessere/checkin', ['evento_id' => $evento->id, 'tessera_id' => $tessera->id])
+            ->assertStatus(400)->assertJson(['code' => 'certificato_non_valido']);
+    }
+}

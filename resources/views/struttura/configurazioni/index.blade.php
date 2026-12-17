@@ -250,6 +250,35 @@
                     </form>
                 </div>
             </div>
+
+            @php $certificati = $associazione->certificatiMedici(); @endphp
+            <div class="card mt-3">
+                <div class="card-header"><i class="bi bi-heart-pulse me-2"></i>Certificati medici</div>
+                <div class="card-body">
+                    <p class="text-muted small">I certificati si caricano nei documenti del socio come "Certificato medico agonistico" o "non agonistico", con la data di scadenza.</p>
+                    <form method="POST" action="{{ route('configurazioni.certificati-medici') }}">
+                        @csrf
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label" for="cfg_cert_promemoria">Promemoria (giorni prima della scadenza)</label>
+                                <input type="text" class="form-control @error('promemoria') is-invalid @enderror" id="cfg_cert_promemoria" name="promemoria"
+                                       value="{{ old('promemoria', implode(', ', $certificati->promemoria)) }}" placeholder="30, 7, 0">
+                                @error('promemoria')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                <div class="form-text">Separati da virgola; 0 è il giorno della scadenza. Il promemoria va alla segreteria e al socio.</div>
+                            </div>
+                            <div class="col-md-6 d-flex align-items-center">
+                                <div class="form-check form-switch">
+                                    <input type="hidden" name="obbligatorio_checkin" value="0">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="cfg_cert_checkin" name="obbligatorio_checkin" value="1"
+                                           @checked(old('obbligatorio_checkin', $certificati->obbligatorio_checkin))>
+                                    <label class="form-check-label" for="cfg_cert_checkin">Rifiuta il check-in senza un certificato valido</label>
+                                </div>
+                            </div>
+                        </div>
+                        <button class="btn btn-primary mt-3" type="submit">Salva certificati</button>
+                    </form>
+                </div>
+            </div>
         @endif
 
         {{-- ============ TEMPLATE EMAIL SCADENZA ============ --}}

@@ -2,6 +2,7 @@
 
 namespace App\Services\Tessere;
 
+use App\Models\DocumentoSocio;
 use App\Models\Socio;
 use App\Models\Tessera;
 
@@ -89,7 +90,37 @@ class IdentificaSocio
             );
         }
 
+        // ASD e SSD (#83): con il controllo attivo serve un certificato
+        // medico sportivo non scaduto. Il motivo resta nascosto a chi non
+        // può vedere il socio (rifiutoPer), come per la tessera.
+        $associazione = $socio->associazione()->withoutGlobalScopes()->first();
+        if ($associazione?->certificatiMedici()->obbligatorio_checkin && ! $this->haCertificatoValido($socio)) {
+            throw new SocioNonAmmessoException(
+                'Certificato medico mancante o scaduto.',
+                SocioNonAmmessoException::CERTIFICATO_NON_VALIDO,
+                400,
+                $socio,
+            );
+        }
+
         return $socio;
+    }
+
+    /**
+     * Un certificato medico (agonistico o non agonistico) con scadenza
+     * indicata e non ancora passata. Senza data di scadenza non vale: il
+     * certificato sportivo scade sempre. Come per le tessere, vale anche un
+     * certificato caricato fuori dal perimetro di sede dell'operatore.
+     */
+    private function haCertificatoValido(Socio $socio): bool
+    {
+        return DocumentoSocio::withoutGlobalScopes()
+            ->where('associazione_id', $socio->associazione_id)
+            ->where('socio_id', $socio->id)
+            ->whereNull('deleted_at')
+            ->whereIn('tipo_documento', DocumentoSocio::TIPI_CERTIFICATO_MEDICO)
+            ->whereDate('data_scadenza', '>=', now()->toDateString())
+            ->exists();
     }
 
     /**

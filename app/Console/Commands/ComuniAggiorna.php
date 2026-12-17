@@ -12,7 +12,9 @@ use Illuminate\Support\Facades\File;
  * chiamate esterne.
  *
  * --sorgente  CSV dei comuni (separatore ";" o ","), per esempio l'elenco
- *             ISTAT "Elenco-comuni-italiani.csv". Colonne riconosciute per
+ *             ISTAT "Elenco-comuni-italiani.csv" così come si scarica
+ *             (https://www.istat.it/storage/codici-unita-amministrative/
+ *             Elenco-comuni-italiani.csv), da cui viene il dataset incluso. Colonne riconosciute per
  *             nome: "Denominazione in italiano"/nome/comune, "Sigla
  *             automobilistica"/sigla/provincia, "Codice Catastale del
  *             comune"/codice_catastale, e facoltativa cap. Senza sorgente si
@@ -39,6 +41,27 @@ class ComuniAggiorna extends Command
         {--cap= : CSV locale con codice_catastale e cap}
         {--geonames= : File IT.txt dei CAP di GeoNames}
         {--output= : File da scrivere (predefinito: resources/data/comuni.json)}';
+
+    /**
+     * Province che hanno ricevuto comuni da altre, con le sigle precedenti
+     * che GeoNames può ancora usare: Sud Sardegna (2016) e i passaggi di
+     * Sappada (BL → UD), Montecopiolo e Sassofeltrio (PU → RN), Torre de'
+     * Busi (LC → BG).
+     *
+     * @var array<string, list<string>>
+     */
+    private const PROVINCE_PRECEDENTI = [
+        'SU' => ['CA', 'CI', 'VS', 'NU', 'OR'],
+        'UD' => ['BL'],
+        'RN' => ['PU'],
+        'BG' => ['LC'],
+    ];
+
+    /** Nomi ufficiali ISTAT (chiave compatta) → nome usato da GeoNames. */
+    private const ALIAS_GEONAMES = [
+        'reggiodicalabria' => 'reggiocalabria',
+        'reggionellemilia' => 'reggioemilia',
+    ];
 
     protected $description = 'Rigenera il dataset locale dei comuni italiani (nome, sigla, codice catastale, CAP)';
 
@@ -209,7 +232,7 @@ class ComuniAggiorna extends Command
         $perNome = [];
         foreach ($comuni as $codice => $comune) {
             foreach (explode('/', $comune['nome']) as $parte) {
-                $nome = ComuniItalianiService::normalizza($parte);
+                $nome = self::chiaveNome($parte);
                 $perNomeSigla[$nome.'|'.$comune['sigla']] = $codice;
                 $perNome[$nome][$codice] = true;
             }
@@ -220,7 +243,7 @@ class ComuniAggiorna extends Command
         while ($handle !== false && ($linea = fgets($handle)) !== false) {
             $campi = explode("\t", rtrim($linea, "\r\n"));
             if (count($campi) >= 7 && preg_match('/^\d{5}$/', $campi[1])) {
-                $righe[] = [ComuniItalianiService::normalizza($campi[2]), strtoupper($campi[6]), $campi[1]];
+                $righe[] = [self::chiaveNome($campi[2]), strtoupper($campi[6]), $campi[1]];
             }
         }
         if ($handle !== false) {
@@ -241,10 +264,11 @@ class ComuniAggiorna extends Command
         }
 
         // 2. solo nome, per i comuni rimasti senza CAP (provincia cambiata):
-        // il nome deve indicare un solo comune e il CAP deve iniziare come
-        // quelli già abbinati nella sua provincia, così una frazione omonima
-        // di un'altra zona non passa
-        foreach ($righe as [$nome, , $numero]) {
+        // il nome deve indicare un solo comune e la località deve stare in
+        // una provincia da cui la sua è nata, oppure il CAP deve iniziare
+        // come quelli già abbinati nella sua provincia. Senza nessuno dei due
+        // riscontri si scarta: una frazione omonima di un'altra zona non passa
+        foreach ($righe as [$nome, $siglaGeonames, $numero]) {
             $candidati = $perNome[$nome] ?? [];
             if (count($candidati) !== 1) {
                 continue;
@@ -254,7 +278,9 @@ class ComuniAggiorna extends Command
             if (isset($cap[$codice]) && ! isset($cap[$codice]['fallback'])) {
                 continue;
             }
-            if ($sigla !== null && isset($prefissi[$sigla]) && ! isset($prefissi[$sigla][substr($numero, 0, 2)])) {
+            $daProvinciaPrecedente = $sigla !== null && in_array($siglaGeonames, self::PROVINCE_PRECEDENTI[$sigla] ?? [], true);
+            $prefissoNoto = $sigla !== null && isset($prefissi[$sigla][substr($numero, 0, 2)]);
+            if (! $daProvinciaPrecedente && ! $prefissoNoto) {
                 continue;
             }
             $cap[$codice]['fallback'] = true;
@@ -273,6 +299,18 @@ class ComuniAggiorna extends Command
 
             return array_values(array_unique($elenco));
         }, $cap);
+    }
+
+    /**
+     * Chiave di confronto tra i nomi ISTAT e quelli di GeoNames: normalizzata,
+     * senza spazi (Monte Compatri / Montecompatri, Sanremo / San Remo) e
+     * con i nomi ufficiali che GeoNames scrive nella forma corrente.
+     */
+    private static function chiaveNome(string $nome): string
+    {
+        $chiave = str_replace(' ', '', ComuniItalianiService::normalizza($nome));
+
+        return self::ALIAS_GEONAMES[$chiave] ?? $chiave;
     }
 
     /** @return list<string> */
@@ -308,26 +346,35 @@ class ComuniAggiorna extends Command
             $testo = mb_convert_encoding($testo, 'UTF-8', 'Windows-1252');
         }
         $testo = preg_replace('/^\xEF\xBB\xBF/', '', $testo) ?? $testo;
-        $linee = preg_split('/\r\n|\n|\r/', trim($testo)) ?: [];
-        if ($linee === []) {
+        if (trim($testo) === '') {
             return [];
         }
 
-        $separatore = substr_count($linee[0], ';') > substr_count($linee[0], ',') ? ';' : ',';
-        $intestazioni = array_map(fn ($h) => mb_strtolower(trim((string) $h)), str_getcsv(array_shift($linee), $separatore, '"', ''));
+        // fgetcsv e non una divisione per righe: l'elenco ISTAT ha
+        // intestazioni tra virgolette che vanno a capo
+        $primaRiga = strtok($testo, "\r\n") ?: '';
+        $separatore = substr_count($primaRiga, ';') > substr_count($primaRiga, ',') ? ';' : ',';
+        $stream = fopen('php://temp', 'r+');
+        fwrite($stream, $testo);
+        rewind($stream);
+
+        $intestazioni = array_map(
+            fn ($h) => preg_replace('/\s+/', ' ', mb_strtolower(trim((string) $h))),
+            fgetcsv($stream, null, $separatore, '"', '') ?: [],
+        );
 
         $righe = [];
-        foreach ($linee as $linea) {
-            if (trim($linea) === '') {
+        while (($valori = fgetcsv($stream, null, $separatore, '"', '')) !== false) {
+            if ($valori === [null] || implode('', array_map('strval', $valori)) === '') {
                 continue;
             }
-            $valori = str_getcsv($linea, $separatore, '"', '');
             $riga = [];
             foreach ($intestazioni as $i => $intestazione) {
                 $riga[$intestazione] = trim((string) ($valori[$i] ?? ''));
             }
             $righe[] = $riga;
         }
+        fclose($stream);
 
         return $righe;
     }

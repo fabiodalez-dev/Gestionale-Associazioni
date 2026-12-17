@@ -25,6 +25,9 @@ class ComuniAggiornaGeonamesTest extends TestCase
             'Calliano;AT;B418',
             'Calliano;TN;B419',
             'Pianezza;TO;G696',
+            'Isili;SU;E336',
+            'Monte Compatri;RM;F477',
+            'Paese Nuovo;ZZ;Z999',
         ]));
         $riga = fn (string $cap, string $nome, string $sigla) => implode("\t", ['IT', $cap, $nome, 'Regione', '01', 'Provincia', $sigla, '', '', '45.0', '7.0', '4']);
         file_put_contents($this->dir.'/IT.txt', implode("\n", [
@@ -37,6 +40,9 @@ class ComuniAggiornaGeonamesTest extends TestCase
             $riga('38060', 'Calliano', 'TN'),
             $riga('00010', 'Frazione Inventata', 'RM'), // frazione: scartata
             $riga('90100', 'Pianezza', 'PA'),   // omonima in altra zona: non sovrascrive
+            $riga('08033', 'Isili', 'NU'),      // ex provincia di Nuoro, prefisso diverso da quelli SU
+            $riga('00077', 'Montecompatri', 'RM'),
+            $riga('00199', 'Paese Nuovo', 'RM'), // provincia senza riscontri: scartata
         ])."\n");
     }
 
@@ -77,6 +83,27 @@ class ComuniAggiornaGeonamesTest extends TestCase
 
         $this->assertSame(['09040'], $cap['A419']);
         $this->assertSame(['09040'], $cap['A677']);
+        $this->assertSame(['10044'], $cap['G696']);
+        $this->assertSame(['08033'], $cap['E336']);
+        $this->assertSame([], $cap['Z999']);
+    }
+
+    public function test_nomi_scritti_attaccati_o_staccati_si_abbinano(): void
+    {
+        $this->assertSame(['00077'], $this->genera()['F477']);
+    }
+
+    public function test_legge_l_elenco_istat_con_intestazioni_su_piu_righe(): void
+    {
+        file_put_contents($this->dir.'/comuni.csv', mb_convert_encoding(implode("\r\n", [
+            'Codice Regione;"Codice dell\'Unità territoriale sovracomunale '."\n".'(valida a fini statistici)";Denominazione in italiano;Sigla automobilistica;Codice Catastale del comune',
+            '01;201;Agliè;TO;A074',
+            '01;201;Pianezza;TO;G696',
+        ]), 'Windows-1252', 'UTF-8'));
+
+        $cap = $this->genera();
+
+        $this->assertSame(['10011'], $cap['A074']);
         $this->assertSame(['10044'], $cap['G696']);
     }
 

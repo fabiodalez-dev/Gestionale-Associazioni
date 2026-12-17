@@ -77,7 +77,7 @@ Se `app:allinea-schema` viene dimenticato, il middleware `AllineaSchemaDopoAggio
 Note specifiche della 0.4.0:
 
 - **`public/robots.txt`**: il `robots.txt` ora è una rotta con l'indirizzo della sitemap. Né l'updater né la copia dei file cancellano il vecchio file statico (`public/` non è tra le cartelle ripulite dagli orfani), e finché esiste il server lo serve al posto della rotta: va cancellato a mano.
-- **Dataset dei comuni**: `resources/data/comuni.json` arriva dal pacchetto con i CAP di GeoNames (circa il 98% dei comuni) e ogni aggiornamento lo sovrascrive. Chi aggiunge CAP propri con `php artisan app:comuni-aggiorna --cap=/percorso/cap.csv` rilancia il comando dopo ogni aggiornamento; i CAP già presenti restano.
+- **Dataset dei comuni**: `resources/data/comuni.json` arriva dal pacchetto con i comuni ISTAT in vigore e i CAP di GeoNames (circa il 98% dei comuni) e ogni aggiornamento lo sovrascrive. Chi aggiunge CAP propri con `php artisan app:comuni-aggiorna --cap=/percorso/cap.csv` rilancia il comando dopo ogni aggiornamento; i CAP già presenti restano.
 - **Coda**: il `retry_after` predefinito delle code database, redis e beanstalkd passa a 360 secondi, più del timeout dei blocchi della stampa massiva delle tessere (300 secondi). Un valore fissato nel `.env` (`DB_QUEUE_RETRY_AFTER`, `REDIS_QUEUE_RETRY_AFTER`, `BEANSTALKD_QUEUE_RETRY_AFTER`) prevale e va portato almeno a 360.
 - **Estensione `exif`**: entra tra i requisiti dell'installer; l'updater non la controlla. Senza, le foto dei soci vengono ritagliate ma non raddrizzate e le altre immagini caricate restano come sono.
 

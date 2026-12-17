@@ -12,7 +12,7 @@
         <a href="{{ route('certificati-medici.index') }}">Vedi tutti</a>
     </div>
     <div class="px-4 pb-3 d-flex flex-wrap gap-2">
-        @foreach (['scaduto' => 'bg-danger', 'mancante' => 'bg-danger', 'in_scadenza' => 'bg-warning', 'valido' => 'bg-success', 'esente' => 'bg-secondary'] as $statoCertificato => $classe)
+        @foreach (['scaduto' => 'bg-danger', 'mancante' => 'bg-danger', 'da_verificare' => 'bg-info', 'in_scadenza' => 'bg-warning', 'valido' => 'bg-success', 'esente' => 'bg-secondary'] as $statoCertificato => $classe)
             <a href="{{ route('certificati-medici.index', ['stato' => $statoCertificato]) }}" class="badge {{ $classe }} text-decoration-none" data-conteggio="{{ $statoCertificato }}">
                 {{ $etichetteCertificati[$statoCertificato] }}: {{ $conteggiCertificati[$statoCertificato] }}
             </a>

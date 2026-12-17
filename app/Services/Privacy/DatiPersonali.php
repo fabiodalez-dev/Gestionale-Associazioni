@@ -77,6 +77,8 @@ class DatiPersonali
                     'ore' => $this->righe($i->ore, ['istruttore_id', 'corso_id', 'evento_id', 'compenso_id', 'registrato_da']),
                     'compensi' => $this->righe($i->compensi, ['istruttore_id']),
                 ]))->all(),
+            // Fase 5: firme dei moduli pubblici (prove della firma elettronica semplice)
+            'firme_modulo' => $this->righe($socio->firmeModulo()->withoutGlobalScopes()->orderBy('firmata_at')->get(), ['documento_socio_id']),
             'documenti' => $socio->documenti()->orderBy('created_at')->get()
                 ->map(fn (DocumentoSocio $d) => $this->riga($d, ['file_nell_archivio' => $this->percorsoDocumento($d)]))->all(),
             'eventi' => $socio->partecipazioni()->with(['evento' => fn ($q) => $q->withoutGlobalScopes()])->get()

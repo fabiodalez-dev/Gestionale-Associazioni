@@ -3,6 +3,7 @@
 namespace App\Http\Requests\FrontendPubblico;
 
 use App\Models\Associazione;
+use App\Services\Asd\AllegatiIscrizione;
 use App\Services\Iscrizioni\FormIscrizioneService;
 use App\Services\Moduli\RegistroConsensi;
 use Illuminate\Foundation\Http\FormRequest;
@@ -43,7 +44,8 @@ class IscrizioneSocioRequest extends FormRequest
     }
 
     /**
-     * Messaggi dei consensi aggiuntivi obbligatori.
+     * Messaggi dei consensi aggiuntivi obbligatori e, in modalità ASD/SSD,
+     * di firma e certificato medico.
      *
      * @return array<string, string>
      */
@@ -51,7 +53,9 @@ class IscrizioneSocioRequest extends FormRequest
     {
         $associazione = $this->associazioneCorrente();
 
-        return $associazione !== null ? app(RegistroConsensi::class)->messaggi($associazione) : [];
+        return $associazione !== null
+            ? app(RegistroConsensi::class)->messaggi($associazione) + app(AllegatiIscrizione::class)->messaggi()
+            : [];
     }
 
     /**
@@ -67,6 +71,8 @@ class IscrizioneSocioRequest extends FormRequest
         foreach (FormIscrizioneService::LABELS as $campo => $label) {
             $attributi[$campo] = mb_strtolower($label);
         }
+
+        $attributi += app(AllegatiIscrizione::class)->attributi();
 
         $associazione = $this->associazioneCorrente();
 

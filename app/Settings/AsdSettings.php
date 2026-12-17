@@ -12,8 +12,9 @@ namespace App\Settings;
  * check-in). Fase 2: mese di inizio della stagione sportiva. Fase 3: carnet
  * (ingressi esauriti, scalo al kiosk) e ambito del controllo del
  * certificato. Fase 4: soglie di riferimento per i compensi degli
- * istruttori. La fase successiva (fisco) aggiunge qui le sue proprietà: un gruppo nuovo senza colonne su `associazioni`, quindi
- * senza migration delle impostazioni.
+ * istruttori. Fase 5: firma e certificato medico nei moduli pubblici. La
+ * fase successiva (fisco) aggiunge qui le sue proprietà: un gruppo nuovo
+ * senza colonne su `associazioni`, quindi senza migration delle impostazioni.
  */
 class AsdSettings extends ImpostazioniAssociazione
 {
@@ -65,6 +66,22 @@ class AsdSettings extends ImpostazioniAssociazione
     public const MODALITA_CARNET = [
         self::CARNET_AVVISO => 'Registra il check-in e mostra un avviso',
         self::CARNET_BLOCCO => 'Rifiuta il check-in',
+    ];
+
+    /** Campo assente dai moduli pubblici (come senza modalità ASD). */
+    public const MODULO_NO = 'no';
+
+    /** Campo mostrato, si può lasciare vuoto. */
+    public const MODULO_FACOLTATIVA = 'facoltativa';
+
+    /** Campo mostrato e obbligatorio. */
+    public const MODULO_OBBLIGATORIA = 'obbligatoria';
+
+    /** @var array<string, string> */
+    public const MODALITA_MODULO = [
+        self::MODULO_NO => 'Non richiesta',
+        self::MODULO_FACOLTATIVA => 'Facoltativa',
+        self::MODULO_OBBLIGATORIA => 'Obbligatoria',
     ];
 
     /** @var list<int> */
@@ -144,6 +161,16 @@ class AsdSettings extends ImpostazioniAssociazione
      */
     public array $compensi_soglie;
 
+    /**
+     * Firma tracciata nei moduli pubblici (pre-iscrizione e iscrizione dal
+     * sito): 'no', 'facoltativa' o 'obbligatoria'. Firma elettronica
+     * semplice (vedi FirmaModulo).
+     */
+    public string $firma_modulo;
+
+    /** Certificato medico caricabile dai moduli pubblici: 'no', 'facoltativa' o 'obbligatoria'. */
+    public string $certificato_modulo;
+
     public static function group(): string
     {
         return 'asd';
@@ -184,6 +211,8 @@ class AsdSettings extends ImpostazioniAssociazione
         $mese = $valori['mese_inizio_stagione'] ?? null;
         $ambito = $valori['certificato_blocco_ambito'] ?? null;
         $carnet = $valori['carnet_senza_ingressi'] ?? null;
+        $firma = $valori['firma_modulo'] ?? null;
+        $certificatoModulo = $valori['certificato_modulo'] ?? null;
 
         $prima = self::giorni($valori['certificati_promemoria_prima'] ?? null, self::PROMEMORIA_PRIMA_DEFAULT);
         rsort($prima);
@@ -210,6 +239,10 @@ class AsdSettings extends ImpostazioniAssociazione
                 : self::CARNET_AVVISO,
             'carnet_scala_al_kiosk' => filter_var($valori['carnet_scala_al_kiosk'] ?? false, FILTER_VALIDATE_BOOLEAN),
             'compensi_soglie' => self::soglie($valori['compensi_soglie'] ?? null),
+            'firma_modulo' => is_string($firma) && array_key_exists($firma, self::MODALITA_MODULO) ? $firma : self::MODULO_NO,
+            'certificato_modulo' => is_string($certificatoModulo) && array_key_exists($certificatoModulo, self::MODALITA_MODULO)
+                ? $certificatoModulo
+                : self::MODULO_NO,
         ];
     }
 

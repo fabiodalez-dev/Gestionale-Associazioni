@@ -40,6 +40,9 @@ class AsdController extends Controller
             'compensi_soglie' => $request->has('compensi_soglie')
                 ? (array) ($request->validated('compensi_soglie') ?? [])
                 : $attuali->compensi_soglie,
+            // Moduli pubblici (fase 5): assenti restano quelli salvati
+            'firma_modulo' => $request->validated('firma_modulo') ?? $attuali->firma_modulo,
+            'certificato_modulo' => $request->validated('certificato_modulo') ?? $attuali->certificato_modulo,
         ]);
 
         return redirect()->route('configurazioni.index', ['section' => 'asd'])

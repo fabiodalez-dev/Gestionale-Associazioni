@@ -13,8 +13,10 @@ use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\Asd\AllegatiIscrizione;
 use App\Settings\AsdSettings;
+use App\Support\Media\RiduciImmagine;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
@@ -331,14 +333,15 @@ class ModuliFamiliariTest extends TestCase
         $this->post('/a/polisportiva/iscriviti', $this->datiOspite(['firma_digitata' => '1', 'firma_in_qualita_di' => 'interessato']))
             ->assertSessionHasErrors(['firma_nome' => 'Scrivi nome e cognome di chi firma.']);
         // Né disegno né spunta: serve una delle due
-        $this->post('/a/polisportiva/iscriviti', $this->datiOspite(['firma_nome' => 'Giulia Neri', 'firma_in_qualita_di' => 'interessato']))
+        $this->post('/a/polisportiva/iscriviti', $this->datiOspite(['firma_png' => '', 'firma_nome' => 'Giulia Neri', 'firma_in_qualita_di' => 'interessato']))
             ->assertSessionHasErrors('firma_png');
         $this->post('/a/polisportiva/iscriviti', $this->datiOspite(['firma_digitata' => '0', 'firma_nome' => 'Giulia Neri', 'firma_in_qualita_di' => 'interessato']))
             ->assertSessionHasErrors('firma_digitata');
         $this->assertSame(0, IscrizioneDaConfermare::withoutGlobalScopes()->count());
 
+        // Il form invia sempre firma_png, vuoto quando si firma da tastiera
         $this->inviaEConfermaIscrizioneOspite('/a/polisportiva/iscriviti', $this->datiOspite([
-            'firma_digitata' => '1', 'firma_nome' => 'Giulia Neri', 'firma_in_qualita_di' => 'interessato',
+            'firma_png' => '', 'firma_digitata' => '1', 'firma_nome' => 'Giulia Neri', 'firma_in_qualita_di' => 'interessato',
         ]))->assertSessionHasNoErrors();
 
         $giulia = $this->socioPerEmail('giulia@example.com');
@@ -372,7 +375,7 @@ class ModuliFamiliariTest extends TestCase
         $this->get('/preiscrizione/'.$this->associazione->id)->assertOk()->assertSee('name="firma_digitata"', false);
         $this->post('/preiscrizione/'.$this->associazione->id, [
             'nome' => 'Giulia', 'cognome' => 'Neri', 'email' => 'giulia@example.com', 'privacy_consenso' => '1',
-            'firma_digitata' => '1', 'firma_nome' => 'Giulia Neri', 'firma_in_qualita_di' => 'interessato',
+            'firma_png' => '', 'firma_digitata' => '1', 'firma_nome' => 'Giulia Neri', 'firma_in_qualita_di' => 'interessato',
         ])->assertSessionHasNoErrors()->assertSessionHas('preiscrizione_inviata');
 
         $this->assertSame(FirmaModulo::MODALITA_DIGITATA, FirmaModulo::withoutGlobalScopes()->sole()->modalita);
@@ -418,6 +421,81 @@ class ModuliFamiliariTest extends TestCase
             ->get(route('richieste-iscrizione.index'))->assertOk()
             ->assertSee('Iscritto insieme a')
             ->assertSee('Firma da tastiera');
+    }
+
+    public function test_familiari_spenti_non_bloccano_chi_compila(): void
+    {
+        // Modulo aperto quando i familiari erano attivi, inviato dopo averli spenti
+        $this->attivaAsd($this->associazione, ['familiari_modulo' => 0]);
+
+        $this->inviaEConfermaIscrizioneOspite('/a/polisportiva/iscriviti', $this->datiOspite([
+            'familiari' => [$this->familiare('Luca', 'giulia@example.com', '2016-05-01')],
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertSame(1, Socio::withoutGlobalScopes()->count());
+    }
+
+    public function test_familiari_solo_con_indici_interi(): void
+    {
+        $this->attivaAsd($this->associazione, ['familiari_modulo' => 2]);
+
+        $this->post('/a/polisportiva/iscriviti', $this->datiOspite([
+            'familiari' => [
+                0 => $this->familiare('Luca', 'luca@example.com', '2016-05-01'),
+                'abc' => $this->familiare('Marco', 'marco@example.com', '2018-05-01'),
+            ],
+        ]))->assertSessionHasErrors('familiari');
+
+        // Indici sparsi restano validi
+        $this->inviaEConfermaIscrizioneOspite('/a/polisportiva/iscriviti', $this->datiOspite([
+            'familiari' => [
+                2 => $this->familiare('Luca', 'luca@example.com', '2016-05-01'),
+                5 => $this->familiare('Marco', 'marco@example.com', '2018-05-01'),
+            ],
+        ]))->assertSessionHasNoErrors();
+        $this->assertSame(3, Socio::withoutGlobalScopes()->count());
+    }
+
+    public function test_limite_ridotto_prima_della_conferma_non_perde_familiari(): void
+    {
+        $this->attivaAsd($this->associazione, ['familiari_modulo' => 2]);
+
+        $this->post('/a/polisportiva/iscriviti', $this->datiOspite([
+            'familiari' => [
+                $this->familiare('Luca', 'luca@example.com', '2016-05-01'),
+                $this->familiare('Marco', 'marco@example.com', '2018-05-01'),
+            ],
+        ]))->assertSessionHasNoErrors();
+
+        $this->associazione->asd()->aggiorna(['familiari_modulo' => 1]);
+        $this->confermaIscrizioneOspite('giulia@example.com');
+
+        $this->socioPerEmail('luca@example.com');
+        $this->socioPerEmail('marco@example.com');
+        $this->assertSame(2, RichiestaIscrizione::withoutGlobalScopes()->where('dati_form->iscritto_con', 'like', 'Giulia Neri%')->count());
+    }
+
+    public function test_foto_del_certificato_oltre_il_limite_di_pixel_si_rifiuta(): void
+    {
+        $this->attivaAsd($this->associazione, ['familiari_modulo' => 1, 'certificato_modulo' => AsdSettings::MODULO_FACOLTATIVA]);
+
+        // PNG di pochi byte che dichiara 8000x8000 pixel (64 MP): non si
+        // ricodificherebbe e resterebbe con i suoi metadati
+        $ihdr = 'IHDR'.pack('NNCCCCC', 8000, 8000, 8, 2, 0, 0, 0);
+        $png = "\x89PNG\r\n\x1a\n".pack('N', 13).$ihdr.pack('N', crc32($ihdr)).pack('N', 0).'IEND'.pack('N', crc32('IEND'));
+        $this->assertTrue(RiduciImmagine::oltreIlLimite(UploadedFile::fake()->createWithContent('a.png', $png)));
+        $certificato = fn () => [
+            'certificato_file' => UploadedFile::fake()->createWithContent('certificato.png', $png),
+            'certificato_sottotipo' => 'non_agonistico',
+            'certificato_scadenza' => now()->addYear()->toDateString(),
+        ];
+
+        $this->post('/a/polisportiva/iscriviti', $this->datiOspite($certificato()))
+            ->assertSessionHasErrors(['certificato_file' => 'La foto del certificato è troppo grande: scattala con una risoluzione più bassa o caricala in PDF.']);
+        $this->post('/a/polisportiva/iscriviti', $this->datiOspite([
+            'familiari' => [$this->familiare('Luca', 'luca@example.com', '2016-05-01', $certificato())],
+        ]))->assertSessionHasErrors('familiari.0.certificato_file');
+        $this->assertSame(0, IscrizioneDaConfermare::withoutGlobalScopes()->count());
     }
 
     public function test_schema_dell_installer(): void

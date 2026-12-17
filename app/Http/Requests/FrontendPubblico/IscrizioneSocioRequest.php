@@ -60,6 +60,11 @@ class IscrizioneSocioRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
+            // Familiari spenti (o modalità ASD spenta): il campo si ignora
+            $associazione = $this->associazioneCorrente();
+            if ($associazione === null || app(FormIscrizioneService::class)->familiariAmmessi($associazione) < 1) {
+                return;
+            }
             $account = $this->user('account');
             $propria = $account instanceof Account ? $account->email : $this->input('email');
             if (! is_string($propria) || trim($propria) === '') {

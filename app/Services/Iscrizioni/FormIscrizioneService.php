@@ -18,6 +18,7 @@ use App\Services\Pagamenti\PaymentService;
 use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\NumeroProgressivoService;
 use App\Settings\AsdSettings;
+use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -376,8 +377,13 @@ class FormIscrizioneService
         }
 
         return [
-            'familiari' => ['nullable', 'array', 'max:'.$massimo],
             'familiari.*' => ['array'],
+            // Solo indici interi: i certificati si parcheggiano per indice
+            'familiari' => ['nullable', 'array', 'max:'.$massimo, function (string $attributo, mixed $valore, Closure $fallisci): void {
+                if (is_array($valore) && array_filter(array_keys($valore), fn ($k) => ! is_int($k) || $k < 0) !== []) {
+                    $fallisci('I familiari non sono validi: ricarica la pagina e compila di nuovo il modulo.');
+                }
+            }],
             'familiari.*.nome' => ['required', 'string', 'max:100'],
             'familiari.*.cognome' => ['required', 'string', 'max:100'],
             'familiari.*.email' => ['required', 'email', 'max:255', 'distinct:ignore_case'],
@@ -578,12 +584,12 @@ class FormIscrizioneService
      */
     private function iscriviFamiliari(Associazione $associazione, Socio $principale, array $dati, ?array $allegati): int
     {
-        $massimo = $this->familiariAmmessi($associazione);
+        // Familiari già validati all'invio con il limite di allora: si
+        // registrano tutti anche se nel frattempo l'associazione l'ha ridotto
         $familiari = array_filter((array) ($dati['familiari'] ?? []), 'is_array');
-        if ($massimo < 1 || $familiari === []) {
+        if ($familiari === []) {
             return 0;
         }
-        $familiari = array_slice($familiari, 0, $massimo, true);
 
         $principaleMinore = $this->isMinorenne($principale->data_nascita?->toDateString());
         $tutore = array_filter($principaleMinore

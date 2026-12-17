@@ -534,7 +534,7 @@ class FormIscrizioneService
             }
 
             // Modalità ASD/SSD (fase 8): familiari iscritti con lo stesso modulo
-            $this->iscriviFamiliari($associazione, $socio, $dati, $allegati, $diretta);
+            $this->iscriviFamiliari($associazione, $socio, $dati, $allegati);
 
             return $richiesta;
         });
@@ -563,18 +563,20 @@ class FormIscrizioneService
 
     /**
      * Familiari iscritti con lo stesso modulo (modalità ASD/SSD, fase 8):
-     * ognuno diventa un socio con la sua richiesta (da approvare come le
-     * altre, o già approvata nell'iscrizione diretta), tutti nel nucleo
-     * familiare di chi compila. Per i familiari minorenni il tutore è chi
-     * compila (o il suo tutore, se è minorenne anche lui), che firma per
-     * loro come genitore o tutore. Un familiare già socio (email o codice
-     * fiscale) o con una richiesta in attesa si salta senza dirlo, come il
-     * modulo fa per chi compila.
+     * ognuno diventa un socio "In attesa" con la sua richiesta da approvare,
+     * tutti nel nucleo familiare di chi compila. Anche nell'iscrizione
+     * diretta: l'email di un familiare non l'ha confermata nessuno, quindi
+     * la segreteria la controlla prima di attivarlo. Per i familiari
+     * minorenni il tutore è chi compila (o il suo tutore, se è minorenne
+     * anche lui), che accetta l'informativa e firma per loro come genitore o
+     * tutore; per un maggiorenne chi compila non dà consensi. Un familiare
+     * già socio (email o codice fiscale) o con una richiesta in attesa si
+     * salta senza dirlo, come il modulo fa per chi compila.
      *
      * @param  array<string, mixed>  $dati
      * @param  ?array<string, mixed>  $allegati
      */
-    private function iscriviFamiliari(Associazione $associazione, Socio $principale, array $dati, ?array $allegati, bool $diretta): int
+    private function iscriviFamiliari(Associazione $associazione, Socio $principale, array $dati, ?array $allegati): int
     {
         $massimo = $this->familiariAmmessi($associazione);
         $familiari = array_filter((array) ($dati['familiari'] ?? []), 'is_array');
@@ -646,9 +648,9 @@ class FormIscrizioneService
                 'associazione_id' => $associazione->id,
                 'numero_socio' => $this->numeriProgressivi->prossimoNumeroSocio($associazione->id),
                 'data_iscrizione' => now()->toDateString(),
-                'stato' => $diretta ? Socio::STATO_ATTIVO : Socio::STATO_IN_ATTESA,
-                // Informativa accettata da chi compila, anche per i familiari
-                'privacy_consenso' => true,
+                'stato' => Socio::STATO_IN_ATTESA,
+                // Informativa accettata da chi compila solo per i minorenni, come tutore
+                'privacy_consenso' => $minore,
                 'nucleo_id' => $nucleoId,
             ]));
 
@@ -669,7 +671,7 @@ class FormIscrizioneService
                 'associazione_id' => $associazione->id,
                 'socio_id' => $socio->id,
                 'tipo_attivita' => 'Iscrizione',
-                'descrizione' => ($diretta ? 'Iscrizione diretta' : 'Richiesta di iscrizione').' dal form pubblico del sito, insieme a '.$principale->nome.' '.$principale->cognome.'.',
+                'descrizione' => 'Richiesta di iscrizione dal form pubblico del sito, insieme a '.$principale->nome.' '.$principale->cognome.'.',
                 'data_attivita' => now(),
             ]);
 
@@ -677,16 +679,11 @@ class FormIscrizioneService
                 'associazione_id' => $associazione->id,
                 'account_id' => null,
                 'socio_id' => $socio->id,
-                'stato' => $diretta ? RichiestaIscrizione::STATO_APPROVATA : RichiestaIscrizione::STATO_IN_ATTESA,
+                'stato' => RichiestaIscrizione::STATO_IN_ATTESA,
                 'dati_form' => array_filter($anagrafica, fn ($v) => filled($v)) + [
                     'iscritto_con' => trim($principale->nome.' '.$principale->cognome).' (n. '.$principale->numero_socio.')',
                 ],
-                'gestita_at' => $diretta ? now() : null,
             ]);
-
-            if ($diretta) {
-                $this->quotaIscrizioneDiretta($associazione, $socio);
-            }
             $iscritti++;
         }
 

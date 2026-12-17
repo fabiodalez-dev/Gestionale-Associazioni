@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\FrontendPubblico;
 
+use App\Models\Account;
 use App\Models\Associazione;
 use App\Services\Asd\AllegatiIscrizione;
 use App\Services\Iscrizioni\FormIscrizioneService;
@@ -59,7 +60,8 @@ class IscrizioneSocioRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
-            $propria = $this->user('account')?->email ?? $this->input('email');
+            $account = $this->user('account');
+            $propria = $account instanceof Account ? $account->email : $this->input('email');
             if (! is_string($propria) || trim($propria) === '') {
                 return;
             }

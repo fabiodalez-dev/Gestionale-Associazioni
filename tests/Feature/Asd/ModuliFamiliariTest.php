@@ -7,6 +7,7 @@ use App\Models\DocumentoSocio;
 use App\Models\FirmaModulo;
 use App\Models\IscrizioneDaConfermare;
 use App\Models\Nucleo;
+use App\Models\Quota;
 use App\Models\RichiestaIscrizione;
 use App\Models\Socio;
 use App\Models\Utente;
@@ -181,18 +182,30 @@ class ModuliFamiliariTest extends TestCase
         $this->assertSame(self::CF_TUTORE, $tommaso->tutore_codice_fiscale);
     }
 
-    public function test_familiari_nell_iscrizione_diretta_sono_subito_attivi(): void
+    public function test_nell_iscrizione_diretta_i_familiari_restano_da_approvare(): void
     {
-        $this->associazione->update(['modalita_iscrizione' => 'diretta']);
+        $this->associazione->update(['modalita_iscrizione' => 'diretta', 'costo_tessera' => 30]);
         $this->attivaAsd($this->associazione, ['familiari_modulo' => 2]);
 
         $this->inviaEConfermaIscrizioneOspite('/a/polisportiva/iscriviti', $this->datiOspite([
-            'familiari' => [$this->familiare('Luca', 'luca@example.com', '2016-05-01')],
+            'familiari' => [
+                $this->familiare('Luca', 'luca@example.com', '2016-05-01'),
+                $this->familiare('Marco', 'marco@example.com', '1980-01-20'),
+            ],
         ]))->assertSessionHasNoErrors();
 
-        $luca = $this->socioPerEmail('luca@example.com');
-        $this->assertSame(Socio::STATO_ATTIVO, $luca->stato);
-        $this->assertSame(RichiestaIscrizione::STATO_APPROVATA, RichiestaIscrizione::withoutGlobalScopes()->where('socio_id', $luca->id)->sole()->stato);
+        // Chi compila ha confermato la sua email ed è attivo; le email dei
+        // familiari non le ha confermate nessuno: la segreteria le controlla
+        $this->assertSame(Socio::STATO_ATTIVO, $this->socioPerEmail('giulia@example.com')->stato);
+        foreach (['luca@example.com', 'marco@example.com'] as $email) {
+            $familiare = $this->socioPerEmail($email);
+            $this->assertSame(Socio::STATO_IN_ATTESA, $familiare->stato);
+            $this->assertSame(RichiestaIscrizione::STATO_IN_ATTESA, RichiestaIscrizione::withoutGlobalScopes()->where('socio_id', $familiare->id)->sole()->stato);
+            $this->assertSame(0, Quota::withoutGlobalScopes()->where('socio_id', $familiare->id)->count());
+        }
+        // L'informativa la accetta chi compila solo per il minorenne, come tutore
+        $this->assertTrue($this->socioPerEmail('luca@example.com')->privacy_consenso);
+        $this->assertFalse($this->socioPerEmail('marco@example.com')->privacy_consenso);
     }
 
     public function test_validazione_dei_familiari(): void

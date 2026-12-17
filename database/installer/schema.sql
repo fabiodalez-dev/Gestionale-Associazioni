@@ -1227,6 +1227,7 @@ CREATE TABLE `firme_modulo` (
   `documento_socio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `firmatario_nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
   `in_qualita_di` varchar(15) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `modalita` varchar(15) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'disegnata',
   `origine` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
   `ip` varchar(45) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `user_agent` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -3295,6 +3296,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_14_100000_add_natura_fiscale', 1),
 ('2026_12_14_100100_add_dati_fiscali_to_ricevute', 1),
 ('2026_12_14_100200_add_tutore_codice_fiscale_to_soci', 1),
-('2026_12_15_100000_add_rate_e_servizi_corsi', 1);
+('2026_12_15_100000_add_rate_e_servizi_corsi', 1),
+('2026_12_15_100100_add_modalita_to_firme_modulo', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

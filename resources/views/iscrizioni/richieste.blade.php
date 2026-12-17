@@ -128,6 +128,9 @@
                                         <div class="small mt-2" data-firma-richiesta>
                                             <i class="bi bi-pen me-1" aria-hidden="true"></i>Firmato da {{ $firmaModulo->firmatario_nome }}
                                             ({{ \Illuminate\Support\Str::lower($firmaModulo->etichettaQualita()) }}) il {{ $firmaModulo->firmata_at->format('d/m/Y H:i') }}
+                                            @if ($firmaModulo->modalita === \App\Models\FirmaModulo::MODALITA_DIGITATA)
+                                                <span class="badge bg-light text-dark border" title="Firma data scrivendo il nome, senza il riquadro">Firma da tastiera</span>
+                                            @endif
                                             @if ($firmaModulo->documento_socio_id)
                                                 · <a href="{{ route('soci.documenti.download', [$socio, $firmaModulo->documento_socio_id]) }}">Scarica la firma</a>
                                             @endif

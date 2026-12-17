@@ -38,6 +38,8 @@ class AsdRequest extends ConfigurazioniRequest
             // Firma e certificato nei moduli pubblici (fase 5)
             'firma_modulo' => ['nullable', Rule::in(array_keys(AsdSettings::MODALITA_MODULO))],
             'certificato_modulo' => ['nullable', Rule::in(array_keys(AsdSettings::MODALITA_MODULO))],
+            'familiari_modulo' => ['nullable', 'integer', 'min:0', 'max:'.AsdSettings::FAMILIARI_MASSIMI],
+            'cf_tutore_modulo' => ['nullable', Rule::in(array_keys(AsdSettings::MODALITA_MODULO))],
         ];
     }
 
@@ -76,6 +78,8 @@ class AsdRequest extends ConfigurazioniRequest
             'carnet_senza_ingressi' => 'lezione senza ingressi',
             'carnet_scala_al_kiosk' => 'scalo al kiosk delle presenze',
             'carnet_soglia_avviso' => 'soglia dei carnet in esaurimento',
+            'familiari_modulo' => 'familiari nell\'iscrizione dal sito',
+            'cf_tutore_modulo' => 'codice fiscale del tutore',
             'compensi_soglie' => 'soglie dei compensi',
             'compensi_soglie.*.etichetta' => 'nome della soglia',
             'compensi_soglie.*.importo' => 'importo della soglia',

@@ -42,12 +42,22 @@ use Throwable;
  * registrano firmatario, veste (interessato o tutore), IP, user agent,
  * impronta SHA-256 del testo sottoscritto (dichiarazione più dati del
  * modulo) e ora della firma.
+ *
+ * Fase 8: chi non può usare il riquadro (solo tastiera, lettori di
+ * schermo) firma scrivendo il nome e spuntando la conferma: l'immagine
+ * della firma la compone il server dal nome (modalità "digitata"). Nel
+ * modulo di iscrizione dal sito ogni familiare (FormIscrizioneService) può
+ * avere il suo certificato: i campi stanno in familiari.N.* e i file in
+ * una sottocartella del parcheggio.
  */
 class AllegatiIscrizione
 {
     public const CAMPO_FIRMA = 'firma_png';
 
     public const CAMPO_FIRMATARIO = 'firma_nome';
+
+    /** Firma da tastiera: nome scritto in CAMPO_FIRMATARIO e conferma spuntata (fase 8). */
+    public const CAMPO_DIGITATA = 'firma_digitata';
 
     public const CAMPO_QUALITA = 'firma_in_qualita_di';
 
@@ -59,10 +69,19 @@ class AllegatiIscrizione
 
     public const CAMPO_SCADENZA = 'certificato_scadenza';
 
+    /** Campi del certificato, gli unici che un familiare compila (fase 8). */
+    public const CAMPI_CERTIFICATO = [
+        self::CAMPO_CERTIFICATO,
+        self::CAMPO_SOTTOTIPO,
+        self::CAMPO_RILASCIO,
+        self::CAMPO_SCADENZA,
+    ];
+
     /** Campi degli allegati: mai in dati_form. */
     public const CAMPI = [
         self::CAMPO_FIRMA,
         self::CAMPO_FIRMATARIO,
+        self::CAMPO_DIGITATA,
         self::CAMPO_QUALITA,
         self::CAMPO_CERTIFICATO,
         self::CAMPO_SOTTOTIPO,
@@ -133,7 +152,8 @@ class AllegatiIscrizione
         if ($modalita['firma'] !== AsdSettings::MODULO_NO) {
             $regole[self::CAMPO_FIRMA] = [
                 'bail',
-                $modalita['firma'] === AsdSettings::MODULO_OBBLIGATORIA ? 'required' : 'nullable',
+                // Obbligatoria: disegnata nel riquadro oppure scritta da tastiera
+                $modalita['firma'] === AsdSettings::MODULO_OBBLIGATORIA ? 'required_without:'.self::CAMPO_DIGITATA : 'nullable',
                 'string',
                 'max:'.self::FIRMA_LUNGHEZZA_MASSIMA,
                 function (string $attributo, mixed $valore, Closure $fallisci): void {
@@ -142,8 +162,9 @@ class AllegatiIscrizione
                     }
                 },
             ];
-            $regole[self::CAMPO_FIRMATARIO] = ['required_with:'.self::CAMPO_FIRMA, 'nullable', 'string', 'max:150'];
-            $regole[self::CAMPO_QUALITA] = ['required_with:'.self::CAMPO_FIRMA, 'nullable', Rule::in(array_keys(FirmaModulo::IN_QUALITA_DI))];
+            $regole[self::CAMPO_DIGITATA] = ['nullable', 'in:1'];
+            $regole[self::CAMPO_FIRMATARIO] = ['required_with:'.self::CAMPO_FIRMA.','.self::CAMPO_DIGITATA, 'nullable', 'string', 'max:150'];
+            $regole[self::CAMPO_QUALITA] = ['required_with:'.self::CAMPO_FIRMA.','.self::CAMPO_DIGITATA, 'nullable', Rule::in(array_keys(FirmaModulo::IN_QUALITA_DI))];
         }
 
         if ($modalita['certificato'] !== AsdSettings::MODULO_NO) {
@@ -163,6 +184,27 @@ class AllegatiIscrizione
     }
 
     /**
+     * Regole del certificato di ogni familiare (familiari.*.certificato_file
+     * e gli altri campi del certificato), come quelle di chi compila.
+     *
+     * @return array<string, list<mixed>>
+     */
+    public function regoleFamiliari(Associazione $associazione): array
+    {
+        $regole = [];
+        foreach ($this->regole($associazione) as $campo => $regola) {
+            if (in_array($campo, self::CAMPI_CERTIFICATO, true)) {
+                $regole['familiari.*.'.$campo] = array_map(
+                    fn (mixed $r): mixed => is_string($r) && str_starts_with($r, 'required_with:') ? 'required_with:familiari.*.'.substr($r, 14) : $r,
+                    $regola
+                );
+            }
+        }
+
+        return $regole;
+    }
+
+    /**
      * @return array<string, string>
      */
     public function attributi(): array
@@ -170,6 +212,7 @@ class AllegatiIscrizione
         return [
             self::CAMPO_FIRMA => 'firma',
             self::CAMPO_FIRMATARIO => 'nome di chi firma',
+            self::CAMPO_DIGITATA => 'firma da tastiera',
             self::CAMPO_QUALITA => 'firmo come',
             self::CAMPO_CERTIFICATO => 'certificato medico',
             self::CAMPO_SOTTOTIPO => 'tipo di certificato',
@@ -185,6 +228,13 @@ class AllegatiIscrizione
     {
         return [
             self::CAMPO_FIRMA.'.required' => 'Firma il modulo nel riquadro della firma.',
+            self::CAMPO_FIRMA.'.required_without' => 'Firma il modulo nel riquadro, oppure scrivi il tuo nome e spunta "Firmo scrivendo il mio nome".',
+            self::CAMPO_FIRMATARIO.'.required_with' => 'Scrivi nome e cognome di chi firma.',
+            'familiari.*.'.self::CAMPO_CERTIFICATO.'.required' => 'Carica il certificato medico di ogni familiare.',
+            'familiari.*.'.self::CAMPO_CERTIFICATO.'.max' => 'Il certificato medico non può superare 10 MB.',
+            'familiari.*.'.self::CAMPO_CERTIFICATO.'.mimes' => 'Il certificato medico deve essere un PDF o una foto (JPG, PNG o WebP).',
+            'familiari.*.'.self::CAMPO_CERTIFICATO.'.mimetypes' => 'Il certificato medico deve essere un PDF o una foto (JPG, PNG o WebP).',
+            'familiari.*.'.self::CAMPO_SCADENZA.'.after_or_equal' => 'Il certificato medico di un familiare è già scaduto: carica quello in corso di validità.',
             self::CAMPO_FIRMA.'.max' => 'La firma è troppo grande: cancellala e firma di nuovo.',
             self::CAMPO_CERTIFICATO.'.required' => 'Carica il certificato medico.',
             self::CAMPO_CERTIFICATO.'.max' => 'Il certificato medico non può superare 10 MB.',
@@ -216,11 +266,28 @@ class AllegatiIscrizione
         $allegati = array_intersect_key($dati, array_flip(self::CAMPI));
 
         // Solo i campi compilati: senza firma né file non c'è nulla da salvare
-        if (blank($allegati[self::CAMPO_FIRMA] ?? null) && ! (($allegati[self::CAMPO_CERTIFICATO] ?? null) instanceof UploadedFile)) {
+        if (blank($allegati[self::CAMPO_FIRMA] ?? null) && blank($allegati[self::CAMPO_DIGITATA] ?? null)
+            && ! (($allegati[self::CAMPO_CERTIFICATO] ?? null) instanceof UploadedFile)) {
             $allegati = [];
         }
 
-        return [array_diff_key($dati, array_flip(self::CAMPI)), $allegati];
+        $dati = array_diff_key($dati, array_flip(self::CAMPI));
+
+        // Certificati dei familiari (fase 8): fuori dai dati, per indice
+        if (isset($dati['familiari']) && is_array($dati['familiari'])) {
+            foreach ($dati['familiari'] as $indice => $familiare) {
+                if (! is_array($familiare)) {
+                    continue;
+                }
+                $certificato = array_intersect_key($familiare, array_flip(self::CAMPI_CERTIFICATO));
+                if (($certificato[self::CAMPO_CERTIFICATO] ?? null) instanceof UploadedFile) {
+                    $allegati['familiari'][$indice] = $certificato;
+                }
+                $dati['familiari'][$indice] = array_diff_key($familiare, array_flip(self::CAMPI));
+            }
+        }
+
+        return [$dati, $allegati];
     }
 
     /**
@@ -248,8 +315,14 @@ class AllegatiIscrizione
 
         try {
             $firma = $campi[self::CAMPO_FIRMA] ?? null;
-            if (is_string($firma) && $firma !== '') {
-                $png = $this->ricodificaFirma($firma) ?? throw new RuntimeException('Firma non valida.');
+            $firmatario = trim((string) ($campi[self::CAMPO_FIRMATARIO] ?? ''));
+            $disegnata = is_string($firma) && $firma !== '';
+            // Firma da tastiera: solo senza disegno, con il nome scritto
+            $digitata = ! $disegnata && filled($campi[self::CAMPO_DIGITATA] ?? null) && $firmatario !== '';
+            if ($disegnata || $digitata) {
+                $png = $disegnata
+                    ? ($this->ricodificaFirma($firma) ?? throw new RuntimeException('Firma non valida.'))
+                    : $this->firmaDigitata($firmatario);
                 $percorso = $cartella.'/firma.png';
                 // Il disco local non lancia eccezioni (throw=false): senza
                 // questo controllo l'iscrizione finirebbe senza firma
@@ -259,8 +332,9 @@ class AllegatiIscrizione
 
                 $allegati['firma'] = [
                     'percorso' => $percorso,
-                    'firmatario_nome' => mb_substr(trim((string) ($campi[self::CAMPO_FIRMATARIO] ?? '')), 0, 150),
+                    'firmatario_nome' => mb_substr($firmatario, 0, 150),
                     'in_qualita_di' => (string) ($campi[self::CAMPO_QUALITA] ?? FirmaModulo::IN_QUALITA_INTERESSATO),
+                    'modalita' => $disegnata ? FirmaModulo::MODALITA_DISEGNATA : FirmaModulo::MODALITA_DIGITATA,
                     'ip' => $ip !== null ? mb_substr($ip, 0, 45) : null,
                     'user_agent' => $userAgent !== null ? mb_substr($userAgent, 0, 255) : null,
                     'testo_hash' => $this->impronta($associazione, $datiModulo),
@@ -268,23 +342,19 @@ class AllegatiIscrizione
                 ];
             }
 
-            $file = $campi[self::CAMPO_CERTIFICATO] ?? null;
-            if ($file instanceof UploadedFile) {
-                // Foto dal telefono: ridotta e senza EXIF (i PDF restano intatti)
-                RiduciImmagine::applica($file);
-                $nome = NomeFileSicuro::per($file, 'certificato-', self::ESTENSIONI_CERTIFICATO, 'pdf');
-                $percorso = $disco->putFileAs($cartella, $file, $nome);
-                if ($percorso === false) {
-                    throw new RuntimeException('Certificato non salvato.');
-                }
+            $certificato = $this->parcheggiaCertificato($cartella, $campi);
+            if ($certificato !== null) {
+                $allegati['certificato'] = $certificato;
+            }
 
-                $allegati['certificato'] = [
-                    'percorso' => $percorso,
-                    'nome_file' => mb_substr($file->getClientOriginalName(), 0, 255) ?: $nome,
-                    'sottotipo' => $campi[self::CAMPO_SOTTOTIPO] ?? null,
-                    'data_rilascio' => $campi[self::CAMPO_RILASCIO] ?? null,
-                    'data_scadenza' => $campi[self::CAMPO_SCADENZA] ?? null,
-                ];
+            // Certificati dei familiari (fase 8), ognuno nella sua sottocartella
+            foreach ((array) ($campi['familiari'] ?? []) as $indice => $campiFamiliare) {
+                if (is_array($campiFamiliare)) {
+                    $certificatoFamiliare = $this->parcheggiaCertificato($cartella.'/familiare-'.((int) $indice), $campiFamiliare);
+                    if ($certificatoFamiliare !== null) {
+                        $allegati['familiari'][(int) $indice]['certificato'] = $certificatoFamiliare;
+                    }
+                }
             }
         } catch (Throwable $e) {
             $this->pulisci($cartella);
@@ -292,7 +362,90 @@ class AllegatiIscrizione
             throw $e;
         }
 
-        return isset($allegati['firma']) || isset($allegati['certificato']) ? $allegati : null;
+        return isset($allegati['firma']) || isset($allegati['certificato']) || isset($allegati['familiari']) ? $allegati : null;
+    }
+
+    /**
+     * Certificato dal form nella cartella, o null se non c'è il file.
+     *
+     * @param  array<string, mixed>  $campi
+     * @return array<string, mixed>|null
+     */
+    private function parcheggiaCertificato(string $cartella, array $campi): ?array
+    {
+        $file = $campi[self::CAMPO_CERTIFICATO] ?? null;
+        if (! $file instanceof UploadedFile) {
+            return null;
+        }
+
+        // Foto dal telefono: ridotta e senza EXIF (i PDF restano intatti)
+        RiduciImmagine::applica($file);
+        $nome = NomeFileSicuro::per($file, 'certificato-', self::ESTENSIONI_CERTIFICATO, 'pdf');
+        $percorso = Storage::disk('local')->putFileAs($cartella, $file, $nome);
+        if ($percorso === false) {
+            throw new RuntimeException('Certificato non salvato.');
+        }
+
+        return [
+            'percorso' => $percorso,
+            'nome_file' => mb_substr($file->getClientOriginalName(), 0, 255) ?: $nome,
+            'sottotipo' => $campi[self::CAMPO_SOTTOTIPO] ?? null,
+            'data_rilascio' => $campi[self::CAMPO_RILASCIO] ?? null,
+            'data_scadenza' => $campi[self::CAMPO_SCADENZA] ?? null,
+        ];
+    }
+
+    /**
+     * Immagine della firma scritta da tastiera: il nome in corsivo su fondo
+     * trasparente, come una firma disegnata (PNG composto dal server,
+     * nessun dato del browser).
+     */
+    public function firmaDigitata(string $nome): string
+    {
+        $nome = mb_substr(trim($nome), 0, 150);
+        $larghezza = 900;
+        $altezza = 200;
+        $immagine = imagecreatetruecolor($larghezza, $altezza);
+        if ($immagine === false) {
+            throw new RuntimeException('Firma non composta.');
+        }
+
+        try {
+            imagealphablending($immagine, false);
+            imagesavealpha($immagine, true);
+            $trasparente = (int) imagecolorallocatealpha($immagine, 255, 255, 255, 127);
+            imagefilledrectangle($immagine, 0, 0, $larghezza, $altezza, $trasparente);
+            imagealphablending($immagine, true);
+            $inchiostro = (int) imagecolorallocate($immagine, 17, 17, 17);
+
+            $font = base_path('vendor/dompdf/dompdf/lib/fonts/DejaVuSerif-Italic.ttf');
+            if (function_exists('imagettftext') && is_file($font)) {
+                // Corpo ridotto finché il nome sta nel riquadro
+                $corpo = 54;
+                do {
+                    $riquadro = imagettfbbox($corpo, 0, $font, $nome);
+                    $larghezzaTesto = $riquadro !== false ? $riquadro[2] - $riquadro[0] : 0;
+                    $corpo -= 4;
+                } while ($larghezzaTesto > $larghezza - 60 && $corpo > 14);
+                imagettftext($immagine, $corpo + 4, 0, 30, (int) ($altezza * 0.65), $inchiostro, $font, $nome);
+            } else {
+                imagestring($immagine, 5, 30, (int) ($altezza / 2) - 8, $nome, $inchiostro);
+            }
+            imageline($immagine, 20, (int) ($altezza * 0.78), $larghezza - 20, (int) ($altezza * 0.78), $inchiostro);
+
+            imagealphablending($immagine, false);
+            ob_start();
+            $scritto = imagepng($immagine, null, 9);
+            $png = (string) ob_get_clean();
+        } finally {
+            imagedestroy($immagine);
+        }
+
+        if (! $scritto || $png === '') {
+            throw new RuntimeException('Firma non composta.');
+        }
+
+        return $png;
     }
 
     /**
@@ -301,8 +454,10 @@ class AllegatiIscrizione
      * copiati vengono cancellati, con il commit si svuota il parcheggio.
      *
      * @param  array<string, mixed>  $allegati  da parcheggia()
+     * @param  ?string  $inQualitaDi  veste di chi firma per questo socio, se
+     *                                diversa da quella del modulo (familiari)
      */
-    public function registra(Socio $socio, array $allegati, string $origine): void
+    public function registra(Socio $socio, array $allegati, string $origine, ?string $inQualitaDi = null): void
     {
         $disco = Storage::disk('local');
         $descrizione = 'Caricato dal '.(self::ORIGINI[$origine] ?? 'modulo pubblico').'.';
@@ -332,7 +487,8 @@ class AllegatiIscrizione
                 'socio_id' => $socio->id,
                 'documento_socio_id' => $documento->id,
                 'firmatario_nome' => $firma['firmatario_nome'] !== '' ? $firma['firmatario_nome'] : $socio->nome.' '.$socio->cognome,
-                'in_qualita_di' => $firma['in_qualita_di'],
+                'in_qualita_di' => $inQualitaDi ?? $firma['in_qualita_di'],
+                'modalita' => $firma['modalita'] ?? FirmaModulo::MODALITA_DISEGNATA,
                 'origine' => $origine,
                 'ip' => $firma['ip'],
                 'user_agent' => $firma['user_agent'],

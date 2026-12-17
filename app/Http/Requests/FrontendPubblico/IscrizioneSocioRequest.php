@@ -7,6 +7,8 @@ use App\Services\Asd\AllegatiIscrizione;
 use App\Services\Iscrizioni\FormIscrizioneService;
 use App\Services\Moduli\RegistroConsensi;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\Validator;
 
 /**
  * Iscrizione socio dal form pubblico /a/{slug}/iscriviti (guard 'account').
@@ -22,6 +24,52 @@ class IscrizioneSocioRequest extends FormRequest
     {
         // Aperto anche agli ospiti: l'anti-abuso è su honeypot + throttle
         return true;
+    }
+
+    /**
+     * Modalità ASD/SSD (fase 8): i riquadri dei familiari lasciati vuoti non
+     * contano (il modulo li mostra tutti, chiusi).
+     */
+    protected function prepareForValidation(): void
+    {
+        $familiari = $this->input('familiari');
+        if (! is_array($familiari)) {
+            return;
+        }
+
+        $file = $this->file('familiari');
+        $compilati = [];
+        foreach ($familiari as $indice => $familiare) {
+            $haFile = is_array($file) && ($file[$indice]['certificato_file'] ?? null) instanceof UploadedFile;
+            $haTesto = is_array($familiare) && collect($familiare)->contains(fn ($v) => is_string($v) && trim($v) !== '');
+            if ($haTesto || $haFile) {
+                $compilati[$indice] = is_array($familiare) ? $familiare : [];
+            }
+        }
+
+        $this->merge(['familiari' => $compilati]);
+        if (is_array($file)) {
+            $this->files->set('familiari', array_intersect_key($file, $compilati));
+        }
+    }
+
+    /**
+     * Un familiare ha un'email sua: non quella di chi compila.
+     */
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            $propria = $this->user('account')?->email ?? $this->input('email');
+            if (! is_string($propria) || trim($propria) === '') {
+                return;
+            }
+            foreach ((array) $this->input('familiari', []) as $indice => $familiare) {
+                $email = is_array($familiare) ? ($familiare['email'] ?? null) : null;
+                if (is_string($email) && mb_strtolower(trim($email)) === mb_strtolower(trim($propria))) {
+                    $validator->errors()->add("familiari.{$indice}.email", 'Ogni familiare ha bisogno di un\'email sua, diversa dalla tua.');
+                }
+            }
+        });
     }
 
     /**
@@ -73,6 +121,19 @@ class IscrizioneSocioRequest extends FormRequest
         }
 
         $attributi += app(AllegatiIscrizione::class)->attributi();
+
+        // Familiari (fase 8)
+        $attributi += [
+            'familiari' => 'familiari',
+            'familiari.*.nome' => 'nome del familiare',
+            'familiari.*.cognome' => 'cognome del familiare',
+            'familiari.*.email' => 'email del familiare',
+            'familiari.*.data_nascita' => 'data di nascita del familiare',
+            'familiari.*.codice_fiscale' => 'codice fiscale del familiare',
+            'familiari.*.certificato_file' => 'certificato medico del familiare',
+            'familiari.*.certificato_sottotipo' => 'tipo di certificato del familiare',
+            'familiari.*.certificato_scadenza' => 'scadenza del certificato del familiare',
+        ];
 
         $associazione = $this->associazioneCorrente();
 

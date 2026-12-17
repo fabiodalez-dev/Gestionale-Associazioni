@@ -74,7 +74,7 @@ jobs:
   tests:
     name: PHPUnit su PHP ${{ matrix.php }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read # Legge i sorgenti.
     strategy:

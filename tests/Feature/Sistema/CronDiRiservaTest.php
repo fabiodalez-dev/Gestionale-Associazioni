@@ -488,6 +488,9 @@ class CronDiRiservaTest extends TestCase
 
     public function test_il_cron_vero_aggiorna_l_ultimo_giro(): void
     {
+        // Tempo fermo: senza, l'evento e il controllo possono cadere in due
+        // secondi diversi e il test fallisce a caso
+        $this->freezeTime();
         $schedule = $this->schedulerDiProva();
         Artisan::command('prova:cron', fn () => null);
         $schedule->command('prova:cron')->everyMinute();

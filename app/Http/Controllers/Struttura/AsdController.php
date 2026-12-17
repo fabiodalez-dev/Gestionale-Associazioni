@@ -46,6 +46,9 @@ class AsdController extends Controller
             // Moduli pubblici (fase 5): assenti restano quelli salvati
             'firma_modulo' => $request->validated('firma_modulo') ?? $attuali->firma_modulo,
             'certificato_modulo' => $request->validated('certificato_modulo') ?? $attuali->certificato_modulo,
+            // Familiari nell'iscrizione dal sito (fase 8): assente resta quello salvato
+            'familiari_modulo' => $request->validated('familiari_modulo') ?? $attuali->familiari_modulo,
+            'cf_tutore_modulo' => $request->validated('cf_tutore_modulo') ?? $attuali->cf_tutore_modulo,
             // Widget dei carnet in esaurimento (fase 6): assente resta quella salvata
             'carnet_soglia_avviso' => $request->validated('carnet_soglia_avviso') ?? $attuali->carnet_soglia_avviso,
         ]);

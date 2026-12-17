@@ -5,7 +5,9 @@ namespace App\Services\Iscrizioni;
 use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\CampoPersonalizzato;
+use App\Models\FirmaModulo;
 use App\Models\IscrizioneDaConfermare;
+use App\Models\Nucleo;
 use App\Models\RichiestaIscrizione;
 use App\Models\Socio;
 use App\Models\StoricoAttivitaSocio;
@@ -15,6 +17,8 @@ use App\Services\Moduli\RegistroConsensi;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\NumeroProgressivoService;
+use App\Settings\AsdSettings;
+use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -98,6 +102,9 @@ class FormIscrizioneService
         'tutore_nome' => 'Nome del tutore',
         'tutore_telefono' => 'Telefono del tutore',
         'tutore_email' => 'Email del tutore',
+        // Modalità ASD/SSD (fase 8)
+        'tutore_codice_fiscale' => 'Codice fiscale del tutore',
+        'iscritto_con' => 'Iscritto insieme a',
     ];
 
     /** Validità del link di conferma inviato agli ospiti, in ore. */
@@ -303,7 +310,19 @@ class FormIscrizioneService
             $rules['tutore_nome'] = [$tutoreObbligatorio ? 'required' : 'nullable', 'string', 'max:150'];
             $rules['tutore_telefono'] = [$tutoreObbligatorio ? 'required' : 'nullable', 'string', 'max:30', 'phone:INTERNATIONAL,IT'];
             $rules['tutore_email'] = [$tutoreObbligatorio ? 'required' : 'nullable', 'email', 'max:255'];
+            // Modalità ASD/SSD (fase 8): codice fiscale del tutore, per le
+            // ricevute intestate a chi paga, se l'associazione lo chiede
+            $cfTutore = $this->codiceFiscaleTutore($associazione);
+            if ($cfTutore !== AsdSettings::MODULO_NO) {
+                $rules['tutore_codice_fiscale'] = [
+                    $cfTutore === AsdSettings::MODULO_OBBLIGATORIA && $tutoreObbligatorio ? 'required' : 'nullable',
+                    'string', 'max:16', 'codice_fiscale',
+                ];
+            }
         }
+
+        // Modalità ASD/SSD (fase 8): familiari iscritti con lo stesso modulo
+        $rules += $this->regoleFamiliari($associazione);
 
         $rules['custom_field'] = ['nullable', 'array'];
 
@@ -318,6 +337,59 @@ class FormIscrizioneService
         }
 
         return $rules;
+    }
+
+    /**
+     * Codice fiscale del tutore nel modulo: 'no' senza modalità ASD,
+     * altrimenti come impostato ('no', 'facoltativa', 'obbligatoria').
+     */
+    public function codiceFiscaleTutore(Associazione $associazione): string
+    {
+        $asd = $associazione->asd();
+
+        return $asd->attiva ? $asd->cf_tutore_modulo : AsdSettings::MODULO_NO;
+    }
+
+    /**
+     * Familiari che si possono aggiungere al modulo: 0 senza modalità ASD o
+     * con l'impostazione a 0 (il modulo resta per una persona sola).
+     */
+    public function familiariAmmessi(Associazione $associazione): int
+    {
+        $asd = $associazione->asd();
+
+        return $asd->attiva ? $asd->familiari_modulo : 0;
+    }
+
+    /**
+     * Regole dei familiari: nome, cognome, email e data di nascita
+     * obbligatori, codice fiscale facoltativo, certificato come per chi
+     * compila. Nessuna regola (e quindi nessun familiare nei dati validati)
+     * se l'associazione non li ammette.
+     *
+     * @return array<string, list<mixed>>
+     */
+    private function regoleFamiliari(Associazione $associazione): array
+    {
+        $massimo = $this->familiariAmmessi($associazione);
+        if ($massimo < 1) {
+            return [];
+        }
+
+        return [
+            'familiari.*' => ['array'],
+            // Solo indici interi: i certificati si parcheggiano per indice
+            'familiari' => ['nullable', 'array', 'max:'.$massimo, function (string $attributo, mixed $valore, Closure $fallisci): void {
+                if (is_array($valore) && array_filter(array_keys($valore), fn ($k) => ! is_int($k) || $k < 0) !== []) {
+                    $fallisci('I familiari non sono validi: ricarica la pagina e compila di nuovo il modulo.');
+                }
+            }],
+            'familiari.*.nome' => ['required', 'string', 'max:100'],
+            'familiari.*.cognome' => ['required', 'string', 'max:100'],
+            'familiari.*.email' => ['required', 'email', 'max:255', 'distinct:ignore_case'],
+            'familiari.*.data_nascita' => ['required', 'date', 'before:today', 'after:1900-01-01'],
+            'familiari.*.codice_fiscale' => ['nullable', 'string', 'max:16', 'codice_fiscale', 'distinct:ignore_case'],
+        ] + app(AllegatiIscrizione::class)->regoleFamiliari($associazione);
     }
 
     /**
@@ -464,25 +536,164 @@ class FormIscrizioneService
             // campagna rinnovi). Importo da tipo socio o associazione;
             // se non configurato la quota non viene creata.
             if ($diretta) {
-                $importo = $socio->tipo_socio_id !== null
-                    ? ($socio->tipoSocio()->withoutGlobalScopes()->first()->costo_tessera ?? $associazione->costo_tessera)
-                    : $associazione->costo_tessera;
-
-                if ($importo !== null && (float) $importo > 0) {
-                    $quota = PaymentService::createQuotaForSocio($socio, (float) $importo);
-
-                    // Come all'approvazione admin: senza token la pagina tessera
-                    // mostrerebbe "Da pagare" senza il pulsante "Paga ora"
-                    try {
-                        app(PaymentService::class)->generatePaymentToken($quota);
-                    } catch (\Throwable $e) {
-                        Log::warning('FormIscrizioneService: link pagamento non generato', ['quota_id' => $quota->id, 'error' => $e->getMessage()]);
-                    }
-                }
+                $this->quotaIscrizioneDiretta($associazione, $socio);
             }
+
+            // Modalità ASD/SSD (fase 8): familiari iscritti con lo stesso modulo
+            $this->iscriviFamiliari($associazione, $socio, $dati, $allegati);
 
             return $richiesta;
         });
+    }
+
+    private function quotaIscrizioneDiretta(Associazione $associazione, Socio $socio): void
+    {
+        $importo = $socio->tipo_socio_id !== null
+            ? ($socio->tipoSocio()->withoutGlobalScopes()->first()->costo_tessera ?? $associazione->costo_tessera)
+            : $associazione->costo_tessera;
+
+        if ($importo === null || (float) $importo <= 0) {
+            return;
+        }
+
+        $quota = PaymentService::createQuotaForSocio($socio, (float) $importo);
+
+        // Come all'approvazione admin: senza token la pagina tessera
+        // mostrerebbe "Da pagare" senza il pulsante "Paga ora"
+        try {
+            app(PaymentService::class)->generatePaymentToken($quota);
+        } catch (\Throwable $e) {
+            Log::warning('FormIscrizioneService: link pagamento non generato', ['quota_id' => $quota->id, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Familiari iscritti con lo stesso modulo (modalità ASD/SSD, fase 8):
+     * ognuno diventa un socio "In attesa" con la sua richiesta da approvare,
+     * tutti nel nucleo familiare di chi compila. Anche nell'iscrizione
+     * diretta: l'email di un familiare non l'ha confermata nessuno, quindi
+     * la segreteria la controlla prima di attivarlo. Per i familiari
+     * minorenni il tutore è chi compila (o il suo tutore, se è minorenne
+     * anche lui), che accetta l'informativa e firma per loro come genitore o
+     * tutore; per un maggiorenne chi compila non dà consensi. Un familiare
+     * già socio (email o codice fiscale) o con una richiesta in attesa si
+     * salta senza dirlo, come il modulo fa per chi compila.
+     *
+     * @param  array<string, mixed>  $dati
+     * @param  ?array<string, mixed>  $allegati
+     */
+    private function iscriviFamiliari(Associazione $associazione, Socio $principale, array $dati, ?array $allegati): int
+    {
+        // Familiari già validati all'invio con il limite di allora: si
+        // registrano tutti anche se nel frattempo l'associazione l'ha ridotto
+        $familiari = array_filter((array) ($dati['familiari'] ?? []), 'is_array');
+        if ($familiari === []) {
+            return 0;
+        }
+
+        $principaleMinore = $this->isMinorenne($principale->data_nascita?->toDateString());
+        $tutore = array_filter($principaleMinore
+            ? [
+                'tutore_nome' => $principale->tutore_nome,
+                'tutore_telefono' => $principale->tutore_telefono,
+                'tutore_email' => $principale->tutore_email,
+                'tutore_codice_fiscale' => $principale->tutore_codice_fiscale,
+            ]
+            : [
+                'tutore_nome' => trim($principale->nome.' '.$principale->cognome),
+                'tutore_telefono' => $principale->telefono,
+                'tutore_email' => $principale->email,
+                'tutore_codice_fiscale' => $principale->codice_fiscale,
+            ], fn ($v) => filled($v));
+
+        $nucleoId = null;
+        $iscritti = 0;
+
+        foreach ($familiari as $indice => $familiare) {
+            $email = mb_strtolower(trim((string) ($familiare['email'] ?? '')));
+            $codiceFiscale = strtoupper(trim((string) ($familiare['codice_fiscale'] ?? ''))) ?: null;
+
+            $giaPresente = $email === ''
+                || $this->emailDiUnSocio($associazione, $email)
+                || $this->richiestaPendenteOspite($associazione, $email)
+                || ($codiceFiscale !== null && Socio::withoutGlobalScopes()->withTrashed()
+                    ->where('associazione_id', $associazione->id)->where('codice_fiscale', $codiceFiscale)->exists());
+            if ($giaPresente) {
+                Log::info('Iscrizione: familiare già socio o con una richiesta in attesa, saltato', ['associazione_id' => $associazione->id]);
+
+                continue;
+            }
+
+            if ($nucleoId === null) {
+                $nucleoId = $principale->nucleo_id ?? Nucleo::query()->create([
+                    'associazione_id' => $associazione->id,
+                    'nome' => mb_substr('Famiglia '.$principale->cognome, 0, 150),
+                    'capofamiglia_id' => $principale->id,
+                ])->id;
+                $principale->forceFill(['nucleo_id' => $nucleoId])->save();
+            }
+
+            $dataNascita = (string) ($familiare['data_nascita'] ?? '');
+            $minore = $this->isMinorenne($dataNascita);
+
+            $anagrafica = [
+                'nome' => trim((string) ($familiare['nome'] ?? '')),
+                'cognome' => trim((string) ($familiare['cognome'] ?? '')),
+                'email' => $email,
+                'data_nascita' => Carbon::parse($dataNascita)->toDateString(),
+                'codice_fiscale' => $codiceFiscale,
+            ];
+            if ($codiceFiscale !== null) {
+                $anagrafica = array_merge($anagrafica, array_intersect_key(
+                    app(CodiceFiscaleDecoder::class)->compila($anagrafica),
+                    array_flip(CodiceFiscaleDecoder::CAMPI)
+                ));
+            }
+
+            $socio = Socio::create(array_merge($anagrafica, $minore ? $tutore : [], [
+                'associazione_id' => $associazione->id,
+                'numero_socio' => $this->numeriProgressivi->prossimoNumeroSocio($associazione->id),
+                'data_iscrizione' => now()->toDateString(),
+                'stato' => Socio::STATO_IN_ATTESA,
+                // Informativa accettata da chi compila solo per i minorenni, come tutore
+                'privacy_consenso' => $minore,
+                'nucleo_id' => $nucleoId,
+            ]));
+
+            if ($allegati !== null) {
+                // La firma di chi compila vale per i familiari minorenni, come
+                // genitore o tutore; i maggiorenni firmano per sé
+                $perFamiliare = array_filter([
+                    'firma' => $minore ? ($allegati['firma'] ?? null) : null,
+                    'certificato' => $allegati['familiari'][$indice]['certificato'] ?? null,
+                    'cartella' => $allegati['cartella'] ?? null,
+                ]);
+                if (isset($perFamiliare['firma']) || isset($perFamiliare['certificato'])) {
+                    app(AllegatiIscrizione::class)->registra($socio, $perFamiliare, 'iscrizione_online', FirmaModulo::IN_QUALITA_TUTORE);
+                }
+            }
+
+            StoricoAttivitaSocio::create([
+                'associazione_id' => $associazione->id,
+                'socio_id' => $socio->id,
+                'tipo_attivita' => 'Iscrizione',
+                'descrizione' => 'Richiesta di iscrizione dal form pubblico del sito, insieme a '.$principale->nome.' '.$principale->cognome.'.',
+                'data_attivita' => now(),
+            ]);
+
+            RichiestaIscrizione::create([
+                'associazione_id' => $associazione->id,
+                'account_id' => null,
+                'socio_id' => $socio->id,
+                'stato' => RichiestaIscrizione::STATO_IN_ATTESA,
+                'dati_form' => array_filter($anagrafica, fn ($v) => filled($v)) + [
+                    'iscritto_con' => trim($principale->nome.' '.$principale->cognome).' (n. '.$principale->numero_socio.')',
+                ],
+            ]);
+            $iscritti++;
+        }
+
+        return $iscritti;
     }
 
     /**
@@ -702,11 +913,11 @@ class FormIscrizioneService
 
         // f.22: tutore dei soci minorenni (presente solo se lo schema
         // raccoglie la data di nascita — vedi rules())
-        foreach (['tutore_nome', 'tutore_telefono', 'tutore_email'] as $campoTutore) {
+        foreach (['tutore_nome', 'tutore_telefono', 'tutore_email', 'tutore_codice_fiscale'] as $campoTutore) {
             $valore = $dati[$campoTutore] ?? null;
 
             if (is_string($valore) && trim($valore) !== '') {
-                $anagrafica[$campoTutore] = trim($valore);
+                $anagrafica[$campoTutore] = $campoTutore === 'tutore_codice_fiscale' ? strtoupper(trim($valore)) : trim($valore);
             }
         }
 

@@ -112,7 +112,7 @@
                                  mostrato/obbligatorio quando la data di nascita indica età < 18 --}}
                             @if (app(\App\Services\Iscrizioni\FormIscrizioneService::class)->raccoglieDataNascita($schema))
                                 @php
-                                    $tutoreVisibile = old('tutore_nome') || $errors->has('tutore_nome') || $errors->has('tutore_telefono') || $errors->has('tutore_email');
+                                    $tutoreVisibile = old('tutore_nome') || old('tutore_codice_fiscale') || $errors->has('tutore_nome') || $errors->has('tutore_telefono') || $errors->has('tutore_email') || $errors->has('tutore_codice_fiscale');
                                 @endphp
                                 <div class="col-12 {{ $tutoreVisibile ? '' : 'd-none' }}" id="blocco-tutore">
                                     <div class="border rounded p-3 bg-body-tertiary">
@@ -143,6 +143,17 @@
                                                        class="form-control @error('tutore_email') is-invalid @enderror">
                                                 @error('tutore_email')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                             </div>
+                                            @if (($cfTutore ?? 'no') !== \App\Settings\AsdSettings::MODULO_NO)
+                                                {{-- Modalità ASD/SSD (fase 8): per le ricevute intestate a chi paga --}}
+                                                <div class="col-md-4">
+                                                    <label for="campo-tutore_codice_fiscale" class="form-label">Codice fiscale del tutore @if ($cfTutore === \App\Settings\AsdSettings::MODULO_OBBLIGATORIA)<span class="text-danger">*</span>@endif</label>
+                                                    <input type="text" name="tutore_codice_fiscale" id="campo-tutore_codice_fiscale" maxlength="16" autocomplete="off"
+                                                           value="{{ old('tutore_codice_fiscale') }}" style="text-transform: uppercase;" aria-describedby="aiuto-tutore_codice_fiscale"
+                                                           class="form-control @error('tutore_codice_fiscale') is-invalid @enderror">
+                                                    @error('tutore_codice_fiscale')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                                    <div class="form-text" id="aiuto-tutore_codice_fiscale">Va sulle ricevute per la detrazione delle spese sportive.</div>
+                                                </div>
+                                            @endif
                                         </div>
                                     </div>
                                 </div>
@@ -201,6 +212,10 @@
                                 </div>
                             @endforeach
 
+                            @if (($familiariAmmessi ?? 0) > 0)
+                                @include('pubblico.iscrizione._familiari', ['massimo' => $familiariAmmessi])
+                            @endif
+
                             @if ($conAllegati)
                                 @include('partials.allegati-modulo-asd', [
                                     'firmatarioPredefinito' => $account !== null ? trim($account->nome.' '.$account->cognome) : null,
@@ -253,6 +268,8 @@
     var campi = ['campo-tutore_nome', 'campo-tutore_telefono', 'campo-tutore_email'].map(function (id) {
         return document.getElementById(id);
     });
+    // Il codice fiscale del tutore (fase 8) tiene visibile il riquadro, ma non è obbligatorio
+    var cfTutore = document.getElementById('campo-tutore_codice_fiscale');
 
     function isMinorenne() {
         if (!dataNascita.value) return false;
@@ -267,7 +284,7 @@
 
     function aggiorna() {
         var minore = isMinorenne();
-        var haValori = campi.some(function (c) { return c && c.value.trim() !== ''; });
+        var haValori = campi.concat([cfTutore]).some(function (c) { return c && c.value.trim() !== ''; });
         blocco.classList.toggle('d-none', !minore && !haValori);
         campi.forEach(function (c) { if (c) c.required = minore; });
     }

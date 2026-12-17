@@ -91,6 +91,9 @@ class IscrizioneController extends Controller
             'modalitaAllegati' => $this->allegati->modalita($associazione),
             'conAllegati' => $this->allegati->attivi($associazione),
             'testoFirma' => $this->allegati->testoFirma($associazione),
+            // Modalità ASD/SSD (fase 8): familiari iscritti con lo stesso modulo
+            'familiariAmmessi' => $this->form->familiariAmmessi($associazione),
+            'cfTutore' => $this->form->codiceFiscaleTutore($associazione),
         ]);
     }
 

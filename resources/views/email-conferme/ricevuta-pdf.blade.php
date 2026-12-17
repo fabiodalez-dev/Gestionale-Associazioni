@@ -62,7 +62,7 @@
 
     <table class="dettagli">
         <tr><th>{{ $perPrenotazione ? 'Causale' : 'Tipo quota' }}</th><td>{{ $dati['tipo_quota'] ?? ($perPrenotazione ? 'Prenotazione evento' : 'Quota Associativa') }}</td></tr>
-        <tr><th>Anno di riferimento</th><td>{{ $ricevuta->anno }}</td></tr>
+        <tr><th>Anno di riferimento</th><td>{{ $ricevuta->anno_riferimento ?? $ricevuta->anno }}</td></tr>
         <tr><th>Importo</th><td class="importo">&euro; {{ number_format((float) $ricevuta->importo, 2, ',', '.') }}</td></tr>
         @if (($dati['imponibile'] ?? null) !== null)
             <tr><th>Imponibile</th><td>{!! $euroRicevuta($dati['imponibile']) !!}</td></tr>

@@ -4,7 +4,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
-Modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantistiche, spenta di default: certificati medici, stagione sportiva, tesseramento sportivo, corsi, abbonamenti, carnet e centri estivi, istruttori e compensi, firma e certificato nei moduli pubblici, ricevute con dati fiscali, natura istituzionale o commerciale in prima nota e riquadri della dashboard. Contiene ventiquattro migration; nessuna nuova variabile di configurazione.
+Modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantistiche, spenta di default: certificati medici, stagione sportiva, tesseramento sportivo, corsi, abbonamenti, carnet e centri estivi, istruttori e compensi, firma e certificato nei moduli pubblici, ricevute con dati fiscali, natura istituzionale o commerciale in prima nota e riquadri della dashboard. Contiene venticinque migration; nessuna nuova variabile di configurazione.
 
 ### Da sapere prima di aggiornare
 
@@ -27,10 +27,11 @@ Modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantisti
 - **Certificati medici dai moduli pubblici "da verificare".** Un certificato caricato da chi si iscrive non vale per il controllo al check-in finché la segreteria non lo segna come verificato; con il controllo in "Rifiuta il check-in" chi ha solo quello non entra.
 - **Certificati senza scadenza.** Per la modalità ASD conta solo un certificato con la data di scadenza: quelli caricati in passato senza scadenza risultano "mancanti" finché non se ne carica uno nuovo.
 - **Migration della fase 6.** `categorie_movimento` e `corsi` ricevono `natura` (`istituzionale` per le righe esistenti); `movimenti`, `piani_abbonamento` e `quote` ricevono `natura` vuota (le quote anche `aliquota_iva` e i dati di chi ha pagato, vuoti); `ricevute` riceve natura, aliquota, imponibile, imposta, nota fiscale, piede e dati di chi ha pagato, tutti vuoti; `soci` riceve `tutore_codice_fiscale`.
-- **Ricevute già emesse invariate.** Le ricevute esistenti e quelle emesse con la modalità spenta si stampano come prima, compreso il piede "Documento non valido ai fini fiscali…". Con la modalità attiva il piede diventa modificabile e parte dalla stessa frase; la numerazione resta per anno come oggi.
+- **Ricevute già emesse invariate.** Le ricevute esistenti e quelle emesse con la modalità spenta si stampano come prima, compreso il piede "Documento non valido ai fini fiscali…". Con la modalità attiva il piede diventa modificabile e parte dalla stessa frase.
 - **Testi fiscali vuoti.** Nota per la detrazione delle spese sportive e nota per le attività commerciali partono vuote e spente: il gestionale non contiene testi di legge e non decide cosa sia detraibile o commerciale. La sezione delle configurazioni lo segnala come da far verificare al consulente.
 - **Migration della fase 7.** `piani_abbonamento` riceve `rate` e `rate_ogni_mesi`, vuote (rata unica come prima); nascono le tabelle `servizi_corso` e `iscrizioni_corso_servizi`, vuote.
 - **Migration della fase 8.** `firme_modulo` riceve `modalita` (`disegnata` per le firme esistenti). Le nuove impostazioni dei moduli pubblici (familiari e codice fiscale del tutore) partono a 0 e "Non richiesto": i moduli restano quelli di prima.
+- **Numerazione delle ricevute con la stagione sportiva (fase 9).** `ricevute` riceve `anno_riferimento`, vuota. Per chi usa il tesseramento a stagione le nuove ricevute si numerano per anno solare del pagamento: una quota della stagione 2026/27 pagata a marzo 2027 riceve un numero `/2027` (prima `/2026`), nella stessa serie delle quote pagate nel 2027, e la ricevuta stampa "Anno di riferimento: 2026/27". Le ricevute già emesse non cambiano numero; chi ha l'anno solare (con o senza modalità ASD) continua a numerare per anno della quota come prima. Da far verificare al consulente, come le altre impostazioni fiscali.
 
 ### Novità
 

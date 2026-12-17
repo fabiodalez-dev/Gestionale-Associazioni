@@ -38,7 +38,7 @@
                 <select name="year" id="filterYear" class="form-select" data-invio-automatico>
                     <option value="Tutti">Tutti</option>
                     @foreach ($anni as $anno)
-                        <option value="{{ $anno }}" @selected((string) $filtroAnno === (string) $anno)>{{ $anno }}</option>
+                        <option value="{{ $anno }}" @selected((string) $filtroAnno === (string) $anno)>{{ $annoSociale->etichetta((int) $anno) }}</option>
                     @endforeach
                 </select>
             </div>
@@ -81,9 +81,9 @@
 
 <div class="kpi-strip mb-4">
     <div class="kpi-cell">
-        <div><div class="kpi-big">{{ $euro($kpi['incassato'], 0) }}</div><div class="kpi-name">Incassato {{ $kpi['anno'] }}</div>
+        <div><div class="kpi-big">{{ $euro($kpi['incassato'], 0) }}</div><div class="kpi-name">Incassato {{ $annoSociale->etichetta($kpi['anno']) }}</div>
             @if ($kpi['variazione'] !== null)
-                <div class="kpi-note {{ $kpi['variazione'] >= 0 ? 'metric-up' : 'metric-down' }}">{{ $kpi['variazione'] >= 0 ? '+' : '' }}{{ number_format($kpi['variazione'], 1, ',', '.') }}% sul {{ $kpi['anno'] - 1 }}</div>
+                <div class="kpi-note {{ $kpi['variazione'] >= 0 ? 'metric-up' : 'metric-down' }}">{{ $kpi['variazione'] >= 0 ? '+' : '' }}{{ number_format($kpi['variazione'], 1, ',', '.') }}% sul {{ $annoSociale->etichetta($kpi['anno'] - 1) }}</div>
             @else
                 <div class="kpi-note text-muted">{{ $kpi['pagate'] }} {{ $kpi['pagate'] === 1 ? 'quota pagata' : 'quote pagate' }}</div>
             @endif
@@ -318,7 +318,10 @@
                 <div class="row">
                     <div class="col-6 mb-3">
                         <label for="quotaAnno" class="form-label">Anno *</label>
-                        <input type="number" class="form-control" name="anno" id="quotaAnno" value="{{ now()->year }}" min="2000" max="2100" required>
+                        <input type="number" class="form-control" name="anno" id="quotaAnno" value="{{ $annoSociale->corrente() }}" min="2000" max="2100" required>
+                        @if ($annoSociale->stagionale())
+                            <div class="form-text">Anno di inizio della stagione ({{ $annoSociale->corrente() }} = {{ $annoSociale->etichetta($annoSociale->corrente()) }}).</div>
+                        @endif
                     </div>
                     <div class="col-6 mb-3">
                         <label for="quotaImporto" class="form-label">Importo (&euro;) *</label>

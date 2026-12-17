@@ -4,13 +4,17 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
-Prima parte della modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantistiche: interruttore nelle configurazioni e certificati medici. Contiene una migration; nessuna nuova variabile di configurazione.
+Prime due parti della modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantistiche: interruttore nelle configurazioni, certificati medici, stagione sportiva e tesseramento sportivo. Contiene quattro migration; nessuna nuova variabile di configurazione.
 
 ### Da sapere prima di aggiornare
 
 - **Migration.** `documenti_socio` riceve le colonne `sottotipo` e `data_rilascio` e un indice su associazione, tipo e scadenza; i documenti esistenti non cambiano.
+- **Migration della fase 2.** `soci` riceve la colonna `qualifica` (`socio` per tutti i soci esistenti) e nascono le tabelle `affiliazioni_sportive` e `tesseramenti_sportivi`, vuote.
+- **Soci "solo tesserati" esclusi dai diritti associativi.** Un socio con qualifica "Solo tesserato (atleta)" non entra nel libro soci, negli aventi diritto delle assemblee, negli elettori e nei candidati delle elezioni, nella soglia delle proposte e non può presentarle o sottoscriverle. La qualifica si sceglie solo con la modalità ASD attiva, quindi chi non la usa non vede differenze.
 - **Nulla cambia finché la modalità resta spenta**, ed è spenta per tutte le associazioni: niente menu nuovo, niente controlli al check-in, promemoria dei documenti come prima.
 - **Promemoria dei certificati.** Con la modalità attiva i certificati medici escono dal riepilogo giornaliero dei documenti in scadenza (`documenti:promemoria-scadenze`, alle 7:45) e hanno promemoria propri; gli altri documenti restano come prima. Un certificato già scaduto da più di una settimana oltre l'ultimo promemoria configurato non genera email all'attivazione.
+- **Anno sociale invariato per chi non usa la stagione.** Le associazioni ad anno solare o con scadenza annuale, con o senza modalità ASD, continuano a usare l'anno di calendario ovunque (tessere, quote, rinnovi, apertura anno, campagna rinnovi, KPI). Il tesseramento a stagione si sceglie solo con la modalità ASD attiva e, se la modalità si spegne, le nuove tessere tornano a scadere il 31 dicembre. La scelta resta salvata (anche modificando altri campi delle configurazioni o dell'associazione), così riaccendendo la modalità torna la stagione. Nella vista globale del super admin, senza associazione scelta, vale l'anno solare.
+- **`rinnovi:apri-anno` senza anno.** Senza argomento apre il prossimo anno sociale di ogni associazione: per quelle a stagione è la prossima stagione (es. 2027 = 2027/28). Con l'anno esplicito il comando fa quello che faceva.
 - **Certificati senza scadenza.** Per la modalità ASD conta solo un certificato con la data di scadenza: quelli caricati in passato senza scadenza risultano "mancanti" finché non se ne carica uno nuovo.
 
 ### Novità
@@ -22,6 +26,18 @@ Prima parte della modalità ASD/SSD (issue #83) per associazioni e società spor
 - **Elenco dei certificati.** Nuova pagina Sport → Certificati medici con lo stato di ogni socio attivo (scaduto, mancante, in scadenza, valido, esente), filtri, ricerca ed export CSV; in dashboard un riquadro con i conteggi e i certificati da sistemare.
 - **Promemoria.** Email al socio prima della scadenza (default 30 e 7 giorni) e dopo (default 1 giorno), anche al tutore per i minorenni, senza scrivere a chi ha chiesto di non ricevere email; una sola email per giro anche se si sono saltati dei giorni, e niente promemoria a chi ha un'esenzione ancora valida. Gli amministratori ricevono un riepilogo nei giorni in cui un certificato arriva a uno dei promemoria; chi non ha ricevuto l'email (rinuncia alle email, nessun indirizzo, invio fallito) è segnato "nessuna email". I giorni dei promemoria vanno da 1 a 365.
 - **Controllo al check-in.** Con "Rifiuta il check-in" scanner, kiosk degli eventi, presenze in sede e API v1 non registrano chi ha il certificato scaduto o mancante (codice `certificato_non_valido`); con "Mostra un avviso" il check-in passa e l'esito diventa giallo con il motivo. Motivo e avvisi sono dati sanitari: l'addetto al check-in, il volontario e le chiavi API senza `soci:read` ricevono il rifiuto generico `checkin_non_consentito` e nessun avviso; con un token personale conta anche il ruolo del suo proprietario. Nel check-in da file gli ingressi registrati con un avviso sono elencati nel riepilogo.
+
+#### Stagione sportiva
+
+- **Tesseramento a stagione.** Con la modalità ASD attiva, Configurazioni → Tesseramento offre il tipo scadenza "Stagione sportiva"; il mese di inizio (settembre di default) si sceglie nella sezione Modalità ASD/SSD. L'anno di una stagione è quello in cui comincia: tessere e quote emesse da settembre 2026 ad agosto 2027 sono della stagione 2026/27, scadono il 31/08/2027 e hanno numero `2026NNNN`.
+- **Ovunque l'anno sociale.** Emissione automatica e manuale delle tessere, quota di iscrizione e di rinnovo, conferma del pagamento, attivazione al pagamento online, rinnovo dall'area soci, apertura anno, campagna rinnovi, stampa massiva, export, KPI di quote, soci e dashboard, storico del tesseramento (presenze comprese) usano la stagione in corso al posto dell'anno di calendario, e le pagine la mostrano come "2026/27" (anche il segnaposto `{ANNO_VALIDITA}` di tessere ed email di rinnovo, e oggetto e testo delle email della campagna rinnovi).
+- **Passaggio a metà anno.** Dopo il passaggio alla stagione (o un cambio del mese di inizio) le configurazioni avvisano se ci sono tessere della stagione in corso che scadono prima della sua fine, con il pulsante "Prolunga le tessere a fine stagione" (annullate e a scadenza annuale escluse). Una tessera "Scaduta" prolungata torna "Attiva", le sospese restano sospese, e una scadenza allungata a mano nel frattempo non viene accorciata; a modalità ASD spenta il prolungamento non risponde.
+
+#### Tesseramento sportivo
+
+- **Qualifica del socio.** Nella scheda del socio (con la modalità attiva): "Socio", "Solo tesserato (atleta)" o "Socio e tesserato", con un filtro nell'elenco soci. Il solo tesserato resta fuori da libro soci, assemblee, elezioni e proposte: se lo diventa dopo aver confermato la presenza in assemblea perde voto e deleghe, e la sua adesione a una proposta non conta per la soglia. Con la modalità spenta la qualifica resta salvata ma non esclude nessuno, e un preset con il filtro qualifica non si applica.
+- **Affiliazioni.** Nuovo riquadro in Configurazioni → Modalità ASD/SSD con le affiliazioni dell'associazione (FSN, DSA, EPS o altro, con sigla e codice di affiliazione); eliminandone una, i tesseramenti già registrati tengono il nome dell'ente.
+- **Tesseramenti sportivi.** Nuovo tab Sport nella scheda del socio per registrare tessera dell'ente, disciplina, qualifica sportiva (atleta, tecnico, dirigente, giudice), agonista e date per stagione; nuova pagina Sport → Tesseramenti sportivi con filtro per stagione, ricerca ed export CSV. Stessi permessi delle tessere; unione dei soci duplicati ed export dei dati personali li comprendono.
 
 ### Correzioni
 

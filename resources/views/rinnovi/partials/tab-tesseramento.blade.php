@@ -6,6 +6,7 @@
 @php
     /** @var \Illuminate\Support\Collection $timelineTesseramento */
     $timelineTesseramento = app(\App\Services\Rinnovi\StoricoTesseramentoService::class)->timeline($socio);
+    $annoSocialeStorico = \App\Services\Tessere\AnnoSociale::delSocio($socio);
 @endphp
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
@@ -32,7 +33,7 @@
             <tbody>
                 @foreach ($timelineTesseramento as $riga)
                     <tr>
-                        <td class="fw-semibold">{{ $riga['anno'] }}</td>
+                        <td class="fw-semibold">{{ $annoSocialeStorico->etichetta($riga['anno']) }}</td>
                         <td>
                             @forelse ($riga['tessere'] as $tessera)
                                 <div>

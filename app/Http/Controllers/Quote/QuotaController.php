@@ -12,6 +12,7 @@ use App\Models\PaymentGatewaySetting;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\TipoSocio;
+use App\Services\Tessere\AnnoSociale;
 use App\Services\Verifica\DocumentoVerificaService;
 use App\Support\CellaSicura;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -71,8 +72,10 @@ class QuotaController extends Controller
         $hasStripe = $config !== null && $config->isStripeOperational();
         $hasPayPal = $config !== null && $config->isPayPalOperational();
 
-        // KPI dell'anno scelto (anno corrente se il filtro è "Tutti")
-        $annoKpi = $year !== 'Tutti' && $year !== '' ? (int) $year : (int) $oggi->year;
+        // KPI dell'anno scelto (anno sociale corrente se il filtro è "Tutti":
+        // la stagione sportiva per le ASD a stagione, issue #83)
+        $annoSociale = AnnoSociale::delTenant();
+        $annoKpi = $year !== 'Tutti' && $year !== '' ? (int) $year : $annoSociale->corrente($oggi);
         $base = fn () => Quota::query()->where('anno', $annoKpi);
         $incassato = (float) $base()->whereNotNull('data_pagamento')->sum('importo');
         $incassatoPrecedente = (float) Quota::query()->where('anno', $annoKpi - 1)->whereNotNull('data_pagamento')->sum('importo');
@@ -100,6 +103,7 @@ class QuotaController extends Controller
 
         return view('quote.index', [
             'kpi' => $kpi,
+            'annoSociale' => $annoSociale,
             'conteggiStato' => $conteggiStato,
             'listino' => TipoSocio::query()->orderBy('nome')->get(['id', 'nome', 'costo_tessera']),
             'costoBase' => $associazione?->costo_tessera,

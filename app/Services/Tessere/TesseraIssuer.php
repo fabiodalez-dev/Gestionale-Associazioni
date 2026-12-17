@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
  *
  * Centralizza per tutti i flussi (creazione singola, generazione massiva,
  * emissione on-demand per il PDF):
- * - calcolo scadenza solare/annuale dal default associazione;
+ * - calcolo scadenza solare/annuale/stagione dal default associazione;
  * - numerazione unificata {anno}{progressivo 4 cifre} concorrenza-safe
  *   (riga contatore con lockForUpdate in transazione);
  * - etichetta template, evento opzionale, stato iniziale;
@@ -47,25 +47,35 @@ class TesseraIssuer
 
     /**
      * Tipo scadenza effettivo dell'associazione (fallback 'solare').
+     * 'stagione' vale solo con la modalità ASD/SSD accesa (issue #83):
+     * spenta, le nuove tessere tornano a scadere il 31/12.
      */
     public function tipoScadenza(Associazione $associazione): string
     {
         $tipo = $associazione->tesseramento()->tipo_scadenza_default;
 
-        return in_array($tipo, [Tessera::TIPO_SCADENZA_SOLARE, Tessera::TIPO_SCADENZA_ANNUALE], true)
-            ? $tipo
-            : Tessera::TIPO_SCADENZA_SOLARE;
+        return match (true) {
+            $tipo === Tessera::TIPO_SCADENZA_ANNUALE => Tessera::TIPO_SCADENZA_ANNUALE,
+            $tipo === Tessera::TIPO_SCADENZA_STAGIONE && $associazione->asd()->attiva => Tessera::TIPO_SCADENZA_STAGIONE,
+            default => Tessera::TIPO_SCADENZA_SOLARE,
+        };
     }
 
     /**
      * Calcola la data di scadenza secondo il tipo (spec §5):
      * - solare: 31/12 dell'anno di validità;
-     * - annuale: data emissione + 1 anno.
+     * - annuale: data emissione + 1 anno;
+     * - stagione: ultimo giorno della stagione sportiva che comincia
+     *   nell'anno di validità (es. 31/08 dell'anno dopo, issue #83).
      */
-    public function calcolaScadenza(string $tipoScadenza, int $annoValidita, CarbonInterface $dataEmissione): Carbon
+    public function calcolaScadenza(string $tipoScadenza, int $annoValidita, CarbonInterface $dataEmissione, ?Associazione $associazione = null): Carbon
     {
         if ($tipoScadenza === Tessera::TIPO_SCADENZA_ANNUALE) {
             return Carbon::parse($dataEmissione)->addYear();
+        }
+
+        if ($tipoScadenza === Tessera::TIPO_SCADENZA_STAGIONE) {
+            return AnnoSociale::per($associazione)->fine($annoValidita);
         }
 
         return Carbon::create($annoValidita, 12, 31);
@@ -185,7 +195,7 @@ class TesseraIssuer
      */
     public function emetti(Socio $socio, array $attrs = [], bool $accodaEmail = false): Tessera
     {
-        $anno = (int) ($attrs['anno_validita'] ?? now()->year);
+        $anno = (int) ($attrs['anno_validita'] ?? AnnoSociale::delSocio($socio)->corrente());
         $annullata = ($attrs['stato'] ?? Tessera::STATO_ATTIVA) === Tessera::STATO_ANNULLATA;
 
         return $this->emettiSottoLock($socio, $anno, $attrs, $accodaEmail, conAnnullate: false, controllaEsistente: ! $annullata)
@@ -207,7 +217,7 @@ class TesseraIssuer
      */
     public function emettiSeNonPresente(Socio $socio, array $attrs = [], bool $accodaEmail = false): ?Tessera
     {
-        return $this->emettiSottoLock($socio, (int) ($attrs['anno_validita'] ?? now()->year), $attrs, $accodaEmail);
+        return $this->emettiSottoLock($socio, (int) ($attrs['anno_validita'] ?? AnnoSociale::delSocio($socio)->corrente()), $attrs, $accodaEmail);
     }
 
     /**
@@ -216,7 +226,7 @@ class TesseraIssuer
      */
     public function emettiSeAssente(Socio $socio, ?int $anno = null, ?string $eventoId = null): Tessera
     {
-        $anno = $anno ?? (int) now()->year;
+        $anno ??= AnnoSociale::delSocio($socio)->corrente();
 
         $nuova = $this->emettiSottoLock($socio, $anno, [
             'anno_validita' => $anno,
@@ -397,7 +407,7 @@ class TesseraIssuer
 
         $dataScadenza = ! empty($attrs['data_scadenza'])
             ? Carbon::parse($attrs['data_scadenza'])
-            : $this->calcolaScadenza($tipoScadenza, $anno, $dataEmissione);
+            : $this->calcolaScadenza($tipoScadenza, $anno, $dataEmissione, $associazione);
 
         $numero = $attrs['numero_tessera'] ?? null;
         if ($numero === null || $numero === '') {
@@ -474,7 +484,7 @@ class TesseraIssuer
                 'NOME_COMPLETO' => $socio->nome_completo,
                 'ASSOCIAZIONE_NOME' => (string) $associazione->nome,
                 'NUMERO_TESSERA' => (string) $tessera->numero_tessera,
-                'ANNO_VALIDITA' => (string) $tessera->anno_validita,
+                'ANNO_VALIDITA' => AnnoSociale::per($associazione)->etichetta((int) $tessera->anno_validita),
                 'DATA_SCADENZA' => $tessera->data_scadenza->format('d/m/Y'),
             ]);
 

@@ -183,7 +183,8 @@ class TesseraPdfRenderer
             '{TIPO_SOCIO}' => (string) ($socio->tipoSocio?->nome),
             '{CATEGORIA_SOCIO}' => (string) ($socio->categoriaSocio?->nome),
             '{NUMERO_TESSERA}' => (string) $tessera->numero_tessera,
-            '{ANNO_VALIDITA}' => (string) $tessera->anno_validita,
+            // "2026", o "2026/27" con il tesseramento a stagione (issue #83)
+            '{ANNO_VALIDITA}' => AnnoSociale::per($associazione)->etichetta((int) $tessera->anno_validita),
             '{DATA_EMISSIONE}' => now()->format('d/m/Y'),
             '{DATA_SCADENZA}' => $tessera->data_scadenza->format('d/m/Y'),
             '{QR_CODE}' => $qrSvg,

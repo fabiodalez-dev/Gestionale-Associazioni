@@ -4,18 +4,19 @@ namespace App\Console\Commands;
 
 use App\Models\Associazione;
 use App\Services\Rinnovi\AperturaAnnoService;
+use App\Services\Tessere\AnnoSociale;
 use Illuminate\Console\Command;
 
 /**
  * Apertura anno sociale da CLI (f.5 del piano Vita sociale): genera in
  * bulk le quote dell'anno per i soci Attivi (idempotente: salta i soci
- * che hanno già una quota per l'anno). Default: anno prossimo, tutti i
- * tenant attivi. Con --dry-run mostra solo l'anteprima.
+ * che hanno già una quota per l'anno). Default: il prossimo anno sociale
+ * di ogni tenant attivo (la prossima stagione per le ASD a stagione). Con --dry-run mostra solo l'anteprima.
  */
 class RinnoviApriAnno extends Command
 {
     protected $signature = 'rinnovi:apri-anno
-                            {anno? : Anno sociale da aprire (default: anno prossimo)}
+                            {anno? : Anno sociale da aprire (default: il prossimo di ogni associazione)}
                             {--associazione= : Limita l\'apertura a un solo tenant (UUID)}
                             {--dry-run : Mostra solo l\'anteprima senza generare le quote}';
 
@@ -23,10 +24,10 @@ class RinnoviApriAnno extends Command
 
     public function handle(AperturaAnnoService $apertura): int
     {
-        $anno = (int) ($this->argument('anno') ?: now()->year + 1);
+        $annoRichiesto = $this->argument('anno') ? (int) $this->argument('anno') : null;
 
-        if ($anno < 2000 || $anno > 2100) {
-            $this->error("Anno non valido: {$anno}");
+        if ($annoRichiesto !== null && ($annoRichiesto < 2000 || $annoRichiesto > 2100)) {
+            $this->error("Anno non valido: {$annoRichiesto}");
 
             return self::FAILURE;
         }
@@ -40,6 +41,10 @@ class RinnoviApriAnno extends Command
         $totale = 0;
 
         foreach ($query->orderBy('nome')->cursor() as $associazione) {
+            // Senza anno: il prossimo anno sociale dell'associazione (per le
+            // ASD a stagione la prossima stagione sportiva, issue #83)
+            $annoSociale = AnnoSociale::per($associazione);
+            $anno = $annoRichiesto ?? $annoSociale->corrente() + 1;
             $anteprima = $apertura->anteprima($associazione, $anno);
 
             if ($this->option('dry-run')) {
@@ -58,11 +63,13 @@ class RinnoviApriAnno extends Command
             $create = $apertura->apri($associazione, $anno);
             $totale += $create;
 
-            $this->line("{$associazione->nome}: {$create} quote generate per l'anno {$anno}.");
+            $this->line("{$associazione->nome}: {$create} quote generate per {$annoSociale->conArticolo($anno)}.");
         }
 
         if (! $this->option('dry-run')) {
-            $this->info("Apertura anno {$anno} completata: {$totale} quote generate.");
+            $this->info($annoRichiesto !== null
+                ? "Apertura anno {$annoRichiesto} completata: {$totale} quote generate."
+                : "Apertura del prossimo anno sociale completata: {$totale} quote generate.");
         }
 
         return self::SUCCESS;

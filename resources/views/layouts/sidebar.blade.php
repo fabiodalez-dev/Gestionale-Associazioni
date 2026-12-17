@@ -238,14 +238,27 @@
             </ul>
             @endif
 
-            @if ($asdAttiva && $can('soci.view') && $can('documenti.view'))
+            @php
+                $asdCertificati = $asdAttiva && $can('soci.view') && $can('documenti.view');
+                $asdTesseramenti = $asdAttiva && $can('tessere.view');
+            @endphp
+            @if ($asdCertificati || $asdTesseramenti)
             <p class="sidebar-heading">Sport</p>
             <ul class="nav flex-column" data-gruppo="sport">
+                @if ($asdCertificati)
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('certificati-medici.*') ? 'active' : '' }}" href="{{ $nav('certificati-medici.index') }}">
                         <i class="bi bi-heart-pulse"></i>Certificati medici
                     </a>
                 </li>
+                @endif
+                @if ($asdTesseramenti)
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('tesseramenti-sportivi.*') ? 'active' : '' }}" href="{{ $nav('tesseramenti-sportivi.index') }}">
+                        <i class="bi bi-person-badge"></i>Tesseramenti sportivi
+                    </a>
+                </li>
+                @endif
             </ul>
             @endif
 

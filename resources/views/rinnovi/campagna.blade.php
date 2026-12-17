@@ -1,12 +1,12 @@
 @extends('layouts.app')
 
-@section('title', 'Campagna rinnovi '.$anno.' - '.session('app_name', config('app.name')))
+@section('title', 'Campagna rinnovi '.$etichettaAnno.' - '.session('app_name', config('app.name')))
 
 @section('content')
     <div class="d-flex justify-content-between flex-wrap align-items-center pt-3 pb-2 mb-3 border-bottom">
         <div>
-            <h1 class="h2 mb-1">Campagna rinnovi {{ $anno }}</h1>
-            <p class="text-muted mb-0">Soci attivi senza tessera per il {{ $anno }}: invia il link di pagamento personale per il rinnovo.</p>
+            <h1 class="h2 mb-1">Campagna rinnovi {{ $etichettaAnno }}</h1>
+            <p class="text-muted mb-0">Soci attivi senza tessera per il {{ $etichettaAnno }}: invia il link di pagamento personale per il rinnovo.</p>
         </div>
         <a href="{{ route('tessere.index') }}" class="btn btn-outline-secondary"><i class="bi bi-card-heading me-1"></i>Tessere</a>
     </div>
@@ -40,7 +40,7 @@
         <div class="col-6 col-lg-3">
             <div class="card h-100">
                 <div class="card-body">
-                    <div class="text-muted small">Tessere {{ $anno }} emesse</div>
+                    <div class="text-muted small">Tessere {{ $etichettaAnno }} emesse</div>
                     <div class="fs-3 fw-semibold text-success" data-testid="contatore-rinnovate">{{ $contatori['rinnovate'] }}</div>
                 </div>
             </div>
@@ -51,7 +51,7 @@
         <div class="card">
             <div class="card-body text-center text-muted py-5">
                 <i class="bi bi-check2-circle display-5 d-block mb-2 opacity-50"></i>
-                Tutti i soci attivi hanno già la tessera {{ $anno }}. Nessun rinnovo da sollecitare.
+                Tutti i soci attivi hanno già la tessera {{ $etichettaAnno }}. Nessun rinnovo da sollecitare.
             </div>
         </div>
     @else
@@ -75,7 +75,7 @@
                                 <th>Socio</th>
                                 <th>Email</th>
                                 <th>Tipo socio</th>
-                                <th>Quota {{ $anno }}</th>
+                                <th>Quota {{ $etichettaAnno }}</th>
                                 <th>Stato campagna</th>
                             </tr>
                         </thead>

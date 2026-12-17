@@ -1,0 +1,93 @@
+<?php
+
+namespace Tests\Feature\Sistema;
+
+use Tests\TestCase;
+
+/**
+ * Issue #60: CAP dal file IT.txt di GeoNames abbinati ai comuni.
+ */
+class ComuniAggiornaGeonamesTest extends TestCase
+{
+    private string $dir;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->dir = sys_get_temp_dir().'/geonames_'.uniqid();
+        mkdir($this->dir);
+        file_put_contents($this->dir.'/comuni.csv', implode("\n", [
+            'nome;sigla;codice_catastale',
+            'Agliè;TO;A074',
+            'Bolzano/Bozen;BZ;A952',
+            'Armungia;SU;A419',
+            'Barrali;SU;A677',
+            'Calliano;AT;B418',
+            'Calliano;TN;B419',
+            'Pianezza;TO;G696',
+        ]));
+        $riga = fn (string $cap, string $nome, string $sigla) => implode("\t", ['IT', $cap, $nome, 'Regione', '01', 'Provincia', $sigla, '', '', '45.0', '7.0', '4']);
+        file_put_contents($this->dir.'/IT.txt', implode("\n", [
+            $riga('10011', 'Agliè', 'TO'),
+            $riga('10044', 'Pianezza', 'TO'),
+            $riga('39100', 'Bolzano', 'BZ'),
+            $riga('09040', 'Armungia', 'CA'),   // provincia cambiata: abbinata per nome
+            $riga('09040', 'Barrali', 'CA'),
+            $riga('14031', 'Calliano', 'AT'),
+            $riga('38060', 'Calliano', 'TN'),
+            $riga('00010', 'Frazione Inventata', 'RM'), // frazione: scartata
+            $riga('90100', 'Pianezza', 'PA'),   // omonima in altra zona: non sovrascrive
+        ])."\n");
+    }
+
+    protected function tearDown(): void
+    {
+        array_map('unlink', glob($this->dir.'/*') ?: []);
+        @rmdir($this->dir);
+        parent::tearDown();
+    }
+
+    /** @return array<string, list<string>> */
+    private function genera(): array
+    {
+        $this->artisan('app:comuni-aggiorna', [
+            '--sorgente' => $this->dir.'/comuni.csv',
+            '--geonames' => $this->dir.'/IT.txt',
+            '--output' => $this->dir.'/out.json',
+        ])->assertSuccessful();
+
+        $comuni = json_decode((string) file_get_contents($this->dir.'/out.json'), true);
+
+        return array_column($comuni, 'cap', 'codice_catastale');
+    }
+
+    public function test_i_cap_si_abbinano_per_nome_e_sigla(): void
+    {
+        $cap = $this->genera();
+
+        $this->assertSame(['10011'], $cap['A074']);
+        $this->assertSame(['39100'], $cap['A952']);
+        $this->assertSame(['14031'], $cap['B418']);
+        $this->assertSame(['38060'], $cap['B419']);
+    }
+
+    public function test_provincia_cambiata_abbinata_per_nome_ma_omonime_di_altre_zone_scartate(): void
+    {
+        $cap = $this->genera();
+
+        $this->assertSame(['09040'], $cap['A419']);
+        $this->assertSame(['09040'], $cap['A677']);
+        $this->assertSame(['10044'], $cap['G696']);
+    }
+
+    public function test_file_non_geonames_viene_rifiutato(): void
+    {
+        file_put_contents($this->dir.'/IT.txt', "non è un file geonames\n");
+
+        $this->artisan('app:comuni-aggiorna', [
+            '--sorgente' => $this->dir.'/comuni.csv',
+            '--geonames' => $this->dir.'/IT.txt',
+            '--output' => $this->dir.'/out.json',
+        ])->assertFailed();
+    }
+}

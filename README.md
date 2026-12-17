@@ -195,7 +195,7 @@ php artisan app:disinstalla          # backup, poi svuota database e file carica
 php artisan admin:recupera-accesso   # recupero dell'accesso di un amministratore
 php artisan installer:genera-schema  # rigenera database/installer/schema.sql dopo una migration
 php artisan app:allinea-schema       # aggiunge tabelle e colonne mancanti rispetto allo schema della versione
-php artisan app:comuni-aggiorna --cap=/percorso/cap.csv  # aggiunge i CAP al dataset dei comuni (da rilanciare dopo ogni aggiornamento)
+php artisan app:comuni-aggiorna --geonames=/percorso/IT.txt  # rigenera i CAP del dataset dei comuni dal file di GeoNames
 ```
 
 ---
@@ -318,3 +318,5 @@ Le action sono fissate per SHA e nessun checkout conserva le credenziali; i work
 ## Licenza
 
 [MIT](LICENSE).
+
+I CAP del dataset dei comuni (`resources/data/comuni.json`) vengono da [GeoNames](https://www.geonames.org/), licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); nomi e codici catastali dall'elenco dei comuni ISTAT. I dati dei CAP sono forniti così come sono, senza garanzia di completezza: Poste Italiane non pubblica l'elenco ufficiale.

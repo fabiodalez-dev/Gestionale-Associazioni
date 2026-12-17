@@ -21,6 +21,14 @@ use Illuminate\Support\Facades\File;
  *             più CAP separati da spazio, virgola o ";"; gli intervalli tipo
  *             00118-00199 vengono espansi).
  *
+ * --geonames File dei CAP italiani di GeoNames (IT.txt dentro
+ *             https://download.geonames.org/export/zip/IT.zip, licenza
+ *             CC BY 4.0): righe separate da tabulazione con CAP, località e
+ *             sigla della provincia. Le località si abbinano ai comuni per
+ *             nome e sigla, poi per solo nome se non è ambiguo (province
+ *             cambiate, es. Sud Sardegna); le frazioni senza un comune
+ *             omonimo si scartano.
+ *
  * I CAP già presenti nel comuni.json attuale si conservano per i comuni a cui
  * la nuova sorgente non ne assegna.
  */
@@ -29,6 +37,7 @@ class ComuniAggiorna extends Command
     protected $signature = 'app:comuni-aggiorna
         {--sorgente= : CSV locale dei comuni (predefinito: database/data/codici-catastali.csv)}
         {--cap= : CSV locale con codice_catastale e cap}
+        {--geonames= : File IT.txt dei CAP di GeoNames}
         {--output= : File da scrivere (predefinito: resources/data/comuni.json)}';
 
     protected $description = 'Rigenera il dataset locale dei comuni italiani (nome, sigla, codice catastale, CAP)';
@@ -56,6 +65,17 @@ class ComuniAggiorna extends Command
                 if (isset($comuni[$codice])) {
                     $comuni[$codice]['cap'] = array_values(array_unique(array_merge($comuni[$codice]['cap'], $elenco)));
                 }
+            }
+        }
+
+        $geonames = $this->option('geonames');
+        if (is_string($geonames) && $geonames !== '') {
+            $cap = $this->leggiGeonames($geonames, $comuni);
+            if ($cap === null) {
+                return self::FAILURE;
+            }
+            foreach ($cap as $codice => $elenco) {
+                $comuni[$codice]['cap'] = array_values(array_unique(array_merge($comuni[$codice]['cap'], $elenco)));
             }
         }
 
@@ -167,6 +187,92 @@ class ComuniAggiorna extends Command
         }
 
         return $cap;
+    }
+
+    /**
+     * CAP di GeoNames per codice catastale, abbinando la località al comune.
+     *
+     * @param  array<string, array{nome: string, sigla: ?string, codice_catastale: string, cap: list<string>}>  $comuni
+     * @return array<string, list<string>>|null
+     */
+    private function leggiGeonames(string $percorso, array $comuni): ?array
+    {
+        if (! is_readable($percorso)) {
+            $this->error("File non leggibile: {$percorso}");
+
+            return null;
+        }
+
+        // Indici per nome+sigla e per solo nome; i nomi bilingui
+        // (Bolzano/Bozen) valgono in entrambe le lingue.
+        $perNomeSigla = [];
+        $perNome = [];
+        foreach ($comuni as $codice => $comune) {
+            foreach (explode('/', $comune['nome']) as $parte) {
+                $nome = ComuniItalianiService::normalizza($parte);
+                $perNomeSigla[$nome.'|'.$comune['sigla']] = $codice;
+                $perNome[$nome][$codice] = true;
+            }
+        }
+
+        $righe = [];
+        $handle = fopen($percorso, 'r');
+        while ($handle !== false && ($linea = fgets($handle)) !== false) {
+            $campi = explode("\t", rtrim($linea, "\r\n"));
+            if (count($campi) >= 7 && preg_match('/^\d{5}$/', $campi[1])) {
+                $righe[] = [ComuniItalianiService::normalizza($campi[2]), strtoupper($campi[6]), $campi[1]];
+            }
+        }
+        if ($handle !== false) {
+            fclose($handle);
+        }
+
+        // 1. nome + sigla
+        $cap = [];
+        $prefissi = [];
+        $abbinate = 0;
+        foreach ($righe as [$nome, $sigla, $numero]) {
+            $codice = $perNomeSigla[$nome.'|'.$sigla] ?? null;
+            if ($codice !== null) {
+                $cap[$codice][] = $numero;
+                $prefissi[$comuni[$codice]['sigla']][substr($numero, 0, 2)] = true;
+                $abbinate++;
+            }
+        }
+
+        // 2. solo nome, per i comuni rimasti senza CAP (provincia cambiata):
+        // il nome deve indicare un solo comune e il CAP deve iniziare come
+        // quelli già abbinati nella sua provincia, così una frazione omonima
+        // di un'altra zona non passa
+        foreach ($righe as [$nome, , $numero]) {
+            $candidati = $perNome[$nome] ?? [];
+            if (count($candidati) !== 1) {
+                continue;
+            }
+            $codice = (string) array_key_first($candidati);
+            $sigla = $comuni[$codice]['sigla'];
+            if (isset($cap[$codice]) && ! isset($cap[$codice]['fallback'])) {
+                continue;
+            }
+            if ($sigla !== null && isset($prefissi[$sigla]) && ! isset($prefissi[$sigla][substr($numero, 0, 2)])) {
+                continue;
+            }
+            $cap[$codice]['fallback'] = true;
+            $cap[$codice][] = $numero;
+            $abbinate++;
+        }
+
+        if ($abbinate === 0) {
+            $this->error('Nessuna località abbinata ai comuni: il file non sembra il IT.txt di GeoNames.');
+
+            return null;
+        }
+
+        return array_map(function (array $elenco) {
+            unset($elenco['fallback']);
+
+            return array_values(array_unique($elenco));
+        }, $cap);
     }
 
     /** @return list<string> */

@@ -2,6 +2,12 @@
 
 Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono descritte nelle [release su GitHub](https://github.com/fabiodalez-dev/Gestionale-Associazioni/releases). Il dettaglio operativo per chi aggiorna è in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md).
 
+## [Non rilasciato]
+
+### Novità
+
+- **Ricerca dei comuni per CAP senza file da caricare** (#60). Il dataset dei comuni incluso nel pacchetto ha ora i CAP di 7.871 comuni su 8.029, presi da GeoNames (licenza CC BY 4.0): scrivendo il CAP si propongono i comuni senza dover lanciare `app:comuni-aggiorna --cap`. Per rigenerarli c'è la nuova opzione `--geonames` del comando, che legge il file `IT.txt` di GeoNames. Restano senza CAP soprattutto alcuni comuni nati da fusioni recenti.
+
 ## [0.4.0] - 2026-12-03
 
 Versione funzionale: raccoglie una cinquantina di richieste aperte su GitHub, dalle elezioni con ballottaggio all'estratto conto del socio, dal registro delle presenze in sede alla revisione inventariale, fino a un installer più corto e a un aggiornamento che ripara da solo lo schema del database. Contiene 22 migration e nessuna nuova variabile di configurazione obbligatoria. La ricerca degli indirizzi per CAP richiede un file dei CAP che il pacchetto non include (vedi sotto).

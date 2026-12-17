@@ -49,6 +49,9 @@ class PianoAbbonamento extends Model
         'ingressi',
         'validita_giorni',
         'prezzo',
+        // Rate (fase 7): vuoto o 1 = rata unica
+        'rate',
+        'rate_ogni_mesi',
         // Natura fiscale (fase 6); vuota = quella del corso, o istituzionale
         'natura',
         'attivo',
@@ -61,6 +64,8 @@ class PianoAbbonamento extends Model
             'ingressi' => 'integer',
             'validita_giorni' => 'integer',
             'prezzo' => 'decimal:2',
+            'rate' => 'integer',
+            'rate_ogni_mesi' => 'integer',
             'attivo' => 'boolean',
         ];
     }
@@ -76,6 +81,18 @@ class PianoAbbonamento extends Model
     public function isCarnet(): bool
     {
         return $this->tipo === self::TIPO_CARNET;
+    }
+
+    /** Numero di rate della quota: 1 per i carnet e per i piani senza rate. */
+    public function numeroRate(): int
+    {
+        return ! $this->isCarnet() && $this->rate !== null && $this->rate > 1 ? $this->rate : 1;
+    }
+
+    /** Mesi tra una rata e la successiva (1 se non indicato). */
+    public function mesiTraRate(): int
+    {
+        return $this->rate_ogni_mesi !== null && $this->rate_ogni_mesi > 0 ? $this->rate_ogni_mesi : 1;
     }
 
     /**
@@ -118,8 +135,22 @@ class PianoAbbonamento extends Model
         return 'Senza scadenza';
     }
 
+    /** "in 3 rate, ogni 2 mesi"; vuoto per la rata unica. */
+    public function descrizioneRate(): string
+    {
+        $rate = $this->numeroRate();
+        if ($rate === 1) {
+            return '';
+        }
+        $ogni = $this->mesiTraRate();
+
+        return "in {$rate} rate, ".($ogni === 1 ? 'ogni mese' : "ogni {$ogni} mesi");
+    }
+
     public function etichetta(): string
     {
-        return $this->nome.' · '.$this->descrizioneDurata().' · € '.number_format((float) $this->prezzo, 2, ',', '.');
+        $rate = $this->descrizioneRate();
+
+        return $this->nome.' · '.$this->descrizioneDurata().' · € '.number_format((float) $this->prezzo, 2, ',', '.').($rate !== '' ? ' '.$rate : '');
     }
 }

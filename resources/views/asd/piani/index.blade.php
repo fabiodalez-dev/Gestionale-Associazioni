@@ -54,7 +54,7 @@
                 <tr>
                     <td>
                         <span class="fw-medium">{{ $piano->nome }}</span>
-                        <div class="small text-muted">{{ $piano->descrizioneDurata() }}</div>
+                        <div class="small text-muted">{{ $piano->descrizioneDurata() }}@if ($piano->numeroRate() > 1) · {{ $piano->descrizioneRate() }}@endif</div>
                     </td>
                     <td>{{ \App\Models\PianoAbbonamento::TIPI[$piano->tipo] ?? $piano->tipo }}</td>
                     <td>

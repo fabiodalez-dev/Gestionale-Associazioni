@@ -96,7 +96,8 @@ class CorsoController extends Controller
         $this->authorize('view', $corso);
 
         $iscrizioni = $corso->iscrizioni()
-            ->with(['socio:id,nome,cognome,numero_socio', 'piano:id,nome,tipo', 'quota:id,importo,data_pagamento'])
+            ->with(['socio:id,nome,cognome,numero_socio', 'piano:id,nome,tipo', 'quota:id,importo,data_pagamento',
+                'quote:id,importo,data_pagamento,data_scadenza,riferimento_type,riferimento_id,created_at', 'servizi:id,iscrizione_id,nome'])
             ->get()
             ->sortBy(fn (IscrizioneCorso $i) => [
                 array_search($i->stato, array_keys(IscrizioneCorso::STATI), true),
@@ -124,6 +125,8 @@ class CorsoController extends Controller
                 ->orderBy('cognome')
                 ->orderBy('nome')
                 ->get(['id', 'nome', 'cognome', 'qualifica', 'attivo']),
+            // Servizi opzionali (fase 7), anche quelli tolti dal listino
+            'servizi' => $corso->servizi()->get(),
             'piani' => PianoAbbonamento::query()
                 ->where(fn (Builder $q) => $q->where('corso_id', $corso->id)->orWhereNull('corso_id'))
                 ->orderByDesc('attivo')

@@ -7,6 +7,7 @@ use App\Http\Requests\Asd\IscrizioneCorsoRequest;
 use App\Models\Corso;
 use App\Models\IscrizioneCorso;
 use App\Models\PianoAbbonamento;
+use App\Models\ServizioCorso;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\Asd\CertificatiMedici;
@@ -48,6 +49,12 @@ class IscrizioneCorsoController extends Controller
             $request->boolean('genera_quota', true),
             $request->validated('note'),
             $operatore,
+            // Valgono solo i servizi del corso scelto: quelli spuntati per un
+            // altro corso nello stesso form si ignorano
+            ServizioCorso::query()->where('corso_id', $corso->id)
+                ->whereIn('id', (array) ($request->validated('servizi') ?? []))
+                ->pluck('id')
+                ->all(),
         );
 
         $messaggio = $iscrizione->stato === IscrizioneCorso::STATO_LISTA_ATTESA

@@ -27,6 +27,7 @@ class BinarioPhpCliTest extends TestCase
             finder: fn () => $finder,
             versioneMinima: '8.4.1',
             versioneDi: fn (string $p) => $versioni[$p] ?? null,
+            openBasedir: '',
         );
     }
 
@@ -92,6 +93,34 @@ class BinarioPhpCliTest extends TestCase
 
         $this->assertNull($b->trova());
         $this->assertSame('non trovato', $b->errore());
+    }
+
+    public function test_avvisi_d_avvio_prima_della_versione_non_la_nascondono(): void
+    {
+        $script = tempnam(sys_get_temp_dir(), 'php');
+        file_put_contents($script, "#!/bin/sh\necho 'PHP Warning:  Module \"zip\" is already loaded in Unknown on line 0'\necho '8.4.7'\n");
+        chmod($script, 0755);
+
+        try {
+            $b = new BinarioPhpCli(configurato: $script, sapi: 'fpm-fcgi', versioneMinima: '8.4.1');
+            $this->assertSame($script, $b->trova());
+        } finally {
+            @unlink($script);
+        }
+    }
+
+    public function test_con_open_basedir_il_binario_configurato_si_prova_eseguendolo(): void
+    {
+        $b = new BinarioPhpCli(
+            configurato: '/usr/bin/php8.5',
+            sapi: 'fpm-fcgi',
+            eseguibile: fn () => false, // is_file() bloccato da open_basedir
+            versioneMinima: '8.4.1',
+            versioneDi: fn (string $p) => $p === '/usr/bin/php8.5' ? '8.5.1' : null,
+            openBasedir: '/home/utente:/tmp',
+        );
+
+        $this->assertSame('/usr/bin/php8.5', $b->trova());
     }
 
     public function test_versione_letta_davvero_da_un_binario_reale(): void

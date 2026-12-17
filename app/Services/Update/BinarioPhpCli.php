@@ -47,6 +47,7 @@ class BinarioPhpCli
         private ?Closure $finder = null,
         private string $versioneMinima = '8.4.1',
         private ?Closure $versioneDi = null,
+        private ?string $openBasedir = null,
     ) {}
 
     public static function daConfig(): self
@@ -68,7 +69,7 @@ class BinarioPhpCli
         }
 
         if ($this->configurato !== null) {
-            if (! $this->eseguibile($this->configurato)) {
+            if (! $this->daProvare($this->configurato)) {
                 $this->errore = 'UPDATE_PHP_BINARY indica '.$this->configurato.', che non esiste o non è eseguibile';
 
                 return null;
@@ -78,7 +79,7 @@ class BinarioPhpCli
         }
 
         $versionato = rtrim($this->bindir, '/').'/php'.$this->versione;
-        if ($this->eseguibile($versionato) && $this->conVersioneValida($versionato) !== null) {
+        if ($this->daProvare($versionato) && $this->conVersioneValida($versionato) !== null) {
             return $versionato;
         }
 
@@ -123,21 +124,37 @@ class BinarioPhpCli
     private function leggiVersione(string $percorso): ?string
     {
         try {
-            $processo = new Process([$percorso, '-r', 'echo PHP_VERSION;'], null, null, null, 10);
+            // -n: senza php.ini, così avvisi d'avvio (moduli caricati due
+            // volte, display_errors) non si mescolano alla versione
+            $processo = new Process([$percorso, '-n', '-r', 'echo PHP_VERSION;'], null, null, null, 10);
             $processo->run();
         } catch (\Throwable) {
             return null;
         }
 
-        $versione = trim($processo->getOutput());
+        // Comunque solo l'ultima riga: è quella stampata da echo
+        $righe = preg_split('/\R/', trim($processo->getOutput())) ?: [];
+        $versione = trim((string) end($righe));
 
         return $processo->isSuccessful() && preg_match('/^\d+\.\d+\.\d+/', $versione) ? $versione : null;
+    }
+
+    /**
+     * Il percorso esiste ed è eseguibile, oppure open_basedir impedisce di
+     * saperlo: in quel caso decide la prova della versione, perché eseguire
+     * un programma non è limitato da open_basedir.
+     */
+    private function daProvare(string $percorso): bool
+    {
+        return $this->eseguibile($percorso) || ($this->openBasedir ?? (string) ini_get('open_basedir')) !== '';
     }
 
     private function eseguibile(string $percorso): bool
     {
         return $this->eseguibile !== null
             ? ($this->eseguibile)($percorso)
-            : is_file($percorso) && is_executable($percorso);
+            // @: con open_basedir i percorsi fuori dalle cartelle ammesse
+            // danno un warning che Laravel trasforma in eccezione (pagina 500)
+            : @is_file($percorso) && @is_executable($percorso);
     }
 }

@@ -296,11 +296,15 @@ class CorsiService
                     ->where('riferimento_id', $tolta->id)
                     ->update(['riferimento_id' => $tenuta->id]);
 
-                // I servizi scelti solo sull'iscrizione tolta passano a quella tenuta
+                // I servizi scelti solo sull'iscrizione tolta passano a quella
+                // tenuta. Gli ID si leggono prima: MySQL non accetta una
+                // sottoquery sulla tabella che sta aggiornando (errore 1093)
+                $giaTenuti = IscrizioneCorsoServizio::query()->withoutGlobalScopes()
+                    ->where('iscrizione_id', $tenuta->id)->whereNotNull('servizio_id')
+                    ->pluck('servizio_id')->all();
                 IscrizioneCorsoServizio::query()->withoutGlobalScopes()
                     ->where('iscrizione_id', $tolta->id)
-                    ->whereNotIn('servizio_id', IscrizioneCorsoServizio::query()->withoutGlobalScopes()
-                        ->where('iscrizione_id', $tenuta->id)->whereNotNull('servizio_id')->select('servizio_id'))
+                    ->where(fn ($q) => $q->whereNull('servizio_id')->orWhereNotIn('servizio_id', $giaTenuti))
                     ->update(['iscrizione_id' => $tenuta->id]);
 
                 $quotaId = $tenuta->quota_id ?? $tolta->quota_id;

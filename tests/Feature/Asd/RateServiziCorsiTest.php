@@ -226,6 +226,11 @@ class RateServiziCorsiTest extends TestCase
         $quotaServizi = $quote->firstWhere('importo', '15.00');
         $this->assertSame($iscrizione->id, $quotaServizi->riferimento_id);
         $this->assertSame('Corso Nuoto agonistico · Mensa', $quotaServizi->tipo);
+
+        // La scheda somma carnet e servizi: pagato il carnet, il servizio resta da pagare
+        Quota::allTenants()->whereKey($iscrizione->quota_id)->update(['data_pagamento' => today(), 'stato' => Quota::STATO_PAGATA]);
+        $this->come($this->admin)->get(route('corsi.show', $corso))->assertOk()
+            ->assertSee('€ 95,00')->assertSee('1/2 quote pagate')->assertDontSee('>Pagata<', false);
     }
 
     public function test_servizi_di_altri_corsi_o_tolti_dal_listino_non_valgono(): void
@@ -282,6 +287,10 @@ class RateServiziCorsiTest extends TestCase
 
         $this->come($this->admin)->delete(route('corsi.iscrizioni.destroy', [$corso, $iscrizione]))->assertSessionHasErrors('iscrizione');
         $this->assertNotNull($iscrizione->fresh());
+
+        // La scheda mostra la rata rimasta, non "—"
+        $this->assertNull($iscrizione->fresh()->quota_id);
+        $this->get(route('corsi.show', $corso))->assertOk()->assertSee('€ 50,00')->assertSee('Da pagare');
     }
 
     public function test_la_scheda_mostra_le_rate_pagate(): void
@@ -383,6 +392,40 @@ class RateServiziCorsiTest extends TestCase
         $tenuta = IscrizioneCorso::query()->withoutGlobalScopes()->where('corso_id', $corso->id)->sole();
         $this->assertSame($principale->id, $tenuta->socio_id);
         $this->assertSame(['Mensa'], $tenuta->servizi()->pluck('nome')->all());
+    }
+
+    public function test_unione_dei_duplicati_con_lo_stesso_servizio_non_lo_raddoppia(): void
+    {
+        $corso = $this->corso();
+        $mensa = $this->servizio($corso, 'Mensa', 10);
+        $trasporto = $this->servizio($corso, 'Trasporto', 5);
+        $principale = $this->socio('Principali');
+        $duplicato = $this->socio('Duplicati');
+        $servizio = app(CorsiService::class);
+        $servizio->iscrivi($corso, $principale, servizi: [$mensa->id]);
+        $servizio->iscrivi($corso, $duplicato, servizi: [$mensa->id, $trasporto->id]);
+        // Un servizio poi eliminato dal listino resta come istantanea senza servizio_id
+        $trasporto->forceDelete();
+
+        app(MergeSociService::class)->merge($principale, $duplicato, $this->admin);
+
+        $tenuta = IscrizioneCorso::query()->withoutGlobalScopes()->where('corso_id', $corso->id)->sole();
+        $this->assertSame(['Mensa', 'Trasporto'], $tenuta->servizi()->pluck('nome')->sort()->values()->all());
+    }
+
+    public function test_servizi_spuntati_per_altri_corsi_non_bloccano_l_iscrizione(): void
+    {
+        $corso = $this->corso();
+        $mensa = $this->servizio($corso, 'Mensa', 10);
+        $altri = collect(range(1, 31))->map(fn ($i) => $this->servizio($this->corso(['nome' => "Altro {$i}"]), 'Extra', 1)->id);
+        $socio = $this->socio();
+
+        $this->come($this->admin)->post(route('soci.iscrizioni-corso.store', $socio), [
+            'corso_id' => $corso->id, 'piano_id' => $this->piano()->id, 'servizi' => $altri->push($mensa->id)->all(),
+        ])->assertSessionHasNoErrors();
+
+        $iscrizione = IscrizioneCorso::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->sole();
+        $this->assertSame(['Mensa'], $iscrizione->servizi()->pluck('nome')->all());
     }
 
     public function test_tabelle_dello_schema_dell_installer(): void

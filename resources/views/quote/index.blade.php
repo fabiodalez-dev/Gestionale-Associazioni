@@ -318,7 +318,7 @@
                 <div class="row">
                     <div class="col-6 mb-3">
                         <label for="quotaAnno" class="form-label">Anno *</label>
-                        <input type="number" class="form-control" name="anno" id="quotaAnno" value="{{ now()->year }}" min="2000" max="2100" required>
+                        <input type="number" class="form-control" name="anno" id="quotaAnno" value="{{ $annoTesseramento }}" min="2000" max="2100" required>
                     </div>
                     <div class="col-6 mb-3">
                         <label for="quotaImporto" class="form-label">Importo (&euro;) *</label>

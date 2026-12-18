@@ -227,6 +227,7 @@
                                     </dd>
                                 @endif
                                 <dt>Data Iscrizione</dt><dd>{{ $socio->data_iscrizione?->format('d/m/Y') ?? 'N/D' }}</dd>
+                                <dt>Tipo di adesione</dt><dd>{{ $socio->tipoAdesioneLabel() }}</dd>
                                 <dt>Indirizzo</dt>
                                 <dd>{{ trim(($socio->indirizzo ?? '').' '.($socio->cap ?? '').' '.($socio->citta ?? '').' '.($socio->provincia ?? '')) ?: 'N/D' }}</dd>
                                 <dt>Tipo Socio</dt><dd>{{ $socio->tipoSocio?->nome ?? 'N/D' }}</dd>
@@ -410,6 +411,7 @@
 
         {{-- Tab Tesseramento (f.6 piano Vita sociale — modulo rinnovi) --}}
         <div class="tab-pane fade {{ $tab === 'tesseramento' ? 'show active' : '' }}" id="tab-tesseramento" role="tabpanel">
+            @include('soci.partials.tesseramenti-sportivi', ['socio' => $socio])
             @include('rinnovi.partials.tab-tesseramento', ['socio' => $socio])
         </div>
 

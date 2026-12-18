@@ -3,6 +3,7 @@
 namespace App\Http\Requests\FrontendPubblico;
 
 use App\Models\Associazione;
+use App\Services\Iscrizioni\AllegatiIscrizione;
 use App\Services\Iscrizioni\FormIscrizioneService;
 use App\Services\Moduli\RegistroConsensi;
 use Illuminate\Foundation\Http\FormRequest;
@@ -13,6 +14,8 @@ use Illuminate\Foundation\Http\FormRequest;
  * Le regole sono DINAMICHE: arrivano da FormIscrizioneService::rules()
  * in base allo schema configurato dal tenant (campi standard visibili/
  * obbligatori + campi personalizzati con i loro tipi reali).
+ * Più certificato medico e firma, se l'associazione li chiede (issue #104,
+ * AllegatiIscrizione::regole()).
  * Honeypot (spatie) e throttle 5/m sono middleware di rotta.
  */
 class IscrizioneSocioRequest extends FormRequest
@@ -38,7 +41,7 @@ class IscrizioneSocioRequest extends FormRequest
                 ospite: $this->user('account') === null,
                 // f.22: tutore obbligatorio se l'età dichiarata è < 18
                 dataNascita: is_string($dataNascita) ? $dataNascita : null,
-            )
+            ) + app(AllegatiIscrizione::class)->regole($associazione)
             : [];
     }
 
@@ -51,7 +54,9 @@ class IscrizioneSocioRequest extends FormRequest
     {
         $associazione = $this->associazioneCorrente();
 
-        return $associazione !== null ? app(RegistroConsensi::class)->messaggi($associazione) : [];
+        return $associazione !== null
+            ? app(RegistroConsensi::class)->messaggi($associazione) + app(AllegatiIscrizione::class)->messaggi()
+            : [];
     }
 
     /**
@@ -62,7 +67,7 @@ class IscrizioneSocioRequest extends FormRequest
      */
     public function attributes(): array
     {
-        $attributi = [];
+        $attributi = app(AllegatiIscrizione::class)->attributi();
 
         foreach (FormIscrizioneService::LABELS as $campo => $label) {
             $attributi[$campo] = mb_strtolower($label);

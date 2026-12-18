@@ -14,6 +14,7 @@ use App\Models\Ricevuta;
 use App\Models\Socio;
 use App\Models\StoricoAttivitaSocio;
 use App\Models\Tessera;
+use App\Models\TesseramentoSportivo;
 use App\Models\Utente;
 use App\Services\Economia\EstrattoContoService;
 use App\Services\Soci\SocioActivityLogger;
@@ -178,6 +179,12 @@ class MergeSociService
                 ->where('socio_id', $duplicato->id)
                 ->update(['socio_id' => $principale->id]);
 
+            // Tesseramenti sportivi (#100)
+            $tesseramentiSportivi = TesseramentoSportivo::allTenants()
+                ->where('associazione_id', $associazioneId)
+                ->where('socio_id', $duplicato->id)
+                ->update(['socio_id' => $principale->id]);
+
             $storico = StoricoAttivitaSocio::allTenants()
                 ->where('associazione_id', $associazioneId)
                 ->where('socio_id', $duplicato->id)
@@ -236,6 +243,7 @@ class MergeSociService
                     'presenze' => $presenze,
                     'carnet' => $carnet,
                     'pagamenti' => $pagamenti,
+                    'tesseramenti_sportivi' => $tesseramentiSportivi,
                 ]
             );
 

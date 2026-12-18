@@ -12,6 +12,7 @@ use App\Http\Controllers\Soci\SavedFilterController;
 use App\Http\Controllers\Soci\SocioController;
 use App\Http\Controllers\Soci\SocioStatoController;
 use App\Http\Controllers\Soci\TagController;
+use App\Http\Controllers\Soci\TesseramentoSportivoController;
 use App\Http\Controllers\Soci\TipoSocioController;
 use Illuminate\Support\Facades\Route;
 
@@ -64,6 +65,11 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::post('/soci/{socio}/documenti', [DocumentoSocioController::class, 'store'])->name('soci.documenti.store');
     Route::get('/soci/{socio}/documenti/{documento}/download', [DocumentoSocioController::class, 'download'])->name('soci.documenti.download');
     Route::delete('/soci/{socio}/documenti/{documento}', [DocumentoSocioController::class, 'destroy'])->name('soci.documenti.destroy');
+
+    // Tesseramenti sportivi presso CONI, FSN, DSA, EPS (#100)
+    Route::post('/soci/{socio}/tesseramenti-sportivi', [TesseramentoSportivoController::class, 'store'])->name('soci.tesseramenti-sportivi.store');
+    Route::put('/soci/{socio}/tesseramenti-sportivi/{tesseramento}', [TesseramentoSportivoController::class, 'update'])->name('soci.tesseramenti-sportivi.update');
+    Route::delete('/soci/{socio}/tesseramenti-sportivi/{tesseramento}', [TesseramentoSportivoController::class, 'destroy'])->name('soci.tesseramenti-sportivi.destroy');
 
     // Carnet di ingressi a scalare (issue #102)
     Route::post('/soci/{socio}/carnet', [CarnetController::class, 'store'])->name('soci.carnet.store');

@@ -98,6 +98,15 @@ class TesseramentoSettings extends ImpostazioniAssociazione
     }
 
     /**
+     * Etichetta dell'anno di tesseramento in corso (es. "2026/2027" a marzo
+     * 2027 con la stagione da settembre, "2027" con la scadenza solare).
+     */
+    public function etichettaAnnoCorrente(): string
+    {
+        return $this->etichettaAnno($this->annoTesseramento());
+    }
+
+    /**
      * Step dei promemoria di rinnovo, decrescenti.
      *
      * @return list<int>

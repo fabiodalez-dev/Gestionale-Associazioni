@@ -238,7 +238,7 @@
                                     <div class="form-check form-switch">
                                         <input type="hidden" name="genera_tessera" value="0">
                                         <input class="form-check-input" type="checkbox" role="switch" id="genera_tessera" name="genera_tessera" value="1" @checked(old('genera_tessera', true))>
-                                        <label class="form-check-label" for="genera_tessera">Genera subito la tessera per l'anno {{ now()->year }}</label>
+                                        <label class="form-check-label" for="genera_tessera">Genera subito la tessera per l'anno {{ $etichettaAnnoTesseramento }}</label>
                                     </div>
                                 </div>
                             </div>
@@ -338,7 +338,7 @@
                             </div>
                             <div class="d-flex justify-content-between py-1"><span>Socio</span><span class="text-body fw-medium text-end" data-riepilogo="nome">—</span></div>
                             <div class="d-flex justify-content-between py-1"><span>Tipo di adesione</span><span class="text-body" data-riepilogo="tipo">—</span></div>
-                            <div class="d-flex justify-content-between py-1"><span>Tessera {{ now()->year }}</span><span class="text-body" data-riepilogo="tessera">Sì</span></div>
+                            <div class="d-flex justify-content-between py-1"><span>Tessera {{ $etichettaAnnoTesseramento }}</span><span class="text-body" data-riepilogo="tessera">Sì</span></div>
                             <hr>
                             <div class="d-flex justify-content-between align-items-baseline">
                                 <span class="fw-semibold text-body">Quota</span>

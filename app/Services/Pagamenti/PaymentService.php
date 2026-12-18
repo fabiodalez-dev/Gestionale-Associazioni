@@ -771,14 +771,13 @@ class PaymentService
     {
         $notifiche = [];
 
-        // Anno della tessera di un socio in attesa che il pagamento attiva
-        // (con la stagione sportiva, l'anno di inizio stagione): letto prima
-        // della transazione, perché dentro nessuna lettura non bloccante deve
-        // precedere il lock del contatore
+        // Impostazioni del tesseramento lette prima della transazione, perché
+        // dentro nessuna lettura non bloccante deve precedere il lock del
+        // contatore; l'anno di attivazione si calcola invece dopo i lock
         $associazione = Associazione::query()->find($associazioneId);
-        $annoAttivazione = app(TesseraIssuer::class)->annoCorrente($associazione instanceof Associazione ? $associazione : null);
+        $tesseramento = $associazione instanceof Associazione ? $associazione->tesseramento() : null;
 
-        $ok = DB::transaction(function () use ($quotaId, $associazioneId, $gateway, $transactionId, $importoIncassato, $annoAttivazione, &$notifiche): bool {
+        $ok = DB::transaction(function () use ($quotaId, $associazioneId, $gateway, $transactionId, $importoIncassato, $tesseramento, &$notifiche): bool {
             // Nuovo tentativo dopo un deadlock: si riparte senza le notifiche
             // raccolte da quello annullato
             $notifiche = [];
@@ -829,6 +828,13 @@ class PaymentService
             // key presi dal log attività
             /** @var Socio|null $socio */
             $socio = Socio::allTenants()->withTrashed()->lockForUpdate()->find($quota->socio_id);
+
+            // Anno della tessera di un socio in attesa che il pagamento attiva
+            // (con la stagione sportiva, l'anno di inizio stagione): calcolato
+            // dopo i lock di quota e socio, anche a ogni nuovo tentativo, così
+            // un'attesa a cavallo del cambio d'anno o di stagione non emette
+            // la tessera dell'anno precedente. Nessuna lettura dal database
+            $annoAttivazione = $tesseramento?->annoTesseramento() ?? (int) now()->year;
 
             // Contatore delle tessere dell'anno che il pagamento può emettere
             // (rinnovo del socio attivo o attivazione di quello in attesa),

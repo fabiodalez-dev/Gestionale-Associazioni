@@ -151,7 +151,10 @@ class StampaMassivaTessereController extends Controller
             return $query->whereIn('tessere.id', $ids);
         }
 
-        $query->where('tessere.anno_validita', (int) ($request->validated('anno') ?? now()->year));
+        // Senza anno, come la lista tessere: l'anno di tesseramento in corso
+        // (con la stagione sportiva, l'anno di inizio stagione)
+        $anno = $request->validated('anno') ?? $this->associazioneCorrente()?->tesseramento()->annoTesseramento() ?? now()->year;
+        $query->where('tessere.anno_validita', (int) $anno);
 
         $search = trim((string) ($request->validated('search') ?? ''));
         if ($search !== '') {

@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Models\Socio;
+use App\Models\TesseramentoSportivo;
 use App\Services\Soci\SociFilter;
 use Illuminate\Database\Eloquent\Builder;
 use Maatwebsite\Excel\Concerns\FromQuery;
@@ -31,13 +32,14 @@ class SociExport implements FromQuery, WithColumnWidths, WithHeadings, WithMappi
         10, 22, 16, 26,
         20,
         8, 22, 10,
+        18, 30, 20, 20, 14,
     ];
 
     public function __construct(private readonly SociFilter $filter) {}
 
     public function query(): Builder
     {
-        return $this->filter->build();
+        return $this->filter->build()->with($this->filter->relazioneTesseramentiSportivi());
     }
 
     /**
@@ -87,6 +89,8 @@ class SociExport implements FromQuery, WithColumnWidths, WithHeadings, WithMappi
             'Nucleo Familiare',
             // issue #59: dati di nascita ricavati dal codice fiscale
             'Sesso', 'Luogo di Nascita', 'Provincia di Nascita',
+            // #100: tesseramento sportivo (più tesseramenti separati da "; ")
+            'Tipo Adesione', 'Ente Sportivo', 'N. Tessera Ente', 'Disciplina', 'Stagione Sportiva',
         ];
     }
 
@@ -124,6 +128,34 @@ class SociExport implements FromQuery, WithColumnWidths, WithHeadings, WithMappi
             $socio->sesso,
             $socio->luogo_nascita,
             $socio->provincia_nascita,
+            ...self::colonneTesseramentoSportivo($socio),
+        ];
+    }
+
+    /**
+     * Una riga per socio anche con più tesseramenti sportivi (#100): i
+     * valori di ogni colonna sono uniti da "; " nello stesso ordine, così
+     * l'n-esimo ente va con l'n-esimo numero, disciplina e stagione. Con il
+     * filtro per stagione la relazione è già limitata a quella stagione.
+     *
+     * @return list<string>
+     */
+    private static function colonneTesseramentoSportivo(Socio $socio): array
+    {
+        $tesseramenti = $socio->tesseramentiSportivi;
+        // Con più tesseramenti un valore mancante diventa "—", per non
+        // spostare quelli che seguono
+        $vuoto = $tesseramenti->count() > 1 ? '—' : '';
+        $unisci = fn (callable $valore): string => $tesseramenti
+            ->map(fn (TesseramentoSportivo $t) => filled($valore($t)) ? (string) $valore($t) : $vuoto)
+            ->implode('; ');
+
+        return [
+            $socio->tipoAdesioneLabel(),
+            $unisci(fn (TesseramentoSportivo $t) => $t->enteCompleto()),
+            $unisci(fn (TesseramentoSportivo $t) => $t->numero_tessera),
+            $unisci(fn (TesseramentoSportivo $t) => $t->disciplina),
+            $unisci(fn (TesseramentoSportivo $t) => $t->stagione),
         ];
     }
 }

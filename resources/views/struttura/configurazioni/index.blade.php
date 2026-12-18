@@ -232,18 +232,30 @@
                 <div class="card-body">
                     <form method="POST" action="{{ route('configurazioni.tesseramento') }}">
                         @csrf
+                        @php $tesseramento = $associazione->tesseramento(); @endphp
                         <div class="row g-3">
-                            <div class="col-md-6">
+                            <div class="col-md-4">
                                 <label class="form-label" for="cfg_scadenza">Tipo scadenza default</label>
                                 <select class="form-select" id="cfg_scadenza" name="tipo_scadenza_default">
-                                    <option value="solare" @selected(old('tipo_scadenza_default', $associazione->tesseramento()->tipo_scadenza_default) === 'solare')>Anno Solare (31 Dicembre)</option>
-                                    <option value="annuale" @selected(old('tipo_scadenza_default', $associazione->tesseramento()->tipo_scadenza_default) === 'annuale')>Annuale (365 giorni da iscrizione)</option>
+                                    @foreach (\App\Models\Tessera::ETICHETTE_TIPO_SCADENZA as $valore => $etichetta)
+                                        <option value="{{ $valore }}" @selected(old('tipo_scadenza_default', $tesseramento->tipo_scadenza_default) === $valore)>{{ $etichetta }}</option>
+                                    @endforeach
                                 </select>
                             </div>
-                            <div class="col-md-6">
+                            <div class="col-md-4">
+                                <label class="form-label" for="cfg_mese_stagione">Inizio della stagione sportiva</label>
+                                <select class="form-select @error('mese_inizio_stagione') is-invalid @enderror" id="cfg_mese_stagione" name="mese_inizio_stagione">
+                                    @foreach (range(1, 12) as $mese)
+                                        <option value="{{ $mese }}" @selected((int) old('mese_inizio_stagione', $tesseramento->mese_inizio_stagione) === $mese)>{{ ucfirst(\Illuminate\Support\Carbon::create(2000, $mese, 1)->locale('it')->translatedFormat('F')) }}</option>
+                                    @endforeach
+                                </select>
+                                @error('mese_inizio_stagione')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                <div class="form-text">Vale con la stagione sportiva: la tessera scade l'ultimo giorno del mese prima dell'inizio della stagione successiva (da settembre: 31 agosto). L'anno di validità è quello in cui inizia la stagione.</div>
+                            </div>
+                            <div class="col-md-4">
                                 <label class="form-label" for="cfg_giorni">Giorni di preavviso notifiche scadenza</label>
                                 <input type="number" class="form-control" id="cfg_giorni" name="giorni_notifica_scadenza" min="1" max="365"
-                                       value="{{ old('giorni_notifica_scadenza', $associazione->tesseramento()->giorni_notifica_scadenza) }}">
+                                       value="{{ old('giorni_notifica_scadenza', $tesseramento->giorni_notifica_scadenza) }}">
                             </div>
                         </div>
                         <button class="btn btn-primary mt-3" type="submit">Salva tesseramento</button>
@@ -273,6 +285,15 @@
                                            @checked(old('obbligatorio_checkin', $certificati->obbligatorio_checkin))>
                                     <label class="form-check-label" for="cfg_cert_checkin">Rifiuta il check-in senza un certificato valido</label>
                                     <div class="form-text">Vale per lo scanner degli eventi, l'import dei check-in e il kiosk delle presenze. Con il biglietto di una prenotazione resta fuori solo il socio titolare, gli altri posti entrano. Non lo controlla il check-in tramite API, compresa la pagina /checkin per gli addetti con chiave API, come per la validità della tessera.</div>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <div class="form-check form-switch">
+                                    <input type="hidden" name="esenzione_sotto_6_anni" value="0">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="cfg_cert_esenzione" name="esenzione_sotto_6_anni" value="1"
+                                           @checked(old('esenzione_sotto_6_anni', $certificati->esenzione_sotto_6_anni))>
+                                    <label class="form-check-label" for="cfg_cert_esenzione">Esenta i bambini sotto i 6 anni</label>
+                                    <div class="form-text">Per l'attività non agonistica i bambini che non hanno ancora compiuto 6 anni non hanno bisogno del certificato: il check-in li fa entrare, non ricevono i promemoria e non compaiono in bacheca. Chi ha un certificato agonistico tra i documenti fa attività agonistica e non è esente. Serve la data di nascita nella scheda del socio: senza, il socio non è esente.</div>
                                 </div>
                             </div>
                         </div>

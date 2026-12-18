@@ -24,6 +24,8 @@ class SocioActivityLogger
 
     public const TIPO_CARICAMENTO_DOCUMENTO = 'Caricamento Documento';
 
+    public const TIPO_TESSERAMENTO_SPORTIVO = 'Tesseramento sportivo';
+
     public function log(Socio $socio, string $tipo, string $descrizione, ?array $dettagli = null): ?StoricoAttivitaSocio
     {
         try {

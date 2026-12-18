@@ -18,7 +18,8 @@ use Illuminate\Support\Facades\Notification;
  * (oggi >= data_scadenza - 30 giorni; per i certificati medici gli step
  * dell'associazione, di default 30, 7 e 0 giorni, issue #83) invia UNA
  * notifica digest agli admin del tenant (database+mail) e al socio se ha
- * email (solo mail).
+ * email (solo mail). Niente promemoria per il certificato di un socio che
+ * alla scadenza non avrà ancora 6 anni, se l'esenzione è attiva (#101).
  *
  * Anti-duplicazione via tabella promemoria_inviati (tipo documento_scadenza,
  * tessera_id NULL, step = giorni preavviso): un documento è considerato già
@@ -37,8 +38,8 @@ class DocumentiPromemoriaScadenze extends Command
     /** Giorni in cui l'ultimo promemoria di un certificato può ancora partire. */
     private const GIORNI_GRAZIA_ULTIMO_STEP = 30;
 
-    /** @var array<string, list<int>> step dei certificati medici per associazione */
-    private array $stepCertificati = [];
+    /** @var array<string, CertificatiMediciSettings> impostazioni dei certificati per associazione */
+    private array $impostazioniCertificati = [];
 
     public function handle(): int
     {
@@ -119,9 +120,22 @@ class DocumentiPromemoriaScadenze extends Command
      */
     private function stepAperto(DocumentoSocio $documento, Carbon $oggi): ?int
     {
-        $steps = $documento->isCertificatoMedico()
-            ? $this->stepCertificati($documento)
-            : [DocumentoSocio::GIORNI_PREAVVISO_SCADENZA];
+        $impostazioni = $documento->isCertificatoMedico() ? $this->impostazioniCertificati($documento) : null;
+
+        // Socio esente (#101) alla scadenza del certificato, o oggi se è già
+        // passata: il certificato non gli serve, il promemoria nemmeno. Un
+        // certificato agonistico dice già che l'attività è agonistica.
+        $agonistico = $documento->tipo_documento === DocumentoSocio::TIPO_CERTIFICATO_AGONISTICO ? true : null;
+        if ($impostazioni !== null && $documento->socio !== null
+            && $impostazioni->esente($documento->socio, $documento->data_scadenza->max($oggi), $agonistico)) {
+            return null;
+        }
+
+        $steps = match (true) {
+            ! $documento->isCertificatoMedico() => [DocumentoSocio::GIORNI_PREAVVISO_SCADENZA],
+            $impostazioni !== null => $impostazioni->promemoria,
+            default => CertificatiMediciSettings::PROMEMORIA_DEFAULT,
+        };
 
         $aperti = array_filter($steps, fn (int $giorni) => $oggi->gte($documento->data_scadenza->copy()->startOfDay()->subDays($giorni)));
         if ($aperti === []) {
@@ -147,15 +161,14 @@ class DocumentiPromemoriaScadenze extends Command
         return $step;
     }
 
-    /** @return list<int> */
-    private function stepCertificati(DocumentoSocio $documento): array
+    private function impostazioniCertificati(DocumentoSocio $documento): ?CertificatiMediciSettings
     {
         $associazione = $documento->socio?->associazione;
         if ($associazione === null) {
-            return CertificatiMediciSettings::PROMEMORIA_DEFAULT;
+            return null;
         }
 
-        return $this->stepCertificati[(string) $associazione->getKey()] ??= $associazione->certificatiMedici()->promemoria;
+        return $this->impostazioniCertificati[(string) $associazione->getKey()] ??= $associazione->certificatiMedici();
     }
 
     /**

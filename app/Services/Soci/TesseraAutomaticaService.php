@@ -29,7 +29,8 @@ class TesseraAutomaticaService
      */
     public function creaPerAnnoCorrente(Socio $socio): ?Tessera
     {
-        $anno = (int) now()->year;
+        // Anno di tesseramento in corso (con la stagione sportiva, l'anno di inizio stagione)
+        $anno = $this->issuer->annoCorrente($socio->associazione);
 
         // Numerazione unificata {anno}{NNNN}, etichetta template e QR firmato.
         // Controllo di esistenza sotto lock del socio in TesseraIssuer: una

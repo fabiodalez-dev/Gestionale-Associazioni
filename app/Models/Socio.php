@@ -9,6 +9,7 @@ use App\Services\PresenzeSede\AnonimizzaPresenzeService;
 use App\Services\Privacy\ArchivioDatiPersonali;
 use App\Services\Verifica\DocumentoVerificaService;
 use App\Support\Telefono;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -85,7 +86,25 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         self::STATO_TRASFERITO,
     ];
 
+    /** Tipo di adesione (#100): socio dell'associazione, tesserato sportivo o entrambi. */
+    public const ADESIONE_SOCIO = 'socio';
+
+    public const ADESIONE_TESSERATO = 'tesserato';
+
+    public const ADESIONE_SOCIO_TESSERATO = 'socio_tesserato';
+
+    public const TIPI_ADESIONE = [
+        self::ADESIONE_SOCIO => 'Socio',
+        self::ADESIONE_TESSERATO => 'Tesserato',
+        self::ADESIONE_SOCIO_TESSERATO => 'Socio e tesserato',
+    ];
+
     protected $table = 'soci';
+
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'tipo_adesione' => self::ADESIONE_SOCIO,
+    ];
 
     protected $fillable = [
         'associazione_id',
@@ -107,6 +126,7 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         'cap',
         'data_iscrizione',
         'stato',
+        'tipo_adesione',
         'note',
         'privacy_consenso',
         'email_opt_out',
@@ -389,6 +409,47 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
     public function documenti(): HasMany
     {
         return $this->hasMany(DocumentoSocio::class, 'socio_id');
+    }
+
+    /**
+     * Tesseramenti sportivi presso CONI, FSN, DSA o EPS (#100).
+     *
+     * @return HasMany<TesseramentoSportivo, $this>
+     */
+    public function tesseramentiSportivi(): HasMany
+    {
+        return $this->hasMany(TesseramentoSportivo::class, 'socio_id');
+    }
+
+    /**
+     * Il solo tesserato non è socio dell'associazione: non vota in assemblea
+     * e non va nel libro soci (#100).
+     */
+    public function isSocioAssociativo(): bool
+    {
+        return $this->tipo_adesione !== self::ADESIONE_TESSERATO;
+    }
+
+    public function isTesseratoSportivo(): bool
+    {
+        return in_array($this->tipo_adesione, [self::ADESIONE_TESSERATO, self::ADESIONE_SOCIO_TESSERATO], true);
+    }
+
+    public function tipoAdesioneLabel(): string
+    {
+        return self::TIPI_ADESIONE[$this->tipo_adesione] ?? self::TIPI_ADESIONE[self::ADESIONE_SOCIO];
+    }
+
+    /**
+     * Solo chi è socio dell'associazione (socio, o socio e tesserato): esclude
+     * i soli tesserati sportivi da assemblee e libro soci (#100).
+     *
+     * @param  Builder<Socio>  $query
+     * @return Builder<Socio>
+     */
+    public function scopeSociAssociativi(Builder $query): Builder
+    {
+        return $query->where($query->qualifyColumn('tipo_adesione'), '!=', self::ADESIONE_TESSERATO);
     }
 
     /**

@@ -30,7 +30,8 @@ use Illuminate\Support\Str;
 class AssembleaService
 {
     /**
-     * Calcola (o aggiorna) l'elenco degli aventi diritto: soci Attivi e,
+     * Calcola (o aggiorna) l'elenco degli aventi diritto: soci Attivi (non i
+     * soli tesserati sportivi, #100) e,
      * se richiesto, con la quota dell'anno della riunione pagata. I minorenni
      * alla data della riunione partecipano senza voto se la riunione lo
      * prevede. All'aggiornamento entrano i nuovi aventi diritto ed escono
@@ -48,6 +49,8 @@ class AssembleaService
             ->withoutGlobalScope('sede')
             ->where('associazione_id', $riunione->associazione_id)
             ->where('stato', Socio::STATO_ATTIVO)
+            // #100: il solo tesserato sportivo non è socio e non partecipa
+            ->sociAssociativi()
             ->when($riunione->requisito_quota_pagata, fn ($q) => $q->whereHas(
                 'quote',
                 fn ($quote) => $quote->withoutGlobalScopes()

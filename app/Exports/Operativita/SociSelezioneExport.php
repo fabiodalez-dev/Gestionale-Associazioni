@@ -32,7 +32,8 @@ class SociSelezioneExport implements FromQuery, ShouldAutoSize, WithHeadings, Wi
     public function query(): Builder
     {
         return Socio::query()
-            ->with(['tipoSocio', 'categoriaSocio', 'sede', 'tags', 'ultimaTessera'])
+            ->with(['tipoSocio', 'categoriaSocio', 'sede', 'tags', 'ultimaTessera', 'nucleo'])
+            ->with((new SociFilter([]))->relazioneTesseramentiSportivi())
             ->whereIn('id', $this->sociIds)
             ->orderBy('cognome')
             ->orderBy('nome');

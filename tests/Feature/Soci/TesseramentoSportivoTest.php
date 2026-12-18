@@ -498,5 +498,9 @@ class TesseramentoSportivoTest extends TestCase
     {
         $this->assertSame('2026/2027', TesseramentoSportivo::stagioneCorrente(new \DateTimeImmutable('2026-09-01')));
         $this->assertSame('2025/2026', TesseramentoSportivo::stagioneCorrente(new \DateTimeImmutable('2026-08-31')));
+        // Mese di inizio configurato dall'associazione
+        $this->assertSame('2026/2027', TesseramentoSportivo::stagioneCorrente(new \DateTimeImmutable('2026-07-01'), 7));
+        $this->assertSame('2025/2026', TesseramentoSportivo::stagioneCorrente(new \DateTimeImmutable('2026-06-30'), 7));
+        $this->assertSame('2026', TesseramentoSportivo::stagioneCorrente(new \DateTimeImmutable('2026-03-01'), 1));
     }
 }

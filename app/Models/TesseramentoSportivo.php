@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSedeTramite;
+use App\Settings\TesseramentoSettings;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -56,18 +57,18 @@ class TesseramentoSportivo extends Model
     }
 
     /**
-     * Stagione sportiva proposta per un nuovo tesseramento: da settembre
-     * quella che comincia nell'anno, prima quella iniziata l'anno precedente
-     * (es. 2026/2027). Quando l'anno sportivo sarà configurabile (#99) il
-     * mese di inizio verrà da lì.
+     * Stagione sportiva proposta per un nuovo tesseramento: dal mese di
+     * inizio (Configurazioni › Tesseramento, predefinito settembre) quella
+     * che comincia nell'anno, prima quella iniziata l'anno precedente (es.
+     * 2026/2027). Con la stagione che parte a gennaio è il solo anno.
      */
-    public static function stagioneCorrente(?\DateTimeInterface $data = null): string
+    public static function stagioneCorrente(?\DateTimeInterface $data = null, int $meseInizio = TesseramentoSettings::MESE_INIZIO_STAGIONE_DEFAULT): string
     {
         $data ??= now();
         $anno = (int) $data->format('Y');
-        $inizio = (int) $data->format('n') >= 9 ? $anno : $anno - 1;
+        $inizio = (int) $data->format('n') >= $meseInizio ? $anno : $anno - 1;
 
-        return $inizio.'/'.($inizio + 1);
+        return $meseInizio > 1 ? $inizio.'/'.($inizio + 1) : (string) $inizio;
     }
 
     /**

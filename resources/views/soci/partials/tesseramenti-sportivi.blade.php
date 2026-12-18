@@ -11,7 +11,9 @@
     // lo stesso ente si scrive sempre allo stesso modo (filtri ed export)
     $entiUsati = \App\Models\TesseramentoSportivo::query()->distinct()->orderBy('ente_nome')->pluck('ente_nome');
     $disciplineUsate = \App\Models\TesseramentoSportivo::query()->whereNotNull('disciplina')->distinct()->orderBy('disciplina')->pluck('disciplina');
-    $stagioneProposta = \App\Models\TesseramentoSportivo::stagioneCorrente();
+    // Stagione proposta secondo il mese di inizio configurato per l'associazione
+    $meseInizioStagione = $socio->associazione?->tesseramento()->mese_inizio_stagione ?? \App\Settings\TesseramentoSettings::MESE_INIZIO_STAGIONE_DEFAULT;
+    $stagioneProposta = \App\Models\TesseramentoSportivo::stagioneCorrente(null, $meseInizioStagione);
     $puoModificare = auth()->user()?->can('update', $socio) ?? false;
 @endphp
 

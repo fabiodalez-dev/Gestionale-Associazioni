@@ -20,7 +20,10 @@ class SocioFactory extends Factory
             'numero_socio' => str_pad((string) fake()->unique()->numberBetween(1, 99999), 3, '0', STR_PAD_LEFT),
             'nome' => fake()->firstName(),
             'cognome' => fake()->lastName(),
-            'data_nascita' => fake()->date('Y-m-d', '-18 years'),
+            // Maggiorenne rispetto a now(), che segue Carbon::setTestNow: con
+            // fake()->date() i 18 anni si contavano dall'orologio reale e nei
+            // test con una data fissa nel passato nasceva a volte un minorenne
+            'data_nascita' => fake()->dateTimeBetween('1970-01-01', now()->subYears(18)->subDay())->format('Y-m-d'),
             'codice_fiscale' => null,
             'email' => fake()->unique()->safeEmail(),
             'telefono' => fake()->numerify('3#########'),

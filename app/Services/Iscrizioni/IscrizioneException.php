@@ -54,4 +54,19 @@ class IscrizioneException extends RuntimeException
     {
         return new self('L\'account della richiesta è già collegato a un altro socio.');
     }
+
+    public static function certificatoNonRegistrabile(): self
+    {
+        return new self('Non c\'è un certificato da registrare per questa richiesta (già registrato, o richiesta non approvata).');
+    }
+
+    public static function certificatoMancante(): self
+    {
+        return new self('Il file del certificato medico caricato con la richiesta non si trova più sul server: nulla è stato salvato. Se il problema resta, rifiuta la richiesta e chiedi di ripetere l\'iscrizione.');
+    }
+
+    public static function certificatoNonCopiato(): self
+    {
+        return new self('Il certificato medico non è stato copiato tra i documenti del socio: nulla è stato salvato, riprova.');
+    }
 }

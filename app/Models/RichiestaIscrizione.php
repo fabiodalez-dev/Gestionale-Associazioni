@@ -4,11 +4,13 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\NelPerimetroSedeTramite;
+use App\Services\Iscrizioni\AllegatiIscrizione;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Richiesta di iscrizione socio inviata dal form pubblico /a/{slug}/iscriviti.
@@ -18,6 +20,20 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * nessun intervento admin). dati_form è lo snapshot JSON di tutti i valori
  * inviati; socio_id punta al preiscritto creato dal FormIscrizioneService
  * (null se il socio viene eliminato al rifiuto).
+ *
+ * Allegati (issue #104, AllegatiIscrizione): firma tracciata a schermo e
+ * certificato medico sul disco privato. Il certificato resta qui finché la
+ * segreteria non lo registra tra i documenti del socio
+ * (certificato_documento_id); la firma resta con la richiesta. Eliminando
+ * la richiesta i file vanno via con lei.
+ *
+ * @property ?string $certificato_percorso
+ * @property ?string $certificato_nome_file
+ * @property ?string $certificato_tipo
+ * @property ?Carbon $certificato_scadenza
+ * @property ?string $certificato_documento_id
+ * @property ?string $firma_percorso
+ * @property ?Carbon $firmata_at
  */
 class RichiestaIscrizione extends Model
 {
@@ -46,7 +62,21 @@ class RichiestaIscrizione extends Model
         'delibera_numero',
         'delibera_data',
         'referral_codice',
+        'certificato_percorso',
+        'certificato_nome_file',
+        'certificato_tipo',
+        'certificato_scadenza',
+        'certificato_documento_id',
+        'firma_percorso',
+        'firmata_at',
     ];
+
+    protected static function booted(): void
+    {
+        static::deleting(function (self $richiesta): void {
+            app(AllegatiIscrizione::class)->elimina($richiesta);
+        });
+    }
 
     protected function casts(): array
     {
@@ -54,6 +84,8 @@ class RichiestaIscrizione extends Model
             'dati_form' => 'array',
             'gestita_at' => 'datetime',
             'delibera_data' => 'date',
+            'certificato_scadenza' => 'date',
+            'firmata_at' => 'datetime',
         ];
     }
 
@@ -118,5 +150,26 @@ class RichiestaIscrizione extends Model
     public function isRifiutata(): bool
     {
         return $this->stato === self::STATO_RIFIUTATA;
+    }
+
+    public function haFirma(): bool
+    {
+        return filled($this->firma_percorso);
+    }
+
+    /** Certificato caricato con la richiesta e non ancora registrato tra i documenti del socio. */
+    public function haCertificatoDaRegistrare(): bool
+    {
+        return filled($this->certificato_percorso);
+    }
+
+    /**
+     * Documento del socio creato dal certificato della richiesta.
+     *
+     * @return BelongsTo<DocumentoSocio, $this>
+     */
+    public function certificatoDocumento(): BelongsTo
+    {
+        return $this->belongsTo(DocumentoSocio::class, 'certificato_documento_id');
     }
 }

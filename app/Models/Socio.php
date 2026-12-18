@@ -5,11 +5,13 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSede;
+use App\Services\Iscrizioni\AllegatiIscrizione;
 use App\Services\PresenzeSede\AnonimizzaPresenzeService;
 use App\Services\Privacy\ArchivioDatiPersonali;
 use App\Services\Verifica\DocumentoVerificaService;
 use App\Support\Telefono;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -50,6 +52,14 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
      * @var list<string>|null
      */
     protected ?array $ricevuteDaAnnullare = null;
+
+    /**
+     * Richieste di iscrizione lette in forceDeleting (dopo il DELETE socio_id
+     * è già null) e ripulite di firma e certificato in forceDeleted.
+     *
+     * @var Collection<int, RichiestaIscrizione>|null
+     */
+    protected ?Collection $richiesteDaRipulire = null;
 
     public const STATO_ATTIVO = 'Attivo';
 
@@ -207,6 +217,11 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
             // Stesso discorso per le immagini allegate ai messaggi delle discussioni
             DiscussioneMessaggio::eliminaAllegatiDelSocio($socio);
 
+            // Firma e certificato del modulo di iscrizione (issue #104): la
+            // richiesta resta (socio_id va a null per FK), i file no. Si
+            // leggono ora e si cancellano solo a DELETE riuscito
+            $socio->richiesteDaRipulire = RichiestaIscrizione::withoutGlobalScopes()->where('socio_id', $socio->id)->get();
+
             // Quote e ricevute vanno via per cascade: le ricevute si leggono
             // ora, i codici (#77) si annullano solo a DELETE riuscito
             $socio->ricevuteDaAnnullare = app(DocumentoVerificaService::class)->ricevuteDelSocio($socio);
@@ -219,6 +234,9 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         static::forceDeleted(function (self $socio): void {
             app(DocumentoVerificaService::class)->annullaPerSocio($socio, $socio->ricevuteDaAnnullare);
             $socio->ricevuteDaAnnullare = null;
+
+            $socio->richiesteDaRipulire?->each(fn (RichiestaIscrizione $richiesta) => app(AllegatiIscrizione::class)->elimina($richiesta));
+            $socio->richiesteDaRipulire = null;
         });
 
         // Presenze in sede (issue #52): anonimizzate subito quando il socio

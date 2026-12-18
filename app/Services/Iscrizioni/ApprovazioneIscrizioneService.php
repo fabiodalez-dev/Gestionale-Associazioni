@@ -3,6 +3,7 @@
 namespace App\Services\Iscrizioni;
 
 use App\Models\Account;
+use App\Models\DocumentoSocio;
 use App\Models\Quota;
 use App\Models\RichiestaIscrizione;
 use App\Models\Socio;
@@ -31,6 +32,13 @@ use Illuminate\Support\Facades\Notification;
  *   seguono via FK cascade), richiesta → rifiutata; richiesta_socio_at
  *   dell'account azzerato così può ripresentare la domanda.
  *
+ * Allegati (issue #104): all'approvazione il certificato medico diventa un
+ * documento del socio (tipo e scadenza dal modulo: approvare vale come
+ * controllo della segreteria), la firma resta con la richiesta; al rifiuto
+ * firma e certificato vengono cancellati insieme al socio preiscritto.
+ * registraCertificato() fa lo stesso passaggio per le richieste approvate
+ * in automatico (modalità diretta).
+ *
  * Tutto in transazione con lockForUpdate sulla riga della richiesta
  * (doppio click / due admin concorrenti → il secondo riceve
  * IscrizioneException::richiestaGiaGestita). Le notifiche all'account
@@ -38,7 +46,10 @@ use Illuminate\Support\Facades\Notification;
  */
 class ApprovazioneIscrizioneService
 {
-    public function __construct(private readonly PaymentService $pagamenti) {}
+    public function __construct(
+        private readonly PaymentService $pagamenti,
+        private readonly AllegatiIscrizione $allegati = new AllegatiIscrizione,
+    ) {}
 
     /**
      * Approva la richiesta. Ritorna la richiesta aggiornata; la tessera
@@ -126,6 +137,11 @@ class ApprovazioneIscrizioneService
             if ($generaQuota) {
                 $quota = $this->creaQuotaAmmissione($socio);
             }
+
+            // Certificato medico del modulo → documento del socio. File
+            // sparito o copia non riuscita: IscrizioneException e rollback,
+            // la richiesta resta in attesa con il suo certificato
+            $this->allegati->registraCertificato($richiesta, $socio, $utente);
 
             $richiesta->forceFill([
                 'stato' => RichiestaIscrizione::STATO_APPROVATA,
@@ -248,6 +264,10 @@ class ApprovazioneIscrizioneService
                 'gestita_at' => now(),
             ])->save();
 
+            // Firma e certificato vanno via con il socio preiscritto
+            // (i file dopo il commit)
+            $this->allegati->elimina($richiesta);
+
             // Elimina il socio preiscritto creato dal form (definitivo:
             // niente cestino; valori campi personalizzati e storico
             // attività seguono via FK cascade)
@@ -265,6 +285,29 @@ class ApprovazioneIscrizioneService
         $this->notificaRichiedente($risultato, new IscrizioneRifiutataNotification($risultato), $emailRichiedente);
 
         return $risultato;
+    }
+
+    /**
+     * Modalità diretta: la richiesta nasce approvata senza la segreteria e il
+     * certificato resta con la richiesta. Qui la segreteria, dopo averlo
+     * guardato, lo registra tra i documenti del socio.
+     *
+     * @throws IscrizioneException
+     */
+    public function registraCertificato(RichiestaIscrizione $richiesta, Utente $utente): DocumentoSocio
+    {
+        return DB::transaction(function () use ($richiesta, $utente): DocumentoSocio {
+            $richiesta = $this->lockRichiesta($richiesta);
+
+            if (! $richiesta->isApprovata() || ! $richiesta->haCertificatoDaRegistrare()) {
+                throw IscrizioneException::certificatoNonRegistrabile();
+            }
+
+            $socio = $this->socioPreiscritto($richiesta);
+
+            return $this->allegati->registraCertificato($richiesta, $socio, $utente)
+                ?? throw IscrizioneException::certificatoNonRegistrabile();
+        });
     }
 
     // ------------------------------------------------------------------

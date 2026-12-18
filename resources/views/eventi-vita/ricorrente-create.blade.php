@@ -127,6 +127,14 @@
                         <label class="form-check-label" for="solo_soci">Riservato ai soci</label>
                     </div>
                 </div>
+                <div class="col-12 col-md-4 mb-3">
+                    <div class="form-check form-switch mt-2">
+                        <input type="hidden" name="richiede_carnet" value="0">
+                        <input class="form-check-input" type="checkbox" role="switch" id="richiede_carnet"
+                               name="richiede_carnet" value="1" @checked(old('richiede_carnet', false))>
+                        <label class="form-check-label" for="richiede_carnet">Richiede un carnet di ingressi</label>
+                    </div>
+                </div>
             </div>
         </div>
         <div class="card-footer bg-white d-flex justify-content-end gap-2">

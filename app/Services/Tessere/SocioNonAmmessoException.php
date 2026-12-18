@@ -22,6 +22,9 @@ class SocioNonAmmessoException extends RuntimeException
     /** Certificato medico mancante o scaduto, con il controllo attivo (#83). */
     public const CERTIFICATO_NON_VALIDO = 'certificato_non_valido';
 
+    /** Evento con carnet richiesto e nessun carnet valido del socio (#102). */
+    public const CARNET_NON_VALIDO = 'carnet_non_valido';
+
     /** Rifiuto generico per chi non può vedere il socio (#74). */
     public const NON_CONSENTITO = 'checkin_non_consentito';
 

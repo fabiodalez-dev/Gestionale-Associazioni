@@ -131,6 +131,7 @@ Correzioni del terzo giro di audit (branch `fix/security-audit-run-3`), con una 
 - `storage/logs/laravel.log` (voci `UpdateService:`).
 - File lasciati in `storage/app/updates/` dopo un rollback fallito: `filebackup_*` contiene i file precedenti, `.voci.json` dice cosa ripristinare.
 - Manutenzione accesa senza aggiornamento in corso: pulsante "Togli la manutenzione" nella pagina, oppure `php artisan up`.
+- **PHP-FPM**: i comandi `php artisan` dell'aggiornamento partono con la CLI di PHP, cercata come `php<versione>` accanto al binario in uso e poi nel `PATH` e accettata solo se è almeno alla versione minima; sugli hosting con più versioni la si indica con `UPDATE_PHP_BINARY` nel `.env` (poi `php artisan config:clear` se la configurazione è in cache). Se non c'è, i requisiti lo dicono prima di qualunque backup. L'aggiornamento che installa questa correzione usa ancora il vecchio updater: su PHP-FPM, chi parte dalla 0.4.0 o precedenti lo esegue una volta da terminale con `php artisan app:aggiorna --versione=X.Y.Z`; dal successivo funziona anche la pagina.
 - Hosting dove PHP del web server non può scrivere i file: `php artisan app:aggiorna --versione=X.Y.Z` da terminale (o `--pacchetto=/percorso/zip`), che gira come proprietario dei file. `UPDATE_SELF_ENABLED=false` nasconde il pulsante dalla pagina.
 - API GitHub oltre il limite (60 richieste/ora senza token): salva un token dalla pagina (finisce in `.env` come `UPDATE_GITHUB_TOKEN`).
 

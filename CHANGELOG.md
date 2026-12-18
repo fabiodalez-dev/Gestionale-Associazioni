@@ -2,6 +2,12 @@
 
 Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono descritte nelle [release su GitHub](https://github.com/fabiodalez-dev/Gestionale-Associazioni/releases). Il dettaglio operativo per chi aggiorna è in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md).
 
+## [Non rilasciato]
+
+### Correzioni
+
+- **Aggiornamento dalla pagina web su PHP-FPM** (#85). I comandi `php artisan` dell'aggiornamento partivano con il binario di PHP-FPM invece che con la CLI: il primo comando falliva e l'aggiornamento tornava indietro. Ora l'updater cerca la CLI della stessa versione di PHP e poi quella nel PATH; sugli hosting con più versioni si indica con `UPDATE_PHP_BINARY` nel `.env`. Se non la trova, o se trova un PHP più vecchio del minimo richiesto, i requisiti lo segnalano prima del backup e della copia dei file. Da terminale, `php artisan app:aggiorna` usa sempre il PHP con cui viene lanciato. Chi è sulla 0.4.0 con PHP-FPM installa questa versione da terminale con `php artisan app:aggiorna`, perché l'aggiornamento dalla pagina usa ancora il vecchio updater; dalla versione successiva la pagina funziona. Chi imposta `UPDATE_PHP_BINARY` modificando il `.env` a mano lancia poi `php artisan config:clear` se la configurazione è in cache.
+
 ## [0.4.0] - 2026-12-03
 
 Versione funzionale: raccoglie una cinquantina di richieste aperte su GitHub, dalle elezioni con ballottaggio all'estratto conto del socio, dal registro delle presenze in sede alla revisione inventariale, fino a un installer più corto e a un aggiornamento che ripara da solo lo schema del database. Contiene 22 migration e nessuna nuova variabile di configurazione obbligatoria. La ricerca degli indirizzi per CAP richiede un file dei CAP che il pacchetto non include (vedi sotto).

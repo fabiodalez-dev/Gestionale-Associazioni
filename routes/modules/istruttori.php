@@ -19,9 +19,9 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth', 'tenant'])->prefix('istruttori')->name('istruttori.')->group(function () {
     // Rotte fisse prima di {istruttore}
     Route::get('/riepilogo', [RiepilogoCompensiController::class, 'index'])->name('riepilogo');
-    Route::get('/riepilogo/csv', [RiepilogoCompensiController::class, 'esportaCsv'])->name('riepilogo.csv');
+    Route::get('/riepilogo/esporta-csv', [RiepilogoCompensiController::class, 'esportaCsv'])->name('riepilogo.csv');
     Route::put('/soglie', [RiepilogoCompensiController::class, 'aggiornaSoglie'])->name('soglie.update');
-    Route::get('/cerca-soci', [IstruttoreController::class, 'cercaSoci'])->name('cerca-soci');
+    Route::get('/soci-search', [IstruttoreController::class, 'cercaSoci'])->name('cerca-soci');
 
     Route::get('/', [IstruttoreController::class, 'index'])->name('index');
     Route::get('/create', [IstruttoreController::class, 'create'])->name('create');

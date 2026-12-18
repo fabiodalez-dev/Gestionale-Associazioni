@@ -482,6 +482,10 @@
                 {{-- Compleanni del mese (f.9 piano "Gestione 2" — modulo comunicazione) --}}
                 @includeIf('comunicazione.dashboard._compleanni')
             </div>
+            <div class="col-12 col-xl-4">
+                {{-- Carnet di ingressi in esaurimento (issue #102) --}}
+                @includeIf('soci.partials.carnet-dashboard')
+            </div>
         @endif
     </div>
 @endsection

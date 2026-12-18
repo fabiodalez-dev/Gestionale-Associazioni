@@ -70,6 +70,11 @@
                                             <i class="bi bi-person-badge"></i> soci
                                         </span>
                                     @endif
+                                    @if ($evento->richiede_carnet)
+                                        <span class="badge bg-success-subtle text-dark" title="Al check-in si scala un ingresso dal carnet">
+                                            <i class="bi bi-ticket-perforated"></i> carnet
+                                        </span>
+                                    @endif
                                     @if ($evento->descrizione)
                                         <div class="text-muted small text-truncate" style="max-width: 300px;">{{ $evento->descrizione }}</div>
                                     @endif
@@ -364,6 +369,20 @@
                             </div>
                             <div class="form-text">Nel catalogo pubblico l'evento mostra il badge "Riservato ai soci".</div>
                             @error('solo_soci')<div class="text-danger small">{{ $message }}</div>@enderror
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-12 mb-3">
+                            <label class="form-label d-block">Carnet</label>
+                            <div class="form-check form-switch mt-2">
+                                <input type="hidden" name="richiede_carnet" value="0">
+                                <input class="form-check-input" type="checkbox" role="switch" id="richiede_carnet"
+                                       name="richiede_carnet" value="1"
+                                       @checked(old('richiede_carnet', $editEvento?->richiede_carnet ?? false))>
+                                <label class="form-check-label" for="richiede_carnet">Richiede un carnet di ingressi</label>
+                            </div>
+                            <div class="form-text">Al check-in con la tessera si scala un ingresso dal carnet del socio; senza un carnet valido il socio non entra.</div>
+                            @error('richiede_carnet')<div class="text-danger small">{{ $message }}</div>@enderror
                         </div>
                     </div>
                     <div class="mb-2">

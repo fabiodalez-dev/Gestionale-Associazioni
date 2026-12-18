@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Privacy\DatiPersonaliController;
 use App\Http\Controllers\Soci\CampoPersonalizzatoController;
+use App\Http\Controllers\Soci\CarnetController;
 use App\Http\Controllers\Soci\CategoriaSocioController;
 use App\Http\Controllers\Soci\DocumentoSocioController;
 use App\Http\Controllers\Soci\FotoSocioController;
@@ -69,6 +70,11 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::post('/soci/{socio}/tesseramenti-sportivi', [TesseramentoSportivoController::class, 'store'])->name('soci.tesseramenti-sportivi.store');
     Route::put('/soci/{socio}/tesseramenti-sportivi/{tesseramento}', [TesseramentoSportivoController::class, 'update'])->name('soci.tesseramenti-sportivi.update');
     Route::delete('/soci/{socio}/tesseramenti-sportivi/{tesseramento}', [TesseramentoSportivoController::class, 'destroy'])->name('soci.tesseramenti-sportivi.destroy');
+
+    // Carnet di ingressi a scalare (issue #102)
+    Route::post('/soci/{socio}/carnet', [CarnetController::class, 'store'])->name('soci.carnet.store');
+    Route::put('/soci/{socio}/carnet/{carnet}', [CarnetController::class, 'update'])->name('soci.carnet.update');
+    Route::delete('/soci/{socio}/carnet/{carnet}', [CarnetController::class, 'destroy'])->name('soci.carnet.destroy');
 
     Route::get('/soci/{socio}/foto', [FotoSocioController::class, 'show'])->name('soci.foto.show');
     Route::post('/soci/{socio}/foto', [FotoSocioController::class, 'store'])->middleware('throttle:20,1')->name('soci.foto.store');

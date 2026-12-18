@@ -29,6 +29,9 @@
         var disegnando = false;
         var haFirma = false;
         var ultimo = null;
+        // Il tratto segue un solo contatto: un secondo dito sul canvas non
+        // sposta il punto di partenza né chiude la firma del primo
+        var puntatore = null;
         var larghezza = 0;
 
         // Niente scroll o zoom mentre si firma sul telefono
@@ -69,6 +72,7 @@
             // il tratto in corso finisce qui
             disegnando = false;
             ultimo = null;
+            puntatore = null;
         }
 
         function punto(evento) {
@@ -82,7 +86,11 @@
                 return;
             }
             evento.preventDefault();
+            if (disegnando) {
+                return;
+            }
             disegnando = true;
+            puntatore = evento.pointerId;
             ultimo = punto(evento);
             if (canvas.setPointerCapture) {
                 canvas.setPointerCapture(evento.pointerId);
@@ -95,7 +103,7 @@
         });
 
         canvas.addEventListener('pointermove', function (evento) {
-            if (!disegnando) {
+            if (!disegnando || evento.pointerId !== puntatore) {
                 return;
             }
             evento.preventDefault();
@@ -107,11 +115,12 @@
             ultimo = attuale;
         });
 
-        function fine() {
-            if (!disegnando) {
+        function fine(evento) {
+            if (!disegnando || evento.pointerId !== puntatore) {
                 return;
             }
             disegnando = false;
+            puntatore = null;
             salva();
         }
 

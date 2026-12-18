@@ -12,15 +12,21 @@ use App\Models\Utente;
 use App\Notifications\Iscrizioni\ConfermaEmailIscrizioneNotification;
 use App\Services\Iscrizioni\AllegatiIscrizione;
 use App\Services\Iscrizioni\FormIscrizioneService;
+use App\Services\Privacy\ArchivioDatiPersonali;
 use App\Settings\ModuliSettings;
+use App\Support\Media\RiduciImmagine;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use RuntimeException;
+use Spatie\MediaLibrary\MediaCollections\Events\MediaHasBeenAddedEvent;
 use Tests\TestCase;
+use ZipArchive;
 
 /**
  * Certificato medico e firma tracciata a schermo nel modulo di iscrizione
@@ -286,6 +292,30 @@ class AllegatiIscrizioneTest extends TestCase
         ])->assertSessionHasErrors('certificato_tipo');
     }
 
+    public function test_foto_del_certificato_con_troppi_pixel_viene_rifiutata(): void
+    {
+        $this->imposta(ModuliSettings::ALLEGATO_OBBLIGATORIO, ModuliSettings::ALLEGATO_NO);
+
+        // Solo l'intestazione PNG: 10000x6000 (60 MP) oltre la soglia di
+        // RiduciImmagine, che la lascerebbe com'è con l'EXIF
+        $larghezza = 10000;
+        $altezza = 6000;
+        $this->assertGreaterThan(RiduciImmagine::PIXEL_MASSIMI, $larghezza * $altezza);
+        $ihdr = pack('NNCCCCC', $larghezza, $altezza, 8, 2, 0, 0, 0);
+        $png = "\x89PNG\r\n\x1A\n".pack('N', 13).'IHDR'.$ihdr.pack('N', crc32('IHDR'.$ihdr));
+        $file = tempnam(sys_get_temp_dir(), 'cert');
+        file_put_contents($file, $png);
+
+        $this->invia([
+            'certificato' => new UploadedFile($file, 'certificato.png', null, null, true),
+            'certificato_tipo' => 'certificato_medico',
+            'certificato_scadenza' => $this->scadenza(),
+        ])->assertSessionHasErrors('certificato');
+
+        $this->assertSame(0, RichiestaIscrizione::withoutGlobalScopes()->count());
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
     // ── Firma ─────────────────────────────────────────────────────────
 
     public function test_firma_valida_viene_salvata_ricodificata_sul_disco_privato(): void
@@ -450,6 +480,84 @@ class AllegatiIscrizioneTest extends TestCase
             ->assertOk();
     }
 
+    private function richiestaConCertificato(): RichiestaIscrizione
+    {
+        $this->imposta(ModuliSettings::ALLEGATO_OBBLIGATORIO, ModuliSettings::ALLEGATO_NO);
+        $this->invia([
+            'certificato' => $this->certificatoPdf(),
+            'certificato_tipo' => 'certificato_medico',
+            'certificato_scadenza' => $this->scadenza(),
+        ])->assertSessionHasNoErrors();
+
+        return $this->ultimaRichiesta();
+    }
+
+    public function test_approvazione_con_il_file_del_certificato_sparito_non_viene_salvata(): void
+    {
+        $richiesta = $this->richiestaConCertificato();
+        Storage::disk('local')->delete($richiesta->certificato_percorso);
+
+        $this->actingAs($this->admin)
+            ->post(route('richieste-iscrizione.approva', $richiesta), ['genera_quota' => '0'])
+            ->assertSessionHas('error');
+
+        $richiesta->refresh();
+        $this->assertTrue($richiesta->isInAttesa());
+        $this->assertNotNull($richiesta->certificato_percorso);
+        $this->assertSame(0, DocumentoSocio::withoutGlobalScopes()->count());
+    }
+
+    public function test_copia_del_certificato_non_riuscita_lascia_l_originale(): void
+    {
+        $richiesta = $this->richiestaConCertificato();
+        $percorso = $richiesta->certificato_percorso;
+
+        // Il disco local non lancia eccezioni: una copia fallita si vede solo
+        // dal file che manca
+        Event::listen(MediaHasBeenAddedEvent::class, function (MediaHasBeenAddedEvent $evento): void {
+            Storage::disk('local')->delete($evento->media->getPathRelativeToRoot());
+        });
+
+        $this->actingAs($this->admin)
+            ->post(route('richieste-iscrizione.approva', $richiesta), ['genera_quota' => '0'])
+            ->assertSessionHas('error');
+
+        $richiesta->refresh();
+        $this->assertTrue($richiesta->isInAttesa());
+        $this->assertSame($percorso, $richiesta->certificato_percorso);
+        $this->assertNull($richiesta->certificato_documento_id);
+        Storage::disk('local')->assertExists($percorso);
+        $this->assertSame(0, DocumentoSocio::withoutGlobalScopes()->count());
+        // Nessun resto della copia
+        $this->assertSame([$percorso], Storage::disk('local')->allFiles());
+    }
+
+    public function test_l_archivio_dell_account_contiene_il_certificato_registrato(): void
+    {
+        $richiesta = $this->richiestaConCertificato();
+        $this->actingAs($this->admin)
+            ->post(route('richieste-iscrizione.approva', $richiesta), ['genera_quota' => '0'])
+            ->assertSessionHas('success');
+
+        $documento = DocumentoSocio::withoutGlobalScopes()->sole();
+        $account = $this->account->fresh();
+        $this->assertSame($richiesta->refresh()->socio_id, $account->socio_id);
+
+        [$zip, $cartella] = app(ArchivioDatiPersonali::class)->creaOra($account);
+        $archivio = new ZipArchive;
+        $this->assertTrue($archivio->open($zip) === true);
+        $nomi = [];
+        for ($i = 0; $i < $archivio->numFiles; $i++) {
+            $nomi[] = (string) $archivio->getNameIndex($i);
+        }
+        $contenuto = $archivio->getFromName('documenti/'.$documento->id.'-certificato.pdf');
+        $archivio->close();
+        $cartella->delete();
+
+        $this->assertContains('documenti/'.$documento->id.'-certificato.pdf', $nomi);
+        $this->assertSame((string) Storage::disk('local')->get($documento->percorso_file), $contenuto);
+    }
+
     public function test_al_rifiuto_firma_e_certificato_vengono_cancellati(): void
     {
         $this->imposta(ModuliSettings::ALLEGATO_OBBLIGATORIO, ModuliSettings::ALLEGATO_OBBLIGATORIO);
@@ -496,6 +604,28 @@ class AllegatiIscrizioneTest extends TestCase
         Storage::disk('local')->assertExists($firma);
         $seconda->delete();
         Storage::disk('local')->assertMissing($firma);
+    }
+
+    public function test_se_l_eliminazione_del_socio_fallisce_i_file_restano(): void
+    {
+        $this->imposta(ModuliSettings::ALLEGATO_NO, ModuliSettings::ALLEGATO_OBBLIGATORIO);
+        $this->invia(['firma' => $this->firmaValida()])->assertSessionHasNoErrors();
+        $richiesta = $this->ultimaRichiesta();
+        $firma = $richiesta->firma_percorso;
+
+        // Un altro listener fallisce prima del DELETE, fuori da una transazione
+        Socio::forceDeleting(fn () => throw new RuntimeException('DELETE non riuscito'));
+
+        try {
+            Socio::withoutGlobalScopes()->findOrFail($richiesta->socio_id)->forceDelete();
+            $this->fail('Il forceDelete doveva fallire.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('DELETE non riuscito', $e->getMessage());
+        }
+
+        $this->assertNotNull(Socio::withoutGlobalScopes()->find($richiesta->socio_id));
+        Storage::disk('local')->assertExists($firma);
+        $this->assertSame($firma, $richiesta->refresh()->firma_percorso);
     }
 
     public function test_iscrizione_diretta_il_certificato_aspetta_il_controllo_della_segreteria(): void
@@ -594,6 +724,29 @@ class AllegatiIscrizioneTest extends TestCase
         $this->assertSame(0, IscrizioneDaConfermare::withoutGlobalScopes()->count());
         Storage::disk('local')->assertMissing($firma);
         $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_ospite_la_pulizia_delle_scadute_non_tocca_i_file_di_una_conferma_appena_riuscita(): void
+    {
+        $this->imposta(ModuliSettings::ALLEGATO_NO, ModuliSettings::ALLEGATO_OBBLIGATORIO);
+
+        $this->post($this->url(), $this->dati([
+            'nome' => 'Giulia',
+            'cognome' => 'Neri',
+            'email' => 'giulia.neri@example.com',
+            'privacy' => '1',
+            'firma' => $this->firmaValida(),
+        ]))->assertSessionHasNoErrors();
+
+        // La pulizia legge la riga; nel frattempo la conferma la consuma con
+        // una query diretta e i file passano alla richiesta
+        $letta = IscrizioneDaConfermare::withoutGlobalScopes()->sole();
+        $firma = $letta->allegati['firma']['percorso'];
+        $this->assertSame(1, IscrizioneDaConfermare::withoutGlobalScopes()->whereKey($letta->id)->delete());
+
+        // Il DELETE della pulizia non trova più nulla: i file restano
+        $letta->delete();
+        Storage::disk('local')->assertExists($firma);
     }
 
     public function test_ospite_gia_socio_nessun_file_resta_sul_disco(): void

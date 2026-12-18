@@ -50,6 +50,12 @@ class IscrizioneDaConfermare extends Model
         'scade_at',
     ];
 
+    /**
+     * Righe tolte dall'ultimo delete() del modello: 0 se nel frattempo la
+     * conferma ha già consumato la riga (vedi performDeleteOnModel).
+     */
+    private int $righeEliminate = 0;
+
     protected function casts(): array
     {
         return [
@@ -62,10 +68,22 @@ class IscrizioneDaConfermare extends Model
     protected static function booted(): void
     {
         // Solo le eliminazioni del modello: la conferma consuma la riga con
-        // una query diretta e i file restano alla richiesta
+        // una query diretta e i file restano alla richiesta. Se la pulizia
+        // delle scadute (o model:prune) ha letto la riga prima che una
+        // conferma in corso la consumasse, il suo DELETE non trova nulla ma
+        // l'evento parte lo stesso: i file sono già della richiesta
         static::deleted(function (self $pendente): void {
-            app(AllegatiIscrizione::class)->pulisciDaConfermare($pendente);
+            if ($pendente->righeEliminate > 0) {
+                app(AllegatiIscrizione::class)->pulisciDaConfermare($pendente);
+            }
         });
+    }
+
+    protected function performDeleteOnModel()
+    {
+        $this->righeEliminate = $this->newModelQuery()->whereKey($this->getKey())->delete();
+
+        $this->exists = false;
     }
 
     /**

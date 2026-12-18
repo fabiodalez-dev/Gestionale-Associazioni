@@ -138,7 +138,9 @@ class ApprovazioneIscrizioneService
                 $quota = $this->creaQuotaAmmissione($socio);
             }
 
-            // Certificato medico del modulo → documento del socio
+            // Certificato medico del modulo → documento del socio. File
+            // sparito o copia non riuscita: IscrizioneException e rollback,
+            // la richiesta resta in attesa con il suo certificato
             $this->allegati->registraCertificato($richiesta, $socio, $utente);
 
             $richiesta->forceFill([

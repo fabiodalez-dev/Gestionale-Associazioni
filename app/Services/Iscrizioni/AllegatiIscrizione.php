@@ -117,6 +117,13 @@ class AllegatiIscrizione
                 'max:'.self::CERTIFICATO_KB_MASSIMI,
                 'mimes:'.implode(',', self::ESTENSIONI_CERTIFICATO),
                 'mimetypes:'.implode(',', self::MIME_CERTIFICATO),
+                // Oltre questa soglia RiduciImmagine non decodifica la foto:
+                // resterebbe com'è, grande e con l'EXIF (GPS compreso)
+                function (string $attributo, mixed $valore, Closure $fallisci): void {
+                    if (self::fotoTroppoGrande($valore)) {
+                        $fallisci('La foto del certificato medico ha troppi pixel: fotografalo con una risoluzione più bassa o caricalo in PDF.');
+                    }
+                },
             ];
             $regole[self::CAMPO_CERTIFICATO_TIPO] = ['required_with:'.self::CAMPO_CERTIFICATO, 'nullable', Rule::in(DocumentoSocio::TIPI_CERTIFICATO_MEDICO)];
             $regole[self::CAMPO_CERTIFICATO_SCADENZA] = ['required_with:'.self::CAMPO_CERTIFICATO, 'nullable', 'date_format:Y-m-d', 'after_or_equal:today'];
@@ -285,14 +292,24 @@ class AllegatiIscrizione
      * socio con tipo e scadenza indicati da chi si è iscritto. Va chiamato
      * dentro la transazione: con il rollback il file copiato viene
      * cancellato, con il commit sparisce quello della richiesta.
+     *
+     * Null se la richiesta non ha un certificato. Se il file manca o la
+     * copia non riesce lancia IscrizioneException: il chiamante annulla la
+     * transazione e il certificato della richiesta resta dov'è.
+     *
+     * @throws IscrizioneException
      */
     public function registraCertificato(RichiestaIscrizione $richiesta, Socio $socio, ?Utente $utente): ?DocumentoSocio
     {
         $percorso = $richiesta->certificato_percorso;
         $disco = Storage::disk(self::DISCO);
 
-        if (blank($percorso) || ! $disco->exists($percorso)) {
+        if (blank($percorso)) {
             return null;
+        }
+
+        if (! $disco->exists($percorso)) {
+            throw IscrizioneException::certificatoMancante();
         }
 
         $documento = DocumentoSocio::create([
@@ -317,6 +334,14 @@ class AllegatiIscrizione
         $percorsoMedia = $media->getPathRelativeToRoot();
         // Con il rollback la riga sparisce ma il file copiato resterebbe su disco
         DB::afterRollBack(fn () => Storage::disk(self::DISCO)->deleteDirectory(dirname($percorsoMedia)));
+
+        // Il disco local non lancia eccezioni (throw=false) e medialibrary,
+        // copiando sullo stesso disco, ignora l'esito: l'originale si
+        // cancella solo se la copia c'è ed è intera
+        if (! $disco->exists($percorsoMedia) || $disco->size($percorsoMedia) !== $disco->size($percorso)) {
+            throw IscrizioneException::certificatoNonCopiato();
+        }
+
         DB::afterCommit(fn () => Storage::disk(self::DISCO)->delete($percorso));
 
         $documento->forceFill(['percorso_file' => $percorsoMedia])->save();
@@ -447,6 +472,15 @@ class AllegatiIscrizione
         }
 
         return false;
+    }
+
+    /** Foto oltre i pixel che RiduciImmagine decodifica (i PDF non contano). */
+    private static function fotoTroppoGrande(mixed $file): bool
+    {
+        $percorso = $file instanceof UploadedFile ? $file->getRealPath() : false;
+        $info = is_string($percorso) ? @getimagesize($percorso) : false;
+
+        return $info !== false && $info[0] * $info[1] > RiduciImmagine::PIXEL_MASSIMI;
     }
 
     /** Il percorso sta sotto iscrizioni/ (mai cancellare fuori da lì). */

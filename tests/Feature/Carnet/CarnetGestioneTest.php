@@ -8,7 +8,9 @@ use App\Models\CarnetIngresso;
 use App\Models\Evento;
 use App\Models\Socio;
 use App\Models\Utente;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Feature\Tessere\TessereTestCase;
 
@@ -116,6 +118,72 @@ class CarnetGestioneTest extends TessereTestCase
         $this->actingAs($this->admin)->delete(route('soci.carnet.destroy', [$this->socio, $nuovo]))
             ->assertRedirect()->assertSessionHas('success');
         $this->assertNull($nuovo->fresh());
+    }
+
+    /**
+     * Il controllo degli ingressi e l'eliminazione avvengono nella stessa
+     * transazione, dopo aver riletto il carnet con il lock che prende anche
+     * il check-in: un ingresso registrato nel frattempo fa restare il carnet.
+     */
+    public function test_l_eliminazione_controlla_gli_ingressi_sotto_il_lock_del_carnet(): void
+    {
+        $carnet = $this->carnet();
+        $evento = Evento::factory()->create(['associazione_id' => $this->associazione->id]);
+        $livelli = [];
+
+        DB::listen(function (QueryExecuted $query) use (&$livelli, $carnet, $evento): void {
+            $sql = strtolower($query->sql);
+            if (str_starts_with($sql, 'select') && str_contains($sql, 'from "carnet"') && in_array($carnet->id, $query->bindings, true)) {
+                $livelli['rilettura'][] = DB::transactionLevel();
+                // Check-in che arriva subito prima del lock
+                if (count($livelli['rilettura']) === 2 && CarnetIngresso::withoutGlobalScopes()->doesntExist()) {
+                    CarnetIngresso::create([
+                        'associazione_id' => $this->associazione->id, 'carnet_id' => $carnet->id, 'evento_id' => $evento->id,
+                        'socio_id' => $this->socio->id, 'usato_at' => now(),
+                    ]);
+                }
+            }
+            if (str_contains($sql, 'from "carnet_ingressi"')) {
+                $livelli['controllo'][] = DB::transactionLevel();
+            }
+        });
+
+        $this->actingAs($this->admin)->delete(route('soci.carnet.destroy', [$this->socio, $carnet]))
+            ->assertRedirect()->assertSessionHas('error');
+
+        $this->assertNotNull($carnet->fresh());
+        // Binding della rotta fuori dalla transazione, rilettura e controllo dentro
+        $this->assertGreaterThan($livelli['rilettura'][0], $livelli['rilettura'][1]);
+        $this->assertSame($livelli['rilettura'][1], $livelli['controllo'][0]);
+    }
+
+    /**
+     * La serie del carnet resta selezionata nella modifica anche quando i suoi
+     * eventi sono stati eliminati: salvare le note non toglie la restrizione.
+     */
+    public function test_la_modifica_conserva_la_serie_con_gli_eventi_eliminati(): void
+    {
+        $serie = (string) Str::uuid();
+        $evento = Evento::factory()->create(['associazione_id' => $this->associazione->id, 'serie_id' => $serie, 'titolo' => 'Pilates del giovedì']);
+        $carnet = $this->carnet(['serie_id' => $serie]);
+        $evento->delete();
+
+        $pagina = $this->actingAs($this->admin)->get(route('soci.show', ['socio' => $this->socio, 'tab' => 'carnet']))
+            ->assertOk()
+            ->assertSee('Serie: Pilates del giovedì (eventi non più in calendario)', false)
+            ->getContent();
+        $this->assertMatchesRegularExpression('/<option value="'.$serie.'"\s+selected/', (string) $pagina);
+
+        $this->actingAs($this->admin)->put(route('soci.carnet.update', [$this->socio, $carnet]), [
+            'ingressi_totali' => 10, 'serie_id' => $serie, 'note' => 'Solo le note',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame([$serie, 'Solo le note'], [$carnet->fresh()->serie_id, $carnet->fresh()->note]);
+
+        // Un'altra serie senza eventi resta rifiutata
+        $this->actingAs($this->admin)->put(route('soci.carnet.update', [$this->socio, $carnet]), [
+            'ingressi_totali' => 10, 'serie_id' => (string) Str::uuid(),
+        ])->assertSessionHasErrors('serie_id');
+        $this->assertSame($serie, $carnet->fresh()->serie_id);
     }
 
     public function test_permessi_e_isolamento_del_tenant(): void

@@ -71,22 +71,34 @@ class CarnetController extends Controller
         return $this->allaScheda($socio)->with('success', 'Carnet aggiornato.');
     }
 
+    /**
+     * Controllo ed eliminazione sotto lo stesso lock che prende il check-in
+     * (CarnetCheckinService): un ingresso registrato mentre si elimina fa
+     * restare il carnet invece di sparire insieme al suo registro.
+     */
     public function destroy(Socio $socio, Carnet $carnet): RedirectResponse
     {
         // Prima il permesso, poi il motivo per cui il carnet resta
         $this->authorize('update', $carnet);
         abort_unless($carnet->socio_id === $socio->id, 404);
 
-        if ($carnet->haIngressiRegistrati()) {
-            return $this->allaScheda($socio)
-                ->with('error', 'Il carnet ha già ingressi registrati al check-in: non si può eliminare.');
-        }
+        $eliminato = DB::transaction(function () use ($carnet): bool {
+            /** @var Carnet $bloccato */
+            $bloccato = Carnet::query()->whereKey($carnet->id)->lockForUpdate()->firstOrFail();
 
-        $this->authorize('delete', $carnet);
+            if ($bloccato->haIngressiRegistrati()) {
+                return false;
+            }
 
-        $carnet->delete();
+            $this->authorize('delete', $bloccato);
+            $bloccato->delete();
 
-        return $this->allaScheda($socio)->with('success', 'Carnet eliminato.');
+            return true;
+        });
+
+        return $eliminato
+            ? $this->allaScheda($socio)->with('success', 'Carnet eliminato.')
+            : $this->allaScheda($socio)->with('error', 'Il carnet ha già ingressi registrati al check-in: non si può eliminare.');
     }
 
     private function allaScheda(Socio $socio): RedirectResponse

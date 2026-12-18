@@ -3,6 +3,8 @@
 namespace App\Services\AnagraficaPro;
 
 use App\Models\Account;
+use App\Models\Carnet;
+use App\Models\CarnetIngresso;
 use App\Models\DocumentoSocio;
 use App\Models\EventoPartecipante;
 use App\Models\PagamentoDaVerificare;
@@ -21,10 +23,10 @@ use InvalidArgumentException;
 /**
  * Merge assistito dei soci duplicati (f.24 PIANO-VITA-SOCIALE):
  * sposta sul socio principale tessere, quote, prenotazioni (via account
- * collegato e partecipazioni eventi), documenti, storico, presenze in sede
- * e pagamenti da verificare (con le righe di credito dell'estratto conto)
- * del duplicato, completa i campi anagrafici mancanti e soft-elimina il
- * duplicato.
+ * collegato e partecipazioni eventi), documenti, storico, presenze in sede,
+ * carnet di ingressi (con il loro registro) e pagamenti da verificare
+ * (con le righe di credito dell'estratto conto) del duplicato, completa i
+ * campi anagrafici mancanti e soft-elimina il duplicato.
  */
 class MergeSociService
 {
@@ -46,7 +48,7 @@ class MergeSociService
     ) {}
 
     /**
-     * @return array{tessere: int, quote: int, documenti: int, storico: int, partecipazioni: int, presenze: int, pagamenti: int, account_spostato: bool, avvisi: list<string>}
+     * @return array{tessere: int, quote: int, documenti: int, storico: int, partecipazioni: int, presenze: int, carnet: int, pagamenti: int, account_spostato: bool, avvisi: list<string>}
      */
     public function merge(Socio $principale, Socio $duplicato, ?Utente $autore = null): array
     {
@@ -137,6 +139,38 @@ class MergeSociService
                 ->where('socio_id', $duplicato->id)
                 ->update(['socio_id' => $principale->id]);
 
+            // Carnet di ingressi (#102): restano validi per il principale, che
+            // altrimenti al check-in non troverebbe gli ingressi pagati sul
+            // duplicato. Il registro degli ingressi li segue, salvo gli
+            // ingressi per un evento in cui il principale ne ha già uno
+            // (unique evento + socio): restano al duplicato con un avviso,
+            // mentre il contatore del carnet li tiene comunque scalati
+            $carnet = Carnet::withoutGlobalScopes()
+                ->where('associazione_id', $associazioneId)
+                ->where('socio_id', $duplicato->id)
+                ->update(['socio_id' => $principale->id]);
+
+            $eventiConIngresso = CarnetIngresso::withoutGlobalScopes()
+                ->where('associazione_id', $associazioneId)
+                ->where('socio_id', $principale->id)
+                ->whereNotNull('evento_id')
+                ->pluck('evento_id');
+
+            CarnetIngresso::withoutGlobalScopes()
+                ->where('associazione_id', $associazioneId)
+                ->where('socio_id', $duplicato->id)
+                ->where(fn ($q) => $q->whereNull('evento_id')->orWhereNotIn('evento_id', $eventiConIngresso))
+                ->update(['socio_id' => $principale->id]);
+
+            $conflittiIngressi = CarnetIngresso::withoutGlobalScopes()
+                ->where('associazione_id', $associazioneId)
+                ->where('socio_id', $duplicato->id)
+                ->count();
+
+            if ($conflittiIngressi > 0) {
+                $avvisi[] = "{$conflittiIngressi} ingressi da carnet non spostati nel registro (il principale aveva già un ingresso per lo stesso evento).";
+            }
+
             // Documenti del fascicolo (inclusi quelli nel cestino soft delete)
             $documenti = DocumentoSocio::allTenants()
                 ->withTrashed()
@@ -200,6 +234,7 @@ class MergeSociService
                     'storico' => $storico,
                     'partecipazioni' => $partecipazioni,
                     'presenze' => $presenze,
+                    'carnet' => $carnet,
                     'pagamenti' => $pagamenti,
                 ]
             );
@@ -214,6 +249,7 @@ class MergeSociService
                 'storico' => $storico,
                 'partecipazioni' => $partecipazioni,
                 'presenze' => $presenze,
+                'carnet' => $carnet,
                 'pagamenti' => $pagamenti,
                 'account_spostato' => $accountSpostato,
                 'avvisi' => $avvisi,

@@ -37,21 +37,27 @@ class CarnetRequest extends FormRequest
      */
     public function rules(): array
     {
+        $carnet = $this->carnet();
+        $serie = ['nullable', 'uuid'];
+
+        // Una serie di eventi ricorrenti del tenant (eventi.serie_id). In
+        // modifica la serie già del carnet resta valida anche se i suoi
+        // eventi sono stati eliminati: salvare le note non toglie la
+        // restrizione
+        if (! $carnet instanceof Carnet || $carnet->serie_id === null || $this->input('serie_id') !== $carnet->serie_id) {
+            $serie[] = Rule::exists((new Evento)->getTable(), 'serie_id')
+                ->where('associazione_id', Evento::currentAssociazioneId())
+                ->whereNull('deleted_at');
+        }
+
         $regole = [
             'ingressi_totali' => ['required', 'integer', 'min:1', 'max:1000'],
             'data_scadenza' => ['nullable', 'date'],
-            // Una serie di eventi ricorrenti del tenant (eventi.serie_id)
-            'serie_id' => [
-                'nullable',
-                'uuid',
-                Rule::exists((new Evento)->getTable(), 'serie_id')
-                    ->where('associazione_id', Evento::currentAssociazioneId())
-                    ->whereNull('deleted_at'),
-            ],
+            'serie_id' => $serie,
             'note' => ['nullable', 'string', 'max:1000'],
         ];
 
-        if (! $this->carnet() instanceof Carnet) {
+        if (! $carnet instanceof Carnet) {
             $regole['ingressi_usati'] = ['required', 'integer', 'min:0', 'lte:ingressi_totali'];
         }
 

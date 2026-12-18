@@ -35,6 +35,27 @@
             ])
             ->all()
         : [];
+    // Le serie dei carnet del socio restano tra le opzioni anche oltre le
+    // 200 più recenti o con gli eventi eliminati: la modifica non deve
+    // togliere la restrizione a chi salva solo le note. Solo per la tabella
+    // e la modifica: un carnet nuovo si lega a una serie in calendario
+    $serieDeiCarnet = $serieCarnet;
+    $serieMancanti = $carnetSocio->pluck('serie_id')->filter()->unique()
+        ->reject(fn (string $serieId): bool => isset($serieCarnet[$serieId]))
+        ->values();
+    if ($serieMancanti->isNotEmpty()) {
+        $titoliMancanti = \App\Models\Evento::query()->withTrashed()
+            ->whereIn('serie_id', $serieMancanti)
+            ->selectRaw('serie_id, MIN(titolo) as titolo')
+            ->groupBy('serie_id')
+            ->toBase()
+            ->pluck('titolo', 'serie_id');
+        foreach ($serieMancanti as $serieId) {
+            $serieDeiCarnet[$serieId] = isset($titoliMancanti[$serieId])
+                ? $titoliMancanti[$serieId].' (eventi non più in calendario)'
+                : 'non più presente';
+        }
+    }
     $formCarnet = old('_carnet');
     $erroriCarnet = $errors->hasAny(['ingressi_totali', 'ingressi_usati', 'data_scadenza', 'serie_id', 'note']);
 @endphp
@@ -150,7 +171,7 @@
                             @if ($c->serie_id === null)
                                 Tutti gli eventi con carnet
                             @else
-                                {{ isset($serieCarnet[$c->serie_id]) ? 'Serie: '.$serieCarnet[$c->serie_id] : 'Serie non più presente' }}
+                                Serie: {{ $serieDeiCarnet[$c->serie_id] }}
                             @endif
                         </td>
                         <td>
@@ -209,7 +230,7 @@
                                             @php $serieScelta = $suQuesto ? old('serie_id') : $c->serie_id; @endphp
                                             <select class="form-select form-select-sm" id="carnet_{{ $c->id }}_serie" name="serie_id">
                                                 <option value="">Tutti gli eventi che richiedono un carnet</option>
-                                                @foreach ($serieCarnet as $serieId => $etichetta)
+                                                @foreach ($serieDeiCarnet as $serieId => $etichetta)
                                                     <option value="{{ $serieId }}" @selected($serieScelta === $serieId)>Serie: {{ $etichetta }}</option>
                                                 @endforeach
                                             </select>

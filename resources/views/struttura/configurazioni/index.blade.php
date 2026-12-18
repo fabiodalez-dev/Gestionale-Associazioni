@@ -272,7 +272,7 @@
                                     <input class="form-check-input" type="checkbox" role="switch" id="cfg_cert_checkin" name="obbligatorio_checkin" value="1"
                                            @checked(old('obbligatorio_checkin', $certificati->obbligatorio_checkin))>
                                     <label class="form-check-label" for="cfg_cert_checkin">Rifiuta il check-in senza un certificato valido</label>
-                                    <div class="form-text">Vale per la tessera letta dallo scanner degli eventi, dall'import dei check-in e dal kiosk delle presenze. Non lo controllano il biglietto di una prenotazione (che può valere anche per ospiti) né il check-in tramite API, compresa la pagina /checkin per gli addetti con chiave API: come per la validità della tessera.</div>
+                                    <div class="form-text">Vale per lo scanner degli eventi, l'import dei check-in e il kiosk delle presenze. Con il biglietto di una prenotazione resta fuori solo il socio titolare, gli altri posti entrano. Non lo controlla il check-in tramite API, compresa la pagina /checkin per gli addetti con chiave API, come per la validità della tessera.</div>
                                 </div>
                             </div>
                         </div>

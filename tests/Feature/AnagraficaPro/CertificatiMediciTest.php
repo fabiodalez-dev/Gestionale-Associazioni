@@ -2,9 +2,12 @@
 
 namespace Tests\Feature\AnagraficaPro;
 
+use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\DocumentoSocio;
 use App\Models\Evento;
+use App\Models\EventoPartecipante;
+use App\Models\Prenotazione;
 use App\Models\PromemoriaInviato;
 use App\Models\Socio;
 use App\Models\Tessera;
@@ -188,5 +191,61 @@ class CertificatiMediciTest extends TessereTestCase
 
         $this->actingAs($admin)->postJson('/tessere/checkin', ['evento_id' => $evento->id, 'tessera_id' => $tessera->id])
             ->assertStatus(400)->assertJson(['code' => 'certificato_non_valido']);
+    }
+
+    private function biglietto(Evento $evento, int $posti): Prenotazione
+    {
+        $account = Account::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id]);
+
+        return Prenotazione::factory()->create([
+            'evento_id' => $evento->id,
+            'associazione_id' => $this->associazione->id,
+            'account_id' => $account->id,
+            'posti' => $posti,
+        ]);
+    }
+
+    public function test_il_biglietto_fa_entrare_gli_ospiti_ma_non_il_socio_senza_certificato(): void
+    {
+        $this->socio->update(['stato' => Socio::STATO_ATTIVO]);
+        [$admin, , $evento] = $this->preparaCheckin(true);
+        $prenotazione = $this->biglietto($evento, 3);
+        $scansione = fn () => $this->actingAs($admin)->postJson('/biglietti/checkin', ['qr_token' => $prenotazione->qr_token]);
+
+        $scansione()->assertOk()->assertJson(['success' => true, 'posti_registrati' => 2]);
+        $this->assertSame(2, (int) $prenotazione->fresh()->posti_entrati);
+        $this->assertFalse(EventoPartecipante::withoutGlobalScopes()->where('evento_id', $evento->id)->where('socio_id', $this->socio->id)
+            ->where('stato_partecipazione', EventoPartecipante::STATO_CONFERMATO)->exists());
+
+        // Rilettura: restano fuori solo il socio e il suo posto
+        $scansione()->assertStatus(400)->assertJson(['success' => false, 'code' => 'certificato_non_valido']);
+
+        // Con il certificato in regola entra anche lui
+        $this->documento(30);
+        $scansione()->assertOk()->assertJson(['success' => true, 'posti_registrati' => 1]);
+        $this->assertSame(3, (int) $prenotazione->fresh()->posti_entrati);
+        $this->assertTrue(EventoPartecipante::withoutGlobalScopes()->where('evento_id', $evento->id)->where('socio_id', $this->socio->id)
+            ->where('stato_partecipazione', EventoPartecipante::STATO_CONFERMATO)->exists());
+    }
+
+    public function test_biglietto_del_solo_socio_senza_certificato_viene_rifiutato(): void
+    {
+        $this->socio->update(['stato' => Socio::STATO_ATTIVO]);
+        [$admin, , $evento] = $this->preparaCheckin(true);
+        $prenotazione = $this->biglietto($evento, 1);
+
+        $this->actingAs($admin)->postJson('/biglietti/checkin', ['qr_token' => $prenotazione->qr_token])
+            ->assertStatus(400)->assertJson(['code' => 'certificato_non_valido']);
+        $this->assertNull($prenotazione->fresh()->checkin_at);
+    }
+
+    public function test_senza_controllo_il_biglietto_fa_entrare_tutti(): void
+    {
+        $this->socio->update(['stato' => Socio::STATO_ATTIVO]);
+        [$admin, , $evento] = $this->preparaCheckin(false);
+        $prenotazione = $this->biglietto($evento, 2);
+
+        $this->actingAs($admin)->postJson('/biglietti/checkin', ['qr_token' => $prenotazione->qr_token])
+            ->assertOk()->assertJson(['posti_registrati' => 2]);
     }
 }

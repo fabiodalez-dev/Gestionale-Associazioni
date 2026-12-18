@@ -147,7 +147,7 @@ class CheckinController extends Controller
             $classificato = CodiceCheckin::classifica($codice);
 
             $esito = match ($classificato['tipo'] ?? null) {
-                CodiceCheckin::BIGLIETTO => $biglietti->registra($classificato['dati'], $evento->id, $utenteId),
+                CodiceCheckin::BIGLIETTO => $biglietti->registra($classificato['dati'], $evento->id, $utenteId, $operatore),
                 CodiceCheckin::TESSERA => $tessere->registra($evento, $classificato['dati'], $utenteId, $associazioneId, $operatore),
                 default => new EsitoLettura(EsitoLettura::NON_VALIDO, 'Codice non riconosciuto.'),
             };

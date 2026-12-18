@@ -93,6 +93,20 @@ class IdentificaSocio
         // ASD e SSD (#83): con il controllo attivo serve un certificato
         // medico sportivo non scaduto. Il motivo resta nascosto a chi non
         // può vedere il socio (rifiutoPer), come per la tessera.
+        $this->verificaCertificato($socio);
+
+        return $socio;
+    }
+
+    /**
+     * Con il controllo dei certificati attivo, il socio senza un certificato
+     * medico valido non è ammesso. Usato anche dal check-in dei biglietti,
+     * che rifiuta il solo posto del socio e non gli ospiti.
+     *
+     * @throws SocioNonAmmessoException
+     */
+    public function verificaCertificato(Socio $socio): void
+    {
         $associazione = $socio->associazione()->withoutGlobalScopes()->first();
         if ($associazione?->certificatiMedici()->obbligatorio_checkin && ! $this->haCertificatoValido($socio)) {
             throw new SocioNonAmmessoException(
@@ -102,8 +116,6 @@ class IdentificaSocio
                 $socio,
             );
         }
-
-        return $socio;
     }
 
     /**

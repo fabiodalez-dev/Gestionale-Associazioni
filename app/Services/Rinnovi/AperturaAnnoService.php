@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Services\Calendario\CalendarioAperture;
+use App\Settings\TesseramentoSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -75,8 +76,12 @@ class AperturaAnnoService
         return DB::transaction(function () use ($associazione, $anno): int {
             $create = 0;
             $calendario = app(CalendarioAperture::class);
-            $fineAnno = Carbon::create($anno, 12, 31);
-            // Il 31/12 chiuso per la sede del socio slitta al primo giorno aperto (#35)
+            // Con la stagione sportiva la quota scade a fine stagione, non al 31/12
+            $tesseramento = $associazione->tesseramento();
+            $fineAnno = $tesseramento->scadenzaStagione()
+                ? TesseramentoSettings::fineStagione($anno, $tesseramento->mese_inizio_stagione)
+                : Carbon::create($anno, 12, 31);
+            // Il 31/12 (o la fine stagione) chiuso per la sede del socio slitta al primo giorno aperto (#35)
             $scadenze = [];
 
             $this->querySociDaAprire($associazione, $anno)

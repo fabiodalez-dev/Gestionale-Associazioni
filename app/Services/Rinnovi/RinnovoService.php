@@ -34,9 +34,13 @@ class RinnovoService
         private readonly TesseraIssuer $tessere,
     ) {}
 
-    public function annoCorrente(): int
+    /**
+     * Anno di tesseramento in corso: quello solare, o con la stagione
+     * sportiva dell'associazione del socio l'anno di inizio della stagione.
+     */
+    public function annoCorrente(?Socio $socio = null): int
     {
-        return (int) now()->year;
+        return $socio?->associazione?->tesseramento()->annoTesseramento() ?? (int) now()->year;
     }
 
     /**
@@ -46,7 +50,7 @@ class RinnovoService
      */
     public function annoRinnovo(Socio $socio): int
     {
-        $anno = $this->annoCorrente();
+        $anno = $this->annoCorrente($socio);
 
         if (! $this->haTesseraAnno($socio, $anno)) {
             return $anno;

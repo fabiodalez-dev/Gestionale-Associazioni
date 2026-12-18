@@ -390,6 +390,53 @@ CREATE TABLE `cariche` (
   CONSTRAINT `cariche_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `carnet`;
+CREATE TABLE `carnet` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `ingressi_totali` int unsigned NOT NULL,
+  `ingressi_usati` int unsigned NOT NULL DEFAULT '0',
+  `data_scadenza` date DEFAULT NULL,
+  `serie_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `note` text COLLATE utf8mb4_unicode_ci,
+  `creato_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `carnet_associazione_id_socio_id_index` (`associazione_id`,`socio_id`),
+  KEY `carnet_associazione_id_data_scadenza_index` (`associazione_id`,`data_scadenza`),
+  KEY `carnet_socio_id_foreign` (`socio_id`),
+  KEY `carnet_creato_da_foreign` (`creato_da`),
+  CONSTRAINT `carnet_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `carnet_creato_da_foreign` FOREIGN KEY (`creato_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `carnet_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `carnet_ingressi`;
+CREATE TABLE `carnet_ingressi` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `carnet_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `evento_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `usato_at` datetime NOT NULL,
+  `operatore_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `carnet_ingressi_evento_id_socio_id_unique` (`evento_id`,`socio_id`),
+  KEY `carnet_ingressi_carnet_id_index` (`carnet_id`),
+  KEY `carnet_ingressi_associazione_id_foreign` (`associazione_id`),
+  KEY `carnet_ingressi_socio_id_foreign` (`socio_id`),
+  KEY `carnet_ingressi_operatore_id_foreign` (`operatore_id`),
+  CONSTRAINT `carnet_ingressi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `carnet_ingressi_carnet_id_foreign` FOREIGN KEY (`carnet_id`) REFERENCES `carnet` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `carnet_ingressi_evento_id_foreign` FOREIGN KEY (`evento_id`) REFERENCES `eventi` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `carnet_ingressi_operatore_id_foreign` FOREIGN KEY (`operatore_id`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `carnet_ingressi_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `categorie_movimento`;
 CREATE TABLE `categorie_movimento` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -984,6 +1031,7 @@ CREATE TABLE `eventi` (
   `immagine_url` text COLLATE utf8mb4_unicode_ci,
   `serie_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `solo_soci` tinyint(1) NOT NULL DEFAULT '0',
+  `richiede_carnet` tinyint(1) NOT NULL DEFAULT '0',
   `spazio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `progetto_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `galleria_pubblica` tinyint(1) NOT NULL DEFAULT '0',
@@ -2888,6 +2936,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_02_130000_add_prenotazioni_to_estratto_conto_e_ricevute', 1),
 ('2026_12_02_140000_add_manuale_to_estratto_conto_righe', 1),
 ('2026_12_02_150000_add_socio_id_to_ricevute_table', 1),
-('2026_12_03_120000_create_ricevuta_counters_table', 1);
+('2026_12_03_120000_create_ricevuta_counters_table', 1),
+('2026_12_18_120000_create_carnet_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

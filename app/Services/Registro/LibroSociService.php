@@ -15,7 +15,8 @@ use Illuminate\Support\LazyCollection;
  * di cessazione (f.15, dall'ultima cessazione registrata).
  *
  * Esclude le pre-iscrizioni non ancora ammesse (In Attesa / In Attesa di
- * Pagamento): non fanno ancora parte del libro soci.
+ * Pagamento): non fanno ancora parte del libro soci. Esclude anche i soli
+ * tesserati sportivi (#100), che non sono soci dell'associazione.
  *
  * @phpstan-type RigaLibroSoci array{progressivo: int, anno: int, socio: Socio, delibera_numero: string|null, delibera_data: \Carbon\Carbon|null, cessazione: \App\Models\Cessazione|null}
  */
@@ -56,6 +57,7 @@ class LibroSociService
     {
         $query = Socio::query()
             ->whereNotIn('stato', self::STATI_ESCLUSI)
+            ->sociAssociativi()
             ->whereNotNull('data_iscrizione')
             ->when($anno !== null, fn ($q) => $this->soloAnno($q, $anno))
             ->with([
@@ -112,6 +114,7 @@ class LibroSociService
 
         Socio::query()
             ->whereNotIn('stato', self::STATI_ESCLUSI)
+            ->sociAssociativi()
             ->whereNotNull('data_iscrizione')
             ->when($anno !== null, fn ($q) => $this->soloAnno($q, $anno))
             ->select('data_iscrizione')
@@ -148,6 +151,7 @@ class LibroSociService
     {
         return Socio::query()
             ->whereNotIn('stato', self::STATI_ESCLUSI)
+            ->sociAssociativi()
             ->whereNotNull('data_iscrizione')
             ->get(['data_iscrizione'])
             ->map(fn (Socio $socio): int => (int) $socio->data_iscrizione->year)

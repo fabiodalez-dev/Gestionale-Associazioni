@@ -19,7 +19,21 @@
         ->get();
     $puoGestireCarnet = auth()->user()?->can('create', \App\Models\Carnet::class) ?? false;
     $serieCarnet = $puoGestireCarnet || $carnetSocio->whereNotNull('serie_id')->isNotEmpty()
-        ? \App\Models\Carnet::serieDisponibili()
+        // Serie di eventi ricorrenti del tenant, dalla più recente: serie_id → "Titolo (dal … al …)"
+        ? \App\Models\Evento::query()
+            ->whereNotNull('serie_id')
+            ->selectRaw('serie_id, MIN(titolo) as titolo, MIN(data_evento) as inizio, MAX(data_evento) as fine')
+            ->groupBy('serie_id')
+            ->orderByDesc('fine')
+            ->limit(200)
+            ->toBase()
+            ->get()
+            ->mapWithKeys(fn (object $serie): array => [
+                (string) $serie->serie_id => $serie->titolo
+                    .' (dal '.\Illuminate\Support\Carbon::parse($serie->inizio)->format('d/m/Y')
+                    .' al '.\Illuminate\Support\Carbon::parse($serie->fine)->format('d/m/Y').')',
+            ])
+            ->all()
         : [];
     $formCarnet = old('_carnet');
     $erroriCarnet = $errors->hasAny(['ingressi_totali', 'ingressi_usati', 'data_scadenza', 'serie_id', 'note']);
@@ -144,7 +158,7 @@
                                 <span class="badge bg-secondary">Scaduto</span>
                             @elseif ($c->isEsaurito())
                                 <span class="badge bg-danger">Esaurito</span>
-                            @elseif ($c->isInEsaurimento())
+                            @elseif ($c->ingressiRimasti() <= \App\Models\Carnet::SOGLIA_IN_ESAURIMENTO)
                                 <span class="badge bg-warning text-dark">In esaurimento</span>
                             @else
                                 <span class="badge bg-success">Valido</span>

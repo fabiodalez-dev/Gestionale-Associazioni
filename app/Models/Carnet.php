@@ -87,11 +87,6 @@ class Carnet extends Model
         return $this->data_scadenza !== null && $this->data_scadenza->lt(now()->startOfDay());
     }
 
-    public function isInEsaurimento(): bool
-    {
-        return ! $this->isScaduto() && $this->ingressiRimasti() <= self::SOGLIA_IN_ESAURIMENTO;
-    }
-
     /** Il carnet vale per l'evento: senza serie vale per tutti, con la serie solo per i suoi eventi. */
     public function valePerEvento(Evento $evento): bool
     {
@@ -172,29 +167,5 @@ class Carnet extends Model
     public function ingressi(): HasMany
     {
         return $this->hasMany(CarnetIngresso::class, 'carnet_id');
-    }
-
-    /**
-     * Serie di eventi ricorrenti del tenant da proporre nel form, dalla più
-     * recente: serie_id → "Titolo (dal … al …)".
-     *
-     * @return array<string, string>
-     */
-    public static function serieDisponibili(): array
-    {
-        return Evento::query()
-            ->whereNotNull('serie_id')
-            ->selectRaw('serie_id, MIN(titolo) as titolo, MIN(data_evento) as inizio, MAX(data_evento) as fine')
-            ->groupBy('serie_id')
-            ->orderByDesc('fine')
-            ->limit(200)
-            ->toBase()
-            ->get()
-            ->mapWithKeys(fn (object $serie): array => [
-                (string) $serie->serie_id => $serie->titolo
-                    .' (dal '.Carbon::parse($serie->inizio)->format('d/m/Y')
-                    .' al '.Carbon::parse($serie->fine)->format('d/m/Y').')',
-            ])
-            ->all();
     }
 }

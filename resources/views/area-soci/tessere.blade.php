@@ -42,7 +42,7 @@
                                     <td>{{ $tessera->numero_tessera }}</td>
                                     <td>{{ $tessera->data_emissione?->format('d/m/Y') }}</td>
                                     <td>{{ $tessera->data_scadenza?->format('d/m/Y') }}</td>
-                                    <td>{{ ucfirst((string) $tessera->tipo_scadenza) }}</td>
+                                    <td>{{ \App\Models\Tessera::etichettaBreveTipoScadenza($tessera->tipo_scadenza) }}</td>
                                     <td><span class="badge {{ $badgeTessera[$stato] ?? 'bg-secondary' }}">{{ $stato }}</span></td>
                                     <td>
                                         <a href="{{ route('area-soci.tessere.pdf', ['tessera' => $tessera->id]) }}" class="btn btn-outline-primary btn-sm">

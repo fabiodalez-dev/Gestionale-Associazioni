@@ -150,8 +150,9 @@ class ApprovazioneIscrizioneService
     }
 
     /**
-     * Quota associativa dell'anno corrente all'ammissione: importo dal
-     * tipo socio (se assegnato e con costo) altrimenti dall'associazione.
+     * Quota associativa dell'anno di tesseramento in corso all'ammissione:
+     * importo dal tipo socio (se assegnato e con costo) altrimenti
+     * dall'associazione.
      * Null se l'importo non è configurato o se una quota dell'anno esiste già.
      */
     protected function creaQuotaAmmissione(Socio $socio): ?Quota
@@ -162,16 +163,20 @@ class ApprovazioneIscrizioneService
             return null;
         }
 
+        // Anno di tesseramento in corso (con la stagione sportiva, l'anno di
+        // inizio stagione): lo stesso nella deduplica e nella quota creata
+        $anno = $socio->associazione()->first()?->tesseramento()->annoTesseramento() ?? (int) now()->year;
+
         $esiste = Quota::allTenants()
             ->where('socio_id', $socio->id)
-            ->where('anno', (int) now()->format('Y'))
+            ->where('anno', $anno)
             ->exists();
 
         if ($esiste) {
             return null;
         }
 
-        return PaymentService::createQuotaForSocio($socio, $importo);
+        return PaymentService::createQuotaForSocio($socio, $importo, anno: $anno);
     }
 
     protected function importoQuota(Socio $socio): ?float

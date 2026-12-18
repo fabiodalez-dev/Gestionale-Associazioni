@@ -379,6 +379,8 @@ class SocioController extends Controller
             'campiObbligatori' => app(RequiredFieldsConfig::class)
                 ->per($associazione, RequiredFieldsConfig::CONTESTO_BACKEND),
             'stati' => Socio::STATI,
+            // Anno della tessera generata subito (con la stagione sportiva, "2026/2027")
+            'etichettaAnnoTesseramento' => $associazione?->tesseramento()->etichettaAnnoCorrente() ?? (string) now()->year,
         ];
     }
 }

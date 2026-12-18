@@ -264,7 +264,7 @@
                                 <input type="text" class="form-control @error('promemoria') is-invalid @enderror" id="cfg_cert_promemoria" name="promemoria"
                                        value="{{ old('promemoria', implode(', ', $certificati->promemoria)) }}" placeholder="30, 7, 0">
                                 @error('promemoria')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                                <div class="form-text">Separati da virgola; 0 è il giorno della scadenza. Il promemoria va alla segreteria e al socio.</div>
+                                <div class="form-text">Fino a 10, separati da virgola; 0 è il giorno della scadenza. Il promemoria va alla segreteria e al socio.</div>
                             </div>
                             <div class="col-md-6 d-flex align-items-center">
                                 <div class="form-check form-switch">
@@ -272,7 +272,7 @@
                                     <input class="form-check-input" type="checkbox" role="switch" id="cfg_cert_checkin" name="obbligatorio_checkin" value="1"
                                            @checked(old('obbligatorio_checkin', $certificati->obbligatorio_checkin))>
                                     <label class="form-check-label" for="cfg_cert_checkin">Rifiuta il check-in senza un certificato valido</label>
-                                    <div class="form-text">Vale per lo scanner degli eventi, l'import dei check-in e il kiosk delle presenze. Il check-in registrato dalle integrazioni tramite API non lo controlla, come non controlla la tessera.</div>
+                                    <div class="form-text">Vale per la tessera letta dallo scanner degli eventi, dall'import dei check-in e dal kiosk delle presenze. Non lo controllano il biglietto di una prenotazione (che può valere anche per ospiti) né il check-in tramite API, compresa la pagina /checkin per gli addetti con chiave API: come per la validità della tessera.</div>
                                 </div>
                             </div>
                         </div>

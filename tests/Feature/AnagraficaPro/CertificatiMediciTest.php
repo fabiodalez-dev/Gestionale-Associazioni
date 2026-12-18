@@ -141,6 +141,8 @@ class CertificatiMediciTest extends TessereTestCase
             ->assertSessionHasErrors('promemoria');
         $this->actingAs($admin)->post('/configurazioni/certificati-medici', ['promemoria' => '400, 7'])
             ->assertSessionHasErrors('promemoria');
+        $this->actingAs($admin)->post('/configurazioni/certificati-medici', ['promemoria' => '1,2,3,4,5,6,7,8,9,10,11'])
+            ->assertSessionHasErrors('promemoria');
         $this->assertSame([30, 7, 0], $this->associazione->fresh()->certificatiMedici()->promemoria);
     }
 

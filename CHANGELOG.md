@@ -6,7 +6,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ### Novità
 
-- **Ricerca dei comuni per CAP senza file da caricare** (#60). Il dataset dei comuni incluso nel pacchetto viene ora dall'elenco ISTAT dei comuni in vigore (7.896: prima comprendeva 173 comuni soppressi e ne mancavano 40 nuovi, e 38 non avevano la sigla della provincia) e ha i CAP di 7.763 comuni, presi da GeoNames (licenza CC BY 4.0): scrivendo il CAP si propongono i comuni senza dover lanciare `app:comuni-aggiorna --cap`. Per rigenerarlo: `php artisan app:comuni-aggiorna --sorgente=Elenco-comuni-italiani.csv --geonames=IT.txt`, con l'elenco ISTAT così come si scarica e il file `IT.txt` di GeoNames. Restano senza CAP soprattutto comuni nati da fusioni che GeoNames non ha ancora. La decodifica del codice fiscale continua a usare il proprio elenco, che comprende anche i comuni soppressi.
+- **Ricerca dei comuni per CAP senza file da caricare** (#60). Il dataset dei comuni incluso nel pacchetto viene ora dall'elenco ISTAT dei comuni in vigore (7.896: prima comprendeva 173 comuni soppressi e ne mancavano 40 nuovi, e 38 non avevano la sigla della provincia) e ha i CAP di 7.764 comuni, presi da GeoNames (licenza CC BY 4.0): scrivendo il CAP si propongono i comuni senza dover lanciare `app:comuni-aggiorna --cap`. Per rigenerarlo: `php artisan app:comuni-aggiorna --sorgente=Elenco-comuni-italiani.csv --geonames=IT.txt`, con l'elenco ISTAT così come si scarica e il file `IT.txt` di GeoNames, più `--cap=/percorso/cap.csv` per conservare i CAP propri. Restano senza CAP soprattutto comuni nati da fusioni che GeoNames non ha ancora. La decodifica del codice fiscale continua a usare il proprio elenco, che comprende anche i comuni soppressi.
 
 ## [0.4.0] - 2026-12-03
 

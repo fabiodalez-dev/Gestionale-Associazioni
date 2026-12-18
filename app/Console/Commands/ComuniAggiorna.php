@@ -63,6 +63,20 @@ class ComuniAggiorna extends Command
     private const ALIAS_GEONAMES = [
         'reggiodicalabria' => 'reggiocalabria',
         'reggionellemilia' => 'reggioemilia',
+        // GeoNames ha "Calliano" (AT, 14031); il Calliano di TN resta distinto
+        // perché il primo abbinamento confronta anche la sigla
+        'callianomonferrato' => 'calliano',
+    ];
+
+    /**
+     * CAP che GeoNames ha sbagliati o incompleti, per codice catastale: la
+     * lista sostituisce quella trovata. Montecopiolo e Sassofeltrio hanno
+     * i CAP di Rimini dal 6 dicembre 2021; Modena usa anche il 41123.
+     */
+    private const CAP_CORRETTI = [
+        'F478' => ['47868'],
+        'I460' => ['47869'],
+        'F257' => ['41121', '41122', '41123', '41124', '41125', '41126'],
     ];
 
     protected $description = 'Rigenera il dataset locale dei comuni italiani (nome, sigla, codice catastale, CAP)';
@@ -71,6 +85,16 @@ class ComuniAggiorna extends Command
     {
         $output = (string) ($this->option('output') ?: ComuniItalianiService::percorsoPredefinito());
         $sorgente = $this->option('sorgente');
+
+        // Un aggiornamento alla volta: il dataset attuale è la base del
+        // successivo, e due esecuzioni parallele perderebbero CAP
+        File::ensureDirectoryExists(storage_path('framework'));
+        $blocco = fopen(storage_path('framework/comuni-aggiorna.lock'), 'c');
+        if ($blocco === false || ! flock($blocco, LOCK_EX | LOCK_NB)) {
+            $this->error('Un altro app:comuni-aggiorna è in corso: riprovare al termine.');
+
+            return self::FAILURE;
+        }
 
         $comuni = match (true) {
             is_string($sorgente) && $sorgente !== '' => $this->leggiSorgente($sorgente),
@@ -88,10 +112,16 @@ class ComuniAggiorna extends Command
             if ($cap === null) {
                 return self::FAILURE;
             }
+            $sconosciuti = [];
             foreach ($cap as $codice => $elenco) {
                 if (isset($comuni[$codice])) {
                     $comuni[$codice]['cap'] = array_values(array_unique(array_merge($comuni[$codice]['cap'], $elenco)));
+                } else {
+                    $sconosciuti[] = $codice;
                 }
+            }
+            if ($sconosciuti !== []) {
+                $this->warn('Codici catastali non presenti nel dataset, CAP ignorati: '.implode(', ', array_slice($sconosciuti, 0, 20)).(count($sconosciuti) > 20 ? '…' : ''));
             }
         }
 
@@ -115,6 +145,12 @@ class ComuniAggiorna extends Command
             }
         }
 
+        foreach (self::CAP_CORRETTI as $codice => $elenco) {
+            if (isset($comuni[$codice])) {
+                $comuni[$codice]['cap'] = $elenco;
+            }
+        }
+
         foreach ($comuni as &$comune) {
             sort($comune['cap']);
         }
@@ -125,7 +161,15 @@ class ComuniAggiorna extends Command
 
         File::ensureDirectoryExists(dirname($output));
         $righe = array_map(fn (array $c) => json_encode($c, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $elenco);
-        File::put($output, "[\n".implode(",\n", $righe)."\n]\n");
+        // Scrittura atomica: chi legge il file non vede mai un JSON a metà
+        $temporaneo = $output.'.'.getmypid().'.tmp';
+        File::put($temporaneo, "[\n".implode(",\n", $righe)."\n]\n");
+        if (! rename($temporaneo, $output)) {
+            @unlink($temporaneo);
+            $this->error("Impossibile scrivere {$output}");
+
+            return self::FAILURE;
+        }
 
         $conCap = count(array_filter($elenco, fn ($c) => $c['cap'] !== []));
         $this->info(sprintf('Scritto %s: %d comuni, %d con CAP.', $output, count($elenco), $conCap));
@@ -160,6 +204,12 @@ class ComuniAggiorna extends Command
                 'codice_catastale' => $codice,
                 'cap' => array_values(array_filter((array) ($voce['cap'] ?? []), fn ($c) => is_string($c) && preg_match('/^\d{5}$/', $c))),
             ];
+        }
+
+        if ($comuni === []) {
+            $this->error("Nessun comune valido in {$percorso}: il file resta com'è. Indicare --sorgente con l'elenco ISTAT.");
+
+            return null;
         }
 
         return $comuni;
@@ -388,15 +438,23 @@ class ComuniAggiorna extends Command
 
         // fgetcsv e non una divisione per righe: l'elenco ISTAT ha
         // intestazioni tra virgolette che vanno a capo
+        // File con il solo CR come fine riga (vecchi Mac, alcuni export)
+        if (! str_contains($testo, "\n")) {
+            $testo = str_replace("\r", "\n", $testo);
+        }
+        $testo = ltrim($testo, "\r\n");
         $primaRiga = strtok($testo, "\r\n") ?: '';
         $separatore = substr_count($primaRiga, ';') > substr_count($primaRiga, ',') ? ';' : ',';
         $stream = fopen('php://temp', 'r+');
         fwrite($stream, $testo);
         rewind($stream);
 
+        do {
+            $prima = fgetcsv($stream, null, $separatore, '"', '');
+        } while ($prima !== false && implode('', array_map('strval', $prima)) === '');
         $intestazioni = array_map(
             fn ($h) => preg_replace('/\s+/', ' ', mb_strtolower(trim((string) $h))),
-            fgetcsv($stream, null, $separatore, '"', '') ?: [],
+            $prima ?: [],
         );
 
         $righe = [];

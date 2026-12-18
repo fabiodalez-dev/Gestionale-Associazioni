@@ -228,7 +228,7 @@ Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni v
 - **`public/robots.txt` ora lo genera l'applicazione** con la sitemap: l'aggiornamento cancella il vecchio file solo se non l'avevi personalizzato, altrimenti va tolto a mano;
 - **il cron resta consigliato**: senza, le attività partono dalle visite al sito solo con PHP-FPM o LiteSpeed; la stampa massiva oltre le 500 tessere passa dalla coda `stampa`, quindi cron e worker vanno lanciati con `--queue=default,stampa`, e un `DB_QUEUE_RETRY_AFTER` fissato nel `.env` va portato almeno a 360;
 - **log email, accessi falliti e presenze in sede hanno una durata massima**, applicata ogni notte;
-- **la ricerca per CAP** funziona solo dopo `php artisan app:comuni-aggiorna --cap` con un file dei CAP, da rilanciare dopo ogni aggiornamento.
+- **la ricerca per CAP** usa i CAP di GeoNames inclusi nel dataset; CAP propri si aggiungono con `php artisan app:comuni-aggiorna --cap=/percorso/cap.csv`, da rilanciare dopo ogni aggiornamento. Chi rigenera il dataset da ISTAT e GeoNames aggiunge anche `--cap` per non perdere i propri CAP.
 
 L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
 

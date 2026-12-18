@@ -127,6 +127,53 @@ class ComuniAggiornaGeonamesTest extends TestCase
         $this->assertSame(['10011'], $perCodice['A074']['cap']);
     }
 
+    public function test_csv_con_solo_cr_e_righe_vuote_iniziali(): void
+    {
+        file_put_contents($this->dir.'/comuni.csv', "\r\rnome;sigla;codice_catastale\rAgliè;TO;A074\rAcceglio;CN;A016\r");
+        file_put_contents($this->dir.'/cap.csv', "\n\ncodice_catastale,cap\nA074,10011\n");
+
+        $this->artisan('app:comuni-aggiorna', ['--sorgente' => $this->dir.'/comuni.csv', '--cap' => $this->dir.'/cap.csv', '--output' => $this->dir.'/out.json'])
+            ->assertSuccessful();
+
+        $perCodice = array_column(json_decode((string) file_get_contents($this->dir.'/out.json'), true), null, 'codice_catastale');
+        $this->assertCount(2, $perCodice);
+        $this->assertSame(['10011'], $perCodice['A074']['cap']);
+    }
+
+    public function test_calliano_monferrato_riceve_il_cap_di_calliano_at(): void
+    {
+        file_put_contents($this->dir.'/comuni.csv', "nome;sigla;codice_catastale\nCalliano Monferrato;AT;B418\nCalliano;TN;B419\n");
+        file_put_contents($this->dir.'/IT.txt', "IT\t14031\tCalliano\tPiemonte\t12\tAsti\tAT\t\t\t45.0\t8.2\t4\n");
+
+        $this->artisan('app:comuni-aggiorna', ['--sorgente' => $this->dir.'/comuni.csv', '--geonames' => $this->dir.'/IT.txt', '--output' => $this->dir.'/out.json'])
+            ->assertSuccessful();
+
+        $perCodice = array_column(json_decode((string) file_get_contents($this->dir.'/out.json'), true), null, 'codice_catastale');
+        $this->assertSame(['14031'], $perCodice['B418']['cap']);
+        $this->assertSame([], $perCodice['B419']['cap']);
+    }
+
+    public function test_dataset_senza_comuni_validi_non_viene_sovrascritto(): void
+    {
+        $contenuto = json_encode([['nome' => 'Agliè', 'sigla' => 'TO', 'cap' => ['10011']]]);
+        file_put_contents($this->dir.'/out.json', $contenuto);
+
+        $this->artisan('app:comuni-aggiorna', ['--output' => $this->dir.'/out.json'])->assertFailed();
+
+        $this->assertSame($contenuto, file_get_contents($this->dir.'/out.json'));
+    }
+
+    public function test_cap_corretti_sostituiscono_quelli_di_geonames(): void
+    {
+        file_put_contents($this->dir.'/comuni.csv', "nome;sigla;codice_catastale\nMontecopiolo;RN;F478\n");
+        file_put_contents($this->dir.'/IT.txt', "IT\t61014\tMontecopiolo\tMarche\t11\tPesaro e Urbino\tPU\t\t\t43.8\t12.3\t4\n");
+
+        $this->artisan('app:comuni-aggiorna', ['--sorgente' => $this->dir.'/comuni.csv', '--geonames' => $this->dir.'/IT.txt', '--output' => $this->dir.'/out.json'])
+            ->assertSuccessful();
+
+        $this->assertSame(['47868'], json_decode((string) file_get_contents($this->dir.'/out.json'), true)[0]['cap']);
+    }
+
     public function test_file_non_geonames_viene_rifiutato(): void
     {
         file_put_contents($this->dir.'/IT.txt', "non è un file geonames\n");

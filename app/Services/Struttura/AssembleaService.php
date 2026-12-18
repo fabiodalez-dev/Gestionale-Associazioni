@@ -87,11 +87,14 @@ class AssembleaService
             }
 
             // Il diritto di voto segue l'età alla data della riunione anche
-            // per chi era già in elenco
-            foreach ($esistenti as $partecipante) {
-                $voto = $soci->get($partecipante->socio_id);
+            // per chi era già in elenco. Chi non è più avente diritto ma resta
+            // perché la presenza è registrata (es. diventato solo tesserato,
+            // #100) perde il voto; le sue deleghe smettono di contare, perché
+            // DelegheService::queryValide richiede il diritto di voto
+            foreach ($esistenti->whereNotIn('id', $daRimuovere) as $partecipante) {
+                $voto = $soci->get($partecipante->socio_id, false);
 
-                if ($voto !== null && $voto !== $partecipante->avente_diritto_voto) {
+                if ($voto !== $partecipante->avente_diritto_voto) {
                     $partecipante->update(['avente_diritto_voto' => $voto]);
                 }
             }

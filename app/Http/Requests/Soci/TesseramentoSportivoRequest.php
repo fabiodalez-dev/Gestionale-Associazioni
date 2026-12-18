@@ -20,13 +20,23 @@ class TesseramentoSportivoRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        // Solo le stringhe si normalizzano: un array (ente_nome[]=…) resta
+        // com'è e lo rifiuta la regola string, invece di un "Array to string
+        // conversion" che diventerebbe un errore 500
+        $testo = fn (string $campo): mixed => is_string($valore = $this->input($campo, '')) ? trim($valore) : $valore;
+        // Vuoto diventa null, ma "0" è un numero di tessera valido
+        $facoltativo = fn (mixed $valore): mixed => $valore === '' ? null : $valore;
+
+        $enteTipo = $testo('ente_tipo');
+        $stagione = $testo('stagione');
+
         $this->merge([
-            'ente_tipo' => mb_strtoupper(trim((string) $this->input('ente_tipo', ''))),
-            'ente_nome' => trim((string) $this->input('ente_nome', '')),
-            'numero_tessera' => trim((string) $this->input('numero_tessera', '')) ?: null,
-            'disciplina' => trim((string) $this->input('disciplina', '')) ?: null,
+            'ente_tipo' => is_string($enteTipo) ? mb_strtoupper($enteTipo) : $enteTipo,
+            'ente_nome' => $testo('ente_nome'),
+            'numero_tessera' => $facoltativo($testo('numero_tessera')),
+            'disciplina' => $facoltativo($testo('disciplina')),
             // "2026-2027" e "2026 / 2027" diventano "2026/2027", così il filtro le unisce
-            'stagione' => preg_replace('/\s*[\/\-]\s*/', '/', trim((string) $this->input('stagione', ''))) ?: null,
+            'stagione' => $facoltativo(is_string($stagione) ? preg_replace('/\s*[\/\-]\s*/', '/', $stagione) : $stagione),
         ]);
     }
 
@@ -36,7 +46,7 @@ class TesseramentoSportivoRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'ente_tipo' => ['required', Rule::in(array_keys(TesseramentoSportivo::TIPI_ENTE))],
+            'ente_tipo' => ['bail', 'required', 'string', Rule::in(array_keys(TesseramentoSportivo::TIPI_ENTE))],
             'ente_nome' => ['required', 'string', 'max:150'],
             'numero_tessera' => ['nullable', 'string', 'max:50'],
             'disciplina' => ['nullable', 'string', 'max:100'],

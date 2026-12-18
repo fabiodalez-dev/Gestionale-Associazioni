@@ -317,7 +317,7 @@
                             @endforeach
                         </select>
                     </form>
-                    <form method="POST" action="{{ route('soci.filtri.store') }}" class="d-flex gap-2 align-items-center">
+                    <form method="POST" action="{{ route('soci.filtri.store') }}" class="d-flex gap-2 align-items-center" id="presetSalvaForm">
                         @csrf
                         @foreach ($filtri as $chiave => $valore)
                             @if (is_array($valore))
@@ -452,6 +452,30 @@
             sel.addEventListener('change', function () { toggleGruppoEsclusivo(); fetchResults(); });
         });
         toggleGruppoEsclusivo();
+    }
+
+    // Salva filtri: i filtri cambiano via AJAX senza ricaricare la pagina, quindi
+    // prima di inviare il preset i campi nascosti prendono i valori correnti
+    const presetForm = document.getElementById('presetSalvaForm');
+    if (form && presetForm) {
+        presetForm.addEventListener('submit', function () {
+            // Via tutti i campi dei filtri, anche quelli ora vuoti (es. nessuna
+            // categoria scelta), poi i valori correnti come li invia fetchResults()
+            const nomi = new Set(Array.prototype.map.call(form.elements, function (el) { return el.name; }).filter(Boolean));
+            presetForm.querySelectorAll('input[type="hidden"]').forEach(function (input) {
+                if (nomi.has(input.name)) input.remove();
+            });
+            const correnti = new FormData(form);
+            new Set(correnti.keys()).forEach(function (chiave) {
+                correnti.getAll(chiave).forEach(function (valore) {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = chiave;
+                    input.value = valore;
+                    presetForm.appendChild(input);
+                });
+            });
+        });
     }
 
     // Modal conferma pagamento: precompila importo e action dal bottone

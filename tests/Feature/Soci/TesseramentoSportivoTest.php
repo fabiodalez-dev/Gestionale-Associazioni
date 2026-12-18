@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Soci;
 
+use App\Exports\Operativita\SociSelezioneExport;
 use App\Exports\SociExport;
 use App\Models\Associazione;
 use App\Models\Riunione;
@@ -17,6 +18,7 @@ use App\Services\Soci\SociFilter;
 use App\Services\Struttura\AssembleaService;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Maatwebsite\Excel\Facades\Excel;
 use Tests\TestCase;
 
 /**
@@ -161,6 +163,110 @@ class TesseramentoSportivoTest extends TestCase
         $this->assertSame(0, TesseramentoSportivo::query()->count());
     }
 
+    public function test_un_array_nei_campi_testuali_e_un_errore_di_validazione(): void
+    {
+        $socio = $this->socio();
+
+        $this->actingAs($this->admin)
+            ->post(route('soci.tesseramenti-sportivi.store', $socio), [
+                'ente_tipo' => ['EPS'],
+                'ente_nome' => ['UISP'],
+                'numero_tessera' => ['U-1'],
+                'disciplina' => ['Nuoto'],
+                'stagione' => ['2026/2027'],
+            ])
+            ->assertRedirect()
+            ->assertSessionHasErrors(['ente_tipo', 'ente_nome', 'numero_tessera', 'disciplina', 'stagione']);
+
+        $this->assertSame(0, TesseramentoSportivo::query()->count());
+    }
+
+    public function test_numero_di_tessera_e_disciplina_zero_restano(): void
+    {
+        $socio = $this->socio();
+
+        $this->actingAs($this->admin)
+            ->post(route('soci.tesseramenti-sportivi.store', $socio), [
+                'ente_tipo' => 'EPS',
+                'ente_nome' => 'UISP',
+                'numero_tessera' => ' 0 ',
+                'disciplina' => '0',
+                'stagione' => '',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $tesseramento = TesseramentoSportivo::query()->sole();
+        $this->assertSame('0', $tesseramento->numero_tessera);
+        $this->assertSame('0', $tesseramento->disciplina);
+        $this->assertNull($tesseramento->stagione);
+
+        $this->actingAs($this->admin)
+            ->get(route('soci.show', [$socio, 'tab' => 'tesseramento']))
+            ->assertOk()
+            ->assertSeeHtml('<td>0</td>');
+    }
+
+    public function test_la_modifica_rifiutata_torna_nel_suo_form_con_i_valori_inviati(): void
+    {
+        $socio = $this->socio();
+        $tesseramento = $this->tesseramento($socio, ['numero_tessera' => 'U-1', 'disciplina' => 'Pallavolo']);
+        $scheda = route('soci.show', [$socio, 'tab' => 'tesseramento']);
+
+        $this->actingAs($this->admin)
+            ->from($scheda)
+            ->put(route('soci.tesseramenti-sportivi.update', [$socio, $tesseramento]), [
+                '_modulo' => 'mod-'.$tesseramento->id,
+                'ente_tipo' => 'EPS',
+                'ente_nome' => '   ',
+                'numero_tessera' => 'NUOVO-9',
+                'disciplina' => 'Basket',
+                'stagione' => '2026/2027',
+            ])
+            ->assertRedirect($scheda)
+            ->assertSessionHasErrors('ente_nome');
+
+        $html = $this->actingAs($this->admin)->get($scheda)->assertOk()->getContent();
+
+        // Il form di modifica riaperto mostra i valori inviati
+        $this->assertStringContainsString('class="collapse show" id="modificaTesseramento-'.$tesseramento->id.'"', preg_replace('/\s+/', ' ', $html));
+        $this->assertMatchesRegularExpression('/id="mod-'.$tesseramento->id.'-numero_tessera"[^>]*value="NUOVO-9"/', $html);
+        $this->assertMatchesRegularExpression('/id="mod-'.$tesseramento->id.'-disciplina"[^>]*value="Basket"/', $html);
+        // Il form di aggiunta resta vuoto
+        $this->assertMatchesRegularExpression('/id="nuovo-numero_tessera"[^>]*value=""/', $html);
+        $this->assertDoesNotMatchRegularExpression('/id="nuovo-disciplina"[^>]*value="Basket"/', $html);
+        $this->assertSame('U-1', $tesseramento->fresh()->numero_tessera);
+    }
+
+    public function test_export_della_selezione_con_la_stagione_filtrata(): void
+    {
+        Excel::fake();
+
+        $socio = $this->socio(['tipo_adesione' => Socio::ADESIONE_SOCIO_TESSERATO]);
+        $this->tesseramento($socio, ['ente_nome' => 'UISP', 'stagione' => '2026/2027']);
+        $this->tesseramento($socio, ['ente_nome' => 'CSI', 'stagione' => '2025/2026']);
+
+        $ente = fn (SociSelezioneExport $export): string => array_slice($export->map($export->query()->sole()), -4, 1)[0];
+
+        $this->actingAs($this->admin)->post(route('soci.azioni-blocco.export'), [
+            'soci_ids' => [$socio->id],
+            'stagione_sportiva' => '2026/2027',
+        ])->assertSessionHasNoErrors();
+        Excel::assertDownloaded(
+            'soci-selezione-'.now()->format('Ymd-His').'.xlsx',
+            fn (SociSelezioneExport $export) => $ente($export) === 'UISP (EPS)'
+        );
+
+        // Senza filtro (o con "tutte") ci sono tutte le stagioni
+        foreach ([[], ['stagione_sportiva' => 'all'], ['stagione_sportiva' => '']] as $extra) {
+            Excel::fake();
+            $this->actingAs($this->admin)->post(route('soci.azioni-blocco.export'), ['soci_ids' => [$socio->id]] + $extra);
+            Excel::assertDownloaded(
+                'soci-selezione-'.now()->format('Ymd-His').'.xlsx',
+                fn (SociSelezioneExport $export) => $ente($export) === 'UISP (EPS); CSI (EPS)'
+            );
+        }
+    }
+
     public function test_serve_poter_modificare_il_socio(): void
     {
         $this->seed(RolesSeeder::class);
@@ -208,10 +314,11 @@ class TesseramentoSportivoTest extends TestCase
             ->assertNotFound();
 
         // Né gli enti né le stagioni dell'altra associazione finiscono nei filtri
+        // (si cerca l'opzione: "CSI" da solo può comparire nel token CSRF)
         $this->actingAs($this->admin)->get('/soci?tessera_stato=all')
             ->assertOk()
-            ->assertSee('UISP')
-            ->assertDontSee('CSI');
+            ->assertSee('<option value="UISP"', false)
+            ->assertDontSee('<option value="CSI"', false);
 
         $this->assertSame(2, TesseramentoSportivo::allTenants()->count());
     }
@@ -326,6 +433,36 @@ class TesseramentoSportivoTest extends TestCase
         $tesserato->update(['tipo_adesione' => Socio::ADESIONE_SOCIO_TESSERATO]);
         app(AssembleaService::class)->generaAventiDiritto($riunione);
         $this->assertTrue(RiunionePartecipante::query()->where('riunione_id', $riunione->id)->where('socio_id', $tesserato->id)->exists());
+    }
+
+    public function test_il_presente_che_diventa_solo_tesserato_resta_ma_perde_il_voto(): void
+    {
+        $socio = $this->socio(['tipo_adesione' => Socio::ADESIONE_SOCIO_TESSERATO]);
+        $riunione = Riunione::factory()->assemblea()->create([
+            'associazione_id' => $this->associazione->id,
+            'data_ora' => now()->addWeek(),
+        ]);
+
+        $this->actingAs($this->admin);
+
+        $servizio = app(AssembleaService::class);
+        $servizio->generaAventiDiritto($riunione);
+        $partecipante = RiunionePartecipante::query()->where('riunione_id', $riunione->id)->where('socio_id', $socio->id)->sole();
+        $this->assertTrue($partecipante->avente_diritto_voto);
+        $partecipante->update(['stato' => RiunionePartecipante::STATO_CONFERMATO]);
+
+        $socio->update(['tipo_adesione' => Socio::ADESIONE_TESSERATO]);
+        $servizio->generaAventiDiritto($riunione);
+
+        // La presenza registrata resta, il diritto di voto no
+        $partecipante->refresh();
+        $this->assertSame(RiunionePartecipante::STATO_CONFERMATO, $partecipante->stato);
+        $this->assertFalse($partecipante->avente_diritto_voto);
+
+        // Tornato socio, riprende il voto
+        $socio->update(['tipo_adesione' => Socio::ADESIONE_SOCIO_TESSERATO]);
+        $servizio->generaAventiDiritto($riunione);
+        $this->assertTrue($partecipante->fresh()->avente_diritto_voto);
     }
 
     public function test_eliminazione_definitiva_del_socio_porta_via_i_tesseramenti(): void

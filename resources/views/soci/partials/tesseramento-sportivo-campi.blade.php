@@ -1,14 +1,19 @@
 {{--
     Campi del tesseramento sportivo (#100), condivisi dal form di aggiunta e
-    da quelli di modifica. $prefisso rende unici gli id; old() vale solo per
-    il form di aggiunta, perché i form di modifica hanno gli stessi nomi.
+    da quelli di modifica. $prefisso rende unici gli id e viaggia nel campo
+    _modulo: old() vale solo per il form che ha inviato la richiesta, perché
+    tutti i form hanno gli stessi nomi di campo.
 --}}
 @php
-    $nuovo = $tesseramento === null;
-    $valore = fn (string $campo, ?string $predefinito = null) => $nuovo
-        ? old($campo, $predefinito)
-        : $tesseramento->{$campo};
+    $inviato = old('_modulo') === $prefisso;
+    $valore = fn (string $campo, ?string $predefinito = null) => match (true) {
+        // un array forzato nel campo non arriva nella pagina
+        $inviato => is_scalar($vecchio = old($campo, $predefinito)) ? (string) $vecchio : null,
+        $tesseramento === null => $predefinito,
+        default => $tesseramento->{$campo},
+    };
 @endphp
+<input type="hidden" name="_modulo" value="{{ $prefisso }}">
 <div class="col-md-2">
     <label class="form-label small mb-1" for="{{ $prefisso }}-ente_tipo">Tipo di ente *</label>
     <select class="form-select form-select-sm" id="{{ $prefisso }}-ente_tipo" name="ente_tipo" required>

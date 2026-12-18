@@ -71,8 +71,14 @@ class QuotaController extends Controller
         $hasStripe = $config !== null && $config->isStripeOperational();
         $hasPayPal = $config !== null && $config->isPayPalOperational();
 
-        // KPI dell'anno scelto (anno corrente se il filtro è "Tutti")
-        $annoKpi = $year !== 'Tutti' && $year !== '' ? (int) $year : (int) $oggi->year;
+        // Anno di tesseramento in corso (con la stagione sportiva, l'anno di
+        // inizio stagione): KPI se il filtro è "Tutti" e anno proposto per la
+        // nuova quota
+        $associazione = Associazione::query()->find(Quota::currentAssociazioneId());
+        $annoTesseramento = $associazione?->tesseramento()->annoTesseramento() ?? (int) $oggi->year;
+
+        // KPI dell'anno scelto (anno di tesseramento in corso se il filtro è "Tutti")
+        $annoKpi = $year !== 'Tutti' && $year !== '' ? (int) $year : $annoTesseramento;
         $base = fn () => Quota::query()->where('anno', $annoKpi);
         $incassato = (float) $base()->whereNotNull('data_pagamento')->sum('importo');
         $incassatoPrecedente = (float) Quota::query()->where('anno', $annoKpi - 1)->whereNotNull('data_pagamento')->sum('importo');
@@ -96,8 +102,6 @@ class QuotaController extends Controller
             Quota::STATO_SCADUTA => $perAnno()->whereNull('data_pagamento')->whereDate('data_scadenza', '<', $oggi)->count(),
         ];
 
-        $associazione = Associazione::query()->find(Quota::currentAssociazioneId());
-
         return view('quote.index', [
             'kpi' => $kpi,
             'conteggiStato' => $conteggiStato,
@@ -110,6 +114,7 @@ class QuotaController extends Controller
             'filtroStato' => $status,
             'hasStripe' => $hasStripe,
             'hasPayPal' => $hasPayPal,
+            'annoTesseramento' => $annoTesseramento,
         ]);
     }
 

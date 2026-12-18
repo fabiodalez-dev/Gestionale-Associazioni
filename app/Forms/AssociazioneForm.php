@@ -2,6 +2,7 @@
 
 namespace App\Forms;
 
+use App\Models\Tessera;
 use App\Support\PasswordPolicy;
 use Metalogico\Formello\FormelloField;
 
@@ -47,7 +48,8 @@ class AssociazioneForm extends ModuloFormello
         $giorni = FormelloField::make('giorni_notifica_scadenza')->label('Giorni preavviso notifica')->type('number')->columns(4)
             ->attributes(['min' => 1, 'max' => 365]);
         $tipoScadenza = FormelloField::make('tipo_scadenza_default')->label('Tipo scadenza tessere')->widget('select')->columns(4)
-            ->choices(['solare' => 'Anno Solare (31 Dicembre)', 'annuale' => 'Annuale (365 giorni da iscrizione)']);
+            ->choices(Tessera::ETICHETTE_TIPO_SCADENZA)
+            ->help('Il mese di inizio della stagione sportiva si imposta in Configurazioni › Tesseramento (predefinito settembre).');
         $attiva = FormelloField::make('attiva')->label('Associazione attiva')->widget('consenso')->columns(4)
             ->extra('interruttore', true);
         // Mini-sito pubblico /a/{slug} (iscrizioni, eventi, prenotazioni)

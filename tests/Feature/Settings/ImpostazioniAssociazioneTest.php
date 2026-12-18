@@ -52,7 +52,8 @@ class ImpostazioniAssociazioneTest extends TestCase
             'name' => 'giorni_notifica_scadenza',
             'payload' => '60',
         ]);
-        $this->assertSame(4, DB::table('settings')->where('associazione_id', $associazione->id)->count());
+        // Le quattro proprietà con colonna più mese_inizio_stagione (issue #99)
+        $this->assertSame(5, DB::table('settings')->where('associazione_id', $associazione->id)->count());
         $this->assertSame(0, DB::table('settings')->where('associazione_id', $altra->id)->count());
 
         // Doppia scrittura sulle colonne finché esistono

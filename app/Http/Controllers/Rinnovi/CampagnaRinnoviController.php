@@ -7,6 +7,7 @@ use App\Http\Requests\Rinnovi\InviaCampagnaRinnoviRequest;
 use App\Models\Associazione;
 use App\Models\Tessera;
 use App\Services\Rinnovi\CampagnaRinnoviService;
+use App\Services\Tessere\TesseraIssuer;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
@@ -23,7 +24,10 @@ class CampagnaRinnoviController extends Controller
 {
     use AuthorizesRequests;
 
-    public function __construct(private readonly CampagnaRinnoviService $campagna) {}
+    public function __construct(
+        private readonly CampagnaRinnoviService $campagna,
+        private readonly TesseraIssuer $tessere,
+    ) {}
 
     public function index(): View|RedirectResponse
     {
@@ -35,7 +39,8 @@ class CampagnaRinnoviController extends Controller
             return redirect()->route('dashboard')->with('warning', 'Seleziona prima un\'associazione.');
         }
 
-        $anno = (int) now()->year;
+        // Con la stagione sportiva l'anno è quello di inizio della stagione in corso
+        $anno = $this->tessere->annoCorrente($associazione);
         $soci = $this->campagna->sociDaRinnovare($associazione, $anno);
 
         return view('rinnovi.campagna', [
@@ -54,7 +59,8 @@ class CampagnaRinnoviController extends Controller
             return redirect()->route('dashboard')->with('warning', 'Seleziona prima un\'associazione.');
         }
 
-        $anno = (int) now()->year;
+        // Con la stagione sportiva l'anno è quello di inizio della stagione in corso
+        $anno = $this->tessere->annoCorrente($associazione);
 
         /** @var list<string> $socioIds */
         $socioIds = $request->validated('socio_ids');

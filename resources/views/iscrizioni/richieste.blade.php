@@ -109,9 +109,9 @@
                                 </td>
                                 <td>
                                     {{-- I dati della persona si vedono subito: sono quelli su cui si decide --}}
-                                    @if ($scheda === [] && $altriCampi === [])
+                                    @if ($scheda === [] && $altriCampi === [] && ! $richiesta->haFirma() && ! $richiesta->haCertificatoDaRegistrare())
                                         <span class="text-muted">Solo nome, cognome ed email</span>
-                                    @else
+                                    @elseif ($scheda !== [] || $altriCampi !== [])
                                         <dl class="row mb-0 small" style="min-width: 260px;">
                                             @foreach ($scheda + $altriCampi as $etichetta => $valore)
                                                 <dt class="col-5 fw-normal text-muted">{{ $etichetta }}</dt>
@@ -119,6 +119,7 @@
                                             @endforeach
                                         </dl>
                                     @endif
+                                    @include('iscrizioni._allegati-richiesta', ['richiesta' => $richiesta])
                                 </td>
                                 <td>
                                     @if ($socio)
@@ -199,6 +200,7 @@
                                                 Delibera n. {{ $richiesta->delibera_numero }}@if ($richiesta->delibera_data) del {{ $richiesta->delibera_data->format('d/m/Y') }}@endif
                                             </span>
                                         @endif
+                                        @include('iscrizioni._allegati-richiesta', ['richiesta' => $richiesta])
                                     @else
                                         <span class="badge bg-danger">Rifiutata</span>
                                         @if (filled($richiesta->motivo_rifiuto))

@@ -30,6 +30,8 @@ class ModuliRequest extends ConfigurazioniRequest
             'consensi.*.testo' => ['nullable', 'string', 'max:500'],
             'consensi.*.link_url' => ['nullable', 'url:http,https', 'max:500'],
             'consensi.*.obbligatorio' => ['nullable', 'boolean'],
+            'certificato_iscrizione' => ['nullable', Rule::in(array_keys(ModuliSettings::OPZIONI_CERTIFICATO))],
+            'firma_iscrizione' => ['nullable', Rule::in(array_keys(ModuliSettings::OPZIONI_FIRMA))],
         ];
     }
 

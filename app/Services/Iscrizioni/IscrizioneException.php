@@ -54,4 +54,9 @@ class IscrizioneException extends RuntimeException
     {
         return new self('L\'account della richiesta è già collegato a un altro socio.');
     }
+
+    public static function certificatoNonRegistrabile(): self
+    {
+        return new self('Non c\'è un certificato da registrare per questa richiesta (già registrato, o richiesta non approvata).');
+    }
 }

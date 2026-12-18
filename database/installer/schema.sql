@@ -1144,6 +1144,7 @@ CREATE TABLE `iscrizioni_da_confermare` (
   `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `dati_form` mediumtext COLLATE utf8mb4_unicode_ci NOT NULL,
+  `allegati` text COLLATE utf8mb4_unicode_ci,
   `ip` varchar(45) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `referral_codice` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `scade_at` datetime NOT NULL,
@@ -1909,6 +1910,13 @@ CREATE TABLE `richieste_iscrizione` (
   `delibera_numero` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `delibera_data` date DEFAULT NULL,
   `referral_codice` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `certificato_percorso` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `certificato_nome_file` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `certificato_tipo` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `certificato_scadenza` date DEFAULT NULL,
+  `certificato_documento_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `firma_percorso` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `firmata_at` datetime DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -2888,6 +2896,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_02_130000_add_prenotazioni_to_estratto_conto_e_ricevute', 1),
 ('2026_12_02_140000_add_manuale_to_estratto_conto_righe', 1),
 ('2026_12_02_150000_add_socio_id_to_ricevute_table', 1),
-('2026_12_03_120000_create_ricevuta_counters_table', 1);
+('2026_12_03_120000_create_ricevuta_counters_table', 1),
+('2026_12_18_100000_add_allegati_to_richieste_iscrizione', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

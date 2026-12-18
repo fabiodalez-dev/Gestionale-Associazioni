@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSede;
+use App\Services\Iscrizioni\AllegatiIscrizione;
 use App\Services\PresenzeSede\AnonimizzaPresenzeService;
 use App\Services\Privacy\ArchivioDatiPersonali;
 use App\Services\Verifica\DocumentoVerificaService;
@@ -186,6 +187,11 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
 
             // Stesso discorso per le immagini allegate ai messaggi delle discussioni
             DiscussioneMessaggio::eliminaAllegatiDelSocio($socio);
+
+            // Firma e certificato del modulo di iscrizione (issue #104): la
+            // richiesta resta (socio_id va a null per FK), i file no
+            RichiestaIscrizione::withoutGlobalScopes()->where('socio_id', $socio->id)->get()
+                ->each(fn (RichiestaIscrizione $richiesta) => app(AllegatiIscrizione::class)->elimina($richiesta));
 
             // Quote e ricevute vanno via per cascade: le ricevute si leggono
             // ora, i codici (#77) si annullano solo a DELETE riuscito

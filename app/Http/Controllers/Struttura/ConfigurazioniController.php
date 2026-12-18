@@ -111,10 +111,13 @@ class ConfigurazioniController extends Controller
 
     public function updateCertificatiMedici(UpdateCertificatiMediciRequest $request): RedirectResponse
     {
-        $request->associazioneCorrente()->certificatiMedici()->aggiorna([
+        $request->associazioneCorrente()->certificatiMedici()->aggiorna(array_merge([
             'promemoria' => $request->stepPromemoria(),
             'obbligatorio_checkin' => $request->boolean('obbligatorio_checkin'),
-        ]);
+        ], $request->has('esenzione_sotto_6_anni')
+            // attiva di default: si spegne solo con il campo inviato a 0 (il form manda sempre l'hidden)
+            ? ['esenzione_sotto_6_anni' => $request->boolean('esenzione_sotto_6_anni')]
+            : []));
 
         return $this->redirectToSection('tesseramento', 'Impostazioni dei certificati medici aggiornate.');
     }

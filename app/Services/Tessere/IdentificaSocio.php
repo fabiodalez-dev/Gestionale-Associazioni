@@ -101,14 +101,19 @@ class IdentificaSocio
     /**
      * Con il controllo dei certificati attivo, il socio senza un certificato
      * medico valido non è ammesso. Usato anche dal check-in dei biglietti,
-     * che rifiuta il solo posto del socio e non gli ospiti.
+     * che rifiuta il solo posto del socio e non gli ospiti. Il socio che non
+     * ha ancora compiuto 6 anni è in regola se l'esenzione è attiva (#101).
      *
      * @throws SocioNonAmmessoException
      */
     public function verificaCertificato(Socio $socio): void
     {
-        $associazione = $socio->associazione()->withoutGlobalScopes()->first();
-        if ($associazione?->certificatiMedici()->obbligatorio_checkin && ! $this->haCertificatoValido($socio)) {
+        $impostazioni = $socio->associazione()->withoutGlobalScopes()->first()?->certificatiMedici();
+        if ($impostazioni === null || ! $impostazioni->obbligatorio_checkin || $impostazioni->esente($socio)) {
+            return;
+        }
+
+        if (! $this->haCertificatoValido($socio)) {
             throw new SocioNonAmmessoException(
                 'Certificato medico mancante o scaduto.',
                 SocioNonAmmessoException::CERTIFICATO_NON_VALIDO,

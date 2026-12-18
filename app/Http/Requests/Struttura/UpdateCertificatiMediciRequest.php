@@ -28,6 +28,7 @@ class UpdateCertificatiMediciRequest extends ConfigurazioniRequest
                 }
             }],
             'obbligatorio_checkin' => ['nullable', 'boolean'],
+            'esenzione_sotto_6_anni' => ['nullable', 'boolean'],
         ];
     }
 

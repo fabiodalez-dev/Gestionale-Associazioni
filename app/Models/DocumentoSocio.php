@@ -39,7 +39,10 @@ class DocumentoSocio extends Model implements HasMedia
     ];
 
     /** Tipi che valgono come certificato medico sportivo (#83). */
-    public const TIPI_CERTIFICATO_MEDICO = ['certificato_medico', 'certificato_medico_agonistico'];
+    public const TIPI_CERTIFICATO_MEDICO = ['certificato_medico', self::TIPO_CERTIFICATO_AGONISTICO];
+
+    /** Certificato per l'attività agonistica: chi ne ha uno non è esente sotto i 6 anni (#101). */
+    public const TIPO_CERTIFICATO_AGONISTICO = 'certificato_medico_agonistico';
 
     /** Giorni di preavviso per il promemoria documento in scadenza (f.23). */
     public const GIORNI_PREAVVISO_SCADENZA = 30;

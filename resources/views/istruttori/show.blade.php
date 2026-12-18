@@ -6,6 +6,10 @@
     $euro = fn ($valore) => '€ '.number_format((float) $valore, 2, ',', '.');
     $oreFmt = fn ($valore) => rtrim(rtrim(number_format((float) $valore, 2, ',', '.'), '0'), ',');
     $puoRegistrare = auth()->user()->can('registraOre', $istruttore);
+    $puoEliminareOre = auth()->user()->can('eliminaOre', $istruttore);
+    // Modulo del registro respinto dalla validazione (campo nascosto _riga, che
+    // torna fra i valori inviati solo dopo un rifiuto): si riapre con quei valori
+    $rigaInErrore = old('_riga');
 @endphp
 
 @section('content')
@@ -71,7 +75,8 @@
                     <div class="card-body">
                         <form method="POST" action="{{ route('istruttori.ore.store', $istruttore) }}">
                             @csrf
-                            @include('istruttori._riga-ore', ['riga' => null, 'prefisso' => 'nuova'])
+                            <input type="hidden" name="_riga" value="nuova">
+                            @include('istruttori._riga-ore', ['riga' => null, 'prefisso' => 'nuova', 'rigaInErrore' => $rigaInErrore])
                             <button type="submit" class="btn btn-primary btn-sm w-100 mt-2"><i class="bi bi-save me-1"></i>Registra ore</button>
                         </form>
                     </div>
@@ -85,7 +90,7 @@
                     <span class="fw-semibold"><i class="bi bi-clock-history me-1"></i>Registro ore {{ $anno }}</span>
                     <form method="GET" action="{{ route('istruttori.show', $istruttore) }}" class="d-flex align-items-center gap-2">
                         <input type="number" class="form-control form-control-sm" style="width:6rem" name="anno" value="{{ $anno }}"
-                               min="2000" max="{{ now()->year + 1 }}" aria-label="Anno" data-invio-automatico>
+                               min="{{ \App\Http\Requests\Istruttori\OreIstruttoreRequest::PRIMO_ANNO }}" max="{{ \App\Http\Requests\Istruttori\OreIstruttoreRequest::ultimoAnno() }}" aria-label="Anno" data-invio-automatico>
                         <span class="badge bg-success">{{ $oreFmt($totaleOre) }} h</span>
                         <span class="badge bg-primary">{{ $euro($totaleCompenso) }}</span>
                     </form>
@@ -122,25 +127,28 @@
                                             @if ($puoRegistrare)
                                                 <td class="text-end text-nowrap">
                                                     <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse"
-                                                            data-bs-target="#modificaOre-{{ $riga->id }}" aria-expanded="false" title="Modifica">
+                                                            data-bs-target="#modificaOre-{{ $riga->id }}" aria-expanded="{{ $rigaInErrore === $riga->id ? 'true' : 'false' }}" title="Modifica">
                                                         <i class="bi bi-pencil"></i>
                                                     </button>
-                                                    <form method="POST" action="{{ route('istruttori.ore.destroy', [$istruttore, $riga]) }}" class="d-inline"
-                                                          data-conferma="Eliminare questa riga del registro?">
-                                                        @csrf
-                                                        @method('DELETE')
-                                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Elimina"><i class="bi bi-trash"></i></button>
-                                                    </form>
+                                                    @if ($puoEliminareOre)
+                                                        <form method="POST" action="{{ route('istruttori.ore.destroy', [$istruttore, $riga]) }}" class="d-inline"
+                                                              data-conferma="Eliminare questa riga del registro?">
+                                                            @csrf
+                                                            @method('DELETE')
+                                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Elimina"><i class="bi bi-trash"></i></button>
+                                                        </form>
+                                                    @endif
                                                 </td>
                                             @endif
                                         </tr>
                                         @if ($puoRegistrare)
-                                            <tr class="collapse" id="modificaOre-{{ $riga->id }}">
+                                            <tr class="collapse @if ($rigaInErrore === $riga->id) show @endif" id="modificaOre-{{ $riga->id }}">
                                                 <td colspan="6" class="bg-body-tertiary">
                                                     <form method="POST" action="{{ route('istruttori.ore.update', [$istruttore, $riga]) }}">
                                                         @csrf
                                                         @method('PUT')
-                                                        @include('istruttori._riga-ore', ['riga' => $riga, 'prefisso' => $riga->id])
+                                                        <input type="hidden" name="_riga" value="{{ $riga->id }}">
+                                                        @include('istruttori._riga-ore', ['riga' => $riga, 'prefisso' => $riga->id, 'rigaInErrore' => $rigaInErrore])
                                                         <div class="text-end mt-2">
                                                             <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-check-lg me-1"></i>Salva</button>
                                                         </div>

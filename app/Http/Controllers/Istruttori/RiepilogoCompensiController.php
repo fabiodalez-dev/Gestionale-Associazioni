@@ -54,10 +54,12 @@ class RiepilogoCompensiController extends Controller
             $out = fopen('php://output', 'w');
             // BOM UTF-8 per compatibilità Excel
             fwrite($out, "\xEF\xBB\xBF");
+            // escape '': la barra inversa non è un carattere speciale nel CSV
+            // standard e l'escape proprietario di fputcsv sposta i confini delle celle
             fputcsv($out, CellaSicura::riga([
                 'Cognome', 'Nome', 'Codice fiscale', 'Qualifica', 'Disciplina',
                 'Ore nel periodo', 'Compenso nel periodo', 'Totale anno '.$riepilogo->anno, 'Avvisi soglie',
-            ]), ';');
+            ]), separator: ';', escape: '');
 
             foreach ($righe as $riga) {
                 $istruttore = $riga['istruttore'];
@@ -73,7 +75,7 @@ class RiepilogoCompensiController extends Controller
                     collect($riga['avvisi'])
                         ->map(fn (array $a) => ($a['stato'] === 'oltre' ? 'Oltre ' : 'Vicino a ').mb_strtolower($a['etichetta']))
                         ->join(', '),
-                ]), ';');
+                ]), separator: ';', escape: '');
             }
 
             fclose($out);

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Istruttori;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Istruttori\IstruttoreRequest;
+use App\Http\Requests\Istruttori\OreIstruttoreRequest;
 use App\Models\Evento;
 use App\Models\Istruttore;
 use App\Models\Socio;
@@ -12,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
@@ -78,8 +80,9 @@ class IstruttoreController extends Controller
     {
         $this->authorize('view', $istruttore);
 
+        // Stesso intervallo accettato da OreIstruttoreRequest per la data
         $anno = (int) $request->query('anno', (string) now()->year);
-        if ($anno < 2000 || $anno > now()->year + 1) {
+        if ($anno < OreIstruttoreRequest::PRIMO_ANNO || $anno > OreIstruttoreRequest::ultimoAnno()) {
             $anno = now()->year;
         }
 
@@ -124,14 +127,27 @@ class IstruttoreController extends Controller
         $this->authorize('delete', $istruttore);
 
         // Le ore registrate sono la base dei compensi: chi le ha non si
-        // elimina, si disattiva
-        if ($istruttore->ore()->exists()) {
+        // elimina, si disattiva. Controllo ed eliminazione avvengono con la
+        // riga dell'istruttore bloccata, come la registrazione delle ore
+        // (OreIstruttoreController::store): una riga inserita nel frattempo
+        // non sparisce con la cascata.
+        $eliminato = DB::transaction(function () use ($istruttore) {
+            $bloccato = Istruttore::query()->whereKey($istruttore->getKey())->lockForUpdate()->first();
+            if ($bloccato === null) {
+                return true;
+            }
+            if ($bloccato->ore()->exists()) {
+                return false;
+            }
+
+            return (bool) $bloccato->delete();
+        });
+
+        if (! $eliminato) {
             return redirect()
                 ->route('istruttori.show', $istruttore)
                 ->with('error', 'L\'istruttore ha ore registrate: disattivalo invece di eliminarlo, oppure elimina prima le sue ore.');
         }
-
-        $istruttore->delete();
 
         return redirect()
             ->route('istruttori.index')

@@ -10,7 +10,8 @@ use App\Policies\Concerns\AuthorizesModulePermissions;
  * Istruttori e compensi (#103): permessi istruttori.*.
  * - view: elenco, scheda, registro ore, riepilogo dei compensi ed export CSV;
  * - create / update / delete: anagrafica degli istruttori;
- * - update: anche registro delle ore e soglie dei compensi.
+ * - update: anche registro delle ore (inserimento e modifica) e soglie dei compensi;
+ * - delete: anche eliminazione delle righe del registro delle ore.
  * Il super_admin bypassa tutto; le abilità sul singolo modello verificano
  * anche l'appartenenza al tenant.
  */
@@ -53,10 +54,19 @@ class IstruttorePolicy
             && $this->stessoTenant($utente, $istruttore);
     }
 
-    /** Registro delle ore: aggiungere, correggere ed eliminare righe. */
+    /** Registro delle ore: aggiungere e correggere righe. */
     public function registraOre(Utente $utente, Istruttore $istruttore): bool
     {
         return $this->update($utente, $istruttore);
+    }
+
+    /**
+     * Registro delle ore: eliminare righe. Serve istruttori.delete, così chi
+     * registra le ore (segretario, tesoriere) non le cancella.
+     */
+    public function eliminaOre(Utente $utente, Istruttore $istruttore): bool
+    {
+        return $this->delete($utente, $istruttore);
     }
 
     /** Soglie dei compensi dell'associazione. */

@@ -204,8 +204,51 @@ class IstruttoriTest extends TestCase
             ->assertSessionHasErrors('ore');
         $this->post(route('istruttori.ore.store', $istruttore), ['data' => '2026-03-02', 'ore' => '1', 'evento_id' => $eventoEstraneo->id])
             ->assertSessionHasErrors('evento_id');
+        // Più di due decimali: 0,001 ore diventerebbe 0,00 sulla riga
+        $this->post(route('istruttori.ore.store', $istruttore), ['data' => '2026-03-02', 'ore' => '0,001'])
+            ->assertSessionHasErrors('ore');
+        $this->post(route('istruttori.ore.store', $istruttore), ['data' => '2026-03-02', 'ore' => '1', 'tariffa_oraria' => '10.005'])
+            ->assertSessionHasErrors('tariffa_oraria');
+        // Solo gli anni che la scheda sa mostrare
+        $this->post(route('istruttori.ore.store', $istruttore), ['data' => '1999-12-31', 'ore' => '1'])
+            ->assertSessionHasErrors('data');
+        $this->post(route('istruttori.ore.store', $istruttore), ['data' => (now()->year + 2).'-01-01', 'ore' => '1'])
+            ->assertSessionHasErrors('data');
 
         $this->assertSame(0, OreIstruttore::allTenants()->count());
+
+        $this->post(route('istruttori.ore.store', $istruttore), ['data' => '2000-01-01', 'ore' => '1,25'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('istruttori.show', ['istruttore' => $istruttore, 'anno' => 2000]));
+        $this->assertSame('1.25', $istruttore->ore()->sole()->ore);
+        $this->get(route('istruttori.show', ['istruttore' => $istruttore, 'anno' => 2000]))
+            ->assertOk()
+            ->assertViewHas('anno', 2000);
+    }
+
+    public function test_una_modifica_respinta_riapre_la_sua_riga_con_i_valori_inviati(): void
+    {
+        $istruttore = $this->istruttore(['tariffa_oraria' => '20.00']);
+        $riga = $this->ore($istruttore, '2026-03-02', '1', '20');
+        $scheda = route('istruttori.show', ['istruttore' => $istruttore, 'anno' => 2026]);
+
+        $this->actingAs($this->admin)
+            ->from($scheda)
+            ->put(route('istruttori.ore.update', [$istruttore, $riga]), [
+                '_riga' => $riga->id, 'data' => '2026-03-02', 'ore' => '3', 'tariffa_oraria' => '1000000', 'descrizione' => 'Valore inviato',
+            ])
+            ->assertRedirect($scheda)
+            ->assertSessionHasErrors('tariffa_oraria');
+
+        $html = $this->get($scheda)->assertOk()->getContent();
+        // La riga respinta è aperta e mostra i valori inviati, non quelli salvati
+        $this->assertMatchesRegularExpression('/class="collapse\s+show\s*" id="modificaOre-'.$riga->id.'"/', $html);
+        $this->assertMatchesRegularExpression('/id="tariffa-'.$riga->id.'"[^>]*value="1000000"/', $html);
+        $this->assertMatchesRegularExpression('/id="descrizione-'.$riga->id.'"[^>]*value="Valore inviato"/', $html);
+        // Il modulo «Registra ore» resta vuoto
+        $this->assertMatchesRegularExpression('/id="tariffa-nuova"[^>]*value=""/', $html);
+        $this->assertDoesNotMatchRegularExpression('/id="descrizione-nuova"[^>]*value="Valore inviato"/', $html);
+        $this->assertSame('20.00', $riga->fresh()->tariffa_oraria);
     }
 
     public function test_una_riga_di_un_altro_istruttore_non_si_modifica_dal_percorso_sbagliato(): void
@@ -266,6 +309,27 @@ class IstruttoriTest extends TestCase
             ->assertRedirect();
         $this->delete(route('istruttori.destroy', $istruttore))->assertForbidden();
         $this->get(route('dashboard'))->assertSee(route('istruttori.index'), false);
+
+        // Chi registra le ore senza istruttori.delete non le elimina, né vede il pulsante
+        $riga = $istruttore->ore()->sole();
+        $eliminaRiga = route('istruttori.ore.destroy', [$istruttore, $riga]);
+        foreach (['tesoriere', 'segretario'] as $ruolo) {
+            $this->actingAs($this->staff([$ruolo]))
+                ->delete($eliminaRiga)
+                ->assertForbidden();
+            $this->get(route('istruttori.show', ['istruttore' => $istruttore, 'anno' => 2026]))
+                ->assertOk()
+                ->assertSee('data-bs-target="#modificaOre-'.$riga->id.'"', false)
+                ->assertDontSee('Eliminare questa riga del registro?');
+        }
+        $this->assertModelExists($riga);
+
+        // L'amministratore sì
+        $this->actingAs($this->admin)
+            ->get(route('istruttori.show', ['istruttore' => $istruttore, 'anno' => 2026]))
+            ->assertSee('Eliminare questa riga del registro?');
+        $this->delete($eliminaRiga)->assertRedirect();
+        $this->assertModelMissing($riga);
     }
 
     public function test_riepilogo_del_periodo_e_avvisi_sulle_soglie_dell_anno(): void
@@ -351,7 +415,9 @@ class IstruttoriTest extends TestCase
 
     public function test_export_csv_del_riepilogo(): void
     {
-        $istruttore = $this->istruttore(['nome' => 'Carla', 'cognome' => '=Formula', 'codice_fiscale' => 'FRMCRL80A41H501U', 'disciplina' => 'Yoga']);
+        // La qualifica contiene una barra inversa prima delle virgolette: con
+        // l'escape predefinito di fputcsv un parser standard vedrebbe una cella in più
+        $istruttore = $this->istruttore(['nome' => 'Carla', 'cognome' => '=Formula', 'codice_fiscale' => 'FRMCRL80A41H501U', 'qualifica' => 'x\\";=1+1;"', 'disciplina' => 'Yoga']);
         $this->ore($istruttore, '2026-05-04', '1.5', '20');
         $this->ore($istruttore, '2026-05-11', '2', '20');
         $this->ore($istruttore, '2026-09-01', '200', '20'); // fuori periodo, conta nel totale dell'anno
@@ -362,10 +428,10 @@ class IstruttoriTest extends TestCase
             ->assertHeader('Content-Type', 'text/csv; charset=UTF-8')
             ->assertDownload('compensi-istruttori-2026-05-01-2026-05-31.csv');
 
-        $righe = array_map(fn ($r) => str_getcsv($r, ';'), array_filter(explode("\n", ltrim($risposta->streamedContent(), "\xEF\xBB\xBF"))));
+        $righe = array_map(fn ($r) => str_getcsv($r, ';', '"', ''), array_filter(explode("\n", ltrim($risposta->streamedContent(), "\xEF\xBB\xBF"))));
         $this->assertSame(['Cognome', 'Nome', 'Codice fiscale', 'Qualifica', 'Disciplina', 'Ore nel periodo', 'Compenso nel periodo', 'Totale anno 2026', 'Avvisi soglie'], $righe[0]);
         // Formula injection neutralizzata, importi con la virgola
-        $this->assertSame(["'=Formula", 'Carla', 'FRMCRL80A41H501U', 'Istruttore', 'Yoga', '3,50', '70,00', '4070,00', 'Vicino a soglia contributi'], $righe[1]);
+        $this->assertSame(["'=Formula", 'Carla', 'FRMCRL80A41H501U', 'x\\";=1+1;"', 'Yoga', '3,50', '70,00', '4070,00', 'Vicino a soglia contributi'], $righe[1]);
         $this->assertCount(2, $righe);
     }
 }

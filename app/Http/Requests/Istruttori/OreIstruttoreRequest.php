@@ -13,6 +13,15 @@ use Illuminate\Validation\Validator;
  */
 class OreIstruttoreRequest extends FormRequest
 {
+    /** Primo anno accettato per la data di una riga (e mostrato nella scheda). */
+    public const PRIMO_ANNO = 2000;
+
+    /** Ultimo anno accettato: il prossimo, per le attività già programmate. */
+    public static function ultimoAnno(): int
+    {
+        return now()->year + 1;
+    }
+
     public function authorize(): bool
     {
         return true;
@@ -34,9 +43,11 @@ class OreIstruttoreRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'data' => ['required', 'date'],
-            'ore' => ['required', 'numeric', 'gt:0', 'max:24'],
-            'tariffa_oraria' => ['nullable', 'numeric', 'min:0', 'max:999999.99'],
+            // Solo gli anni che la scheda dell'istruttore sa mostrare
+            'data' => ['required', 'date', 'after_or_equal:'.self::PRIMO_ANNO.'-01-01', 'before_or_equal:'.self::ultimoAnno().'-12-31'],
+            // Due decimali come le colonne: 0,001 ore diventerebbe 0,00 sulla riga
+            'ore' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:24'],
+            'tariffa_oraria' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:999999.99'],
             'evento_id' => ['nullable', 'uuid'],
             'descrizione' => ['nullable', 'string', 'max:255'],
         ];
@@ -50,6 +61,10 @@ class OreIstruttoreRequest extends FormRequest
         return [
             'ore.gt' => 'Le ore devono essere più di zero.',
             'ore.max' => 'Al massimo 24 ore in una riga.',
+            'ore.decimal' => 'Le ore ammettono al massimo due decimali.',
+            'tariffa_oraria.decimal' => 'La tariffa ammette al massimo due decimali.',
+            'data.after_or_equal' => 'La data non può essere precedente al '.self::PRIMO_ANNO.'.',
+            'data.before_or_equal' => 'La data non può essere successiva al '.self::ultimoAnno().'.',
         ];
     }
 

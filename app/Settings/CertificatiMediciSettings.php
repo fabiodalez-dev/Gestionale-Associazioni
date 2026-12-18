@@ -2,6 +2,7 @@
 
 namespace App\Settings;
 
+use App\Models\DocumentoSocio;
 use App\Models\Socio;
 use DateTimeInterface;
 use Illuminate\Support\Carbon;
@@ -57,17 +58,33 @@ class CertificatiMediciSettings extends ImpostazioniAssociazione
 
     /**
      * Il socio è esente dal certificato alla data indicata (default: oggi):
-     * esenzione attiva e 6 anni non ancora compiuti. Senza data di nascita
-     * il socio non è esente.
+     * esenzione attiva, 6 anni non ancora compiuti e attività non agonistica.
+     * Senza data di nascita il socio non è esente. Chi ha un certificato
+     * agonistico tra i documenti fa attività agonistica e non è esente;
+     * $agonistico lo indica già noto, altrimenti si cerca tra i documenti.
      */
-    public function esente(Socio $socio, DateTimeInterface|string|null $allaData = null): bool
+    public function esente(Socio $socio, DateTimeInterface|string|null $allaData = null, ?bool $agonistico = null): bool
     {
         if (! $this->esenzione_sotto_6_anni || $socio->data_nascita === null) {
             return false;
         }
 
         $riferimento = Carbon::parse($allaData ?? now())->startOfDay();
+        if (! $socio->data_nascita->copy()->startOfDay()->addYears(self::ETA_ESENZIONE)->gt($riferimento)) {
+            return false;
+        }
 
-        return $socio->data_nascita->copy()->startOfDay()->addYears(self::ETA_ESENZIONE)->gt($riferimento);
+        return ! ($agonistico ?? self::praticaAgonistica($socio));
+    }
+
+    /** Il socio ha un certificato agonistico tra i documenti (anche fuori dal perimetro di sede). */
+    public static function praticaAgonistica(Socio $socio): bool
+    {
+        return DocumentoSocio::withoutGlobalScopes()
+            ->where('associazione_id', $socio->associazione_id)
+            ->where('socio_id', $socio->id)
+            ->whereNull('deleted_at')
+            ->where('tipo_documento', DocumentoSocio::TIPO_CERTIFICATO_AGONISTICO)
+            ->exists();
     }
 }

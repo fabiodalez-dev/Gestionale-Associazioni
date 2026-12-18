@@ -281,7 +281,7 @@
                                     <input class="form-check-input" type="checkbox" role="switch" id="cfg_cert_esenzione" name="esenzione_sotto_6_anni" value="1"
                                            @checked(old('esenzione_sotto_6_anni', $certificati->esenzione_sotto_6_anni))>
                                     <label class="form-check-label" for="cfg_cert_esenzione">Esenta i bambini sotto i 6 anni</label>
-                                    <div class="form-text">Per l'attività non agonistica i bambini che non hanno ancora compiuto 6 anni non hanno bisogno del certificato: il check-in li fa entrare, non ricevono i promemoria e non compaiono in bacheca. Serve la data di nascita nella scheda del socio: senza, il socio non è esente.</div>
+                                    <div class="form-text">Per l'attività non agonistica i bambini che non hanno ancora compiuto 6 anni non hanno bisogno del certificato: il check-in li fa entrare, non ricevono i promemoria e non compaiono in bacheca. Chi ha un certificato agonistico tra i documenti fa attività agonistica e non è esente. Serve la data di nascita nella scheda del socio: senza, il socio non è esente.</div>
                                 </div>
                             </div>
                         </div>

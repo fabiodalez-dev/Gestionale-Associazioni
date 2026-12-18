@@ -156,6 +156,41 @@ class CertificatiEsenzioneBachecaTest extends TessereTestCase
         Notification::assertNothingSent();
     }
 
+    public function test_l_esenzione_non_vale_per_l_attivita_agonistica(): void
+    {
+        $admin = $this->creaAdmin($this->associazione);
+        $this->associazione->certificatiMedici()->aggiorna(['obbligatorio_checkin' => true]);
+
+        // Certificato agonistico scaduto: il bambino fa attività agonistica, niente esenzione
+        $agonista = $this->socio(now()->subYears(5)->toDateString());
+        $this->certificato($agonista, -3, 'certificato_medico_agonistico');
+        $this->checkin($admin, $agonista)
+            ->assertStatus(400)->assertJson(['code' => 'certificato_non_valido']);
+
+        // Un certificato non agonistico scaduto non toglie l'esenzione
+        $nonAgonista = $this->socio(now()->subYears(5)->toDateString());
+        $this->certificato($nonAgonista, -3);
+        $this->checkin($admin, $nonAgonista)->assertOk()->assertJson(['success' => true]);
+    }
+
+    public function test_promemoria_e_bacheca_per_il_certificato_agonistico_del_bambino(): void
+    {
+        $agonista = $this->socio(now()->subYears(4)->toDateString(), ['nome' => 'Piccolo', 'cognome' => 'Agonista']);
+        $this->certificato($agonista, 5, 'certificato_medico_agonistico');
+        $nonAgonista = $this->socio(now()->subYears(4)->toDateString(), ['nome' => 'Piccolo', 'cognome' => 'Amatore']);
+        $this->certificato($nonAgonista, 5);
+
+        $this->artisan('documenti:promemoria-scadenze')->assertSuccessful();
+
+        $inviati = PromemoriaInviato::allTenants()->pluck('socio_id')->all();
+        $this->assertContains($agonista->id, $inviati);
+        $this->assertNotContains($nonAgonista->id, $inviati);
+
+        $riquadro = $this->riquadro($this->bacheca($this->creaAdmin($this->associazione)));
+        $this->assertStringContainsString('Piccolo Agonista', $riquadro);
+        $this->assertStringNotContainsString('Piccolo Amatore', $riquadro);
+    }
+
     public function test_l_esenzione_si_salva_dalla_pagina_delle_impostazioni(): void
     {
         $admin = $this->creaAdmin($this->associazione);

@@ -123,9 +123,11 @@ class DocumentiPromemoriaScadenze extends Command
         $impostazioni = $documento->isCertificatoMedico() ? $this->impostazioniCertificati($documento) : null;
 
         // Socio esente (#101) alla scadenza del certificato, o oggi se è già
-        // passata: il certificato non gli serve, il promemoria nemmeno
+        // passata: il certificato non gli serve, il promemoria nemmeno. Un
+        // certificato agonistico dice già che l'attività è agonistica.
+        $agonistico = $documento->tipo_documento === DocumentoSocio::TIPO_CERTIFICATO_AGONISTICO ? true : null;
         if ($impostazioni !== null && $documento->socio !== null
-            && $impostazioni->esente($documento->socio, $documento->data_scadenza->max($oggi))) {
+            && $impostazioni->esente($documento->socio, $documento->data_scadenza->max($oggi), $agonistico)) {
             return null;
         }
 

@@ -13,7 +13,7 @@ use Illuminate\Support\Collection;
  * Riquadro della bacheca con i certificati medici scaduti e in scadenza
  * (issue #101). Per ogni socio attivo conta solo l'ultimo certificato (la
  * scadenza più lontana): chi ha già caricato il rinnovo non compare. Sono
- * esclusi i soci esenti perché sotto i 6 anni.
+ * esclusi i soci esenti perché sotto i 6 anni e senza attività agonistica.
  *
  * Solo in vista tenant e per chi può vedere i documenti dei soci
  * (DocumentoSocioPolicy::viewAny): è un dato che riguarda la salute.
@@ -63,11 +63,22 @@ class CertificatiMediciDashboard
             ? collect()
             : Socio::query()->whereIn('id', $scadenze->keys())->get(['id', 'associazione_id', 'nome', 'cognome', 'data_nascita'])->keyBy('id');
 
+        // Soci con un certificato agonistico: fanno attività agonistica e non sono esenti
+        $agonisti = $scadenze->isEmpty()
+            ? collect()
+            : DocumentoSocio::query()
+                ->whereIn('socio_id', $scadenze->keys())
+                ->where('tipo_documento', DocumentoSocio::TIPO_CERTIFICATO_AGONISTICO)
+                ->distinct()
+                ->pluck('socio_id')
+                ->map(fn ($id) => (string) $id)
+                ->flip();
+
         $elenco = collect();
         foreach ($scadenze as $socioId => $scadenza) {
             $socio = $soci->get($socioId);
             // Esente alla scadenza, o oggi se è già passata (stesso criterio dei promemoria)
-            if ($socio === null || $impostazioni->esente($socio, $scadenza->max($oggi))) {
+            if ($socio === null || $impostazioni->esente($socio, $scadenza->max($oggi), $agonisti->has($socioId))) {
                 continue;
             }
             $elenco->push(['socio' => $socio, 'scadenza' => $scadenza, 'giorni' => (int) $oggi->diffInDays($scadenza, false)]);

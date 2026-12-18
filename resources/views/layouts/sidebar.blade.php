@@ -25,6 +25,8 @@
     $organizzazioneActive = request()->routeIs('turni.*', 'volontari.*', 'spazi.*', 'attrezzature.*', 'revisioni-inventario.*', 'prestiti.*', 'progetti.*', 'riunioni.*', 'decisioni.*', 'elezioni.*', 'proposte.*', 'conflitti.*');
     // Piano "Organizzazione 3": mini-CRM, sponsor e referral
     $relazioniActive = request()->routeIs('contatti-esterni.*', 'sponsor.*', 'ambasciatori.*');
+    // Istruttori e compensi (#103)
+    $istruttoriActive = request()->routeIs('istruttori.*');
     $configurazioneActive = request()->routeIs('config-campi.*', 'config-tags.*', 'categorie-socio.*', 'tipi-socio.*', 'config-gruppi.*', 'chiusure.*')
         || (request()->routeIs('configurazioni.*') && request('section') === 'sedi');
     $datiActive = request()->routeIs('registro-modifiche.*', 'audit-accessi.*', 'soci-duplicati.*', 'export-import.*', 'importazioni.*', 'cestino.*');
@@ -299,6 +301,20 @@
                             @if ($can('proposte.view'))
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('proposte.*') ? 'active' : '' }}" href="{{ $nav('proposte.index') }}"><i class="bi bi-lightbulb"></i>Proposte dei soci</a></li>
                             @endif
+                        </ul>
+                    </div>
+                </li>
+                @endif
+                @if ($can('istruttori.view'))
+                <li class="nav-item">
+                    <a class="nav-link {{ $istruttoriActive ? '' : 'collapsed' }}" data-bs-toggle="collapse" href="#istruttoriSubmenu" role="button" aria-expanded="{{ $istruttoriActive ? 'true' : 'false' }}">
+                        <i class="bi bi-stopwatch"></i>Istruttori
+                        <i class="bi bi-chevron-down"></i>
+                    </a>
+                    <div class="collapse {{ $istruttoriActive ? 'show' : '' }}" id="istruttoriSubmenu">
+                        <ul class="nav flex-column">
+                            <li class="nav-item"><a class="nav-link {{ $istruttoriActive && ! request()->routeIs('istruttori.riepilogo*') ? 'active' : '' }}" href="{{ $nav('istruttori.index') }}"><i class="bi bi-person-video3"></i>Istruttori e ore</a></li>
+                            <li class="nav-item"><a class="nav-link {{ request()->routeIs('istruttori.riepilogo*') ? 'active' : '' }}" href="{{ $nav('istruttori.riepilogo') }}"><i class="bi bi-calculator"></i>Riepilogo compensi</a></li>
                         </ul>
                     </div>
                 </li>

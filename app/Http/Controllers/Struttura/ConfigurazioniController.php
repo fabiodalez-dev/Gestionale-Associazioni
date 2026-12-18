@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Struttura;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Struttura\SalvaTesseraTemplateRequest;
 use App\Http\Requests\Struttura\UpdateCampiObbligatoriRequest;
+use App\Http\Requests\Struttura\UpdateCertificatiMediciRequest;
 use App\Http\Requests\Struttura\UpdateInfoAssociazioneRequest;
 use App\Http\Requests\Struttura\UpdatePaymentGatewayRequest;
 use App\Http\Requests\Struttura\UpdatePrivacyPolicyRequest;
@@ -106,6 +107,16 @@ class ConfigurazioniController extends Controller
         $request->associazioneCorrente()->tesseramento()->aggiorna($request->validated());
 
         return $this->redirectToSection('tesseramento', 'Impostazioni tesseramento aggiornate.');
+    }
+
+    public function updateCertificatiMedici(UpdateCertificatiMediciRequest $request): RedirectResponse
+    {
+        $request->associazioneCorrente()->certificatiMedici()->aggiorna([
+            'promemoria' => $request->stepPromemoria(),
+            'obbligatorio_checkin' => $request->boolean('obbligatorio_checkin'),
+        ]);
+
+        return $this->redirectToSection('tesseramento', 'Impostazioni dei certificati medici aggiornate.');
     }
 
     public function updateTemplateEmail(UpdateTemplateEmailRequest $request): RedirectResponse

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Services\Struttura\LogoAssociazione;
+use App\Settings\CertificatiMediciSettings;
 use App\Settings\ImpostazioniAssociazione;
 use App\Settings\IscrizioniSettings;
 use App\Settings\ModuliSettings;
@@ -121,6 +122,11 @@ class Associazione extends Model implements HasMedia
     public function tesseramento(): TesseramentoSettings
     {
         return $this->impostazioni(TesseramentoSettings::class);
+    }
+
+    public function certificatiMedici(): CertificatiMediciSettings
+    {
+        return $this->impostazioni(CertificatiMediciSettings::class);
     }
 
     public function iscrizioni(): IscrizioniSettings

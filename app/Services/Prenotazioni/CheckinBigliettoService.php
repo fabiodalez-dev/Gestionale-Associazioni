@@ -2,8 +2,13 @@
 
 namespace App\Services\Prenotazioni;
 
+use App\Models\EventoPartecipante;
 use App\Models\Prenotazione;
+use App\Models\Socio;
+use App\Models\Utente;
 use App\Services\EventiVita\PresenzeSociService;
+use App\Services\Tessere\IdentificaSocio;
+use App\Services\Tessere\SocioNonAmmessoException;
 use App\Support\EsitoLettura;
 use Illuminate\Support\Facades\DB;
 
@@ -22,12 +27,15 @@ use Illuminate\Support\Facades\DB;
  */
 class CheckinBigliettoService
 {
-    public function __construct(private readonly PresenzeSociService $presenze) {}
+    public function __construct(
+        private readonly PresenzeSociService $presenze,
+        private readonly IdentificaSocio $identifica,
+    ) {}
 
     /**
      * @param  array{qr_token?: ?string, codice?: ?string}  $identificativo
      */
-    public function registra(array $identificativo, ?string $eventoId, ?string $utenteId): EsitoLettura
+    public function registra(array $identificativo, ?string $eventoId, ?string $utenteId, ?Utente $operatore = null): EsitoLettura
     {
         $query = Prenotazione::query()->with([
             'evento' => fn ($q) => $q->withoutGlobalScope('associazione'),
@@ -74,6 +82,22 @@ class CheckinBigliettoService
             return $this->giaUtilizzato($prenotazione);
         }
 
+        // Certificati medici (#83): il socio titolare del biglietto senza
+        // certificato valido non entra, gli altri posti sì. Il suo posto resta
+        // da far entrare: una nuova scansione lo ammette quando il
+        // certificato è in regola.
+        $rifiutoSocio = $this->rifiutoCertificato($prenotazione, $operatore);
+        $postiAmmessi = (int) $prenotazione->posti - ($rifiutoSocio !== null ? 1 : 0);
+
+        if ($rifiutoSocio !== null && $postiAmmessi - (int) $prenotazione->posti_entrati <= 0) {
+            return new EsitoLettura(EsitoLettura::NON_VALIDO, $rifiutoSocio['error'], [
+                'success' => false,
+                'error' => $rifiutoSocio['error'],
+                'code' => $rifiutoSocio['code'],
+                'biglietto' => $this->biglietto($prenotazione),
+            ], $rifiutoSocio['status']);
+        }
+
         $adesso = now();
 
         // Check-in e registrazione del socio collegato all'account tra i
@@ -84,7 +108,7 @@ class CheckinBigliettoService
         // simultanee dello stesso QR una sola registra l'ingresso, e i posti
         // da far entrare sono quelli rimasti dopo un eventuale check-in
         // concorrente con la tessera del socio
-        $postiRegistrati = DB::transaction(function () use ($prenotazione, $adesso, $utenteId): int {
+        $postiRegistrati = DB::transaction(function () use ($prenotazione, $adesso, $utenteId, $postiAmmessi, $rifiutoSocio): int {
             /** @var Prenotazione|null $bloccata */
             $bloccata = Prenotazione::query()
                 ->withoutGlobalScope('associazione')
@@ -96,7 +120,7 @@ class CheckinBigliettoService
                 return 0;
             }
 
-            $daEntrare = $bloccata->postiDaEntrare();
+            $daEntrare = max(0, min($bloccata->postiDaEntrare(), $postiAmmessi - (int) $bloccata->posti_entrati));
 
             if ($daEntrare === 0) {
                 return 0;
@@ -108,12 +132,14 @@ class CheckinBigliettoService
             // si annulla più con la partecipazione del socio
             $bloccata->forceFill([
                 'checkin_at' => $bloccata->checkin_at ?? $adesso,
-                'posti_entrati' => (int) $bloccata->posti,
+                'posti_entrati' => (int) $bloccata->posti_entrati + $daEntrare,
                 'checkin_origine' => Prenotazione::CHECKIN_ORIGINE_BIGLIETTO,
                 'checkin_utente_id' => $utenteId,
             ])->save();
 
-            $this->presenze->registraSociDellePrenotazioni($prenotazione->evento, [$prenotazione->id]);
+            if ($rifiutoSocio === null) {
+                $this->presenze->registraSociDellePrenotazioni($prenotazione->evento, [$prenotazione->id]);
+            }
 
             return $daEntrare;
         });
@@ -132,6 +158,9 @@ class CheckinBigliettoService
         $messaggio = $giaEntrati > 0
             ? 'Check-in registrato: '.$this->posti($postiRegistrati).' da far entrare, '.$this->posti($giaEntrati).' già '.($giaEntrati === 1 ? 'entrato' : 'entrati').'.'
             : 'Check-in registrato.';
+        if ($rifiutoSocio !== null) {
+            $messaggio = 'Check-in registrato: '.$this->posti($postiRegistrati).' da far entrare. Il socio titolare del biglietto non entra: '.lcfirst($rifiutoSocio['error']);
+        }
 
         return new EsitoLettura(EsitoLettura::REGISTRATO, $messaggio, [
             'success' => true,
@@ -147,6 +176,43 @@ class CheckinBigliettoService
      * Tutti i posti del biglietto risultano già entrati: warning con
      * l'orario del primo ingresso, non errore.
      */
+    /**
+     * Rifiuto del socio collegato all'account del biglietto, se il controllo
+     * dei certificati lo esclude; null se non c'è un socio o se è ammesso.
+     *
+     * @return array{error: string, code: string, status: int}|null
+     */
+    private function rifiutoCertificato(Prenotazione $prenotazione, ?Utente $operatore): ?array
+    {
+        $socioId = $prenotazione->account?->socio_id;
+        if ($socioId === null) {
+            return null;
+        }
+
+        $socio = Socio::query()->withoutGlobalScopes()
+            ->whereKey($socioId)
+            ->where('associazione_id', $prenotazione->associazione_id)
+            ->whereNull('deleted_at')
+            ->where('stato', Socio::STATO_ATTIVO)
+            ->first();
+        // Già entrato con la tessera, prima che il controllo fosse attivo
+        if ($socio === null || EventoPartecipante::query()->withoutGlobalScopes()
+            ->where('evento_id', $prenotazione->evento_id)
+            ->where('socio_id', $socio->id)
+            ->where('stato_partecipazione', EventoPartecipante::STATO_CONFERMATO)
+            ->exists()) {
+            return null;
+        }
+
+        try {
+            $this->identifica->verificaCertificato($socio);
+        } catch (SocioNonAmmessoException $e) {
+            return $e->rifiutoPer($operatore);
+        }
+
+        return null;
+    }
+
     private function giaUtilizzato(Prenotazione $prenotazione): EsitoLettura
     {
         $checkin = $prenotazione->checkin_at;

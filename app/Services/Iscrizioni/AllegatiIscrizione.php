@@ -93,12 +93,6 @@ class AllegatiIscrizione
         return ['certificato' => $moduli->certificato_iscrizione, 'firma' => $moduli->firma_iscrizione];
     }
 
-    /** Il modulo raccoglie almeno un allegato (va inviato come multipart). */
-    public function attivi(Associazione $associazione): bool
-    {
-        return in_array(true, array_map(fn (string $m) => $m !== ModuliSettings::ALLEGATO_NO, $this->modalita($associazione)), true);
-    }
-
     /**
      * Regole di validazione dei campi mostrati (nessuna con entrambe le opzioni su "no").
      *

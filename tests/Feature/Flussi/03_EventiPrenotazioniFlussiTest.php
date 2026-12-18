@@ -739,6 +739,9 @@ class Flussi03_EventiPrenotazioniFlussiTest extends TestCase
             'associazione_id' => $this->associazione->id,
             'nome' => 'Silvia',
             'cognome' => 'Sospesa',
+            // Maggiorenne alla data fissata dal test: la factory calcola i
+            // 18 anni dall'orologio reale e può generare una minorenne
+            'data_nascita' => '1990-03-15',
         ]);
         $collegato = $this->visitatore('Silvia', 'Sospesa');
         $collegato->forceFill(['socio_id' => $socioSospeso->id])->save();

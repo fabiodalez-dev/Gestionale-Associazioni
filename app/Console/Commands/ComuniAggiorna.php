@@ -85,6 +85,7 @@ class ComuniAggiorna extends Command
     {
         $output = (string) ($this->option('output') ?: ComuniItalianiService::percorsoPredefinito());
         $sorgente = $this->option('sorgente');
+        $capUtente = [];
 
         // Un aggiornamento alla volta: il dataset attuale è la base del
         // successivo, e due esecuzioni parallele perderebbero CAP
@@ -112,6 +113,7 @@ class ComuniAggiorna extends Command
             if ($cap === null) {
                 return self::FAILURE;
             }
+            $capUtente = $cap;
             $sconosciuti = [];
             foreach ($cap as $codice => $elenco) {
                 if (isset($comuni[$codice])) {
@@ -145,9 +147,10 @@ class ComuniAggiorna extends Command
             }
         }
 
+        // Le correzioni sostituiscono i CAP di GeoNames, non quelli dati con --cap
         foreach (self::CAP_CORRETTI as $codice => $elenco) {
             if (isset($comuni[$codice])) {
-                $comuni[$codice]['cap'] = $elenco;
+                $comuni[$codice]['cap'] = array_values(array_unique(array_merge($elenco, $capUtente[$codice] ?? [])));
             }
         }
 
@@ -399,6 +402,33 @@ class ComuniAggiorna extends Command
         return self::ALIAS_GEONAMES[$chiave] ?? $chiave;
     }
 
+    /**
+     * Fine riga con il solo CR (vecchi Mac, alcuni export) → LF, ma solo fuori
+     * dalle virgolette: gli a capo dentro un campo quotato restano com'erano,
+     * e CRLF non cambia.
+     */
+    public static function fineRigaCr(string $testo): string
+    {
+        if (! str_contains($testo, "\r")) {
+            return $testo;
+        }
+
+        $risultato = '';
+        $tra = false;
+        $lunghezza = strlen($testo);
+        for ($i = 0; $i < $lunghezza; $i++) {
+            $c = $testo[$i];
+            if ($c === '"') {
+                $tra = ! $tra;
+            } elseif ($c === "\r" && ! $tra && ($testo[$i + 1] ?? '') !== "\n") {
+                $c = "\n";
+            }
+            $risultato .= $c;
+        }
+
+        return $risultato;
+    }
+
     /** @return list<string> */
     public static function cap(string $valore): array
     {
@@ -438,11 +468,7 @@ class ComuniAggiorna extends Command
 
         // fgetcsv e non una divisione per righe: l'elenco ISTAT ha
         // intestazioni tra virgolette che vanno a capo
-        // File con il solo CR come fine riga (vecchi Mac, alcuni export)
-        if (! str_contains($testo, "\n")) {
-            $testo = str_replace("\r", "\n", $testo);
-        }
-        $testo = ltrim($testo, "\r\n");
+        $testo = ltrim(self::fineRigaCr($testo), "\r\n");
         $primaRiga = strtok($testo, "\r\n") ?: '';
         $separatore = substr_count($primaRiga, ';') > substr_count($primaRiga, ',') ? ';' : ',';
         $stream = fopen('php://temp', 'r+');

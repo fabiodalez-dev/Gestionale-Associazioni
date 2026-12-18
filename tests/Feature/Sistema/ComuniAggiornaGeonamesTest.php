@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Sistema;
 
+use App\Console\Commands\ComuniAggiorna;
 use Tests\TestCase;
 
 /**
@@ -172,6 +173,18 @@ class ComuniAggiornaGeonamesTest extends TestCase
             ->assertSuccessful();
 
         $this->assertSame(['47868'], json_decode((string) file_get_contents($this->dir.'/out.json'), true)[0]['cap']);
+
+        // I CAP dati con --cap restano anche per i comuni corretti
+        file_put_contents($this->dir.'/cap.csv', "codice_catastale,cap\nF478,47899\n");
+        $this->artisan('app:comuni-aggiorna', ['--cap' => $this->dir.'/cap.csv', '--output' => $this->dir.'/out.json'])
+            ->assertSuccessful();
+        $this->assertSame(['47868', '47899'], json_decode((string) file_get_contents($this->dir.'/out.json'), true)[0]['cap']);
+    }
+
+    public function test_fine_riga_cr_fuori_dalle_virgolette(): void
+    {
+        $this->assertSame("a;\"x\ry\"\nb;\"p\nq\"\n", ComuniAggiorna::fineRigaCr("a;\"x\ry\"\rb;\"p\nq\"\r"));
+        $this->assertSame("a;b\r\nc;d\r\n", ComuniAggiorna::fineRigaCr("a;b\r\nc;d\r\n"));
     }
 
     public function test_file_non_geonames_viene_rifiutato(): void

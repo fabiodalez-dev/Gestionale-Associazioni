@@ -8,6 +8,7 @@ use App\Models\Evento;
 use App\Models\PromemoriaInviato;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Models\Utente;
 use App\Notifications\AnagraficaPro\DocumentiInScadenzaNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -72,6 +73,35 @@ class CertificatiMediciTest extends TessereTestCase
         Notification::assertSentToTimes($this->socio, DocumentiInScadenzaNotification::class, 3);
     }
 
+    public function test_certificato_scaduto_da_tempo_e_gia_avvisato_non_riceve_nuovi_promemoria(): void
+    {
+        // Scaduto due mesi fa, avvisato a 30 giorni prima degli step multipli
+        $documento = $this->documento(-60);
+        $documento->forceFill(['created_at' => now()->subYear()])->save();
+        PromemoriaInviato::create([
+            'associazione_id' => $this->associazione->id,
+            'socio_id' => $this->socio->id,
+            'tessera_id' => null,
+            'tipo' => PromemoriaInviato::TIPO_DOCUMENTO_SCADENZA,
+            'step' => 30,
+            'inviato_at' => now()->subDays(90),
+        ]);
+
+        $this->artisan('documenti:promemoria-scadenze')->assertSuccessful();
+
+        $this->assertSame([30], $this->stepInviati());
+        Notification::assertNothingSent();
+    }
+
+    public function test_certificato_scaduto_caricato_ora_riceve_il_promemoria(): void
+    {
+        $this->documento(-60);
+
+        $this->artisan('documenti:promemoria-scadenze')->assertSuccessful();
+
+        $this->assertSame([0], $this->stepInviati());
+    }
+
     public function test_altri_documenti_restano_con_il_solo_preavviso_di_30_giorni(): void
     {
         $this->documento(5, 'documento_identita');
@@ -109,9 +139,12 @@ class CertificatiMediciTest extends TessereTestCase
 
         $this->actingAs($admin)->post('/configurazioni/certificati-medici', ['promemoria' => 'trenta'])
             ->assertSessionHasErrors('promemoria');
+        $this->actingAs($admin)->post('/configurazioni/certificati-medici', ['promemoria' => '400, 7'])
+            ->assertSessionHasErrors('promemoria');
+        $this->assertSame([30, 7, 0], $this->associazione->fresh()->certificatiMedici()->promemoria);
     }
 
-    /** @return array{0: \App\Models\Utente, 1: Tessera, 2: Evento} */
+    /** @return array{0: Utente, 1: Tessera, 2: Evento} */
     private function preparaCheckin(bool $obbligatorio): array
     {
         $admin = $this->creaAdmin($this->associazione);

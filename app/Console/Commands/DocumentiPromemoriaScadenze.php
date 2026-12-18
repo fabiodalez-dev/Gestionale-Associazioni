@@ -34,6 +34,9 @@ class DocumentiPromemoriaScadenze extends Command
 
     protected $description = 'Invia i promemoria per i documenti socio in scadenza (digest per socio, dedup su promemoria_inviati)';
 
+    /** Giorni in cui l'ultimo promemoria di un certificato può ancora partire. */
+    private const GIORNI_GRAZIA_ULTIMO_STEP = 30;
+
     /** @var array<string, list<int>> step dei certificati medici per associazione */
     private array $stepCertificati = [];
 
@@ -121,8 +124,27 @@ class DocumentiPromemoriaScadenze extends Command
             : [DocumentoSocio::GIORNI_PREAVVISO_SCADENZA];
 
         $aperti = array_filter($steps, fn (int $giorni) => $oggi->gte($documento->data_scadenza->copy()->startOfDay()->subDays($giorni)));
+        if ($aperti === []) {
+            return null;
+        }
+        $step = min($aperti);
 
-        return $aperti === [] ? null : min($aperti);
+        // Ultimo step di un certificato: solo entro GIORNI_GRAZIA_ULTIMO_STEP
+        // dall'apertura della finestra (o dal caricamento, se dopo). Senza
+        // questo limite i certificati scaduti da stagioni, avvisati prima
+        // degli step multipli solo con lo step 30, riceverebbero ora il
+        // promemoria della scadenza.
+        if ($documento->isCertificatoMedico() && $step === min($steps)) {
+            $inizio = $documento->data_scadenza->copy()->startOfDay()->subDays($step);
+            if ($documento->created_at !== null && $documento->created_at->copy()->startOfDay()->gt($inizio)) {
+                $inizio = $documento->created_at->copy()->startOfDay();
+            }
+            if ($oggi->gt($inizio->addDays(self::GIORNI_GRAZIA_ULTIMO_STEP))) {
+                return null;
+            }
+        }
+
+        return $step;
     }
 
     /** @return list<int> */

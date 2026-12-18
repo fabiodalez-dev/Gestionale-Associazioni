@@ -272,6 +272,7 @@
                                     <input class="form-check-input" type="checkbox" role="switch" id="cfg_cert_checkin" name="obbligatorio_checkin" value="1"
                                            @checked(old('obbligatorio_checkin', $certificati->obbligatorio_checkin))>
                                     <label class="form-check-label" for="cfg_cert_checkin">Rifiuta il check-in senza un certificato valido</label>
+                                    <div class="form-text">Vale per lo scanner degli eventi, l'import dei check-in e il kiosk delle presenze. Il check-in registrato dalle integrazioni tramite API non lo controlla, come non controlla la tessera.</div>
                                 </div>
                             </div>
                         </div>

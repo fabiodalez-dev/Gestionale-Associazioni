@@ -12,6 +12,7 @@ use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
+use App\Services\Dashboard\CertificatiMediciDashboard;
 use App\Services\Dashboard\PanoramicaDashboard;
 use App\Services\Sistema\StatoCron;
 use Illuminate\Database\Eloquent\Collection;
@@ -27,7 +28,7 @@ class DashboardController extends Controller
      * oppure vista globale (super_admin senza tenant): lo scoping è demandato
      * al global scope BelongsToAssociazione, che in vista globale non filtra.
      */
-    public function index(Request $request, PanoramicaDashboard $panoramica, StatoCron $statoCron): View
+    public function index(Request $request, PanoramicaDashboard $panoramica, StatoCron $statoCron, CertificatiMediciDashboard $certificati): View
     {
         /** @var Utente $utente */
         $utente = $request->user();
@@ -72,6 +73,7 @@ class DashboardController extends Controller
             'vistaGlobale' => $utente->isSuperAdmin() && blank(session('associazione_id')),
             'kpiPrenotazioni' => $this->kpiPrenotazioni(),
             'caricheInScadenza' => $this->caricheInScadenza(),
+            'certificatiMedici' => $certificati->calcola($utente),
             'panoramica' => $panoramica->calcola($utente),
             'cronFermo' => $cronFermo,
             'cronUltimoBattito' => $cronFermo ? $statoCron->ultimoBattito() : null,

@@ -87,6 +87,17 @@
             });
         }
 
+        // L'export della selezione segue la stagione sportiva filtrata nella
+        // lista (#100), letta al momento del clic: il filtro cambia via AJAX
+        var exportBtn = document.getElementById('bulkExport');
+        var stagioneBulk = document.getElementById('bulkStagioneSportiva');
+        if (exportBtn && stagioneBulk) {
+            exportBtn.addEventListener('click', function () {
+                var stagioneFiltro = document.getElementById('stagione_sportiva');
+                stagioneBulk.value = stagioneFiltro ? stagioneFiltro.value : '';
+            });
+        }
+
         var annulla = document.getElementById('bulkAnnulla');
         if (annulla) {
             annulla.addEventListener('click', function () {

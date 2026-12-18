@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Iscrizioni;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Iscrizioni\ApprovaRichiestaIscrizioneRequest;
 use App\Http\Requests\Iscrizioni\RifiutaRichiestaIscrizioneRequest;
+use App\Models\Associazione;
 use App\Models\CampoPersonalizzato;
 use App\Models\RichiestaIscrizione;
 use App\Models\Utente;
@@ -58,6 +59,9 @@ class RichiestaIscrizioneController extends Controller
             'storico' => $storico,
             // Nomi dei campi personalizzati per rendere leggibile dati_form
             'nomiCampi' => CampoPersonalizzato::query()->pluck('nome_campo', 'id'),
+            // Anno della quota di ammissione (con la stagione sportiva, "2026/2027")
+            'etichettaAnnoTesseramento' => Associazione::query()->find(RichiestaIscrizione::currentAssociazioneId())?->tesseramento()->etichettaAnnoCorrente()
+                ?? (string) now()->year,
         ]);
     }
 

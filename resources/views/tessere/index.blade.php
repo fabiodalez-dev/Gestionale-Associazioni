@@ -32,7 +32,7 @@
             <i class="bi bi-download me-1"></i>CSV
         </a>
         <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#generaMassivoModal">
-            <i class="bi bi-stack me-1"></i>Genera Tessere {{ $annoCorrente }}
+            <i class="bi bi-stack me-1"></i>Genera Tessere {{ $etichettaAnnoCorrente }}
         </button>
         <button type="button" class="btn btn-primary" id="btnNuovaTessera">
             <i class="bi bi-plus-lg me-1"></i>Nuova Tessera
@@ -182,7 +182,7 @@
                     <div class="col-md-6 mb-3">
                         <label class="form-label" for="campoScadenza">Data scadenza</label>
                         <input type="date" class="form-control" id="campoScadenza" name="data_scadenza"
-                               value="{{ $annoCorrente }}-12-31">
+                               value="{{ $scadenzaSuggerita }}">
                         <div class="form-text">Se vuota, calcolata dal tipo scadenza.</div>
                     </div>
                 </div>
@@ -199,7 +199,7 @@
                     <div class="col-md-6 mb-3">
                         <label class="form-label">Tipo scadenza</label>
                         <div>
-                            <span class="badge bg-light text-dark border">{{ ucfirst($tipoScadenza) }}</span>
+                            <span class="badge bg-light text-dark border">{{ \App\Models\Tessera::etichettaBreveTipoScadenza($tipoScadenza) }}</span>
                             <div class="form-text">Impostazione dell'associazione (non modificabile).</div>
                         </div>
                     </div>
@@ -228,12 +228,12 @@
         <form class="modal-content" method="POST" action="{{ route('tessere.genera-massivo') }}">
             @csrf
             <div class="modal-header">
-                <h5 class="modal-title">Genera Tessere {{ $annoCorrente }}</h5>
+                <h5 class="modal-title">Genera Tessere {{ $etichettaAnnoCorrente }}</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
             </div>
             <div class="modal-body">
                 <p>Verrà generata una tessera per ogni socio <strong>Attivo</strong> che non ha ancora
-                   una tessera per l'anno <strong>{{ $annoCorrente }}</strong>.</p>
+                   una tessera per l'anno <strong>{{ $etichettaAnnoCorrente }}</strong>.</p>
                 <input type="hidden" name="anno_validita" value="{{ $annoCorrente }}">
                 <div class="mb-2">
                     <label class="form-label" for="campoEventoMassivo">Evento di creazione (opzionale)</label>

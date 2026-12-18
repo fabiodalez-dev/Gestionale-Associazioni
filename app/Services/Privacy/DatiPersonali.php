@@ -63,6 +63,7 @@ class DatiPersonali
                 ->map(fn (DocumentoSocio $d) => $this->riga($d, ['file_nell_archivio' => $this->percorsoDocumento($d)]))->all(),
             'eventi' => $socio->partecipazioni()->with(['evento' => fn ($q) => $q->withoutGlobalScopes()])->get()
                 ->map(fn (Model $p) => $this->riga($p, ['evento' => $p->evento?->titolo, 'data_evento' => $p->evento?->data_evento?->toIso8601String()]))->all(),
+            'tesseramenti_sportivi' => $this->righe($socio->tesseramentiSportivi()->withoutGlobalScopes()->orderBy('stagione')->get()),
             'cariche' => $this->righe($socio->cariche()->orderBy('inizio')->get()),
             'mansioni' => $socio->mansioni()->pluck('nome')->all(),
             'turni_volontariato' => $this->righe($socio->turniAssegnazioni()->get()),

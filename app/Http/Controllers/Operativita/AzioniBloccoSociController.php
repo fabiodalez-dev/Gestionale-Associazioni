@@ -85,10 +85,12 @@ class AzioniBloccoSociController extends Controller
         $validated = $request->validate([
             'soci_ids' => ['required', 'array', 'min:1', 'max:500'],
             'soci_ids.*' => ['required', 'uuid'],
+            // Stagione sportiva filtrata nella lista (#100)
+            'stagione_sportiva' => ['nullable', 'string', 'max:20'],
         ]);
 
         return Excel::download(
-            new SociSelezioneExport($validated['soci_ids']),
+            new SociSelezioneExport($validated['soci_ids'], $validated['stagione_sportiva'] ?? null),
             'soci-selezione-'.now()->format('Ymd-His').'.xlsx'
         );
     }

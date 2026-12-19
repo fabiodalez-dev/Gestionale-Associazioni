@@ -7,6 +7,7 @@ use App\Models\Carnet;
 use App\Models\CarnetIngresso;
 use App\Models\DocumentoSocio;
 use App\Models\EventoPartecipante;
+use App\Models\IscrizioneCorso;
 use App\Models\PagamentoDaVerificare;
 use App\Models\PresenzaSede;
 use App\Models\Quota;
@@ -25,7 +26,7 @@ use InvalidArgumentException;
  * Merge assistito dei soci duplicati (f.24 PIANO-VITA-SOCIALE):
  * sposta sul socio principale tessere, quote, prenotazioni (via account
  * collegato e partecipazioni eventi), documenti, storico, presenze in sede,
- * carnet di ingressi (con il loro registro) e pagamenti da verificare
+ * carnet di ingressi (con il loro registro), iscrizioni ai corsi e pagamenti da verificare
  * (con le righe di credito dell'estratto conto) del duplicato, completa i
  * campi anagrafici mancanti e soft-elimina il duplicato.
  */
@@ -185,6 +186,13 @@ class MergeSociService
                 ->where('socio_id', $duplicato->id)
                 ->update(['socio_id' => $principale->id]);
 
+            // Iscrizioni ai corsi (#111): seguono il socio come le loro quote
+            $corsi = IscrizioneCorso::allTenants()
+                ->withoutGlobalScope('sede')
+                ->where('associazione_id', $associazioneId)
+                ->where('socio_id', $duplicato->id)
+                ->update(['socio_id' => $principale->id]);
+
             $storico = StoricoAttivitaSocio::allTenants()
                 ->where('associazione_id', $associazioneId)
                 ->where('socio_id', $duplicato->id)
@@ -244,6 +252,7 @@ class MergeSociService
                     'carnet' => $carnet,
                     'pagamenti' => $pagamenti,
                     'tesseramenti_sportivi' => $tesseramentiSportivi,
+                    'corsi' => $corsi,
                 ]
             );
 

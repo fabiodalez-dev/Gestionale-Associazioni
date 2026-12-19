@@ -27,6 +27,8 @@
     $relazioniActive = request()->routeIs('contatti-esterni.*', 'sponsor.*', 'ambasciatori.*');
     // Istruttori e compensi (#103)
     $istruttoriActive = request()->routeIs('istruttori.*');
+    // Corsi sportivi (#111)
+    $corsiActive = request()->routeIs('corsi.*');
     $configurazioneActive = request()->routeIs('config-campi.*', 'config-tags.*', 'categorie-socio.*', 'tipi-socio.*', 'config-gruppi.*', 'chiusure.*')
         || (request()->routeIs('configurazioni.*') && request('section') === 'sedi');
     $datiActive = request()->routeIs('registro-modifiche.*', 'audit-accessi.*', 'soci-duplicati.*', 'export-import.*', 'importazioni.*', 'cestino.*');
@@ -317,6 +319,13 @@
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('istruttori.riepilogo*') ? 'active' : '' }}" href="{{ $nav('istruttori.riepilogo') }}"><i class="bi bi-calculator"></i>Riepilogo compensi</a></li>
                         </ul>
                     </div>
+                </li>
+                @endif
+                @if ($can('corsi.view'))
+                <li class="nav-item">
+                    <a class="nav-link {{ $corsiActive ? 'active' : '' }}" href="{{ $nav('corsi.index') }}">
+                        <i class="bi bi-trophy"></i>Corsi
+                    </a>
                 </li>
                 @endif
                 @if ($can('documenti.view'))

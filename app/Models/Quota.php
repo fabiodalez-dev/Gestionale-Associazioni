@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSedeTramite;
 use App\Services\Pagamenti\Pagabile;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -40,6 +41,7 @@ class Quota extends Model implements Pagabile
         'data_pagamento',
         'stato',
         'tipo',
+        'corso_iscrizione_id',
         'note',
         'metodo_pagamento',
         'gateway',
@@ -90,6 +92,27 @@ class Quota extends Model implements Pagabile
     public function movimento(): MorphOne
     {
         return $this->morphOne(Movimento::class, 'origine');
+    }
+
+    /**
+     * Quota generata dall'iscrizione a un corso (#111): non è la quota
+     * associativa dell'anno, quindi non rinnova la tessera né attiva il socio.
+     */
+    public function isQuotaCorso(): bool
+    {
+        return $this->corso_iscrizione_id !== null;
+    }
+
+    /**
+     * Solo le quote associative, senza quelle dei corsi (#111): è il filtro
+     * dei controlli sulla "quota dell'anno" (rinnovi, apertura dell'anno,
+     * ammissione, aventi diritto in assemblea).
+     *
+     * @param  Builder<Quota>  $query
+     */
+    public function scopeAssociative(Builder $query): void
+    {
+        $query->whereNull($query->qualifyColumn('corso_iscrizione_id'));
     }
 
     public function isPagata(): bool

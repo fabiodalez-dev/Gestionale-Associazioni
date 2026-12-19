@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\DichiarazioneInteressi;
 use App\Models\DiscussioneMessaggio;
 use App\Models\DocumentoSocio;
+use App\Models\IscrizioneCorso;
 use App\Models\Prenotazione;
 use App\Models\Proposta;
 use App\Models\RichiestaIscrizione;
@@ -64,6 +65,8 @@ class DatiPersonali
             'eventi' => $socio->partecipazioni()->with(['evento' => fn ($q) => $q->withoutGlobalScopes()])->get()
                 ->map(fn (Model $p) => $this->riga($p, ['evento' => $p->evento?->titolo, 'data_evento' => $p->evento?->data_evento?->toIso8601String()]))->all(),
             'tesseramenti_sportivi' => $this->righe($socio->tesseramentiSportivi()->withoutGlobalScopes()->orderBy('stagione')->get()),
+            'corsi' => $socio->iscrizioniCorsi()->withoutGlobalScopes()->with(['corso' => fn ($q) => $q->withoutGlobalScopes()])->orderBy('data_iscrizione')->get()
+                ->map(fn (IscrizioneCorso $i) => $this->riga($i, ['corso' => $i->corso?->nome, 'stagione' => $i->corso?->stagione]))->all(),
             'cariche' => $this->righe($socio->cariche()->orderBy('inizio')->get()),
             'mansioni' => $socio->mansioni()->pluck('nome')->all(),
             'turni_volontariato' => $this->righe($socio->turniAssegnazioni()->get()),

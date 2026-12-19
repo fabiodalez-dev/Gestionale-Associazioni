@@ -59,6 +59,7 @@ class CampagnaRinnoviService
 
         $inviate = $this->sociConEmailInviata($associazione, $anno);
         $quote = Quota::allTenants()
+            ->associative()
             ->where('associazione_id', $associazione->id)
             ->where('anno', $anno)
             ->whereIn('socio_id', $soci->pluck('id'))

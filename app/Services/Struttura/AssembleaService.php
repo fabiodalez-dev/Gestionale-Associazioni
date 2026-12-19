@@ -54,6 +54,7 @@ class AssembleaService
             ->when($riunione->requisito_quota_pagata, fn ($q) => $q->whereHas(
                 'quote',
                 fn ($quote) => $quote->withoutGlobalScopes()
+                    ->associative()
                     ->where('anno', (int) $dataRiferimento->year)
                     ->where('stato', Quota::STATO_PAGATA)
             ))

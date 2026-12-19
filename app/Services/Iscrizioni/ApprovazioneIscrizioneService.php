@@ -184,6 +184,7 @@ class ApprovazioneIscrizioneService
         $anno = $socio->associazione()->first()?->tesseramento()->annoTesseramento() ?? (int) now()->year;
 
         $esiste = Quota::allTenants()
+            ->associative()
             ->where('socio_id', $socio->id)
             ->where('anno', $anno)
             ->exists();

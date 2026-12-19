@@ -440,6 +440,16 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
     }
 
     /**
+     * Iscrizioni ai corsi sportivi (#111), anche ritirate.
+     *
+     * @return HasMany<IscrizioneCorso, $this>
+     */
+    public function iscrizioniCorsi(): HasMany
+    {
+        return $this->hasMany(IscrizioneCorso::class, 'socio_id');
+    }
+
+    /**
      * Il solo tesserato non è socio dell'associazione: non vota in assemblea
      * e non va nel libro soci (#100).
      */

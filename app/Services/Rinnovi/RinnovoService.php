@@ -84,6 +84,7 @@ class RinnovoService
     public function quotaAnnoPagata(Socio $socio, int $anno): bool
     {
         return Quota::allTenants()
+            ->associative()
             ->where('associazione_id', $socio->associazione_id)
             ->where('socio_id', $socio->id)
             ->where('anno', $anno)
@@ -123,6 +124,7 @@ class RinnovoService
 
         /** @var Quota|null $quota */
         $quota = Quota::allTenants()
+            ->associative()
             ->where('associazione_id', $socio->associazione_id)
             ->where('socio_id', $socio->id)
             ->where('anno', $anno)
@@ -163,6 +165,7 @@ class RinnovoService
     private function rinnovoAnticipatoDisponibile(Socio $socio, int $anno): bool
     {
         $quotaAperta = Quota::allTenants()
+            ->associative()
             ->where('associazione_id', $socio->associazione_id)
             ->where('socio_id', $socio->id)
             ->where('anno', $anno)

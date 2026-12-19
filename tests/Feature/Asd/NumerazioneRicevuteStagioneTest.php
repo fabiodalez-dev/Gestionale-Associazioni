@@ -156,6 +156,32 @@ class NumerazioneRicevuteStagioneTest extends TestCase
         $this->assertStringContainsString('"quote"', $primaDelContatore[0]);
     }
 
+    public function test_serie_e_dati_fiscali_dalla_stessa_lettura_della_modalita(): void
+    {
+        $this->aStagione();
+        $this->associazione->asdFisco()->aggiorna(['ricevuta_piede' => 'ASD Polisportiva Prova']);
+        $quota = Quota::factory()->create([
+            'associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id, 'anno' => 2026,
+            'importo' => 80, 'tipo' => 'Quota Associativa', 'data_scadenza' => '2027-12-31',
+            'data_pagamento' => '2027-03-10', 'metodo_pagamento' => 'contanti',
+        ]);
+
+        // La modalità si spegne mentre la ricevuta si sta emettendo
+        $spenta = false;
+        Event::listen(TransactionBeginning::class, function () use (&$spenta): void {
+            if (! $spenta) {
+                $spenta = true;
+                Associazione::query()->find($this->associazione->id)->asd()->aggiorna(['attiva' => false]);
+            }
+        });
+        $ricevuta = app(RicevutaService::class)->emettiPerQuota($quota)->refresh();
+
+        // Tutta con la modalità letta all'inizio: serie della stagione e dati fiscali
+        $this->assertTrue($spenta);
+        $this->assertSame([2027, '2026/27'], [$ricevuta->anno, $ricevuta->anno_riferimento]);
+        $this->assertSame('ASD Polisportiva Prova', $ricevuta->piede);
+    }
+
     public function test_schema_dell_installer(): void
     {
         $schema = (string) file_get_contents(database_path('installer/schema.sql'));

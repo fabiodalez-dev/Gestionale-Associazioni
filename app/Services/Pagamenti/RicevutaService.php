@@ -74,12 +74,17 @@ class RicevutaService
             return $esistente;
         }
 
-        // Impostazioni dell'anno sociale lette prima della transazione: dentro,
-        // prima del lock del contatore, sono ammesse solo letture bloccanti
-        $annoSociale = AnnoSociale::per(Associazione::query()->withoutGlobalScopes()->find($quota->associazione_id));
+        // Impostazioni lette una volta sola, prima della transazione (dentro,
+        // prima del lock del contatore, sono ammesse solo letture bloccanti):
+        // serie e dati fiscali decidono sulla stessa modalità ASD/SSD anche se
+        // qualcuno la cambia mentre la ricevuta si emette
+        $associazione = Associazione::query()->withoutGlobalScopes()->find($quota->associazione_id);
+        $associazione?->asd();
+        $associazione?->asdFisco();
+        $annoSociale = AnnoSociale::per($associazione);
 
         try {
-            return DB::transaction(function () use ($quota, $pagante, $annoSociale): ?Ricevuta {
+            return DB::transaction(function () use ($quota, $pagante, $annoSociale, $associazione): ?Ricevuta {
                 // Quota riletta e bloccata: una riassegnazione o correzione
                 // arrivata dopo il caricamento non lascia nella ricevuta un
                 // intestatario o dei dati diversi da quelli della quota
@@ -122,7 +127,7 @@ class RicevutaService
                     'data_pagamento' => $quota->data_pagamento?->toDateString(),
                     'riferimento_transazione' => $quota->gateway_transaction_id,
                     // Dati fiscali (modalità ASD/SSD, fase 6): vuoti con la modalità spenta
-                    ...$this->fisco->perQuota($quota, $socio, $pagante),
+                    ...$this->fisco->perQuota($quota, $socio, $pagante, $associazione),
                 ]);
 
                 // Codice di verifica (#77) nella stessa transazione della ricevuta

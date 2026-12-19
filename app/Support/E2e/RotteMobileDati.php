@@ -7,6 +7,7 @@ use App\Models\Annuncio;
 use App\Models\Associazione;
 use App\Models\Attrezzatura;
 use App\Models\BilancioSociale;
+use App\Models\Corso;
 use App\Models\Discussione;
 use App\Models\DiscussioneSpazio;
 use App\Models\Elezione;
@@ -238,6 +239,7 @@ final class RotteMobileDati
         // la spec 21 regge anche da sola
         Attrezzatura::factory()->create(['associazione_id' => $id]);
         Istruttore::factory()->create(['associazione_id' => $id]);
+        Corso::factory()->create(['associazione_id' => $id]);
         RevisioneInventario::withoutGlobalScopes()->create([
             'associazione_id' => $id,
             'nome' => 'Revisione mobile di fine anno del magazzino',

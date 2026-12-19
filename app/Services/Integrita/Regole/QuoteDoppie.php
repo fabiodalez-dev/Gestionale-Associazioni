@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\DB;
  * eliminano solo le copie da pagare con lo stesso importo di un'altra quota
  * del gruppo e senza movimento di prima nota; si tiene la pagata o, se
  * nessuna lo è, la più vecchia. Le altre combinazioni restano da guardare.
+ * Le quote dei corsi (#111) non contano: un socio ritirato e iscritto di
+ * nuovo allo stesso corso può avere due quote dello stesso mese.
  */
 class QuoteDoppie implements RegolaIntegrita
 {
@@ -30,6 +32,7 @@ class QuoteDoppie implements RegolaIntegrita
         return DB::table('quote')
             ->join('soci', 'soci.id', '=', 'quote.socio_id')
             ->when($associazioneId !== null, fn ($q) => $q->where('quote.associazione_id', $associazioneId))
+            ->whereNull('quote.corso_iscrizione_id')
             ->groupBy('quote.socio_id', 'quote.anno', 'quote.tipo', 'quote.associazione_id', 'soci.cognome', 'soci.nome')
             ->havingRaw('COUNT(*) > 1')
             ->select([
@@ -60,6 +63,7 @@ class QuoteDoppie implements RegolaIntegrita
 
         foreach ($this->query($associazioneId)->get() as $gruppo) {
             $quote = Quota::allTenants()
+                ->associative()
                 ->where('associazione_id', $associazioneId)
                 ->where('socio_id', $gruppo->id)
                 ->where('anno', $gruppo->anno)

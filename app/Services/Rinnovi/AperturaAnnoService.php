@@ -138,7 +138,9 @@ class AperturaAnnoService
                     ->from('quote')
                     ->whereColumn('quote.socio_id', 'soci.id')
                     ->where('quote.associazione_id', $associazione->id)
-                    ->where('quote.anno', $anno);
+                    ->where('quote.anno', $anno)
+                    // Le quote dei corsi (#111) non sono la quota dell'anno
+                    ->whereNull('quote.corso_iscrizione_id');
             });
     }
 }

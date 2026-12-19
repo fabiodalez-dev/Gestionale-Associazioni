@@ -265,7 +265,7 @@ class FirmaModuloTest extends TestCase
         $socio->forceFill(['rinnovo_token' => $token, 'rinnovo_token_expires' => now()->addDay()])->save();
 
         $this->get($this->urlPreiscrizione().'?token='.$token)->assertOk()
-            ->assertSee('value="'.$socio->nome.' '.$socio->cognome.'"', false);
+            ->assertSee('value="'.e($socio->nome.' '.$socio->cognome).'"', false);
 
         $this->post($this->urlPreiscrizione(), $this->datiPreiscrizione(['renewal_token' => $token] + $this->campiFirma()))
             ->assertSessionHasNoErrors();

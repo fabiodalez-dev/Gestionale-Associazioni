@@ -14,8 +14,8 @@ use Illuminate\Support\Collection;
  * Riquadro della bacheca con le lezioni di oggi (#115, parte della #83).
  *
  * Lezione: evento di una serie ricorrente oppure che richiede un carnet
- * (corsi e palestre), con la data di inizio nella giornata di oggi secondo
- * il fuso orario dell'app. Gli eventi annullati (eliminati, anche con
+ * (corsi e palestre), con la data di inizio nella giornata di oggi a Roma
+ * (le date degli eventi sono ore locali salvate senza conversione). Gli eventi annullati (eliminati, anche con
  * l'annullo della serie) e quelli archiviati restano fuori; le bozze
  * restano dentro, perché lo stato di pubblicazione riguarda solo il
  * frontend pubblico.
@@ -41,8 +41,12 @@ class LezioniOggiDashboard
             return null;
         }
 
+        $oggi = now('Europe/Rome')->toDateString();
         $query = Evento::query()
-            ->whereBetween('data_evento', [now()->startOfDay(), now()->endOfDay()])
+            // data_evento è l'ora locale salvata così com'è (nessuna conversione dal fuso):
+            // "oggi" è il giorno di Roma, come nell'intestazione della bacheca, anche
+            // tra mezzanotte e l'una o le due quando il giorno UTC è ancora quello prima
+            ->whereBetween('data_evento', [$oggi.' 00:00:00', $oggi.' 23:59:59'])
             ->where(fn (Builder $q) => $q->whereNotNull('serie_id')->orWhere('richiede_carnet', true))
             ->where('stato_pubblicazione', '!=', Evento::STATO_ARCHIVIATO);
 

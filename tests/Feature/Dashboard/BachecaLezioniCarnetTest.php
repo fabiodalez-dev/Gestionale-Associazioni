@@ -166,6 +166,18 @@ class BachecaLezioniCarnetTest extends TessereTestCase
         }
     }
 
+    public function test_dopo_mezzanotte_a_roma_oggi_e_gia_il_giorno_nuovo(): void
+    {
+        // 23:30 UTC del 15 = 00:30 del 16 a Roma
+        Carbon::setTestNow('2026-12-15 23:30:00');
+        $this->evento('2026-12-16 18:00:00', ['titolo' => 'Lezione del sedici']);
+        $this->evento('2026-12-15 18:00:00', ['titolo' => 'Lezione del quindici']);
+
+        $riquadro = (string) $this->riquadro($this->bacheca($this->admin), 'lezioni-oggi');
+        $this->assertStringContainsString('Lezione del sedici', $riquadro);
+        $this->assertStringNotContainsString('Lezione del quindici', $riquadro);
+    }
+
     public function test_senza_lezioni_oggi_il_riquadro_non_compare(): void
     {
         $this->evento('2026-12-14 18:00:00');

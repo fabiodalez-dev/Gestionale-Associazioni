@@ -387,8 +387,8 @@
                                             <div class="who-sub text-truncate">{{ $dettagli !== [] ? implode(' · ', $dettagli) : 'Lezione' }}</div>
                                         </div>
                                     </div>
-                                    <span class="d-flex align-items-center gap-2 text-nowrap">
-                                        <span class="small text-muted">{{ $presenze }}</span>
+                                    <span class="d-flex flex-wrap align-items-center justify-content-end gap-2">
+                                        <span class="small text-muted text-end">{{ $presenze }}</span>
                                         @if (\Illuminate\Support\Facades\Route::has('checkin-kiosk.show'))
                                             <a class="btn btn-sm btn-soft" href="{{ route('checkin-kiosk.show', $lezione) }}" title="Check-in della lezione"><i class="bi bi-qr-code-scan" aria-hidden="true"></i><span class="visually-hidden">Check-in di {{ $lezione->titolo }}</span></a>
                                         @endif

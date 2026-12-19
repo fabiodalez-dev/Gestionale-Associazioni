@@ -87,6 +87,7 @@ class RinnovoService
             ->where('associazione_id', $socio->associazione_id)
             ->where('socio_id', $socio->id)
             ->where('anno', $anno)
+            ->where('associativa', true)
             ->whereNotNull('data_pagamento')
             ->exists();
     }
@@ -126,6 +127,7 @@ class RinnovoService
             ->where('associazione_id', $socio->associazione_id)
             ->where('socio_id', $socio->id)
             ->where('anno', $anno)
+            ->where('associativa', true)
             ->whereNull('data_pagamento')
             ->orderBy('data_scadenza')
             ->first();
@@ -166,6 +168,7 @@ class RinnovoService
             ->where('associazione_id', $socio->associazione_id)
             ->where('socio_id', $socio->id)
             ->where('anno', $anno)
+            ->where('associativa', true)
             ->whereNull('data_pagamento')
             ->exists();
 

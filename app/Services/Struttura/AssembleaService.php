@@ -55,6 +55,7 @@ class AssembleaService
                 'quote',
                 fn ($quote) => $quote->withoutGlobalScopes()
                     ->where('anno', (int) $dataRiferimento->year)
+                    ->where('associativa', true)
                     ->where('stato', Quota::STATO_PAGATA)
             ))
             ->get(['id', 'data_nascita'])

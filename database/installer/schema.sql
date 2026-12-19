@@ -465,6 +465,58 @@ CREATE TABLE `categorie_socio` (
   CONSTRAINT `categorie_socio_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `centri_estivi`;
+CREATE TABLE `centri_estivi` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `anno` smallint unsigned NOT NULL,
+  `descrizione` text COLLATE utf8mb4_unicode_ci,
+  `attivo` tinyint(1) NOT NULL DEFAULT '1',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `centri_estivi_associazione_id_anno_index` (`associazione_id`,`anno`),
+  CONSTRAINT `centri_estivi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `centri_estivi_periodi`;
+CREATE TABLE `centri_estivi_periodi` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `centro_estivo_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nome` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `data_inizio` date NOT NULL,
+  `data_fine` date NOT NULL,
+  `posti` int unsigned NOT NULL,
+  `prezzo` decimal(10,2) NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `centri_estivi_periodi_associazione_id_foreign` (`associazione_id`),
+  KEY `centri_estivi_periodi_centro_estivo_id_data_inizio_index` (`centro_estivo_id`,`data_inizio`),
+  CONSTRAINT `centri_estivi_periodi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `centri_estivi_periodi_centro_estivo_id_foreign` FOREIGN KEY (`centro_estivo_id`) REFERENCES `centri_estivi` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `centri_estivi_servizi`;
+CREATE TABLE `centri_estivi_servizi` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `centro_estivo_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nome` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `descrizione` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `prezzo` decimal(10,2) NOT NULL,
+  `per_periodo` tinyint(1) NOT NULL DEFAULT '1',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `centri_estivi_servizi_associazione_id_foreign` (`associazione_id`),
+  KEY `centri_estivi_servizi_centro_estivo_id_index` (`centro_estivo_id`),
+  CONSTRAINT `centri_estivi_servizi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `centri_estivi_servizi_centro_estivo_id_foreign` FOREIGN KEY (`centro_estivo_id`) REFERENCES `centri_estivi` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `cessazioni`;
 CREATE TABLE `cessazioni` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -1186,6 +1238,60 @@ CREATE TABLE `importazioni_errori` (
   CONSTRAINT `importazioni_errori_importazione_id_foreign` FOREIGN KEY (`importazione_id`) REFERENCES `importazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `iscrizioni_centri_estivi`;
+CREATE TABLE `iscrizioni_centri_estivi` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `centro_estivo_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `quota_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'attiva',
+  `totale` decimal(10,2) NOT NULL DEFAULT '0.00',
+  `note` text COLLATE utf8mb4_unicode_ci,
+  `annullata_il` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `iscrizioni_centri_estivi_quota_id_unique` (`quota_id`),
+  KEY `iscrizioni_centri_estivi_socio_id_foreign` (`socio_id`),
+  KEY `iscrizioni_centri_estivi_centro_estivo_id_stato_index` (`centro_estivo_id`,`stato`),
+  KEY `iscrizioni_centri_estivi_associazione_id_socio_id_index` (`associazione_id`,`socio_id`),
+  CONSTRAINT `iscrizioni_centri_estivi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `iscrizioni_centri_estivi_centro_estivo_id_foreign` FOREIGN KEY (`centro_estivo_id`) REFERENCES `centri_estivi` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `iscrizioni_centri_estivi_quota_id_foreign` FOREIGN KEY (`quota_id`) REFERENCES `quote` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `iscrizioni_centri_estivi_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `iscrizioni_centri_estivi_periodi`;
+CREATE TABLE `iscrizioni_centri_estivi_periodi` (
+  `iscrizione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `periodo_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `prezzo` decimal(10,2) NOT NULL,
+  PRIMARY KEY (`iscrizione_id`,`periodo_id`),
+  KEY `iscrizioni_centri_estivi_periodi_associazione_id_foreign` (`associazione_id`),
+  KEY `iscrizioni_centri_estivi_periodi_periodo_id_index` (`periodo_id`),
+  CONSTRAINT `iscrizioni_centri_estivi_periodi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `iscrizioni_centri_estivi_periodi_iscrizione_id_foreign` FOREIGN KEY (`iscrizione_id`) REFERENCES `iscrizioni_centri_estivi` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `iscrizioni_centri_estivi_periodi_periodo_id_foreign` FOREIGN KEY (`periodo_id`) REFERENCES `centri_estivi_periodi` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `iscrizioni_centri_estivi_servizi`;
+CREATE TABLE `iscrizioni_centri_estivi_servizi` (
+  `iscrizione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `servizio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `prezzo` decimal(10,2) NOT NULL,
+  `per_periodo` tinyint(1) NOT NULL,
+  `importo` decimal(10,2) NOT NULL,
+  PRIMARY KEY (`iscrizione_id`,`servizio_id`),
+  KEY `iscrizioni_centri_estivi_servizi_associazione_id_foreign` (`associazione_id`),
+  KEY `iscrizioni_centri_estivi_servizi_servizio_id_index` (`servizio_id`),
+  CONSTRAINT `iscrizioni_centri_estivi_servizi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `iscrizioni_centri_estivi_servizi_iscrizione_id_foreign` FOREIGN KEY (`iscrizione_id`) REFERENCES `iscrizioni_centri_estivi` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `iscrizioni_centri_estivi_servizi_servizio_id_foreign` FOREIGN KEY (`servizio_id`) REFERENCES `centri_estivi_servizi` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `iscrizioni_da_confermare`;
 CREATE TABLE `iscrizioni_da_confermare` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -1841,6 +1947,7 @@ CREATE TABLE `quote` (
   `data_pagamento` date DEFAULT NULL,
   `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'Da Pagare',
   `tipo` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associativa` tinyint(1) NOT NULL DEFAULT '1',
   `note` text COLLATE utf8mb4_unicode_ci,
   `metodo_pagamento` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `gateway` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -3015,6 +3122,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_18_100000_add_allegati_to_richieste_iscrizione', 1),
 ('2026_12_18_100000_create_tesseramenti_sportivi_table', 1),
 ('2026_12_18_120000_create_carnet_tables', 1),
-('2026_12_18_120000_create_istruttori_tables', 1);
+('2026_12_18_120000_create_istruttori_tables', 1),
+('2026_12_19_110000_create_centri_estivi_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

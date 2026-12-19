@@ -41,6 +41,9 @@ class PrimaNotaService
 
     public const CATEGORIA_EVENTI = 'Eventi';
 
+    /** Quote non associative delle iscrizioni ai centri estivi (#112). */
+    public const CATEGORIA_CENTRI_ESTIVI = 'Centri estivi';
+
     public const CATEGORIA_DONAZIONI = 'Donazioni';
 
     /**
@@ -121,8 +124,13 @@ class PrimaNotaService
                 'tipo' => Movimento::TIPO_ENTRATA,
                 'importo' => (float) $quota->importo,
                 'data' => $quota->data_pagamento->toDateString(),
-                'categoria_id' => $this->categoria($quota->associazione_id, self::CATEGORIA_QUOTE, CategoriaMovimento::TIPO_ENTRATA)?->id,
-                'descrizione' => 'Quota '.$quota->anno.($nomeSocio !== null && $nomeSocio !== '' ? ' — '.$nomeSocio : ''),
+                'categoria_id' => $this->categoria(
+                    $quota->associazione_id,
+                    $quota->associativa ? self::CATEGORIA_QUOTE : self::CATEGORIA_CENTRI_ESTIVI,
+                    CategoriaMovimento::TIPO_ENTRATA,
+                )?->id,
+                'descrizione' => ($quota->associativa ? 'Quota '.$quota->anno : $quota->tipo)
+                    .($nomeSocio !== null && $nomeSocio !== '' ? ' — '.$nomeSocio : ''),
                 'metodo' => $quota->metodo_pagamento ?: $quota->gateway,
             ]);
         } catch (\Throwable $e) {

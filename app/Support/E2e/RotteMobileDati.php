@@ -7,6 +7,7 @@ use App\Models\Annuncio;
 use App\Models\Associazione;
 use App\Models\Attrezzatura;
 use App\Models\BilancioSociale;
+use App\Models\CentroEstivo;
 use App\Models\Discussione;
 use App\Models\DiscussioneSpazio;
 use App\Models\Elezione;
@@ -17,6 +18,7 @@ use App\Models\ImportazioneErrore;
 use App\Models\Istruttore;
 use App\Models\ManualeEsecuzione;
 use App\Models\ManualePagina;
+use App\Models\PeriodoCentroEstivo;
 use App\Models\Prenotazione;
 use App\Models\Progetto;
 use App\Models\Proposta;
@@ -24,11 +26,13 @@ use App\Models\Quota;
 use App\Models\RevisioneInventario;
 use App\Models\Riunione;
 use App\Models\RubricaContatto;
+use App\Models\ServizioCentroEstivo;
 use App\Models\Socio;
 use App\Models\Sondaggio;
 use App\Models\Tessera;
 use App\Models\Turno;
 use App\Models\Utente;
+use App\Services\CentriEstivi\IscrizioniCentroEstivo;
 use App\Services\Soci\NumeroProgressivoService;
 use Illuminate\Support\Str;
 
@@ -238,6 +242,12 @@ final class RotteMobileDati
         // la spec 21 regge anche da sola
         Attrezzatura::factory()->create(['associazione_id' => $id]);
         Istruttore::factory()->create(['associazione_id' => $id]);
+        // Centro estivo con un periodo, un servizio e un'iscrizione del socio
+        // delle fixture: scheda, iscritti e modifica dell'iscrizione
+        $centro = CentroEstivo::factory()->create(['associazione_id' => $id, 'nome' => 'Centro estivo mobile con un nome piuttosto lungo']);
+        $periodo = PeriodoCentroEstivo::factory()->create(['centro_estivo_id' => $centro->id]);
+        $servizio = ServizioCentroEstivo::factory()->create(['centro_estivo_id' => $centro->id]);
+        app(IscrizioniCentroEstivo::class)->iscrivi($centro, $socio, [$periodo->id], [$servizio->id], 'Allergia alle arachidi');
         RevisioneInventario::withoutGlobalScopes()->create([
             'associazione_id' => $id,
             'nome' => 'Revisione mobile di fine anno del magazzino',

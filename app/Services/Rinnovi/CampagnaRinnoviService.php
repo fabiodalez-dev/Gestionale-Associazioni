@@ -61,6 +61,7 @@ class CampagnaRinnoviService
         $quote = Quota::allTenants()
             ->where('associazione_id', $associazione->id)
             ->where('anno', $anno)
+            ->where('associativa', true)
             ->whereIn('socio_id', $soci->pluck('id'))
             ->get()
             ->groupBy('socio_id');

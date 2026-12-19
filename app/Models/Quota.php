@@ -40,6 +40,7 @@ class Quota extends Model implements Pagabile
         'data_pagamento',
         'stato',
         'tipo',
+        'associativa',
         'note',
         'metodo_pagamento',
         'gateway',
@@ -52,10 +53,20 @@ class Quota extends Model implements Pagabile
         'payment_token',
     ];
 
+    /**
+     * Quota associativa dell'anno (default) oppure quota di un servizio, come
+     * il centro estivo (#112): solo quella associativa vale come rinnovo,
+     * emette la tessera al pagamento e conta per gli aventi diritto.
+     */
+    protected $attributes = [
+        'associativa' => true,
+    ];
+
     protected function casts(): array
     {
         return [
             'anno' => 'integer',
+            'associativa' => 'boolean',
             'importo' => 'decimal:2',
             'data_scadenza' => 'date',
             'data_pagamento' => 'date',

@@ -30,6 +30,7 @@ final class RuoliAssociazione
         'presenze' => 'Presenze in sede (kiosk)',
         'volontari' => 'Volontari e turni',
         'istruttori' => 'Istruttori e compensi',
+        'centri_estivi' => 'Centri estivi',
         'spazi' => 'Spazi e inventario',
         'progetti' => 'Progetti',
         'riunioni' => 'Riunioni e decisioni',
@@ -78,7 +79,7 @@ final class RuoliAssociazione
         'operatore' => ['label' => 'Operatore', 'descrizione' => 'Gestione operativa quotidiana: soci, tessere, quote, eventi, verbali e scadenze.'],
         'presidente' => ['label' => 'Presidente', 'descrizione' => 'Visione completa e gestione di tutte le attività, configurazione inclusa (senza chiavi API).'],
         'vicepresidente' => ['label' => 'Vicepresidente', 'descrizione' => 'Come il presidente, ma senza eliminare dati.'],
-        'segretario' => ['label' => 'Segretario', 'descrizione' => 'Anagrafica, iscrizioni con incasso allo sportello, tessere, verbali, riunioni, documenti, comunicazioni e registro ore degli istruttori.'],
+        'segretario' => ['label' => 'Segretario', 'descrizione' => 'Anagrafica, iscrizioni con incasso allo sportello, tessere, verbali, riunioni, documenti, comunicazioni, registro ore degli istruttori e iscrizioni ai centri estivi.'],
         'tesoriere' => ['label' => 'Tesoriere', 'descrizione' => 'Quote, prima nota, donazioni, rendiconti dei progetti e compensi degli istruttori; soci in sola lettura.'],
         'consigliere' => ['label' => 'Consigliere', 'descrizione' => 'Consultazione di tutte le attività dell\'associazione, senza modifiche.'],
         'responsabile_sede' => ['label' => 'Responsabile di sede', 'descrizione' => 'Soci, tessere, quote, eventi, volontari e spazi della propria sede; prima nota in inserimento. Va assegnato insieme alle sedi.'],
@@ -120,6 +121,8 @@ final class RuoliAssociazione
                 'riunioni' => 'vcud', 'proposte' => 'vcud', 'verbali' => 'vcud', 'documenti' => 'vcud', 'manuale' => 'vcud', 'scadenze' => 'vcud',
                 'email' => 'vcu', 'comunicazione' => 'vcud', 'relazioni' => 'vcu', 'struttura' => 'v',
                 'presenze' => 'vcd', 'istruttori' => 'vcu',
+                // Centri estivi (#112): listino e iscrizioni, senza eliminare
+                'centri_estivi' => 'vcu',
             ],
             'tesoriere' => [
                 'soci' => 'v', 'iscrizioni' => 'v', 'tessere' => 'vu', 'quote' => 'vcud', 'economia' => 'vcud',
@@ -127,9 +130,11 @@ final class RuoliAssociazione
                 'documenti' => 'vc', 'manuale' => 'v', 'scadenze' => 'vcu', 'relazioni' => 'vcu',
                 // Compensi degli istruttori (#103): registro ore e soglie, senza eliminare
                 'istruttori' => 'vcu',
+                // Centri estivi (#112): le quote si gestiscono dal modulo quote
+                'centri_estivi' => 'v',
             ],
             'consigliere' => array_fill_keys(
-                ['soci', 'iscrizioni', 'tessere', 'quote', 'economia', 'eventi', 'presenze', 'volontari', 'istruttori', 'spazi', 'progetti', 'riunioni', 'proposte', 'verbali', 'documenti', 'manuale', 'scadenze', 'comunicazione', 'relazioni'],
+                ['soci', 'iscrizioni', 'tessere', 'quote', 'economia', 'eventi', 'presenze', 'volontari', 'istruttori', 'centri_estivi', 'spazi', 'progetti', 'riunioni', 'proposte', 'verbali', 'documenti', 'manuale', 'scadenze', 'comunicazione', 'relazioni'],
                 'v',
             ),
             'responsabile_sede' => [

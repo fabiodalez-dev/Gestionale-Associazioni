@@ -186,6 +186,7 @@ class ApprovazioneIscrizioneService
         $esiste = Quota::allTenants()
             ->where('socio_id', $socio->id)
             ->where('anno', $anno)
+            ->where('associativa', true)
             ->exists();
 
         if ($esiste) {

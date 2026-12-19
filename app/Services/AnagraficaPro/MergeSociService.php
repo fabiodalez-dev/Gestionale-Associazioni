@@ -7,6 +7,7 @@ use App\Models\Carnet;
 use App\Models\CarnetIngresso;
 use App\Models\DocumentoSocio;
 use App\Models\EventoPartecipante;
+use App\Models\IscrizioneCentroEstivo;
 use App\Models\PagamentoDaVerificare;
 use App\Models\PresenzaSede;
 use App\Models\Quota;
@@ -25,9 +26,9 @@ use InvalidArgumentException;
  * Merge assistito dei soci duplicati (f.24 PIANO-VITA-SOCIALE):
  * sposta sul socio principale tessere, quote, prenotazioni (via account
  * collegato e partecipazioni eventi), documenti, storico, presenze in sede,
- * carnet di ingressi (con il loro registro) e pagamenti da verificare
- * (con le righe di credito dell'estratto conto) del duplicato, completa i
- * campi anagrafici mancanti e soft-elimina il duplicato.
+ * carnet di ingressi (con il loro registro), iscrizioni ai centri estivi e
+ * pagamenti da verificare (con le righe di credito dell'estratto conto) del
+ * duplicato, completa i campi anagrafici mancanti e soft-elimina il duplicato.
  */
 class MergeSociService
 {
@@ -181,6 +182,12 @@ class MergeSociService
 
             // Tesseramenti sportivi (#100)
             $tesseramentiSportivi = TesseramentoSportivo::allTenants()
+                ->where('associazione_id', $associazioneId)
+                ->where('socio_id', $duplicato->id)
+                ->update(['socio_id' => $principale->id]);
+
+            // Iscrizioni ai centri estivi (#112): seguono le loro quote, già spostate
+            IscrizioneCentroEstivo::query()->withoutGlobalScopes()
                 ->where('associazione_id', $associazioneId)
                 ->where('socio_id', $duplicato->id)
                 ->update(['socio_id' => $principale->id]);

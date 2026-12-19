@@ -5,7 +5,8 @@
     lasciati vuoti non contano (IscrizioneSocioRequest). Il certificato del
     familiare compare se il modulo chiede il certificato.
 
-    Parametri: $massimo, $modalitaAllegati.
+    Parametri: $massimo, $modalitaAllegati; dalla pagina $cfTutore e
+    $associazione.
 --}}
 @php
     $certificatoFamiliari = ($modalitaAllegati['certificato'] ?? 'no') !== \App\Settings\AsdSettings::MODULO_NO;
@@ -20,6 +21,9 @@
             Figli, fratelli o altri familiari, al massimo {{ $massimo }}: ognuno riceve la sua richiesta di iscrizione e tutti finiscono nello stesso nucleo familiare.
             Per i minorenni il tutore sei tu (o il tutore indicato sopra) e la tua firma vale anche per loro.
             Ogni familiare ha bisogno di un'email sua.
+            @if (($cfTutore ?? \App\Settings\AsdSettings::MODULO_NO) === \App\Settings\AsdSettings::MODULO_OBBLIGATORIA)
+                Per i minorenni serve anche il codice fiscale del tutore: il tuo, o quello del tuo tutore se sei minorenne.
+            @endif
         </p>
         @error('familiari')<div class="alert alert-danger py-2">{{ $message }}</div>@enderror
 
@@ -102,5 +106,16 @@
                 </div>
             </details>
         @endfor
+
+        <div class="form-check mt-2">
+            <input type="checkbox" name="privacy_familiari" id="campo-privacy-familiari" value="1"
+                   class="form-check-input @error('privacy_familiari') is-invalid @enderror" @checked(old('privacy_familiari'))
+                   aria-describedby="aiuto-privacy-familiari">
+            <label for="campo-privacy-familiari" class="form-check-label">
+                Come genitore o tutore, accetto l'<a href="{{ route('privacy-policy.show', $associazione->id) }}" target="_blank">informativa sulla privacy</a> anche per i familiari minorenni che iscrivo
+            </label>
+            <div id="aiuto-privacy-familiari" class="form-text">Serve solo se iscrivi un familiare minorenne; i maggiorenni la accettano per conto loro.</div>
+            @error('privacy_familiari')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+        </div>
     </fieldset>
 </div>

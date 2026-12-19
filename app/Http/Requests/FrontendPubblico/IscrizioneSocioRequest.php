@@ -55,7 +55,8 @@ class IscrizioneSocioRequest extends FormRequest
     }
 
     /**
-     * Un familiare ha un'email sua: non quella di chi compila.
+     * Un familiare ha un'email sua, non quella di chi compila; per i
+     * minorenni informativa e codice fiscale del tutore (erroriFamiliari).
      */
     public function withValidator(Validator $validator): void
     {
@@ -65,6 +66,10 @@ class IscrizioneSocioRequest extends FormRequest
             if ($associazione === null || app(FormIscrizioneService::class)->familiariAmmessi($associazione) < 1) {
                 return;
             }
+            foreach (app(FormIscrizioneService::class)->erroriFamiliari($associazione, $this->all()) as $campo => $messaggio) {
+                $validator->errors()->add($campo, $messaggio);
+            }
+
             $account = $this->user('account');
             $propria = $account instanceof Account ? $account->email : $this->input('email');
             if (! is_string($propria) || trim($propria) === '') {
@@ -140,6 +145,7 @@ class IscrizioneSocioRequest extends FormRequest
             'familiari.*.certificato_file' => 'certificato medico del familiare',
             'familiari.*.certificato_sottotipo' => 'tipo di certificato del familiare',
             'familiari.*.certificato_scadenza' => 'scadenza del certificato del familiare',
+            'privacy_familiari' => 'informativa per i familiari minorenni',
         ];
 
         $associazione = $this->associazioneCorrente();

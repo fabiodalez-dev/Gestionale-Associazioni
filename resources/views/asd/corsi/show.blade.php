@@ -329,7 +329,7 @@
     @endcan
 </div>
 @if ($piani->isEmpty())
-    <p class="text-muted">Nessun piano: senza piano l'iscrizione non genera quote e le lezioni scalano i carnet.</p>
+    <p class="text-muted">Nessun piano: senza piano l'iscrizione non addebita un abbonamento (restano da pagare gli eventuali servizi scelti) e le lezioni scalano i carnet.</p>
 @else
     <ul class="list-unstyled">
         @foreach ($piani as $piano)

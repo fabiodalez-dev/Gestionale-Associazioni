@@ -17,7 +17,8 @@
         $documentiInScadenza = $socio->documenti->filter->isInScadenza();
         // Carnet di ingressi in esaurimento (issue #102)
         $vedeCarnet = \Illuminate\Support\Facades\Route::has('soci.carnet.store') && (auth()->user()?->can('viewAny', \App\Models\Carnet::class) ?? false);
-        $carnetInEsaurimento = $vedeCarnet ? \App\Models\Carnet::query()->where('socio_id', $socio->id)->inEsaurimento()->count() : 0;
+        $soglieCarnet = $vedeCarnet ? $socio->associazione?->carnet() : null;
+        $carnetInEsaurimento = $vedeCarnet ? \App\Models\Carnet::query()->where('socio_id', $socio->id)->inEsaurimento($soglieCarnet)->count() : 0;
     @endphp
 
     @php
@@ -52,7 +53,7 @@
                         <span class="badge bg-warning" title="Documenti in scadenza"><i class="bi bi-hourglass-split"></i>{{ $documentiInScadenza->count() }} in scadenza</span>
                     @endif
                     @if ($carnetInEsaurimento > 0)
-                        <a href="{{ route('soci.show', ['socio' => $socio, 'tab' => 'carnet']) }}" class="badge bg-warning text-dark text-decoration-none" title="Carnet con al massimo {{ \App\Models\Carnet::SOGLIA_IN_ESAURIMENTO }} ingressi rimasti"><i class="bi bi-ticket-perforated"></i>{{ $carnetInEsaurimento === 1 ? 'Carnet in esaurimento' : $carnetInEsaurimento.' carnet in esaurimento' }}</a>
+                        <a href="{{ route('soci.show', ['socio' => $socio, 'tab' => 'carnet']) }}" class="badge bg-warning text-dark text-decoration-none" title="Carnet con al massimo {{ $soglieCarnet?->soglia_ingressi ?? \App\Settings\CarnetSettings::SOGLIA_INGRESSI_DEFAULT }} ingressi rimasti{{ ($soglieCarnet?->giorni_scadenza ?? 0) > 0 ? ' o in scadenza entro '.$soglieCarnet->giorni_scadenza.' giorni' : '' }}"><i class="bi bi-ticket-perforated"></i>{{ $carnetInEsaurimento === 1 ? 'Carnet in esaurimento' : $carnetInEsaurimento.' carnet in esaurimento' }}</a>
                     @endif
                     {{-- Contatore "porta un amico" (f.23 piano "Organizzazione 3" — modulo relazioni) --}}
                     @includeIf('relazioni.soci._referral-badge', ['socio' => $socio])

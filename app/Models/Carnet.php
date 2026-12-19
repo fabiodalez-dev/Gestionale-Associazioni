@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSedeTramite;
+use App\Settings\CarnetSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -40,9 +41,6 @@ class Carnet extends Model
     use HasDefaultActivityLog;
     use HasUuids;
     use NelPerimetroSedeTramite;
-
-    /** Ingressi rimasti da cui il carnet è "in esaurimento" (scheda socio e bacheca). */
-    public const SOGLIA_IN_ESAURIMENTO = 2;
 
     protected $table = 'carnet';
 
@@ -100,30 +98,44 @@ class Carnet extends Model
     }
 
     /**
-     * Carnet in esaurimento: non scaduti, con al massimo SOGLIA_IN_ESAURIMENTO
-     * ingressi rimasti (anche esauriti), di soci che non hanno già un altro
-     * carnet valido oltre la soglia. Chi ha rinnovato sparisce dalla lista.
+     * Carnet in esaurimento secondo le soglie dell'associazione
+     * (CarnetSettings, #115): non scaduti, con al massimo soglia_ingressi
+     * ingressi rimasti (anche esauriti) oppure in scadenza entro
+     * giorni_scadenza giorni con ingressi ancora da usare. Restano fuori i
+     * soci che hanno già un altro carnet valido che non è a sua volta in
+     * esaurimento: chi ha rinnovato sparisce dalla lista. Senza soglie
+     * valgono i valori predefiniti.
      *
      * @param  Builder<Carnet>  $query
      * @return Builder<Carnet>
      */
-    public function scopeInEsaurimento(Builder $query): Builder
+    public function scopeInEsaurimento(Builder $query, ?CarnetSettings $soglie = null): Builder
     {
         $tabella = $query->getModel()->getTable();
-        $soglia = self::SOGLIA_IN_ESAURIMENTO;
+        $sogliaIngressi = $soglie->soglia_ingressi ?? CarnetSettings::SOGLIA_INGRESSI_DEFAULT;
+        $giorni = $soglie->giorni_scadenza ?? CarnetSettings::GIORNI_SCADENZA_DEFAULT;
+        $oggi = now()->toDateString();
+        $limite = now()->addDays($giorni)->toDateString();
 
         return $query
-            ->whereRaw("{$tabella}.ingressi_totali - {$tabella}.ingressi_usati <= ?", [$soglia])
             ->where(fn (Builder $q) => $q->whereNull("{$tabella}.data_scadenza")
-                ->orWhereDate("{$tabella}.data_scadenza", '>=', now()->toDateString()))
-            ->whereNotExists(function (QueryBuilder $altro) use ($tabella, $soglia): void {
+                ->orWhereDate("{$tabella}.data_scadenza", '>=', $oggi))
+            ->where(function (Builder $q) use ($tabella, $sogliaIngressi, $giorni, $limite): void {
+                $q->whereRaw("{$tabella}.ingressi_totali - {$tabella}.ingressi_usati <= ?", [$sogliaIngressi]);
+                if ($giorni > 0) {
+                    $q->orWhere(fn (Builder $s) => $s->whereDate("{$tabella}.data_scadenza", '<=', $limite)
+                        ->whereColumn("{$tabella}.ingressi_usati", '<', "{$tabella}.ingressi_totali"));
+                }
+            })
+            ->whereNotExists(function (QueryBuilder $altro) use ($tabella, $sogliaIngressi, $giorni, $oggi, $limite): void {
                 $altro->selectRaw('1')
                     ->from($tabella.' as rinnovo')
                     ->whereColumn('rinnovo.socio_id', "{$tabella}.socio_id")
                     ->whereColumn('rinnovo.id', '!=', "{$tabella}.id")
-                    ->whereRaw('rinnovo.ingressi_totali - rinnovo.ingressi_usati > ?', [$soglia])
+                    ->whereRaw('rinnovo.ingressi_totali - rinnovo.ingressi_usati > ?', [$sogliaIngressi])
+                    // Il rinnovo vale se non scade a sua volta entro la finestra
                     ->where(fn (QueryBuilder $q) => $q->whereNull('rinnovo.data_scadenza')
-                        ->orWhereDate('rinnovo.data_scadenza', '>=', now()->toDateString()));
+                        ->orWhereDate('rinnovo.data_scadenza', $giorni > 0 ? '>' : '>=', $giorni > 0 ? $limite : $oggi));
             });
     }
 

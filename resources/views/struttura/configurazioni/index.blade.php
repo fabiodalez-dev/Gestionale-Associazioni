@@ -301,6 +301,34 @@
                     </form>
                 </div>
             </div>
+
+            @php $carnet = $associazione->carnet(); @endphp
+            <div class="card mt-3">
+                <div class="card-header"><i class="bi bi-ticket-perforated me-2"></i>Carnet di ingressi</div>
+                <div class="card-body">
+                    <p class="text-muted small">Quando un carnet compare come "in esaurimento" nella scheda del socio e in bacheca. Sparisce appena il socio ha un carnet nuovo.</p>
+                    <form method="POST" action="{{ route('configurazioni.carnet') }}">
+                        @csrf
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label" for="cfg_carnet_ingressi">Ingressi rimasti</label>
+                                <input type="number" class="form-control @error('soglia_ingressi') is-invalid @enderror" id="cfg_carnet_ingressi" name="soglia_ingressi"
+                                       min="0" max="{{ \App\Settings\CarnetSettings::SOGLIA_INGRESSI_MAX }}" value="{{ old('soglia_ingressi', $carnet->soglia_ingressi) }}">
+                                @error('soglia_ingressi')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                <div class="form-text">In esaurimento quando restano al massimo questi ingressi; 0 segnala solo i carnet esauriti.</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="cfg_carnet_giorni">Giorni alla scadenza</label>
+                                <input type="number" class="form-control @error('giorni_scadenza') is-invalid @enderror" id="cfg_carnet_giorni" name="giorni_scadenza"
+                                       min="0" max="{{ \App\Settings\CarnetSettings::GIORNI_SCADENZA_MAX }}" value="{{ old('giorni_scadenza', $carnet->giorni_scadenza) }}">
+                                @error('giorni_scadenza')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                <div class="form-text">Un carnet che scade entro questi giorni compare anche se ha ancora molti ingressi; 0 non lo segnala per la scadenza.</div>
+                            </div>
+                        </div>
+                        <button class="btn btn-primary mt-3" type="submit">Salva carnet</button>
+                    </form>
+                </div>
+            </div>
         @endif
 
         {{-- ============ TEMPLATE EMAIL SCADENZA ============ --}}

@@ -151,6 +151,10 @@ class RotteMobileTest extends TestCase
         $this->assertSame('/a/e2e/eventi', $pubblico['a/{associazione}/eventi']['url']);
         $this->assertSame(RotteMobileDati::SOCIO_EMAIL, $dati['socio_email']);
 
+        // Tenant ASD (#116): le pagine dei moduli sportivi rispondono
+        $this->assertTrue($tenant->fresh()->isSportiva());
+        $this->assertNotNull($admin['istruttori/{istruttore}']['url']);
+
         // Idempotente: un secondo giro non duplica i dati
         Artisan::call('e2e:fixture', ['azione' => 'rotte-mobile']);
         $this->assertSame(1, Socio::withoutGlobalScopes()->where('email', RotteMobileDati::SOCIO_EMAIL)->count());

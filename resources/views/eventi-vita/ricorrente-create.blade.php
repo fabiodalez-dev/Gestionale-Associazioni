@@ -127,6 +127,7 @@
                         <label class="form-check-label" for="solo_soci">Riservato ai soci</label>
                     </div>
                 </div>
+                @sportiva
                 <div class="col-12 col-md-4 mb-3">
                     <div class="form-check form-switch mt-2">
                         <input type="hidden" name="richiede_carnet" value="0">
@@ -135,6 +136,7 @@
                         <label class="form-check-label" for="richiede_carnet">Richiede un carnet di ingressi</label>
                     </div>
                 </div>
+                @endsportiva
             </div>
         </div>
         <div class="card-footer bg-white d-flex justify-content-end gap-2">

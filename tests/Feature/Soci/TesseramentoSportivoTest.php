@@ -39,7 +39,7 @@ class TesseramentoSportivoTest extends TestCase
     {
         parent::setUp();
 
-        $this->associazione = Associazione::factory()->create();
+        $this->associazione = Associazione::factory()->asd()->create();
         $this->admin = Utente::factory()->adminAssociazione()->create([
             'associazione_id' => $this->associazione->id,
         ]);
@@ -364,14 +364,14 @@ class TesseramentoSportivoTest extends TestCase
         $this->tesseramento($socio, ['ente_tipo' => 'EPS', 'ente_nome' => 'UISP', 'numero_tessera' => null, 'disciplina' => 'Nuoto', 'stagione' => '2026/2027']);
         $this->tesseramento($socio, ['ente_tipo' => 'CONI', 'ente_nome' => 'CONI', 'numero_tessera' => 'C-9', 'disciplina' => null, 'stagione' => '2025/2026']);
 
-        $intestazioni = SociExport::intestazioni();
+        $intestazioni = SociExport::intestazioni(true);
         $this->assertSame(['Tipo Adesione', 'Ente Sportivo', 'N. Tessera Ente', 'Disciplina', 'Stagione Sportiva'], array_slice($intestazioni, -5));
 
         $this->actingAs($this->admin);
 
         $colonne = function (array $params) use ($intestazioni): array {
             $filtro = new SociFilter(['tessera_stato' => 'all'] + $params);
-            $riga = SociExport::riga((new SociExport($filtro))->query()->sole());
+            $riga = SociExport::riga((new SociExport($filtro))->query()->sole(), true);
             $this->assertCount(count($intestazioni), $riga);
 
             return array_slice($riga, -5);

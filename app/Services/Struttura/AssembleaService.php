@@ -50,7 +50,8 @@ class AssembleaService
             ->where('associazione_id', $riunione->associazione_id)
             ->where('stato', Socio::STATO_ATTIVO)
             // #100: il solo tesserato sportivo non è socio e non partecipa
-            ->sociAssociativi()
+            // (solo con la modalità ASD/SSD, #116)
+            ->sociAssociativi($riunione->associazione_id)
             ->when($riunione->requisito_quota_pagata, fn ($q) => $q->whereHas(
                 'quote',
                 fn ($quote) => $quote->withoutGlobalScopes()

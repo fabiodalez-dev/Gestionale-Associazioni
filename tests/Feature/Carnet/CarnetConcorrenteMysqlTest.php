@@ -113,7 +113,7 @@ class CarnetConcorrenteMysqlTest extends TestCase
     /** @return array{0: Associazione, 1: Socio} */
     private function socio(): array
     {
-        $associazione = Associazione::factory()->create();
+        $associazione = Associazione::factory()->asd()->create();
         $socio = Socio::factory()->create(['associazione_id' => $associazione->id, 'stato' => Socio::STATO_ATTIVO]);
 
         return [$associazione, $socio];

@@ -9,6 +9,7 @@ use App\Models\Utente;
 use App\Services\Carnet\CarnetCheckinService;
 use App\Services\EventiVita\PresenzeSociService;
 use App\Support\EsitoLettura;
+use App\Support\ModalitaSportiva;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -25,6 +26,7 @@ use Illuminate\Support\Facades\DB;
  * un ingresso dal carnet del socio (CarnetCheckinService), solo quando il
  * check-in registra la presenza; senza un carnet valido il check-in è
  * rifiutato e non resta scritto niente. Un socio già presente non scala.
+ * Senza la modalità ASD/SSD (#116) nessun evento richiede il carnet.
  */
 class CheckinTesseraService
 {
@@ -63,9 +65,10 @@ class CheckinTesseraService
         // Ritentata su deadlock o riga cambiata dopo lo snapshot (lock sui
         // carnet con check-in concorrenti): ogni tentativo riparte da capo
         $carnet = null;
+        $richiedeCarnet = $evento->richiede_carnet && ModalitaSportiva::attiva($evento->associazione_id);
 
         try {
-            $giaRegistrato = DB::transaction(function () use ($evento, $socio, $utenteId, $associazioneId, &$carnet): bool {
+            $giaRegistrato = DB::transaction(function () use ($evento, $socio, $utenteId, $associazioneId, $richiedeCarnet, &$carnet): bool {
                 $carnet = null;
 
                 $partecipante = EventoPartecipante::query()
@@ -127,7 +130,7 @@ class CheckinTesseraService
                     }
                 }
 
-                if ($evento->richiede_carnet) {
+                if ($richiedeCarnet) {
                     $carnet = $this->carnet->scala($evento, $socio, $utenteId);
                 }
 

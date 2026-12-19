@@ -24,9 +24,11 @@ use App\Services\Installer\AllineamentoSchemaService;
 use App\Services\Sistema\ComuniItalianiService;
 use App\Services\Sistema\CronDiRiserva;
 use App\Support\LegameSessione;
+use App\Support\ModalitaSportiva;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Console\Events\ScheduledTaskFinished;
 use Illuminate\Database\Events\MigrationsEnded;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
@@ -74,6 +76,11 @@ class AppServiceProvider extends ServiceProvider
         });
 
         $this->forzaUrlApplicazione();
+
+        // Modalità ASD/SSD (#116): @sportiva ... @endsportiva mostra menu e
+        // riquadri dei moduli sportivi; senza argomento vale il tenant
+        // corrente, altrimenti l'associazione (modello o id) indicata
+        Blade::if('sportiva', fn ($associazione = null): bool => ModalitaSportiva::attiva($associazione));
 
         // Audit accessi (f.25 piano "Gestione 2"): Login/Failed/Logout
         // di tutte le guard registrati best-effort nella tabella accessi

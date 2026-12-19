@@ -5,6 +5,7 @@ use App\Http\Middleware\EnsureInstalled;
 use App\Http\Middleware\EnsureSuperAdmin2fa;
 use App\Http\Middleware\EnsureTenantSelected;
 use App\Http\Middleware\EnsureUtenteAttivo;
+use App\Http\Middleware\RichiedeModalitaSportiva;
 use App\Http\Middleware\RobotsNoIndex;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
@@ -26,6 +27,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'tenant' => EnsureTenantSelected::class,
+            // Moduli sportivi solo per ASD e SSD (#116), dopo 'tenant'
+            'modalita.sportiva' => RichiedeModalitaSportiva::class,
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,

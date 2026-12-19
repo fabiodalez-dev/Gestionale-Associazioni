@@ -19,7 +19,8 @@ use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
  * Intestazioni e mappatura sono statiche (intestazioni(), riga()) così le
  * riusano l'export CSV in streaming del controller e quello della
  * selezione. Larghezze di colonna fisse invece di ShouldAutoSize, che
- * misura ogni cella e su molti soci costa tempo e memoria (#57).
+ * misura ogni cella e su molti soci costa tempo e memoria (#57). Le colonne
+ * del tesseramento sportivo ci sono solo con la modalità ASD/SSD (#116).
  */
 class SociExport implements FromQuery, WithColumnWidths, WithHeadings, WithMapping
 {
@@ -32,14 +33,18 @@ class SociExport implements FromQuery, WithColumnWidths, WithHeadings, WithMappi
         10, 22, 16, 26,
         20,
         8, 22, 10,
-        18, 30, 20, 20, 14,
     ];
+
+    /** Larghezza delle colonne del tesseramento sportivo (#100), in coda. */
+    private const LARGHEZZE_SPORTIVE = [18, 30, 20, 20, 14];
 
     public function __construct(private readonly SociFilter $filter) {}
 
     public function query(): Builder
     {
-        return $this->filter->build()->with($this->filter->relazioneTesseramentiSportivi());
+        $query = $this->filter->build();
+
+        return $this->filter->sportiva() ? $query->with($this->filter->relazioneTesseramentiSportivi()) : $query;
     }
 
     /**
@@ -47,7 +52,7 @@ class SociExport implements FromQuery, WithColumnWidths, WithHeadings, WithMappi
      */
     public function headings(): array
     {
-        return self::intestazioni();
+        return self::intestazioni($this->filter->sportiva());
     }
 
     /**
@@ -56,7 +61,7 @@ class SociExport implements FromQuery, WithColumnWidths, WithHeadings, WithMappi
      */
     public function map(mixed $socio): array
     {
-        return self::riga($socio);
+        return self::riga($socio, $this->filter->sportiva());
     }
 
     /**
@@ -66,7 +71,9 @@ class SociExport implements FromQuery, WithColumnWidths, WithHeadings, WithMappi
     {
         $larghezze = [];
 
-        foreach (self::LARGHEZZE as $indice => $larghezza) {
+        $colonne = $this->filter->sportiva() ? [...self::LARGHEZZE, ...self::LARGHEZZE_SPORTIVE] : self::LARGHEZZE;
+
+        foreach ($colonne as $indice => $larghezza) {
             $larghezze[Coordinate::stringFromColumnIndex($indice + 1)] = $larghezza;
         }
 
@@ -74,11 +81,12 @@ class SociExport implements FromQuery, WithColumnWidths, WithHeadings, WithMappi
     }
 
     /**
+     * @param  bool  $sportiva  con le colonne del tesseramento sportivo (#116)
      * @return list<string>
      */
-    public static function intestazioni(): array
+    public static function intestazioni(bool $sportiva): array
     {
-        return [
+        $intestazioni = [
             'Numero Socio', 'Cognome', 'Nome', 'Email', 'Telefono',
             'Codice Fiscale', 'Data di Nascita', 'Data Iscrizione', 'Stato',
             'Tipo Socio', 'Categoria', 'Sede', 'Indirizzo', 'Città', 'Provincia', 'CAP',
@@ -89,17 +97,21 @@ class SociExport implements FromQuery, WithColumnWidths, WithHeadings, WithMappi
             'Nucleo Familiare',
             // issue #59: dati di nascita ricavati dal codice fiscale
             'Sesso', 'Luogo di Nascita', 'Provincia di Nascita',
-            // #100: tesseramento sportivo (più tesseramenti separati da "; ")
-            'Tipo Adesione', 'Ente Sportivo', 'N. Tessera Ente', 'Disciplina', 'Stagione Sportiva',
         ];
+
+        // #100: tesseramento sportivo (più tesseramenti separati da "; ")
+        return $sportiva
+            ? [...$intestazioni, 'Tipo Adesione', 'Ente Sportivo', 'N. Tessera Ente', 'Disciplina', 'Stagione Sportiva']
+            : $intestazioni;
     }
 
     /**
+     * @param  bool  $sportiva  con le colonne del tesseramento sportivo (#116)
      * @return list<mixed>
      */
-    public static function riga(Socio $socio): array
+    public static function riga(Socio $socio, bool $sportiva): array
     {
-        return [
+        $riga = [
             $socio->numero_socio,
             $socio->cognome,
             $socio->nome,
@@ -128,8 +140,9 @@ class SociExport implements FromQuery, WithColumnWidths, WithHeadings, WithMappi
             $socio->sesso,
             $socio->luogo_nascita,
             $socio->provincia_nascita,
-            ...self::colonneTesseramentoSportivo($socio),
         ];
+
+        return $sportiva ? [...$riga, ...self::colonneTesseramentoSportivo($socio)] : $riga;
     }
 
     /**

@@ -59,7 +59,8 @@
                     @endforeach
                 </select>
             </div>
-            {{-- #100: chi è solo tesserato sportivo non vota in assemblea e non va nel libro soci --}}
+            {{-- #100: chi è solo tesserato sportivo non vota in assemblea e non va nel libro soci (solo ASD e SSD, #116) --}}
+            @sportiva
             <div class="col-md-3">
                 <label class="form-label" for="tipo_adesione">Tipo di adesione</label>
                 <select class="form-select" id="tipo_adesione" name="tipo_adesione" aria-describedby="tipoAdesioneHelp">
@@ -69,6 +70,7 @@
                 </select>
                 <div id="tipoAdesioneHelp" class="form-text">Il solo tesserato non entra in assemblea né nel libro soci.</div>
             </div>
+            @endsportiva
             <div class="col-md-3">
                 <label class="form-label" for="telefono">Telefono{{ $star('telefono') }}</label>
                 <input type="tel" class="form-control" id="telefono" name="telefono" maxlength="20" @required($req('telefono'))

@@ -305,6 +305,8 @@
                     </div>
                 </li>
                 @endif
+                {{-- Moduli sportivi solo per ASD e SSD (#116) --}}
+                @sportiva($associazioneCorrente)
                 @if ($can('istruttori.view'))
                 <li class="nav-item">
                     <a class="nav-link {{ $istruttoriActive ? '' : 'collapsed' }}" data-bs-toggle="collapse" href="#istruttoriSubmenu" role="button" aria-expanded="{{ $istruttoriActive ? 'true' : 'false' }}">
@@ -319,6 +321,7 @@
                     </div>
                 </li>
                 @endif
+                @endsportiva
                 @if ($can('documenti.view'))
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('documenti.*') ? 'active' : '' }}" href="{{ $nav('documenti.index') }}">

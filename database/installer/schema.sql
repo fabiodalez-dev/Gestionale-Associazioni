@@ -3015,6 +3015,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_18_100000_add_allegati_to_richieste_iscrizione', 1),
 ('2026_12_18_100000_create_tesseramenti_sportivi_table', 1),
 ('2026_12_18_120000_create_carnet_tables', 1),
-('2026_12_18_120000_create_istruttori_tables', 1);
+('2026_12_18_120000_create_istruttori_tables', 1),
+('2026_12_19_150000_forma_ente_asd_per_chi_usa_i_moduli_sportivi', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

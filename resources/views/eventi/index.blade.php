@@ -70,11 +70,13 @@
                                             <i class="bi bi-person-badge"></i> soci
                                         </span>
                                     @endif
+                                    @sportiva
                                     @if ($evento->richiede_carnet)
                                         <span class="badge bg-success-subtle text-dark" title="Al check-in si scala un ingresso dal carnet">
                                             <i class="bi bi-ticket-perforated"></i> carnet
                                         </span>
                                     @endif
+                                    @endsportiva
                                     @if ($evento->descrizione)
                                         <div class="text-muted small text-truncate" style="max-width: 300px;">{{ $evento->descrizione }}</div>
                                     @endif
@@ -371,6 +373,7 @@
                             @error('solo_soci')<div class="text-danger small">{{ $message }}</div>@enderror
                         </div>
                     </div>
+                    @sportiva
                     <div class="row">
                         <div class="col-12 mb-3">
                             <label class="form-label d-block">Carnet</label>
@@ -385,6 +388,7 @@
                             @error('richiede_carnet')<div class="text-danger small">{{ $message }}</div>@enderror
                         </div>
                     </div>
+                    @endsportiva
                     <div class="mb-2">
                         <label for="immagine_url" class="form-label">Immagine (URL)</label>
                         <input type="url" class="form-control @error('immagine_url') is-invalid @enderror"

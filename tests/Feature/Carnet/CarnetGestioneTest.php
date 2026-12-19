@@ -30,7 +30,7 @@ class CarnetGestioneTest extends TessereTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->associazione = Associazione::factory()->create();
+        $this->associazione = Associazione::factory()->asd()->create();
         $this->socio = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'stato' => Socio::STATO_ATTIVO]);
         $this->admin = $this->creaAdmin($this->associazione);
     }

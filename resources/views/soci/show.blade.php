@@ -15,8 +15,10 @@
         // f.23: badge documenti scaduti / in scadenza nella scheda socio
         $documentiScaduti = $socio->documenti->filter->isScaduto();
         $documentiInScadenza = $socio->documenti->filter->isInScadenza();
+        // Moduli sportivi (carnet, tesseramento sportivo) solo per ASD e SSD (#116)
+        $modalitaSportiva = \App\Support\ModalitaSportiva::attiva($socio->associazione_id);
         // Carnet di ingressi in esaurimento (issue #102)
-        $vedeCarnet = \Illuminate\Support\Facades\Route::has('soci.carnet.store') && (auth()->user()?->can('viewAny', \App\Models\Carnet::class) ?? false);
+        $vedeCarnet = $modalitaSportiva && \Illuminate\Support\Facades\Route::has('soci.carnet.store') && (auth()->user()?->can('viewAny', \App\Models\Carnet::class) ?? false);
         $carnetInEsaurimento = $vedeCarnet ? \App\Models\Carnet::query()->where('socio_id', $socio->id)->inEsaurimento()->count() : 0;
     @endphp
 
@@ -110,6 +112,10 @@
             $tabs['estratto-conto'] = 'Estratto conto';
         }
         $tabs['storico'] = 'Storico';
+        // Tab non disponibile (es. Carnet senza la modalità sportiva, #116)
+        if (! array_key_exists($tab, $tabs)) {
+            $tab = 'anagrafica';
+        }
     @endphp
         <ul class="nav nav-tabs" role="tablist">
             @foreach ($tabs as $key => $label)
@@ -227,7 +233,9 @@
                                     </dd>
                                 @endif
                                 <dt>Data Iscrizione</dt><dd>{{ $socio->data_iscrizione?->format('d/m/Y') ?? 'N/D' }}</dd>
-                                <dt>Tipo di adesione</dt><dd>{{ $socio->tipoAdesioneLabel() }}</dd>
+                                @if ($modalitaSportiva)
+                                    <dt>Tipo di adesione</dt><dd>{{ $socio->tipoAdesioneLabel() }}</dd>
+                                @endif
                                 <dt>Indirizzo</dt>
                                 <dd>{{ trim(($socio->indirizzo ?? '').' '.($socio->cap ?? '').' '.($socio->citta ?? '').' '.($socio->provincia ?? '')) ?: 'N/D' }}</dd>
                                 <dt>Tipo Socio</dt><dd>{{ $socio->tipoSocio?->nome ?? 'N/D' }}</dd>
@@ -411,7 +419,9 @@
 
         {{-- Tab Tesseramento (f.6 piano Vita sociale — modulo rinnovi) --}}
         <div class="tab-pane fade {{ $tab === 'tesseramento' ? 'show active' : '' }}" id="tab-tesseramento" role="tabpanel">
-            @include('soci.partials.tesseramenti-sportivi', ['socio' => $socio])
+            @if ($modalitaSportiva)
+                @include('soci.partials.tesseramenti-sportivi', ['socio' => $socio])
+            @endif
             @include('rinnovi.partials.tab-tesseramento', ['socio' => $socio])
         </div>
 

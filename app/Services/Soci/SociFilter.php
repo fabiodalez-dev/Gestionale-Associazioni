@@ -7,6 +7,7 @@ use App\Models\GruppoDinamico;
 use App\Models\Socio;
 use App\Models\TesseramentoSportivo;
 use App\Settings\TesseramentoSettings;
+use App\Support\ModalitaSportiva;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 
@@ -17,7 +18,8 @@ use Illuminate\Support\Carbon;
  * - gruppo dinamico esclusivo (ignora tutti gli altri filtri, whitelist colonne);
  * - filtri sull'ultima tessera (relazione ultimaTessera);
  * - tipo di adesione e tesseramento sportivo (#100): tipo di ente, ente e
- *   stagione valgono insieme sullo stesso tesseramento.
+ *   stagione valgono insieme sullo stesso tesseramento. Senza la modalità
+ *   ASD/SSD (#116) questi filtri sono ignorati.
  */
 class SociFilter
 {
@@ -49,6 +51,11 @@ class SociFilter
         'stagione_sportiva' => 'all',
     ];
 
+    /** Filtri dei moduli sportivi, ignorati senza la modalità ASD/SSD (#116). */
+    private const FILTRI_SPORTIVI = ['tipo_adesione', 'ente_tipo', 'ente_sportivo', 'stagione_sportiva'];
+
+    private readonly bool $sportiva;
+
     /** @var array<string, mixed> */
     private array $params;
 
@@ -62,6 +69,19 @@ class SociFilter
         if (! is_array($this->params['categoria_ids'])) {
             $this->params['categoria_ids'] = [$this->params['categoria_ids']];
         }
+
+        // Preset salvati o link con i filtri sportivi: senza la modalità
+        // ASD/SSD tornano ai valori predefiniti
+        $this->sportiva = ModalitaSportiva::attiva($associazione);
+        if (! $this->sportiva) {
+            $this->params = array_merge($this->params, array_intersect_key(self::DEFAULTS, array_flip(self::FILTRI_SPORTIVI)));
+        }
+    }
+
+    /** Modalità ASD/SSD (#116): l'export include le colonne del tesseramento sportivo. */
+    public function sportiva(): bool
+    {
+        return $this->sportiva;
     }
 
     /** @return array<string, mixed> */

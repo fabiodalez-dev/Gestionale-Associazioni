@@ -89,6 +89,12 @@ abstract class ImpostazioniAssociazione extends Settings
         return $this;
     }
 
+    /** Associazione a cui appartengono le impostazioni (null solo se costruite a mano). */
+    protected function associazione(): ?Associazione
+    {
+        return $this->associazione;
+    }
+
     /**
      * Aggiorna e salva le proprietà indicate (le chiavi estranee sono ignorate).
      *

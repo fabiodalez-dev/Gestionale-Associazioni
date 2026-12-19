@@ -268,18 +268,19 @@ class SocioController extends Controller
     {
         // Scope di tenant e perimetro fissati ora, non quando parte lo stream;
         // ordine stabile (cognome, nome, id) per la paginazione a blocchi
+        $sportiva = $filter->sportiva();
         $query = $filter->build()
-            ->with($filter->relazioneTesseramentiSportivi())
+            ->when($sportiva, fn ($q) => $q->with($filter->relazioneTesseramentiSportivi()))
             ->applyScopes()
             ->orderBy((new Socio)->qualifyColumn('id'));
 
-        return response()->streamDownload(function () use ($query): void {
+        return response()->streamDownload(function () use ($query, $sportiva): void {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, CellaSicura::riga(SociExport::intestazioni()), ';');
+            fputcsv($out, CellaSicura::riga(SociExport::intestazioni($sportiva)), ';');
 
             foreach ($query->lazy(self::EXPORT_BLOCCO) as $socio) {
-                fputcsv($out, CellaSicura::riga(SociExport::riga($socio)), ';');
+                fputcsv($out, CellaSicura::riga(SociExport::riga($socio, $sportiva)), ';');
             }
 
             fclose($out);

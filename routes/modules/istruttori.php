@@ -12,11 +12,12 @@ use Illuminate\Support\Facades\Route;
 |
 | Anagrafica degli istruttori e tecnici con tariffa oraria, registro delle
 | ore e riepilogo dei compensi con avvisi sulle soglie annue ed export CSV.
-| Autorizzazione: IstruttorePolicy (permessi istruttori.*).
+| Autorizzazione: IstruttorePolicy (permessi istruttori.*). Solo per ASD e
+| SSD (middleware modalita.sportiva, #116).
 |
 */
 
-Route::middleware(['auth', 'tenant'])->prefix('istruttori')->name('istruttori.')->group(function () {
+Route::middleware(['auth', 'tenant', 'modalita.sportiva'])->prefix('istruttori')->name('istruttori.')->group(function () {
     // Rotte fisse prima di {istruttore}
     Route::get('/riepilogo', [RiepilogoCompensiController::class, 'index'])->name('riepilogo');
     Route::get('/riepilogo/esporta-csv', [RiepilogoCompensiController::class, 'esportaCsv'])->name('riepilogo.csv');

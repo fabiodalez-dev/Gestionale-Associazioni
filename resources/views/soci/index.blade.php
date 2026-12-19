@@ -257,7 +257,8 @@
                             @endif
                         </select>
                     </div>
-                    {{-- Tipo di adesione e tesseramento sportivo (#100) --}}
+                    {{-- Tipo di adesione e tesseramento sportivo (#100), solo per ASD e SSD (#116) --}}
+                    @sportiva
                     <div class="col-6 col-lg-2">
                         <label class="form-label small mb-1" for="tipo_adesione">Tipo di adesione</label>
                         <select class="form-select" id="tipo_adesione" name="tipo_adesione">
@@ -295,6 +296,7 @@
                             @endforeach
                         </select>
                     </div>
+                    @endsportiva
                     </div>
                     <div class="d-flex gap-2 flex-wrap align-items-center pt-3">
                         <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-funnel"></i>Applica</button>

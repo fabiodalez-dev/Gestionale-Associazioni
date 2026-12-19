@@ -30,6 +30,8 @@ class QuoteDoppie implements RegolaIntegrita
         return DB::table('quote')
             ->join('soci', 'soci.id', '=', 'quote.socio_id')
             ->when($associazioneId !== null, fn ($q) => $q->where('quote.associazione_id', $associazioneId))
+            // Le quote di un servizio (centro estivo, #112) sono una per iscrizione
+            ->where('quote.associativa', true)
             ->groupBy('quote.socio_id', 'quote.anno', 'quote.tipo', 'quote.associazione_id', 'soci.cognome', 'soci.nome')
             ->havingRaw('COUNT(*) > 1')
             ->select([
@@ -64,6 +66,7 @@ class QuoteDoppie implements RegolaIntegrita
                 ->where('socio_id', $gruppo->id)
                 ->where('anno', $gruppo->anno)
                 ->where('tipo', $gruppo->tipo)
+                ->where('associativa', true)
                 ->orderByRaw('CASE WHEN data_pagamento IS NULL THEN 1 ELSE 0 END')
                 ->orderBy('created_at')
                 ->orderBy('id')

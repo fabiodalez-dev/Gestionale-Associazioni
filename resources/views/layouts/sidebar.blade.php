@@ -319,6 +319,13 @@
                     </div>
                 </li>
                 @endif
+                @if ($can('centri_estivi.view'))
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('centri-estivi.*') ? 'active' : '' }}" href="{{ $nav('centri-estivi.index') }}">
+                        <i class="bi bi-sun"></i>Centri estivi
+                    </a>
+                </li>
+                @endif
                 @if ($can('documenti.view'))
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('documenti.*') ? 'active' : '' }}" href="{{ $nav('documenti.index') }}">

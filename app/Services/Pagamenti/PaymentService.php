@@ -228,7 +228,8 @@ class PaymentService
      */
     protected function emettiTesseraRinnovoBestEffort(Socio $socio, Quota $quota): void
     {
-        if (! $socio->isAttivo() || $socio->trashed()) {
+        // La quota di un servizio (centro estivo, #112) non rinnova il tesseramento
+        if (! $quota->associativa || ! $socio->isAttivo() || $socio->trashed()) {
             return;
         }
 
@@ -842,7 +843,7 @@ class PaymentService
             // bloccante: l'attesa dietro i pagamenti concorrenti avviene prima
             // che nasca lo snapshot, quindi con innodb_snapshot_isolation
             // (MariaDB ≥ 11.6) il contatore aggiornato da loro non dà 1020
-            $annoTessera = match ($socio?->trashed() === false ? $socio->stato : null) {
+            $annoTessera = match ($socio?->trashed() === false && $quota->associativa ? $socio->stato : null) {
                 Socio::STATO_ATTIVO => (int) $quota->anno,
                 Socio::STATO_IN_ATTESA_DI_PAGAMENTO => $annoAttivazione,
                 default => null,
@@ -882,7 +883,9 @@ class PaymentService
 
             $eraGiaAttivo = $socio->stato === Socio::STATO_ATTIVO;
 
-            if ($config !== null && $config->auto_attivazione_pagamento
+            // Solo la quota associativa attiva il socio: pagare il centro
+            // estivo (#112) non lo fa entrare nell'associazione
+            if ($config !== null && $config->auto_attivazione_pagamento && $quota->associativa
                 && $socio->stato === Socio::STATO_IN_ATTESA_DI_PAGAMENTO) {
                 $socio->forceFill([
                     'stato' => Socio::STATO_ATTIVO,

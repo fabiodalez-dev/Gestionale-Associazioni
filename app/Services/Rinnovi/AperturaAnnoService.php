@@ -138,7 +138,9 @@ class AperturaAnnoService
                     ->from('quote')
                     ->whereColumn('quote.socio_id', 'soci.id')
                     ->where('quote.associazione_id', $associazione->id)
-                    ->where('quote.anno', $anno);
+                    ->where('quote.anno', $anno)
+                    // Una quota di un servizio (centro estivo, #112) non è la quota dell'anno
+                    ->where('quote.associativa', true);
             });
     }
 }

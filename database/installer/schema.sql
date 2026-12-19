@@ -443,6 +443,10 @@ CREATE TABLE `categorie_movimento` (
   `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `nome` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
   `tipo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `natura` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'istituzionale',
+  `aliquota_iva` decimal(5,2) DEFAULT NULL,
+  `natura_iva` varchar(10) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `detraibilita_iva` tinyint unsigned NOT NULL DEFAULT '100',
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -1442,6 +1446,12 @@ CREATE TABLE `movimenti` (
   `sede_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `tipo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
   `importo` decimal(10,2) NOT NULL,
+  `natura` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'istituzionale',
+  `aliquota_iva` decimal(5,2) DEFAULT NULL,
+  `natura_iva` varchar(10) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `imponibile` decimal(10,2) DEFAULT NULL,
+  `iva` decimal(10,2) DEFAULT NULL,
+  `iva_detraibile` decimal(10,2) DEFAULT NULL,
   `data` date NOT NULL,
   `categoria_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `progetto_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -1462,6 +1472,7 @@ CREATE TABLE `movimenti` (
   KEY `movimenti_categoria_id_index` (`categoria_id`),
   KEY `movimenti_progetto_id_index` (`progetto_id`),
   KEY `movimenti_sede_id_index` (`sede_id`),
+  KEY `idx_movimenti_assoc_natura_data` (`associazione_id`,`natura`,`data`),
   CONSTRAINT `movimenti_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `movimenti_categoria_id_foreign` FOREIGN KEY (`categoria_id`) REFERENCES `categorie_movimento` (`id`) ON DELETE SET NULL,
   CONSTRAINT `movimenti_progetto_id_foreign` FOREIGN KEY (`progetto_id`) REFERENCES `progetti` (`id`) ON DELETE SET NULL,
@@ -3015,6 +3026,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_18_100000_add_allegati_to_richieste_iscrizione', 1),
 ('2026_12_18_100000_create_tesseramenti_sportivi_table', 1),
 ('2026_12_18_120000_create_carnet_tables', 1),
-('2026_12_18_120000_create_istruttori_tables', 1);
+('2026_12_18_120000_create_istruttori_tables', 1),
+('2026_12_19_130000_add_natura_iva_to_categorie_movimento_e_movimenti', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

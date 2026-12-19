@@ -9,6 +9,9 @@
         <a href="{{ route('prima-nota.index') }}" class="btn btn-outline-secondary">
             <i class="bi bi-journal-text me-1"></i>Prima nota
         </a>
+        <a href="{{ route('riepilogo-iva.index', ['dal' => $dal->toDateString(), 'al' => $al->toDateString()]) }}" class="btn btn-outline-secondary">
+            <i class="bi bi-percent me-1"></i>Commerciale e IVA
+        </a>
         <a href="{{ route('report-economico.export', ['dal' => $dal->toDateString(), 'al' => $al->toDateString()]) }}" class="btn btn-primary">
             <i class="bi bi-file-earmark-excel me-1"></i>Esporta Excel
         </a>

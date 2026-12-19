@@ -43,6 +43,13 @@ class PrimaNotaService
 
     public const CATEGORIA_DONAZIONI = 'Donazioni';
 
+    /** Categorie di entrata usate dai movimenti automatici (#114: non si rinominano né si eliminano). */
+    public const CATEGORIE_AUTOMATICHE = [
+        self::CATEGORIA_QUOTE,
+        self::CATEGORIA_EVENTI,
+        self::CATEGORIA_DONAZIONI,
+    ];
+
     /**
      * Seeding idempotente delle categorie del tenant: al primo accesso
      * (nessuna categoria presente) crea il set di default. Race-safe:

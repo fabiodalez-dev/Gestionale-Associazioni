@@ -9,6 +9,9 @@
         <a href="{{ route('report-economico.index') }}" class="btn btn-outline-secondary">
             <i class="bi bi-graph-up me-1"></i>Report economico
         </a>
+        <a href="{{ route('categorie-movimento.index') }}" class="btn btn-outline-secondary">
+            <i class="bi bi-tags me-1"></i>Categorie
+        </a>
         @can('create', \App\Models\Movimento::class)
             <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#movimentoModal" id="btnNuovoMovimento">
                 <i class="bi bi-plus-lg me-1"></i>Nuovo movimento
@@ -108,7 +111,12 @@
             @forelse ($movimenti as $movimento)
                 <tr>
                     <td>{{ $movimento->data?->format('d/m/Y') }}</td>
-                    <td>{{ $movimento->categoria->nome ?? '—' }}</td>
+                    <td>
+                        {{ $movimento->categoria->nome ?? '—' }}
+                        @if ($movimento->isCommerciale())
+                            <span class="badge bg-warning-subtle text-warning-emphasis ms-1" title="Attività commerciale">Commerciale</span>
+                        @endif
+                    </td>
                     <td>
                         {{ $movimento->descrizione ?: '—' }}
                         @if ($movimento->origine_id !== null)
@@ -119,12 +127,19 @@
                         @endif
                     </td>
                     <td>{{ $movimento->metodo ?: '—' }}</td>
-                    <td class="text-end text-success">
-                        {{ $movimento->tipo === \App\Models\Movimento::TIPO_ENTRATA ? '€ '.number_format((float) $movimento->importo, 2, ',', '.') : '' }}
-                    </td>
-                    <td class="text-end text-danger">
-                        {{ $movimento->tipo === \App\Models\Movimento::TIPO_USCITA ? '€ '.number_format((float) $movimento->importo, 2, ',', '.') : '' }}
-                    </td>
+                    @foreach ([\App\Models\Movimento::TIPO_ENTRATA => 'text-success', \App\Models\Movimento::TIPO_USCITA => 'text-danger'] as $colonnaTipo => $colore)
+                        <td class="text-end {{ $colore }}">
+                            @if ($movimento->tipo === $colonnaTipo)
+                                <span class="text-nowrap">&euro; {{ number_format((float) $movimento->importo, 2, ',', '.') }}</span>
+                                @if ($movimento->isCommerciale())
+                                    <div class="small text-muted text-nowrap" title="Imponibile e IVA ({{ $movimento->etichettaIva() }}) registrati al salvataggio">
+                                        imp. {{ number_format((float) $movimento->imponibile, 2, ',', '.') }} · IVA {{ number_format((float) $movimento->iva, 2, ',', '.') }}
+                                        <span class="d-block">{{ $movimento->etichettaIva() }}@if ($movimento->tipo === \App\Models\Movimento::TIPO_USCITA && (float) $movimento->iva > 0), detraibile {{ number_format((float) $movimento->iva_detraibile, 2, ',', '.') }}@endif</span>
+                                    </div>
+                                @endif
+                            @endif
+                        </td>
+                    @endforeach
                     <td class="text-end fw-semibold {{ ($saldi[$movimento->id] ?? 0) >= 0 ? '' : 'text-danger' }}">
                         &euro; {{ number_format($saldi[$movimento->id] ?? 0, 2, ',', '.') }}
                     </td>
@@ -198,7 +213,12 @@
                     <label for="campoCategoria" class="form-label">Categoria *</label>
                     <select name="categoria_id" id="campoCategoria" class="form-select" required>
                         @foreach ($categorie as $categoria)
-                            <option value="{{ $categoria->id }}" data-tipo="{{ $categoria->tipo }}" @selected(old('categoria_id') === $categoria->id)>
+                            <option value="{{ $categoria->id }}" data-tipo="{{ $categoria->tipo }}"
+                                    data-commerciale="{{ $categoria->isCommerciale() ? '1' : '0' }}"
+                                    data-aliquota="{{ $categoria->natura_iva ? 0 : (float) $categoria->aliquota_iva }}"
+                                    data-etichetta-iva="{{ $categoria->etichettaIva() }}"
+                                    data-detraibilita="{{ $categoria->detraibilita_iva }}"
+                                    @selected(old('categoria_id') === $categoria->id)>
                                 {{ $categoria->nome }}
                             </option>
                         @endforeach
@@ -208,6 +228,12 @@
                     <div class="col-6 mb-3">
                         <label for="campoImporto" class="form-label">Importo (&euro;) *</label>
                         <input type="number" step="0.01" min="0.01" name="importo" id="campoImporto" class="form-control" value="{{ old('importo') }}" required>
+                    </div>
+                    <div class="col-12 mb-3 d-none" id="anteprimaIva" aria-live="polite">
+                        <div class="small border rounded px-2 py-1 bg-light">
+                            <span class="badge bg-warning-subtle text-warning-emphasis me-1">Commerciale</span>
+                            <span id="anteprimaIvaTesto"></span>
+                        </div>
                     </div>
                     <div class="col-6 mb-3">
                         <label for="campoData" class="form-label">Data *</label>
@@ -274,8 +300,34 @@
         if (!selezionata || selezionata.disabled) campoCategoria.value = primaVisibile || '';
     }
 
-    campoTipo.addEventListener('change', filtraCategorie);
+    // Anteprima dello scorporo per le categorie commerciali: il calcolo che
+    // vale è quello del server al salvataggio (DatiFiscaliMovimento)
+    var campoImporto = document.getElementById('campoImporto');
+    var anteprima = document.getElementById('anteprimaIva');
+    var anteprimaTesto = document.getElementById('anteprimaIvaTesto');
+    function euro(centesimi) {
+        return (centesimi / 100).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function aggiornaAnteprima() {
+        var opt = campoCategoria.selectedOptions[0];
+        var commerciale = opt && !opt.disabled && opt.dataset.commerciale === '1';
+        anteprima.classList.toggle('d-none', !commerciale);
+        if (!commerciale) return;
+        var lordo = Math.round(parseFloat(campoImporto.value || '0') * 100) || 0;
+        var aliquota = parseFloat(opt.dataset.aliquota || '0');
+        var imponibile = Math.round(lordo * 100 / (100 + aliquota));
+        var testo = opt.dataset.etichettaIva + ': imponibile € ' + euro(imponibile) + ', IVA € ' + euro(lordo - imponibile);
+        if (campoTipo.value === 'uscita' && lordo - imponibile > 0) {
+            testo += ' (detraibile ' + (opt.dataset.detraibilita || '100') + '%)';
+        }
+        anteprimaTesto.textContent = testo;
+    }
+
+    campoTipo.addEventListener('change', function () { filtraCategorie(); aggiornaAnteprima(); });
+    campoCategoria.addEventListener('change', aggiornaAnteprima);
+    campoImporto.addEventListener('input', aggiornaAnteprima);
     filtraCategorie();
+    aggiornaAnteprima();
 
     var btnNuovo = document.getElementById('btnNuovoMovimento');
     if (btnNuovo) {
@@ -285,6 +337,7 @@
             title.textContent = 'Nuovo movimento';
             form.reset();
             filtraCategorie();
+            aggiornaAnteprima();
         });
     }
 
@@ -304,6 +357,7 @@
             if (campoProgetto) campoProgetto.value = btn.dataset.progetto || '';
             var campoSede = document.getElementById('campoSede');
             if (campoSede && (btn.dataset.sede || campoSede.querySelector('option[value=""]'))) campoSede.value = btn.dataset.sede || '';
+            aggiornaAnteprima();
             if (modal) modal.show();
         });
     });

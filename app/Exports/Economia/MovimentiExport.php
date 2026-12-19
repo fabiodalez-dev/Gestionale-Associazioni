@@ -11,7 +11,8 @@ use Maatwebsite\Excel\Concerns\WithMapping;
 
 /**
  * Export Excel del report economico (f.14 del piano "Gestione 2"):
- * movimenti del periodo con categoria e origine.
+ * movimenti del periodo con categoria e origine, più natura e dati IVA
+ * registrati sul movimento (#114).
  */
 class MovimentiExport implements FromCollection, ShouldAutoSize, WithHeadings, WithMapping
 {
@@ -36,6 +37,7 @@ class MovimentiExport implements FromCollection, ShouldAutoSize, WithHeadings, W
         return [
             'Data', 'Tipo', 'Categoria', 'Descrizione', 'Metodo',
             'Entrata (€)', 'Uscita (€)', 'Origine',
+            'Natura', 'Trattamento IVA', 'Imponibile (€)', 'IVA (€)', 'IVA detraibile (€)',
         ];
     }
 
@@ -54,6 +56,11 @@ class MovimentiExport implements FromCollection, ShouldAutoSize, WithHeadings, W
             $movimento->tipo === Movimento::TIPO_ENTRATA ? (float) $movimento->importo : null,
             $movimento->tipo === Movimento::TIPO_USCITA ? (float) $movimento->importo : null,
             $movimento->origine_id !== null ? 'Automatico ('.class_basename((string) $movimento->origine_type).')' : 'Manuale',
+            $movimento->isCommerciale() ? 'Commerciale' : 'Istituzionale',
+            $movimento->isCommerciale() ? $movimento->etichettaIva() : null,
+            $movimento->imponibile !== null ? (float) $movimento->imponibile : null,
+            $movimento->iva !== null ? (float) $movimento->iva : null,
+            $movimento->iva_detraibile !== null ? (float) $movimento->iva_detraibile : null,
         ];
     }
 }

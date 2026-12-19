@@ -18,6 +18,7 @@ use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Tests\Concerns\ModalitaAsd;
 use Tests\TestCase;
@@ -409,8 +410,136 @@ class RateServiziCorsiTest extends TestCase
 
         app(MergeSociService::class)->merge($principale, $duplicato, $this->admin);
 
+        // Entrambe le iscrizioni hanno addebitato la mensa: restano due
+        // istantanee, una come storico (senza servizio_id) della quota unita
         $tenuta = IscrizioneCorso::query()->withoutGlobalScopes()->where('corso_id', $corso->id)->sole();
-        $this->assertSame(['Mensa', 'Trasporto'], $tenuta->servizi()->pluck('nome')->sort()->values()->all());
+        $this->assertSame(['Mensa', 'Mensa', 'Trasporto'], $tenuta->servizi()->pluck('nome')->sort()->values()->all());
+        $this->assertSame(1, $tenuta->servizi()->where('nome', 'Mensa')->whereNotNull('servizio_id')->count());
+        $this->assertSame(2, Quota::allTenants()->where('socio_id', $principale->id)->count());
+    }
+
+    public function test_unione_con_servizi_mai_addebitati_li_scrive_nelle_note(): void
+    {
+        $corso = $this->corso(['capienza' => 1]);
+        $mensa = $this->servizio($corso, 'Mensa', 10);
+        $principale = $this->socio('Principali');
+        $duplicato = $this->socio('Duplicati');
+        $servizio = app(CorsiService::class);
+        $servizio->iscrivi($corso, $principale, $this->piano());
+        // Il duplicato è in lista d'attesa: la mensa non è mai stata addebitata
+        $servizio->iscrivi($corso, $duplicato, $this->piano(), servizi: [$mensa->id]);
+
+        app(MergeSociService::class)->merge($principale, $duplicato, $this->admin);
+
+        $tenuta = IscrizioneCorso::query()->withoutGlobalScopes()->where('corso_id', $corso->id)->sole();
+        $this->assertSame(0, $tenuta->servizi()->count());
+        $this->assertStringContainsString('servizi scelti nell\'altra iscrizione, mai addebitati: Mensa (€ 10,00 a periodo)', (string) $tenuta->note);
+        $this->assertSame(1, Quota::allTenants()->where('socio_id', $principale->id)->count());
+    }
+
+    public function test_tenuta_mai_addebitata_segna_i_suoi_servizi_nelle_note(): void
+    {
+        $corso = $this->corso(['capienza' => 1]);
+        $mensa = $this->servizio($corso, 'Mensa', 10);
+        $altro = $this->socio('Altri');
+        $principale = $this->socio('Principali');
+        $duplicato = $this->socio('Duplicati');
+        $servizio = app(CorsiService::class);
+        // Il duplicato ha avuto il posto e poi si è ritirato; il principale
+        // aspetta in lista con la mensa, mai addebitata
+        $delDuplicato = $servizio->iscrivi($corso, $duplicato, $this->piano());
+        $servizio->iscrivi($corso, $altro, $this->piano());
+        $servizio->cambiaStato($delDuplicato, IscrizioneCorso::STATO_RITIRATA);
+        $servizio->iscrivi($corso, $principale, $this->piano(), servizi: [$mensa->id]);
+
+        app(MergeSociService::class)->merge($principale, $duplicato, $this->admin);
+
+        $tenuta = IscrizioneCorso::query()->withoutGlobalScopes()->where('corso_id', $corso->id)->where('socio_id', $principale->id)->sole();
+        $this->assertNotNull($tenuta->attivata_at);
+        $this->assertStringContainsString('servizi scelti in questa iscrizione, mai addebitati: Mensa', (string) $tenuta->note);
+    }
+
+    public function test_unione_con_la_modalita_spenta_non_promuove_dalla_lista(): void
+    {
+        foreach ([true, false] as $attiva) {
+            $corso = $this->corso(['capienza' => 2, 'nome' => $attiva ? 'Acceso' : 'Spento']);
+            $principale = $this->socio('Principali');
+            $duplicato = $this->socio('Duplicati');
+            $inAttesa = $this->socio('Attese');
+            $servizio = app(CorsiService::class);
+            $servizio->iscrivi($corso, $principale, $this->piano());
+            $servizio->iscrivi($corso, $duplicato, $this->piano());
+            $attesa = $servizio->iscrivi($corso, $inAttesa, $this->piano());
+            $this->assertSame(IscrizioneCorso::STATO_LISTA_ATTESA, $attesa->stato);
+
+            $this->associazione->asd()->aggiorna(['attiva' => $attiva]);
+            app(MergeSociService::class)->merge($principale, $duplicato, $this->admin);
+
+            $this->assertSame($attiva ? IscrizioneCorso::STATO_ATTIVA : IscrizioneCorso::STATO_LISTA_ATTESA, $attesa->fresh()->stato);
+            $this->assertCount($attiva ? 1 : 0, $this->quoteDi($inAttesa));
+        }
+    }
+
+    public function test_l_unione_blocca_i_corsi_prima_di_raccogliere_le_quote(): void
+    {
+        $corso = $this->corso();
+        $principale = $this->socio('Principali');
+        $duplicato = $this->socio('Duplicati');
+        app(CorsiService::class)->iscrivi($corso, $duplicato, $this->piano());
+
+        $query = [];
+        DB::listen(function ($evento) use (&$query): void {
+            $query[] = $evento->sql;
+        });
+        app(MergeSociService::class)->merge($principale, $duplicato, $this->admin);
+
+        $primaSuiCorsi = collect($query)->search(fn (string $sql): bool => str_contains($sql, 'from "corsi"'));
+        $primaSulleQuote = collect($query)->search(fn (string $sql): bool => str_contains($sql, 'from "quote"'));
+        $this->assertIsInt($primaSuiCorsi);
+        $this->assertIsInt($primaSulleQuote);
+        $this->assertLessThan($primaSulleQuote, $primaSuiCorsi);
+    }
+
+    public function test_servizio_eliminato_dal_listino_non_si_registra(): void
+    {
+        $corso = $this->corso();
+        $mensa = $this->servizio($corso, 'Mensa', 10);
+        $mensa->delete();
+
+        try {
+            app(CorsiService::class)->iscrivi($corso, $this->socio(), servizi: [$mensa->id]);
+            $this->fail('Un servizio eliminato dal listino non va accettato.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('servizi', $e->errors());
+        }
+        $this->assertSame(0, IscrizioneCorso::query()->withoutGlobalScopes()->count());
+    }
+
+    public function test_importo_oltre_il_massimo_di_una_quota_si_rifiuta_all_iscrizione(): void
+    {
+        $corso = $this->corso();
+        $piano = $this->piano(['prezzo' => 2_000_000]);
+        $socio = $this->socio();
+
+        try {
+            app(CorsiService::class)->iscrivi($corso, $socio, $piano, periodi: 52);
+            $this->fail('Un importo oltre il massimo di una quota va rifiutato.');
+        } catch (ValidationException $e) {
+            $this->assertSame(['L\'importo dell\'iscrizione supera quello massimo di una quota (99.999.999,99 €): riduci i periodi o i servizi.'], $e->errors()['servizi']);
+        }
+        $this->assertSame(0, IscrizioneCorso::query()->withoutGlobalScopes()->count());
+
+        // Al limite passa
+        app(CorsiService::class)->iscrivi($corso, $socio, $piano, periodi: 49);
+        $this->assertSame('98000000.00', (string) $this->quoteDi($socio)->sole()->importo);
+    }
+
+    public function test_senza_piani_la_scheda_ricorda_i_servizi_da_pagare(): void
+    {
+        $corso = $this->corso();
+
+        $this->come($this->admin)->get(route('corsi.show', $corso))->assertOk()
+            ->assertSee('senza piano l\'iscrizione non addebita un abbonamento (restano da pagare gli eventuali servizi scelti) e le lezioni scalano i carnet', false);
     }
 
     public function test_servizi_spuntati_per_altri_corsi_non_bloccano_l_iscrizione(): void

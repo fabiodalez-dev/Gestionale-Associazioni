@@ -4,6 +4,7 @@ namespace App\Services\AnagraficaPro;
 
 use App\Models\Account;
 use App\Models\Carnet;
+use App\Models\Corso;
 use App\Models\DocumentoSocio;
 use App\Models\EventoPartecipante;
 use App\Models\FirmaModulo;
@@ -69,6 +70,17 @@ class MergeSociService
         return DB::transaction(function () use ($principale, $duplicato, $autore): array {
             $associazioneId = $principale->associazione_id;
             $avvisi = [];
+
+            // Corsi dei due soci bloccati per primi, nello stesso ordine in cui
+            // li blocca CorsiService: una promozione dalla lista d'attesa che
+            // genera quote al duplicato finisce prima che si raccolgano le sue
+            // quote, oppure aspetta l'unione e le genera al principale
+            $corsi = IscrizioneCorso::query()->withoutGlobalScopes()
+                ->whereIn('socio_id', [$principale->id, $duplicato->id])
+                ->pluck('corso_id')->unique()->sort()->values();
+            if ($corsi->isNotEmpty()) {
+                Corso::query()->withoutGlobalScopes()->withTrashed()->whereIn('id', $corsi)->orderBy('id')->lockForUpdate()->get();
+            }
 
             // Tessere: unique (socio_id, anno_non_annullata), issue #21. Una
             // tessera non annullata del duplicato per un anno in cui il

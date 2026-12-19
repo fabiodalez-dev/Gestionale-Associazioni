@@ -2,6 +2,7 @@
 
 namespace App\Services\Asd;
 
+use App\Models\Associazione;
 use App\Models\Corso;
 use App\Models\Evento;
 use App\Models\IscrizioneCorso;
@@ -38,6 +39,9 @@ use Illuminate\Validation\ValidationException;
  */
 class CorsiService
 {
+    /** Importo massimo di una quota (colonna decimal 10,2). */
+    public const IMPORTO_MASSIMO = 99_999_999.99;
+
     public function __construct(
         private readonly SerieEventiService $serie,
         private readonly CarnetService $carnet,
@@ -113,10 +117,9 @@ class CorsiService
         }
 
         $dataInizio ??= $corso->data_inizio !== null && $corso->data_inizio->gt(today()) ? $corso->data_inizio : today();
-        $serviziScelti = $this->serviziDelCorso($corso, $servizi);
 
         try {
-            return DB::transaction(function () use ($corso, $socio, $piano, $dataInizio, $periodi, $generaQuota, $note, $operatore, $serviziScelti): IscrizioneCorso {
+            return DB::transaction(function () use ($corso, $socio, $piano, $dataInizio, $periodi, $generaQuota, $note, $operatore, $servizi): IscrizioneCorso {
                 // Lock sulla riga del corso: le iscrizioni concorrenti si
                 // mettono in fila e il conteggio dei posti è quello vero;
                 // capienza e stato si leggono dalla riga bloccata
@@ -125,6 +128,12 @@ class CorsiService
                 if ($corso->stato === Corso::STATO_ARCHIVIATO) {
                     throw ValidationException::withMessages(['socio_id' => 'Il corso è archiviato: non accetta iscrizioni.']);
                 }
+
+                // Servizi riletti nella transazione con un lock condiviso: un
+                // servizio tolto dal listino nel frattempo non passa, e non si
+                // può togliere mentre l'iscrizione lo registra
+                $serviziScelti = $this->serviziDelCorso($corso, $servizi);
+                $this->controllaImporto($piano, $periodi, $serviziScelti);
 
                 $esistente = IscrizioneCorso::query()->withoutGlobalScopes()
                     ->where('corso_id', $corso->id)
@@ -296,16 +305,7 @@ class CorsiService
                     ->where('riferimento_id', $tolta->id)
                     ->update(['riferimento_id' => $tenuta->id]);
 
-                // I servizi scelti solo sull'iscrizione tolta passano a quella
-                // tenuta. Gli ID si leggono prima: MySQL non accetta una
-                // sottoquery sulla tabella che sta aggiornando (errore 1093)
-                $giaTenuti = IscrizioneCorsoServizio::query()->withoutGlobalScopes()
-                    ->where('iscrizione_id', $tenuta->id)->whereNotNull('servizio_id')
-                    ->pluck('servizio_id')->all();
-                IscrizioneCorsoServizio::query()->withoutGlobalScopes()
-                    ->where('iscrizione_id', $tolta->id)
-                    ->where(fn ($q) => $q->whereNull('servizio_id')->orWhereNotIn('servizio_id', $giaTenuti))
-                    ->update(['iscrizione_id' => $tenuta->id]);
+                $this->unisciServizi($tenuta, $tolta);
 
                 $quotaId = $tenuta->quota_id ?? $tolta->quota_id;
                 $tolta->delete();
@@ -315,13 +315,70 @@ class CorsiService
                     'attivata_at' => $tenuta->attivata_at ?? $tolta->attivata_at,
                 ])->save();
 
-                if ($liberaPosto) {
+                // Con la modalità ASD/SSD spenta il posto resta libero: la
+                // promozione addebiterebbe piano e servizi mentre Sport è
+                // chiuso (si promuove a mano quando si riattiva)
+                if ($liberaPosto && Associazione::query()->find($corso->associazione_id)?->asd()->attiva) {
                     $this->promuoviPrimoInAttesa($corso, $operatore);
                 }
             });
         }
 
         return $doppie->count();
+    }
+
+    /**
+     * Servizi dell'iscrizione tolta in un'unione, secondo chi li ha già
+     * addebitati (attivata_at: piano e servizi sono nati con la quota):
+     * - tolta addebitata: tutti passano alla tenuta, che non addebita più
+     *   nulla; quelli scelti su entrambe restano come istantanea storica
+     *   senza servizio_id, con il prezzo pagato su quella quota;
+     * - tolta mai addebitata e tenuta da addebitare: passano quelli che la
+     *   tenuta non ha, e si addebitano quando si attiva;
+     * - tolta mai addebitata e tenuta già addebitata: non passano, perché
+     *   nessuno li addebiterebbe; restano scritti nelle note della tenuta.
+     * Una tenuta mai addebitata eredita l'attivazione della tolta: i suoi
+     * servizi non si addebiteranno più e anche questi finiscono nelle note.
+     * Gli ID si leggono prima: MySQL non accetta una sottoquery sulla tabella
+     * che sta aggiornando (errore 1093).
+     */
+    private function unisciServizi(IscrizioneCorso $tenuta, IscrizioneCorso $tolta): void
+    {
+        $nonAddebitati = function (iterable $servizi, string $quale) use ($tenuta): void {
+            $elenco = collect($servizi)->map(fn (IscrizioneCorsoServizio $s): string => $s->nome.' (€ '.number_format((float) $s->prezzo, 2, ',', '.').($s->per_periodo ? ' a periodo' : '').')')->implode(', ');
+            if ($elenco !== '') {
+                $tenuta->note = trim(($tenuta->note ?? '')."\n".'Unione dei duplicati: servizi scelti '.$quale.', mai addebitati: '.$elenco.'.');
+            }
+        };
+
+        if ($tenuta->attivata_at === null && $tolta->attivata_at !== null) {
+            $nonAddebitati(IscrizioneCorsoServizio::query()->withoutGlobalScopes()->where('iscrizione_id', $tenuta->id)->orderBy('nome')->get(), 'in questa iscrizione');
+        }
+
+        $serviziTolta = IscrizioneCorsoServizio::query()->withoutGlobalScopes()->where('iscrizione_id', $tolta->id)->orderBy('nome')->get();
+        if ($serviziTolta->isEmpty()) {
+            return;
+        }
+
+        if ($tolta->attivata_at === null && $tenuta->attivata_at !== null) {
+            $nonAddebitati($serviziTolta, 'nell\'altra iscrizione');
+
+            return;
+        }
+
+        $giaTenuti = IscrizioneCorsoServizio::query()->withoutGlobalScopes()
+            ->where('iscrizione_id', $tenuta->id)->whereNotNull('servizio_id')
+            ->pluck('servizio_id')->all();
+        IscrizioneCorsoServizio::query()->withoutGlobalScopes()
+            ->where('iscrizione_id', $tolta->id)
+            ->where(fn ($q) => $q->whereNull('servizio_id')->orWhereNotIn('servizio_id', $giaTenuti))
+            ->update(['iscrizione_id' => $tenuta->id]);
+
+        if ($tolta->attivata_at !== null) {
+            IscrizioneCorsoServizio::query()->withoutGlobalScopes()
+                ->where('iscrizione_id', $tolta->id)
+                ->update(['iscrizione_id' => $tenuta->id, 'servizio_id' => null]);
+        }
     }
 
     /** Il corso ha esaurito i posti (capienza vuota = illimitata)? */
@@ -514,6 +571,26 @@ class CorsiService
     }
 
     /**
+     * L'importo da addebitare deve stare in una quota (decimal 10,2): si
+     * controlla all'iscrizione, non quando un posto si libera e la promozione
+     * dalla lista d'attesa farebbe fallire il ritiro di un altro socio.
+     *
+     * @param  Collection<int, ServizioCorso>  $servizi
+     */
+    private function controllaImporto(?PianoAbbonamento $piano, int $periodi, Collection $servizi): void
+    {
+        $periodi = max(1, $periodi);
+        $importo = ($piano !== null && ! $piano->isCarnet() ? (float) $piano->prezzo * $periodi : 0)
+            + (float) $servizi->sum(fn (ServizioCorso $s): float => (float) $s->prezzo * ($s->per_periodo ? $periodi : 1));
+
+        if (round($importo, 2) > self::IMPORTO_MASSIMO) {
+            throw ValidationException::withMessages([
+                'servizi' => 'L\'importo dell\'iscrizione supera quello massimo di una quota (99.999.999,99 €): riduci i periodi o i servizi.',
+            ]);
+        }
+    }
+
+    /**
      * Servizi scelti: solo quelli attivi del corso (un id di un altro corso
      * o di un'altra associazione è rifiutato).
      *
@@ -531,7 +608,9 @@ class CorsiService
             ->where('corso_id', $corso->id)
             ->where('associazione_id', $corso->associazione_id)
             ->where('attivo', true)
+            ->whereNull('deleted_at')
             ->whereIn('id', $ids)
+            ->sharedLock()
             ->get();
 
         if ($trovati->count() !== $ids->count()) {

@@ -153,7 +153,7 @@
         <span class="badge bg-info text-dark ms-1">Socio minorenne</span>
     </div>
     <div class="card-body">
-        <p class="text-muted small mb-3">Il socio è minorenne: nome, telefono ed email del tutore sono obbligatori.</p>
+        <p class="text-muted small mb-3">Il socio è minorenne: nome, telefono ed email del tutore sono obbligatori. Il codice fiscale è facoltativo, ma senza le ricevute non possono riportare la dicitura per la detrazione delle spese sportive.</p>
         <div class="row g-3">
             <div class="col-md-4">
                 <label class="form-label" for="tutore_nome">Nome del tutore <span class="tutore-req">*</span></label>
@@ -169,6 +169,13 @@
                 <label class="form-label" for="tutore_email">Email del tutore <span class="tutore-req">*</span></label>
                 <input type="email" class="form-control" id="tutore_email" name="tutore_email" maxlength="255"
                        value="{{ old('tutore_email', $socio->tutore_email ?? '') }}">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="tutore_codice_fiscale">Codice fiscale del tutore</label>
+                <input type="text" class="form-control text-uppercase @error('tutore_codice_fiscale') is-invalid @enderror" id="tutore_codice_fiscale" name="tutore_codice_fiscale" maxlength="16"
+                       value="{{ old('tutore_codice_fiscale', $socio->tutore_codice_fiscale ?? '') }}">
+                @error('tutore_codice_fiscale')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                <div class="form-text">Chi paga per il socio: va sulla ricevuta per la detrazione delle spese sportive.</div>
             </div>
         </div>
     </div>

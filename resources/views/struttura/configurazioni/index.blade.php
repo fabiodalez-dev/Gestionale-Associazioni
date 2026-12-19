@@ -8,6 +8,7 @@
         'logo' => ['bi-image', 'Logo'],
         'sedi' => ['bi-geo-alt', 'Sedi'],
         'tesseramento' => ['bi-credit-card-2-front', 'Tesseramento'],
+        'ricevute' => ['bi-receipt', 'Ricevute'],
         'template-email' => ['bi-envelope', 'Template email scadenza'],
         'privacy' => ['bi-shield-check', 'Privacy Policy'],
         'campi-obbligatori' => ['bi-ui-checks', 'Campi obbligatori'],
@@ -298,6 +299,46 @@
                             </div>
                         </div>
                         <button class="btn btn-primary mt-3" type="submit">Salva certificati</button>
+                    </form>
+                </div>
+            </div>
+        @endif
+
+        {{-- ============ RICEVUTE (#113) ============ --}}
+        @if ($section === 'ricevute')
+            @php $impostazioniRicevute = $associazione->impostazioni(\App\Settings\RicevuteSettings::class); @endphp
+            <div class="card">
+                <div class="card-header"><i class="bi bi-receipt me-2"></i>Ricevute: detrazione delle spese sportive dei ragazzi</div>
+                <div class="card-body">
+                    <p class="text-muted small">Per la detrazione del 19% delle spese di iscrizione e abbonamento ad attività sportive dei ragazzi tra 5 e 18 anni (art. 15, comma 1, lettera i-quinquies del TUIR) la ricevuta deve indicare anche l'attività sportiva, i dati del ragazzo e il codice fiscale di chi paga. Con la dicitura attiva, le ricevute delle quote dei soci nella fascia d'età la riportano: vale chi ha tra 5 e 18 anni anche solo per una parte dell'anno del pagamento. Chi paga è il genitore o tutore indicato nella scheda del socio minorenne, oppure il socio stesso se è maggiorenne. Se manca un codice fiscale la ricevuta non riporta la dicitura e la scheda del socio lo segnala.</p>
+                    <form method="POST" action="{{ route('configurazioni.ricevute') }}">
+                        @csrf
+                        <div class="form-check form-switch mb-3">
+                            <input type="hidden" name="detrazione_sport" value="0">
+                            <input class="form-check-input" type="checkbox" role="switch" id="cfg_ric_detrazione" name="detrazione_sport" value="1"
+                                   @checked(old('detrazione_sport', $impostazioniRicevute->detrazione_sport))>
+                            <label class="form-check-label" for="cfg_ric_detrazione">Aggiungi la dicitura per la detrazione alle ricevute dei soci tra 5 e 18 anni</label>
+                            <div class="form-text">Vale per le ricevute emesse da ora in poi: quelle già emesse non cambiano.</div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="cfg_ric_testo">Testo della dicitura</label>
+                            <textarea class="form-control @error('detrazione_sport_testo') is-invalid @enderror" id="cfg_ric_testo" name="detrazione_sport_testo" rows="6" maxlength="2000">{{ old('detrazione_sport_testo', $impostazioniRicevute->detrazione_sport_testo) }}</textarea>
+                            @error('detrazione_sport_testo')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            <div class="form-text">
+                                Lascia vuoto per tornare al testo predefinito. Segnaposto:
+                                @foreach (\App\Settings\RicevuteSettings::SEGNAPOSTO as $segnaposto => $descrizione)
+                                    <code>{{ $segnaposto }}</code> {{ $descrizione }}@if (! $loop->last); @else.@endif
+                                @endforeach
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="cfg_ric_attivita">Attività sportiva</label>
+                            <input type="text" class="form-control @error('detrazione_sport_attivita') is-invalid @enderror" id="cfg_ric_attivita" name="detrazione_sport_attivita" maxlength="150"
+                                   value="{{ old('detrazione_sport_attivita', $impostazioniRicevute->detrazione_sport_attivita) }}">
+                            @error('detrazione_sport_attivita')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            <div class="form-text">Se il socio ha un tesseramento sportivo nella stagione del pagamento la ricevuta riporta la sua disciplina; altrimenti questo testo, ad esempio "nuoto".</div>
+                        </div>
+                        <button class="btn btn-primary" type="submit">Salva ricevute</button>
                     </form>
                 </div>
             </div>

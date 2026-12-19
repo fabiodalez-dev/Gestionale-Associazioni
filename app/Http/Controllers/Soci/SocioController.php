@@ -17,6 +17,7 @@ use App\Models\Tag;
 use App\Models\Tessera;
 use App\Models\TesseramentoSportivo;
 use App\Models\TipoSocio;
+use App\Services\Pagamenti\DetrazioneSportivaService;
 use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\RequiredFieldsConfig;
 use App\Services\Soci\SociFilter;
@@ -151,6 +152,8 @@ class SocioController extends Controller
 
         return view('soci.show', [
             'socio' => $socio,
+            // Ricevute con la dicitura per la detrazione sportiva in attesa di dati (#113)
+            'ricevuteDetrazioneInAttesa' => app(DetrazioneSportivaService::class)->inAttesaPerSocio($socio),
             // Costo tessera mostrato: override tipo socio, fallback associazione (spec §3.4)
             'costoTessera' => $socio->tipoSocio->costo_tessera ?? $socio->associazione?->costo_tessera,
         ]);

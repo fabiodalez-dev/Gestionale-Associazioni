@@ -47,6 +47,16 @@ class Ricevuta extends Model
         'metodo_pagamento',
         'data_pagamento',
         'riferimento_transazione',
+        // Dicitura per la detrazione delle spese sportive dei ragazzi da 5 a
+        // 18 anni (issue #113): istantanea di praticante, chi paga e attività
+        'detrazione_sport',
+        'praticante_nome',
+        'praticante_data_nascita',
+        'praticante_codice_fiscale',
+        'pagante_nome',
+        'pagante_codice_fiscale',
+        'attivita_sportiva',
+        'detrazione_testo',
     ];
 
     /**
@@ -61,6 +71,8 @@ class Ricevuta extends Model
             'importo' => 'decimal:2',
             'emessa_at' => 'datetime',
             'data_pagamento' => 'date',
+            'detrazione_sport' => 'boolean',
+            'praticante_data_nascita' => 'date',
         ];
     }
 
@@ -70,6 +82,15 @@ class Ricevuta extends Model
     public function getNumeroCompletoAttribute(): string
     {
         return $this->numero.'/'.$this->anno;
+    }
+
+    /**
+     * La dicitura per la detrazione sportiva si applica ma non è ancora
+     * stampabile: all'emissione mancava un codice fiscale (issue #113).
+     */
+    public function detrazioneInAttesa(): bool
+    {
+        return $this->detrazione_sport === true && blank($this->detrazione_testo);
     }
 
     /**

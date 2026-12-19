@@ -47,6 +47,7 @@ abstract class SocioRequest extends FormRequest
             'sesso' => strtoupper(trim((string) $this->input('sesso', ''))) ?: null,
             'provincia_nascita' => strtoupper(trim((string) $this->input('provincia_nascita', ''))) ?: null,
             'codice_catastale_nascita' => strtoupper(trim((string) $this->input('codice_catastale_nascita', ''))) ?: null,
+            'tutore_codice_fiscale' => strtoupper(trim((string) $this->input('tutore_codice_fiscale', ''))) ?: null,
         ]);
 
         $this->compilaDalCodiceFiscale();
@@ -143,6 +144,8 @@ abstract class SocioRequest extends FormRequest
         $rules['tutore_nome'] = [$tutoreObbligatorio ? 'required' : 'nullable', 'string', 'max:150'];
         $rules['tutore_telefono'] = [$tutoreObbligatorio ? 'required' : 'nullable', 'string', 'max:30', (new Phone)->country(['IT'])->lenient()];
         $rules['tutore_email'] = [$tutoreObbligatorio ? 'required' : 'nullable', 'email', 'max:255'];
+        // Facoltativo: serve alla dicitura per la detrazione sportiva sulle ricevute (#113)
+        $rules['tutore_codice_fiscale'] = ['nullable', 'string', 'max:16', 'codice_fiscale'];
 
         if (! $this->isStatoPending()) {
             $rules = $this->applicaCampiObbligatoriConfigurabili($rules);
@@ -185,6 +188,7 @@ abstract class SocioRequest extends FormRequest
             'tutore_nome' => 'Nome del tutore',
             'tutore_telefono' => 'Telefono del tutore',
             'tutore_email' => 'Email del tutore',
+            'tutore_codice_fiscale' => 'Codice fiscale del tutore',
         ]);
 
         // Nei messaggi di errore il campo personalizzato si chiama col suo nome,
@@ -204,6 +208,7 @@ abstract class SocioRequest extends FormRequest
         return [
             'codice_fiscale.unique' => 'Esiste già un socio con lo stesso Codice Fiscale in questa associazione.',
             'codice_fiscale.codice_fiscale' => 'Il Codice Fiscale non è valido.',
+            'tutore_codice_fiscale.codice_fiscale' => 'Il codice fiscale del tutore non è valido.',
             'tutore_nome.required' => 'Il socio è minorenne: indica il nome del tutore.',
             'tutore_telefono.required' => 'Il socio è minorenne: indica il telefono del tutore.',
             'tutore_email.required' => 'Il socio è minorenne: indica l\'email del tutore.',

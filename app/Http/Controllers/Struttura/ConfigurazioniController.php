@@ -9,6 +9,7 @@ use App\Http\Requests\Struttura\UpdateCertificatiMediciRequest;
 use App\Http\Requests\Struttura\UpdateInfoAssociazioneRequest;
 use App\Http\Requests\Struttura\UpdatePaymentGatewayRequest;
 use App\Http\Requests\Struttura\UpdatePrivacyPolicyRequest;
+use App\Http\Requests\Struttura\UpdateRicevuteRequest;
 use App\Http\Requests\Struttura\UpdateTemplateEmailRequest;
 use App\Http\Requests\Struttura\UpdateTesseramentoRequest;
 use App\Http\Requests\Struttura\UploadLogoRequest;
@@ -20,6 +21,7 @@ use App\Models\TesseraTemplate;
 use App\Models\TipoSocio;
 use App\Services\Struttura\LogoAssociazione;
 use App\Services\Struttura\RequiredFieldsService;
+use App\Settings\RicevuteSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -120,6 +122,17 @@ class ConfigurazioniController extends Controller
             : []));
 
         return $this->redirectToSection('tesseramento', 'Impostazioni dei certificati medici aggiornate.');
+    }
+
+    /**
+     * Ricevute (#113): dicitura per la detrazione delle spese sportive dei
+     * ragazzi da 5 a 18 anni. Vale per le ricevute emesse da qui in avanti.
+     */
+    public function updateRicevute(UpdateRicevuteRequest $request): RedirectResponse
+    {
+        $request->associazioneCorrente()->impostazioni(RicevuteSettings::class)->aggiorna($request->impostazioni());
+
+        return $this->redirectToSection('ricevute', 'Impostazioni delle ricevute aggiornate.');
     }
 
     public function updateTemplateEmail(UpdateTemplateEmailRequest $request): RedirectResponse

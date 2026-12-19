@@ -147,6 +147,8 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         'tutore_nome',
         'tutore_telefono',
         'tutore_email',
+        // Codice fiscale di chi paga per il socio minorenne, stampato sulla ricevuta (#113)
+        'tutore_codice_fiscale',
         'disponibilita',
         'volontario_attivo',
         'codice_referral',

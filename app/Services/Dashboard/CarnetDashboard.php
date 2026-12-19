@@ -45,9 +45,18 @@ class CarnetDashboard
             ->inEsaurimento($soglie)
             ->whereHas('socio', fn ($q) => $q->where('stato', Socio::STATO_ATTIVO));
 
-        // Come prima della #115: prima i più vicini all'esaurimento, poi chi scade prima
+        // Prima i carnet che scadono entro la finestra con ingressi ancora da usare,
+        // dal più vicino alla scadenza: sono quelli in cui si perdono ingressi e non
+        // devono finire fuori dalle prime righe. Poi i più vicini all'esaurimento.
+        $scadePresto = $soglie->giorni_scadenza > 0
+            ? 'carnet.data_scadenza IS NOT NULL AND DATE(carnet.data_scadenza) <= ? AND carnet.ingressi_usati < carnet.ingressi_totali'
+            : '1 = 0';
+        $vincoli = $soglie->giorni_scadenza > 0 ? [now()->addDays($soglie->giorni_scadenza)->toDateString()] : [];
+
         $carnet = (clone $query)
             ->with('socio:id,associazione_id,nome,cognome')
+            ->orderByRaw("CASE WHEN {$scadePresto} THEN 0 ELSE 1 END", $vincoli)
+            ->orderByRaw("CASE WHEN {$scadePresto} THEN carnet.data_scadenza END", $vincoli)
             ->orderByRaw('carnet.ingressi_totali - carnet.ingressi_usati')
             ->orderByRaw('CASE WHEN carnet.data_scadenza IS NULL THEN 1 ELSE 0 END')
             ->orderBy('carnet.data_scadenza')

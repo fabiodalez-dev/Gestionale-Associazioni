@@ -349,6 +349,22 @@ class BachecaLezioniCarnetTest extends TessereTestCase
         $this->assertStringContainsString('… e altri 2.', $riquadro);
     }
 
+    public function test_i_carnet_in_scadenza_con_ingressi_residui_vengono_prima_e_non_finiscono_oltre_il_limite(): void
+    {
+        foreach (range(1, 10) as $_) {
+            $this->carnet($this->socio(), 10, 10);
+        }
+        $this->carnet($this->socio(['cognome' => 'Novedaperdere']), 10, 1, '2026-12-17');
+        $this->carnet($this->socio(['cognome' => 'Scadeprima']), 10, 5, '2026-12-16');
+
+        $riquadro = (string) $this->riquadro($this->bacheca($this->admin), 'carnet-in-esaurimento');
+        $this->assertStringContainsString('Novedaperdere', $riquadro);
+        $this->assertStringContainsString('Scadeprima', $riquadro);
+        $this->assertLessThan(strpos($riquadro, 'Novedaperdere'), strpos($riquadro, 'Scadeprima'));
+        $this->assertLessThan(strpos($riquadro, 'Esaurito'), strpos($riquadro, 'Novedaperdere'));
+        $this->assertStringContainsString('… e altri 4.', $riquadro);
+    }
+
     // ---------------------------------------------------------------- impostazioni
 
     public function test_le_soglie_si_salvano_dalla_pagina_delle_configurazioni(): void

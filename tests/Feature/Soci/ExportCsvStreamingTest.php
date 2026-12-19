@@ -65,7 +65,7 @@ class ExportCsvStreamingTest extends TestCase
         $righe = $this->righeCsv($risposta->streamedContent());
         $querySoci = collect(DB::getQueryLog())->filter(fn ($q) => str_contains($q['query'], 'from "soci"'))->count();
 
-        $this->assertSame(SociExport::intestazioni(), $righe[0]);
+        $this->assertSame(SociExport::intestazioni(false), $righe[0]);
         $this->assertCount(521, $righe);
         $cognomi = array_column(array_slice($righe, 1), 1);
         $ordinati = $cognomi;
@@ -100,7 +100,7 @@ class ExportCsvStreamingTest extends TestCase
         $this->assertNotNull(config('excel.value_binder.default'));
 
         $larghezze = (new SociExport(new SociFilter([], $this->associazione)))->columnWidths();
-        $this->assertCount(count(SociExport::intestazioni()), $larghezze);
+        $this->assertCount(count(SociExport::intestazioni(false)), $larghezze);
         $this->assertArrayHasKey('Y', $larghezze);
 
         Socio::factory()->create(['associazione_id' => $this->associazione->id]);

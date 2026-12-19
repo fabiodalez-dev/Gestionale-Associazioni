@@ -9,6 +9,7 @@ use App\Services\Iscrizioni\AllegatiIscrizione;
 use App\Services\PresenzeSede\AnonimizzaPresenzeService;
 use App\Services\Privacy\ArchivioDatiPersonali;
 use App\Services\Verifica\DocumentoVerificaService;
+use App\Support\ModalitaSportiva;
 use App\Support\Telefono;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -460,13 +461,21 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
 
     /**
      * Solo chi è socio dell'associazione (socio, o socio e tesserato): esclude
-     * i soli tesserati sportivi da assemblee e libro soci (#100).
+     * i soli tesserati sportivi da assemblee e libro soci (#100). Senza la
+     * modalità ASD/SSD (#116) il tipo di adesione non conta e tutti restano
+     * soci; senza un'associazione nota (né indicata né tenant corrente) i
+     * soli tesserati restano esclusi.
      *
      * @param  Builder<Socio>  $query
      * @return Builder<Socio>
      */
-    public function scopeSociAssociativi(Builder $query): Builder
+    public function scopeSociAssociativi(Builder $query, ?string $associazioneId = null): Builder
     {
+        $associazioneId ??= ModalitaSportiva::tenantCorrente();
+        if ($associazioneId !== null && ! ModalitaSportiva::attiva($associazioneId)) {
+            return $query;
+        }
+
         return $query->where($query->qualifyColumn('tipo_adesione'), '!=', self::ADESIONE_TESSERATO);
     }
 

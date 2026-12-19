@@ -31,7 +31,7 @@ class IstruttoriTest extends TestCase
         parent::setUp();
 
         $this->seed(RolesSeeder::class);
-        $this->associazione = Associazione::factory()->create();
+        $this->associazione = Associazione::factory()->asd()->create();
         $this->admin = Utente::factory()->adminAssociazione()->create(['associazione_id' => $this->associazione->id]);
         $this->admin->assignRole('admin_associazione');
     }

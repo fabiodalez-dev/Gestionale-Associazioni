@@ -1,8 +1,10 @@
 {{-- Carnet in esaurimento (issue #102): card della bacheca, solo in vista
-     tenant, per chi vede i carnet e solo se ce ne sono. Autonoma: calcola i
-     propri dati come gli altri widget della bacheca. --}}
+     tenant con la modalità ASD/SSD (#116), per chi vede i carnet e solo se
+     ce ne sono. Autonoma: calcola i propri dati come gli altri widget della
+     bacheca. --}}
 @php
     $vedeCarnetDashboard = \App\Models\Carnet::currentAssociazioneId() !== null
+        && \App\Support\ModalitaSportiva::attiva()
         && (auth()->user()?->can('viewAny', \App\Models\Carnet::class) ?? false);
     $carnetDashboard = $vedeCarnetDashboard
         ? \App\Models\Carnet::query()

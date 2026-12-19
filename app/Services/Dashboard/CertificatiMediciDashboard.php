@@ -35,8 +35,9 @@ class CertificatiMediciDashboard
             return null;
         }
 
+        // Riquadro dei moduli sportivi: solo per ASD e SSD (#116)
         $associazione = Associazione::query()->find($tenantId);
-        if ($associazione === null) {
+        if ($associazione === null || ! $associazione->isSportiva()) {
             return null;
         }
 

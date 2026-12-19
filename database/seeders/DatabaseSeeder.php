@@ -40,8 +40,9 @@ class DatabaseSeeder extends Seeder
         ]);
         $superAdmin->assignRole('super_admin');
 
-        // Associazione demo con sede, tipo socio e admin
-        $associazione = Associazione::factory()->create([
+        // Associazione demo con sede, tipo socio e admin; ASD (#116), così
+        // in sviluppo si vedono anche i moduli sportivi
+        $associazione = Associazione::factory()->asd()->create([
             'nome' => 'Associazione Demo',
             'email' => 'info@associazione-demo.test',
         ]);

@@ -2,11 +2,14 @@
 
 namespace App\Http\Requests\Struttura;
 
+use App\Settings\EnteSettings;
 use Illuminate\Validation\Rule;
 
 /**
  * Dati anagrafici del tenant (spec §4.2.3). Qui NON si toccano
  * attiva e costo_tessera (riservati al super_admin in Gestione Associazioni).
+ * La forma dell'ente (#116) va in EnteSettings, non su `associazioni`:
+ * assente lascia quella salvata.
  */
 class UpdateInfoAssociazioneRequest extends ConfigurazioniRequest
 {
@@ -29,6 +32,7 @@ class UpdateInfoAssociazioneRequest extends ConfigurazioniRequest
             'citta' => ['nullable', 'string', 'max:100'],
             'provincia' => ['nullable', 'string', 'size:2', 'alpha'],
             'cap' => ['nullable', 'digits:5'],
+            'forma' => ['sometimes', 'required', Rule::in(array_keys(EnteSettings::FORME))],
         ];
     }
 }

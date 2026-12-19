@@ -35,7 +35,7 @@ class CertificatiEsenzioneBachecaTest extends TessereTestCase
     {
         parent::setUp();
         Notification::fake();
-        $this->associazione = Associazione::factory()->create();
+        $this->associazione = Associazione::factory()->asd()->create();
     }
 
     private function socio(?string $dataNascita, array $override = []): Socio

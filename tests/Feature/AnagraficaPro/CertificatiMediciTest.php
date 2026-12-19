@@ -33,7 +33,7 @@ class CertificatiMediciTest extends TessereTestCase
     {
         parent::setUp();
         Notification::fake();
-        $this->associazione = Associazione::factory()->create();
+        $this->associazione = Associazione::factory()->asd()->create();
         $this->socio = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'email' => 'socio@example.test', 'email_opt_out' => false]);
     }
 

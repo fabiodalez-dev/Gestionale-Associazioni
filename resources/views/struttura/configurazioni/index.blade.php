@@ -100,6 +100,17 @@
                                 <label class="form-label" for="cfg_cap">CAP</label>
                                 <input type="text" class="form-control" id="cfg_cap" name="cap" data-indirizzo="cap" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="5" value="{{ old('cap', $associazione->cap) }}">
                             </div>
+                            {{-- Forma dell'ente (#116): ASD e SSD accendono i moduli sportivi --}}
+                            <div class="col-md-6">
+                                <label class="form-label" for="cfg_forma">Forma dell'ente</label>
+                                <select class="form-select @error('forma') is-invalid @enderror" id="cfg_forma" name="forma" aria-describedby="cfg_forma_help">
+                                    @foreach (\App\Settings\EnteSettings::FORME as $valore => $etichetta)
+                                        <option value="{{ $valore }}" @selected(old('forma', $associazione->ente()->forma) === $valore)>{{ $etichetta }}</option>
+                                    @endforeach
+                                </select>
+                                @error('forma')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                <div id="cfg_forma_help" class="form-text">Con ASD o SSD compaiono i moduli sportivi: certificati medici al check-in, tesseramento sportivo, carnet di ingressi e istruttori. Cambiando forma i dati già inseriti restano, solo nascosti.</div>
+                            </div>
                         </div>
                         <button class="btn btn-primary mt-3" type="submit">Salva dati anagrafici</button>
                     </form>
@@ -278,6 +289,8 @@
                                 @error('promemoria')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                 <div class="form-text">Fino a 10, separati da virgola; 0 è il giorno della scadenza. Il promemoria va alla segreteria e al socio.</div>
                             </div>
+                            {{-- Controllo al check-in ed esenzione: solo per ASD e SSD (#116) --}}
+                            @sportiva($associazione)
                             <div class="col-md-6 d-flex align-items-center">
                                 <div class="form-check form-switch">
                                     <input type="hidden" name="obbligatorio_checkin" value="0">
@@ -296,6 +309,7 @@
                                     <div class="form-text">Per l'attività non agonistica i bambini che non hanno ancora compiuto 6 anni non hanno bisogno del certificato: il check-in li fa entrare, non ricevono i promemoria e non compaiono in bacheca. Chi ha un certificato agonistico tra i documenti fa attività agonistica e non è esente. Serve la data di nascita nella scheda del socio: senza, il socio non è esente.</div>
                                 </div>
                             </div>
+                            @endsportiva
                         </div>
                         <button class="btn btn-primary mt-3" type="submit">Salva certificati</button>
                     </form>

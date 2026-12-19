@@ -30,6 +30,7 @@ use App\Models\Tessera;
 use App\Models\Turno;
 use App\Models\Utente;
 use App\Services\Soci\NumeroProgressivoService;
+use App\Settings\EnteSettings;
 use Illuminate\Support\Str;
 
 /**
@@ -50,6 +51,12 @@ final class RotteMobileDati
 
     public function prepara(Associazione $tenant): void
     {
+        // Tenant ASD (#116): le pagine di istruttori e moduli sportivi
+        // rispondono 404 alle altre forme dell'ente
+        if (! $tenant->isSportiva()) {
+            $tenant->ente()->aggiorna(['forma' => EnteSettings::FORMA_ASD]);
+        }
+
         if (Socio::withoutGlobalScopes()->where('email', self::SOCIO_EMAIL)->exists()) {
             return;
         }

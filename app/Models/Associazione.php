@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Services\Struttura\LogoAssociazione;
 use App\Settings\CertificatiMediciSettings;
+use App\Settings\EnteSettings;
 use App\Settings\ImpostazioniAssociazione;
 use App\Settings\IscrizioniSettings;
 use App\Settings\ModuliSettings;
@@ -137,6 +138,31 @@ class Associazione extends Model implements HasMedia
     public function moduli(): ModuliSettings
     {
         return $this->impostazioni(ModuliSettings::class);
+    }
+
+    public function ente(): EnteSettings
+    {
+        return $this->impostazioni(EnteSettings::class);
+    }
+
+    /**
+     * Forma ASD o SSD (#116): accende i moduli sportivi. Punto unico di
+     * verità; per il tenant corrente c'è App\Support\ModalitaSportiva.
+     */
+    public function isSportiva(): bool
+    {
+        return $this->ente()->sportiva();
+    }
+
+    /**
+     * Società sportiva dilettantistica (#116): per l'IVA sulle causali
+     * commerciali e la dicitura della detrazione sulle ricevute.
+     *
+     * @api
+     */
+    public function isSsd(): bool
+    {
+        return $this->ente()->ssd();
     }
 
     /** Usato da ImpostazioniAssociazione::save() perché il modello veda i valori salvati. */

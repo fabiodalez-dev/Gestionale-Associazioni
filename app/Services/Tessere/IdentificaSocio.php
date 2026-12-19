@@ -103,13 +103,20 @@ class IdentificaSocio
      * medico valido non è ammesso. Usato anche dal check-in dei biglietti,
      * che rifiuta il solo posto del socio e non gli ospiti. Il socio che non
      * ha ancora compiuto 6 anni è in regola se l'esenzione è attiva (#101).
+     * Senza la modalità ASD/SSD (#116) non si controlla.
      *
      * @throws SocioNonAmmessoException
      */
     public function verificaCertificato(Socio $socio): void
     {
-        $impostazioni = $socio->associazione()->withoutGlobalScopes()->first()?->certificatiMedici();
-        if ($impostazioni === null || ! $impostazioni->obbligatorio_checkin || $impostazioni->esente($socio)) {
+        // Solo con la modalità ASD/SSD (#116): spenta, il controllo non c'è
+        $associazione = $socio->associazione()->withoutGlobalScopes()->first();
+        if ($associazione === null || ! $associazione->isSportiva()) {
+            return;
+        }
+
+        $impostazioni = $associazione->certificatiMedici();
+        if (! $impostazioni->obbligatorio_checkin || $impostazioni->esente($socio)) {
             return;
         }
 

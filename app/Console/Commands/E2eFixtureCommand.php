@@ -40,6 +40,7 @@ use App\Services\Prenotazioni\PrenotazioneService;
 use App\Services\Rinnovi\RinnovoService;
 use App\Services\Soci\NumeroProgressivoService;
 use App\Services\Tessere\TesseraQrService;
+use App\Settings\EnteSettings;
 use App\Support\E2e\RotteMobile;
 use App\Support\E2e\RotteMobileDati;
 use Database\Seeders\RolesSeeder;
@@ -207,6 +208,9 @@ class E2eFixtureCommand extends Command
             'descrizione_pubblica' => 'Associazione di test per la suite end-to-end.',
             'attiva' => true,
         ]);
+        // ASD (#116): le pagine dei moduli sportivi (istruttori, carnet,
+        // tesseramento sportivo) esistono solo in modalità sportiva
+        $associazione->ente()->aggiorna(['forma' => EnteSettings::FORMA_ASD]);
 
         $admin = Utente::create([
             'nome' => 'Admin',

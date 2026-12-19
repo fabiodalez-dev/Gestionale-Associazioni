@@ -22,6 +22,8 @@ use App\Services\Struttura\LogoAssociazione;
 use App\Services\Struttura\RequiredFieldsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Mews\Purifier\Facades\Purifier;
@@ -82,10 +84,21 @@ class ConfigurazioniController extends Controller
 
     /**
      * Dati anagrafici (POST update_info legacy). Non tocca attiva/costo_tessera.
+     * La forma dell'ente (#116) va nelle impostazioni: ASD e SSD accendono i
+     * moduli sportivi, cambiarla non cancella dati.
      */
     public function updateInfo(UpdateInfoAssociazioneRequest $request): RedirectResponse
     {
-        $request->associazioneCorrente()->update($request->validated());
+        $associazione = $request->associazioneCorrente();
+        $dati = $request->validated();
+        $forma = Arr::pull($dati, 'forma');
+
+        DB::transaction(function () use ($associazione, $dati, $forma): void {
+            $associazione->update($dati);
+            if ($forma !== null) {
+                $associazione->ente()->aggiorna(['forma' => $forma]);
+            }
+        });
 
         return $this->redirectToSection('info', 'Dati anagrafici aggiornati con successo.');
     }
@@ -111,10 +124,13 @@ class ConfigurazioniController extends Controller
 
     public function updateCertificatiMedici(UpdateCertificatiMediciRequest $request): RedirectResponse
     {
+        // Controllo al check-in ed esenzione sono nel form solo con la
+        // modalità ASD/SSD (#116): assenti, restano come sono
         $request->associazioneCorrente()->certificatiMedici()->aggiorna(array_merge([
             'promemoria' => $request->stepPromemoria(),
-            'obbligatorio_checkin' => $request->boolean('obbligatorio_checkin'),
-        ], $request->has('esenzione_sotto_6_anni')
+        ], $request->has('obbligatorio_checkin')
+            ? ['obbligatorio_checkin' => $request->boolean('obbligatorio_checkin')]
+            : [], $request->has('esenzione_sotto_6_anni')
             // attiva di default: si spegne solo con il campo inviato a 0 (il form manda sempre l'hidden)
             ? ['esenzione_sotto_6_anni' => $request->boolean('esenzione_sotto_6_anni')]
             : []));

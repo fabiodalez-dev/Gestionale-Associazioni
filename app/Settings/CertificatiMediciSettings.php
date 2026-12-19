@@ -62,10 +62,12 @@ class CertificatiMediciSettings extends ImpostazioniAssociazione
      * Senza data di nascita il socio non è esente. Chi ha un certificato
      * agonistico tra i documenti fa attività agonistica e non è esente;
      * $agonistico lo indica già noto, altrimenti si cerca tra i documenti.
+     * L'esenzione è una regola sportiva: senza la modalità ASD/SSD (#116)
+     * nessuno è esente, e i promemoria dei certificati vanno a tutti.
      */
     public function esente(Socio $socio, DateTimeInterface|string|null $allaData = null, ?bool $agonistico = null): bool
     {
-        if (! $this->esenzione_sotto_6_anni || $socio->data_nascita === null) {
+        if (! $this->esenzione_sotto_6_anni || $socio->data_nascita === null || ! $this->modalitaSportiva()) {
             return false;
         }
 
@@ -75,6 +77,12 @@ class CertificatiMediciSettings extends ImpostazioniAssociazione
         }
 
         return ! ($agonistico ?? self::praticaAgonistica($socio));
+    }
+
+    /** Forma ASD o SSD dell'associazione (#116); impostazioni senza associazione: accesa. */
+    private function modalitaSportiva(): bool
+    {
+        return $this->associazione()?->isSportiva() ?? true;
     }
 
     /** Il socio ha un certificato agonistico tra i documenti (anche fuori dal perimetro di sede). */

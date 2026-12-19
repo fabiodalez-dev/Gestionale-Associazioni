@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Associazione;
+use App\Settings\EnteSettings;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -34,6 +35,23 @@ class AssociazioneFactory extends Factory
     public function inattiva(): static
     {
         return $this->state(fn (array $attributes) => ['attiva' => false]);
+    }
+
+    /** ASD (#116): moduli sportivi accesi. */
+    public function asd(): static
+    {
+        return $this->forma(EnteSettings::FORMA_ASD);
+    }
+
+    /** SSD (#116): moduli sportivi accesi. */
+    public function ssd(): static
+    {
+        return $this->forma(EnteSettings::FORMA_SSD);
+    }
+
+    private function forma(string $forma): static
+    {
+        return $this->afterCreating(fn (Associazione $associazione) => $associazione->ente()->aggiorna(['forma' => $forma]));
     }
 
     public function scadenzaAnnuale(): static

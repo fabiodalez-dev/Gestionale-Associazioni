@@ -24,6 +24,7 @@
         table.dettagli th, table.dettagli td { border: 1px solid #ddd; padding: 8px 10px; text-align: left; }
         table.dettagli th { background: #f8f9fa; width: 40%; }
         .importo { font-size: 18px; font-weight: bold; color: #0D9488; }
+        .detrazione { margin-top: 20px; padding: 10px; border: 1px solid #ddd; background: #f8f9fa; font-size: 11px; line-height: 1.5; }
         .verifica { margin-top: 28px; border: 1px solid #ddd; padding: 10px; }
         .verifica td { vertical-align: middle; font-size: 11px; }
         .verifica .codice { font-family: DejaVu Sans Mono, monospace; font-size: 14px; font-weight: bold; letter-spacing: 1px; }
@@ -63,6 +64,12 @@
             <tr><th>Riferimento transazione</th><td>{{ $dati['riferimento_transazione'] }}</td></tr>
         @endif
     </table>
+
+    {{-- Detrazione delle spese sportive dei ragazzi da 5 a 18 anni (#113): testo
+         salvato nell'istantanea, stampato solo con i dati completi --}}
+    @if (filled($ricevuta->detrazione_testo))
+        <div class="detrazione">{{ $ricevuta->detrazione_testo }}</div>
+    @endif
 
     @if (! empty($verifica))
         <table class="verifica">

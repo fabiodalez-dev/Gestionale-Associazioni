@@ -38,7 +38,10 @@ class RicevutaService
      */
     private const TENTATIVI = 3;
 
-    public function __construct(private readonly DocumentoVerificaService $verifiche) {}
+    public function __construct(
+        private readonly DocumentoVerificaService $verifiche,
+        private readonly DetrazioneSportivaService $detrazione,
+    ) {}
 
     /**
      * Emette (idempotente) la ricevuta per una quota pagata.
@@ -95,7 +98,8 @@ class RicevutaService
                     'metodo_pagamento' => $quota->metodo_pagamento,
                     'data_pagamento' => $quota->data_pagamento?->toDateString(),
                     'riferimento_transazione' => $quota->gateway_transaction_id,
-                ]);
+                    // Dicitura per la detrazione sportiva dei ragazzi da 5 a 18 anni (#113)
+                ] + $this->detrazione->istantanea($quota, $socio));
 
                 // Codice di verifica (#77) nella stessa transazione della ricevuta
                 $this->verifiche->perRicevuta($ricevuta, $socio);
@@ -228,6 +232,10 @@ class RicevutaService
      */
     public function pdfContent(Ricevuta $ricevuta): string
     {
+        // Dicitura per la detrazione sportiva rimasta in attesa di un codice
+        // fiscale: si completa ora se i dati sono arrivati (#113)
+        $this->detrazione->completa($ricevuta);
+
         $quota = $this->quota($ricevuta);
         $socio = $this->socio($quota);
 

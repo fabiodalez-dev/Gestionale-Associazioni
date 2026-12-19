@@ -1975,6 +1975,14 @@ CREATE TABLE `ricevute` (
   `metodo_pagamento` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `data_pagamento` date DEFAULT NULL,
   `riferimento_transazione` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `detrazione_sport` tinyint(1) NOT NULL DEFAULT '0',
+  `praticante_nome` varchar(201) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `praticante_data_nascita` date DEFAULT NULL,
+  `praticante_codice_fiscale` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `pagante_nome` varchar(201) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `pagante_codice_fiscale` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `attivita_sportiva` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `detrazione_testo` text COLLATE utf8mb4_unicode_ci,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -2389,6 +2397,7 @@ CREATE TABLE `soci` (
   `tutore_nome` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `tutore_telefono` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `tutore_email` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `tutore_codice_fiscale` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `disponibilita` json DEFAULT NULL,
   `volontario_attivo` tinyint(1) NOT NULL DEFAULT '0',
   `codice_referral` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -3015,6 +3024,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_18_100000_add_allegati_to_richieste_iscrizione', 1),
 ('2026_12_18_100000_create_tesseramenti_sportivi_table', 1),
 ('2026_12_18_120000_create_carnet_tables', 1),
-('2026_12_18_120000_create_istruttori_tables', 1);
+('2026_12_18_120000_create_istruttori_tables', 1),
+('2026_12_19_120000_add_detrazione_sport_to_ricevute_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -87,6 +87,25 @@
                 <a href="{{ route('soci.edit', $socio) }}" class="btn btn-primary"><i class="bi bi-pencil"></i>Modifica</a>
             </div>
         </div>
+    {{-- Ricevute che devono riportare la dicitura per la detrazione delle spese
+         sportive ma non hanno ancora i codici fiscali necessari (#113) --}}
+    @if (($ricevuteDetrazioneInAttesa ?? collect())->isNotEmpty())
+        <div class="alert alert-warning mt-3" role="alert" id="avviso-detrazione-sport">
+            <div class="fw-semibold"><i class="bi bi-receipt me-1"></i>Dicitura per la detrazione delle spese sportive in attesa di dati</div>
+            <p class="mb-2 small">Il socio è nella fascia d'età tra 5 e 18 anni: le sue ricevute riportano la dicitura per la detrazione solo con i dati completi. Completa la scheda del socio e scarica di nuovo la ricevuta; la dicitura si aggiunge da sola.</p>
+            <ul class="mb-2 small">
+                @foreach ($ricevuteDetrazioneInAttesa as $riga)
+                    <li>
+                        Ricevuta n. {{ $riga['ricevuta']->numero_completo }}: manca {{ implode(', ', $riga['mancanti']) }}.
+                        @if ($riga['ricevuta']->quota_id !== null)
+                            <a href="{{ route('quote.ricevuta', ['quota' => $riga['ricevuta']->quota_id, 'senza_detrazione' => 1]) }}">Scarica senza dicitura</a>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+            <a href="{{ route('soci.edit', $socio) }}" class="btn btn-sm btn-warning"><i class="bi bi-pencil"></i>Completa la scheda</a>
+        </div>
+    @endif
     @php
         $tabs = ['anagrafica' => 'Anagrafica', 'quote-tessere' => 'Quote e Tessere', 'tesseramento' => 'Tesseramento', 'vita-sociale' => 'Vita sociale', 'documenti' => 'Documenti'];
         // Tab Note interne (f.3 piano "Gestione 2" — modulo operativita)
@@ -224,6 +243,7 @@
                                         {{ $socio->tutore_nome ?: 'N/D' }}
                                         @if ($socio->tutore_telefono)<span class="text-muted">· <i class="bi bi-telephone me-1"></i>{{ $socio->tutore_telefono }}</span>@endif
                                         @if ($socio->tutore_email)<span class="text-muted">· <i class="bi bi-envelope me-1"></i>{{ $socio->tutore_email }}</span>@endif
+                                        @if ($socio->tutore_codice_fiscale)<span class="text-muted">· C.F. {{ $socio->tutore_codice_fiscale }}</span>@endif
                                     </dd>
                                 @endif
                                 <dt>Data Iscrizione</dt><dd>{{ $socio->data_iscrizione?->format('d/m/Y') ?? 'N/D' }}</dd>

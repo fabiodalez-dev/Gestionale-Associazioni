@@ -54,7 +54,8 @@ class AssembleaService
             ->when($riunione->requisito_quota_pagata, fn ($q) => $q->whereHas(
                 'quote',
                 fn ($quote) => $quote->withoutGlobalScopes()
-                    ->associative()
+                    // Solo le quote associative, non quelle dei corsi (Quota::scopeAssociative)
+                    ->whereNull('quote.corso_iscrizione_id')
                     ->where('anno', (int) $dataRiferimento->year)
                     ->where('stato', Quota::STATO_PAGATA)
             ))

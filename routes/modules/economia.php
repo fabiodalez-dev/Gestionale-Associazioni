@@ -1,10 +1,12 @@
 <?php
 
+use App\Http\Controllers\Economia\CategoriaMovimentoController;
 use App\Http\Controllers\Economia\DonazioneAdminController;
 use App\Http\Controllers\Economia\DonazionePubblicaController;
 use App\Http\Controllers\Economia\EconomiaEventoController;
 use App\Http\Controllers\Economia\PrimaNotaController;
 use App\Http\Controllers\Economia\ReportEconomicoController;
+use App\Http\Controllers\Economia\RiepilogoIvaController;
 use App\Http\Controllers\Economia\ScadenzarioController;
 use App\Http\Controllers\Economia\SollecitoQuoteController;
 use App\Http\Middleware\FrontendPubblico\RisolviTenantPubblico;
@@ -19,7 +21,9 @@ use Spatie\Honeypot\ProtectAgainstSpam;
 | 1. Area admin (auth + tenant): prima nota con saldo progressivo (f.13),
 |    report economico con export Excel (f.14), elenco donazioni (f.15),
 |    solleciti quote singolo/bulk (f.16), economia evento con budget e
-|    spese (f.17), scadenzario unificato (f.18).
+|    spese (f.17), scadenzario unificato (f.18); categorie della prima
+|    nota con natura istituzionale o commerciale e IVA, riepilogo delle
+|    attività commerciali con export CSV (#114).
 | 2. Mini-sito pubblico (/a/{slug}, RisolviTenantPubblico): pagina
 |    donazioni con checkout Stripe/PayPal (f.15). La conferma arriva
 |    SEMPRE dai webhook già esistenti (dispatch tipo 'donazione').
@@ -33,6 +37,14 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::post('/prima-nota', [PrimaNotaController::class, 'store'])->name('prima-nota.store');
     Route::put('/prima-nota/{movimento}', [PrimaNotaController::class, 'update'])->name('prima-nota.update');
     Route::delete('/prima-nota/{movimento}', [PrimaNotaController::class, 'destroy'])->name('prima-nota.destroy');
+
+    // #114 — categorie con natura e IVA, riepilogo istituzionale/commerciale
+    Route::get('/categorie-movimento', [CategoriaMovimentoController::class, 'index'])->name('categorie-movimento.index');
+    Route::post('/categorie-movimento', [CategoriaMovimentoController::class, 'store'])->name('categorie-movimento.store');
+    Route::put('/categorie-movimento/{categoria}', [CategoriaMovimentoController::class, 'update'])->whereUuid('categoria')->name('categorie-movimento.update');
+    Route::delete('/categorie-movimento/{categoria}', [CategoriaMovimentoController::class, 'destroy'])->whereUuid('categoria')->name('categorie-movimento.destroy');
+    Route::get('/riepilogo-iva', [RiepilogoIvaController::class, 'index'])->name('riepilogo-iva.index');
+    Route::get('/riepilogo-iva/esporta-csv', [RiepilogoIvaController::class, 'esportaCsv'])->name('riepilogo-iva.csv');
 
     // f.14 — report economico
     Route::get('/report-economico', [ReportEconomicoController::class, 'index'])->name('report-economico.index');

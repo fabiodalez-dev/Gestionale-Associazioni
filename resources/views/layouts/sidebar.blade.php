@@ -20,7 +20,7 @@
     $emailActive = request()->routeIs('comunicazioni.*', 'email-templates.*', 'email-coda.*', 'email-log.*', 'email-impostazioni.*', 'email-anteprime.*', 'annunci.*', 'newsletter.*', 'sondaggi.*', 'discussioni.*', 'rubrica-soci.*');
     $apiActive = request()->routeIs('api-keys.*', 'api-docs.*');
     $registroActive = request()->routeIs('libro-soci.*', 'cessazioni.*', 'organi-sociali.*');
-    $economiaActive = request()->routeIs('prima-nota.*', 'report-economico.*', 'donazioni.*');
+    $economiaActive = request()->routeIs('prima-nota.*', 'report-economico.*', 'riepilogo-iva.*', 'categorie-movimento.*', 'donazioni.*');
     // Piano "Organizzazione 3": volontari/turni, spazi, inventario, progetti, riunioni e decisioni
     $organizzazioneActive = request()->routeIs('turni.*', 'volontari.*', 'spazi.*', 'attrezzature.*', 'revisioni-inventario.*', 'prestiti.*', 'progetti.*', 'riunioni.*', 'decisioni.*', 'elezioni.*', 'proposte.*', 'conflitti.*');
     // Piano "Organizzazione 3": mini-CRM, sponsor e referral
@@ -268,6 +268,8 @@
                         <ul class="nav flex-column">
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('prima-nota.*') ? 'active' : '' }}" href="{{ $nav('prima-nota.index') }}"><i class="bi bi-journal-text"></i>Prima nota</a></li>
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('report-economico.*') ? 'active' : '' }}" href="{{ $nav('report-economico.index') }}"><i class="bi bi-graph-up"></i>Report economico</a></li>
+                            <li class="nav-item"><a class="nav-link {{ request()->routeIs('riepilogo-iva.*') ? 'active' : '' }}" href="{{ $nav('riepilogo-iva.index') }}"><i class="bi bi-percent"></i>Commerciale e IVA</a></li>
+                            <li class="nav-item"><a class="nav-link {{ request()->routeIs('categorie-movimento.*') ? 'active' : '' }}" href="{{ $nav('categorie-movimento.index') }}"><i class="bi bi-tags"></i>Categorie</a></li>
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('donazioni.*') ? 'active' : '' }}" href="{{ $nav('donazioni.index') }}"><i class="bi bi-heart"></i>Donazioni</a></li>
                         </ul>
                     </div>

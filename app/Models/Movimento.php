@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSede;
+use App\Services\Economia\DatiFiscaliMovimento;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,6 +18,12 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * con categoria, data e collegamento polimorfico opzionale all'origine
  * (Quota, Prenotazione o Donazione). L'unique su origine garantisce
  * l'idempotenza dei movimenti generati automaticamente post-pagamento.
+ *
+ * Dati fiscali (#114): importo è sempre il lordo; natura, aliquota o codice
+ * di esenzione, imponibile, IVA e IVA detraibile sono un'istantanea della
+ * categoria presa al salvataggio da DatiFiscaliMovimento (evento saving),
+ * così vale per ogni percorso di creazione. Per i movimenti istituzionali i
+ * campi IVA restano null.
  */
 class Movimento extends Model
 {
@@ -46,6 +53,7 @@ class Movimento extends Model
         'sede_id',
         'tipo',
         'importo',
+        // natura e campi IVA non sono assegnabili: li scrive solo DatiFiscaliMovimento
         'data',
         'categoria_id',
         'progetto_id',
@@ -56,12 +64,54 @@ class Movimento extends Model
         'registrato_da',
     ];
 
+    protected $attributes = [
+        'natura' => CategoriaMovimento::NATURA_ISTITUZIONALE,
+    ];
+
     protected function casts(): array
     {
         return [
             'importo' => 'decimal:2',
+            'aliquota_iva' => 'decimal:2',
+            'imponibile' => 'decimal:2',
+            'iva' => 'decimal:2',
+            'iva_detraibile' => 'decimal:2',
             'data' => 'date',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (Movimento $movimento): void {
+            app(DatiFiscaliMovimento::class)->applica($movimento);
+        });
+    }
+
+    public function isCommerciale(): bool
+    {
+        return $this->natura === CategoriaMovimento::NATURA_COMMERCIALE;
+    }
+
+    /**
+     * Etichetta del trattamento IVA condivisa da categorie e movimenti:
+     * "Istituzionale", "IVA 22%" o il codice di esenzione (es. "N4").
+     */
+    public static function etichettaTrattamentoIva(?string $natura, mixed $aliquota, ?string $naturaIva): string
+    {
+        if ($natura !== CategoriaMovimento::NATURA_COMMERCIALE) {
+            return 'Istituzionale';
+        }
+
+        if ($naturaIva !== null && $naturaIva !== '') {
+            return $naturaIva;
+        }
+
+        return 'IVA '.rtrim(rtrim(number_format((float) $aliquota, 2, ',', ''), '0'), ',').'%';
+    }
+
+    public function etichettaIva(): string
+    {
+        return self::etichettaTrattamentoIva($this->natura, $this->aliquota_iva, $this->natura_iva);
     }
 
     /**

@@ -51,11 +51,7 @@ class RegistroConsensi
     {
         $base = ['associazione_id' => $associazione->id, 'socio_id' => $socio->id, 'origine' => $origine, 'ip' => $ip];
 
-        Consenso::query()->withoutGlobalScopes()->create($base + [
-            'chiave' => Consenso::CHIAVE_PRIVACY,
-            'testo' => self::TESTO_PRIVACY,
-            'accettato' => true,
-        ]);
+        $this->registraInformativa($associazione, $socio, $origine, $ip);
 
         foreach ($associazione->impostazioni(ModuliSettings::class)->elencoConsensi() as $consenso) {
             Consenso::query()->withoutGlobalScopes()->create($base + [
@@ -64,5 +60,23 @@ class RegistroConsensi
                 'accettato' => filter_var($risposte[$consenso['chiave']] ?? false, FILTER_VALIDATE_BOOLEAN),
             ]);
         }
+    }
+
+    /**
+     * Solo l'informativa sulla privacy, accettata per il socio: per i
+     * familiari minorenni la accetta chi compila il modulo, come genitore o
+     * tutore (i consensi facoltativi restano di chi li ha dati).
+     */
+    public function registraInformativa(Associazione $associazione, Socio $socio, string $origine, ?string $ip): void
+    {
+        Consenso::query()->withoutGlobalScopes()->create([
+            'associazione_id' => $associazione->id,
+            'socio_id' => $socio->id,
+            'origine' => $origine,
+            'ip' => $ip,
+            'chiave' => Consenso::CHIAVE_PRIVACY,
+            'testo' => self::TESTO_PRIVACY,
+            'accettato' => true,
+        ]);
     }
 }

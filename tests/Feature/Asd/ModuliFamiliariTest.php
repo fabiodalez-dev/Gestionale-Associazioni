@@ -3,6 +3,7 @@
 namespace Tests\Feature\Asd;
 
 use App\Models\Associazione;
+use App\Models\Consenso;
 use App\Models\DocumentoSocio;
 use App\Models\FirmaModulo;
 use App\Models\IscrizioneDaConfermare;
@@ -82,6 +83,8 @@ class ModuliFamiliariTest extends TestCase
             'telefono' => '+39 333 0000001',
             'data_nascita' => '1982-03-15',
             'privacy' => '1',
+            // Informativa per i familiari minorenni (ignorata senza familiari)
+            'privacy_familiari' => '1',
         ], $extra);
     }
 
@@ -161,9 +164,11 @@ class ModuliFamiliariTest extends TestCase
         $this->assertSame('non_agonistico', $certificato->sottotipo);
         $this->assertSame(0, DocumentoSocio::withoutGlobalScopes()->where('socio_id', $giulia->id)->where('tipo_documento', DocumentoSocio::TIPO_CERTIFICATO_MEDICO)->count());
 
-        // I file non finiscono mai nei dati del modulo; il parcheggio si svuota
+        // I dati dei familiari stanno solo nelle loro domande; il parcheggio si svuota
         $datiGiulia = RichiestaIscrizione::withoutGlobalScopes()->where('socio_id', $giulia->id)->sole()->dati_form;
-        $this->assertArrayNotHasKey('certificato_file', $datiGiulia['familiari'][0]);
+        $this->assertArrayNotHasKey('familiari', $datiGiulia);
+        $this->assertSame('Luca', $richiestaLuca->dati_form['nome']);
+        $this->assertArrayNotHasKey('certificato_file', $richiestaLuca->dati_form);
         $this->assertSame([], Storage::disk('local')->allFiles(IscrizioneDaConfermare::CARTELLA_ALLEGATI));
     }
 
@@ -388,6 +393,25 @@ class ModuliFamiliariTest extends TestCase
 
         $this->assertSame(IMAGETYPE_PNG, $info[2]);
         $this->assertNotNull(app(AllegatiIscrizione::class)->ricodificaFirma('data:image/png;base64,'.base64_encode($png)));
+
+        // Tutto il nome, su più righe, ognuna dentro il riquadro
+        $font = base_path('vendor/dompdf/dompdf/lib/fonts/DejaVuSerif-Italic.ttf');
+        $this->assertFileExists($font);
+        $nome = trim(mb_substr(str_repeat('Maria Antonietta ', 12), 0, 150));
+        [$corpo, $righe, $interlinea] = app(AllegatiIscrizione::class)->impaginaFirma($nome, $font, 840, 136);
+        $this->assertGreaterThan(1, count($righe));
+        $this->assertSame($nome, implode(' ', $righe));
+        $this->assertLessThanOrEqual(136, count($righe) * $interlinea);
+        foreach ($righe as $riga) {
+            $riquadro = imagettfbbox($corpo, 0, $font, $riga);
+            $this->assertLessThanOrEqual(840, $riquadro[2] - $riquadro[0]);
+        }
+
+        // Un nome corto resta su una riga, al corpo più grande
+        $this->assertSame([54, ['Giulia Neri']], array_slice(app(AllegatiIscrizione::class)->impaginaFirma('Giulia Neri', $font, 840, 136), 0, 2));
+        // Una parola più lunga della riga si spezza senza perdere lettere
+        [, $spezzata] = app(AllegatiIscrizione::class)->impaginaFirma(str_repeat('W', 150), $font, 840, 136);
+        $this->assertSame(str_repeat('W', 150), implode('', $spezzata));
     }
 
     public function test_configurazione_dei_familiari_e_pagina_delle_richieste(): void
@@ -414,6 +438,8 @@ class ModuliFamiliariTest extends TestCase
         auth()->logout();
         $this->inviaEConfermaIscrizioneOspite('/a/polisportiva/iscriviti', $this->datiOspite([
             'firma_digitata' => '1', 'firma_nome' => 'Giulia Neri', 'firma_in_qualita_di' => 'interessato',
+            // Codice fiscale del tutore obbligatorio: chi compila è il tutore
+            'codice_fiscale' => self::CF_TUTORE,
             'familiari' => [$this->familiare('Luca', 'luca@example.com', '2016-05-01')],
         ]))->assertSessionHasNoErrors();
 
@@ -496,6 +522,127 @@ class ModuliFamiliariTest extends TestCase
             'familiari' => [$this->familiare('Luca', 'luca@example.com', '2016-05-01', $certificato())],
         ]))->assertSessionHasErrors('familiari.0.certificato_file');
         $this->assertSame(0, IscrizioneDaConfermare::withoutGlobalScopes()->count());
+    }
+
+    public function test_tutore_dei_familiari_dai_dati_dell_invio(): void
+    {
+        $this->attivaAsd($this->associazione, ['familiari_modulo' => 1]);
+
+        $this->post('/a/polisportiva/iscriviti', $this->datiOspite([
+            'nome' => 'Sara', 'email' => 'sara@example.com', 'data_nascita' => '2012-01-01',
+            'tutore_nome' => 'Anna Bianchi', 'tutore_telefono' => '+39 333 1111111', 'tutore_email' => 'anna@example.com',
+            'familiari' => [$this->familiare('Tommaso', 'tommaso@example.com', '2015-02-02')],
+        ]))->assertSessionHasNoErrors();
+
+        // La data di nascita sparisce dal modulo prima della conferma
+        $this->associazione->update(['iscrizione_form_config' => ['campi_standard' => [
+            ['campo' => 'telefono', 'visibile' => true, 'obbligatorio' => true],
+            ['campo' => 'data_nascita', 'visibile' => false, 'obbligatorio' => false],
+        ]]]);
+        $this->confermaIscrizioneOspite('sara@example.com')->assertSessionHasNoErrors();
+
+        $tommaso = $this->socioPerEmail('tommaso@example.com');
+        $this->assertSame('Anna Bianchi', $tommaso->tutore_nome);
+        $this->assertSame('anna@example.com', $tommaso->tutore_email);
+    }
+
+    public function test_informativa_dei_familiari_minorenni_accettata_esplicitamente(): void
+    {
+        $this->attivaAsd($this->associazione, ['familiari_modulo' => 2]);
+        $senza = $this->datiOspite(['privacy_familiari' => null]);
+
+        // Con un minorenne serve la spunta
+        $this->post('/a/polisportiva/iscriviti', array_merge($senza, [
+            'familiari' => [$this->familiare('Luca', 'luca@example.com', '2016-05-01')],
+        ]))->assertSessionHasErrors(['privacy_familiari' => 'Per iscrivere un familiare minorenne accetta l\'informativa sulla privacy anche per lui, come genitore o tutore.']);
+        $this->assertSame(0, IscrizioneDaConfermare::withoutGlobalScopes()->count());
+
+        // Solo maggiorenni: non serve
+        $this->post('/a/polisportiva/iscriviti', array_merge($senza, [
+            'email' => 'altra@example.com',
+            'familiari' => [$this->familiare('Marco', 'marco@example.com', '1980-01-20')],
+        ]))->assertSessionHasNoErrors();
+
+        // Con la spunta: l'informativa del minorenne è nel registro dei consensi
+        $this->get('/a/polisportiva/iscriviti')->assertOk()->assertSee('name="privacy_familiari"', false);
+        $this->inviaEConfermaIscrizioneOspite('/a/polisportiva/iscriviti', $this->datiOspite([
+            'familiari' => [
+                $this->familiare('Luca', 'luca@example.com', '2016-05-01'),
+                $this->familiare('Paolo', 'paolo@example.com', '1979-01-20'),
+            ],
+        ]))->assertSessionHasNoErrors();
+
+        $luca = $this->socioPerEmail('luca@example.com');
+        $this->assertTrue($luca->privacy_consenso);
+        $this->assertSame(1, Consenso::withoutGlobalScopes()->where('socio_id', $luca->id)->where('chiave', Consenso::CHIAVE_PRIVACY)->where('accettato', true)->count());
+        $paolo = $this->socioPerEmail('paolo@example.com');
+        $this->assertFalse($paolo->privacy_consenso);
+        $this->assertSame(0, Consenso::withoutGlobalScopes()->where('socio_id', $paolo->id)->count());
+    }
+
+    public function test_codice_fiscale_del_tutore_anche_per_i_familiari_minorenni(): void
+    {
+        $this->attivaAsd($this->associazione, ['familiari_modulo' => 1, 'cf_tutore_modulo' => AsdSettings::MODULO_OBBLIGATORIA]);
+        $conMinore = ['familiari' => [$this->familiare('Luca', 'luca@example.com', '2016-05-01')]];
+
+        $this->get('/a/polisportiva/iscriviti')->assertOk()->assertSee('Per i minorenni serve anche il codice fiscale del tutore');
+
+        // Chi compila è il tutore: serve il suo codice fiscale
+        $this->post('/a/polisportiva/iscriviti', $this->datiOspite($conMinore))
+            ->assertSessionHasErrors(['codice_fiscale' => 'Serve il tuo codice fiscale: sei il tutore dei familiari minorenni.']);
+        // Con soli maggiorenni no
+        $this->post('/a/polisportiva/iscriviti', $this->datiOspite(['email' => 'altra@example.com', 'familiari' => [$this->familiare('Marco', 'marco@example.com', '1980-01-20')]]))
+            ->assertSessionHasNoErrors();
+
+        $this->inviaEConfermaIscrizioneOspite('/a/polisportiva/iscriviti', $this->datiOspite($conMinore + ['codice_fiscale' => self::CF_TUTORE]))
+            ->assertSessionHasNoErrors();
+        $this->assertSame(self::CF_TUTORE, $this->socioPerEmail('luca@example.com')->tutore_codice_fiscale);
+
+        // Modulo senza codice fiscale: il familiare minorenne non si può iscrivere da qui
+        $this->associazione->update(['iscrizione_form_config' => ['campi_standard' => [
+            ['campo' => 'telefono', 'visibile' => true, 'obbligatorio' => true],
+            ['campo' => 'data_nascita', 'visibile' => true, 'obbligatorio' => true],
+            ['campo' => 'codice_fiscale', 'visibile' => false, 'obbligatorio' => false],
+        ]]]);
+        $this->post('/a/polisportiva/iscriviti', $this->datiOspite(['email' => 'terza@example.com', 'familiari' => [$this->familiare('Ugo', 'ugo@example.com', '2016-05-01')]]))
+            ->assertSessionHasErrors(['familiari' => 'Per iscrivere un familiare minorenne serve il codice fiscale del tutore, che questo modulo non chiede: rivolgiti alla segreteria.']);
+    }
+
+    public function test_il_titolare_dell_email_prende_il_posto_della_domanda_del_familiare(): void
+    {
+        $this->attivaAsd($this->associazione, ['familiari_modulo' => 1]);
+
+        // Giulia iscrive Marco con l'email di lui
+        $this->inviaEConfermaIscrizioneOspite('/a/polisportiva/iscriviti', $this->datiOspite([
+            'familiari' => [$this->familiare('Marco', 'marco@example.com', '1980-01-20')],
+        ]))->assertSessionHasNoErrors();
+        $vecchia = RichiestaIscrizione::withoutGlobalScopes()->where('socio_id', $this->socioPerEmail('marco@example.com')->id)->sole();
+
+        // Marco, che possiede l'email, si iscrive da sé: riceve la conferma e
+        // la sua domanda sostituisce quella fatta da Giulia
+        $this->inviaEConfermaIscrizioneOspite('/a/polisportiva/iscriviti', $this->datiOspite([
+            'nome' => 'Marco', 'email' => 'marco@example.com', 'data_nascita' => '1980-01-20',
+        ]))->assertSessionHasNoErrors();
+
+        $marco = $this->socioPerEmail('marco@example.com');
+        $this->assertNull($marco->nucleo_id);
+        $nuova = RichiestaIscrizione::withoutGlobalScopes()->where('socio_id', $marco->id)->sole();
+        $this->assertArrayNotHasKey('iscritto_con', $nuova->dati_form);
+        $vecchia->refresh();
+        $this->assertSame(RichiestaIscrizione::STATO_RIFIUTATA, $vecchia->stato);
+        $this->assertNull($vecchia->socio_id);
+        $this->assertSame('Sostituita dalla domanda inviata dal titolare dell\'email.', $vecchia->motivo_rifiuto);
+
+        // Una domanda familiare già approvata resta: l'email è di un socio
+        $this->inviaEConfermaIscrizioneOspite('/a/polisportiva/iscriviti', $this->datiOspite([
+            'email' => 'zia@example.com',
+            'familiari' => [$this->familiare('Lia', 'lia@example.com', '1975-01-20')],
+        ]))->assertSessionHasNoErrors();
+        $this->socioPerEmail('lia@example.com')->forceFill(['stato' => Socio::STATO_ATTIVO])->save();
+        $prima = IscrizioneDaConfermare::withoutGlobalScopes()->count();
+        $this->post('/a/polisportiva/iscriviti', $this->datiOspite(['nome' => 'Lia', 'email' => 'lia@example.com']))->assertSessionHasNoErrors();
+        $this->assertSame($prima, IscrizioneDaConfermare::withoutGlobalScopes()->count());
+        $this->assertSame(1, Socio::withoutGlobalScopes()->where('email', 'lia@example.com')->count());
     }
 
     public function test_schema_dell_installer(): void

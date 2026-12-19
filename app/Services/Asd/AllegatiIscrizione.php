@@ -430,14 +430,12 @@ class AllegatiIscrizione
 
             $font = base_path('vendor/dompdf/dompdf/lib/fonts/DejaVuSerif-Italic.ttf');
             if (function_exists('imagettftext') && is_file($font)) {
-                // Corpo ridotto finché il nome sta nel riquadro
-                $corpo = 54;
-                do {
-                    $riquadro = imagettfbbox($corpo, 0, $font, $nome);
-                    $larghezzaTesto = $riquadro !== false ? $riquadro[2] - $riquadro[0] : 0;
-                    $corpo -= 4;
-                } while ($larghezzaTesto > $larghezza - 60 && $corpo > 14);
-                imagettftext($immagine, $corpo + 4, 0, 30, (int) ($altezza * 0.65), $inchiostro, $font, $nome);
+                // Tutto il nome sopra la linea, su più righe se serve
+                [$corpo, $righe, $interlinea] = $this->impaginaFirma($nome, $font, $larghezza - 60, (int) ($altezza * 0.78) - 20);
+                $base = (int) ($altezza * 0.78) - 12 - (count($righe) - 1) * $interlinea;
+                foreach ($righe as $i => $riga) {
+                    imagettftext($immagine, $corpo, 0, 30, $base + $i * $interlinea, $inchiostro, $font, $riga);
+                }
             } else {
                 imagestring($immagine, 5, 30, (int) ($altezza / 2) - 8, $nome, $inchiostro);
             }
@@ -456,6 +454,65 @@ class AllegatiIscrizione
         }
 
         return $png;
+    }
+
+    /**
+     * Corpo e righe della firma digitata: il corpo più grande con cui tutto
+     * il nome sta in $larghezzaUtile x $altezzaUtile pixel, andando a capo
+     * tra le parole (dentro una parola solo se da sola non ci sta).
+     *
+     * @return array{0: int, 1: list<string>, 2: int} corpo, righe, interlinea in pixel
+     */
+    public function impaginaFirma(string $nome, string $font, int $larghezzaUtile, int $altezzaUtile): array
+    {
+        $misura = function (int $corpo, string $testo) use ($font): int {
+            $riquadro = imagettfbbox($corpo, 0, $font, $testo);
+
+            return $riquadro !== false ? $riquadro[2] - $riquadro[0] : 0;
+        };
+
+        $parole = preg_split('/\s+/u', trim($nome), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $risultato = [10, [], 14];
+        for ($corpo = 54; $corpo >= 10; $corpo -= 2) {
+            $righe = [];
+            $corrente = '';
+            foreach ($parole as $parola) {
+                $prova = $corrente === '' ? $parola : $corrente.' '.$parola;
+                if ($misura($corpo, $prova) <= $larghezzaUtile) {
+                    $corrente = $prova;
+
+                    continue;
+                }
+                if ($corrente !== '') {
+                    $righe[] = $corrente;
+                }
+                $corrente = '';
+                if ($misura($corpo, $parola) <= $larghezzaUtile) {
+                    $corrente = $parola;
+
+                    continue;
+                }
+                // Parola più lunga della riga: si spezza
+                foreach (mb_str_split($parola) as $lettera) {
+                    if ($corrente !== '' && $misura($corpo, $corrente.$lettera) > $larghezzaUtile) {
+                        $righe[] = $corrente;
+                        $corrente = '';
+                    }
+                    $corrente .= $lettera;
+                }
+            }
+            if ($corrente !== '') {
+                $righe[] = $corrente;
+            }
+
+            $interlinea = (int) ceil($corpo * 1.6);
+            $risultato = [$corpo, $righe, $interlinea];
+            if (count($righe) * $interlinea <= $altezzaUtile) {
+                break;
+            }
+        }
+
+        return $risultato;
     }
 
     /**

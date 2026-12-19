@@ -150,7 +150,11 @@ class FormIscrizioneService
 
         $email = (string) ($dati['email'] ?? '');
 
-        if ($this->richiestaPendenteOspite($associazione, $email) || $this->emailDiUnSocio($associazione, $email)) {
+        // Un familiare in attesa con questa email non blocca chi la possiede:
+        // la conferma arriva a quell'indirizzo e la sua domanda prende il posto
+        // di quella fatta da altri (salva())
+        $occupataDaUnFamiliare = $this->domandaFamiliarePendente($associazione, $email) !== null;
+        if (! $occupataDaUnFamiliare && ($this->richiestaPendenteOspite($associazione, $email) || $this->emailDiUnSocio($associazione, $email))) {
             Log::info('Iscrizione ospite: email già di un socio o con una richiesta in attesa, nessuna conferma inviata', [
                 'associazione_id' => $associazione->id,
             ]);
@@ -389,7 +393,51 @@ class FormIscrizioneService
             'familiari.*.email' => ['required', 'email', 'max:255', 'distinct:ignore_case'],
             'familiari.*.data_nascita' => ['required', 'date', 'before:today', 'after:1900-01-01'],
             'familiari.*.codice_fiscale' => ['nullable', 'string', 'max:16', 'codice_fiscale', 'distinct:ignore_case'],
+            // Obbligatoria con un familiare minorenne: erroriFamiliari()
+            'privacy_familiari' => ['nullable', 'boolean'],
         ] + app(AllegatiIscrizione::class)->regoleFamiliari($associazione);
+    }
+
+    /**
+     * Controlli dei familiari che dipendono da più campi insieme: con un
+     * familiare minorenne chi compila (o il suo tutore) accetta l'informativa
+     * per lui e, se l'associazione chiede il codice fiscale del tutore, serve
+     * quello di chi fa da tutore. Chiave del campo => messaggio.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array<string, string>
+     */
+    public function erroriFamiliari(Associazione $associazione, array $input): array
+    {
+        $familiari = is_array($input['familiari'] ?? null) ? $input['familiari'] : [];
+        $conMinorenni = collect($familiari)->contains(function (mixed $familiare): bool {
+            $nascita = is_array($familiare) ? ($familiare['data_nascita'] ?? null) : null;
+
+            return is_string($nascita) && strtotime($nascita) !== false && $this->isMinorenne($nascita);
+        });
+        if (! $conMinorenni || $this->familiariAmmessi($associazione) < 1) {
+            return [];
+        }
+
+        $errori = [];
+        if (! filter_var($input['privacy_familiari'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            $errori['privacy_familiari'] = 'Per iscrivere un familiare minorenne accetta l\'informativa sulla privacy anche per lui, come genitore o tutore.';
+        }
+
+        // Chi compila minorenne: il tutore è il suo, già chiesto in rules()
+        $nascita = $input['data_nascita'] ?? null;
+        $compilatoreMinore = is_string($nascita) && strtotime($nascita) !== false && $this->isMinorenne($nascita);
+        $codiceFiscale = $input['codice_fiscale'] ?? null;
+        if ($this->codiceFiscaleTutore($associazione) === AsdSettings::MODULO_OBBLIGATORIA && ! $compilatoreMinore
+            && (! is_string($codiceFiscale) || trim($codiceFiscale) === '')) {
+            $chiedeCodice = collect($this->schema($associazione)['campi_standard'])
+                ->contains(fn (array $riga): bool => $riga['campo'] === 'codice_fiscale' && $riga['visibile']);
+            $errori += $chiedeCodice
+                ? ['codice_fiscale' => 'Serve il tuo codice fiscale: sei il tutore dei familiari minorenni.']
+                : ['familiari' => 'Per iscrivere un familiare minorenne serve il codice fiscale del tutore, che questo modulo non chiede: rivolgiti alla segreteria.'];
+        }
+
+        return $errori;
     }
 
     /**
@@ -425,6 +473,11 @@ class FormIscrizioneService
         $cognome = $account->cognome ?? (string) ($dati['cognome'] ?? '');
         $email = $account->email ?? (string) ($dati['email'] ?? '');
 
+        // Domanda in attesa fatta da un altro per questa email, come suo
+        // familiare: chi arriva qui ha dimostrato di possedere l'email, quindi
+        // la sua domanda la sostituisce (salvaInTransazione)
+        $domandaFamiliare = $this->domandaFamiliarePendente($associazione, $email);
+
         // Una sola richiesta in_attesa per account; per gli ospiti il
         // dedup è sull'email del socio preiscritto
         $pendente = $account !== null
@@ -433,7 +486,7 @@ class FormIscrizioneService
                 ->inAttesa()
                 ->where('account_id', $account->id)
                 ->exists()
-            : $this->richiestaPendenteOspite($associazione, $email);
+            : $domandaFamiliare === null && $this->richiestaPendenteOspite($associazione, $email);
 
         if ($pendente) {
             throw IscrizioneException::richiestaGiaInAttesa();
@@ -441,7 +494,7 @@ class FormIscrizioneService
 
         // Email già appartenente a un socio del tenant → messaggio amichevole
         // (il vincolo unique(associazione_id, email) lo bloccherebbe comunque)
-        if ($this->emailDiUnSocio($associazione, $email)) {
+        if ($domandaFamiliare === null && $this->emailDiUnSocio($associazione, $email)) {
             // Qui arriva solo chi ha dimostrato di possedere l'email: l'account
             // autenticato, oppure l'ospite che ha aperto il link di conferma
             // (l'invio anonimo risponde in modo neutro in preparaConfermaOspite).
@@ -461,7 +514,7 @@ class FormIscrizioneService
         }
 
         try {
-            return $this->salvaInTransazione($account, $associazione, $dati, $schema, $nome, $cognome, $email, $ip, $allegati);
+            return $this->salvaInTransazione($account, $associazione, $dati, $schema, $nome, $cognome, $email, $ip, $allegati, $domandaFamiliare);
         } finally {
             if ($parcheggio !== null) {
                 $servizioAllegati->pulisci($parcheggio);
@@ -474,10 +527,14 @@ class FormIscrizioneService
      * @param  array{intro_html: ?string, campi_standard: list<array{campo: string, visibile: bool, obbligatorio: bool}>, campi_personalizzati: Collection<int, CampoPersonalizzato>}  $schema
      * @param  ?array<string, mixed>  $allegati
      */
-    private function salvaInTransazione(?Account $account, Associazione $associazione, array $dati, array $schema, string $nome, string $cognome, string $email, ?string $ip, ?array $allegati): RichiestaIscrizione
+    private function salvaInTransazione(?Account $account, Associazione $associazione, array $dati, array $schema, string $nome, string $cognome, string $email, ?string $ip, ?array $allegati, ?RichiestaIscrizione $domandaFamiliare = null): RichiestaIscrizione
     {
-        return DB::transaction(function () use ($account, $associazione, $dati, $schema, $nome, $cognome, $email, $ip, $allegati): RichiestaIscrizione {
+        return DB::transaction(function () use ($account, $associazione, $dati, $schema, $nome, $cognome, $email, $ip, $allegati, $domandaFamiliare): RichiestaIscrizione {
             $diretta = $associazione->isIscrizioneDiretta();
+
+            if ($domandaFamiliare !== null) {
+                $this->sostituisciDomandaFamiliare($domandaFamiliare);
+            }
 
             $socio = Socio::create(array_merge(
                 $this->anagraficaDalForm($schema, $dati),
@@ -518,7 +575,9 @@ class FormIscrizioneService
                 'stato' => $diretta
                     ? RichiestaIscrizione::STATO_APPROVATA
                     : RichiestaIscrizione::STATO_IN_ATTESA,
-                'dati_form' => $dati,
+                // I dati dei familiari stanno nelle loro domande: qui non
+                // resterebbero dopo un rifiuto, né per chi è stato saltato
+                'dati_form' => array_diff_key($dati, ['familiari' => true]),
                 'gestita_at' => $diretta ? now() : null,
             ]);
 
@@ -540,7 +599,7 @@ class FormIscrizioneService
             }
 
             // Modalità ASD/SSD (fase 8): familiari iscritti con lo stesso modulo
-            $this->iscriviFamiliari($associazione, $socio, $dati, $allegati);
+            $this->iscriviFamiliari($associazione, $socio, $dati, $allegati, $ip ?? request()->ip());
 
             return $richiesta;
         });
@@ -582,7 +641,7 @@ class FormIscrizioneService
      * @param  array<string, mixed>  $dati
      * @param  ?array<string, mixed>  $allegati
      */
-    private function iscriviFamiliari(Associazione $associazione, Socio $principale, array $dati, ?array $allegati): int
+    private function iscriviFamiliari(Associazione $associazione, Socio $principale, array $dati, ?array $allegati, ?string $ip): int
     {
         // Familiari già validati all'invio con il limite di allora: si
         // registrano tutti anche se nel frattempo l'associazione l'ha ridotto
@@ -591,13 +650,18 @@ class FormIscrizioneService
             return 0;
         }
 
-        $principaleMinore = $this->isMinorenne($principale->data_nascita?->toDateString());
+        // Età e tutore di chi compila dai dati validati all'invio: la scheda
+        // non li ha se nel frattempo il campo è stato tolto dal modulo
+        $dalModulo = fn (string $campo): ?string => is_string($dati[$campo] ?? null) && trim($dati[$campo]) !== ''
+            ? trim($dati[$campo])
+            : null;
+        $principaleMinore = $this->isMinorenne($dalModulo('data_nascita') ?? $principale->data_nascita?->toDateString());
         $tutore = array_filter($principaleMinore
             ? [
-                'tutore_nome' => $principale->tutore_nome,
-                'tutore_telefono' => $principale->tutore_telefono,
-                'tutore_email' => $principale->tutore_email,
-                'tutore_codice_fiscale' => $principale->tutore_codice_fiscale,
+                'tutore_nome' => $dalModulo('tutore_nome') ?? $principale->tutore_nome,
+                'tutore_telefono' => $dalModulo('tutore_telefono') ?? $principale->tutore_telefono,
+                'tutore_email' => $dalModulo('tutore_email') ?? $principale->tutore_email,
+                'tutore_codice_fiscale' => strtoupper($dalModulo('tutore_codice_fiscale') ?? (string) $principale->tutore_codice_fiscale),
             ]
             : [
                 'tutore_nome' => trim($principale->nome.' '.$principale->cognome),
@@ -660,6 +724,10 @@ class FormIscrizioneService
                 'nucleo_id' => $nucleoId,
             ]));
 
+            if ($minore) {
+                app(RegistroConsensi::class)->registraInformativa($associazione, $socio, 'iscrizione_online', $ip);
+            }
+
             if ($allegati !== null) {
                 // La firma di chi compila vale per i familiari minorenni, come
                 // genitore o tutore; i maggiorenni firmano per sé
@@ -694,6 +762,57 @@ class FormIscrizioneService
         }
 
         return $iscritti;
+    }
+
+    /**
+     * Domanda in attesa nata come familiare di un altro (senza account, con
+     * "iscritto_con") per un socio ancora "In attesa" con questa email.
+     */
+    private function domandaFamiliarePendente(Associazione $associazione, string $email): ?RichiestaIscrizione
+    {
+        if (trim($email) === '') {
+            return null;
+        }
+
+        return RichiestaIscrizione::query()
+            ->forAssociazione($associazione->id)
+            ->inAttesa()
+            ->whereNull('account_id')
+            ->whereNotNull('dati_form->iscritto_con')
+            ->whereHas('socio', fn ($s) => $s->withoutGlobalScopes()
+                ->where('associazione_id', $associazione->id)
+                ->where('stato', Socio::STATO_IN_ATTESA)
+                ->where('email', mb_strtolower(trim($email))))
+            ->first();
+    }
+
+    /**
+     * La domanda fatta da un familiare lascia il posto a quella del titolare
+     * dell'email: si chiude come rifiutata e la scheda in attesa si elimina,
+     * come al rifiuto in segreteria. Se nel frattempo è stata gestita, il
+     * titolare trova l'email già usata.
+     *
+     * @throws IscrizioneException
+     */
+    private function sostituisciDomandaFamiliare(RichiestaIscrizione $domanda): void
+    {
+        $domanda = RichiestaIscrizione::query()->withoutGlobalScope('associazione')
+            ->whereKey($domanda->id)->lockForUpdate()->first();
+        if ($domanda === null || ! $domanda->isInAttesa()) {
+            throw IscrizioneException::emailGiaSocio();
+        }
+
+        $socioId = $domanda->socio_id;
+        $domanda->forceFill([
+            'stato' => RichiestaIscrizione::STATO_RIFIUTATA,
+            'motivo_rifiuto' => 'Sostituita dalla domanda inviata dal titolare dell\'email.',
+            'socio_id' => null,
+            'gestita_at' => now(),
+        ])->save();
+
+        if ($socioId !== null) {
+            Socio::allTenants()->withTrashed()->find($socioId)?->forceDelete();
+        }
     }
 
     /**

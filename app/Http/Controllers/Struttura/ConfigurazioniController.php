@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Struttura;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Struttura\SalvaTesseraTemplateRequest;
 use App\Http\Requests\Struttura\UpdateCampiObbligatoriRequest;
+use App\Http\Requests\Struttura\UpdateCarnetRequest;
 use App\Http\Requests\Struttura\UpdateCertificatiMediciRequest;
 use App\Http\Requests\Struttura\UpdateInfoAssociazioneRequest;
 use App\Http\Requests\Struttura\UpdatePaymentGatewayRequest;
@@ -120,6 +121,13 @@ class ConfigurazioniController extends Controller
             : []));
 
         return $this->redirectToSection('tesseramento', 'Impostazioni dei certificati medici aggiornate.');
+    }
+
+    public function updateCarnet(UpdateCarnetRequest $request): RedirectResponse
+    {
+        $request->associazioneCorrente()->carnet()->aggiorna($request->validated());
+
+        return $this->redirectToSection('tesseramento', 'Impostazioni dei carnet aggiornate.');
     }
 
     public function updateTemplateEmail(UpdateTemplateEmailRequest $request): RedirectResponse

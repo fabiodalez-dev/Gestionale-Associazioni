@@ -10,7 +10,8 @@
         ->orderByDesc('data_scadenza')
         ->orderByDesc('created_at')
         ->get();
-    $carnetInEsaurimento = \App\Models\Carnet::query()->where('socio_id', $socio->id)->inEsaurimento()->get();
+    $soglieCarnet = $socio->associazione?->carnet();
+    $carnetInEsaurimento = \App\Models\Carnet::query()->where('socio_id', $socio->id)->inEsaurimento($soglieCarnet)->get();
     $ultimiIngressi = \App\Models\CarnetIngresso::query()
         ->where('socio_id', $socio->id)
         ->with(['evento' => fn ($q) => $q->withTrashed()])
@@ -82,7 +83,7 @@
                     @if ($c->isEsaurito())
                         <strong>esaurito</strong>.
                     @else
-                        {{ $c->ingressiRimasti() === 1 ? 'resta' : 'restano' }} <strong>{{ $c->ingressiRimasti() }}</strong> {{ $c->ingressiRimasti() === 1 ? 'ingresso' : 'ingressi' }}.
+                        {{ $c->ingressiRimasti() === 1 ? 'resta' : 'restano' }} <strong>{{ $c->ingressiRimasti() }}</strong> {{ $c->ingressiRimasti() === 1 ? 'ingresso' : 'ingressi' }}{{ $c->data_scadenza ? ', scade il '.$c->data_scadenza->format('d/m/Y') : '' }}.
                     @endif
                 </div>
             @endforeach
@@ -179,7 +180,7 @@
                                 <span class="badge bg-secondary">Scaduto</span>
                             @elseif ($c->isEsaurito())
                                 <span class="badge bg-danger">Esaurito</span>
-                            @elseif ($c->ingressiRimasti() <= \App\Models\Carnet::SOGLIA_IN_ESAURIMENTO)
+                            @elseif ($soglieCarnet !== null && ($soglieCarnet->pochiIngressi($c) || $soglieCarnet->scadePresto($c)))
                                 <span class="badge bg-warning text-dark">In esaurimento</span>
                             @else
                                 <span class="badge bg-success">Valido</span>

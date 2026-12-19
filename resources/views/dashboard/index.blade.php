@@ -353,52 +353,102 @@
         @endif
     </div>
 
-    @if (($certificatiMedici ?? null) !== null)
-        {{-- Certificati medici scaduti e in scadenza (#101): solo con il permesso sui documenti dei soci --}}
-        @php $cm = $certificatiMedici; @endphp
-        <!-- widget:certificati-medici -->
+    @if (($lezioniOggi ?? null) !== null || ($certificatiMedici ?? null) !== null)
         <div class="row g-4 mb-4">
-            <div class="col-12 col-xl-6">
-                <div class="card h-100">
-                    <div class="card-head pb-3">
-                        <h2>Certificati medici</h2>
-                        <span class="small text-muted text-nowrap">
-                            {{ $cm['scaduti'] }} {{ $cm['scaduti'] === 1 ? 'scaduto' : 'scaduti' }} · {{ $cm['in_scadenza'] }} in scadenza
-                        </span>
-                    </div>
-                    @if ($cm['elenco']->isEmpty())
-                        <div class="panel-empty"><i class="bi bi-heart-pulse"></i>Nessun certificato scaduto o in scadenza nei prossimi {{ $cm['giorni_preavviso'] }} giorni.</div>
-                    @else
+            @if (($lezioniOggi ?? null) !== null)
+                <div class="col-12 col-xl-6">
+                    {{-- Lezioni di oggi (#115): eventi in serie o con carnet, solo per chi vede gli eventi --}}
+                    <!-- widget:lezioni-oggi -->
+                    <div class="card h-100">
+                        <div class="card-head pb-3">
+                            <h2>Lezioni di oggi</h2>
+                            @if (\Illuminate\Support\Facades\Route::has('calendario-eventi.index'))
+                                <a href="{{ route('calendario-eventi.index') }}">Vedi il calendario</a>
+                            @endif
+                        </div>
                         <ul class="panel-list">
-                            @foreach ($cm['elenco'] as $riga)
+                            @foreach ($lezioniOggi['elenco'] as $riga)
+                                @php
+                                    $lezione = $riga['evento'];
+                                    $dettagli = array_filter([
+                                        $lezione->data_fine ? 'fino alle '.$lezione->data_fine->format('H:i') : null,
+                                        $lezione->spazio?->nome ?? $lezione->luogo,
+                                        implode(', ', $riga['istruttori']),
+                                    ], fn ($v) => filled($v));
+                                    $presenze = $riga['iscritti'].' '.($riga['iscritti'] === 1 ? 'iscritto' : 'iscritti')
+                                        .($riga['prenotati'] > 0 ? ' · '.$riga['prenotati'].' '.($riga['prenotati'] === 1 ? 'prenotato' : 'prenotati') : '')
+                                        .($lezione->capienza !== null ? ' su '.$lezione->capienza.' posti' : '');
+                                @endphp
                                 <li>
                                     <div class="who-cell">
-                                        <span class="avatar avatar-sm tone-{{ $loop->index % 6 }}">{{ $iniziali($riga['socio']->nome.' '.$riga['socio']->cognome) }}</span>
+                                        <span class="icon-tile icon-tile-sm tone-{{ $loop->index % 6 }} lh-1" style="font-size: 0.75rem; font-weight: 600">{{ $lezione->data_evento?->format('H:i') }}</span>
                                         <div class="min-w-0">
-                                            <a class="who-name d-block text-truncate" href="{{ route('soci.show', $riga['socio']) }}">{{ $riga['socio']->nome }} {{ $riga['socio']->cognome }}</a>
-                                            <div class="who-sub">{{ $riga['giorni'] < 0 ? 'Scaduto il' : 'Scade il' }} {{ $riga['scadenza']->format('d/m/Y') }}</div>
+                                            <a class="who-name d-block text-truncate" href="{{ route('eventi.partecipanti.index', $lezione) }}">{{ $lezione->titolo }}</a>
+                                            <div class="who-sub text-truncate">{{ $dettagli !== [] ? implode(' · ', $dettagli) : 'Lezione' }}</div>
                                         </div>
                                     </div>
-                                    <span class="small text-nowrap {{ $riga['giorni'] < 0 ? 'text-danger' : ($riga['giorni'] <= 7 ? 'text-warning' : 'text-muted') }}">
-                                        @if ($riga['giorni'] < 0)
-                                            scaduto da {{ abs($riga['giorni']) }} gg
-                                        @elseif ($riga['giorni'] === 0)
-                                            scade oggi
-                                        @else
-                                            tra {{ $riga['giorni'] }} gg
+                                    <span class="d-flex flex-wrap align-items-center justify-content-end gap-2">
+                                        <span class="small text-muted text-end">{{ $presenze }}</span>
+                                        @if (\Illuminate\Support\Facades\Route::has('checkin-kiosk.show'))
+                                            <a class="btn btn-sm btn-soft" href="{{ route('checkin-kiosk.show', $lezione) }}" title="Check-in della lezione"><i class="bi bi-qr-code-scan" aria-hidden="true"></i><span class="visually-hidden">Check-in di {{ $lezione->titolo }}</span></a>
                                         @endif
                                     </span>
                                 </li>
                             @endforeach
-                            @if ($cm['altri'] > 0)
-                                <li class="text-muted small">… e altri {{ $cm['altri'] }}.</li>
+                            @if ($lezioniOggi['altri'] > 0)
+                                <li class="text-muted small">… e altre {{ $lezioniOggi['altri'] }}.</li>
                             @endif
                         </ul>
-                    @endif
+                    </div>
+                    <!-- /widget:lezioni-oggi -->
                 </div>
-            </div>
+            @endif
+            @if (($certificatiMedici ?? null) !== null)
+                {{-- Certificati medici scaduti e in scadenza (#101): solo con il permesso sui documenti dei soci --}}
+                @php $cm = $certificatiMedici; @endphp
+                <!-- widget:certificati-medici -->
+                <div class="col-12 col-xl-6">
+                    <div class="card h-100">
+                        <div class="card-head pb-3">
+                            <h2>Certificati medici</h2>
+                            <span class="small text-muted text-nowrap">
+                                {{ $cm['scaduti'] }} {{ $cm['scaduti'] === 1 ? 'scaduto' : 'scaduti' }} · {{ $cm['in_scadenza'] }} in scadenza
+                            </span>
+                        </div>
+                        @if ($cm['elenco']->isEmpty())
+                            <div class="panel-empty"><i class="bi bi-heart-pulse"></i>Nessun certificato scaduto o in scadenza nei prossimi {{ $cm['giorni_preavviso'] }} giorni.</div>
+                        @else
+                            <ul class="panel-list">
+                                @foreach ($cm['elenco'] as $riga)
+                                    <li>
+                                        <div class="who-cell">
+                                            <span class="avatar avatar-sm tone-{{ $loop->index % 6 }}">{{ $iniziali($riga['socio']->nome.' '.$riga['socio']->cognome) }}</span>
+                                            <div class="min-w-0">
+                                                <a class="who-name d-block text-truncate" href="{{ route('soci.show', $riga['socio']) }}">{{ $riga['socio']->nome }} {{ $riga['socio']->cognome }}</a>
+                                                <div class="who-sub">{{ $riga['giorni'] < 0 ? 'Scaduto il' : 'Scade il' }} {{ $riga['scadenza']->format('d/m/Y') }}</div>
+                                            </div>
+                                        </div>
+                                        <span class="small text-nowrap {{ $riga['giorni'] < 0 ? 'text-danger' : ($riga['giorni'] <= 7 ? 'text-warning' : 'text-muted') }}">
+                                            @if ($riga['giorni'] < 0)
+                                                scaduto da {{ abs($riga['giorni']) }} gg
+                                            @elseif ($riga['giorni'] === 0)
+                                                scade oggi
+                                            @else
+                                                tra {{ $riga['giorni'] }} gg
+                                            @endif
+                                        </span>
+                                    </li>
+                                @endforeach
+                                @if ($cm['altri'] > 0)
+                                    <li class="text-muted small">… e altri {{ $cm['altri'] }}.</li>
+                                @endif
+                            </ul>
+                        @endif
+                    </div>
+                </div>
+                <!-- /widget:certificati-medici -->
+            @endif
         </div>
-        <!-- /widget:certificati-medici -->
     @endif
 
     @if ($kpiPrenotazioni !== null)
@@ -482,9 +532,11 @@
                 {{-- Compleanni del mese (f.9 piano "Gestione 2" — modulo comunicazione) --}}
                 @includeIf('comunicazione.dashboard._compleanni')
             </div>
+        @endif
+        @if (($carnetInEsaurimento ?? null) !== null)
             <div class="col-12 col-xl-4">
-                {{-- Carnet di ingressi in esaurimento (issue #102) --}}
-                @includeIf('soci.partials.carnet-dashboard')
+                {{-- Carnet di ingressi in esaurimento (#102, soglie della #115) --}}
+                @include('soci.partials.carnet-dashboard', ['dati' => $carnetInEsaurimento])
             </div>
         @endif
     </div>

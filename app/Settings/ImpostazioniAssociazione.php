@@ -4,6 +4,7 @@ namespace App\Settings;
 
 use App\Models\Associazione;
 use App\Settings\Tenant\ContestoImpostazioni;
+use App\Support\ModalitaAsdAttiva;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 use ReflectionClass;
@@ -85,6 +86,7 @@ abstract class ImpostazioniAssociazione extends Settings
         });
 
         $associazione->ricordaImpostazioni($this);
+        ModalitaAsdAttiva::dimenticaPer((string) $associazione->getKey());
 
         return $this;
     }

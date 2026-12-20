@@ -124,7 +124,7 @@ class CarnetService
             return new EsitoScalo(EsitoScalo::NON_APPLICABILE);
         }
 
-        return DB::transaction(function () use ($socio, $evento, $operatore): EsitoScalo {
+        return $this->conFreno($socio, 'e', (string) $evento->id, fn (): EsitoScalo => DB::transaction(function () use ($socio, $evento, $operatore): EsitoScalo {
             $carnet = $this->bloccaCarnet($socio);
 
             $giaScalato = $this->giaScalato($carnet, 'evento_id', (string) $evento->id);
@@ -144,7 +144,7 @@ class CarnetService
             $this->scala($scelto, $operatore, eventoId: (string) $evento->id);
 
             return new EsitoScalo(EsitoScalo::SCALATO, $scelto);
-        });
+        }));
     }
 
     /**
@@ -159,7 +159,7 @@ class CarnetService
             return new EsitoScalo(EsitoScalo::NON_APPLICABILE);
         }
 
-        return DB::transaction(function () use ($socio, $presenza, $operatore): EsitoScalo {
+        return $this->conFreno($socio, 'p', (string) $presenza->id, fn (): EsitoScalo => DB::transaction(function () use ($socio, $presenza, $operatore): EsitoScalo {
             $carnet = $this->bloccaCarnet($socio);
 
             $giaScalato = $this->giaScalato($carnet, 'presenza_sede_id', (string) $presenza->id);
@@ -175,7 +175,38 @@ class CarnetService
             $this->scala($scelto, $operatore, presenzaId: (string) $presenza->id);
 
             return new EsitoScalo(EsitoScalo::SCALATO, $scelto);
-        });
+        }));
+    }
+
+    /**
+     * Rete di sicurezza del database (chiave_scalo unica): se uno scalo per
+     * la stessa lezione o presenza del socio è già registrato senza che il
+     * lock lo abbia fatto vedere, l'inserimento fallisce, la transazione
+     * (o il savepoint, dentro quella del check-in) torna indietro con il
+     * saldo del carnet, e l'esito è "già scalato" invece di un errore.
+     *
+     * @param  callable(): EsitoScalo  $scalo
+     */
+    private function conFreno(Socio $socio, string $ambito, string $id, callable $scalo): EsitoScalo
+    {
+        try {
+            return $scalo();
+        } catch (UniqueConstraintViolationException $e) {
+            $esistente = CarnetMovimento::query()->withoutGlobalScopes()
+                ->where('chiave_scalo', self::chiaveScalo((string) $socio->id, $ambito, $id))
+                ->first();
+            if ($esistente === null) {
+                throw $e;
+            }
+
+            return new EsitoScalo(EsitoScalo::GIA_SCALATO, Carnet::query()->withoutGlobalScopes()->find($esistente->carnet_id));
+        }
+    }
+
+    /** Chiave unica di uno scalo: "socio:e:evento" o "socio:p:presenza". */
+    public static function chiaveScalo(string $socioId, string $ambito, string $id): string
+    {
+        return $socioId.':'.$ambito.':'.$id;
     }
 
     /**
@@ -215,6 +246,10 @@ class CarnetService
                 $carnet->ingressi_residui++;
                 $carnet->stato = $this->statoCalcolato($carnet);
                 $carnet->save();
+
+                // Lo scalo stornato libera la chiave: la stessa lezione o
+                // presenza si potrà scalare di nuovo
+                CarnetMovimento::query()->withoutGlobalScopes()->whereKey($scalo->id)->update(['chiave_scalo' => null]);
 
                 return $this->movimento($carnet, CarnetMovimento::TIPO_STORNO, 1, $operatore, [
                     'evento_id' => $scalo->evento_id,
@@ -402,6 +437,9 @@ class CarnetService
         return $this->movimento($carnet, CarnetMovimento::TIPO_SCALO, -1, $operatore, [
             'evento_id' => $eventoId,
             'presenza_sede_id' => $presenzaId,
+            'chiave_scalo' => $eventoId !== null
+                ? self::chiaveScalo((string) $carnet->socio_id, 'e', $eventoId)
+                : ($presenzaId !== null ? self::chiaveScalo((string) $carnet->socio_id, 'p', $presenzaId) : null),
         ]);
     }
 

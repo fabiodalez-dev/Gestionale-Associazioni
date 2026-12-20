@@ -30,7 +30,8 @@ use Illuminate\Support\Str;
 class AssembleaService
 {
     /**
-     * Calcola (o aggiorna) l'elenco degli aventi diritto: soci Attivi e,
+     * Calcola (o aggiorna) l'elenco degli aventi diritto: soci Attivi (non i
+     * soli tesserati sportivi, #100) e,
      * se richiesto, con la quota dell'anno della riunione pagata. I minorenni
      * alla data della riunione partecipano senza voto se la riunione lo
      * prevede. All'aggiornamento entrano i nuovi aventi diritto ed escono
@@ -48,6 +49,8 @@ class AssembleaService
             ->withoutGlobalScope('sede')
             ->where('associazione_id', $riunione->associazione_id)
             ->where('stato', Socio::STATO_ATTIVO)
+            // #100: il solo tesserato sportivo non è socio e non partecipa
+            ->sociAssociativi()
             ->when($riunione->requisito_quota_pagata, fn ($q) => $q->whereHas(
                 'quote',
                 fn ($quote) => $quote->withoutGlobalScopes()
@@ -84,11 +87,14 @@ class AssembleaService
             }
 
             // Il diritto di voto segue l'età alla data della riunione anche
-            // per chi era già in elenco
-            foreach ($esistenti as $partecipante) {
-                $voto = $soci->get($partecipante->socio_id);
+            // per chi era già in elenco. Chi non è più avente diritto ma resta
+            // perché la presenza è registrata (es. diventato solo tesserato,
+            // #100) perde il voto; le sue deleghe smettono di contare, perché
+            // DelegheService::queryValide richiede il diritto di voto
+            foreach ($esistenti->whereNotIn('id', $daRimuovere) as $partecipante) {
+                $voto = $soci->get($partecipante->socio_id, false);
 
-                if ($voto !== null && $voto !== $partecipante->avente_diritto_voto) {
+                if ($voto !== $partecipante->avente_diritto_voto) {
                     $partecipante->update(['avente_diritto_voto' => $voto]);
                 }
             }

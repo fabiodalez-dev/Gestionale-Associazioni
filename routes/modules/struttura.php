@@ -75,6 +75,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/configurazioni/info', [ConfigurazioniController::class, 'updateInfo'])->name('configurazioni.info');
         Route::post('/configurazioni/logo', [ConfigurazioniController::class, 'uploadLogo'])->name('configurazioni.logo');
         Route::post('/configurazioni/tesseramento', [ConfigurazioniController::class, 'updateTesseramento'])->name('configurazioni.tesseramento');
+        Route::post('/configurazioni/certificati-medici', [ConfigurazioniController::class, 'updateCertificatiMedici'])->name('configurazioni.certificati-medici');
         Route::post('/configurazioni/template-email', [ConfigurazioniController::class, 'updateTemplateEmail'])->name('configurazioni.template-email');
         Route::post('/configurazioni/privacy-policy', [ConfigurazioniController::class, 'updatePrivacyPolicy'])->name('configurazioni.privacy-policy');
         Route::post('/configurazioni/campi-obbligatori', [ConfigurazioniController::class, 'updateCampiObbligatori'])->name('configurazioni.campi-obbligatori');

@@ -39,6 +39,9 @@ class ModuliController extends Controller
             'campi_nascosti_preiscrizione' => array_values(array_diff(ModuliSettings::CAMPI_NASCONDIBILI, $visibili)),
             'campi_personalizzati_preiscrizione' => $personalizzati,
             'consensi' => array_values((array) ($dati['consensi'] ?? [])),
+            // Issue #104: certificato medico e firma nell'iscrizione online
+            'certificato_iscrizione' => $dati['certificato_iscrizione'] ?? ModuliSettings::ALLEGATO_NO,
+            'firma_iscrizione' => $dati['firma_iscrizione'] ?? ModuliSettings::ALLEGATO_NO,
         ]);
 
         return redirect()->route('configurazioni.index', ['section' => 'moduli'])

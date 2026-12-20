@@ -93,6 +93,33 @@
     </div>
 
     <div class="card mb-4">
+        <div class="card-header"><i class="bi bi-pen me-2"></i>Certificato medico e firma nell'iscrizione online</div>
+        <div class="card-body">
+            <p class="text-muted small">Nel modulo di iscrizione del sito. Il certificato (PDF o foto, al massimo 10 MB) arriva con tipo e scadenza: approvando la richiesta diventa un documento del socio. Con l'iscrizione diretta resta nella richiesta finché la segreteria non lo registra dallo storico. La firma si traccia con il dito o il mouse e resta salvata con la richiesta.</p>
+            <div class="row g-3">
+                <div class="col-sm-6">
+                    <label class="form-label" for="mod_certificato">Certificato medico</label>
+                    <select class="form-select @error('certificato_iscrizione') is-invalid @enderror" id="mod_certificato" name="certificato_iscrizione">
+                        @foreach (\App\Settings\ModuliSettings::OPZIONI_CERTIFICATO as $valore => $etichetta)
+                            <option value="{{ $valore }}" @selected(old('certificato_iscrizione', $mod->certificato_iscrizione) === $valore)>{{ $etichetta }}</option>
+                        @endforeach
+                    </select>
+                    @error('certificato_iscrizione')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+                <div class="col-sm-6">
+                    <label class="form-label" for="mod_firma">Firma a schermo</label>
+                    <select class="form-select @error('firma_iscrizione') is-invalid @enderror" id="mod_firma" name="firma_iscrizione">
+                        @foreach (\App\Settings\ModuliSettings::OPZIONI_FIRMA as $valore => $etichetta)
+                            <option value="{{ $valore }}" @selected(old('firma_iscrizione', $mod->firma_iscrizione) === $valore)>{{ $etichetta }}</option>
+                        @endforeach
+                    </select>
+                    @error('firma_iscrizione')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
         <div class="card-header"><i class="bi bi-check2-square me-2"></i>Consensi aggiuntivi</div>
         <div class="card-body">
             <p class="text-muted small">Caselle mostrate sotto il consenso privacy nella pre-iscrizione e nell'iscrizione online (es. newsletter, uso delle foto). Ogni risposta viene registrata con il testo esatto, la data e l'indirizzo IP. Per toglierne una, svuota il testo.</p>

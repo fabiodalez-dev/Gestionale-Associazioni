@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Notifications\Accounts\ResetPasswordAccount;
 use App\Notifications\Accounts\VerificaEmailAccount;
+use App\Services\Iscrizioni\AllegatiIscrizione;
 use App\Services\Privacy\ArchivioDatiPersonali;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -153,6 +154,9 @@ class Account extends Authenticatable implements ExportsPersonalData, MustVerify
                 ->lockForUpdate()
                 ->get()
                 ->each(function (RichiestaIscrizione $richiesta): void {
+                    // Firma e certificato del modulo (issue #104)
+                    app(AllegatiIscrizione::class)->elimina($richiesta);
+
                     $socioId = $richiesta->socio_id;
                     if ($socioId !== null) {
                         $socio = Socio::withoutGlobalScopes()->withTrashed()->find($socioId);

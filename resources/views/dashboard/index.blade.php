@@ -353,6 +353,54 @@
         @endif
     </div>
 
+    @if (($certificatiMedici ?? null) !== null)
+        {{-- Certificati medici scaduti e in scadenza (#101): solo con il permesso sui documenti dei soci --}}
+        @php $cm = $certificatiMedici; @endphp
+        <!-- widget:certificati-medici -->
+        <div class="row g-4 mb-4">
+            <div class="col-12 col-xl-6">
+                <div class="card h-100">
+                    <div class="card-head pb-3">
+                        <h2>Certificati medici</h2>
+                        <span class="small text-muted text-nowrap">
+                            {{ $cm['scaduti'] }} {{ $cm['scaduti'] === 1 ? 'scaduto' : 'scaduti' }} · {{ $cm['in_scadenza'] }} in scadenza
+                        </span>
+                    </div>
+                    @if ($cm['elenco']->isEmpty())
+                        <div class="panel-empty"><i class="bi bi-heart-pulse"></i>Nessun certificato scaduto o in scadenza nei prossimi {{ $cm['giorni_preavviso'] }} giorni.</div>
+                    @else
+                        <ul class="panel-list">
+                            @foreach ($cm['elenco'] as $riga)
+                                <li>
+                                    <div class="who-cell">
+                                        <span class="avatar avatar-sm tone-{{ $loop->index % 6 }}">{{ $iniziali($riga['socio']->nome.' '.$riga['socio']->cognome) }}</span>
+                                        <div class="min-w-0">
+                                            <a class="who-name d-block text-truncate" href="{{ route('soci.show', $riga['socio']) }}">{{ $riga['socio']->nome }} {{ $riga['socio']->cognome }}</a>
+                                            <div class="who-sub">{{ $riga['giorni'] < 0 ? 'Scaduto il' : 'Scade il' }} {{ $riga['scadenza']->format('d/m/Y') }}</div>
+                                        </div>
+                                    </div>
+                                    <span class="small text-nowrap {{ $riga['giorni'] < 0 ? 'text-danger' : ($riga['giorni'] <= 7 ? 'text-warning' : 'text-muted') }}">
+                                        @if ($riga['giorni'] < 0)
+                                            scaduto da {{ abs($riga['giorni']) }} gg
+                                        @elseif ($riga['giorni'] === 0)
+                                            scade oggi
+                                        @else
+                                            tra {{ $riga['giorni'] }} gg
+                                        @endif
+                                    </span>
+                                </li>
+                            @endforeach
+                            @if ($cm['altri'] > 0)
+                                <li class="text-muted small">… e altri {{ $cm['altri'] }}.</li>
+                            @endif
+                        </ul>
+                    @endif
+                </div>
+            </div>
+        </div>
+        <!-- /widget:certificati-medici -->
+    @endif
+
     @if ($kpiPrenotazioni !== null)
         {{-- KPI prenotazioni frontend pubblico (solo se attivo per il tenant) --}}
         <h2 class="h5 mb-3">Prenotazioni frontend</h2>
@@ -433,6 +481,10 @@
             <div class="col-12 col-xl-4">
                 {{-- Compleanni del mese (f.9 piano "Gestione 2" — modulo comunicazione) --}}
                 @includeIf('comunicazione.dashboard._compleanni')
+            </div>
+            <div class="col-12 col-xl-4">
+                {{-- Carnet di ingressi in esaurimento (issue #102) --}}
+                @includeIf('soci.partials.carnet-dashboard')
             </div>
         @endif
     </div>

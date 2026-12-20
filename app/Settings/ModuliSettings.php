@@ -16,6 +16,26 @@ class ModuliSettings extends ImpostazioniAssociazione
     /** Campi anagrafici che si possono nascondere nella preiscrizione. */
     public const CAMPI_NASCONDIBILI = ['telefono', 'data_nascita', 'codice_fiscale', 'indirizzo', 'citta', 'provincia', 'cap'];
 
+    /** Certificato medico e firma nel modulo di iscrizione del sito (issue #104). */
+    public const ALLEGATO_NO = 'no';
+
+    public const ALLEGATO_FACOLTATIVO = 'facoltativo';
+
+    public const ALLEGATO_OBBLIGATORIO = 'obbligatorio';
+
+    /** @var array<string, string> */
+    public const OPZIONI_CERTIFICATO = [
+        self::ALLEGATO_NO => 'Non richiesto',
+        self::ALLEGATO_FACOLTATIVO => 'Facoltativo',
+        self::ALLEGATO_OBBLIGATORIO => 'Obbligatorio',
+    ];
+
+    /** @var array<string, string> */
+    public const OPZIONI_FIRMA = [
+        self::ALLEGATO_NO => 'Non richiesta',
+        self::ALLEGATO_OBBLIGATORIO => 'Obbligatoria',
+    ];
+
     public string $colore_primario;
 
     public bool $mostra_logo;
@@ -35,6 +55,12 @@ class ModuliSettings extends ImpostazioniAssociazione
 
     /** Id dei campi personalizzati mostrati nella preiscrizione (null = tutti). */
     public ?array $campi_personalizzati_preiscrizione;
+
+    /** Certificato medico nell'iscrizione online: no, facoltativo, obbligatorio. */
+    public string $certificato_iscrizione;
+
+    /** Firma tracciata a schermo nell'iscrizione online: no, obbligatorio. */
+    public string $firma_iscrizione;
 
     public static function group(): string
     {
@@ -117,6 +143,12 @@ class ModuliSettings extends ImpostazioniAssociazione
             'consensi' => $consensi === [] ? null : array_values($consensi),
             'campi_nascosti_preiscrizione' => $nascosti === [] ? null : $nascosti,
             'campi_personalizzati_preiscrizione' => is_array($personalizzati) ? array_values(array_map('strval', $personalizzati)) : null,
+            'certificato_iscrizione' => array_key_exists((string) ($valori['certificato_iscrizione'] ?? ''), self::OPZIONI_CERTIFICATO)
+                ? (string) $valori['certificato_iscrizione']
+                : self::ALLEGATO_NO,
+            'firma_iscrizione' => array_key_exists((string) ($valori['firma_iscrizione'] ?? ''), self::OPZIONI_FIRMA)
+                ? (string) $valori['firma_iscrizione']
+                : self::ALLEGATO_NO,
         ];
     }
 }

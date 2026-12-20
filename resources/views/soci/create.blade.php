@@ -221,6 +221,16 @@
                                         @endforeach
                                     </select>
                                 </div>
+                                {{-- #100: chi è solo tesserato sportivo non vota in assemblea e non va nel libro soci --}}
+                                <div class="col-md-6">
+                                    <label class="form-label" for="tipo_adesione">Tipo di adesione</label>
+                                    <select class="form-select" id="tipo_adesione" name="tipo_adesione" aria-describedby="tipoAdesioneHelp">
+                                        @foreach (\App\Models\Socio::TIPI_ADESIONE as $adesioneKey => $adesioneLabel)
+                                            <option value="{{ $adesioneKey }}" @selected(old('tipo_adesione', \App\Models\Socio::ADESIONE_SOCIO) === $adesioneKey)>{{ $adesioneLabel }}</option>
+                                        @endforeach
+                                    </select>
+                                    <div id="tipoAdesioneHelp" class="form-text">Il solo tesserato non entra in assemblea né nel libro soci.</div>
+                                </div>
                                 @if ($tags->isNotEmpty())
                                     <div class="col-12">
                                         <span class="form-label d-block">Tag</span>
@@ -238,7 +248,7 @@
                                     <div class="form-check form-switch">
                                         <input type="hidden" name="genera_tessera" value="0">
                                         <input class="form-check-input" type="checkbox" role="switch" id="genera_tessera" name="genera_tessera" value="1" @checked(old('genera_tessera', true))>
-                                        <label class="form-check-label" for="genera_tessera">Genera subito la tessera per l'anno {{ now()->year }}</label>
+                                        <label class="form-check-label" for="genera_tessera">Genera subito la tessera per l'anno {{ $etichettaAnnoTesseramento }}</label>
                                     </div>
                                 </div>
                             </div>
@@ -338,7 +348,7 @@
                             </div>
                             <div class="d-flex justify-content-between py-1"><span>Socio</span><span class="text-body fw-medium text-end" data-riepilogo="nome">—</span></div>
                             <div class="d-flex justify-content-between py-1"><span>Tipo di adesione</span><span class="text-body" data-riepilogo="tipo">—</span></div>
-                            <div class="d-flex justify-content-between py-1"><span>Tessera {{ now()->year }}</span><span class="text-body" data-riepilogo="tessera">Sì</span></div>
+                            <div class="d-flex justify-content-between py-1"><span>Tessera {{ $etichettaAnnoTesseramento }}</span><span class="text-body" data-riepilogo="tessera">Sì</span></div>
                             <hr>
                             <div class="d-flex justify-content-between align-items-baseline">
                                 <span class="fw-semibold text-body">Quota</span>

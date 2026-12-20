@@ -205,7 +205,8 @@
         return post(CHECKIN_URL, identifier, function (data) {
             if (data.success && !data.already_checked_in) {
                 bumpCounter();
-                showResult('ok', 'bi-check-circle-fill', nomeSocio(data), 'Benvenuto! Check-in registrato.');
+                // Carnet (#102): anche gli ingressi rimasti
+                showResult('ok', 'bi-check-circle-fill', nomeSocio(data), data.carnet ? 'Benvenuto! ' + data.message : 'Benvenuto! Check-in registrato.');
             } else if (data.success && data.already_checked_in) {
                 showResult('dup', 'bi-exclamation-circle-fill', nomeSocio(data), 'Già registrato per questo evento.');
             } else {

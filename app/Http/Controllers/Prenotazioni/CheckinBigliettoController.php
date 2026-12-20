@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Prenotazioni;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Prenotazioni\CheckinBigliettoRequest;
+use App\Models\Utente;
 use App\Services\Prenotazioni\CheckinBigliettoService;
 use Illuminate\Http\JsonResponse;
 
@@ -25,6 +26,7 @@ class CheckinBigliettoController extends Controller
             ['qr_token' => $dati['qr_token'] ?? null, 'codice' => $dati['codice'] ?? null],
             $dati['evento_id'] ?? null,
             self::idUtente($request->user()?->getAuthIdentifier()),
+            $request->user() instanceof Utente ? $request->user() : null,
         );
 
         return response()->json($esito->corpo, $esito->stato);

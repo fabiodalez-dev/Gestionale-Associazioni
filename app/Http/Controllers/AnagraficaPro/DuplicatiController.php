@@ -49,7 +49,7 @@ class DuplicatiController extends Controller
         $esito = $this->mergeService->merge($principale, $duplicato, $request->user());
 
         $messaggio = sprintf(
-            'Soci uniti: %s spostato in %s (%d tessere, %d quote, %d documenti, %d voci di storico, %d partecipazioni%s). Il duplicato è nel cestino.',
+            'Soci uniti: %s spostato in %s (%d tessere, %d quote, %d documenti, %d voci di storico, %d partecipazioni, %d carnet%s). Il duplicato è nel cestino.',
             $duplicato->nome_completo,
             $principale->nome_completo,
             $esito['tessere'],
@@ -57,6 +57,7 @@ class DuplicatiController extends Controller
             $esito['documenti'],
             $esito['storico'],
             $esito['partecipazioni'],
+            $esito['carnet'],
             $esito['account_spostato'] ? ', account collegato spostato' : ''
         );
 

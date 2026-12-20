@@ -65,6 +65,10 @@ class EventoRequest extends FormRequest
             'solo_soci' => $this->has('solo_soci')
                 ? $this->boolean('solo_soci')
                 : ($evento->solo_soci ?? false),
+            // #102: al check-in con la tessera si scala un ingresso dal carnet
+            'richiede_carnet' => $this->has('richiede_carnet')
+                ? $this->boolean('richiede_carnet')
+                : ($evento->richiede_carnet ?? false),
         ]);
     }
 
@@ -94,6 +98,7 @@ class EventoRequest extends FormRequest
             'richiede_approvazione' => ['required', 'boolean'],
             'annullamento_entro_ore' => ['required', 'integer', 'min:0', 'max:65535'],
             'solo_soci' => ['required', 'boolean'],
+            'richiede_carnet' => ['required', 'boolean'],
             'immagine_url' => ['nullable', 'string', 'url:http,https', 'max:2048'],
             // f.11 piano "Organizzazione 3": spazio dell'evento (opzionale).
             // exists scopato sul tenant (Spazio ha il global scope). Il conflitto
@@ -195,6 +200,7 @@ class EventoRequest extends FormRequest
             'richiede_approvazione' => 'approvazione richiesta',
             'annullamento_entro_ore' => 'annullamento entro (ore)',
             'solo_soci' => 'riservato ai soci',
+            'richiede_carnet' => 'richiede un carnet',
             'immagine_url' => 'immagine (URL)',
         ];
     }

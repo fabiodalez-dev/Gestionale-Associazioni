@@ -33,6 +33,7 @@ class GruppoDinamicoRequest extends FormRequest
             'descrizione' => ['nullable', 'string'],
             'filtri' => ['nullable', 'array'],
             'filtri.stato' => ['nullable', Rule::in(Socio::STATI)],
+            'filtri.tipo_adesione' => ['nullable', Rule::in(array_keys(Socio::TIPI_ADESIONE))],
         ];
     }
 

@@ -384,6 +384,16 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
     }
 
     /**
+     * Firme dei moduli pubblici (modalità ASD/SSD, fase 5).
+     *
+     * @return HasMany<FirmaModulo, $this>
+     */
+    public function firmeModulo(): HasMany
+    {
+        return $this->hasMany(FirmaModulo::class, 'socio_id');
+    }
+
+    /**
      * Soci con diritti associativi (libro soci, assemblee, elezioni,
      * proposte): esclusi i soli tesserati sportivi (issue #83). La qualifica
      * conta solo con la modalità ASD accesa: se viene spenta resta salvata

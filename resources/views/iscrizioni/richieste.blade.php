@@ -119,6 +119,40 @@
                                             @endforeach
                                         </dl>
                                     @endif
+                                    {{-- Modalità ASD/SSD (fase 5): firma e certificato inviati con il modulo --}}
+                                    @php
+                                        $firmaModulo = $socio ? ($allegati[$socio->id]['firma'] ?? null) : null;
+                                        $certificatoModulo = $socio ? ($allegati[$socio->id]['certificato'] ?? null) : null;
+                                    @endphp
+                                    @if ($firmaModulo)
+                                        <div class="small mt-2" data-firma-richiesta>
+                                            <i class="bi bi-pen me-1" aria-hidden="true"></i>Firmato da {{ $firmaModulo->firmatario_nome }}
+                                            ({{ \Illuminate\Support\Str::lower($firmaModulo->etichettaQualita()) }}) il {{ $firmaModulo->firmata_at->format('d/m/Y H:i') }}
+                                            @if ($firmaModulo->documento_socio_id)
+                                                · <a href="{{ route('soci.documenti.download', [$socio, $firmaModulo->documento_socio_id]) }}">Scarica la firma</a>
+                                            @endif
+                                        </div>
+                                    @endif
+                                    @if ($certificatoModulo)
+                                        <div class="small mt-1 d-flex flex-wrap align-items-center gap-1" data-certificato-richiesta>
+                                            <i class="bi bi-heart-pulse me-1" aria-hidden="true"></i>Certificato medico {{ \Illuminate\Support\Str::lower((string) $certificatoModulo->etichettaSottotipo()) }},
+                                            scade il {{ $certificatoModulo->data_scadenza?->format('d/m/Y') }}
+                                            @if ($certificatoModulo->isVerificato())
+                                                <span class="badge bg-success">Verificato</span>
+                                            @else
+                                                <span class="badge bg-info">Da verificare</span>
+                                            @endif
+                                            · <a href="{{ route('soci.documenti.download', [$socio, $certificatoModulo]) }}">Scarica</a>
+                                            @if (! $certificatoModulo->isVerificato() && $asdAttiva)
+                                                @can('create', \App\Models\DocumentoSocio::class)
+                                                    <form method="POST" action="{{ route('certificati-medici.verifica', $certificatoModulo) }}" class="d-inline">
+                                                        @csrf
+                                                        <button type="submit" class="btn btn-link btn-sm p-0 align-baseline">Segna come verificato</button>
+                                                    </form>
+                                                @endcan
+                                            @endif
+                                        </div>
+                                    @endif
                                 </td>
                                 <td>
                                     @if ($socio)

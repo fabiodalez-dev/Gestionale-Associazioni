@@ -5,7 +5,10 @@ namespace App\Http\Controllers\Iscrizioni;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Iscrizioni\ApprovaRichiestaIscrizioneRequest;
 use App\Http\Requests\Iscrizioni\RifiutaRichiestaIscrizioneRequest;
+use App\Models\Associazione;
 use App\Models\CampoPersonalizzato;
+use App\Models\DocumentoSocio;
+use App\Models\FirmaModulo;
 use App\Models\RichiestaIscrizione;
 use App\Models\Utente;
 use App\Services\Iscrizioni\ApprovazioneIscrizioneService;
@@ -51,7 +54,38 @@ class RichiestaIscrizioneController extends Controller
             'storico' => $storico,
             // Nomi dei campi personalizzati per rendere leggibile dati_form
             'nomiCampi' => CampoPersonalizzato::query()->pluck('nome_campo', 'id'),
+            'allegati' => $this->allegati($pendenti->pluck('socio_id')->filter()->values()->all()),
+            'asdAttiva' => Associazione::query()->find(session('associazione_id'))?->asd()->attiva ?? false,
         ]);
+    }
+
+    /**
+     * Firma e certificato medico inviati con il modulo (modalità ASD/SSD,
+     * fase 5), per socio preiscritto. Il certificato è un dato sanitario:
+     * solo per chi vede i documenti del socio.
+     *
+     * @param  list<string>  $sociIds
+     * @return array<string, array{firma: ?FirmaModulo, certificato: ?DocumentoSocio}>
+     */
+    private function allegati(array $sociIds): array
+    {
+        if ($sociIds === []) {
+            return [];
+        }
+
+        $firme = FirmaModulo::query()->whereIn('socio_id', $sociIds)->orderBy('firmata_at')->get()->keyBy('socio_id');
+        $certificati = request()->user()?->can('viewAny', DocumentoSocio::class)
+            ? DocumentoSocio::query()->whereIn('socio_id', $sociIds)
+                ->where('tipo_documento', DocumentoSocio::TIPO_CERTIFICATO_MEDICO)
+                ->orderBy('created_at')->get()->keyBy('socio_id')
+            : collect();
+
+        $allegati = [];
+        foreach ($sociIds as $socioId) {
+            $allegati[$socioId] = ['firma' => $firme->get($socioId), 'certificato' => $certificati->get($socioId)];
+        }
+
+        return $allegati;
     }
 
     public function approva(ApprovaRichiestaIscrizioneRequest $request, RichiestaIscrizione $richiesta): RedirectResponse

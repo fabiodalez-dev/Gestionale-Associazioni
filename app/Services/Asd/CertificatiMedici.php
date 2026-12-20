@@ -21,6 +21,12 @@ use Illuminate\Support\Collection;
  * configurata, senza bisogno di caricare nulla; la dichiarazione di
  * esenzione caricata (sottotipo esenzione_under6) vale fino alla sua
  * scadenza.
+ *
+ * Fase 5: un certificato caricato dal modulo pubblico nasce "da verificare"
+ * (verificato_at null) e non vale per il controllo al check-in finché la
+ * segreteria non lo verifica. Un certificato verificato e non scaduto resta
+ * il corrente anche se ne arriva uno più recente da verificare; senza un
+ * verificato valido il corrente è quello da verificare.
  */
 class CertificatiMedici
 {
@@ -34,12 +40,16 @@ class CertificatiMedici
 
     public const STATO_ESENTE = 'esente';
 
+    /** Caricato dal modulo pubblico, non ancora verificato dalla segreteria. */
+    public const STATO_DA_VERIFICARE = 'da_verificare';
+
     /** @var array<string, string> */
     public const ETICHETTE = [
         self::STATO_VALIDO => 'Valido',
         self::STATO_IN_SCADENZA => 'In scadenza',
         self::STATO_SCADUTO => 'Scaduto',
         self::STATO_MANCANTE => 'Mancante',
+        self::STATO_DA_VERIFICARE => 'Da verificare',
         self::STATO_ESENTE => 'Esente',
     ];
 
@@ -49,19 +59,20 @@ class CertificatiMedici
         self::STATO_IN_SCADENZA => 'bg-warning',
         self::STATO_SCADUTO => 'bg-danger',
         self::STATO_MANCANTE => 'bg-danger',
+        self::STATO_DA_VERIFICARE => 'bg-info',
         self::STATO_ESENTE => 'bg-secondary',
     ];
 
     /** Stati che non permettono l'attività sportiva (blocco o avviso al check-in). */
-    public const STATI_NON_VALIDI = [self::STATO_SCADUTO, self::STATO_MANCANTE];
+    public const STATI_NON_VALIDI = [self::STATO_SCADUTO, self::STATO_MANCANTE, self::STATO_DA_VERIFICARE];
 
     /**
      * Certificato corrente del socio, fuori dagli scope di tenant e sede
      * (al check-in l'operatore può avere un perimetro di sede più stretto).
      */
-    public function documentoCorrente(Socio $socio): ?DocumentoSocio
+    public function documentoCorrente(Socio $socio, ?Carbon $oggi = null): ?DocumentoSocio
     {
-        return DocumentoSocio::withoutGlobalScopes()
+        $documenti = DocumentoSocio::withoutGlobalScopes()
             ->whereNull('deleted_at')
             ->where('associazione_id', $socio->associazione_id)
             ->where('socio_id', $socio->id)
@@ -69,8 +80,34 @@ class CertificatiMedici
             ->whereNotNull('data_scadenza')
             ->orderByDesc('data_scadenza')
             ->orderByDesc('created_at')
+            // Spareggio univoco, lo stesso dell'elenco
             ->orderByDesc('id')
-            ->first();
+            ->get();
+
+        return $this->scegli($documenti, $oggi);
+    }
+
+    /**
+     * Il corrente tra i certificati di un socio, in ordine di scadenza
+     * decrescente: il verificato più lontano se non è scaduto, altrimenti
+     * quello da verificare non scaduto più lontano, altrimenti il
+     * verificato (scaduto) o il primo.
+     *
+     * @param  Collection<int, DocumentoSocio>  $documenti
+     */
+    private function scegli(Collection $documenti, ?Carbon $oggi = null): ?DocumentoSocio
+    {
+        $oggi = ($oggi ?? now())->copy()->startOfDay();
+
+        $verificato = $documenti->first(fn (DocumentoSocio $d) => $d->verificato_at !== null);
+        if ($verificato !== null && $verificato->data_scadenza?->copy()->startOfDay()->gte($oggi)) {
+            return $verificato;
+        }
+
+        $daVerificare = $documenti->first(fn (DocumentoSocio $d) => $d->verificato_at === null
+            && $d->data_scadenza?->copy()->startOfDay()->gte($oggi));
+
+        return $daVerificare ?? $verificato ?? $documenti->first();
     }
 
     /** Stato dato il certificato corrente già caricato. */
@@ -90,6 +127,10 @@ class CertificatiMedici
 
         if ($scadenza->lt($oggi)) {
             return self::STATO_SCADUTO;
+        }
+
+        if ($documento->verificato_at === null) {
+            return self::STATO_DA_VERIFICARE;
         }
 
         if ($documento->sottotipo === DocumentoSocio::SOTTOTIPO_ESENZIONE) {
@@ -124,6 +165,7 @@ class CertificatiMedici
             self::STATO_MANCANTE => 'Certificato medico mancante.',
             self::STATO_IN_SCADENZA => 'Certificato medico in scadenza il '.$data.'.',
             self::STATO_ESENTE => 'Esente dal certificato medico.',
+            self::STATO_DA_VERIFICARE => 'Certificato medico caricato dal modulo pubblico, da verificare.',
             default => 'Certificato medico valido fino al '.$data.'.',
         };
     }
@@ -141,13 +183,12 @@ class CertificatiMedici
         $documenti = DocumentoSocio::query()
             ->where('tipo_documento', DocumentoSocio::TIPO_CERTIFICATO_MEDICO)
             ->whereNotNull('data_scadenza')
-            ->orderBy('data_scadenza')
-            ->orderBy('created_at')
-            // Stesso spareggio (inverso) di documentoCorrente()
-            ->orderBy('id')
+            ->orderByDesc('data_scadenza')
+            ->orderByDesc('created_at')
+            // Stesso spareggio di documentoCorrente()
+            ->orderByDesc('id')
             ->get()
-            // In ordine crescente l'ultimo di ogni socio è il corrente
-            ->keyBy('socio_id');
+            ->groupBy('socio_id');
 
         return Socio::query()
             ->where('stato', Socio::STATO_ATTIVO)
@@ -155,7 +196,7 @@ class CertificatiMedici
             ->orderBy('nome')
             ->get(['id', 'associazione_id', 'sede_id', 'nome', 'cognome', 'numero_socio', 'data_nascita', 'stato'])
             ->map(function (Socio $socio) use ($documenti, $asd, $oggi): CertificatoSocio {
-                $documento = $documenti->get($socio->id);
+                $documento = $this->scegli($documenti->get($socio->id, new Collection), $oggi);
 
                 return new CertificatoSocio($socio, $documento, $this->valuta($socio, $documento, $asd, $oggi));
             })

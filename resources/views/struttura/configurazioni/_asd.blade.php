@@ -118,6 +118,39 @@
                 </div>
             </div>
 
+            <h3 class="h6 mt-4">Moduli pubblici</h3>
+            <p class="text-muted small mb-2">
+                Nella pre-iscrizione e nell'iscrizione dal sito si può chiedere il certificato medico e una firma tracciata con il dito o il mouse.
+                Il certificato caricato così resta "da verificare" e non vale al check-in finché qualcuno non lo segna come verificato
+                (pagina Certificati medici o Richieste iscrizione).
+            </p>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label" for="asd_certificato_modulo">Certificato medico</label>
+                    <select class="form-select @error('certificato_modulo') is-invalid @enderror" id="asd_certificato_modulo" name="certificato_modulo">
+                        @foreach (\App\Settings\AsdSettings::MODALITA_MODULO as $valore => $etichetta)
+                            <option value="{{ $valore }}" @selected(old('certificato_modulo', $asd->certificato_modulo) === $valore)>{{ $etichetta }}</option>
+                        @endforeach
+                    </select>
+                    @error('certificato_modulo')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    <div class="form-text">PDF o foto (JPG, PNG, WebP) fino a 10 MB, con tipo e scadenza.</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="asd_firma_modulo">Firma</label>
+                    <select class="form-select @error('firma_modulo') is-invalid @enderror" id="asd_firma_modulo" name="firma_modulo">
+                        @foreach (\App\Settings\AsdSettings::MODALITA_MODULO as $valore => $etichetta)
+                            <option value="{{ $valore }}" @selected(old('firma_modulo', $asd->firma_modulo) === $valore)>{{ $etichetta }}</option>
+                        @endforeach
+                    </select>
+                    @error('firma_modulo')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    <div class="form-text" data-avviso-firma-semplice>
+                        È una firma elettronica semplice, non una firma qualificata o digitale: oltre all'immagine registriamo nome di chi firma
+                        e in che veste (interessato o genitore/tutore), data e ora, indirizzo IP, browser e l'impronta SHA-256 del testo e dei dati firmati.
+                        Valutate con il consulente se basta per i vostri moduli.
+                    </div>
+                </div>
+            </div>
+
             <h3 class="h6 mt-4">Corsi e carnet</h3>
             <div class="row g-3">
                 <div class="col-md-6">

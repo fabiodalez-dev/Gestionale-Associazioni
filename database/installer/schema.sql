@@ -406,6 +406,63 @@ CREATE TABLE `cariche` (
   CONSTRAINT `cariche_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `carnet`;
+CREATE TABLE `carnet` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `piano_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `corso_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `ingressi_totali` smallint unsigned NOT NULL,
+  `ingressi_residui` smallint unsigned NOT NULL,
+  `data_acquisto` date NOT NULL,
+  `data_scadenza` date DEFAULT NULL,
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'attivo',
+  `quota_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `carnet_associazione_id_stato_index` (`associazione_id`,`stato`),
+  KEY `carnet_socio_id_stato_index` (`socio_id`,`stato`),
+  KEY `carnet_piano_id_index` (`piano_id`),
+  KEY `carnet_corso_id_index` (`corso_id`),
+  KEY `carnet_quota_id_index` (`quota_id`),
+  CONSTRAINT `carnet_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `carnet_corso_id_foreign` FOREIGN KEY (`corso_id`) REFERENCES `corsi` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `carnet_piano_id_foreign` FOREIGN KEY (`piano_id`) REFERENCES `piani_abbonamento` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `carnet_quota_id_foreign` FOREIGN KEY (`quota_id`) REFERENCES `quote` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `carnet_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `carnet_movimenti`;
+CREATE TABLE `carnet_movimenti` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `carnet_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tipo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `quantita` smallint NOT NULL,
+  `evento_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `presenza_sede_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `storno_di_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `registrato_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nota` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `carnet_movimenti_storno_di_id_unique` (`storno_di_id`),
+  KEY `carnet_movimenti_associazione_id_index` (`associazione_id`),
+  KEY `carnet_movimenti_carnet_id_index` (`carnet_id`),
+  KEY `carnet_movimenti_evento_id_index` (`evento_id`),
+  KEY `carnet_movimenti_presenza_sede_id_index` (`presenza_sede_id`),
+  KEY `carnet_movimenti_registrato_da_index` (`registrato_da`),
+  CONSTRAINT `carnet_movimenti_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `carnet_movimenti_carnet_id_foreign` FOREIGN KEY (`carnet_id`) REFERENCES `carnet` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `carnet_movimenti_evento_id_foreign` FOREIGN KEY (`evento_id`) REFERENCES `eventi` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `carnet_movimenti_presenza_sede_id_foreign` FOREIGN KEY (`presenza_sede_id`) REFERENCES `presenze_sede` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `carnet_movimenti_registrato_da_foreign` FOREIGN KEY (`registrato_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `categorie_movimento`;
 CREATE TABLE `categorie_movimento` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -531,6 +588,34 @@ CREATE TABLE `contatti_esterni` (
   KEY `idx_contatti_esterni_assoc_tipo` (`associazione_id`,`tipo`),
   KEY `contatti_esterni_associazione_id_index` (`associazione_id`),
   CONSTRAINT `contatti_esterni_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `corsi`;
+CREATE TABLE `corsi` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `sede_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `descrizione` text COLLATE utf8mb4_unicode_ci,
+  `tipo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'corso',
+  `disciplina` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `stagione` int DEFAULT NULL,
+  `data_inizio` date DEFAULT NULL,
+  `data_fine` date DEFAULT NULL,
+  `capienza` int unsigned DEFAULT NULL,
+  `eta_min` tinyint unsigned DEFAULT NULL,
+  `eta_max` tinyint unsigned DEFAULT NULL,
+  `certificato_richiesto` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'nessuno',
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'bozza',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `corsi_associazione_id_stato_index` (`associazione_id`,`stato`),
+  KEY `corsi_associazione_id_stagione_index` (`associazione_id`,`stagione`),
+  KEY `corsi_sede_id_index` (`sede_id`),
+  CONSTRAINT `corsi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `corsi_sede_id_foreign` FOREIGN KEY (`sede_id`) REFERENCES `sedi` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `crm_opportunita`;
@@ -1005,6 +1090,7 @@ CREATE TABLE `eventi` (
   `solo_soci` tinyint(1) NOT NULL DEFAULT '0',
   `spazio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `progetto_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `corso_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `galleria_pubblica` tinyint(1) NOT NULL DEFAULT '0',
   `google_event_id` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
@@ -1017,7 +1103,9 @@ CREATE TABLE `eventi` (
   KEY `eventi_spazio_id_foreign` (`spazio_id`),
   KEY `eventi_progetto_id_foreign` (`progetto_id`),
   KEY `eventi_sede_id_index` (`sede_id`),
+  KEY `eventi_corso_id_index` (`corso_id`),
   CONSTRAINT `eventi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `eventi_corso_id_foreign` FOREIGN KEY (`corso_id`) REFERENCES `corsi` (`id`) ON DELETE SET NULL,
   CONSTRAINT `eventi_progetto_id_foreign` FOREIGN KEY (`progetto_id`) REFERENCES `progetti` (`id`) ON DELETE SET NULL,
   CONSTRAINT `eventi_sede_id_foreign` FOREIGN KEY (`sede_id`) REFERENCES `sedi` (`id`) ON DELETE SET NULL,
   CONSTRAINT `eventi_spazio_id_foreign` FOREIGN KEY (`spazio_id`) REFERENCES `spazi` (`id`) ON DELETE SET NULL
@@ -1155,6 +1243,37 @@ CREATE TABLE `importazioni_errori` (
   PRIMARY KEY (`id`),
   KEY `importazioni_errori_importazione_id_riga_index` (`importazione_id`,`riga`),
   CONSTRAINT `importazioni_errori_importazione_id_foreign` FOREIGN KEY (`importazione_id`) REFERENCES `importazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `iscrizioni_corso`;
+CREATE TABLE `iscrizioni_corso` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `corso_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `piano_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'attiva',
+  `data_iscrizione` date NOT NULL,
+  `data_inizio` date DEFAULT NULL,
+  `data_fine` date DEFAULT NULL,
+  `periodi` smallint unsigned NOT NULL DEFAULT '1',
+  `quota_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `genera_quota` tinyint(1) NOT NULL DEFAULT '1',
+  `attivata_at` timestamp NULL DEFAULT NULL,
+  `note` text COLLATE utf8mb4_unicode_ci,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `iscrizioni_corso_corso_id_socio_id_unique` (`corso_id`,`socio_id`),
+  KEY `iscrizioni_corso_associazione_id_stato_index` (`associazione_id`,`stato`),
+  KEY `iscrizioni_corso_socio_id_index` (`socio_id`),
+  KEY `iscrizioni_corso_piano_id_index` (`piano_id`),
+  KEY `iscrizioni_corso_quota_id_index` (`quota_id`),
+  CONSTRAINT `iscrizioni_corso_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `iscrizioni_corso_corso_id_foreign` FOREIGN KEY (`corso_id`) REFERENCES `corsi` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `iscrizioni_corso_piano_id_foreign` FOREIGN KEY (`piano_id`) REFERENCES `piani_abbonamento` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `iscrizioni_corso_quota_id_foreign` FOREIGN KEY (`quota_id`) REFERENCES `quote` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `iscrizioni_corso_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `iscrizioni_da_confermare`;
@@ -1570,6 +1689,28 @@ CREATE TABLE `personal_access_tokens` (
   KEY `personal_access_tokens_expires_at_index` (`expires_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `piani_abbonamento`;
+CREATE TABLE `piani_abbonamento` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `corso_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tipo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `durata_mesi` tinyint unsigned DEFAULT NULL,
+  `ingressi` smallint unsigned DEFAULT NULL,
+  `validita_giorni` smallint unsigned DEFAULT NULL,
+  `prezzo` decimal(10,2) NOT NULL DEFAULT '0.00',
+  `attivo` tinyint(1) NOT NULL DEFAULT '1',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `piani_abbonamento_associazione_id_attivo_index` (`associazione_id`,`attivo`),
+  KEY `piani_abbonamento_corso_id_index` (`corso_id`),
+  CONSTRAINT `piani_abbonamento_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `piani_abbonamento_corso_id_foreign` FOREIGN KEY (`corso_id`) REFERENCES `corsi` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `prenotazioni`;
 CREATE TABLE `prenotazioni` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -1767,6 +1908,9 @@ CREATE TABLE `quote` (
   `data_pagamento` date DEFAULT NULL,
   `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'Da Pagare',
   `tipo` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `categoria` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'associativa',
+  `riferimento_type` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `riferimento_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `note` text COLLATE utf8mb4_unicode_ci,
   `metodo_pagamento` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `gateway` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -1779,6 +1923,8 @@ CREATE TABLE `quote` (
   KEY `quote_socio_id_index` (`socio_id`),
   KEY `quote_associazione_id_index` (`associazione_id`),
   KEY `quote_payment_token_index` (`payment_token`),
+  KEY `quote_associazione_id_categoria_index` (`associazione_id`,`categoria`),
+  KEY `quote_riferimento_type_riferimento_id_index` (`riferimento_type`,`riferimento_id`),
   CONSTRAINT `quote_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `quote_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -2938,6 +3084,13 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_09_100000_add_certificato_to_documenti_socio', 1),
 ('2026_12_10_100000_add_qualifica_to_soci', 1),
 ('2026_12_10_100100_create_affiliazioni_sportive_table', 1),
-('2026_12_10_100200_create_tesseramenti_sportivi_table', 1);
+('2026_12_10_100200_create_tesseramenti_sportivi_table', 1),
+('2026_12_11_100000_add_categoria_to_quote', 1),
+('2026_12_11_100100_create_corsi_table', 1),
+('2026_12_11_100200_add_corso_id_to_eventi', 1),
+('2026_12_11_100300_create_piani_abbonamento_table', 1),
+('2026_12_11_100400_create_iscrizioni_corso_table', 1),
+('2026_12_11_100500_create_carnet_table', 1),
+('2026_12_11_100600_create_carnet_movimenti_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

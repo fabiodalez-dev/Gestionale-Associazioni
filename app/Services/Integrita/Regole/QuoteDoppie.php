@@ -30,6 +30,8 @@ class QuoteDoppie implements RegolaIntegrita
         return DB::table('quote')
             ->join('soci', 'soci.id', '=', 'quote.socio_id')
             ->when($associazioneId !== null, fn ($q) => $q->where('quote.associazione_id', $associazioneId))
+            // Solo le quote sociali: più corsi o carnet nello stesso anno sono normali (modalità ASD)
+            ->where('quote.categoria', Quota::CATEGORIA_ASSOCIATIVA)
             ->groupBy('quote.socio_id', 'quote.anno', 'quote.tipo', 'quote.associazione_id', 'soci.cognome', 'soci.nome')
             ->havingRaw('COUNT(*) > 1')
             ->select([
@@ -60,6 +62,7 @@ class QuoteDoppie implements RegolaIntegrita
 
         foreach ($this->query($associazioneId)->get() as $gruppo) {
             $quote = Quota::allTenants()
+                ->associative()
                 ->where('associazione_id', $associazioneId)
                 ->where('socio_id', $gruppo->id)
                 ->where('anno', $gruppo->anno)

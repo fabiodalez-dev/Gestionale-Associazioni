@@ -219,6 +219,8 @@ class HealthApiTest extends TestCase
         $this->actingAs($admin)->get(route('api-docs.index'))
             ->assertOk()
             ->assertSee('GET /health')
-            ->assertSee('moduli.flag');
+            ->assertSee('moduli.flag')
+            // Modalità ASD, fase 3: rifiuto e campo del carnet al check-in
+            ->assertSee('carnet_senza_ingressi');
     }
 }

@@ -39,6 +39,13 @@ class PrimaNotaService
 
     public const CATEGORIA_QUOTE = 'Quote associative';
 
+    /**
+     * Quote di corsi, carnet e centri estivi (modalità ASD/SSD, issue #83).
+     * Non è tra le categorie seedate: nasce al primo incasso di una di
+     * queste quote, così chi non usa la modalità non la vede.
+     */
+    public const CATEGORIA_CORSI = 'Corsi e attività sportive';
+
     public const CATEGORIA_EVENTI = 'Eventi';
 
     public const CATEGORIA_DONAZIONI = 'Donazioni';
@@ -121,8 +128,13 @@ class PrimaNotaService
                 'tipo' => Movimento::TIPO_ENTRATA,
                 'importo' => (float) $quota->importo,
                 'data' => $quota->data_pagamento->toDateString(),
-                'categoria_id' => $this->categoria($quota->associazione_id, self::CATEGORIA_QUOTE, CategoriaMovimento::TIPO_ENTRATA)?->id,
-                'descrizione' => 'Quota '.$quota->anno.($nomeSocio !== null && $nomeSocio !== '' ? ' — '.$nomeSocio : ''),
+                'categoria_id' => $this->categoria(
+                    $quota->associazione_id,
+                    $quota->isAssociativa() ? self::CATEGORIA_QUOTE : self::CATEGORIA_CORSI,
+                    CategoriaMovimento::TIPO_ENTRATA,
+                )?->id,
+                'descrizione' => ($quota->isAssociativa() ? 'Quota '.$quota->anno : $quota->tipo)
+                    .($nomeSocio !== null && $nomeSocio !== '' ? ' — '.$nomeSocio : ''),
                 'metodo' => $quota->metodo_pagamento ?: $quota->gateway,
             ]);
         } catch (\Throwable $e) {

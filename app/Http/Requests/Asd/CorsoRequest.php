@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Http\Requests\Asd;
+
+use App\Models\Corso;
+use App\Rules\SedeNelPerimetro;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+/**
+ * Corso o centro estivo (modalità ASD/SSD, issue #83). Autorizzazione nel
+ * controller (CorsoPolicy).
+ */
+class CorsoRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return [
+            'nome' => ['required', 'string', 'max:150'],
+            'descrizione' => ['nullable', 'string', 'max:5000'],
+            'tipo' => ['required', Rule::in(array_keys(Corso::TIPI))],
+            'disciplina' => ['nullable', 'string', 'max:100'],
+            // Nel perimetro di sede dell'utente: chi è limitato sceglie una
+            // delle sue sedi, non "tutta l'associazione"
+            'sede_id' => SedeNelPerimetro::regole(Corso::currentAssociazioneId()),
+            'stagione' => ['nullable', 'integer', 'between:2000,2100'],
+            'data_inizio' => ['nullable', 'date'],
+            'data_fine' => ['nullable', 'date', 'after_or_equal:data_inizio'],
+            'capienza' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'eta_min' => ['nullable', 'integer', 'min:0', 'max:120'],
+            // Il confronto solo con un minimo indicato: "fino a 12 anni" basta
+            'eta_max' => ['nullable', 'integer', 'min:0', 'max:120', Rule::when($this->filled('eta_min'), ['gte:eta_min'])],
+            'certificato_richiesto' => ['required', Rule::in(array_keys(Corso::CERTIFICATI))],
+            'stato' => ['required', Rule::in(array_keys(Corso::STATI))],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'nome' => 'nome',
+            'descrizione' => 'descrizione',
+            'tipo' => 'tipo',
+            'disciplina' => 'disciplina',
+            'sede_id' => 'sede',
+            'stagione' => 'stagione',
+            'data_inizio' => 'data di inizio',
+            'data_fine' => 'data di fine',
+            'capienza' => 'capienza',
+            'eta_min' => 'età minima',
+            'eta_max' => 'età massima',
+            'certificato_richiesto' => 'certificato richiesto',
+            'stato' => 'stato',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'eta_max.gte' => 'L\'età massima non può essere minore di quella minima.',
+        ];
+    }
+}

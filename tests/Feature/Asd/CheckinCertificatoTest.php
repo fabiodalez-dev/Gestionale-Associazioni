@@ -4,6 +4,7 @@ namespace Tests\Feature\Asd;
 
 use App\Models\ApiKey;
 use App\Models\Associazione;
+use App\Models\Corso;
 use App\Models\Evento;
 use App\Models\Socio;
 use App\Models\Tessera;
@@ -199,5 +200,45 @@ class CheckinCertificatoTest extends TestCase
         [, $altra] = $this->socioConTessera();
         $this->checkin($this->admin, $altra)->assertOk()->assertJsonMissingPath('avvisi');
         $this->api(self::CHIAVE_SOCI, $altra)->assertOk()->assertJsonMissingPath('avvisi');
+    }
+
+    public function test_ambito_solo_lezioni_controlla_il_certificato_solo_alle_lezioni(): void
+    {
+        $this->attivaAsd($this->associazione, ['certificato_blocco_checkin' => 'blocco', 'certificato_blocco_ambito' => 'solo_lezioni']);
+        [$socio, $tessera] = $this->socioConTessera();
+        $this->certificato($socio, ['data_scadenza' => now()->subDay()->toDateString()]);
+
+        // Evento normale, presenze in sede e API: nessun controllo né avviso sanitario
+        $this->checkin($this->admin, $tessera)->assertOk()->assertJsonPath('success', true)->assertJsonMissingPath('avvisi');
+        $this->presenza($this->admin, $tessera)->assertOk()->assertJsonMissingPath('avvisi');
+        $this->api(self::CHIAVE_SOCI, $tessera)->assertOk()->assertJsonPath('success', true);
+
+        // Lezione di un corso: il blocco vale
+        $corso = Corso::query()->withoutGlobalScopes()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Judo', 'stato' => 'attivo']);
+        $this->evento = Evento::factory()->create(['associazione_id' => $this->associazione->id, 'corso_id' => $corso->id]);
+        $this->checkin($this->admin, $tessera)
+            ->assertStatus(400)
+            ->assertJsonPath('code', SocioNonAmmessoException::CERTIFICATO_NON_VALIDO);
+        $this->api(self::CHIAVE_SOCI, $tessera)
+            ->assertStatus(400)
+            ->assertJsonPath('code', SocioNonAmmessoException::CERTIFICATO_NON_VALIDO);
+
+        // In modalità avviso: avviso alla lezione, nessun avviso sanitario altrove
+        $this->associazione->asd()->aggiorna(['certificato_blocco_checkin' => 'avviso']);
+        $this->checkin($this->admin, $tessera)->assertOk()->assertJsonPath('avvisi.0', fn (string $a) => str_contains($a, 'Certificato medico scaduto'));
+        $this->evento = Evento::factory()->create(['associazione_id' => $this->associazione->id]);
+        $this->checkin($this->admin, $tessera)->assertOk()->assertJsonMissingPath('avvisi');
+        $this->presenza($this->admin, $tessera)->assertOk()->assertJsonMissingPath('avvisi');
+    }
+
+    public function test_ambito_ovunque_resta_il_comportamento_predefinito(): void
+    {
+        $this->attivaAsd($this->associazione, ['certificato_blocco_checkin' => 'avviso']);
+        [$socio, $tessera] = $this->socioConTessera();
+        $this->certificato($socio, ['data_scadenza' => now()->subDay()->toDateString()]);
+
+        // Evento normale e presenze: avviso come prima della fase 3
+        $this->checkin($this->admin, $tessera)->assertOk()->assertJsonPath('avvisi.0', fn (string $a) => str_contains($a, 'Certificato medico scaduto'));
+        $this->presenza($this->admin, $tessera)->assertOk()->assertJsonPath('avvisi.0', fn (string $a) => str_contains($a, 'Certificato medico scaduto'));
     }
 }

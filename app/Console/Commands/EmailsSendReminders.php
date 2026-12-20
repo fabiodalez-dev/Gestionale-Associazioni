@@ -170,7 +170,9 @@ class EmailsSendReminders extends Command
             return 0;
         }
 
+        // Template "scadenza quota": solo la quota sociale (non corsi e carnet, modalità ASD)
         $quote = Quota::forAssociazione($associazione->id)
+            ->associative()
             ->with('socio')
             ->whereNull('data_pagamento')
             ->where('data_scadenza', '<=', today()->addDays(30))

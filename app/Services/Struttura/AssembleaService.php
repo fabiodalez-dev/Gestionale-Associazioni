@@ -57,7 +57,9 @@ class AssembleaService
             ->sociEffettivi($riunione->associazione_id)
             ->when($riunione->requisito_quota_pagata, fn ($q) => $q->whereHas(
                 'quote',
+                // Solo la quota sociale: un corso pagato non rende "in regola"
                 fn ($quote) => $quote->withoutGlobalScopes()
+                    ->where('categoria', Quota::CATEGORIA_ASSOCIATIVA)
                     ->where('anno', $annoQuota)
                     ->where('stato', Quota::STATO_PAGATA)
             ))

@@ -84,10 +84,13 @@ Note specifiche della 0.4.0:
 Note specifiche della prossima versione (modalità ASD/SSD, issue #83):
 
 - **Migration `2026_12_09_100000_add_certificato_to_documenti_socio`**: aggiunge `sottotipo` e `data_rilascio` a `documenti_socio` e l'indice `idx_documenti_socio_tipo_scadenza`. Solo aggiunte, nessun dato toccato; `schema.sql` è aggiornato a mano con le stesse colonne.
-- **Nessun passo in più** per chi aggiorna a mano: le impostazioni della modalità stanno nella tabella `settings` (gruppo `asd`) e nascono spente, senza migration delle impostazioni; nessun permesso nuovo.
+- **Nessun passo in più** per chi aggiorna a mano: le impostazioni della modalità stanno nella tabella `settings` (gruppo `asd`) e nascono spente, senza migration delle impostazioni; le fasi 1 e 2 non portano permessi nuovi.
 - **`documenti:promemoria-scadenze`**: per le associazioni con la modalità ASD attiva manda i promemoria dei certificati medici al posto del riepilogo generico di quei documenti. Lo scheduler non cambia (ogni giorno alle 7:45).
 - **Migration della fase 2** (`2026_12_10_100000_add_qualifica_to_soci`, `2026_12_10_100100_create_affiliazioni_sportive_table`, `2026_12_10_100200_create_tesseramenti_sportivi_table`): colonna `soci.qualifica` con default `socio` e due tabelle nuove. Solo aggiunte; `schema.sql` è aggiornato a mano con le stesse colonne e le righe del registro delle migration.
 - **Stagione sportiva**: il mese di inizio è un'impostazione del gruppo `asd` (default settembre) e il tipo scadenza `stagione` sta nella stessa colonna `associazioni.tipo_scadenza_default`; nessuna migration delle impostazioni. Conta solo con la modalità ASD attiva.
+- **Migration della fase 3** (`2026_12_11_100000_add_categoria_to_quote` … `2026_12_11_100600_create_carnet_movimenti_table`, sette in tutto): colonne `categoria` (default `associativa`), `riferimento_type`, `riferimento_id` su `quote`, `corso_id` su `eventi` e cinque tabelle nuove. Solo aggiunte, nessun dato toccato; `schema.sql` è aggiornato a mano con le stesse colonne e le righe del registro delle migration.
+- **Permessi della fase 3**: nuovo modulo `corsi`. Chi aggiorna a mano lancia `php artisan app:aggiorna-permessi` dopo `migrate`, come per ogni aggiornamento.
+- **`carnet:aggiorna-stati`**: nuovo comando nello scheduler, ogni giorno alle 6:30; segna come scaduti i carnet con la scadenza passata. Niente da configurare se il cron di `schedule:run` è già attivo.
 - **`rinnovi:apri-anno` senza argomento** apre il prossimo anno sociale di ogni associazione (la prossima stagione per quelle a stagione) invece di `anno corrente + 1` per tutte. Chi lo lancia da cron con l'anno esplicito non vede differenze; per le associazioni ad anno solare il risultato è lo stesso.
 
 ## Note per chi aggiorna da una versione precedente alle correzioni di sicurezza

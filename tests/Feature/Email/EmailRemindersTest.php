@@ -105,6 +105,25 @@ class EmailRemindersTest extends EmailTestCase
         $this->assertStringContainsString('25,50', $item->body_html);
     }
 
+    public function test_quota_di_un_corso_non_genera_il_promemoria_della_quota(): void
+    {
+        $socio = $this->preparaTenant();
+
+        // Modalità ASD (issue #83): corsi e carnet non sono la quota sociale
+        Quota::factory()->create([
+            'socio_id' => $socio->id,
+            'associazione_id' => $this->associazione->id,
+            'data_pagamento' => null,
+            'data_scadenza' => today()->addDays(5)->toDateString(),
+            'importo' => 80,
+            'categoria' => Quota::CATEGORIA_CORSO,
+        ]);
+
+        $this->artisan('emails:send-reminders')->assertSuccessful();
+
+        $this->assertSame(0, EmailQueue::allTenants()->where('template_codice', 'scadenza_quota')->count());
+    }
+
     public function test_socio_opt_out_non_riceve_promemoria(): void
     {
         $socio = $this->preparaTenant();

@@ -32,7 +32,8 @@ class SollecitoQuoteService
      */
     public function invia(Quota $quota): bool
     {
-        if ($quota->data_pagamento !== null) {
+        // Solo le quote sociali si sollecitano (corsi e carnet: modalità ASD)
+        if ($quota->data_pagamento !== null || ! $quota->isAssociativa()) {
             return false;
         }
 

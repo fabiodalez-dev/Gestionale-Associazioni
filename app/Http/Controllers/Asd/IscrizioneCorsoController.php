@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Asd\IscrizioneCorsoRequest;
 use App\Models\Corso;
 use App\Models\IscrizioneCorso;
+use App\Models\PeriodoCorso;
 use App\Models\PianoAbbonamento;
 use App\Models\ServizioCorso;
 use App\Models\Socio;
@@ -16,6 +17,7 @@ use Carbon\Carbon;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Iscrizioni ai corsi (modalità ASD/SSD, issue #83): dalla scheda del
@@ -55,6 +57,10 @@ class IscrizioneCorsoController extends Controller
                 ->whereIn('id', (array) ($request->validated('servizi') ?? []))
                 ->pluck('id')
                 ->all(),
+            PeriodoCorso::query()->where('corso_id', $corso->id)
+                ->whereIn('id', (array) ($request->validated('periodi_scelti') ?? []))
+                ->pluck('id')
+                ->all(),
         );
 
         $messaggio = $iscrizione->stato === IscrizioneCorso::STATO_LISTA_ATTESA
@@ -84,6 +90,29 @@ class IscrizioneCorsoController extends Controller
             : '';
 
         return redirect()->route('corsi.show', $corso)->with('success', 'Iscrizione aggiornata.'.$ritiro.$this->messaggioPromozione($promossa));
+    }
+
+    /**
+     * Cambio dei periodi di un'iscrizione a un centro estivo, dalla scheda
+     * del corso. Un rifiuto (periodo al completo, quota pagata con un totale
+     * diverso) torna come messaggio d'errore.
+     */
+    public function periodi(Request $request, Corso $corso, IscrizioneCorso $iscrizione): RedirectResponse
+    {
+        abort_unless($iscrizione->corso_id === $corso->id, 404);
+        $this->authorize('update', $iscrizione);
+
+        $dati = $request->validate(IscrizioneCorsoRequest::regolePeriodi(), [], ['periodi_scelti' => 'periodi']);
+        /** @var Utente $operatore */
+        $operatore = $request->user();
+
+        try {
+            $promossa = $this->corsi->modificaPeriodi($iscrizione, (array) $dati['periodi_scelti'], $operatore);
+        } catch (ValidationException $e) {
+            return redirect()->route('corsi.show', $corso)->with('error', collect($e->errors())->flatten()->implode(' '));
+        }
+
+        return redirect()->route('corsi.show', $corso)->with('success', 'Periodi aggiornati.'.$this->messaggioPromozione($promossa));
     }
 
     /**

@@ -6,7 +6,9 @@ use App\Models\Associazione;
 use App\Models\Corso;
 use App\Models\Evento;
 use App\Models\IscrizioneCorso;
+use App\Models\IscrizioneCorsoPeriodo;
 use App\Models\IscrizioneCorsoServizio;
+use App\Models\PeriodoCorso;
 use App\Models\PianoAbbonamento;
 use App\Models\Quota;
 use App\Models\ServizioCorso;
@@ -43,6 +45,13 @@ use Illuminate\Validation\ValidationException;
  * si iscrive tardi non paga i mesi passati); vedi scadenzario(). Le
  * scadenze calcolate che cadono in un giorno di chiusura slittano al primo
  * giorno aperto, come le altre quote generate dall'app.
+ *
+ * Centri estivi a periodi datati (PeriodoCorso: settimane o turni, anche
+ * non contigui): all'iscrizione si scelgono i periodi, con prezzo e date
+ * congelati sull'iscrizione; i posti si contano per periodo (vuoti =
+ * illimitati) e la lista d'attesa promuove la prima iscrizione i cui
+ * periodi hanno tutti un posto. Una volta pagata, l'iscrizione cambia
+ * periodi solo se il totale resta lo stesso (modificaPeriodi).
  */
 class CorsiService
 {
@@ -54,6 +63,7 @@ class CorsiService
         private readonly CarnetService $carnet,
         private readonly QuoteAttivitaSportive $quote,
         private readonly CalendarioAperture $calendario,
+        private readonly PeriodiCentroEstivo $periodiCentro,
     ) {}
 
     /**
@@ -100,8 +110,13 @@ class CorsiService
      * la sua quota). Un secondo invio per lo stesso socio è rifiutato.
      * I servizi opzionali scelti (del corso, attivi) si salvano con nome e
      * prezzo del momento e si aggiungono alla quota.
+     * Un centro estivo con periodi datati chiede i periodi ($periodiScelti,
+     * almeno uno, senza piano): la quota è la somma dei loro prezzi più i
+     * servizi (quelli a periodo per ogni periodo scelto); se uno dei periodi
+     * è al completo l'iscrizione va in lista d'attesa.
      *
      * @param  iterable<ServizioCorso|string>  $servizi  servizi o loro id
+     * @param  iterable<PeriodoCorso|string>  $periodiScelti  periodi o loro id
      */
     public function iscrivi(
         Corso $corso,
@@ -113,6 +128,7 @@ class CorsiService
         ?string $note = null,
         ?Utente $operatore = null,
         iterable $servizi = [],
+        iterable $periodiScelti = [],
     ): IscrizioneCorso {
         if ($socio->associazione_id !== $corso->associazione_id) {
             throw ValidationException::withMessages(['socio_id' => 'Socio non trovato.']);
@@ -131,7 +147,7 @@ class CorsiService
         }
 
         try {
-            return DB::transaction(function () use ($corso, $socio, $piano, $dataInizio, $periodi, $generaQuota, $note, $operatore, $servizi): IscrizioneCorso {
+            return DB::transaction(function () use ($corso, $socio, $piano, $dataInizio, $periodi, $generaQuota, $note, $operatore, $servizi, $periodiScelti): IscrizioneCorso {
                 // Lock sulla riga del corso: le iscrizioni concorrenti si
                 // mettono in fila e il conteggio dei posti è quello vero;
                 // capienza e stato si leggono dalla riga bloccata
@@ -145,7 +161,22 @@ class CorsiService
                 // servizio tolto dal listino nel frattempo non passa, e non si
                 // può togliere mentre l'iscrizione lo registra
                 $serviziScelti = $this->serviziDelCorso($corso, $servizi);
-                $this->controllaImporto($piano, $periodi, $serviziScelti);
+
+                // Periodi datati (centro estivo): riletti sotto il lock del
+                // corso, come i posti che occupano
+                $periodiCorso = $this->periodiCentro->delCorso($corso, $periodiScelti);
+                $finePeriodi = null;
+                if ($periodiCorso->isNotEmpty() || $this->periodiCentro->haPeriodi($corso)) {
+                    if ($periodiCorso->isEmpty()) {
+                        throw ValidationException::withMessages(['periodi' => 'Scegli almeno un periodo del centro estivo.']);
+                    }
+                    if ($piano !== null) {
+                        throw ValidationException::withMessages(['piano_id' => 'Con i periodi il prezzo è quello dei periodi scelti: lascia vuoto il piano.']);
+                    }
+                    $periodi = $periodiCorso->count();
+                    [$dataInizio, $finePeriodi] = self::estremi($periodiCorso);
+                }
+                $this->controllaImporto($piano, $periodi, $serviziScelti, (float) $periodiCorso->sum(fn (PeriodoCorso $p): float => (float) $p->prezzo));
 
                 $esistente = IscrizioneCorso::query()->withoutGlobalScopes()
                     ->where('corso_id', $corso->id)
@@ -157,7 +188,9 @@ class CorsiService
                     ]);
                 }
 
-                $inAttesa = $this->postiEsauriti($corso);
+                $inAttesa = $periodiCorso->isNotEmpty()
+                    ? $this->periodiCentro->alCompleto($periodiCorso)->isNotEmpty()
+                    : $this->postiEsauriti($corso);
 
                 $iscrizione = IscrizioneCorso::query()->create([
                     'associazione_id' => $corso->associazione_id,
@@ -167,7 +200,7 @@ class CorsiService
                     'stato' => $inAttesa ? IscrizioneCorso::STATO_LISTA_ATTESA : IscrizioneCorso::STATO_ATTIVA,
                     'data_iscrizione' => today()->toDateString(),
                     'data_inizio' => $dataInizio->toDateString(),
-                    'data_fine' => $this->fineCopertura($corso, $piano, $dataInizio, $periodi)?->toDateString(),
+                    'data_fine' => ($finePeriodi ?? $this->fineCopertura($corso, $piano, $dataInizio, $periodi))?->toDateString(),
                     'periodi' => max(1, $periodi),
                     'genera_quota' => $generaQuota,
                     'note' => $note,
@@ -183,6 +216,7 @@ class CorsiService
                         'per_periodo' => $servizio->per_periodo,
                     ]);
                 }
+                $this->registraPeriodi($iscrizione, $periodiCorso);
 
                 if (! $inAttesa) {
                     $this->attivaPiano($iscrizione, $corso, $socio, $piano, $periodi, $generaQuota, $operatore);
@@ -221,8 +255,8 @@ class CorsiService
 
             $occupava = in_array($precedente, IscrizioneCorso::STATI_OCCUPANO_POSTO, true);
             $occupera = in_array($stato, IscrizioneCorso::STATI_OCCUPANO_POSTO, true);
-            if (! $occupava && $occupera && $this->postiEsauriti($corso)) {
-                throw ValidationException::withMessages(['stato' => 'Il corso è al completo: l\'iscrizione resta in lista d\'attesa.']);
+            if (! $occupava && $occupera) {
+                $this->controllaPosto($corso, $bloccata);
             }
 
             $bloccata->forceFill(['stato' => $stato])->save();
@@ -397,6 +431,136 @@ class CorsiService
     }
 
     /**
+     * Cambia i periodi scelti di un'iscrizione a un centro estivo. I periodi
+     * restano congelati al prezzo dell'iscrizione; quelli aggiunti prendono
+     * il prezzo di listino. Se l'iscrizione occupa un posto, i periodi
+     * aggiunti devono averne uno libero. Con una quota già pagata (anche in
+     * parte) il cambio è ammesso solo se il totale resta lo stesso, e le
+     * quote non si toccano; altrimenti le quote non pagate si rifanno con il
+     * nuovo totale. I posti liberati vanno alla lista d'attesa. Restituisce
+     * la prima iscrizione promossa.
+     *
+     * @param  iterable<PeriodoCorso|string>  $periodi
+     */
+    public function modificaPeriodi(IscrizioneCorso $iscrizione, iterable $periodi, ?Utente $operatore = null): ?IscrizioneCorso
+    {
+        return DB::transaction(function () use ($iscrizione, $periodi, $operatore): ?IscrizioneCorso {
+            /** @var Corso $corso */
+            $corso = Corso::query()->withoutGlobalScopes()->withTrashed()->whereKey($iscrizione->corso_id)->lockForUpdate()->firstOrFail();
+            /** @var IscrizioneCorso $bloccata */
+            $bloccata = IscrizioneCorso::query()->withoutGlobalScopes()->whereKey($iscrizione->id)->firstOrFail();
+
+            if ($bloccata->stato === IscrizioneCorso::STATO_RITIRATA) {
+                throw ValidationException::withMessages(['periodi' => 'L\'iscrizione è ritirata: i periodi non si cambiano.']);
+            }
+            if ($bloccata->piano_id !== null) {
+                throw ValidationException::withMessages(['periodi' => 'L\'iscrizione ha un piano: i periodi valgono per le iscrizioni senza piano.']);
+            }
+
+            $nuovi = $this->periodiCentro->delCorso($corso, $periodi);
+            if ($nuovi->isEmpty()) {
+                throw ValidationException::withMessages(['periodi' => 'Scegli almeno un periodo del centro estivo.']);
+            }
+
+            $attuali = IscrizioneCorsoPeriodo::query()->withoutGlobalScopes()->where('iscrizione_id', $bloccata->id)->get();
+            $tenuti = $attuali->filter(fn (IscrizioneCorsoPeriodo $r): bool => $r->periodo_id !== null && $nuovi->contains('id', $r->periodo_id));
+            $aggiunti = $nuovi->reject(fn (PeriodoCorso $p): bool => $tenuti->contains('periodo_id', $p->id))->values();
+            $tolti = $attuali->reject(fn (IscrizioneCorsoPeriodo $r): bool => $tenuti->contains('id', $r->id));
+            if ($aggiunti->isEmpty() && $tolti->isEmpty()) {
+                return null;
+            }
+
+            $occupa = in_array($bloccata->stato, IscrizioneCorso::STATI_OCCUPANO_POSTO, true);
+            if ($occupa) {
+                $pieni = $this->periodiCentro->alCompleto($aggiunti, $bloccata->id);
+                if ($pieni->isNotEmpty()) {
+                    throw ValidationException::withMessages(['periodi' => PeriodiCentroEstivo::messaggioAlCompleto($pieni)]);
+                }
+            }
+
+            $servizi = IscrizioneCorsoServizio::query()->withoutGlobalScopes()->where('iscrizione_id', $bloccata->id)->get();
+            $totale = fn (float $periodi, int $quanti): int => (int) round(($periodi + (float) $servizi->sum(fn (IscrizioneCorsoServizio $s): float => $s->importo($quanti))) * 100);
+            $prima = $totale((float) $attuali->sum(fn (IscrizioneCorsoPeriodo $r): float => (float) $r->prezzo), max(1, $attuali->count()));
+            $dopo = $totale((float) $tenuti->sum(fn (IscrizioneCorsoPeriodo $r): float => (float) $r->prezzo)
+                + (float) $aggiunti->sum(fn (PeriodoCorso $p): float => (float) $p->prezzo), $nuovi->count());
+
+            $quote = Quota::query()->withoutGlobalScopes()
+                ->where('riferimento_type', $bloccata->getMorphClass())
+                ->where('riferimento_id', $bloccata->id)
+                ->lockForUpdate()
+                ->get();
+            // Pagata (anche in parte) o con un pagamento online in corso: le
+            // quote non si toccano
+            $pagata = $quote->contains(fn (Quota $q): bool => ! QuoteAttivitaSportive::eliminabile($q));
+            if ($pagata && $prima !== $dopo) {
+                throw ValidationException::withMessages([
+                    'periodi' => 'L\'iscrizione ha una quota pagata o con un pagamento online in corso: si possono cambiare i periodi solo a parità di totale (€ '
+                        .number_format($prima / 100, 2, ',', '.').', con i nuovi periodi € '.number_format($dopo / 100, 2, ',', '.').').',
+                ]);
+            }
+
+            IscrizioneCorsoPeriodo::query()->withoutGlobalScopes()->whereKey($tolti->modelKeys())->delete();
+            $this->registraPeriodi($bloccata, $aggiunti);
+            [$inizio, $fine] = self::estremi($nuovi);
+            $bloccata->forceFill([
+                'data_inizio' => $inizio->toDateString(),
+                'data_fine' => $fine->toDateString(),
+                'periodi' => $nuovi->count(),
+            ])->save();
+
+            // Quote da rifare: solo se nulla è stato pagato e l'iscrizione è
+            // già stata addebitata (in lista d'attesa si addebita alla promozione)
+            if (! $pagata && $bloccata->attivata_at !== null) {
+                foreach ($quote as $quota) {
+                    $quota->delete();
+                }
+                $bloccata->forceFill(['quota_id' => null])->save();
+                $socio = Socio::query()->withoutGlobalScopes()->find($bloccata->socio_id);
+                if ($socio !== null) {
+                    $this->attivaPiano($bloccata, $corso, $socio, null, $nuovi->count(), (bool) $bloccata->genera_quota, $operatore);
+                }
+            }
+            $iscrizione->setRawAttributes($bloccata->fresh()?->getAttributes() ?? $bloccata->getAttributes(), true);
+
+            return $occupa && $tolti->isNotEmpty() ? $this->promuoviPrimoInAttesa($corso, $operatore) : null;
+        });
+    }
+
+    /**
+     * Copia i periodi scelti sull'iscrizione, con nome, date e prezzo del momento.
+     *
+     * @param  Collection<int, PeriodoCorso>  $periodi
+     */
+    private function registraPeriodi(IscrizioneCorso $iscrizione, Collection $periodi): void
+    {
+        foreach ($periodi as $periodo) {
+            IscrizioneCorsoPeriodo::query()->create([
+                'associazione_id' => $iscrizione->associazione_id,
+                'iscrizione_id' => $iscrizione->id,
+                'periodo_id' => $periodo->id,
+                'nome' => $periodo->nome,
+                'data_inizio' => $periodo->data_inizio->toDateString(),
+                'data_fine' => $periodo->data_fine->toDateString(),
+                'prezzo' => $periodo->prezzo,
+            ]);
+        }
+    }
+
+    /**
+     * Primo giorno e ultimo giorno dei periodi.
+     *
+     * @param  Collection<int, PeriodoCorso>  $periodi
+     * @return array{0: CarbonInterface, 1: CarbonInterface}
+     */
+    private static function estremi(Collection $periodi): array
+    {
+        $inizi = $periodi->map(fn (PeriodoCorso $p): string => $p->data_inizio->toDateString());
+        $fini = $periodi->map(fn (PeriodoCorso $p): string => $p->data_fine->toDateString());
+
+        return [Carbon::parse((string) $inizi->min()), Carbon::parse((string) $fini->max())];
+    }
+
+    /**
      * Ritiro: le quote (e le rate) non pagate con scadenza da oggi in poi si
      * eliminano, restano quelle pagate e quelle già scadute. Il carnet di un
      * piano carnet resta al socio (si annulla a parte, con la sua quota).
@@ -449,6 +613,10 @@ class CorsiService
 
     private function promuoviPrimoInAttesa(Corso $corso, ?Utente $operatore): ?IscrizioneCorso
     {
+        if ($this->periodiCentro->haPeriodi($corso)) {
+            return $this->promuoviPerPeriodi($corso, $operatore);
+        }
+
         if ($this->postiEsauriti($corso)) {
             return null;
         }
@@ -473,9 +641,73 @@ class CorsiService
         return $prima;
     }
 
+    /**
+     * Centro estivo a periodi: i posti liberati possono bastare a più
+     * iscrizioni in attesa (in settimane diverse). Si promuovono, in ordine
+     * di arrivo, tutte quelle i cui periodi hanno ancora un posto;
+     * restituisce la prima promossa.
+     */
+    private function promuoviPerPeriodi(Corso $corso, ?Utente $operatore): ?IscrizioneCorso
+    {
+        $inAttesa = IscrizioneCorso::query()->withoutGlobalScopes()
+            ->where('corso_id', $corso->id)
+            ->where('stato', IscrizioneCorso::STATO_LISTA_ATTESA)
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get();
+
+        $prima = null;
+        foreach ($inAttesa as $candidata) {
+            $haPosto = $this->periodiCentro->conPeriodi($candidata)
+                ? $this->periodiCentro->alCompleto($this->periodiCentro->attualiDi($candidata))->isEmpty()
+                : ! $this->postiEsauriti($corso);
+            if (! $haPosto) {
+                continue;
+            }
+
+            $candidata->forceFill(['stato' => IscrizioneCorso::STATO_ATTIVA])->save();
+            if ($candidata->attivata_at === null) {
+                $this->attivaDaListaAttesa($candidata, $corso, $operatore);
+            }
+            $prima ??= $candidata;
+        }
+
+        return $prima;
+    }
+
+    /**
+     * C'è posto per l'iscrizione che passa a uno stato che lo occupa? Per
+     * periodi (esclusa lei stessa) se ne ha, altrimenti sulla capienza del
+     * corso.
+     */
+    private function controllaPosto(Corso $corso, IscrizioneCorso $iscrizione): void
+    {
+        if ($this->periodiCentro->conPeriodi($iscrizione)) {
+            $pieni = $this->periodiCentro->alCompleto($this->periodiCentro->attualiDi($iscrizione), $iscrizione->id);
+            if ($pieni->isNotEmpty()) {
+                throw ValidationException::withMessages(['stato' => PeriodiCentroEstivo::messaggioAlCompleto($pieni).' L\'iscrizione resta in lista d\'attesa.']);
+            }
+
+            return;
+        }
+
+        if ($this->postiEsauriti($corso)) {
+            throw ValidationException::withMessages(['stato' => 'Il corso è al completo: l\'iscrizione resta in lista d\'attesa.']);
+        }
+    }
+
     private function attivaDaListaAttesa(IscrizioneCorso $iscrizione, Corso $corso, ?Utente $operatore): void
     {
         $socio = Socio::query()->withoutGlobalScopes()->find($iscrizione->socio_id);
+        if ($this->periodiCentro->conPeriodi($iscrizione)) {
+            // Periodi datati: date e prezzi restano quelli scelti
+            if ($socio !== null) {
+                $this->attivaPiano($iscrizione, $corso, $socio, null, max(1, (int) $iscrizione->periodi), (bool) $iscrizione->genera_quota, $operatore);
+            }
+
+            return;
+        }
+
         $piano = $iscrizione->piano_id !== null
             ? PianoAbbonamento::query()->withoutGlobalScopes()->find($iscrizione->piano_id)
             : null;
@@ -544,9 +776,18 @@ class CorsiService
             return;
         }
 
+        // Periodi datati di un centro estivo, ai prezzi congelati all'iscrizione
+        $periodiScelti = IscrizioneCorsoPeriodo::query()->withoutGlobalScopes()
+            ->where('iscrizione_id', $iscrizione->id)
+            ->orderBy('data_inizio')
+            ->get();
+        $importoPeriodi = round((float) $periodiScelti->sum(fn (IscrizioneCorsoPeriodo $p): float => (float) $p->prezzo), 2);
+        $nomiPeriodi = $periodiScelti->pluck('nome')->implode(', ');
+
         $descrizione = $etichettaCorso
             .($piano !== null ? ' · '.$piano->nome : '')
-            .($nomiServizi !== '' ? ($piano !== null ? ' + ' : ' · ').$nomiServizi : '');
+            .($nomiPeriodi !== '' ? ' · '.$nomiPeriodi : '')
+            .($nomiServizi !== '' ? ($piano !== null || $nomiPeriodi !== '' ? ' + ' : ' · ').$nomiServizi : '');
 
         if ($piano !== null && $piano->aCadenza()) {
             if ($generaQuota) {
@@ -556,13 +797,15 @@ class CorsiService
             return;
         }
 
-        $importo = round(($piano !== null ? (float) $piano->prezzo * $periodi : 0) + $importoServizi, 2);
+        $importo = round(($piano !== null ? (float) $piano->prezzo * $periodi : 0) + $importoPeriodi + $importoServizi, 2);
         if (! $generaQuota || $importo <= 0) {
             return;
         }
 
         $rate = $piano?->numeroRate() ?? 1;
-        $scadenze = $this->scadenzeRate($rate, $piano?->mesiTraRate() ?? 1, $iscrizione->data_inizio, $socio);
+        $scadenze = $periodiScelti->isNotEmpty()
+            ? [$this->scadenzaPeriodi($periodiScelti->first()->data_inizio, $socio)]
+            : $this->scadenzeRate($rate, $piano?->mesiTraRate() ?? 1, $iscrizione->data_inizio, $socio);
 
         $prima = null;
         foreach (self::dividiInRate($importo, $rate) as $indice => $importoRata) {
@@ -627,6 +870,21 @@ class CorsiService
         }
 
         return $scadenze;
+    }
+
+    /**
+     * Scadenza della quota di un centro estivo a periodi: tra i giorni
+     * concessi per il pagamento, ma non dopo l'inizio del primo periodo (e
+     * non prima di oggi).
+     */
+    private function scadenzaPeriodi(CarbonInterface $primoGiorno, Socio $socio): Carbon
+    {
+        $scadenza = today()->addDays(QuoteAttivitaSportive::GIORNI_PAGAMENTO);
+        if ($primoGiorno->lt($scadenza)) {
+            $scadenza = $primoGiorno->lt(today()) ? today() : Carbon::instance($primoGiorno)->startOfDay();
+        }
+
+        return $this->slitta($scadenza, $socio);
     }
 
     /**
@@ -777,10 +1035,10 @@ class CorsiService
      *
      * @param  Collection<int, ServizioCorso>  $servizi
      */
-    private function controllaImporto(?PianoAbbonamento $piano, int $periodi, Collection $servizi): void
+    private function controllaImporto(?PianoAbbonamento $piano, int $periodi, Collection $servizi, float $importoPeriodi = 0): void
     {
         $periodi = max(1, $periodi);
-        $importo = ($piano !== null && ! $piano->isCarnet() ? (float) $piano->prezzo * $periodi : 0)
+        $importo = ($piano !== null && ! $piano->isCarnet() ? (float) $piano->prezzo * $periodi : 0) + $importoPeriodi
             + (float) $servizi->sum(fn (ServizioCorso $s): float => (float) $s->prezzo * ($s->per_periodo ? $periodi : 1));
 
         if (round($importo, 2) > self::IMPORTO_MASSIMO) {

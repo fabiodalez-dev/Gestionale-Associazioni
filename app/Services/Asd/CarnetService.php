@@ -8,6 +8,7 @@ use App\Models\CarnetMovimento;
 use App\Models\Corso;
 use App\Models\Evento;
 use App\Models\IscrizioneCorso;
+use App\Models\IscrizioneCorsoPeriodo;
 use App\Models\PianoAbbonamento;
 use App\Models\PresenzaSede;
 use App\Models\Quota;
@@ -405,6 +406,16 @@ class CarnetService
                     ->where('tipo', PianoAbbonamento::TIPO_PERIODO)->select('id')))
             ->where(fn ($q) => $q->whereNull('data_inizio')->orWhereDate('data_inizio', '<=', $giorno))
             ->where(fn ($q) => $q->whereNull('data_fine')->orWhereDate('data_fine', '>=', $giorno))
+            // Centro estivo a periodi: solo i giorni dei periodi scelti (le
+            // settimane possono non essere contigue)
+            ->where(fn ($q) => $q
+                ->whereNotIn('id', IscrizioneCorsoPeriodo::query()->withoutGlobalScopes()
+                    ->where('associazione_id', $socio->associazione_id)->select('iscrizione_id'))
+                ->orWhereIn('id', IscrizioneCorsoPeriodo::query()->withoutGlobalScopes()
+                    ->where('associazione_id', $socio->associazione_id)
+                    ->whereDate('data_inizio', '<=', $giorno)
+                    ->whereDate('data_fine', '>=', $giorno)
+                    ->select('iscrizione_id')))
             ->exists();
     }
 

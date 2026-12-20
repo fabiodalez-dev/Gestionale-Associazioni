@@ -136,6 +136,17 @@ class IscrizioneCorso extends Model
     }
 
     /**
+     * Periodi del centro estivo scelti all'iscrizione, con date e prezzo
+     * del momento.
+     *
+     * @return HasMany<IscrizioneCorsoPeriodo, $this>
+     */
+    public function periodiScelti(): HasMany
+    {
+        return $this->hasMany(IscrizioneCorsoPeriodo::class, 'iscrizione_id')->orderBy('data_inizio');
+    }
+
+    /**
      * Iscrizioni che occupano un posto (attive o sospese).
      *
      * @param  Builder<IscrizioneCorso>  $query

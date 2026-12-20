@@ -1,6 +1,6 @@
 {{-- Tab Sport della scheda socio (modalità ASD/SSD, issue #83): corsi e carnet --}}
 @php
-    $iscrizioniSocio = $socio->iscrizioniCorso()->with(['corso' => fn ($q) => $q->withTrashed(), 'piano' => fn ($q) => $q->withTrashed(), 'quota', 'quote', 'servizi'])->latest('data_iscrizione')->get();
+    $iscrizioniSocio = $socio->iscrizioniCorso()->with(['corso' => fn ($q) => $q->withTrashed(), 'piano' => fn ($q) => $q->withTrashed(), 'quota', 'quote', 'servizi', 'periodiScelti'])->latest('data_iscrizione')->get();
     $carnetSocio = $socio->carnet()->with(['corso' => fn ($q) => $q->withTrashed()->select('id', 'nome', 'deleted_at')])->orderByRaw("CASE WHEN stato = 'attivo' THEN 0 ELSE 1 END")->orderByDesc('data_acquisto')->get();
     $puoIscrivere = auth()->user()?->can('create', \App\Models\IscrizioneCorso::class) ?? false;
     $corsiAperti = $puoIscrivere
@@ -13,6 +13,11 @@
         ? \App\Models\ServizioCorso::query()->whereIn('corso_id', $corsiAperti->pluck('id'))->where('attivo', true)->orderBy('nome')->get()->groupBy('corso_id')
         : collect();
     $serviziScelti = (array) old('servizi', []);
+    // Periodi datati dei centri estivi aperti, raggruppati per corso
+    $periodiAperti = $corsiAperti->isNotEmpty()
+        ? \App\Models\PeriodoCorso::query()->whereIn('corso_id', $corsiAperti->pluck('id'))->orderBy('data_inizio')->orderBy('nome')->get()->groupBy('corso_id')
+        : collect();
+    $periodiSceltiForm = (array) old('periodi_scelti', []);
     $erroriIscrizione = old('_form') === 'iscrizione_corso' && $errors->any();
     $erroriCarnet = old('_form') === 'carnet' && $errors->any();
     $badgeIscrizione = [
@@ -80,6 +85,26 @@
                 <label class="form-label" for="ic-periodi">Periodi</label>
                 <input type="number" class="form-control" id="ic-periodi" name="periodi" min="1" max="52" value="{{ old('periodi', 1) }}">
             </div>
+            @if ($periodiAperti->isNotEmpty())
+                <div class="col-12">
+                    <fieldset data-periodi-corso>
+                        <legend class="form-label fs-6 mb-1">Periodi del centro estivo</legend>
+                        <div class="form-text mt-0 mb-2">Per i centri estivi con periodi: scegli le settimane (o i turni), anche non di seguito, e lascia vuoto il piano. La quota è la somma dei periodi più i servizi; se un periodo è al completo l'iscrizione va in lista d'attesa.</div>
+                        @foreach ($corsiAperti as $corso)
+                            @continue(! $periodiAperti->has($corso->id))
+                            <div class="mb-1">
+                                <span class="small fw-semibold me-2">{{ $corso->nome }}:</span>
+                                @foreach ($periodiAperti[$corso->id] as $periodo)
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="checkbox" name="periodi_scelti[]" id="ic-periodo-{{ $periodo->id }}" value="{{ $periodo->id }}" @checked(in_array($periodo->id, $periodiSceltiForm, true))>
+                                        <label class="form-check-label" for="ic-periodo-{{ $periodo->id }}">{{ $periodo->etichetta() }}</label>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endforeach
+                    </fieldset>
+                </div>
+            @endif
             @if ($serviziAperti->isNotEmpty())
                 <div class="col-12">
                     <fieldset data-servizi-corso>
@@ -165,6 +190,9 @@
                         </td>
                         <td>
                             {{ $iscrizione->piano?->nome ?? '—' }}
+                            @if ($iscrizione->periodiScelti->isNotEmpty())
+                                <div class="small text-muted" data-periodi-iscrizione>{{ $iscrizione->periodiScelti->map(fn ($p) => $p->etichetta())->implode(', ') }}</div>
+                            @endif
                             @if ($iscrizione->servizi->isNotEmpty())
                                 <div class="small text-muted" data-servizi-iscrizione>+ {{ $iscrizione->servizi->pluck('nome')->implode(', ') }}</div>
                             @endif

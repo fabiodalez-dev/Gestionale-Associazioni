@@ -15,7 +15,6 @@ use App\Models\Sede;
 use App\Models\Socio;
 use App\Models\Tag;
 use App\Models\Tessera;
-use App\Models\TesseramentoSportivo;
 use App\Models\TipoSocio;
 use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\RequiredFieldsConfig;
@@ -92,9 +91,6 @@ class SocioController extends Controller
             'categorie' => CategoriaSocio::query()->orderBy('nome')->get(['id', 'nome']),
             'gruppi' => GruppoDinamico::query()->orderBy('nome_gruppo')->get(['id', 'nome_gruppo']),
             'templatesTessera' => Tessera::query()->whereNotNull('template_tessera')->distinct()->orderBy('template_tessera')->pluck('template_tessera'),
-            // #100: enti e stagioni dei tesseramenti sportivi registrati
-            'entiSportivi' => TesseramentoSportivo::query()->distinct()->orderBy('ente_nome')->pluck('ente_nome'),
-            'stagioniSportive' => TesseramentoSportivo::query()->whereNotNull('stagione')->distinct()->orderByDesc('stagione')->pluck('stagione'),
             'presets' => SavedFilter::query()
                 ->where('scope', 'soci')
                 ->where(fn ($q) => $q->whereNull('user_id')->orWhere('user_id', $request->user()->id))
@@ -145,7 +141,6 @@ class SocioController extends Controller
             'tessere' => fn ($q) => $q->orderByDesc('anno_validita'),
             'quote' => fn ($q) => $q->orderByDesc('anno'),
             'documenti' => fn ($q) => $q->orderByDesc('created_at'),
-            'tesseramentiSportivi' => fn ($q) => $q->orderByDesc('stagione')->orderBy('ente_nome')->orderBy('disciplina'),
             'storicoAttivita' => fn ($q) => $q->orderByDesc('data_attivita')->with('utente'),
         ]);
 
@@ -268,10 +263,7 @@ class SocioController extends Controller
     {
         // Scope di tenant e perimetro fissati ora, non quando parte lo stream;
         // ordine stabile (cognome, nome, id) per la paginazione a blocchi
-        $query = $filter->build()
-            ->with($filter->relazioneTesseramentiSportivi())
-            ->applyScopes()
-            ->orderBy((new Socio)->qualifyColumn('id'));
+        $query = $filter->build()->applyScopes()->orderBy((new Socio)->qualifyColumn('id'));
 
         return response()->streamDownload(function () use ($query): void {
             $out = fopen('php://output', 'w');
@@ -387,8 +379,6 @@ class SocioController extends Controller
             'campiObbligatori' => app(RequiredFieldsConfig::class)
                 ->per($associazione, RequiredFieldsConfig::CONTESTO_BACKEND),
             'stati' => Socio::STATI,
-            // Anno della tessera generata subito (con la stagione sportiva, "2026/2027")
-            'etichettaAnnoTesseramento' => $associazione?->tesseramento()->etichettaAnnoCorrente() ?? (string) now()->year,
         ];
     }
 }

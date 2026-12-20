@@ -40,22 +40,6 @@ class Tessera extends Model
 
     public const TIPO_SCADENZA_ANNUALE = 'annuale';
 
-    /** Stagione sportiva: scade alla fine della stagione (mese di inizio nelle impostazioni). */
-    public const TIPO_SCADENZA_STAGIONE = 'stagione';
-
-    public const TIPI_SCADENZA = [
-        self::TIPO_SCADENZA_SOLARE,
-        self::TIPO_SCADENZA_ANNUALE,
-        self::TIPO_SCADENZA_STAGIONE,
-    ];
-
-    /** Etichette dei tipi di scadenza per le select delle impostazioni. */
-    public const ETICHETTE_TIPO_SCADENZA = [
-        self::TIPO_SCADENZA_SOLARE => 'Anno Solare (31 Dicembre)',
-        self::TIPO_SCADENZA_ANNUALE => 'Annuale (365 giorni da iscrizione)',
-        self::TIPO_SCADENZA_STAGIONE => 'Stagione sportiva (mese di inizio a scelta)',
-    ];
-
     protected $table = 'tessere';
 
     protected $fillable = [
@@ -190,18 +174,6 @@ class Tessera extends Model
         }
 
         return $this->stato;
-    }
-
-    /**
-     * Tipo di scadenza in forma breve per elenchi e badge.
-     */
-    public static function etichettaBreveTipoScadenza(?string $tipo): string
-    {
-        return match ($tipo) {
-            self::TIPO_SCADENZA_STAGIONE => 'Stagione sportiva',
-            null, '' => '',
-            default => ucfirst($tipo),
-        };
     }
 
     /**

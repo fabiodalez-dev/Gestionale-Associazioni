@@ -64,7 +64,6 @@ class Evento extends Model implements HasMedia
         'iscrizioni_aperte' => true,
         'richiede_approvazione' => false,
         'solo_soci' => false,
-        'richiede_carnet' => false,
         'galleria_pubblica' => false,
     ];
 
@@ -90,7 +89,6 @@ class Evento extends Model implements HasMedia
         'immagine_url',
         'serie_id',
         'solo_soci',
-        'richiede_carnet',
         'spazio_id',
         'progetto_id',
         'galleria_pubblica',
@@ -112,7 +110,6 @@ class Evento extends Model implements HasMedia
             'lista_attesa_attiva' => 'boolean',
             'annullamento_entro_ore' => 'integer',
             'solo_soci' => 'boolean',
-            'richiede_carnet' => 'boolean',
             'galleria_pubblica' => 'boolean',
         ];
     }

@@ -23,12 +23,4 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         ->name('richieste-iscrizione.approva');
     Route::post('/richieste-iscrizione/{richiesta}/rifiuta', [RichiestaIscrizioneController::class, 'rifiuta'])
         ->name('richieste-iscrizione.rifiuta');
-    // Firma e certificato del modulo (issue #104): file dal disco privato,
-    // mai un URL pubblico
-    Route::get('/richieste-iscrizione/{richiesta}/firma', [RichiestaIscrizioneController::class, 'firma'])
-        ->name('richieste-iscrizione.firma');
-    Route::get('/richieste-iscrizione/{richiesta}/certificato', [RichiestaIscrizioneController::class, 'certificato'])
-        ->name('richieste-iscrizione.certificato');
-    Route::post('/richieste-iscrizione/{richiesta}/certificato', [RichiestaIscrizioneController::class, 'registraCertificato'])
-        ->name('richieste-iscrizione.certificato.registra');
 });

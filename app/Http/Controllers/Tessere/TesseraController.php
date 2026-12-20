@@ -53,7 +53,7 @@ class TesseraController extends Controller
     {
         $this->authorize('viewAny', Tessera::class);
 
-        $anno = (int) $request->input('anno', $this->issuer->annoCorrente($this->associazioneCorrente()));
+        $anno = (int) $request->input('anno', now()->year);
         $query = $this->queryFiltrata($anno, trim((string) $request->input('search', '')), (string) $request->input('stato', 'all'))
             ->with(['socio.tipoSocio'])
             ->select('tessere.*')
@@ -91,8 +91,7 @@ class TesseraController extends Controller
 
         $associazione = $this->associazioneCorrente();
 
-        // Con la stagione sportiva l'anno corrente è quello di inizio stagione
-        $annoCorrente = $this->issuer->annoCorrente($associazione);
+        $annoCorrente = (int) now()->year;
         $anno = (int) $request->input('anno', $annoCorrente);
         $search = trim((string) $request->input('search', ''));
         $stato = (string) $request->input('stato', 'all');
@@ -169,10 +168,6 @@ class TesseraController extends Controller
             'tipoScadenza' => $associazione ? $this->issuer->tipoScadenza($associazione) : Tessera::TIPO_SCADENZA_SOLARE,
             'sogliaInScadenza' => $sogliaInScadenza,
             'numeroSuggerito' => $annoCorrente.'0001',
-            'scadenzaSuggerita' => $associazione
-                ? $this->issuer->scadenzaPer($associazione, $annoCorrente, now())->toDateString()
-                : $annoCorrente.'-12-31',
-            'etichettaAnnoCorrente' => $associazione?->tesseramento()->etichettaAnno($annoCorrente) ?? (string) $annoCorrente,
             'formatiStampa' => FormatoStampaTessera::opzioni(),
             'annoCorrente' => $annoCorrente,
         ]);
@@ -227,12 +222,7 @@ class TesseraController extends Controller
         $dataScadenza = $dati['data_scadenza'] ?? null;
         if (empty($dataScadenza)) {
             $dataScadenza = $this->issuer
-                ->calcolaScadenza(
-                    $tipoScadenza,
-                    (int) $dati['anno_validita'],
-                    Carbon::parse($dati['data_emissione']),
-                    $associazione?->tesseramento()->mese_inizio_stagione ?? TesseramentoSettings::MESE_INIZIO_STAGIONE_DEFAULT,
-                )
+                ->calcolaScadenza($tipoScadenza, (int) $dati['anno_validita'], Carbon::parse($dati['data_emissione']))
                 ->toDateString();
         }
 

@@ -14,7 +14,6 @@ use App\Models\EmailLog;
 use App\Models\Evento;
 use App\Models\Importazione;
 use App\Models\ImportazioneErrore;
-use App\Models\Istruttore;
 use App\Models\ManualeEsecuzione;
 use App\Models\ManualePagina;
 use App\Models\Prenotazione;
@@ -237,7 +236,6 @@ final class RotteMobileDati
         // Scheda attrezzatura: nella suite completa la crea la spec 17, così
         // la spec 21 regge anche da sola
         Attrezzatura::factory()->create(['associazione_id' => $id]);
-        Istruttore::factory()->create(['associazione_id' => $id]);
         RevisioneInventario::withoutGlobalScopes()->create([
             'associazione_id' => $id,
             'nome' => 'Revisione mobile di fine anno del magazzino',

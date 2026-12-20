@@ -44,7 +44,6 @@ final class RotteMobile
         '#kiosk#' => 'kiosk a schermo intero',
         '#(^|/)(export|esporta-csv|excel|pdf|report-pdf|download|ricevuta|file|foto|stampa|tessere-stampa-massiva|backup|dati-personali|attestato-volontariato|foglio-presenze\.pdf|biglietto\.pdf)(/|$)#' => 'export, PDF o download',
         '#\.(ics|pdf|json|csv)$#' => 'export, PDF o download',
-        '#^richieste-iscrizione/\{richiesta\}/(certificato|firma)$#' => 'allegato della richiesta (download)',
         '#\.xml$#' => 'sitemap o feed XML, non una pagina',
         '#(^|/)(search|soci-search|utenti-search|ricerca-globale|verifica-dati|conteggio-destinatari|contatore|controlla|stato|confirmed-password-status|cerca|comuni)$#' => 'risposta JSON',
         '#^email/log/\{log\}$#' => 'risposta JSON (dettaglio aperto nel modale)',

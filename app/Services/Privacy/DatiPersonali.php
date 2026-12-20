@@ -35,8 +35,6 @@ class DatiPersonali
         'associazione_id', 'socio_id', 'account_id', 'note', 'percorso_file', 'body_html',
         'remember_token', 'deleted_at', 'qr_code_url',
         'origine_type', 'origine_id', 'batch_id', 'queue_id',
-        // Allegati del modulo di iscrizione (issue #104): i file sono nell'archivio
-        'firma_percorso', 'certificato_percorso', 'certificato_documento_id',
     ];
 
     /**
@@ -63,16 +61,12 @@ class DatiPersonali
                 ->map(fn (DocumentoSocio $d) => $this->riga($d, ['file_nell_archivio' => $this->percorsoDocumento($d)]))->all(),
             'eventi' => $socio->partecipazioni()->with(['evento' => fn ($q) => $q->withoutGlobalScopes()])->get()
                 ->map(fn (Model $p) => $this->riga($p, ['evento' => $p->evento?->titolo, 'data_evento' => $p->evento?->data_evento?->toIso8601String()]))->all(),
-            'tesseramenti_sportivi' => $this->righe($socio->tesseramentiSportivi()->withoutGlobalScopes()->orderBy('stagione')->get()),
             'cariche' => $this->righe($socio->cariche()->orderBy('inizio')->get()),
             'mansioni' => $socio->mansioni()->pluck('nome')->all(),
             'turni_volontariato' => $this->righe($socio->turniAssegnazioni()->get()),
             'prestiti_attrezzature' => $this->righe($socio->prestitiAttrezzature()->get()),
             'cessazioni' => $this->righe($socio->cessazioni()->get()),
             'richieste_modifica_dati' => $this->righe($socio->richiesteModificaDati()->get()),
-            'richieste_iscrizione' => $this->richiesteIscrizione(
-                RichiestaIscrizione::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('created_at')->get()
-            ),
             'storico_attivita' => $this->righe($socio->storicoAttivita()->orderBy('data_attivita')->get()),
             'note_interne' => collect(filled($socio->note) ? [['tipo' => 'Nota in anagrafica', 'testo' => $socio->note, 'autore' => null, 'scritta_il' => null]] : [])
                 ->merge($socio->noteInterne()->withoutGlobalScopes()->with('autore:id,nome,cognome')->orderBy('created_at')->get()
@@ -118,8 +112,9 @@ class DatiPersonali
                     'luogo' => $p->evento?->luogo,
                 ], ['qr_token', 'gateway_transaction_id', 'checkin_utente_id', 'approvata_da']))
                 ->all(),
-            'richieste_iscrizione' => $this->richiesteIscrizione(
+            'richieste_iscrizione' => $this->righe(
                 RichiestaIscrizione::query()->withoutGlobalScopes()->where('account_id', $account->id)->get(),
+                ['gestita_da'],
             ),
         ];
 
@@ -139,40 +134,6 @@ class DatiPersonali
         $nome = preg_replace('/[^\w.\- ]+/u', '_', (string) $documento->nome_file) ?: 'documento';
 
         return 'documenti/'.$documento->id.'-'.$nome;
-    }
-
-    /**
-     * File di firma e certificato delle richieste di iscrizione (issue #104):
-     * percorso nell'archivio ZIP => percorso sul disco privato.
-     *
-     * @param  Collection<int, RichiestaIscrizione>  $richieste
-     * @return array<string, string>
-     */
-    public function allegatiRichieste(Collection $richieste): array
-    {
-        $file = [];
-
-        foreach ($richieste as $richiesta) {
-            if (filled($richiesta->firma_percorso)) {
-                $file['iscrizione/'.$richiesta->id.'-firma.png'] = (string) $richiesta->firma_percorso;
-            }
-            if (filled($richiesta->certificato_percorso)) {
-                $file['iscrizione/'.$richiesta->id.'-'.basename((string) $richiesta->certificato_percorso)] = (string) $richiesta->certificato_percorso;
-            }
-        }
-
-        return $file;
-    }
-
-    /**
-     * @param  Collection<int, RichiestaIscrizione>  $richieste
-     * @return list<array<string, mixed>>
-     */
-    private function richiesteIscrizione(Collection $richieste): array
-    {
-        return $richieste->map(fn (RichiestaIscrizione $r) => $this->riga($r, [
-            'file_nell_archivio' => array_keys($this->allegatiRichieste(collect([$r]))),
-        ], ['gestita_da']))->values()->all();
     }
 
     /**

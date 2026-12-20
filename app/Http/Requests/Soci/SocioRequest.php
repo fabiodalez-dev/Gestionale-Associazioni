@@ -103,9 +103,6 @@ abstract class SocioRequest extends FormRequest
             'codice_catastale_nascita' => ['nullable', 'string', 'regex:/^[A-Z][0-9]{3}$/'],
             'data_iscrizione' => ['required', 'date'],
             'stato' => ['required', Rule::in(Socio::STATI)],
-            // #100: socio, tesserato o entrambi; assente (API, form senza il
-            // campo) lascia il valore che c'è
-            'tipo_adesione' => ['sometimes', 'required', Rule::in(array_keys(Socio::TIPI_ADESIONE))],
             'codice_fiscale' => [
                 'nullable', 'string', 'max:16', 'codice_fiscale',
                 Rule::unique('soci', 'codice_fiscale')

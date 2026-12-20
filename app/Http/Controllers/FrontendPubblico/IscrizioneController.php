@@ -11,7 +11,6 @@ use App\Models\Utente;
 use App\Notifications\Iscrizioni\ConfermaEmailIscrizioneNotification;
 use App\Notifications\Iscrizioni\ConfermaRichiestaInviataNotification;
 use App\Notifications\Iscrizioni\RichiestaIscrizioneRicevutaNotification;
-use App\Services\Iscrizioni\AllegatiIscrizione;
 use App\Services\Iscrizioni\FormIscrizioneService;
 use App\Services\Iscrizioni\IscrizioneException;
 use App\Support\Relazioni\RelazioniReferral;
@@ -38,19 +37,10 @@ use Illuminate\Support\Str;
  * best-effort e reindirizza alla pagina di stato (o alla tessera in
  * modalità diretta). Da ospite: nessun socio subito, parte l'email con il
  * link firmato (GET ?conferma=...) e la richiesta nasce solo al clic.
- *
- * Certificato medico e firma (issue #104), se l'associazione li chiede:
- * tolti dai dati del modulo e salvati subito sul disco privato
- * (AllegatiIscrizione::parcheggia), poi collegati alla richiesta o, per
- * gli ospiti, alla conferma in attesa. Se la richiesta non nasce i file
- * vengono cancellati.
  */
 class IscrizioneController extends Controller
 {
-    public function __construct(
-        private readonly FormIscrizioneService $form,
-        private readonly AllegatiIscrizione $allegati,
-    ) {}
+    public function __construct(private readonly FormIscrizioneService $form) {}
 
     /** Risposta a un ospite dopo l'invio del modulo, qualunque sia l'esito (niente oracolo). */
     public const MESSAGGIO_CONFERMA_OSPITE = 'Ci siamo quasi! Ti abbiamo inviato un\'email: apri il link per confermare l\'indirizzo e inviare la richiesta di iscrizione (il link vale '.FormIscrizioneService::ORE_VALIDITA_CONFERMA.' ore).';
@@ -92,7 +82,6 @@ class IscrizioneController extends Controller
             'associazione' => $associazione,
             'account' => $account,
             'schema' => $this->form->schema($associazione),
-            'allegati' => $this->allegati->modalita($associazione),
             'ultimaRifiutata' => $richiesta !== null && $richiesta->isRifiutata() ? $richiesta : null,
         ]);
     }
@@ -114,23 +103,14 @@ class IscrizioneController extends Controller
                 ->withErrors(['iscrizione' => 'Conferma prima il tuo indirizzo email dal link che ti abbiamo inviato, poi invia la richiesta di iscrizione.']);
         }
 
-        [$dati, $campiAllegati] = AllegatiIscrizione::separa($request->validated());
-        $allegati = $this->allegati->parcheggia($associazione, $campiAllegati);
-
         try {
-            $richiesta = $this->form->salva($account, $dati, $associazione, null, $allegati);
+            $richiesta = $this->form->salva($account, $request->validated(), $associazione);
         } catch (IscrizioneException $e) {
-            $this->allegati->pulisci($allegati);
-
             // Errore di dominio (chiuse / già socio / doppia richiesta):
             // messaggio in italiano pensato per l'utente, niente stack trace
             return redirect()
                 ->route('pubblico.iscriviti', ['associazione' => $associazione->slug])
                 ->withErrors(['iscrizione' => $e->getMessage()]);
-        } catch (\Throwable $e) {
-            $this->allegati->pulisci($allegati);
-
-            throw $e;
         }
 
         $this->notificaAdmin($richiesta);
@@ -155,15 +135,11 @@ class IscrizioneController extends Controller
      */
     protected function storeOspite(IscrizioneSocioRequest $request, Associazione $associazione): RedirectResponse
     {
-        [$dati, $campiAllegati] = AllegatiIscrizione::separa($request->validated());
-        // Nessun file in sessione: restano sul disco privato con la conferma
-        // in attesa, che li cancella se scade (preparaConfermaOspite li
-        // cancella subito se non c'è nulla da confermare)
-        $allegati = $this->allegati->parcheggia($associazione, $campiAllegati);
+        $dati = $request->validated();
 
         try {
             $referral = $request->input('referral_codice') ?? $request->input('ref') ?? $request->session()->get(RelazioniReferral::SESSION_KEY);
-            $pendente = $this->form->preparaConfermaOspite($dati, $associazione, $request->ip(), is_string($referral) ? $referral : null, $allegati);
+            $pendente = $this->form->preparaConfermaOspite($dati, $associazione, $request->ip(), is_string($referral) ? $referral : null);
         } catch (IscrizioneException $e) {
             // Solo "iscrizioni chiuse": non dice nulla sull'email indicata
             return redirect()

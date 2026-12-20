@@ -222,7 +222,7 @@ GROUP BY tipo ORDER BY cnt DESC
 
 ---
 
-## 5. Anni di validità: solare, annuale, stagione sportiva
+## 5. Anni di validità: solare vs annuale
 
 Regola centrale del modulo, governata da `associazioni.tipo_scadenza_default`:
 
@@ -230,7 +230,6 @@ Regola centrale del modulo, governata da `associazioni.tipo_scadenza_default`:
 |---|---|---|
 | **solare** (default) | La tessera vale per l'anno civile | `{anno_validita}-12-31` (nel flusso PDF: `31/12 dell'anno corrente`) |
 | **annuale** | La tessera vale 12 mesi dall'emissione | `data_emissione + 1 anno` (flusso singolo) oppure `oggi + 1 anno` (flussi massivo e PDF, dove emissione = oggi) |
-| **stagione** (issue #99) | La tessera vale per la stagione sportiva, con il mese di inizio in Configurazioni › Tesseramento (`mese_inizio_stagione`, default 9) | ultimo giorno del mese che precede l'inizio della stagione successiva: stagione da settembre, `anno_validita=2026` → `2027-08-31` |
 
 Regole implicite:
 - Il tipo è una proprietà **dell'associazione**, non della singola tessera: l'admin non può cambiarlo
@@ -239,13 +238,6 @@ Regole implicite:
   al momento dell'emissione: cambiare il default dell'associazione non tocca le tessere esistenti.
 - `anno_validita` resta sempre l'anno "etichetta" della tessera anche in modalità annuale
   (una tessera annuale emessa il 10/06/2026 ha `anno_validita=2026` e scadenza 10/06/2027).
-- Con la **stagione sportiva** `anno_validita` è l'anno in cui inizia la stagione: con inizio a
-  settembre una tessera emessa il 05/10/2026 o il 20/08/2027 ha `anno_validita=2026` (stagione
-  2026/2027) e scade il 31/08/2027. Tutti i flussi che emettono "la tessera dell'anno in corso"
-  (emissione singola e massiva, tessera automatica, attivazione dopo il pagamento, rinnovo
-  self-service, campagna rinnovi, apertura anno) usano questo anno; le quote create per il rinnovo
-  o dall'apertura anno scadono a fine stagione. Con inizio a gennaio la stagione coincide con
-  l'anno solare.
 - La scadenza effettiva ai fini di verifica/visualizzazione è **sempre `data_scadenza`**, mai `anno_validita`.
 
 ---

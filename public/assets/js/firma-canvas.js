@@ -5,6 +5,8 @@
  * pointer event (dito, penna o mouse), PNG in data URL nel campo nascosto
  * [data-firma-valore] a ogni tratto, pulsante [data-firma-cancella] per
  * ricominciare e stato letto dagli screen reader in [data-firma-stato].
+ * Si segue un solo puntatore alla volta: un secondo dito (o il palmo)
+ * appoggiato mentre si firma non disegna e non chiude il tratto.
  * Nessuna dipendenza esterna (CSP: solo script 'self').
  */
 (function () {
@@ -26,6 +28,8 @@
 
         var ctx = canvas.getContext('2d');
         var disegnando = false;
+        // pointerId del tratto in corso: gli altri puntatori si ignorano
+        var puntatore = null;
         var haFirma = false;
         var ultimo = null;
         var larghezza = 0;
@@ -68,6 +72,7 @@
             // il tratto in corso finisce qui, altrimenti continuerebbe sul
             // canvas vuoto senza essere salvato
             disegnando = false;
+            puntatore = null;
             ultimo = null;
         }
 
@@ -81,7 +86,12 @@
                 return;
             }
             evento.preventDefault();
+            // Un secondo dito mentre il primo firma: niente punto, niente tratto
+            if (disegnando) {
+                return;
+            }
             disegnando = true;
+            puntatore = evento.pointerId;
             ultimo = punto(evento);
             if (canvas.setPointerCapture) {
                 canvas.setPointerCapture(evento.pointerId);
@@ -94,7 +104,7 @@
         });
 
         canvas.addEventListener('pointermove', function (evento) {
-            if (!disegnando) {
+            if (!disegnando || evento.pointerId !== puntatore) {
                 return;
             }
             evento.preventDefault();
@@ -106,11 +116,12 @@
             ultimo = attuale;
         });
 
-        function fine() {
-            if (!disegnando) {
+        function fine(evento) {
+            if (!disegnando || evento.pointerId !== puntatore) {
                 return;
             }
             disegnando = false;
+            puntatore = null;
             salva();
         }
 

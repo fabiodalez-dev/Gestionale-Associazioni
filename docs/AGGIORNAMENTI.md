@@ -91,6 +91,9 @@ Note specifiche della prossima versione (modalità ASD/SSD, issue #83):
 - **Migration della fase 3** (`2026_12_11_100000_add_categoria_to_quote` … `2026_12_11_100600_create_carnet_movimenti_table`, sette in tutto): colonne `categoria` (default `associativa`), `riferimento_type`, `riferimento_id` su `quote`, `corso_id` su `eventi` e cinque tabelle nuove. Solo aggiunte, nessun dato toccato; `schema.sql` è aggiornato a mano con le stesse colonne e le righe del registro delle migration.
 - **Permessi della fase 3**: nuovo modulo `corsi`. Chi aggiorna a mano lancia `php artisan app:aggiorna-permessi` dopo `migrate`, come per ogni aggiornamento.
 - **`carnet:aggiorna-stati`**: nuovo comando nello scheduler, ogni giorno alle 6:30; segna come scaduti i carnet con la scadenza passata. Niente da configurare se il cron di `schedule:run` è già attivo.
+- **Migration della fase 4** (`2026_12_12_100000_create_istruttori_table` … `2026_12_12_100400_create_ore_istruttori_table`, cinque in tutto): colonna `istruttore_id` su `eventi` e quattro tabelle nuove. Solo aggiunte, nessun dato toccato; `schema.sql` è aggiornato a mano con le stesse colonne e le righe del registro delle migration.
+- **Permessi della fase 4**: nuovo modulo `istruttori`. Chi aggiorna a mano lancia `php artisan app:aggiorna-permessi` dopo `migrate`.
+- **Soglie dei compensi**: impostazione `compensi_soglie` del gruppo `asd`, vuota; nessuna migration delle impostazioni.
 - **`rinnovi:apri-anno` senza argomento** apre il prossimo anno sociale di ogni associazione (la prossima stagione per quelle a stagione) invece di `anno corrente + 1` per tutte. Chi lo lancia da cron con l'anno esplicito non vede differenze; per le associazioni ad anno solare il risultato è lo stesso.
 
 ## Note per chi aggiorna da una versione precedente alle correzioni di sicurezza

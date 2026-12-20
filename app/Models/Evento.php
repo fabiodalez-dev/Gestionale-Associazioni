@@ -92,8 +92,9 @@ class Evento extends Model implements HasMedia
         'spazio_id',
         'progetto_id',
         'galleria_pubblica',
-        // Lezione di un corso (modalità ASD/SSD, issue #83)
+        // Lezione di un corso (modalità ASD/SSD, issue #83) e suo istruttore (fase 4)
         'corso_id',
+        'istruttore_id',
     ];
 
     protected function casts(): array
@@ -124,6 +125,17 @@ class Evento extends Model implements HasMedia
     public function corso(): BelongsTo
     {
         return $this->belongsTo(Corso::class, 'corso_id');
+    }
+
+    /**
+     * Istruttore della lezione (modalità ASD/SSD, fase 4); vuoto = tutti
+     * gli istruttori assegnati al corso.
+     *
+     * @return BelongsTo<Istruttore, $this>
+     */
+    public function istruttore(): BelongsTo
+    {
+        return $this->belongsTo(Istruttore::class, 'istruttore_id');
     }
 
     /** L'evento è la lezione di un corso? */

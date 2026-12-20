@@ -12,7 +12,8 @@
         \App\Models\IscrizioneCorso::STATO_LISTA_ATTESA => 'bg-info',
         \App\Models\IscrizioneCorso::STATO_RITIRATA => 'bg-secondary',
     ];
-    $erroriLezioni = $errors->hasAny(['prima_lezione', 'ora_fine', 'fino_al', 'luogo']);
+    $erroriLezioni = $errors->hasAny(['prima_lezione', 'ora_fine', 'fino_al', 'luogo', 'istruttore_id']);
+    $puoVedereIstruttori = auth()->user()?->can('viewAny', \App\Models\Istruttore::class) ?? false;
 @endphp
 <div class="d-flex justify-content-between flex-wrap align-items-start pt-3 pb-2 mb-3 border-bottom gap-2">
     <div>
@@ -57,6 +58,20 @@
     @endif
     <dt class="col-sm-3">Certificato richiesto</dt>
     <dd class="col-sm-9">{{ \App\Models\Corso::CERTIFICATI[$corso->certificato_richiesto] ?? $corso->certificato_richiesto }}</dd>
+    <dt class="col-sm-3">Istruttori</dt>
+    <dd class="col-sm-9" data-istruttori-corso>
+        @forelse ($istruttori as $istruttore)
+            <span class="me-2">
+                @if ($puoVedereIstruttori)
+                    <a href="{{ route('istruttori.show', $istruttore) }}">{{ $istruttore->cognome }} {{ $istruttore->nome }}</a>
+                @else
+                    {{ $istruttore->cognome }} {{ $istruttore->nome }}
+                @endif
+            </span>
+        @empty
+            <span class="text-muted">Nessuno{{ $puoVedereIstruttori ? ': si assegnano dalla scheda dell\'istruttore.' : '.' }}</span>
+        @endforelse
+    </dd>
     @if ($corso->descrizione)
         <dt class="col-sm-3">Descrizione</dt>
         <dd class="col-sm-9">{{ $corso->descrizione }}</dd>
@@ -95,6 +110,18 @@
                 <input type="text" class="form-control @error('luogo') is-invalid @enderror" id="lezioni-luogo" name="luogo" maxlength="255" value="{{ old('luogo') }}">
                 @error('luogo')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
+            @if ($istruttori->isNotEmpty())
+                <div class="col-md-4">
+                    <label class="form-label" for="lezioni-istruttore">Istruttore</label>
+                    <select class="form-select @error('istruttore_id') is-invalid @enderror" id="lezioni-istruttore" name="istruttore_id">
+                        <option value="">Tutti gli istruttori del corso</option>
+                        @foreach ($istruttori as $istruttore)
+                            <option value="{{ $istruttore->id }}" @selected(old('istruttore_id') === $istruttore->id)>{{ $istruttore->cognome }} {{ $istruttore->nome }}</option>
+                        @endforeach
+                    </select>
+                    @error('istruttore_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+            @endif
             <div class="col-12">
                 <div class="form-text mb-2">
                     Una serie per giorno e orario: per un corso il martedì e il giovedì genera due serie.
@@ -110,13 +137,35 @@
 @else
     <div class="table-responsive mb-4">
         <table class="table table-sm align-middle">
-            <thead><tr><th>Prossime lezioni</th><th>Orario</th><th>Luogo</th><th class="text-end"></th></tr></thead>
+            <thead><tr><th>Prossime lezioni</th><th>Orario</th><th>Luogo</th><th>Istruttore</th><th class="text-end"></th></tr></thead>
             <tbody>
                 @foreach ($prossimeLezioni as $lezione)
                     <tr>
                         <td class="text-nowrap">{{ $lezione->data_evento->translatedFormat('D d/m/Y') }}</td>
                         <td class="text-nowrap">{{ $lezione->data_evento->format('H:i') }}{{ $lezione->data_fine ? '–'.$lezione->data_fine->format('H:i') : '' }}</td>
                         <td>{{ $lezione->luogo ?? '—' }}</td>
+                        <td>
+                            @if ($puoModificare && $istruttori->isNotEmpty())
+                                <form method="POST" action="{{ route('corsi.lezioni.istruttore', [$corso, $lezione]) }}" class="d-inline-flex gap-1">
+                                    @csrf
+                                    @method('PUT')
+                                    <label class="visually-hidden" for="istruttore-lezione-{{ $lezione->id }}">Istruttore della lezione</label>
+                                    <select class="form-select form-select-sm" id="istruttore-lezione-{{ $lezione->id }}" name="istruttore_id">
+                                        <option value="">Tutti</option>
+                                        {{-- Istruttore della lezione non più assegnato al corso: resta visibile e selezionato --}}
+                                        @if ($lezione->istruttore_id !== null && ! $istruttori->contains('id', $lezione->istruttore_id))
+                                            <option value="{{ $lezione->istruttore_id }}" selected data-istruttore-conservato>{{ $lezione->istruttore ? $lezione->istruttore->cognome.' '.$lezione->istruttore->nome : 'Istruttore eliminato' }} (non più assegnato)</option>
+                                        @endif
+                                        @foreach ($istruttori as $istruttore)
+                                            <option value="{{ $istruttore->id }}" @selected($lezione->istruttore_id === $istruttore->id)>{{ $istruttore->cognome }} {{ $istruttore->nome }}</option>
+                                        @endforeach
+                                    </select>
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">Salva</button>
+                                </form>
+                            @else
+                                {{ $lezione->istruttore ? $lezione->istruttore->cognome.' '.$lezione->istruttore->nome : '—' }}
+                            @endif
+                        </td>
                         <td class="text-end">
                             @can('update', $lezione)
                                 <a href="{{ route('checkin-kiosk.show', $lezione) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-qr-code-scan me-1"></i>Kiosk</a>

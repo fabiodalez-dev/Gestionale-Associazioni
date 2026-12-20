@@ -40,11 +40,17 @@ class CorsiService
     /**
      * Una serie settimanale di lezioni: dalla data della prima lezione fino
      * a $finoAl, alla stessa ora (massimo SerieEventiService::MAX_OCCORRENZE).
+     * L'istruttore (fase 4), se indicato, deve essere assegnato al corso;
+     * vuoto = le lezioni contano per tutti gli istruttori del corso.
      *
      * @return list<Evento>
      */
-    public function creaLezioni(Corso $corso, CarbonInterface $primaLezione, string $oraFine, CarbonInterface $finoAl, ?string $luogo = null): array
+    public function creaLezioni(Corso $corso, CarbonInterface $primaLezione, string $oraFine, CarbonInterface $finoAl, ?string $luogo = null, ?string $istruttoreId = null): array
     {
+        if ($istruttoreId !== null && ! $corso->assegnazioniIstruttori()->withoutGlobalScopes()->where('istruttore_id', $istruttoreId)->exists()) {
+            throw ValidationException::withMessages(['istruttore_id' => 'L\'istruttore scelto non è assegnato al corso.']);
+        }
+
         $fine = Carbon::parse($primaLezione->toDateString().' '.$oraFine);
         if ($fine->lte($primaLezione)) {
             throw ValidationException::withMessages(['ora_fine' => 'L\'ora di fine deve essere dopo l\'ora di inizio.']);
@@ -54,6 +60,7 @@ class CorsiService
             'associazione_id' => $corso->associazione_id,
             'sede_id' => $corso->sede_id,
             'corso_id' => $corso->id,
+            'istruttore_id' => $istruttoreId,
             'titolo' => $corso->nome,
             'descrizione' => $corso->descrizione,
             'data_evento' => $primaLezione->toDateTimeString(),

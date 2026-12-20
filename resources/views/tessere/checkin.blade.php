@@ -356,7 +356,7 @@
             checkinCount++;
             checkinCounter.textContent = String(checkinCount);
             // Socio titolare escluso o avvisi sul certificato medico (modalità ASD): esito in giallo
-            var avvisoBiglietto = data.socio_escluso || (data.avvisi || []).length > 0;
+            var avvisoBiglietto = data.socio_escluso || data.posti_da_verificare || (data.avvisi || []).length > 0;
             var testoAvvisi = (data.avvisi || []).join(' ');
             addRecent(avvisoBiglietto ? 'bi-exclamation-triangle-fill text-warning' : 'bi-ticket-perforated-fill text-success', nome + ' · ' + daEntrare.toLowerCase());
             showOverlay(avvisoBiglietto ? 'result-dup' : 'result-ok', avvisoBiglietto ? 'bi-exclamation-triangle-fill' : 'bi-ticket-perforated-fill', nome, (posti ? posti + ' · ' : '') + daEntrare + '. ' + (data.message || 'Check-in registrato.') + (testoAvvisi ? ' ' + testoAvvisi : ''));

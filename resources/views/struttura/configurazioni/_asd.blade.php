@@ -95,7 +95,7 @@
                     </select>
                     @error('certificato_blocco_checkin')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     <div class="form-text">
-                        Vale per scanner, kiosk degli eventi, presenze in sede e API con certificato scaduto o mancante. Per il biglietto di una prenotazione resta fuori solo il socio titolare: gli altri posti entrano.
+                        Vale per scanner, kiosk degli eventi, presenze in sede e API con certificato scaduto o mancante. Per il biglietto di una prenotazione resta fuori solo il socio titolare e gli altri posti entrano; a chi non può vedere il socio lo scanner segnala solo un posto da verificare in segreteria, senza dire di chi né perché.
                         Chi non può vedere l'anagrafica del socio (es. addetto al check-in) riceve un rifiuto generico e non vede gli avvisi.
                     </div>
                 </div>

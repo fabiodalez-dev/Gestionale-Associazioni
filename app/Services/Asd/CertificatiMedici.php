@@ -21,8 +21,9 @@ use Illuminate\Support\Facades\DB;
  *
  * L'esenzione per età si calcola dalla data di nascita rispetto all'età
  * configurata, senza bisogno di caricare nulla, e non vale per chi ha un
- * certificato corrente agonistico; la dichiarazione di esenzione caricata
- * (sottotipo esenzione_under6) vale fino alla sua scadenza.
+ * certificato corrente agonistico verificato e valido; la dichiarazione
+ * di esenzione caricata (sottotipo esenzione_under6) vale fino alla sua
+ * scadenza.
  *
  * Fase 5: un certificato caricato dal modulo pubblico nasce "da verificare"
  * (verificato_at null) e non vale per il controllo al check-in finché la
@@ -159,18 +160,31 @@ class CertificatiMedici
     /**
      * Il socio alla data indicata (default oggi) ha meno anni dell'età di
      * esenzione configurata (0 = nessuna esenzione). Con un certificato
-     * corrente agonistico non è esente: fa attività agonistica, per cui
-     * l'esenzione non vale.
+     * corrente agonistico verificato e valido a quella data non è esente:
+     * fa attività agonistica, per cui l'esenzione non vale. Un agonistico
+     * scaduto (es. della stagione passata) o da verificare non la toglie.
      */
     public function esentePerEta(Socio $socio, AsdSettings $asd, ?Carbon $oggi = null, ?DocumentoSocio $documento = null): bool
     {
+        $oggi = ($oggi ?? now())->copy()->startOfDay();
+
         if ($asd->certificato_eta_esenzione <= 0 || $socio->data_nascita === null
-            || $documento?->sottotipo === DocumentoSocio::SOTTOTIPO_AGONISTICO) {
+            || $this->agonisticoValido($documento, $oggi)) {
             return false;
         }
 
         return $socio->data_nascita->copy()->startOfDay()->addYears($asd->certificato_eta_esenzione)
-            ->gt(($oggi ?? now())->copy()->startOfDay());
+            ->gt($oggi);
+    }
+
+    /** Certificato agonistico verificato e non scaduto alla data. */
+    private function agonisticoValido(?DocumentoSocio $documento, Carbon $oggi): bool
+    {
+        return $documento !== null
+            && $documento->sottotipo === DocumentoSocio::SOTTOTIPO_AGONISTICO
+            && $documento->verificato_at !== null
+            && $documento->data_scadenza !== null
+            && $documento->data_scadenza->copy()->startOfDay()->gte($oggi);
     }
 
     /**
@@ -326,17 +340,20 @@ class CertificatiMedici
             ->select(['soci.id as socio_id', 'soci.cognome', 'soci.nome', 'soci.data_nascita'])
             ->selectRaw($sql.' as documento_id', $legami);
 
-        // valuta(): esenzione per età (non con un certificato agonistico),
-        // poi lo stato dato dal documento
+        // valuta(): esenzione per età (non con un certificato agonistico
+        // verificato e valido), poi lo stato dato dal documento
         $casi = [];
         $legamiStato = [];
         if ($asd->certificato_eta_esenzione > 0) {
             // Nato dal giorno dopo questa data: a oggi ha meno anni dell'età
             // di esenzione (senza overflow: stesso esito di esentePerEta()
             // anche per i nati il 29 febbraio)
-            $casi[] = "when c.data_nascita is not null and c.data_nascita >= ? and (d.sottotipo is null or d.sottotipo <> ?) then '".self::STATO_ESENTE."'";
+            $casi[] = 'when c.data_nascita is not null and c.data_nascita >= ?'
+                .' and (d.id is null or d.sottotipo is null or d.sottotipo <> ? or d.verificato_at is null or d.data_scadenza < ?)'
+                ." then '".self::STATO_ESENTE."'";
             $legamiStato[] = $oggi->copy()->subYearsNoOverflow($asd->certificato_eta_esenzione)->addDay()->toDateString();
             $legamiStato[] = DocumentoSocio::SOTTOTIPO_AGONISTICO;
+            $legamiStato[] = $giorno;
         }
         $casi[] = "when d.id is null then '".self::STATO_MANCANTE."'";
         $casi[] = "when d.data_scadenza < ? then '".self::STATO_SCADUTO."'";

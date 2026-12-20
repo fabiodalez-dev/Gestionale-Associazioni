@@ -129,6 +129,16 @@ class CheckinBigliettoService
                 return 0;
             }
 
+            // Biglietto già passato senza il socio titolare (escluso per il
+            // certificato), che poi è entrato con la tessera: il posto rimasto
+            // è il suo e risulta usato, non fa entrare un'altra persona
+            if ($bloccata->checkin_at !== null
+                && $bloccata->checkin_origine === Prenotazione::CHECKIN_ORIGINE_BIGLIETTO
+                && $bloccata->postiDaEntrare() > 0
+                && $this->titolarePresente($prenotazione)) {
+                $bloccata->forceFill(['posti_entrati' => (int) $bloccata->posti_entrati + 1])->save();
+            }
+
             // Senza il posto del socio escluso dal controllo del certificato
             $daEntrare = max(0, min($bloccata->postiDaEntrare(), $postiAmmessi - (int) $bloccata->posti_entrati));
 
@@ -171,7 +181,11 @@ class CheckinBigliettoService
             : 'Check-in registrato.';
 
         $avvisi = [];
-        if ($rifiutoSocio !== null) {
+        if ($rifiutoSocio !== null && $rifiutoSocio['nascosto']) {
+            // Chi non vede il socio non deve capire che il titolare è escluso
+            // (sul biglietto il motivo può essere solo il certificato medico)
+            $messaggio = 'Check-in registrato: '.$this->posti($postiRegistrati).' da far entrare, 1 posto da verificare in segreteria.';
+        } elseif ($rifiutoSocio !== null) {
             $messaggio = 'Check-in registrato: '.$this->posti($postiRegistrati).' da far entrare. Il socio titolare del biglietto non entra: '
                 .lcfirst($rifiutoSocio['error']);
         } elseif ($socio !== null && $operatore !== null && $operatore->can('view', $socio)) {
@@ -187,7 +201,8 @@ class CheckinBigliettoService
             'checkin_at' => $prenotazione->checkin_at?->toIso8601String(),
             'posti_registrati' => $postiRegistrati,
             'biglietto' => $this->biglietto($prenotazione),
-        ] + ($rifiutoSocio !== null ? ['socio_escluso' => true] : [])
+        ] + ($rifiutoSocio !== null ? ['posti_da_verificare' => 1] : [])
+          + ($rifiutoSocio !== null && ! $rifiutoSocio['nascosto'] ? ['socio_escluso' => true] : [])
           + ($avvisi !== [] ? ['avvisi' => $avvisi] : []));
     }
 
@@ -199,7 +214,10 @@ class CheckinBigliettoService
      * controllare: nessun socio attivo collegato, modalità spenta o socio
      * già entrato (es. con la tessera).
      *
-     * @return array{0: Socio|null, 1: array{error: string, code: string, status: int}|null}
+     * Per chi non può vedere il socio il rifiuto è neutro ('nascosto'):
+     * non nomina il titolare né il certificato.
+     *
+     * @return array{0: Socio|null, 1: array{error: string, code: string, status: int, nascosto: bool}|null}
      */
     private function controlloCertificato(Prenotazione $prenotazione, ?Utente $operatore): array
     {
@@ -222,21 +240,38 @@ class CheckinBigliettoService
             ->first();
 
         // Già presente (entrato con la tessera): il suo posto non si controlla di nuovo
-        if ($socio === null || EventoPartecipante::query()->withoutGlobalScopes()
-            ->where('evento_id', $evento->id)
-            ->where('socio_id', $socio->id)
-            ->where('stato_partecipazione', EventoPartecipante::STATO_CONFERMATO)
-            ->exists()) {
+        if ($socio === null || $this->titolarePresente($prenotazione)) {
             return [null, null];
         }
 
         try {
             $this->identifica->controllaCertificato($socio);
         } catch (SocioNonAmmessoException $e) {
-            return [$socio, $e->rifiutoPer($operatore)];
+            if ($e->nascondeIlMotivoA($operatore)) {
+                return [$socio, [
+                    'error' => 'Posto da verificare in segreteria: il biglietto non fa entrare altre persone.',
+                    'code' => SocioNonAmmessoException::NON_CONSENTITO,
+                    'status' => 400,
+                    'nascosto' => true,
+                ]];
+            }
+
+            return [$socio, $e->rifiutoPer($operatore) + ['nascosto' => false]];
         }
 
         return [$socio, null];
+    }
+
+    /** Il socio dell'account del biglietto è già tra i partecipanti confermati. */
+    private function titolarePresente(Prenotazione $prenotazione): bool
+    {
+        $socioId = $prenotazione->account?->socio_id;
+
+        return $socioId !== null && EventoPartecipante::query()->withoutGlobalScopes()
+            ->where('evento_id', $prenotazione->evento_id)
+            ->where('socio_id', $socioId)
+            ->where('stato_partecipazione', EventoPartecipante::STATO_CONFERMATO)
+            ->exists();
     }
 
     /**

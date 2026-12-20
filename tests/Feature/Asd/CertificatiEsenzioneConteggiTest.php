@@ -10,7 +10,6 @@ use App\Notifications\Asd\CertificatoMedicoInScadenzaNotification;
 use App\Services\Asd\CertificatiMedici;
 use App\Services\Asd\CertificatoSocio;
 use App\Services\Tessere\IdentificaSocio;
-use App\Services\Tessere\SocioNonAmmessoException;
 use App\Settings\AsdSettings;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -70,24 +69,29 @@ class CertificatiEsenzioneConteggiTest extends TestCase
         return $certificati->valuta($socio, $certificati->documentoCorrente($socio), $this->asd());
     }
 
-    public function test_certificato_agonistico_toglie_l_esenzione_per_eta(): void
+    public function test_solo_un_agonistico_verificato_e_valido_toglie_l_esenzione_per_eta(): void
     {
         $nonAgonistico = $this->socio(['data_nascita' => '2022-03-01']);
         $this->certificato($nonAgonistico, ['data_scadenza' => '2026-11-01']);
+        // Agonistico della stagione passata, scaduto: l'esenzione resta
         $agonisticoScaduto = $this->socio(['data_nascita' => '2022-03-01']);
         $this->certificato($agonisticoScaduto, ['data_scadenza' => '2026-11-01', 'sottotipo' => 'agonistico']);
+        // Agonistico caricato dal modulo e non ancora verificato: l'esenzione resta
+        $agonisticoDaVerificare = $this->socio(['data_nascita' => '2022-03-01']);
+        $this->certificato($agonisticoDaVerificare, ['data_scadenza' => '2027-11-01', 'sottotipo' => 'agonistico', 'verificato_at' => null]);
         $agonisticoValido = $this->socio(['data_nascita' => '2022-03-01']);
         $this->certificato($agonisticoValido, ['data_scadenza' => '2027-11-01', 'sottotipo' => 'agonistico']);
 
         $this->assertSame(CertificatiMedici::STATO_ESENTE, $this->stato($nonAgonistico));
-        $this->assertSame(CertificatiMedici::STATO_SCADUTO, $this->stato($agonisticoScaduto));
+        $this->assertSame(CertificatiMedici::STATO_ESENTE, $this->stato($agonisticoScaduto));
+        $this->assertSame(CertificatiMedici::STATO_ESENTE, $this->stato($agonisticoDaVerificare));
         $this->assertSame(CertificatiMedici::STATO_VALIDO, $this->stato($agonisticoValido));
 
-        // Al check-in in blocco il bambino agonistico con il certificato scaduto non entra
+        // Al check-in in blocco il bambino con l'agonistico scaduto entra (è esente)
         $this->attivaAsd($this->associazione, ['certificato_blocco_checkin' => 'blocco']);
-        app(IdentificaSocio::class)->controllaCertificato($nonAgonistico->refresh());
-        $this->expectException(SocioNonAmmessoException::class);
         app(IdentificaSocio::class)->controllaCertificato($agonisticoScaduto->refresh());
+        app(IdentificaSocio::class)->controllaCertificato($agonisticoDaVerificare->refresh());
+        $this->addToAssertionCount(2);
     }
 
     public function test_promemoria_esenzione_giudicata_alla_scadenza_del_certificato(): void
@@ -190,7 +194,11 @@ class CertificatiEsenzioneConteggiTest extends TestCase
         $this->socio(['data_nascita' => '2022-03-01']);                                     // esente per età
         $this->socio(['data_nascita' => '2020-12-09']);                                     // 6 anni oggi: mancante
         $this->socio(['data_nascita' => '2020-12-10']);                                     // 6 anni domani: esente
-        $this->certificato($this->socio(['data_nascita' => '2022-03-01']), ['data_scadenza' => '2026-11-01', 'sottotipo' => 'agonistico']); // agonista scaduto
+        $this->certificato($this->socio(['data_nascita' => '2022-03-01']), ['data_scadenza' => '2026-11-01', 'sottotipo' => 'agonistico']); // agonista scaduto: esente
+        $this->certificato($this->socio(['data_nascita' => '2022-03-01']), ['data_scadenza' => '2027-09-01', 'sottotipo' => 'agonistico', 'verificato_at' => null]); // agonista da verificare: esente
+        $this->certificato($this->socio(['data_nascita' => '2022-03-01']), ['data_scadenza' => '2027-09-01', 'sottotipo' => 'agonistico']); // agonista valido: valido
+        $this->certificato($this->socio(['data_nascita' => '2022-03-01']), ['data_scadenza' => '2027-01-01', 'sottotipo' => 'agonistico']); // agonista in scadenza
+        $this->certificato($this->socio(['data_nascita' => '2022-03-01']), ['data_scadenza' => '2026-12-09', 'sottotipo' => 'agonistico']); // agonista che scade oggi: in scadenza
         $eliminato = $this->socio();                                                        // certificato nel cestino: mancante
         $this->certificato($eliminato, ['data_scadenza' => '2027-09-01'])->delete();
         $this->certificato($this->socio(['stato' => Socio::STATO_SOSPESO]), ['data_scadenza' => '2026-12-01']); // non attivo
@@ -211,12 +219,12 @@ class CertificatiEsenzioneConteggiTest extends TestCase
 
         $this->assertSame($certificati->conteggi($elenco), $aggregati);
         $this->assertSame([
-            CertificatiMedici::STATO_VALIDO => 3,
-            CertificatiMedici::STATO_IN_SCADENZA => 2,
-            CertificatiMedici::STATO_SCADUTO => 2,
+            CertificatiMedici::STATO_VALIDO => 4,
+            CertificatiMedici::STATO_IN_SCADENZA => 4,
+            CertificatiMedici::STATO_SCADUTO => 1,
             CertificatiMedici::STATO_MANCANTE => 3,
             CertificatiMedici::STATO_DA_VERIFICARE => 2,
-            CertificatiMedici::STATO_ESENTE => 3,
+            CertificatiMedici::STATO_ESENTE => 5,
         ], $aggregati);
 
         // Da sistemare: stessi soci e stesso ordine dell'elenco filtrato

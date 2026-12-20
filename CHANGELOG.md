@@ -76,6 +76,8 @@ Modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantisti
 - **Compensi.** Si calcola e liquida il compenso di un periodo: ore non ancora liquidate più la percentuale sulle quote pagate nel periodo dei corsi dell'istruttore (corso, centro estivo e carnet del corso). Due compensi dello stesso istruttore non possono sovrapporsi. Il pagamento registra un'uscita in prima nota nella categoria "Compensi istruttori", una sola anche con un doppio invio; annullarlo la elimina.
 - **Riepilogo annuale.** Nuova pagina Sport → Compensi istruttori: per anno solare il pagato (per data di pagamento) e il da pagare di ogni istruttore, confrontati con le soglie configurate (sotto, vicina, superata), ed export CSV dei compensi dell'anno.
 - **Dati personali.** Unione dei soci duplicati ed export dei dati personali comprendono la scheda istruttore collegata al socio, con ore e compensi.
+- **Soglie predefinite.** Le soglie dei compensi partono da 5.000 € e 15.000 € (valori da far verificare al consulente), con l'avviso da una percentuale configurabile (80% di default); le associazioni con le soglie vuote ricevono i valori predefiniti.
+- **Modifica delle ore.** Le ore non ancora liquidate si possono modificare; la tariffa applicata alla registrazione resta quella.
 
 #### Firma e certificato nei moduli pubblici
 
@@ -100,6 +102,8 @@ Modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantisti
 - **Età per la detrazione.** La nota per la detrazione delle spese sportive dei ragazzi conta l'età per anno d'imposta (anno del pagamento meno anno di nascita, circolare AdE 34/E/2008): rientra anche chi compie 5 anni dopo il pagamento, nello stesso anno.
 - **Testo proposto per la detrazione.** Un testo con i dati del DM 28/03/2007 e i nuovi segnaposto `{data_nascita}`, `{attivita}`, `{codice_fiscale_pagante}` e `{data_pagamento}`; l'attività viene dai tesseramenti sportivi della stagione o da quella indicata nelle impostazioni. Un testo vuoto diventa quello proposto.
 - **Codice fiscale mancante.** Se manca un codice fiscale richiesto dalla nota, la ricevuta non lo stampa vuoto: il download dall'amministrazione dice cosa manca (con la possibilità di scaricarla senza nota) e la nota si completa da sola appena il dato è inserito. Migration: colonna `ricevute.detrazione_in_attesa`.
+- **Lezioni di oggi.** Il riquadro usa il giorno di Roma, esclude le lezioni archiviate o eliminate e quelle dei corsi archiviati, e mostra al massimo 8 righe con il link al calendario.
+- **Carnet in esaurimento.** I giorni alla scadenza sono configurabili (14 di default, 0 per non considerarla) e non compare chi ha già un altro carnet valido.
 
 ### Correzioni
 

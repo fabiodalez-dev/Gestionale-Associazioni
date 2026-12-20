@@ -4,6 +4,7 @@ namespace Tests\Feature\Asd;
 
 use App\Models\Associazione;
 use App\Models\Carnet;
+use App\Models\Corso;
 use App\Models\Evento;
 use App\Models\EventoPartecipante;
 use App\Models\IscrizioneCorso;
@@ -270,5 +271,130 @@ class WidgetAsdTest extends TestCase
 
         $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
         $this->assertSame([Quota::CATEGORIA_ASSOCIATIVA => 30.0, Quota::CATEGORIA_CORSO => 200.0], app(PanoramicaAsd::class)->incassatoPerCategoria(2026));
+    }
+
+    public function test_le_lezioni_di_oggi_sono_quelle_del_giorno_di_roma(): void
+    {
+        // 23:30 UTC del 10 novembre = 00:30 del 11 a Roma
+        $this->travelTo('2026-11-10 23:30:00');
+        $corso = $this->nuovoCorso($this->associazione, ['nome' => 'Nuoto']);
+        $ieri = $this->lezione($corso, Carbon::parse('2026-11-10 18:00'));
+        $oggi = $this->lezione($corso, Carbon::parse('2026-11-11 08:00'));
+
+        $html = $this->dashboard($this->admin);
+
+        $this->assertStringContainsString('data-lezione="'.$oggi->id.'"', $html);
+        $this->assertStringNotContainsString('data-lezione="'.$ieri->id.'"', $html);
+    }
+
+    public function test_lezioni_archiviate_e_annullate_restano_fuori(): void
+    {
+        $corso = $this->nuovoCorso($this->associazione, ['nome' => 'Nuoto']);
+        $valida = $this->lezione($corso, Carbon::parse('2026-11-10 17:00'));
+        $archiviata = $this->lezione($corso, Carbon::parse('2026-11-10 18:00'), 90, null, Evento::STATO_ARCHIVIATO);
+        $annullata = $this->lezione($corso, Carbon::parse('2026-11-10 19:00'));
+        $annullata->delete();
+        $corsoArchiviato = $this->nuovoCorso($this->associazione, ['nome' => 'Vecchio corso', 'stato' => Corso::STATO_ARCHIVIATO]);
+        $diCorsoArchiviato = $this->lezione($corsoArchiviato, Carbon::parse('2026-11-10 20:00'));
+
+        $html = $this->dashboard($this->admin);
+
+        $this->assertStringContainsString('data-lezione="'.$valida->id.'"', $html);
+        foreach ([$archiviata, $annullata, $diCorsoArchiviato] as $esclusa) {
+            $this->assertStringNotContainsString('data-lezione="'.$esclusa->id.'"', $html);
+        }
+    }
+
+    public function test_al_massimo_otto_lezioni_con_il_link_al_calendario(): void
+    {
+        $corso = $this->nuovoCorso($this->associazione, ['nome' => 'Nuoto']);
+        foreach (range(8, 17) as $ora) {
+            $this->lezione($corso, Carbon::parse("2026-11-10 {$ora}:00"), 30);
+        }
+
+        $html = $this->dashboard($this->admin);
+        $widget = substr($html, (int) strpos($html, 'data-widget="lezioni-oggi"'));
+        $widget = substr($widget, 0, (int) strpos($widget, 'data-widget="carnet-esaurimento"'));
+
+        $this->assertSame(PanoramicaAsd::RIGHE_LEZIONI, substr_count($widget, 'data-lezione='));
+        $this->assertStringContainsString('data-lezioni-altre="2"', $widget);
+        $this->assertStringContainsString('Altre 2 lezioni oggi', $widget);
+        $this->assertStringContainsString(e(route('calendario-eventi.index', ['mese' => '2026-11'])), $widget);
+        $this->assertStringNotContainsString('16:00', $widget);
+
+        // Fino a otto: nessun conteggio
+        Evento::query()->whereNotNull('corso_id')->orderByDesc('data_evento')->limit(2)->get()->each->delete();
+        $this->assertStringNotContainsString('data-lezioni-altre', $this->dashboard($this->admin));
+    }
+
+    public function test_chi_ha_gia_rinnovato_il_carnet_non_compare(): void
+    {
+        $corso = $this->nuovoCorso($this->associazione, ['nome' => 'Nuoto']);
+        $altroCorso = $this->nuovoCorso($this->associazione, ['nome' => 'Judo']);
+
+        $rinnovato = $this->socio('Xrinnovato');
+        $vecchio = $this->carnet($rinnovato, 1);
+        $this->carnet($rinnovato, 10, null, ['data_acquisto' => '2026-11-05']);
+
+        // Il nuovo carnet è a sua volta quasi finito: non è un rinnovo
+        $quasiFinito = $this->socio('Xquasifinito');
+        $primo = $this->carnet($quasiFinito, 1);
+        $this->carnet($quasiFinito, 2);
+
+        // Il nuovo carnet scade nella finestra: non è un rinnovo
+        $inScadenza = $this->socio('Xinscadenza');
+        $daRinnovare = $this->carnet($inScadenza, 1);
+        $this->carnet($inScadenza, 10, '2026-11-20');
+
+        // Carnet per un altro corso: non è un rinnovo
+        $altro = $this->socio('Xaltrocorso');
+        $diNuoto = $this->carnet($altro, 1, null, ['corso_id' => $corso->id]);
+        $this->carnet($altro, 10, null, ['corso_id' => $altroCorso->id]);
+
+        // Il nuovo carnet è annullato: non è un rinnovo
+        $annullato = $this->socio('Xannullato');
+        $conAnnullato = $this->carnet($annullato, 1);
+        $this->carnet($annullato, 10, null, ['stato' => Carnet::STATO_ANNULLATO]);
+
+        $html = $this->dashboard($this->admin);
+        $widget = substr($html, (int) strpos($html, 'data-widget="carnet-esaurimento"'));
+        $widget = substr($widget, 0, (int) strpos($widget, '</ul>'));
+
+        $this->assertStringNotContainsString('data-carnet="'.$vecchio->id.'"', $widget);
+        foreach ([$primo, $daRinnovare, $diNuoto, $conAnnullato] as $atteso) {
+            $this->assertStringContainsString('data-carnet="'.$atteso->id.'"', $widget);
+        }
+    }
+
+    public function test_giorni_alla_scadenza_dei_carnet_configurabili(): void
+    {
+        $this->assertSame(14, $this->associazione->asd()->carnet_giorni_scadenza);
+        $vicino = $this->carnet($this->socio('Xvicino'), 8, '2026-11-24');
+        $lontano = $this->carnet($this->socio('Xlontano'), 8, '2026-12-05');
+
+        $base = ['attiva' => '1', 'tipo_ente' => 'asd', 'certificato_blocco_checkin' => 'nessuno', 'certificato_eta_esenzione' => 6];
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id])
+            ->get(route('configurazioni.index', ['section' => 'asd']))->assertOk()->assertSee('name="carnet_giorni_scadenza"', false);
+
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id])
+            ->post(route('configurazioni.asd'), $base + ['carnet_giorni_scadenza' => 30])->assertSessionHasNoErrors();
+        $this->assertSame(30, $this->associazione->fresh()->asd()->carnet_giorni_scadenza);
+        $html = $this->dashboard($this->admin);
+        $this->assertStringContainsString('data-carnet="'.$lontano->id.'"', $html);
+        $this->assertStringContainsString('scadenza entro 30 giorni', $html);
+
+        // 0 = la scadenza non conta
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id])
+            ->post(route('configurazioni.asd'), $base + ['carnet_giorni_scadenza' => 0])->assertSessionHasNoErrors();
+        $html = $this->dashboard($this->admin);
+        $this->assertStringNotContainsString('data-carnet="'.$vicino->id.'"', $html);
+        $this->assertStringNotContainsString('scadenza entro', $html);
+
+        // Form senza il campo: resta quello salvato; fuori intervallo: errore
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id])
+            ->post(route('configurazioni.asd'), $base)->assertSessionHasNoErrors();
+        $this->assertSame(0, $this->associazione->fresh()->asd()->carnet_giorni_scadenza);
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id])
+            ->post(route('configurazioni.asd'), $base + ['carnet_giorni_scadenza' => 366])->assertSessionHasErrors('carnet_giorni_scadenza');
     }
 }

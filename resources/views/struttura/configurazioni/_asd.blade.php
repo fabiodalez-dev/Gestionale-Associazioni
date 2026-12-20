@@ -205,15 +205,23 @@
                     <input type="number" class="form-control @error('carnet_soglia_avviso') is-invalid @enderror" id="asd_soglia_carnet" name="carnet_soglia_avviso" min="0" max="100"
                            value="{{ old('carnet_soglia_avviso', $asd->carnet_soglia_avviso) }}">
                     @error('carnet_soglia_avviso')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                    <div class="form-text">Per il riquadro "Carnet in esaurimento" della dashboard, che mostra anche i carnet che scadono entro 14 giorni.</div>
+                    <div class="form-text">Per il riquadro "Carnet in esaurimento" della dashboard.</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="asd_giorni_carnet">Carnet in esaurimento se scadono entro (giorni)</label>
+                    <input type="number" class="form-control @error('carnet_giorni_scadenza') is-invalid @enderror" id="asd_giorni_carnet" name="carnet_giorni_scadenza" min="0" max="{{ \App\Settings\AsdSettings::CARNET_GIORNI_SCADENZA_MASSIMI }}"
+                           value="{{ old('carnet_giorni_scadenza', $asd->carnet_giorni_scadenza) }}">
+                    @error('carnet_giorni_scadenza')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    <div class="form-text">0 = la scadenza non conta, solo gli ingressi residui. Chi ha già rinnovato con un altro carnet valido non compare.</div>
                 </div>
             </div>
 
             <h3 class="h6 mt-4">Compensi degli istruttori</h3>
             <p class="text-muted small mb-2">
                 Soglie annuali con cui confrontare i compensi pagati a ciascun istruttore nell'anno solare (riepilogo dei compensi).
-                Il gestionale non contiene importi di legge: nome e importo li decidete voi, da far verificare al consulente,
-                e vanno aggiornati quando cambiano le norme. Lasciate vuote le righe che non servono.
+                Proposte di partenza: 5.000 € (contributi previdenziali) e 15.000 € (fiscale), come indicato dalla Riforma dello Sport
+                al momento della scrittura. Fatele verificare al consulente e aggiornatele quando cambiano le norme.
+                Svuotate le righe che non servono: senza soglie il riepilogo non mostra avvisi.
             </p>
             <div class="row g-2" data-soglie-compensi>
                 @foreach (range(0, min(\App\Settings\AsdSettings::MASSIMO_SOGLIE_COMPENSI, max(2, count($asd->compensi_soglie) + 1)) - 1) as $i)
@@ -234,6 +242,15 @@
                 @endforeach
             </div>
             <div class="form-text">Al massimo {{ \App\Settings\AsdSettings::MASSIMO_SOGLIE_COMPENSI }} soglie; dopo il salvataggio compare una riga vuota per aggiungerne un'altra.</div>
+            <div class="row g-3 mt-1">
+                <div class="col-md-6">
+                    <label class="form-label" for="asd_percentuale_compensi">Avvisa da (% della soglia)</label>
+                    <input type="number" class="form-control @error('compensi_percentuale_avviso') is-invalid @enderror" id="asd_percentuale_compensi" name="compensi_percentuale_avviso" min="1" max="100"
+                           value="{{ old('compensi_percentuale_avviso', $asd->compensi_percentuale_avviso) }}">
+                    @error('compensi_percentuale_avviso')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    <div class="form-text">Il riepilogo segna la soglia come "vicina" quando il pagato dell'anno arriva a questa percentuale.</div>
+                </div>
+            </div>
 
             <button type="submit" class="btn btn-primary mt-4"><i class="bi bi-save me-1"></i>Salva</button>
         </form>

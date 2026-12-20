@@ -3,15 +3,15 @@
     <div class="card-head pb-3">
         <div>
             <h2>Carnet in esaurimento</h2>
-            <div class="sub">Pochi ingressi residui o scadenza entro {{ \App\Services\Asd\PanoramicaAsd::GIORNI_SCADENZA_CARNET }} giorni</div>
+            <div class="sub">Al massimo {{ $carnet['soglia'] }} {{ $carnet['soglia'] === 1 ? 'ingresso residuo' : 'ingressi residui' }}@if ($carnet['giorni_scadenza'] > 0) o scadenza entro {{ $carnet['giorni_scadenza'] }} {{ $carnet['giorni_scadenza'] === 1 ? 'giorno' : 'giorni' }}@endif</div>
         </div>
         <a href="{{ route('carnet.index') }}">Vedi tutti</a>
     </div>
-    @if ($carnet->isEmpty())
+    @if ($carnet['elenco']->isEmpty())
         <div class="panel-empty"><i class="bi bi-check2-circle"></i>Nessun carnet in esaurimento.</div>
     @else
         <ul class="panel-list">
-            @foreach ($carnet as $carnetRiga)
+            @foreach ($carnet['elenco'] as $carnetRiga)
                 <li data-carnet="{{ $carnetRiga->id }}">
                     <div>
                         <a class="text-body fw-medium" href="{{ route('carnet.show', $carnetRiga) }}">{{ $carnetRiga->socio?->nome }} {{ $carnetRiga->socio?->cognome }}</a>

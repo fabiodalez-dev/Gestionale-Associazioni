@@ -31,10 +31,12 @@ class AsdRequest extends ConfigurazioniRequest
             'carnet_senza_ingressi' => ['nullable', Rule::in(array_keys(AsdSettings::MODALITA_CARNET))],
             'carnet_scala_al_kiosk' => ['nullable', 'boolean'],
             'carnet_soglia_avviso' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'carnet_giorni_scadenza' => ['nullable', 'integer', 'min:0', 'max:'.AsdSettings::CARNET_GIORNI_SCADENZA_MASSIMI],
             // Soglie dei compensi degli istruttori (fase 4): righe vuote scartate
             'compensi_soglie' => ['nullable', 'array', 'max:'.AsdSettings::MASSIMO_SOGLIE_COMPENSI],
             'compensi_soglie.*.etichetta' => ['nullable', 'string', 'max:80', 'required_with:compensi_soglie.*.importo'],
             'compensi_soglie.*.importo' => ['nullable', 'numeric', 'min:0.01', 'max:99999999', 'required_with:compensi_soglie.*.etichetta'],
+            'compensi_percentuale_avviso' => ['nullable', 'integer', 'min:1', 'max:100'],
             // Firma e certificato nei moduli pubblici (fase 5)
             'firma_modulo' => ['nullable', Rule::in(array_keys(AsdSettings::MODALITA_MODULO))],
             'certificato_modulo' => ['nullable', Rule::in(array_keys(AsdSettings::MODALITA_MODULO))],
@@ -81,6 +83,8 @@ class AsdRequest extends ConfigurazioniRequest
             'carnet_senza_ingressi' => 'lezione senza ingressi',
             'carnet_scala_al_kiosk' => 'scalo al kiosk delle presenze',
             'carnet_soglia_avviso' => 'soglia dei carnet in esaurimento',
+            'carnet_giorni_scadenza' => 'giorni alla scadenza dei carnet in esaurimento',
+            'compensi_percentuale_avviso' => 'percentuale di avviso delle soglie',
             'familiari_modulo' => 'familiari nell\'iscrizione dal sito',
             'cf_tutore_modulo' => 'codice fiscale del tutore',
             'compensi_soglie' => 'soglie dei compensi',

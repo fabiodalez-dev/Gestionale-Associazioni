@@ -43,6 +43,7 @@ class AsdController extends Controller
             'compensi_soglie' => $request->has('compensi_soglie')
                 ? (array) ($request->validated('compensi_soglie') ?? [])
                 : $attuali->compensi_soglie,
+            'compensi_percentuale_avviso' => $request->validated('compensi_percentuale_avviso') ?? $attuali->compensi_percentuale_avviso,
             // Moduli pubblici (fase 5): assenti restano quelli salvati
             'firma_modulo' => $request->validated('firma_modulo') ?? $attuali->firma_modulo,
             'certificato_modulo' => $request->validated('certificato_modulo') ?? $attuali->certificato_modulo,
@@ -51,6 +52,7 @@ class AsdController extends Controller
             'cf_tutore_modulo' => $request->validated('cf_tutore_modulo') ?? $attuali->cf_tutore_modulo,
             // Widget dei carnet in esaurimento (fase 6): assente resta quella salvata
             'carnet_soglia_avviso' => $request->validated('carnet_soglia_avviso') ?? $attuali->carnet_soglia_avviso,
+            'carnet_giorni_scadenza' => $request->validated('carnet_giorni_scadenza') ?? $attuali->carnet_giorni_scadenza,
         ]);
 
         return redirect()->route('configurazioni.index', ['section' => 'asd'])

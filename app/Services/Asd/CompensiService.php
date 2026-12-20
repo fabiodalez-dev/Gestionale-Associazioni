@@ -57,7 +57,7 @@ class CompensiService
      *
      * @return array{ore: Collection<int, OraIstruttore>, ore_totali: float, importo_ore: float, percentuali: list<array{corso: Corso, base: float, percentuale: float, importo: float}>, base_percentuale: float|null, importo_percentuale: float, importo_totale: float}
      */
-    public function calcola(Istruttore $istruttore, CarbonInterface $dal, CarbonInterface $al): array
+    public function calcola(Istruttore $istruttore, CarbonInterface $dal, CarbonInterface $al, bool $blocca = false): array
     {
         /** @var Collection<int, OraIstruttore> $ore */
         $ore = OraIstruttore::query()->withoutGlobalScopes()
@@ -66,6 +66,7 @@ class CompensiService
             ->whereNull('compenso_id')
             ->whereDate('data', '<=', $al->toDateString())
             ->orderBy('data')
+            ->when($blocca, fn ($q) => $q->lockForUpdate())
             ->get();
 
         $percentuali = [];
@@ -129,17 +130,13 @@ class CompensiService
                 ]);
             }
 
-            // Lock sulle ore da liquidare prima del calcolo: un'eliminazione
-            // concorrente (OreIstruttoriService::elimina) aspetta e poi le
-            // trova liquidate, oppure finisce prima e qui non si vedono
-            OraIstruttore::query()->withoutGlobalScopes()
-                ->where('istruttore_id', $istruttore->id)
-                ->whereNull('compenso_id')
-                ->whereDate('data', '<=', $al->toDateString())
-                ->lockForUpdate()
-                ->get(['id']);
-
-            $calcolo = $this->calcola($istruttore, $dal, $al);
+            // Ore da liquidare lette con il lock, e gli importi dalla stessa
+            // lettura: una modifica o un'eliminazione concorrente
+            // (OreIstruttoriService::modifica/elimina) aspetta e poi le trova
+            // liquidate, oppure finisce prima e qui si vede già il risultato.
+            // Una lettura bloccante legge l'ultima versione salvata, non lo
+            // snapshot della transazione (REPEATABLE READ di MySQL)
+            $calcolo = $this->calcola($istruttore, $dal, $al, blocca: true);
             if ($calcolo['ore']->isEmpty() && $calcolo['importo_totale'] <= 0) {
                 throw ValidationException::withMessages(['periodo_dal' => 'Nel periodo non ci sono ore né incassi da liquidare.']);
             }

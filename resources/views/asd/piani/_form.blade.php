@@ -72,7 +72,17 @@
     <div class="col-md-3">
         <label class="form-label" for="{{ $prefisso }}-rate-ogni">Una rata ogni (mesi)</label>
         <input type="number" class="form-control" id="{{ $prefisso }}-rate-ogni" name="rate_ogni_mesi" min="1" max="12" value="{{ $valore('rate_ogni_mesi', $piano?->rate_ogni_mesi) }}" placeholder="1" aria-describedby="{{ $prefisso }}-rate-ogni-aiuto">
-        <div class="form-text" id="{{ $prefisso }}-rate-ogni-aiuto">La prima rata scade entro 30 giorni, le altre a distanza fissa dall'inizio dell'iscrizione.</div>
+        <div class="form-text" id="{{ $prefisso }}-rate-ogni-aiuto">La prima rata scade all'inizio dell'iscrizione (o oggi, se è già cominciata), le altre a distanza fissa da quella.</div>
+    </div>
+    <div class="col-md-6">
+        <label class="form-label" for="{{ $prefisso }}-fatturazione">Fatturazione</label>
+        <select class="form-select" id="{{ $prefisso }}-fatturazione" name="fatturazione" aria-describedby="{{ $prefisso }}-fatturazione-aiuto">
+            <option value="">Una quota per i periodi scelti (o le rate)</option>
+            @foreach (\App\Models\PianoAbbonamento::FATTURAZIONI as $valoreFatturazione => $etichettaFatturazione)
+                <option value="{{ $valoreFatturazione }}" @selected($valore('fatturazione', $piano?->fatturazione) === $valoreFatturazione)>{{ $etichettaFatturazione }}</option>
+            @endforeach
+        </select>
+        <div class="form-text" id="{{ $prefisso }}-fatturazione-aiuto">Solo abbonamenti a periodo. Al mese o a trimestre: il prezzo è quello di un mese (o trimestre) e si crea una quota per ciascuno, dall'iscrizione alla fine del corso; senza durata né rate.</div>
     </div>
     <div class="col-12 d-flex align-items-center gap-3">
         <div class="form-check">

@@ -106,7 +106,7 @@
                     <input class="form-check-input" type="checkbox" id="ic-quota" name="genera_quota" value="1" @checked(old('genera_quota', '1') === '1')>
                     <label class="form-check-label" for="ic-quota">Crea la quota del piano e dei servizi</label>
                 </div>
-                <div class="form-text m-0">Periodi: quante volte il piano (es. 3 settimane di centro estivo). Oltre i posti l'iscrizione va in lista d'attesa.</div>
+                <div class="form-text m-0">Periodi: quante volte il piano (es. 3 settimane di centro estivo); con i piani al mese o a trimestre si paga ogni periodo fino alla fine del corso. Oltre i posti l'iscrizione va in lista d'attesa.</div>
                 <button type="submit" class="btn btn-primary btn-sm ms-auto">Iscrivi</button>
             </div>
         </form>

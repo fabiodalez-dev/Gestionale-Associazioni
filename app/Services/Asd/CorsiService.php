@@ -12,6 +12,7 @@ use App\Models\Quota;
 use App\Models\ServizioCorso;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Services\Calendario\CalendarioAperture;
 use App\Services\EventiVita\SerieEventiService;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
@@ -36,6 +37,12 @@ use Illuminate\Validation\ValidationException;
  * Fase 7: un piano a periodo può dividere la quota in rate (scadenze una
  * ogni N mesi dall'inizio) e all'iscrizione si scelgono i servizi
  * opzionali del corso (mensa, pre/post orario…), che si sommano alla quota.
+ *
+ * Piani a cadenza (fatturazione mensile o trimestrale): una quota per ogni
+ * mese o trimestre del corso, dal periodo in cui comincia l'iscrizione (chi
+ * si iscrive tardi non paga i mesi passati); vedi scadenzario(). Le
+ * scadenze calcolate che cadono in un giorno di chiusura slittano al primo
+ * giorno aperto, come le altre quote generate dall'app.
  */
 class CorsiService
 {
@@ -46,6 +53,7 @@ class CorsiService
         private readonly SerieEventiService $serie,
         private readonly CarnetService $carnet,
         private readonly QuoteAttivitaSportive $quote,
+        private readonly CalendarioAperture $calendario,
     ) {}
 
     /**
@@ -118,6 +126,10 @@ class CorsiService
 
         $dataInizio ??= $corso->data_inizio !== null && $corso->data_inizio->gt(today()) ? $corso->data_inizio : today();
 
+        if ($piano !== null && $piano->aCadenza()) {
+            $periodi = count($this->scadenzarioOppureErrore($corso, $piano, $dataInizio));
+        }
+
         try {
             return DB::transaction(function () use ($corso, $socio, $piano, $dataInizio, $periodi, $generaQuota, $note, $operatore, $servizi): IscrizioneCorso {
                 // Lock sulla riga del corso: le iscrizioni concorrenti si
@@ -155,9 +167,7 @@ class CorsiService
                     'stato' => $inAttesa ? IscrizioneCorso::STATO_LISTA_ATTESA : IscrizioneCorso::STATO_ATTIVA,
                     'data_iscrizione' => today()->toDateString(),
                     'data_inizio' => $dataInizio->toDateString(),
-                    'data_fine' => ($piano !== null && ! $piano->isCarnet()
-                        ? $piano->fineDa($dataInizio, $periodi)
-                        : $corso->data_fine)?->toDateString(),
+                    'data_fine' => $this->fineCopertura($corso, $piano, $dataInizio, $periodi)?->toDateString(),
                     'periodi' => max(1, $periodi),
                     'genera_quota' => $generaQuota,
                     'note' => $note,
@@ -477,11 +487,14 @@ class CorsiService
         $inizio = $iscrizione->data_inizio !== null && $iscrizione->data_inizio->gt(today())
             ? $iscrizione->data_inizio
             : today();
+        if ($piano !== null && $piano->aCadenza()) {
+            // Le quote partono dal mese (o trimestre) della promozione
+            $periodi = max(1, count($this->scadenzario($corso, $piano, $inizio)));
+        }
         $iscrizione->forceFill([
             'data_inizio' => $inizio->toDateString(),
-            'data_fine' => ($piano !== null && ! $piano->isCarnet()
-                ? $piano->fineDa($inizio, $periodi)
-                : $corso->data_fine)?->toDateString(),
+            'data_fine' => $this->fineCopertura($corso, $piano, $inizio, $periodi)?->toDateString(),
+            'periodi' => $periodi,
         ])->save();
 
         if ($socio !== null) {
@@ -531,16 +544,25 @@ class CorsiService
             return;
         }
 
+        $descrizione = $etichettaCorso
+            .($piano !== null ? ' · '.$piano->nome : '')
+            .($nomiServizi !== '' ? ($piano !== null ? ' + ' : ' · ').$nomiServizi : '');
+
+        if ($piano !== null && $piano->aCadenza()) {
+            if ($generaQuota) {
+                $this->addebitaACadenza($iscrizione, $corso, $socio, $piano, $servizi, $descrizione);
+            }
+
+            return;
+        }
+
         $importo = round(($piano !== null ? (float) $piano->prezzo * $periodi : 0) + $importoServizi, 2);
         if (! $generaQuota || $importo <= 0) {
             return;
         }
 
-        $descrizione = $etichettaCorso
-            .($piano !== null ? ' · '.$piano->nome : '')
-            .($nomiServizi !== '' ? ($piano !== null ? ' + ' : ' · ').$nomiServizi : '');
         $rate = $piano?->numeroRate() ?? 1;
-        $scadenze = $this->scadenzeRate($rate, $piano?->mesiTraRate() ?? 1, $iscrizione->data_inizio);
+        $scadenze = $this->scadenzeRate($rate, $piano?->mesiTraRate() ?? 1, $iscrizione->data_inizio, $socio);
 
         $prima = null;
         foreach (self::dividiInRate($importo, $rate) as $indice => $importoRata) {
@@ -580,26 +602,166 @@ class CorsiService
     }
 
     /**
-     * Scadenze delle rate: la prima tra i giorni concessi per il pagamento
-     * (come una quota unica), le altre ogni $ogniMesi mesi dall'inizio
-     * dell'iscrizione (o da oggi, se è già cominciata), sempre dopo la
-     * precedente.
+     * Scadenze. Quota unica: tra i giorni concessi per il pagamento. Rate:
+     * allineate al calendario dell'iscrizione, la prima al suo inizio (o
+     * oggi, se è già cominciata) e le altre ogni $ogniMesi mesi, sempre dopo
+     * la precedente. Un giorno di chiusura slitta al primo giorno aperto.
      *
      * @return list<CarbonInterface>
      */
-    private function scadenzeRate(int $rate, int $ogniMesi, ?CarbonInterface $inizio): array
+    private function scadenzeRate(int $rate, int $ogniMesi, ?CarbonInterface $inizio, Socio $socio): array
     {
-        $prima = today()->addDays(QuoteAttivitaSportive::GIORNI_PAGAMENTO);
-        $base = $inizio !== null && $inizio->gt(today()) ? Carbon::instance($inizio)->startOfDay() : today();
-        $scadenze = [$prima];
+        if ($rate <= 1) {
+            return [$this->slitta(today()->addDays(QuoteAttivitaSportive::GIORNI_PAGAMENTO), $socio)];
+        }
 
-        for ($i = 1; $i < $rate; $i++) {
-            $prossima = $base->copy()->addMonthsNoOverflow($i * $ogniMesi);
-            $minima = $scadenze[$i - 1]->copy()->addDay();
-            $scadenze[] = $prossima->lt($minima) ? $minima : $prossima;
+        $base = $inizio !== null && $inizio->gt(today()) ? Carbon::instance($inizio)->startOfDay() : today();
+        $scadenze = [];
+
+        for ($i = 0; $i < $rate; $i++) {
+            $prossima = $this->slitta($base->copy()->addMonthsNoOverflow($i * $ogniMesi), $socio);
+            if ($i > 0 && $prossima->lte($scadenze[$i - 1])) {
+                $prossima = $this->slitta($scadenze[$i - 1]->copy()->addDay(), $socio);
+            }
+            $scadenze[] = $prossima;
         }
 
         return $scadenze;
+    }
+
+    /**
+     * Mesi (o trimestri) del corso per un piano a cadenza, dal periodo in
+     * cui cade $inizio alla fine del corso: chi si iscrive tardi non paga i
+     * periodi già finiti. I trimestri sono blocchi di tre mesi dal mese di
+     * inizio del corso (l'ultimo può essere più corto). Ogni quota scade
+     * all'inizio del suo periodo, ma non prima di oggi; vuoto se il corso
+     * non ha le date o è già finito.
+     *
+     * @return list<array{descrizione: string, inizio: Carbon, fine: Carbon, scadenza: Carbon}>
+     */
+    public function scadenzario(Corso $corso, PianoAbbonamento $piano, CarbonInterface $inizio): array
+    {
+        if ($corso->data_inizio === null || $corso->data_fine === null) {
+            return [];
+        }
+
+        $mesi = $piano->mesiCadenza();
+        $inizioCorso = Carbon::instance($corso->data_inizio)->startOfDay();
+        $fineCorso = Carbon::instance($corso->data_fine)->startOfDay();
+        $daGiorno = Carbon::instance($inizio)->startOfDay();
+        $voci = [];
+
+        for ($cursore = $inizioCorso->copy()->startOfMonth(), $numero = 1; $cursore->lte($fineCorso); $cursore->addMonthsNoOverflow($mesi), $numero++) {
+            $da = $cursore->lt($inizioCorso) ? $inizioCorso->copy() : $cursore->copy();
+            $a = $cursore->copy()->addMonthsNoOverflow($mesi)->subDay();
+            if ($a->gt($fineCorso)) {
+                $a = $fineCorso->copy();
+            }
+            if ($a->lt($daGiorno)) {
+                continue;
+            }
+
+            $voci[] = [
+                'descrizione' => $mesi === 1 ? self::mese($da, true) : "{$numero}° trimestre, ".self::intervalloMesi($da, $a),
+                'inizio' => $da,
+                'fine' => $a,
+                'scadenza' => $da->lt(today()) ? today() : $da->copy(),
+            ];
+        }
+
+        return $voci;
+    }
+
+    /**
+     * @return non-empty-list<array{descrizione: string, inizio: Carbon, fine: Carbon, scadenza: Carbon}>
+     */
+    private function scadenzarioOppureErrore(Corso $corso, PianoAbbonamento $piano, CarbonInterface $inizio): array
+    {
+        if ($corso->data_inizio === null || $corso->data_fine === null) {
+            throw ValidationException::withMessages([
+                'piano_id' => 'Il piano «'.$piano->nome.'» ha una quota '.($piano->mesiCadenza() === 1 ? 'al mese' : 'a trimestre').': indica le date di inizio e di fine del corso.',
+            ]);
+        }
+
+        $voci = $this->scadenzario($corso, $piano, $inizio);
+        if ($voci === []) {
+            throw ValidationException::withMessages([
+                'piano_id' => 'Il corso finisce il '.$corso->data_fine->format('d/m/Y').': con questo piano non resta nessun periodo da pagare.',
+            ]);
+        }
+
+        return $voci;
+    }
+
+    /**
+     * Una quota per ogni mese o trimestre dello scadenzario: il prezzo del
+     * piano più i servizi a periodo; i servizi a prezzo fisso vanno sulla
+     * prima. La prima quota è quella collegata all'iscrizione (quota_id).
+     *
+     * @param  Collection<int, IscrizioneCorsoServizio>  $servizi
+     */
+    private function addebitaACadenza(IscrizioneCorso $iscrizione, Corso $corso, Socio $socio, PianoAbbonamento $piano, Collection $servizi, string $descrizione): void
+    {
+        $aPeriodo = (float) $servizi->filter(fn (IscrizioneCorsoServizio $s): bool => (bool) $s->per_periodo)->sum(fn (IscrizioneCorsoServizio $s): float => (float) $s->prezzo);
+        $fissi = (float) $servizi->reject(fn (IscrizioneCorsoServizio $s): bool => (bool) $s->per_periodo)->sum(fn (IscrizioneCorsoServizio $s): float => (float) $s->prezzo);
+
+        $prima = null;
+        foreach ($this->scadenzario($corso, $piano, $iscrizione->data_inizio ?? today()) as $indice => $voce) {
+            $importo = round((float) $piano->prezzo + $aPeriodo + ($indice === 0 ? $fissi : 0), 2);
+            if ($importo <= 0) {
+                continue;
+            }
+
+            $quota = $this->quote->crea(
+                $socio,
+                $corso->categoriaQuota(),
+                $importo,
+                self::conSuffisso($descrizione, ' · '.$voce['descrizione']),
+                $iscrizione,
+                $corso->stagione,
+                $this->slitta($voce['scadenza'], $socio),
+                natura: $piano->natura ?? $corso->natura,
+            );
+            $prima ??= $quota;
+        }
+
+        if ($prima !== null) {
+            $iscrizione->forceFill(['quota_id' => $prima->id])->save();
+        }
+    }
+
+    /**
+     * Ultimo giorno coperto dall'iscrizione: la fine del corso per i piani
+     * a cadenza, i carnet e senza piano; altrimenti la durata del piano.
+     */
+    private function fineCopertura(Corso $corso, ?PianoAbbonamento $piano, CarbonInterface $inizio, int $periodi): ?CarbonInterface
+    {
+        if ($piano === null || $piano->isCarnet() || $piano->aCadenza()) {
+            return $corso->data_fine;
+        }
+
+        return $piano->fineDa($inizio, $periodi);
+    }
+
+    /** Scadenza calcolata spostata dal giorno di chiusura della sede del socio al primo giorno aperto. */
+    private function slitta(CarbonInterface $data, Socio $socio): Carbon
+    {
+        return $this->calendario->slittaSeChiuso($data, $socio->sede_id, $socio->associazione_id)->startOfDay();
+    }
+
+    private static function mese(CarbonInterface $data, bool $conAnno): string
+    {
+        return Carbon::instance($data)->locale('it')->translatedFormat($conAnno ? 'F Y' : 'F');
+    }
+
+    /** "ottobre–dicembre 2026", "novembre 2026–gennaio 2027", "giugno 2027". */
+    private static function intervalloMesi(CarbonInterface $da, CarbonInterface $a): string
+    {
+        if ($da->format('Y-m') === $a->format('Y-m')) {
+            return self::mese($da, true);
+        }
+
+        return self::mese($da, $da->year !== $a->year).'–'.self::mese($a, true);
     }
 
     /** Descrizione tagliata ai 100 caratteri della quota senza perdere il suffisso della rata. */

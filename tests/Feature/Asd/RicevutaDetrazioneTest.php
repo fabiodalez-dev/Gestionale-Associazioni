@@ -15,6 +15,7 @@ use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\View;
+use Spatie\Activitylog\Models\Activity;
 use Tests\Concerns\ModalitaAsd;
 use Tests\TestCase;
 
@@ -121,7 +122,7 @@ class RicevutaDetrazioneTest extends TestCase
     public function test_contanti_maggiorenne_categoria_esclusa_o_nota_spenta_non_hanno_la_nota(): void
     {
         $this->assertNull($this->emetti($this->quotaPagata($this->socio(), 'contanti'))->nota_fiscale, 'contanti esclusi di default');
-        $this->assertNull($this->emetti($this->quotaPagata($this->socio('2007-05-01')))->nota_fiscale, '19 anni');
+        $this->assertNull($this->emetti($this->quotaPagata($this->socio('2006-05-01')))->nota_fiscale, '20 anni nell\'anno');
         $this->assertNull($this->emetti($this->quotaPagata($this->socio('2022-01-01')))->nota_fiscale, '4 anni');
         $this->assertNull($this->emetti($this->quotaPagata($this->socio(), 'bonifico', ['categoria' => Quota::CATEGORIA_ASSOCIATIVA]))->nota_fiscale, 'quota associativa');
         $this->assertNull($this->emetti($this->quotaPagata($this->socio('2016-05-01', ['data_nascita' => null])))->nota_fiscale, 'senza data di nascita');
@@ -137,8 +138,10 @@ class RicevutaDetrazioneTest extends TestCase
     {
         // 18 anni compiuti il giorno prima del pagamento: ancora nella fascia 5-18
         $this->assertNotNull($this->emetti($this->quotaPagata($this->socio('2008-11-04')))->nota_fiscale);
-        // 19 anni compiuti il giorno del pagamento (oggi ne ha 19 per tutti e due)
-        $this->assertNull($this->emetti($this->quotaPagata($this->socio('2007-11-05')))->nota_fiscale);
+        // 19 anni compiuti il giorno del pagamento: 18 per una parte dell'anno, dentro
+        $this->assertNotNull($this->emetti($this->quotaPagata($this->socio('2007-11-05')))->nota_fiscale);
+        // 20 anni nell'anno del pagamento: fuori
+        $this->assertNull($this->emetti($this->quotaPagata($this->socio('2006-01-05')))->nota_fiscale);
         // Pagata quando aveva 18 anni, emessa dopo il compleanno: conta il pagamento
         $this->assertNotNull($this->emetti($this->quotaPagata($this->socio('2007-11-08'), 'bonifico', ['data_pagamento' => '2025-12-01']))->nota_fiscale);
     }
@@ -290,8 +293,10 @@ class RicevutaDetrazioneTest extends TestCase
     {
         // Compie 5 anni a dicembre, paga a settembre (oggi ne ha 4): dentro
         $this->assertNotNull($this->emetti($this->quotaPagata($this->socio('2021-12-20'), 'bonifico', ['data_pagamento' => '2026-09-15']))->nota_fiscale);
-        // Compie 19 anni a dicembre, paga a settembre (oggi ne ha 18): 2026 - 2007 = 19, fuori
-        $this->assertNull($this->emetti($this->quotaPagata($this->socio('2007-12-20'), 'bonifico', ['data_pagamento' => '2026-09-15']))->nota_fiscale);
+        // Compie 19 anni a gennaio, paga a settembre (ne ha già 19): 18 per una parte dell'anno, dentro
+        $this->assertNotNull($this->emetti($this->quotaPagata($this->socio('2007-01-10'), 'bonifico', ['data_pagamento' => '2026-09-15']))->nota_fiscale);
+        // Compie 20 anni nell'anno: fuori
+        $this->assertNull($this->emetti($this->quotaPagata($this->socio('2006-12-20'), 'bonifico', ['data_pagamento' => '2026-09-15']))->nota_fiscale);
         // Compie 4 anni nell'anno: fuori
         $this->assertNull($this->emetti($this->quotaPagata($this->socio('2022-12-31'), 'bonifico', ['data_pagamento' => '2026-01-10']))->nota_fiscale);
     }
@@ -401,5 +406,68 @@ class RicevutaDetrazioneTest extends TestCase
 
         $this->assertSame('Spesa per Luca Bianchi.', $ricevuta->nota_fiscale);
         $this->assertNull($ricevuta->detrazione_in_attesa);
+    }
+
+    /**
+     * Pagante scritto all'incasso senza codice fiscale: aggiunto poi come
+     * tutore nella scheda (nome con maiuscole e spazi diversi), la nota si
+     * completa con il codice fiscale del tutore. Il completamento resta nel
+     * registro attività della ricevuta.
+     */
+    public function test_pagante_scritto_all_incasso_si_completa_con_il_tutore_della_scheda(): void
+    {
+        $this->associazione->asdFisco()->aggiorna(['detrazione_testo' => 'Pagato da {pagante} (C.F. {codice_fiscale_pagante}).']);
+        $socio = $this->socio();
+        $quota = $this->quotaPagata($socio, 'bonifico', ['pagante_nome' => 'Anna Bianchi', 'pagante_codice_fiscale' => null]);
+        $ricevuta = $this->emetti($quota);
+        $this->assertNotNull($ricevuta->detrazione_in_attesa);
+
+        $admin = $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+        $admin->get(route('quote.ricevuta', $quota))->assertRedirect(route('soci.show', $socio));
+        $testo = (string) session('avviso_detrazione')['testo'];
+        $this->assertStringContainsString('«Codice fiscale del tutore»', $testo);
+        $this->assertStringContainsString('va mandata di nuovo', $testo);
+
+        $socio->update(['tutore_nome' => '  anna   BIANCHI ', 'tutore_codice_fiscale' => 'BNCNNA80A41H501R']);
+        $admin->get(route('quote.ricevuta', $quota))->assertOk();
+
+        $ricevuta->refresh();
+        $this->assertNull($ricevuta->detrazione_in_attesa);
+        $this->assertSame('Pagato da Anna Bianchi (C.F. BNCNNA80A41H501R).', $ricevuta->nota_fiscale);
+
+        $log = Activity::query()->where('subject_type', $ricevuta->getMorphClass())->where('subject_id', $ricevuta->id)
+            ->where('event', 'detrazione_completata')->first();
+        $this->assertNotNull($log);
+        $this->assertSame($this->admin->id, $log->causer_id);
+        $this->assertSame('Pagato da Anna Bianchi (C.F. BNCNNA80A41H501R).', $log->properties['nota_aggiunta']);
+        $this->assertStringContainsString('le copie inviate o scaricate prima non la riportano', (string) $log->description);
+    }
+
+    /**
+     * Modalità o nota per la detrazione spente: la nota in attesa resta
+     * ferma, niente avviso e niente completamento.
+     */
+    public function test_con_la_funzione_spenta_la_nota_in_attesa_resta_ferma(): void
+    {
+        $socio = $this->socio('2016-05-01', ['codice_fiscale' => null]);
+        $quota = $this->quotaPagata($socio);
+        $ricevuta = $this->emetti($quota);
+        $this->assertNotNull($ricevuta->detrazione_in_attesa);
+        $socio->update(['codice_fiscale' => 'BNCLCU16E01H501L']);
+        $admin = $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+
+        $this->associazione->asdFisco()->aggiorna(['detrazione_attiva' => false]);
+        $admin->get(route('quote.ricevuta', $quota))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertNotNull($ricevuta->fresh()->detrazione_in_attesa);
+        $this->assertNull($ricevuta->fresh()->nota_fiscale);
+
+        $this->associazione->asdFisco()->aggiorna(['detrazione_attiva' => true]);
+        $this->associazione->asd()->aggiorna(['attiva' => false]);
+        $admin->get(route('quote.ricevuta', $quota))->assertOk();
+        $this->assertNotNull($ricevuta->fresh()->detrazione_in_attesa);
+
+        // Senza codice fiscale e con la funzione spenta: nessun avviso
+        $socio->update(['codice_fiscale' => null]);
+        $admin->get(route('quote.ricevuta', $quota))->assertOk()->assertSessionMissing('avviso_detrazione');
     }
 }

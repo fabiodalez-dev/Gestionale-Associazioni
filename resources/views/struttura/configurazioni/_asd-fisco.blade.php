@@ -58,7 +58,7 @@
                     @error('detrazione_eta_max')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
                 <div class="col-md-6">
-                    <div class="form-text mt-md-4">Anno del pagamento meno anno di nascita (circolare AdE 34/E/2008: basta avere l'età per una parte dell'anno); senza data di nascita la nota non si stampa.</div>
+                    <div class="form-text mt-md-4">Anno del pagamento meno anno di nascita (circolare AdE 34/E/2008: basta avere l'età per una parte dell'anno, quindi entra anche chi compie un anno più del massimo nell'anno del pagamento, es. 19 con massimo 18); senza data di nascita la nota non si stampa.</div>
                 </div>
                 <div class="col-md-6">
                     <span class="form-label d-block">Per le quote di</span>

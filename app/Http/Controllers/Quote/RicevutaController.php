@@ -19,8 +19,8 @@ use Symfony\Component\HttpFoundation\Response;
  * (tabella ricevute, una per quota): per le quote pagate prima della
  * funzionalità viene emessa on demand al primo download (idempotente).
  *
- * Modalità ASD/SSD: se la nota per la detrazione delle spese sportive è in
- * attesa di un codice fiscale, la segreteria non riceve un PDF senza nota:
+ * Modalità ASD/SSD (attiva, con la nota per la detrazione accesa): se la
+ * nota per la detrazione delle spese sportive è in attesa di un codice fiscale, la segreteria non riceve un PDF senza nota:
  * torna alla scheda del socio con l'avviso di cosa manca e il link per
  * scaricarla comunque senza la nota (?senza_detrazione=1). Le ricevute dalle
  * aree riservate e per email si stampano senza la nota finché il dato manca.
@@ -52,7 +52,8 @@ class RicevutaController extends Controller
             return redirect()->to($socio !== null ? route('soci.show', $socio) : route('quote.index'))
                 ->with('avviso_detrazione', [
                     'testo' => "La ricevuta n. {$ricevuta->numero_completo} deve riportare la nota per la detrazione delle spese sportive, ma manca "
-                        .implode(' e ', $mancanti).'. Completa la scheda del socio e scarica di nuovo la ricevuta: la nota si aggiunge da sola.',
+                        .implode('; manca ', $mancanti).'. Poi scarica di nuovo la ricevuta: la nota si aggiunge da sola. '
+                        .'Una copia già inviata per email o scaricata prima non ha la nota: va mandata di nuovo.',
                     'url_senza' => route('quote.ricevuta', ['quota' => $quota, 'senza_detrazione' => 1]),
                 ]);
         }

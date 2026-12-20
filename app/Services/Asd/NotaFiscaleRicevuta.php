@@ -111,7 +111,8 @@ class NotaFiscaleRicevuta
      * L'età è quella dell'anno d'imposta: anno del pagamento meno anno di
      * nascita (circolare dell'Agenzia delle Entrate 34/E del 4 aprile 2008,
      * basta avere l'età per una parte dell'anno). Chi compie 5 anni a
-     * dicembre e paga a settembre è dentro.
+     * dicembre e paga a settembre è dentro; chi compie 19 anni nell'anno ne
+     * ha avuti 18 per una parte, quindi il limite massimo vale fino a +1.
      */
     public function detraibile(AsdFiscoSettings $fisco, Quota $quota, ?Socio $socio, CarbonInterface $dataPagamento): bool
     {
@@ -129,7 +130,7 @@ class NotaFiscaleRicevuta
 
         $eta = $dataPagamento->year - $socio->data_nascita->year;
 
-        return $eta >= $fisco->detrazione_eta_min && $eta <= $fisco->detrazione_eta_max;
+        return $eta >= $fisco->detrazione_eta_min && $eta <= $fisco->detrazione_eta_max + 1;
     }
 
     /**
@@ -139,11 +140,23 @@ class NotaFiscaleRicevuta
      * nota entra nella nota fiscale e i codici fiscali vuoti dell'istantanea
      * si riempiono. Una nota completata non cambia più.
      *
-     * @return list<string> i dati che mancano ancora ([] = niente in attesa)
+     * Con la modalità ASD/SSD o la nota per la detrazione spente la nota in
+     * attesa resta ferma: niente completamento e niente avviso.
+     *
+     * Il completamento resta nel registro attività della ricevuta (chi,
+     * quando, cosa è stato aggiunto): le copie già inviate o scaricate non
+     * hanno la nota e vanno mandate di nuovo.
+     *
+     * @return list<string> i dati che mancano ancora, con dove inserirli ([] = niente in attesa)
      */
     public function completaDetrazione(Ricevuta $ricevuta): array
     {
         if (! $ricevuta->exists || blank($ricevuta->detrazione_in_attesa)) {
+            return [];
+        }
+
+        $associazione = Associazione::query()->withoutGlobalScopes()->find($ricevuta->associazione_id);
+        if ($associazione === null || ! $associazione->asd()->attiva || ! $associazione->asdFisco()->detrazione_attiva) {
             return [];
         }
 
@@ -170,8 +183,8 @@ class NotaFiscaleRicevuta
             foreach (self::codiciMancanti($testo) as $segnaposto) {
                 if ($codici[$segnaposto] === null) {
                     $mancanti[] = $segnaposto === '{codice_fiscale_pagante}' && $nomePagante !== null
-                        ? "il codice fiscale di chi ha pagato ({$nomePagante})"
-                        : 'il codice fiscale del socio';
+                        ? "il codice fiscale di chi ha pagato ({$nomePagante}): inseriscilo nella scheda del socio come «Codice fiscale del tutore», con {$nomePagante} come «Nome del tutore»"
+                        : 'il codice fiscale del socio: inseriscilo nel campo «Codice Fiscale» della scheda del socio';
                 }
             }
             if ($mancanti !== []) {
@@ -185,6 +198,13 @@ class NotaFiscaleRicevuta
                 'intestatario_codice_fiscale' => $bloccata->intestatario_codice_fiscale ?? $cfSocio,
                 'pagante_codice_fiscale' => $nomePagante !== null ? ($bloccata->pagante_codice_fiscale ?? $cfPagante) : null,
             ])->save();
+
+            activity()
+                ->performedOn($bloccata)
+                ->causedBy(auth()->user())
+                ->withProperties(['nota_aggiunta' => $nota, 'codici_fiscali' => array_filter($codici)])
+                ->event('detrazione_completata')
+                ->log("Nota per la detrazione aggiunta alla ricevuta n. {$bloccata->numero_completo}: le copie inviate o scaricate prima non la riportano");
 
             $ricevuta->setRawAttributes($bloccata->getAttributes(), true);
 
@@ -259,21 +279,32 @@ class NotaFiscaleRicevuta
     }
 
     /**
-     * Codice fiscale attuale del pagante indicato sulla ricevuta: quello
-     * registrato con il pagamento o quello del tutore della scheda, se il
-     * nome è lo stesso.
+     * Codice fiscale attuale del pagante indicato sulla ricevuta (scritto
+     * all'incasso, tutore della scheda o firmatario del modulo): quello
+     * registrato con il pagamento, altrimenti quello del tutore della scheda.
+     * I nomi si confrontano senza maiuscole e spazi in più.
      */
     private function codiceFiscalePagante(string $nome, ?Quota $quota, ?Socio $socio): ?string
     {
-        if ($quota !== null && trim((string) $quota->pagante_nome) === $nome) {
-            return self::codiceFiscale($quota->pagante_codice_fiscale);
+        $nome = self::nomeConfrontabile($nome);
+
+        if ($quota !== null && self::nomeConfrontabile($quota->pagante_nome) === $nome) {
+            $cf = self::codiceFiscale($quota->pagante_codice_fiscale);
+            if ($cf !== null) {
+                return $cf;
+            }
         }
 
-        if ($socio !== null && trim((string) $socio->tutore_nome) === $nome) {
+        if ($socio !== null && self::nomeConfrontabile($socio->tutore_nome) === $nome) {
             return self::codiceFiscale($socio->tutore_codice_fiscale);
         }
 
         return null;
+    }
+
+    private static function nomeConfrontabile(?string $nome): string
+    {
+        return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', (string) $nome)));
     }
 
     private static function codiceFiscale(?string $valore): ?string

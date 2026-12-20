@@ -111,7 +111,11 @@ class AsdFiscoSettings extends ImpostazioniAssociazione
     /** Età minima: anno del pagamento meno anno di nascita (circolare AdE 34/E/2008). */
     public int $detrazione_eta_min;
 
-    /** Età massima: anno del pagamento meno anno di nascita (circolare AdE 34/E/2008). */
+    /**
+     * Età massima: anno del pagamento meno anno di nascita (circolare AdE
+     * 34/E/2008). Basta l'età per una parte dell'anno: entra anche chi nell'anno
+     * compie un anno in più (19 con massimo 18), vedi NotaFiscaleRicevuta::detraibile.
+     */
     public int $detrazione_eta_max;
 
     /** @var list<string> Categorie di quota (Quota::CATEGORIE) per cui vale la nota. */

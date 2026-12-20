@@ -308,10 +308,16 @@
             .then(function (r) { return r.json(); })
             .then(function (data) {
                 if (typeof data.oggi === 'number') counterEl.textContent = String(data.oggi);
+                // Avvisi (certificato medico, modalità ASD): ingresso registrato, esito in giallo
+                var avviso = (data.avvisi || []).join(' ');
                 if (data.success && !data.duplicata) {
-                    mostra('ok', 'bi-check-circle-fill', data.nome, 'Benvenuto! Ingresso registrato.');
+                    if (avviso) {
+                        mostra('dup', 'bi-exclamation-triangle-fill', data.nome, 'Ingresso registrato. ' + avviso);
+                    } else {
+                        mostra('ok', 'bi-check-circle-fill', data.nome, 'Benvenuto! Ingresso registrato.');
+                    }
                 } else if (data.success) {
-                    mostra('dup', 'bi-exclamation-circle-fill', data.nome, 'Ingresso già registrato da pochi minuti.');
+                    mostra('dup', 'bi-exclamation-circle-fill', data.nome, 'Ingresso già registrato da pochi minuti.' + (avviso ? ' ' + avviso : ''));
                 } else {
                     mostra('err', 'bi-x-circle-fill', 'Non registrato', data.error || 'Errore durante la registrazione.');
                 }

@@ -4,13 +4,32 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+Prima parte della modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantistiche: interruttore nelle configurazioni e certificati medici. Contiene una migration; nessuna nuova variabile di configurazione.
+
+### Da sapere prima di aggiornare
+
+- **Migration.** `documenti_socio` riceve le colonne `sottotipo` e `data_rilascio` e un indice su associazione, tipo e scadenza; i documenti esistenti non cambiano.
+- **Nulla cambia finché la modalità resta spenta**, ed è spenta per tutte le associazioni: niente menu nuovo, niente controlli al check-in, promemoria dei documenti come prima.
+- **Promemoria dei certificati.** Con la modalità attiva i certificati medici escono dal riepilogo giornaliero dei documenti in scadenza (`documenti:promemoria-scadenze`, alle 7:45) e hanno promemoria propri; gli altri documenti restano come prima. Un certificato già scaduto da più di una settimana oltre l'ultimo promemoria configurato non genera email all'attivazione.
+- **Certificati senza scadenza.** Per la modalità ASD conta solo un certificato con la data di scadenza: quelli caricati in passato senza scadenza risultano "mancanti" finché non se ne carica uno nuovo.
+
 ### Novità
 
 - **Ricerca dei comuni per CAP senza file da caricare** (#60). Il dataset dei comuni incluso nel pacchetto viene ora dall'elenco ISTAT dei comuni in vigore (7.896: prima comprendeva 173 comuni soppressi e ne mancavano 40 nuovi, e 38 non avevano la sigla della provincia) e ha i CAP di 7.764 comuni, presi da GeoNames (licenza CC BY 4.0): scrivendo il CAP si propongono i comuni senza dover lanciare `app:comuni-aggiorna --cap`. Per rigenerarlo: `php artisan app:comuni-aggiorna --sorgente=Elenco-comuni-italiani.csv --geonames=IT.txt`, con l'elenco ISTAT così come si scarica e il file `IT.txt` di GeoNames, più `--cap=/percorso/cap.csv` per conservare i CAP propri. Restano senza CAP soprattutto comuni nati da fusioni che GeoNames non ha ancora. La decodifica del codice fiscale continua a usare il proprio elenco, che comprende anche i comuni soppressi.
 
+#### Modalità ASD/SSD
+
+- **Interruttore.** Nuova sezione Configurazioni → Modalità ASD/SSD (solo chi gestisce le impostazioni): attivazione, tipo di ente (ASD o SSD), promemoria e controllo dei certificati. Accesa, compare il gruppo **Sport** nel menu e l'API `/api/v1/health` riporta il flag `asd`; spenta, le sue pagine rispondono 404.
+- **Certificati medici.** Il documento "Certificato medico" del socio ha tipo (non agonistico, agonistico, esenzione sotto i 6 anni), data di rilascio e scadenza, obbligatori con la modalità attiva. Vale il certificato con la scadenza più lontana; sotto l'età di esenzione configurata (6 anni di default, calcolata dalla data di nascita) il socio risulta esente. La scheda del socio mostra lo stato del certificato a chi vede i documenti, e solo chi vede i documenti può scaricare il file del certificato e vederne tipo e data di rilascio (dati sanitari), anche con un ruolo personalizzato che vede i soci. Per gli altri documenti la data di rilascio non si confronta con la scadenza.
+- **Elenco dei certificati.** Nuova pagina Sport → Certificati medici con lo stato di ogni socio attivo (scaduto, mancante, in scadenza, valido, esente), filtri, ricerca ed export CSV; in dashboard un riquadro con i conteggi e i certificati da sistemare.
+- **Promemoria.** Email al socio prima della scadenza (default 30 e 7 giorni) e dopo (default 1 giorno), anche al tutore per i minorenni, senza scrivere a chi ha chiesto di non ricevere email; una sola email per giro anche se si sono saltati dei giorni, e niente promemoria a chi ha un'esenzione ancora valida. Gli amministratori ricevono un riepilogo nei giorni in cui un certificato arriva a uno dei promemoria; chi non ha ricevuto l'email (rinuncia alle email, nessun indirizzo, invio fallito) è segnato "nessuna email". I giorni dei promemoria vanno da 1 a 365.
+- **Controllo al check-in.** Con "Rifiuta il check-in" scanner, kiosk degli eventi, presenze in sede e API v1 non registrano chi ha il certificato scaduto o mancante (codice `certificato_non_valido`); con "Mostra un avviso" il check-in passa e l'esito diventa giallo con il motivo. Motivo e avvisi sono dati sanitari: l'addetto al check-in, il volontario e le chiavi API senza `soci:read` ricevono il rifiuto generico `checkin_non_consentito` e nessun avviso; con un token personale conta anche il ruolo del suo proprietario. Nel check-in da file gli ingressi registrati con un avviso sono elencati nel riepilogo.
+
 ### Correzioni
 
 - **Aggiornamento dalla pagina web su PHP-FPM** (#85). I comandi `php artisan` dell'aggiornamento partivano con il binario di PHP-FPM invece che con la CLI: il primo comando falliva e l'aggiornamento tornava indietro. Ora l'updater cerca la CLI della stessa versione di PHP e poi quella nel PATH; sugli hosting con più versioni si indica con `UPDATE_PHP_BINARY` nel `.env`. Se non la trova, o se trova un PHP più vecchio del minimo richiesto, i requisiti lo segnalano prima del backup e della copia dei file. Da terminale, `php artisan app:aggiorna` usa sempre il PHP con cui viene lanciato. Chi è sulla 0.4.0 con PHP-FPM installa questa versione da terminale con `php artisan app:aggiorna`, perché l'aggiornamento dalla pagina usa ancora il vecchio updater; dalla versione successiva la pagina funziona. Chi imposta `UPDATE_PHP_BINARY` modificando il `.env` a mano lancia poi `php artisan config:clear` se la configurazione è in cache.
+- Il caricamento dalla pagina Documenti soci chiede anche il tipo di documento, come il tab Documenti della scheda socio: senza, un certificato caricato da lì non risultava tale.
+- Il docblock di `documenti:promemoria-scadenze` diceva che il comando non era nello scheduler: gira ogni giorno alle 7:45.
 
 ## [0.4.0] - 2026-12-03
 

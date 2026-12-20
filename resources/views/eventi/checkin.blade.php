@@ -418,15 +418,17 @@
         .then(function(data) {
             if (data.success) {
                 var nome = (data.socio ? data.socio.cognome + ' ' + data.socio.nome : '');
+                // Avvisi (certificato medico, modalità ASD): check-in registrato, esito in giallo
+                var avviso = (data.avvisi || []).join(' ');
                 if (data.already_checked_in) {
-                    showResult('dup', nome, 'Già registrato');
+                    showResult('dup', nome, 'Già registrato' + (avviso ? '. ' + avviso : ''));
                     addRecent(nome, 'dup');
                 } else {
                     checkinCount++;
                     checkinCounter.textContent = checkinCount;
                     sessionStorage.setItem('checkin_count_' + currentEventId, String(checkinCount));
-                    showResult('ok', nome, 'Check-in OK');
-                    addRecent(nome, 'ok');
+                    showResult(avviso ? 'dup' : 'ok', nome, avviso ? 'Check-in OK. ' + avviso : 'Check-in OK');
+                    addRecent(nome, avviso ? 'dup' : 'ok');
                 }
             } else {
                 showResult('err', '', data.error || 'Errore sconosciuto');

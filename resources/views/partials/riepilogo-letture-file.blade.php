@@ -39,5 +39,23 @@
                 </table>
             </div>
         @endif
+        @if (! empty($esitoFile['avvisi']))
+            <div class="fw-semibold mt-3 mb-1 text-warning-emphasis"><i class="bi bi-exclamation-triangle me-1"></i>Ingressi registrati con un avviso</div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0" data-avvisi-letture>
+                    <thead><tr><th>Riga</th><th>Codice</th><th>Socio</th><th>Avviso</th></tr></thead>
+                    <tbody>
+                        @foreach ($esitoFile['avvisi'] as $avviso)
+                            <tr>
+                                <td>{{ $avviso['riga'] }}</td>
+                                <td><code>{{ $avviso['codice'] }}</code></td>
+                                <td>{{ $avviso['socio'] }}</td>
+                                <td>{{ $avviso['avviso'] }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
     </div>
 @endif

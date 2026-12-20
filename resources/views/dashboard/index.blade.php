@@ -419,6 +419,11 @@
         </div>
     @endif
 
+    {{-- Modalità ASD/SSD (issue #83): certificati medici --}}
+    @if (($p['asd'] ?? null) !== null)
+        @include('asd.dashboard._certificati', ['asd' => $p['asd']])
+    @endif
+
     <div class="row g-4">
         <div class="col-12 col-xl-4">
             {{-- Le mie attività (f.4 piano "Gestione 2" — modulo operativita) --}}

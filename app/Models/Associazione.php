@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Services\Struttura\LogoAssociazione;
+use App\Settings\AsdSettings;
 use App\Settings\ImpostazioniAssociazione;
 use App\Settings\IscrizioniSettings;
 use App\Settings\ModuliSettings;
@@ -131,6 +132,12 @@ class Associazione extends Model implements HasMedia
     public function moduli(): ModuliSettings
     {
         return $this->impostazioni(ModuliSettings::class);
+    }
+
+    /** Modalità ASD/SSD (issue #83). */
+    public function asd(): AsdSettings
+    {
+        return $this->impostazioni(AsdSettings::class);
     }
 
     /** Usato da ImpostazioniAssociazione::save() perché il modello veda i valori salvati. */

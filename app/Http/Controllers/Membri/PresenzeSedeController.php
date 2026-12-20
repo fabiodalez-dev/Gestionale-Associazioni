@@ -139,7 +139,11 @@ class PresenzeSedeController extends Controller
 
             $esito = $this->registro->registraSocio($socio, $sede, $dati['metodo'], $operatore);
 
-            return $this->risposta($esito, $sede, $socio->nome_completo, $socio);
+            // Avvisi sul certificato medico (modalità ASD): dato sanitario,
+            // solo a chi può vedere il socio
+            $avvisi = $operatore->can('view', $socio) ? $this->identifica->avvisi($socio) : [];
+
+            return $this->risposta($esito, $sede, $socio->nome_completo, $socio, $avvisi);
         } catch (LockTimeoutException) {
             // Un'altra registrazione della stessa persona tiene il lock da oltre 5 s:
             // il kiosk mostra il messaggio invece di un 500
@@ -252,10 +256,11 @@ class PresenzeSedeController extends Controller
 
     /**
      * @param  array{presenza: PresenzaSede, duplicata: bool}  $esito
+     * @param  list<string>  $avvisi
      */
-    private function risposta(array $esito, ?Sede $sede, string $nome, ?Socio $socio): JsonResponse
+    private function risposta(array $esito, ?Sede $sede, string $nome, ?Socio $socio, array $avvisi = []): JsonResponse
     {
-        return response()->json([
+        return response()->json(($avvisi !== [] ? ['avvisi' => $avvisi] : []) + [
             'success' => true,
             'duplicata' => $esito['duplicata'],
             'message' => $esito['duplicata']

@@ -371,12 +371,14 @@
             checkinCount++;
             checkinCounter.textContent = String(checkinCount);
             var nome = (data.socio ? (data.socio.nome + ' ' + data.socio.cognome) : '');
-            addRecent('bi-check-circle-fill text-success', nome);
-            showOverlay('result-ok', 'bi-check-circle-fill', nome, data.message || 'Check-in effettuato.');
+            // Avvisi (certificato medico, modalità ASD): check-in registrato, esito in giallo
+            var avviso = (data.avvisi || []).join(' ');
+            addRecent(avviso ? 'bi-exclamation-triangle-fill text-warning' : 'bi-check-circle-fill text-success', nome);
+            showOverlay(avviso ? 'result-dup' : 'result-ok', avviso ? 'bi-exclamation-triangle-fill' : 'bi-check-circle-fill', nome, (data.message || 'Check-in effettuato.') + (avviso ? ' ' + avviso : ''));
         } else if (data.success && data.already_checked_in) {
             var nomeDup = (data.socio ? (data.socio.nome + ' ' + data.socio.cognome) : '');
             addRecent('bi-exclamation-circle text-warning', nomeDup + ' (già registrato)');
-            showOverlay('result-dup', 'bi-exclamation-circle-fill', nomeDup, data.message || 'Già registrato.');
+            showOverlay('result-dup', 'bi-exclamation-circle-fill', nomeDup, (data.message || 'Già registrato.') + (data.avvisi ? ' ' + data.avvisi.join(' ') : ''));
         } else {
             var errMsg = data.error || (data.errors ? Object.values(data.errors)[0][0] : 'Errore durante il check-in.');
             showOverlay('result-err', 'bi-x-circle-fill', 'Errore', errMsg);

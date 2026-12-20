@@ -3344,6 +3344,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_15_100000_add_rate_e_servizi_corsi', 1),
 ('2026_12_15_100100_add_modalita_to_firme_modulo', 1),
 ('2026_12_15_100200_add_anno_riferimento_to_ricevute', 1),
+('2026_12_20_100000_soglie_compensi_predefinite_asd', 1),
 ('2026_12_20_100400_add_fatturazione_to_piani_abbonamento', 1),
 ('2026_12_20_100500_add_chiave_scalo_to_carnet_movimenti', 1),
 ('2026_12_20_100600_create_periodi_corso_tables', 1);

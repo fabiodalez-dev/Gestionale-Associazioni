@@ -1,4 +1,4 @@
-{{-- Modalità ASD/SSD (issue #83, fase 6): lezioni dei corsi di oggi, da PanoramicaAsd --}}
+{{-- Modalità ASD/SSD (issue #83, fase 6): lezioni dei corsi di oggi (giorno di Roma), da PanoramicaAsd --}}
 <div class="card h-100" data-widget="lezioni-oggi">
     <div class="card-head pb-3">
         <div>
@@ -7,11 +7,11 @@
         </div>
         <a href="{{ route('corsi.index') }}">Corsi</a>
     </div>
-    @if ($lezioni->isEmpty())
+    @if ($lezioni['elenco']->isEmpty())
         <div class="panel-empty"><i class="bi bi-calendar2-check"></i>Nessuna lezione in calendario oggi.</div>
     @else
         <ul class="panel-list">
-            @foreach ($lezioni as $riga)
+            @foreach ($lezioni['elenco'] as $riga)
                 @php $lezione = $riga['evento']; @endphp
                 <li data-lezione="{{ $lezione->id }}">
                     <div>
@@ -31,5 +31,15 @@
                 </li>
             @endforeach
         </ul>
+        @if ($lezioni['altre'] > 0)
+            <div class="small text-muted px-3 pb-3" data-lezioni-altre="{{ $lezioni['altre'] }}">
+                {{ $lezioni['altre'] === 1 ? 'Un\'altra lezione oggi' : 'Altre '.$lezioni['altre'].' lezioni oggi' }}:
+                @can('viewAny', \App\Models\Evento::class)
+                    <a href="{{ route('calendario-eventi.index', ['mese' => $lezioni['mese']]) }}">vedi il calendario</a>
+                @else
+                    <a href="{{ route('corsi.index') }}">vedi i corsi</a>
+                @endcan
+            </div>
+        @endif
     @endif
 </div>

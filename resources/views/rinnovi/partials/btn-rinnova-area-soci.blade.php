@@ -7,6 +7,8 @@
     /** @var \App\Services\Rinnovi\RinnovoService $rinnovoService */
     $rinnovoService = app(\App\Services\Rinnovi\RinnovoService::class);
     $annoRinnovo = $rinnovoService->annoRinnovo($socio);
+    // "2026" o, per le ASD con tesseramento a stagione, "2026/27" (issue #83)
+    $etichettaRinnovo = \App\Services\Tessere\AnnoSociale::delSocio($socio)->etichetta($annoRinnovo);
 @endphp
 
 @if ($rinnovoService->puoRinnovare($socio, $annoRinnovo))
@@ -15,14 +17,14 @@
         @if ($rinnovoService->quotaAnnoPagata($socio, $annoRinnovo))
             {{-- Quota già pagata ma tessera mancante: si emette solo la tessera --}}
             <button type="submit" class="btn btn-primary">
-                <i class="bi bi-person-badge me-1"></i>Emetti la tessera {{ $annoRinnovo }}
+                <i class="bi bi-person-badge me-1"></i>Emetti la tessera {{ $etichettaRinnovo }}
             </button>
-            <div class="form-text">La quota {{ $annoRinnovo }} risulta già pagata: la tessera viene emessa subito, senza nuovi pagamenti.</div>
+            <div class="form-text">La quota {{ $etichettaRinnovo }} risulta già pagata: la tessera viene emessa subito, senza nuovi pagamenti.</div>
         @else
             <button type="submit" class="btn btn-primary">
-                <i class="bi bi-arrow-repeat me-1"></i>Rinnova per il {{ $annoRinnovo }}
+                <i class="bi bi-arrow-repeat me-1"></i>Rinnova per il {{ $etichettaRinnovo }}
             </button>
-            <div class="form-text">Paghi online la quota {{ $annoRinnovo }} e la tessera viene emessa automaticamente.</div>
+            <div class="form-text">Paghi online la quota {{ $etichettaRinnovo }} e la tessera viene emessa automaticamente.</div>
         @endif
     </form>
 @endif

@@ -8,7 +8,9 @@
         $totaleSoci = (int) $perStato->sum();
         $oggiSoci = now()->startOfDay();
         $inScadenzaSoci = \App\Models\Tessera::query()->where('stato', 'Attiva')->whereBetween('data_scadenza', [$oggiSoci, $oggiSoci->copy()->addDays(30)->endOfDay()])->count();
-        $quoteAperte = \App\Models\Quota::query()->where('stato', '!=', 'Pagata')->where('anno', now()->year);
+        // Anno sociale: stagione sportiva per le ASD a stagione (issue #83)
+        $annoSocialeSoci = \App\Services\Tessere\AnnoSociale::delTenant();
+        $quoteAperte = \App\Models\Quota::query()->where('stato', '!=', 'Pagata')->where('anno', $annoSocialeSoci->corrente());
         $importoAperto = (float) (clone $quoteAperte)->sum('importo');
         $numeroAperte = (clone $quoteAperte)->count();
         $schede = collect([
@@ -20,7 +22,7 @@
             [\App\Models\Socio::STATO_TRASFERITO, 'Trasferiti', (int) ($perStato[\App\Models\Socio::STATO_TRASFERITO] ?? 0)],
             [\App\Models\Socio::STATO_DECEDUTO, 'Deceduti', (int) ($perStato[\App\Models\Socio::STATO_DECEDUTO] ?? 0)],
         ])->filter(fn ($t) => $t[2] > 0 || in_array($t[0], ['all', \App\Models\Socio::STATO_ATTIVO], true) || $filtri['status'] === $t[0]);
-        $avanzatiAttivi = collect(['tessera_template', 'tessera_scadenza', 'gruppo_id', 'nucleo', 'has_tessera'])
+        $avanzatiAttivi = collect(['tessera_template', 'tessera_scadenza', 'gruppo_id', 'nucleo', 'has_tessera', 'qualifica'])
             ->filter(fn ($k) => ($filtri[$k] ?? 'all') !== 'all' && filled($filtri[$k] ?? null))->count();
         // Valori del preset o del link che puntano a dati eliminati (issue #63)
         $associazioneFiltri = \App\Models\Socio::currentAssociazioneId();
@@ -106,7 +108,7 @@
         <div class="metric-cell metric-danger">
             <div class="metric-head">
                 <span class="metric-chip"><i class="bi bi-exclamation-triangle"></i></span>
-                <span class="metric-label">Quote non pagate {{ now()->year }}</span>
+                <span class="metric-label">Quote non pagate {{ $annoSocialeSoci->etichetta($annoSocialeSoci->corrente()) }}</span>
             </div>
             <div class="metric-value">€ {{ number_format($importoAperto, 0, ',', '.') }}<span class="metric-delta text-danger">{{ $numeroAperte }} quote</span></div>
             <div class="metric-foot">
@@ -205,6 +207,18 @@
                             @endforeach
                         </select>
                     </div>
+                    {{-- Qualifica (modalità ASD/SSD, issue #83) --}}
+                    @if (\App\Models\Associazione::query()->find($associazioneFiltri)?->asd()->attiva)
+                        <div class="col-6 col-lg-2">
+                            <label class="form-label small mb-1" for="qualifica">Qualifica</label>
+                            <select class="form-select" id="qualifica" name="qualifica">
+                                <option value="all">Tutte</option>
+                                @foreach (\App\Models\Socio::QUALIFICHE as $valoreQualifica => $etichettaQualifica)
+                                    <option value="{{ $valoreQualifica }}" @selected(($filtri['qualifica'] ?? 'all') === $valoreQualifica)>{{ $etichettaQualifica }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
                     <div class="col-6 col-lg-2">
                         <label class="form-label small mb-1" for="has_tessera">Tessera</label>
                         <select class="form-select" id="has_tessera" name="has_tessera">

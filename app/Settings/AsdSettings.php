@@ -9,7 +9,7 @@ namespace App\Settings;
  * invisibili e l'associazione funziona come prima.
  *
  * Fase 1: certificati medici (promemoria multi-step e controllo al
- * check-in). Le fasi successive (stagione sportiva, corsi, istruttori,
+ * check-in). Fase 2: mese di inizio della stagione sportiva. Le fasi successive (stagione sportiva, corsi, istruttori,
  * fisco) aggiungono qui le loro proprietà: un gruppo nuovo senza colonne
  * su `associazioni`, quindi senza migration delle impostazioni.
  */
@@ -49,6 +49,21 @@ class AsdSettings extends ImpostazioniAssociazione
 
     public const ETA_ESENZIONE_DEFAULT = 6;
 
+    /** Mese di inizio della stagione sportiva (settembre). */
+    public const MESE_INIZIO_STAGIONE_DEFAULT = 9;
+
+    /**
+     * Letta dalle viste delle configurazioni.
+     *
+     * @api
+     *
+     * @var array<int, string>
+     */
+    public const MESI = [
+        1 => 'gennaio', 2 => 'febbraio', 3 => 'marzo', 4 => 'aprile', 5 => 'maggio', 6 => 'giugno',
+        7 => 'luglio', 8 => 'agosto', 9 => 'settembre', 10 => 'ottobre', 11 => 'novembre', 12 => 'dicembre',
+    ];
+
     /** Giorni massimi di uno step di promemoria (prima o dopo la scadenza). */
     public const GIORNI_MASSIMI_STEP = 365;
 
@@ -68,6 +83,12 @@ class AsdSettings extends ImpostazioniAssociazione
 
     /** Sotto questa età (anni compiuti) il socio non ha bisogno del certificato; 0 = nessuna esenzione. */
     public int $certificato_eta_esenzione;
+
+    /**
+     * Mese (1-12) in cui comincia la stagione sportiva. Conta solo con il
+     * tesseramento a stagione (tipo scadenza "stagione"): vedi AnnoSociale.
+     */
+    public int $mese_inizio_stagione;
 
     public static function group(): string
     {
@@ -97,6 +118,7 @@ class AsdSettings extends ImpostazioniAssociazione
         $tipo = $valori['tipo_ente'] ?? null;
         $checkin = $valori['certificato_blocco_checkin'] ?? null;
         $eta = $valori['certificato_eta_esenzione'] ?? null;
+        $mese = $valori['mese_inizio_stagione'] ?? null;
 
         $prima = self::giorni($valori['certificati_promemoria_prima'] ?? null, self::PROMEMORIA_PRIMA_DEFAULT);
         rsort($prima);
@@ -112,6 +134,9 @@ class AsdSettings extends ImpostazioniAssociazione
                 ? $checkin
                 : self::CHECKIN_NESSUNO,
             'certificato_eta_esenzione' => is_numeric($eta) ? max(0, min(18, (int) $eta)) : self::ETA_ESENZIONE_DEFAULT,
+            'mese_inizio_stagione' => is_numeric($mese) && (int) $mese >= 1 && (int) $mese <= 12
+                ? (int) $mese
+                : self::MESE_INIZIO_STAGIONE_DEFAULT,
         ];
     }
 

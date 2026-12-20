@@ -11,6 +11,7 @@ use App\Services\Pdf\PdfABlocchi;
 use App\Services\Rinnovi\StampaMassivaInCoda;
 use App\Services\Rinnovi\StampaMassivaTessereService;
 use App\Services\Sistema\CronDiRiserva;
+use App\Services\Tessere\AnnoSociale;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -151,7 +152,7 @@ class StampaMassivaTessereController extends Controller
             return $query->whereIn('tessere.id', $ids);
         }
 
-        $query->where('tessere.anno_validita', (int) ($request->validated('anno') ?? now()->year));
+        $query->where('tessere.anno_validita', (int) ($request->validated('anno') ?? AnnoSociale::delTenant()->corrente()));
 
         $search = trim((string) ($request->validated('search') ?? ''));
         if ($search !== '') {

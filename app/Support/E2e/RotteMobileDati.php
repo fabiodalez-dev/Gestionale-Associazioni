@@ -3,6 +3,7 @@
 namespace App\Support\E2e;
 
 use App\Models\Account;
+use App\Models\AffiliazioneSportiva;
 use App\Models\Annuncio;
 use App\Models\Associazione;
 use App\Models\Attrezzatura;
@@ -26,9 +27,11 @@ use App\Models\RubricaContatto;
 use App\Models\Socio;
 use App\Models\Sondaggio;
 use App\Models\Tessera;
+use App\Models\TesseramentoSportivo;
 use App\Models\Turno;
 use App\Models\Utente;
 use App\Services\Soci\NumeroProgressivoService;
+use App\Services\Tessere\AnnoSociale;
 use Illuminate\Support\Str;
 
 /**
@@ -81,6 +84,27 @@ final class RotteMobileDati
             'data_emissione' => now()->toDateString(),
             'data_scadenza' => now()->endOfYear()->toDateString(),
             'stato' => Tessera::STATO_ATTIVA,
+        ]);
+
+        // Modalità ASD/SSD: affiliazione (configurazione) e tesseramento sportivo (tab Sport, elenco)
+        $affiliazione = AffiliazioneSportiva::create([
+            'associazione_id' => $id,
+            'tipo' => 'eps',
+            'nome' => 'Ente di promozione sportiva con un nome piuttosto lungo',
+            'sigla' => 'EPS',
+            'codice_affiliazione' => 'E2E-0001',
+            'attiva' => true,
+        ]);
+        TesseramentoSportivo::create([
+            'associazione_id' => $id,
+            'socio_id' => $socio->id,
+            'affiliazione_id' => $affiliazione->id,
+            'ente_nome' => $affiliazione->etichetta(),
+            'numero_tessera' => 'E2E-123456',
+            'disciplina' => 'Pallavolo',
+            'qualifica_sportiva' => 'atleta',
+            'agonista' => true,
+            'stagione' => AnnoSociale::per($tenant)->corrente(),
         ]);
 
         Quota::factory()->create([

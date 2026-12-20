@@ -59,6 +59,20 @@
                     @endforeach
                 </select>
             </div>
+            {{-- Qualifica (modalità ASD/SSD, issue #83): socio, solo tesserato sportivo o entrambi --}}
+            @php $asdForm = \App\Models\Associazione::query()->find($socio->associazione_id ?? session('associazione_id'))?->asd()->attiva ?? false; @endphp
+            @if ($asdForm)
+                <div class="col-md-3">
+                    <label class="form-label" for="qualifica">Qualifica *</label>
+                    <select class="form-select @error('qualifica') is-invalid @enderror" id="qualifica" name="qualifica" required aria-describedby="qualificaAiuto">
+                        @foreach (\App\Models\Socio::QUALIFICHE as $valoreQualifica => $etichettaQualifica)
+                            <option value="{{ $valoreQualifica }}" @selected(old('qualifica', $socio->qualifica ?? \App\Models\Socio::QUALIFICA_SOCIO) === $valoreQualifica)>{{ $etichettaQualifica }}</option>
+                        @endforeach
+                    </select>
+                    @error('qualifica')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    <div class="form-text" id="qualificaAiuto">Il solo tesserato non entra nel libro soci e non vota in assemblea.</div>
+                </div>
+            @endif
             <div class="col-md-3">
                 <label class="form-label" for="telefono">Telefono{{ $star('telefono') }}</label>
                 <input type="tel" class="form-control" id="telefono" name="telefono" maxlength="20" @required($req('telefono'))

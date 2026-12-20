@@ -10,6 +10,7 @@ use App\Models\Importazione;
 use App\Models\Socio;
 use App\Services\AnagraficaPro\ImportAggiornamentoService;
 use App\Services\Importazioni\RegistroImportazioni;
+use App\Services\Tessere\AnnoSociale;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,7 +39,8 @@ class ExportImportController extends Controller
         $this->authorize('viewAny', Socio::class);
 
         return view('anagrafica-pro.export-import.index', [
-            'anno' => (int) now()->year,
+            // Anno sociale: stagione sportiva per le ASD a stagione (issue #83)
+            'anno' => AnnoSociale::delTenant()->corrente(),
             'campiAggiornabili' => ImportAggiornamentoService::CAMPI,
         ]);
     }
@@ -52,9 +54,10 @@ class ExportImportController extends Controller
 
         $associazione = Associazione::findOrFail(Socio::currentAssociazioneId());
 
-        $anno = (int) $request->integer('anno', (int) now()->year);
+        $annoCorrente = AnnoSociale::per($associazione)->corrente();
+        $anno = (int) $request->integer('anno', $annoCorrente);
         if ($anno < 2000 || $anno > 2100) {
-            $anno = (int) now()->year;
+            $anno = $annoCorrente;
         }
 
         return Excel::download(

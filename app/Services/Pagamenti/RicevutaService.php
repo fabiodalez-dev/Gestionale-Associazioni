@@ -284,6 +284,11 @@ class RicevutaService
      */
     public function pdfContent(Ricevuta $ricevuta): string
     {
+        // Nota per la detrazione in attesa di un codice fiscale (modalità
+        // ASD/SSD): si completa ora se il dato è arrivato, altrimenti la
+        // ricevuta si stampa senza la nota, mai con un codice fiscale vuoto
+        $this->fisco->completaDetrazione($ricevuta);
+
         $quota = $this->quota($ricevuta);
         $socio = $this->socio($quota);
 

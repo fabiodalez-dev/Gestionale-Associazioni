@@ -8,6 +8,17 @@
     @endif
 @endforeach
 
+{{-- Ricevuta con la nota per la detrazione in attesa di un codice fiscale (modalità ASD/SSD) --}}
+@if (is_array(session('avviso_detrazione')))
+    <div class="alert alert-warning alert-dismissible fade show mt-3" role="alert" data-avviso-detrazione>
+        <i class="bi bi-exclamation-triangle me-1"></i>{{ session('avviso_detrazione')['testo'] ?? '' }}
+        @if (filled(session('avviso_detrazione')['url_senza'] ?? null))
+            <a href="{{ session('avviso_detrazione')['url_senza'] }}" class="alert-link ms-1">Scarica la ricevuta senza la nota</a>
+        @endif
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Chiudi"></button>
+    </div>
+@endif
+
 @if ($errors->any() && ! request()->routeIs('login'))
     <div class="alert alert-danger alert-dismissible fade show mt-3" role="alert">
         <ul class="mb-0 ps-3">

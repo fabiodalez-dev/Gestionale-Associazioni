@@ -73,6 +73,7 @@ class AsdController extends Controller
             $associazione->asdFisco()->aggiorna([
                 'detrazione_attiva' => $request->boolean('detrazione_attiva'),
                 'detrazione_testo' => (string) $request->validated('detrazione_testo'),
+                'detrazione_attivita' => (string) $request->validated('detrazione_attivita'),
                 'detrazione_eta_min' => (int) $request->validated('detrazione_eta_min'),
                 'detrazione_eta_max' => (int) $request->validated('detrazione_eta_max'),
                 'detrazione_categorie' => (array) ($request->validated('detrazione_categorie') ?? []),

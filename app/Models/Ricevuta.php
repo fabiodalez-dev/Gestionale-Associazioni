@@ -60,6 +60,9 @@ class Ricevuta extends Model
         'imponibile',
         'imposta',
         'nota_fiscale',
+        // Nota per la detrazione in attesa di un codice fiscale mancante
+        // all'emissione: si completa al primo PDF con i dati presenti
+        'detrazione_in_attesa',
         'piede',
         'pagante_nome',
         'pagante_codice_fiscale',

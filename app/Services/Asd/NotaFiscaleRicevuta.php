@@ -5,10 +5,12 @@ namespace App\Services\Asd;
 use App\Models\Associazione;
 use App\Models\FirmaModulo;
 use App\Models\Quota;
+use App\Models\Ricevuta;
 use App\Models\Socio;
+use App\Models\TesseramentoSportivo;
 use App\Settings\AsdFiscoSettings;
 use Carbon\CarbonInterface;
-use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Dati fiscali dell'istantanea di una ricevuta di quota (modalità ASD/SSD,
@@ -19,6 +21,11 @@ use Illuminate\Support\Carbon;
  * Con la modalità spenta tutti i campi restano vuoti e la ricevuta si
  * stampa come prima. I testi sono quelli scritti dall'associazione: qui si
  * decide solo quando stamparli.
+ *
+ * Se il testo della nota per la detrazione usa un codice fiscale che manca,
+ * la nota non si stampa con il dato vuoto: resta in attesa sulla ricevuta
+ * (detrazione_in_attesa), già composta con le impostazioni dell'emissione,
+ * e si completa al primo PDF con il codice fiscale presente.
  */
 class NotaFiscaleRicevuta
 {
@@ -26,13 +33,13 @@ class NotaFiscaleRicevuta
      * @param  array{nome?: string|null, codice_fiscale?: string|null}|null  $pagante  indicato da chi registra il pagamento
      * @param  ?Associazione  $associazione  già caricata da chi emette, con le impostazioni lette prima
      *                                       (la stessa modalità usata per scegliere la serie)
-     * @return array{natura: string|null, aliquota_iva: float|null, imponibile: float|null, imposta: float|null, nota_fiscale: string|null, piede: string|null, pagante_nome: string|null, pagante_codice_fiscale: string|null}
+     * @return array{natura: string|null, aliquota_iva: float|null, imponibile: float|null, imposta: float|null, nota_fiscale: string|null, detrazione_in_attesa: string|null, piede: string|null, pagante_nome: string|null, pagante_codice_fiscale: string|null}
      */
     public function perQuota(Quota $quota, ?Socio $socio, ?array $pagante = null, ?Associazione $associazione = null): array
     {
         $vuoti = [
             'natura' => null, 'aliquota_iva' => null, 'imponibile' => null, 'imposta' => null,
-            'nota_fiscale' => null, 'piede' => null, 'pagante_nome' => null, 'pagante_codice_fiscale' => null,
+            'nota_fiscale' => null, 'detrazione_in_attesa' => null, 'piede' => null, 'pagante_nome' => null, 'pagante_codice_fiscale' => null,
         ];
 
         $associazione ??= Associazione::query()->find($quota->associazione_id);
@@ -68,15 +75,13 @@ class NotaFiscaleRicevuta
             $note[] = $fisco->nota_commerciale;
         }
 
-        if ($this->detraibile($fisco, $quota, $socio, $dataPagamento)) {
-            $intestatario = $socio !== null ? trim($socio->nome.' '.$socio->cognome) : '';
-            $note[] = strtr($fisco->detrazione_testo, [
-                '{intestatario}' => $intestatario,
-                '{codice_fiscale}' => (string) $socio?->codice_fiscale,
-                '{pagante}' => $nomePagante ?? $intestatario,
-                '{importo}' => '€ '.number_format($importo, 2, ',', '.'),
-                '{anno}' => (string) $dataPagamento->year,
-            ]);
+        if ($socio !== null && $this->detraibile($fisco, $quota, $socio, $dataPagamento)) {
+            $nota = $this->notaDetrazione($fisco, $quota, $socio, $nomePagante, $cfPagante, $importo, $dataPagamento);
+            if (self::codiciMancanti($nota) === []) {
+                $note[] = $nota;
+            } else {
+                $dati['detrazione_in_attesa'] = $nota;
+            }
         }
 
         $dati['nota_fiscale'] = $note !== [] ? implode("\n\n", $note) : null;
@@ -100,8 +105,13 @@ class NotaFiscaleRicevuta
 
     /**
      * La nota si stampa con la funzione attiva e un testo, per le categorie
-     * scelte, fuori dai metodi esclusi e per soci con l'età prevista alla
-     * data del pagamento (data di nascita nota).
+     * scelte, fuori dai metodi esclusi e per soci nella fascia d'età (data di
+     * nascita nota).
+     *
+     * L'età è quella dell'anno d'imposta: anno del pagamento meno anno di
+     * nascita (circolare dell'Agenzia delle Entrate 34/E del 4 aprile 2008,
+     * basta avere l'età per una parte dell'anno). Chi compie 5 anni a
+     * dicembre e paga a settembre è dentro.
      */
     public function detraibile(AsdFiscoSettings $fisco, Quota $quota, ?Socio $socio, CarbonInterface $dataPagamento): bool
     {
@@ -117,9 +127,160 @@ class NotaFiscaleRicevuta
             return false;
         }
 
-        $eta = (int) floor($socio->data_nascita->diffInYears(Carbon::parse($dataPagamento)));
+        $eta = $dataPagamento->year - $socio->data_nascita->year;
 
         return $eta >= $fisco->detrazione_eta_min && $eta <= $fisco->detrazione_eta_max;
+    }
+
+    /**
+     * Completa la nota per la detrazione rimasta in attesa di un codice
+     * fiscale, se ora c'è: dalla scheda del socio, dal pagamento o dal tutore
+     * indicato come pagante. Il testo resta quello composto all'emissione; la
+     * nota entra nella nota fiscale e i codici fiscali vuoti dell'istantanea
+     * si riempiono. Una nota completata non cambia più.
+     *
+     * @return list<string> i dati che mancano ancora ([] = niente in attesa)
+     */
+    public function completaDetrazione(Ricevuta $ricevuta): array
+    {
+        if (! $ricevuta->exists || blank($ricevuta->detrazione_in_attesa)) {
+            return [];
+        }
+
+        return DB::transaction(function () use ($ricevuta): array {
+            // Riga bloccata: due PDF insieme non aggiungono la nota due volte
+            $bloccata = Ricevuta::allTenants()->whereKey($ricevuta->getKey())->lockForUpdate()->first();
+            if ($bloccata === null || blank($bloccata->detrazione_in_attesa)) {
+                return [];
+            }
+
+            $quota = $bloccata->quota_id !== null ? Quota::allTenants()->find($bloccata->quota_id) : null;
+            $socio = $quota !== null ? Socio::allTenants()->withTrashed()->find($quota->socio_id) : null;
+
+            $cfSocio = self::codiceFiscale($bloccata->intestatario_codice_fiscale) ?? self::codiceFiscale($socio?->codice_fiscale);
+            $nomePagante = $bloccata->pagante_nome;
+            $cfPagante = $nomePagante === null
+                ? $cfSocio
+                : (self::codiceFiscale($bloccata->pagante_codice_fiscale) ?? $this->codiceFiscalePagante($nomePagante, $quota, $socio));
+
+            $testo = (string) $bloccata->detrazione_in_attesa;
+            $codici = ['{codice_fiscale}' => $cfSocio, '{codice_fiscale_pagante}' => $cfPagante];
+
+            $mancanti = [];
+            foreach (self::codiciMancanti($testo) as $segnaposto) {
+                if ($codici[$segnaposto] === null) {
+                    $mancanti[] = $segnaposto === '{codice_fiscale_pagante}' && $nomePagante !== null
+                        ? "il codice fiscale di chi ha pagato ({$nomePagante})"
+                        : 'il codice fiscale del socio';
+                }
+            }
+            if ($mancanti !== []) {
+                return array_values(array_unique($mancanti));
+            }
+
+            $nota = strtr($testo, array_map('strval', $codici));
+            $bloccata->forceFill([
+                'nota_fiscale' => filled($bloccata->nota_fiscale) ? $bloccata->nota_fiscale."\n\n".$nota : $nota,
+                'detrazione_in_attesa' => null,
+                'intestatario_codice_fiscale' => $bloccata->intestatario_codice_fiscale ?? $cfSocio,
+                'pagante_codice_fiscale' => $nomePagante !== null ? ($bloccata->pagante_codice_fiscale ?? $cfPagante) : null,
+            ])->save();
+
+            $ricevuta->setRawAttributes($bloccata->getAttributes(), true);
+
+            return [];
+        });
+    }
+
+    /**
+     * Testo della nota per la detrazione con i dati del pagamento. I codici
+     * fiscali che mancano restano come segnaposto (nota in attesa).
+     */
+    private function notaDetrazione(AsdFiscoSettings $fisco, Quota $quota, Socio $socio, ?string $nomePagante, ?string $cfPagante, float $importo, CarbonInterface $dataPagamento): string
+    {
+        $intestatario = trim($socio->nome.' '.$socio->cognome);
+        $cfSocio = self::codiceFiscale($socio->codice_fiscale);
+        $testo = $fisco->detrazione_testo;
+
+        $valori = [
+            '{intestatario}' => $intestatario,
+            '{data_nascita}' => (string) $socio->data_nascita?->format('d/m/Y'),
+            '{pagante}' => $nomePagante ?? $intestatario,
+            '{importo}' => '€ '.number_format($importo, 2, ',', '.'),
+            '{data_pagamento}' => $dataPagamento->format('d/m/Y'),
+            '{anno}' => (string) $dataPagamento->year,
+        ];
+        if (str_contains($testo, '{attivita}')) {
+            $valori['{attivita}'] = $this->attivita($fisco, $quota, $socio, $dataPagamento);
+        }
+
+        // Il pagante è il socio stesso se non ne è indicato un altro
+        $codici = array_filter(
+            ['{codice_fiscale}' => $cfSocio, '{codice_fiscale_pagante}' => $nomePagante === null ? $cfSocio : self::codiceFiscale($cfPagante)],
+            fn (?string $cf): bool => $cf !== null,
+        );
+
+        return strtr($testo, $valori + $codici);
+    }
+
+    /**
+     * Discipline dei tesseramenti sportivi del socio nella stagione della
+     * quota; senza, l'attività indicata nelle impostazioni.
+     */
+    private function attivita(AsdFiscoSettings $fisco, Quota $quota, Socio $socio, CarbonInterface $dataPagamento): string
+    {
+        $stagione = (int) $quota->anno > 0 ? (int) $quota->anno : $dataPagamento->year;
+
+        $discipline = TesseramentoSportivo::query()->withoutGlobalScopes()
+            ->where('associazione_id', $socio->associazione_id)
+            ->where('socio_id', $socio->id)
+            ->where('stagione', $stagione)
+            ->orderBy('disciplina')
+            ->pluck('disciplina')
+            ->map(fn ($disciplina): string => trim((string) $disciplina))
+            ->filter(fn (string $disciplina): bool => $disciplina !== '')
+            ->unique()
+            ->implode(', ');
+
+        return $discipline !== '' ? $discipline : $fisco->detrazione_attivita;
+    }
+
+    /**
+     * Segnaposto dei codici fiscali ancora nel testo (dati mancanti).
+     *
+     * @return list<string>
+     */
+    private static function codiciMancanti(string $testo): array
+    {
+        return array_values(array_filter(
+            AsdFiscoSettings::SEGNAPOSTO_CODICI_FISCALI,
+            fn (string $segnaposto): bool => str_contains($testo, $segnaposto),
+        ));
+    }
+
+    /**
+     * Codice fiscale attuale del pagante indicato sulla ricevuta: quello
+     * registrato con il pagamento o quello del tutore della scheda, se il
+     * nome è lo stesso.
+     */
+    private function codiceFiscalePagante(string $nome, ?Quota $quota, ?Socio $socio): ?string
+    {
+        if ($quota !== null && trim((string) $quota->pagante_nome) === $nome) {
+            return self::codiceFiscale($quota->pagante_codice_fiscale);
+        }
+
+        if ($socio !== null && trim((string) $socio->tutore_nome) === $nome) {
+            return self::codiceFiscale($socio->tutore_codice_fiscale);
+        }
+
+        return null;
+    }
+
+    private static function codiceFiscale(?string $valore): ?string
+    {
+        $valore = strtoupper(trim((string) $valore));
+
+        return $valore !== '' ? $valore : null;
     }
 
     /**

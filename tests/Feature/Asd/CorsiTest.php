@@ -337,9 +337,11 @@ class CorsiTest extends TestCase
         // Dalla lista d'attesa a un posto pieno: rifiutato
         $this->put(route('corsi.iscrizioni.update', [$corso, $attesa]), ['stato' => 'attiva'])->assertSessionHasErrors('stato');
 
-        // Il primo si ritira: il secondo passa al corso e nasce la sua quota
+        // Il primo si ritira: la sua quota non pagata va via, il secondo
+        // passa al corso e nasce la sua quota
         $this->put(route('corsi.iscrizioni.update', [$corso, $primaIscr]), ['stato' => 'ritirata'])
-            ->assertSessionHas('success', "Iscrizione aggiornata. Luca Remo passa dalla lista d'attesa al corso.");
+            ->assertSessionHas('success', 'Iscrizione aggiornata. Eliminata 1 quota non pagata con scadenza da oggi in poi; restano quelle pagate, quelle scadute e quelle con un pagamento online in corso.'
+                ." Luca Remo passa dalla lista d'attesa al corso.");
         $attesa->refresh();
         $this->assertSame(IscrizioneCorso::STATO_ATTIVA, $attesa->stato);
         $this->assertNotNull($attesa->quota_id);
@@ -351,10 +353,11 @@ class CorsiTest extends TestCase
         $this->delete(route('corsi.iscrizioni.destroy', [$altro, $attesa]))->assertNotFound();
 
         $this->get(route('corsi.show', $corso))->assertOk()->assertSee('Remo Luca')->assertSee('Velista Anna');
-        // Con la quota l'iscrizione non si elimina; eliminata la quota, sì
-        $this->delete(route('corsi.iscrizioni.destroy', [$corso, $primaIscr]))->assertSessionHasErrors('iscrizione');
+        // Con la quota l'iscrizione non si elimina; senza (il ritiro ha
+        // tolto quella non pagata del primo), sì
+        $this->delete(route('corsi.iscrizioni.destroy', [$corso, $attesa]))->assertSessionHasErrors('iscrizione');
         $this->assertSame(2, IscrizioneCorso::query()->withoutGlobalScopes()->count());
-        Quota::allTenants()->findOrFail($primaIscr->fresh()->quota_id)->delete();
+        $this->assertNull($primaIscr->fresh()->quota_id);
         $this->delete(route('corsi.iscrizioni.destroy', [$corso, $primaIscr]))->assertSessionHas('success', 'Iscrizione eliminata.');
         $this->assertSame(1, IscrizioneCorso::query()->withoutGlobalScopes()->count());
     }

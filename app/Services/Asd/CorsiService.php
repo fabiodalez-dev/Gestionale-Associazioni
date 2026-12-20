@@ -58,6 +58,9 @@ class CorsiService
     /** Importo massimo di una quota (colonna decimal 10,2). */
     public const IMPORTO_MASSIMO = 99_999_999.99;
 
+    /** Quote tolte dall'ultimo ritiro fatto con cambiaStato (per il messaggio). */
+    private int $quoteTolteAlRitiro = 0;
+
     public function __construct(
         private readonly SerieEventiService $serie,
         private readonly CarnetService $carnet,
@@ -241,6 +244,7 @@ class CorsiService
         if (! array_key_exists($stato, IscrizioneCorso::STATI)) {
             throw ValidationException::withMessages(['stato' => 'Stato non valido.']);
         }
+        $this->quoteTolteAlRitiro = 0;
 
         return DB::transaction(function () use ($iscrizione, $stato, $operatore): ?IscrizioneCorso {
             /** @var Corso $corso */
@@ -430,6 +434,12 @@ class CorsiService
         }
     }
 
+    /** Quote non pagate eliminate dall'ultimo ritiro fatto con cambiaStato. */
+    public function quoteTolteAlRitiro(): int
+    {
+        return $this->quoteTolteAlRitiro;
+    }
+
     /**
      * Cambia i periodi scelti di un'iscrizione a un centro estivo. I periodi
      * restano congelati al prezzo dell'iscrizione; quelli aggiunti prendono
@@ -570,7 +580,8 @@ class CorsiService
      */
     private function togliQuoteAlRitiro(IscrizioneCorso $iscrizione): void
     {
-        if ($this->quote->eliminaNonPagateFuture($iscrizione) === 0) {
+        $this->quoteTolteAlRitiro = $this->quote->eliminaNonPagateFuture($iscrizione);
+        if ($this->quoteTolteAlRitiro === 0) {
             return;
         }
 

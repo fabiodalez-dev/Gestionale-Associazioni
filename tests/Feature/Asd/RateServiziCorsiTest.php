@@ -449,6 +449,8 @@ class RateServiziCorsiTest extends TestCase
         // Il duplicato ha avuto il posto e poi si è ritirato; il principale
         // aspetta in lista con la mensa, mai addebitata
         $delDuplicato = $servizio->iscrivi($corso, $duplicato, $this->piano());
+        // Quota pagata: il ritiro la tiene e l'iscrizione resta addebitata
+        Quota::allTenants()->whereKey($delDuplicato->fresh()->quota_id)->update(['stato' => Quota::STATO_PAGATA, 'data_pagamento' => today()->toDateString()]);
         $servizio->iscrivi($corso, $altro, $this->piano());
         $servizio->cambiaStato($delDuplicato, IscrizioneCorso::STATO_RITIRATA);
         $servizio->iscrivi($corso, $principale, $this->piano(), servizi: [$mensa->id]);

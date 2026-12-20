@@ -186,7 +186,7 @@ class RitiroQuoteCorsiTest extends TestCase
         $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id])
             ->put(route('corsi.iscrizioni.update', [$corso, $iscrizione]), ['stato' => IscrizioneCorso::STATO_RITIRATA])
             ->assertRedirect(route('corsi.show', $corso))
-            ->assertSessionHas('success', fn (string $m) => str_contains($m, 'quote non pagate'));
+            ->assertSessionHas('success', fn (string $m) => str_contains($m, 'Eliminata 1 quota non pagata'));
 
         $this->assertCount(0, $this->quoteDi($socio));
     }

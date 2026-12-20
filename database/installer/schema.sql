@@ -445,12 +445,14 @@ CREATE TABLE `carnet_movimenti` (
   `evento_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `presenza_sede_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `storno_di_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `chiave_scalo` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `registrato_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `nota` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `carnet_movimenti_storno_di_id_unique` (`storno_di_id`),
+  UNIQUE KEY `carnet_movimenti_chiave_scalo_unique` (`chiave_scalo`),
   KEY `carnet_movimenti_associazione_id_index` (`associazione_id`),
   KEY `carnet_movimenti_carnet_id_index` (`carnet_id`),
   KEY `carnet_movimenti_evento_id_index` (`evento_id`),
@@ -1353,6 +1355,27 @@ CREATE TABLE `iscrizioni_corso` (
   CONSTRAINT `iscrizioni_corso_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `iscrizioni_corso_periodi`;
+CREATE TABLE `iscrizioni_corso_periodi` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `iscrizione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `periodo_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `data_inizio` date NOT NULL,
+  `data_fine` date NOT NULL,
+  `prezzo` decimal(10,2) NOT NULL DEFAULT '0.00',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `iscrizioni_corso_periodi_iscrizione_id_periodo_id_unique` (`iscrizione_id`,`periodo_id`),
+  KEY `iscrizioni_corso_periodi_periodo_id_index` (`periodo_id`),
+  KEY `iscrizioni_corso_periodi_associazione_id_foreign` (`associazione_id`),
+  CONSTRAINT `iscrizioni_corso_periodi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `iscrizioni_corso_periodi_iscrizione_id_foreign` FOREIGN KEY (`iscrizione_id`) REFERENCES `iscrizioni_corso` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `iscrizioni_corso_periodi_periodo_id_foreign` FOREIGN KEY (`periodo_id`) REFERENCES `periodi_corso` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `iscrizioni_corso_servizi`;
 CREATE TABLE `iscrizioni_corso_servizi` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -1818,6 +1841,26 @@ CREATE TABLE `payment_gateway_settings` (
   CONSTRAINT `payment_gateway_settings_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `periodi_corso`;
+CREATE TABLE `periodi_corso` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `corso_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `data_inizio` date NOT NULL,
+  `data_fine` date NOT NULL,
+  `prezzo` decimal(10,2) NOT NULL DEFAULT '0.00',
+  `posti` smallint unsigned DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `periodi_corso_corso_id_data_inizio_index` (`corso_id`,`data_inizio`),
+  KEY `periodi_corso_associazione_id_foreign` (`associazione_id`),
+  CONSTRAINT `periodi_corso_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `periodi_corso_corso_id_foreign` FOREIGN KEY (`corso_id`) REFERENCES `corsi` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `permissions`;
 CREATE TABLE `permissions` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
@@ -1860,6 +1903,7 @@ CREATE TABLE `piani_abbonamento` (
   `prezzo` decimal(10,2) NOT NULL DEFAULT '0.00',
   `rate` tinyint unsigned DEFAULT NULL,
   `rate_ogni_mesi` tinyint unsigned DEFAULT NULL,
+  `fatturazione` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `natura` varchar(15) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `attivo` tinyint(1) NOT NULL DEFAULT '1',
   `created_at` timestamp NULL DEFAULT NULL,
@@ -3299,6 +3343,9 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_14_100200_add_tutore_codice_fiscale_to_soci', 1),
 ('2026_12_15_100000_add_rate_e_servizi_corsi', 1),
 ('2026_12_15_100100_add_modalita_to_firme_modulo', 1),
-('2026_12_15_100200_add_anno_riferimento_to_ricevute', 1);
+('2026_12_15_100200_add_anno_riferimento_to_ricevute', 1),
+('2026_12_20_100400_add_fatturazione_to_piani_abbonamento', 1),
+('2026_12_20_100500_add_chiave_scalo_to_carnet_movimenti', 1),
+('2026_12_20_100600_create_periodi_corso_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

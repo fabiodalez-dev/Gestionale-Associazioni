@@ -24,16 +24,18 @@ class NotaFiscaleRicevuta
 {
     /**
      * @param  array{nome?: string|null, codice_fiscale?: string|null}|null  $pagante  indicato da chi registra il pagamento
+     * @param  ?Associazione  $associazione  già caricata da chi emette, con le impostazioni lette prima
+     *                                       (la stessa modalità usata per scegliere la serie)
      * @return array{natura: string|null, aliquota_iva: float|null, imponibile: float|null, imposta: float|null, nota_fiscale: string|null, piede: string|null, pagante_nome: string|null, pagante_codice_fiscale: string|null}
      */
-    public function perQuota(Quota $quota, ?Socio $socio, ?array $pagante = null): array
+    public function perQuota(Quota $quota, ?Socio $socio, ?array $pagante = null, ?Associazione $associazione = null): array
     {
         $vuoti = [
             'natura' => null, 'aliquota_iva' => null, 'imponibile' => null, 'imposta' => null,
             'nota_fiscale' => null, 'piede' => null, 'pagante_nome' => null, 'pagante_codice_fiscale' => null,
         ];
 
-        $associazione = Associazione::query()->find($quota->associazione_id);
+        $associazione ??= Associazione::query()->find($quota->associazione_id);
         if ($associazione === null || ! $associazione->asd()->attiva) {
             return $vuoti;
         }

@@ -16,6 +16,7 @@ use App\Support\ScorporoIva;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Spatie\Permission\Models\Permission;
 use Tests\Concerns\ModalitaAsd;
 use Tests\TestCase;
 
@@ -388,6 +389,50 @@ class IvaPrimaNotaTest extends TestCase
         $this->come()->put(route('categorie-movimento.update', $estranea), ['nome' => 'Mia', 'tipo' => 'entrata', 'natura' => 'commerciale'])->assertNotFound();
         $this->come()->delete(route('categorie-movimento.destroy', $estranea))->assertNotFound();
         $this->assertSame('Altrui', $estranea->fresh()?->nome);
+    }
+
+    public function test_solo_chi_gestisce_le_impostazioni_cambia_le_categorie(): void
+    {
+        // Operatore con tutti i permessi economia ma senza manageSettings
+        $contabile = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $contabile->givePermissionTo(array_map(
+            fn (string $azione) => Permission::findOrCreate('economia.'.$azione, 'web'),
+            ['view', 'create', 'update', 'delete'],
+        ));
+        $categoria = $this->categoria(['nome' => 'Bar', 'aliquota_iva' => 22]);
+        $libera = $this->categoria(['nome' => 'Libera']);
+
+        // Vede l'elenco, senza i comandi di modifica
+        $this->come($contabile)->get(route('categorie-movimento.index'))
+            ->assertOk()
+            ->assertSee('Bar')
+            ->assertDontSee('data-update-url=', false)
+            ->assertDontSee('id="categoriaModal"', false)
+            ->assertDontSee('id="btnNuovaCategoria"', false)
+            ->assertDontSee(route('categorie-movimento.destroy', $libera), false);
+
+        $this->come($contabile)->post(route('categorie-movimento.store'), ['nome' => 'Nuova', 'tipo' => 'entrata', 'natura' => 'istituzionale'])->assertForbidden();
+        $this->come($contabile)->put(route('categorie-movimento.update', $categoria), [
+            'nome' => 'Bar', 'tipo' => 'entrata', 'natura' => 'commerciale', 'aliquota_iva' => '4',
+        ])->assertForbidden();
+        $this->come($contabile)->delete(route('categorie-movimento.destroy', $libera))->assertForbidden();
+        $this->assertSame('22.00', $categoria->fresh()?->aliquota_iva);
+        $this->assertNotNull($libera->fresh());
+
+        // Utente limitato a una sede, anche con i permessi: nessuna modifica
+        $limitato = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id, 'limitato_sedi' => true]);
+        $limitato->givePermissionTo(Permission::findOrCreate('economia.update', 'web'));
+        $this->come($limitato)->put(route('categorie-movimento.update', $categoria), [
+            'nome' => 'Bar', 'tipo' => 'entrata', 'natura' => 'commerciale', 'aliquota_iva' => '4',
+        ])->assertForbidden();
+
+        // Chi gestisce le impostazioni (admin dell'associazione) può
+        $this->come()->get(route('categorie-movimento.index'))->assertOk()->assertSee('data-update-url=', false);
+        $this->come()->put(route('categorie-movimento.update', $categoria), [
+            'nome' => 'Bar', 'tipo' => 'entrata', 'natura' => 'commerciale', 'aliquota_iva' => '4',
+        ])->assertRedirect(route('categorie-movimento.index'));
+        $this->assertSame('4.00', $categoria->refresh()->aliquota_iva);
+        $this->come()->delete(route('categorie-movimento.destroy', $libera))->assertSessionHas('success');
     }
 
     public function test_riepilogo_iva_per_periodo_e_aliquota(): void

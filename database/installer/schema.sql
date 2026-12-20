@@ -1339,6 +1339,7 @@ CREATE TABLE `iscrizioni_corso` (
   `quota_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `genera_quota` tinyint(1) NOT NULL DEFAULT '1',
   `attivata_at` timestamp NULL DEFAULT NULL,
+  `quote_tolte_al_ritiro` json DEFAULT NULL,
   `note` text COLLATE utf8mb4_unicode_ci,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
@@ -3347,6 +3348,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_20_100000_soglie_compensi_predefinite_asd', 1),
 ('2026_12_20_100400_add_fatturazione_to_piani_abbonamento', 1),
 ('2026_12_20_100500_add_chiave_scalo_to_carnet_movimenti', 1),
-('2026_12_20_100600_create_periodi_corso_tables', 1);
+('2026_12_20_100600_create_periodi_corso_tables', 1),
+('2026_12_20_100700_add_quote_tolte_al_ritiro_to_iscrizioni_corso', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

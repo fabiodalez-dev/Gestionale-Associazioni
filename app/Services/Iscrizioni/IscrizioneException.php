@@ -54,4 +54,13 @@ class IscrizioneException extends RuntimeException
     {
         return new self('L\'account della richiesta è già collegato a un altro socio.');
     }
+
+    /**
+     * Firma o certificato del modulo pubblico (modalità ASD/SSD) non più
+     * sul disco, o copiati a metà: l'iscrizione non si registra senza.
+     */
+    public static function allegatoNonDisponibile(): self
+    {
+        return new self('Non è stato possibile recuperare la firma o il certificato medico inviati con il modulo: compila di nuovo il modulo.');
+    }
 }

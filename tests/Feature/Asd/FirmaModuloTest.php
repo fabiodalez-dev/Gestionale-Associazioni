@@ -174,6 +174,38 @@ class FirmaModuloTest extends TestCase
         $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
+    public function test_firma_vuota_rifiutata_dal_server(): void
+    {
+        $this->firma(AsdSettings::MODULO_OBBLIGATORIA);
+
+        $vuota = function (bool $trasparente): string {
+            $immagine = imagecreatetruecolor(600, 180);
+            imagealphablending($immagine, false);
+            imagesavealpha($immagine, true);
+            imagefilledrectangle($immagine, 0, 0, 599, 179, $trasparente
+                ? (int) imagecolorallocatealpha($immagine, 255, 255, 255, 127)
+                : (int) imagecolorallocate($immagine, 255, 255, 255));
+            ob_start();
+            imagepng($immagine);
+            $png = (string) ob_get_clean();
+            imagedestroy($immagine);
+
+            return 'data:image/png;base64,'.base64_encode($png);
+        };
+
+        foreach (['trasparente (canvas mai toccato)' => $vuota(true), 'tutta bianca' => $vuota(false)] as $caso => $valore) {
+            $this->post($this->urlPreiscrizione(), $this->datiPreiscrizione(['firma_png' => $valore, 'firma_nome' => 'Giulia', 'firma_in_qualita_di' => 'interessato']))
+                ->assertSessionHasErrors(['firma_png' => 'La firma è vuota o non è valida: cancellala e firma di nuovo nel riquadro.'], null, 'default');
+            $this->assertNull(app(AllegatiIscrizione::class)->ricodificaFirma($valore), $caso);
+        }
+
+        $this->assertSame(0, Socio::withoutGlobalScopes()->count());
+        $this->assertSame([], Storage::disk('local')->allFiles());
+
+        // Un solo tratto basta
+        $this->assertNotNull(app(AllegatiIscrizione::class)->ricodificaFirma($this->firmaPng()));
+    }
+
     public function test_il_png_viene_ricodificato_senza_dati_estranei(): void
     {
         $this->firma(AsdSettings::MODULO_OBBLIGATORIA);

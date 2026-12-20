@@ -6,13 +6,16 @@ use App\Models\Associazione;
 use App\Models\DocumentoSocio;
 use App\Models\FirmaModulo;
 use App\Models\Socio;
+use App\Services\Iscrizioni\IscrizioneException;
 use App\Settings\AsdSettings;
 use App\Support\Media\NomeFileSicuro;
 use App\Support\Media\RiduciImmagine;
 use Closure;
+use GdImage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use RuntimeException;
@@ -161,7 +164,7 @@ class AllegatiIscrizione
                 'max:'.self::FIRMA_LUNGHEZZA_MASSIMA,
                 function (string $attributo, mixed $valore, Closure $fallisci): void {
                     if (! is_string($valore) || $this->ricodificaFirma($valore) === null) {
-                        $fallisci('La firma non è valida: cancellala e firma di nuovo.');
+                        $fallisci('La firma è vuota o non è valida: cancellala e firma di nuovo nel riquadro.');
                     }
                 },
             ];
@@ -523,6 +526,8 @@ class AllegatiIscrizione
      * @param  array<string, mixed>  $allegati  da parcheggia()
      * @param  ?string  $inQualitaDi  veste di chi firma per questo socio, se
      *                                diversa da quella del modulo (familiari)
+     *
+     * @throws IscrizioneException se un file parcheggiato manca o non si copia per intero
      */
     public function registra(Socio $socio, array $allegati, string $origine, ?string $inQualitaDi = null): void
     {
@@ -530,7 +535,20 @@ class AllegatiIscrizione
         $descrizione = 'Caricato dal '.(self::ORIGINI[$origine] ?? 'modulo pubblico').'.';
 
         $certificato = $allegati['certificato'] ?? null;
-        if (is_array($certificato) && $disco->exists((string) $certificato['percorso'])) {
+        $firma = $allegati['firma'] ?? null;
+
+        // Un file parcheggiato che manca (cartella pulita, disco cambiato)
+        // ferma la registrazione: il socio non nasce senza la firma o il
+        // certificato che ha inviato, e chi compila lo sa
+        foreach (['certificato' => $certificato, 'firma' => $firma] as $tipo => $allegato) {
+            if (is_array($allegato) && ! $disco->exists((string) ($allegato['percorso'] ?? ''))) {
+                Log::error('Modulo pubblico: '.$tipo.' parcheggiato non trovato', ['associazione_id' => $socio->associazione_id, 'origine' => $origine]);
+
+                throw IscrizioneException::allegatoNonDisponibile();
+            }
+        }
+
+        if (is_array($certificato)) {
             $documento = $this->documento($socio, [
                 'nome_file' => $certificato['nome_file'],
                 'descrizione' => $descrizione,
@@ -541,8 +559,7 @@ class AllegatiIscrizione
             ], (string) $certificato['percorso']);
         }
 
-        $firma = $allegati['firma'] ?? null;
-        if (is_array($firma) && $disco->exists((string) $firma['percorso'])) {
+        if (is_array($firma)) {
             $documento = $this->documento($socio, [
                 'nome_file' => 'firma-modulo.png',
                 'descrizione' => $descrizione,
@@ -579,7 +596,8 @@ class AllegatiIscrizione
 
     /**
      * PNG della firma ricodificato da GD (niente chunk o dati estranei), o
-     * null se il data URL non è un PNG valido entro i limiti.
+     * null se il data URL non è un PNG valido entro i limiti o se il
+     * riquadro è vuoto (nessun tratto: trasparente o bianco).
      */
     public function ricodificaFirma(string $dataUrl): ?string
     {
@@ -608,6 +626,11 @@ class AllegatiIscrizione
         }
 
         try {
+            // Riquadro vuoto (PNG trasparente o tutto bianco): non è una firma
+            if (! self::haTratti($immagine)) {
+                return null;
+            }
+
             imagealphablending($immagine, false);
             imagesavealpha($immagine, true);
             ob_start();
@@ -618,6 +641,42 @@ class AllegatiIscrizione
         }
 
         return $scritto && $png !== '' ? $png : null;
+    }
+
+    /**
+     * L'immagine ha almeno un pixel d'inchiostro: abbastanza opaco e non
+     * quasi bianco. Si fermano al primo trovato, quindi l'immagine intera si
+     * scorre solo per un riquadro vuoto (al massimo 2400x1200 px).
+     */
+    private static function haTratti(GdImage $immagine): bool
+    {
+        $larghezza = imagesx($immagine);
+        $altezza = imagesy($immagine);
+        $truecolor = imageistruecolor($immagine);
+
+        for ($y = 0; $y < $altezza; $y++) {
+            for ($x = 0; $x < $larghezza; $x++) {
+                $indice = imagecolorat($immagine, $x, $y);
+                if ($indice === false) {
+                    continue;
+                }
+                if ($truecolor) {
+                    $alpha = ($indice >> 24) & 0x7F;
+                    $chiaro = min(($indice >> 16) & 0xFF, ($indice >> 8) & 0xFF, $indice & 0xFF);
+                } else {
+                    $colore = imagecolorsforindex($immagine, $indice);
+                    $alpha = $colore['alpha'];
+                    $chiaro = min($colore['red'], $colore['green'], $colore['blue']);
+                }
+
+                // Alpha GD: 0 opaco, 127 trasparente
+                if ($alpha < 100 && $chiaro < 200) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -677,6 +736,16 @@ class AllegatiIscrizione
         $percorsoMedia = $media->getPathRelativeToRoot();
         // Con il rollback la riga sparisce ma il file resterebbe su disco
         DB::afterRollBack(fn () => Storage::disk('local')->deleteDirectory(dirname($percorsoMedia)));
+
+        // Il disco local non lancia eccezioni (throw=false) e medialibrary,
+        // copiando sullo stesso disco, non controlla l'esito: senza la copia
+        // intera il documento resterebbe senza file
+        $disco = Storage::disk('local');
+        if (! $disco->exists($percorsoMedia) || $disco->size($percorsoMedia) !== $disco->size($percorso)) {
+            Log::error('Modulo pubblico: allegato non copiato tra i documenti del socio', ['associazione_id' => $socio->associazione_id]);
+
+            throw IscrizioneException::allegatoNonDisponibile();
+        }
 
         $documento->forceFill(['percorso_file' => $percorsoMedia])->save();
 

@@ -66,10 +66,17 @@
         });
 
         if (g.cap) {
+            var richiestaCap = 0;
             g.cap.addEventListener('change', function () {
                 var cap = g.cap.value.trim();
+                var richiesta = ++richiestaCap;
+                // I suggerimenti del CAP precedente non valgono più
+                ultimiComuni = [];
+                if (g.citta && g.citta.list) g.citta.list.textContent = '';
                 if (!/^\d{5}$/.test(cap)) return;
                 json(g.url + '/cap/' + encodeURIComponent(cap)).then(function (d) {
+                    // Risposta superata da un CAP scritto dopo
+                    if (richiesta !== richiestaCap || g.cap.value.trim() !== cap) return;
                     var comuni = d.comuni || [];
                     if (comuni.length === 1) {
                         scrivi(g.citta, comuni[0].nome);

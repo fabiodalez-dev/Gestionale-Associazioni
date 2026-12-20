@@ -57,7 +57,8 @@ class QuoteAttivitaSportive
      * corso, carnet) con la scadenza da oggi in poi: un ritiro o un annullo
      * non lascia da pagare quello che non si userà. Restano le quote pagate
      * (anche online, o con un movimento di prima nota o una ricevuta) e
-     * quelle già scadute, che il socio deve comunque. Le quote non hanno uno
+     * quelle già scadute, che il socio deve comunque, e quelle con un
+     * pagamento online forse in corso (pagamentoInCorso). Le quote non hanno uno
      * stato "annullata" né la cancellazione logica: si eliminano, come
      * dall'elenco delle quote, rilette sotto lock (un pagamento online
      * concorrente blocca la stessa riga e non si perde).
@@ -73,7 +74,7 @@ class QuoteAttivitaSportive
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
-                ->filter(fn (Quota $quota): bool => self::nonPagata($quota));
+                ->filter(fn (Quota $quota): bool => self::eliminabile($quota));
 
             foreach ($quote as $quota) {
                 $quota->delete();
@@ -83,8 +84,33 @@ class QuoteAttivitaSportive
         });
     }
 
+    /** Ore in cui un checkout aperto con il link può ancora concludersi dopo la scadenza del link. */
+    public const ORE_CHECKOUT_DOPO_LINK = 24;
+
+    /** Si può eliminare: non pagata e senza un pagamento online in corso. */
+    public static function eliminabile(Quota $quota): bool
+    {
+        return self::nonPagata($quota) && ! self::pagamentoInCorso($quota);
+    }
+
+    /**
+     * Il link di pagamento della quota è valido, o è scaduto da poco: il
+     * checkout Stripe/PayPal si apre solo dal link e il gateway può
+     * confermare il pagamento anche dopo (la sessione dura fino a un giorno).
+     * Eliminare la quota adesso lascerebbe un incasso senza quota.
+     */
+    public static function pagamentoInCorso(Quota $quota): bool
+    {
+        if (blank($quota->payment_token)) {
+            return false;
+        }
+
+        return $quota->payment_token_expires === null
+            || $quota->payment_token_expires->gt(now()->subHours(self::ORE_CHECKOUT_DOPO_LINK));
+    }
+
     /** Né pagata né toccata dalla contabilità (prima nota, ricevuta). */
-    private static function nonPagata(Quota $quota): bool
+    public static function nonPagata(Quota $quota): bool
     {
         if ($quota->data_pagamento !== null || $quota->stato === Quota::STATO_PAGATA || filled($quota->gateway_transaction_id)) {
             return false;

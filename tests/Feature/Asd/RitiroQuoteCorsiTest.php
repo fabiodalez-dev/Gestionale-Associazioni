@@ -6,12 +6,14 @@ use App\Models\Associazione;
 use App\Models\Carnet;
 use App\Models\Corso;
 use App\Models\IscrizioneCorso;
+use App\Models\PagamentoDaVerificare;
 use App\Models\PianoAbbonamento;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\Asd\CarnetService;
 use App\Services\Asd\CorsiService;
+use App\Services\Pagamenti\PaymentService;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -219,5 +221,45 @@ class RitiroQuoteCorsiTest extends TestCase
 
         $this->assertNotNull(Quota::allTenants()->find($pagato->quota_id));
         $this->assertNotNull(Quota::allTenants()->find($scaduto->quota_id));
+    }
+
+    public function test_il_ritiro_non_toglie_una_quota_con_un_pagamento_online_in_corso(): void
+    {
+        $socio = $this->socio();
+        $iscrizione = app(CorsiService::class)->iscrivi($this->corso(), $socio, $this->piano(['rate' => 3, 'rate_ogni_mesi' => 1]));
+        [$conLink, $linkScadutoDaPoco, $linkVecchio] = $this->quoteDi($socio)->all();
+        // Link di pagamento valido: il socio può essere sul checkout
+        app(PaymentService::class)->generatePaymentToken($conLink);
+        // Scaduto da due ore: una sessione aperta prima può ancora concludersi
+        $linkScadutoDaPoco->forceFill(['payment_token' => str_repeat('a', 64), 'payment_token_expires' => now()->subHours(2)])->save();
+        // Scaduto da due giorni: nessun checkout può essere ancora aperto
+        $linkVecchio->forceFill(['payment_token' => str_repeat('b', 64), 'payment_token_expires' => now()->subDays(2)])->save();
+
+        app(CorsiService::class)->cambiaStato($iscrizione, IscrizioneCorso::STATO_RITIRATA);
+
+        $this->assertNotNull(Quota::allTenants()->find($conLink->id));
+        $this->assertNotNull(Quota::allTenants()->find($linkScadutoDaPoco->id));
+        $this->assertNull(Quota::allTenants()->find($linkVecchio->id));
+    }
+
+    public function test_un_pagamento_online_per_una_quota_eliminata_resta_da_verificare(): void
+    {
+        $socio = $this->socio();
+        app(CorsiService::class)->iscrivi($this->corso(), $socio, $this->piano());
+        $quota = $this->quoteDi($socio)->first();
+        $quotaId = $quota->id;
+        $quota->delete();
+
+        $pagamenti = app(PaymentService::class);
+        $this->assertTrue($pagamenti->onPaymentCompleted($quotaId, $this->associazione->id, 'stripe', 'pi_orfano', 90.0));
+        // Replay del webhook: nessun doppione
+        $this->assertTrue($pagamenti->onPaymentCompleted($quotaId, $this->associazione->id, 'stripe', 'pi_orfano', 90.0));
+
+        $record = PagamentoDaVerificare::query()->withoutGlobalScopes()->where('transaction_id', 'pi_orfano')->sole();
+        $this->assertSame(PagamentoDaVerificare::STATO_DA_VERIFICARE, $record->stato);
+        $this->assertNull($record->quota_id);
+        $this->assertSame($this->associazione->id, $record->associazione_id);
+        $this->assertSame('90.00', (string) $record->importo);
+        $this->assertStringContainsString('non esiste più', (string) $record->nota);
     }
 }

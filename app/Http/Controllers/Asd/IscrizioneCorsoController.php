@@ -80,7 +80,7 @@ class IscrizioneCorsoController extends Controller
         $promossa = $this->corsi->cambiaStato($iscrizione, (string) $dati['stato'], $operatore);
 
         $ritiro = $dati['stato'] === IscrizioneCorso::STATO_RITIRATA
-            ? ' Le quote non pagate che non sono ancora scadute sono state eliminate; restano quelle pagate e quelle scadute.'
+            ? ' Le quote non pagate che non sono ancora scadute sono state eliminate; restano quelle pagate, quelle scadute e quelle con un pagamento online in corso.'
             : '';
 
         return redirect()->route('corsi.show', $corso)->with('success', 'Iscrizione aggiornata.'.$ritiro.$this->messaggioPromozione($promossa));

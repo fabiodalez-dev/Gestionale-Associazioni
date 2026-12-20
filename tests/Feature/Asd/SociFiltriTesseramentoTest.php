@@ -10,6 +10,7 @@ use App\Models\Socio;
 use App\Models\TesseramentoSportivo;
 use App\Models\Utente;
 use App\Services\Soci\SociFilter;
+use App\Support\RiferimentiOrfani;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -288,5 +289,52 @@ class SociFiltriTesseramentoTest extends TestCase
         Excel::fake();
         $this->post(route('soci.azioni-blocco.export'), ['soci_ids' => [$rossi->id]])->assertSessionHasNoErrors();
         Excel::assertDownloaded('soci-selezione-20261015-100000.xlsx', fn (SociSelezioneExport $export): bool => $export->headings() === SociExport::intestazioni());
+    }
+
+    public function test_affiliazione_eliminata_nel_link_o_nel_preset_mostra_l_avviso(): void
+    {
+        $this->scenario();
+        $eliminata = $this->affiliazione('CSI', 'Centro Sportivo Italiano');
+        $id = $eliminata->id;
+        $eliminata->delete();
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+
+        $this->assertSame(['affiliazione' => [$id]], app(RiferimentiOrfani::class)->mancantiNelPreset($this->associazione->id, ['affiliazione' => $id]));
+        $this->assertSame([], app(RiferimentiOrfani::class)->mancantiNelPreset($this->associazione->id, ['affiliazione' => $this->uisp->id]));
+        $this->assertSame([], app(RiferimentiOrfani::class)->mancantiNelPreset($this->associazione->id, ['affiliazione' => 'nessuna']));
+
+        $this->get(route('soci.index', ['tessera_stato' => 'all', 'affiliazione' => $id]))
+            ->assertOk()
+            ->assertSee('data-riferimenti-orfani', false)
+            ->assertSee("un'affiliazione sportiva");
+        $this->get(route('soci.index', ['tessera_stato' => 'all', 'affiliazione' => $this->uisp->id]))
+            ->assertOk()
+            ->assertDontSee('data-riferimenti-orfani', false);
+    }
+
+    public function test_export_con_l_affiliazione_filtrata_mostra_solo_quei_tesseramenti(): void
+    {
+        $rossi = $this->socio('Rossi', Socio::QUALIFICA_SOCIO_TESSERATO);
+        $this->tesseramento($rossi, $this->uisp, 2026, ['numero_tessera' => 'U-1']);
+        $this->tesseramento($rossi, $this->fipav, 2026, ['numero_tessera' => 'F-1']);
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+
+        $export = new SociExport(new SociFilter(['tessera_stato' => 'all', 'affiliazione' => $this->uisp->id, 'stagione_sportiva' => '2026'], $this->associazione));
+        $riga = $export->map($export->query()->sole());
+
+        $this->assertSame(['UISP - Unione Italiana Sport Per tutti', 'U-1'], array_slice($riga, -4, 2));
+    }
+
+    public function test_vista_globale_del_super_admin_senza_filtri_asd_nascosti(): void
+    {
+        $this->scenario();
+        $superAdmin = Utente::factory()->superAdmin()->create();
+        $this->actingAs($superAdmin);
+
+        $filtro = new SociFilter(['tessera_stato' => 'all', 'affiliazione' => $this->uisp->id, 'stagione_sportiva' => '2025', 'qualifica' => Socio::QUALIFICA_TESSERATO]);
+        $this->assertSame('all', $filtro->params()['affiliazione']);
+        $this->assertSame('all', $filtro->params()['stagione_sportiva']);
+        $this->assertSame('all', $filtro->params()['qualifica']);
+        $this->assertSame(['Bianchi', 'Rossi', 'Verdi'], $filtro->build()->pluck('cognome')->sort()->values()->all());
     }
 }

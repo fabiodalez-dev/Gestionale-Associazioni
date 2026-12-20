@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Associazione;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Riferimenti a entità eliminate (issue #63): configurazioni che puntano a un
@@ -101,6 +102,12 @@ class RiferimentiOrfani
         $nucleo = $params['nucleo'] ?? null;
         if (is_string($nucleo) && ! in_array($nucleo, ['', 'all', 'con', 'senza'], true)) {
             $mancanti['nucleo'] = $this->inesistenti('nuclei', $associazioneId, [$nucleo]);
+        }
+
+        // Modalità ASD/SSD (issue #83): affiliazione sportiva eliminata
+        $affiliazione = $params['affiliazione'] ?? null;
+        if (is_string($affiliazione) && Str::isUuid($affiliazione)) {
+            $mancanti['affiliazione'] = $this->inesistenti('affiliazioni_sportive', $associazioneId, [$affiliazione]);
         }
 
         return array_filter($mancanti);

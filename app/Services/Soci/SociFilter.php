@@ -74,10 +74,11 @@ class SociFilter
             }
         }
 
-        // Con la modalità ASD spenta i selettori ASD non ci sono: un filtro
-        // arrivato da un preset o da un vecchio link non deve nascondere
-        // soci senza modo di toglierlo (issue #83)
-        if ($this->associazione !== null && ! $this->asdAttiva()) {
+        // Con la modalità ASD spenta, o senza associazione (vista globale del
+        // super admin), i selettori ASD non ci sono: un filtro arrivato da un
+        // preset o da un vecchio link non deve nascondere soci senza modo di
+        // toglierlo (issue #83)
+        if (! $this->asdAttiva()) {
             foreach (self::FILTRI_ASD as $chiave) {
                 $this->params[$chiave] = self::DEFAULTS[$chiave];
             }
@@ -107,17 +108,22 @@ class SociFilter
 
     /**
      * Tesseramenti sportivi da precaricare per l'export (una query per
-     * blocco di soci): quelli della stagione filtrata, oppure tutti, dalla
-     * stagione più recente.
+     * blocco di soci): quelli della stagione e dell'affiliazione filtrate,
+     * oppure tutti, dalla stagione più recente.
      *
      * @return array<string, \Closure>
      */
     public function relazioneTesseramentiSportivi(): array
     {
         $stagione = $this->stagioneSportiva();
+        $affiliazione = (string) $this->params['affiliazione'];
+        $perAffiliazione = Str::isUuid($affiliazione);
 
+        // Stessa regola del filtro dell'elenco: le celle mostrano solo i
+        // tesseramenti della stagione e dell'affiliazione filtrate
         return ['tesseramentiSportivi' => fn ($q) => $q
             ->when($stagione !== null, fn ($q) => $q->where('stagione', $stagione))
+            ->when($perAffiliazione, fn ($q) => $q->where('affiliazione_id', $affiliazione))
             ->orderByDesc('stagione')
             ->orderBy('ente_nome')
             ->orderBy('id')];

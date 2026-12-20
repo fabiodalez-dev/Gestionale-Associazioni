@@ -35,7 +35,7 @@
         <div class="alert alert-warning" role="alert" data-riferimenti-orfani>
             <i class="bi bi-exclamation-triangle me-1"></i>
             {{ $presetCorrente ? 'Il preset «'.$presetCorrente->name.'»' : 'Il filtro' }} usa
-            {{ collect(array_keys($filtriEliminati))->map(fn ($c) => ['gruppo_id' => 'un gruppo dinamico', 'sede_id' => 'una sede', 'categoria_ids' => 'una categoria', 'nucleo' => 'un nucleo familiare'][$c] ?? $c)->join(', ', ' e ') }}
+            {{ collect(array_keys($filtriEliminati))->map(fn ($c) => ['gruppo_id' => 'un gruppo dinamico', 'sede_id' => 'una sede', 'categoria_ids' => 'una categoria', 'nucleo' => 'un nucleo familiare', 'affiliazione' => 'un\'affiliazione sportiva'][$c] ?? $c)->join(', ', ' e ') }}
             che non esiste più: {{ isset($filtriEliminati['gruppo_id']) ? 'nessun socio corrisponde.' : 'quel filtro non trova nessun socio.' }} Aggiorna o elimina il preset.
         </div>
     @endif

@@ -46,7 +46,18 @@ class FirmaModulo extends Model
         self::IN_QUALITA_TUTORE => 'Genitore o tutore',
     ];
 
+    /** Firma tracciata nel riquadro con il dito o il mouse. */
+    public const MODALITA_DISEGNATA = 'disegnata';
+
+    /** Nome scritto da tastiera e confermato, per chi non può disegnare (fase 8). */
+    public const MODALITA_DIGITATA = 'digitata';
+
     protected $table = 'firme_modulo';
+
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'modalita' => self::MODALITA_DISEGNATA,
+    ];
 
     protected $fillable = [
         'associazione_id',
@@ -54,6 +65,7 @@ class FirmaModulo extends Model
         'documento_socio_id',
         'firmatario_nome',
         'in_qualita_di',
+        'modalita',
         'origine',
         'ip',
         'user_agent',

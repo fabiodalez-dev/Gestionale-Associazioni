@@ -151,6 +151,29 @@
                 </div>
             </div>
 
+            <div class="row g-3 mt-1">
+                <div class="col-md-6">
+                    <label class="form-label" for="asd_familiari_modulo">Familiari nell'iscrizione dal sito</label>
+                    <input type="number" class="form-control @error('familiari_modulo') is-invalid @enderror" id="asd_familiari_modulo" name="familiari_modulo"
+                           min="0" max="{{ \App\Settings\AsdSettings::FAMILIARI_MASSIMI }}" value="{{ old('familiari_modulo', $asd->familiari_modulo) }}" aria-describedby="asd_familiari_aiuto">
+                    @error('familiari_modulo')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    <div class="form-text" id="asd_familiari_aiuto">
+                        Quanti familiari (figli, fratelli, genitori) si possono iscrivere con lo stesso modulo, al massimo {{ \App\Settings\AsdSettings::FAMILIARI_MASSIMI }};
+                        0 = una persona per modulo. Ogni familiare diventa una richiesta da approvare, nello stesso nucleo familiare; per i minorenni il tutore è chi compila.
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="asd_cf_tutore_modulo">Codice fiscale del tutore</label>
+                    <select class="form-select @error('cf_tutore_modulo') is-invalid @enderror" id="asd_cf_tutore_modulo" name="cf_tutore_modulo" aria-describedby="asd_cf_tutore_aiuto">
+                        @foreach (\App\Settings\AsdSettings::MODALITA_MODULO as $valore => $etichetta)
+                            <option value="{{ $valore }}" @selected(old('cf_tutore_modulo', $asd->cf_tutore_modulo) === $valore)>{{ $etichetta }}</option>
+                        @endforeach
+                    </select>
+                    @error('cf_tutore_modulo')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    <div class="form-text" id="asd_cf_tutore_aiuto">Nell'iscrizione dal sito, nei dati del tutore di chi è minorenne: va sulle ricevute intestate a chi paga.</div>
+                </div>
+            </div>
+
             <h3 class="h6 mt-4">Corsi e carnet</h3>
             <div class="row g-3">
                 <div class="col-md-6">

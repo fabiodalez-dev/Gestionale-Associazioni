@@ -14,7 +14,8 @@ namespace App\Settings;
  * certificato. Fase 4: soglie di riferimento per i compensi degli
  * istruttori. Fase 5: firma e certificato medico nei moduli pubblici. Fase
  * 6: soglia del widget dei carnet in esaurimento; le impostazioni fiscali
- * stanno in AsdFiscoSettings. Gruppi senza colonne su `associazioni`, quindi
+ * stanno in AsdFiscoSettings. Fase 8: familiari e codice fiscale del tutore
+ * nell'iscrizione dal sito. Gruppi senza colonne su `associazioni`, quindi
  * senza migration delle impostazioni.
  */
 class AsdSettings extends ImpostazioniAssociazione
@@ -84,6 +85,9 @@ class AsdSettings extends ImpostazioniAssociazione
         self::MODULO_FACOLTATIVA => 'Facoltativa',
         self::MODULO_OBBLIGATORIA => 'Obbligatoria',
     ];
+
+    /** Familiari che si possono aggiungere al massimo nell'iscrizione dal sito (fase 8). */
+    public const FAMILIARI_MASSIMI = 6;
 
     /** @var list<int> */
     public const PROMEMORIA_PRIMA_DEFAULT = [30, 7];
@@ -181,6 +185,20 @@ class AsdSettings extends ImpostazioniAssociazione
     /** Certificato medico caricabile dai moduli pubblici: 'no', 'facoltativa' o 'obbligatoria'. */
     public string $certificato_modulo;
 
+    /**
+     * Familiari (figli, fratelli, genitori…) che chi si iscrive dal sito può
+     * iscrivere con lo stesso modulo, fino a FAMILIARI_MASSIMI; 0 = nessuno,
+     * il modulo resta per una persona sola (fase 8).
+     */
+    public int $familiari_modulo;
+
+    /**
+     * Codice fiscale del tutore nel modulo di iscrizione dal sito (fase 8),
+     * per le ricevute intestate a chi paga: 'no', 'facoltativa' o
+     * 'obbligatoria' (obbligatorio solo per chi è minorenne).
+     */
+    public string $cf_tutore_modulo;
+
     public static function group(): string
     {
         return 'asd';
@@ -224,6 +242,8 @@ class AsdSettings extends ImpostazioniAssociazione
         $firma = $valori['firma_modulo'] ?? null;
         $soglia = $valori['carnet_soglia_avviso'] ?? null;
         $certificatoModulo = $valori['certificato_modulo'] ?? null;
+        $familiari = $valori['familiari_modulo'] ?? null;
+        $cfTutore = $valori['cf_tutore_modulo'] ?? null;
 
         $prima = self::giorni($valori['certificati_promemoria_prima'] ?? null, self::PROMEMORIA_PRIMA_DEFAULT);
         rsort($prima);
@@ -255,6 +275,8 @@ class AsdSettings extends ImpostazioniAssociazione
             'certificato_modulo' => is_string($certificatoModulo) && array_key_exists($certificatoModulo, self::MODALITA_MODULO)
                 ? $certificatoModulo
                 : self::MODULO_NO,
+            'familiari_modulo' => is_numeric($familiari) ? max(0, min(self::FAMILIARI_MASSIMI, (int) $familiari)) : 0,
+            'cf_tutore_modulo' => is_string($cfTutore) && array_key_exists($cfTutore, self::MODALITA_MODULO) ? $cfTutore : self::MODULO_NO,
         ];
     }
 

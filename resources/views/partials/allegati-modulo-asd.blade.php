@@ -7,6 +7,9 @@
 
     Parametri: $modalitaAllegati (firma, certificato), $testoFirma,
     $firmatarioPredefinito (facoltativo).
+
+    Fase 8: la firma si può dare anche da tastiera, scrivendo il nome e
+    spuntando "Firmo scrivendo il mio nome" (AllegatiIscrizione::CAMPO_DIGITATA).
 --}}
 @php
     $certificatoObbligatorio = $modalitaAllegati['certificato'] === \App\Settings\AsdSettings::MODULO_OBBLIGATORIA;
@@ -103,6 +106,14 @@
                         </button>
                     </div>
                     @error('firma_png')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                    {{-- Fase 8: chi non può usare il riquadro (solo tastiera, lettore di schermo) firma con il nome --}}
+                    <div class="form-check mt-2" data-firma-digitata>
+                        <input class="form-check-input @error('firma_digitata') is-invalid @enderror" type="checkbox" name="firma_digitata" value="1" id="campo-firma_digitata"
+                               aria-describedby="aiuto-firma_digitata" @checked(old('firma_digitata') === '1')>
+                        <label class="form-check-label" for="campo-firma_digitata">Firmo scrivendo il mio nome qui sopra, invece di firmare nel riquadro</label>
+                        <div class="form-text" id="aiuto-firma_digitata">Vale come la firma disegnata: con il nome registriamo gli stessi dati. Se firmi anche nel riquadro vale il disegno.</div>
+                        @error('firma_digitata')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                    </div>
                     <div class="form-text">
                         Firma elettronica semplice: con l'immagine registriamo data e ora, indirizzo IP, browser
                         e un'impronta del testo e dei dati che stai firmando.

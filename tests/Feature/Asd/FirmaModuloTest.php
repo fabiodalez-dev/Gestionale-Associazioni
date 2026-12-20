@@ -102,7 +102,7 @@ class FirmaModuloTest extends TestCase
             ->assertSee(app(AllegatiIscrizione::class)->testoFirma($this->associazione));
 
         $this->post($this->urlPreiscrizione(), $this->datiPreiscrizione())
-            ->assertSessionHasErrors(['firma_png' => 'Firma il modulo nel riquadro della firma.']);
+            ->assertSessionHasErrors(['firma_png' => 'Firma il modulo nel riquadro, oppure scrivi il tuo nome e spunta "Firmo scrivendo il mio nome".']);
         $this->assertSame(0, Socio::withoutGlobalScopes()->count());
 
         $this->withHeader('User-Agent', 'Browser di prova/1.0')
@@ -219,7 +219,7 @@ class FirmaModuloTest extends TestCase
             ->assertSee('assets/js/firma-canvas.js', false);
 
         $this->post('/a/polisportiva/iscriviti', $this->datiOspite())
-            ->assertSessionHasErrors(['firma_png' => 'Firma il modulo nel riquadro della firma.']);
+            ->assertSessionHasErrors(['firma_png' => 'Firma il modulo nel riquadro, oppure scrivi il tuo nome e spunta "Firmo scrivendo il mio nome".']);
 
         $this->post('/a/polisportiva/iscriviti', $this->datiOspite($this->campiFirma()))->assertSessionHasNoErrors();
         $pendente = IscrizioneDaConfermare::withoutGlobalScopes()->sole();

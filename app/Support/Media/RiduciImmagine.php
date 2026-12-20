@@ -58,6 +58,22 @@ final class RiduciImmagine
     ];
 
     /**
+     * True se il file è un'immagine che dichiara più di PIXEL_MASSIMI pixel:
+     * applica() la lascerebbe com'è, metadati compresi. Legge solo
+     * l'intestazione, senza decodificare.
+     */
+    public static function oltreIlLimite(UploadedFile|string $file): bool
+    {
+        $percorso = $file instanceof UploadedFile ? $file->getRealPath() : $file;
+        if (! is_string($percorso) || ! is_file($percorso)) {
+            return false;
+        }
+        $info = @getimagesize($percorso);
+
+        return $info !== false && $info[0] * $info[1] > self::PIXEL_MASSIMI;
+    }
+
+    /**
      * @return bool true se il file è stato riscritto
      */
     public static function applica(UploadedFile|string $file): bool

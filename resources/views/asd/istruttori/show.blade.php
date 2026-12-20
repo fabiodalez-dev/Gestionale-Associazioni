@@ -10,7 +10,11 @@
     $puoRegistrareOre = auth()->user()?->can('create', \App\Models\OraIstruttore::class) ?? false;
     $puoEliminareOre = auth()->user()?->can('delete', new \App\Models\OraIstruttore(['associazione_id' => $istruttore->associazione_id])) ?? false;
     $puoLiquidare = auth()->user()?->can('create', \App\Models\CompensoIstruttore::class) ?? false;
-    $erroriOre = $errors->hasAny(['data', 'ore', 'corso_id', 'importo', 'note']);
+    // Modulo respinto: la riga in modifica (_riga) o il modulo "Aggiungi ore"
+    $rigaInErrore = old('_riga');
+    $erroriOre = $rigaInErrore === null && $errors->hasAny(['data', 'ore', 'corso_id', 'importo', 'note']);
+    $puoModificareOre = auth()->user()?->can('update', new \App\Models\OraIstruttore(['associazione_id' => $istruttore->associazione_id])) ?? false;
+    $serviziOre = app(\App\Services\Asd\OreIstruttoriService::class);
 @endphp
 <div class="d-flex justify-content-between flex-wrap align-items-start pt-3 pb-2 mb-3 border-bottom gap-2">
     <div>
@@ -238,7 +242,13 @@
                                 <span class="badge bg-warning">Da liquidare</span>
                             @endif
                         </td>
-                        <td class="text-end">
+                        <td class="text-end text-nowrap">
+                            @if (! $riga->isLiquidata() && $puoModificareOre)
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#modifica-ore-{{ $riga->id }}"
+                                        aria-expanded="{{ $rigaInErrore === $riga->id ? 'true' : 'false' }}" aria-controls="modifica-ore-{{ $riga->id }}" title="Modifica" aria-label="Modifica le ore del {{ $riga->data->format('d/m/Y') }}">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                            @endif
                             @if (! $riga->isLiquidata() && $puoEliminareOre)
                                 <form method="POST" action="{{ route('istruttori.ore.destroy', [$istruttore, $riga]) }}" class="d-inline" data-conferma="Eliminare le ore del {{ $riga->data->format('d/m/Y') }}?">
                                     @csrf
@@ -248,6 +258,69 @@
                             @endif
                         </td>
                     </tr>
+                    @if (! $riga->isLiquidata() && $puoModificareOre)
+                        @php
+                            $inErrore = $rigaInErrore === $riga->id;
+                            $valore = fn (string $campo, mixed $attuale) => $inErrore ? old($campo, $attuale) : $attuale;
+                            $daLezione = $riga->origine === \App\Models\OraIstruttore::ORIGINE_LEZIONE && $riga->evento_id !== null;
+                            $importoAttuale = $serviziOre->importoCalcolato($riga, $istruttore) ? null : (float) $riga->importo;
+                            $tariffaRiga = $riga->tariffa_applicata !== null ? $euro($riga->tariffa_applicata) : 'nessuna';
+                        @endphp
+                        <tr class="collapse {{ $inErrore ? 'show' : '' }}" id="modifica-ore-{{ $riga->id }}" data-modifica-ore="{{ $riga->id }}">
+                            <td colspan="7" class="bg-body-tertiary">
+                                <form method="POST" action="{{ route('istruttori.ore.update', [$istruttore, $riga]) }}" class="row g-2 align-items-end">
+                                    @csrf
+                                    @method('PUT')
+                                    <input type="hidden" name="_riga" value="{{ $riga->id }}">
+                                    @if ($daLezione)
+                                        <div class="col-md-3">
+                                            <span class="form-label d-block small">Data e corso</span>
+                                            <span class="small">{{ $riga->data->format('d/m/Y') }} · {{ $riga->corso->nome ?? '—' }} <span class="text-muted">(dalla lezione)</span></span>
+                                        </div>
+                                    @else
+                                        <div class="col-md-2">
+                                            <label class="form-label small" for="modifica-data-{{ $riga->id }}">Data</label>
+                                            <input type="date" class="form-control form-control-sm @if ($inErrore) @error('data') is-invalid @enderror @endif" id="modifica-data-{{ $riga->id }}" name="data" required
+                                                   value="{{ $valore('data', $riga->data->toDateString()) }}">
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label class="form-label small" for="modifica-corso-{{ $riga->id }}">Corso</label>
+                                            @php $corsoScelto = $valore('corso_id', $riga->corso_id); @endphp
+                                            <select class="form-select form-select-sm @if ($inErrore) @error('corso_id') is-invalid @enderror @endif" id="modifica-corso-{{ $riga->id }}" name="corso_id">
+                                                <option value="">Nessuno</option>
+                                                @if ($riga->corso && ! $assegnazioni->contains('corso_id', $riga->corso_id))
+                                                    <option value="{{ $riga->corso_id }}" @selected($corsoScelto === $riga->corso_id)>{{ $riga->corso->nome }}</option>
+                                                @endif
+                                                @foreach ($assegnazioni as $assegnazione)
+                                                    @if ($assegnazione->corso)
+                                                        <option value="{{ $assegnazione->corso_id }}" @selected($corsoScelto === $assegnazione->corso_id)>{{ $assegnazione->corso->nome }}</option>
+                                                    @endif
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    @endif
+                                    <div class="col-md-2">
+                                        <label class="form-label small" for="modifica-ore-ore-{{ $riga->id }}">Ore</label>
+                                        <input type="number" class="form-control form-control-sm @if ($inErrore) @error('ore') is-invalid @enderror @endif" id="modifica-ore-ore-{{ $riga->id }}" name="ore" min="0.25" max="24" step="0.25" required
+                                               value="{{ $valore('ore', (float) $riga->ore) }}">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="form-label small" for="modifica-importo-{{ $riga->id }}">Importo (€)</label>
+                                        <input type="number" class="form-control form-control-sm @if ($inErrore) @error('importo') is-invalid @enderror @endif" id="modifica-importo-{{ $riga->id }}" name="importo" min="0" step="0.01"
+                                               value="{{ $valore('importo', $importoAttuale) }}" placeholder="dalla tariffa">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small" for="modifica-note-{{ $riga->id }}">Note</label>
+                                        <input type="text" class="form-control form-control-sm" id="modifica-note-{{ $riga->id }}" name="note" maxlength="1000" value="{{ $valore('note', $riga->note) }}">
+                                    </div>
+                                    <div class="col-12 d-flex flex-wrap align-items-center gap-2">
+                                        <button type="submit" class="btn btn-primary btn-sm">Salva</button>
+                                        <span class="form-text m-0">Tariffa applicata: {{ $tariffaRiga }}, resta quella della registrazione. Importo vuoto = calcolato dalla tariffa.</span>
+                                    </div>
+                                </form>
+                            </td>
+                        </tr>
+                    @endif
                 @endforeach
             </tbody>
         </table>

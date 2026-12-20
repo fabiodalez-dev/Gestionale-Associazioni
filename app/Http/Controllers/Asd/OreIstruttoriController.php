@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Asd;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Asd\ModificaOraIstruttoreRequest;
 use App\Http\Requests\Asd\OraIstruttoreRequest;
 use App\Http\Requests\Asd\RegistraLezioniIstruttoreRequest;
 use App\Models\Istruttore;
@@ -15,7 +16,7 @@ use Illuminate\Http\RedirectResponse;
 
 /**
  * Ore degli istruttori (modalità ASD/SSD, issue #83, fase 4): lezioni
- * svolte registrate dalla scheda dell'istruttore, ore manuali,
+ * svolte registrate dalla scheda dell'istruttore, ore manuali, modifica ed
  * eliminazione delle ore non liquidate.
  */
 class OreIstruttoriController extends Controller
@@ -57,6 +58,25 @@ class OreIstruttoriController extends Controller
         );
 
         return redirect()->route('istruttori.show', $istruttore)->with('success', 'Ore registrate.');
+    }
+
+    public function update(ModificaOraIstruttoreRequest $request, Istruttore $istruttore, OraIstruttore $ora): RedirectResponse
+    {
+        abort_unless($ora->istruttore_id === $istruttore->id, 404);
+        $this->authorize('update', $ora);
+
+        $data = $request->validated('data');
+        $importo = $request->validated('importo');
+        $this->ore->modifica(
+            $ora,
+            $data !== null ? Carbon::parse((string) $data) : null,
+            (float) $request->validated('ore'),
+            $request->validated('corso_id'),
+            $importo !== null ? (float) $importo : null,
+            $request->validated('note'),
+        );
+
+        return redirect()->route('istruttori.show', $istruttore)->with('success', 'Ore aggiornate.');
     }
 
     public function destroy(Istruttore $istruttore, OraIstruttore $ora): RedirectResponse

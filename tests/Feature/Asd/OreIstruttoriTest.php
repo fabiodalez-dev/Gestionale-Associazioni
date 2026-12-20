@@ -19,7 +19,8 @@ use Tests\TestCase;
 /**
  * Issue #83, fase 4 — ore degli istruttori: lezioni svolte proposte e
  * registrate (una volta sola), ore manuali, importo per tipo di compenso
- * e tariffa del corso, eliminazione solo delle ore non liquidate.
+ * e tariffa del corso, modifica ed eliminazione solo delle ore non
+ * liquidate (la modifica conserva la tariffa applicata).
  */
 class OreIstruttoriTest extends TestCase
 {
@@ -190,5 +191,99 @@ class OreIstruttoriTest extends TestCase
         $this->post(route('istruttori.ore.store', $estraneo), ['data' => '2026-11-15', 'ore' => 1])->assertNotFound();
         $this->get(route('istruttori.index'))->assertOk()->assertDontSee($estraneo->cognome);
         $this->assertSame(0, OraIstruttore::query()->withoutGlobalScopes()->count());
+    }
+
+    public function test_le_ore_da_liquidare_si_modificano_con_la_tariffa_registrata(): void
+    {
+        $istruttore = $this->nuovoIstruttore($this->associazione, ['tariffa_oraria' => 20]);
+        $corso = $this->nuovoCorso($this->associazione);
+        $this->assegna($istruttore, $corso);
+        $nonAssegnato = $this->nuovoCorso($this->associazione, ['nome' => 'Non assegnato']);
+        $ora = app(OreIstruttoriService::class)->registraManuale($istruttore, Carbon::parse('2026-11-10'), 2, $corso->id);
+        $this->assertSame(40.0, (float) $ora->importo);
+
+        // La tariffa dell'istruttore cambia dopo la registrazione
+        $istruttore->update(['tariffa_oraria' => 50]);
+
+        $this->entraCome($this->tesoriere)->get(route('istruttori.show', $istruttore))->assertOk()
+            ->assertSee('data-modifica-ore="'.$ora->id.'"', false)
+            ->assertSee(route('istruttori.ore.update', [$istruttore, $ora]), false);
+
+        $this->put(route('istruttori.ore.update', [$istruttore, $ora]), [
+            '_riga' => $ora->id, 'data' => '2026-11-11', 'ore' => '3', 'corso_id' => '', 'note' => 'Recupero',
+        ])->assertRedirect(route('istruttori.show', $istruttore))->assertSessionHas('success', 'Ore aggiornate.');
+
+        $ora->refresh();
+        $this->assertSame('2026-11-11', $ora->data->toDateString());
+        $this->assertSame(3.0, (float) $ora->ore);
+        $this->assertNull($ora->corso_id);
+        $this->assertSame('Recupero', $ora->note);
+        // 3 ore × 20 €, la tariffa registrata, non i 50 € di oggi
+        $this->assertSame(20.0, (float) $ora->tariffa_applicata);
+        $this->assertSame(60.0, (float) $ora->importo);
+
+        // Importo indicato a mano
+        $this->put(route('istruttori.ore.update', [$istruttore, $ora]), ['data' => '2026-11-11', 'ore' => '3', 'importo' => '75'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(75.0, (float) $ora->fresh()->importo);
+
+        // Corso non assegnato e ore fuori intervallo: errori, nulla cambia
+        $this->put(route('istruttori.ore.update', [$istruttore, $ora]), ['data' => '2026-11-11', 'ore' => '1', 'corso_id' => $nonAssegnato->id])
+            ->assertSessionHasErrors(['corso_id' => 'Il corso scelto non è assegnato all\'istruttore.']);
+        $this->put(route('istruttori.ore.update', [$istruttore, $ora]), ['_riga' => $ora->id, 'data' => '2026-11-11', 'ore' => '30'])
+            ->assertSessionHasErrors('ore');
+        $this->assertSame(3.0, (float) $ora->fresh()->ore);
+        // Il modulo respinto si riapre sulla sua riga, non su "Aggiungi ore"
+        $this->get(route('istruttori.show', $istruttore))->assertOk()
+            ->assertSee('class="collapse show" id="modifica-ore-'.$ora->id.'"', false)
+            ->assertDontSee('class="collapse show mb-3" id="ore-manuali"', false);
+
+        // Ore di un altro istruttore dalla rotta sbagliata: 404
+        $altro = $this->nuovoIstruttore($this->associazione, ['cognome' => 'Altro']);
+        $this->put(route('istruttori.ore.update', [$altro, $ora]), ['data' => '2026-11-11', 'ore' => '1'])->assertNotFound();
+    }
+
+    public function test_le_ore_di_una_lezione_restano_legate_alla_lezione(): void
+    {
+        $istruttore = $this->nuovoIstruttore($this->associazione, ['tariffa_oraria' => 20]);
+        $corso = $this->nuovoCorso($this->associazione);
+        $this->assegna($istruttore, $corso);
+        $lezione = $this->lezione($corso, Carbon::parse('2026-11-10 18:00'), 90);
+        app(OreIstruttoriService::class)->registraLezioni($istruttore, [$lezione->id]);
+        $ora = OraIstruttore::query()->sole();
+
+        $this->entraCome($this->tesoriere)->put(route('istruttori.ore.update', [$istruttore, $ora]), [
+            'data' => '2026-11-01', 'ore' => '2', 'corso_id' => '',
+        ])->assertSessionHasNoErrors();
+
+        $ora->refresh();
+        $this->assertSame('2026-11-10', $ora->data->toDateString());
+        $this->assertSame($corso->id, $ora->corso_id);
+        $this->assertSame($lezione->id, $ora->evento_id);
+        $this->assertSame([2.0, 40.0], [(float) $ora->ore, (float) $ora->importo]);
+    }
+
+    public function test_le_ore_liquidate_non_si_modificano(): void
+    {
+        $istruttore = $this->nuovoIstruttore($this->associazione, ['tariffa_oraria' => 20]);
+        $ora = app(OreIstruttoriService::class)->registraManuale($istruttore, Carbon::parse('2026-11-02'), 1);
+        $compenso = CompensoIstruttore::query()->create([
+            'associazione_id' => $this->associazione->id, 'istruttore_id' => $istruttore->id,
+            'periodo_dal' => '2026-11-01', 'periodo_al' => '2026-11-02', 'importo_totale' => 20,
+            'data_pagamento' => '2026-11-05', 'metodo' => 'bonifico',
+        ]);
+        $ora->forceFill(['compenso_id' => $compenso->id])->save();
+
+        $this->entraCome($this->tesoriere)->get(route('istruttori.show', $istruttore))->assertOk()
+            ->assertDontSee('data-modifica-ore="'.$ora->id.'"', false);
+        $this->put(route('istruttori.ore.update', [$istruttore, $ora]), ['data' => '2026-11-02', 'ore' => '5'])
+            ->assertSessionHasErrors(['ora' => 'Ore già liquidate: non si modificano più.']);
+        $this->assertSame([1.0, 20.0], [(float) $ora->fresh()->ore, (float) $ora->fresh()->importo]);
+
+        // Senza istruttori.update (consigliere in sola lettura): vietato
+        $consigliere = $this->utenteCon('consigliere', $this->associazione);
+        $libera = app(OreIstruttoriService::class)->registraManuale($istruttore, Carbon::parse('2026-11-03'), 1);
+        $this->entraCome($consigliere)->put(route('istruttori.ore.update', [$istruttore, $libera]), ['data' => '2026-11-03', 'ore' => '5'])
+            ->assertForbidden();
     }
 }

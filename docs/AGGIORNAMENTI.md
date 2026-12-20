@@ -77,7 +77,7 @@ Se `app:allinea-schema` viene dimenticato, il middleware `AllineaSchemaDopoAggio
 Note specifiche della 0.4.0:
 
 - **`public/robots.txt`**: il `robots.txt` ora è una rotta con l'indirizzo della sitemap. Né l'updater né la copia dei file cancellano il vecchio file statico (`public/` non è tra le cartelle ripulite dagli orfani), e finché esiste il server lo serve al posto della rotta: va cancellato a mano.
-- **Dataset dei comuni**: `resources/data/comuni.json` arriva dal pacchetto senza CAP e ogni aggiornamento lo sovrascrive. Chi ha aggiunto i CAP con `php artisan app:comuni-aggiorna --cap=/percorso/cap.csv` rilancia il comando dopo ogni aggiornamento.
+- **Dataset dei comuni**: `resources/data/comuni.json` arriva dal pacchetto con i comuni ISTAT in vigore e i CAP di GeoNames (circa il 98% dei comuni) e ogni aggiornamento lo sovrascrive. Chi aggiunge CAP propri con `php artisan app:comuni-aggiorna --cap=/percorso/cap.csv` rilancia il comando dopo ogni aggiornamento; i CAP già presenti restano. Il dataset ora usa i codici catastali ISTAT in vigore, che per alcuni comuni sono cambiati (Sovizzo, per esempio, da I879 a M436): prima di rilanciarlo con un CSV preparato per le versioni precedenti va controllato che i codici esistano ancora, perché le righe con un codice sconosciuto vengono saltate.
 - **Coda**: il `retry_after` predefinito delle code database, redis e beanstalkd passa a 360 secondi, più del timeout dei blocchi della stampa massiva delle tessere (300 secondi). Un valore fissato nel `.env` (`DB_QUEUE_RETRY_AFTER`, `REDIS_QUEUE_RETRY_AFTER`, `BEANSTALKD_QUEUE_RETRY_AFTER`) prevale e va portato almeno a 360.
 - **Estensione `exif`**: entra tra i requisiti dell'installer; l'updater non la controlla. Senza, le foto dei soci vengono ritagliate ma non raddrizzate e le altre immagini caricate restano come sono.
 
@@ -137,6 +137,7 @@ Correzioni del terzo giro di audit (branch `fix/security-audit-run-3`), con una 
 - `storage/logs/laravel.log` (voci `UpdateService:`).
 - File lasciati in `storage/app/updates/` dopo un rollback fallito: `filebackup_*` contiene i file precedenti, `.voci.json` dice cosa ripristinare.
 - Manutenzione accesa senza aggiornamento in corso: pulsante "Togli la manutenzione" nella pagina, oppure `php artisan up`.
+- **PHP-FPM**: i comandi `php artisan` dell'aggiornamento partono con la CLI di PHP, cercata come `php<versione>` accanto al binario in uso e poi nel `PATH` e accettata solo se è almeno alla versione minima; sugli hosting con più versioni la si indica con `UPDATE_PHP_BINARY` nel `.env` (poi `php artisan config:clear` se la configurazione è in cache). Se non c'è, i requisiti lo dicono prima di qualunque backup. L'aggiornamento che installa questa correzione usa ancora il vecchio updater: su PHP-FPM, chi parte dalla 0.4.0 o precedenti lo esegue una volta da terminale con `php artisan app:aggiorna --versione=X.Y.Z`; dal successivo funziona anche la pagina.
 - Hosting dove PHP del web server non può scrivere i file: `php artisan app:aggiorna --versione=X.Y.Z` da terminale (o `--pacchetto=/percorso/zip`), che gira come proprietario dei file. `UPDATE_SELF_ENABLED=false` nasconde il pulsante dalla pagina.
 - API GitHub oltre il limite (60 richieste/ora senza token): salva un token dalla pagina (finisce in `.env` come `UPDATE_GITHUB_TOKEN`).
 

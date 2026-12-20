@@ -98,6 +98,16 @@
         @error('stato')<div class="invalid-feedback">{{ $message }}</div>@enderror
         <div class="form-text">Un corso archiviato non accetta iscrizioni.</div>
     </div>
+    <div class="col-md-6">
+        <label class="form-label" for="corso-natura">Natura fiscale delle quote</label>
+        <select class="form-select @error('natura') is-invalid @enderror" id="corso-natura" name="natura">
+            @foreach (\App\Settings\AsdFiscoSettings::NATURE as $valore => $etichetta)
+                <option value="{{ $valore }}" @selected(old('natura', $corso->natura ?? \App\Settings\AsdFiscoSettings::NATURA_ISTITUZIONALE) === $valore)>{{ $etichetta }}</option>
+            @endforeach
+        </select>
+        @error('natura')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        <div class="form-text">Passa alle quote delle iscrizioni e alle ricevute; un piano può indicarne una diversa. Da far verificare al consulente.</div>
+    </div>
     <div class="col-12">
         <label class="form-label" for="corso-descrizione">Descrizione</label>
         <textarea class="form-control @error('descrizione') is-invalid @enderror" id="corso-descrizione" name="descrizione" rows="3">{{ old('descrizione', $corso->descrizione) }}</textarea>

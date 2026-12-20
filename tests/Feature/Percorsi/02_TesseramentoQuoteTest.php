@@ -128,7 +128,8 @@ class Percorso02_TesseramentoQuoteTest extends TestCase
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
             'anno_validita' => $anno,
-            'numero_tessera' => $anno.str_pad((string) random_int(1, 9999), 4, '0', STR_PAD_LEFT),
+            // Univoco nel test: con random_int due tessere potevano coincidere
+            'numero_tessera' => $anno.str_pad((string) fake()->unique()->numberBetween(1, 9999), 4, '0', STR_PAD_LEFT),
             'data_emissione' => $anno.'-01-10',
             'data_scadenza' => $anno.'-12-31',
             'stato' => Tessera::STATO_ATTIVA,

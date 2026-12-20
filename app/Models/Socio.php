@@ -133,6 +133,7 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         'tutore_nome',
         'tutore_telefono',
         'tutore_email',
+        'tutore_codice_fiscale',
         'disponibilita',
         'volontario_attivo',
         'codice_referral',

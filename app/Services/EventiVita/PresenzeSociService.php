@@ -255,6 +255,28 @@ class PresenzeSociService
     }
 
     /**
+     * Presenze registrate a un evento: partecipanti soci confermati
+     * (check-in tessera o registrazione manuale) più i posti entrati delle
+     * prenotazioni con check-in. Il socio presente anche con la prenotazione
+     * del proprio account conta una volta sola, nei posti della prenotazione.
+     */
+    public function presenzeRegistrate(Evento $evento): int
+    {
+        $partecipanti = EventoPartecipante::query()
+            ->where('evento_id', $evento->id)
+            ->where('stato_partecipazione', EventoPartecipante::STATO_CONFERMATO)
+            ->whereNotIn('socio_id', $this->sociGiaContatiInPrenotazione($evento))
+            ->count();
+
+        $postiPrenotazioni = (int) Prenotazione::query()
+            ->where('evento_id', $evento->id)
+            ->whereNotNull('checkin_at')
+            ->sum('posti_entrati');
+
+        return $partecipanti + $postiPrenotazioni;
+    }
+
+    /**
      * Account (frontend pubblico) collegati al socio.
      *
      * @return Collection<int, string>

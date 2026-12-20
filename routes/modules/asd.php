@@ -48,6 +48,8 @@ Route::middleware(['auth', 'tenant', 'asd'])->group(function () {
     Route::put('/soci/{socio}/tesseramenti-sportivi/{tesseramento}', [TesseramentoSportivoController::class, 'update'])->name('soci.tesseramenti-sportivi.update');
     Route::delete('/soci/{socio}/tesseramenti-sportivi/{tesseramento}', [TesseramentoSportivoController::class, 'destroy'])->name('soci.tesseramenti-sportivi.destroy');
 
+    // Fisco della modalità (fase 6): ricevute, IVA, natura delle categorie
+    Route::post('/configurazioni/asd/fisco', [AsdController::class, 'fisco'])->name('configurazioni.asd.fisco');
     // Passaggio al tesseramento a stagione: tessere dell'anno portate a fine stagione (fase 2)
     Route::post('/configurazioni/asd/prolunga-tessere', [AsdController::class, 'prolungaTessere'])->name('configurazioni.asd.prolunga-tessere');
 

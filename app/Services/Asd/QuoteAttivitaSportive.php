@@ -27,6 +27,7 @@ class QuoteAttivitaSportive
         Model $riferimento,
         ?int $anno = null,
         ?CarbonInterface $scadenza = null,
+        ?string $natura = null,
     ): Quota {
         if ($categoria === Quota::CATEGORIA_ASSOCIATIVA || ! array_key_exists($categoria, Quota::CATEGORIE)) {
             throw new \InvalidArgumentException("Categoria non valida per una quota di attività sportiva: {$categoria}");
@@ -43,6 +44,8 @@ class QuoteAttivitaSportive
             'categoria' => $categoria,
             'riferimento_type' => $riferimento->getMorphClass(),
             'riferimento_id' => $riferimento->getKey(),
+            // Natura fiscale del piano o del corso (fase 6), letta dalla ricevuta
+            'natura' => $natura,
         ]);
     }
 }

@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\Struttura;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Struttura\AsdFiscoRequest;
 use App\Http\Requests\Struttura\AsdRequest;
 use App\Http\Requests\Struttura\ProlungaTessereStagioneRequest;
+use App\Models\CategoriaMovimento;
 use App\Services\Asd\ProlungaTessereStagione;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Configurazione della modalità ASD/SSD (sezione "Modalità ASD/SSD" delle
@@ -43,12 +46,50 @@ class AsdController extends Controller
             // Moduli pubblici (fase 5): assenti restano quelli salvati
             'firma_modulo' => $request->validated('firma_modulo') ?? $attuali->firma_modulo,
             'certificato_modulo' => $request->validated('certificato_modulo') ?? $attuali->certificato_modulo,
+            // Widget dei carnet in esaurimento (fase 6): assente resta quella salvata
+            'carnet_soglia_avviso' => $request->validated('carnet_soglia_avviso') ?? $attuali->carnet_soglia_avviso,
         ]);
 
         return redirect()->route('configurazioni.index', ['section' => 'asd'])
             ->with('success', $associazione->asd()->attiva
                 ? 'Impostazioni della modalità ASD/SSD salvate.'
                 : 'Impostazioni salvate: la modalità ASD/SSD è spenta.');
+    }
+
+    /**
+     * Impostazioni fiscali (fase 6) e natura delle categorie di prima nota.
+     * Valgono per le ricevute emesse da qui in avanti: quelle già emesse
+     * conservano i testi e i dati del momento dell'emissione.
+     */
+    public function fisco(AsdFiscoRequest $request): RedirectResponse
+    {
+        $associazione = $request->associazioneCorrente();
+        abort_if($associazione === null, 404);
+
+        DB::transaction(function () use ($request, $associazione): void {
+            $associazione->asdFisco()->aggiorna([
+                'detrazione_attiva' => $request->boolean('detrazione_attiva'),
+                'detrazione_testo' => (string) $request->validated('detrazione_testo'),
+                'detrazione_eta_min' => (int) $request->validated('detrazione_eta_min'),
+                'detrazione_eta_max' => (int) $request->validated('detrazione_eta_max'),
+                'detrazione_categorie' => (array) ($request->validated('detrazione_categorie') ?? []),
+                'detrazione_metodi_esclusi' => (array) ($request->validated('detrazione_metodi_esclusi') ?? []),
+                'ricevuta_piede' => (string) $request->validated('ricevuta_piede'),
+                'iva_attiva' => $request->boolean('iva_attiva'),
+                'aliquota_iva_default' => (float) $request->validated('aliquota_iva_default'),
+                'nota_commerciale' => (string) $request->validated('nota_commerciale'),
+            ]);
+
+            foreach ((array) ($request->validated('categorie_natura') ?? []) as $id => $natura) {
+                CategoriaMovimento::query()
+                    ->where('associazione_id', $associazione->id)
+                    ->whereKey((string) $id)
+                    ->update(['natura' => $natura]);
+            }
+        });
+
+        return redirect()->route('configurazioni.index', ['section' => 'asd'])
+            ->with('success', 'Impostazioni fiscali salvate. Valgono per le ricevute emesse da ora.');
     }
 
     /**

@@ -20,7 +20,7 @@
         ];
         // Passo da riaprire dopo un errore di validazione
         $campiPasso = [
-            1 => ['nome', 'cognome', 'email', 'codice_fiscale', 'data_nascita', 'sesso', 'luogo_nascita', 'provincia_nascita', 'codice_catastale_nascita', 'telefono', 'indirizzo', 'citta', 'provincia', 'cap', 'tutore_nome', 'tutore_telefono', 'tutore_email'],
+            1 => ['nome', 'cognome', 'email', 'codice_fiscale', 'data_nascita', 'sesso', 'luogo_nascita', 'provincia_nascita', 'codice_catastale_nascita', 'telefono', 'indirizzo', 'citta', 'provincia', 'cap', 'tutore_nome', 'tutore_telefono', 'tutore_email', 'tutore_codice_fiscale'],
             2 => ['tipo_socio_id', 'categoria_socio_id', 'sede_id', 'data_iscrizione', 'stato', 'tag_ids'],
             3 => ['custom_field', 'note'],
             4 => ['privacy_consenso'],
@@ -162,6 +162,11 @@
                                     <div class="col-md-4">
                                         <label class="form-label" for="tutore_email">Email del tutore *</label>
                                         <input type="email" class="form-control @error('tutore_email') is-invalid @enderror" id="tutore_email" name="tutore_email" maxlength="255" value="{{ old('tutore_email') }}">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label" for="tutore_codice_fiscale">Codice fiscale del tutore</label>
+                                        <input type="text" class="form-control text-uppercase @error('tutore_codice_fiscale') is-invalid @enderror" id="tutore_codice_fiscale" name="tutore_codice_fiscale" maxlength="16" autocomplete="off" value="{{ old('tutore_codice_fiscale') }}">
+                                        @error('tutore_codice_fiscale')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                     </div>
                                 </div>
                             </div>

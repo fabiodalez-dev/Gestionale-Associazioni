@@ -67,6 +67,10 @@ class Quota extends Model implements Pagabile
         'categoria',
         'riferimento_type',
         'riferimento_id',
+        // Natura fiscale e aliquota IVA (modalità ASD, fase 6): vuote = istituzionale
+        // e aliquota predefinita delle impostazioni fiscali
+        'natura',
+        'aliquota_iva',
         'note',
         'metodo_pagamento',
         'gateway',
@@ -94,6 +98,7 @@ class Quota extends Model implements Pagabile
         return [
             'anno' => 'integer',
             'importo' => 'decimal:2',
+            'aliquota_iva' => 'decimal:2',
             'data_scadenza' => 'date',
             'data_pagamento' => 'date',
             'payment_token_expires' => 'datetime',

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSede;
+use App\Settings\AsdFiscoSettings;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -67,6 +68,7 @@ class Corso extends Model
         'tipo' => self::TIPO_CORSO,
         'stato' => self::STATO_BOZZA,
         'certificato_richiesto' => self::CERTIFICATO_NESSUNO,
+        'natura' => AsdFiscoSettings::NATURA_ISTITUZIONALE,
     ];
 
     protected $fillable = [
@@ -83,6 +85,8 @@ class Corso extends Model
         'eta_min',
         'eta_max',
         'certificato_richiesto',
+        // Natura fiscale delle quote del corso (fase 6): istituzionale o commerciale
+        'natura',
         'stato',
     ];
 

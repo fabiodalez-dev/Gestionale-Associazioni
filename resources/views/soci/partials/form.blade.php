@@ -151,7 +151,7 @@
 
 {{-- Tutore per soci minorenni (f.22 piano "Gestione 2" — modulo membri):
      mostrato/obbligatorio dinamicamente quando la data di nascita indica età < 18 --}}
-<div class="card mb-3 {{ ($socio ?? null)?->isMinorenne() || filled(old('tutore_nome', $socio->tutore_nome ?? null)) ? '' : 'd-none' }}" id="cardTutore">
+<div class="card mb-3 {{ ($socio ?? null)?->isMinorenne() || filled(old('tutore_nome', $socio->tutore_nome ?? null)) || filled(old('tutore_codice_fiscale', $socio->tutore_codice_fiscale ?? null)) ? '' : 'd-none' }}" id="cardTutore">
     <div class="card-header bg-white">
         <i class="bi bi-person-exclamation me-1"></i>Tutore
         <span class="badge bg-info text-dark ms-1">Socio minorenne</span>
@@ -173,6 +173,13 @@
                 <label class="form-label" for="tutore_email">Email del tutore <span class="tutore-req">*</span></label>
                 <input type="email" class="form-control" id="tutore_email" name="tutore_email" maxlength="255"
                        value="{{ old('tutore_email', $socio->tutore_email ?? '') }}">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="tutore_codice_fiscale">Codice fiscale del tutore</label>
+                <input type="text" class="form-control text-uppercase @error('tutore_codice_fiscale') is-invalid @enderror" id="tutore_codice_fiscale" name="tutore_codice_fiscale" maxlength="16" autocomplete="off"
+                       value="{{ old('tutore_codice_fiscale', $socio->tutore_codice_fiscale ?? '') }}">
+                @error('tutore_codice_fiscale')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                <div class="form-text">Facoltativo: va sulle ricevute quando paga il tutore.</div>
             </div>
         </div>
     </div>
@@ -202,7 +209,9 @@
 
     function aggiorna() {
         var minore = isMinorenne();
-        var haValori = campi.some(function (c) { return c && c.value.trim() !== ''; });
+        // Il CF del tutore conta per la visibilità (resta modificabile), non è obbligatorio
+        var cfTutore = document.getElementById('tutore_codice_fiscale');
+        var haValori = campi.concat([cfTutore]).some(function (c) { return c && c.value.trim() !== ''; });
         card.classList.toggle('d-none', !minore && !haValori);
         campi.forEach(function (c) { if (c) c.required = minore; });
     }

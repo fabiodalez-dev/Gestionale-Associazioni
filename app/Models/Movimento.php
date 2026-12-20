@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSede;
+use App\Services\Economia\IvaMovimento;
 use App\Settings\AsdFiscoSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -18,6 +19,12 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * con categoria, data e collegamento polimorfico opzionale all'origine
  * (Quota, Prenotazione o Donazione). L'unique su origine garantisce
  * l'idempotenza dei movimenti generati automaticamente post-pagamento.
+ *
+ * IVA (modalità ASD/SSD, issue #83): importo è sempre il lordo; aliquota o
+ * codice di esenzione, imponibile, imposta e imposta detraibile sono
+ * un'istantanea presa al salvataggio da IvaMovimento (eventi creating e updating), così
+ * vale per ogni percorso di creazione. Vuoti per i movimenti istituzionali
+ * e quando la modalità o l'IVA sono spente.
  */
 class Movimento extends Model
 {
@@ -63,8 +70,48 @@ class Movimento extends Model
     {
         return [
             'importo' => 'decimal:2',
+            'aliquota_iva' => 'decimal:2',
+            'imponibile' => 'decimal:2',
+            'imposta' => 'decimal:2',
+            'imposta_detraibile' => 'decimal:2',
             'data' => 'date',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Campi IVA non assegnabili: li scrive solo IvaMovimento. creating e
+        // non saving: alla creazione associazione_id arriva dal contesto
+        // (BelongsToAssociazione, evento creating registrato prima di questo)
+        $iva = fn (Movimento $movimento) => app(IvaMovimento::class)->applica($movimento);
+        static::creating($iva);
+        static::updating($iva);
+    }
+
+    /**
+     * Ha l'istantanea IVA (movimento commerciale salvato con l'IVA attiva).
+     */
+    public function haIva(): bool
+    {
+        return $this->imponibile !== null;
+    }
+
+    /**
+     * Etichetta del trattamento IVA condivisa da categorie e movimenti:
+     * "IVA 22%" o il codice di esenzione (es. "N4").
+     */
+    public static function etichettaTrattamentoIva(float $aliquota, ?string $naturaIva): string
+    {
+        if ($naturaIva !== null && $naturaIva !== '') {
+            return $naturaIva;
+        }
+
+        return 'IVA '.rtrim(rtrim(number_format($aliquota, 2, ',', ''), '0'), ',').'%';
+    }
+
+    public function etichettaIva(): string
+    {
+        return $this->haIva() ? self::etichettaTrattamentoIva((float) $this->aliquota_iva, $this->natura_iva) : '';
     }
 
     /**

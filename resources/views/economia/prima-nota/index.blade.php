@@ -9,6 +9,14 @@
         <a href="{{ route('report-economico.index') }}" class="btn btn-outline-secondary">
             <i class="bi bi-graph-up me-1"></i>Report economico
         </a>
+        @if ($asdAttiva)
+            <a href="{{ route('riepilogo-iva.index') }}" class="btn btn-outline-secondary">
+                <i class="bi bi-percent me-1"></i>Riepilogo IVA
+            </a>
+            <a href="{{ route('categorie-movimento.index') }}" class="btn btn-outline-secondary">
+                <i class="bi bi-tags me-1"></i>Categorie e IVA
+            </a>
+        @endif
         @can('create', \App\Models\Movimento::class)
             <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#movimentoModal" id="btnNuovoMovimento">
                 <i class="bi bi-plus-lg me-1"></i>Nuovo movimento
@@ -116,6 +124,11 @@
                         @endif
                         @if ($asdAttiva && $movimento->naturaEffettiva() === \App\Settings\AsdFiscoSettings::NATURA_COMMERCIALE)
                             <span class="badge bg-warning-subtle text-warning-emphasis ms-1" data-natura-movimento title="Natura fiscale">commerciale</span>
+                            @if ($movimento->haIva())
+                                <div class="small text-muted" data-iva-movimento>
+                                    {{ $movimento->etichettaIva() }}: imponibile € {{ number_format((float) $movimento->imponibile, 2, ',', '.') }}, IVA € {{ number_format((float) $movimento->imposta, 2, ',', '.') }}@if ($movimento->imposta_detraibile !== null && (float) $movimento->imposta_detraibile !== (float) $movimento->imposta), detraibile € {{ number_format((float) $movimento->imposta_detraibile, 2, ',', '.') }}@endif
+                                </div>
+                            @endif
                         @endif
                         @if ($movimento->progetto)
                             <span class="badge bg-info-subtle text-info-emphasis ms-1" title="Progetto"><i class="bi bi-kanban"></i> {{ $movimento->progetto->nome }}</span>

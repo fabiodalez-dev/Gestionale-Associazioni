@@ -97,6 +97,13 @@ class AsdSettings extends ImpostazioniAssociazione
 
     public const ETA_ESENZIONE_DEFAULT = 6;
 
+    /**
+     * Età di esenzione massima: sotto i 6 anni l'attività non agonistica
+     * non richiede il certificato, oltre non c'è esenzione da configurare.
+     * Si può solo abbassare (o togliere con 0).
+     */
+    public const ETA_ESENZIONE_MASSIMA = 6;
+
     /** Mese di inizio della stagione sportiva (settembre). */
     public const MESE_INIZIO_STAGIONE_DEFAULT = 9;
 
@@ -121,6 +128,15 @@ class AsdSettings extends ImpostazioniAssociazione
     /** Giorni massimi di uno step di promemoria (prima o dopo la scadenza). */
     public const GIORNI_MASSIMI_STEP = 365;
 
+    /**
+     * Giorni minimi di uno step: 0 prima della scadenza è il promemoria
+     * del giorno stesso; dopo la scadenza si parte da 1 (lo 0 sarebbe lo
+     * stesso giorno).
+     */
+    public const GIORNI_MINIMI_PRIMA = 0;
+
+    public const GIORNI_MINIMI_DOPO = 1;
+
     public bool $attiva;
 
     /** 'asd' o 'ssd'. */
@@ -135,7 +151,11 @@ class AsdSettings extends ImpostazioniAssociazione
     /** 'nessuno', 'avviso' o 'blocco'. */
     public string $certificato_blocco_checkin;
 
-    /** Sotto questa età (anni compiuti) il socio non ha bisogno del certificato; 0 = nessuna esenzione. */
+    /**
+     * Sotto questa età (anni compiuti) il socio non ha bisogno del
+     * certificato, salvo un certificato agonistico; 0 = nessuna esenzione,
+     * al massimo ETA_ESENZIONE_MASSIMA.
+     */
     public int $certificato_eta_esenzione;
 
     /**
@@ -245,9 +265,9 @@ class AsdSettings extends ImpostazioniAssociazione
         $familiari = $valori['familiari_modulo'] ?? null;
         $cfTutore = $valori['cf_tutore_modulo'] ?? null;
 
-        $prima = self::giorni($valori['certificati_promemoria_prima'] ?? null, self::PROMEMORIA_PRIMA_DEFAULT);
+        $prima = self::giorni($valori['certificati_promemoria_prima'] ?? null, self::PROMEMORIA_PRIMA_DEFAULT, self::GIORNI_MINIMI_PRIMA);
         rsort($prima);
-        $dopo = self::giorni($valori['certificati_promemoria_dopo'] ?? null, self::PROMEMORIA_DOPO_DEFAULT);
+        $dopo = self::giorni($valori['certificati_promemoria_dopo'] ?? null, self::PROMEMORIA_DOPO_DEFAULT, self::GIORNI_MINIMI_DOPO);
         sort($dopo);
 
         return [
@@ -258,7 +278,7 @@ class AsdSettings extends ImpostazioniAssociazione
             'certificato_blocco_checkin' => is_string($checkin) && array_key_exists($checkin, self::MODALITA_CHECKIN)
                 ? $checkin
                 : self::CHECKIN_NESSUNO,
-            'certificato_eta_esenzione' => is_numeric($eta) ? max(0, min(18, (int) $eta)) : self::ETA_ESENZIONE_DEFAULT,
+            'certificato_eta_esenzione' => is_numeric($eta) ? max(0, min(self::ETA_ESENZIONE_MASSIMA, (int) $eta)) : self::ETA_ESENZIONE_DEFAULT,
             'mese_inizio_stagione' => is_numeric($mese) && (int) $mese >= 1 && (int) $mese <= 12
                 ? (int) $mese
                 : self::MESE_INIZIO_STAGIONE_DEFAULT,
@@ -315,14 +335,14 @@ class AsdSettings extends ImpostazioniAssociazione
     }
 
     /**
-     * Elenco di giorni senza duplicati, tra 1 e GIORNI_MASSIMI_STEP. Un
+     * Elenco di giorni senza duplicati, tra $minimo e GIORNI_MASSIMI_STEP. Un
      * valore mai salvato (null) vale il default; un elenco vuoto salvato
      * resta vuoto (nessun promemoria). Accetta anche "30, 7" dal form.
      *
      * @param  list<int>  $default
      * @return list<int>
      */
-    private static function giorni(mixed $valore, array $default): array
+    private static function giorni(mixed $valore, array $default, int $minimo): array
     {
         if ($valore === null) {
             return $default;
@@ -338,7 +358,7 @@ class AsdSettings extends ImpostazioniAssociazione
 
         $giorni = [];
         foreach ($valore as $giorno) {
-            if (is_numeric($giorno) && (int) $giorno >= 1 && (int) $giorno <= self::GIORNI_MASSIMI_STEP) {
+            if (is_numeric($giorno) && (int) $giorno >= $minimo && (int) $giorno <= self::GIORNI_MASSIMI_STEP) {
                 $giorni[] = (int) $giorno;
             }
         }

@@ -199,7 +199,7 @@ php artisan app:disinstalla          # backup, poi svuota database e file carica
 php artisan admin:recupera-accesso   # recupero dell'accesso di un amministratore
 php artisan installer:genera-schema  # rigenera database/installer/schema.sql dopo una migration
 php artisan app:allinea-schema       # aggiunge tabelle e colonne mancanti rispetto allo schema della versione
-php artisan app:comuni-aggiorna --cap=/percorso/cap.csv  # aggiunge i CAP al dataset dei comuni (da rilanciare dopo ogni aggiornamento)
+php artisan app:comuni-aggiorna --sorgente=/percorso/Elenco-comuni-italiani.csv --geonames=/percorso/IT.txt  # rigenera il dataset dei comuni da ISTAT e GeoNames
 ```
 
 ---
@@ -232,7 +232,7 @@ Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni v
 - **`public/robots.txt` ora lo genera l'applicazione** con la sitemap: l'aggiornamento cancella il vecchio file solo se non l'avevi personalizzato, altrimenti va tolto a mano;
 - **il cron resta consigliato**: senza, le attività partono dalle visite al sito solo con PHP-FPM o LiteSpeed; la stampa massiva oltre le 500 tessere passa dalla coda `stampa`, quindi cron e worker vanno lanciati con `--queue=default,stampa`, e un `DB_QUEUE_RETRY_AFTER` fissato nel `.env` va portato almeno a 360;
 - **log email, accessi falliti e presenze in sede hanno una durata massima**, applicata ogni notte;
-- **la ricerca per CAP** funziona solo dopo `php artisan app:comuni-aggiorna --cap` con un file dei CAP, da rilanciare dopo ogni aggiornamento.
+- **la ricerca per CAP** usa i CAP di GeoNames inclusi nel dataset; CAP propri si aggiungono con `php artisan app:comuni-aggiorna --cap=/percorso/cap.csv`, da rilanciare dopo ogni aggiornamento. Chi rigenera il dataset da ISTAT e GeoNames aggiunge anche `--cap` per non perdere i propri CAP.
 
 L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
 
@@ -322,3 +322,5 @@ Le action sono fissate per SHA e nessun checkout conserva le credenziali; i work
 ## Licenza
 
 [MIT](LICENSE).
+
+Nel dataset dei comuni (`resources/data/comuni.json`) nomi, sigle e codici catastali vengono dall'[elenco dei comuni ISTAT](https://www.istat.it/classificazione/codici-dei-comuni-delle-province-e-delle-regioni/) (licenza CC BY 3.0 IT) e i CAP da [GeoNames](https://www.geonames.org/), licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). I dati dei CAP sono forniti così come sono, senza garanzia di completezza: Poste Italiane non pubblica l'elenco ufficiale.

@@ -34,6 +34,8 @@ Modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantisti
 
 ### Novità
 
+- **Ricerca dei comuni per CAP senza file da caricare** (#60). Il dataset dei comuni incluso nel pacchetto viene ora dall'elenco ISTAT dei comuni in vigore (7.896: prima comprendeva 173 comuni soppressi e ne mancavano 40 nuovi, e 38 non avevano la sigla della provincia) e ha i CAP di 7.764 comuni, presi da GeoNames (licenza CC BY 4.0): scrivendo il CAP si propongono i comuni senza dover lanciare `app:comuni-aggiorna --cap`. Per rigenerarlo: `php artisan app:comuni-aggiorna --sorgente=Elenco-comuni-italiani.csv --geonames=IT.txt`, con l'elenco ISTAT così come si scarica e il file `IT.txt` di GeoNames, più `--cap=/percorso/cap.csv` per conservare i CAP propri. Restano senza CAP soprattutto comuni nati da fusioni che GeoNames non ha ancora. La decodifica del codice fiscale continua a usare il proprio elenco, che comprende anche i comuni soppressi.
+
 #### Modalità ASD/SSD
 
 - **Interruttore.** Nuova sezione Configurazioni → Modalità ASD/SSD (solo chi gestisce le impostazioni): attivazione, tipo di ente (ASD o SSD), promemoria e controllo dei certificati. Accesa, compare il gruppo **Sport** nel menu e l'API `/api/v1/health` riporta il flag `asd`; spenta, le sue pagine rispondono 404.
@@ -97,6 +99,7 @@ Modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantisti
 
 ### Correzioni
 
+- **Aggiornamento dalla pagina web su PHP-FPM** (#85). I comandi `php artisan` dell'aggiornamento partivano con il binario di PHP-FPM invece che con la CLI: il primo comando falliva e l'aggiornamento tornava indietro. Ora l'updater cerca la CLI della stessa versione di PHP e poi quella nel PATH; sugli hosting con più versioni si indica con `UPDATE_PHP_BINARY` nel `.env`. Se non la trova, o se trova un PHP più vecchio del minimo richiesto, i requisiti lo segnalano prima del backup e della copia dei file. Da terminale, `php artisan app:aggiorna` usa sempre il PHP con cui viene lanciato. Chi è sulla 0.4.0 con PHP-FPM installa questa versione da terminale con `php artisan app:aggiorna`, perché l'aggiornamento dalla pagina usa ancora il vecchio updater; dalla versione successiva la pagina funziona. Chi imposta `UPDATE_PHP_BINARY` modificando il `.env` a mano lancia poi `php artisan config:clear` se la configurazione è in cache.
 - Il caricamento dalla pagina Documenti soci chiede anche il tipo di documento, come il tab Documenti della scheda socio: senza, un certificato caricato da lì non risultava tale.
 - Il docblock di `documenti:promemoria-scadenze` diceva che il comando non era nello scheduler: gira ogni giorno alle 7:45.
 

@@ -2218,6 +2218,7 @@ CREATE TABLE `ricevute` (
   `imponibile` decimal(10,2) DEFAULT NULL,
   `imposta` decimal(10,2) DEFAULT NULL,
   `nota_fiscale` text COLLATE utf8mb4_unicode_ci,
+  `detrazione_in_attesa` text COLLATE utf8mb4_unicode_ci,
   `piede` text COLLATE utf8mb4_unicode_ci,
   `pagante_nome` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `pagante_codice_fiscale` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -3299,6 +3300,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_14_100200_add_tutore_codice_fiscale_to_soci', 1),
 ('2026_12_15_100000_add_rate_e_servizi_corsi', 1),
 ('2026_12_15_100100_add_modalita_to_firme_modulo', 1),
-('2026_12_15_100200_add_anno_riferimento_to_ricevute', 1);
+('2026_12_15_100200_add_anno_riferimento_to_ricevute', 1),
+('2026_12_20_100200_add_detrazione_in_attesa_to_ricevute', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

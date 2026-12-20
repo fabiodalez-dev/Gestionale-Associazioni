@@ -163,18 +163,31 @@ class NotaFiscaleRicevuta
         return DB::transaction(function () use ($ricevuta): array {
             // Riga bloccata: due PDF insieme non aggiungono la nota due volte
             $bloccata = Ricevuta::allTenants()->whereKey($ricevuta->getKey())->lockForUpdate()->first();
-            if ($bloccata === null || blank($bloccata->detrazione_in_attesa)) {
+            if ($bloccata === null) {
+                return [];
+            }
+            if (blank($bloccata->detrazione_in_attesa)) {
+                // Completata nel frattempo da un'altra richiesta: chi chiama
+                // stampa la ricevuta aggiornata, con la nota
+                $ricevuta->setRawAttributes($bloccata->getAttributes(), true);
+
                 return [];
             }
 
             $quota = $bloccata->quota_id !== null ? Quota::allTenants()->find($bloccata->quota_id) : null;
-            $socio = $quota !== null ? Socio::allTenants()->withTrashed()->find($quota->socio_id) : null;
+            // Socio a cui è stata emessa la ricevuta, non quello attuale della
+            // quota: una quota riassegnata non porta i dati di un altro socio
+            $socio = $this->socioDellEmissione($bloccata, $quota);
+            $socioCambiato = $socio === null && $quota?->socio_id !== null;
+            // Il pagante scritto con il pagamento vale solo se la quota è
+            // ancora dello stesso socio
+            $quotaDelSocio = $quota !== null && $socio !== null && $quota->socio_id === $socio->id ? $quota : null;
 
             $cfSocio = self::codiceFiscale($bloccata->intestatario_codice_fiscale) ?? self::codiceFiscale($socio?->codice_fiscale);
             $nomePagante = $bloccata->pagante_nome;
             $cfPagante = $nomePagante === null
                 ? $cfSocio
-                : (self::codiceFiscale($bloccata->pagante_codice_fiscale) ?? $this->codiceFiscalePagante($nomePagante, $quota, $socio));
+                : (self::codiceFiscale($bloccata->pagante_codice_fiscale) ?? $this->codiceFiscalePagante($nomePagante, $quotaDelSocio, $socio));
 
             $testo = (string) $bloccata->detrazione_in_attesa;
             $codici = ['{codice_fiscale}' => $cfSocio, '{codice_fiscale_pagante}' => $cfPagante];
@@ -182,9 +195,11 @@ class NotaFiscaleRicevuta
             $mancanti = [];
             foreach (self::codiciMancanti($testo) as $segnaposto) {
                 if ($codici[$segnaposto] === null) {
-                    $mancanti[] = $segnaposto === '{codice_fiscale_pagante}' && $nomePagante !== null
-                        ? "il codice fiscale di chi ha pagato ({$nomePagante}): inseriscilo nella scheda del socio come «Codice fiscale del tutore», con {$nomePagante} come «Nome del tutore»"
-                        : 'il codice fiscale del socio: inseriscilo nel campo «Codice Fiscale» della scheda del socio';
+                    $mancanti[] = match (true) {
+                        $segnaposto === '{codice_fiscale_pagante}' && $nomePagante !== null => "il codice fiscale di chi ha pagato ({$nomePagante}): inseriscilo con il link «Inserisci il codice fiscale di chi ha pagato» qui sotto (se è il tutore, anche come «Codice fiscale del tutore» nella scheda del socio)",
+                        $socioCambiato => 'il codice fiscale del socio, e la quota è stata spostata a un altro socio dopo l\'emissione: la nota non si completa con i dati di un altro socio. Inserisci il codice fiscale nella scheda del socio a cui è intestata la ricevuta oppure scaricala senza la nota',
+                        default => 'il codice fiscale del socio: inseriscilo nel campo «Codice Fiscale» della scheda del socio',
+                    };
                 }
             }
             if ($mancanti !== []) {
@@ -210,6 +225,45 @@ class NotaFiscaleRicevuta
 
             return [];
         });
+    }
+
+    /**
+     * Vero se la nota della ricevuta aspetta il codice fiscale di un pagante
+     * indicato per nome (non il socio stesso): si inserisce con
+     * PaganteRicevutaController.
+     */
+    public function attendeCodiceFiscalePagante(Ricevuta $ricevuta): bool
+    {
+        return filled($ricevuta->detrazione_in_attesa)
+            && $ricevuta->pagante_nome !== null
+            && self::codiceFiscale($ricevuta->pagante_codice_fiscale) === null
+            && str_contains((string) $ricevuta->detrazione_in_attesa, '{codice_fiscale_pagante}');
+    }
+
+    /**
+     * Socio a cui è stata emessa la ricevuta: quello salvato all'emissione;
+     * per le ricevute emesse prima, il socio attuale della quota solo se
+     * corrisponde all'istantanea (nome, cognome, numero e codice fiscale
+     * presenti). Null se la quota è passata a un altro socio.
+     */
+    public function socioDellEmissione(Ricevuta $ricevuta, ?Quota $quota): ?Socio
+    {
+        if ($ricevuta->socio_id !== null) {
+            return Socio::allTenants()->withTrashed()->find($ricevuta->socio_id);
+        }
+
+        $socio = $quota !== null ? Socio::allTenants()->withTrashed()->find($quota->socio_id) : null;
+        if ($socio === null || ! $ricevuta->haIstantanea()) {
+            return $socio;
+        }
+
+        $uguali = fn (?string $a, ?string $b): bool => $a === null || $b === null || self::nomeConfrontabile($a) === self::nomeConfrontabile($b);
+
+        return $uguali($ricevuta->intestatario_nome, (string) $socio->nome)
+            && $uguali($ricevuta->intestatario_cognome, (string) $socio->cognome)
+            && $uguali($ricevuta->numero_socio, filled($socio->numero_socio) ? (string) $socio->numero_socio : null)
+            && $uguali($ricevuta->intestatario_codice_fiscale, $socio->codice_fiscale)
+            ? $socio : null;
     }
 
     /**

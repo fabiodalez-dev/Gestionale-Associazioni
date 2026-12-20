@@ -12,6 +12,9 @@
 @if (is_array(session('avviso_detrazione')))
     <div class="alert alert-warning alert-dismissible fade show mt-3" role="alert" data-avviso-detrazione>
         <i class="bi bi-exclamation-triangle me-1"></i>{{ session('avviso_detrazione')['testo'] ?? '' }}
+        @if (filled(session('avviso_detrazione')['url_pagante'] ?? null))
+            <a href="{{ session('avviso_detrazione')['url_pagante'] }}" class="alert-link ms-1">Inserisci il codice fiscale di chi ha pagato</a>
+        @endif
         @if (filled(session('avviso_detrazione')['url_senza'] ?? null))
             <a href="{{ session('avviso_detrazione')['url_senza'] }}" class="alert-link ms-1">Scarica la ricevuta senza la nota</a>
         @endif

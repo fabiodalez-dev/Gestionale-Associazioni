@@ -47,7 +47,8 @@ class RicevutaController extends Controller
 
         $mancanti = $fisco->completaDetrazione($ricevuta);
         if ($mancanti !== [] && ! $request->boolean('senza_detrazione')) {
-            $socio = Socio::query()->find($quota->socio_id);
+            // Scheda del socio a cui è stata emessa la ricevuta
+            $socio = Socio::query()->find($ricevuta->socio_id ?? $quota->socio_id);
 
             return redirect()->to($socio !== null ? route('soci.show', $socio) : route('quote.index'))
                 ->with('avviso_detrazione', [
@@ -55,6 +56,7 @@ class RicevutaController extends Controller
                         .implode('; manca ', $mancanti).'. Poi scarica di nuovo la ricevuta: la nota si aggiunge da sola. '
                         .'Una copia già inviata per email o scaricata prima non ha la nota: va mandata di nuovo.',
                     'url_senza' => route('quote.ricevuta', ['quota' => $quota, 'senza_detrazione' => 1]),
+                    'url_pagante' => $fisco->attendeCodiceFiscalePagante($ricevuta) ? route('quote.ricevuta.pagante', $quota) : null,
                 ]);
         }
 

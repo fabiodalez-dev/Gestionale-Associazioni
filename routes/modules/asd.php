@@ -8,6 +8,7 @@ use App\Http\Controllers\Asd\CorsoController;
 use App\Http\Controllers\Asd\IscrizioneCorsoController;
 use App\Http\Controllers\Asd\IstruttoreController;
 use App\Http\Controllers\Asd\OreIstruttoriController;
+use App\Http\Controllers\Asd\PaganteRicevutaController;
 use App\Http\Controllers\Asd\PianoAbbonamentoController;
 use App\Http\Controllers\Asd\ServizioCorsoController;
 use App\Http\Controllers\Asd\TesseramentoSportivoController;
@@ -51,6 +52,10 @@ Route::middleware(['auth', 'tenant', 'asd'])->group(function () {
 
     // Fisco della modalità (fase 6): ricevute, IVA, natura delle categorie
     Route::post('/configurazioni/asd/fisco', [AsdController::class, 'fisco'])->name('configurazioni.asd.fisco');
+
+    // Codice fiscale di chi ha pagato, per la nota per la detrazione in attesa
+    Route::get('/quote/{quota}/ricevuta/pagante', [PaganteRicevutaController::class, 'edit'])->name('quote.ricevuta.pagante');
+    Route::put('/quote/{quota}/ricevuta/pagante', [PaganteRicevutaController::class, 'update'])->name('quote.ricevuta.pagante.update');
     // Passaggio al tesseramento a stagione: tessere dell'anno portate a fine stagione (fase 2)
     Route::post('/configurazioni/asd/prolunga-tessere', [AsdController::class, 'prolungaTessere'])->name('configurazioni.asd.prolunga-tessere');
 

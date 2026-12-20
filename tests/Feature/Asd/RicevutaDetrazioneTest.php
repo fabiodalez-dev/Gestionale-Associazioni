@@ -9,6 +9,7 @@ use App\Models\Ricevuta;
 use App\Models\Socio;
 use App\Models\TesseramentoSportivo;
 use App\Models\Utente;
+use App\Services\Asd\NotaFiscaleRicevuta;
 use App\Services\Pagamenti\RicevutaService;
 use App\Settings\AsdFiscoSettings;
 use Database\Seeders\RolesSeeder;
@@ -469,5 +470,111 @@ class RicevutaDetrazioneTest extends TestCase
         // Senza codice fiscale e con la funzione spenta: nessun avviso
         $socio->update(['codice_fiscale' => null]);
         $admin->get(route('quote.ricevuta', $quota))->assertOk()->assertSessionMissing('avviso_detrazione');
+    }
+
+    /**
+     * Pagante scritto all'incasso senza codice fiscale e non tutore (uno
+     * zio): l'avviso porta alla pagina che lo inserisce, con lo stesso
+     * permesso della modifica della quota.
+     */
+    public function test_il_codice_fiscale_di_un_pagante_non_tutore_si_inserisce_dalla_ricevuta(): void
+    {
+        $this->associazione->asdFisco()->aggiorna(['detrazione_testo' => 'Pagato da {pagante} (C.F. {codice_fiscale_pagante}) per {intestatario} (C.F. {codice_fiscale}).']);
+        $socio = $this->socio();
+        $quota = $this->quotaPagata($socio, 'bonifico', ['pagante_nome' => 'Mario Bianchi', 'pagante_codice_fiscale' => null]);
+        $ricevuta = $this->emetti($quota);
+
+        $admin = $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+        $admin->get(route('quote.ricevuta', $quota))->assertRedirect(route('soci.show', $socio));
+        $this->assertSame(route('quote.ricevuta.pagante', $quota), session('avviso_detrazione')['url_pagante']);
+
+        $admin->get(route('quote.ricevuta.pagante', $quota))->assertOk()
+            ->assertSee('data-pagante-ricevuta', false)->assertSee('Mario Bianchi');
+        $admin->put(route('quote.ricevuta.pagante.update', $quota), ['pagante_codice_fiscale' => 'BNCMRA70A01H501X'])
+            ->assertSessionHasErrors('pagante_codice_fiscale');
+        $this->assertNotNull($ricevuta->fresh()->detrazione_in_attesa);
+
+        $admin->put(route('quote.ricevuta.pagante.update', $quota), ['pagante_codice_fiscale' => 'bncpla75c10h501i'])
+            ->assertRedirect(route('soci.show', $socio))
+            ->assertSessionHas('success');
+
+        $ricevuta->refresh();
+        $this->assertNull($ricevuta->detrazione_in_attesa);
+        $this->assertSame('BNCPLA75C10H501I', $ricevuta->pagante_codice_fiscale);
+        $this->assertStringContainsString('Pagato da Mario Bianchi (C.F. BNCPLA75C10H501I)', (string) $ricevuta->nota_fiscale);
+        $this->assertSame('BNCPLA75C10H501I', $quota->fresh()->pagante_codice_fiscale);
+        $this->assertTrue(Activity::query()->where('subject_id', $ricevuta->id)->where('event', 'pagante_codice_fiscale')->where('causer_id', $this->admin->id)->exists());
+
+        // Niente più in attesa: la pagina non serve più
+        $admin->get(route('quote.ricevuta.pagante', $quota))->assertNotFound();
+    }
+
+    public function test_la_pagina_del_pagante_e_dell_associazione_e_della_modalita(): void
+    {
+        $this->associazione->asdFisco()->aggiorna(['detrazione_testo' => 'Pagato da {pagante} (C.F. {codice_fiscale_pagante}).']);
+        $quota = $this->quotaPagata($this->socio(), 'bonifico', ['pagante_nome' => 'Mario Bianchi', 'pagante_codice_fiscale' => null]);
+        $this->emetti($quota);
+
+        $altra = Associazione::factory()->create();
+        $this->attivaAsd($altra);
+        $estraneo = Utente::factory()->adminAssociazione()->create(['associazione_id' => $altra->id]);
+        $estraneo->assignRole('admin_associazione');
+        $this->actingAs($estraneo)->withSession(['associazione_id' => $altra->id])
+            ->put(route('quote.ricevuta.pagante.update', $quota), ['pagante_codice_fiscale' => 'BNCPLA75C10H501I'])
+            ->assertNotFound();
+
+        $this->associazione->asd()->aggiorna(['attiva' => false]);
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id])
+            ->get(route('quote.ricevuta.pagante', $quota))->assertNotFound();
+    }
+
+    /**
+     * Due richieste insieme: chi trova la nota già completata dall'altra
+     * stampa comunque la ricevuta aggiornata.
+     */
+    public function test_un_istanza_vecchia_della_ricevuta_si_aggiorna_dopo_il_completamento(): void
+    {
+        $socio = $this->socio('2016-05-01', ['codice_fiscale' => null]);
+        $ricevuta = $this->emetti($this->quotaPagata($socio));
+        $vecchia = Ricevuta::query()->withoutGlobalScopes()->findOrFail($ricevuta->id);
+        $socio->update(['codice_fiscale' => 'BNCLCU16E01H501L']);
+
+        $this->assertSame([], app(NotaFiscaleRicevuta::class)->completaDetrazione($ricevuta));
+        $this->assertNotNull($vecchia->detrazione_in_attesa);
+
+        $this->assertSame([], app(NotaFiscaleRicevuta::class)->completaDetrazione($vecchia));
+        $this->assertNull($vecchia->detrazione_in_attesa);
+        $this->assertStringContainsString('BNCLCU16E01H501L', (string) $vecchia->nota_fiscale);
+    }
+
+    /**
+     * Quota spostata a un altro socio dopo l'emissione: la nota non si
+     * completa con il codice fiscale dell'altro socio.
+     */
+    public function test_una_quota_riassegnata_non_completa_la_nota_con_un_altro_socio(): void
+    {
+        $socio = $this->socio('2016-05-01', ['codice_fiscale' => null]);
+        $quota = $this->quotaPagata($socio);
+        $ricevuta = $this->emetti($quota);
+        $this->assertSame($socio->id, $ricevuta->socio_id);
+
+        $altro = $this->socio('2015-02-02', ['nome' => 'Paolo', 'cognome' => 'Verdi', 'codice_fiscale' => 'VRDPLA15B02H501X']);
+        $quota->update(['socio_id' => $altro->id]);
+
+        $fisco = app(NotaFiscaleRicevuta::class);
+        $this->assertNotSame([], $fisco->completaDetrazione($ricevuta->fresh()));
+        $this->assertNotNull($ricevuta->fresh()->detrazione_in_attesa);
+
+        // Ricevuta emessa prima del socio salvato: confronto con l'istantanea
+        $ricevuta->forceFill(['socio_id' => null])->save();
+        $mancanti = $fisco->completaDetrazione($ricevuta->fresh());
+        $this->assertStringContainsString('spostata a un altro socio', implode(' ', $mancanti));
+        $this->assertNull($ricevuta->fresh()->nota_fiscale);
+
+        // Il socio dell'emissione completa la scheda: la nota usa i suoi dati
+        $ricevuta->forceFill(['socio_id' => $socio->id])->save();
+        $socio->update(['codice_fiscale' => 'BNCLCU16E01H501L']);
+        $this->assertSame([], $fisco->completaDetrazione($ricevuta->fresh()));
+        $this->assertStringContainsString('BNCLCU16E01H501L', (string) $ricevuta->fresh()->nota_fiscale);
     }
 }

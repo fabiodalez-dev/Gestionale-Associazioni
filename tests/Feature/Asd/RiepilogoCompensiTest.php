@@ -17,7 +17,7 @@ use Tests\TestCase;
 
 /**
  * Issue #83, fase 4 — riepilogo annuale dei compensi per anno solare,
- * soglie configurabili (vuote di default, mai importi di legge nel codice),
+ * soglie configurabili (5.000 e 15.000 € di default, avviso dall'80%),
  * stato rispetto alle soglie ed export CSV.
  */
 class RiepilogoCompensiTest extends TestCase
@@ -69,9 +69,13 @@ class RiepilogoCompensiTest extends TestCase
         return Associazione::query()->findOrFail($this->associazione->id)->asd()->compensi_soglie;
     }
 
-    public function test_le_soglie_partono_vuote_e_si_normalizzano(): void
+    public function test_le_soglie_partono_dai_valori_predefiniti_e_si_normalizzano(): void
     {
-        $this->assertSame([], $this->associazione->asd()->compensi_soglie);
+        $this->assertSame([
+            ['etichetta' => 'Soglia contributi previdenziali', 'importo' => 5000.0],
+            ['etichetta' => 'Soglia fiscale', 'importo' => 15000.0],
+        ], $this->associazione->asd()->compensi_soglie);
+        $this->assertSame(80, $this->associazione->asd()->compensi_percentuale_avviso);
 
         $this->associazione->asd()->aggiorna(['compensi_soglie' => [
             ['etichetta' => ' Seconda ', 'importo' => '30000,50'],
@@ -102,7 +106,7 @@ class RiepilogoCompensiTest extends TestCase
         $this->entraCome($admin)->get(route('configurazioni.index', ['section' => 'asd']))->assertOk()
             ->assertSee('Compensi degli istruttori')
             ->assertSee('name="compensi_soglie[0][etichetta]"', false)
-            ->assertSee('da far verificare al consulente');
+            ->assertSee('Fatele verificare al consulente');
 
         $this->post(route('configurazioni.asd'), $base + ['compensi_soglie' => [
             ['etichetta' => 'Soglia A', 'importo' => '15000'],
@@ -177,6 +181,8 @@ class RiepilogoCompensiTest extends TestCase
 
     public function test_senza_soglie_nessun_confronto(): void
     {
+        // Elenco vuoto salvato dall'associazione: nessun avviso
+        $this->associazione->asd()->aggiorna(['compensi_soglie' => []]);
         $istruttore = $this->nuovoIstruttore($this->associazione);
         $this->compenso($istruttore, 99999, '2026-01-01', '2026-01-31', '2026-02-01');
 
@@ -204,5 +210,67 @@ class RiepilogoCompensiTest extends TestCase
         $this->assertStringContainsString('123,45', $csv);
         $this->assertStringContainsString('05/12/2026;Bonifico', $csv);
         $this->assertStringNotContainsString('05/12/2025', $csv);
+    }
+
+    public function test_soglie_predefinite_avvisano_con_confronto_stretto(): void
+    {
+        $vicino = $this->nuovoIstruttore($this->associazione, ['cognome' => 'Avicino']);
+        $esatto = $this->nuovoIstruttore($this->associazione, ['cognome' => 'Besatto']);
+        $oltre = $this->nuovoIstruttore($this->associazione, ['cognome' => 'Coltre']);
+        $this->compenso($vicino, 4000, '2026-01-01', '2026-01-31', '2026-02-01');
+        $this->compenso($esatto, 5000, '2026-01-01', '2026-01-31', '2026-02-01');
+        $this->compenso($oltre, 15000.01, '2026-01-01', '2026-01-31', '2026-02-01');
+
+        $stati = app(RiepilogoCompensi::class)->anno($this->associazione->id, 2026, $this->associazione->asd())
+            ->mapWithKeys(fn (array $r) => [$r['istruttore']->cognome => array_column($r['soglie'], 'stato')])->all();
+
+        $this->assertSame([
+            'Avicino' => [RiepilogoCompensi::STATO_VICINA, RiepilogoCompensi::STATO_SOTTO],
+            // 5.000 esatti: la soglia non è superata (confronto stretto)
+            'Besatto' => [RiepilogoCompensi::STATO_VICINA, RiepilogoCompensi::STATO_SOTTO],
+            'Coltre' => [RiepilogoCompensi::STATO_SUPERATA, RiepilogoCompensi::STATO_SUPERATA],
+        ], $stati);
+
+        $this->entraCome($this->tesoriere)->get(route('compensi-istruttori.index', ['anno' => 2026]))->assertOk()
+            ->assertSee('Soglia contributi previdenziali')
+            ->assertSee('oltre il 80% della soglia')
+            ->assertDontSee('Nessuna soglia configurata');
+    }
+
+    public function test_percentuale_di_avviso_configurabile(): void
+    {
+        $istruttore = $this->nuovoIstruttore($this->associazione);
+        $this->compenso($istruttore, 4000, '2026-01-01', '2026-01-31', '2026-02-01');
+        $riepilogo = app(RiepilogoCompensi::class);
+
+        $admin = Utente::factory()->adminAssociazione()->create(['associazione_id' => $this->associazione->id]);
+        $base = ['attiva' => '1', 'tipo_ente' => 'asd', 'certificato_blocco_checkin' => 'nessuno', 'certificato_eta_esenzione' => 6];
+        $this->entraCome($admin)->get(route('configurazioni.index', ['section' => 'asd']))->assertOk()
+            ->assertSee('name="compensi_percentuale_avviso"', false);
+        $this->post(route('configurazioni.asd'), $base + ['compensi_percentuale_avviso' => 90])->assertSessionHasNoErrors();
+        $impostazioni = Associazione::query()->findOrFail($this->associazione->id)->asd();
+        $this->assertSame(90, $impostazioni->compensi_percentuale_avviso);
+        // 4.000 è l'80% di 5.000: sotto il 90%
+        $this->assertSame(RiepilogoCompensi::STATO_SOTTO, $riepilogo->anno($this->associazione->id, 2026, $impostazioni)->first()['soglie'][0]['stato']);
+
+        // Form senza il campo: resta quella salvata; fuori intervallo: errore
+        $this->post(route('configurazioni.asd'), $base)->assertSessionHasNoErrors();
+        $this->assertSame(90, Associazione::query()->findOrFail($this->associazione->id)->asd()->compensi_percentuale_avviso);
+        $this->post(route('configurazioni.asd'), $base + ['compensi_percentuale_avviso' => 0])->assertSessionHasErrors('compensi_percentuale_avviso');
+        $this->post(route('configurazioni.asd'), $base + ['compensi_percentuale_avviso' => 101])->assertSessionHasErrors('compensi_percentuale_avviso');
+    }
+
+    public function test_la_migration_da_le_soglie_predefinite_a_chi_le_aveva_vuote(): void
+    {
+        $this->associazione->asd()->aggiorna(['compensi_soglie' => []]);
+        $altra = Associazione::factory()->create();
+        $this->attivaAsd($altra, ['compensi_soglie' => [['etichetta' => 'Propria', 'importo' => 7000]]]);
+        $this->assertSame([], Associazione::query()->findOrFail($this->associazione->id)->asd()->compensi_soglie);
+
+        $migration = require database_path('migrations/2026_12_20_100000_soglie_compensi_predefinite_asd.php');
+        $migration->up();
+
+        $this->assertSame(AsdSettings::COMPENSI_SOGLIE_DEFAULT, Associazione::query()->findOrFail($this->associazione->id)->asd()->compensi_soglie);
+        $this->assertSame([['etichetta' => 'Propria', 'importo' => 7000.0]], Associazione::query()->findOrFail($altra->id)->asd()->compensi_soglie);
     }
 }

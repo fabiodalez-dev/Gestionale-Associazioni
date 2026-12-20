@@ -1352,6 +1352,26 @@ CREATE TABLE `iscrizioni_corso` (
   CONSTRAINT `iscrizioni_corso_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `iscrizioni_corso_servizi`;
+CREATE TABLE `iscrizioni_corso_servizi` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `iscrizione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `servizio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `prezzo` decimal(10,2) NOT NULL DEFAULT '0.00',
+  `per_periodo` tinyint(1) NOT NULL DEFAULT '1',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `iscrizioni_corso_servizi_iscrizione_id_servizio_id_unique` (`iscrizione_id`,`servizio_id`),
+  KEY `iscrizioni_corso_servizi_servizio_id_index` (`servizio_id`),
+  KEY `iscrizioni_corso_servizi_associazione_id_foreign` (`associazione_id`),
+  CONSTRAINT `iscrizioni_corso_servizi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `iscrizioni_corso_servizi_iscrizione_id_foreign` FOREIGN KEY (`iscrizione_id`) REFERENCES `iscrizioni_corso` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `iscrizioni_corso_servizi_servizio_id_foreign` FOREIGN KEY (`servizio_id`) REFERENCES `servizi_corso` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `iscrizioni_da_confermare`;
 CREATE TABLE `iscrizioni_da_confermare` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -1837,6 +1857,8 @@ CREATE TABLE `piani_abbonamento` (
   `ingressi` smallint unsigned DEFAULT NULL,
   `validita_giorni` smallint unsigned DEFAULT NULL,
   `prezzo` decimal(10,2) NOT NULL DEFAULT '0.00',
+  `rate` tinyint unsigned DEFAULT NULL,
+  `rate_ogni_mesi` tinyint unsigned DEFAULT NULL,
   `natura` varchar(15) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `attivo` tinyint(1) NOT NULL DEFAULT '1',
   `created_at` timestamp NULL DEFAULT NULL,
@@ -2512,6 +2534,25 @@ CREATE TABLE `sedi` (
   PRIMARY KEY (`id`),
   KEY `sedi_associazione_id_index` (`associazione_id`),
   CONSTRAINT `sedi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `servizi_corso`;
+CREATE TABLE `servizi_corso` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `corso_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `prezzo` decimal(10,2) NOT NULL DEFAULT '0.00',
+  `per_periodo` tinyint(1) NOT NULL DEFAULT '1',
+  `attivo` tinyint(1) NOT NULL DEFAULT '1',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `servizi_corso_corso_id_attivo_index` (`corso_id`,`attivo`),
+  KEY `servizi_corso_associazione_id_foreign` (`associazione_id`),
+  CONSTRAINT `servizi_corso_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `servizi_corso_corso_id_foreign` FOREIGN KEY (`corso_id`) REFERENCES `corsi` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `sessions`;
@@ -3253,6 +3294,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_13_100200_add_allegati_to_iscrizioni_da_confermare', 1),
 ('2026_12_14_100000_add_natura_fiscale', 1),
 ('2026_12_14_100100_add_dati_fiscali_to_ricevute', 1),
-('2026_12_14_100200_add_tutore_codice_fiscale_to_soci', 1);
+('2026_12_14_100200_add_tutore_codice_fiscale_to_soci', 1),
+('2026_12_15_100000_add_rate_e_servizi_corsi', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

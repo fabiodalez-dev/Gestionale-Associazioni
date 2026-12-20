@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /**
  * Iscrizione di un socio a un corso (modalità ASD/SSD, issue #83): una per
@@ -110,6 +112,27 @@ class IscrizioneCorso extends Model
     public function quota(): BelongsTo
     {
         return $this->belongsTo(Quota::class, 'quota_id');
+    }
+
+    /**
+     * Tutte le quote dell'iscrizione: le rate del piano e la quota dei
+     * servizi di un carnet (quota_id è la prima). In ordine di scadenza.
+     *
+     * @return MorphMany<Quota, $this>
+     */
+    public function quote(): MorphMany
+    {
+        return $this->morphMany(Quota::class, 'riferimento')->orderBy('data_scadenza')->orderBy('created_at');
+    }
+
+    /**
+     * Servizi opzionali scelti all'iscrizione (fase 7).
+     *
+     * @return HasMany<IscrizioneCorsoServizio, $this>
+     */
+    public function servizi(): HasMany
+    {
+        return $this->hasMany(IscrizioneCorsoServizio::class, 'iscrizione_id')->orderBy('nome');
     }
 
     /**

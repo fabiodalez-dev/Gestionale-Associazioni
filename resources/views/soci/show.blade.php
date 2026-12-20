@@ -359,6 +359,9 @@
         <div class="tab-pane fade {{ $tab === 'documenti' ? 'show active' : '' }}" id="tab-documenti" role="tabpanel">
             @php
                 $tipoDocVecchio = old('tipo_documento');
+                // Valori inviati da questo form: non quelli del form del tesseramento
+                // sportivo (stessi nomi di campo) né array da una richiesta manomessa
+                $vecchioDocumento = fn (string $campo): string => ! in_array(old('_form'), ['tesseramento_sportivo', 'iscrizione_corso', 'carnet'], true) && is_string(old($campo)) ? old($campo) : '';
             @endphp
             <form method="POST" action="{{ route('soci.documenti.store', $socio) }}" enctype="multipart/form-data" class="row g-2 align-items-end mb-4">
                 @csrf
@@ -370,7 +373,7 @@
                 </div>
                 <div class="col-md-3">
                     <label class="form-label" for="doc_descrizione">Descrizione</label>
-                    <input type="text" class="form-control" id="doc_descrizione" name="descrizione" maxlength="1000" value="{{ old('descrizione') }}">
+                    <input type="text" class="form-control" id="doc_descrizione" name="descrizione" maxlength="1000" value="{{ $vecchioDocumento('descrizione') }}">
                 </div>
                 <div class="col-md-2">
                     <label class="form-label" for="doc_tipo">Tipo</label>
@@ -384,7 +387,7 @@
                 </div>
                 <div class="col-md-3">
                     <label class="form-label" for="doc_scadenza">Scadenza</label>
-                    <input type="date" class="form-control @error('data_scadenza') is-invalid @enderror" id="doc_scadenza" name="data_scadenza" value="{{ old('data_scadenza') }}">
+                    <input type="date" class="form-control @error('data_scadenza') is-invalid @enderror" id="doc_scadenza" name="data_scadenza" value="{{ $vecchioDocumento('data_scadenza') }}">
                     @error('data_scadenza')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
                 {{-- Certificato medico (modalità ASD/SSD, issue #83): visibile solo con il tipo "Certificato medico" --}}
@@ -402,7 +405,7 @@
                         </div>
                         <div class="col-sm-6">
                             <label class="form-label" for="doc_rilascio">Data di rilascio</label>
-                            <input type="date" class="form-control @error('data_rilascio') is-invalid @enderror" id="doc_rilascio" name="data_rilascio" value="{{ old('data_rilascio') }}">
+                            <input type="date" class="form-control @error('data_rilascio') is-invalid @enderror" id="doc_rilascio" name="data_rilascio" value="{{ $vecchioDocumento('data_rilascio') }}">
                             @error('data_rilascio')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                     </div>

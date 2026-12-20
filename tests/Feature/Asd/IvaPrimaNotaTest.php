@@ -181,9 +181,102 @@ class IvaPrimaNotaTest extends TestCase
         $movimento->update(['descrizione' => 'Altra descrizione']);
         $this->assertSame('18.03', $movimento->refresh()->imposta);
 
+        // Cambia solo l'importo: stessa aliquota salvata, non quella nuova della categoria
         $movimento->update(['importo' => 110]);
-        $this->assertSame('10.00', $movimento->refresh()->imposta);
-        $this->assertSame('10.00', $movimento->aliquota_iva);
+        $this->assertSame('22.00', $movimento->refresh()->aliquota_iva);
+        $this->assertSame('90.16', $movimento->imponibile);
+        $this->assertSame('19.84', $movimento->imposta);
+
+        // Cambia la categoria: si ricostruisce da quella nuova
+        $altra = $this->categoria(['nome' => 'Corsi', 'aliquota_iva' => 10]);
+        $movimento->update(['categoria_id' => $altra->id]);
+        $this->assertSame('10.00', $movimento->refresh()->aliquota_iva);
+        $this->assertSame('10.00', $movimento->imposta);
+    }
+
+    public function test_correzione_dell_importo_con_iva_o_modalita_spente_tiene_l_aliquota_salvata(): void
+    {
+        $esente = $this->categoria(['nome' => 'Esente', 'aliquota_iva' => 0, 'natura_iva' => 'N4']);
+        $movimento = $this->movimento($this->categoria(), 122);
+        $esenteMovimento = $this->movimento($esente, 50);
+
+        $this->associazione->asdFisco()->aggiorna(['iva_attiva' => false]);
+        $movimento->update(['importo' => 123]);
+        $movimento->refresh();
+        $this->assertSame('22.00', $movimento->aliquota_iva);
+        $this->assertSame('100.82', $movimento->imponibile);
+        $this->assertSame('22.18', $movimento->imposta);
+
+        $esenteMovimento->update(['importo' => 60]);
+        $this->assertSame('N4', $esenteMovimento->refresh()->natura_iva);
+        $this->assertSame('60.00', $esenteMovimento->imponibile);
+        $this->assertSame('0.00', $esenteMovimento->imposta);
+
+        $this->associazione->asdFisco()->aggiorna(['iva_attiva' => true]);
+        $this->associazione->asd()->aggiorna(['attiva' => false]);
+        $movimento->update(['importo' => 244]);
+        $this->assertSame('44.00', $movimento->refresh()->imposta);
+
+        // Con l'IVA spenta un cambio di categoria che resta commerciale tiene il trattamento salvato
+        $this->associazione->asd()->aggiorna(['attiva' => true]);
+        $this->associazione->asdFisco()->aggiorna(['iva_attiva' => false]);
+        $movimento->update(['categoria_id' => $this->categoria(['nome' => 'Corsi', 'aliquota_iva' => 10])->id]);
+        $this->assertSame('22.00', $movimento->refresh()->aliquota_iva);
+        $this->assertSame('44.00', $movimento->imposta);
+
+        // Diventa istituzionale: l'IVA si toglie anche con l'IVA spenta
+        $movimento->update(['natura' => AsdFiscoSettings::NATURA_ISTITUZIONALE]);
+        $movimento->refresh();
+        $this->assertNull($movimento->aliquota_iva);
+        $this->assertNull($movimento->imposta);
+    }
+
+    public function test_correzione_dell_importo_non_usa_la_nuova_aliquota_predefinita(): void
+    {
+        $predefinita = $this->categoria(['nome' => 'Predefinita', 'aliquota_iva' => null]);
+        $movimento = $this->movimento($predefinita, 122);
+        $this->assertSame('22.00', $movimento->aliquota_iva);
+
+        $this->associazione->asdFisco()->aggiorna(['aliquota_iva_default' => 10]);
+        $movimento->update(['importo' => 244]);
+        $movimento->refresh();
+        $this->assertSame('22.00', $movimento->aliquota_iva);
+        $this->assertSame('200.00', $movimento->imponibile);
+        $this->assertSame('44.00', $movimento->imposta);
+    }
+
+    public function test_correzione_dell_importo_tiene_la_quota_detraibile_salvata(): void
+    {
+        $categoria = $this->categoria(['nome' => 'Forniture', 'tipo' => CategoriaMovimento::TIPO_USCITA, 'detraibilita_iva' => 50]);
+        $movimento = $this->movimento($categoria, 122);
+        $this->assertSame('11.00', $movimento->imposta_detraibile);
+
+        $categoria->update(['detraibilita_iva' => 100]);
+        $movimento->update(['importo' => 244]);
+        $movimento->refresh();
+        $this->assertSame('44.00', $movimento->imposta);
+        $this->assertSame('22.00', $movimento->imposta_detraibile);
+    }
+
+    public function test_commerciale_senza_iva_la_prende_al_salvataggio_con_l_iva_attiva(): void
+    {
+        $this->associazione->asdFisco()->aggiorna(['iva_attiva' => false]);
+        $movimento = $this->movimento($this->categoria(), 122);
+        $istituzionale = $this->movimento($this->categoria(['nome' => 'Contributi', 'natura' => AsdFiscoSettings::NATURA_ISTITUZIONALE, 'aliquota_iva' => null]), 100);
+        $this->assertNull($movimento->imposta);
+
+        // Con l'IVA ancora spenta un salvataggio non cambia nulla
+        $movimento->save();
+        $this->assertNull($movimento->refresh()->imposta);
+
+        $this->associazione->asdFisco()->aggiorna(['iva_attiva' => true]);
+        $movimento->save();
+        $movimento->refresh();
+        $this->assertSame('22.00', $movimento->aliquota_iva);
+        $this->assertSame('22.00', $movimento->imposta);
+
+        $istituzionale->save();
+        $this->assertNull($istituzionale->refresh()->imposta);
     }
 
     public function test_senza_iva_attiva_o_con_la_modalita_spenta_nessuno_scorporo(): void
@@ -345,6 +438,30 @@ class IvaPrimaNotaTest extends TestCase
         $sponsor = CategoriaMovimento::query()->withoutGlobalScopes()->where('nome', 'Sponsor')->firstOrFail();
         $this->assertSame('N2.2', $sponsor->natura_iva);
         $this->assertSame(100, $sponsor->detraibilita_iva);
+    }
+
+    public function test_il_tipo_di_una_categoria_con_movimenti_non_cambia(): void
+    {
+        $usata = $this->categoria(['nome' => 'Usata']);
+        $this->movimento($usata, 10);
+
+        $this->come()->put(route('categorie-movimento.update', $usata), [
+            'nome' => 'Usata', 'tipo' => 'uscita', 'natura' => 'commerciale', 'aliquota_iva' => '22',
+        ])->assertSessionHasErrors(['tipo' => 'La categoria ha movimenti registrati: non si può cambiare da entrata a uscita o viceversa.']);
+        $this->assertSame('entrata', $usata->fresh()?->tipo);
+
+        // Stesso tipo: le altre modifiche passano
+        $this->come()->put(route('categorie-movimento.update', $usata), [
+            'nome' => 'Usata bene', 'tipo' => 'entrata', 'natura' => 'commerciale', 'aliquota_iva' => '10',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('Usata bene', $usata->refresh()->nome);
+
+        // Senza movimenti il tipo si cambia
+        $libera = $this->categoria(['nome' => 'Libera']);
+        $this->come()->put(route('categorie-movimento.update', $libera), [
+            'nome' => 'Libera', 'tipo' => 'uscita', 'natura' => 'istituzionale',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('uscita', $libera->fresh()?->tipo);
     }
 
     public function test_categorie_automatiche_e_con_movimenti_non_si_eliminano(): void

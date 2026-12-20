@@ -11,11 +11,12 @@ use App\Support\ScorporoIva;
 
 /**
  * IVA dei movimenti di prima nota (modalità ASD/SSD, issue #83): unico
- * punto in cui si scorpora. Lo chiamano gli eventi creating e updating di Movimento, quindi
- * vale per la prima nota, i movimenti automatici di quote, prenotazioni,
- * donazioni e compensi e ogni altra creazione via Eloquent.
+ * punto in cui si scorpora. Lo chiamano gli eventi creating (nuovi) e
+ * saving (esistenti) di Movimento, quindi vale per la prima nota, i
+ * movimenti automatici di quote, prenotazioni, donazioni e compensi e ogni
+ * altra scrittura via Eloquent.
  *
- * Si calcola solo con l'IVA applicabile (modalità attiva, partita IVA e
+ * Si calcola con l'IVA applicabile (modalità attiva, partita IVA e
  * scorporo attivo nelle impostazioni fiscali, come per le ricevute) e per
  * i movimenti di natura commerciale (quella del movimento o, se vuota,
  * della categoria). Aliquota:
@@ -26,9 +27,17 @@ use App\Support\ScorporoIva;
  * Per le uscite anche l'imposta detraibile, con la percentuale della
  * categoria (100 senza categoria).
  *
- * È un'istantanea: si ricalcola solo quando cambiano importo, tipo,
- * categoria o natura del movimento, mai quando cambiano la categoria o le
- * impostazioni.
+ * È un'istantanea di un periodo magari già liquidato:
+ * - cambia solo l'importo: si riscorpora con l'aliquota (o il codice) e la
+ *   quota detraibile salvate, anche se oggi l'IVA è spenta o la
+ *   predefinita è cambiata;
+ * - cambiano categoria, natura o tipo: si ricostruisce da categoria e
+ *   impostazioni; se il movimento non è più commerciale l'IVA si toglie,
+ *   ma non perché oggi l'IVA è spenta (allora restano aliquota e codice
+ *   salvati);
+ * - un movimento commerciale senza IVA (registrato con l'IVA spenta) la
+ *   prende al primo salvataggio con l'IVA applicabile.
+ * Cambiare una categoria o le impostazioni non tocca i movimenti salvati.
  */
 class IvaMovimento
 {
@@ -42,41 +51,115 @@ class IvaMovimento
 
     public function applica(Movimento $movimento): void
     {
-        if ($movimento->exists && ! $movimento->isDirty(['importo', 'tipo', 'categoria_id', 'natura'])) {
+        $categoria = $movimento->categoria_id !== null
+            ? CategoriaMovimento::allTenants()->find($movimento->categoria_id)
+            : null;
+        $commerciale = ($movimento->natura ?? $categoria->natura ?? AsdFiscoSettings::NATURA_ISTITUZIONALE)
+            === AsdFiscoSettings::NATURA_COMMERCIALE;
+
+        if (! $movimento->exists) {
+            $movimento->forceFill($commerciale ? ($this->calcola($movimento, $categoria) ?? self::VUOTI) : self::VUOTI);
+
             return;
         }
 
-        $movimento->forceFill($this->calcola($movimento));
+        $haIva = $movimento->getOriginal('imponibile') !== null;
+
+        if ($movimento->isDirty(['tipo', 'categoria_id', 'natura'])) {
+            if (! $commerciale) {
+                $movimento->forceFill(self::VUOTI);
+
+                return;
+            }
+
+            $nuovi = $this->calcola($movimento, $categoria);
+            if ($nuovi !== null) {
+                $movimento->forceFill($nuovi);
+            } elseif ($haIva) {
+                // IVA oggi non applicabile: resta il trattamento salvato
+                $movimento->forceFill($this->riscorpora($movimento, $categoria !== null ? (int) $categoria->detraibilita_iva : 100));
+            }
+
+            return;
+        }
+
+        if ($haIva) {
+            if ($movimento->isDirty('importo')) {
+                $movimento->forceFill($this->riscorpora($movimento, $this->percentualeSalvata($movimento, $categoria)));
+            }
+
+            return;
+        }
+
+        // Commerciale senza IVA: la prende appena l'IVA è applicabile
+        if ($commerciale && ($nuovi = $this->calcola($movimento, $categoria)) !== null) {
+            $movimento->forceFill($nuovi);
+        }
     }
 
     /**
-     * @return array{aliquota_iva: string|null, natura_iva: string|null, imponibile: string|null, imposta: string|null, imposta_detraibile: string|null}
+     * Scorporo da categoria e impostazioni di oggi; null se l'IVA non è
+     * applicabile.
+     *
+     * @return array{aliquota_iva: string, natura_iva: string|null, imponibile: string, imposta: string, imposta_detraibile: string|null}|null
      */
-    private function calcola(Movimento $movimento): array
+    private function calcola(Movimento $movimento, ?CategoriaMovimento $categoria): ?array
     {
         $associazione = Associazione::query()->find($movimento->associazione_id);
 
         if ($associazione === null || ! $associazione->ivaApplicabile()) {
-            return self::VUOTI;
-        }
-
-        $categoria = $movimento->categoria_id !== null
-            ? CategoriaMovimento::allTenants()->find($movimento->categoria_id)
-            : null;
-
-        $natura = $movimento->natura ?? $categoria->natura ?? AsdFiscoSettings::NATURA_ISTITUZIONALE;
-        if ($natura !== AsdFiscoSettings::NATURA_COMMERCIALE) {
-            return self::VUOTI;
+            return null;
         }
 
         $predefinita = $associazione->asdFisco()->aliquota_iva_default;
         [$aliquota, $naturaIva] = $this->aliquota($movimento, $categoria, $predefinita);
 
+        return $this->scorporo($movimento, $aliquota, $naturaIva, $categoria !== null ? (int) $categoria->detraibilita_iva : 100);
+    }
+
+    /**
+     * Nuovo importo con l'aliquota e il codice salvati sul movimento.
+     *
+     * @return array{aliquota_iva: string, natura_iva: string|null, imponibile: string, imposta: string, imposta_detraibile: string|null}
+     */
+    private function riscorpora(Movimento $movimento, int $percentuale): array
+    {
+        $naturaIva = $movimento->getOriginal('natura_iva');
+
+        return $this->scorporo(
+            $movimento,
+            (float) $movimento->getOriginal('aliquota_iva'),
+            is_string($naturaIva) && $naturaIva !== '' ? $naturaIva : null,
+            $percentuale,
+        );
+    }
+
+    /**
+     * Percentuale detraibile ricavata dall'istantanea (imposta detraibile su
+     * imposta); con imposta zero quella della categoria.
+     */
+    private function percentualeSalvata(Movimento $movimento, ?CategoriaMovimento $categoria): int
+    {
+        $imposta = ScorporoIva::inCentesimi($movimento->getOriginal('imposta'));
+        $detraibile = $movimento->getOriginal('imposta_detraibile');
+
+        if ($imposta === 0 || $detraibile === null) {
+            return $categoria !== null ? (int) $categoria->detraibilita_iva : 100;
+        }
+
+        return (int) round(ScorporoIva::inCentesimi($detraibile) * 100 / $imposta);
+    }
+
+    /**
+     * @return array{aliquota_iva: string, natura_iva: string|null, imponibile: string, imposta: string, imposta_detraibile: string|null}
+     */
+    private function scorporo(Movimento $movimento, float $aliquota, ?string $naturaIva, int $percentualeDetraibile): array
+    {
         $lordo = ScorporoIva::inCentesimi($movimento->importo);
         ['imponibile' => $imponibile, 'imposta' => $imposta] = ScorporoIva::centesimi($lordo, $aliquota);
 
         $detraibile = $movimento->tipo === Movimento::TIPO_USCITA
-            ? ScorporoIva::detraibile($imposta, $categoria !== null ? (int) $categoria->detraibilita_iva : 100)
+            ? ScorporoIva::detraibile($imposta, $percentualeDetraibile)
             : null;
 
         return [

@@ -101,7 +101,8 @@
                                     data-aliquota="{{ $categoria->aliquota_iva !== null ? $percentuale($categoria->aliquota_iva) : '' }}"
                                     data-natura-iva="{{ $categoria->natura_iva }}"
                                     data-detraibilita="{{ $categoria->detraibilita_iva }}"
-                                    data-automatica="{{ $categoria->isAutomatica() ? '1' : '0' }}">
+                                    data-automatica="{{ $categoria->isAutomatica() ? '1' : '0' }}"
+                                    data-con-movimenti="{{ $categoria->movimenti_count > 0 ? '1' : '0' }}">
                                 <i class="bi bi-pencil"></i>
                             </button>
                         @endcan
@@ -276,6 +277,12 @@
             if (btn.dataset.naturaIva) campoNaturaIva.value = btn.dataset.naturaIva;
             campoDetraibilita.value = btn.dataset.detraibilita || '100';
             bloccaNomeTipo(btn.dataset.automatica === '1');
+            // Con movimenti registrati il tipo non cambia
+            if (btn.dataset.conMovimenti === '1') {
+                Array.prototype.forEach.call(campoTipo.options, function (opt) {
+                    opt.disabled = opt.value !== campoTipo.value;
+                });
+            }
             aggiornaCampi();
             if (modal) modal.show();
         });

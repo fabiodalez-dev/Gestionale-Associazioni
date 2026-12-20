@@ -59,7 +59,21 @@ class SalvaCategoriaMovimentoRequest extends FormRequest
                     ->where('tipo', (string) $this->input('tipo'))
                     ->ignore($categoria instanceof CategoriaMovimento ? $categoria->id : null),
             ],
-            'tipo' => ['required', Rule::in(CategoriaMovimento::TIPI)],
+            'tipo' => [
+                'required',
+                Rule::in(CategoriaMovimento::TIPI),
+                // Con movimenti registrati il tipo resta: un'entrata in una
+                // categoria di uscite (o viceversa) non passerebbe più la
+                // validazione della prima nota. Senza scope, come destroy:
+                // contano anche i movimenti delle altre sedi
+                function (string $attributo, mixed $valore, \Closure $fallisci) use ($categoria): void {
+                    if ($categoria instanceof CategoriaMovimento
+                        && $valore !== $categoria->tipo
+                        && $categoria->movimenti()->withoutGlobalScopes()->exists()) {
+                        $fallisci('La categoria ha movimenti registrati: non si può cambiare da entrata a uscita o viceversa.');
+                    }
+                },
+            ],
             'natura' => ['required', Rule::in(array_keys(AsdFiscoSettings::NATURE))],
             'aliquota_iva' => ['nullable', Rule::in(array_map('strval', AsdFiscoSettings::ALIQUOTE_IVA))],
             'natura_iva' => ['nullable', 'required_if:aliquota_iva,0', Rule::in(array_keys(AsdFiscoSettings::NATURE_IVA))],

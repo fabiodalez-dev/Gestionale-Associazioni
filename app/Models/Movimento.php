@@ -22,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  *
  * IVA (modalità ASD/SSD, issue #83): importo è sempre il lordo; aliquota o
  * codice di esenzione, imponibile, imposta e imposta detraibile sono
- * un'istantanea presa al salvataggio da IvaMovimento (eventi creating e updating), così
+ * un'istantanea presa al salvataggio da IvaMovimento (eventi creating e saving), così
  * vale per ogni percorso di creazione. Vuoti per i movimenti istituzionali
  * e quando la modalità o l'IVA sono spente.
  */
@@ -85,7 +85,13 @@ class Movimento extends Model
         // (BelongsToAssociazione, evento creating registrato prima di questo)
         $iva = fn (Movimento $movimento) => app(IvaMovimento::class)->applica($movimento);
         static::creating($iva);
-        static::updating($iva);
+        // saving e non updating: anche un salvataggio senza modifiche dà
+        // l'IVA a un movimento commerciale registrato con l'IVA spenta
+        static::saving(function (Movimento $movimento) use ($iva): void {
+            if ($movimento->exists) {
+                $iva($movimento);
+            }
+        });
     }
 
     /**

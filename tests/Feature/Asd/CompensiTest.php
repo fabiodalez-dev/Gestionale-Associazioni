@@ -21,6 +21,7 @@ use Database\Seeders\RolesSeeder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Tests\Concerns\DatiIstruttori;
 use Tests\Concerns\ModalitaAsd;
 use Tests\TestCase;
@@ -330,5 +331,35 @@ class CompensiTest extends TestCase
         // Si può liquidare di nuovo lo stesso periodo
         app(CompensiService::class)->liquida($istruttore, Carbon::parse('2026-11-01'), Carbon::parse('2026-11-30'));
         $this->assertSame(1, CompensoIstruttore::query()->count());
+    }
+
+    /**
+     * Revisione CodeRabbit di #125: gli importi delle ore vengono dalla
+     * stessa lettura bloccante che sceglie le ore da legare, non da una
+     * seconda lettura che con REPEATABLE READ può vedere lo snapshot di
+     * prima di una modifica concorrente. Una sola lettura delle ore da
+     * liquidare, e il compenso è la somma delle ore legate.
+     */
+    public function test_la_liquidazione_calcola_dalle_ore_lette_con_il_lock(): void
+    {
+        $istruttore = $this->nuovoIstruttore($this->associazione, ['tariffa_oraria' => 20]);
+        $ore = app(OreIstruttoriService::class);
+        $riga = $ore->registraManuale($istruttore, Carbon::parse('2026-11-10'), 1);
+        $ore->registraManuale($istruttore, Carbon::parse('2026-11-12'), 2);
+        $ore->modifica($riga, null, 3);
+
+        $letture = [];
+        DB::listen(function ($query) use (&$letture): void {
+            if (str_starts_with(strtolower($query->sql), 'select') && str_contains($query->sql, '"ore_istruttori"')) {
+                $letture[] = $query->sql;
+            }
+        });
+        $compenso = app(CompensiService::class)->liquida($istruttore, Carbon::parse('2026-11-01'), Carbon::parse('2026-11-30'));
+
+        $this->assertCount(1, $letture, implode("\n", $letture));
+        $legate = OraIstruttore::query()->where('compenso_id', $compenso->id)->get();
+        $this->assertSame(100.0, (float) $compenso->importo_ore);
+        $this->assertSame((float) $compenso->importo_ore, round((float) $legate->sum(fn (OraIstruttore $o) => (float) $o->importo), 2));
+        $this->assertSame(5.0, (float) $compenso->ore_totali);
     }
 }

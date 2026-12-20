@@ -113,6 +113,7 @@ Route::middleware(['auth', 'tenant', 'asd'])->group(function () {
     Route::delete('/istruttori/{istruttore}/corsi/{assegnazione}', [IstruttoreController::class, 'rimuoviAssegnazione'])->name('istruttori.corsi.destroy');
     Route::post('/istruttori/{istruttore}/ore/lezioni', [OreIstruttoriController::class, 'registraLezioni'])->name('istruttori.ore.lezioni');
     Route::post('/istruttori/{istruttore}/ore', [OreIstruttoriController::class, 'store'])->name('istruttori.ore.store');
+    Route::put('/istruttori/{istruttore}/ore/{ora}', [OreIstruttoriController::class, 'update'])->name('istruttori.ore.update');
     Route::delete('/istruttori/{istruttore}/ore/{ora}', [OreIstruttoriController::class, 'destroy'])->name('istruttori.ore.destroy');
     Route::post('/istruttori/{istruttore}/compensi', [CompensoController::class, 'store'])->name('istruttori.compensi.store');
 

@@ -182,10 +182,11 @@ class IstruttoriRevisioneTest extends TestCase
         $this->ora($istruttore->id, '2026-11-10');
         $sparisce = $this->ora($istruttore->id, '2026-11-12');
 
-        // Simula un'eliminazione concorrente subito dopo la lettura del calcolo
+        // Simula un'eliminazione concorrente subito dopo la lettura del
+        // calcolo (l'unica: le ore si leggono una volta, con il lock)
         $letture = 0;
         Event::listen('eloquent.retrieved: '.OraIstruttore::class, function (OraIstruttore $ora) use ($sparisce, &$letture): void {
-            if ($ora->id === $sparisce->id && ++$letture === 2) {
+            if ($ora->id === $sparisce->id && ++$letture === 1) {
                 DB::table('ore_istruttori')->where('id', $sparisce->id)->delete();
             }
         });

@@ -79,7 +79,11 @@ class IscrizioneCorsoController extends Controller
 
         $promossa = $this->corsi->cambiaStato($iscrizione, (string) $dati['stato'], $operatore);
 
-        return redirect()->route('corsi.show', $corso)->with('success', 'Iscrizione aggiornata.'.$this->messaggioPromozione($promossa));
+        $ritiro = $dati['stato'] === IscrizioneCorso::STATO_RITIRATA
+            ? ' Le quote non pagate che non sono ancora scadute sono state eliminate; restano quelle pagate e quelle scadute.'
+            : '';
+
+        return redirect()->route('corsi.show', $corso)->with('success', 'Iscrizione aggiornata.'.$ritiro.$this->messaggioPromozione($promossa));
     }
 
     /**

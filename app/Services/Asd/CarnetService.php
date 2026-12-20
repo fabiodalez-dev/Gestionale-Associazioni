@@ -262,16 +262,28 @@ class CarnetService
         });
     }
 
-    /** Annulla il carnet: non scala più ingressi. Idempotente. */
-    public function annulla(Carnet $carnet): void
+    /**
+     * Annulla il carnet: non scala più ingressi, e la sua quota non pagata
+     * che scade da oggi in poi si elimina (resta se è pagata o già
+     * scaduta, come al ritiro da un corso). Idempotente. Restituisce le
+     * quote eliminate.
+     */
+    public function annulla(Carnet $carnet): int
     {
-        DB::transaction(function () use ($carnet): void {
+        return DB::transaction(function () use ($carnet): int {
             /** @var Carnet $bloccato */
             $bloccato = Carnet::query()->withoutGlobalScopes()->whereKey($carnet->getKey())->lockForUpdate()->firstOrFail();
+            $eliminate = 0;
             if ($bloccato->stato !== Carnet::STATO_ANNULLATO) {
                 $bloccato->forceFill(['stato' => Carnet::STATO_ANNULLATO])->save();
+                $eliminate = $this->quote->eliminaNonPagateFuture($bloccato);
+                if ($eliminate > 0 && $bloccato->quota_id !== null && ! Quota::query()->withoutGlobalScopes()->whereKey($bloccato->quota_id)->exists()) {
+                    $bloccato->forceFill(['quota_id' => null])->save();
+                }
             }
             $carnet->setRawAttributes($bloccato->getAttributes(), true);
+
+            return $eliminate;
         });
     }
 

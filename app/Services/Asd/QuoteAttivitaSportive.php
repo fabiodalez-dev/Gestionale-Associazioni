@@ -2,11 +2,14 @@
 
 namespace App\Services\Asd;
 
+use App\Models\Movimento;
 use App\Models\Quota;
+use App\Models\Ricevuta;
 use App\Models\Socio;
 use App\Services\Tessere\AnnoSociale;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Quote di corsi, carnet e centri estivi (modalità ASD/SSD, issue #83).
@@ -47,5 +50,50 @@ class QuoteAttivitaSportive
             // Natura fiscale del piano o del corso (fase 6), letta dalla ricevuta
             'natura' => $natura,
         ]);
+    }
+
+    /**
+     * Toglie le quote non ancora pagate di $riferimento (iscrizione a un
+     * corso, carnet) con la scadenza da oggi in poi: un ritiro o un annullo
+     * non lascia da pagare quello che non si userà. Restano le quote pagate
+     * (anche online, o con un movimento di prima nota o una ricevuta) e
+     * quelle già scadute, che il socio deve comunque. Le quote non hanno uno
+     * stato "annullata" né la cancellazione logica: si eliminano, come
+     * dall'elenco delle quote, rilette sotto lock (un pagamento online
+     * concorrente blocca la stessa riga e non si perde).
+     * Da chiamare dentro una transazione. Restituisce le quote eliminate.
+     */
+    public function eliminaNonPagateFuture(Model $riferimento): int
+    {
+        return DB::transaction(function () use ($riferimento): int {
+            $quote = Quota::query()->withoutGlobalScopes()
+                ->where('riferimento_type', $riferimento->getMorphClass())
+                ->where('riferimento_id', $riferimento->getKey())
+                ->whereDate('data_scadenza', '>=', today()->toDateString())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->filter(fn (Quota $quota): bool => self::nonPagata($quota));
+
+            foreach ($quote as $quota) {
+                $quota->delete();
+            }
+
+            return $quote->count();
+        });
+    }
+
+    /** Né pagata né toccata dalla contabilità (prima nota, ricevuta). */
+    private static function nonPagata(Quota $quota): bool
+    {
+        if ($quota->data_pagamento !== null || $quota->stato === Quota::STATO_PAGATA || filled($quota->gateway_transaction_id)) {
+            return false;
+        }
+
+        return ! Movimento::query()->withoutGlobalScopes()
+            ->where('origine_type', $quota->getMorphClass())
+            ->where('origine_id', $quota->getKey())
+            ->exists()
+            && ! Ricevuta::allTenants()->where('quota_id', $quota->getKey())->exists();
     }
 }

@@ -128,8 +128,9 @@ class CarnetController extends Controller
     {
         $this->authorize('delete', $carnet);
 
-        $this->carnet->annulla($carnet);
+        $eliminate = $this->carnet->annulla($carnet);
 
-        return redirect()->route('carnet.show', $carnet)->with('success', 'Carnet annullato: non scala più ingressi.');
+        return redirect()->route('carnet.show', $carnet)->with('success', 'Carnet annullato: non scala più ingressi.'
+            .($eliminate > 0 ? ' La quota non ancora pagata è stata eliminata.' : ''));
     }
 }

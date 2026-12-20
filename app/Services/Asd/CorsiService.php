@@ -187,7 +187,8 @@ class CorsiService
 
     /**
      * Cambio di stato dell'iscrizione. Un ritiro libera il posto e promuove
-     * il primo in lista d'attesa (la sospensione tiene il posto); il
+     * il primo in lista d'attesa (la sospensione tiene il posto) e toglie
+     * le quote non pagate che scadono da oggi in poi; il
      * passaggio manuale da lista d'attesa ad attiva rispetta la capienza.
      * Restituisce l'iscrizione promossa, se c'è.
      */
@@ -215,6 +216,10 @@ class CorsiService
             }
 
             $bloccata->forceFill(['stato' => $stato])->save();
+
+            if ($stato === IscrizioneCorso::STATO_RITIRATA) {
+                $this->togliQuoteAlRitiro($bloccata);
+            }
 
             // Primo posto dell'iscrizione (dalla lista d'attesa, anche dopo
             // un ritiro): nasce ora la quota (o il carnet). Una
@@ -379,6 +384,39 @@ class CorsiService
                 ->where('iscrizione_id', $tolta->id)
                 ->update(['iscrizione_id' => $tenuta->id, 'servizio_id' => null]);
         }
+    }
+
+    /**
+     * Ritiro: le quote (e le rate) non pagate con scadenza da oggi in poi si
+     * eliminano, restano quelle pagate e quelle già scadute. Il carnet di un
+     * piano carnet resta al socio (si annulla a parte, con la sua quota).
+     * Se non resta nessuna quota dell'iscrizione, una riattivazione la
+     * addebita di nuovo da quel giorno, come una promozione dalla lista
+     * d'attesa. Gira sotto il lock del corso preso da cambiaStato.
+     */
+    private function togliQuoteAlRitiro(IscrizioneCorso $iscrizione): void
+    {
+        if ($this->quote->eliminaNonPagateFuture($iscrizione) === 0) {
+            return;
+        }
+
+        $rimaste = Quota::query()->withoutGlobalScopes()
+            ->where('riferimento_type', $iscrizione->getMorphClass())
+            ->where('riferimento_id', $iscrizione->id)
+            ->orderBy('data_scadenza')
+            ->orderBy('created_at')
+            ->pluck('id');
+        $quotaId = $iscrizione->quota_id !== null && Quota::query()->withoutGlobalScopes()->whereKey($iscrizione->quota_id)->exists()
+            ? $iscrizione->quota_id
+            : $rimaste->first();
+
+        $carnet = $iscrizione->piano_id !== null
+            && PianoAbbonamento::query()->withoutGlobalScopes()->withTrashed()->whereKey($iscrizione->piano_id)->value('tipo') === PianoAbbonamento::TIPO_CARNET;
+
+        $iscrizione->forceFill([
+            'quota_id' => $quotaId,
+            'attivata_at' => $quotaId === null && ! $carnet ? null : $iscrizione->attivata_at,
+        ])->save();
     }
 
     /** Il corso ha esaurito i posti (capienza vuota = illimitata)? */

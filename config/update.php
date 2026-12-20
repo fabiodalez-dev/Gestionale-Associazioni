@@ -79,6 +79,14 @@ return [
 
     'download_timeout' => 300,
 
+    // Eseguibile PHP da riga di comando per i comandi artisan lanciati
+    // dall'aggiornamento (migrate, optimize:clear…). Vuoto = rilevamento
+    // automatico: sotto PHP-FPM PHP_BINARY è php-fpm e non va bene, quindi
+    // si cerca php<versione> accanto a PHP_BINDIR e poi nel PATH. Da
+    // impostare sugli hosting con più versioni di PHP, es. /usr/bin/php8.5
+    // oppure /opt/cpanel/ea-php85/root/usr/bin/php.
+    'php_binary' => env('UPDATE_PHP_BINARY'),
+
     // Preflight
     'min_php' => '8.4.1',
     'min_free_bytes' => 200 * 1024 * 1024,

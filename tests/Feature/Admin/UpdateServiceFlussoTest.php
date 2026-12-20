@@ -438,6 +438,24 @@ class UpdateServiceFlussoTest extends TestCase
         }
     }
 
+    public function test_senza_php_cli_il_preflight_si_ferma_prima_di_backup_e_copia(): void
+    {
+        $updater = new UpdateServiceDiProva($this->root);
+        $updater->senzaPhpCli = true;
+
+        $riga = collect($updater->requisiti()['righe'])->firstWhere('nome', 'PHP da riga di comando');
+        $this->assertFalse($riga['ok']);
+        $this->assertStringContainsString('UPDATE_PHP_BINARY', $riga['attuale']);
+
+        $esito = $updater->applicaAggiornamento('0.0.0', null, $this->pacchetto);
+
+        $this->assertFalse($esito['success']);
+        $this->assertStringContainsString('PHP da riga di comando', (string) $esito['error']);
+        $this->assertFalse($updater->backupDatabaseEseguito);
+        $this->assertSame('0.1.0', trim((string) file_get_contents($this->root.'/VERSION')));
+        $this->assertFileExists($this->root.'/app/vecchio.php');
+    }
+
     public function test_la_prova_a_secco_non_segnala_nulla_quando_tutto_e_scrivibile(): void
     {
         $updater = new UpdateServiceDiProva($this->root);
@@ -499,6 +517,16 @@ class UpdateServiceDiProva extends UpdateService
 
     public bool $fallisciRipristino = false;
 
+    /** Simula PHP-FPM senza un eseguibile CLI rintracciabile (#85). */
+    public bool $senzaPhpCli = false;
+
+    public bool $backupDatabaseEseguito = false;
+
+    protected function binarioPhpCli(): ?string
+    {
+        return $this->senzaPhpCli ? null : parent::binarioPhpCli();
+    }
+
     public int $postInstallazioneEseguita = 0;
 
     /** @var list<string> ordine di copia, svuotamento OPcache, post-installazione e ripristino */
@@ -512,6 +540,8 @@ class UpdateServiceDiProva extends UpdateService
 
     protected function backupDatabase(): string
     {
+        $this->backupDatabaseEseguito = true;
+
         return 'finto';
     }
 

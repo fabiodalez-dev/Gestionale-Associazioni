@@ -16,6 +16,7 @@ use Database\Seeders\RolesSeeder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Tests\Concerns\LockVisibili;
 use Tests\Concerns\ModalitaAsd;
 use Tests\TestCase;
 
@@ -27,6 +28,7 @@ use Tests\TestCase;
  */
 class CarnetFrenoScaloTest extends TestCase
 {
+    use LockVisibili;
     use ModalitaAsd;
     use RefreshDatabase;
 
@@ -145,6 +147,32 @@ class CarnetFrenoScaloTest extends TestCase
         $this->assertSame($altro->id, $esito->carnet?->id);
         $this->assertSame(10, $scelto->fresh()->ingressi_residui);
         $this->assertSame(0, CarnetMovimento::query()->withoutGlobalScopes()->where('carnet_id', $scelto->id)->count());
+    }
+
+    public function test_dopo_una_violazione_lo_scalo_esistente_si_rilegge_sotto_lock(): void
+    {
+        $altro = $this->carnet('2027-06-30');
+        CarnetMovimento::query()->withoutGlobalScopes()->create([
+            'associazione_id' => $this->associazione->id,
+            'carnet_id' => $altro->id,
+            'tipo' => CarnetMovimento::TIPO_SCALO,
+            'quantita' => -1,
+            'chiave_scalo' => $this->chiave(),
+        ]);
+        $this->carnet();
+        $this->mostraLock();
+
+        $esito = null;
+        $query = $this->queryDi(function () use (&$esito): void {
+            $esito = app(CarnetService::class)->scalaPerLezione($this->socio, $this->lezione);
+        });
+
+        $this->assertSame(EsitoScalo::GIA_SCALATO, $esito?->esito);
+        // La rilettura dopo la violazione è una lettura con lock: dentro una
+        // transazione più vecchia vede la riga appena confermata
+        $rilettura = array_filter($query, fn (string $q) => str_starts_with($q, 'select') && str_contains($q, '"chiave_scalo" = ?'));
+        $this->assertNotEmpty($rilettura);
+        $this->assertTrue(collect($rilettura)->every(fn (string $q) => str_contains($q, 'for update')));
     }
 
     public function test_dal_check_in_con_la_tessera_la_violazione_non_rompe_la_registrazione(): void

@@ -195,6 +195,10 @@ class CarnetService
         } catch (UniqueConstraintViolationException $e) {
             $esistente = CarnetMovimento::query()->withoutGlobalScopes()
                 ->where('chiave_scalo', self::chiaveScalo((string) $socio->id, $ambito, $id))
+                // Lettura con lock: in una transazione esterna già aperta
+                // una lettura semplice guarderebbe la vecchia istantanea,
+                // senza la riga dello scalo concorrente appena confermata
+                ->lockForUpdate()
                 ->first();
             if ($esistente === null) {
                 throw $e;
@@ -299,10 +303,12 @@ class CarnetService
     }
 
     /**
-     * Annulla il carnet: non scala più ingressi, e la sua quota non pagata
-     * che scade da oggi in poi si elimina (resta se è pagata o già
-     * scaduta, come al ritiro da un corso). Idempotente. Restituisce le
-     * quote eliminate.
+     * Annulla il carnet: non scala più ingressi. Se nessun ingresso è stato
+     * usato, la sua quota non pagata che scade da oggi in poi si elimina
+     * (resta se è pagata o già scaduta, come al ritiro da un corso); con
+     * almeno un ingresso usato (scalato e non stornato) la quota resta da
+     * pagare: il servizio è stato in parte goduto. Idempotente.
+     * Restituisce le quote eliminate.
      */
     public function annulla(Carnet $carnet): int
     {
@@ -312,7 +318,9 @@ class CarnetService
             $eliminate = 0;
             if ($bloccato->stato !== Carnet::STATO_ANNULLATO) {
                 $bloccato->forceFill(['stato' => Carnet::STATO_ANNULLATO])->save();
-                $eliminate = $this->quote->eliminaNonPagateFuture($bloccato);
+                if ($this->ingressiUsati($bloccato) === 0) {
+                    $eliminate = $this->quote->eliminaNonPagateFuture($bloccato)->count();
+                }
                 if ($eliminate > 0 && $bloccato->quota_id !== null && ! Quota::query()->withoutGlobalScopes()->whereKey($bloccato->quota_id)->exists()) {
                     $bloccato->forceFill(['quota_id' => null])->save();
                 }
@@ -321,6 +329,19 @@ class CarnetService
 
             return $eliminate;
         });
+    }
+
+    /** Ingressi scalati dal carnet e non stornati. */
+    public function ingressiUsati(Carnet $carnet): int
+    {
+        return CarnetMovimento::query()->withoutGlobalScopes()
+            ->where('carnet_id', $carnet->id)
+            ->where('tipo', CarnetMovimento::TIPO_SCALO)
+            ->whereNotIn('id', CarnetMovimento::query()->withoutGlobalScopes()
+                ->where('carnet_id', $carnet->id)
+                ->whereNotNull('storno_di_id')
+                ->select('storno_di_id'))
+            ->count();
     }
 
     /**

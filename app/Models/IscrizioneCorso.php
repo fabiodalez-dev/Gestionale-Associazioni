@@ -64,6 +64,7 @@ class IscrizioneCorso extends Model
         'quota_id',
         'genera_quota',
         'attivata_at',
+        'quote_tolte_al_ritiro',
         'note',
     ];
 
@@ -76,6 +77,7 @@ class IscrizioneCorso extends Model
             'periodi' => 'integer',
             'genera_quota' => 'boolean',
             'attivata_at' => 'datetime',
+            'quote_tolte_al_ritiro' => 'array',
         ];
     }
 

@@ -4,6 +4,7 @@ namespace Tests\Feature\Asd;
 
 use App\Models\Associazione;
 use App\Models\Carnet;
+use App\Models\CarnetMovimento;
 use App\Models\Corso;
 use App\Models\IscrizioneCorso;
 use App\Models\PagamentoDaVerificare;
@@ -23,8 +24,10 @@ use Tests\TestCase;
 
 /**
  * Issue #83 — ritiro da un corso e annullo di un carnet: le quote non
- * pagate che scadono da oggi in poi si eliminano, restano quelle pagate
- * (anche online) e quelle già scadute.
+ * pagate che scadono da oggi in poi, di periodi non ancora cominciati, si
+ * eliminano; restano quelle pagate (anche online), quelle già scadute e
+ * quelle di periodi già cominciati. Una riattivazione addebita di nuovo
+ * quello che il ritiro aveva tolto, una volta sola.
  */
 class RitiroQuoteCorsiTest extends TestCase
 {
@@ -73,6 +76,14 @@ class RitiroQuoteCorsiTest extends TestCase
             'nome' => 'Nuoto',
             'stato' => Corso::STATO_ATTIVO,
         ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributi
+     */
+    private function corsoDaSettembre(array $attributi = []): Corso
+    {
+        return $this->corso($attributi + ['data_inizio' => '2026-09-01', 'data_fine' => '2027-06-30']);
     }
 
     /**
@@ -142,7 +153,8 @@ class RitiroQuoteCorsiTest extends TestCase
     {
         $socio = $this->socio();
         $corsi = app(CorsiService::class);
-        $iscrizione = $corsi->iscrivi($this->corso(), $socio, $this->piano());
+        // Il corso non è ancora cominciato: la quota unica si toglie
+        $iscrizione = $corsi->iscrivi($this->corsoDaSettembre(), $socio, $this->piano());
         $this->assertCount(1, $this->quoteDi($socio));
 
         $corsi->cambiaStato($iscrizione, IscrizioneCorso::STATO_RITIRATA);
@@ -161,7 +173,7 @@ class RitiroQuoteCorsiTest extends TestCase
 
     public function test_il_ritiro_promuove_ancora_il_primo_in_lista_d_attesa(): void
     {
-        $corso = $this->corso(['capienza' => 1]);
+        $corso = $this->corsoDaSettembre(['capienza' => 1]);
         $piano = $this->piano();
         $primo = $this->socio('Primo');
         $atteso = $this->socio('Atteso');
@@ -179,7 +191,7 @@ class RitiroQuoteCorsiTest extends TestCase
 
     public function test_il_ritiro_dalla_scheda_del_corso_lo_dice(): void
     {
-        $corso = $this->corso();
+        $corso = $this->corsoDaSettembre();
         $socio = $this->socio();
         $iscrizione = app(CorsiService::class)->iscrivi($corso, $socio, $this->piano());
 
@@ -261,5 +273,114 @@ class RitiroQuoteCorsiTest extends TestCase
         $this->assertSame($this->associazione->id, $record->associazione_id);
         $this->assertSame('90.00', (string) $record->importo);
         $this->assertStringContainsString('non esiste più', (string) $record->nota);
+    }
+
+    public function test_la_riattivazione_dopo_il_ritiro_addebita_i_mesi_mancanti_una_volta_sola(): void
+    {
+        $socio = $this->socio();
+        $corsi = app(CorsiService::class);
+        $piano = $this->piano(['nome' => 'Mensile', 'durata_mesi' => 1, 'prezzo' => 40, 'fatturazione' => PianoAbbonamento::FATTURAZIONE_MENSILE]);
+        $iscrizione = $corsi->iscrivi($this->corsoDaSettembre(), $socio, $piano);
+        $quote = $this->quoteDi($socio);
+        $this->assertCount(10, $quote);
+        $this->paga($quote[0]);
+        $this->paga($quote[1]);
+
+        // Ritiro il 10 novembre: novembre è cominciato e resta dovuto
+        Carbon::setTestNow('2026-11-10 09:00:00');
+        $corsi->cambiaStato($iscrizione, IscrizioneCorso::STATO_RITIRATA);
+        $this->assertSame(7, $corsi->quoteTolteAlRitiro());
+        $this->assertCount(3, $this->quoteDi($socio));
+
+        // Riattivazione il 1° dicembre: dicembre–giugno, 7 × 40 = 280 €
+        Carbon::setTestNow('2026-12-01 09:00:00');
+        $corsi->cambiaStato($iscrizione->fresh(), IscrizioneCorso::STATO_ATTIVA);
+        $quote = $this->quoteDi($socio);
+        $this->assertCount(10, $quote);
+        $this->assertSame('400.00', number_format((float) $quote->sum('importo'), 2, '.', ''));
+        $this->assertStringEndsWith('dicembre 2026', (string) $quote[3]->tipo);
+        $this->assertNull($iscrizione->fresh()->quote_tolte_al_ritiro);
+
+        // Sospensione e ripresa: niente di nuovo da addebitare
+        $corsi->cambiaStato($iscrizione->fresh(), IscrizioneCorso::STATO_SOSPESA);
+        $corsi->cambiaStato($iscrizione->fresh(), IscrizioneCorso::STATO_ATTIVA);
+        // Un secondo ritiro e una seconda riattivazione: nessun doppione
+        $corsi->cambiaStato($iscrizione->fresh(), IscrizioneCorso::STATO_RITIRATA);
+        $corsi->cambiaStato($iscrizione->fresh(), IscrizioneCorso::STATO_ATTIVA);
+        $this->assertCount(10, $this->quoteDi($socio));
+        $this->assertSame('400.00', number_format((float) $this->quoteDi($socio)->sum('importo'), 2, '.', ''));
+    }
+
+    public function test_la_riattivazione_dopo_il_ritiro_addebita_di_nuovo_le_rate_tolte(): void
+    {
+        $socio = $this->socio();
+        $corsi = app(CorsiService::class);
+        $iscrizione = $corsi->iscrivi($this->corsoDaSettembre(), $socio, $this->piano(['rate' => 3, 'rate_ogni_mesi' => 1]));
+        $rate = $this->quoteDi($socio);
+        $this->assertSame(['2026-09-01', '2026-10-01', '2026-11-02'], $rate->map(fn (Quota $q) => $q->data_scadenza->toDateString())->all());
+        $this->paga($rate[0]);
+
+        Carbon::setTestNow('2026-09-15 09:00:00');
+        $corsi->cambiaStato($iscrizione, IscrizioneCorso::STATO_RITIRATA);
+        $this->assertCount(1, $this->quoteDi($socio));
+
+        Carbon::setTestNow('2026-10-15 09:00:00');
+        $corsi->cambiaStato($iscrizione->fresh(), IscrizioneCorso::STATO_ATTIVA);
+        $quote = $this->quoteDi($socio);
+        $this->assertCount(3, $quote);
+        $this->assertSame('90.00', number_format((float) $quote->sum('importo'), 2, '.', ''));
+        // La rata passata scade oggi, l'altra alla sua data
+        $this->assertSame(['2026-09-01', '2026-10-15', '2026-11-02'], $quote->map(fn (Quota $q) => $q->data_scadenza->toDateString())->all());
+        $this->assertStringContainsString('rata 2/3', (string) $quote[1]->tipo);
+    }
+
+    public function test_il_ritiro_tiene_la_quota_unica_di_un_corso_gia_cominciato(): void
+    {
+        $socio = $this->socio();
+        $corsi = app(CorsiService::class);
+        $iscrizione = $corsi->iscrivi($this->corso(['data_inizio' => '2026-06-01', 'data_fine' => '2026-08-31']), $socio, $this->piano());
+
+        $corsi->cambiaStato($iscrizione, IscrizioneCorso::STATO_RITIRATA);
+
+        $this->assertSame(0, $corsi->quoteTolteAlRitiro());
+        $this->assertCount(1, $this->quoteDi($socio));
+        $this->assertNotNull($iscrizione->fresh()->attivata_at);
+    }
+
+    public function test_l_annullo_di_un_carnet_gia_usato_tiene_la_quota_e_lo_dice(): void
+    {
+        $socio = $this->socio();
+        $piano = $this->piano(['nome' => '10 ingressi', 'tipo' => PianoAbbonamento::TIPO_CARNET, 'durata_mesi' => null, 'ingressi' => 10, 'prezzo' => 80]);
+        $carnet = app(CarnetService::class)->acquista($socio, $piano);
+        CarnetMovimento::query()->withoutGlobalScopes()->create([
+            'associazione_id' => $this->associazione->id,
+            'carnet_id' => $carnet->id,
+            'tipo' => CarnetMovimento::TIPO_SCALO,
+            'quantita' => -1,
+        ]);
+
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id])
+            ->post(route('carnet.annulla', $carnet))
+            ->assertSessionHas('success', fn (string $m) => str_contains($m, 'La quota resta da pagare: 1 ingresso è già stato usato.'));
+
+        $this->assertSame(Carnet::STATO_ANNULLATO, $carnet->fresh()->stato);
+        $this->assertNotNull(Quota::allTenants()->find($carnet->quota_id));
+
+        // Un ingresso stornato non conta: quel carnet non è stato usato
+        $altro = app(CarnetService::class)->acquista($this->socio('Stornato'), $piano);
+        $usato = CarnetMovimento::query()->withoutGlobalScopes()->create([
+            'associazione_id' => $this->associazione->id,
+            'carnet_id' => $altro->id,
+            'tipo' => CarnetMovimento::TIPO_SCALO,
+            'quantita' => -1,
+        ]);
+        CarnetMovimento::query()->withoutGlobalScopes()->create([
+            'associazione_id' => $this->associazione->id,
+            'carnet_id' => $altro->id,
+            'tipo' => CarnetMovimento::TIPO_STORNO,
+            'quantita' => 1,
+            'storno_di_id' => $usato->id,
+        ]);
+        $this->assertSame(1, app(CarnetService::class)->annulla($altro));
     }
 }

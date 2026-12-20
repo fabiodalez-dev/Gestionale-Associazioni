@@ -10,6 +10,7 @@ use App\Models\IscrizioneCorsoPeriodo;
 use App\Models\PeriodoCorso;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Periodi datati di un centro estivo (modalità ASD/SSD, issue #83), dalla
@@ -41,25 +42,37 @@ class PeriodoCorsoController extends Controller
 
     /**
      * Un periodo scelto da iscrizioni non ritirate non si elimina: i suoi
-     * posti non si conterebbero più.
+     * posti non si conterebbero più. Controllo ed eliminazione sotto il lock
+     * del corso, come le iscrizioni e i cambi di periodo: un'iscrizione
+     * concorrente non sceglie il periodo mentre si elimina.
      */
     public function destroy(Corso $corso, PeriodoCorso $periodo): RedirectResponse
     {
         abort_unless($periodo->corso_id === $corso->id, 404);
         $this->authorize('update', $corso);
 
-        $usato = IscrizioneCorsoPeriodo::query()->withoutGlobalScopes()
-            ->where('periodo_id', $periodo->id)
-            ->whereIn('iscrizione_id', IscrizioneCorso::query()->withoutGlobalScopes()
-                ->where('stato', '!=', IscrizioneCorso::STATO_RITIRATA)
-                ->select('id'))
-            ->exists();
-        if ($usato) {
+        $eliminato = DB::transaction(function () use ($corso, $periodo): bool {
+            Corso::query()->withoutGlobalScopes()->withTrashed()->whereKey($corso->id)->lockForUpdate()->firstOrFail();
+
+            $usato = IscrizioneCorsoPeriodo::query()->withoutGlobalScopes()
+                ->where('periodo_id', $periodo->id)
+                ->whereIn('iscrizione_id', IscrizioneCorso::query()->withoutGlobalScopes()
+                    ->where('stato', '!=', IscrizioneCorso::STATO_RITIRATA)
+                    ->select('id'))
+                ->exists();
+            if ($usato) {
+                return false;
+            }
+
+            $periodo->delete();
+
+            return true;
+        });
+
+        if (! $eliminato) {
             return redirect()->route('corsi.show', $corso)
                 ->with('error', 'Il periodo è scelto da iscrizioni ancora in corso: toglilo prima da quelle iscrizioni.');
         }
-
-        $periodo->delete();
 
         return redirect()->route('corsi.show', $corso)->with('success', 'Periodo eliminato.');
     }

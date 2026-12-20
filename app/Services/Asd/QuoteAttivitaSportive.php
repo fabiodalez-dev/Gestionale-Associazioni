@@ -9,6 +9,7 @@ use App\Models\Socio;
 use App\Services\Tessere\AnnoSociale;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -56,17 +57,21 @@ class QuoteAttivitaSportive
      * Toglie le quote non ancora pagate di $riferimento (iscrizione a un
      * corso, carnet) con la scadenza da oggi in poi: un ritiro o un annullo
      * non lascia da pagare quello che non si userà. Restano le quote pagate
-     * (anche online, o con un movimento di prima nota o una ricevuta) e
-     * quelle già scadute, che il socio deve comunque, e quelle con un
-     * pagamento online forse in corso (pagamentoInCorso). Le quote non hanno uno
-     * stato "annullata" né la cancellazione logica: si eliminano, come
-     * dall'elenco delle quote, rilette sotto lock (un pagamento online
-     * concorrente blocca la stessa riga e non si perde).
+     * (anche online, o con un movimento di prima nota o una ricevuta),
+     * quelle già scadute, che il socio deve comunque, quelle con un
+     * pagamento online forse in corso (pagamentoInCorso) e quelle per cui
+     * $daTenere dice di sì (per un corso: il periodo è già cominciato). Le
+     * quote non hanno uno stato "annullata" né la cancellazione logica: si
+     * eliminano, come dall'elenco delle quote, rilette sotto lock (un
+     * pagamento online concorrente blocca la stessa riga e non si perde).
      * Da chiamare dentro una transazione. Restituisce le quote eliminate.
+     *
+     * @param  (callable(Quota): bool)|null  $daTenere
+     * @return Collection<int, Quota>
      */
-    public function eliminaNonPagateFuture(Model $riferimento): int
+    public function eliminaNonPagateFuture(Model $riferimento, ?callable $daTenere = null): Collection
     {
-        return DB::transaction(function () use ($riferimento): int {
+        return DB::transaction(function () use ($riferimento, $daTenere): Collection {
             $quote = Quota::query()->withoutGlobalScopes()
                 ->where('riferimento_type', $riferimento->getMorphClass())
                 ->where('riferimento_id', $riferimento->getKey())
@@ -74,13 +79,15 @@ class QuoteAttivitaSportive
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
-                ->filter(fn (Quota $quota): bool => self::eliminabile($quota));
+                ->filter(fn (Quota $quota): bool => self::eliminabile($quota) && ($daTenere === null || ! $daTenere($quota)))
+                ->sortBy(fn (Quota $quota): string => $quota->data_scadenza->toDateString().' '.$quota->id)
+                ->values();
 
             foreach ($quote as $quota) {
                 $quota->delete();
             }
 
-            return $quote->count();
+            return $quote;
         });
     }
 

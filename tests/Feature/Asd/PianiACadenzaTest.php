@@ -136,24 +136,33 @@ class PianiACadenzaTest extends TestCase
         $this->assertSame('Corso Nuoto · Mensile · novembre 2026', $this->quoteDi($socio)[0]->tipo);
     }
 
-    public function test_trimestrale_a_blocchi_di_tre_mesi_dall_inizio_del_corso(): void
+    public function test_trimestrale_a_blocchi_di_tre_mesi_dall_iscrizione_e_ultimo_in_proporzione(): void
     {
         $corso = $this->corso(['data_inizio' => '2026-09-01', 'data_fine' => '2027-06-30']);
         $piano = $this->piano(['nome' => 'Trimestre', 'fatturazione' => PianoAbbonamento::FATTURAZIONE_TRIMESTRALE, 'prezzo' => 110]);
-        Carbon::setTestNow('2026-12-10 10:00:00');
+        Carbon::setTestNow('2026-11-10 10:00:00');
         $socio = $this->socio();
 
         app(CorsiService::class)->iscrivi($corso, $socio, $piano);
 
+        // I trimestri partono da novembre, il mese dell'iscrizione; il 1°
+        // maggio è festa e la scadenza slitta al 2
         $quote = $this->quoteDi($socio);
-        // Il primo trimestre (settembre–novembre) è finito: si salta
-        $this->assertSame(['2026-12-10', '2027-03-01', '2027-06-01'], $this->scadenze($socio));
+        $this->assertSame(['2026-11-10', '2027-02-01', '2027-05-02'], $this->scadenze($socio));
         $this->assertSame([
-            'Corso Nuoto · Trimestre · 2° trimestre, dicembre 2026–febbraio 2027',
-            'Corso Nuoto · Trimestre · 3° trimestre, marzo–maggio 2027',
-            'Corso Nuoto · Trimestre · 4° trimestre, giugno 2027',
+            'Corso Nuoto · Trimestre · 1° trimestre, novembre 2026–gennaio 2027',
+            'Corso Nuoto · Trimestre · 2° trimestre, febbraio–aprile 2027',
+            'Corso Nuoto · Trimestre · 3° trimestre, maggio–giugno 2027',
         ], $quote->pluck('tipo')->all());
-        $this->assertTrue($quote->every(fn (Quota $q) => (string) $q->importo === '110.00'));
+        // L'ultimo è di due mesi: 110 × 2 / 3
+        $this->assertSame(['110.00', '110.00', '73.33'], $quote->map(fn (Quota $q) => (string) $q->importo)->all());
+
+        // Chi si iscrive prima dell'inizio parte dal mese di inizio del corso
+        Carbon::setTestNow('2026-07-01 10:00:00');
+        $puntuale = $this->socio('Puntuale');
+        app(CorsiService::class)->iscrivi($corso, $puntuale, $piano);
+        $this->assertSame(['2026-09-01', '2026-12-01', '2027-03-01', '2027-06-01'], $this->scadenze($puntuale));
+        $this->assertSame(['110.00', '110.00', '110.00', '36.67'], $this->quoteDi($puntuale)->map(fn (Quota $q) => (string) $q->importo)->all());
     }
 
     public function test_servizi_a_periodo_su_ogni_quota_e_fissi_sulla_prima(): void

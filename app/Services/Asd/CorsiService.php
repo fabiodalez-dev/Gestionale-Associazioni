@@ -235,8 +235,9 @@ class CorsiService
     /**
      * Cambio di stato dell'iscrizione. Un ritiro libera il posto e promuove
      * il primo in lista d'attesa (la sospensione tiene il posto) e toglie
-     * le quote non pagate che scadono da oggi in poi; il
-     * passaggio manuale da lista d'attesa ad attiva rispetta la capienza.
+     * le quote non pagate dei periodi non ancora cominciati, che una
+     * riattivazione addebita di nuovo; il passaggio manuale da lista
+     * d'attesa ad attiva rispetta la capienza.
      * Restituisce l'iscrizione promossa, se c'è.
      */
     public function cambiaStato(IscrizioneCorso $iscrizione, string $stato, ?Utente $operatore = null): ?IscrizioneCorso
@@ -266,14 +267,17 @@ class CorsiService
             $bloccata->forceFill(['stato' => $stato])->save();
 
             if ($stato === IscrizioneCorso::STATO_RITIRATA) {
-                $this->togliQuoteAlRitiro($bloccata);
+                $this->togliQuoteAlRitiro($bloccata, $corso);
             }
 
             // Primo posto dell'iscrizione (dalla lista d'attesa, anche dopo
             // un ritiro): nasce ora la quota (o il carnet). Una
-            // riattivazione tiene quelli già generati
+            // riattivazione tiene quelli già generati e addebita di nuovo
+            // quello che il ritiro aveva tolto
             if ($occupera && $bloccata->attivata_at === null) {
                 $this->attivaDaListaAttesa($bloccata, $corso, $operatore);
+            } elseif ($occupera && ! $occupava) {
+                $this->riaddebitaDopoRitiro($bloccata, $corso);
             }
             $iscrizione->setRawAttributes($bloccata->getAttributes(), true);
 
@@ -571,17 +575,22 @@ class CorsiService
     }
 
     /**
-     * Ritiro: le quote (e le rate) non pagate con scadenza da oggi in poi si
-     * eliminano, restano quelle pagate e quelle già scadute. Il carnet di un
-     * piano carnet resta al socio (si annulla a parte, con la sua quota).
-     * Se non resta nessuna quota dell'iscrizione, una riattivazione la
-     * addebita di nuovo da quel giorno, come una promozione dalla lista
-     * d'attesa. Gira sotto il lock del corso preso da cambiaStato.
+     * Ritiro: si eliminano le quote (e le rate) non pagate, con scadenza da
+     * oggi in poi, dei periodi non ancora cominciati (periodoIniziato);
+     * restano quelle pagate, quelle già scadute e quelle di un periodo già
+     * cominciato, che il socio deve. Il carnet di un piano carnet resta al
+     * socio (si annulla a parte, con la sua quota). Le quote tolte si
+     * annotano sull'iscrizione (quote_tolte_al_ritiro): una riattivazione le
+     * addebita di nuovo (riaddebitaDopoRitiro). Se non resta nessuna quota
+     * dell'iscrizione, la riattivazione la addebita da capo da quel giorno,
+     * come una promozione dalla lista d'attesa. Gira sotto il lock del
+     * corso preso da cambiaStato.
      */
-    private function togliQuoteAlRitiro(IscrizioneCorso $iscrizione): void
+    private function togliQuoteAlRitiro(IscrizioneCorso $iscrizione, Corso $corso): void
     {
-        $this->quoteTolteAlRitiro = $this->quote->eliminaNonPagateFuture($iscrizione);
-        if ($this->quoteTolteAlRitiro === 0) {
+        $tolte = $this->quote->eliminaNonPagateFuture($iscrizione, $this->periodoIniziato($iscrizione, $corso));
+        $this->quoteTolteAlRitiro = $tolte->count();
+        if ($tolte->isEmpty()) {
             return;
         }
 
@@ -597,11 +606,129 @@ class CorsiService
 
         $carnet = $iscrizione->piano_id !== null
             && PianoAbbonamento::query()->withoutGlobalScopes()->withTrashed()->whereKey($iscrizione->piano_id)->value('tipo') === PianoAbbonamento::TIPO_CARNET;
+        $daCapo = $quotaId === null && ! $carnet;
+
+        $annotate = $daCapo ? null : array_merge(
+            $iscrizione->quote_tolte_al_ritiro ?? [],
+            $tolte->map(fn (Quota $q): array => [
+                'tipo' => (string) $q->tipo,
+                'importo' => (string) $q->importo,
+                'data_scadenza' => $q->data_scadenza->toDateString(),
+            ])->all(),
+        );
 
         $iscrizione->forceFill([
             'quota_id' => $quotaId,
-            'attivata_at' => $quotaId === null && ! $carnet ? null : $iscrizione->attivata_at,
+            'attivata_at' => $daCapo ? null : $iscrizione->attivata_at,
+            'quote_tolte_al_ritiro' => $annotate,
         ])->save();
+    }
+
+    /**
+     * Il periodo pagato da una quota dell'iscrizione è già cominciato (oggi
+     * compreso): la quota resta dovuta anche dopo un ritiro. Piani mensili
+     * o trimestrali: il mese o trimestre in cui cade la scadenza. Rate: il
+     * periodo di ogni rata parte dalla sua scadenza. Quota unica (stagione,
+     * periodi di un centro estivo, solo servizi): l'inizio dell'iscrizione.
+     *
+     * @return callable(Quota): bool
+     */
+    private function periodoIniziato(IscrizioneCorso $iscrizione, Corso $corso): callable
+    {
+        $oggi = today();
+        $piano = $iscrizione->piano_id !== null
+            ? PianoAbbonamento::query()->withoutGlobalScopes()->withTrashed()->find($iscrizione->piano_id)
+            : null;
+
+        if ($piano !== null && $piano->aCadenza() && $iscrizione->data_inizio !== null) {
+            $inizi = array_map(fn (array $voce): Carbon => $voce['inizio'], $this->scadenzario($corso, $piano, $iscrizione->data_inizio));
+
+            return function (Quota $quota) use ($inizi, $oggi): bool {
+                $inizio = null;
+                foreach ($inizi as $candidato) {
+                    if ($candidato->lte($quota->data_scadenza)) {
+                        $inizio = $candidato;
+                    }
+                }
+
+                return $inizio === null || $inizio->lte($oggi);
+            };
+        }
+
+        if ($piano !== null && ! $piano->isCarnet() && $piano->numeroRate() > 1) {
+            return fn (Quota $quota): bool => $quota->data_scadenza->lte($oggi);
+        }
+
+        $inizio = $iscrizione->data_inizio;
+
+        return fn (Quota $quota): bool => $inizio === null || $inizio->lte($oggi);
+    }
+
+    /**
+     * Riattivazione dopo un ritiro che ha tolto delle quote: si addebita di
+     * nuovo quello che manca, una volta sola. Piani mensili o trimestrali:
+     * i mesi (o trimestri) da oggi in poi che non hanno una quota. Rate e
+     * quota unica: le quote tolte, con lo stesso importo e la scadenza di
+     * allora (oggi, se è passata).
+     */
+    private function riaddebitaDopoRitiro(IscrizioneCorso $iscrizione, Corso $corso): void
+    {
+        /** @var list<array{tipo: string, importo: string, data_scadenza: string}>|null $tolte */
+        $tolte = $iscrizione->quote_tolte_al_ritiro;
+        if ($tolte === null) {
+            return;
+        }
+        $iscrizione->forceFill(['quote_tolte_al_ritiro' => null])->save();
+
+        $socio = Socio::query()->withoutGlobalScopes()->find($iscrizione->socio_id);
+        if ($socio === null || ! $iscrizione->genera_quota) {
+            return;
+        }
+        $piano = $iscrizione->piano_id !== null
+            ? PianoAbbonamento::query()->withoutGlobalScopes()->withTrashed()->find($iscrizione->piano_id)
+            : null;
+
+        if ($piano !== null && $piano->aCadenza()) {
+            $scadenze = Quota::query()->withoutGlobalScopes()
+                ->where('riferimento_type', $iscrizione->getMorphClass())
+                ->where('riferimento_id', $iscrizione->id)
+                ->pluck('data_scadenza')
+                ->map(fn ($data): Carbon => Carbon::parse($data)->startOfDay());
+            $tutte = $this->scadenzario($corso, $piano, $iscrizione->data_inizio ?? today());
+            $mancanti = [];
+            foreach ($this->scadenzario($corso, $piano, $iscrizione->data_inizio ?? today(), today()) as $voce) {
+                $prossima = collect($tutte)->first(fn (array $v): bool => $v['inizio']->gt($voce['inizio']));
+                $coperta = $scadenze->contains(fn (Carbon $d): bool => $d->gte($voce['inizio']) && ($prossima === null || $d->lt($prossima['inizio'])));
+                if (! $coperta) {
+                    $mancanti[] = $voce;
+                }
+            }
+            if ($mancanti !== []) {
+                [$descrizione, $servizi] = $this->descrizioneQuota($iscrizione, $corso, $piano);
+                $this->addebitaACadenza($iscrizione, $corso, $socio, $piano, $servizi, $descrizione, $mancanti);
+            }
+
+            return;
+        }
+
+        $prima = null;
+        foreach ($tolte as $voce) {
+            $scadenza = Carbon::parse($voce['data_scadenza'])->startOfDay();
+            $quota = $this->quote->crea(
+                $socio,
+                $corso->categoriaQuota(),
+                (float) $voce['importo'],
+                $voce['tipo'],
+                $iscrizione,
+                $corso->stagione,
+                $this->slitta($scadenza->lt(today()) ? today() : $scadenza, $socio),
+                natura: $piano->natura ?? $corso->natura,
+            );
+            $prima ??= $quota;
+        }
+        if ($prima !== null && $iscrizione->quota_id === null) {
+            $iscrizione->forceFill(['quota_id' => $prima->id])->save();
+        }
     }
 
     /** Il corso ha esaurito i posti (capienza vuota = illimitata)? */
@@ -788,17 +915,9 @@ class CorsiService
         }
 
         // Periodi datati di un centro estivo, ai prezzi congelati all'iscrizione
-        $periodiScelti = IscrizioneCorsoPeriodo::query()->withoutGlobalScopes()
-            ->where('iscrizione_id', $iscrizione->id)
-            ->orderBy('data_inizio')
-            ->get();
+        $periodiScelti = $this->periodiScelti($iscrizione);
         $importoPeriodi = round((float) $periodiScelti->sum(fn (IscrizioneCorsoPeriodo $p): float => (float) $p->prezzo), 2);
-        $nomiPeriodi = $periodiScelti->pluck('nome')->implode(', ');
-
-        $descrizione = $etichettaCorso
-            .($piano !== null ? ' · '.$piano->nome : '')
-            .($nomiPeriodi !== '' ? ' · '.$nomiPeriodi : '')
-            .($nomiServizi !== '' ? ($piano !== null || $nomiPeriodi !== '' ? ' + ' : ' · ').$nomiServizi : '');
+        [$descrizione] = $this->descrizioneQuota($iscrizione, $corso, $piano, $servizi, $periodiScelti);
 
         if ($piano !== null && $piano->aCadenza()) {
             if ($generaQuota) {
@@ -836,6 +955,40 @@ class CorsiService
         if ($prima !== null) {
             $iscrizione->forceFill(['quota_id' => $prima->id])->save();
         }
+    }
+
+    /** @return Collection<int, IscrizioneCorsoPeriodo> */
+    private function periodiScelti(IscrizioneCorso $iscrizione): Collection
+    {
+        return IscrizioneCorsoPeriodo::query()->withoutGlobalScopes()
+            ->where('iscrizione_id', $iscrizione->id)
+            ->orderBy('data_inizio')
+            ->get();
+    }
+
+    /**
+     * Descrizione della quota di un'iscrizione: "<Tipo> <nome> · piano ·
+     * periodi + servizi", con i servizi scelti.
+     *
+     * @param  Collection<int, IscrizioneCorsoServizio>|null  $servizi
+     * @param  Collection<int, IscrizioneCorsoPeriodo>|null  $periodiScelti
+     * @return array{0: string, 1: Collection<int, IscrizioneCorsoServizio>}
+     */
+    private function descrizioneQuota(IscrizioneCorso $iscrizione, Corso $corso, ?PianoAbbonamento $piano, ?Collection $servizi = null, ?Collection $periodiScelti = null): array
+    {
+        $servizi ??= IscrizioneCorsoServizio::query()->withoutGlobalScopes()
+            ->where('iscrizione_id', $iscrizione->id)
+            ->orderBy('nome')
+            ->get();
+        $nomiServizi = $servizi->pluck('nome')->implode(', ');
+        $nomiPeriodi = ($periodiScelti ?? $this->periodiScelti($iscrizione))->pluck('nome')->implode(', ');
+
+        $descrizione = $corso->etichettaTipo().' '.$corso->nome
+            .($piano !== null ? ' · '.$piano->nome : '')
+            .($nomiPeriodi !== '' ? ' · '.$nomiPeriodi : '')
+            .($nomiServizi !== '' ? ($piano !== null || $nomiPeriodi !== '' ? ' + ' : ' · ').$nomiServizi : '');
+
+        return [$descrizione, $servizi];
     }
 
     /**
@@ -899,16 +1052,20 @@ class CorsiService
     }
 
     /**
-     * Mesi (o trimestri) del corso per un piano a cadenza, dal periodo in
-     * cui cade $inizio alla fine del corso: chi si iscrive tardi non paga i
-     * periodi già finiti. I trimestri sono blocchi di tre mesi dal mese di
-     * inizio del corso (l'ultimo può essere più corto). Ogni quota scade
-     * all'inizio del suo periodo, ma non prima di oggi; vuoto se il corso
-     * non ha le date o è già finito.
+     * Mesi (o trimestri) del corso per un piano a cadenza, a partire dal
+     * periodo in cui comincia l'iscrizione ($inizio) fino alla fine del
+     * corso: chi si iscrive tardi non paga i periodi già finiti. I trimestri
+     * sono blocchi di tre mesi dal mese di inizio dell'iscrizione (dal mese
+     * di inizio del corso per chi si iscrive in tempo); l'ultimo, se più
+     * corto, costa in proporzione (prezzo × mesi / 3, al centesimo: la
+     * frazione è in 'quota'). Con $daGiorno si tengono solo i periodi che
+     * finiscono da quel giorno in poi (la riattivazione dopo un ritiro).
+     * Ogni quota scade all'inizio del suo periodo, ma non prima di oggi;
+     * vuoto se il corso non ha le date o è già finito.
      *
-     * @return list<array{descrizione: string, inizio: Carbon, fine: Carbon, scadenza: Carbon}>
+     * @return list<array{descrizione: string, inizio: Carbon, fine: Carbon, scadenza: Carbon, mesi: int, quota: float}>
      */
-    public function scadenzario(Corso $corso, PianoAbbonamento $piano, CarbonInterface $inizio): array
+    public function scadenzario(Corso $corso, PianoAbbonamento $piano, CarbonInterface $inizio, ?CarbonInterface $daGiorno = null): array
     {
         if ($corso->data_inizio === null || $corso->data_fine === null) {
             return [];
@@ -917,10 +1074,14 @@ class CorsiService
         $mesi = $piano->mesiCadenza();
         $inizioCorso = Carbon::instance($corso->data_inizio)->startOfDay();
         $fineCorso = Carbon::instance($corso->data_fine)->startOfDay();
-        $daGiorno = Carbon::instance($inizio)->startOfDay();
+        $ancora = Carbon::instance($inizio)->startOfDay();
+        if ($ancora->lt($inizioCorso)) {
+            $ancora = $inizioCorso->copy();
+        }
+        $daGiorno = $daGiorno !== null ? Carbon::instance($daGiorno)->startOfDay() : $ancora;
         $voci = [];
 
-        for ($cursore = $inizioCorso->copy()->startOfMonth(), $numero = 1; $cursore->lte($fineCorso); $cursore->addMonthsNoOverflow($mesi), $numero++) {
+        for ($cursore = $ancora->copy()->startOfMonth(), $numero = 1; $cursore->lte($fineCorso); $cursore->addMonthsNoOverflow($mesi), $numero++) {
             $da = $cursore->lt($inizioCorso) ? $inizioCorso->copy() : $cursore->copy();
             $a = $cursore->copy()->addMonthsNoOverflow($mesi)->subDay();
             if ($a->gt($fineCorso)) {
@@ -929,12 +1090,15 @@ class CorsiService
             if ($a->lt($daGiorno)) {
                 continue;
             }
+            $mesiVoce = ($a->year - $cursore->year) * 12 + $a->month - $cursore->month + 1;
 
             $voci[] = [
                 'descrizione' => $mesi === 1 ? self::mese($da, true) : "{$numero}° trimestre, ".self::intervalloMesi($da, $a),
                 'inizio' => $da,
                 'fine' => $a,
                 'scadenza' => $da->lt(today()) ? today() : $da->copy(),
+                'mesi' => $mesiVoce,
+                'quota' => min(1, $mesiVoce / $mesi),
             ];
         }
 
@@ -942,7 +1106,7 @@ class CorsiService
     }
 
     /**
-     * @return non-empty-list<array{descrizione: string, inizio: Carbon, fine: Carbon, scadenza: Carbon}>
+     * @return non-empty-list<array{descrizione: string, inizio: Carbon, fine: Carbon, scadenza: Carbon, mesi: int, quota: float}>
      */
     private function scadenzarioOppureErrore(Corso $corso, PianoAbbonamento $piano, CarbonInterface $inizio): array
     {
@@ -964,19 +1128,25 @@ class CorsiService
 
     /**
      * Una quota per ogni mese o trimestre dello scadenzario: il prezzo del
-     * piano più i servizi a periodo; i servizi a prezzo fisso vanno sulla
-     * prima. La prima quota è quella collegata all'iscrizione (quota_id).
+     * piano più i servizi a periodo (in proporzione per un ultimo trimestre
+     * più corto); i servizi a prezzo fisso vanno sulla prima. La prima
+     * quota è quella collegata all'iscrizione (quota_id). Con $voci (la
+     * riattivazione dopo un ritiro) si addebitano solo quelle, senza i
+     * servizi fissi già addebitati all'iscrizione.
      *
      * @param  Collection<int, IscrizioneCorsoServizio>  $servizi
+     * @param  list<array{descrizione: string, inizio: Carbon, fine: Carbon, scadenza: Carbon, mesi: int, quota: float}>|null  $voci
      */
-    private function addebitaACadenza(IscrizioneCorso $iscrizione, Corso $corso, Socio $socio, PianoAbbonamento $piano, Collection $servizi, string $descrizione): void
+    private function addebitaACadenza(IscrizioneCorso $iscrizione, Corso $corso, Socio $socio, PianoAbbonamento $piano, Collection $servizi, string $descrizione, ?array $voci = null): void
     {
         $aPeriodo = (float) $servizi->filter(fn (IscrizioneCorsoServizio $s): bool => (bool) $s->per_periodo)->sum(fn (IscrizioneCorsoServizio $s): float => (float) $s->prezzo);
-        $fissi = (float) $servizi->reject(fn (IscrizioneCorsoServizio $s): bool => (bool) $s->per_periodo)->sum(fn (IscrizioneCorsoServizio $s): float => (float) $s->prezzo);
+        $fissi = $voci === null
+            ? (float) $servizi->reject(fn (IscrizioneCorsoServizio $s): bool => (bool) $s->per_periodo)->sum(fn (IscrizioneCorsoServizio $s): float => (float) $s->prezzo)
+            : 0.0;
 
         $prima = null;
-        foreach ($this->scadenzario($corso, $piano, $iscrizione->data_inizio ?? today()) as $indice => $voce) {
-            $importo = round((float) $piano->prezzo + $aPeriodo + ($indice === 0 ? $fissi : 0), 2);
+        foreach ($voci ?? $this->scadenzario($corso, $piano, $iscrizione->data_inizio ?? today()) as $indice => $voce) {
+            $importo = round(((float) $piano->prezzo + $aPeriodo) * $voce['quota'] + ($indice === 0 ? $fissi : 0), 2);
             if ($importo <= 0) {
                 continue;
             }
@@ -994,7 +1164,7 @@ class CorsiService
             $prima ??= $quota;
         }
 
-        if ($prima !== null) {
+        if ($prima !== null && ($voci === null || $iscrizione->quota_id === null)) {
             $iscrizione->forceFill(['quota_id' => $prima->id])->save();
         }
     }

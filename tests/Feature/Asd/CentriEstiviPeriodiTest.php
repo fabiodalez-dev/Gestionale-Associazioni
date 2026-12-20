@@ -22,6 +22,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
+use Tests\Concerns\LockVisibili;
 use Tests\Concerns\ModalitaAsd;
 use Tests\TestCase;
 
@@ -33,6 +34,7 @@ use Tests\TestCase;
  */
 class CentriEstiviPeriodiTest extends TestCase
 {
+    use LockVisibili;
     use ModalitaAsd;
     use RefreshDatabase;
 
@@ -312,6 +314,21 @@ class CentriEstiviPeriodiTest extends TestCase
         $this->delete(route('corsi.periodi.destroy', [$this->corso, $this->s2]))->assertSessionHas('error');
         $this->assertNotNull($this->s2->fresh());
         $this->delete(route('corsi.periodi.destroy', [$this->corso, $s5]))->assertSessionHas('success');
+    }
+
+    public function test_l_eliminazione_di_un_periodo_controlla_le_iscrizioni_sotto_il_lock_del_corso(): void
+    {
+        $this->mostraLock();
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+
+        $query = $this->queryDi(fn () => $this->delete(route('corsi.periodi.destroy', [$this->corso, $this->s3]))->assertSessionHas('success'));
+
+        $lock = array_key_first(array_filter($query, fn (string $q) => str_contains($q, 'from "corsi"') && str_contains($q, 'for update')));
+        $controllo = array_key_first(array_filter($query, fn (string $q) => str_contains($q, 'from "iscrizioni_corso_periodi"')));
+        $this->assertNotNull($lock, 'La riga del corso va letta con lockForUpdate.');
+        $this->assertNotNull($controllo);
+        $this->assertLessThan($controllo, $lock);
+        $this->assertTrue($this->s3->fresh()?->trashed());
     }
 
     public function test_con_la_modalita_spenta_le_pagine_dei_periodi_non_rispondono(): void

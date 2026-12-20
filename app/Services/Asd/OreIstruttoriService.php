@@ -27,7 +27,8 @@ use Illuminate\Validation\ValidationException;
  * orario, la tariffa con il compenso fisso a lezione, zero con il compenso
  * a percentuale o senza compenso (le ore restano per il registro). La
  * tariffa del corso (corso_istruttore) prevale su quella dell'istruttore.
- * Le ore già liquidate non si modificano né si eliminano.
+ * Le ore già liquidate non si modificano né si eliminano; quelle da
+ * liquidare si correggono conservando la tariffa applicata.
  */
 class OreIstruttoriService
 {
@@ -159,6 +160,76 @@ class OreIstruttoriService
             'note' => $note,
             'registrato_da' => $operatore?->id,
         ]);
+    }
+
+    /**
+     * Corregge ore non ancora liquidate (riletta sotto lock, come
+     * elimina()). La tariffa applicata resta quella registrata: un cambio
+     * di tariffa dell'istruttore o del corso non riscrive lo storico.
+     * Importo vuoto = ore × tariffa applicata. Le ore di una lezione
+     * restano legate alla data e al corso della lezione.
+     */
+    public function modifica(
+        OraIstruttore $ora,
+        ?CarbonInterface $data,
+        float $ore,
+        ?string $corsoId = null,
+        ?float $importo = null,
+        ?string $note = null,
+    ): OraIstruttore {
+        return DB::transaction(function () use ($ora, $data, $ore, $corsoId, $importo, $note): OraIstruttore {
+            $bloccata = OraIstruttore::query()->withoutGlobalScopes()->whereKey($ora->id)->lockForUpdate()->first();
+            if ($bloccata === null) {
+                throw ValidationException::withMessages(['ora' => 'Le ore non esistono più.']);
+            }
+            if ($bloccata->isLiquidata()) {
+                throw ValidationException::withMessages(['ora' => 'Ore già liquidate: non si modificano più.']);
+            }
+
+            $istruttore = Istruttore::query()->withoutGlobalScopes()->withTrashed()->findOrFail($bloccata->istruttore_id);
+            $daLezione = $bloccata->origine === OraIstruttore::ORIGINE_LEZIONE && $bloccata->evento_id !== null;
+
+            // Il corso già sulla riga resta valido anche se nel frattempo
+            // l'assegnazione è stata tolta
+            if (! $daLezione && $corsoId !== null && $corsoId !== $bloccata->corso_id
+                && ! in_array($corsoId, $this->corsiAssegnati($istruttore), true)) {
+                throw ValidationException::withMessages(['corso_id' => 'Il corso scelto non è assegnato all\'istruttore.']);
+            }
+
+            $ore = round($ore, 2);
+            $tariffa = $bloccata->tariffa_applicata !== null ? (float) $bloccata->tariffa_applicata : null;
+
+            $bloccata->fill([
+                'ore' => $ore,
+                'importo' => $importo !== null ? round($importo, 2) : $this->importo($istruttore, $ore, $tariffa),
+                'note' => $note,
+            ]);
+            if (! $daLezione) {
+                $bloccata->fill([
+                    'data' => ($data ?? $bloccata->data)->toDateString(),
+                    'corso_id' => $corsoId,
+                ]);
+            }
+            $bloccata->save();
+
+            return $bloccata;
+        });
+    }
+
+    /**
+     * True se l'importo della riga è quello calcolato da ore × tariffa
+     * applicata (non indicato a mano): il modulo di modifica lo lascia
+     * vuoto, così cambiando le ore si ricalcola.
+     *
+     * Letta dalla scheda dell'istruttore.
+     *
+     * @api
+     */
+    public function importoCalcolato(OraIstruttore $ora, Istruttore $istruttore): bool
+    {
+        $tariffa = $ora->tariffa_applicata !== null ? (float) $ora->tariffa_applicata : null;
+
+        return abs((float) $ora->importo - $this->importo($istruttore, (float) $ora->ore, $tariffa)) < 0.005;
     }
 
     /**

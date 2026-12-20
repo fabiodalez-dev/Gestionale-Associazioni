@@ -77,6 +77,8 @@ Modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantisti
 - **Compensi.** Si calcola e liquida il compenso di un periodo: ore non ancora liquidate più la percentuale sulle quote pagate nel periodo dei corsi dell'istruttore (corso, centro estivo e carnet del corso). Due compensi dello stesso istruttore non possono sovrapporsi. Il pagamento registra un'uscita in prima nota nella categoria "Compensi istruttori", una sola anche con un doppio invio; annullarlo la elimina.
 - **Riepilogo annuale.** Nuova pagina Sport → Compensi istruttori: per anno solare il pagato (per data di pagamento) e il da pagare di ogni istruttore, confrontati con le soglie configurate (sotto, vicina, superata), ed export CSV dei compensi dell'anno.
 - **Dati personali.** Unione dei soci duplicati ed export dei dati personali comprendono la scheda istruttore collegata al socio, con ore e compensi.
+- **Soglie predefinite.** Le soglie dei compensi partono da 5.000 € e 15.000 € (valori da far verificare al consulente), con l'avviso da una percentuale configurabile (80% di default); le associazioni con le soglie vuote ricevono i valori predefiniti.
+- **Modifica delle ore.** Le ore non ancora liquidate si possono modificare; la tariffa applicata alla registrazione resta quella.
 
 #### Firma e certificato nei moduli pubblici
 
@@ -98,6 +100,8 @@ Modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantisti
 - **Natura istituzionale o commerciale.** Si sceglie su corsi (istituzionale di default), piani di abbonamento (vuoto = come il corso), categorie di prima nota e singoli movimenti (vuoto = come la categoria). Le quote dei corsi e dei carnet la ereditano (anche da un corso eliminato), l'incasso in prima nota la riporta (una quota senza natura vale istituzionale, come sulla ricevuta) e il pagamento di un compenso prende quella della categoria "Compensi istruttori". Il report economico divide entrate, uscite e saldo per natura.
 - **Quote per categoria.** L'elenco delle quote mostra la categoria (corso, carnet, centro estivo) accanto alla causale, con un filtro che vale anche per l'export CSV (se resta nell'indirizzo a modalità spenta, il selettore si vede per poterlo togliere); KPI delle quote e dashboard dividono l'incassato dell'anno per categoria. L'API v1 riporta `categoria` nelle quote e accetta `filter[categoria]`.
 - **Dashboard.** Nuovi riquadri "Lezioni di oggi" (orario, presenti su iscritti contati come nel kiosk, compresi i posti entrati con le prenotazioni, link al kiosk del check-in per chi può usarlo) e "Carnet in esaurimento" (ingressi residui fino alla soglia configurata, 2 di default, o scadenza entro 14 giorni), per chi vede i corsi; come i certificati, solo con la modalità attiva e nella vista di un'associazione.
+- **Lezioni di oggi.** Il riquadro usa il giorno di Roma, esclude le lezioni archiviate o eliminate e quelle dei corsi archiviati, e mostra al massimo 8 righe con il link al calendario.
+- **Carnet in esaurimento.** I giorni alla scadenza sono configurabili (14 di default, 0 per non considerarla) e non compare chi ha già un altro carnet valido.
 
 ### Correzioni
 

@@ -13,7 +13,7 @@ namespace App\Settings;
  * (ingressi esauriti, scalo al kiosk) e ambito del controllo del
  * certificato. Fase 4: soglie di riferimento per i compensi degli
  * istruttori. Fase 5: firma e certificato medico nei moduli pubblici. Fase
- * 6: soglia del widget dei carnet in esaurimento; le impostazioni fiscali
+ * 6: soglie del widget dei carnet in esaurimento; le impostazioni fiscali
  * stanno in AsdFiscoSettings. Fase 8: familiari e codice fiscale del tutore
  * nell'iscrizione dal sito. Gruppi senza colonne su `associazioni`, quindi
  * senza migration delle impostazioni.
@@ -118,6 +118,28 @@ class AsdSettings extends ImpostazioniAssociazione
     /** Soglie dei compensi configurabili al massimo. */
     public const MASSIMO_SOGLIE_COMPENSI = 5;
 
+    /**
+     * Soglie dei compensi proposte finché l'associazione non le cambia:
+     * gli importi indicati dalla Riforma dello Sport al momento della
+     * scrittura (contributi previdenziali e fiscale), da verificare con il
+     * consulente perché la norma può cambiare.
+     *
+     * @var list<array{etichetta: string, importo: float}>
+     */
+    public const COMPENSI_SOGLIE_DEFAULT = [
+        ['etichetta' => 'Soglia contributi previdenziali', 'importo' => 5000.0],
+        ['etichetta' => 'Soglia fiscale', 'importo' => 15000.0],
+    ];
+
+    /** Percentuale di una soglia dei compensi da cui il riepilogo avvisa che ci si avvicina. */
+    public const COMPENSI_PERCENTUALE_AVVISO_DEFAULT = 80;
+
+    /** Un carnet che scade entro questi giorni è in esaurimento (widget della dashboard). */
+    public const CARNET_GIORNI_SCADENZA_DEFAULT = 14;
+
+    /** Giorni massimi della finestra di scadenza dei carnet in esaurimento. */
+    public const CARNET_GIORNI_SCADENZA_MASSIMI = 365;
+
     /** Giorni massimi di uno step di promemoria (prima o dopo la scadenza). */
     public const GIORNI_MASSIMI_STEP = 365;
 
@@ -163,10 +185,16 @@ class AsdSettings extends ImpostazioniAssociazione
     public int $carnet_soglia_avviso;
 
     /**
+     * Widget "Carnet in esaurimento": carnet che scadono entro questi
+     * giorni; 0 = la scadenza non conta, solo gli ingressi residui.
+     */
+    public int $carnet_giorni_scadenza;
+
+    /**
      * Soglie annuali di riferimento per i compensi degli istruttori (per
-     * anno solare, crescenti), es. "Soglia esenzione" 15.000. Vuote di
-     * default: gli importi li stabilisce l'associazione con il consulente,
-     * il gestionale non ne fissa nessuno.
+     * anno solare, crescenti). Mai salvate valgono COMPENSI_SOGLIE_DEFAULT
+     * (5.000 e 15.000 €); l'associazione le cambia o le toglie tutte (elenco
+     * vuoto salvato = nessun avviso).
      *
      * Niente tag var: spatie/laravel-settings lo leggerebbe per i cast e
      * non conosce le array shape. Il tipo è solo per PHPStan.
@@ -174,6 +202,9 @@ class AsdSettings extends ImpostazioniAssociazione
      * @phpstan-var list<array{etichetta: string, importo: float}>
      */
     public array $compensi_soglie;
+
+    /** Da questa percentuale di una soglia (1-100) il riepilogo dei compensi avvisa che ci si avvicina. */
+    public int $compensi_percentuale_avviso;
 
     /**
      * Firma tracciata nei moduli pubblici (pre-iscrizione e iscrizione dal
@@ -241,6 +272,8 @@ class AsdSettings extends ImpostazioniAssociazione
         $carnet = $valori['carnet_senza_ingressi'] ?? null;
         $firma = $valori['firma_modulo'] ?? null;
         $soglia = $valori['carnet_soglia_avviso'] ?? null;
+        $giorniCarnet = $valori['carnet_giorni_scadenza'] ?? null;
+        $percentuale = $valori['compensi_percentuale_avviso'] ?? null;
         $certificatoModulo = $valori['certificato_modulo'] ?? null;
         $familiari = $valori['familiari_modulo'] ?? null;
         $cfTutore = $valori['cf_tutore_modulo'] ?? null;
@@ -270,7 +303,13 @@ class AsdSettings extends ImpostazioniAssociazione
                 : self::CARNET_AVVISO,
             'carnet_scala_al_kiosk' => filter_var($valori['carnet_scala_al_kiosk'] ?? false, FILTER_VALIDATE_BOOLEAN),
             'carnet_soglia_avviso' => is_numeric($soglia) ? max(0, min(100, (int) $soglia)) : self::CARNET_SOGLIA_AVVISO_DEFAULT,
+            'carnet_giorni_scadenza' => is_numeric($giorniCarnet)
+                ? max(0, min(self::CARNET_GIORNI_SCADENZA_MASSIMI, (int) $giorniCarnet))
+                : self::CARNET_GIORNI_SCADENZA_DEFAULT,
             'compensi_soglie' => self::soglie($valori['compensi_soglie'] ?? null),
+            'compensi_percentuale_avviso' => is_numeric($percentuale) && (int) $percentuale >= 1 && (int) $percentuale <= 100
+                ? (int) $percentuale
+                : self::COMPENSI_PERCENTUALE_AVVISO_DEFAULT,
             'firma_modulo' => is_string($firma) && array_key_exists($firma, self::MODALITA_MODULO) ? $firma : self::MODULO_NO,
             'certificato_modulo' => is_string($certificatoModulo) && array_key_exists($certificatoModulo, self::MODALITA_MODULO)
                 ? $certificatoModulo
@@ -283,12 +322,15 @@ class AsdSettings extends ImpostazioniAssociazione
     /**
      * Soglie con etichetta e importo positivo, al massimo
      * MASSIMO_SOGLIE_COMPENSI, in ordine di importo. Le righe incomplete
-     * del form si scartano.
+     * del form si scartano. Mai salvate (null): COMPENSI_SOGLIE_DEFAULT.
      *
      * @return list<array{etichetta: string, importo: float}>
      */
     private static function soglie(mixed $valore): array
     {
+        if ($valore === null) {
+            return self::COMPENSI_SOGLIE_DEFAULT;
+        }
         if (! is_array($valore)) {
             return [];
         }

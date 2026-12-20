@@ -3299,6 +3299,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_14_100200_add_tutore_codice_fiscale_to_soci', 1),
 ('2026_12_15_100000_add_rate_e_servizi_corsi', 1),
 ('2026_12_15_100100_add_modalita_to_firme_modulo', 1),
-('2026_12_15_100200_add_anno_riferimento_to_ricevute', 1);
+('2026_12_15_100200_add_anno_riferimento_to_ricevute', 1),
+('2026_12_20_100000_soglie_compensi_predefinite_asd', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

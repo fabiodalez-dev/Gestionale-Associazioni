@@ -45,9 +45,9 @@
     </div>
 @else
     <p class="small text-muted">
-        Soglie configurate dall'associazione, da far verificare al consulente:
+        Soglie di riferimento dell'associazione, da far verificare al consulente:
         @foreach ($soglie as $soglia){{ $soglia['etichetta'] }} {{ $euro($soglia['importo']) }}@if (! $loop->last) · @endif @endforeach.
-        "Vicina" = pagato oltre l'80% della soglia, o soglia superata pagando anche i compensi in attesa.
+        "Vicina" = pagato oltre il {{ $percentualeAvviso }}% della soglia, o soglia superata pagando anche i compensi in attesa.
     </p>
 @endif
 

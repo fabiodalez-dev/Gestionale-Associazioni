@@ -16,9 +16,10 @@ use Illuminate\Support\Collection;
  * - da pagare: compensi liquidati e non pagati con fine periodo nell'anno.
  *
  * Il confronto con le soglie configurate (AsdSettings::compensi_soglie,
- * vuote di default) usa il pagato: "superata" oltre l'importo; "vicina"
- * quando il pagato arriva all'80% della soglia o la supererebbe pagando
- * anche i compensi in attesa.
+ * 5.000 e 15.000 € di default) usa il pagato: "superata" oltre l'importo;
+ * "vicina" quando il pagato arriva alla percentuale di avviso della soglia
+ * (AsdSettings::compensi_percentuale_avviso, 80% di default) o la
+ * supererebbe pagando anche i compensi in attesa.
  */
 class RiepilogoCompensi
 {
@@ -27,9 +28,6 @@ class RiepilogoCompensi
     public const STATO_VICINA = 'vicina';
 
     public const STATO_SUPERATA = 'superata';
-
-    /** Frazione della soglia oltre la quale si avvisa. */
-    public const QUOTA_AVVISO = 0.8;
 
     /**
      * @return Collection<int, array{istruttore: Istruttore, pagato: float, da_pagare: float, compensi: int<0, max>, soglie: list<array{etichetta: string, importo: float, stato: string}>}>
@@ -59,7 +57,9 @@ class RiepilogoCompensi
             ->orderBy('nome')
             ->get();
 
-        return $istruttori->map(function (Istruttore $istruttore) use ($compensi, $impostazioni): array {
+        $percentuale = $impostazioni->compensi_percentuale_avviso;
+
+        return $istruttori->map(function (Istruttore $istruttore) use ($compensi, $impostazioni, $percentuale): array {
             $suoi = $compensi->get($istruttore->id, collect());
             $pagato = round((float) $suoi->whereNotNull('data_pagamento')->sum(fn (CompensoIstruttore $c) => (float) $c->importo_totale), 2);
             $daPagare = round((float) $suoi->whereNull('data_pagamento')->sum(fn (CompensoIstruttore $c) => (float) $c->importo_totale), 2);
@@ -72,17 +72,26 @@ class RiepilogoCompensi
                 'soglie' => array_map(fn (array $soglia) => [
                     'etichetta' => $soglia['etichetta'],
                     'importo' => $soglia['importo'],
-                    'stato' => $this->stato($pagato, $daPagare, $soglia['importo']),
+                    'stato' => $this->stato($pagato, $daPagare, $soglia['importo'], $percentuale),
                 ], $impostazioni->compensi_soglie),
             ];
         })->values();
     }
 
-    public function stato(float $pagato, float $daPagare, float $soglia): string
+    /**
+     * @param  int  $percentuale  percentuale della soglia da cui si avvisa (1-100)
+     */
+    public function stato(float $pagato, float $daPagare, float $soglia, int $percentuale = AsdSettings::COMPENSI_PERCENTUALE_AVVISO_DEFAULT): string
     {
+        // In centesimi interi: 5000,60 × 90% in virgola mobile fa
+        // 4500,5400000000009 e 4500,54 pagati risulterebbero sotto
+        $pagatoCent = (int) round($pagato * 100);
+        $daPagareCent = (int) round($daPagare * 100);
+        $sogliaCent = (int) round($soglia * 100);
+
         return match (true) {
-            $pagato > $soglia => self::STATO_SUPERATA,
-            $pagato >= $soglia * self::QUOTA_AVVISO, $pagato + $daPagare > $soglia => self::STATO_VICINA,
+            $pagatoCent > $sogliaCent => self::STATO_SUPERATA,
+            $pagatoCent * 100 >= $sogliaCent * $percentuale, $pagatoCent + $daPagareCent > $sogliaCent => self::STATO_VICINA,
             default => self::STATO_SOTTO,
         };
     }

@@ -154,12 +154,6 @@
                                name="solo_soci" value="1" @checked(old('solo_soci', $evento->solo_soci))>
                         <label class="form-check-label" for="solo_soci">Riservato ai soci</label>
                     </div>
-                    <div class="form-check form-switch mt-2">
-                        <input type="hidden" name="richiede_carnet" value="0">
-                        <input class="form-check-input" type="checkbox" role="switch" id="richiede_carnet"
-                               name="richiede_carnet" value="1" @checked(old('richiede_carnet', $evento->richiede_carnet))>
-                        <label class="form-check-label" for="richiede_carnet">Richiede un carnet di ingressi</label>
-                    </div>
                 </div>
                 <div class="card-footer bg-white text-end">
                     <button type="submit" class="btn btn-primary">

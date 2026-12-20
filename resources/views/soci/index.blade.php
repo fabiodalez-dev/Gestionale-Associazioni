@@ -20,7 +20,7 @@
             [\App\Models\Socio::STATO_TRASFERITO, 'Trasferiti', (int) ($perStato[\App\Models\Socio::STATO_TRASFERITO] ?? 0)],
             [\App\Models\Socio::STATO_DECEDUTO, 'Deceduti', (int) ($perStato[\App\Models\Socio::STATO_DECEDUTO] ?? 0)],
         ])->filter(fn ($t) => $t[2] > 0 || in_array($t[0], ['all', \App\Models\Socio::STATO_ATTIVO], true) || $filtri['status'] === $t[0]);
-        $avanzatiAttivi = collect(['tessera_template', 'tessera_scadenza', 'gruppo_id', 'nucleo', 'has_tessera', 'tipo_adesione', 'ente_tipo', 'ente_sportivo', 'stagione_sportiva'])
+        $avanzatiAttivi = collect(['tessera_template', 'tessera_scadenza', 'gruppo_id', 'nucleo', 'has_tessera'])
             ->filter(fn ($k) => ($filtri[$k] ?? 'all') !== 'all' && filled($filtri[$k] ?? null))->count();
         // Valori del preset o del link che puntano a dati eliminati (issue #63)
         $associazioneFiltri = \App\Models\Socio::currentAssociazioneId();
@@ -257,44 +257,6 @@
                             @endif
                         </select>
                     </div>
-                    {{-- Tipo di adesione e tesseramento sportivo (#100) --}}
-                    <div class="col-6 col-lg-2">
-                        <label class="form-label small mb-1" for="tipo_adesione">Tipo di adesione</label>
-                        <select class="form-select" id="tipo_adesione" name="tipo_adesione">
-                            <option value="all">Tutti</option>
-                            @foreach (\App\Models\Socio::TIPI_ADESIONE as $adesioneKey => $adesioneLabel)
-                                <option value="{{ $adesioneKey }}" @selected(($filtri['tipo_adesione'] ?? 'all') === $adesioneKey)>{{ $adesioneLabel }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-6 col-lg-2">
-                        <label class="form-label small mb-1" for="ente_tipo">Tipo di ente sportivo</label>
-                        <select class="form-select" id="ente_tipo" name="ente_tipo">
-                            <option value="all">Tutti</option>
-                            @foreach (\App\Models\TesseramentoSportivo::TIPI_ENTE as $tipoEnteKey => $tipoEnteLabel)
-                                <option value="{{ $tipoEnteKey }}" @selected(($filtri['ente_tipo'] ?? 'all') === $tipoEnteKey)>{{ $tipoEnteLabel }}</option>
-                            @endforeach
-                            <option value="nessuno" @selected(($filtri['ente_tipo'] ?? 'all') === 'nessuno')>Senza tesseramento sportivo</option>
-                        </select>
-                    </div>
-                    <div class="col-6 col-lg-2">
-                        <label class="form-label small mb-1" for="ente_sportivo">Ente sportivo</label>
-                        <select class="form-select" id="ente_sportivo" name="ente_sportivo">
-                            <option value="">Tutti</option>
-                            @foreach ($entiSportivi as $enteSportivo)
-                                <option value="{{ $enteSportivo }}" @selected(($filtri['ente_sportivo'] ?? '') === $enteSportivo)>{{ $enteSportivo }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-6 col-lg-2">
-                        <label class="form-label small mb-1" for="stagione_sportiva">Stagione sportiva</label>
-                        <select class="form-select" id="stagione_sportiva" name="stagione_sportiva">
-                            <option value="all">Tutte</option>
-                            @foreach ($stagioniSportive as $stagioneSportiva)
-                                <option value="{{ $stagioneSportiva }}" @selected(($filtri['stagione_sportiva'] ?? 'all') === $stagioneSportiva)>{{ $stagioneSportiva }}</option>
-                            @endforeach
-                        </select>
-                    </div>
                     </div>
                     <div class="d-flex gap-2 flex-wrap align-items-center pt-3">
                         <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-funnel"></i>Applica</button>
@@ -317,7 +279,7 @@
                             @endforeach
                         </select>
                     </form>
-                    <form method="POST" action="{{ route('soci.filtri.store') }}" class="d-flex gap-2 align-items-center" id="presetSalvaForm">
+                    <form method="POST" action="{{ route('soci.filtri.store') }}" class="d-flex gap-2 align-items-center">
                         @csrf
                         @foreach ($filtri as $chiave => $valore)
                             @if (is_array($valore))
@@ -452,30 +414,6 @@
             sel.addEventListener('change', function () { toggleGruppoEsclusivo(); fetchResults(); });
         });
         toggleGruppoEsclusivo();
-    }
-
-    // Salva filtri: i filtri cambiano via AJAX senza ricaricare la pagina, quindi
-    // prima di inviare il preset i campi nascosti prendono i valori correnti
-    const presetForm = document.getElementById('presetSalvaForm');
-    if (form && presetForm) {
-        presetForm.addEventListener('submit', function () {
-            // Via tutti i campi dei filtri, anche quelli ora vuoti (es. nessuna
-            // categoria scelta), poi i valori correnti come li invia fetchResults()
-            const nomi = new Set(Array.prototype.map.call(form.elements, function (el) { return el.name; }).filter(Boolean));
-            presetForm.querySelectorAll('input[type="hidden"]').forEach(function (input) {
-                if (nomi.has(input.name)) input.remove();
-            });
-            const correnti = new FormData(form);
-            new Set(correnti.keys()).forEach(function (chiave) {
-                correnti.getAll(chiave).forEach(function (valore) {
-                    const input = document.createElement('input');
-                    input.type = 'hidden';
-                    input.name = chiave;
-                    input.value = valore;
-                    presetForm.appendChild(input);
-                });
-            });
-        });
     }
 
     // Modal conferma pagamento: precompila importo e action dal bottone

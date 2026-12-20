@@ -6,7 +6,6 @@ use App\Models\Evento;
 use App\Models\EventoPartecipante;
 use App\Models\Prenotazione;
 use App\Models\Utente;
-use App\Services\Carnet\CarnetCheckinService;
 use App\Services\EventiVita\PresenzeSociService;
 use App\Support\EsitoLettura;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -20,18 +19,12 @@ use Illuminate\Support\Facades\DB;
  * nome, #50) → tessera_id (dal QR) → numero_tessera → numero_socio.
  * Registra la partecipazione "Confermato" e segna l'eventuale prenotazione
  * confermata del socio per lo stesso evento, nella stessa transazione. Il corpo dell'esito è la risposta JSON dello scanner.
- *
- * Eventi che richiedono un carnet (#102): nella stessa transazione si scala
- * un ingresso dal carnet del socio (CarnetCheckinService), solo quando il
- * check-in registra la presenza; senza un carnet valido il check-in è
- * rifiutato e non resta scritto niente. Un socio già presente non scala.
  */
 class CheckinTesseraService
 {
     public function __construct(
         private readonly PresenzeSociService $presenze,
         private readonly IdentificaSocio $identifica,
-        private readonly CarnetCheckinService $carnet,
     ) {}
 
     /**
@@ -58,86 +51,70 @@ class CheckinTesseraService
             );
         }
 
-        // Prenotazione, partecipazione e carnet nella stessa transazione: un
-        // errore su una scrittura (o il carnet mancante) annulla le altre.
-        // Ritentata su deadlock o riga cambiata dopo lo snapshot (lock sui
-        // carnet con check-in concorrenti): ogni tentativo riparte da capo
-        $carnet = null;
+        // Prenotazione e partecipazione nella stessa transazione: un errore
+        // sulla seconda scrittura annulla anche la prima
+        $giaRegistrato = DB::transaction(function () use ($evento, $socio, $utenteId, $associazioneId): bool {
+            $partecipante = EventoPartecipante::query()
+                ->where('evento_id', $evento->id)
+                ->where('socio_id', $socio->id)
+                ->first();
 
-        try {
-            $giaRegistrato = DB::transaction(function () use ($evento, $socio, $utenteId, $associazioneId, &$carnet): bool {
-                $carnet = null;
+            // La prenotazione del socio (account collegato) per l'evento risulta
+            // arrivata per il suo posto (origine "tessera"): vita sociale,
+            // feedback e statistiche contano la stessa presenza; il check-in si
+            // annulla se il partecipante viene poi rimosso o non è più Confermato
+            $this->presenze->segnaPrenotazioneDelSocio(
+                $evento,
+                $socio,
+                $utenteId,
+                Prenotazione::CHECKIN_ORIGINE_TESSERA,
+            );
 
-                $partecipante = EventoPartecipante::query()
-                    ->where('evento_id', $evento->id)
-                    ->where('socio_id', $socio->id)
-                    ->first();
+            if ($partecipante !== null && $partecipante->stato_partecipazione === EventoPartecipante::STATO_CONFERMATO) {
+                return true;
+            }
 
-                // La prenotazione del socio (account collegato) per l'evento risulta
-                // arrivata per il suo posto (origine "tessera"): vita sociale,
-                // feedback e statistiche contano la stessa presenza; il check-in si
-                // annulla se il partecipante viene poi rimosso o non è più Confermato
-                $this->presenze->segnaPrenotazioneDelSocio(
-                    $evento,
-                    $socio,
-                    $utenteId,
-                    Prenotazione::CHECKIN_ORIGINE_TESSERA,
-                );
+            if ($partecipante !== null) {
+                $partecipante->update([
+                    'stato_partecipazione' => EventoPartecipante::STATO_CONFERMATO,
+                    'data_conferma' => now(),
+                ]);
+            } else {
+                try {
+                    EventoPartecipante::create([
+                        'associazione_id' => $associazioneId,
+                        'evento_id' => $evento->id,
+                        'socio_id' => $socio->id,
+                        'stato_partecipazione' => EventoPartecipante::STATO_CONFERMATO,
+                        'data_conferma' => now(),
+                    ]);
+                } catch (UniqueConstraintViolationException $e) {
+                    // Riga creata in parallelo (altra scansione o operazione
+                    // admin, unique evento+socio): riletta con lock, perché la
+                    // lettura iniziale della transazione può non vederla
+                    $partecipante = EventoPartecipante::query()
+                        ->where('evento_id', $evento->id)
+                        ->where('socio_id', $socio->id)
+                        ->lockForUpdate()
+                        ->first();
 
-                if ($partecipante !== null && $partecipante->stato_partecipazione === EventoPartecipante::STATO_CONFERMATO) {
-                    return true;
-                }
+                    if ($partecipante === null) {
+                        throw $e;
+                    }
 
-                if ($partecipante !== null) {
+                    if ($partecipante->stato_partecipazione === EventoPartecipante::STATO_CONFERMATO) {
+                        return true;
+                    }
+
                     $partecipante->update([
                         'stato_partecipazione' => EventoPartecipante::STATO_CONFERMATO,
                         'data_conferma' => now(),
                     ]);
-                } else {
-                    try {
-                        EventoPartecipante::create([
-                            'associazione_id' => $associazioneId,
-                            'evento_id' => $evento->id,
-                            'socio_id' => $socio->id,
-                            'stato_partecipazione' => EventoPartecipante::STATO_CONFERMATO,
-                            'data_conferma' => now(),
-                        ]);
-                    } catch (UniqueConstraintViolationException $e) {
-                        // Riga creata in parallelo (altra scansione o operazione
-                        // admin, unique evento+socio): riletta con lock, perché la
-                        // lettura iniziale della transazione può non vederla
-                        $partecipante = EventoPartecipante::query()
-                            ->where('evento_id', $evento->id)
-                            ->where('socio_id', $socio->id)
-                            ->lockForUpdate()
-                            ->first();
-
-                        if ($partecipante === null) {
-                            throw $e;
-                        }
-
-                        if ($partecipante->stato_partecipazione === EventoPartecipante::STATO_CONFERMATO) {
-                            return true;
-                        }
-
-                        $partecipante->update([
-                            'stato_partecipazione' => EventoPartecipante::STATO_CONFERMATO,
-                            'data_conferma' => now(),
-                        ]);
-                    }
                 }
+            }
 
-                if ($evento->richiede_carnet) {
-                    $carnet = $this->carnet->scala($evento, $socio, $utenteId);
-                }
-
-                return false;
-            }, 3);
-        } catch (SocioNonAmmessoException $e) {
-            $rifiuto = $e->rifiutoPer($operatore);
-
-            return $this->errore(EsitoLettura::NON_VALIDO, $rifiuto['error'], $rifiuto['code'], $rifiuto['status']);
-        }
+            return false;
+        });
 
         $datiSocio = [
             'nome' => $socio->nome,
@@ -154,23 +131,13 @@ class CheckinTesseraService
             ]);
         }
 
-        // Con il carnet lo scanner mostra anche gli ingressi rimasti
-        $messaggio = 'Check-in effettuato con successo.';
-        $corpo = [
+        return new EsitoLettura(EsitoLettura::REGISTRATO, 'Check-in effettuato con successo.', [
             'success' => true,
             'already_checked_in' => false,
-            'message' => $messaggio,
+            'message' => 'Check-in effettuato con successo.',
             'socio' => $datiSocio,
             'evento' => $evento->titolo,
-        ];
-
-        if ($carnet !== null) {
-            $messaggio .= ' '.CarnetCheckinService::messaggio($carnet);
-            $corpo['message'] = $messaggio;
-            $corpo['carnet'] = CarnetCheckinService::datiRisposta($carnet);
-        }
-
-        return new EsitoLettura(EsitoLettura::REGISTRATO, $messaggio, $corpo);
+        ]);
     }
 
     private function errore(string $esito, string $messaggio, string $codice, int $stato): EsitoLettura

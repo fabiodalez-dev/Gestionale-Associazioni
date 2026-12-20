@@ -56,7 +56,6 @@ class SerieEventiService
         'iscrizioni_aperte',
         'richiede_approvazione',
         'solo_soci',
-        'richiede_carnet',
         'immagine_url',
     ];
 

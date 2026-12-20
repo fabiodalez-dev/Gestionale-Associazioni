@@ -113,45 +113,18 @@ class FormIscrizioneService
      * con una richiesta in attesa, troppi invii verso lo stesso indirizzo):
      * il controller risponde comunque come per un invio riuscito.
      *
-     * Firma e certificato (issue #104) arrivano già parcheggiati sul disco
-     * privato ($allegati, da AllegatiIscrizione::parcheggia()): restano con
-     * la riga in attesa e, se non c'è nulla da confermare, vengono cancellati.
-     *
-     * @param  array<string, mixed>  $dati  input validato con rules(ospite: true), senza allegati
-     * @param  array<string, mixed>|null  $allegati
+     * @param  array<string, mixed>  $dati  input validato con rules(ospite: true)
      *
      * @throws IscrizioneException
      */
-    public function preparaConfermaOspite(array $dati, Associazione $associazione, ?string $ip, ?string $referral = null, ?array $allegati = null): ?IscrizioneDaConfermare
-    {
-        $pendente = null;
-
-        try {
-            $pendente = $this->nuovaConfermaOspite($dati, $associazione, $ip, $referral, $allegati);
-        } finally {
-            if ($pendente === null) {
-                app(AllegatiIscrizione::class)->pulisci($allegati);
-            }
-        }
-
-        return $pendente;
-    }
-
-    /**
-     * @param  array<string, mixed>  $dati
-     * @param  array<string, mixed>|null  $allegati
-     *
-     * @throws IscrizioneException
-     */
-    private function nuovaConfermaOspite(array $dati, Associazione $associazione, ?string $ip, ?string $referral, ?array $allegati): ?IscrizioneDaConfermare
+    public function preparaConfermaOspite(array $dati, Associazione $associazione, ?string $ip, ?string $referral = null): ?IscrizioneDaConfermare
     {
         if (! $associazione->iscrizioni()->iscrizioni_socio_aperte) {
             throw IscrizioneException::iscrizioniChiuse();
         }
 
-        // Pulizia delle conferme scadute (anche senza scheduler attivo): una
-        // per una, così l'evento del modello cancella anche gli allegati
-        IscrizioneDaConfermare::query()->withoutGlobalScopes()->where('scade_at', '<', now())->get()->each->delete();
+        // Pulizia delle conferme scadute (anche senza scheduler attivo)
+        IscrizioneDaConfermare::query()->withoutGlobalScopes()->where('scade_at', '<', now())->delete();
 
         $email = (string) ($dati['email'] ?? '');
 
@@ -174,7 +147,6 @@ class FormIscrizioneService
             'associazione_id' => $associazione->id,
             'email' => $email,
             'dati_form' => $dati,
-            'allegati' => $allegati,
             'ip' => $ip,
             'referral_codice' => filled($referral) ? mb_substr(trim((string) $referral), 0, 50) : null,
             'scade_at' => now()->addHours(self::ORE_VALIDITA_CONFERMA),
@@ -219,7 +191,7 @@ class FormIscrizioneService
                 throw IscrizioneException::confermaNonValida();
             }
 
-            $richiesta = $this->salva(null, $pendente->dati_form, $associazione, $pendente->ip, $pendente->allegati);
+            $richiesta = $this->salva(null, $pendente->dati_form, $associazione, $pendente->ip);
 
             // Codice "porta un amico" catturato all'invio del modulo: il link può
             // essere aperto da un altro dispositivo, senza la sessione di allora
@@ -322,14 +294,10 @@ class FormIscrizioneService
      * @param  array<string, mixed>  $dati  input validato con rules() (snapshot integrale in dati_form)
      * @param  ?string  $ip  IP da registrare con i consensi (default: richiesta corrente; per le
      *                       conferme degli ospiti quello dell'invio del modulo)
-     * @param  array<string, mixed>|null  $allegati  firma e certificato già parcheggiati
-     *                                               (AllegatiIscrizione::parcheggia(), issue #104): la
-     *                                               richiesta ne prende i percorsi. Se salva() fallisce
-     *                                               i file restano al chiamante, che li cancella.
      *
      * @throws IscrizioneException
      */
-    public function salva(?Account $account, array $dati, ?Associazione $associazione = null, ?string $ip = null, ?array $allegati = null): RichiestaIscrizione
+    public function salva(?Account $account, array $dati, ?Associazione $associazione = null, ?string $ip = null): RichiestaIscrizione
     {
         $associazione ??= Associazione::query()->findOrFail($account?->associazione_id);
 
@@ -372,7 +340,7 @@ class FormIscrizioneService
 
         $schema = $this->schema($associazione);
 
-        return DB::transaction(function () use ($account, $associazione, $dati, $schema, $nome, $cognome, $email, $ip, $allegati): RichiestaIscrizione {
+        return DB::transaction(function () use ($account, $associazione, $dati, $schema, $nome, $cognome, $email, $ip): RichiestaIscrizione {
             $diretta = $associazione->isIscrizioneDiretta();
 
             $socio = Socio::create(array_merge(
@@ -403,21 +371,16 @@ class FormIscrizioneService
                 'data_attivita' => now(),
             ]);
 
-            // Gli allegati non finiscono mai in dati_form: solo i percorsi
-            // sulle colonne. In modalità diretta il certificato resta con la
-            // richiesta finché la segreteria non lo registra tra i documenti
-            // del socio: il controllo al check-in (#98) deve valere solo per
-            // un certificato che qualcuno ha guardato
-            $richiesta = RichiestaIscrizione::create(array_merge([
+            $richiesta = RichiestaIscrizione::create([
                 'associazione_id' => $associazione->id,
                 'account_id' => $account?->id,
                 'socio_id' => $socio->id,
                 'stato' => $diretta
                     ? RichiestaIscrizione::STATO_APPROVATA
                     : RichiestaIscrizione::STATO_IN_ATTESA,
-                'dati_form' => AllegatiIscrizione::separa($dati)[0],
+                'dati_form' => $dati,
                 'gestita_at' => $diretta ? now() : null,
-            ], app(AllegatiIscrizione::class)->attributiRichiesta($allegati)));
+            ]);
 
             app(RegistroConsensi::class)->registra(
                 $associazione, $socio, (array) ($dati['consensi'] ?? []), 'iscrizione_online', $ip ?? request()->ip()

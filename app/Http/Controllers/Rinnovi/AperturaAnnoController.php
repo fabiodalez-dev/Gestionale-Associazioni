@@ -7,7 +7,6 @@ use App\Http\Requests\Rinnovi\GeneraAperturaAnnoRequest;
 use App\Models\Associazione;
 use App\Models\Quota;
 use App\Services\Rinnovi\AperturaAnnoService;
-use App\Services\Tessere\TesseraIssuer;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,10 +23,7 @@ class AperturaAnnoController extends Controller
 {
     use AuthorizesRequests;
 
-    public function __construct(
-        private readonly AperturaAnnoService $apertura,
-        private readonly TesseraIssuer $tessere,
-    ) {}
+    public function __construct(private readonly AperturaAnnoService $apertura) {}
 
     public function index(Request $request): View|RedirectResponse
     {
@@ -39,15 +35,13 @@ class AperturaAnnoController extends Controller
             return redirect()->route('dashboard')->with('warning', 'Seleziona prima un\'associazione.');
         }
 
-        // Con la stagione sportiva l'anno corrente è quello di inizio stagione
-        $annoCorrente = $this->tessere->annoCorrente($associazione);
-        $anno = $this->annoRichiesto($request->input('anno'), $annoCorrente + 1);
+        $anno = $this->annoRichiesto($request->input('anno'));
 
         return view('rinnovi.apertura-anno', [
             'associazione' => $associazione,
             'anno' => $anno,
-            'annoProssimo' => $annoCorrente + 1,
-            'annoCorrente' => $annoCorrente,
+            'annoProssimo' => (int) now()->year + 1,
+            'annoCorrente' => (int) now()->year,
             'anteprima' => $this->apertura->anteprima($associazione, $anno),
         ]);
     }
@@ -74,8 +68,9 @@ class AperturaAnnoController extends Controller
     /**
      * Anno richiesto (default: anno prossimo), confinato a un range sensato.
      */
-    private function annoRichiesto(mixed $input, int $default): int
+    private function annoRichiesto(mixed $input): int
     {
+        $default = (int) now()->year + 1;
         $anno = is_numeric($input) ? (int) $input : $default;
 
         return ($anno >= 2000 && $anno <= 2100) ? $anno : $default;

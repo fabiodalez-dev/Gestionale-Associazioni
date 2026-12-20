@@ -3,8 +3,6 @@
 namespace App\Services\Privacy;
 
 use App\Models\Account;
-use App\Models\DocumentoSocio;
-use App\Models\RichiestaIscrizione;
 use App\Models\Socio;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Storage;
@@ -43,33 +41,6 @@ class ArchivioDatiPersonali
             foreach ($titolare->documenti()->get() as $documento) {
                 if (filled($documento->percorso_file) && $disco->exists($documento->percorso_file)) {
                     $selezione->add($this->dati->percorsoDocumento($documento), (string) $disco->get($documento->percorso_file));
-                }
-            }
-        }
-
-        // Firma e certificato del modulo di iscrizione (issue #104)
-        $richieste = RichiestaIscrizione::query()->withoutGlobalScopes()
-            ->where($titolare instanceof Socio ? 'socio_id' : 'account_id', $titolare->getKey())
-            ->get();
-        foreach ($this->dati->allegatiRichieste($richieste) as $nellArchivio => $percorso) {
-            if (Storage::disk('local')->exists($percorso)) {
-                $selezione->add($nellArchivio, (string) Storage::disk('local')->get($percorso));
-            }
-        }
-
-        // Certificato già registrato tra i documenti del socio collegato:
-        // la richiesta non ha più il file, l'account lo ritrova qui (il
-        // socio lo ha già nei suoi documenti)
-        if ($titolare instanceof Account && $titolare->socio_id !== null) {
-            $idDocumenti = $richieste->pluck('certificato_documento_id')->filter()->all();
-            $documenti = $idDocumenti === [] ? collect() : DocumentoSocio::query()->withoutGlobalScopes()
-                ->whereKey($idDocumenti)
-                ->where('socio_id', $titolare->socio_id)
-                ->whereNull('deleted_at')
-                ->get();
-            foreach ($documenti as $documento) {
-                if (filled($documento->percorso_file) && Storage::disk('local')->exists($documento->percorso_file)) {
-                    $selezione->add($this->dati->percorsoDocumento($documento), (string) Storage::disk('local')->get($documento->percorso_file));
                 }
             }
         }

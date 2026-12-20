@@ -43,8 +43,6 @@ class SerieUpdateRequest extends FormRequest
             'iscrizioni_aperte' => ['required', 'boolean'],
             'richiede_approvazione' => ['required', 'boolean'],
             'solo_soci' => ['required', 'boolean'],
-            // #102: facoltativo, assente lascia invariate le occorrenze
-            'richiede_carnet' => ['sometimes', 'boolean'],
             'immagine_url' => ['nullable', 'string', 'url:http,https', 'max:2048'],
         ];
     }

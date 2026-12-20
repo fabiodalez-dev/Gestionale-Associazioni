@@ -63,10 +63,6 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        // Firma del modulo di iscrizione (issue #104): data URL di centinaia
-        // di KB, da non rimettere in sessione con old() dopo un errore
-        $exceptions->dontFlash(['firma']);
-
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*'),
         );

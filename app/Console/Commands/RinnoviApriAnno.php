@@ -4,14 +4,12 @@ namespace App\Console\Commands;
 
 use App\Models\Associazione;
 use App\Services\Rinnovi\AperturaAnnoService;
-use App\Services\Tessere\TesseraIssuer;
 use Illuminate\Console\Command;
 
 /**
  * Apertura anno sociale da CLI (f.5 del piano Vita sociale): genera in
  * bulk le quote dell'anno per i soci Attivi (idempotente: salta i soci
- * che hanno già una quota per l'anno). Default: anno prossimo di ogni
- * tenant (con la stagione sportiva, la stagione successiva), tutti i
+ * che hanno già una quota per l'anno). Default: anno prossimo, tutti i
  * tenant attivi. Con --dry-run mostra solo l'anteprima.
  */
 class RinnoviApriAnno extends Command
@@ -23,12 +21,12 @@ class RinnoviApriAnno extends Command
 
     protected $description = 'Apre l\'anno sociale generando in bulk le quote per i soci attivi';
 
-    public function handle(AperturaAnnoService $apertura, TesseraIssuer $tessere): int
+    public function handle(AperturaAnnoService $apertura): int
     {
-        $annoRichiesto = $this->argument('anno') ? (int) $this->argument('anno') : null;
+        $anno = (int) ($this->argument('anno') ?: now()->year + 1);
 
-        if ($annoRichiesto !== null && ($annoRichiesto < 2000 || $annoRichiesto > 2100)) {
-            $this->error("Anno non valido: {$annoRichiesto}");
+        if ($anno < 2000 || $anno > 2100) {
+            $this->error("Anno non valido: {$anno}");
 
             return self::FAILURE;
         }
@@ -42,7 +40,6 @@ class RinnoviApriAnno extends Command
         $totale = 0;
 
         foreach ($query->orderBy('nome')->cursor() as $associazione) {
-            $anno = $annoRichiesto ?? $tessere->annoCorrente($associazione) + 1;
             $anteprima = $apertura->anteprima($associazione, $anno);
 
             if ($this->option('dry-run')) {
@@ -65,9 +62,7 @@ class RinnoviApriAnno extends Command
         }
 
         if (! $this->option('dry-run')) {
-            $this->info($annoRichiesto !== null
-                ? "Apertura anno {$annoRichiesto} completata: {$totale} quote generate."
-                : "Apertura anno completata: {$totale} quote generate.");
+            $this->info("Apertura anno {$anno} completata: {$totale} quote generate.");
         }
 
         return self::SUCCESS;

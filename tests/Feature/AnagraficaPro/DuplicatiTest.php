@@ -3,8 +3,6 @@
 namespace Tests\Feature\AnagraficaPro;
 
 use App\Models\Associazione;
-use App\Models\Carnet;
-use App\Models\CarnetIngresso;
 use App\Models\DocumentoSocio;
 use App\Models\EstrattoContoRiga;
 use App\Models\Evento;
@@ -213,41 +211,6 @@ class DuplicatiTest extends TestCase
             ->where('origine_id', $credito->id)
             ->attive()
             ->count());
-    }
-
-    /**
-     * Carnet del duplicato (#102) passano al principale con il loro registro:
-     * il check-in del principale li trova. Un ingresso per un evento in cui
-     * il principale ne ha già uno resta al duplicato (unique evento + socio).
-     */
-    public function test_merge_sposta_i_carnet_e_gli_ingressi_senza_conflitto(): void
-    {
-        $principale = $this->socio(['email' => 'carnet@example.com']);
-        $duplicato = $this->socio(['email' => 'carnet2@example.com']);
-        [$comune, $altro] = Evento::factory()->count(2)->create(['associazione_id' => $this->associazione->id])->all();
-        $carnetPrincipale = Carnet::create(['associazione_id' => $this->associazione->id, 'socio_id' => $principale->id, 'ingressi_totali' => 5, 'ingressi_usati' => 1]);
-        $carnetDuplicato = Carnet::create(['associazione_id' => $this->associazione->id, 'socio_id' => $duplicato->id, 'ingressi_totali' => 10, 'ingressi_usati' => 2]);
-        $ingresso = fn (Carnet $carnet, Socio $socio, Evento $evento): CarnetIngresso => CarnetIngresso::create([
-            'associazione_id' => $this->associazione->id, 'carnet_id' => $carnet->id, 'evento_id' => $evento->id,
-            'socio_id' => $socio->id, 'usato_at' => now(),
-        ]);
-        $ingresso($carnetPrincipale, $principale, $comune);
-        $inConflitto = $ingresso($carnetDuplicato, $duplicato, $comune);
-        $spostato = $ingresso($carnetDuplicato, $duplicato, $altro);
-
-        $this->actingAs($this->admin)->post('/soci-duplicati/unisci', [
-            'principale_id' => $principale->id,
-            'duplicato_id' => $duplicato->id,
-        ])
-            ->assertRedirect(route('soci-duplicati.index'))
-            ->assertSessionHas('success', fn (string $messaggio): bool => str_contains($messaggio, '1 carnet'))
-            ->assertSessionHas('warning', fn (string $avviso): bool => str_contains($avviso, '1 ingressi da carnet non spostati'));
-
-        $carnetDuplicato->refresh();
-        $this->assertSame([$principale->id, 2], [$carnetDuplicato->socio_id, $carnetDuplicato->ingressi_usati]);
-        $this->assertSame($principale->id, $spostato->fresh()->socio_id);
-        $this->assertSame($duplicato->id, $inConflitto->fresh()->socio_id);
-        $this->assertSame(2, Carnet::withoutGlobalScopes()->where('socio_id', $principale->id)->count());
     }
 
     public function test_merge_non_sposta_partecipazioni_in_conflitto(): void

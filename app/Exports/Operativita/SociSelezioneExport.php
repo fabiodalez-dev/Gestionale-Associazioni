@@ -15,32 +15,24 @@ use Maatwebsite\Excel\Concerns\WithMapping;
  * Export della selezione di soci dalle azioni in blocco (f.2 del piano
  * "Gestione 2"). Riusa intestazioni e mappatura di SociExport (stesse
  * colonne dell'export completo), limitando la query agli id selezionati
- * (tenant-scoped dal global scope di Socio). La stagione sportiva filtrata
- * nella lista limita i tesseramenti esportati come nell'export completo.
+ * (tenant-scoped dal global scope di Socio).
  */
 class SociSelezioneExport implements FromQuery, ShouldAutoSize, WithHeadings, WithMapping
 {
     private readonly SociExport $base;
 
-    private readonly SociFilter $filtro;
-
     /**
      * @param  list<string>  $sociIds
      */
-    public function __construct(private readonly array $sociIds, ?string $stagioneSportiva = null)
+    public function __construct(private readonly array $sociIds)
     {
-        $this->filtro = new SociFilter(['stagione_sportiva' => $stagioneSportiva ?? 'all']);
-        $this->base = new SociExport($this->filtro);
+        $this->base = new SociExport(new SociFilter([]));
     }
 
-    /**
-     * @return Builder<Socio>
-     */
     public function query(): Builder
     {
         return Socio::query()
-            ->with(['tipoSocio', 'categoriaSocio', 'sede', 'tags', 'ultimaTessera', 'nucleo'])
-            ->with($this->filtro->relazioneTesseramentiSportivi())
+            ->with(['tipoSocio', 'categoriaSocio', 'sede', 'tags', 'ultimaTessera'])
             ->whereIn('id', $this->sociIds)
             ->orderBy('cognome')
             ->orderBy('nome');

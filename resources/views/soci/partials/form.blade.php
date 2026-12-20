@@ -59,16 +59,6 @@
                     @endforeach
                 </select>
             </div>
-            {{-- #100: chi è solo tesserato sportivo non vota in assemblea e non va nel libro soci --}}
-            <div class="col-md-3">
-                <label class="form-label" for="tipo_adesione">Tipo di adesione</label>
-                <select class="form-select" id="tipo_adesione" name="tipo_adesione" aria-describedby="tipoAdesioneHelp">
-                    @foreach (\App\Models\Socio::TIPI_ADESIONE as $adesioneKey => $adesioneLabel)
-                        <option value="{{ $adesioneKey }}" @selected(old('tipo_adesione', $socio->tipo_adesione ?? \App\Models\Socio::ADESIONE_SOCIO) === $adesioneKey)>{{ $adesioneLabel }}</option>
-                    @endforeach
-                </select>
-                <div id="tipoAdesioneHelp" class="form-text">Il solo tesserato non entra in assemblea né nel libro soci.</div>
-            </div>
             <div class="col-md-3">
                 <label class="form-label" for="telefono">Telefono{{ $star('telefono') }}</label>
                 <input type="tel" class="form-control" id="telefono" name="telefono" maxlength="20" @required($req('telefono'))

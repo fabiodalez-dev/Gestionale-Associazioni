@@ -5,7 +5,6 @@ namespace App\Services\Soci;
 use App\Models\Associazione;
 use App\Models\GruppoDinamico;
 use App\Models\Socio;
-use App\Models\TesseramentoSportivo;
 use App\Settings\TesseramentoSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -15,9 +14,7 @@ use Illuminate\Support\Carbon;
  * - ricerca full-text via Scout (miglioramento 14) su nome/cognome/email/CF/numero socio;
  * - default tessera_stato=attive (saltato per gli stati pending);
  * - gruppo dinamico esclusivo (ignora tutti gli altri filtri, whitelist colonne);
- * - filtri sull'ultima tessera (relazione ultimaTessera);
- * - tipo di adesione e tesseramento sportivo (#100): tipo di ente, ente e
- *   stagione valgono insieme sullo stesso tesseramento.
+ * - filtri sull'ultima tessera (relazione ultimaTessera).
  */
 class SociFilter
 {
@@ -25,7 +22,7 @@ class SociFilter
     public const GRUPPO_WHITELIST = [
         'nome', 'cognome', 'email', 'stato',
         'tipo_socio_id', 'categoria_socio_id', 'sede_id',
-        'citta', 'provincia', 'tipo_adesione',
+        'citta', 'provincia',
     ];
 
     public const DEFAULTS = [
@@ -40,13 +37,6 @@ class SociFilter
         'gruppo_id' => 'all',
         // f.20 (piano "Gestione 2"): 'all' | 'con' | 'senza' | uuid nucleo
         'nucleo' => 'all',
-        // #100: 'all' | Socio::TIPI_ADESIONE
-        'tipo_adesione' => 'all',
-        // #100: 'all' | TesseramentoSportivo::TIPI_ENTE | 'nessuno' (senza tesseramento)
-        'ente_tipo' => 'all',
-        // #100: nome dell'ente ('' = tutti) e stagione sportiva ('all' = tutte)
-        'ente_sportivo' => '',
-        'stagione_sportiva' => 'all',
     ];
 
     /** @var array<string, mixed> */
@@ -139,14 +129,6 @@ class SociFilter
             $query->where('nucleo_id', $nucleo);
         }
 
-        $tipoAdesione = is_scalar($this->params['tipo_adesione']) ? (string) $this->params['tipo_adesione'] : '';
-
-        if (array_key_exists($tipoAdesione, Socio::TIPI_ADESIONE)) {
-            $query->where('tipo_adesione', $tipoAdesione);
-        }
-
-        $this->filtraTesseramentoSportivo($query);
-
         if ($this->params['has_tessera'] === 'yes') {
             $query->whereHas('ultimaTessera');
         } elseif ($this->params['has_tessera'] === 'no') {
@@ -191,65 +173,5 @@ class SociFilter
         }
 
         return $query;
-    }
-
-    /**
-     * Stagione sportiva filtrata, o null: l'export la usa per limitare le
-     * colonne del tesseramento a quella stagione.
-     */
-    public function stagioneSportiva(): ?string
-    {
-        $stagione = is_scalar($this->params['stagione_sportiva']) ? trim((string) $this->params['stagione_sportiva']) : '';
-
-        return $stagione === '' || $stagione === 'all' ? null : $stagione;
-    }
-
-    /**
-     * Tesseramenti da mostrare nell'export: quelli della stagione filtrata,
-     * oppure tutti, dalla stagione più recente.
-     *
-     * @return array<string, \Closure>
-     */
-    public function relazioneTesseramentiSportivi(): array
-    {
-        $stagione = $this->stagioneSportiva();
-
-        return ['tesseramentiSportivi' => fn ($q) => $q
-            ->when($stagione !== null, fn ($q) => $q->where('stagione', $stagione))
-            ->orderByDesc('stagione')
-            ->orderBy('ente_nome')
-            ->orderBy('disciplina')];
-    }
-
-    /**
-     * Tipo di ente, ente e stagione sullo stesso tesseramento (#100): "FSN
-     * nella stagione 2026/2027" è chi ha una tessera FSN di quella stagione,
-     * non chi ha una FSN qualsiasi e un'altra tessera nel 2026/2027.
-     *
-     * @param  Builder<Socio>  $query
-     */
-    private function filtraTesseramentoSportivo(Builder $query): void
-    {
-        $enteTipo = is_scalar($this->params['ente_tipo']) ? (string) $this->params['ente_tipo'] : '';
-
-        if ($enteTipo === 'nessuno') {
-            $query->whereDoesntHave('tesseramentiSportivi');
-
-            return;
-        }
-
-        $tipoValido = array_key_exists($enteTipo, TesseramentoSportivo::TIPI_ENTE);
-        $ente = is_scalar($this->params['ente_sportivo']) ? trim((string) $this->params['ente_sportivo']) : '';
-        $stagione = $this->stagioneSportiva();
-
-        if (! $tipoValido && $ente === '' && $stagione === null) {
-            return;
-        }
-
-        $query->whereHas('tesseramentiSportivi', function (Builder $t) use ($tipoValido, $enteTipo, $ente, $stagione): void {
-            $t->when($tipoValido, fn (Builder $w) => $w->where('ente_tipo', $enteTipo))
-                ->when($ente !== '', fn (Builder $w) => $w->where('ente_nome', $ente))
-                ->when($stagione !== null, fn (Builder $w) => $w->where('stagione', $stagione));
-        });
     }
 }

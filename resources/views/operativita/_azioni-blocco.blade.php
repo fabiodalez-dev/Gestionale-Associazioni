@@ -85,8 +85,6 @@
                     </div>
                 </div>
                 <div id="bulkIdsContainer"></div>
-                {{-- Stagione sportiva filtrata nella lista, per l'export (#100): la copia il JS --}}
-                <input type="hidden" name="stagione_sportiva" id="bulkStagioneSportiva" value="">
             </form>
         </div>
     </div>

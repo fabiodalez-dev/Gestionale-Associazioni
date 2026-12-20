@@ -15,9 +15,6 @@
         // f.23: badge documenti scaduti / in scadenza nella scheda socio
         $documentiScaduti = $socio->documenti->filter->isScaduto();
         $documentiInScadenza = $socio->documenti->filter->isInScadenza();
-        // Carnet di ingressi in esaurimento (issue #102)
-        $vedeCarnet = \Illuminate\Support\Facades\Route::has('soci.carnet.store') && (auth()->user()?->can('viewAny', \App\Models\Carnet::class) ?? false);
-        $carnetInEsaurimento = $vedeCarnet ? \App\Models\Carnet::query()->where('socio_id', $socio->id)->inEsaurimento()->count() : 0;
     @endphp
 
     @php
@@ -50,9 +47,6 @@
                     @endif
                     @if ($documentiInScadenza->isNotEmpty())
                         <span class="badge bg-warning" title="Documenti in scadenza"><i class="bi bi-hourglass-split"></i>{{ $documentiInScadenza->count() }} in scadenza</span>
-                    @endif
-                    @if ($carnetInEsaurimento > 0)
-                        <a href="{{ route('soci.show', ['socio' => $socio, 'tab' => 'carnet']) }}" class="badge bg-warning text-dark text-decoration-none" title="Carnet con al massimo {{ \App\Models\Carnet::SOGLIA_IN_ESAURIMENTO }} ingressi rimasti"><i class="bi bi-ticket-perforated"></i>{{ $carnetInEsaurimento === 1 ? 'Carnet in esaurimento' : $carnetInEsaurimento.' carnet in esaurimento' }}</a>
                     @endif
                     {{-- Contatore "porta un amico" (f.23 piano "Organizzazione 3" — modulo relazioni) --}}
                     @includeIf('relazioni.soci._referral-badge', ['socio' => $socio])
@@ -100,10 +94,6 @@
         // Tab Prestiti attrezzature (f.10 piano "Organizzazione 3" — modulo spazi-risorse)
         if (\Illuminate\Support\Facades\Route::has('prestiti.index')) {
             $tabs['prestiti'] = 'Prestiti';
-        }
-        // Tab Carnet di ingressi (issue #102)
-        if ($vedeCarnet) {
-            $tabs['carnet'] = 'Carnet';
         }
         // Tab Estratto conto (issue #61)
         if (\Illuminate\Support\Facades\Route::has('soci.estratto-conto.export') && auth()->user()?->can('viewAny', \App\Models\Quota::class)) {
@@ -227,7 +217,6 @@
                                     </dd>
                                 @endif
                                 <dt>Data Iscrizione</dt><dd>{{ $socio->data_iscrizione?->format('d/m/Y') ?? 'N/D' }}</dd>
-                                <dt>Tipo di adesione</dt><dd>{{ $socio->tipoAdesioneLabel() }}</dd>
                                 <dt>Indirizzo</dt>
                                 <dd>{{ trim(($socio->indirizzo ?? '').' '.($socio->cap ?? '').' '.($socio->citta ?? '').' '.($socio->provincia ?? '')) ?: 'N/D' }}</dd>
                                 <dt>Tipo Socio</dt><dd>{{ $socio->tipoSocio?->nome ?? 'N/D' }}</dd>
@@ -411,7 +400,6 @@
 
         {{-- Tab Tesseramento (f.6 piano Vita sociale — modulo rinnovi) --}}
         <div class="tab-pane fade {{ $tab === 'tesseramento' ? 'show active' : '' }}" id="tab-tesseramento" role="tabpanel">
-            @include('soci.partials.tesseramenti-sportivi', ['socio' => $socio])
             @include('rinnovi.partials.tab-tesseramento', ['socio' => $socio])
         </div>
 
@@ -438,13 +426,6 @@
         @if (\Illuminate\Support\Facades\Route::has('volontari.profilo.update'))
             <div class="tab-pane fade {{ $tab === 'volontariato' ? 'show active' : '' }}" id="tab-volontariato" role="tabpanel">
                 @includeIf('volontari-turni.partials._tab-volontariato', ['socio' => $socio])
-            </div>
-        @endif
-
-        {{-- Tab Carnet di ingressi (issue #102) --}}
-        @if (isset($tabs['carnet']))
-            <div class="tab-pane fade {{ $tab === 'carnet' ? 'show active' : '' }}" id="tab-carnet" role="tabpanel">
-                @include('soci.partials.carnet', ['socio' => $socio])
             </div>
         @endif
 

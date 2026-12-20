@@ -3,7 +3,6 @@
 namespace App\Http\Requests\Struttura;
 
 use App\Models\Associazione;
-use App\Models\Tessera;
 use App\Support\PasswordPolicy;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -38,7 +37,7 @@ class UpdateAssociazioneRequest extends FormRequest
             'citta' => ['nullable', 'string', 'max:100'],
             'provincia' => ['nullable', 'string', 'size:2', 'alpha'],
             'cap' => ['nullable', 'digits:5'],
-            'tipo_scadenza_default' => ['nullable', Rule::in(Tessera::TIPI_SCADENZA)],
+            'tipo_scadenza_default' => ['nullable', Rule::in(['solare', 'annuale'])],
             'giorni_notifica_scadenza' => ['nullable', 'integer', 'min:1', 'max:365'],
             'costo_tessera' => ['nullable', 'numeric', 'min:0'],
             'attiva' => ['nullable', 'boolean'],
@@ -87,7 +86,7 @@ class UpdateAssociazioneRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        if (! in_array($this->input('tipo_scadenza_default'), Tessera::TIPI_SCADENZA, true)) {
+        if (! in_array($this->input('tipo_scadenza_default'), ['solare', 'annuale'], true)) {
             $this->merge(['tipo_scadenza_default' => 'solare']);
         }
 

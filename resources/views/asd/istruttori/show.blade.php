@@ -301,7 +301,7 @@
                                     @endif
                                     <div class="col-md-2">
                                         <label class="form-label small" for="modifica-ore-ore-{{ $riga->id }}">Ore</label>
-                                        <input type="number" class="form-control form-control-sm @if ($inErrore) @error('ore') is-invalid @enderror @endif" id="modifica-ore-ore-{{ $riga->id }}" name="ore" min="0.25" max="24" step="0.25" required
+                                        <input type="number" class="form-control form-control-sm @if ($inErrore) @error('ore') is-invalid @enderror @endif" id="modifica-ore-ore-{{ $riga->id }}" name="ore" min="{{ $riga->origine === \App\Models\OraIstruttore::ORIGINE_LEZIONE ? \App\Http\Requests\Asd\ModificaOraIstruttoreRequest::MINIMO_ORE_LEZIONE : '0.25' }}" max="24" step="0.01" required
                                                value="{{ $valore('ore', (float) $riga->ore) }}">
                                     </div>
                                     <div class="col-md-2">

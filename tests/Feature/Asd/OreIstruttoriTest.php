@@ -286,4 +286,31 @@ class OreIstruttoriTest extends TestCase
         $this->entraCome($consigliere)->put(route('istruttori.ore.update', [$istruttore, $libera]), ['data' => '2026-11-03', 'ore' => '5'])
             ->assertForbidden();
     }
+
+    public function test_una_lezione_breve_si_corregge_con_la_sua_durata(): void
+    {
+        $istruttore = $this->nuovoIstruttore($this->associazione, ['tariffa_oraria' => 30]);
+        $corso = $this->nuovoCorso($this->associazione);
+        $this->assegna($istruttore, $corso);
+        $lezione = $this->lezione($corso, Carbon::parse('2026-11-10 18:00'), 10);
+        app(OreIstruttoriService::class)->registraLezioni($istruttore, [$lezione->id]);
+        $ora = OraIstruttore::query()->sole();
+        $this->assertSame(0.17, (float) $ora->ore);
+
+        // Solo le note: la durata registrata (0,17 ore) resta valida
+        $this->entraCome($this->tesoriere)->get(route('istruttori.show', $istruttore))->assertOk()
+            ->assertSee('id="modifica-ore-ore-'.$ora->id.'" name="ore" min="0.01" max="24" step="0.01"', false);
+        $this->put(route('istruttori.ore.update', [$istruttore, $ora]), ['ore' => '0.17', 'note' => 'Riscaldamento'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('Riscaldamento', $ora->fresh()->note);
+
+        // 50 minuti = 0,83 ore
+        $this->put(route('istruttori.ore.update', [$istruttore, $ora]), ['ore' => '0.83'])->assertSessionHasNoErrors();
+        $this->assertSame([0.83, 24.9], [(float) $ora->fresh()->ore, (float) $ora->fresh()->importo]);
+
+        // Le ore manuali restano da 0,25
+        $manuale = app(OreIstruttoriService::class)->registraManuale($istruttore, Carbon::parse('2026-11-12'), 1);
+        $this->put(route('istruttori.ore.update', [$istruttore, $manuale]), ['data' => '2026-11-12', 'ore' => '0.17'])
+            ->assertSessionHasErrors('ore');
+    }
 }

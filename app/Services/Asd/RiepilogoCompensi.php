@@ -83,9 +83,15 @@ class RiepilogoCompensi
      */
     public function stato(float $pagato, float $daPagare, float $soglia, int $percentuale = AsdSettings::COMPENSI_PERCENTUALE_AVVISO_DEFAULT): string
     {
+        // In centesimi interi: 5000,60 × 90% in virgola mobile fa
+        // 4500,5400000000009 e 4500,54 pagati risulterebbero sotto
+        $pagatoCent = (int) round($pagato * 100);
+        $daPagareCent = (int) round($daPagare * 100);
+        $sogliaCent = (int) round($soglia * 100);
+
         return match (true) {
-            $pagato > $soglia => self::STATO_SUPERATA,
-            $pagato >= $soglia * $percentuale / 100, $pagato + $daPagare > $soglia => self::STATO_VICINA,
+            $pagatoCent > $sogliaCent => self::STATO_SUPERATA,
+            $pagatoCent * 100 >= $sogliaCent * $percentuale, $pagatoCent + $daPagareCent > $sogliaCent => self::STATO_VICINA,
             default => self::STATO_SOTTO,
         };
     }

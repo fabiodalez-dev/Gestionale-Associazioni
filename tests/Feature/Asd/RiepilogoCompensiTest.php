@@ -273,4 +273,17 @@ class RiepilogoCompensiTest extends TestCase
         $this->assertSame(AsdSettings::COMPENSI_SOGLIE_DEFAULT, Associazione::query()->findOrFail($this->associazione->id)->asd()->compensi_soglie);
         $this->assertSame([['etichetta' => 'Propria', 'importo' => 7000.0]], Associazione::query()->findOrFail($altra->id)->asd()->compensi_soglie);
     }
+
+    public function test_percentuale_di_avviso_in_centesimi_senza_errori_di_arrotondamento(): void
+    {
+        $riepilogo = app(RiepilogoCompensi::class);
+
+        // 5000,60 × 90% = 4500,54 (in virgola mobile 4500,5400000000009)
+        $this->assertSame(RiepilogoCompensi::STATO_VICINA, $riepilogo->stato(4500.54, 0, 5000.60, 90));
+        $this->assertSame(RiepilogoCompensi::STATO_SOTTO, $riepilogo->stato(4500.53, 0, 5000.60, 90));
+        // Superata solo oltre l'importo
+        $this->assertSame(RiepilogoCompensi::STATO_VICINA, $riepilogo->stato(5000.60, 0, 5000.60, 90));
+        $this->assertSame(RiepilogoCompensi::STATO_SUPERATA, $riepilogo->stato(5000.61, 0, 5000.60, 90));
+        $this->assertSame(RiepilogoCompensi::STATO_VICINA, $riepilogo->stato(100, 4900.61, 5000.60, 90));
+    }
 }

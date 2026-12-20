@@ -187,4 +187,23 @@ class PromemoriaRinnoviTest extends RinnoviTestCase
         $this->assertSame(0, PromemoriaInviato::allTenants()->where('associazione_id', $this->associazione->id)->count());
         $this->assertGreaterThan(0, PromemoriaInviato::allTenants()->where('associazione_id', $altra->id)->count());
     }
+
+    /**
+     * chunkById pagina con id > ultimo id: con l'ordine per scadenza davanti
+     * all'id, una tessera con id basso e scadenza più lontana finiva oltre
+     * il cursore della prima pagina e non riceveva il promemoria.
+     */
+    public function test_nessuna_tessera_saltata_oltre_la_prima_pagina(): void
+    {
+        Notification::fake();
+        $this->configuraTenant();
+        $tessere = collect(range(1, 202))->map(fn () => $this->creaTessera($this->creaSocio(), 10));
+        $prima = $tessere->sortBy('id')->first();
+        $prima->forceFill(['data_scadenza' => now()->addDays(25)->toDateString()])->save();
+
+        $this->artisan('rinnovi:promemoria')->assertSuccessful();
+
+        Notification::assertSentTo($prima->socio, PromemoriaRinnovoNotification::class);
+        Notification::assertSentTimes(PromemoriaRinnovoNotification::class, 202);
+    }
 }

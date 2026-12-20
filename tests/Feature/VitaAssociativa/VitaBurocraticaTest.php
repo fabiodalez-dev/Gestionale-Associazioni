@@ -214,6 +214,10 @@ class VitaBurocraticaTest extends TestCase
             'cognome' => $cognome,
             'email' => strtolower($nome.'.'.$cognome).'@soci.test',
             'data_iscrizione' => '2024-01-15',
+            // Maggiorenne fisso: la factory sceglie una data fino a 18 anni fa
+            // rispetto all'orologio reale, e con il tempo dei test spostato
+            // indietro il socio poteva risultare minorenne (campi del tutore).
+            'data_nascita' => '1980-05-10',
         ], $attributi));
     }
 

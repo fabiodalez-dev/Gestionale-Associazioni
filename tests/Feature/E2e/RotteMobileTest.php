@@ -46,6 +46,7 @@ class RotteMobileTest extends TestCase
         '#^(up|storage/\{path\})$#' => 'endpoint del framework',
         '#^user/(two-factor-|confirmed-password-status)#' => 'JSON di Fortify',
         '#^(soci|export-import)/export$#' => 'export senza tipo di ritorno (download CSV/Excel)',
+        '#^quote/\{quota\}/ricevuta/pagante$#' => 'esiste solo con una nota per la detrazione in attesa del codice fiscale del pagante (404 altrimenti): coperta da RicevutaDetrazioneTest',
     ];
 
     public function test_nessuna_pagina_html_esclusa_dalle_regex(): void

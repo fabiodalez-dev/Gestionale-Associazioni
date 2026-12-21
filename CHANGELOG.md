@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.5.1] - 2026-12-21
+
+Aggiornamento di sicurezza e una modifica alla nota per la detrazione. Nessuna migration e nessuna nuova variabile di configurazione.
+
 ### Sicurezza
 
 - **Laravel Fortify 1.45.** Corregge due avvisi di sicurezza sul login. Il primo è un tempo di risposta che poteva rivelare se un'email è registrata (GHSA-72pr-vgpx-x986). Il secondo è un modo di aggirare il limite dei tentativi con caratteri ignorati dalla collation del database (GHSA-j2hx-42rj-gx4f). Si aggiorna anche `laravel/passkeys` alla 0.3.

@@ -56,6 +56,9 @@ class DocumentoSocio extends Model implements HasMedia
 
     public const SOTTOTIPO_ESENZIONE = 'esenzione_under6';
 
+    /** Certificato per l'attività agonistica: niente esenzione per età. */
+    public const SOTTOTIPO_AGONISTICO = 'agonistico';
+
     /** Giorni di preavviso per il promemoria documento in scadenza (f.23). */
     public const GIORNI_PREAVVISO_SCADENZA = 30;
 

@@ -355,8 +355,11 @@
             var daEntrare = entrati === 1 ? 'Fai entrare 1 persona' : 'Fai entrare ' + entrati + ' persone';
             checkinCount++;
             checkinCounter.textContent = String(checkinCount);
-            addRecent('bi-ticket-perforated-fill text-success', nome + ' · ' + daEntrare.toLowerCase());
-            showOverlay('result-ok', 'bi-ticket-perforated-fill', nome, (posti ? posti + ' · ' : '') + daEntrare + '. ' + (data.message || 'Check-in registrato.'));
+            // Socio titolare escluso o avvisi sul certificato medico (modalità ASD): esito in giallo
+            var avvisoBiglietto = data.socio_escluso || data.posti_da_verificare || (data.avvisi || []).length > 0;
+            var testoAvvisi = (data.avvisi || []).join(' ');
+            addRecent(avvisoBiglietto ? 'bi-exclamation-triangle-fill text-warning' : 'bi-ticket-perforated-fill text-success', nome + ' · ' + daEntrare.toLowerCase());
+            showOverlay(avvisoBiglietto ? 'result-dup' : 'result-ok', avvisoBiglietto ? 'bi-exclamation-triangle-fill' : 'bi-ticket-perforated-fill', nome, (posti ? posti + ' · ' : '') + daEntrare + '. ' + (data.message || 'Check-in registrato.') + (testoAvvisi ? ' ' + testoAvvisi : ''));
         } else if (data.success && data.already_checked_in) {
             addRecent('bi-exclamation-circle text-warning', nome + ' (già utilizzato)');
             showOverlay('result-dup', 'bi-exclamation-circle-fill', nome, data.message || 'Biglietto già utilizzato.');

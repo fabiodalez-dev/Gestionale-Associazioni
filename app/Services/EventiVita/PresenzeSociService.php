@@ -48,7 +48,7 @@ class PresenzeSociService
             return 0;
         }
 
-        return Prenotazione::query()
+        $segnate = Prenotazione::query()
             ->withoutGlobalScope('associazione')
             ->where('evento_id', $evento->id)
             ->whereIn('account_id', $accountIds)
@@ -60,6 +60,21 @@ class PresenzeSociService
                 'checkin_origine' => $origine,
                 'checkin_utente_id' => $utenteId,
             ]);
+
+        // Biglietto già passato senza il socio titolare (modalità ASD: escluso
+        // per il certificato medico, CheckinBigliettoService): il posto
+        // rimasto è il suo e ora risulta entrato, così il biglietto non fa
+        // entrare un'altra persona al suo posto. Solo l'origine "biglietto"
+        // lascia posti da far entrare dopo il check-in; l'UPDATE è atomico
+        return $segnate + Prenotazione::query()
+            ->withoutGlobalScope('associazione')
+            ->where('evento_id', $evento->id)
+            ->whereIn('account_id', $accountIds)
+            ->where('stato', Prenotazione::STATO_CONFERMATA)
+            ->whereNotNull('checkin_at')
+            ->where('checkin_origine', Prenotazione::CHECKIN_ORIGINE_BIGLIETTO)
+            ->whereColumn('posti_entrati', '<', 'posti')
+            ->update(['posti_entrati' => DB::raw('posti_entrati + 1')]);
     }
 
     /**

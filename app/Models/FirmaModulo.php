@@ -54,6 +54,17 @@ class FirmaModulo extends Model
 
     protected $table = 'firme_modulo';
 
+    /**
+     * IP e user agent restano solo qui: il registro attività non li copia
+     * (resterebbero anche dopo l'eliminazione del socio).
+     *
+     * @var list<string>
+     */
+    protected array $activityLogExcept = [
+        'ip',
+        'user_agent',
+    ];
+
     /** @var array<string, mixed> */
     protected $attributes = [
         'modalita' => self::MODALITA_DISEGNATA,

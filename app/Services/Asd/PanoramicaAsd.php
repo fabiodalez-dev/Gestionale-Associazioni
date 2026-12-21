@@ -99,22 +99,18 @@ class PanoramicaAsd
 
     /**
      * Certificati dei soci attivi per stato e i primi da sistemare
-     * (scaduti, poi in scadenza, per data).
+     * (scaduti, poi in scadenza, per data): query aggregate, senza caricare
+     * tutti i soci e i certificati a ogni apertura della dashboard.
      *
      * @return array{conteggi: array<string, int>, da_sistemare: Collection<int, CertificatoSocio>}
      */
     private function certificati(Associazione $associazione): array
     {
-        $elenco = $this->certificati->elenco($associazione->asd());
-        $daSistemare = $elenco
-            ->filter(fn (CertificatoSocio $riga) => in_array($riga->stato, [CertificatiMedici::STATO_SCADUTO, CertificatiMedici::STATO_IN_SCADENZA], true))
-            ->sortBy(fn (CertificatoSocio $riga) => $riga->documento?->data_scadenza?->toDateString() ?? '')
-            ->take(self::RIGHE_CERTIFICATI)
-            ->values();
+        $asd = $associazione->asd();
 
         return [
-            'conteggi' => $this->certificati->conteggi($elenco),
-            'da_sistemare' => $daSistemare,
+            'conteggi' => $this->certificati->conteggiAggregati($asd),
+            'da_sistemare' => $this->certificati->daSistemare($asd, self::RIGHE_CERTIFICATI),
         ];
     }
 

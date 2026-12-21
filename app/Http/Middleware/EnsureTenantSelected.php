@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Associazione;
 use App\Models\Utente;
 use Closure;
 use Illuminate\Http\Request;
@@ -31,7 +32,12 @@ class EnsureTenantSelected
             }
 
             if ($user->isSuperAdmin() && session('associazione_id')) {
-                return $next($request);
+                // Associazione eliminata (da questa o da un'altra sessione):
+                // si torna alla vista globale invece di lavorare sul vuoto
+                if (Associazione::query()->whereKey(session('associazione_id'))->exists()) {
+                    return $next($request);
+                }
+                session()->forget(['associazione_id', 'associazione_nome']);
             }
         } elseif ($user !== null && ! empty($user->associazione_id)) {
             // Guard 'socio': il tenant è quello del socio autenticato

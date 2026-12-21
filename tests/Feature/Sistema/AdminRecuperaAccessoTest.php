@@ -46,4 +46,26 @@ class AdminRecuperaAccessoTest extends TestCase
     {
         $this->artisan('admin:recupera-accesso', ['email' => 'nessuno@test.it'])->assertFailed();
     }
+
+    public function test_riattiva_un_super_admin_disattivato(): void
+    {
+        $superAdmin = Utente::factory()->create(['ruolo' => Utente::RUOLO_SUPER_ADMIN, 'associazione_id' => null, 'email' => 'super@test.it', 'attivo' => false]);
+
+        $this->artisan('admin:recupera-accesso', ['email' => 'super@test.it', '--riattiva' => true])
+            ->expectsOutputToContain('riattivato')
+            ->assertSuccessful();
+        $this->assertTrue($superAdmin->fresh()->attivo);
+
+        $this->artisan('admin:recupera-accesso', ['email' => 'super@test.it', '--riattiva' => true])
+            ->expectsOutputToContain('già attivo')
+            ->assertSuccessful();
+    }
+
+    public function test_non_riattiva_chi_non_e_super_admin(): void
+    {
+        $operatore = Utente::factory()->operatore()->create(['email' => 'operatore@test.it', 'attivo' => false, 'associazione_id' => null]);
+
+        $this->artisan('admin:recupera-accesso', ['email' => 'operatore@test.it', '--riattiva' => true])->assertFailed();
+        $this->assertFalse($operatore->fresh()->attivo);
+    }
 }

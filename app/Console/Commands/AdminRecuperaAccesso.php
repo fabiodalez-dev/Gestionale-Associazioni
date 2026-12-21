@@ -15,12 +15,15 @@ use Illuminate\Support\Facades\Password;
  * Con --azzera-2fa toglie invece l'autenticazione a due fattori (telefono
  * perso, codici di recupero finiti): al login successivo un super admin
  * viene riportato alla pagina profilo per riattivarla.
+ * Con --riattiva riattiva un super admin disattivato (per esempio dopo
+ * l'eliminazione della sua associazione nelle versioni fino alla 0.5.2).
  */
 class AdminRecuperaAccesso extends Command
 {
     protected $signature = 'admin:recupera-accesso
         {email? : Email dell\'utente a cui generare il link}
-        {--azzera-2fa : Disattiva l\'autenticazione a due fattori dell\'utente invece di generare il link}';
+        {--azzera-2fa : Disattiva l\'autenticazione a due fattori dell\'utente invece di generare il link}
+        {--riattiva : Riattiva un super admin disattivato invece di generare il link}';
 
     protected $description = 'Elenca gli amministratori, genera un link per reimpostare la password di un utente o ne azzera la 2FA';
 
@@ -50,6 +53,7 @@ class AdminRecuperaAccesso extends Command
             ])->all());
             $this->line('Per generare un link: php artisan admin:recupera-accesso <email>');
             $this->line('Per azzerare la 2FA: php artisan admin:recupera-accesso <email> --azzera-2fa');
+            $this->line('Per riattivare un super admin: php artisan admin:recupera-accesso <email> --riattiva');
 
             return self::SUCCESS;
         }
@@ -65,6 +69,10 @@ class AdminRecuperaAccesso extends Command
             return $this->azzera2fa($utente);
         }
 
+        if ($this->option('riattiva')) {
+            return $this->riattiva($utente);
+        }
+
         // createToken() è del broker concreto, non del contratto restituito dal facade
         /** @var PasswordBroker $broker */
         $broker = Password::broker('utenti');
@@ -77,6 +85,31 @@ class AdminRecuperaAccesso extends Command
         if (! $utente->attivo) {
             $this->warn('Attenzione: l\'account è disattivato. Riattivalo prima, altrimenti l\'accesso resta bloccato.');
         }
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * Solo super admin: un utente staff senza associazione non ha un contesto
+     * in cui lavorare, va ricollegato dal pannello e lì riattivato.
+     */
+    private function riattiva(Utente $utente): int
+    {
+        if (! $utente->isSuperAdmin()) {
+            $this->error('Si riattivano da qui solo i super admin. Gli altri utenti si ricollegano a un\'associazione e si riattivano dal pannello.');
+
+            return self::FAILURE;
+        }
+
+        if ($utente->attivo) {
+            $this->info('Il super admin '.$utente->email.' è già attivo.');
+
+            return self::SUCCESS;
+        }
+
+        $utente->forceFill(['attivo' => true])->save();
+        Log::warning('admin:recupera-accesso: super admin riattivato da riga di comando', ['utente_id' => $utente->id]);
+        $this->info('Super admin '.$utente->email.' riattivato: può accedere e scegliere l\'associazione su cui lavorare.');
 
         return self::SUCCESS;
     }

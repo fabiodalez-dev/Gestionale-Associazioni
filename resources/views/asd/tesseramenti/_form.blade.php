@@ -1,7 +1,8 @@
 @php
     // I valori vecchi (dopo un errore di validazione) valgono solo per il form che li ha inviati
     $questoForm = old('_form') === 'tesseramento_sportivo' && (old('_tesseramento_id') ?? '') === ($tesseramento?->id ?? '');
-    $valore = fn (string $campo, mixed $default = null) => $questoForm ? old($campo, $default) : $default;
+    // Un array al posto di un valore (richiesta manomessa) non si ristampa: si torna al valore salvato
+    $valore = fn (string $campo, mixed $default = null) => $questoForm && ! is_array($vecchio = old($campo, $default)) ? $vecchio : $default;
     $affiliazioneScelta = $valore('affiliazione_id', $tesseramento?->affiliazione_id);
 @endphp
 <form method="POST" action="{{ $azione }}" class="row g-2">

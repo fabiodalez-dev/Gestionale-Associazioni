@@ -21,6 +21,7 @@ use App\Settings\PartecipazioneSettings;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\ModalitaAsd;
@@ -257,6 +258,40 @@ class QualificaSocioTest extends TestCase
         // Soglia delle proposte
         $altra->impostazioni(PartecipazioneSettings::class)->aggiorna(['proposte_soglia' => 100, 'proposte_soglia_percentuale' => true]);
         $this->assertSame(2, app(ProposteService::class)->soglia($altra));
+    }
+
+    public function test_qualifica_dei_soci_senza_rileggere_l_associazione_per_ogni_socio(): void
+    {
+        foreach (range(1, 10) as $n) {
+            $this->socio(Socio::QUALIFICA_TESSERATO);
+        }
+        $soci = Socio::query()->withoutGlobalScopes()->where('associazione_id', $this->associazione->id)->get();
+        app()->forgetScopedInstances();
+
+        DB::enableQueryLog();
+        $effettivi = $soci->filter(fn (Socio $s) => $s->isSocioEffettivo())->count();
+        $scope = Socio::query()->withoutGlobalScopes()->sociEffettivi($this->associazione->id)->count();
+        $query = collect(DB::getQueryLog())->pluck('query');
+        DB::disableQueryLog();
+
+        $this->assertSame(0, $effettivi);
+        $this->assertSame(0, $scope);
+        $this->assertSame(1, $query->filter(fn ($q) => str_contains($q, 'from "associazioni"'))->count(), 'Associazione letta una volta sola');
+        $this->assertLessThanOrEqual(3, $query->count());
+
+        // Spegnendo la modalità il valore non resta quello memorizzato
+        $this->associazione->asd()->aggiorna(['attiva' => false]);
+        $this->assertTrue($soci->first()->isSocioEffettivo());
+        $this->assertSame(10, Socio::query()->withoutGlobalScopes()->sociEffettivi($this->associazione->id)->count());
+
+        // Con l'associazione già caricata nessuna query
+        $this->associazione->asd()->aggiorna(['attiva' => true]);
+        $caricati = Socio::query()->withoutGlobalScopes()->with('associazione')->where('associazione_id', $this->associazione->id)->get();
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->assertFalse($caricati->contains(fn (Socio $s) => $s->isSocioEffettivo()));
+        $this->assertCount(1, DB::getQueryLog(), 'Impostazioni lette una volta sul modello caricato');
+        DB::disableQueryLog();
     }
 
     private function elezione(Associazione $associazione): Elezione

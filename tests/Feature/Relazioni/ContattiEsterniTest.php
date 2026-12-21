@@ -57,11 +57,14 @@ class ContattiEsterniTest extends TestCase
             'associazione_id' => $this->associazione->id,
             'nome' => 'Comune di Verona',
             'referente' => 'Dott. Bianchi',
+            'email' => 'protocollo@example.org',
         ]);
         ContattoEsterno::factory()->create([
             'associazione_id' => $this->associazione->id,
             'nome' => 'Altra Azienda',
             'referente' => 'Sig. Verdi',
+            // Fissa: un'email casuale potrebbe contenere "bianchi"
+            'email' => 'info@example.org',
         ]);
 
         $response = $this->actingAs($this->admin)->get('/contatti-esterni?q=Bianchi');

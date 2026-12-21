@@ -8,6 +8,8 @@ use App\Http\Requests\Struttura\AsdRequest;
 use App\Http\Requests\Struttura\ProlungaTessereStagioneRequest;
 use App\Models\CategoriaMovimento;
 use App\Services\Asd\ProlungaTessereStagione;
+use App\Settings\AsdFiscoSettings;
+use App\Settings\AsdSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 
@@ -55,10 +57,26 @@ class AsdController extends Controller
             'carnet_giorni_scadenza' => $request->validated('carnet_giorni_scadenza') ?? $attuali->carnet_giorni_scadenza,
         ]);
 
+        // Una SSD parte con IVA e nota per la detrazione accese (issue #116),
+        // solo finché le impostazioni fiscali non sono mai state salvate:
+        // una scelta già fatta non si tocca.
+        $fiscoAcceso = false;
+        if ($associazione->asd()->attiva
+            && $associazione->asd()->tipo_ente === AsdSettings::TIPO_SSD
+            && ! AsdFiscoSettings::giaSalvate($associazione)) {
+            $associazione->asdFisco()->aggiorna(['iva_attiva' => true, 'detrazione_attiva' => true]);
+            $fiscoAcceso = true;
+        }
+
+        $messaggio = $associazione->asd()->attiva
+            ? 'Impostazioni della modalità ASD/SSD salvate.'
+            : 'Impostazioni salvate: la modalità ASD/SSD è spenta.';
+        if ($fiscoAcceso) {
+            $messaggio .= ' Per una SSD sono attive l\'IVA sulle categorie commerciali e la nota per la detrazione: si cambiano in "Ricevute e fisco".';
+        }
+
         return redirect()->route('configurazioni.index', ['section' => 'asd'])
-            ->with('success', $associazione->asd()->attiva
-                ? 'Impostazioni della modalità ASD/SSD salvate.'
-                : 'Impostazioni salvate: la modalità ASD/SSD è spenta.');
+            ->with('success', $messaggio);
     }
 
     /**

@@ -264,8 +264,10 @@ class AssociazioneController extends Controller
      * e disattiva, il ruolo NON viene cambiato (spec §1.5). Un utente staff
      * senza associazione non ha un contesto in cui lavorare: resta
      * disattivato finché il super admin non lo ricollega a un'associazione.
-     * Un super admin invece viene solo scollegato: lavora su tutte le
-     * associazioni e resta attivo, con token e sessioni (issue #137).
+     * Un super admin invece viene solo scollegato e resta attivo: lavora su
+     * tutte le associazioni (issue #137). I suoi token API si revocano
+     * comunque: creati mentre era collegato valevano solo per questa
+     * associazione e, senza associazione, diventerebbero globali.
      */
     public function removeAdmin(Request $request, Associazione $associazione): RedirectResponse
     {
@@ -283,16 +285,16 @@ class AssociazioneController extends Controller
                 return 0;
             }
 
-            if ($utente->isSuperAdmin()) {
-                return Utente::query()->whereKey($utente->id)->update(['associazione_id' => null]);
-            }
-
             // I token Sanctum dell'utente scollegato vanno revocati: non
             // devono restare spendibili se l'utente viene poi riattivato.
             // Lo stesso per l'URL del calendario personale (l'UPDATE più
             // sotto non emette eventi del modello)
             $utente->tokens()->delete();
             CalendarioFeedToken::revocaTutti($utente);
+
+            if ($utente->isSuperAdmin()) {
+                return Utente::query()->whereKey($utente->id)->update(['associazione_id' => null]);
+            }
 
             return Utente::query()->whereKey($utente->id)
                 ->update(['associazione_id' => null, 'attivo' => false, 'remember_token' => null]);
@@ -313,7 +315,8 @@ class AssociazioneController extends Controller
      * vengono eliminate. I super admin collegati (il wizard collega il primo
      * alla prima associazione) vengono solo scollegati e restano attivi:
      * disattivarli chiudeva fuori dal gestionale l'unico amministratore della
-     * piattaforma (issue #137).
+     * piattaforma (issue #137). Anche i loro token API si revocano: valevano
+     * solo per questa associazione e scollegati diventerebbero globali.
      * Le prenotazioni si eliminano prima: prenotazioni.account_id è RESTRICT
      * (voluto per la cancellazione GDPR del singolo account) e su InnoDB
      * bloccherebbe la cascade associazione → accounts.
@@ -333,14 +336,13 @@ class AssociazioneController extends Controller
             // Gli utenti collegati vengono scollegati (il cascade DB li
             // eliminerebbe) e disattivati: senza associazione non hanno un
             // contesto in cui operare. I loro token Sanctum vengono revocati.
-            [$superAdmin, $utenti] = Utente::query()->where('associazione_id', $associazione->id)->get()
-                ->partition(fn (Utente $utente): bool => $utente->isSuperAdmin());
-            Utente::query()->whereKey($superAdmin->modelKeys())->update(['associazione_id' => null]);
-
-            foreach ($utenti as $utente) {
+            $collegati = Utente::query()->where('associazione_id', $associazione->id)->get();
+            foreach ($collegati as $utente) {
                 $utente->tokens()->delete();
                 CalendarioFeedToken::revocaTutti($utente);
             }
+            [$superAdmin, $utenti] = $collegati->partition(fn (Utente $utente): bool => $utente->isSuperAdmin());
+            Utente::query()->whereKey($superAdmin->modelKeys())->update(['associazione_id' => null]);
             Utente::query()->whereKey($utenti->modelKeys())
                 ->update(['associazione_id' => null, 'attivo' => false, 'remember_token' => null]);
 

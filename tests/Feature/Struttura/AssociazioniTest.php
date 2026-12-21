@@ -298,7 +298,7 @@ class AssociazioniTest extends TestCase
         $superAdmin->refresh();
         $this->assertTrue($superAdmin->attivo);
         $this->assertNull($superAdmin->associazione_id);
-        $this->assertSame(1, $superAdmin->tokens()->count());
+        $this->assertSame(0, $superAdmin->tokens()->count(), 'il token valeva solo per la prima: scollegato diventerebbe globale');
         $this->assertFalse($admin->fresh()->attivo, 'gli altri utenti restano disattivati');
 
         // Continua a lavorare sulla seconda associazione
@@ -321,7 +321,7 @@ class AssociazioniTest extends TestCase
         $superAdmin->refresh();
         $this->assertNull($superAdmin->associazione_id);
         $this->assertTrue($superAdmin->attivo);
-        $this->assertSame(1, $superAdmin->tokens()->count());
+        $this->assertSame(0, $superAdmin->tokens()->count());
     }
 
     public function test_super_admin_con_un_associazione_eliminata_in_sessione_torna_alla_vista_globale(): void

@@ -6,7 +6,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ### Correzioni
 
-- **Il super admin non resta chiuso fuori dopo aver eliminato un'associazione (#137).** Il wizard collega il super admin alla prima associazione: eliminandola, o togliendolo dagli amministratori di un'associazione, l'utente veniva disattivato insieme agli altri e non poteva più accedere. Ora i super admin vengono solo scollegati e restano attivi, con token e sessioni; gli altri utenti dell'associazione eliminata restano disattivati come prima. Se l'associazione eliminata era quella selezionata, si torna alla vista globale. Chi è già rimasto bloccato lo riattiva con `php artisan admin:recupera-accesso <email> --riattiva`.
+- **Il super admin non resta chiuso fuori dopo aver eliminato un'associazione (#137).** Il wizard collega il super admin alla prima associazione: eliminandola, o togliendolo dagli amministratori di un'associazione, l'utente veniva disattivato insieme agli altri e non poteva più accedere. Ora i super admin vengono solo scollegati e restano attivi. I loro token API vengono revocati come per gli altri utenti: valevano solo per quell'associazione e, senza associazione, sarebbero diventati validi per tutte; gli altri utenti dell'associazione eliminata restano disattivati come prima. Se l'associazione eliminata era quella selezionata, si torna alla vista globale. Chi è già rimasto bloccato lo riattiva con `php artisan admin:recupera-accesso <email> --riattiva`.
 
 ## [0.5.2] - 2026-12-21
 

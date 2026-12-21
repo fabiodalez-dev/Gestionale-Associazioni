@@ -33,6 +33,22 @@ class PianoAbbonamento extends Model
         self::TIPO_CARNET => 'Carnet di ingressi',
     ];
 
+    /**
+     * Fatturazione a cadenza (piani a periodo): una quota per ogni mese o
+     * trimestre del corso, dal periodo in cui comincia l'iscrizione alla
+     * fine del corso; il prezzo è quello di un mese o di un trimestre.
+     * Vuota = quota per i periodi scelti all'iscrizione (anche stagionale).
+     */
+    public const FATTURAZIONE_MENSILE = 'mensile';
+
+    public const FATTURAZIONE_TRIMESTRALE = 'trimestrale';
+
+    /** @var array<string, string> */
+    public const FATTURAZIONI = [
+        self::FATTURAZIONE_MENSILE => 'Una quota al mese',
+        self::FATTURAZIONE_TRIMESTRALE => 'Una quota a trimestre',
+    ];
+
     protected $table = 'piani_abbonamento';
 
     /** @var array<string, mixed> */
@@ -52,6 +68,8 @@ class PianoAbbonamento extends Model
         // Rate (fase 7): vuoto o 1 = rata unica
         'rate',
         'rate_ogni_mesi',
+        // Fatturazione a cadenza: mensile o trimestrale sulla durata del corso
+        'fatturazione',
         // Natura fiscale (fase 6); vuota = quella del corso, o istituzionale
         'natura',
         'attivo',
@@ -83,10 +101,22 @@ class PianoAbbonamento extends Model
         return $this->tipo === self::TIPO_CARNET;
     }
 
-    /** Numero di rate della quota: 1 per i carnet e per i piani senza rate. */
+    /** Piano a periodo con una quota al mese o al trimestre del corso. */
+    public function aCadenza(): bool
+    {
+        return ! $this->isCarnet() && array_key_exists((string) $this->fatturazione, self::FATTURAZIONI);
+    }
+
+    /** Mesi coperti da ogni quota di un piano a cadenza (1 o 3). */
+    public function mesiCadenza(): int
+    {
+        return $this->fatturazione === self::FATTURAZIONE_TRIMESTRALE ? 3 : 1;
+    }
+
+    /** Numero di rate della quota: 1 per i carnet, i piani a cadenza e quelli senza rate. */
     public function numeroRate(): int
     {
-        return ! $this->isCarnet() && $this->rate !== null && $this->rate > 1 ? $this->rate : 1;
+        return ! $this->isCarnet() && ! $this->aCadenza() && $this->rate !== null && $this->rate > 1 ? $this->rate : 1;
     }
 
     /** Mesi tra una rata e la successiva (1 se non indicato). */
@@ -122,6 +152,10 @@ class PianoAbbonamento extends Model
             $testo = $ingressi === 1 ? '1 ingresso' : "{$ingressi} ingressi";
 
             return $this->validita_giorni !== null ? "{$testo}, validi {$this->validita_giorni} giorni" : $testo;
+        }
+
+        if ($this->aCadenza()) {
+            return $this->mesiCadenza() === 1 ? 'al mese, per la durata del corso' : 'a trimestre, per la durata del corso';
         }
 
         if ($this->durata_mesi !== null) {

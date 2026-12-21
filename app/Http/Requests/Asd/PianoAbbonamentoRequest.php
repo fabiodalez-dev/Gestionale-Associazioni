@@ -24,6 +24,7 @@ class PianoAbbonamentoRequest extends FormRequest
     public function rules(): array
     {
         $carnet = $this->input('tipo') === PianoAbbonamento::TIPO_CARNET;
+        $aCadenza = ! $carnet && filled($this->input('fatturazione'));
 
         return [
             'nome' => ['required', 'string', 'max:150'],
@@ -32,13 +33,15 @@ class PianoAbbonamentoRequest extends FormRequest
             // frattempo è stato eliminato: modificare il prezzo non lo stacca
             'corso_id' => ['nullable', 'uuid', Rule::exists('corsi', 'id')->where('associazione_id', session('associazione_id'))
                 ->where(fn ($q) => $q->whereNull('deleted_at')->orWhere('id', $this->pianoCorrente()?->corso_id))],
-            'durata_mesi' => $carnet ? ['prohibited'] : ['nullable', 'integer', 'min:1', 'max:24', 'prohibits:validita_giorni'],
+            'durata_mesi' => $carnet || $aCadenza ? ['prohibited'] : ['nullable', 'integer', 'min:1', 'max:24', 'prohibits:validita_giorni'],
             'ingressi' => $carnet ? ['required', 'integer', 'min:1', 'max:1000'] : ['prohibited'],
-            'validita_giorni' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            'validita_giorni' => $aCadenza ? ['prohibited'] : ['nullable', 'integer', 'min:1', 'max:1000'],
             'prezzo' => ['required', 'numeric', 'min:0', 'max:99999.99'],
             // Rate (fase 7): solo per i piani a periodo; vuoto o 1 = rata unica
-            'rate' => $carnet ? ['nullable', 'integer', 'max:1'] : ['nullable', 'integer', 'min:1', 'max:12'],
+            'rate' => $carnet || $aCadenza ? ['nullable', 'integer', 'max:1'] : ['nullable', 'integer', 'min:1', 'max:12'],
             'rate_ogni_mesi' => ['nullable', 'integer', 'min:1', 'max:12'],
+            // Fatturazione a cadenza: una quota al mese o a trimestre del corso
+            'fatturazione' => $carnet ? ['nullable', 'prohibited'] : ['nullable', Rule::in(array_keys(PianoAbbonamento::FATTURAZIONI))],
             'attivo' => ['nullable', 'boolean'],
             // Natura fiscale (fase 6): vuota = quella del corso
             'natura' => ['nullable', Rule::in(array_keys(AsdFiscoSettings::NATURE))],
@@ -61,6 +64,7 @@ class PianoAbbonamentoRequest extends FormRequest
         $dati['attivo'] = $this->boolean('attivo', true);
         $dati['corso_id'] = filled($dati['corso_id'] ?? null) ? $dati['corso_id'] : null;
         $dati['natura'] = filled($dati['natura'] ?? null) ? $dati['natura'] : null;
+        $dati['fatturazione'] = filled($dati['fatturazione'] ?? null) ? $dati['fatturazione'] : null;
         foreach (['durata_mesi', 'ingressi', 'validita_giorni', 'rate', 'rate_ogni_mesi'] as $campo) {
             $dati[$campo] = filled($dati[$campo] ?? null) ? (int) $dati[$campo] : null;
         }
@@ -88,6 +92,7 @@ class PianoAbbonamentoRequest extends FormRequest
             'prezzo' => 'prezzo',
             'rate' => 'numero di rate',
             'rate_ogni_mesi' => 'mesi tra le rate',
+            'fatturazione' => 'fatturazione',
             'natura' => 'natura fiscale',
         ];
     }
@@ -98,10 +103,16 @@ class PianoAbbonamentoRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'durata_mesi.prohibited' => 'Un carnet non ha una durata in mesi: indica i giorni di validità.',
             'durata_mesi.prohibits' => 'Indica la durata in mesi oppure in giorni, non entrambe.',
             'ingressi.prohibited' => 'Gli ingressi valgono solo per i carnet.',
-            'rate.max' => 'Un carnet si paga in una sola rata; un piano a periodo al massimo in 12.',
+            'rate.max' => $this->input('tipo') !== PianoAbbonamento::TIPO_CARNET && filled($this->input('fatturazione'))
+                ? 'Un piano con una quota al mese o a trimestre non si divide in rate.'
+                : 'Un carnet si paga in una sola rata; un piano a periodo al massimo in 12.',
+            'durata_mesi.prohibited' => filled($this->input('fatturazione')) && $this->input('tipo') !== PianoAbbonamento::TIPO_CARNET
+                ? 'Un piano con una quota al mese o a trimestre dura quanto il corso: lascia vuota la durata.'
+                : 'Un carnet non ha una durata in mesi: indica i giorni di validità.',
+            'validita_giorni.prohibited' => 'Un piano con una quota al mese o a trimestre dura quanto il corso: lascia vuoti i giorni.',
+            'fatturazione.prohibited' => 'Un carnet si paga all\'acquisto: la quota al mese o a trimestre vale per gli abbonamenti a periodo.',
         ];
     }
 }

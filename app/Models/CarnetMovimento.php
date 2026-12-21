@@ -12,7 +12,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 /**
  * Movimento di un carnet (modalità ASD/SSD, issue #83): registro in sola
  * aggiunta. Uno scalo sbagliato non si cancella, si storna (storno_di_id,
- * unico: una volta sola).
+ * unico: una volta sola). chiave_scalo, unica, impedisce nel database due
+ * scali della stessa lezione o presenza per lo stesso socio; lo storno la
+ * libera.
  */
 class CarnetMovimento extends Model
 {
@@ -49,6 +51,8 @@ class CarnetMovimento extends Model
         'evento_id',
         'presenza_sede_id',
         'storno_di_id',
+        // Freno al doppio scalo: unica, vuota dopo lo storno (vedi CarnetService)
+        'chiave_scalo',
         'registrato_da',
         'nota',
     ];

@@ -64,6 +64,7 @@ class IscrizioneCorso extends Model
         'quota_id',
         'genera_quota',
         'attivata_at',
+        'quote_tolte_al_ritiro',
         'note',
     ];
 
@@ -76,6 +77,7 @@ class IscrizioneCorso extends Model
             'periodi' => 'integer',
             'genera_quota' => 'boolean',
             'attivata_at' => 'datetime',
+            'quote_tolte_al_ritiro' => 'array',
         ];
     }
 
@@ -133,6 +135,17 @@ class IscrizioneCorso extends Model
     public function servizi(): HasMany
     {
         return $this->hasMany(IscrizioneCorsoServizio::class, 'iscrizione_id')->orderBy('nome');
+    }
+
+    /**
+     * Periodi del centro estivo scelti all'iscrizione, con date e prezzo
+     * del momento.
+     *
+     * @return HasMany<IscrizioneCorsoPeriodo, $this>
+     */
+    public function periodiScelti(): HasMany
+    {
+        return $this->hasMany(IscrizioneCorsoPeriodo::class, 'iscrizione_id')->orderBy('data_inizio');
     }
 
     /**

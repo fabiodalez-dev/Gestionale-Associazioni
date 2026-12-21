@@ -8,9 +8,11 @@ use App\Http\Requests\Asd\RettificaCarnetRequest;
 use App\Models\Carnet;
 use App\Models\CarnetMovimento;
 use App\Models\PianoAbbonamento;
+use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\Asd\CarnetService;
+use App\Services\Asd\QuoteAttivitaSportive;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -128,8 +130,18 @@ class CarnetController extends Controller
     {
         $this->authorize('delete', $carnet);
 
-        $this->carnet->annulla($carnet);
+        $eliminate = $this->carnet->annulla($carnet);
 
-        return redirect()->route('carnet.show', $carnet)->with('success', 'Carnet annullato: non scala più ingressi.');
+        $quota = $eliminate === 0 && $carnet->quota_id !== null
+            ? Quota::query()->withoutGlobalScopes()->find($carnet->quota_id)
+            : null;
+        $usati = $quota !== null && QuoteAttivitaSportive::nonPagata($quota) ? $this->carnet->ingressiUsati($carnet) : 0;
+        $nota = match (true) {
+            $eliminate > 0 => ' La quota non ancora pagata è stata eliminata.',
+            $usati > 0 => ' La quota resta da pagare: '.($usati === 1 ? '1 ingresso è già stato usato.' : "{$usati} ingressi sono già stati usati."),
+            default => '',
+        };
+
+        return redirect()->route('carnet.show', $carnet)->with('success', 'Carnet annullato: non scala più ingressi.'.$nota);
     }
 }

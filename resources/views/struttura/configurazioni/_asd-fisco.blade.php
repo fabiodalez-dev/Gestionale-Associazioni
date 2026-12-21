@@ -77,6 +77,7 @@
                             <label class="form-check-label" for="fisco_metodo_{{ $valore }}">{{ $etichetta }}</label>
                         </div>
                     @endforeach
+                    <div class="form-text">Nessun metodo spuntato: la nota vale per tutti i pagamenti, contanti compresi. La legge 160/2019 lega le detrazioni del 19% ai pagamenti tracciabili: da verificare con il consulente.</div>
                 </div>
             </div>
             <div class="form-text mb-3">

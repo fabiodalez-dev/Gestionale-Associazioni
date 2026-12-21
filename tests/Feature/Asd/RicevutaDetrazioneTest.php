@@ -120,9 +120,17 @@ class RicevutaDetrazioneTest extends TestCase
         $this->assertStringContainsString('class="nota-fiscale">Spesa sostenuta da Luca Bianchi', $this->html($ricevuta));
     }
 
-    public function test_contanti_maggiorenne_categoria_esclusa_o_nota_spenta_non_hanno_la_nota(): void
+    public function test_contanti_inclusi_di_default_ed_escludibili(): void
     {
-        $this->assertNull($this->emetti($this->quotaPagata($this->socio(), 'contanti'))->nota_fiscale, 'contanti esclusi di default');
+        $this->assertNotNull($this->emetti($this->quotaPagata($this->socio(), 'contanti'))->nota_fiscale, 'contanti inclusi di default');
+
+        $this->associazione->asdFisco()->aggiorna(['detrazione_metodi_esclusi' => ['contanti']]);
+        $this->assertNull($this->emetti($this->quotaPagata($this->socio(), 'contanti'))->nota_fiscale, 'contanti esclusi se spuntati');
+        $this->assertNotNull($this->emetti($this->quotaPagata($this->socio(), 'bonifico'))->nota_fiscale, 'bonifico sempre incluso');
+    }
+
+    public function test_maggiorenne_categoria_esclusa_o_nota_spenta_non_hanno_la_nota(): void
+    {
         $this->assertNull($this->emetti($this->quotaPagata($this->socio('2006-05-01')))->nota_fiscale, '20 anni nell\'anno');
         $this->assertNull($this->emetti($this->quotaPagata($this->socio('2022-01-01')))->nota_fiscale, '4 anni');
         $this->assertNull($this->emetti($this->quotaPagata($this->socio(), 'bonifico', ['categoria' => Quota::CATEGORIA_ASSOCIATIVA]))->nota_fiscale, 'quota associativa');

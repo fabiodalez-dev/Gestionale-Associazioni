@@ -116,15 +116,15 @@ class SociFiltriTesseramentoTest extends TestCase
         );
     }
 
-    /** Tre soci: Rossi (UISP 2026, FIPAV 2025), Bianchi (FIPAV 2026), Verdi senza tesseramenti. */
+    /** Tre soci: Rosswaldi (UISP 2026, FIPAV 2025), Biancardoni (FIPAV 2026), Verdolinz senza tesseramenti. */
     private function scenario(): void
     {
-        $rossi = $this->socio('Rossi', Socio::QUALIFICA_TESSERATO);
+        $rossi = $this->socio('Rosswaldi', Socio::QUALIFICA_TESSERATO);
         $this->tesseramento($rossi, $this->uisp, 2026);
         $this->tesseramento($rossi, $this->fipav, 2025);
-        $bianchi = $this->socio('Bianchi', Socio::QUALIFICA_SOCIO_TESSERATO);
+        $bianchi = $this->socio('Biancardoni', Socio::QUALIFICA_SOCIO_TESSERATO);
         $this->tesseramento($bianchi, $this->fipav, 2026);
-        $this->socio('Verdi');
+        $this->socio('Verdolinz');
     }
 
     public function test_filtri_per_affiliazione_e_stagione_sullo_stesso_tesseramento(): void
@@ -132,17 +132,17 @@ class SociFiltriTesseramentoTest extends TestCase
         $this->scenario();
         $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
 
-        $this->assertSame(['Rossi'], $this->cognomi(['affiliazione' => $this->uisp->id]));
-        $this->assertSame(['Bianchi', 'Rossi'], $this->cognomi(['affiliazione' => $this->fipav->id]));
-        $this->assertSame(['Bianchi', 'Rossi'], $this->cognomi(['stagione_sportiva' => '2026']));
-        $this->assertSame(['Rossi'], $this->cognomi(['stagione_sportiva' => '2025']));
-        // La FIPAV di Rossi è del 2025: nel 2026 ha solo la UISP
-        $this->assertSame(['Bianchi'], $this->cognomi(['affiliazione' => $this->fipav->id, 'stagione_sportiva' => '2026']));
+        $this->assertSame(['Rosswaldi'], $this->cognomi(['affiliazione' => $this->uisp->id]));
+        $this->assertSame(['Biancardoni', 'Rosswaldi'], $this->cognomi(['affiliazione' => $this->fipav->id]));
+        $this->assertSame(['Biancardoni', 'Rosswaldi'], $this->cognomi(['stagione_sportiva' => '2026']));
+        $this->assertSame(['Rosswaldi'], $this->cognomi(['stagione_sportiva' => '2025']));
+        // La FIPAV di Rosswaldi è del 2025: nel 2026 ha solo la UISP
+        $this->assertSame(['Biancardoni'], $this->cognomi(['affiliazione' => $this->fipav->id, 'stagione_sportiva' => '2026']));
         // Senza tesseramento: in assoluto e nella stagione
-        $this->assertSame(['Verdi'], $this->cognomi(['affiliazione' => 'nessuna']));
-        $this->assertSame(['Bianchi', 'Verdi'], $this->cognomi(['affiliazione' => 'nessuna', 'stagione_sportiva' => '2025']));
+        $this->assertSame(['Verdolinz'], $this->cognomi(['affiliazione' => 'nessuna']));
+        $this->assertSame(['Biancardoni', 'Verdolinz'], $this->cognomi(['affiliazione' => 'nessuna', 'stagione_sportiva' => '2025']));
         // Con la qualifica
-        $this->assertSame(['Rossi'], $this->cognomi(['qualifica' => Socio::QUALIFICA_TESSERATO, 'stagione_sportiva' => '2026']));
+        $this->assertSame(['Rosswaldi'], $this->cognomi(['qualifica' => Socio::QUALIFICA_TESSERATO, 'stagione_sportiva' => '2026']));
 
         // Valori non previsti non filtrano e non rompono la query
         $this->assertCount(3, $this->cognomi(['affiliazione' => 'inventata', 'stagione_sportiva' => 'x']));
@@ -170,11 +170,11 @@ class SociFiltriTesseramentoTest extends TestCase
             ->assertSee('<option value="2025"', false);
 
         $this->get(route('soci.index', ['tessera_stato' => 'all', 'affiliazione' => $this->fipav->id, 'stagione_sportiva' => 2026]))
-            ->assertOk()->assertSee('Bianchi')->assertDontSee('Rossi')->assertDontSee('Verdi');
+            ->assertOk()->assertSee('Biancardoni')->assertDontSee('Rosswaldi')->assertDontSee('Verdolinz');
 
         // Array nei parametri: nessun errore 500, filtro ignorato
         $this->get('/soci?tessera_stato=all&affiliazione[]=x&stagione_sportiva[]=2026&qualifica[]=socio&status[]=Attivo')
-            ->assertOk()->assertSee('Bianchi')->assertSee('Rossi')->assertSee('Verdi');
+            ->assertOk()->assertSee('Biancardoni')->assertSee('Rosswaldi')->assertSee('Verdolinz');
 
         // Spenta: niente selettori, e un vecchio link non nasconde nessuno
         $this->associazione->asd()->aggiorna(['attiva' => false]);
@@ -182,13 +182,13 @@ class SociFiltriTesseramentoTest extends TestCase
             ->assertOk()
             ->assertDontSee('id="affiliazione"', false)
             ->assertDontSee('id="stagione_sportiva"', false)
-            ->assertSee('Bianchi')->assertSee('Rossi')->assertSee('Verdi');
+            ->assertSee('Biancardoni')->assertSee('Rosswaldi')->assertSee('Verdolinz');
     }
 
     public function test_export_con_le_colonne_dei_tesseramenti_e_la_stagione_filtrata(): void
     {
         $this->associazione->tesseramento()->aggiorna(['tipo_scadenza_default' => 'stagione']);
-        $rossi = $this->socio('Rossi', Socio::QUALIFICA_SOCIO_TESSERATO);
+        $rossi = $this->socio('Rosswaldi', Socio::QUALIFICA_SOCIO_TESSERATO);
         $this->tesseramento($rossi, $this->uisp, 2026, ['numero_tessera' => 'U-1', 'disciplina' => 'Nuoto']);
         $this->tesseramento($rossi, null, 2026, ['ente_nome' => 'CSI', 'numero_tessera' => null, 'disciplina' => '0']);
         $this->tesseramento($rossi, $this->fipav, 2025, ['numero_tessera' => 'F-9', 'disciplina' => null]);
@@ -229,7 +229,7 @@ class SociFiltriTesseramentoTest extends TestCase
 
     public function test_export_a_modalita_spenta_senza_colonne_asd(): void
     {
-        $rossi = $this->socio('Rossi', Socio::QUALIFICA_TESSERATO);
+        $rossi = $this->socio('Rosswaldi', Socio::QUALIFICA_TESSERATO);
         $this->tesseramento($rossi, $this->uisp, 2026);
         $this->associazione->asd()->aggiorna(['attiva' => false]);
         $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
@@ -270,7 +270,7 @@ class SociFiltriTesseramentoTest extends TestCase
     public function test_export_della_selezione_con_i_tesseramenti(): void
     {
         Excel::fake();
-        $rossi = $this->socio('Rossi', Socio::QUALIFICA_TESSERATO);
+        $rossi = $this->socio('Rosswaldi', Socio::QUALIFICA_TESSERATO);
         $this->tesseramento($rossi, $this->uisp, 2026);
         $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
 
@@ -314,7 +314,7 @@ class SociFiltriTesseramentoTest extends TestCase
 
     public function test_export_con_l_affiliazione_filtrata_mostra_solo_quei_tesseramenti(): void
     {
-        $rossi = $this->socio('Rossi', Socio::QUALIFICA_SOCIO_TESSERATO);
+        $rossi = $this->socio('Rosswaldi', Socio::QUALIFICA_SOCIO_TESSERATO);
         $this->tesseramento($rossi, $this->uisp, 2026, ['numero_tessera' => 'U-1']);
         $this->tesseramento($rossi, $this->fipav, 2026, ['numero_tessera' => 'F-1']);
         $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
@@ -335,6 +335,6 @@ class SociFiltriTesseramentoTest extends TestCase
         $this->assertSame('all', $filtro->params()['affiliazione']);
         $this->assertSame('all', $filtro->params()['stagione_sportiva']);
         $this->assertSame('all', $filtro->params()['qualifica']);
-        $this->assertSame(['Bianchi', 'Rossi', 'Verdi'], $filtro->build()->pluck('cognome')->sort()->values()->all());
+        $this->assertSame(['Biancardoni', 'Rosswaldi', 'Verdolinz'], $filtro->build()->pluck('cognome')->sort()->values()->all());
     }
 }

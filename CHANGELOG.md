@@ -4,6 +4,14 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Sicurezza
+
+- **Laravel Fortify 1.45.** Corregge due avvisi di sicurezza sul login. Il primo è un tempo di risposta che poteva rivelare se un'email è registrata (GHSA-72pr-vgpx-x986). Il secondo è un modo di aggirare il limite dei tentativi con caratteri ignorati dalla collation del database (GHSA-j2hx-42rj-gx4f). Si aggiorna anche `laravel/passkeys` alla 0.3.
+
+### Modifiche
+
+- **Detrazione sportiva anche per i contanti.** La nota per la detrazione vale ora per tutti i metodi di pagamento, contanti compresi: nessun metodo è escluso di default. Chi vuole limitarla ai pagamenti tracciabili spunta i metodi da escludere in Configurazioni → Ricevute e fisco. Le impostazioni fiscali già salvate restano come sono: chi le ha salvate con la 0.5.0, quando i contanti erano esclusi di default, toglie la spunta a mano.
+
 ## [0.5.0] - 2026-12-21
 
 Modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantistiche, spenta di default: certificati medici, stagione sportiva, tesseramento sportivo, corsi, abbonamenti, carnet e centri estivi, istruttori e compensi, firma e certificato nei moduli pubblici, ricevute con dati fiscali, natura istituzionale o commerciale in prima nota e riquadri della dashboard. Contiene trentadue migration; nessuna nuova variabile di configurazione.

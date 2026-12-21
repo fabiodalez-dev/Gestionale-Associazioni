@@ -153,7 +153,8 @@ class EstrattoContoService
      */
     public function socioDellaPrenotazione(Prenotazione $prenotazione): ?string
     {
-        $socioId = Account::query()->withoutGlobalScopes()->whereKey($prenotazione->account_id)->value('socio_id');
+        $socioId = $prenotazione->socio_tutelato_id
+            ?? Account::query()->withoutGlobalScopes()->whereKey($prenotazione->account_id)->value('socio_id');
 
         if ($socioId === null) {
             return null;

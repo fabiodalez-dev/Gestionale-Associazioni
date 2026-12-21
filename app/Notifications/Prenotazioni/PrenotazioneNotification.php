@@ -2,9 +2,11 @@
 
 namespace App\Notifications\Prenotazioni;
 
+use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\Prenotazione;
+use App\Policies\PrenotazionePolicy;
 use App\Services\Email\TenantNotificationMailer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -36,6 +38,18 @@ abstract class PrenotazioneNotification extends Notification implements ShouldQu
     public function via(object $notifiable): array
     {
         return ['database', 'mail'];
+    }
+
+    public function shouldSend(object $notifiable): bool
+    {
+        if ($this->prenotazione->socio_tutelato_id === null) {
+            return true;
+        }
+
+        return $notifiable instanceof Account
+            && $notifiable->isAttivo()
+            && $notifiable->hasVerifiedEmail()
+            && app(PrenotazionePolicy::class)->view($notifiable, $this->prenotazione);
     }
 
     /**

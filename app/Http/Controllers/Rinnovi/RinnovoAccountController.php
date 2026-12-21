@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Rinnovi;
 use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\Associazione;
-use App\Models\Socio;
+use App\Models\Tutela;
 use App\Services\Rinnovi\RinnovoService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,14 +32,21 @@ class RinnovoAccountController extends Controller
         // l'account deve appartenere al tenant del mini-sito
         abort_if($account->associazione_id !== $associazione->id, 404);
 
-        // La pagina/azione esiste solo per gli account collegati a un socio
-        abort_if($account->socio_id === null, 404);
+        /** @var Tutela|null $tutela */
+        $tutela = $request->attributes->get(Tutela::class);
 
-        /** @var Socio $socio */
-        $socio = $account->socio()
+        $socio = $tutela !== null ? $tutela->socio : $account->socio()
             ->withoutGlobalScope('associazione')
             ->where('associazione_id', $account->associazione_id)
             ->firstOrFail();
+        abort_if($socio === null, 404);
+
+        $pagina = $tutela === null
+            ? route('pubblico.account.tessera', $associazione)
+            : route('pubblico.account.tutele.show', [$associazione->slug, $tutela]);
+        if ($tutela !== null) {
+            activity()->causedBy($account)->performedOn($tutela)->event('rinnovo_tutela')->log('Avvio rinnovo per il socio tutelato');
+        }
 
         // Anno calcolato una volta sola: quotaPerRinnovo può emettere la
         // tessera e un nuovo calcolo indicherebbe nel messaggio l'anno dopo
@@ -50,8 +57,7 @@ class RinnovoAccountController extends Controller
         // Quota dell'anno già pagata: nessun pagamento, la tessera mancante
         // è stata emessa adesso e l'esito è un successo, non un avviso
         if ($quota === null && ! $avevaTessera && $this->rinnovi->haTesseraAnno($socio, $anno)) {
-            return redirect()
-                ->route('pubblico.account.tessera', $associazione)
+            return redirect($pagina)
                 ->with('success', 'La quota '.$anno.' risulta già pagata: la tessera per il '.$anno.' è stata emessa.');
         }
 
@@ -59,15 +65,17 @@ class RinnovoAccountController extends Controller
         // manca ancora, non è il caso "già emessa" dell'avviso generico
         if ($quota === null && ! $this->rinnovi->haTesseraAnno($socio, $anno)
             && $this->rinnovi->puoRinnovare($socio, $anno) && $this->rinnovi->quotaAnnoPagata($socio, $anno)) {
-            return redirect()
-                ->route('pubblico.account.tessera', $associazione)
+            return redirect($pagina)
                 ->with('warning', 'La quota '.$anno.' risulta già pagata, ma la tessera non è stata emessa. Riprova più tardi o contatta la segreteria.');
         }
 
         if ($quota === null) {
-            return redirect()
-                ->route('pubblico.account.tessera', $associazione)
+            return redirect($pagina)
                 ->with('warning', 'Il rinnovo non è disponibile: la tessera per il '.$anno.' risulta già emessa oppure il profilo socio non è attivo.');
+        }
+
+        if ($tutela !== null) {
+            return redirect()->route('pubblico.account.tutele.pagamento', [$associazione->slug, $tutela, $quota]);
         }
 
         return redirect()->route('pagamento.show', ['token' => $quota->payment_token]);

@@ -4,6 +4,9 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Tutori dei soci minorenni (#123).** La segreteria registra e revoca i rapporti di tutela da Account frontend → Gestisci tutele, dopo aver verificato identità e rapporto. Un account verificato del mini-sito può seguire più minori e ogni minore può avere più tutori. Da "Minori tutelati" il tutore vede tessera e quote del minore, paga le quote online, scarica le ricevute, avvia il rinnovo, prenota gli eventi e propone modifiche ai dati. Assemblee, deleghe, voti e candidature restano fuori. L'accesso finisce da solo alla scadenza, alla revoca o ai 18 anni. Due migration che aggiungono solo una tabella e una colonna. Dettagli in [Tutela dei soci minorenni](docs/specs/tutele.md).
 ## [0.5.2] - 2026-12-21
 
 Nessuna modifica all'applicazione: corregge lo script di pubblicazione delle release. Nessuna migration e nessuna nuova variabile di configurazione; chi è sulla 0.5.1 può aggiornare o restare dov'è.

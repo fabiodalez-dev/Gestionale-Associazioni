@@ -35,6 +35,10 @@
             <i class="bi bi-toggles me-1"></i>Preferenze
         </a>
     </li>
+    <li class="nav-item">
+        <a class="nav-link {{ request()->routeIs('pubblico.account.tutele.*') ? 'active' : '' }}"
+           href="{{ route('pubblico.account.tutele.index', $associazione->slug) }}">Minori tutelati</a>
+    </li>
     @if (Route::has('pubblico.account.sondaggi'))
         <li class="nav-item">
             <a class="nav-link {{ request()->routeIs('pubblico.account.sondaggi*') ? 'active' : '' }}"

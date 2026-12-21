@@ -1954,6 +1954,7 @@ CREATE TABLE `prenotazioni` (
   `note` text COLLATE utf8mb4_unicode_ci,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `socio_tutelato_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `prenotazioni_associazione_id_codice_unique` (`associazione_id`,`codice`),
   UNIQUE KEY `prenotazioni_qr_token_unique` (`qr_token`),
@@ -1963,6 +1964,7 @@ CREATE TABLE `prenotazioni` (
   KEY `prenotazioni_checkin_utente_id_foreign` (`checkin_utente_id`),
   KEY `prenotazioni_associazione_id_index` (`associazione_id`),
   KEY `prenotazioni_approvata_da_foreign` (`approvata_da`),
+  KEY `prenotazioni_socio_tutelato_id_index` (`socio_tutelato_id`),
   CONSTRAINT `prenotazioni_account_id_foreign` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `prenotazioni_approvata_da_foreign` FOREIGN KEY (`approvata_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
   CONSTRAINT `prenotazioni_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
@@ -3014,6 +3016,33 @@ CREATE TABLE `turni_assegnazioni` (
   CONSTRAINT `turni_assegnazioni_turno_id_foreign` FOREIGN KEY (`turno_id`) REFERENCES `turni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `tutele`;
+CREATE TABLE `tutele` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `account_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `valida_dal` date NOT NULL,
+  `valida_al` date DEFAULT NULL,
+  `verificata_at` timestamp NOT NULL,
+  `revocata_at` timestamp NULL DEFAULT NULL,
+  `creata_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `revocata_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `tutele_account_id_foreign` (`account_id`),
+  KEY `tutele_socio_id_foreign` (`socio_id`),
+  KEY `tutele_creata_da_foreign` (`creata_da`),
+  KEY `tutele_revocata_da_foreign` (`revocata_da`),
+  KEY `tutele_associazione_id_account_id_socio_id_index` (`associazione_id`,`account_id`,`socio_id`),
+  CONSTRAINT `tutele_account_id_foreign` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `tutele_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `tutele_creata_da_foreign` FOREIGN KEY (`creata_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `tutele_revocata_da_foreign` FOREIGN KEY (`revocata_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `tutele_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `update_logs`;
 CREATE TABLE `update_logs` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -3360,6 +3389,8 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_20_100400_add_fatturazione_to_piani_abbonamento', 1),
 ('2026_12_20_100500_add_chiave_scalo_to_carnet_movimenti', 1),
 ('2026_12_20_100600_create_periodi_corso_tables', 1),
-('2026_12_20_100700_add_quote_tolte_al_ritiro_to_iscrizioni_corso', 1);
+('2026_12_20_100700_add_quote_tolte_al_ritiro_to_iscrizioni_corso', 1),
+('2026_12_21_160000_create_tutele_table', 1),
+('2026_12_21_160100_add_socio_tutelato_to_prenotazioni', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

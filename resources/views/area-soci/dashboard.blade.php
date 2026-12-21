@@ -3,6 +3,8 @@
 @section('title', 'Area riservata - '.$socio->nome_completo)
 
 @section('content')
+    <p><a href="{{ route('area-soci.prenotazioni.index') }}">Le mie prenotazioni</a></p>
+
     @php
         $ora = (int) now('Europe/Rome')->format('G');
         $saluto = $ora < 13 ? 'Buongiorno' : ($ora < 18 ? 'Buon pomeriggio' : 'Buonasera');

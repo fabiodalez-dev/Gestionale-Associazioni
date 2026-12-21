@@ -7,6 +7,7 @@ use App\Notifications\Accounts\ResetPasswordAccount;
 use App\Notifications\Accounts\VerificaEmailAccount;
 use App\Services\Privacy\ArchivioDatiPersonali;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -129,6 +130,18 @@ class Account extends Authenticatable implements ExportsPersonalData, MustVerify
     public function prenotazioni(): HasMany
     {
         return $this->hasMany(Prenotazione::class, 'account_id');
+    }
+
+    /** @return Builder<Prenotazione> */
+    public function prenotazioniVisibili(): Builder
+    {
+        $sociTutelati = Tutela::attivePer($this)->select('socio_id');
+
+        return Prenotazione::forAssociazione($this->associazione_id)
+            ->where(fn ($query) => $query
+                ->where(fn ($personali) => $personali->where('account_id', $this->id)->whereNull('socio_tutelato_id'))
+                ->when($this->socio_id !== null, fn ($q) => $q->orWhere('socio_tutelato_id', $this->socio_id))
+                ->orWhereIn('socio_tutelato_id', $sociTutelati));
     }
 
     /**

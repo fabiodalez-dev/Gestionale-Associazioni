@@ -6,9 +6,12 @@
     <h1 class="h3 mb-4">Richiedi modifica dati</h1>
 
     @include('pubblico.account._nav')
+    @if ($tutela)
+        @include('pubblico.account._tutela-nav')
+    @endif
 
     <p class="text-muted">
-        Proponi le modifiche ai dati anagrafici della tua scheda socio
+        Proponi modifiche ai dati anagrafici della scheda socio
         (<strong>{{ $socio->nome_completo }}</strong>, n. {{ $socio->numero_socio }}):
         verranno applicate dopo l'approvazione dell'associazione.
         Compila solo i campi da cambiare.
@@ -24,7 +27,7 @@
         <div class="card mb-4">
             <div class="card-header fw-semibold"><i class="bi bi-pencil-square me-1"></i>Nuova richiesta</div>
             <div class="card-body">
-                <form method="POST" action="{{ route('pubblico.account.modifica-dati.store', $associazione->slug) }}">
+                <form method="POST" action="{{ $tutela ? route('pubblico.account.tutele.modifica-dati.store', [$associazione->slug, $tutela]) : route('pubblico.account.modifica-dati.store', $associazione->slug) }}">
                     @csrf
                     @include('membri.partials.form-modifica-dati', ['socio' => $socio, 'service' => $service, 'indirizziUrl' => url('a/'.$associazione->slug.'/indirizzi')])
                     <div class="mt-4">

@@ -7,6 +7,7 @@ use App\Http\Controllers\AreaSoci\EmailOptOutController;
 use App\Http\Controllers\AreaSoci\EstrattoContoController;
 use App\Http\Controllers\AreaSoci\LoginController;
 use App\Http\Controllers\AreaSoci\PasswordResetController;
+use App\Http\Controllers\AreaSoci\PrenotazioniController;
 use App\Http\Controllers\AreaSoci\ProfiloController;
 use App\Http\Controllers\AreaSoci\QuoteController;
 use App\Http\Controllers\AreaSoci\SetPasswordController;
@@ -97,6 +98,8 @@ Route::prefix('area-soci')->name('area-soci.')->group(function () {
 
         Route::get('/quote', [QuoteController::class, 'index'])->name('quote');
         // Estratto conto: quote e prenotazioni a pagamento (issue #61)
+        Route::get('/prenotazioni', [PrenotazioniController::class, 'index'])->name('prenotazioni.index');
+        Route::get('/prenotazioni/{prenotazione}/biglietto', [PrenotazioniController::class, 'biglietto'])->name('prenotazioni.biglietto');
         Route::get('/estratto-conto', [EstrattoContoController::class, 'index'])->name('estratto-conto');
         Route::get('/estratto-conto/export', [EstrattoContoController::class, 'export'])->name('estratto-conto.export');
 

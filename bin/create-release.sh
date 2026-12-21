@@ -69,7 +69,12 @@ info "Attendo la GitHub Action Release"
 AVVIO="$AVVIO_PUSH"
 RUN_ID=""
 for _ in $(seq 1 24); do
-    RUN_ID="$(gh run list --workflow=release.yml --event=push --json databaseId,headBranch,createdAt --jq ".[] | select(.headBranch==\"$TAG\" and .createdAt >= \"$AVVIO\") | .databaseId" | head -1)"
+    # API REST invece di "gh run list --event": l'opzione manca nelle gh
+    # vecchie (per esempio la 2.23 di Debian 12), l'endpoint no
+    RUNS="$(gh api "repos/$REPO/actions/workflows/release.yml/runs?event=push&per_page=20")" \
+        || fail "impossibile leggere le esecuzioni del workflow Release"
+    RUN_ID="$(jq -r --arg tag "$TAG" --arg avvio "$AVVIO" \
+        '[.workflow_runs[] | select(.head_branch == $tag and .created_at >= $avvio)][0].id // empty' <<<"$RUNS")"
     [[ -n "$RUN_ID" ]] && break
     sleep 5
 done

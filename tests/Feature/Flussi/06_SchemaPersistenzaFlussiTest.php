@@ -4,30 +4,42 @@ namespace Tests\Feature\Flussi;
 
 use App\Models\Account;
 use App\Models\Adempimento;
+use App\Models\AffiliazioneSportiva;
 use App\Models\Annuncio;
 use App\Models\ApiKey;
 use App\Models\Associazione;
 use App\Models\Attrezzatura;
 use App\Models\CampoPersonalizzato;
 use App\Models\Carica;
+use App\Models\Carnet;
+use App\Models\CarnetMovimento;
 use App\Models\CategoriaSocio;
 use App\Models\Cessazione;
+use App\Models\CompensoIstruttore;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Consenso;
 use App\Models\ContattoEsterno;
+use App\Models\Corso;
+use App\Models\CorsoIstruttore;
 use App\Models\Documento;
+use App\Models\DocumentoSocio;
 use App\Models\EmailLog;
 use App\Models\EmailQueue;
 use App\Models\EmailTemplate;
 use App\Models\Evento;
 use App\Models\EventoPartecipante;
+use App\Models\FirmaModulo;
+use App\Models\IscrizioneCorso;
+use App\Models\Istruttore;
 use App\Models\Mansione;
 use App\Models\MilestoneProgetto;
 use App\Models\Movimento;
 use App\Models\NotaSocio;
 use App\Models\Nucleo;
 use App\Models\OpportunitaCrm;
+use App\Models\OraIstruttore;
 use App\Models\PaymentGatewaySetting;
+use App\Models\PianoAbbonamento;
 use App\Models\Prenotazione;
 use App\Models\PrenotazioneSpazio;
 use App\Models\PrestitoAttrezzatura;
@@ -50,6 +62,7 @@ use App\Models\StoricoAttivitaSocio;
 use App\Models\Tag;
 use App\Models\Tessera;
 use App\Models\TesseraCounter;
+use App\Models\TesseramentoSportivo;
 use App\Models\TesseraTemplate;
 use App\Models\TipoSocio;
 use App\Models\Turno;
@@ -61,6 +74,7 @@ use App\Models\VerbaleFirmatario;
 use App\Services\Installer\InstallerService;
 use App\Services\Installer\SchemaSql;
 use App\Services\Update\DumpDatabasePhp;
+use App\Support\Telefono;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -70,6 +84,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
@@ -79,6 +94,8 @@ use Illuminate\Testing\TestResponse;
 use PDO;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Spatie\Health\ResultStores\EloquentHealthResultStore;
+use Tests\Concerns\ConfermaIscrizioneOspite;
+use Tests\Concerns\ImportaSoci;
 use Tests\TestCase;
 
 /**
@@ -98,6 +115,8 @@ use Tests\TestCase;
  */
 class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
 {
+    use ConfermaIscrizioneOspite;
+    use ImportaSoci;
     use RefreshDatabase;
 
     /** Database di prova: migration, schema.sql e reimport del backup. */
@@ -628,10 +647,10 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
             $regole[$tabella.'.'.$colonna.'→'.$riferita] = $delete;
         }
 
-        foreach (['tessere', 'quote', 'consensi', 'storico_attivita_socio', 'valori_campi_personalizzati', 'eventi_partecipanti', 'cariche', 'cessazioni', 'turni_assegnazioni', 'prestiti_attrezzature', 'note_socio', 'richieste_modifica_dati'] as $tabella) {
+        foreach (['tessere', 'quote', 'consensi', 'storico_attivita_socio', 'valori_campi_personalizzati', 'eventi_partecipanti', 'cariche', 'cessazioni', 'turni_assegnazioni', 'prestiti_attrezzature', 'note_socio', 'richieste_modifica_dati', 'firme_modulo'] as $tabella) {
             $this->assertSame('CASCADE', $regole[$tabella.'.socio_id→soci'] ?? null, "{$tabella}.socio_id deve seguire il socio (CASCADE)");
         }
-        foreach (['accounts', 'richieste_iscrizione', 'email_log', 'email_queue', 'verbale_firmatari', 'crm_opportunita'] as $tabella) {
+        foreach (['accounts', 'richieste_iscrizione', 'email_log', 'email_queue', 'verbale_firmatari', 'crm_opportunita', 'istruttori'] as $tabella) {
             $this->assertSame('SET NULL', $regole[$tabella.'.socio_id→soci'] ?? null, "{$tabella}.socio_id deve sopravvivere al socio (SET NULL)");
         }
         $this->assertSame('CASCADE', $regole['richieste_iscrizione.account_id→accounts'] ?? null);
@@ -717,9 +736,10 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
             $this->assertMatchesRegularExpression('/^DB_HOST='.preg_quote($cfg['host'], '/').'$/m', $contenutoEnv);
             $this->assertMatchesRegularExpression('/^DB_USERNAME='.preg_quote($cfg['username'], '/').'$/m', $contenutoEnv);
 
-            // Super admin + prima associazione + dati demo
+            // Super admin + prima associazione + dati demo: ultimo step,
+            // chiude l'installazione nella stessa richiesta
             $this->get('/install/admin')->assertOk();
-            $this->post('/install/admin', [
+            $risposta = $this->post('/install/admin', [
                 'associazione_nome' => 'APS Prima Installazione',
                 'associazione_email' => 'info@prima.test',
                 'nome' => 'Ada',
@@ -728,7 +748,13 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
                 'password' => 'cavallo batteria graffetta corretta',
                 'password_confirmation' => 'cavallo batteria graffetta corretta',
                 'dati_demo' => '1',
-            ])->assertRedirect(route('installer.email'))->assertSessionHasNoErrors();
+            ]);
+            $risposta->assertRedirect(route('benvenuto'))->assertSessionHasNoErrors();
+            $this->assertTrue($risposta->getCookie('installer_token', false)?->isCleared() ?? false, 'Il cookie del wizard va dimenticato');
+
+            // Lock scritto e marcatore rimosso subito, senza altri step
+            $this->assertFileExists($cartella.'/installed.lock');
+            $this->assertFileDoesNotExist($cartella.'/in-corso');
 
             $db = DB::connection('mysql');
             $this->assertSame(self::DB_WIZARD, $db->getDatabaseName());
@@ -736,37 +762,21 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
             $this->assertNotNull($admin);
             $this->assertSame('super_admin', $admin->ruolo);
             $this->assertTrue($admin->hasRole('super_admin'));
+            $this->assertAuthenticatedAs($admin);
             $this->assertTrue($db->table('associazioni')->where('nome', 'APS Prima Installazione')->where('email', 'info@prima.test')->exists());
             $this->assertGreaterThan(0, $db->table('soci')->count(), 'I dati dimostrativi creano dei soci');
             $this->assertGreaterThan(1, $db->table('associazioni')->count(), 'I dati dimostrativi creano le associazioni demo');
 
-            // Email SMTP di piattaforma
-            $this->post('/install/email', [
-                'driver' => 'smtp',
-                'from_address' => 'noreply@prima.test',
-                'from_name' => 'APS Prima',
-                'smtp_host' => 'smtp.prima.test',
-                'smtp_port' => 587,
-                'smtp_username' => 'utente-smtp',
-                'smtp_password' => 'segreta-smtp',
-                'smtp_encryption' => 'tls',
-            ])->assertRedirect(route('installer.done'));
-
-            $contenutoEnv = (string) file_get_contents($env);
-            $this->assertMatchesRegularExpression('/^MAIL_MAILER=smtp$/m', $contenutoEnv);
-            $this->assertMatchesRegularExpression('/^MAIL_HOST=smtp\.prima\.test$/m', $contenutoEnv);
-            $this->assertMatchesRegularExpression('/^MAIL_PORT=587$/m', $contenutoEnv);
-            $this->assertMatchesRegularExpression('/^MAIL_SCHEME=smtp$/m', $contenutoEnv);
-            $this->assertMatchesRegularExpression('/^MAIL_FROM_ADDRESS=noreply@prima\.test$/m', $contenutoEnv);
-
-            // Fine: lock scritto, marcatore rimosso
-            $this->get('/install/done')->assertOk();
-            $this->assertFileExists($cartella.'/installed.lock');
-            $this->assertFileDoesNotExist($cartella.'/in-corso');
+            // Pagina di benvenuto autenticata: il mailer del .env.example è
+            // log, quindi ricorda di configurare l'SMTP. La sonda della
+            // riscrittura chiama il sito: risposta finta
+            Http::fake(['*' => Http::response('', 200)]);
+            $this->get(route('benvenuto'))->assertOk()->assertSee('Installazione completata')->assertSee('avviso-email', false);
 
             // Secondo passaggio del wizard: chiuso, anche via POST
             $this->get('/install')->assertRedirect('/login');
             $this->get('/install/admin')->assertRedirect('/login');
+            $this->get('/install/database')->assertRedirect('/login');
             $this->post('/install/database', $datiDb)->assertRedirect('/login');
             $this->assertSame(1, Utente::query()->where('ruolo', 'super_admin')->count());
         } finally {
@@ -1770,9 +1780,9 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
         $config = $associazione->iscrizioni()->iscrizione_form_config;
         $this->assertSame(Associazione::MODALITA_DIRETTA, $associazione->iscrizioni()->modalita_iscrizione);
         $this->assertTrue($associazione->iscrizioni()->iscrizioni_socio_aperte);
-        $this->assertSame(['citta', 'indirizzo', 'telefono', 'codice_fiscale', 'data_nascita', 'provincia', 'cap'], array_column($config['campi_standard'], 'campo'), 'Ordine del builder');
+        $this->assertSame(['citta', 'indirizzo', 'telefono', 'codice_fiscale', 'data_nascita', 'provincia', 'cap', 'luogo_nascita', 'provincia_nascita', 'sesso'], array_column($config['campi_standard'], 'campo'), 'Ordine del builder');
         $this->assertSame(
-            ['citta' => [true, true], 'indirizzo' => [true, false], 'telefono' => [true, true], 'codice_fiscale' => [false, false], 'data_nascita' => [false, false], 'provincia' => [false, false], 'cap' => [true, false]],
+            ['citta' => [true, true], 'indirizzo' => [true, false], 'telefono' => [true, true], 'codice_fiscale' => [false, false], 'data_nascita' => [false, false], 'provincia' => [false, false], 'cap' => [true, false], 'luogo_nascita' => [false, false], 'provincia_nascita' => [false, false], 'sesso' => [false, false]],
             collect($config['campi_standard'])->mapWithKeys(fn ($r) => [$r['campo'] => [$r['visibile'], $r['obbligatorio']]])->all(),
             'Un campo nascosto non può essere obbligatorio'
         );
@@ -1811,7 +1821,8 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
         // Obbligatorietà applicata davvero lato server; modalità diretta → socio attivo
         $this->post('/a/circolo-radici/iscriviti', ['nome' => 'Ivo', 'cognome' => 'Iscritto', 'email' => 'ivo@ospite.test', 'privacy' => '1'])
             ->assertSessionHasErrors(['citta', 'telefono']);
-        $this->post('/a/circolo-radici/iscriviti', [
+        // L'ospite conferma l'email prima che il socio nasca (audit run-2)
+        $this->inviaEConfermaIscrizioneOspite('/a/circolo-radici/iscriviti', [
             'nome' => 'Ivo', 'cognome' => 'Iscritto', 'email' => 'ivo@ospite.test', 'privacy' => '1',
             'citta' => 'Pisa', 'telefono' => '+39 333 7654321', 'codice_fiscale' => self::CF_GIULIA,
             'custom_field' => [$campoTaglia->id => 'M'],
@@ -1873,7 +1884,9 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
             $this->assertEqualsCanonicalizing(array_keys($colonne), $colonneSqlite, "Colonne di {$tabella}: migration e schema.sql divergono");
 
             foreach ($modello->getFillable() as $attributo) {
-                if (! in_array($attributo, $colonneSqlite, true)) {
+                // Un attributo virtuale con mutator (es. ApiKey::api_key, che
+                // scrive api_key_hash/api_key_prefix) non ha una colonna propria
+                if (! in_array($attributo, $colonneSqlite, true) && ! $modello->hasSetMutator($attributo) && ! $modello->hasAttributeSetMutator($attributo)) {
                     $problemi[] = "{$classe}: fillable '{$attributo}' senza colonna in {$tabella}";
                 }
             }
@@ -2096,6 +2109,25 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
             $turno = Turno::factory()->create(['associazione_id' => $assoc->id]);
             TurnoAssegnazione::factory()->create(['associazione_id' => $assoc->id, 'turno_id' => $turno->id, 'socio_id' => $socio->id]);
             RichiestaIscrizione::factory()->create(['associazione_id' => $assoc->id, 'account_id' => $account->id, 'socio_id' => $socio->id]);
+            // Modalità ASD/SSD (issue #83): affiliazioni e tesseramenti sportivi
+            $affiliazione = AffiliazioneSportiva::create(['associazione_id' => $assoc->id, 'tipo' => 'eps', 'nome' => $prefisso.' ente', 'attiva' => true]);
+            TesseramentoSportivo::create(['associazione_id' => $assoc->id, 'socio_id' => $socio->id, 'affiliazione_id' => $affiliazione->id, 'ente_nome' => $prefisso.' ente', 'qualifica_sportiva' => 'atleta', 'stagione' => 2026]);
+            // Fase 3: corso con lezione, piano, iscrizione, carnet e movimento
+            $corso = Corso::create(['associazione_id' => $assoc->id, 'sede_id' => $sede->id, 'nome' => $prefisso.' corso', 'stato' => 'attivo']);
+            $lezione = Evento::factory()->create(['associazione_id' => $assoc->id, 'corso_id' => $corso->id]);
+            $piano = PianoAbbonamento::create(['associazione_id' => $assoc->id, 'corso_id' => $corso->id, 'nome' => $prefisso.' carnet', 'tipo' => 'carnet', 'ingressi' => 10, 'prezzo' => 50]);
+            IscrizioneCorso::create(['associazione_id' => $assoc->id, 'corso_id' => $corso->id, 'socio_id' => $socio->id, 'piano_id' => $piano->id, 'data_iscrizione' => '2026-03-10', 'quota_id' => $quota->id]);
+            $carnet = Carnet::create(['associazione_id' => $assoc->id, 'socio_id' => $socio->id, 'piano_id' => $piano->id, 'corso_id' => $corso->id, 'nome' => $prefisso.' carnet', 'ingressi_totali' => 10, 'ingressi_residui' => 9, 'data_acquisto' => '2026-03-10']);
+            CarnetMovimento::create(['associazione_id' => $assoc->id, 'carnet_id' => $carnet->id, 'tipo' => 'scalo', 'quantita' => -1, 'evento_id' => $lezione->id]);
+            // Fase 4: istruttore (socio) assegnato al corso, lezione, ore e compenso
+            $istruttore = Istruttore::create(['associazione_id' => $assoc->id, 'socio_id' => $socio->id, 'nome' => 'Ivo', 'cognome' => $prefisso.' istruttore', 'tariffa_oraria' => 20]);
+            CorsoIstruttore::create(['associazione_id' => $assoc->id, 'corso_id' => $corso->id, 'istruttore_id' => $istruttore->id]);
+            $lezione->forceFill(['istruttore_id' => $istruttore->id])->save();
+            $compenso = CompensoIstruttore::create(['associazione_id' => $assoc->id, 'istruttore_id' => $istruttore->id, 'periodo_dal' => '2026-03-01', 'periodo_al' => '2026-03-31', 'ore_totali' => 1, 'importo_ore' => 20, 'importo_totale' => 20]);
+            OraIstruttore::create(['associazione_id' => $assoc->id, 'istruttore_id' => $istruttore->id, 'corso_id' => $corso->id, 'evento_id' => $lezione->id, 'data' => '2026-03-10', 'ore' => 1, 'importo' => 20, 'origine' => 'lezione', 'compenso_id' => $compenso->id]);
+            // Fase 5: firma del modulo pubblico con il suo documento (da verificare)
+            $documentoFirma = DocumentoSocio::create(['associazione_id' => $assoc->id, 'socio_id' => $socio->id, 'nome_file' => 'firma-modulo.png', 'percorso_file' => '', 'tipo_documento' => 'firma_modulo', 'verificato_at' => null]);
+            FirmaModulo::create(['associazione_id' => $assoc->id, 'socio_id' => $socio->id, 'documento_socio_id' => $documentoFirma->id, 'firmatario_nome' => $prefisso.' firmatario', 'in_qualita_di' => 'interessato', 'origine' => 'preiscrizione', 'ip' => '127.0.0.1', 'user_agent' => 'Test', 'testo_hash' => str_repeat('a', 64), 'firmata_at' => '2026-03-10 10:00:00']);
             $assoc->tesseramento()->aggiorna(['tipo_scadenza_default' => 'annuale', 'giorni_notifica_scadenza' => 40]);
             $assoc->iscrizioni()->aggiorna(['modalita_iscrizione' => Associazione::MODALITA_DIRETTA]);
             SmtpSetting::create(['associazione_id' => $assoc->id, 'smtp_host' => 'smtp.'.$prefisso.'.test', 'smtp_port' => 587, 'smtp_user' => '', 'smtp_pass_encrypted' => 'x', 'smtp_encryption' => 'tls', 'from_email' => 'no@'.$prefisso.'.test', 'from_name' => '', 'max_per_hour' => 10]);
@@ -2210,12 +2242,12 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
             ['Email', 'DiB', 'b@vicina.test', '', '', '', '', '', '', '', '', '', '', ''],
         ]);
 
-        $risposta = $this->comeAdmin()->post('/soci/import', ['file' => $file]);
+        $risposta = $this->comeAdmin()->importaSoci($file);
         $this->assertNon500($risposta, 'import CSV soci');
         $risposta->assertRedirect(route('soci.import'));
 
         $report = session('import_report');
-        $this->assertSame(3, $report['importati'], 'Righe valide: completa, minima e email usata solo da un altro tenant');
+        $this->assertSame(3, $report['creati'], 'Righe valide: completa, minima e email usata solo da un altro tenant');
         $righeScartate = array_column($report['errori'], 'riga');
         sort($righeScartate);
         $this->assertSame([3, 4, 5, 6], $righeScartate, 'Scartate: email duplicata, CAP di 6 cifre, indirizzo oltre 255, CF non valido');
@@ -2300,9 +2332,11 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
         $dopoAnna = Socio::query()->findOrFail($anna->id)->getAttributes();
         $this->assertSame('+39 340 5556677', $dopoAnna['telefono']);
         $this->assertSame('Livorno', $dopoAnna['citta']);
+        // telefono_normalizzato (ricerca globale, #73) segue il telefono
+        $this->assertSame(Telefono::normalizza('+39 340 5556677'), $dopoAnna['telefono_normalizzato']);
         $diff = array_keys(array_diff_assoc(
-            Arr::except($dopoAnna, ['updated_at']),
-            Arr::except($primaAnna, ['updated_at'])
+            Arr::except($dopoAnna, ['updated_at', 'telefono_normalizzato']),
+            Arr::except($primaAnna, ['updated_at', 'telefono_normalizzato'])
         ));
         sort($diff);
         $this->assertSame(['citta', 'telefono'], $diff, 'Nessun altro campo di Anna modificato');

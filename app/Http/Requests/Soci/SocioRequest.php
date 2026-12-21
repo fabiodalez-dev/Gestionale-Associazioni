@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\CampoPersonalizzato;
 use App\Models\Socio;
 use App\Rules\SedeNelPerimetro;
+use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\RequiredFieldsConfig;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Http\FormRequest;
@@ -43,7 +44,44 @@ abstract class SocioRequest extends FormRequest
             'stato' => filled($this->input('stato')) ? $this->input('stato') : Socio::STATO_ATTIVO,
             'provincia' => strtoupper(trim((string) $this->input('provincia', ''))) ?: null,
             'privacy_consenso' => $this->boolean('privacy_consenso'),
+            'sesso' => strtoupper(trim((string) $this->input('sesso', ''))) ?: null,
+            'provincia_nascita' => strtoupper(trim((string) $this->input('provincia_nascita', ''))) ?: null,
+            'codice_catastale_nascita' => strtoupper(trim((string) $this->input('codice_catastale_nascita', ''))) ?: null,
         ]);
+
+        // Solo se il form lo contiene: un form senza il campo non lo azzera
+        if ($this->has('tutore_codice_fiscale')) {
+            $this->merge(['tutore_codice_fiscale' => strtoupper(trim((string) $this->input('tutore_codice_fiscale'))) ?: null]);
+        }
+
+        $this->compilaDalCodiceFiscale();
+    }
+
+    /**
+     * Issue #59: data, sesso e luogo di nascita ricavati dal codice fiscale,
+     * solo nei campi lasciati vuoti; se quelli scritti a mano non coincidono
+     * il salvataggio prosegue con un avviso.
+     */
+    private function compilaDalCodiceFiscale(): void
+    {
+        $decoder = app(CodiceFiscaleDecoder::class);
+        $dati = $this->only(array_merge(['codice_fiscale'], CodiceFiscaleDecoder::CAMPI));
+
+        // Il codice catastale di nascita non si scrive a mano (campo nascosto):
+        // con un codice fiscale valido si ricava sempre da quello, così se il
+        // codice fiscale viene corretto non resta quello del codice vecchio
+        if ($decoder->decodifica(is_string($dati['codice_fiscale'] ?? null) ? $dati['codice_fiscale'] : null) !== null) {
+            $dati['codice_catastale_nascita'] = null;
+        }
+
+        $avvisi = $decoder->incoerenze($dati);
+        $compilati = $decoder->compila($dati);
+
+        $this->merge(array_intersect_key($compilati, array_flip(CodiceFiscaleDecoder::CAMPI)));
+
+        if ($avvisi !== [] && $this->hasSession()) {
+            $this->session()->flash('warning', 'Controlla i dati di nascita: '.implode(' ', $avvisi));
+        }
     }
 
     /**
@@ -64,8 +102,15 @@ abstract class SocioRequest extends FormRequest
                     ->ignore($socioId),
             ],
             'data_nascita' => ['nullable', 'date', 'before_or_equal:today'],
+            'sesso' => ['nullable', Rule::in(['M', 'F'])],
+            'luogo_nascita' => ['nullable', 'string', 'max:100'],
+            'provincia_nascita' => ['nullable', 'string', 'size:2', 'alpha'],
+            'codice_catastale_nascita' => ['nullable', 'string', 'regex:/^[A-Z][0-9]{3}$/'],
             'data_iscrizione' => ['required', 'date'],
             'stato' => ['required', Rule::in(Socio::STATI)],
+            // Qualifica (modalità ASD/SSD, issue #83): con la modalità spenta il
+            // campo non c'è e la qualifica salvata resta com'è
+            'qualifica' => [Rule::excludeIf(! $this->modalitaAsdAttiva($associazioneId)), 'sometimes', 'required', Rule::in(array_keys(Socio::QUALIFICHE))],
             'codice_fiscale' => [
                 'nullable', 'string', 'max:16', 'codice_fiscale',
                 Rule::unique('soci', 'codice_fiscale')
@@ -103,6 +148,8 @@ abstract class SocioRequest extends FormRequest
         $rules['tutore_nome'] = [$tutoreObbligatorio ? 'required' : 'nullable', 'string', 'max:150'];
         $rules['tutore_telefono'] = [$tutoreObbligatorio ? 'required' : 'nullable', 'string', 'max:30', (new Phone)->country(['IT'])->lenient()];
         $rules['tutore_email'] = [$tutoreObbligatorio ? 'required' : 'nullable', 'email', 'max:255'];
+        // Codice fiscale del tutore (issue #83, fase 6): facoltativo, va sulle ricevute come dato di chi paga
+        $rules['tutore_codice_fiscale'] = ['nullable', 'string', 'max:16', 'codice_fiscale'];
 
         if (! $this->isStatoPending()) {
             $rules = $this->applicaCampiObbligatoriConfigurabili($rules);
@@ -141,9 +188,12 @@ abstract class SocioRequest extends FormRequest
             'data_iscrizione' => 'Data di Iscrizione',
             'numero_socio' => 'Numero Socio',
             'stato' => 'Stato',
+            'qualifica' => 'Qualifica',
+            'codice_catastale_nascita' => 'Codice catastale di nascita',
             'tutore_nome' => 'Nome del tutore',
             'tutore_telefono' => 'Telefono del tutore',
             'tutore_email' => 'Email del tutore',
+            'tutore_codice_fiscale' => 'Codice fiscale del tutore',
         ]);
 
         // Nei messaggi di errore il campo personalizzato si chiama col suo nome,
@@ -201,6 +251,12 @@ abstract class SocioRequest extends FormRequest
         $socio = $this->route('socio');
 
         return $socio instanceof Socio ? $socio : null;
+    }
+
+    private function modalitaAsdAttiva(?string $associazioneId): bool
+    {
+        return $associazioneId !== null
+            && (Associazione::query()->find($associazioneId)?->asd()->attiva ?? false);
     }
 
     protected function associazioneId(): ?string

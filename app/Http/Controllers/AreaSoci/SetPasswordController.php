@@ -23,6 +23,8 @@ class SetPasswordController extends Controller
             'tokenValido' => $socio !== null,
             // Per l'indicatore di robustezza: la password non deve contenere i dati del socio
             'datiSocio' => $socio === null ? [] : [$socio->email, $socio->nome, $socio->cognome],
+            // Con la stessa email in più associazioni ogni link vale per una sola iscrizione
+            'nomeAssociazione' => $socio?->associazione?->nome,
         ]);
     }
 
@@ -48,16 +50,12 @@ class SetPasswordController extends Controller
             ->with('status', 'Password impostata correttamente. Ora puoi accedere all\'area soci.');
     }
 
+    /**
+     * Il DB conserva solo l'impronta sha256 del token: la ricerca avviene
+     * per impronta (Socio::perTokenReset, confronto a tempo costante).
+     */
     private function socioByToken(string $token): ?Socio
     {
-        if ($token === '') {
-            return null;
-        }
-
-        /** @var Socio|null */
-        return Socio::allTenants()
-            ->where('password_reset_token', $token)
-            ->where('password_reset_expires', '>', now())
-            ->first();
+        return Socio::perTokenReset($token);
     }
 }

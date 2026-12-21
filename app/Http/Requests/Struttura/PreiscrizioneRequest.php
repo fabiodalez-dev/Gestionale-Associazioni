@@ -4,6 +4,7 @@ namespace App\Http\Requests\Struttura;
 
 use App\Models\Associazione;
 use App\Models\CampoPersonalizzato;
+use App\Services\Asd\AllegatiIscrizione;
 use App\Services\Moduli\RegistroConsensi;
 use App\Services\Struttura\RequiredFieldsService;
 use App\Settings\ModuliSettings;
@@ -60,6 +61,9 @@ class PreiscrizioneRequest extends FormRequest
         // Consensi aggiuntivi configurati dall'associazione
         $rules += app(RegistroConsensi::class)->regole($associazione);
 
+        // Modalità ASD/SSD: firma e certificato medico, se richiesti
+        $rules += app(AllegatiIscrizione::class)->regole($associazione);
+
         // Campi personalizzati mostrati e con obbligatorio_preiscrizione=1 (eccetto checkbox)
         $scelti = $moduli->campi_personalizzati_preiscrizione;
         $campi = CampoPersonalizzato::query()
@@ -99,6 +103,7 @@ class PreiscrizioneRequest extends FormRequest
 
         $messages['custom_field.*.required'] = 'Compila tutti i campi aggiuntivi obbligatori.';
         $messages += app(RegistroConsensi::class)->messaggi($this->associazione());
+        $messages += app(AllegatiIscrizione::class)->messaggi();
 
         return $messages;
     }
@@ -108,7 +113,7 @@ class PreiscrizioneRequest extends FormRequest
      */
     public function attributes(): array
     {
-        return RequiredFieldsService::LABELS;
+        return RequiredFieldsService::LABELS + app(AllegatiIscrizione::class)->attributi();
     }
 
     protected function prepareForValidation(): void

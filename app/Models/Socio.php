@@ -5,7 +5,12 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSede;
+use App\Services\PresenzeSede\AnonimizzaPresenzeService;
 use App\Services\Privacy\ArchivioDatiPersonali;
+use App\Services\Verifica\DocumentoVerificaService;
+use App\Support\ModalitaAsdAttiva;
+use App\Support\Telefono;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,12 +21,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Scout\Searchable;
-use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
-use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\PersonalDataExport\ExportsPersonalData;
 use Spatie\PersonalDataExport\PersonalDataSelection;
 
@@ -40,6 +44,13 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
     use Notifiable;
     use Searchable;
     use SoftDeletes;
+
+    /**
+     * Ricevute lette in forceDeleting e annullate in forceDeleted.
+     *
+     * @var list<string>|null
+     */
+    protected ?array $ricevuteDaAnnullare = null;
 
     public const STATO_ATTIVO = 'Attivo';
 
@@ -76,6 +87,20 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         self::STATO_TRASFERITO,
     ];
 
+    /** Qualifica (modalità ASD/SSD, issue #83): socio con diritti associativi. */
+    public const QUALIFICA_SOCIO = 'socio';
+
+    /** Solo tesserato sportivo (atleta): fuori da libro soci, assemblee, elezioni e proposte. */
+    public const QUALIFICA_TESSERATO = 'tesserato';
+
+    public const QUALIFICA_SOCIO_TESSERATO = 'socio_tesserato';
+
+    public const QUALIFICHE = [
+        self::QUALIFICA_SOCIO => 'Socio',
+        self::QUALIFICA_TESSERATO => 'Solo tesserato (atleta)',
+        self::QUALIFICA_SOCIO_TESSERATO => 'Socio e tesserato',
+    ];
+
     protected $table = 'soci';
 
     protected $fillable = [
@@ -85,6 +110,10 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         'nome',
         'cognome',
         'data_nascita',
+        'sesso',
+        'luogo_nascita',
+        'provincia_nascita',
+        'codice_catastale_nascita',
         'codice_fiscale',
         'email',
         'telefono',
@@ -94,6 +123,7 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         'cap',
         'data_iscrizione',
         'stato',
+        'qualifica',
         'note',
         'privacy_consenso',
         'email_opt_out',
@@ -104,6 +134,7 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         'tutore_nome',
         'tutore_telefono',
         'tutore_email',
+        'tutore_codice_fiscale',
         'disponibilita',
         'volontario_attivo',
         'codice_referral',
@@ -150,6 +181,56 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
                 $socio->codice_referral = self::generaCodiceReferral();
             }
         });
+
+        // Calendario personale (#38): l'URL non sopravvive a un cambio o
+        // azzeramento della password né al passaggio a uno stato sospeso,
+        // cessato o comunque senza accesso all'area soci
+        static::updated(function (self $socio): void {
+            if ($socio->wasChanged('password_hash') || ($socio->wasChanged('stato') && $socio->statoChiudeCalendario())) {
+                CalendarioFeedToken::revocaTutti($socio);
+            }
+        });
+
+        // Forma canonica del telefono per la ricerca globale (issue #73)
+        static::saving(function (self $socio): void {
+            $socio->telefono_normalizzato = Telefono::normalizza($socio->telefono);
+        });
+
+        // Eliminazione definitiva: i documenti del fascicolo vanno via con i loro file.
+        // Il cascade del database non emette eventi Eloquent, quindi il file e la riga
+        // media resterebbero senza un record a cui appartengono
+        static::forceDeleting(function (self $socio): void {
+            $socio->documenti()->withoutGlobalScopes()->get()->each->forceDelete();
+
+            // Stesso discorso per le immagini allegate ai messaggi delle discussioni
+            DiscussioneMessaggio::eliminaAllegatiDelSocio($socio);
+
+            // Quote e ricevute vanno via per cascade: le ricevute si leggono
+            // ora, i codici (#77) si annullano solo a DELETE riuscito
+            $socio->ricevuteDaAnnullare = app(DocumentoVerificaService::class)->ricevuteDelSocio($socio);
+        });
+
+        // Dopo il DELETE: se fallisce (FK, eccezione in un altro listener) i
+        // codici di ricevute e attestati di un socio che esiste ancora
+        // restano validi. Dentro una transazione del chiamante seguono il
+        // suo commit o rollback.
+        static::forceDeleted(function (self $socio): void {
+            app(DocumentoVerificaService::class)->annullaPerSocio($socio, $socio->ricevuteDaAnnullare);
+            $socio->ricevuteDaAnnullare = null;
+        });
+
+        // Presenze in sede (issue #52): anonimizzate subito quando il socio
+        // viene eliminato (anche solo nel cestino) o cessa (radiato, deceduto,
+        // trasferito), da qualunque punto (CessazioneService, form, API).
+        // Dopo il commit, così un rollback non anonimizza nulla.
+        static::deleted(function (self $socio): void {
+            DB::afterCommit(fn () => app(AnonimizzaPresenzeService::class)->anonimizzaSocio($socio));
+        });
+        static::updated(function (self $socio): void {
+            if ($socio->wasChanged('stato') && $socio->isCessato()) {
+                DB::afterCommit(fn () => app(AnonimizzaPresenzeService::class)->anonimizzaSocio($socio));
+            }
+        });
     }
 
     /**
@@ -190,9 +271,76 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         return trim($this->nome.' '.$this->cognome);
     }
 
+    /**
+     * Impronta (sha256) del token "imposta password": nel DB viene salvata
+     * solo questa, il token in chiaro vive soltanto nel link inviato via email.
+     * Chi legge la tabella soci non può quindi usare i token pendenti.
+     */
+    public static function hashTokenReset(string $token): string
+    {
+        return hash('sha256', $token);
+    }
+
+    /**
+     * Socio (di qualsiasi tenant) con un token "imposta password" pendente e
+     * non scaduto che corrisponde a quello del link; null se non esiste.
+     */
+    public static function perTokenReset(string $token): ?self
+    {
+        if ($token === '') {
+            return null;
+        }
+
+        $hash = self::hashTokenReset($token);
+
+        /** @var self|null $socio */
+        $socio = self::allTenants()
+            ->where('password_reset_token', $hash)
+            ->where('password_reset_expires', '>', now())
+            ->first();
+
+        // Confronto a tempo costante oltre al match SQL
+        if ($socio === null || ! is_string($socio->password_reset_token) || ! hash_equals($socio->password_reset_token, $hash)) {
+            return null;
+        }
+
+        return $socio;
+    }
+
     public function isAttivo(): bool
     {
         return $this->stato === self::STATO_ATTIVO;
+    }
+
+    /**
+     * Stati che danno accesso self-service all'area soci: chi è ancora in
+     * attesa di approvazione o ha cessato di far parte dell'associazione
+     * non è un socio e non deve entrare, anche se ha una password.
+     * Sospeso e In Attesa di Pagamento restano dentro: devono poter
+     * regolarizzare (pagare, leggere le comunicazioni).
+     */
+    public const STATI_CON_ACCESSO_AREA_SOCI = [
+        self::STATO_ATTIVO,
+        self::STATO_SOSPESO,
+        self::STATO_IN_ATTESA_DI_PAGAMENTO,
+    ];
+
+    public function puoAccedereAreaSoci(): bool
+    {
+        return ! $this->trashed()
+            && $this->password_hash !== null
+            && in_array($this->stato, self::STATI_CON_ACCESSO_AREA_SOCI, true);
+    }
+
+    /**
+     * Vero se lo stato attuale revoca il calendario personale: sospeso,
+     * cessato o senza accesso all'area soci.
+     */
+    public function statoChiudeCalendario(): bool
+    {
+        return $this->stato === self::STATO_SOSPESO
+            || $this->isCessato()
+            || ! in_array($this->stato, self::STATI_CON_ACCESSO_AREA_SOCI, true);
     }
 
     /**
@@ -228,6 +376,73 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
     }
 
     /**
+     * Tesseramenti sportivi (federazioni ed enti, modalità ASD/SSD).
+     *
+     * @return HasMany<TesseramentoSportivo, $this>
+     */
+    public function tesseramentiSportivi(): HasMany
+    {
+        return $this->hasMany(TesseramentoSportivo::class, 'socio_id');
+    }
+
+    /**
+     * Firme dei moduli pubblici (modalità ASD/SSD, fase 5).
+     *
+     * @return HasMany<FirmaModulo, $this>
+     */
+    public function firmeModulo(): HasMany
+    {
+        return $this->hasMany(FirmaModulo::class, 'socio_id');
+    }
+
+    /**
+     * Soci con diritti associativi (libro soci, assemblee, elezioni,
+     * proposte): esclusi i soli tesserati sportivi (issue #83). La qualifica
+     * conta solo con la modalità ASD accesa: se viene spenta resta salvata
+     * ma non esclude nessuno, come prima della modalità. Senza associazione
+     * indicata vale quella corrente (tenant); nella vista globale del super
+     * admin l'esclusione resta.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeSociEffettivi($query, ?string $associazioneId = null)
+    {
+        $associazioneId ??= static::currentAssociazioneId();
+
+        if ($associazioneId !== null && ! self::qualificaInUso($associazioneId)) {
+            return $query;
+        }
+
+        return $query->where($query->qualifyColumn('qualifica'), '<>', self::QUALIFICA_TESSERATO);
+    }
+
+    /** Socio con diritti associativi (non solo tesserato sportivo, con la modalità ASD accesa). */
+    public function isSocioEffettivo(): bool
+    {
+        if ($this->qualifica !== self::QUALIFICA_TESSERATO) {
+            return true;
+        }
+
+        // Associazione già caricata: le sue impostazioni sono memorizzate sul modello
+        if ($this->relationLoaded('associazione') && $this->associazione !== null) {
+            return ! $this->associazione->asd()->attiva;
+        }
+
+        return ! self::qualificaInUso($this->associazione_id);
+    }
+
+    /**
+     * La qualifica "tesserato" ha effetto solo con la modalità ASD accesa.
+     * Letta una volta per richiesta e associazione (ModalitaAsdAttiva): nei
+     * cicli su soci e deleghe non rilegge l'associazione per ogni socio.
+     */
+    private static function qualificaInUso(?string $associazioneId): bool
+    {
+        return ModalitaAsdAttiva::per($associazioneId);
+    }
+
+    /**
      * @return HasMany<Tessera, $this>
      */
     public function tessere(): HasMany
@@ -243,6 +458,36 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
     public function ultimaTessera(): HasOne
     {
         return $this->hasOne(Tessera::class, 'socio_id')->latestOfMany('data_emissione');
+    }
+
+    /**
+     * Iscrizioni ai corsi (modalità ASD/SSD, issue #83).
+     *
+     * @return HasMany<IscrizioneCorso, $this>
+     */
+    public function iscrizioniCorso(): HasMany
+    {
+        return $this->hasMany(IscrizioneCorso::class, 'socio_id');
+    }
+
+    /**
+     * Carnet di ingressi (modalità ASD/SSD, issue #83).
+     *
+     * @return HasMany<Carnet, $this>
+     */
+    public function carnet(): HasMany
+    {
+        return $this->hasMany(Carnet::class, 'socio_id');
+    }
+
+    /**
+     * Schede istruttore collegate al socio (modalità ASD/SSD, fase 4).
+     *
+     * @return HasMany<Istruttore, $this>
+     */
+    public function istruttori(): HasMany
+    {
+        return $this->hasMany(Istruttore::class, 'socio_id');
     }
 
     /**
@@ -489,22 +734,19 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
             ->singleFile();
     }
 
-    public function registerMediaConversions(?Media $media = null): void
-    {
-        $this->addMediaConversion('tessera')
-            ->performOnCollections(self::COLLEZIONE_FOTO)
-            ->nonQueued()
-            ->fit(Fit::Crop, 300, 300);
-    }
-
-    /** File locale della foto in formato tessera (quadrato), null se assente. */
+    /**
+     * File locale della foto in formato tessera, null se assente. Non ci sono
+     * conversioni: FotoSocioService salva già il JPEG 480 × 600 (4:5) senza
+     * metadati (issue #48); le foto caricate prima si rielaborano con
+     * `soci:rielabora-foto`.
+     */
     public function fotoPercorso(): ?string
     {
         $media = $this->getFirstMedia(self::COLLEZIONE_FOTO);
         if ($media === null) {
             return null;
         }
-        $path = $media->hasGeneratedConversion('tessera') ? $media->getPath('tessera') : $media->getPath();
+        $path = $media->getPath();
 
         return is_file($path) ? $path : null;
     }

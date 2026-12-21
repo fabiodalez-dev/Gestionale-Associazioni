@@ -21,11 +21,13 @@ use App\Notifications\Quote\RicevutaQuotaNotification;
 use App\Notifications\Rinnovi\PromemoriaRinnovoNotification;
 use App\Services\Economia\SollecitoQuoteService;
 use App\Services\Pagamenti\Gateways\StripeGatewayInterface;
+use App\Services\Tessere\TesseraQrService;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
+use Tests\Concerns\ImportaSoci;
 use Tests\TestCase;
 
 /**
@@ -40,6 +42,7 @@ use Tests\TestCase;
  */
 class Percorso02_TesseramentoQuoteTest extends TestCase
 {
+    use ImportaSoci;
     use RefreshDatabase;
 
     private const PASSWORD = 'Remo-Verde-Barca-77';
@@ -125,7 +128,8 @@ class Percorso02_TesseramentoQuoteTest extends TestCase
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
             'anno_validita' => $anno,
-            'numero_tessera' => $anno.str_pad((string) random_int(1, 9999), 4, '0', STR_PAD_LEFT),
+            // Univoco nel test: con random_int due tessere potevano coincidere
+            'numero_tessera' => $anno.str_pad((string) fake()->unique()->numberBetween(1, 9999), 4, '0', STR_PAD_LEFT),
             'data_emissione' => $anno.'-01-10',
             'data_scadenza' => $anno.'-12-31',
             'stato' => Tessera::STATO_ATTIVA,
@@ -395,7 +399,7 @@ class Percorso02_TesseramentoQuoteTest extends TestCase
                 'payment_date' => '2026-03-13',
             ])
             ->assertRedirect(route('quote.index'))
-            ->assertSessionHas('error', 'Questa quota risulta già pagata.');
+            ->assertSessionHas('error', 'Questa quota risulta già pagata: pagata il 12/03/2026 (contanti), ricevuta n. 1/2026.');
 
         $this->assertSame('contanti', $quota->fresh()->metodo_pagamento);
     }
@@ -919,17 +923,19 @@ class Percorso02_TesseramentoQuoteTest extends TestCase
             ->assertSee('20270022')
             ->assertDontSee('20260021');
 
-        // Verifica pubblica del QR di Enzo: tessera scaduta
-        $this->get(route('tessere.verifica', $tesseraVecchia->id))
+        // Verifica pubblica del QR di Enzo: tessera scaduta (la firma dell'URL
+        // nel QR è obbligatoria: il solo UUID non basta più, audit run-1)
+        $qr = app(TesseraQrService::class);
+        $this->get($qr->verificationUrl($tesseraVecchia))
             ->assertOk()
             ->assertSee('Tessera Scaduta / Non Attiva')
             ->assertSee('Scaduto');
 
-        $this->get(route('tessere.verifica.json', $tesseraVecchia->id))
+        $this->get(route('tessere.verifica.json', ['tessera' => $tesseraVecchia->id, 'signature' => $qr->signature($tesseraVecchia)]))
             ->assertOk()
             ->assertJson(['stato' => 'scaduta', 'tessera' => ['numero_tessera' => '20260021']]);
 
-        $this->get(route('tessere.verifica.json', $tesseraNuova->id))
+        $this->get(route('tessere.verifica.json', ['tessera' => $tesseraNuova->id, 'signature' => $qr->signature($tesseraNuova)]))
             ->assertOk()
             ->assertJson(['stato' => 'valida']);
 
@@ -1055,8 +1061,8 @@ class Percorso02_TesseramentoQuoteTest extends TestCase
 
         $this->assertSame(1, Cessazione::query()->where('socio_id', $dimissionario->id)->count());
 
-        // La verifica pubblica della sua tessera la dà come non attiva
-        $this->get(route('tessere.verifica.json', $tesseraFranco->id))
+        // La verifica pubblica della sua tessera (URL firmato del QR) la dà come non attiva
+        $this->get(route('tessere.verifica.json', ['tessera' => $tesseraFranco->id, 'signature' => app(TesseraQrService::class)->signature($tesseraFranco)]))
             ->assertOk()
             ->assertJson(['stato' => 'scaduta']);
 
@@ -1117,22 +1123,20 @@ class Percorso02_TesseramentoQuoteTest extends TestCase
 
         $operatore = $this->creaOperatore();
 
-        $risposta = $this->actingAs($operatore)->post(route('soci.import.store'), [
-            'file' => UploadedFile::fake()->createWithContent('soci.csv', $csv),
-        ]);
+        $risposta = $this->actingAs($operatore)->importaSoci(UploadedFile::fake()->createWithContent('soci.csv', $csv));
 
         $risposta->assertRedirect(route('soci.import'));
-        $risposta->assertSessionHas('warning', 'Import completato: 2 soci importati, 1 righe scartate.');
+        $risposta->assertSessionHas('warning', 'Import completato: 2 soci creati, 0 aggiornati, 0 invariati, 1 righe scartate.');
 
         $report = session('import_report');
-        $this->assertSame(2, $report['importati']);
+        $this->assertSame(2, $report['creati']);
         $this->assertCount(1, $report['errori']);
         $this->assertSame(4, $report['errori'][0]['riga'], 'La riga errata è la terza di dati (quarta del file).');
         $this->assertStringContainsStringIgnoringCase('email', implode(' ', $report['errori'][0]['errori']));
 
         $this->followRedirects($risposta)
             ->assertOk()
-            ->assertSee('2 soci importati')
+            ->assertSee('2 creati')
             ->assertSee('1 righe scartate');
 
         // I due soci importati hanno il progressivo che prosegue da quello esistente

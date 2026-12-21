@@ -43,8 +43,10 @@ test.describe('Gestionale admin', () => {
         await expect(page).toHaveURL(/\/eventi/);
         await expect(page.getByText(titolo)).toBeVisible();
 
-        // ...e pubblicato nel catalogo del frontend
-        await page.goto(`/a/${SLUG}/eventi`);
+        // ...e pubblicato nel catalogo del frontend. Il catalogo è paginato
+        // (12 per pagina, #46) e a questo punto della suite gli eventi futuri
+        // sono di più: lo si cerca per titolo, come farebbe un visitatore.
+        await page.goto(`/a/${SLUG}/eventi?q=${encodeURIComponent(titolo)}`);
         const card = page.locator('.evento-card', { hasText: titolo });
         await expect(card).toBeVisible();
         await expect(card.getByText('€ 5,00')).toBeVisible();

@@ -39,7 +39,10 @@ test.describe('Rinnovi, ricevute e anteprime email', () => {
 
     test('rinnovo self-service non offerto se la tessera dell\'anno è già emessa', async ({ page }) => {
         const email = emailUnica('rinnovo-non-dovuto');
-        creaSocioConTessera(email, { password: SOCIO_PASSWORD }); // tessera anno corrente già attiva
+        // Tessera dell'anno corrente già attiva e, a fine anno con il rinnovo
+        // anticipato aperto, anche quella dell'anno successivo: nessun anno
+        // resta da rinnovare in qualunque mese giri la suite.
+        creaSocioConTessera(email, { password: SOCIO_PASSWORD, 'tessera-anno-rinnovo': 1 });
 
         await loginSocio(page, email);
 

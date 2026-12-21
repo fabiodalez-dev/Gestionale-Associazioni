@@ -67,8 +67,15 @@ test.describe('Percorso completo di una nuova associazione', () => {
         ].join('\n'));
         await page.goto('/soci/import');
         await page.locator('#file').setInputFiles(file);
-        await page.getByRole('button', { name: 'Importa' }).click();
-        await expect(page.getByText(/2 soci importati, 1 righe scartate/)).toBeVisible();
+        await page.getByRole('button', { name: 'Carica e mappa le colonne' }).click();
+        // Le intestazioni del file sono riconosciute: la mappatura proposta va bene così
+        await expect(page.locator('#mappatura-2')).toHaveValue('email');
+        await page.getByRole('button', { name: 'Mostra anteprima' }).click();
+        // L'anteprima non scrive nulla: due soci da creare, una riga scartata
+        await expect(page.getByText('Soci da creare')).toBeVisible();
+        await expect(page.locator('td.table-danger')).toHaveCount(1);
+        await page.getByRole('button', { name: 'Conferma import' }).click();
+        await expect(page.getByText(/2 soci creati, 0 aggiornati, 0 invariati, 1 righe scartate/)).toBeVisible();
 
         // 6. Una persona si pre-iscrive dal modulo pubblico dell'associazione
         await nuovaSessione(page);

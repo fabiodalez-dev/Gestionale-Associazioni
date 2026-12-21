@@ -27,6 +27,7 @@ final class RuoliAssociazione
         'quote' => 'Quote associative',
         'economia' => 'Prima nota e donazioni',
         'eventi' => 'Eventi e prenotazioni',
+        'presenze' => 'Presenze in sede (kiosk)',
         'volontari' => 'Volontari e turni',
         'spazi' => 'Spazi e inventario',
         'progetti' => 'Progetti',
@@ -39,8 +40,39 @@ final class RuoliAssociazione
         'email' => 'Email e SMTP',
         'comunicazione' => 'Annunci, newsletter e sondaggi',
         'relazioni' => 'Contatti esterni e sponsor',
+        // Modalità ASD/SSD (issue #83): pagine visibili solo con la modalità attiva
+        'corsi' => 'Corsi, abbonamenti e carnet',
+        'istruttori' => 'Istruttori e compensi',
         'struttura' => 'Configurazione dell\'associazione',
         'api' => 'Chiavi API',
+    ];
+
+    /**
+     * Permessi puntuali fuori dalla griglia modulo × azione, con l'etichetta
+     * mostrata nella pagina "Ruoli e permessi".
+     */
+    public const PERMESSI_SPECIALI = [
+        // Conferma pagamento di una pre-iscrizione: crea quota pagata, ricevuta
+        // e movimento di prima nota senza dare la modifica delle quote esistenti
+        'iscrizioni.incasso' => 'Incasso allo sportello delle pre-iscrizioni',
+        // Check-in agli eventi e appello delle assemblee (issue #74): scanner,
+        // kiosk e presenze senza dare l'accesso ad anagrafica, quote e tessere
+        'checkin.view' => 'Scanner, kiosk e presenze',
+        'checkin.create' => 'Registrare check-in e presenze',
+    ];
+
+    /**
+     * Ruoli che hanno ciascun permesso speciale (super admin e admin li hanno tutti).
+     *
+     * @var array<string, list<string>>
+     */
+    private const RUOLI_PERMESSI_SPECIALI = [
+        'iscrizioni.incasso' => ['operatore', 'presidente', 'vicepresidente', 'segretario', 'tesoriere', 'responsabile_sede'],
+        // Non a operatore e responsabile di sede: il check-in degli eventi lo
+        // fanno già con eventi.update / tessere.view, e checkin.* apre anche
+        // l'appello delle assemblee, che è governance (modulo riunioni)
+        'checkin.view' => ['presidente', 'vicepresidente', 'segretario', 'addetto_checkin'],
+        'checkin.create' => ['presidente', 'vicepresidente', 'segretario', 'addetto_checkin'],
     ];
 
     /** Ruoli assegnabili agli utenti staff dalla pagina "Ruoli e permessi" */
@@ -48,11 +80,12 @@ final class RuoliAssociazione
         'operatore' => ['label' => 'Operatore', 'descrizione' => 'Gestione operativa quotidiana: soci, tessere, quote, eventi, verbali e scadenze.'],
         'presidente' => ['label' => 'Presidente', 'descrizione' => 'Visione completa e gestione di tutte le attività, configurazione inclusa (senza chiavi API).'],
         'vicepresidente' => ['label' => 'Vicepresidente', 'descrizione' => 'Come il presidente, ma senza eliminare dati.'],
-        'segretario' => ['label' => 'Segretario', 'descrizione' => 'Anagrafica, iscrizioni, tessere, verbali, riunioni, documenti e comunicazioni.'],
-        'tesoriere' => ['label' => 'Tesoriere', 'descrizione' => 'Quote, prima nota, donazioni e rendiconti dei progetti; soci in sola lettura.'],
+        'segretario' => ['label' => 'Segretario', 'descrizione' => 'Anagrafica, iscrizioni con incasso allo sportello, tessere, verbali, riunioni, documenti e comunicazioni.'],
+        'tesoriere' => ['label' => 'Tesoriere', 'descrizione' => 'Quote, prima nota, donazioni, rendiconti dei progetti e compensi degli istruttori; soci in sola lettura.'],
         'consigliere' => ['label' => 'Consigliere', 'descrizione' => 'Consultazione di tutte le attività dell\'associazione, senza modifiche.'],
         'responsabile_sede' => ['label' => 'Responsabile di sede', 'descrizione' => 'Soci, tessere, quote, eventi, volontari e spazi della propria sede; prima nota in inserimento. Va assegnato insieme alle sedi.'],
         'volontario' => ['label' => 'Volontario', 'descrizione' => 'Eventi, turni, spazi e documenti in sola lettura.'],
+        'addetto_checkin' => ['label' => 'Addetto check-in', 'descrizione' => 'Solo scanner, kiosk e presenze di eventi e assemblee, e kiosk delle presenze in sede: nessun accesso ad anagrafica, quote, tessere ed export.'],
     ];
 
     /**
@@ -79,7 +112,7 @@ final class RuoliAssociazione
                 'soci' => 'vcud', 'tessere' => 'vcud', 'quote' => 'vcud', 'eventi' => 'vcud',
                 'verbali' => 'vcud', 'scadenze' => 'vcud', 'documenti' => 'vc', 'email' => 'v',
                 'economia' => 'vcud', 'iscrizioni' => 'vcud', 'volontari' => 'vcud', 'spazi' => 'vcud',
-                'comunicazione' => 'v', 'manuale' => 'v',
+                'comunicazione' => 'v', 'manuale' => 'v', 'presenze' => 'vcd', 'corsi' => 'vcud',
             ],
             'presidente' => $presidente,
             'vicepresidente' => array_map(fn (string $a) => str_replace('d', '', $a), $presidente),
@@ -88,22 +121,33 @@ final class RuoliAssociazione
                 'eventi' => 'vcu', 'volontari' => 'v', 'spazi' => 'v', 'progetti' => 'v',
                 'riunioni' => 'vcud', 'proposte' => 'vcud', 'verbali' => 'vcud', 'documenti' => 'vcud', 'manuale' => 'vcud', 'scadenze' => 'vcud',
                 'email' => 'vcu', 'comunicazione' => 'vcud', 'relazioni' => 'vcu', 'struttura' => 'v',
+                'presenze' => 'vcd', 'corsi' => 'vcud', 'istruttori' => 'v',
             ],
             'tesoriere' => [
                 'soci' => 'v', 'iscrizioni' => 'v', 'tessere' => 'vu', 'quote' => 'vcud', 'economia' => 'vcud',
                 'eventi' => 'v', 'progetti' => 'vu', 'riunioni' => 'v', 'verbali' => 'v',
-                'documenti' => 'vc', 'manuale' => 'v', 'scadenze' => 'vcu', 'relazioni' => 'vcu',
+                'documenti' => 'vc', 'manuale' => 'v', 'scadenze' => 'vcu', 'relazioni' => 'vcu', 'corsi' => 'v',
+                // Compensi degli istruttori: dati economici, non a operatore e responsabile di sede
+                'istruttori' => 'vcud',
             ],
             'consigliere' => array_fill_keys(
-                ['soci', 'iscrizioni', 'tessere', 'quote', 'economia', 'eventi', 'volontari', 'spazi', 'progetti', 'riunioni', 'proposte', 'verbali', 'documenti', 'manuale', 'scadenze', 'comunicazione', 'relazioni'],
+                ['soci', 'iscrizioni', 'tessere', 'quote', 'economia', 'eventi', 'presenze', 'volontari', 'spazi', 'progetti', 'riunioni', 'proposte', 'verbali', 'documenti', 'manuale', 'scadenze', 'comunicazione', 'relazioni', 'corsi'],
                 'v',
             ),
             'responsabile_sede' => [
                 'soci' => 'vcu', 'iscrizioni' => 'v', 'tessere' => 'vcu', 'quote' => 'vcu', 'economia' => 'vc',
                 'eventi' => 'vcud', 'volontari' => 'vcud', 'spazi' => 'vcu', 'documenti' => 'vc',
-                'manuale' => 'v', 'scadenze' => 'v', 'comunicazione' => 'v',
+                'manuale' => 'v', 'scadenze' => 'v', 'comunicazione' => 'v', 'presenze' => 'vcd',
+                'corsi' => 'vcud',
             ],
-            'volontario' => ['eventi' => 'v', 'volontari' => 'v', 'spazi' => 'v', 'documenti' => 'v', 'manuale' => 'v'],
+            // Il volontario all'ingresso usa il kiosk, senza riepilogo né cancellazioni
+            'volontario' => ['eventi' => 'v', 'volontari' => 'v', 'spazi' => 'v', 'documenti' => 'v', 'manuale' => 'v', 'presenze' => 'c'],
+            // I permessi speciali checkin.* (RUOLI_PERMESSI_SPECIALI) e, come il
+            // volontario all'ingresso, il kiosk delle presenze in sede (#49):
+            // registra gli ingressi, senza riepilogo né cancellazioni. La ricerca
+            // del kiosk, senza soci.view, propone solo soci attivi e non cerca
+            // per email o telefono
+            'addetto_checkin' => ['manuale' => 'v', 'presenze' => 'c'],
         ];
     }
 
@@ -121,7 +165,7 @@ final class RuoliAssociazione
             }
         }
 
-        return $permessi;
+        return [...$permessi, ...array_keys(self::PERMESSI_SPECIALI)];
     }
 
     /**
@@ -144,6 +188,12 @@ final class RuoliAssociazione
         foreach (self::matrice()[$ruolo] ?? [] as $modulo => $azioni) {
             foreach (str_split($azioni) as $lettera) {
                 $permessi[] = "{$modulo}.{$lettere[$lettera]}";
+            }
+        }
+
+        foreach (self::RUOLI_PERMESSI_SPECIALI as $permesso => $ruoli) {
+            if (in_array($ruolo, ['super_admin', 'admin_associazione', ...$ruoli], true)) {
+                $permessi[] = $permesso;
             }
         }
 

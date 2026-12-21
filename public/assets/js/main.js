@@ -507,3 +507,23 @@ document.addEventListener('DOMContentLoaded', function () {
         grafico.update('none');
     });
 });
+
+// --- Pulsante "Scatta" (partials/scatta-foto) ---
+// La foto presa dalla fotocamera finisce nell'input file principale: lo
+// sostituisce, o si aggiunge ai file già scelti se l'input è multiple
+// (galleria eventi). Delegato sul documento: vale anche nei modali.
+document.addEventListener('change', function (e) {
+    var scatto = e.target;
+    if (!(scatto instanceof HTMLInputElement) || !scatto.hasAttribute('data-scatta-per')) return;
+    var principale = document.getElementById(scatto.getAttribute('data-scatta-per'));
+    if (!principale || !scatto.files || scatto.files.length === 0 || typeof DataTransfer === 'undefined') return;
+
+    var dt = new DataTransfer();
+    if (principale.multiple && principale.files) {
+        Array.prototype.forEach.call(principale.files, function (f) { dt.items.add(f); });
+    }
+    Array.prototype.forEach.call(scatto.files, function (f) { dt.items.add(f); });
+    principale.files = dt.files;
+    scatto.value = '';
+    principale.dispatchEvent(new Event('change', { bubbles: true }));
+});

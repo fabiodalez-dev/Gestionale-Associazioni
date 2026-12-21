@@ -6,6 +6,7 @@ use App\Http\Controllers\Soci\CategoriaSocioController;
 use App\Http\Controllers\Soci\DocumentoSocioController;
 use App\Http\Controllers\Soci\FotoSocioController;
 use App\Http\Controllers\Soci\GruppoDinamicoController;
+use App\Http\Controllers\Soci\ImportSociController;
 use App\Http\Controllers\Soci\SavedFilterController;
 use App\Http\Controllers\Soci\SocioController;
 use App\Http\Controllers\Soci\SocioStatoController;
@@ -34,8 +35,14 @@ Route::middleware(['auth', 'tenant'])->group(function () {
 
     Route::get('/soci/cestino', [SocioController::class, 'cestino'])->name('soci.cestino');
     Route::get('/soci/export', [SocioController::class, 'export'])->name('soci.export');
-    Route::get('/soci/import', [SocioController::class, 'import'])->name('soci.import');
-    Route::post('/soci/import', [SocioController::class, 'importStore'])->name('soci.import.store');
+    Route::get('/soci/import', [ImportSociController::class, 'import'])->name('soci.import');
+    Route::post('/soci/import', [ImportSociController::class, 'store'])->name('soci.import.store');
+    Route::post('/soci/import/anteprima', [ImportSociController::class, 'anteprima'])->name('soci.import.anteprima');
+    Route::post('/soci/import/conferma', [ImportSociController::class, 'conferma'])->name('soci.import.conferma');
+    // Import a blocchi (#57): avanzamento, un passo alla volta, interruzione
+    Route::get('/soci/import/{importazione}/avanzamento', [ImportSociController::class, 'avanzamento'])->name('soci.import.avanzamento');
+    Route::post('/soci/import/{importazione}/passo', [ImportSociController::class, 'passo'])->name('soci.import.passo');
+    Route::post('/soci/import/{importazione}/interrompi', [ImportSociController::class, 'interrompi'])->name('soci.import.interrompi');
     Route::get('/soci/search', [SocioController::class, 'search'])->name('soci.search');
     Route::get('/soci/verifica-dati', [SocioController::class, 'verificaDati'])->middleware('throttle:60,1')->name('soci.verifica-dati');
 

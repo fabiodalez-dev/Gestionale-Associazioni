@@ -26,6 +26,9 @@ Route::middleware(['auth', 'tenant'])->prefix('discussioni')->name('discussioni.
     Route::patch('{discussione}', [DiscussioniModerazioneController::class, 'aggiornaDiscussione'])->name('update');
     Route::post('messaggi/{messaggio}/nascondi', [DiscussioniModerazioneController::class, 'nascondi'])->name('messaggi.nascondi');
     Route::post('messaggi/{messaggio}/ripristina', [DiscussioniModerazioneController::class, 'ripristina'])->name('messaggi.ripristina');
+    Route::get('messaggi/{messaggio}/allegati/{indice}', [DiscussioniModerazioneController::class, 'allegato'])
+        ->whereNumber('indice')
+        ->name('messaggi.allegato');
     Route::post('messaggi/{messaggio}/archivia-segnalazioni', [DiscussioniModerazioneController::class, 'archiviaSegnalazioni'])->name('messaggi.archivia');
     Route::post('soci/{socio}/sospendi', [DiscussioniModerazioneController::class, 'sospendi'])->name('soci.sospendi');
     Route::post('soci/{socio}/riattiva', [DiscussioniModerazioneController::class, 'riattiva'])->name('soci.riattiva');
@@ -47,6 +50,9 @@ Route::prefix('area-soci/discussioni')
             ->name('discussioni.rispondi');
         Route::post('{discussione}/segui', [DiscussioniController::class, 'segui'])->name('discussioni.segui');
         Route::delete('{discussione}/segui', [DiscussioniController::class, 'nonSeguire'])->name('discussioni.non-seguire');
+        Route::get('messaggi/{messaggio}/allegati/{indice}', [DiscussioniController::class, 'allegato'])
+            ->whereNumber('indice')
+            ->name('discussioni.allegato');
         Route::post('messaggi/{messaggio}/segnala', [DiscussioniController::class, 'segnala'])
             ->middleware('throttle:10,1')
             ->name('discussioni.segnala');

@@ -2,13 +2,18 @@
 
 namespace App\Services\Struttura;
 
+use App\Models\Associazione;
 use App\Models\DelegaRiunione;
+use App\Models\Elezione;
 use App\Models\Quota;
 use App\Models\Riunione;
 use App\Models\RiunionePartecipante;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\VotazioneRiunione;
+use App\Services\Tessere\AnnoSociale;
+use App\Support\EsitoLettura;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -38,6 +43,9 @@ class AssembleaService
     public function generaAventiDiritto(Riunione $riunione): array
     {
         $dataRiferimento = $riunione->data_ora;
+        // Quota dell'anno sociale della riunione: la stagione sportiva per
+        // le ASD con tesseramento a stagione (issue #83)
+        $annoQuota = AnnoSociale::per(Associazione::query()->find($riunione->associazione_id))->corrente($dataRiferimento);
 
         // Tutti i soci dell'associazione, anche fuori dal perimetro di sede
         // dell'operatore: l'assemblea è dell'intera associazione
@@ -45,10 +53,14 @@ class AssembleaService
             ->withoutGlobalScope('sede')
             ->where('associazione_id', $riunione->associazione_id)
             ->where('stato', Socio::STATO_ATTIVO)
+            // I soli tesserati sportivi non hanno diritti associativi (issue #83)
+            ->sociEffettivi($riunione->associazione_id)
             ->when($riunione->requisito_quota_pagata, fn ($q) => $q->whereHas(
                 'quote',
+                // Solo la quota sociale: un corso pagato non rende "in regola"
                 fn ($quote) => $quote->withoutGlobalScopes()
-                    ->where('anno', (int) $dataRiferimento->year)
+                    ->where('categoria', Quota::CATEGORIA_ASSOCIATIVA)
+                    ->where('anno', $annoQuota)
                     ->where('stato', Quota::STATO_PAGATA)
             ))
             ->get(['id', 'data_nascita'])
@@ -78,6 +90,30 @@ class AssembleaService
                     ->delete();
 
                 RiunionePartecipante::query()->whereKey($daRimuovere)->delete();
+            }
+
+            // Chi è rimasto in elenco (presenza già confermata) ma nel
+            // frattempo è passato a solo tesserato sportivo conserva la
+            // presenza, non il voto né le deleghe (issue #83)
+            $sociTesserati = Socio::query()
+                ->withoutGlobalScopes()
+                ->whereIn('id', $esistenti->whereNotIn('id', $daRimuovere)->pluck('socio_id'))
+                ->where('qualifica', Socio::QUALIFICA_TESSERATO)
+                ->get(['id', 'associazione_id', 'qualifica'])
+                ->reject(fn (Socio $socio) => $socio->isSocioEffettivo())
+                ->pluck('id');
+
+            if ($sociTesserati->isNotEmpty()) {
+                DelegaRiunione::query()
+                    ->where('riunione_id', $riunione->id)
+                    ->where(fn ($q) => $q->whereIn('delegante_socio_id', $sociTesserati)
+                        ->orWhereIn('delegato_socio_id', $sociTesserati))
+                    ->delete();
+
+                RiunionePartecipante::query()
+                    ->where('riunione_id', $riunione->id)
+                    ->whereIn('socio_id', $sociTesserati)
+                    ->update(['avente_diritto_voto' => false]);
             }
 
             // Il diritto di voto segue l'età alla data della riunione anche
@@ -177,6 +213,70 @@ class AssembleaService
     }
 
     /**
+     * Votazioni concluse nella riunione: voto per punto chiuso o registrato a
+     * mano (risultato fissato) oppure elezione già scrutinata o proclamata.
+     * Un voto online ancora aperto non conta.
+     */
+    public function haVotazioniChiuse(Riunione $riunione): bool
+    {
+        $votazioni = VotazioneRiunione::query()
+            ->where('riunione_id', $riunione->id)
+            ->where(fn ($q) => $q->whereNull('aperta_at')->orWhereNotNull('chiusa_at'))
+            ->exists();
+
+        return $votazioni || Elezione::query()
+            ->where('riunione_id', $riunione->id)
+            ->whereIn('stato', [Elezione::STATO_SCRUTINIO, Elezione::STATO_PROCLAMATA])
+            ->exists();
+    }
+
+    /**
+     * Perché le presenze della riunione non si possono più modificare (null
+     * se si possono): riunione annullata, assemblea già svolta (l'elenco è
+     * chiuso) o votazioni concluse, i cui numeri dipendono dai presenti.
+     * Nelle riunioni del direttivo svolte le presenze si registrano ancora,
+     * finché non ci sono votazioni: è il flusso "segna svolta, poi presenze e
+     * voti" già in uso.
+     */
+    public function motivoPresenzeBloccate(Riunione $riunione): ?string
+    {
+        return match (true) {
+            $riunione->stato === Riunione::STATO_ANNULLATA => 'La riunione è annullata: le presenze non si modificano.',
+            $this->haVotazioniChiuse($riunione) => 'Ci sono votazioni già concluse in questa riunione: le presenze non si modificano più, perché i risultati dipendono dai presenti.',
+            $riunione->isAssemblea() && $riunione->isSvolta() => 'L\'assemblea risulta già svolta: le presenze non si modificano. Se serve una correzione, riporta prima la riunione a "pianificata".',
+            default => null,
+        };
+    }
+
+    /**
+     * Registra la presenza dell'avente diritto identificato dal codice letto
+     * (QR della tessera, numero tessera o numero socio). Le presenze bloccate
+     * (motivoPresenzeBloccate) vanno controllate prima dal chiamante.
+     */
+    public function registraPresenza(Riunione $riunione, string $codice): EsitoLettura
+    {
+        $codice = trim($codice);
+        $partecipante = $this->partecipanteDaCodice($riunione, $codice);
+
+        if ($partecipante === null) {
+            return new EsitoLettura(EsitoLettura::NON_TROVATO, "Nessun avente diritto corrisponde al codice \"{$codice}\".");
+        }
+
+        $nome = $partecipante->nomeCompleto();
+
+        if ($partecipante->isPresente()) {
+            return new EsitoLettura(EsitoLettura::GIA_REGISTRATO, "{$nome} risulta già presente.");
+        }
+
+        $partecipante->update([
+            'stato' => RiunionePartecipante::STATO_CONFERMATO,
+            'presente_at' => now(),
+        ]);
+
+        return new EsitoLettura(EsitoLettura::REGISTRATO, "Presenza registrata: {$nome}.");
+    }
+
+    /**
      * Partecipante dell'assemblea dal codice letto: QR della tessera (URL di
      * verifica o id), numero tessera dell'anno più recente o numero socio.
      */
@@ -188,6 +288,14 @@ class AssembleaService
             return null;
         }
 
+        return $this->partecipantePerSocio($riunione, $socioId);
+    }
+
+    /**
+     * Partecipante (avente diritto) dell'assemblea per il socio indicato.
+     */
+    public function partecipantePerSocio(Riunione $riunione, string $socioId): ?RiunionePartecipante
+    {
         return RiunionePartecipante::query()
             ->with(['socio' => fn ($q) => $q->withoutGlobalScope('sede')->withTrashed()])
             ->where('riunione_id', $riunione->id)
@@ -215,15 +323,39 @@ class AssembleaService
                 ->value('socio_id');
         }
 
+        // Il QR di un socio cestinato o cessato non vale: si prova come numero
+        if ($socioId !== null && ! $this->socioUtilizzabile($socioId)) {
+            $socioId = null;
+        }
+
         $socioId ??= Tessera::withoutGlobalScope('sede')
             ->where('numero_tessera', $codice)
+            ->whereIn('socio_id', $this->sociUtilizzabili())
             ->orderByDesc('anno_validita')
             ->value('socio_id');
 
-        return $socioId ?? Socio::query()
-            ->withoutGlobalScope('sede')
+        return $socioId ?? $this->sociUtilizzabili()
             ->where('numero_socio', $codice)
             ->value('id');
+    }
+
+    /**
+     * Soci che un codice può identificare: non cestinati (SoftDeletes) e non
+     * cessati (radiati, deceduti, trasferiti).
+     *
+     * @return Builder<Socio>
+     */
+    private function sociUtilizzabili(): Builder
+    {
+        return Socio::query()
+            ->withoutGlobalScope('sede')
+            ->whereNotIn('stato', Socio::STATI_CESSATI)
+            ->select('id');
+    }
+
+    private function socioUtilizzabile(string $socioId): bool
+    {
+        return $this->sociUtilizzabili()->whereKey($socioId)->exists();
     }
 
     /**

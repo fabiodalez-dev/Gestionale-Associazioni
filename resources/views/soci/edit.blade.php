@@ -22,14 +22,14 @@
                 </form>
             @endif
             <form method="POST" action="{{ route('soci.rifiuta', $socio) }}" class="d-inline"
-                  onsubmit="return confirm('Rifiutare ed eliminare definitivamente questa pre-iscrizione?');">
+                  data-conferma="Rifiutare ed eliminare definitivamente questa pre-iscrizione?">
                 @csrf
                 <button type="submit" class="btn btn-sm btn-outline-danger">Rifiuta</button>
             </form>
         </div>
     @endif
 
-    <form method="POST" action="{{ route('soci.update', $socio) }}">
+    <form method="POST" action="{{ route('soci.update', $socio) }}" data-cf-compila data-socio-id="{{ $socio->id }}" data-verifica-url="{{ route('soci.verifica-dati') }}">
         @csrf
         @method('PUT')
         @include('soci.partials.form')
@@ -38,3 +38,7 @@
         </div>
     </form>
 @endsection
+
+@push('scripts')
+<script src="{{ asset('assets/js/nuova-iscrizione.js') }}"></script>
+@endpush

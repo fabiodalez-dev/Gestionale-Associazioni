@@ -82,6 +82,10 @@ class RinnovoSelfServiceTest extends RinnoviTestCase
 
     public function test_con_tessera_dell_anno_gia_emessa_niente_quota_e_avviso(): void
     {
+        // A dicembre si apre il rinnovo anticipato dell'anno dopo e la quota
+        // dell'anno risulta "In scadenza": il test vale per il resto dell'anno
+        $this->travelTo(now()->setDate((int) now()->year, 6, 15));
+
         $this->configuraTenant();
         $socio = $this->creaSocio(['password_hash' => 'password']);
         Tessera::factory()->create([

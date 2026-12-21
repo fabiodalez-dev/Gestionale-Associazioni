@@ -6,15 +6,25 @@
 [extend]
 useDefault = true
 
-# Password di prova dei test, tutte nella forma Parola-Parola(-Parola)-NN
-# o -AAAA (es. 'Lanterna-Velluto-Fiume-42', 'AreaSoci-Segreta-2026'): la regola
-# generica le scambia per chiavi API. Servono entrambe le condizioni, percorso
-# e forma del valore.
+# Password di prova dei test, tutte nella forma Parola-Parola(-Parola)-N, -NN
+# o -AAAA (es. 'Lanterna-Velluto-Fiume-42', 'AreaSoci-Segreta-2026',
+# 'Segretissima-Diagnosi-1'): la regola generica le scambia per chiavi API.
+# Servono entrambe le condizioni, percorso e forma del valore.
 [[allowlists]]
 description = "Password fittizie dei test"
 condition = "AND"
 paths = ['''^tests/''']
-regexes = ['''^[A-Z][A-Za-z]+(-[A-Z][a-z]+){1,3}-(\d{2}|\d{4})$''']
+regexes = ['''^[A-Z][A-Za-z]+(-[A-Z][a-z]+){1,3}-(\d{1,2}|\d{4})$''']
+
+# Token fittizio (un UUID) di un test dell'import, nel commit dc11eac: la
+# regola generica lo scambia per una chiave API. Eccezione limitata a quel
+# file e a quel valore: un UUID qualsiasi sotto tests/ può essere una chiave
+# vera (per esempio Heroku) e deve restare segnalato.
+[[allowlists]]
+description = "Token fittizio di ImportAutorizzazioniTest"
+condition = "AND"
+paths = ['''^tests/Feature/Importazioni/ImportAutorizzazioniTest\.php$''']
+regexes = ['''^9b2c1c7e-0f7a-4c55-9c39-2f5a3c6b1d10$''']
 
 # Librerie di terze parti minificate copiate in public/assets/vendor.
 [[allowlists]]
@@ -26,3 +36,12 @@ paths = ['''^public/assets/vendor/.*\.min\.js$''']
 description = "Segnaposto della documentazione API"
 regexTarget = "line"
 regexes = ['''Bearer LA_TUA_API_KEY''']
+
+# Password fittizia di un test dell'installer nel commit a7b0d2c (poi sostituita
+# da una nel formato delle password di prova): resta nella storia della PR,
+# che non si riscrive. Eccezione limitata a quel file e a quel valore.
+[[allowlists]]
+description = "Password fittizia storica di InstallerServiceTest"
+condition = "AND"
+paths = ['''^tests/Feature/Installer/InstallerServiceTest\.php$''']
+regexes = ['''^Abc123generata$''']

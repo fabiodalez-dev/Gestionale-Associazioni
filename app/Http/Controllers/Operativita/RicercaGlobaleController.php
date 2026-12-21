@@ -8,7 +8,11 @@ use App\Models\Evento;
 use App\Models\ManualePagina;
 use App\Models\Prenotazione;
 use App\Models\Socio;
+use App\Models\Tessera;
 use App\Models\Utente;
+use App\Services\Tessere\TesseraQrService;
+use App\Support\Telefono;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -18,7 +22,9 @@ use Illuminate\Support\Str;
  * Endpoint JSON della ricerca globale / command palette ⌘K (f.1 del piano
  * "Gestione 2"). Tenant-scoped tramite i global scope dei modelli; throttled
  * dalle rotte. Cerca in:
- * - soci (nome/email/numero/CF) via Scout, come la lista soci;
+ * - soci (nome/email/numero/CF) via Scout, come la lista soci, più le
+ *   strategie mirate per email, CF, telefono, numero di tessera o socio e
+ *   URL del QR, con le corrispondenze esatte prima delle parziali (#73);
  * - eventi (titolo) e prenotazioni (codice) via LIKE;
  * - documenti (nome file / descrizione) via LIKE;
  * - pagine admin (catalogo statico filtrato dai permessi dell'utente).
@@ -28,6 +34,9 @@ use Illuminate\Support\Str;
 class RicercaGlobaleController extends Controller
 {
     private const LIMITE_PER_GRUPPO = 6;
+
+    /** Id raccolti al massimo da ogni strategia di ricerca dei soci. */
+    private const LIMITE_CANDIDATI = 20;
 
     public function __invoke(Request $request): JsonResponse
     {
@@ -61,16 +70,32 @@ class RicercaGlobaleController extends Controller
             return null;
         }
 
-        // Scout (driver database) per nome/cognome/email/CF/numero socio,
-        // poi whereIn sulla query scoped → isolamento tenant garantito.
-        $ids = Socio::search($q)->keys()->take(50);
+        [$esatti, $parziali] = $this->candidatiSoci($q);
 
-        $risultati = Socio::query()
-            ->whereIn('id', $ids)
-            ->orderBy('cognome')
-            ->orderBy('nome')
-            ->limit(self::LIMITE_PER_GRUPPO)
-            ->get(['id', 'nome', 'cognome', 'numero_socio', 'email', 'stato'])
+        // Tutte le query passano da Socio::query() / Tessera::query(): gli id
+        // raccolti vengono riletti dalla query scoped, quindi tenant e
+        // perimetro di sede restano garantiti anche per le strategie mirate
+        $soci = Socio::query()
+            ->whereIn('id', array_values(array_unique([...$esatti, ...$parziali])))
+            ->get(['id', 'nome', 'cognome', 'numero_socio', 'email', 'stato']);
+
+        // Prima le corrispondenze esatte (nell'ordine delle strategie, poi
+        // nome e cognome identici al testo cercato), poi le parziali per
+        // cognome e nome come la lista soci
+        $posizioneEsatta = array_flip(array_values(array_unique($esatti)));
+        $testo = mb_strtolower($q);
+
+        $chiave = fn (Socio $socio): array => [
+            $posizioneEsatta[$socio->id]
+                ?? (in_array($testo, $this->nomiEsatti($socio), true) ? count($posizioneEsatta) : PHP_INT_MAX),
+            mb_strtolower((string) $socio->cognome),
+            mb_strtolower((string) $socio->nome),
+        ];
+
+        $risultati = $soci
+            ->sort(fn (Socio $a, Socio $b): int => $chiave($a) <=> $chiave($b))
+            ->take(self::LIMITE_PER_GRUPPO)
+            ->values()
             ->map(fn (Socio $socio) => [
                 'titolo' => trim($socio->cognome.' '.$socio->nome),
                 'sottotitolo' => 'N. '.$socio->numero_socio.($socio->email ? ' — '.$socio->email : ''),
@@ -78,6 +103,103 @@ class RicercaGlobaleController extends Controller
             ]);
 
         return $this->gruppo('Soci', 'bi-people', $risultati->all());
+    }
+
+    /**
+     * Id dei soci candidati per il testo cercato, divisi in corrispondenze
+     * esatte e parziali (issue #73). Riconosco il tipo di input ed eseguo
+     * tutte le strategie compatibili, perché lo stesso testo può essere
+     * ambiguo (un numero può essere tessera, numero socio o telefono; una
+     * parola di 4-16 caratteri può essere un cognome o un pezzo di CF).
+     *
+     * @return array{0: list<string>, 1: list<string>}
+     */
+    private function candidatiSoci(string $q): array
+    {
+        // URL del QR della tessera: identifica una tessera precisa
+        $tesseraId = app(TesseraQrService::class)->tesseraIdDaUrl($q);
+        if ($tesseraId !== null) {
+            $socioId = Tessera::query()->whereKey($tesseraId)->value('socio_id');
+
+            return [$socioId !== null ? [(string) $socioId] : [], []];
+        }
+
+        $esatti = [];
+        $parziali = [];
+        $like = fn (string $valore): string => '%'.$this->escapeLike($valore).'%';
+
+        // Email
+        if (str_contains($q, '@')) {
+            $email = mb_strtolower($q);
+            $esatti[] = $this->idSoci(Socio::query()->whereRaw('LOWER(email) = ?', [$email]));
+            $parziali[] = $this->idSoci(Socio::query()->whereRaw('LOWER(email) LIKE ?', [$like($email)]));
+        }
+
+        // Codice fiscale, anche parziale e in minuscolo
+        if (preg_match('/^[A-Za-z0-9]{4,16}$/', $q) === 1) {
+            $cf = mb_strtoupper($q);
+            $esatti[] = $this->idSoci(Socio::query()->where('codice_fiscale', $cf));
+            $parziali[] = $this->idSoci(Socio::query()->whereRaw('UPPER(codice_fiscale) LIKE ?', [$like($cf)]));
+        }
+
+        // Telefono: solo caratteri da numero di telefono e almeno 6 cifre
+        $telefono = Telefono::normalizza($q);
+        if ($telefono !== null && strlen($telefono) >= 6 && preg_match('/^[\d\s+().\/-]+$/', $q) === 1) {
+            $esatti[] = $this->idSoci(Socio::query()->where('telefono_normalizzato', $telefono));
+            $parziali[] = $this->idSoci(Socio::query()->where('telefono_normalizzato', 'like', $like($telefono)));
+        }
+
+        // Numero di tessera (prima l'anno più recente) e numero socio
+        if (preg_match('/\s/', $q) !== 1) {
+            $esatti[] = $this->idSociDaTessere(Tessera::query()->where('numero_tessera', $q));
+            $esatti[] = $this->idSoci(Socio::query()->where('numero_socio', $q));
+            $parziali[] = $this->idSociDaTessere(Tessera::query()->where('numero_tessera', 'like', $like($q)));
+        }
+
+        // Scout (driver database) per nome/cognome/email/CF/numero socio,
+        // come la lista soci
+        $parziali[] = Socio::search($q)->keys()->take(50)->map(fn ($id) => (string) $id)->all();
+
+        return [
+            array_values(array_unique(array_merge(...$esatti))),
+            array_values(array_unique(array_merge(...$parziali))),
+        ];
+    }
+
+    /**
+     * @param  Builder<Socio>  $query
+     * @return list<string>
+     */
+    private function idSoci(Builder $query): array
+    {
+        return $query->limit(self::LIMITE_CANDIDATI)->pluck('id')->map(fn ($id) => (string) $id)->values()->all();
+    }
+
+    /**
+     * @param  Builder<Tessera>  $query
+     * @return list<string>
+     */
+    private function idSociDaTessere(Builder $query): array
+    {
+        return $query->orderByDesc('anno_validita')
+            ->limit(self::LIMITE_CANDIDATI)
+            ->pluck('socio_id')
+            ->map(fn ($id) => (string) $id)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Forme del nome che contano come corrispondenza esatta del testo cercato.
+     *
+     * @return list<string>
+     */
+    private function nomiEsatti(Socio $socio): array
+    {
+        $nome = mb_strtolower(trim((string) $socio->nome));
+        $cognome = mb_strtolower(trim((string) $socio->cognome));
+
+        return [$cognome, $nome, trim($cognome.' '.$nome), trim($nome.' '.$cognome)];
     }
 
     /**

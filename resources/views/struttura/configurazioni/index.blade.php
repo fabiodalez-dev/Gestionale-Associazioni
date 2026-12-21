@@ -15,6 +15,7 @@
         'pagamenti' => ['bi-credit-card', 'Pagamenti online'],
         'google-calendar' => ['bi-calendar-week', 'Google Calendar'],
         'moduli' => ['bi-palette', 'Moduli pubblici'],
+        'asd' => ['bi-trophy', 'Modalità ASD/SSD'],
         'comunicazione' => ['bi-megaphone', 'Comunicazione'],
         'invito' => ['bi-qr-code', 'Invita al mini-sito'],
     ];
@@ -90,15 +91,15 @@
                             </div>
                             <div class="col-md-3">
                                 <label class="form-label" for="cfg_citta">Città</label>
-                                <input type="text" class="form-control" id="cfg_citta" name="citta" value="{{ old('citta', $associazione->citta) }}">
+                                <input type="text" class="form-control" id="cfg_citta" name="citta" data-indirizzo="citta" data-indirizzi-url="{{ url('indirizzi') }}" value="{{ old('citta', $associazione->citta) }}">
                             </div>
                             <div class="col-md-2">
                                 <label class="form-label" for="cfg_prov">Provincia</label>
-                                <input type="text" class="form-control" id="cfg_prov" name="provincia" maxlength="2" value="{{ old('provincia', $associazione->provincia) }}">
+                                <input type="text" class="form-control" id="cfg_prov" name="provincia" data-indirizzo="provincia" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="2" value="{{ old('provincia', $associazione->provincia) }}">
                             </div>
                             <div class="col-md-2">
                                 <label class="form-label" for="cfg_cap">CAP</label>
-                                <input type="text" class="form-control" id="cfg_cap" name="cap" maxlength="5" value="{{ old('cap', $associazione->cap) }}">
+                                <input type="text" class="form-control" id="cfg_cap" name="cap" data-indirizzo="cap" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="5" value="{{ old('cap', $associazione->cap) }}">
                             </div>
                         </div>
                         <button class="btn btn-primary mt-3" type="submit">Salva dati anagrafici</button>
@@ -162,7 +163,7 @@
                                             <i class="bi bi-pencil"></i>
                                         </button>
                                         <form method="POST" action="{{ route('sedi.destroy', $sede->id) }}" class="d-inline"
-                                              onsubmit="return confirm('Eliminare questa sede?');">
+                                              data-conferma="Eliminare questa sede?">
                                             @csrf
                                             @method('DELETE')
                                             <button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-trash"></i></button>
@@ -199,15 +200,15 @@
                                     </div>
                                     <div class="col-md-6">
                                         <label class="form-label" for="sede_citta">Città</label>
-                                        <input type="text" class="form-control" id="sede_citta" name="citta" value="{{ old('citta') }}">
+                                        <input type="text" class="form-control" id="sede_citta" name="citta" data-indirizzo="citta" data-indirizzi-url="{{ url('indirizzi') }}" value="{{ old('citta') }}">
                                     </div>
                                     <div class="col-md-3">
                                         <label class="form-label" for="sede_provincia">Provincia</label>
-                                        <input type="text" class="form-control" id="sede_provincia" name="provincia" maxlength="2" value="{{ old('provincia') }}">
+                                        <input type="text" class="form-control" id="sede_provincia" name="provincia" data-indirizzo="provincia" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="2" value="{{ old('provincia') }}">
                                     </div>
                                     <div class="col-md-3">
                                         <label class="form-label" for="sede_cap">CAP</label>
-                                        <input type="text" class="form-control" id="sede_cap" name="cap" maxlength="5" value="{{ old('cap') }}">
+                                        <input type="text" class="form-control" id="sede_cap" name="cap" data-indirizzo="cap" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="5" value="{{ old('cap') }}">
                                     </div>
                                     <div class="col-12">
                                         <label class="form-label" for="sede_responsabile">Responsabile</label>
@@ -235,10 +236,26 @@
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label class="form-label" for="cfg_scadenza">Tipo scadenza default</label>
+                                @php
+                                    $asdTesseramento = $associazione->asd();
+                                    $annoSocialeCfg = \App\Services\Tessere\AnnoSociale::per($associazione);
+                                @endphp
                                 <select class="form-select" id="cfg_scadenza" name="tipo_scadenza_default">
                                     <option value="solare" @selected(old('tipo_scadenza_default', $associazione->tesseramento()->tipo_scadenza_default) === 'solare')>Anno Solare (31 Dicembre)</option>
                                     <option value="annuale" @selected(old('tipo_scadenza_default', $associazione->tesseramento()->tipo_scadenza_default) === 'annuale')>Annuale (365 giorni da iscrizione)</option>
+                                    {{-- Stagione sportiva: solo in modalità ASD/SSD (issue #83) --}}
+                                    @if ($associazione->stagioneSceglibile())
+                                        <option value="stagione" @selected(old('tipo_scadenza_default', $associazione->tesseramento()->tipo_scadenza_default) === 'stagione')>Stagione sportiva (dal 1° {{ \App\Settings\AsdSettings::MESI[$asdTesseramento->mese_inizio_stagione] }}){{ $asdTesseramento->attiva ? '' : ' — vale con la modalità ASD/SSD attiva' }}</option>
+                                    @endif
                                 </select>
+                                @if ($asdTesseramento->attiva)
+                                    <div class="form-text">
+                                        Con la stagione sportiva tessere e quote valgono per la stagione (es. {{ $annoSocialeCfg->stagionale() ? $annoSocialeCfg->etichetta($annoSocialeCfg->corrente()) : (now()->year).'/'.substr((string) (now()->year + 1), -2) }})
+                                        e scadono l'ultimo giorno prima della stagione successiva. Il mese di inizio si cambia nella sezione Modalità ASD/SSD.
+                                    </div>
+                                @elseif ($associazione->tesseramento()->tipo_scadenza_default === 'stagione')
+                                    <div class="form-text text-warning">La stagione sportiva vale solo con la modalità ASD/SSD attiva: finché è spenta le nuove tessere scadono il 31 dicembre.</div>
+                                @endif
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="cfg_giorni">Giorni di preavviso notifiche scadenza</label>
@@ -248,6 +265,7 @@
                         </div>
                         <button class="btn btn-primary mt-3" type="submit">Salva tesseramento</button>
                     </form>
+                    @include('struttura.configurazioni._avviso-stagione')
                 </div>
             </div>
         @endif
@@ -299,7 +317,7 @@
                             </button>
                         </div>
                     </form>
-                    <script>
+                    <script @cspNonce>
                         document.getElementById('btnInformativaPredefinita')?.addEventListener('click', function () {
                             var area = document.getElementById('privacy_policy_html');
                             if (area.value.trim() !== '' && ! confirm('Sostituire il testo attuale con il modello predefinito?')) return;
@@ -387,7 +405,7 @@
                     <form method="GET" action="{{ route('configurazioni.index') }}" class="mb-3">
                         <input type="hidden" name="section" value="tessera-template">
                         <label class="form-label" for="tipo_id_sel">Tipo socio</label>
-                        <select class="form-select" id="tipo_id_sel" name="tipo_id" onchange="this.form.submit()">
+                        <select class="form-select" id="tipo_id_sel" name="tipo_id" data-invio-automatico>
                             <option value="">Template default (tutti i tipi)</option>
                             @foreach ($tipiSocio as $tipo)
                                 <option value="{{ $tipo->id }}" @selected($tipoSelezionato === $tipo->id)>{{ $tipo->nome }}</option>
@@ -473,9 +491,11 @@
                                 </select>
                             </div>
                             <div class="col-md-3">
-                                <label class="form-label" for="paypal_whid">Webhook ID</label>
-                                <input type="text" class="form-control" id="paypal_whid" name="paypal_webhook_id"
+                                <label class="form-label" for="paypal_whid">Webhook ID <span class="text-danger" title="Obbligatorio se PayPal è abilitato">*</span></label>
+                                <input type="text" class="form-control @error('paypal_webhook_id') is-invalid @enderror" id="paypal_whid" name="paypal_webhook_id"
                                        value="{{ old('paypal_webhook_id', $paymentSettings?->paypal_webhook_id) }}">
+                                @error('paypal_webhook_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                <div class="form-text">Obbligatorio se PayPal è abilitato: serve a verificare la firma dei webhook.</div>
                             </div>
                         </div>
 
@@ -509,6 +529,10 @@
             @include('struttura.configurazioni._google-calendar')
         @endif
 
+        @if ($section === 'asd')
+            @include('struttura.configurazioni._asd')
+        @endif
+
         @if ($section === 'invito')
             @php
                 $linkIscrizione = \Illuminate\Support\Facades\Route::has('pubblico.iscriviti')
@@ -535,7 +559,7 @@
                     <div class="input-group mb-3">
                         <input type="text" class="form-control" id="link_invito" readonly value="{{ $linkIscrizione }}">
                         <button class="btn btn-outline-primary" type="button" id="btnCopiaInvito"
-                                onclick="navigator.clipboard.writeText(document.getElementById('link_invito').value).then(() => { this.innerHTML = '<i class=&quot;bi bi-check-lg me-1&quot;></i>Copiato!'; setTimeout(() => { this.innerHTML = '<i class=&quot;bi bi-clipboard me-1&quot;></i>Copia link'; }, 2000); });">
+                                data-copia-da="link_invito" data-copia-icona="bi bi-check-lg me-1" data-copia-feedback="Copiato!" data-copia-ripristina="2000">
                             <i class="bi bi-clipboard me-1"></i>Copia link
                         </button>
                     </div>
@@ -567,7 +591,7 @@
 @endsection
 
 @push('scripts')
-<script>
+<script @cspNonce>
 document.addEventListener('DOMContentLoaded', function () {
     // Modale sede: precompila in modifica, pulisce in creazione
     var modalSede = document.getElementById('modalSede');
@@ -588,4 +612,8 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 });
 </script>
+@endpush
+
+@push('scripts')
+<script src="{{ asset('assets/js/indirizzo-comuni.js') }}" defer></script>
 @endpush

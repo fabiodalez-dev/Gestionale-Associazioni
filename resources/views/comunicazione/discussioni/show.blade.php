@@ -36,6 +36,7 @@
                 </span>
             </div>
             <div class="mb-2">{!! $messaggio->testoHtml() !!}</div>
+            @include('area-soci.discussioni._allegati', ['messaggio' => $messaggio, 'rotta' => 'discussioni.messaggi.allegato'])
             @if ($messaggio->nascosto_at)
                 <form method="POST" action="{{ route('discussioni.messaggi.ripristina', $messaggio) }}">@csrf<button type="submit" class="btn btn-sm btn-outline-success">Ripristina</button></form>
             @else

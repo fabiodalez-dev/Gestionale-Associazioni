@@ -4,12 +4,15 @@ namespace App\Http\Controllers\Tessere;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Tessere\GeneraMassivoTessereRequest;
+use App\Http\Requests\Tessere\PdfTesseraRequest;
 use App\Http\Requests\Tessere\StoreTesseraRequest;
 use App\Http\Requests\Tessere\UpdateTesseraRequest;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Services\Tessere\AnnoSociale;
+use App\Services\Tessere\FormatoStampaTessera;
 use App\Services\Tessere\TesseraGiaPresenteException;
 use App\Services\Tessere\TesseraIssuer;
 use App\Services\Tessere\TesseraPdfRenderer;
@@ -51,7 +54,7 @@ class TesseraController extends Controller
     {
         $this->authorize('viewAny', Tessera::class);
 
-        $anno = (int) $request->input('anno', now()->year);
+        $anno = (int) $request->input('anno', AnnoSociale::delTenant()->corrente());
         $query = $this->queryFiltrata($anno, trim((string) $request->input('search', '')), (string) $request->input('stato', 'all'))
             ->with(['socio.tipoSocio'])
             ->select('tessere.*')
@@ -89,7 +92,9 @@ class TesseraController extends Controller
 
         $associazione = $this->associazioneCorrente();
 
-        $annoCorrente = (int) now()->year;
+        // Anno sociale in corso: stagione sportiva per le ASD a stagione (issue #83)
+        $annoSociale = AnnoSociale::per($associazione);
+        $annoCorrente = $annoSociale->corrente();
         $anno = (int) $request->input('anno', $annoCorrente);
         $search = trim((string) $request->input('search', ''));
         $stato = (string) $request->input('stato', 'all');
@@ -111,6 +116,7 @@ class TesseraController extends Controller
                 'html' => view('tessere.partials.risultati', [
                     'tessere' => $tessere,
                     'sogliaInScadenza' => $sogliaInScadenza,
+                    'formatiStampa' => FormatoStampaTessera::opzioni(),
                 ])->render(),
             ]);
         }
@@ -165,7 +171,10 @@ class TesseraController extends Controller
             'tipoScadenza' => $associazione ? $this->issuer->tipoScadenza($associazione) : Tessera::TIPO_SCADENZA_SOLARE,
             'sogliaInScadenza' => $sogliaInScadenza,
             'numeroSuggerito' => $annoCorrente.'0001',
+            'formatiStampa' => FormatoStampaTessera::opzioni(),
             'annoCorrente' => $annoCorrente,
+            'annoSociale' => $annoSociale,
+            'scadenzaSuggerita' => $annoSociale->fine($annoCorrente)->toDateString(),
         ]);
     }
 
@@ -218,13 +227,16 @@ class TesseraController extends Controller
         $dataScadenza = $dati['data_scadenza'] ?? null;
         if (empty($dataScadenza)) {
             $dataScadenza = $this->issuer
-                ->calcolaScadenza($tipoScadenza, (int) $dati['anno_validita'], Carbon::parse($dati['data_emissione']))
+                ->calcolaScadenza($tipoScadenza, (int) $dati['anno_validita'], Carbon::parse($dati['data_emissione']), $associazione)
                 ->toDateString();
         }
 
+        // Il socio passa dalla query Eloquent (scope tenant e sede), come in store()
+        $socio = Socio::query()->findOrFail($dati['socio_id']);
+
         try {
             $tessera->update([
-                'socio_id' => $dati['socio_id'],
+                'socio_id' => $socio->id,
                 'numero_tessera' => $dati['numero_tessera'],
                 'anno_validita' => (int) $dati['anno_validita'],
                 'data_emissione' => $dati['data_emissione'],
@@ -318,7 +330,7 @@ class TesseraController extends Controller
     /**
      * Download PDF della tessera (GET idempotente, layout legacy §6.5).
      */
-    public function pdf(Tessera $tessera): Response
+    public function pdf(PdfTesseraRequest $request, Tessera $tessera): Response
     {
         $this->authorize('view', $tessera);
 
@@ -328,7 +340,7 @@ class TesseraController extends Controller
             $tessera->save();
         }
 
-        return $this->pdf->render($tessera);
+        return $this->pdf->render($tessera, $request->formato());
     }
 
     /**
@@ -342,7 +354,7 @@ class TesseraController extends Controller
         $associazione = $tessera->associazione;
 
         $qrDataUri = $this->qr->generateDataUri(
-            $tessera->qr_code_url ?: $this->qr->verificationUrl($tessera),
+            $this->qr->urlPerStampa($tessera),
             3
         );
 
@@ -390,11 +402,15 @@ class TesseraController extends Controller
 
     /**
      * Tessere doppie (stesso socio e anno, non annullate) rimaste fuori dal
-     * vincolo socio/anno (da prima del vincolo o dall'import legacy): prima
-     * applica il vincolo o vi riporta le tessere sistemate, poi elenca quelle
-     * dei soci visibili all'utente (associazione e perimetro sedi), il
+     * vincolo socio/anno (da prima del vincolo o dall'import legacy): elenca
+     * quelle dei soci visibili all'utente (associazione e perimetro sedi), il
      * numero di quelle dei soci nel cestino (da ripristinare per correggerle)
-     * e quello delle altre fuori vista, che lo bloccano comunque.
+     * e quello delle altre fuori vista (altre sedi), che lo bloccano comunque.
+     *
+     * Sola lettura, limitata ai soci dell'associazione corrente: applicare il
+     * vincolo (DDL) e riallineare la colonna (update su tutta la tabella,
+     * cross-tenant) spetta al comando notturno tessere:applica-vincolo-anno e
+     * al salvataggio della singola tessera, non a ogni apertura della pagina.
      *
      * @return array{visibili: Collection<int, \stdClass>, cestino: int, altri: int}|null
      */
@@ -402,9 +418,7 @@ class TesseraController extends Controller
     {
         // Anche con il vincolo attivo possono esserci doppioni rimasti fuori
         // (import legacy): l'elenco si basa sulle tessere, non sull'indice
-        $vincolo = app(VincoloTessereAnnoService::class);
-        $vincolo->sistema();
-        $tutti = $vincolo->doppioni();
+        $tutti = app(VincoloTessereAnnoService::class)->doppioni($associazione?->id);
         if ($tutti->isEmpty()) {
             return null;
         }

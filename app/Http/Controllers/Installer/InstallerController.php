@@ -5,15 +5,56 @@ namespace App\Http\Controllers\Installer;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Installer\AdminRequest;
 use App\Http\Requests\Installer\DatabaseRequest;
-use App\Http\Requests\Installer\EmailRequest;
+use App\Rules\HostnameOIp;
 use App\Services\Installer\InstallerService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 
 class InstallerController extends Controller
 {
-    public function __construct(private readonly InstallerService $installer) {}
+    /** Esito di storage:link passato alla pagina di benvenuto */
+    public const SESSIONE_STORAGE = 'installer.storage_collegato';
+
+    public function __construct(private readonly InstallerService $installer)
+    {
+        // Difesa in profondità rispetto a EnsureInstalled: con l'installer
+        // disattivato il wizard non deve esistere, qualunque sia l'ordine
+        // dei middleware
+        abort_unless(config('installer.enabled'), 404);
+    }
+
+    /**
+     * Gli step che scrivono (.env, schema, super admin) non girano MAI su
+     * un'applicazione già installata, anche se il middleware venisse
+     * aggirato: il lock è autorevole.
+     */
+    private function rifiutaSeInstallata(): void
+    {
+        abort_if(file_exists((string) config('installer.lock_file')), 404);
+    }
+
+    /**
+     * Diagnosi dell'installazione (sola lettura): stato di lock, marcatore
+     * del wizard, .env, connessione, schema e super admin, con il rimedio per
+     * ogni anomalia. Solo finché l'app non è installata.
+     */
+    public function diagnosi(Request $request): View
+    {
+        $this->rifiutaSeInstallata();
+
+        $token = $request->cookies->get((string) config('installer.in_progress_cookie'));
+
+        return view('installer.diagnosi', [
+            'step' => 0,
+            'controlli' => $this->installer->diagnosi(is_string($token) ? $token : null),
+            'altroBrowser' => $request->query('motivo') === 'altro-browser',
+        ]);
+    }
 
     /** Step 1 — requisiti di sistema */
     public function requirements(): View
@@ -46,6 +87,8 @@ class InstallerController extends Controller
 
     public function databaseStore(DatabaseRequest $request): RedirectResponse
     {
+        $this->rifiutaSeInstallata();
+
         $cfg = $request->validated();
 
         $esito = $this->installer->testDatabase($cfg, $request->boolean('crea_database'));
@@ -91,17 +134,33 @@ class InstallerController extends Controller
                 ->withErrors(['database' => 'Installazione dello schema fallita: '.$e->getMessage()]);
         }
 
-        $this->installer->writeEnv([
+        $valori = [
             'DB_CONNECTION' => 'mysql',
             'DB_HOST' => $cfg['host'],
             'DB_PORT' => (string) $cfg['port'],
             'DB_DATABASE' => $cfg['database'],
             'DB_USERNAME' => $cfg['username'],
             'DB_PASSWORD' => (string) ($cfg['password'] ?? ''),
-            // root() include l'eventuale sottocartella (es. /public o
-            // /gestionale/public): gli URL generati devono partire da lì
-            'APP_URL' => rtrim($request->root(), '/'),
-        ]);
+        ];
+
+        // root() include l'eventuale sottocartella (es. /public o
+        // /gestionale/public): gli URL generati devono partire da lì. Deriva
+        // dall'header Host della richiesta, quindi si scrive nel .env solo se
+        // è un URL http(s) con un host plausibile (stessa regola della pagina
+        // Impostazioni di sistema); altrimenti resta l'APP_URL già presente
+        $appUrl = rtrim($request->root(), '/');
+        if ($this->appUrlValido($appUrl)) {
+            $valori['APP_URL'] = $appUrl;
+            if (parse_url($appUrl, PHP_URL_SCHEME) === 'https') {
+                // Il sito è servito in https: il cookie di sessione non deve
+                // mai viaggiare in chiaro
+                $valori['SESSION_SECURE_COOKIE'] = 'true';
+            }
+        } else {
+            Log::warning('Installer: APP_URL non scritto perché l\'URL della richiesta non è valido', ['url' => $appUrl]);
+        }
+
+        $this->installer->writeEnv($valori);
 
         // Token in cookie HttpOnly (non cifrato: il middleware EnsureInstalled
         // gira prima di EncryptCookies), valido quanto il marcatore
@@ -121,7 +180,22 @@ class InstallerController extends Controller
             ->with('success', "Database configurato: schema installato ({$risultato['tabelle']} tabelle).");
     }
 
-    /** Step 3 — super amministratore e prima associazione */
+    /**
+     * URL http(s) assoluto (max 255, come il campo APP_URL delle Impostazioni
+     * di sistema) con un host che sia un nome host o un indirizzo IP.
+     */
+    private function appUrlValido(string $url): bool
+    {
+        if (Validator::make(['url' => $url], ['url' => ['required', 'string', 'max:255', 'url:http,https']])->fails()) {
+            return false;
+        }
+
+        $host = (string) parse_url($url, PHP_URL_HOST);
+
+        return HostnameOIp::valido(trim($host, '[]'));
+    }
+
+    /** Step 3 (ultimo) — super amministratore e prima associazione */
     public function admin(): View|RedirectResponse
     {
         if (! $this->installer->databaseReady()) {
@@ -130,77 +204,62 @@ class InstallerController extends Controller
         }
 
         if ($this->installer->adminExists()) {
-            return redirect()->route('installer.email');
+            // Il middleware chiude già il wizard con un super admin presente:
+            // qui resta solo la difesa in profondità
+            $this->installer->markInstalled();
+
+            return redirect('/login');
         }
 
         return view('installer.admin', ['step' => 3]);
     }
 
+    /**
+     * Crea il super admin e chiude l'installazione nella stessa richiesta:
+     * lock scritto subito, marcatore in-corso eliminato, cookie del wizard
+     * dimenticato e amministratore già autenticato. Tra la creazione
+     * dell'admin e la fine del wizard non resta nessuna finestra in cui
+     * /install* sia aperto (prima restavano gli step email e fine, per
+     * due ore, al browser con il cookie). Le email di piattaforma si
+     * configurano da Impostazioni di sistema: la dashboard lo ricorda
+     * finché il mailer è log o array.
+     */
     public function adminStore(AdminRequest $request): RedirectResponse
     {
+        $this->rifiutaSeInstallata();
+
         if (! $this->installer->databaseReady()) {
             return redirect()->route('installer.database');
         }
 
-        if (! $this->installer->adminExists()) {
-            $this->installer->createAdmin($request->validated());
+        if ($this->installer->adminExists()) {
+            $this->installer->markInstalled();
 
-            if ($request->boolean('dati_demo')) {
+            return redirect('/login');
+        }
+
+        $admin = $this->installer->createAdmin($request->validated());
+
+        // Prima di tutto il resto: anche se i dati demo fallissero,
+        // l'installazione è chiusa e il wizard non si riapre
+        $this->installer->markInstalled();
+        $storageCollegato = $this->installer->collegaStorage();
+
+        Auth::login($admin);
+        $request->session()->regenerate();
+
+        if ($request->boolean('dati_demo')) {
+            try {
                 $this->installer->seedDemo();
+            } catch (\Throwable $e) {
+                report($e);
+                $request->session()->flash('warning', 'Installazione completata, ma i dati dimostrativi non sono stati caricati: il dettaglio è nel log dell\'applicazione.');
             }
         }
 
-        return redirect()->route('installer.email');
-    }
+        $request->session()->flash(self::SESSIONE_STORAGE, $storageCollegato);
 
-    /** Step 4 — email di piattaforma (facoltativo) */
-    public function email(): View|RedirectResponse
-    {
-        if (! $this->installer->adminExists()) {
-            return redirect()->route('installer.admin');
-        }
-
-        return view('installer.email', ['step' => 4]);
-    }
-
-    public function emailStore(EmailRequest $request): RedirectResponse
-    {
-        $dati = $request->validated();
-
-        if (($dati['driver'] ?? 'log') === 'smtp') {
-            $this->installer->writeEnv(array_filter([
-                'MAIL_MAILER' => 'smtp',
-                'MAIL_HOST' => $dati['smtp_host'],
-                'MAIL_PORT' => (string) $dati['smtp_port'],
-                'MAIL_USERNAME' => $dati['smtp_username'] ?? '',
-                'MAIL_PASSWORD' => $dati['smtp_password'] ?? '',
-                // 'tls' (STARTTLS) usa scheme 'smtp': Symfony accetta solo smtp|smtps
-                'MAIL_SCHEME' => ($dati['smtp_encryption'] ?? null) === 'smtps' ? 'smtps' : 'smtp',
-                'MAIL_FROM_ADDRESS' => $dati['from_address'],
-                'MAIL_FROM_NAME' => $dati['from_name'],
-            ], fn ($v) => $v !== null));
-        } elseif (filled($dati['from_address'] ?? null)) {
-            $this->installer->writeEnv([
-                'MAIL_FROM_ADDRESS' => $dati['from_address'],
-                'MAIL_FROM_NAME' => $dati['from_name'] ?? config('app.name'),
-            ]);
-        }
-
-        return redirect()->route('installer.done');
-    }
-
-    /** Step 5 — riepilogo e lock */
-    public function done(): View|RedirectResponse
-    {
-        if (! $this->installer->adminExists()) {
-            return redirect()->route('installer.admin');
-        }
-
-        $this->installer->markInstalled();
-
-        return view('installer.done', [
-            'step' => 5,
-            'storageCollegato' => $this->installer->collegaStorage(),
-        ]);
+        return redirect()->route('benvenuto')
+            ->withoutCookie((string) config('installer.in_progress_cookie'));
     }
 }

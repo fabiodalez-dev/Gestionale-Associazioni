@@ -1,10 +1,16 @@
 {{--
     Ricevuta di pagamento quota NUMERATA per anno (f.21 PIANO-VITA-SOCIALE).
     Variabili: $ricevuta (Ricevuta), $quota (?Quota), $associazione (?Associazione), $socio (?Socio),
-    $dati (Ricevuta::datiStampa: istantanea salvata all'emissione, dati correnti per le ricevute storiche).
+    $dati (Ricevuta::datiStampa: istantanea salvata all'emissione, dati correnti per le ricevute storiche),
+    $verifica (?DocumentoVerificabile), $verificaUrl (?string), $qrSvg (?string): codice e QR di verifica pubblica (#77).
 --}}
 @php
     $dati ??= $ricevuta->datiStampa($quota ?? null, $socio ?? null);
+    // Ricevuta di una prenotazione pagata (issue #61): la causale è nell'istantanea
+    $perPrenotazione = $ricevuta->prenotazione_id !== null;
+    // Piede: quello salvato all'emissione (modalità ASD/SSD), la frase di sempre per le altre ricevute
+    $piede = nl2br(htmlspecialchars($dati['piede'] ?? \App\Settings\AsdFiscoSettings::PIEDE_PREDEFINITO, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8'), false);
+    $euroRicevuta = fn ($valore) => '&euro; '.number_format((float) $valore, 2, ',', '.');
 @endphp
 <!DOCTYPE html>
 <html lang="it">
@@ -21,6 +27,10 @@
         table.dettagli th, table.dettagli td { border: 1px solid #ddd; padding: 8px 10px; text-align: left; }
         table.dettagli th { background: #f8f9fa; width: 40%; }
         .importo { font-size: 18px; font-weight: bold; color: #0D9488; }
+        .verifica { margin-top: 28px; border: 1px solid #ddd; padding: 10px; }
+        .verifica td { vertical-align: middle; font-size: 11px; }
+        .verifica .codice { font-family: DejaVu Sans Mono, monospace; font-size: 14px; font-weight: bold; letter-spacing: 1px; }
+        .nota-fiscale { margin-top: 20px; font-size: 11px; border-left: 3px solid #0D9488; padding: 6px 10px; }
         .footer { margin-top: 40px; font-size: 10px; color: #888; border-top: 1px solid #ddd; padding-top: 8px; }
     </style>
 </head>
@@ -44,13 +54,23 @@
         Si attesta che <strong>{{ filled($dati['intestatario']) ? $dati['intestatario'] : '—' }}</strong>
         @if (filled($dati['numero_socio'])) (socio n. {{ $dati['numero_socio'] }}) @endif
         @if (filled($dati['codice_fiscale'])) &mdash; C.F. {{ $dati['codice_fiscale'] }} @endif
-        ha versato la quota di seguito dettagliata.
+        ha versato {{ $perPrenotazione ? "l'importo" : 'la quota' }} di seguito {{ $perPrenotazione ? 'dettagliato' : 'dettagliata' }}.
     </p>
+    @if (filled($dati['pagante'] ?? null))
+        <p>Pagamento effettuato da <strong>{{ $dati['pagante'] }}</strong>@if (filled($dati['pagante_codice_fiscale'] ?? null)) &mdash; C.F. {{ $dati['pagante_codice_fiscale'] }}@endif.</p>
+    @endif
 
     <table class="dettagli">
-        <tr><th>Tipo quota</th><td>{{ $dati['tipo_quota'] ?? 'Quota Associativa' }}</td></tr>
-        <tr><th>Anno di riferimento</th><td>{{ $ricevuta->anno }}</td></tr>
+        <tr><th>{{ $perPrenotazione ? 'Causale' : 'Tipo quota' }}</th><td>{{ $dati['tipo_quota'] ?? ($perPrenotazione ? 'Prenotazione evento' : 'Quota Associativa') }}</td></tr>
+        <tr><th>Anno di riferimento</th><td>{{ $ricevuta->anno_riferimento ?? $ricevuta->anno }}</td></tr>
         <tr><th>Importo</th><td class="importo">&euro; {{ number_format((float) $ricevuta->importo, 2, ',', '.') }}</td></tr>
+        @if (($dati['imponibile'] ?? null) !== null)
+            <tr><th>Imponibile</th><td>{!! $euroRicevuta($dati['imponibile']) !!}</td></tr>
+            <tr><th>IVA {{ rtrim(rtrim(number_format((float) $dati['aliquota_iva'], 2, ',', ''), '0'), ',') }}%</th><td>{!! $euroRicevuta($dati['imposta']) !!}</td></tr>
+        @endif
+        @if (($dati['natura'] ?? null) === \App\Settings\AsdFiscoSettings::NATURA_COMMERCIALE)
+            <tr><th>Natura</th><td>Attività commerciale</td></tr>
+        @endif
         <tr><th>Data pagamento</th><td>{{ $dati['data_pagamento']?->format('d/m/Y') ?? '—' }}</td></tr>
         <tr><th>Metodo di pagamento</th><td>{{ ucfirst((string) ($dati['metodo_pagamento'] ?? '—')) }}</td></tr>
         @if (filled($dati['riferimento_transazione']))
@@ -58,9 +78,26 @@
         @endif
     </table>
 
+    @if (filled($dati['nota_fiscale'] ?? null))
+        <div class="nota-fiscale">{!! nl2br(e($dati['nota_fiscale'])) !!}</div>
+    @endif
+
+    @if (! empty($verifica))
+        <table class="verifica">
+            <tr>
+                <td style="width: 130px;">{!! $qrSvg !!}</td>
+                <td>
+                    Codice di verifica: <span class="codice">{{ $verifica->codice_formattato }}</span><br>
+                    Per verificare l'autenticità della ricevuta inquadra il QR oppure apri<br>
+                    {{ $verificaUrl }}
+                </td>
+            </tr>
+        </table>
+    @endif
+
     <div class="footer">
         Ricevuta n. {{ $ricevuta->numero }}/{{ $ricevuta->anno }} generata il {{ now()->format('d/m/Y H:i') }} — {{ $associazione?->nome }}.
-        Documento non valido ai fini fiscali se non accompagnato dalle registrazioni contabili dell'associazione.
+        {!! $piede !!}
     </div>
 </body>
 </html>

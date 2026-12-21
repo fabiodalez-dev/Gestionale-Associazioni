@@ -8,6 +8,7 @@ use App\Models\Associazione;
 use App\Models\Socio;
 use App\Models\Turno;
 use App\Models\TurnoAssegnazione;
+use App\Services\Verifica\DocumentoVerificaService;
 use App\Services\VolontariTurni\RegistroOreService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -107,7 +108,7 @@ class RegistroOreController extends Controller
     /**
      * Attestato PDF annuale delle ore di volontariato di un socio (f.5).
      */
-    public function attestato(Request $request, Socio $socio): Response
+    public function attestato(Request $request, Socio $socio, DocumentoVerificaService $verifiche): Response
     {
         $this->authorize('view', $socio);
 
@@ -118,6 +119,10 @@ class RegistroOreController extends Controller
 
         $associazione = Associazione::query()->find($socio->associazione_id);
 
+        // Codice di verifica pubblica (#77): lo stesso finché il totale non
+        // cambia, altrimenti il precedente risulta annullato
+        $verifica = $verifiche->perAttestatoVolontariato($socio, $anno, $totale);
+
         $pdf = Pdf::loadView('volontari-turni.pdf.attestato', [
             'socio' => $socio,
             'associazione' => $associazione,
@@ -125,6 +130,9 @@ class RegistroOreController extends Controller
             'voci' => $voci,
             'totale' => $totale,
             'registro' => $this->registro,
+            'verifica' => $verifica,
+            'verificaUrl' => $verifiche->url($verifica),
+            'qrSvg' => $verifiche->qrSvg($verifica),
         ]);
 
         $nomeFile = 'attestato-volontariato-'.str($socio->nome_completo)->slug()->limit(50, '').'-'.$anno.'.pdf';

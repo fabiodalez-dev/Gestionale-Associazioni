@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSede;
+use App\Services\Economia\IvaMovimento;
+use App\Settings\AsdFiscoSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,6 +19,12 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * con categoria, data e collegamento polimorfico opzionale all'origine
  * (Quota, Prenotazione o Donazione). L'unique su origine garantisce
  * l'idempotenza dei movimenti generati automaticamente post-pagamento.
+ *
+ * IVA (modalità ASD/SSD, issue #83): importo è sempre il lordo; aliquota o
+ * codice di esenzione, imponibile, imposta e imposta detraibile sono
+ * un'istantanea presa al salvataggio da IvaMovimento (eventi creating e saving), così
+ * vale per ogni percorso di creazione. Vuoti per i movimenti istituzionali
+ * e quando la modalità o l'IVA sono spente.
  */
 class Movimento extends Model
 {
@@ -48,6 +56,8 @@ class Movimento extends Model
         'importo',
         'data',
         'categoria_id',
+        // Natura fiscale (modalità ASD, fase 6); vuota = quella della categoria
+        'natura',
         'progetto_id',
         'descrizione',
         'metodo',
@@ -60,8 +70,54 @@ class Movimento extends Model
     {
         return [
             'importo' => 'decimal:2',
+            'aliquota_iva' => 'decimal:2',
+            'imponibile' => 'decimal:2',
+            'imposta' => 'decimal:2',
+            'imposta_detraibile' => 'decimal:2',
             'data' => 'date',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Campi IVA non assegnabili: li scrive solo IvaMovimento. creating e
+        // non saving: alla creazione associazione_id arriva dal contesto
+        // (BelongsToAssociazione, evento creating registrato prima di questo)
+        $iva = fn (Movimento $movimento) => app(IvaMovimento::class)->applica($movimento);
+        static::creating($iva);
+        // saving e non updating: anche un salvataggio senza modifiche dà
+        // l'IVA a un movimento commerciale registrato con l'IVA spenta
+        static::saving(function (Movimento $movimento) use ($iva): void {
+            if ($movimento->exists) {
+                $iva($movimento);
+            }
+        });
+    }
+
+    /**
+     * Ha l'istantanea IVA (movimento commerciale salvato con l'IVA attiva).
+     */
+    public function haIva(): bool
+    {
+        return $this->imponibile !== null;
+    }
+
+    /**
+     * Etichetta del trattamento IVA condivisa da categorie e movimenti:
+     * "IVA 22%" o il codice di esenzione (es. "N4").
+     */
+    public static function etichettaTrattamentoIva(float $aliquota, ?string $naturaIva): string
+    {
+        if ($naturaIva !== null && $naturaIva !== '') {
+            return $naturaIva;
+        }
+
+        return 'IVA '.rtrim(rtrim(number_format($aliquota, 2, ',', ''), '0'), ',').'%';
+    }
+
+    public function etichettaIva(): string
+    {
+        return $this->haIva() ? self::etichettaTrattamentoIva((float) $this->aliquota_iva, $this->natura_iva) : '';
     }
 
     /**
@@ -73,6 +129,15 @@ class Movimento extends Model
         $importo = (float) $this->importo;
 
         return $this->tipo === self::TIPO_USCITA ? -$importo : $importo;
+    }
+
+    /**
+     * Natura fiscale (modalità ASD/SSD): quella del movimento, altrimenti
+     * quella della categoria, altrimenti istituzionale.
+     */
+    public function naturaEffettiva(): string
+    {
+        return $this->natura ?? $this->categoria->natura ?? AsdFiscoSettings::NATURA_ISTITUZIONALE;
     }
 
     /**

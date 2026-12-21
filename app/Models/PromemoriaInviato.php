@@ -37,6 +37,18 @@ class PromemoriaInviato extends Model
     /** Promemoria documento socio in scadenza (f.23). */
     public const TIPO_DOCUMENTO_SCADENZA = 'documento_scadenza';
 
+    /**
+     * Certificato medico in scadenza (modalità ASD, issue #83): step = giorni
+     * prima della scadenza, riferimento_id = documento.
+     */
+    public const TIPO_CERTIFICATO_SCADENZA = 'certificato_scadenza';
+
+    /**
+     * Certificato medico scaduto (modalità ASD, issue #83): step = giorni
+     * dopo la scadenza (step è unsigned), riferimento_id = documento.
+     */
+    public const TIPO_CERTIFICATO_SCADUTO = 'certificato_scaduto';
+
     /** Promemoria turno in programma domani (f.6). */
     public const TIPO_TURNO = 'turno';
 

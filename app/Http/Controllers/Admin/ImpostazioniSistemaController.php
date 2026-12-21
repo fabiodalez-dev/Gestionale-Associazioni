@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Account;
+use App\Models\Socio;
 use App\Models\Utente;
+use App\Services\Installer\InstallerService;
 use App\Services\Sistema\EnvEditor;
 use App\Support\LimiteAccessi;
 use Illuminate\Contracts\View\View;
@@ -61,6 +63,16 @@ class ImpostazioniSistemaController extends Controller
 
         $modifiche = $this->modificheDaInput($campi, $dati, $request);
 
+        // Segreti generabili (password dei backup): se richiesto e il campo
+        // resta vuoto, si genera un valore casuale da mostrare una sola volta
+        $generati = [];
+        foreach ($campi as $chiave => $campo) {
+            if (! empty($campo['generabile']) && $request->boolean($chiave.'_genera') && ($modifiche[$chiave] ?? '') === '') {
+                $modifiche[$chiave] = InstallerService::nuovaPasswordBackup();
+                $generati[] = ['label' => (string) $campo['label'], 'chiave' => $chiave, 'valore' => $modifiche[$chiave]];
+            }
+        }
+
         if ($sezione === 'database') {
             $errore = $this->verificaDatabase($modifiche);
             if ($errore !== null) {
@@ -74,9 +86,16 @@ class ImpostazioniSistemaController extends Controller
             return back()->withInput($request->except($this->campiSegreti($campi)))->with('error', $e->getMessage());
         }
 
+        if ($generati !== []) {
+            activity('sicurezza')->causedBy($request->user())
+                ->withProperties(['chiavi' => array_column($generati, 'chiave')])
+                ->log('Generata la password degli archivi di backup');
+        }
+
         return redirect()
             ->route('impostazioni-sistema.index', ['sezione' => $sezione])
-            ->with('success', $sezioni[$sezione]['titolo'].': impostazioni salvate.');
+            ->with('success', $sezioni[$sezione]['titolo'].': impostazioni salvate.')
+            ->with('segreti_generati', $generati);
     }
 
     /**
@@ -140,9 +159,32 @@ class ImpostazioniSistemaController extends Controller
             $sessioni = DB::table((string) config('session.table', 'sessions'))->where('id', '!=', $request->session()->getId())->delete();
         }
 
-        activity('sicurezza')->causedBy($request->user())->withProperties(['ricordami' => $utenti + $account, 'sessioni' => $sessioni])->log('Revocati tutti gli accessi ricordati');
+        // Anche i link pendenti che danno un accesso senza password: token
+        // "imposta password" dei soci, inviti degli utenti e token del broker
+        // di recupero password (utenti e account)
+        $tokenSoci = Socio::allTenants()->withTrashed()
+            ->where(fn ($q) => $q->whereNotNull('password_reset_token')->orWhereNotNull('password_reset_expires'))
+            ->update(['password_reset_token' => null, 'password_reset_expires' => null]);
+        // Inviti con nonce pendente più quelli legacy ancora aperti (nessun
+        // invito registrato, utente mai entrato); le righe già chiuse restano
+        // fuori dal conteggio
+        $inviti = Utente::query()
+            ->where(fn ($q) => $q->whereNotNull('invito_token')
+                ->orWhere(fn ($q) => $q->whereNull('invito_scade_at')->whereNull('last_login')))
+            ->update(Utente::invitoChiuso());
+        $tokenBroker = DB::table((string) config('auth.passwords.utenti.table', 'password_reset_tokens'))->delete();
 
-        return back()->with('success', 'Accessi revocati: '.($utenti + $account).' "Ricordami" annullati'.(config('session.driver') === 'database' ? ', '.$sessioni.' sessioni chiuse' : '').'. Tutti dovranno accedere di nuovo.');
+        activity('sicurezza')->causedBy($request->user())->withProperties([
+            'ricordami' => $utenti + $account,
+            'sessioni' => $sessioni,
+            'token_soci' => $tokenSoci,
+            'inviti' => $inviti,
+            'token_recupero' => $tokenBroker,
+        ])->log('Revocati tutti gli accessi ricordati');
+
+        $link = $tokenSoci + $inviti + $tokenBroker;
+
+        return back()->with('success', 'Accessi revocati: '.($utenti + $account).' "Ricordami" annullati'.(config('session.driver') === 'database' ? ', '.$sessioni.' sessioni chiuse' : '').', '.$link.' link di invito o recupero password annullati. Tutti dovranno accedere di nuovo.');
     }
 
     /**
@@ -259,7 +301,7 @@ class ImpostazioniSistemaController extends Controller
                     'BACKUP_NOTIFICATION_MAIL' => ['label' => 'Email notifiche backup e salute', 'tipo' => 'email', 'rules' => ['nullable', 'email', 'max:255']],
                     'FAILED_JOB_EMAILS' => ['label' => 'Email avvisi job falliti', 'tipo' => 'text', 'rules' => ['nullable', 'string', 'max:500', $this->elencoEmail()], 'placeholder' => 'admin@tuodominio.it, tecnico@tuodominio.it', 'help' => 'Separate da virgola. Vuoto = email notifiche backup. Al massimo un avviso ogni 15 minuti per tipo di job.'],
                     'FAILED_JOB_MONITOR_ENABLED' => ['label' => 'Avvisi job falliti attivi', 'tipo' => 'bool', 'rules' => $bool, 'default' => 'true'],
-                    'BACKUP_ARCHIVE_PASSWORD' => ['label' => 'Password archivi di backup', 'tipo' => 'password', 'segreto' => true, 'rules' => ['nullable', 'string', 'max:255'], 'help' => 'Se impostata, gli zip di backup vengono cifrati. Conservala altrove: senza non potrai ripristinarli.'],
+                    'BACKUP_ARCHIVE_PASSWORD' => ['label' => 'Password archivi di backup', 'tipo' => 'password', 'segreto' => true, 'generabile' => true, 'rules' => ['nullable', 'string', 'max:255'], 'help' => 'Se impostata, gli zip di backup (che contengono anche il .env con le credenziali) vengono cifrati. Vale per i backup creati da qui in avanti: quelli già esistenti restano come sono. Conservala altrove: senza non potrai ripristinarli.'],
                     'UPDATE_GITHUB_TOKEN' => ['label' => 'Token GitHub', 'tipo' => 'password', 'segreto' => true, 'rules' => ['nullable', 'string', 'max:255'], 'help' => 'Facoltativo: evita il limite di 60 richieste/ora di GitHub nel controllo aggiornamenti.'],
                     'UPDATE_SELF_ENABLED' => ['label' => 'Aggiornamento in-app abilitato', 'tipo' => 'bool', 'rules' => $bool, 'default' => 'true'],
                 ],
@@ -342,6 +384,9 @@ class ImpostazioniSistemaController extends Controller
         if (config('mail.default') === 'log') {
             $avvisi[] = 'Le email non vengono inviate (mailer "log"): configura l\'SMTP di sistema per il recupero password.';
         }
+        if (blank(config('backup.backup.password'))) {
+            $avvisi[] = 'I backup non sono cifrati e contengono il file .env con le credenziali: genera una password in "Backup e aggiornamenti".';
+        }
         if (! str_starts_with((string) config('app.url'), 'https://') && app()->isProduction()) {
             $avvisi[] = 'APP_URL non usa HTTPS: in produzione i link nelle email devono essere https.';
         }
@@ -376,7 +421,7 @@ class ImpostazioniSistemaController extends Controller
                 'Cache' => config('cache.default'),
                 'Fuso orario' => config('app.timezone'),
             ],
-            'estensioni' => collect(['pdo_mysql', 'openssl', 'mbstring', 'intl', 'gd', 'zip', 'curl', 'bcmath'])
+            'estensioni' => collect(['pdo_mysql', 'openssl', 'mbstring', 'intl', 'gd', 'exif', 'zip', 'curl', 'bcmath'])
                 ->mapWithKeys(fn (string $e) => [$e => extension_loaded($e)])->all(),
             'env' => [
                 'percorso' => $this->env->path(),

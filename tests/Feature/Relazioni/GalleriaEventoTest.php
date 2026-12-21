@@ -76,6 +76,24 @@ class GalleriaEventoTest extends TestCase
         $this->assertCount(2, $this->evento->fresh()->getMedia(Evento::COLLEZIONE_GALLERIA));
     }
 
+    public function test_foto_grande_salvata_ridotta_a_2000_px(): void
+    {
+        // Foto da telefono 4000x3000: il lato lungo scende a RiduciImmagine::LATO_MASSIMO
+        $this->actingAs($this->admin)
+            ->post('/eventi/'.$this->evento->id.'/galleria', [
+                'foto' => [UploadedFile::fake()->image('telefono.jpg', 4000, 3000)],
+            ])
+            ->assertRedirect('/eventi/'.$this->evento->id.'/galleria');
+
+        $media = $this->evento->fresh()->getFirstMedia(Evento::COLLEZIONE_GALLERIA);
+        $this->assertNotNull($media);
+
+        $contenuto = Storage::disk($media->disk)->get($media->getPathRelativeToRoot());
+        $dimensioni = getimagesizefromstring((string) $contenuto);
+        $this->assertSame([2000, 1500], [$dimensioni[0], $dimensioni[1]]);
+        $this->assertSame(strlen((string) $contenuto), (int) $media->size);
+    }
+
     public function test_upload_rifiuta_file_non_immagine(): void
     {
         $this->actingAs($this->admin)
@@ -298,5 +316,29 @@ class GalleriaEventoTest extends TestCase
         $this->actingAs($this->admin)
             ->get('/eventi/'.$this->evento->id.'/galleria/'.$mediaAltrui->id.'/file')
             ->assertNotFound();
+    }
+
+    public function test_upload_rifiuta_immagini_oltre_8000_pixel(): void
+    {
+        $this->actingAs($this->admin)
+            ->post('/eventi/'.$this->evento->id.'/galleria', [
+                'foto' => [UploadedFile::fake()->image('panorama.jpg', 8001, 10)],
+            ])
+            ->assertSessionHasErrors('foto.0');
+
+        $this->assertCount(0, $this->evento->fresh()->getMedia(Evento::COLLEZIONE_GALLERIA));
+    }
+
+    public function test_foto_salvata_con_nome_casuale_e_nome_originale_come_etichetta(): void
+    {
+        $this->actingAs($this->admin)
+            ->post('/eventi/'.$this->evento->id.'/galleria', [
+                'foto' => [UploadedFile::fake()->image('<script>festa.html.png')],
+            ])
+            ->assertSessionHas('success');
+
+        $media = $this->evento->fresh()->getFirstMedia(Evento::COLLEZIONE_GALLERIA);
+        $this->assertMatchesRegularExpression('/^foto-[0-9a-f]{24}\.png$/', $media->file_name);
+        $this->assertSame('<script>festa.html', $media->name);
     }
 }

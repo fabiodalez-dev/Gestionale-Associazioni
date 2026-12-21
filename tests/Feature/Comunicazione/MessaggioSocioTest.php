@@ -43,7 +43,8 @@ class MessaggioSocioTest extends ComunicazioneTestCase
         $this->assertStringContainsString('&lt;giovedì&gt;', $coda->body_html);
         $this->assertStringContainsString('<br', $coda->body_html);
         // Layout brandizzato del tenant
-        $this->assertStringContainsString($this->associazione->nome, $coda->body_html);
+        // Il nome passa da {{ }}: confrontato escapato (nomi casuali con apostrofo)
+        $this->assertStringContainsString(e($this->associazione->nome), $coda->body_html);
 
         $storico = StoricoAttivitaSocio::allTenants()->where('socio_id', $socio->id)->firstOrFail();
         $this->assertSame(MessaggioSocioController::TIPO_ATTIVITA, $storico->tipo_attivita);

@@ -7,6 +7,7 @@ use App\Http\Requests\Email\SaveSmtpSettingsRequest;
 use App\Http\Requests\Email\SendTestEmailRequest;
 use App\Models\Associazione;
 use App\Models\EmailLog;
+use App\Models\EmailLogConteggio;
 use App\Models\SmtpSetting;
 use App\Services\Email\DefaultEmailTemplates;
 use App\Services\Email\EmailService;
@@ -35,9 +36,13 @@ class EmailImpostazioniController extends Controller
                 ->where('status', EmailLog::STATUS_SENT)
                 ->where('sent_at', '>=', now()->subHour())
                 ->count(),
+            // Le righe oltre 12 mesi restano solo come totali mensili (log:pulisci)
             'fallite_totali' => EmailLog::query()
                 ->where('status', EmailLog::STATUS_FAILED)
-                ->count(),
+                ->count()
+                + (int) EmailLogConteggio::query()
+                    ->where('status', EmailLog::STATUS_FAILED)
+                    ->sum('totale'),
         ];
 
         return view('email.impostazioni', [

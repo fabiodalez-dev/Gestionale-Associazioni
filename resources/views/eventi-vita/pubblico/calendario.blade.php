@@ -2,19 +2,20 @@
 
 @section('title', 'Calendario eventi — '.$associazione->nome)
 
+{{-- Canonical: il mese corrente senza parametro, gli altri con ?mese=AAAA-MM --}}
+@section('canonical', $mese->format('Y-m') === now()->format('Y-m') ? route('pubblico.calendario', $associazione->slug) : route('pubblico.calendario', ['associazione' => $associazione->slug, 'mese' => $mese->format('Y-m')]))
+
 @section('content')
     @php
         $nomiMesi = ['', 'Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
         $oggi = now()->format('Y-m-d');
     @endphp
 
-    <nav aria-label="breadcrumb" class="mb-3">
-        <ol class="breadcrumb small">
-            <li class="breadcrumb-item"><a href="{{ route('pubblico.home.show', $associazione->slug) }}">Home</a></li>
-            <li class="breadcrumb-item"><a href="{{ route('pubblico.eventi.index', $associazione->slug) }}">Eventi</a></li>
-            <li class="breadcrumb-item active" aria-current="page">Calendario</li>
-        </ol>
-    </nav>
+    @include('pubblico._breadcrumb', ['voci' => [
+        ['nome' => 'Home', 'url' => route('pubblico.home.show', $associazione->slug)],
+        ['nome' => 'Eventi', 'url' => route('pubblico.eventi.index', $associazione->slug)],
+        ['nome' => 'Calendario', 'url' => route('pubblico.calendario', $associazione->slug)],
+    ]])
 
     <div class="d-flex justify-content-between flex-wrap align-items-center mb-3 gap-2">
         <h1 class="h3 mb-0"><i class="bi bi-calendar3 me-2"></i>{{ $nomiMesi[(int) $mese->format('n')] }} {{ $mese->format('Y') }}</h1>
@@ -33,7 +34,7 @@
 
     <div class="card shadow-sm" style="border-radius: var(--ds-radius-lg); overflow: hidden;">
         <div class="table-responsive">
-            <table class="table table-bordered align-top mb-0" style="table-layout: fixed; min-width: 700px;">
+            <table class="table table-bordered align-top mb-0" data-no-schede style="table-layout: fixed; min-width: 700px;">
                 <thead class="table-light">
                     <tr>
                         @foreach (['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'] as $giorno)

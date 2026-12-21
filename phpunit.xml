@@ -12,6 +12,13 @@
             <directory>tests/Feature</directory>
         </testsuite>
     </testsuites>
+    <groups>
+        <!-- Test di carico (import di 10.000 righe, #57): lenti, girano in CI
+             in un passo a sé (gruppo carico, ci-quality.yml) -->
+        <exclude>
+            <group>carico</group>
+        </exclude>
+    </groups>
     <source>
         <include>
             <directory>app</directory>

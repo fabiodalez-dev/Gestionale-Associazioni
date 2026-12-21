@@ -4,11 +4,13 @@ namespace Tests\Feature\Tessere;
 
 use App\Models\Associazione;
 use App\Models\Quota;
+use App\Models\Ricevuta;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Installer\InstallerService;
 use App\Services\Tessere\TesseraIssuer;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -62,6 +64,9 @@ class EmissioneConcorrenteMysqlTest extends TestCase
         app(InstallerService::class)->installaSchema($this->cfg);
         config(['database.default' => 'mysql']);
         DB::purge('mysql');
+        // Migration più recenti dello schema dell'installer (es. contatore
+        // delle ricevute prima della rigenerazione di schema.sql)
+        Artisan::call('migrate', ['--database' => 'mysql', '--force' => true]);
 
         $this->worker = sys_get_temp_dir().'/worker_tessere_'.bin2hex(random_bytes(6)).'.php';
         file_put_contents($this->worker, $this->sorgenteWorker());
@@ -111,13 +116,48 @@ class EmissioneConcorrenteMysqlTest extends TestCase
             ])->id;
         }
 
-        // Tutti i worker trovano assente la riga del contatore 2031 prima
-        // che uno di loro la crei
+        // Tutti i worker arrivano all'upsert della riga del contatore 2031
+        // mentre il primo la tiene bloccata. Con innodb_snapshot_isolation
+        // (MariaDB ≥ 11.6) chi aveva già lo snapshot riceve 1020 e il
+        // pagamento viene ritentato da capo
         $esiti = $this->avviaWorker('contatore', $associazione->id, $quote);
 
         $this->assertSame(['OK', 'OK', 'OK', 'OK'], $esiti);
         $numeri = Tessera::allTenants()->where('associazione_id', $associazione->id)->where('anno_validita', 2031)->pluck('numero_tessera')->sort()->values()->all();
         $this->assertSame(['20310001', '20310002', '20310003', '20310004'], $numeri);
+
+        // Ogni pagamento ha anche la sua ricevuta, con numeri distinti e consecutivi
+        $this->assertSame([1, 2, 3, 4], $this->numeriRicevute($associazione->id, $quote));
+    }
+
+    public function test_pagamenti_concorrenti_di_soci_diversi_hanno_ognuno_la_sua_ricevuta_numerata(): void
+    {
+        $associazione = Associazione::factory()->create();
+        $quote = [];
+        foreach (range(1, 6) as $_) {
+            $socio = Socio::factory()->create(['associazione_id' => $associazione->id, 'stato' => Socio::STATO_ATTIVO]);
+            $quote[] = Quota::factory()->create([
+                'socio_id' => $socio->id,
+                'associazione_id' => $associazione->id,
+                'anno' => 2031,
+            ])->id;
+        }
+
+        // Ricevuta già emessa prima del contatore (nessuna riga in
+        // ricevuta_counters): la serie riparte dal numero più alto
+        DB::table('ricevute')->insert([
+            'id' => (string) Str::uuid(), 'associazione_id' => $associazione->id, 'numero' => 7, 'anno' => 2031,
+            'importo' => 10, 'emessa_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        // Ogni worker tiene il lock della numerazione per un po': prima
+        // (MAX(numero) con lock sull'intervallo) i pagamenti concorrenti
+        // andavano in deadlock e la ricevuta veniva persa
+        $esiti = $this->avviaWorker('ricevuta', $associazione->id, $quote);
+
+        $this->assertSame(array_fill(0, 6, 'OK'), $esiti);
+        $this->assertSame([8, 9, 10, 11, 12, 13], $this->numeriRicevute($associazione->id, $quote));
+        $this->assertSame(13, (int) DB::table('ricevuta_counters')->where('associazione_id', $associazione->id)->where('anno', 2031)->value('ultimo_numero'));
     }
 
     public function test_generazione_massiva_e_pagamento_concorrente_di_un_socio_del_lotto_non_vanno_in_deadlock(): void
@@ -163,28 +203,39 @@ class EmissioneConcorrenteMysqlTest extends TestCase
         // Seconda sessione: un altro processo (es. la generazione massiva)
         config(['database.connections.mysql_altro' => config('database.connections.mysql')]);
 
-        DB::beginTransaction();
+        $tentativi = 0;
         try {
-            // Transazione esterna (come onPaymentCompleted) che ha già letto
-            // le tessere: lo snapshot REPEATABLE READ è fissato qui
-            $this->assertSame(0, Tessera::allTenants()->where('socio_id', $socio->id)->count());
+            // Transazione esterna (come onPaymentCompleted) ritentata su
+            // deadlock e riga cambiata dopo lo snapshot (1213/1020)
+            $esito = DB::transaction(function () use ($associazione, $socio, $issuer, &$tentativi) {
+                $tentativi++;
 
-            DB::connection('mysql_altro')->table('tessere')->insert([
-                'id' => (string) Str::uuid(), 'socio_id' => $socio->id, 'associazione_id' => $associazione->id,
-                'numero_tessera' => '20310050', 'anno_validita' => 2031, 'anno_non_annullata' => 2031,
-                'data_emissione' => '2031-01-10', 'data_scadenza' => '2031-12-31', 'tipo_scadenza' => 'solare',
-                'stato' => Tessera::STATO_ATTIVA, 'created_at' => now(), 'updated_at' => now(),
-            ]);
+                // Ha già letto le tessere: lo snapshot REPEATABLE READ è fissato qui
+                $nelloSnapshot = Tessera::allTenants()->where('socio_id', $socio->id)->count();
 
-            // Il controllo sotto lock legge lo snapshot e non vede la tessera
-            // dell'altra sessione, l'insert viola il vincolo: la rilettura
-            // bloccante la trova e l'emissione vale come "già presente"
-            $this->assertNull($issuer->emettiSeNonPresente($socio, ['anno_validita' => 2031]));
+                if ($tentativi === 1) {
+                    $this->assertSame(0, $nelloSnapshot);
+                    DB::connection('mysql_altro')->table('tessere')->insert([
+                        'id' => (string) Str::uuid(), 'socio_id' => $socio->id, 'associazione_id' => $associazione->id,
+                        'numero_tessera' => '20310050', 'anno_validita' => 2031, 'anno_non_annullata' => 2031,
+                        'data_emissione' => '2031-01-10', 'data_scadenza' => '2031-12-31', 'tipo_scadenza' => 'solare',
+                        'stato' => Tessera::STATO_ATTIVA, 'created_at' => now(), 'updated_at' => now(),
+                    ]);
+                }
+
+                // Il controllo sotto lock legge lo snapshot e non vede la
+                // tessera dell'altra sessione, l'insert viola il vincolo: la
+                // rilettura bloccante la trova e l'emissione vale come "già
+                // presente". Con innodb_snapshot_isolation (MariaDB ≥ 11.6) la
+                // rilettura bloccante di una riga fuori dallo snapshot dà 1020:
+                // la transazione esterna riparte e il nuovo snapshot la vede
+                return $issuer->emettiSeNonPresente($socio, ['anno_validita' => 2031]);
+            }, 2);
         } finally {
-            DB::rollBack();
             DB::purge('mysql_altro');
         }
 
+        $this->assertNull($esito);
         $this->assertSame(1, Tessera::allTenants()->where('socio_id', $socio->id)->where('anno_validita', 2031)->count());
     }
 
@@ -224,6 +275,23 @@ class EmissioneConcorrenteMysqlTest extends TestCase
         Tessera::factory()->create(['socio_id' => $socio->id, 'associazione_id' => $associazione->id, 'anno_validita' => 2030, 'numero_tessera' => 'D-5', 'stato' => Tessera::STATO_ANNULLATA]);
         $this->expectException(UniqueConstraintViolationException::class);
         Tessera::factory()->create(['socio_id' => $socio->id, 'associazione_id' => $associazione->id, 'anno_validita' => 2030, 'numero_tessera' => 'D-6']);
+    }
+
+    /**
+     * Numeri (ordinati) delle ricevute delle quote, dopo aver verificato che
+     * ogni quota ne abbia esattamente una.
+     *
+     * @param  list<string>  $quote
+     * @return list<int>
+     */
+    private function numeriRicevute(string $associazioneId, array $quote): array
+    {
+        $ricevute = Ricevuta::allTenants()->where('associazione_id', $associazioneId)->whereIn('quota_id', $quote)->get();
+
+        $this->assertEqualsCanonicalizing($quote, $ricevute->pluck('quota_id')->all(), 'Ogni pagamento ha la sua ricevuta');
+        $this->assertSame([2031], $ricevute->pluck('anno')->unique()->values()->all());
+
+        return $ricevute->pluck('numero')->map(fn ($n): int => (int) $n)->sort()->values()->all();
     }
 
     /**
@@ -292,14 +360,20 @@ $app = require $base.'/bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
 // Finestra di gara allargata: dopo l'insert della tessera (modo tessera)
-// oppure dopo il controllo di esistenza del contatore (modo contatore)
+// oppure dopo l'upsert della riga del contatore (modo contatore)
 Illuminate\Support\Facades\DB::listen(function ($query) use ($modo): void {
     $sql = strtolower($query->sql);
     if (in_array($modo, ['tessera', 'massivo'], true) && str_starts_with($sql, 'insert into `tessere`')) {
         usleep(500000);
     }
-    if ($modo === 'contatore' && str_starts_with($sql, 'select exists') && str_contains($sql, '`tessera_counters`')) {
+    if ($modo === 'contatore' && str_starts_with($sql, 'insert into `tessera_counters`')) {
         usleep(500000);
+    }
+    // Numerazione delle ricevute: dopo il lock del contatore (o, prima, dopo
+    // il MAX(numero) bloccante sulle ricevute)
+    if ($modo === 'ricevuta' && str_contains($sql, 'for update')
+        && (str_contains($sql, '`ricevuta_counters`') || (str_contains($sql, 'max(') && str_contains($sql, '`ricevute`')))) {
+        usleep(300000);
     }
 });
 

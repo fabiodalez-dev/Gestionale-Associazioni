@@ -25,7 +25,7 @@
         <div class="input-group input-group-sm">
             <input type="text" class="form-control" id="linkTemporaneoInput" value="{{ session('link_temporaneo') }}" readonly>
             <button class="btn btn-outline-secondary" type="button"
-                    onclick="navigator.clipboard.writeText(document.getElementById('linkTemporaneoInput').value)">
+                    data-copia-da="linkTemporaneoInput">
                 <i class="bi bi-clipboard me-1"></i>Copia
             </button>
         </div>
@@ -35,7 +35,7 @@
 
 <form method="GET" action="{{ route('documenti-socio.index') }}" class="row g-2 mb-3">
     <div class="col-md-4">
-        <select class="form-select" name="socio_id" onchange="this.form.submit()">
+        <select class="form-select" name="socio_id" data-invio-automatico>
             <option value="all" @selected($socioId === 'all' || $socioId === '')>Tutti i soci</option>
             @foreach ($soci as $socio)
                 <option value="{{ $socio->id }}" @selected($socioId === $socio->id)>
@@ -109,7 +109,7 @@
                             </form>
                             @can('delete', $documento)
                             <form method="POST" action="{{ route('documenti-socio.destroy', $documento) }}" class="d-inline"
-                                  onsubmit="return confirm('Sei sicuro di voler eliminare questo documento?');">
+                                  data-conferma="Sei sicuro di voler eliminare questo documento?">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="btn btn-sm btn-outline-danger" title="Elimina">
@@ -164,8 +164,38 @@
                         <input type="file" class="form-control @error('document_file') is-invalid @enderror"
                                id="document_file_socio" name="document_file" required
                                accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png">
+                        @include('partials.scatta-foto', ['per' => 'document_file_socio'])
                         <div class="form-text">Max 10MB. Formati: pdf, doc, docx, xls, xlsx, ppt, pptx, jpg, jpeg, png.</div>
                         @error('document_file')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                    <div class="mb-3">
+                        <label for="tipo_documento_doc" class="form-label">Tipo</label>
+                        <select class="form-select @error('tipo_documento') is-invalid @enderror" id="tipo_documento_doc" name="tipo_documento"
+                                data-mostra-se-valore="{{ \App\Models\DocumentoSocio::TIPO_CERTIFICATO_MEDICO }}" data-mostra-target="certificato_doc">
+                            <option value="">—</option>
+                            @foreach (\App\Models\DocumentoSocio::TIPI_DOCUMENTO as $tipoKey => $tipoLabel)
+                                <option value="{{ $tipoKey }}" @selected(old('tipo_documento') === $tipoKey)>{{ $tipoLabel }}</option>
+                            @endforeach
+                        </select>
+                        @error('tipo_documento')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                    {{-- Certificato medico (modalità ASD/SSD, issue #83): visibile solo con il tipo "Certificato medico" --}}
+                    <div class="row g-2 mb-3" id="certificato_doc" @style(['display: none' => old('tipo_documento') !== \App\Models\DocumentoSocio::TIPO_CERTIFICATO_MEDICO])>
+                        <div class="col-sm-6">
+                            <label for="sottotipo_doc" class="form-label">Tipo di certificato</label>
+                            <select class="form-select @error('sottotipo') is-invalid @enderror" id="sottotipo_doc" name="sottotipo">
+                                <option value="">—</option>
+                                @foreach (\App\Models\DocumentoSocio::SOTTOTIPI_CERTIFICATO as $sottotipoKey => $sottotipoLabel)
+                                    <option value="{{ $sottotipoKey }}" @selected(old('sottotipo') === $sottotipoKey)>{{ $sottotipoLabel }}</option>
+                                @endforeach
+                            </select>
+                            @error('sottotipo')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-sm-6">
+                            <label for="data_rilascio_doc" class="form-label">Data di rilascio</label>
+                            <input type="date" class="form-control @error('data_rilascio') is-invalid @enderror" id="data_rilascio_doc" name="data_rilascio" value="{{ old('data_rilascio') }}">
+                            @error('data_rilascio')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
                     </div>
                     <div class="mb-3">
                         <label for="data_scadenza_doc" class="form-label">Scadenza documento</label>
@@ -192,7 +222,7 @@
 @endsection
 
 @push('scripts')
-<script>
+<script @cspNonce>
     document.addEventListener('DOMContentLoaded', function () {
         @if ($errors->any())
             new bootstrap.Modal(document.getElementById('uploadSocioModal')).show();

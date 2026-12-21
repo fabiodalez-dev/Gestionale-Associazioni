@@ -2,6 +2,7 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
+    @include('partials.robots-meta')
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Esito prenotazione — {{ $associazione->nome }}</title>
     <link href="{{ asset('assets/vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
@@ -153,7 +154,7 @@
 </div>
 
 @if ($prenotazione->stato === \App\Models\Prenotazione::STATO_IN_ATTESA_PAGAMENTO && $prenotazione->scadenza_pagamento_at !== null)
-<script>
+<script @cspNonce>
     (function () {
         var el = document.getElementById('countdown');
         if (!el) return;
@@ -174,7 +175,7 @@
 </script>
 @endif
 @if (($esitoPagamento ?? null) === 'success' && $prenotazione->stato === \App\Models\Prenotazione::STATO_IN_ATTESA_PAGAMENTO)
-<script>
+<script @cspNonce>
     // Il webhook di conferma può arrivare dopo il redirect del gateway:
     // ricarica (senza query string) finché lo stato non si aggiorna
     setTimeout(function () {

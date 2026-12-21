@@ -2,6 +2,7 @@
 
 namespace App\Forms;
 
+use App\Models\Associazione;
 use App\Support\PasswordPolicy;
 use Metalogico\Formello\FormelloField;
 
@@ -46,8 +47,13 @@ class AssociazioneForm extends ModuloFormello
 
         $giorni = FormelloField::make('giorni_notifica_scadenza')->label('Giorni preavviso notifica')->type('number')->columns(4)
             ->attributes(['min' => 1, 'max' => 365]);
+        $tipiScadenza = ['solare' => 'Anno Solare (31 Dicembre)', 'annuale' => 'Annuale (365 giorni da iscrizione)'];
+        // Stagione sportiva: solo per un'associazione in modalità ASD/SSD (issue #83)
+        if (! $nuova && $this->model instanceof Associazione && $this->model->stagioneSceglibile()) {
+            $tipiScadenza['stagione'] = $this->model->asd()->attiva ? 'Stagione sportiva' : 'Stagione sportiva (vale con la modalità ASD/SSD attiva)';
+        }
         $tipoScadenza = FormelloField::make('tipo_scadenza_default')->label('Tipo scadenza tessere')->widget('select')->columns(4)
-            ->choices(['solare' => 'Anno Solare (31 Dicembre)', 'annuale' => 'Annuale (365 giorni da iscrizione)']);
+            ->choices($tipiScadenza);
         $attiva = FormelloField::make('attiva')->label('Associazione attiva')->widget('consenso')->columns(4)
             ->extra('interruttore', true);
         // Mini-sito pubblico /a/{slug} (iscrizioni, eventi, prenotazioni)
@@ -74,9 +80,9 @@ class AssociazioneForm extends ModuloFormello
             FormelloField::make('codice_fiscale')->label('Codice fiscale')->columns(4)->attributes(['maxlength' => 16]),
             FormelloField::make('telefono')->label('Telefono')->type('tel')->columns(4)->attributes(['maxlength' => 20]),
             FormelloField::make('indirizzo')->label('Indirizzo')->columns(6)->attributes(['maxlength' => 255]),
-            FormelloField::make('citta')->label('Città')->columns(3)->attributes(['maxlength' => 100]),
-            FormelloField::make('provincia')->label('Prov.')->columns(1)->attributes(['maxlength' => 2]),
-            FormelloField::make('cap')->label('CAP')->columns(2)->attributes(['maxlength' => 5, 'inputmode' => 'numeric']),
+            FormelloField::make('citta')->label('Città')->columns(3)->attributes(['maxlength' => 100, 'data-indirizzo' => 'citta', 'data-indirizzi-url' => url('indirizzi')]),
+            FormelloField::make('provincia')->label('Prov.')->columns(1)->attributes(['maxlength' => 2, 'data-indirizzo' => 'provincia', 'data-indirizzi-url' => url('indirizzi')]),
+            FormelloField::make('cap')->label('CAP')->columns(2)->attributes(['maxlength' => 5, 'inputmode' => 'numeric', 'data-indirizzo' => 'cap', 'data-indirizzi-url' => url('indirizzi')]),
 
             $tipoScadenza,
             $giorni,

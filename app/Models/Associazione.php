@@ -4,15 +4,20 @@ namespace App\Models;
 
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Services\Struttura\LogoAssociazione;
+use App\Settings\AsdFiscoSettings;
+use App\Settings\AsdSettings;
 use App\Settings\ImpostazioniAssociazione;
 use App\Settings\IscrizioniSettings;
 use App\Settings\ModuliSettings;
 use App\Settings\TesseramentoSettings;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\HasMedia;
@@ -131,6 +136,39 @@ class Associazione extends Model implements HasMedia
         return $this->impostazioni(ModuliSettings::class);
     }
 
+    /** Modalità ASD/SSD (issue #83). */
+    public function asd(): AsdSettings
+    {
+        return $this->impostazioni(AsdSettings::class);
+    }
+
+    /** Impostazioni fiscali della modalità ASD/SSD (issue #83, fase 6). */
+    public function asdFisco(): AsdFiscoSettings
+    {
+        return $this->impostazioni(AsdFiscoSettings::class);
+    }
+
+    /**
+     * Lo scorporo dell'IVA si applica solo con la modalità ASD attiva, la
+     * partita IVA dell'associazione e l'IVA attivata nelle impostazioni fiscali.
+     */
+    public function ivaApplicabile(): bool
+    {
+        return $this->asd()->attiva && filled($this->partita_iva) && $this->asdFisco()->iva_attiva;
+    }
+
+    /**
+     * Il tipo scadenza "stagione" si può scegliere (e conservare): con la
+     * modalità ASD accesa, oppure se è già salvato. Spegnendo la modalità la
+     * scelta resta, così riaccendendola torna la stagione; finché è spenta
+     * AnnoSociale usa comunque l'anno solare.
+     */
+    public function stagioneSceglibile(): bool
+    {
+        return $this->asd()->attiva
+            || $this->tesseramento()->tipo_scadenza_default === Tessera::TIPO_SCADENZA_STAGIONE;
+    }
+
     /** Usato da ImpostazioniAssociazione::save() perché il modello veda i valori salvati. */
     public function ricordaImpostazioni(ImpostazioniAssociazione $impostazioni): void
     {
@@ -199,6 +237,34 @@ class Associazione extends Model implements HasMedia
                 $associazione->slug = static::generaSlugUnivoco($associazione->nome);
             }
         });
+
+        // I dati figli vanno via per cascade FK, senza eventi Eloquent: le
+        // immagini allegate alle discussioni del tenant si tolgono qui
+        static::deleted(function (self $associazione): void {
+            Storage::disk(DiscussioneMessaggio::DISCO_ALLEGATI)->deleteDirectory(DiscussioneMessaggio::cartellaTenant($associazione->id));
+            // Firme e certificati parcheggiati dai moduli pubblici: le righe
+            // spariscono col cascade della FK, senza il callback del modello.
+            // Solo dopo il commit: con un rollback i file devono restare
+            DB::afterCommit(fn () => Storage::disk('local')->deleteDirectory(IscrizioneDaConfermare::CARTELLA_ALLEGATI.'/'.$associazione->id));
+        });
+    }
+
+    /**
+     * Associazioni con il mini-sito pubblico raggiungibile: attive e con il
+     * frontend pubblico acceso (sitemap, llms.txt, RisolviTenantPubblico).
+     *
+     * @param  Builder<Associazione>  $query
+     * @return Builder<Associazione>
+     */
+    public function scopeVisibiliPubblicamente(Builder $query): Builder
+    {
+        return $query->where('attiva', true)->where('frontend_pubblico_attivo', true);
+    }
+
+    /** Il mini-sito pubblico è raggiungibile? (vedi scopeVisibiliPubblicamente) */
+    public function isVisibilePubblicamente(): bool
+    {
+        return (bool) $this->attiva && (bool) $this->frontend_pubblico_attivo;
     }
 
     /**

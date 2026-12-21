@@ -32,6 +32,14 @@ class IscrizioneException extends RuntimeException
         return new self('Hai già una richiesta di iscrizione in attesa di approvazione.');
     }
 
+    /**
+     * Link di conferma dell'email (iscrizione da ospite) scaduto, già usato o inesistente.
+     */
+    public static function confermaNonValida(): self
+    {
+        return new self('Il link di conferma non è più valido (scaduto o già usato): se la richiesta non è arrivata, compila di nuovo il modulo.');
+    }
+
     public static function richiestaGiaGestita(): self
     {
         return new self('Questa richiesta di iscrizione è già stata gestita.');
@@ -45,5 +53,14 @@ class IscrizioneException extends RuntimeException
     public static function accountGiaCollegato(): self
     {
         return new self('L\'account della richiesta è già collegato a un altro socio.');
+    }
+
+    /**
+     * Firma o certificato del modulo pubblico (modalità ASD/SSD) non più
+     * sul disco, o copiati a metà: l'iscrizione non si registra senza.
+     */
+    public static function allegatoNonDisponibile(): self
+    {
+        return new self('Non è stato possibile recuperare la firma o il certificato medico inviati con il modulo: compila di nuovo il modulo.');
     }
 }

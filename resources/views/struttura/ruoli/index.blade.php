@@ -41,7 +41,12 @@
                                     <span class="small text-muted">Nessun ruolo: al prossimo accesso riceverà "Operatore"</span>
                                 @endforelse
                                 <div class="small mt-1">
-                                    <i class="bi bi-geo-alt me-1"></i>{{ $utente->sedi->isEmpty() ? 'Tutte le sedi' : $utente->sedi->pluck('nome')->join(', ') }}
+                                    @if ($utente->sedi->isEmpty() && $utente->limitato_sedi)
+                                        {{-- issue #63: le sedi assegnate sono state eliminate --}}
+                                        <span class="text-danger" data-sedi-eliminate><i class="bi bi-geo-alt me-1"></i>Sedi assegnate eliminate: nessun accesso</span>
+                                    @else
+                                        <i class="bi bi-geo-alt me-1"></i>{{ $utente->sedi->isEmpty() ? 'Tutte le sedi' : $utente->sedi->pluck('nome')->join(', ') }}
+                                    @endif
                                 </div>
                             @endif
                         </td>
@@ -77,6 +82,9 @@
                                         <fieldset class="mt-3">
                                             <legend class="fs-6 fw-medium mb-1">Sedi</legend>
                                             <p class="small text-muted mb-2">Con almeno una sede selezionata l'utente vede e gestisce solo i dati di quelle sedi; senza nessuna, tutta l'associazione.</p>
+                                            @if ($utente->limitato_sedi && $utente->sedi->isEmpty())
+                                                <p class="small text-danger mb-2">Le sedi assegnate a questo utente sono state eliminate e ora non vede nessun socio. Salvare senza spunte toglie il limite: vedrà tutta l'associazione.</p>
+                                            @endif
                                             <div class="d-flex flex-wrap gap-3">
                                                 @foreach ($sedi as $sede)
                                                     <div class="form-check">
@@ -106,7 +114,7 @@
 <div class="card">
     <div class="card-header"><h5 class="card-title mb-0"><i class="bi bi-grid-3x3 me-1"></i>Cosa può fare ogni ruolo</h5></div>
     <div class="table-responsive">
-        <table class="table table-sm table-bordered align-middle mb-0 small text-center">
+        <table class="table table-sm table-bordered align-middle mb-0 small text-center" data-no-schede>
             <thead>
                 <tr>
                     <th class="text-start">Area</th>
@@ -130,6 +138,20 @@
                                     <span class="badge bg-info-subtle text-info-emphasis">lettura</span>
                                 @else
                                     <span class="badge bg-warning-subtle text-warning-emphasis font-monospace" title="{{ $azioniRuolo->join(', ') }}">{{ $azioniRuolo->map(fn ($l) => mb_substr($l, 0, 1))->join(' ') }}</span>
+                                @endif
+                            </td>
+                        @endforeach
+                    </tr>
+                @endforeach
+                @foreach (\App\Support\RuoliAssociazione::PERMESSI_SPECIALI as $permesso => $etichetta)
+                    <tr>
+                        <th class="text-start fw-normal">{{ $etichetta }}</th>
+                        @foreach ($ruoliMatrice as $ruolo)
+                            <td>
+                                @if (in_array($permesso, $permessiPerRuolo[$ruolo], true))
+                                    <span class="badge bg-success-subtle text-success-emphasis">sì</span>
+                                @else
+                                    <span class="text-body-tertiary" aria-label="Nessun accesso">—</span>
                                 @endif
                             </td>
                         @endforeach

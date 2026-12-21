@@ -2,6 +2,7 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
+    @include('partials.robots-meta')
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Verifica Tessera Associativa</title>
     <meta name="theme-color" content="#0D9488">
@@ -32,7 +33,7 @@
                     @elseif ($stato === 'not_found')
                         <i class="bi bi-exclamation-triangle status-icon text-warning"></i>
                         <h4 class="mt-3">Tessera Non Trovata</h4>
-                        <p class="text-muted">Il codice scansionato non corrisponde a nessuna tessera registrata.</p>
+                        <p class="text-muted">Il codice scansionato non corrisponde a nessuna tessera registrata. Inquadra il QR stampato sulla tessera: il link di verifica vale solo completo della sua firma.</p>
 
                     @elseif ($stato === 'valida')
                         <i class="bi bi-check-circle-fill status-icon text-success"></i>
@@ -55,7 +56,7 @@
                             <p><strong>Socio:</strong> {{ $tessera->socio?->nome }} {{ $tessera->socio?->cognome }}</p>
                             <p><strong>N. Tessera:</strong> {{ $tessera->numero_tessera }}</p>
                             <p><strong>Scadenza:</strong> {{ $tessera->data_scadenza?->format('d/m/Y') }}</p>
-                            <p><strong>Stato:</strong> {{ $tessera->stato }}</p>
+                            <p><strong>Stato:</strong> {{ \App\Http\Controllers\Tessere\VerificaTesseraController::statoMostrato($stato, $tessera) }}</p>
                         </div>
                     @endif
 

@@ -4,10 +4,9 @@ namespace App\Http\Controllers\Soci;
 
 use App\Exports\SociExport;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Soci\ImportSociRequest;
 use App\Http\Requests\Soci\StoreSocioRequest;
 use App\Http\Requests\Soci\UpdateSocioRequest;
-use App\Imports\SociImport;
+use App\Models\AffiliazioneSportiva;
 use App\Models\Associazione;
 use App\Models\CampoPersonalizzato;
 use App\Models\CategoriaSocio;
@@ -17,12 +16,14 @@ use App\Models\Sede;
 use App\Models\Socio;
 use App\Models\Tag;
 use App\Models\Tessera;
+use App\Models\TesseramentoSportivo;
 use App\Models\TipoSocio;
-use App\Services\Soci\NumeroProgressivoService;
+use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\RequiredFieldsConfig;
 use App\Services\Soci\SociFilter;
-use App\Services\Soci\SocioActivityLogger;
 use App\Services\Soci\SocioService;
+use App\Services\Tessere\AnnoSociale;
+use App\Support\CellaSicura;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -30,11 +31,14 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Maatwebsite\Excel\Excel as ExcelFormat;
 use Maatwebsite\Excel\Facades\Excel;
-use robertogallea\LaravelCodiceFiscale\CodiceFiscale;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SocioController extends Controller
 {
     use AuthorizesRequests;
+
+    /** Soci letti per blocco nell'export CSV in streaming. */
+    private const EXPORT_BLOCCO = 500;
 
     public function __construct(private readonly SocioService $socioService) {}
 
@@ -81,8 +85,20 @@ class SocioController extends Controller
             ]);
         }
 
+        // Modalità ASD/SSD (issue #83): affiliazioni e stagioni dei tesseramenti sportivi per i filtri
+        $asdAttiva = $filter->asdAttiva();
+        $annoSociale = AnnoSociale::per($associazione);
+
         return view('soci.index', [
             'soci' => $soci,
+            'asdAttiva' => $asdAttiva,
+            'affiliazioniSportive' => $asdAttiva
+                ? AffiliazioneSportiva::query()->orderBy('nome')->get(['id', 'nome', 'sigla'])
+                : collect(),
+            'stagioniSportive' => $asdAttiva
+                ? TesseramentoSportivo::query()->distinct()->orderByDesc('stagione')->pluck('stagione')
+                    ->mapWithKeys(fn ($stagione) => [(int) $stagione => $annoSociale->etichetta((int) $stagione)])
+                : collect(),
             'filtri' => $filter->params(),
             'associazione' => $associazione,
             'isSuperAdmin' => $isSuperAdmin,
@@ -243,54 +259,57 @@ class SocioController extends Controller
         $associazione = Associazione::find(Socio::currentAssociazioneId());
         $filter = new SociFilter($request->query(), $associazione);
 
-        $formato = $request->query('format', 'xlsx') === 'csv' ? 'csv' : 'xlsx';
-        $writer = $formato === 'csv' ? ExcelFormat::CSV : ExcelFormat::XLSX;
+        $nomeFile = 'soci_'.now()->format('Ymd_His');
 
-        return Excel::download(new SociExport($filter), 'soci_'.now()->format('Ymd_His').'.'.$formato, $writer);
-    }
+        if ($request->query('format', 'xlsx') === 'csv') {
+            return $this->exportCsv($filter, $nomeFile.'.csv');
+        }
 
-    public function import(): View
-    {
-        $this->authorize('create', Socio::class);
-
-        return view('soci.import');
+        return Excel::download(new SociExport($filter), $nomeFile.'.xlsx', ExcelFormat::XLSX);
     }
 
     /**
-     * Import da Excel/CSV con report errori riga per riga (miglioramento 12).
+     * CSV in streaming (#57): righe scritte man mano, a blocchi di
+     * EXPORT_BLOCCO soci con le relazioni precaricate, senza tenere in
+     * memoria né l'elenco né il foglio. Separatore ';' e BOM come gli altri
+     * CSV dell'app; CellaSicura contro le formule.
      */
-    public function importStore(
-        ImportSociRequest $request,
-        NumeroProgressivoService $progressivi,
-        SocioActivityLogger $activityLogger,
-    ): RedirectResponse {
-        $this->authorize('create', Socio::class);
+    private function exportCsv(SociFilter $filter, string $nomeFile): StreamedResponse
+    {
+        // Scope di tenant e perimetro fissati ora, non quando parte lo stream;
+        // ordine stabile (cognome, nome, id) per la paginazione a blocchi
+        $query = SociExport::conTesseramenti($filter->build(), $filter)
+            ->applyScopes()
+            ->orderBy((new Socio)->qualifyColumn('id'));
+        // Colonne ASD (qualifica e tesseramenti sportivi) solo con la modalità accesa
+        $annoSociale = SociExport::annoSocialeAsd($filter);
 
-        $associazione = Associazione::findOrFail(Socio::currentAssociazioneId());
-        $import = new SociImport($associazione, $progressivi, $activityLogger);
+        return response()->streamDownload(function () use ($query, $annoSociale): void {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, CellaSicura::riga(SociExport::intestazioni($annoSociale !== null)), ';');
 
-        Excel::import($import, $request->file('file'));
+            foreach ($query->lazy(self::EXPORT_BLOCCO) as $socio) {
+                fputcsv($out, CellaSicura::riga(SociExport::riga($socio, $annoSociale)), ';');
+            }
 
-        return redirect()
-            ->route('soci.import')
-            ->with('import_report', [
-                'importati' => $import->importati,
-                'errori' => $import->errori,
-            ])
-            ->with(
-                $import->errori === [] ? 'success' : 'warning',
-                "Import completato: {$import->importati} soci importati, ".count($import->errori).' righe scartate.'
-            );
+            fclose($out);
+        }, $nomeFile, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     /**
      * Controlli automatici della nuova iscrizione: email e codice fiscale già
      * presenti nell'associazione, validità del codice fiscale e dati che se ne
-     * ricavano (data di nascita, sesso).
+     * ricavano (data di nascita, sesso). Usata anche dal form di modifica,
+     * che passa il socio in "escludi": lì basta poter modificare quel socio.
      */
-    public function verificaDati(Request $request): JsonResponse
+    public function verificaDati(Request $request, CodiceFiscaleDecoder $decoder): JsonResponse
     {
-        $this->authorize('create', Socio::class);
+        if ($request->filled('escludi')) {
+            $this->authorize('update', Socio::query()->findOrFail((string) $request->query('escludi')));
+        } else {
+            $this->authorize('create', Socio::class);
+        }
 
         $email = mb_strtolower(trim((string) $request->query('email', '')));
         $cf = mb_strtoupper(trim((string) $request->query('codice_fiscale', '')));
@@ -305,13 +324,19 @@ class SocioController extends Controller
         }
 
         if ($cf !== '') {
-            $parser = new CodiceFiscale;
-            $valido = strlen($cf) === 16 && $parser->tryParse($cf);
+            $dati = $decoder->decodifica($cf);
             $risposta['codice_fiscale'] = [
-                'valido' => $valido,
-                'duplicato' => Socio::query()->withTrashed()->where('codice_fiscale', $cf)->exists(),
-                'data_nascita' => $valido ? $parser->getBirthdate()->toDateString() : null,
-                'sesso' => $valido ? $parser->getGender() : null,
+                'valido' => $dati !== null,
+                'duplicato' => Socio::query()->withTrashed()->where('codice_fiscale', $cf)
+                    ->when($request->filled('escludi'), fn ($q) => $q->whereKeyNot((string) $request->query('escludi')))
+                    ->exists(),
+                'data_nascita' => $dati['data_nascita'] ?? null,
+                'sesso' => $dati['sesso'] ?? null,
+                'luogo_nascita' => $dati['luogo_nascita'] ?? null,
+                'provincia_nascita' => $dati['provincia_nascita'] ?? null,
+                'codice_catastale_nascita' => $dati['codice_catastale_nascita'] ?? null,
+                'estero' => $dati['estero'] ?? false,
+                'soppresso' => $dati['soppresso'] ?? false,
             ];
         }
 

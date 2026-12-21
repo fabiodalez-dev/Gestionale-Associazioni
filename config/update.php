@@ -59,6 +59,15 @@ return [
 
     // Cartelle di codice in cui i file non più presenti nel pacchetto vengono
     // cancellati dopo la copia (classi rimosse, dipendenze dismesse).
+    // File fuori dalle cartelle di codice che una versione ha smesso di
+    // distribuire e che, se restano, fanno danni: si cancellano solo se il
+    // contenuto è identico (sha256) a una copia distribuita, mai se
+    // personalizzati. public/robots.txt (fino alla 0.3.2) coprirebbe la
+    // rotta che dalla 0.4.0 genera robots.txt con l'indirizzo della sitemap.
+    'obsolete_files' => [
+        'public/robots.txt' => ['e5c4b84484ee4216e9373be99380320c25dd94805f99f0a805846f087636553f'],
+    ],
+
     'orphan_dirs' => ['app', 'config', 'database', 'lang', 'resources', 'routes', 'vendor', 'public/assets', 'public/build', 'bin'],
 
     // Area di lavoro: pacchetto scaricato, estrazione, backup dei file.
@@ -69,6 +78,14 @@ return [
     'db_backup_path' => 'storage/app/private/aggiornamenti',
 
     'download_timeout' => 300,
+
+    // Eseguibile PHP da riga di comando per i comandi artisan lanciati
+    // dall'aggiornamento (migrate, optimize:clear…). Vuoto = rilevamento
+    // automatico: sotto PHP-FPM PHP_BINARY è php-fpm e non va bene, quindi
+    // si cerca php<versione> accanto a PHP_BINDIR e poi nel PATH. Da
+    // impostare sugli hosting con più versioni di PHP, es. /usr/bin/php8.5
+    // oppure /opt/cpanel/ea-php85/root/usr/bin/php.
+    'php_binary' => env('UPDATE_PHP_BINARY'),
 
     // Preflight
     'min_php' => '8.4.1',

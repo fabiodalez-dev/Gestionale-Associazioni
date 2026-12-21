@@ -6,6 +6,7 @@ use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Pagamenti\PaymentService;
+use App\Services\Tessere\AnnoSociale;
 use App\Services\Tessere\TesseraIssuer;
 
 /**
@@ -34,9 +35,13 @@ class RinnovoService
         private readonly TesseraIssuer $tessere,
     ) {}
 
-    public function annoCorrente(): int
+    /**
+     * Anno sociale in corso del socio: l'anno solare, o la stagione sportiva
+     * per le ASD con tesseramento a stagione (issue #83).
+     */
+    public function annoCorrente(Socio $socio): int
     {
-        return (int) now()->year;
+        return AnnoSociale::delSocio($socio)->corrente();
     }
 
     /**
@@ -46,7 +51,7 @@ class RinnovoService
      */
     public function annoRinnovo(Socio $socio): int
     {
-        $anno = $this->annoCorrente();
+        $anno = $this->annoCorrente($socio);
 
         if (! $this->haTesseraAnno($socio, $anno)) {
             return $anno;
@@ -76,10 +81,12 @@ class RinnovoService
     /**
      * Esiste già una quota pagata del socio per l'anno? In quel caso il
      * rinnovo non chiede un nuovo pagamento ma emette solo la tessera.
+     * Conta solo la quota sociale: corsi e carnet (modalità ASD) no.
      */
     public function quotaAnnoPagata(Socio $socio, int $anno): bool
     {
         return Quota::allTenants()
+            ->associative()
             ->where('associazione_id', $socio->associazione_id)
             ->where('socio_id', $socio->id)
             ->where('anno', $anno)
@@ -119,6 +126,7 @@ class RinnovoService
 
         /** @var Quota|null $quota */
         $quota = Quota::allTenants()
+            ->associative()
             ->where('associazione_id', $socio->associazione_id)
             ->where('socio_id', $socio->id)
             ->where('anno', $anno)
@@ -159,6 +167,7 @@ class RinnovoService
     private function rinnovoAnticipatoDisponibile(Socio $socio, int $anno): bool
     {
         $quotaAperta = Quota::allTenants()
+            ->associative()
             ->where('associazione_id', $socio->associazione_id)
             ->where('socio_id', $socio->id)
             ->where('anno', $anno)

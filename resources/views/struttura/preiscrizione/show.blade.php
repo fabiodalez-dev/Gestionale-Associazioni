@@ -2,8 +2,8 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
+    @include('partials.robots-meta')
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="robots" content="noindex">
     <title>{{ $socioRinnovo ? 'Rinnovo iscrizione' : 'Pre-iscrizione' }} — {{ $associazione->nome }}</title>
     <link href="{{ asset('assets/vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ asset('assets/vendor/bootstrap-icons/font/bootstrap-icons.min.css') }}" rel="stylesheet">
@@ -84,7 +84,7 @@
                         <div class="mb-4 intro-modulo">{!! $associazione->moduli()->intro_preiscrizione_html !!}</div>
                     @endif
 
-                    <form method="POST" action="{{ route('preiscrizione.store', ['associazione' => $associazione->id]) }}" id="formPreiscrizione">
+                    <form method="POST" action="{{ route('preiscrizione.store', ['associazione' => $associazione->id]) }}" id="formPreiscrizione" @if ($conAllegati) enctype="multipart/form-data" @endif>
                         @csrf
                         <x-honeypot />
                         @if ($renewalToken)
@@ -133,6 +133,12 @@
                                 </div>
                             @endforeach
 
+                            @if ($conAllegati)
+                                @include('partials.allegati-modulo-asd', [
+                                    'firmatarioPredefinito' => $socioRinnovo ? trim($socioRinnovo->nome.' '.$socioRinnovo->cognome) : null,
+                                ])
+                            @endif
+
                             <div class="col-12">
                                 @include('formello.campi', ['form' => $formPreiscrizione, 'solo' => ['privacy_consenso']])
                                 @include('partials.consensi-modulo', ['associazione' => $associazione])
@@ -154,7 +160,7 @@
 
     <footer class="text-center pb-4">{{ $associazione->nome }}@if ($associazione->email) · <a href="mailto:{{ $associazione->email }}">{{ $associazione->email }}</a>@endif</footer>
 
-    <script>
+    <script @cspNonce>
         // Anti doppio-invio: spinner + disable (spec §6.8)
         document.getElementById('formPreiscrizione')?.addEventListener('submit', function () {
             var btn = document.getElementById('btnInvia');
@@ -162,5 +168,9 @@
             setTimeout(function () { btn.disabled = true; }, 0);
         });
     </script>
+    <script src="{{ asset('assets/js/indirizzo-comuni.js') }}" defer></script>
+    @if ($modalitaAllegati['firma'] !== 'no')
+        <script src="{{ asset('assets/js/firma-canvas.js') }}" defer></script>
+    @endif
 </body>
 </html>

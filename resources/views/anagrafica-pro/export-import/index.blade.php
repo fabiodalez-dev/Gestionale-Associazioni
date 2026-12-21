@@ -10,6 +10,9 @@
 
     @if (session('success'))
         <div class="alert alert-success alert-dismissible fade show">{{ session('success') }}
+            @if (session('importazione_id'))
+                <a href="{{ route('importazioni.show', session('importazione_id')) }}" class="alert-link ms-1">Vedi il dettaglio dell'import</a>
+            @endif
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     @endif

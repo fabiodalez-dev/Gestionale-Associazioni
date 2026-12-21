@@ -71,6 +71,10 @@ class RinnovoAccountTest extends RinnoviTestCase
 
     public function test_account_con_tessera_anno_gia_emessa_riceve_avviso(): void
     {
+        // A dicembre si apre il rinnovo anticipato dell'anno dopo e la quota
+        // dell'anno risulta "In scadenza": il test vale per il resto dell'anno
+        $this->travelTo(now()->setDate((int) now()->year, 6, 15));
+
         $this->configuraFrontend();
         $socio = $this->creaSocio();
         Tessera::factory()->create([

@@ -54,7 +54,8 @@
                 </table>
             </td>
             @if (($fotoImg ?? '') !== '')
-            <td style="width:100px; vertical-align:top; text-align:center; padding-top:6px;">{!! $fotoImg !!}</td>
+            {{-- Foto 4:5 (480 × 600 px, FotoSocioService) --}}
+            <td style="width:92px; vertical-align:top; text-align:center; padding-top:6px;">{!! $fotoImg !!}</td>
             @endif
             <td style="width:120px; vertical-align:top; text-align:center; padding-top:6px;">
                 <div class="qr-block">

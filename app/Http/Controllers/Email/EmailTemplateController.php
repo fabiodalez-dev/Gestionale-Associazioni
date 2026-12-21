@@ -39,11 +39,75 @@ class EmailTemplateController extends Controller
         $requested = (string) $request->query('t', '');
         $current = $templates->firstWhere('codice', $requested) ?? $templates->first();
 
+        $predefinito = $current !== null && $current->aggiornamentoDisponibile()
+            ? DefaultEmailTemplates::all()[$current->codice]
+            : null;
+
         return view('email.templates', [
             'templates' => $templates,
             'current' => $current,
             'placeholders' => EmailPlaceholders::forCodice($current?->codice),
+            'nuovoPredefinito' => $predefinito,
+            'differenze' => $predefinito !== null ? self::differenze((string) $current->corpo_html, $predefinito['corpo_html']) : [],
         ]);
+    }
+
+    /**
+     * Sostituisce il template con il predefinito attuale (testo, oggetto e
+     * nome), su richiesta esplicita. Lo stato attivo resta com'è.
+     */
+    public function ripristinaPredefinito(string $codice): RedirectResponse
+    {
+        $template = EmailTemplate::query()
+            ->where('codice', $codice)
+            ->firstOrFail();
+
+        Gate::authorize('update', $template);
+
+        $predefinito = DefaultEmailTemplates::all()[$template->codice] ?? null;
+        abort_if($predefinito === null, 404);
+
+        $template->update([
+            'nome' => $predefinito['nome'],
+            'oggetto' => $predefinito['oggetto'],
+            'corpo_html' => $predefinito['corpo_html'],
+            'corpo_json' => null,
+            'default_hash' => DefaultEmailTemplates::hash($predefinito),
+        ]);
+
+        return redirect()
+            ->route('email-templates.index', ['t' => $template->codice])
+            ->with('success', 'Template "'.$template->nome.'" riportato al testo predefinito.');
+    }
+
+    /**
+     * Differenze testuali semplici tra il corpo attuale e il nuovo
+     * predefinito: tag tolti, una riga per blocco, righe tolte e aggiunte.
+     *
+     * @return list<array{tipo: '-'|'+'|' ', testo: string}>
+     */
+    private static function differenze(string $attuale, string $nuovo): array
+    {
+        $righe = static function (string $html): array {
+            $testo = strip_tags((string) preg_replace('#<(?:br\s*/?|/p|/h[1-6]|/tr|/li|/div)>#i', "\n", $html));
+            $testo = html_entity_decode($testo, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+            return array_values(array_filter(array_map('trim', explode("\n", $testo)), fn (string $r): bool => $r !== ''));
+        };
+
+        $prima = $righe($attuale);
+        $dopo = $righe($nuovo);
+        $out = [];
+        foreach ($prima as $r) {
+            $out[] = ['tipo' => in_array($r, $dopo, true) ? ' ' : '-', 'testo' => $r];
+        }
+        foreach ($dopo as $r) {
+            if (! in_array($r, $prima, true)) {
+                $out[] = ['tipo' => '+', 'testo' => $r];
+            }
+        }
+
+        return $out;
     }
 
     public function update(UpdateEmailTemplateRequest $request, string $codice, EmailHtmlSanitizer $sanitizer): RedirectResponse

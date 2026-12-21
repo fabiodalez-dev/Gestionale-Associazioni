@@ -7,9 +7,37 @@ use App\Models\EmailTemplate;
 /**
  * Gli 8 template di default del legacy (getDefaultTemplates), replicati 1:1.
  * Il seeding è idempotente e non sovrascrive le personalizzazioni del tenant.
+ *
+ * Aggiornamento dei predefiniti: ogni riga ricorda in default_hash l'hash
+ * (sha256 di nome|oggetto|corpo_html) del predefinito da cui è nata.
+ * sincronizza() sostituisce con il predefinito attuale solo i template
+ * rimasti intatti (hash del contenuto uguale a default_hash o a un
+ * predefinito di una versione precedente, elencato in STORICO, e nessun
+ * corpo_json dell'editor visuale); quelli personalizzati restano com'erano e
+ * la pagina dei template propone il nuovo predefinito.
  */
 class DefaultEmailTemplates
 {
+    /**
+     * Hash dei predefiniti delle versioni precedenti, per codice. Quando si
+     * cambia un testo in all(), l'hash della versione vecchia va aggiunto
+     * qui: i template ancora uguali a quella versione vengono aggiornati da
+     * sincronizza() anche se non hanno default_hash (installazioni
+     * precedenti alla colonna).
+     *
+     * @var array<string, list<string>>
+     */
+    public const STORICO = [
+        'benvenuto' => [],
+        'scadenza_tessera' => [],
+        'scadenza_quota' => [],
+        'assemblea' => [],
+        'comunicazione' => [],
+        'rinnovo_tessera' => [],
+        'pagamento_quota' => [],
+        'nuova_preiscrizione' => [],
+    ];
+
     /**
      * Ordine esplicito e completo dei template nella UI
      * (il legacy usava MySQL FIELD() con i codici fuori lista in testa).
@@ -77,6 +105,99 @@ class DefaultEmailTemplates
     }
 
     /**
+     * Impronta di un template: sha256 di nome|oggetto|corpo_html.
+     *
+     * @param  array{nome: string, oggetto: string, corpo_html: string}|EmailTemplate  $tpl
+     */
+    public static function hash(array|EmailTemplate $tpl): string
+    {
+        return hash('sha256', $tpl['nome'].'|'.$tpl['oggetto'].'|'.$tpl['corpo_html']);
+    }
+
+    /** Hash del predefinito attuale per il codice, null se il codice non è un predefinito. */
+    public static function hashPredefinito(string $codice): ?string
+    {
+        $tpl = self::all()[$codice] ?? null;
+
+        return $tpl === null ? null : self::hash($tpl);
+    }
+
+    /**
+     * Il template è ancora un predefinito non toccato (attuale o di una
+     * versione precedente)?
+     */
+    public static function intatto(EmailTemplate $template): bool
+    {
+        if ($template->corpo_json !== null || ! isset(self::all()[$template->codice])) {
+            return false;
+        }
+
+        $attuale = self::hash($template);
+
+        return $attuale === $template->default_hash
+            || $attuale === self::hashPredefinito($template->codice)
+            || in_array($attuale, self::storico($template->codice), true);
+    }
+
+    /**
+     * Hash dei predefiniti precedenti per il codice (vuoto finché un testo
+     * non cambia).
+     *
+     * @return list<string>
+     */
+    public static function storico(string $codice): array
+    {
+        return self::STORICO[$codice] ?? [];
+    }
+
+    /**
+     * Porta al predefinito attuale i template intatti di tutte le
+     * associazioni. Quelli personalizzati (contenuto diverso, oppure
+     * corpo_json valorizzato dall'editor visuale) non si toccano; quelli
+     * cancellati non vengono ricreati. Idempotente.
+     *
+     * @return array{aggiornati: int, saltati: int}
+     */
+    public static function sincronizza(): array
+    {
+        $aggiornati = 0;
+        $saltati = 0;
+
+        EmailTemplate::allTenants()
+            ->whereIn('codice', array_keys(self::all()))
+            ->orderBy('id')
+            ->each(function (EmailTemplate $template) use (&$aggiornati, &$saltati): void {
+                $predefinito = self::all()[$template->codice];
+                $hashNuovo = self::hash($predefinito);
+
+                if (! self::intatto($template)) {
+                    $saltati++;
+
+                    return;
+                }
+
+                if (self::hash($template) === $hashNuovo) {
+                    // Già uguale al predefinito attuale: si annota solo da dove viene
+                    if ($template->default_hash !== $hashNuovo) {
+                        $template->forceFill(['default_hash' => $hashNuovo])->saveQuietly();
+                    }
+
+                    return;
+                }
+
+                $template->forceFill([
+                    'nome' => $predefinito['nome'],
+                    'oggetto' => $predefinito['oggetto'],
+                    'corpo_html' => $predefinito['corpo_html'],
+                    'default_hash' => $hashNuovo,
+                ])->save();
+                $aggiornati++;
+            }, 200);
+
+        return ['aggiornati' => $aggiornati, 'saltati' => $saltati];
+    }
+
+    /**
      * Seed idempotente dei template di default per il tenant (non sovrascrive gli esistenti).
      */
     public static function seedFor(string $associazioneId): void
@@ -97,6 +218,7 @@ class DefaultEmailTemplates
                 'oggetto' => $tpl['oggetto'],
                 'corpo_html' => $tpl['corpo_html'],
                 'corpo_json' => null,
+                'default_hash' => self::hash($tpl),
                 'attivo' => true,
             ]);
         }

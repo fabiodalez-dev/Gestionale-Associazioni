@@ -7,6 +7,9 @@
         $req = fn (string $campo) => (bool) ($campiObbligatori[$campo] ?? false);
         $star = fn (string $campo) => $req($campo) ? ' *' : '';
         $tagSelezionati = (array) old('tag_ids', []);
+        // Anno sociale: stagione sportiva per le ASD a stagione (issue #83)
+        $annoSocialeNuovo = \App\Services\Tessere\AnnoSociale::per($associazione);
+        $etichettaAnnoNuovo = $annoSocialeNuovo->etichetta($annoSocialeNuovo->corrente());
         $costoBase = $associazione?->costo_tessera !== null ? (float) $associazione->costo_tessera : null;
         $iniziali = mb_strtoupper(collect(preg_split('/\s+/', trim((string) $associazione?->nome)) ?: [])->filter()->take(2)->map(fn ($p) => mb_substr($p, 0, 1))->join(''));
         $passi = [
@@ -17,7 +20,7 @@
         ];
         // Passo da riaprire dopo un errore di validazione
         $campiPasso = [
-            1 => ['nome', 'cognome', 'email', 'codice_fiscale', 'data_nascita', 'telefono', 'indirizzo', 'citta', 'provincia', 'cap', 'tutore_nome', 'tutore_telefono', 'tutore_email'],
+            1 => ['nome', 'cognome', 'email', 'codice_fiscale', 'data_nascita', 'sesso', 'luogo_nascita', 'provincia_nascita', 'codice_catastale_nascita', 'telefono', 'indirizzo', 'citta', 'provincia', 'cap', 'tutore_nome', 'tutore_telefono', 'tutore_email', 'tutore_codice_fiscale'],
             2 => ['tipo_socio_id', 'categoria_socio_id', 'sede_id', 'data_iscrizione', 'stato', 'tag_ids'],
             3 => ['custom_field', 'note'],
             4 => ['privacy_consenso'],
@@ -94,13 +97,14 @@
                                     <label class="form-label" for="codice_fiscale">Codice fiscale{{ $star('codice_fiscale') }}</label>
                                     <input type="text" class="form-control mono text-uppercase @error('codice_fiscale') is-invalid @enderror" id="codice_fiscale" name="codice_fiscale" maxlength="16" @required($req('codice_fiscale')) autocomplete="off" value="{{ old('codice_fiscale') }}">
                                     <div class="invalid-feedback" data-feedback="codice_fiscale">@error('codice_fiscale'){{ $message }}@enderror</div>
-                                    <div class="form-text" data-hint="codice_fiscale">Se valido, compila da solo la data di nascita.</div>
+                                    <div class="form-text" data-hint="codice_fiscale">Se valido, compila da solo data, sesso e luogo di nascita.</div>
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label" for="data_nascita">Data di nascita{{ $star('data_nascita') }}</label>
                                     <input type="date" class="form-control @error('data_nascita') is-invalid @enderror" id="data_nascita" name="data_nascita" @required($req('data_nascita')) max="{{ now()->toDateString() }}" value="{{ old('data_nascita') }}">
                                     @error('data_nascita')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                 </div>
+                                @include('soci.partials.campi-nascita', ['valori' => null, 'colonna' => 'col-md-4 col-sm-6'])
                                 <div class="col-md-6">
                                     <label class="form-label" for="email">Email *</label>
                                     <div class="input-group has-validation">
@@ -124,16 +128,16 @@
                                 </div>
                                 <div class="col-md-3">
                                     <label class="form-label" for="citta">Città{{ $star('citta') }}</label>
-                                    <input type="text" class="form-control @error('citta') is-invalid @enderror" id="citta" name="citta" maxlength="100" @required($req('citta')) value="{{ old('citta') }}">
+                                    <input type="text" class="form-control @error('citta') is-invalid @enderror" id="citta" name="citta" data-indirizzo="citta" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="100" @required($req('citta')) value="{{ old('citta') }}">
                                     @error('citta')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                 </div>
                                 <div class="col-md-1 col-4">
                                     <label class="form-label" for="provincia">Prov.{{ $star('provincia') }}</label>
-                                    <input type="text" class="form-control text-uppercase @error('provincia') is-invalid @enderror" id="provincia" name="provincia" maxlength="2" @required($req('provincia')) value="{{ old('provincia') }}">
+                                    <input type="text" class="form-control text-uppercase @error('provincia') is-invalid @enderror" id="provincia" name="provincia" data-indirizzo="provincia" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="2" @required($req('provincia')) value="{{ old('provincia') }}">
                                 </div>
                                 <div class="col-md-2 col-8">
                                     <label class="form-label" for="cap">CAP{{ $star('cap') }}</label>
-                                    <input type="text" class="form-control @error('cap') is-invalid @enderror" id="cap" name="cap" maxlength="5" inputmode="numeric" @required($req('cap')) value="{{ old('cap') }}">
+                                    <input type="text" class="form-control @error('cap') is-invalid @enderror" id="cap" name="cap" data-indirizzo="cap" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="5" inputmode="numeric" @required($req('cap')) value="{{ old('cap') }}">
                                 </div>
                             </div>
 
@@ -158,6 +162,11 @@
                                     <div class="col-md-4">
                                         <label class="form-label" for="tutore_email">Email del tutore *</label>
                                         <input type="email" class="form-control @error('tutore_email') is-invalid @enderror" id="tutore_email" name="tutore_email" maxlength="255" value="{{ old('tutore_email') }}">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label" for="tutore_codice_fiscale">Codice fiscale del tutore</label>
+                                        <input type="text" class="form-control text-uppercase @error('tutore_codice_fiscale') is-invalid @enderror" id="tutore_codice_fiscale" name="tutore_codice_fiscale" maxlength="16" autocomplete="off" value="{{ old('tutore_codice_fiscale') }}">
+                                        @error('tutore_codice_fiscale')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                     </div>
                                 </div>
                             </div>
@@ -237,7 +246,7 @@
                                     <div class="form-check form-switch">
                                         <input type="hidden" name="genera_tessera" value="0">
                                         <input class="form-check-input" type="checkbox" role="switch" id="genera_tessera" name="genera_tessera" value="1" @checked(old('genera_tessera', true))>
-                                        <label class="form-check-label" for="genera_tessera">Genera subito la tessera per l'anno {{ now()->year }}</label>
+                                        <label class="form-check-label" for="genera_tessera">Genera subito la tessera per {{ $annoSocialeNuovo->stagionale() ? 'la stagione' : "l'anno" }} {{ $etichettaAnnoNuovo }}</label>
                                     </div>
                                 </div>
                             </div>
@@ -337,7 +346,7 @@
                             </div>
                             <div class="d-flex justify-content-between py-1"><span>Socio</span><span class="text-body fw-medium text-end" data-riepilogo="nome">—</span></div>
                             <div class="d-flex justify-content-between py-1"><span>Tipo di adesione</span><span class="text-body" data-riepilogo="tipo">—</span></div>
-                            <div class="d-flex justify-content-between py-1"><span>Tessera {{ now()->year }}</span><span class="text-body" data-riepilogo="tessera">Sì</span></div>
+                            <div class="d-flex justify-content-between py-1"><span>Tessera {{ $etichettaAnnoNuovo }}</span><span class="text-body" data-riepilogo="tessera">Sì</span></div>
                             <hr>
                             <div class="d-flex justify-content-between align-items-baseline">
                                 <span class="fw-semibold text-body">Quota</span>
@@ -364,4 +373,8 @@
 
 @push('scripts')
 <script src="{{ asset('assets/js/nuova-iscrizione.js') }}"></script>
+@endpush
+
+@push('scripts')
+<script src="{{ asset('assets/js/indirizzo-comuni.js') }}" defer></script>
 @endpush

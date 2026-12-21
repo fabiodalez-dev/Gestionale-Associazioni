@@ -4,6 +4,7 @@ namespace Tests\Feature\Struttura;
 
 use App\Models\Associazione;
 use App\Models\Movimento;
+use App\Models\PresenzaSede;
 use App\Models\SmtpSetting;
 use App\Models\Socio;
 use App\Models\Turno;
@@ -88,6 +89,29 @@ class RuoliTest extends TestCase
         $doppio = $this->staff(['volontario', 'tesoriere']);
         $this->assertTrue($doppio->can('volontari.view'));
         $this->assertTrue($doppio->can('economia.update'));
+    }
+
+    public function test_modulo_presenze_in_sede(): void
+    {
+        $this->assertArrayHasKey('presenze', RuoliAssociazione::MODULI);
+        $this->assertContains('presenze.create', RuoliAssociazione::tuttiIPermessi());
+
+        $operatore = $this->staff(['operatore']);
+        $this->assertTrue($operatore->can('presenze.create'));
+        $this->assertTrue($operatore->can('presenze.view'));
+        $this->assertTrue($operatore->can('presenze.delete'));
+
+        $volontario = $this->staff(['volontario']);
+        $this->assertTrue($volontario->can('presenze.create'));
+        $this->assertFalse($volontario->can('presenze.view'));
+
+        $consigliere = $this->staff(['consigliere']);
+        $this->assertTrue($consigliere->can('presenze.view'));
+        $this->assertFalse($consigliere->can('presenze.create'));
+
+        $this->assertFalse($this->staff(['tesoriere'])->can('presenze.create'));
+        $this->assertTrue(Gate::forUser($volontario)->allows('create', PresenzaSede::class));
+        $this->assertFalse(Gate::forUser($volontario)->allows('viewAny', PresenzaSede::class));
     }
 
     public function test_le_policy_dei_moduli_usano_i_nuovi_permessi(): void

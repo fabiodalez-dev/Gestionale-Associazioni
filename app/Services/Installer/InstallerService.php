@@ -4,6 +4,7 @@ namespace App\Services\Installer;
 
 use App\Models\Associazione;
 use App\Models\Utente;
+use App\Services\Sistema\EnvEditor;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Encryption\Encrypter;
@@ -18,6 +19,9 @@ use RuntimeException;
 
 class InstallerService
 {
+    /** Segnale in sessione: password dei backup generata dal wizard, da mostrare a fine installazione. */
+    public const SESSIONE_PASSWORD_BACKUP = 'installer.password_backup_generata';
+
     public function markInstalled(): void
     {
         $lockFile = config('installer.lock_file');
@@ -74,21 +78,23 @@ class InstallerService
         return $creato;
     }
 
-    /** Il wizard è stato avviato (marcatore presente e non scaduto), da chiunque. */
+    /**
+     * Il wizard è stato avviato da qualcuno: il marcatore esiste. Resta vero
+     * anche oltre la scadenza (il TTL vale solo per il token del browser,
+     * vedi wizardInCorso): con lo schema già importato e nessun super admin,
+     * un marcatore scaduto non deve riaprire lo step admin a chiunque passi
+     * di lì. La via d'uscita è quella indicata dalla diagnosi (/install/diagnosi):
+     * eliminare il file in-corso (chi può farlo ha accesso al server) e
+     * ricominciare dallo step database.
+     */
     public function wizardRivendicato(): bool
     {
-        $file = (string) config('installer.in_progress_file');
-        if (! is_file($file)) {
-            return false;
-        }
-        $minuti = (int) config('installer.in_progress_ttl_minutes', 120);
-
-        return (filemtime($file) ?: 0) >= time() - $minuti * 60;
+        return is_file((string) config('installer.in_progress_file'));
     }
 
     /**
      * Collegamento public/storage → storage/app/public (immagini caricate):
-     * senza terminale lo fa l'installer a fine wizard. Ritorna false se il
+     * senza terminale lo fa l'installer allo step admin, subito dopo il lock. Ritorna false se il
      * link non si può creare (si rimedia dopo con php artisan storage:link).
      */
     public function collegaStorage(): bool
@@ -106,9 +112,10 @@ class InstallerService
     }
 
     /**
-     * Segna che il wizard ha installato lo schema e sta proseguendo con gli
-     * step successivi (admin, email): finché il marcatore è valido le rotte
-     * /install restano aperte anche se nel frattempo esiste un super admin.
+     * Segna che il wizard ha installato lo schema e sta proseguendo con lo
+     * step admin: finché il marcatore esiste, quello step resta riservato al
+     * browser con il token. Lo step admin scrive il lock e cancella il
+     * marcatore nella stessa richiesta che crea il super admin.
      */
     public function segnaWizardInCorso(): string
     {
@@ -140,6 +147,184 @@ class InstallerService
         $atteso = trim((string) file_get_contents($file));
 
         return $atteso !== '' && hash_equals($atteso, hash('sha256', $token));
+    }
+
+    /**
+     * Diagnosi in sola lettura dello stato dell'installazione, per capire
+     * perché il wizard è bloccato (wizard rivendicato da un altro browser,
+     * marcatore scaduto, schema a metà, .env incompleto). Non mostra mai
+     * valori del .env né percorsi assoluti: solo se le variabili sono
+     * valorizzate e i percorsi relativi alla cartella dell'applicazione.
+     * I rimedi sono testi fissi.
+     *
+     * @return list<array{chiave: string, titolo: string, stato: 'ok'|'attenzione'|'errore', descrizione: string, rimedio: ?string}>
+     */
+    public function diagnosi(?string $token): array
+    {
+        $lock = (string) config('installer.lock_file');
+        $inCorso = (string) config('installer.in_progress_file');
+        $ricomincia = sprintf('Elimina il file %s e ricomincia dallo step database.', self::percorsoVisibile($inCorso));
+
+        $connessione = $this->diagnosiConnessione();
+        $dbOk = $connessione['stato'] === 'ok';
+        $schema = $dbOk ? $this->statoSchema() : null;
+        $admin = $schema === 'completo' && $this->adminExists();
+
+        $controlli = [];
+
+        // Lock. Il caso "lock mancante con super admin presente" qui non
+        // arriva: EnsureInstalled riscrive il lock e rimanda a /login prima
+        // del controller
+        if (is_file($lock)) {
+            $controlli[] = self::controllo('lock', 'Lock di installazione', 'ok', sprintf('Presente (%s): l\'installazione è completata.', self::percorsoVisibile($lock)));
+        } else {
+            $controlli[] = self::controllo('lock', 'Lock di installazione', 'ok', 'Assente: l\'installazione non è ancora completata.');
+        }
+
+        // Marcatore del wizard in corso
+        if (! is_file($inCorso)) {
+            $controlli[] = self::controllo('marcatore', 'Wizard in corso', 'ok', 'Nessun wizard in corso.');
+        } else {
+            $minuti = (int) config('installer.in_progress_ttl_minutes', 120);
+            $scaduto = (filemtime($inCorso) ?: 0) < time() - $minuti * 60;
+            if ($scaduto) {
+                $controlli[] = self::controllo('marcatore', 'Wizard in corso', 'attenzione', sprintf('Il wizard avviato più di %d minuti fa non è stato completato: il marcatore %s è scaduto e lo step admin resta bloccato.', $minuti, self::percorsoVisibile($inCorso)), $ricomincia);
+            } elseif ($this->wizardInCorso($token)) {
+                $controlli[] = self::controllo('marcatore', 'Wizard in corso', 'ok', 'Avviato da questo browser: puoi proseguire.');
+            } else {
+                $controlli[] = self::controllo('marcatore', 'Wizard in corso', 'attenzione', 'Il wizard è stato avviato da un altro browser: gli step successivi restano a quello.', 'Completa l\'installazione dal browser che l\'ha avviata. Se è stata interrotta: '.lcfirst($ricomincia));
+            }
+        }
+
+        // .env
+        $controlli[] = $this->diagnosiEnv();
+
+        // Connessione al database
+        $controlli[] = $connessione;
+
+        // Schema
+        $controlli[] = match ($schema) {
+            null => self::controllo('schema', 'Schema del database', 'attenzione', 'Non verificabile senza una connessione al database.'),
+            'assente' => self::controllo('schema', 'Schema del database', 'ok', 'Non ancora installato: lo installa lo step database.'),
+            'parziale' => self::controllo('schema', 'Schema del database', 'errore', 'Installato a metà: la tabella utenti esiste ma il registro delle migration è vuoto (import interrotto).',
+                'Ricomincia dallo step database spuntando "Sovrascrivi le tabelle già presenti": le tabelle dell\'applicazione vengono ricreate.'),
+            default => self::controllo('schema', 'Schema del database', 'ok', 'Completo.'),
+        };
+
+        // Super admin
+        $controlli[] = $admin
+            ? self::controllo('admin', 'Super amministratore', 'ok', 'Presente.')
+            : self::controllo('admin', 'Super amministratore', 'ok', 'Non ancora creato: lo crea l\'ultimo step del wizard.');
+
+        return $controlli;
+    }
+
+    /**
+     * Percorso da mostrare: relativo alla cartella dell'applicazione, oppure
+     * solo il nome del file se sta altrove (mai un percorso assoluto).
+     */
+    public static function percorsoVisibile(string $percorso): string
+    {
+        $base = rtrim(base_path(), '/').'/';
+
+        return str_starts_with($percorso, $base) ? substr($percorso, strlen($base)) : basename($percorso);
+    }
+
+    /**
+     * @param  'ok'|'attenzione'|'errore'  $stato
+     * @return array{chiave: string, titolo: string, stato: 'ok'|'attenzione'|'errore', descrizione: string, rimedio: ?string}
+     */
+    private static function controllo(string $chiave, string $titolo, string $stato, string $descrizione, ?string $rimedio = null): array
+    {
+        return compact('chiave', 'titolo', 'stato', 'descrizione', 'rimedio');
+    }
+
+    /** @return array{chiave: string, titolo: string, stato: 'ok'|'attenzione'|'errore', descrizione: string, rimedio: ?string} */
+    private function diagnosiEnv(): array
+    {
+        $editor = app(EnvEditor::class);
+        $nome = self::percorsoVisibile($editor->path());
+
+        if (! is_file($editor->path())) {
+            return self::controllo('env', 'File .env', 'errore', sprintf('%s non esiste.', $nome),
+                'Rendi scrivibile la cartella dell\'applicazione e ricarica la pagina: il wizard lo crea da .env.example. In alternativa copia .env.example in .env a mano.');
+        }
+
+        $valori = $editor->read();
+        $vuote = array_values(array_filter(
+            ['APP_KEY', 'DB_CONNECTION', 'DB_HOST', 'DB_DATABASE', 'DB_USERNAME'],
+            fn (string $k): bool => blank($valori[$k] ?? null),
+        ));
+
+        if (! $editor->isWritable()) {
+            return self::controllo('env', 'File .env', 'errore', sprintf('%s non è scrivibile dal web server.', $nome),
+                'Dai al file i permessi di scrittura per l\'utente del web server (dal pannello dell\'hosting o con chmod), poi ricarica la pagina.');
+        }
+
+        if ($vuote !== []) {
+            return self::controllo('env', 'File .env', 'attenzione', sprintf('%s è scrivibile ma queste variabili sono vuote: %s.', $nome, implode(', ', $vuote)),
+                in_array('APP_KEY', $vuote, true)
+                    ? 'Ricarica la pagina: il wizard genera la APP_KEY. Le variabili DB_* le scrive lo step database.'
+                    : 'Completa lo step database: è lui a scrivere le variabili DB_*.');
+        }
+
+        return self::controllo('env', 'File .env', 'ok', sprintf('%s presente e scrivibile, APP_KEY e DB_* valorizzate.', $nome));
+    }
+
+    /** @return array{chiave: string, titolo: string, stato: 'ok'|'attenzione'|'errore', descrizione: string, rimedio: ?string} */
+    private function diagnosiConnessione(): array
+    {
+        $nome = (string) config('database.default');
+        $cfg = (array) config("database.connections.{$nome}");
+        // Connessione separata con un timeout breve: un host irraggiungibile
+        // non deve tenere appesa la pagina
+        $cfg['options'] = ((array) ($cfg['options'] ?? [])) + [PDO::ATTR_TIMEOUT => 5];
+        config(['database.connections.installer_diagnosi' => $cfg]);
+
+        try {
+            DB::connection('installer_diagnosi')->getPdo();
+
+            return self::controllo('database', 'Connessione al database', 'ok', 'Il database configurato nel .env risponde.');
+        } catch (\Throwable $e) {
+            report($e);
+            $pdo = $e instanceof PDOException ? $e : ($e->getPrevious() instanceof PDOException ? $e->getPrevious() : null);
+            $codice = (int) ($pdo?->errorInfo[1] ?? ($pdo !== null && is_numeric($pdo->getCode()) ? $pdo->getCode() : 0));
+
+            // Solo una spiegazione per categoria: il messaggio del driver può
+            // contenere host interni e nomi utente
+            $descrizione = match ($codice) {
+                2002, 2003, 2005, 2006 => 'Server del database non raggiungibile.',
+                1045 => 'Accesso negato: nome utente o password del database non validi.',
+                1044 => 'L\'utente del database non ha i permessi sul database indicato.',
+                1049 => 'Il database indicato non esiste.',
+                default => 'Connessione non riuscita (il dettaglio è nel log dell\'applicazione, storage/logs).',
+            };
+
+            return self::controllo('database', 'Connessione al database', 'errore', $descrizione,
+                'Ricontrolla host, porta, nome del database, utente e password allo step database.');
+        } finally {
+            DB::purge('installer_diagnosi');
+        }
+    }
+
+    /**
+     * Stato dello schema sulla connessione di default (stessa logica di
+     * databaseReady()): assente, parziale (utenti presente ma migrations
+     * vuota o mancante) o completo.
+     *
+     * @return 'assente'|'parziale'|'completo'
+     */
+    private function statoSchema(): string
+    {
+        try {
+            if (! Schema::hasTable('utenti')) {
+                return 'assente';
+            }
+
+            return $this->databaseReady() ? 'completo' : 'parziale';
+        } catch (\Throwable) {
+            return 'assente';
+        }
     }
 
     /**
@@ -225,8 +410,32 @@ class InstallerService
                 'server' => $versione,
             ];
         } catch (PDOException $e) {
-            return ['ok' => false, 'error' => $e->getMessage(), 'tables' => 0, 'tabelle' => [], 'installata' => false, 'server' => null];
+            // Il messaggio del driver (SQLSTATE, testo del server, a volte il
+            // nome dell'host interno) resta nel log: al browser va solo una
+            // spiegazione per categoria, senza il testo grezzo dell'errore
+            report($e);
+
+            return ['ok' => false, 'error' => $this->messaggioConnessioneFallita($e, $cfg), 'tables' => 0, 'tabelle' => [], 'installata' => false, 'server' => null];
         }
+    }
+
+    /**
+     * Spiegazione per l'utente di una connessione fallita, in base al codice
+     * del driver MySQL, costruita solo con i parametri inseriti nel form.
+     *
+     * @param  array{host: string, port: int|string, database: string, username: string, password: ?string}  $cfg
+     */
+    private function messaggioConnessioneFallita(PDOException $e, array $cfg): string
+    {
+        $codice = (int) ($e->errorInfo[1] ?? (is_numeric($e->getCode()) ? $e->getCode() : 0));
+
+        return match ($codice) {
+            2002, 2003, 2005 => sprintf('server non raggiungibile su %s:%s. Verifica host e porta (il dettaglio è nel log dell\'applicazione).', $cfg['host'], $cfg['port']),
+            1045 => sprintf('accesso negato per l\'utente "%s". Verifica nome utente e password.', $cfg['username']),
+            1044 => sprintf('l\'utente "%s" non ha i permessi sul database "%s".', $cfg['username'], $cfg['database']),
+            1049 => sprintf('il database "%s" non esiste. Spunta "Crea il database" se l\'utente ha i permessi, oppure crealo dal pannello dell\'hosting.', $cfg['database']),
+            default => 'impossibile connettersi con questi parametri. Verifica host, porta, nome utente e password; il dettaglio dell\'errore è nel log dell\'applicazione (storage/logs).',
+        };
     }
 
     /**
@@ -291,38 +500,31 @@ class InstallerService
     }
 
     /**
-     * Scrive (o aggiorna) coppie KEY=VALUE nel file .env.
+     * Scrive (o aggiorna) coppie KEY=VALUE nel file .env tramite EnvEditor
+     * (lo stesso della pagina Impostazioni di sistema): rifiuta a capo e
+     * NUL, quota il valore in modo che phpdotenv lo rilegga identico
+     * (verificato rileggendo il contenuto generato), sostituzione atomica.
+     * Il valore inserito dall'utente non passa mai da preg_replace come
+     * stringa di sostituzione: una password con "$1" o "\1" verrebbe
+     * interpretata come backreference e scritta corrotta.
      *
      * @param  array<string, string>  $valori
+     *
+     * @throws \InvalidArgumentException se una chiave o un valore non è ammesso
+     * @throws RuntimeException se il file non è scrivibile o il valore non sopravviverebbe alla rilettura
      */
     public function writeEnv(array $valori): void
     {
-        $envFile = config('installer.env_file');
+        $envFile = (string) config('installer.env_file');
 
-        $contenuto = file_exists($envFile)
-            ? (string) file_get_contents($envFile)
-            : (string) file_get_contents(base_path('.env.example'));
-
-        foreach ($valori as $chiave => $valore) {
-            $valore = $this->quoteEnvValue($valore);
-
-            if (preg_match("/^{$chiave}=.*$/m", $contenuto)) {
-                $contenuto = (string) preg_replace("/^{$chiave}=.*$/m", "{$chiave}={$valore}", $contenuto);
-            } else {
-                $contenuto .= PHP_EOL."{$chiave}={$valore}";
+        // Senza .env si parte da .env.example, come in preparaEnv()
+        if (! file_exists($envFile) && is_file(base_path('.env.example'))) {
+            if (@copy(base_path('.env.example'), $envFile)) {
+                @chmod($envFile, 0600);
             }
         }
 
-        file_put_contents($envFile, $contenuto);
-    }
-
-    private function quoteEnvValue(string $valore): string
-    {
-        if ($valore === '' || preg_match('/^[A-Za-z0-9_.\/:@-]+$/', $valore)) {
-            return $valore;
-        }
-
-        return '"'.str_replace('"', '\\"', $valore).'"';
+        app(EnvEditor::class)->write($valori);
     }
 
     /**
@@ -443,7 +645,7 @@ class InstallerService
      */
     public function createAdmin(array $dati): Utente
     {
-        return DB::transaction(function () use ($dati) {
+        $admin = DB::transaction(function () use ($dati) {
             $associazione = Associazione::create([
                 'nome' => $dati['associazione_nome'],
                 'email' => $dati['associazione_email'],
@@ -464,5 +666,69 @@ class InstallerService
 
             return $admin;
         });
+
+        // Solo il wizard crea il primo super admin: è un'installazione nuova,
+        // quindi i backup nascono cifrati. Le installazioni esistenti non
+        // passano di qui e restano come sono
+        if ($this->generaPasswordBackup() !== null && app()->bound('session')) {
+            session()->put(self::SESSIONE_PASSWORD_BACKUP, true);
+        }
+
+        return $admin;
+    }
+
+    /**
+     * Genera la password degli archivi di backup (BACKUP_ARCHIVE_PASSWORD) se
+     * nel .env è vuota e il file è scrivibile. Gli zip includono il .env (serve
+     * al ripristino), quindi senza password conterrebbero in chiaro le
+     * credenziali del database e la APP_KEY. Una password già presente non
+     * viene mai toccata: i backup esistenti restano apribili.
+     *
+     * @return string|null la password generata, null se non è stata generata
+     */
+    public function generaPasswordBackup(): ?string
+    {
+        $editor = app(EnvEditor::class);
+        if (filled($editor->get('BACKUP_ARCHIVE_PASSWORD')) || ! $editor->isWritable()) {
+            return null;
+        }
+
+        $password = self::nuovaPasswordBackup();
+
+        try {
+            $this->writeEnv(['BACKUP_ARCHIVE_PASSWORD' => $password]);
+        } catch (\InvalidArgumentException|RuntimeException $e) {
+            report($e);
+
+            return null;
+        }
+        config(['backup.backup.password' => $password]);
+
+        return $password;
+    }
+
+    /**
+     * Password del wizard da mostrare una sola volta nella pagina di benvenuto:
+     * la sessione conserva solo il segnale "generata adesso", il valore si
+     * rilegge dal .env. Dopo la lettura il segnale sparisce.
+     */
+    public function passwordBackupDaMostrare(): ?string
+    {
+        if (! app()->bound('session') || ! session()->pull(self::SESSIONE_PASSWORD_BACKUP, false)) {
+            return null;
+        }
+
+        $password = app(EnvEditor::class)->get('BACKUP_ARCHIVE_PASSWORD');
+
+        return $password !== '' ? $password : null;
+    }
+
+    /**
+     * Password casuale per gli archivi: solo lettere e cifre (niente simboli
+     * da quotare nel .env o da digitare male aprendo lo zip), 32 caratteri.
+     */
+    public static function nuovaPasswordBackup(): string
+    {
+        return Str::password(32, letters: true, numbers: true, symbols: false, spaces: false);
     }
 }

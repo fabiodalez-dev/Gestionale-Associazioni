@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\DocumentiVerbaliScadenze\StoreDocumentoRequest;
 use App\Models\Documento;
 use App\Support\Media\NomeFileSicuro;
+use App\Support\Media\RiduciImmagine;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -74,6 +75,8 @@ class DocumentoController extends Controller
     public function store(StoreDocumentoRequest $request): RedirectResponse
     {
         $file = $request->file('document_file');
+        // Prima di leggere la dimensione: foto ridotta e senza EXIF
+        RiduciImmagine::applica($file);
 
         try {
             DB::transaction(function () use ($request, $file) {

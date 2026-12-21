@@ -10,12 +10,15 @@ use App\Http\Controllers\FrontendPubblico\Account\TesseraQuoteController;
 use App\Http\Controllers\FrontendPubblico\CatalogoEventiController;
 use App\Http\Controllers\FrontendPubblico\HomeController;
 use App\Http\Controllers\FrontendPubblico\IscrizioneController;
+use App\Http\Controllers\FrontendPubblico\LlmsTxtController;
 use App\Http\Controllers\FrontendPubblico\LoginController;
 use App\Http\Controllers\FrontendPubblico\PagamentoPrenotazioneController;
 use App\Http\Controllers\FrontendPubblico\PasswordResetController;
 use App\Http\Controllers\FrontendPubblico\PrenotazioneController;
 use App\Http\Controllers\FrontendPubblico\RegistrazioneController;
+use App\Http\Controllers\FrontendPubblico\SitemapController;
 use App\Http\Controllers\FrontendPubblico\VerificaEmailController;
+use App\Http\Controllers\IndirizziController;
 use App\Http\Controllers\Privacy\DatiPersonaliController;
 use App\Http\Middleware\FrontendPubblico\AutenticaAccount;
 use App\Http\Middleware\FrontendPubblico\EnsureAccountValido;
@@ -42,6 +45,27 @@ use Spatie\Honeypot\ProtectAgainstSpam;
 |
 */
 
+/*
+|--------------------------------------------------------------------------
+| Indicizzazione della piattaforma (issue #39, #42)
+|--------------------------------------------------------------------------
+|
+| robots.txt dinamico (con la riga Sitemap), indice delle sitemap e
+| llms.txt delle associazioni con il mini-sito visibile. Fuori dal gruppo
+| /a/{slug}.
+|
+*/
+
+Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
+Route::get('/sitemap.xml', [SitemapController::class, 'indice'])
+    ->middleware('throttle:60,1')
+    ->name('sitemap');
+
+// llms.txt della piattaforma (issue #42): elenco delle associazioni visibili
+Route::get('/llms.txt', [LlmsTxtController::class, 'piattaforma'])
+    ->middleware('throttle:60,1')
+    ->name('llms');
+
 Route::prefix('a/{associazione:slug}')
     ->name('pubblico.')
     ->middleware(RisolviTenantPubblico::class)
@@ -57,6 +81,18 @@ Route::prefix('a/{associazione:slug}')
 
         Route::get('/eventi', [CatalogoEventiController::class, 'index'])->name('eventi.index');
         Route::get('/eventi/{evento}', [CatalogoEventiController::class, 'show'])->name('eventi.show');
+        Route::get('/eventi/{evento}/immagine-social.png', [CatalogoEventiController::class, 'immagineSocial'])
+            ->name('eventi.immagine-social');
+
+        // Sitemap del mini-sito (issue #39): pagine fisse + eventi pubblici
+        Route::get('/sitemap.xml', [SitemapController::class, 'associazione'])
+            ->middleware('throttle:60,1')
+            ->name('sitemap');
+
+        // llms.txt del mini-sito (issue #42): riassunto Markdown per i modelli linguistici
+        Route::get('/llms.txt', [LlmsTxtController::class, 'associazione'])
+            ->middleware('throttle:60,1')
+            ->name('llms');
 
         /*
         |------------------------------------------------------------------
@@ -152,6 +188,12 @@ Route::prefix('a/{associazione:slug}')
         Route::post('/iscriviti', [IscrizioneController::class, 'store'])
             ->middleware([ProtectAgainstSpam::class, 'throttle:5,1'])
             ->name('iscriviti.store');
+
+        // Comuni per CAP e per nome (issue #60) per il modulo di iscrizione
+        Route::middleware('throttle:30,1')->group(function (): void {
+            Route::get('/indirizzi/cap/{cap}', [IndirizziController::class, 'cap'])->where('cap', '[0-9]{1,5}')->name('indirizzi.cap');
+            Route::get('/indirizzi/comuni', [IndirizziController::class, 'comuni'])->name('indirizzi.comuni');
+        });
 
         Route::middleware([
             AutenticaAccount::class.':account',

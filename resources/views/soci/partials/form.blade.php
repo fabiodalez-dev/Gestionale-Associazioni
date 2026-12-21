@@ -45,6 +45,7 @@
                 <input type="date" class="form-control" id="data_nascita" name="data_nascita" @required($req('data_nascita'))
                        value="{{ old('data_nascita', $socio?->data_nascita?->toDateString() ?? '') }}">
             </div>
+            @include('soci.partials.campi-nascita', ['valori' => $socio ?? null])
             <div class="col-md-3">
                 <label class="form-label" for="data_iscrizione">Data Iscrizione *</label>
                 <input type="date" class="form-control" id="data_iscrizione" name="data_iscrizione" required
@@ -58,6 +59,20 @@
                     @endforeach
                 </select>
             </div>
+            {{-- Qualifica (modalità ASD/SSD, issue #83): socio, solo tesserato sportivo o entrambi --}}
+            @php $asdForm = \App\Models\Associazione::query()->find($socio->associazione_id ?? session('associazione_id'))?->asd()->attiva ?? false; @endphp
+            @if ($asdForm)
+                <div class="col-md-3">
+                    <label class="form-label" for="qualifica">Qualifica *</label>
+                    <select class="form-select @error('qualifica') is-invalid @enderror" id="qualifica" name="qualifica" required aria-describedby="qualificaAiuto">
+                        @foreach (\App\Models\Socio::QUALIFICHE as $valoreQualifica => $etichettaQualifica)
+                            <option value="{{ $valoreQualifica }}" @selected(old('qualifica', $socio->qualifica ?? \App\Models\Socio::QUALIFICA_SOCIO) === $valoreQualifica)>{{ $etichettaQualifica }}</option>
+                        @endforeach
+                    </select>
+                    @error('qualifica')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    <div class="form-text" id="qualificaAiuto">Il solo tesserato non entra nel libro soci e non vota in assemblea.</div>
+                </div>
+            @endif
             <div class="col-md-3">
                 <label class="form-label" for="telefono">Telefono{{ $star('telefono') }}</label>
                 <input type="tel" class="form-control" id="telefono" name="telefono" maxlength="20" @required($req('telefono'))
@@ -70,17 +85,17 @@
             </div>
             <div class="col-md-2">
                 <label class="form-label" for="citta">Città{{ $star('citta') }}</label>
-                <input type="text" class="form-control" id="citta" name="citta" maxlength="100" @required($req('citta'))
+                <input type="text" class="form-control" id="citta" name="citta" data-indirizzo="citta" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="100" @required($req('citta'))
                        value="{{ old('citta', $socio->citta ?? '') }}">
             </div>
             <div class="col-md-1">
                 <label class="form-label" for="provincia">Prov.{{ $star('provincia') }}</label>
-                <input type="text" class="form-control text-uppercase" id="provincia" name="provincia" maxlength="2" @required($req('provincia'))
+                <input type="text" class="form-control text-uppercase" id="provincia" name="provincia" data-indirizzo="provincia" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="2" @required($req('provincia'))
                        value="{{ old('provincia', $socio->provincia ?? '') }}">
             </div>
             <div class="col-md-2">
                 <label class="form-label" for="cap">CAP{{ $star('cap') }}</label>
-                <input type="text" class="form-control" id="cap" name="cap" maxlength="5" @required($req('cap'))
+                <input type="text" class="form-control" id="cap" name="cap" data-indirizzo="cap" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="5" @required($req('cap'))
                        value="{{ old('cap', $socio->cap ?? '') }}">
             </div>
             <div class="col-md-4">
@@ -136,7 +151,7 @@
 
 {{-- Tutore per soci minorenni (f.22 piano "Gestione 2" — modulo membri):
      mostrato/obbligatorio dinamicamente quando la data di nascita indica età < 18 --}}
-<div class="card mb-3 {{ ($socio ?? null)?->isMinorenne() || filled(old('tutore_nome', $socio->tutore_nome ?? null)) ? '' : 'd-none' }}" id="cardTutore">
+<div class="card mb-3 {{ ($socio ?? null)?->isMinorenne() || filled(old('tutore_nome', $socio->tutore_nome ?? null)) || filled(old('tutore_codice_fiscale', $socio->tutore_codice_fiscale ?? null)) ? '' : 'd-none' }}" id="cardTutore">
     <div class="card-header bg-white">
         <i class="bi bi-person-exclamation me-1"></i>Tutore
         <span class="badge bg-info text-dark ms-1">Socio minorenne</span>
@@ -159,12 +174,19 @@
                 <input type="email" class="form-control" id="tutore_email" name="tutore_email" maxlength="255"
                        value="{{ old('tutore_email', $socio->tutore_email ?? '') }}">
             </div>
+            <div class="col-md-4">
+                <label class="form-label" for="tutore_codice_fiscale">Codice fiscale del tutore</label>
+                <input type="text" class="form-control text-uppercase @error('tutore_codice_fiscale') is-invalid @enderror" id="tutore_codice_fiscale" name="tutore_codice_fiscale" maxlength="16" autocomplete="off"
+                       value="{{ old('tutore_codice_fiscale', $socio->tutore_codice_fiscale ?? '') }}">
+                @error('tutore_codice_fiscale')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                <div class="form-text">Facoltativo: va sulle ricevute quando paga il tutore.</div>
+            </div>
         </div>
     </div>
 </div>
 
 @push('scripts')
-<script>
+<script @cspNonce>
 (function () {
     var dataNascita = document.getElementById('data_nascita');
     var card = document.getElementById('cardTutore');
@@ -187,7 +209,9 @@
 
     function aggiorna() {
         var minore = isMinorenne();
-        var haValori = campi.some(function (c) { return c && c.value.trim() !== ''; });
+        // Il CF del tutore conta per la visibilità (resta modificabile), non è obbligatorio
+        var cfTutore = document.getElementById('tutore_codice_fiscale');
+        var haValori = campi.concat([cfTutore]).some(function (c) { return c && c.value.trim() !== ''; });
         card.classList.toggle('d-none', !minore && !haValori);
         campi.forEach(function (c) { if (c) c.required = minore; });
     }
@@ -267,3 +291,7 @@
         </div>
     </div>
 @endif
+
+@push('scripts')
+<script src="{{ asset('assets/js/indirizzo-comuni.js') }}" defer></script>
+@endpush

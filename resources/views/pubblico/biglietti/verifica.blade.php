@@ -2,10 +2,10 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
+    @include('partials.robots-meta')
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Verifica Biglietto</title>
     <meta name="theme-color" content="#0D9488">
-    <meta name="robots" content="noindex, nofollow">
     <link rel="apple-touch-icon" href="{{ asset('assets/icons/icon-192.png') }}">
     <link href="{{ asset('assets/vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ asset('assets/vendor/bootstrap-icons/font/bootstrap-icons.min.css') }}" rel="stylesheet">

@@ -21,7 +21,7 @@
     <div class="card mb-4">
         <div class="card-header"><i class="bi bi-shield-lock me-1"></i>Autenticazione</div>
         <div class="card-body">
-            <p>Ogni richiesta (eccetto <code>GET /tessere/verify</code>) richiede una credenziale, in una di due forme:</p>
+            <p>Ogni richiesta (eccetto <code>GET /tessere/verify</code>, e <code>GET /health</code> dove è facoltativa) richiede una credenziale, in una di due forme:</p>
             <ol>
                 <li>
                     <strong>Chiave API</strong> (64 caratteri esadecimali, generata dalla pagina Chiavi API):<br>
@@ -43,7 +43,7 @@
     <div class="card mb-4">
         <div class="card-header"><i class="bi bi-person-check me-1"></i>Permessi</div>
         <div class="card-body">
-            <table class="table table-sm mb-0">
+            <table class="table table-sm mb-0" data-no-schede>
                 <thead><tr><th>Permesso</th><th>Cosa abilita</th></tr></thead>
                 <tbody>
                     <tr><td><code>tessere:read</code></td><td>GET /tessere, /tessere/{id}, /tessere/search</td></tr>
@@ -63,10 +63,10 @@
         <div class="card-header"><i class="bi bi-exclamation-octagon me-1"></i>Formato errori</div>
         <div class="card-body">
 <pre class="bg-light p-3 rounded"><code>{ "success": false, "error": "Messaggio in italiano", "code": "codice_macchina" }</code></pre>
-            <table class="table table-sm mb-0">
+            <table class="table table-sm mb-0" data-no-schede>
                 <thead><tr><th>HTTP</th><th>Codici</th></tr></thead>
                 <tbody>
-                    <tr><td>400</td><td><code>invalid_tessera_id</code>, <code>missing_query</code>, <code>invalid_id</code>, <code>missing_socio</code>, <code>socio_not_active</code>, <code>invalid_stato</code>, <code>empty_body</code>, <code>no_valid_fields</code>, <code>invalid_json</code>, <code>invalid_filter</code></td></tr>
+                    <tr><td>400</td><td><code>invalid_tessera_id</code>, <code>missing_query</code>, <code>invalid_id</code>, <code>missing_socio</code>, <code>socio_not_active</code>, <code>certificato_non_valido</code>, <code>checkin_non_consentito</code>, <code>carnet_senza_ingressi</code>, <code>invalid_stato</code>, <code>empty_body</code>, <code>no_valid_fields</code>, <code>invalid_json</code>, <code>invalid_filter</code></td></tr>
                     <tr><td>401</td><td><code>auth_missing</code>, <code>auth_invalid</code></td></tr>
                     <tr><td>403</td><td><code>key_disabled</code>, <code>association_disabled</code>, <code>key_expired</code>, <code>permission_denied</code>, <code>global_only</code></td></tr>
                     <tr><td>404</td><td><code>not_found</code>, <code>tessera_not_found</code>, <code>socio_not_found</code></td></tr>
@@ -82,10 +82,11 @@
     <div class="card mb-4">
         <div class="card-header"><i class="bi bi-list-ul me-1"></i>Endpoint</div>
         <div class="card-body">
-            <table class="table table-sm align-middle mb-0">
+            <table class="table table-sm align-middle mb-0" data-no-schede>
                 <thead><tr><th>Endpoint</th><th>Descrizione</th><th>Note</th></tr></thead>
                 <tbody>
-                    <tr><td><code>GET /tessere/verify?tessera_id={uuid}</code></td><td>Verifica tessera (QR)</td><td><span class="badge bg-success">Pubblico</span> <code>valid = stato Attiva e non scaduta</code></td></tr>
+                    <tr><td><code>GET /health</code></td><td>Stato del servizio e versioni</td><td><span class="badge bg-success">Credenziale facoltativa</span> vedi la sezione <a href="#health">Stato del servizio</a></td></tr>
+                    <tr><td><code>GET /tessere/verify?tessera_id={uuid}&amp;signature={firma}</code></td><td>Verifica tessera (QR)</td><td><span class="badge bg-success">Pubblico</span> <code>valid = stato Attiva e non scaduta</code>; <code>signature</code> è la firma presente nell'URL del QR (senza o errata: 403 <code>invalid_signature</code>)</td></tr>
                     <tr><td><code>GET /tessere</code></td><td>Lista paginata</td><td><code>page</code>, <code>limit</code> (1-100), <code>anno</code>, <code>stato</code></td></tr>
                     <tr><td><code>GET /tessere/search?q=</code></td><td>Ricerca (max 50)</td><td>q min 1 carattere</td></tr>
                     <tr><td><code>GET /tessere/{id}</code></td><td>Dettaglio</td><td>404 se di altro tenant</td></tr>
@@ -104,6 +105,29 @@
             <p class="text-muted small mt-2 mb-0">
                 Le liste supportano anche filtri e ordinamenti avanzati in stile JSON:API
                 (<code>filter[stato]=Attiva</code>, <code>sort=-anno_validita</code>) — vedi la reference OpenAPI.
+            </p>
+        </div>
+    </div>
+
+    <div class="card mb-4" id="health">
+        <div class="card-header"><i class="bi bi-heart-pulse me-1"></i>Stato del servizio (<code>GET /health</code>)</div>
+        <div class="card-body">
+            <p>
+                Serve a un client per capire se il servizio risponde, con quale versione del gestionale e dell'API,
+                e cosa può fare con la propria credenziale. La credenziale è <strong>facoltativa</strong>: se manca, la
+                risposta contiene solo stato e versioni; se è presente ma non valida, la risposta è un errore
+                401/403 come per gli altri endpoint, non la risposta pubblica.
+            </p>
+<pre class="bg-light p-3 rounded"><code>{ "success": true, "status": "ok", "app_version": "{{ config('update.version') }}", "api_version": "v1" }</code></pre>
+            <p>Con una credenziale valida si aggiungono:</p>
+            <ul>
+                <li><code>associazione</code>: <code>id</code> e <code>nome</code> dell'associazione della credenziale (<code>null</code> per le chiavi e i token globali; omesso se la credenziale non può leggere alcuna risorsa);</li>
+                <li><code>moduli.risorse</code>: per <code>soci</code>, <code>tessere</code>, <code>quote</code> ed <code>eventi</code>, se la credenziale ha i permessi <code>read</code> e <code>write</code>;</li>
+                <li><code>moduli.flag</code> (solo credenziali di un'associazione con almeno un permesso <code>read</code>): <code>frontend_pubblico</code>, <code>iscrizioni_aperte</code>, <code>rubrica</code>, <code>google_calendar</code>, gli interruttori già presenti nelle impostazioni dell'associazione.</li>
+            </ul>
+            <p class="mb-0 text-muted small">
+                Se il database non risponde, l'endpoint restituisce HTTP 503 con <code>status: "error"</code>.
+                Il rate limit è quello degli endpoint autenticati, per IP quando manca la credenziale.
             </p>
         </div>
     </div>
@@ -156,11 +180,17 @@ $data = json_decode(curl_exec($ch), true);</code></pre>
                 della tessera. Il flusso dell'app di scansione è:
             </p>
             <ol>
-                <li>Scansiona il QR ed estrai il parametro <code>t</code> (UUID tessera).</li>
-                <li><strong>Verifica</strong> (senza autenticazione): <code>GET {{ $baseUrl }}/tessere/verify?tessera_id={t}</code> → campo <code>valid</code>.</li>
+                <li>Scansiona il QR: l'URL contiene l'UUID della tessera (ultimo segmento del percorso, <code>t</code>) e la firma (parametro <code>signature</code>).</li>
+                <li><strong>Verifica</strong> (senza autenticazione): <code>GET {{ $baseUrl }}/tessere/verify?tessera_id={t}&amp;signature={signature}</code> → campo <code>valid</code>. Il solo UUID non basta: senza firma valida la risposta è 403.</li>
                 <li><strong>Check-in evento</strong> (con API key, permesso <code>eventi:write</code>):
                     <code>POST {{ $baseUrl }}/eventi/{evento_id}/checkin</code> con body <code>{"tessera_id": "{t}"}</code>.
-                    La risposta include <code>already_checked_in</code> (il check-in è idempotente).</li>
+                    La risposta include <code>already_checked_in</code> (il check-in è idempotente).
+                    Con la modalità ASD attiva il certificato medico scaduto o mancante può rifiutare il check-in
+                    (<code>certificato_non_valido</code>) o aggiungere alla risposta l'elenco <code>avvisi</code>: motivo e avvisi
+                    arrivano solo a una chiave con il permesso <code>soci:read</code>, le altre ricevono <code>checkin_non_consentito</code>.
+                    Il check-in a una lezione di un corso scala un ingresso dal carnet del socio (una volta per lezione; il campo
+                    <code>carnet</code> riporta gli ingressi residui); senza ingressi né abbonamento al corso la risposta ha un avviso
+                    oppure, se l'associazione lo ha scelto, è rifiutata con <code>carnet_senza_ingressi</code>.</li>
             </ol>
             <p class="mb-0 text-muted small">
                 Per la scansione in browser è possibile usare la libreria <code>html5-qrcode</code>; la pagina

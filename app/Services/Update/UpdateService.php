@@ -31,7 +31,8 @@ use ZipArchive;
  *  5. manutenzione, backup dei file che verranno sovrascritti, copia del
  *     pacchetto (preservando .env, storage, upload), rimozione dei file
  *     orfani nelle cartelle di codice;
- *  6. php artisan migrate --force, allineamento permessi, pulizia cache,
+ *  6. php artisan migrate --force, allineamento permessi, rielaborazione delle
+ *     foto dei soci, pulizia cache,
  *     riavvio coda, collegamento storage; fine manutenzione;
  *  7. su errore dopo la copia: ripristino dei file dal backup e stato
  *     'rollback'; altrimenti 'fallito'. Un errore fatale toglie comunque la
@@ -56,10 +57,21 @@ class UpdateService
 
     private bool $ownsUpdate = false;
 
+    /** Motivo per cui l'ultima ricerca della CLI di PHP non ha trovato nulla. */
+    private ?string $erroreBinarioPhp = null;
+
     /** Backup dei file della copia in corso: l'handler di shutdown lo usa per il rollback. */
     private ?string $backupFileInCorso = null;
 
     private bool $copiaIniziata = false;
+
+    /**
+     * File .php scritti dalla copia in corso: dopo copia e rollback si
+     * invalidano in OPcache se opcache_reset() non è consentita.
+     *
+     * @var list<string>
+     */
+    private array $filePhpCopiati = [];
 
     private bool $shutdownRegistrato = false;
 
@@ -136,6 +148,8 @@ class UpdateService
 
         $minPhp = (string) config('update.min_php', '8.3.0');
         $righe[] = ['nome' => 'PHP', 'richiesto' => '≥ '.$minPhp, 'attuale' => PHP_VERSION, 'ok' => version_compare(PHP_VERSION, $minPhp, '>=')];
+        $cli = $this->binarioPhpCli();
+        $righe[] = ['nome' => 'PHP da riga di comando', 'richiesto' => 'eseguibile (per php artisan)', 'attuale' => $cli ?? ($this->erroreBinarioPhp ?? 'non trovato').': impostare UPDATE_PHP_BINARY nel .env (poi php artisan config:clear) o usare php artisan app:aggiorna', 'ok' => $cli !== null];
         $righe[] = ['nome' => 'Estensione zip', 'richiesto' => 'presente', 'attuale' => class_exists(ZipArchive::class) ? 'presente' : 'assente', 'ok' => class_exists(ZipArchive::class)];
 
         foreach (['' => 'Radice dell\'app', 'app' => 'Cartella app/', 'vendor' => 'Cartella vendor/', 'public' => 'Cartella public/', 'bootstrap/cache' => 'bootstrap/cache', 'storage' => 'Cartella storage/'] as $rel => $nome) {
@@ -314,6 +328,14 @@ class UpdateService
         $copiaIniziata = false;
 
         try {
+            // 0. Mai un downgrade: le migration non sono reversibili. Il
+            // pacchetto locale si controlla dopo l'estrazione (dichiara lui la
+            // versione); per la release GitHub la versione richiesta si
+            // conosce già, quindi si rifiuta prima di backup e download
+            if ($pacchettoLocale === null && version_compare(ltrim($versione, 'v'), $this->versioneCorrente(), '<')) {
+                throw new RuntimeException('La versione richiesta '.ltrim($versione, 'v').' è più vecchia di quella installata ('.$this->versioneCorrente().'): non si torna indietro con l\'aggiornamento (le migration non sono reversibili). Ripristina da un backup se serve.');
+            }
+
             // 1. Backup database
             $backupDb = $this->backupDatabase();
             $log->update(['backup_path' => $backupDb]);
@@ -353,8 +375,14 @@ class UpdateService
             $backupFile = $this->backupFile($sorgente, $tmp.'/filebackup_'.now()->format('YmdHis'));
             $this->backupFileInCorso = $backupFile;
             $copiaIniziata = $this->copiaIniziata = true;
+            $this->filePhpCopiati = $this->filePhpDelPacchetto($sorgente);
             $this->copia($sorgente, $this->root);
             $this->rimuoviOrfani($sorgente);
+            $this->rimuoviFileDismessi($sorgente);
+            // Il codice nuovo è sul disco: le richieste successive (e i
+            // processi di postInstallazione) non devono eseguire l'opcode
+            // della versione vecchia rimasto in cache
+            $this->svuotaOpcache($this->filePhpCopiati);
 
             // 6. Post-installazione
             $this->postInstallazione();
@@ -373,6 +401,7 @@ class UpdateService
             if ($copiaIniziata && $backupFile !== null) {
                 try {
                     $this->ripristinaFile($backupFile);
+                    $this->svuotaOpcache($this->filePhpCopiati);
                     $stato = UpdateLog::STATO_ROLLBACK;
                     // I file sono tornati indietro; il database no (le migration
                     // già eseguite restano): il backup del passo 1 serve a questo
@@ -396,6 +425,7 @@ class UpdateService
             $this->ownsUpdate = false;
             $this->copiaIniziata = false;
             $this->backupFileInCorso = null;
+            $this->filePhpCopiati = [];
             $this->rilasciaLock();
         }
     }
@@ -587,6 +617,13 @@ class UpdateService
                 $zip->close();
                 throw new RuntimeException('Percorso non valido nel pacchetto: '.$entry);
             }
+            // Un collegamento simbolico nel pacchetto (attributi esterni UNIX
+            // con tipo S_IFLNK) potrebbe puntare fuori dalla radice (.env,
+            // storage) e farci copiare o sovrascrivere file arbitrari
+            if ($this->vocePerLinkSimbolico($zip, $i)) {
+                $zip->close();
+                throw new RuntimeException('Il pacchetto contiene un collegamento simbolico, non ammesso: '.$entry);
+            }
             $byteDecompressi += (int) ($zip->statIndex($i)['size'] ?? 0);
         }
         $this->verificaSpazio($byteDecompressi + 50 * 1024 * 1024);
@@ -598,12 +635,57 @@ class UpdateService
         }
         $zip->close();
 
+        // Seconda rete: qualunque cosa l'estrazione abbia prodotto sul disco
+        // come link (attributi non riconosciuti, altre implementazioni di
+        // zip) viene rifiutata prima di toccare la radice
+        $link = $this->primoLinkSimbolico($destinazione);
+        if ($link !== null) {
+            File::deleteDirectory($destinazione);
+            throw new RuntimeException('Il pacchetto estratto contiene un collegamento simbolico, non ammesso: '.$link);
+        }
+
         $sorgente = $this->trovaSorgente($destinazione);
         if ($sorgente === null) {
             throw new RuntimeException('Pacchetto non valido: manca uno tra '.implode(', ', self::FILE_PACCHETTO).'.');
         }
 
         return $sorgente;
+    }
+
+    /**
+     * La voce dello zip è dichiarata come collegamento simbolico: attributi
+     * esterni di tipo UNIX con i bit di tipo file (st_mode nei 16 bit alti)
+     * pari a S_IFLNK.
+     */
+    private function vocePerLinkSimbolico(ZipArchive $zip, int $indice): bool
+    {
+        $opsys = 0;
+        $attr = 0;
+        if (! $zip->getExternalAttributesIndex($indice, $opsys, $attr)) {
+            return false;
+        }
+
+        return $opsys === ZipArchive::OPSYS_UNIX && (($attr >> 16) & 0170000) === 0120000;
+    }
+
+    /**
+     * Percorso (relativo a $dir) del primo collegamento simbolico trovato
+     * nella cartella, oppure null. Non segue i link nelle sottocartelle.
+     */
+    public function primoLinkSimbolico(string $dir): ?string
+    {
+        $iteratore = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::SELF_FIRST
+        );
+        foreach ($iteratore as $voce) {
+            /** @var \SplFileInfo $voce */
+            if ($voce->isLink()) {
+                return ltrim(str_replace([$dir, '\\'], ['', '/'], $voce->getPathname()), '/');
+            }
+        }
+
+        return null;
     }
 
     /** La radice dell'app dentro l'estrazione: la cartella stessa o la sua unica sottocartella. */
@@ -801,7 +883,104 @@ class UpdateService
         }
     }
 
-    /** Comandi dopo la copia dei file. */
+    /**
+     * File dismessi fuori dalle cartelle di codice (update.obsolete_files):
+     * via solo se il pacchetto non li contiene più e il contenuto è quello
+     * distribuito. Uno personalizzato resta e finisce nel log.
+     */
+    private function rimuoviFileDismessi(string $sorgente): void
+    {
+        foreach ((array) config('update.obsolete_files', []) as $rel => $hash) {
+            $file = $this->root.'/'.$rel;
+            if (! is_file($file) || file_exists($sorgente.'/'.$rel)) {
+                continue;
+            }
+            if (in_array(hash_file('sha256', $file), (array) $hash, true)) {
+                @unlink($file);
+            } else {
+                Log::warning('UpdateService: file dismesso personalizzato lasciato al suo posto', ['file' => $rel]);
+            }
+        }
+    }
+
+    /**
+     * Percorsi assoluti, nella radice, dei file .php che la copia scrive:
+     * servono a invalidarli uno per uno quando opcache_reset() non è
+     * consentita.
+     *
+     * @return list<string>
+     */
+    private function filePhpDelPacchetto(string $sorgente): array
+    {
+        $out = [];
+        foreach ($this->fileDelPacchetto($sorgente) as $rel) {
+            if (str_ends_with($rel, '.php') && is_file($sorgente.'/'.$rel)) {
+                $out[] = $this->root.'/'.$rel;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Svuota OPcache dopo che i file PHP sono cambiati sul disco (copia del
+     * pacchetto o rollback). Con opcache.validate_timestamps=0, comune in
+     * produzione, PHP continuerebbe a eseguire l'opcode della versione
+     * precedente fino al riavvio di PHP-FPM: classi vecchie con migration e
+     * viste nuove. Prova opcache_reset(); se opcache.restrict_api la blocca
+     * ripiega su opcache_invalidate() dei file copiati. Non lancia mai
+     * eccezioni: l'esito (testuale) va nel log.
+     *
+     * Da riga di comando (php artisan app:aggiorna) la cache toccata è
+     * quella della CLI, non quella del web server: lo dice la nota nel log.
+     *
+     * @param  list<string>  $file  percorsi assoluti dei file PHP copiati
+     */
+    protected function svuotaOpcache(array $file = []): string
+    {
+        try {
+            $direttiva = PHP_SAPI === 'cli' ? 'opcache.enable_cli' : 'opcache.enable';
+            $attiva = function_exists('opcache_reset') && filter_var(ini_get($direttiva), FILTER_VALIDATE_BOOLEAN);
+
+            if (! $attiva) {
+                $esito = 'OPcache non attiva in questo processo ('.$direttiva.'): niente da svuotare';
+            } elseif (@opcache_reset()) {
+                // Con opcache.restrict_api che la blocca emette un warning
+                // (soppresso, quindi niente eccezione) e restituisce false
+                $esito = 'OPcache svuotata con opcache_reset()';
+            } else {
+                $php = array_values(array_filter($file, fn (string $f): bool => str_ends_with($f, '.php') && is_file($f)));
+                $invalidati = 0;
+                if (function_exists('opcache_invalidate')) {
+                    foreach ($php as $f) {
+                        try {
+                            if (@opcache_invalidate($f, true)) {
+                                $invalidati++;
+                            }
+                        } catch (\Throwable) {
+                            // restrict_api blocca anche questa: si prova il resto
+                        }
+                    }
+                }
+                $esito = sprintf('opcache_reset() non consentita (opcache.restrict_api?): invalidati %d file PHP su %d', $invalidati, count($php));
+            }
+        } catch (\Throwable $e) {
+            $esito = 'OPcache non svuotata: '.$e->getMessage();
+        }
+
+        if (PHP_SAPI === 'cli') {
+            $esito .= '. Nota: aggiornamento da riga di comando, la cache OPcache del web server (PHP-FPM) è separata e non viene toccata; se usa validate_timestamps=0 va riavviato PHP-FPM';
+        }
+
+        try {
+            Log::info('UpdateService: '.$esito);
+        } catch (\Throwable) {
+            // Il log non deve mai interrompere aggiornamento o rollback
+        }
+
+        return $esito;
+    }
+
     /**
      * Comandi dopo la copia dei file, in un processo PHP separato: il
      * processo corrente ha in memoria il kernel e le classi della versione
@@ -817,7 +996,34 @@ class UpdateService
 
         $this->artisanSeparato(['optimize:clear']);
         $this->artisanSeparato(['migrate', '--force', '--no-interaction']);
+        // Tabelle e colonne che le migration non hanno prodotto (update
+        // interrotti, tabelle toccate a mano): solo aggiunte. Un errore qui
+        // non annulla l'aggiornamento (le migration sono già passate): resta
+        // nel log e nella pagina di salute (failed). Con errori sul DDL il
+        // marcatore porta già la versione nuova e il middleware non riprova:
+        // si rilancia a mano php artisan app:allinea-schema. Riprova solo se
+        // il comando è terminato senza scrivere il marcatore
+        try {
+            $this->artisanSeparato(['app:allinea-schema']);
+        } catch (\Throwable $e) {
+            Log::warning('UpdateService: app:allinea-schema non riuscito', ['error' => $e->getMessage()]);
+        }
         $this->artisanSeparato(['app:aggiorna-permessi']);
+        // Template email mai personalizzati portati ai nuovi predefiniti
+        try {
+            $this->artisanSeparato(['app:sincronizza-template-email']);
+        } catch (\Throwable $e) {
+            Log::warning('UpdateService: app:sincronizza-template-email non riuscito', ['error' => $e->getMessage()]);
+        }
+        // Foto dei soci caricate prima dell'elaborazione automatica (issue #48):
+        // ritaglio 4:5 e niente EXIF/GPS. Salta quelle già elaborate, quindi
+        // dopo il primo aggiornamento non fa quasi nulla; una foto che non si
+        // riesce a elaborare non deve bloccare l'aggiornamento.
+        try {
+            $this->artisanSeparato(['soci:rielabora-foto']);
+        } catch (\Throwable $e) {
+            Log::warning('UpdateService: soci:rielabora-foto non riuscito', ['error' => $e->getMessage()]);
+        }
         try {
             $this->artisanSeparato(['queue:restart']);
         } catch (\Throwable $e) {
@@ -832,10 +1038,25 @@ class UpdateService
         }
     }
 
-    /** @param  list<string>  $argomenti */
-    private function artisanSeparato(array $argomenti): void
+    /**
+     * Eseguibile PHP CLI per i comandi artisan separati: sotto PHP-FPM
+     * PHP_BINARY è php-fpm, non la CLI (issue #85).
+     */
+    protected function binarioPhpCli(): ?string
     {
-        $processo = new Process(array_merge([PHP_BINARY, $this->root.'/artisan'], $argomenti), $this->root, null, null, 600);
+        $binario = BinarioPhpCli::daConfig();
+        $percorso = $binario->trova();
+        $this->erroreBinarioPhp = $binario->errore();
+
+        return $percorso;
+    }
+
+    /** @param  list<string>  $argomenti */
+    protected function artisanSeparato(array $argomenti): void
+    {
+        $php = $this->binarioPhpCli()
+            ?? throw new RuntimeException('PHP da riga di comando: '.($this->erroreBinarioPhp ?? 'non trovato').'. Impostare UPDATE_PHP_BINARY nel .env.');
+        $processo = new Process(array_merge([$php, $this->root.'/artisan'], $argomenti), $this->root, null, null, 600);
         $processo->run();
         if (! $processo->isSuccessful()) {
             throw new RuntimeException('php artisan '.implode(' ', $argomenti).' fallito: '.trim($processo->getErrorOutput().' '.$processo->getOutput()));
@@ -925,6 +1146,7 @@ class UpdateService
             if ($this->copiaIniziata && $this->backupFileInCorso !== null) {
                 try {
                     $this->ripristinaFile($this->backupFileInCorso);
+                    $this->svuotaOpcache($this->filePhpCopiati);
                     UpdateLog::query()->where('stato', UpdateLog::STATO_AVVIATO)->orderByDesc('avviato_at')->first()
                         ?->update(['stato' => UpdateLog::STATO_ROLLBACK, 'messaggio_errore' => 'Interrotto da un errore fatale; file ripristinati dal backup.', 'completato_at' => now()]);
                 } catch (\Throwable $r) {

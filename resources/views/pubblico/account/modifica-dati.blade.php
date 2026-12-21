@@ -26,7 +26,7 @@
             <div class="card-body">
                 <form method="POST" action="{{ route('pubblico.account.modifica-dati.store', $associazione->slug) }}">
                     @csrf
-                    @include('membri.partials.form-modifica-dati', ['socio' => $socio, 'service' => $service])
+                    @include('membri.partials.form-modifica-dati', ['socio' => $socio, 'service' => $service, 'indirizziUrl' => url('a/'.$associazione->slug.'/indirizzi')])
                     <div class="mt-4">
                         <button type="submit" class="btn btn-primary">
                             <i class="bi bi-send me-1"></i>Invia richiesta

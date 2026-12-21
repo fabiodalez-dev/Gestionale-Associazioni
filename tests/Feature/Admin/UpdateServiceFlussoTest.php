@@ -7,6 +7,7 @@ use App\Services\Update\UpdateService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -73,6 +74,23 @@ class UpdateServiceFlussoTest extends TestCase
 
         $this->assertDatabaseHas('update_logs', ['from_version' => '0.1.0', 'to_version' => '0.2.0', 'stato' => 'completato', 'backup_path' => 'finto']);
         $this->assertSame(1, $updater->postInstallazioneEseguita);
+    }
+
+    public function test_file_dismessi_via_solo_se_identici_a_quelli_distribuiti(): void
+    {
+        File::ensureDirectoryExists($this->root.'/public');
+        file_put_contents($this->root.'/public/robots.txt', "User-agent: *\nDisallow:\n");
+        file_put_contents($this->root.'/public/altro.txt', 'personale');
+        config(['update.obsolete_files' => [
+            'public/robots.txt' => [hash('sha256', "User-agent: *\nDisallow:\n")],
+            'public/altro.txt' => [hash('sha256', 'distribuito')],
+        ]]);
+
+        $esito = (new UpdateServiceDiProva($this->root))->applicaAggiornamento('0.0.0', null, $this->pacchetto);
+
+        $this->assertTrue($esito['success'], (string) $esito['error']);
+        $this->assertFileDoesNotExist($this->root.'/public/robots.txt');
+        $this->assertSame('personale', file_get_contents($this->root.'/public/altro.txt'));
     }
 
     public function test_versione_richiesta_diversa_da_quella_del_pacchetto_scaricato_viene_rifiutata_prima_di_copiare(): void
@@ -155,6 +173,74 @@ class UpdateServiceFlussoTest extends TestCase
         $this->assertFalse($updater->inCorso());
     }
 
+    public function test_opcache_svuotata_dopo_la_copia_e_prima_della_post_installazione(): void
+    {
+        $updater = new UpdateServiceDiProva($this->root);
+
+        $esito = $updater->applicaAggiornamento('0.0.0', null, $this->pacchetto);
+
+        $this->assertTrue($esito['success'], (string) $esito['error']);
+        $this->assertSame(['copia', 'opcache', 'post'], $updater->sequenza);
+        // Il ripiego con opcache_invalidate riceve i .php copiati nella radice
+        $file = $updater->fileOpcache[0];
+        $this->assertContains($this->root.'/app/nuovo.php', $file);
+        $this->assertContains($this->root.'/vendor/nuovo/lib.php', $file);
+        $this->assertNotContains($this->root.'/VERSION', $file);
+        $this->assertNotContains($this->root.'/storage/app/dati.txt', $file);
+    }
+
+    public function test_opcache_svuotata_di_nuovo_dopo_il_rollback(): void
+    {
+        $updater = new UpdateServiceDiProva($this->root);
+        $updater->fallisciPostInstallazione = true;
+
+        $esito = $updater->applicaAggiornamento('0.0.0', null, $this->pacchetto);
+
+        $this->assertFalse($esito['success']);
+        $this->assertSame(['copia', 'opcache', 'post', 'ripristino', 'opcache'], $updater->sequenza);
+        $this->assertSame($updater->fileOpcache[0], $updater->fileOpcache[1]);
+    }
+
+    public function test_svuota_opcache_reale_non_lancia_eccezioni_e_registra_l_esito(): void
+    {
+        Log::spy();
+        $metodo = new \ReflectionMethod(UpdateService::class, 'svuotaOpcache');
+
+        // In CLI OPcache di norma è spenta (opcache.enable_cli=0): nessuna
+        // eccezione, esito nel log con la nota sulla cache del web server
+        $esito = $metodo->invoke(new UpdateService($this->root), [$this->root.'/app/comune.php', $this->root.'/non-esiste.php']);
+
+        $this->assertIsString($esito);
+        $this->assertStringContainsString('OPcache', $esito);
+        $this->assertStringContainsString('riga di comando', $esito, 'In CLI la cache di PHP-FPM non viene toccata: va detto');
+        Log::shouldHaveReceived('info')->once()->with(\Mockery::on(fn ($m): bool => is_string($m) && str_contains($m, 'OPcache') && str_contains($m, 'riga di comando')));
+    }
+
+    public function test_post_installazione_allinea_lo_schema_subito_dopo_migrate(): void
+    {
+        $updater = new UpdateServiceComandiRegistrati($this->root);
+
+        (new \ReflectionMethod(UpdateService::class, 'postInstallazione'))->invoke($updater);
+
+        $comandi = array_map(fn (array $a): string => implode(' ', $a), $updater->comandi);
+        $migrate = array_search('migrate --force --no-interaction', $comandi, true);
+        $this->assertNotFalse($migrate);
+        $this->assertSame('app:allinea-schema', $comandi[$migrate + 1] ?? null);
+        $this->assertSame('optimize:clear', $comandi[0]);
+        // Template email intatti portati ai nuovi predefiniti, dopo le migration
+        $this->assertGreaterThan($migrate, array_search('app:sincronizza-template-email', $comandi, true));
+    }
+
+    public function test_allineamento_fallito_non_annulla_l_aggiornamento(): void
+    {
+        $updater = new UpdateServiceComandiRegistrati($this->root);
+        $updater->fallisce = 'app:allinea-schema';
+
+        (new \ReflectionMethod(UpdateService::class, 'postInstallazione'))->invoke($updater);
+
+        $this->assertContains(['app:aggiorna-permessi'], $updater->comandi, 'Dopo l\'allineamento fallito si prosegue');
+    }
+
     public function test_rollback_fallito_lascia_il_sito_in_manutenzione_e_indica_il_backup(): void
     {
         $updater = new UpdateServiceDiProva($this->root);
@@ -183,6 +269,70 @@ class UpdateServiceFlussoTest extends TestCase
         $this->assertStringContainsString('non si torna indietro', (string) $esito['error']);
         $this->assertFileExists($this->root.'/app/vecchio.php');
         $this->assertSame('0.5.0', trim((string) file_get_contents($this->root.'/VERSION')));
+    }
+
+    public function test_release_github_con_versione_piu_vecchia_viene_rifiutata_prima_di_scaricare(): void
+    {
+        config(['update.github.owner' => 'o', 'update.github.repo' => 'gestionale-associazioni', 'update.github.token' => null]);
+        Http::fake();
+        File::put($this->root.'/VERSION', "0.5.0\n");
+        $updater = new UpdateServiceDiProva($this->root);
+
+        $esito = $updater->applicaAggiornamento('v0.2.0');
+
+        $this->assertFalse($esito['success']);
+        $this->assertStringContainsString('non si torna indietro', (string) $esito['error']);
+        Http::assertNothingSent();
+        $this->assertSame('0.5.0', trim((string) file_get_contents($this->root.'/VERSION')));
+        $this->assertFileExists($this->root.'/app/vecchio.php');
+        $this->assertDatabaseHas('update_logs', ['from_version' => '0.5.0', 'to_version' => '0.2.0', 'stato' => 'fallito']);
+        $this->assertFalse($updater->inCorso());
+    }
+
+    public function test_pacchetto_con_collegamento_simbolico_viene_rifiutato(): void
+    {
+        $zip = sys_get_temp_dir().'/updater_link_'.uniqid().'.zip';
+        $z = new ZipArchive;
+        $z->open($zip, ZipArchive::CREATE);
+        $p = 'gestionale-associazioni/';
+        foreach (['VERSION' => "0.2.0\n", 'artisan' => '<?php', 'bootstrap/app.php' => '<?php', 'public/index.php' => '<?php', 'vendor/autoload.php' => '<?php'] as $nome => $contenuto) {
+            $z->addFromString($p.$nome, $contenuto);
+        }
+        // Voce dichiarata come symlink (S_IFLNK negli attributi esterni UNIX)
+        // che punta fuori dal pacchetto
+        $z->addFromString($p.'storage/app/link', '../../../../.env');
+        $z->setExternalAttributesIndex((int) $z->locateName($p.'storage/app/link'), ZipArchive::OPSYS_UNIX, (0120777 << 16));
+        $z->close();
+
+        try {
+            $esito = (new UpdateServiceDiProva($this->root))->applicaAggiornamento('0.0.0', null, $zip);
+            $this->assertFalse($esito['success']);
+            $this->assertStringContainsString('collegamento simbolico', (string) $esito['error']);
+            $this->assertStringContainsString('storage/app/link', (string) $esito['error']);
+            $this->assertFileExists($this->root.'/app/vecchio.php');
+            $this->assertSame('0.1.0', trim((string) file_get_contents($this->root.'/VERSION')));
+            $this->assertSame([], File::directories($this->root.'/storage/app/updates'), 'Nessuna estrazione lasciata sul disco');
+        } finally {
+            @unlink($zip);
+        }
+    }
+
+    public function test_la_scansione_dopo_l_estrazione_trova_un_collegamento_simbolico_reale(): void
+    {
+        $dir = sys_get_temp_dir().'/updater_scan_'.uniqid();
+        File::ensureDirectoryExists($dir.'/pacchetto/vendor/lib');
+        File::put($dir.'/pacchetto/vendor/lib/a.php', '<?php');
+        File::put($dir.'/fuori.txt', 'segreto');
+
+        try {
+            $updater = new UpdateServiceDiProva($this->root);
+            $this->assertNull($updater->primoLinkSimbolico($dir.'/pacchetto'));
+
+            symlink($dir.'/fuori.txt', $dir.'/pacchetto/vendor/lib/link.txt');
+            $this->assertSame('vendor/lib/link.txt', $updater->primoLinkSimbolico($dir.'/pacchetto'));
+        } finally {
+            File::deleteDirectory($dir);
+        }
     }
 
     public function test_nome_file_con_due_punti_consecutivi_e_ammesso_ma_il_segmento_padre_no(): void
@@ -288,6 +438,24 @@ class UpdateServiceFlussoTest extends TestCase
         }
     }
 
+    public function test_senza_php_cli_il_preflight_si_ferma_prima_di_backup_e_copia(): void
+    {
+        $updater = new UpdateServiceDiProva($this->root);
+        $updater->senzaPhpCli = true;
+
+        $riga = collect($updater->requisiti()['righe'])->firstWhere('nome', 'PHP da riga di comando');
+        $this->assertFalse($riga['ok']);
+        $this->assertStringContainsString('UPDATE_PHP_BINARY', $riga['attuale']);
+
+        $esito = $updater->applicaAggiornamento('0.0.0', null, $this->pacchetto);
+
+        $this->assertFalse($esito['success']);
+        $this->assertStringContainsString('PHP da riga di comando', (string) $esito['error']);
+        $this->assertFalse($updater->backupDatabaseEseguito);
+        $this->assertSame('0.1.0', trim((string) file_get_contents($this->root.'/VERSION')));
+        $this->assertFileExists($this->root.'/app/vecchio.php');
+    }
+
     public function test_la_prova_a_secco_non_segnala_nulla_quando_tutto_e_scrivibile(): void
     {
         $updater = new UpdateServiceDiProva($this->root);
@@ -349,18 +517,37 @@ class UpdateServiceDiProva extends UpdateService
 
     public bool $fallisciRipristino = false;
 
+    /** Simula PHP-FPM senza un eseguibile CLI rintracciabile (#85). */
+    public bool $senzaPhpCli = false;
+
+    public bool $backupDatabaseEseguito = false;
+
+    protected function binarioPhpCli(): ?string
+    {
+        return $this->senzaPhpCli ? null : parent::binarioPhpCli();
+    }
+
     public int $postInstallazioneEseguita = 0;
+
+    /** @var list<string> ordine di copia, svuotamento OPcache, post-installazione e ripristino */
+    public array $sequenza = [];
+
+    /** @var list<list<string>> file passati a ogni svuotaOpcache() */
+    public array $fileOpcache = [];
 
     /** Contenuto del file di manutenzione mentre girano migration e comandi. */
     public ?string $manutenzioneDuranteIlPost = null;
 
     protected function backupDatabase(): string
     {
+        $this->backupDatabaseEseguito = true;
+
         return 'finto';
     }
 
     protected function postInstallazione(): void
     {
+        $this->sequenza[] = 'post';
         if ($this->fallisciPostInstallazione) {
             throw new \RuntimeException('migrate fallita');
         }
@@ -373,11 +560,41 @@ class UpdateServiceDiProva extends UpdateService
         return \Closure::bind(fn (): string => $this->root, $this, UpdateService::class)();
     }
 
+    protected function svuotaOpcache(array $file = []): string
+    {
+        // La copia è avvenuta se app/nuovo.php è già nella radice
+        if ($this->sequenza === []) {
+            $this->sequenza[] = is_file($this->rootDiProva().'/app/nuovo.php') ? 'copia' : 'senza-copia';
+        }
+        $this->sequenza[] = 'opcache';
+        $this->fileOpcache[] = $file;
+
+        return 'finto';
+    }
+
     protected function ripristinaFile(string $backupDir): void
     {
+        $this->sequenza[] = 'ripristino';
         if ($this->fallisciRipristino) {
             throw new \RuntimeException('disco pieno durante il ripristino');
         }
         parent::ripristinaFile($backupDir);
+    }
+}
+
+/** Doppio di prova: registra i comandi artisan della post-installazione invece di eseguirli. */
+class UpdateServiceComandiRegistrati extends UpdateService
+{
+    /** @var list<list<string>> */
+    public array $comandi = [];
+
+    public ?string $fallisce = null;
+
+    protected function artisanSeparato(array $argomenti): void
+    {
+        $this->comandi[] = $argomenti;
+        if ($this->fallisce === ($argomenti[0] ?? null)) {
+            throw new \RuntimeException('php artisan '.implode(' ', $argomenti).' fallito');
+        }
     }
 }

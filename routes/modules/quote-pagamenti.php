@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Quote\ImpostazioniPagamentiController;
+use App\Http\Controllers\Quote\PagamentiDaVerificareController;
 use App\Http\Controllers\Quote\PagamentoQuotaController;
 use App\Http\Controllers\Quote\PaginaPagamentoController;
 use App\Http\Controllers\Quote\QuotaController;
@@ -30,6 +31,10 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::get('/quote/soci-search', [QuotaController::class, 'sociSearch'])->name('quote.soci-search');
     Route::get('/quote/export', [QuotaController::class, 'export'])->name('quote.export');
 
+    // Pagamenti doppi da verificare (issue #62)
+    Route::get('/quote/da-verificare', [PagamentiDaVerificareController::class, 'index'])->name('quote.da-verificare');
+    Route::post('/quote/da-verificare/{pagamento}/risolvi', [PagamentiDaVerificareController::class, 'risolvi'])->name('quote.da-verificare.risolvi');
+
     Route::post('/quote/{quota}/pagamento', [PagamentoQuotaController::class, 'store'])->name('quote.pagamento');
     Route::post('/quote/{quota}/payment-link', [PagamentoQuotaController::class, 'paymentLink'])->name('quote.payment-link');
 
@@ -53,11 +58,14 @@ Route::get('/pagamento/{token}/ricevuta', [PaginaPagamentoController::class, 'ri
     ->where('token', '[a-fA-F0-9]{64}')
     ->name('pagamento.ricevuta');
 
-// Webhook gateway: pubblici, senza CSRF (sicurezza = verifica firma / capture server-side)
+// Webhook gateway: pubblici, senza CSRF (sicurezza = verifica firma / capture
+// server-side) e con rate limit per IP contro il flooding dell'endpoint
 Route::post('/webhooks/stripe', StripeWebhookController::class)
     ->withoutMiddleware([ValidateCsrfToken::class])
+    ->middleware('throttle:60,1')
     ->name('webhooks.stripe');
 
 Route::post('/webhooks/paypal', PayPalWebhookController::class)
     ->withoutMiddleware([ValidateCsrfToken::class])
+    ->middleware('throttle:60,1')
     ->name('webhooks.paypal');

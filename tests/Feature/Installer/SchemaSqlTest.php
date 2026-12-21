@@ -136,6 +136,85 @@ class SchemaSqlTest extends TestCase
         SchemaSql::migrazioni('CREATE TABLE `migrations` (`id` int);');
     }
 
+    public function test_definizioni_del_vero_schema_coprono_ogni_tabella_con_le_sue_colonne(): void
+    {
+        $sql = (string) file_get_contents(base_path('database/installer/schema.sql'));
+
+        $definizioni = SchemaSql::definizioni($sql);
+
+        $this->assertSame(SchemaSql::tabelle($sql), collect(array_keys($definizioni))->sort()->values()->all());
+
+        $accessi = $definizioni['accessi'];
+        $this->assertStringStartsWith('DROP TABLE', SchemaSql::istruzioni($sql)[2]);
+        $this->assertStringStartsWith('CREATE TABLE `accessi` (', $accessi['create']);
+        $this->assertStringEndsWith(';', $accessi['create']);
+        $this->assertSame('char(36) COLLATE utf8mb4_unicode_ci NOT NULL', $accessi['colonne']['id']);
+        $this->assertSame('varchar(45) COLLATE utf8mb4_unicode_ci DEFAULT NULL', $accessi['colonne']['ip']);
+        // Nell'ordine del dump, senza indici né vincoli
+        $this->assertSame('id', array_key_first($accessi['colonne']));
+        foreach ($definizioni as $tabella => $def) {
+            $this->assertNotEmpty($def['colonne'], $tabella);
+            foreach ($def['colonne'] as $colonna => $definizione) {
+                // Una riga di indice o vincolo avrebbe un elenco di colonne o REFERENCES
+                $this->assertDoesNotMatchRegularExpression('/^\(|\bREFERENCES\b/i', $definizione, "$tabella.$colonna");
+                $this->assertDoesNotMatchRegularExpression('/,$/', $definizione, "$tabella.$colonna");
+            }
+        }
+        $this->assertArrayHasKey('ruolo', $definizioni['utenti']['colonne']);
+        // Una colonna che si chiama come una parola chiave resta una colonna
+        $this->assertArrayHasKey('key', $definizioni['cache']['colonne']);
+    }
+
+    public function test_definizioni_escludono_indici_e_vincoli(): void
+    {
+        $sql = <<<'SQL'
+            CREATE TABLE `t` (
+              `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+              `nome` varchar(10) NOT NULL DEFAULT 'a,b',
+              PRIMARY KEY (`id`),
+              UNIQUE KEY `t_nome_unique` (`nome`),
+              KEY `t_k` (`nome`),
+              CONSTRAINT `t_fk` FOREIGN KEY (`id`) REFERENCES `x` (`id`)
+            ) ENGINE=InnoDB;
+            SQL;
+
+        $this->assertSame(['t' => [
+            'create' => trim($sql),
+            'colonne' => [
+                'id' => 'bigint unsigned NOT NULL AUTO_INCREMENT',
+                'nome' => "varchar(10) NOT NULL DEFAULT 'a,b'",
+            ],
+            'indici' => [
+                'PRIMARY KEY (`id`)',
+                'UNIQUE KEY `t_nome_unique` (`nome`)',
+                'KEY `t_k` (`nome`)',
+                'CONSTRAINT `t_fk` FOREIGN KEY (`id`) REFERENCES `x` (`id`)',
+            ],
+        ]], SchemaSql::definizioni($sql));
+    }
+
+    public function test_indici_della_colonna_guardano_solo_l_elenco_delle_colonne(): void
+    {
+        $indici = [
+            'PRIMARY KEY (`id`)',
+            'UNIQUE KEY `nome` (`codice`)',
+            'KEY `t_k` (`nome`(191),`data`)',
+            'CONSTRAINT `t_fk` FOREIGN KEY (`socio_id`) REFERENCES `nome` (`id`)',
+        ];
+
+        $this->assertSame(['KEY `t_k` (`nome`(191),`data`)'], SchemaSql::indiciDellaColonna($indici, 'nome'));
+        $this->assertSame(['CONSTRAINT `t_fk` FOREIGN KEY (`socio_id`) REFERENCES `nome` (`id`)'], SchemaSql::indiciDellaColonna($indici, 'SOCIO_ID'));
+        $this->assertSame(['PRIMARY KEY (`id`)'], SchemaSql::indiciDellaColonna($indici, 'id'));
+        $this->assertSame([], SchemaSql::indiciDellaColonna($indici, 'note'));
+    }
+
+    public function test_definizioni_rifiuta_righe_non_riconosciute(): void
+    {
+        $this->expectException(RuntimeException::class);
+
+        SchemaSql::definizioni("CREATE TABLE `t` (\n  `id` int,\n  strano qui\n) ENGINE=InnoDB;");
+    }
+
     public function test_installa_schema_fallisce_chiaramente_se_il_file_manca(): void
     {
         config(['installer.schema_file' => sys_get_temp_dir().'/schema-inesistente-'.uniqid().'.sql']);

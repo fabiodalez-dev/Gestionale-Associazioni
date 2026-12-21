@@ -6,10 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Soci\ConfermaPagamentoRequest;
 use App\Models\Quota;
 use App\Models\Socio;
+use App\Services\Calendario\CalendarioAperture;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Soci\EmailBenvenutoService;
 use App\Services\Soci\SocioActivityLogger;
 use App\Services\Soci\TesseraAutomaticaService;
+use App\Services\Tessere\AnnoSociale;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -69,6 +71,11 @@ class SocioStatoController extends Controller
     {
         $this->authorize('update', $socio);
 
+        // Crea una quota (pagata, con ricevuta e prima nota, o con il link di
+        // pagamento): non basta l'anagrafica, serve il permesso puntuale
+        // dell'incasso allo sportello (non la modifica delle quote esistenti)
+        abort_unless($request->user()?->can('iscrizioni.incasso'), 403);
+
         if ($socio->stato !== Socio::STATO_IN_ATTESA_DI_PAGAMENTO) {
             return back()->with('error', 'Socio non trovato o stato non valido.');
         }
@@ -77,14 +84,21 @@ class SocioStatoController extends Controller
         $metodo = (string) $request->validated('metodo');
         $tipo = $request->validated('tipo') ?: 'Quota Associativa';
         $dataPagamento = $request->validated('data_pagamento') ?: now()->toDateString();
+        // Fine dell'anno sociale (31/12, o fine della stagione sportiva per le
+        // ASD, issue #83), o il primo giorno aperto dopo se la sede del socio è chiusa (#35)
+        $annoSociale = AnnoSociale::delSocio($socio);
+        $anno = $annoSociale->corrente();
+        $scadenza = app(CalendarioAperture::class)
+            ->slittaSeChiuso($annoSociale->fine($anno), $socio->sede_id, $socio->associazione_id)
+            ->toDateString();
 
         if ($request->isMetodoOnline()) {
             $quota = Quota::create([
                 'socio_id' => $socio->id,
                 'associazione_id' => $socio->associazione_id,
-                'anno' => (int) now()->year,
+                'anno' => $anno,
                 'importo' => $importo,
-                'data_scadenza' => now()->endOfYear()->toDateString(),
+                'data_scadenza' => $scadenza,
                 'stato' => Quota::STATO_DA_PAGARE,
                 'tipo' => $tipo,
                 'metodo_pagamento' => $metodo,
@@ -101,16 +115,16 @@ class SocioStatoController extends Controller
                 ->with('payment_link', $link);
         }
 
-        $quota = DB::transaction(function () use ($socio, $importo, $metodo, $tipo, $dataPagamento): ?Quota {
+        $quota = DB::transaction(function () use ($socio, $importo, $metodo, $tipo, $dataPagamento, $scadenza, $anno): ?Quota {
             $quota = null;
 
             if ($importo > 0) {
                 $quota = Quota::create([
                     'socio_id' => $socio->id,
                     'associazione_id' => $socio->associazione_id,
-                    'anno' => (int) now()->year,
+                    'anno' => $anno,
                     'importo' => $importo,
-                    'data_scadenza' => now()->endOfYear()->toDateString(),
+                    'data_scadenza' => $scadenza,
                     'data_pagamento' => $dataPagamento,
                     'stato' => Quota::STATO_PAGATA,
                     'tipo' => $tipo,

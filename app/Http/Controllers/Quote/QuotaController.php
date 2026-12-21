@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Quote;
 
+use App\Http\Controllers\Concerns\AvvisaGiornoChiuso;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Quote\StoreQuotaRequest;
 use App\Http\Requests\Quote\UpdateQuotaRequest;
@@ -11,6 +12,8 @@ use App\Models\PaymentGatewaySetting;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\TipoSocio;
+use App\Services\Tessere\AnnoSociale;
+use App\Services\Verifica\DocumentoVerificaService;
 use App\Support\CellaSicura;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
@@ -23,6 +26,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class QuotaController extends Controller
 {
     use AuthorizesRequests;
+    use AvvisaGiornoChiuso;
 
     /**
      * Lista quote con filtro anno (SQL) e filtro stato.
@@ -35,6 +39,7 @@ class QuotaController extends Controller
 
         $year = $request->query('year', 'Tutti');
         $status = $request->query('status', 'Tutti');
+        $categoria = $this->categoriaFiltro($request);
 
         $oggi = now()->startOfDay();
         $sogliaInScadenza = $oggi->copy()->addDays(30);
@@ -45,6 +50,11 @@ class QuotaController extends Controller
 
         if ($year !== 'Tutti' && $year !== '') {
             $query->where('anno', (int) $year);
+        }
+
+        // Categoria (quota associativa, corso, carnet, centro estivo: modalità ASD)
+        if ($categoria !== null) {
+            $query->where('categoria', $categoria);
         }
 
         match ($status) {
@@ -68,8 +78,10 @@ class QuotaController extends Controller
         $hasStripe = $config !== null && $config->isStripeOperational();
         $hasPayPal = $config !== null && $config->isPayPalOperational();
 
-        // KPI dell'anno scelto (anno corrente se il filtro è "Tutti")
-        $annoKpi = $year !== 'Tutti' && $year !== '' ? (int) $year : (int) $oggi->year;
+        // KPI dell'anno scelto (anno sociale corrente se il filtro è "Tutti":
+        // la stagione sportiva per le ASD a stagione, issue #83)
+        $annoSociale = AnnoSociale::delTenant();
+        $annoKpi = $year !== 'Tutti' && $year !== '' ? (int) $year : $annoSociale->corrente($oggi);
         $base = fn () => Quota::query()->where('anno', $annoKpi);
         $incassato = (float) $base()->whereNotNull('data_pagamento')->sum('importo');
         $incassatoPrecedente = (float) Quota::query()->where('anno', $annoKpi - 1)->whereNotNull('data_pagamento')->sum('importo');
@@ -84,7 +96,9 @@ class QuotaController extends Controller
             'pagate' => $base()->whereNotNull('data_pagamento')->count(),
             'online' => $base()->whereNotNull('data_pagamento')->whereIn('metodo_pagamento', ['stripe', 'paypal', 'carta'])->count(),
         ];
-        $perAnno = fn () => Quota::query()->when($year !== 'Tutti' && $year !== '', fn ($q) => $q->where('anno', (int) $year));
+        $perAnno = fn () => Quota::query()
+            ->when($year !== 'Tutti' && $year !== '', fn ($q) => $q->where('anno', (int) $year))
+            ->when($categoria !== null, fn ($q) => $q->where('categoria', $categoria));
         $conteggiStato = [
             'Tutti' => $perAnno()->count(),
             Quota::STATO_PAGATA => $perAnno()->whereNotNull('data_pagamento')->count(),
@@ -94,9 +108,23 @@ class QuotaController extends Controller
         ];
 
         $associazione = Associazione::query()->find(Quota::currentAssociazioneId());
+        $asdAttiva = $associazione !== null && $associazione->asd()->attiva;
+
+        // Modalità ASD: incassato dell'anno diviso per categoria (solo le
+        // categorie con incassi), per distinguere quote sociali e attività
+        $kpi['per_categoria'] = $asdAttiva
+            ? $base()->whereNotNull('data_pagamento')
+                ->selectRaw('categoria, sum(importo) as totale')
+                ->groupBy('categoria')
+                ->pluck('totale', 'categoria')
+                ->map(fn ($totale) => (float) $totale)
+                ->sortKeysUsing(fn ($a, $b) => array_search($a, array_keys(Quota::CATEGORIE), true) <=> array_search($b, array_keys(Quota::CATEGORIE), true))
+                ->all()
+            : [];
 
         return view('quote.index', [
             'kpi' => $kpi,
+            'annoSociale' => $annoSociale,
             'conteggiStato' => $conteggiStato,
             'listino' => TipoSocio::query()->orderBy('nome')->get(['id', 'nome', 'costo_tessera']),
             'costoBase' => $associazione?->costo_tessera,
@@ -105,6 +133,8 @@ class QuotaController extends Controller
             'anni' => $anni,
             'filtroAnno' => $year,
             'filtroStato' => $status,
+            'filtroCategoria' => $categoria,
+            'asdAttiva' => $asdAttiva,
             'hasStripe' => $hasStripe,
             'hasPayPal' => $hasPayPal,
         ]);
@@ -119,11 +149,15 @@ class QuotaController extends Controller
 
         $year = (string) $request->query('year', 'Tutti');
         $status = (string) $request->query('status', 'Tutti');
+        $categoria = $this->categoriaFiltro($request);
         $oggi = now()->startOfDay();
 
         $query = Quota::query()->with(['socio' => fn ($q) => $q->withTrashed()])->orderBy('anno')->orderBy('data_scadenza');
         if ($year !== 'Tutti' && $year !== '') {
             $query->where('anno', (int) $year);
+        }
+        if ($categoria !== null) {
+            $query->where('categoria', $categoria);
         }
 
         $nome = 'quote-'.($year !== 'Tutti' ? $year.'-' : '').now()->format('Ymd').'.csv';
@@ -157,16 +191,29 @@ class QuotaController extends Controller
         }, $nome, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
+    /**
+     * Categoria scelta nel filtro dell'elenco, null per tutte o se non valida.
+     */
+    private function categoriaFiltro(Request $request): ?string
+    {
+        $categoria = $request->query('categoria');
+
+        return is_string($categoria) && array_key_exists($categoria, Quota::CATEGORIE) ? $categoria : null;
+    }
+
     public function store(StoreQuotaRequest $request): RedirectResponse
     {
         $this->authorize('create', Quota::class);
 
-        Quota::create([
+        $quota = Quota::create([
             ...$request->validated(),
             'stato' => Quota::STATO_DA_PAGARE,
         ]);
 
-        return redirect()->route('quote.index')->with('success', 'Quota creata.');
+        return $this->avvisaScadenzaChiusa(
+            redirect()->route('quote.index')->with('success', 'Quota creata.'),
+            $quota,
+        );
     }
 
     public function update(UpdateQuotaRequest $request, Quota $quota): RedirectResponse
@@ -174,8 +221,17 @@ class QuotaController extends Controller
         $this->authorize('update', $quota);
 
         $quota->update($request->validated());
+        $risposta = redirect()->route('quote.index')->with('success', 'Quota aggiornata.');
 
-        return redirect()->route('quote.index')->with('success', 'Quota aggiornata.');
+        return $quota->wasChanged('data_scadenza') ? $this->avvisaScadenzaChiusa($risposta, $quota) : $risposta;
+    }
+
+    /** Data inserita a mano: resta com'è, con un avviso se cade in un giorno chiuso (#35). */
+    private function avvisaScadenzaChiusa(RedirectResponse $risposta, Quota $quota): RedirectResponse
+    {
+        $sedeId = $quota->socio()->withoutGlobalScopes()->value('sede_id');
+
+        return $this->avvisaSeGiornoChiuso($risposta, $quota->data_scadenza, $sedeId, $quota->associazione_id);
     }
 
     /**
@@ -211,6 +267,11 @@ class QuotaController extends Controller
                 ->where('origine_id', $quota->getKey())
                 ->get()
                 ->each(fn (Movimento $movimento) => $movimento->delete());
+
+            // La ricevuta va via per cascade, senza eventi Eloquent: il suo
+            // codice di verifica (#77) si annulla qui, così risulta
+            // "annullato" e non "non trovato"
+            app(DocumentoVerificaService::class)->annullaPerQuota($quota);
 
             $quota->delete();
 

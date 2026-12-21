@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Schema dell'urlset del protocollo Sitemap 0.9 (sitemaps.org), riscritto
+    per i test di SitemapTest (issue #39): stessi elementi, tipi e vincoli
+    dello schema ufficiale http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd.
+-->
+<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+            targetNamespace="http://www.sitemaps.org/schemas/sitemap/0.9"
+            xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+            elementFormDefault="qualified">
+
+    <xsd:element name="urlset">
+        <xsd:complexType>
+            <xsd:sequence>
+                <xsd:element ref="url" maxOccurs="unbounded"/>
+            </xsd:sequence>
+        </xsd:complexType>
+    </xsd:element>
+
+    <xsd:element name="url">
+        <xsd:complexType>
+            <xsd:all>
+                <xsd:element name="loc" type="tLoc"/>
+                <xsd:element name="lastmod" type="tLastmod" minOccurs="0"/>
+                <xsd:element name="changefreq" type="tChangeFreq" minOccurs="0"/>
+                <xsd:element name="priority" type="tPriority" minOccurs="0"/>
+            </xsd:all>
+        </xsd:complexType>
+    </xsd:element>
+
+    <xsd:simpleType name="tLoc">
+        <xsd:restriction base="xsd:anyURI">
+            <xsd:minLength value="12"/>
+            <xsd:maxLength value="2048"/>
+        </xsd:restriction>
+    </xsd:simpleType>
+
+    <xsd:simpleType name="tLastmod">
+        <xsd:union>
+            <xsd:simpleType>
+                <xsd:restriction base="xsd:date"/>
+            </xsd:simpleType>
+            <xsd:simpleType>
+                <xsd:restriction base="xsd:dateTime"/>
+            </xsd:simpleType>
+        </xsd:union>
+    </xsd:simpleType>
+
+    <xsd:simpleType name="tChangeFreq">
+        <xsd:restriction base="xsd:string">
+            <xsd:enumeration value="always"/>
+            <xsd:enumeration value="hourly"/>
+            <xsd:enumeration value="daily"/>
+            <xsd:enumeration value="weekly"/>
+            <xsd:enumeration value="monthly"/>
+            <xsd:enumeration value="yearly"/>
+            <xsd:enumeration value="never"/>
+        </xsd:restriction>
+    </xsd:simpleType>
+
+    <xsd:simpleType name="tPriority">
+        <xsd:restriction base="xsd:decimal">
+            <xsd:minInclusive value="0.0"/>
+            <xsd:maxInclusive value="1.0"/>
+        </xsd:restriction>
+    </xsd:simpleType>
+</xsd:schema>

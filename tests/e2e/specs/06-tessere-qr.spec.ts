@@ -11,13 +11,26 @@ import {
     SOCIO_PASSWORD,
 } from '../helpers';
 
+/**
+ * Stato mostrato in area soci per una tessera attiva dell'anno corrente
+ * (scadenza solare al 31/12, come la crea la fixture): 'In Scadenza' negli
+ * ultimi 30 giorni dell'anno, altrimenti 'Attiva' (TessereController::
+ * statoCalcolato, date in UTC come l'app).
+ */
+function statoAttesoTesseraSolare(): string {
+    const oggi = new Date();
+    const inizioOggi = Date.UTC(oggi.getUTCFullYear(), oggi.getUTCMonth(), oggi.getUTCDate());
+    const scadenza = Date.UTC(oggi.getUTCFullYear(), 11, 31);
+    return scadenza - inizioOggi <= 30 * 86_400_000 ? 'In Scadenza' : 'Attiva';
+}
+
 test.describe('Tessere e QR', () => {
     test.beforeEach(() => azzeraThrottle());
 
     test('verifica pubblica: tessera valida con dati del socio', async ({ page }) => {
         const socio = creaSocioConTessera(emailUnica('tessera-valida'));
 
-        await page.goto(`/verifica-tessera/${socio.tessera_id}`);
+        await page.goto(socio.tessera_verifica_url!); // URL firmato: il solo UUID non è più una capability
 
         await expect(page.getByRole('heading', { name: 'Tessera Valida' })).toBeVisible();
         await expect(page.getByText('Associazione E2E')).toBeVisible();
@@ -28,7 +41,7 @@ test.describe('Tessere e QR', () => {
     test('verifica pubblica: tessera scaduta segnalata come non attiva', async ({ page }) => {
         const socio = creaSocioConTessera(emailUnica('tessera-scaduta'), { scaduta: 1 });
 
-        await page.goto(`/verifica-tessera/${socio.tessera_id}`);
+        await page.goto(socio.tessera_verifica_url!); // URL firmato: il solo UUID non è più una capability
 
         await expect(page.getByRole('heading', { name: 'Tessera Scaduta / Non Attiva' })).toBeVisible();
         await expect(page.getByText(`N. Tessera: ${socio.numero_tessera}`)).toBeVisible();
@@ -36,6 +49,11 @@ test.describe('Tessere e QR', () => {
 
     test('verifica pubblica: UUID inesistente → tessera non trovata; senza parametro → invito alla scansione', async ({ page }) => {
         await page.goto('/verifica-tessera/00000000-0000-7000-8000-000000000000');
+        await expect(page.getByRole('heading', { name: 'Tessera Non Trovata' })).toBeVisible();
+
+        // UUID reale ma senza firma: stessa risposta neutra
+        const socio = creaSocioConTessera(emailUnica('tessera-senza-firma'));
+        await page.goto(`/verifica-tessera/${socio.tessera_id}`);
         await expect(page.getByRole('heading', { name: 'Tessera Non Trovata' })).toBeVisible();
 
         await page.goto('/verifica-tessera');
@@ -121,7 +139,7 @@ test.describe('Tessere e QR', () => {
         await page.goto('/area-soci/tessere');
         const riga = page.locator('tr', { hasText: socio.numero_tessera! });
         await expect(riga).toBeVisible();
-        await expect(riga.locator('.badge', { hasText: 'Attiva' })).toBeVisible();
+        await expect(riga.locator('.badge', { hasText: statoAttesoTesseraSolare() })).toBeVisible();
 
         const pdf = await page.request.get(`/area-soci/tessere/${socio.tessera_id}/pdf`);
         expect(pdf.status()).toBe(200);

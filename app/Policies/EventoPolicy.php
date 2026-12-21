@@ -36,6 +36,31 @@ class EventoPolicy
             && $this->stessoTenant($utente, $evento);
     }
 
+    /**
+     * Kiosk, contatore e pagina presenze dell'evento (issue #74): chi vede
+     * gli eventi oppure l'addetto al check-in (checkin.view).
+     */
+    public function checkin(Utente $utente, Evento $evento): bool
+    {
+        return ($this->allowed($utente, 'eventi.view', self::FALLBACK)
+            || $this->allowed($utente, 'checkin.view', self::FALLBACK))
+            && $this->stessoTenant($utente, $evento);
+    }
+
+    /**
+     * Registrazione delle presenze in blocco: chi modifica l'evento oppure
+     * chi registra i check-in, in entrambi i casi nel proprio perimetro di
+     * sede (un utente limitato non registra presenze sugli eventi di altre
+     * sedi né su quelli di tutta l'associazione, come per la modifica).
+     */
+    public function registraPresenze(Utente $utente, Evento $evento): bool
+    {
+        return ($this->allowed($utente, 'eventi.update', self::FALLBACK)
+            || $this->allowed($utente, 'checkin.create', self::FALLBACK))
+            && $this->stessoTenant($utente, $evento)
+            && PerimetroSedi::puoModificare($utente, $evento);
+    }
+
     public function create(Utente $utente): bool
     {
         return $this->allowed($utente, 'eventi.create', self::FALLBACK);

@@ -2,11 +2,14 @@
 
 namespace App\Services\Economia;
 
+use App\Models\Associazione;
 use App\Models\CategoriaMovimento;
+use App\Models\CompensoIstruttore;
 use App\Models\Donazione;
 use App\Models\Movimento;
 use App\Models\Prenotazione;
 use App\Models\Quota;
+use App\Settings\AsdFiscoSettings;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
@@ -39,9 +42,33 @@ class PrimaNotaService
 
     public const CATEGORIA_QUOTE = 'Quote associative';
 
+    /**
+     * Quote di corsi, carnet e centri estivi (modalità ASD/SSD, issue #83).
+     * Non è tra le categorie seedate: nasce al primo incasso di una di
+     * queste quote, così chi non usa la modalità non la vede.
+     */
+    public const CATEGORIA_CORSI = 'Corsi e attività sportive';
+
+    /**
+     * Compensi pagati agli istruttori (modalità ASD/SSD, fase 4). Come la
+     * categoria dei corsi, nasce al primo pagamento.
+     */
+    public const CATEGORIA_COMPENSI = 'Compensi istruttori';
+
     public const CATEGORIA_EVENTI = 'Eventi';
 
     public const CATEGORIA_DONAZIONI = 'Donazioni';
+
+    /**
+     * Categorie usate dai movimenti automatici, per tipo: non si rinominano
+     * né si eliminano dalla gestione delle categorie (modalità ASD/SSD).
+     *
+     * @var array<string, list<string>>
+     */
+    public const CATEGORIE_AUTOMATICHE = [
+        CategoriaMovimento::TIPO_ENTRATA => [self::CATEGORIA_QUOTE, self::CATEGORIA_CORSI, self::CATEGORIA_EVENTI, self::CATEGORIA_DONAZIONI],
+        CategoriaMovimento::TIPO_USCITA => [self::CATEGORIA_COMPENSI],
+    ];
 
     /**
      * Seeding idempotente delle categorie del tenant: al primo accesso
@@ -121,9 +148,21 @@ class PrimaNotaService
                 'tipo' => Movimento::TIPO_ENTRATA,
                 'importo' => (float) $quota->importo,
                 'data' => $quota->data_pagamento->toDateString(),
-                'categoria_id' => $this->categoria($quota->associazione_id, self::CATEGORIA_QUOTE, CategoriaMovimento::TIPO_ENTRATA)?->id,
-                'descrizione' => 'Quota '.$quota->anno.($nomeSocio !== null && $nomeSocio !== '' ? ' — '.$nomeSocio : ''),
+                'categoria_id' => $this->categoria(
+                    $quota->associazione_id,
+                    $quota->isAssociativa() ? self::CATEGORIA_QUOTE : self::CATEGORIA_CORSI,
+                    CategoriaMovimento::TIPO_ENTRATA,
+                )?->id,
+                'descrizione' => ($quota->isAssociativa() ? 'Quota '.$quota->anno : $quota->tipo)
+                    .($nomeSocio !== null && $nomeSocio !== '' ? ' — '.$nomeSocio : ''),
                 'metodo' => $quota->metodo_pagamento ?: $quota->gateway,
+                // Natura fiscale della quota (corsi e piani, modalità ASD/SSD).
+                // Con la modalità attiva una quota senza natura è istituzionale,
+                // come sulla ricevuta: il report non deve seguire una categoria
+                // commerciale che la ricevuta non applica. Spenta: segue la categoria
+                'natura' => $quota->natura ?? (Associazione::query()->find($quota->associazione_id)?->asd()->attiva
+                    ? AsdFiscoSettings::NATURA_ISTITUZIONALE
+                    : null),
             ]);
         } catch (\Throwable $e) {
             Log::warning('PrimaNotaService::registraIncassoQuotaBestEffort', [
@@ -198,11 +237,54 @@ class PrimaNotaService
     }
 
     /**
+     * Compenso di un istruttore pagato → movimento di uscita in prima nota
+     * (modalità ASD/SSD, fase 4). Non è best-effort: gira nella transazione
+     * del pagamento (CompensiService), così pagamento e uscita nascono o
+     * falliscono insieme. Idempotente come gli altri: al massimo un
+     * movimento per compenso. No-op se il compenso non è pagato o è a zero.
+     */
+    public function registraPagamentoCompenso(CompensoIstruttore $compenso, ?string $registratoDa = null): ?Movimento
+    {
+        if ($compenso->data_pagamento === null || (float) $compenso->importo_totale <= 0) {
+            return null;
+        }
+
+        $istruttore = $compenso->istruttore()->withoutGlobalScopes()->withTrashed()->first();
+        $categoria = $this->categoria($compenso->associazione_id, self::CATEGORIA_COMPENSI, CategoriaMovimento::TIPO_USCITA);
+
+        $movimento = $this->creaMovimentoPerOrigine($compenso, [
+            'associazione_id' => $compenso->associazione_id,
+            'tipo' => Movimento::TIPO_USCITA,
+            'importo' => (float) $compenso->importo_totale,
+            'data' => $compenso->data_pagamento->toDateString(),
+            'categoria_id' => $categoria?->id,
+            // Natura fiscale (fase 6): quella della categoria al momento del pagamento
+            'natura' => $categoria !== null ? $categoria->natura : AsdFiscoSettings::NATURA_ISTITUZIONALE,
+            'descrizione' => 'Compenso '.$compenso->periodo_dal->format('d/m/Y').' – '.$compenso->periodo_al->format('d/m/Y')
+                .($istruttore !== null ? ' — '.$istruttore->nome_completo : ''),
+            'metodo' => $compenso->metodo,
+            'registrato_da' => $registratoDa,
+        ]);
+
+        // creaMovimentoPerOrigine assorbe gli errori dell'INSERT (pensata per
+        // i webhook): qui null va bene solo se l'uscita esiste già. Altrimenti
+        // l'errore risale e la transazione del pagamento annulla tutto.
+        if ($movimento === null && ! Movimento::allTenants()
+            ->where('origine_type', $compenso->getMorphClass())
+            ->where('origine_id', $compenso->getKey())
+            ->exists()) {
+            throw new UscitaNonRegistrata('Uscita del compenso '.$compenso->getKey().' non registrata in prima nota.');
+        }
+
+        return $movimento;
+    }
+
+    /**
      * Crea il movimento collegato all'origine se non esiste già.
      * Idempotenza a doppio livello: exists-check + unique DB
      * (origine_type, origine_id) con catch della violazione.
      *
-     * @param  array{associazione_id: string, tipo: string, importo: float, data: string, categoria_id: string|null, descrizione: string, metodo: string|null}  $attributi
+     * @param  array{associazione_id: string, tipo: string, importo: float, data: string, categoria_id: string|null, descrizione: string, metodo: string|null, registrato_da?: string|null, natura?: string|null}  $attributi
      */
     protected function creaMovimentoPerOrigine(Model $origine, array $attributi): ?Movimento
     {

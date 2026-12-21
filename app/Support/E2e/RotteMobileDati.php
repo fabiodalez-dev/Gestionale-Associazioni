@@ -1,0 +1,415 @@
+<?php
+
+namespace App\Support\E2e;
+
+use App\Models\Account;
+use App\Models\AffiliazioneSportiva;
+use App\Models\Annuncio;
+use App\Models\Associazione;
+use App\Models\Attrezzatura;
+use App\Models\BilancioSociale;
+use App\Models\Carnet;
+use App\Models\CarnetMovimento;
+use App\Models\CompensoIstruttore;
+use App\Models\Corso;
+use App\Models\CorsoIstruttore;
+use App\Models\Discussione;
+use App\Models\DiscussioneSpazio;
+use App\Models\Elezione;
+use App\Models\EmailLog;
+use App\Models\Evento;
+use App\Models\Importazione;
+use App\Models\ImportazioneErrore;
+use App\Models\IscrizioneCorso;
+use App\Models\Istruttore;
+use App\Models\ManualeEsecuzione;
+use App\Models\ManualePagina;
+use App\Models\OraIstruttore;
+use App\Models\PianoAbbonamento;
+use App\Models\Prenotazione;
+use App\Models\Progetto;
+use App\Models\Proposta;
+use App\Models\Quota;
+use App\Models\RevisioneInventario;
+use App\Models\Riunione;
+use App\Models\RubricaContatto;
+use App\Models\Socio;
+use App\Models\Sondaggio;
+use App\Models\Tessera;
+use App\Models\TesseramentoSportivo;
+use App\Models\Turno;
+use App\Models\Utente;
+use App\Services\Soci\NumeroProgressivoService;
+use App\Services\Tessere\AnnoSociale;
+use Illuminate\Support\Str;
+
+/**
+ * Dati minimi del tenant e2e perché le pagine di dettaglio della spec
+ * 21-mobile-390 abbiano un record da aprire. Idempotente: il socio
+ * SOCIO_EMAIL fa da segnaposto, se esiste i dati ci sono già.
+ *
+ * Solo per la suite E2E (usa le factory, dipendenza di sviluppo).
+ */
+final class RotteMobileDati
+{
+    public const SOCIO_EMAIL = 'socio-mobile@example.com';
+
+    public const SOCIO_PASSWORD = 'SocioE2e!2026';
+
+    /** Account verificato creato dal reset delle fixture. */
+    public const ACCOUNT_EMAIL = 'verificata@example.com';
+
+    public function prepara(Associazione $tenant): void
+    {
+        // Modalità ASD/SSD (issue #83): senza, le sue pagine rispondono 404
+        if (! $tenant->asd()->attiva) {
+            $tenant->asd()->aggiorna(['attiva' => true]);
+        }
+
+        $esistente = Socio::withoutGlobalScopes()->where('email', self::SOCIO_EMAIL)->first();
+        if ($esistente !== null) {
+            $this->preparaCorsi($tenant, $esistente);
+            $this->preparaIstruttori($tenant, $esistente);
+
+            return;
+        }
+
+        $id = $tenant->id;
+        $numeri = app(NumeroProgressivoService::class);
+
+        $socio = Socio::factory()->create([
+            'associazione_id' => $id,
+            'numero_socio' => $numeri->prossimoNumeroSocio($id),
+            'nome' => 'Maria Vittoria',
+            'cognome' => 'Mobile Con Un Cognome Lungo',
+            'email' => self::SOCIO_EMAIL,
+            'stato' => Socio::STATO_ATTIVO,
+            'privacy_consenso' => true,
+            // Cast 'hashed' sul model: password in chiaro
+            'password_hash' => self::SOCIO_PASSWORD,
+        ]);
+
+        Tessera::factory()->create([
+            'associazione_id' => $id,
+            'socio_id' => $socio->id,
+            'numero_tessera' => $numeri->prossimoNumeroTessera($id),
+            'anno_validita' => now()->year,
+            'data_emissione' => now()->toDateString(),
+            'data_scadenza' => now()->endOfYear()->toDateString(),
+            'stato' => Tessera::STATO_ATTIVA,
+        ]);
+
+        // Modalità ASD/SSD: affiliazione (configurazione) e tesseramento sportivo (tab Sport, elenco)
+        $affiliazione = AffiliazioneSportiva::create([
+            'associazione_id' => $id,
+            'tipo' => 'eps',
+            'nome' => 'Ente di promozione sportiva con un nome piuttosto lungo',
+            'sigla' => 'EPS',
+            'codice_affiliazione' => 'E2E-0001',
+            'attiva' => true,
+        ]);
+        TesseramentoSportivo::create([
+            'associazione_id' => $id,
+            'socio_id' => $socio->id,
+            'affiliazione_id' => $affiliazione->id,
+            'ente_nome' => $affiliazione->etichetta(),
+            'numero_tessera' => 'E2E-123456',
+            'disciplina' => 'Pallavolo',
+            'qualifica_sportiva' => 'atleta',
+            'agonista' => true,
+            'stagione' => AnnoSociale::per($tenant)->corrente(),
+        ]);
+
+        $this->preparaCorsi($tenant, $socio);
+        $this->preparaIstruttori($tenant, $socio);
+
+        Quota::factory()->create([
+            'associazione_id' => $id,
+            'socio_id' => $socio->id,
+            'anno' => now()->year,
+            'stato' => Quota::STATO_DA_PAGARE,
+        ]);
+
+        $evento = Evento::factory()->create([
+            'associazione_id' => $id,
+            'titolo' => 'Serata mobile con un titolo piuttosto lungo per la prova a 390 px',
+            'data_evento' => now()->addDays(14)->setTime(21, 0),
+            'stato_pubblicazione' => 'pubblicato',
+        ]);
+
+        // Due occorrenze di una serie ricorrente (pagina eventi/{evento}/serie)
+        $serie = (string) Str::uuid();
+        foreach ([21, 28] as $giorni) {
+            Evento::factory()->create([
+                'associazione_id' => $id,
+                'titolo' => 'Corso settimanale mobile',
+                'data_evento' => now()->addDays($giorni)->setTime(18, 0),
+                'stato_pubblicazione' => 'pubblicato',
+                'serie_id' => $serie,
+            ]);
+        }
+
+        $account = Account::withoutGlobalScopes()->where('email', self::ACCOUNT_EMAIL)->first();
+        if ($account !== null) {
+            // Account collegato al socio: pagine tessera e modifica dati
+            $account->forceFill(['socio_id' => $socio->id])->save();
+
+            Prenotazione::factory()->create([
+                'associazione_id' => $id,
+                'evento_id' => $evento->id,
+                'account_id' => $account->id,
+            ]);
+        }
+
+        $riunione = Riunione::factory()->create(['associazione_id' => $id]);
+        Elezione::withoutGlobalScopes()->create([
+            'associazione_id' => $id,
+            'riunione_id' => $riunione->id,
+            'organo' => 'direttivo',
+            'posti' => 5,
+            'max_preferenze' => 3,
+            'candidature_dal' => now()->toDateString(),
+            'candidature_al' => now()->addDays(10)->toDateString(),
+            'stato' => Elezione::STATO_CANDIDATURE,
+        ]);
+
+        // Messaggio dalla rubrica soci al socio mobile (pagina "segnala")
+        $mittente = Socio::factory()->create([
+            'associazione_id' => $id,
+            'numero_socio' => $numeri->prossimoNumeroSocio($id),
+            'stato' => Socio::STATO_ATTIVO,
+        ]);
+        RubricaContatto::withoutGlobalScopes()->create([
+            'associazione_id' => $id,
+            'mittente_socio_id' => $mittente->id,
+            'destinatario_socio_id' => $socio->id,
+            'oggetto' => 'Richiesta di informazioni',
+        ]);
+        Progetto::factory()->create(['associazione_id' => $id]);
+        Turno::factory()->create(['associazione_id' => $id]);
+        Annuncio::factory()->create(['associazione_id' => $id]);
+        Sondaggio::factory()->create(['associazione_id' => $id]);
+
+        $spazio = DiscussioneSpazio::withoutGlobalScopes()->create([
+            'associazione_id' => $id,
+            'nome' => 'Spazio mobile',
+            'accesso' => 'tutti',
+        ]);
+        Discussione::withoutGlobalScopes()->create([
+            'associazione_id' => $id,
+            'spazio_id' => $spazio->id,
+            'socio_id' => $socio->id,
+            'titolo' => 'Discussione mobile',
+            'ultima_attivita_at' => now(),
+        ]);
+
+        Proposta::withoutGlobalScopes()->create([
+            'associazione_id' => $id,
+            'socio_id' => $socio->id,
+            'titolo' => 'Proposta mobile',
+            'testo' => 'Testo della proposta usata dalla prova a 390 px.',
+            'categoria' => 'attivita',
+            'destinatario' => 'direttivo',
+            'stato' => Proposta::STATO_PUBBLICATA,
+            'pubblicata_at' => now(),
+            'riunione_id' => null,
+        ]);
+
+        $pagina = ManualePagina::withoutGlobalScopes()->create([
+            'associazione_id' => $id,
+            'sezione' => 'Segreteria',
+            'titolo' => 'Procedura mobile',
+            'contenuto' => 'Contenuto della procedura.',
+            'passi' => ['Primo passo', 'Secondo passo'],
+            'visibilita' => 'soci',
+        ]);
+        $admin = Utente::query()->where('associazione_id', $id)->first();
+        ManualeEsecuzione::withoutGlobalScopes()->create([
+            'associazione_id' => $id,
+            'pagina_id' => $pagina->id,
+            'titolo' => 'Esecuzione mobile',
+            'avviata_da' => $admin?->id,
+        ]);
+
+        EmailLog::withoutGlobalScopes()->create([
+            'associazione_id' => $id,
+            'socio_id' => $socio->id,
+            'to_email' => self::SOCIO_EMAIL,
+            'to_name' => 'Maria Vittoria Mobile',
+            'subject' => 'Comunicazione di prova',
+            'body_html' => '<p>Corpo della email di prova.</p>',
+            'status' => EmailLog::STATUS_SENT,
+            'sent_at' => now(),
+        ]);
+
+        BilancioSociale::withoutGlobalScopes()->create([
+            'associazione_id' => $id,
+            'anno' => now()->year - 1,
+            'stato' => BilancioSociale::STATO_BOZZA,
+        ]);
+
+        // Import soci "in corso" dell'admin delle fixture: pagina di
+        // avanzamento (solo per chi l'ha avviato) e dettaglio nello storico.
+        // Il file non esiste: il blocco chiesto dalla pagina fallisce, l'import
+        // resta in corso e la pagina mostra l'avviso di errore.
+        $adminE2e = Utente::query()->where('email', 'admin-e2e@example.com')->first();
+        $importazione = Importazione::withoutGlobalScopes()->create([
+            'associazione_id' => $id,
+            'utente_id' => $adminE2e?->id,
+            'tipo' => Importazione::TIPO_SOCI,
+            'stato' => Importazione::STATO_IN_CORSO,
+            'nome_file' => 'soci-mobile-con-un-nome-di-file-lungo.csv',
+            'intestazioni' => ['nome', 'cognome', 'email'],
+            'righe_lette' => 40,
+            'create' => 35,
+            'scartate' => 5,
+        ]);
+        $importazione->forceFill([
+            'percorso_file' => 'import-soci/e2e-mobile-inesistente.csv',
+            'formato_file' => 'Csv',
+            'riga_successiva' => 42,
+            'righe_totali' => 120,
+        ])->save();
+        ImportazioneErrore::query()->create([
+            'importazione_id' => $importazione->id,
+            'riga' => 7,
+            'colonna' => 'email',
+            'motivo' => 'Email non valida',
+            'valore' => 'mario.rossi@@example',
+        ]);
+
+        // Scheda attrezzatura: nella suite completa la crea la spec 17, così
+        // la spec 21 regge anche da sola
+        Attrezzatura::factory()->create(['associazione_id' => $id]);
+        RevisioneInventario::withoutGlobalScopes()->create([
+            'associazione_id' => $id,
+            'nome' => 'Revisione mobile di fine anno del magazzino',
+            'stato' => RevisioneInventario::STATO_APERTA,
+            'aperta_da' => $adminE2e?->id,
+        ]);
+    }
+
+    /**
+     * Modalità ASD/SSD, fase 3: corso con una lezione e l'iscrizione del
+     * socio, piano carnet e carnet con un ingresso scalato (pagine corsi,
+     * carnet e tab Sport). Idempotente sul nome del corso, anche per i
+     * tenant e2e preparati prima della fase 3.
+     */
+    private function preparaCorsi(Associazione $tenant, Socio $socio): void
+    {
+        $nome = 'Corso di pallavolo e2e con un nome piuttosto lungo';
+        if (Corso::withoutGlobalScopes()->where('associazione_id', $tenant->id)->where('nome', $nome)->exists()) {
+            return;
+        }
+
+        $corso = Corso::create([
+            'associazione_id' => $tenant->id,
+            'nome' => $nome,
+            'disciplina' => 'Pallavolo',
+            'stagione' => AnnoSociale::per($tenant)->corrente(),
+            'capienza' => 20,
+            'stato' => Corso::STATO_ATTIVO,
+        ]);
+        $lezione = Evento::factory()->create([
+            'associazione_id' => $tenant->id,
+            'corso_id' => $corso->id,
+            'titolo' => $nome,
+            'data_evento' => now()->addDays(3)->setTime(18, 0),
+            'stato_pubblicazione' => 'pubblicato',
+            'solo_soci' => true,
+            'iscrizioni_aperte' => false,
+        ]);
+        $piano = PianoAbbonamento::create([
+            'associazione_id' => $tenant->id,
+            'corso_id' => $corso->id,
+            'nome' => '10 ingressi',
+            'tipo' => PianoAbbonamento::TIPO_CARNET,
+            'ingressi' => 10,
+            'validita_giorni' => 90,
+            'prezzo' => 80,
+        ]);
+        IscrizioneCorso::create([
+            'associazione_id' => $tenant->id,
+            'corso_id' => $corso->id,
+            'socio_id' => $socio->id,
+            'piano_id' => $piano->id,
+            'data_iscrizione' => today()->toDateString(),
+        ]);
+        $carnet = Carnet::create([
+            'associazione_id' => $tenant->id,
+            'socio_id' => $socio->id,
+            'piano_id' => $piano->id,
+            'corso_id' => $corso->id,
+            'nome' => $piano->nome,
+            'ingressi_totali' => 10,
+            'ingressi_residui' => 9,
+            'data_acquisto' => today()->toDateString(),
+            'data_scadenza' => today()->addDays(89)->toDateString(),
+        ]);
+        CarnetMovimento::create(['associazione_id' => $tenant->id, 'carnet_id' => $carnet->id, 'tipo' => CarnetMovimento::TIPO_RICARICA, 'quantita' => 10, 'nota' => 'Acquisto']);
+        CarnetMovimento::create(['associazione_id' => $tenant->id, 'carnet_id' => $carnet->id, 'tipo' => CarnetMovimento::TIPO_SCALO, 'quantita' => -1, 'evento_id' => $lezione->id]);
+    }
+
+    /**
+     * Modalità ASD/SSD, fase 4: istruttore (il socio e2e) assegnato al corso
+     * e2e, con una lezione svolta registrata e liquidata in un compenso
+     * (pagine istruttori e compensi). Idempotente sul cognome
+     * dell'istruttore, anche per i tenant e2e preparati prima della fase 4.
+     */
+    private function preparaIstruttori(Associazione $tenant, Socio $socio): void
+    {
+        $cognome = 'Istruttore e2e con un cognome piuttosto lungo';
+        if (Istruttore::withoutGlobalScopes()->where('associazione_id', $tenant->id)->where('cognome', $cognome)->exists()) {
+            return;
+        }
+
+        $corso = Corso::withoutGlobalScopes()->where('associazione_id', $tenant->id)->orderBy('created_at')->first();
+        $istruttore = Istruttore::create([
+            'associazione_id' => $tenant->id,
+            'socio_id' => $socio->id,
+            'nome' => 'Mario',
+            'cognome' => $cognome,
+            'qualifica' => 'Allenatore di primo livello',
+            'tipo_compenso' => Istruttore::COMPENSO_ORARIO,
+            'tariffa_oraria' => 18.5,
+        ]);
+        if ($corso === null) {
+            return;
+        }
+
+        CorsoIstruttore::create(['associazione_id' => $tenant->id, 'corso_id' => $corso->id, 'istruttore_id' => $istruttore->id]);
+        $inizio = now()->subDays(7)->setTime(18, 0);
+        $lezione = Evento::factory()->create([
+            'associazione_id' => $tenant->id,
+            'corso_id' => $corso->id,
+            'istruttore_id' => $istruttore->id,
+            'titolo' => $corso->nome,
+            'data_evento' => $inizio,
+            'data_fine' => $inizio->copy()->addMinutes(90),
+            'stato_pubblicazione' => 'pubblicato',
+            'solo_soci' => true,
+            'iscrizioni_aperte' => false,
+        ]);
+        $compenso = CompensoIstruttore::create([
+            'associazione_id' => $tenant->id,
+            'istruttore_id' => $istruttore->id,
+            'periodo_dal' => $inizio->copy()->startOfMonth()->toDateString(),
+            'periodo_al' => $inizio->toDateString(),
+            'ore_totali' => 1.5,
+            'importo_ore' => 27.75,
+            'importo_totale' => 27.75,
+        ]);
+        OraIstruttore::create([
+            'associazione_id' => $tenant->id,
+            'istruttore_id' => $istruttore->id,
+            'corso_id' => $corso->id,
+            'evento_id' => $lezione->id,
+            'data' => $inizio->toDateString(),
+            'ore' => 1.5,
+            'tariffa_applicata' => 18.5,
+            'importo' => 27.75,
+            'origine' => OraIstruttore::ORIGINE_LEZIONE,
+            'compenso_id' => $compenso->id,
+        ]);
+    }
+}

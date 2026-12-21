@@ -39,7 +39,9 @@ class PrestitoAttrezzaturaRequest extends FormRequest
                 'required',
                 'uuid',
                 Rule::exists((new Attrezzatura)->getTable(), 'id')
-                    ->where('associazione_id', PrestitoAttrezzatura::currentAssociazioneId()),
+                    ->where('associazione_id', PrestitoAttrezzatura::currentAssociazioneId())
+                    // Le attrezzature perse sono fuori circolazione
+                    ->whereNot('stato', Attrezzatura::STATO_PERSO),
             ],
             'socio_id' => [
                 'required',

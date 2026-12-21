@@ -3,6 +3,7 @@
 use App\Http\Controllers\Comunicazione\AnnuncioController;
 use App\Http\Controllers\Comunicazione\BachecaSocioController;
 use App\Http\Controllers\Comunicazione\ConfigurazioniComunicazioneController;
+use App\Http\Controllers\Comunicazione\FeedRssController;
 use App\Http\Controllers\Comunicazione\MessaggioSocioController;
 use App\Http\Controllers\Comunicazione\NewsletterController;
 use App\Http\Controllers\Comunicazione\NovitaPubblicheController;
@@ -77,6 +78,11 @@ Route::prefix('a/{associazione:slug}')
     ->group(function (): void {
         // f.7 — elenco pubblico "Novità" (annunci pubblicati non solo-soci)
         Route::get('/novita', [NovitaPubblicheController::class, 'index'])->name('novita');
+
+        // Issue #41: feed RSS 2.0 con i prossimi eventi pubblici e le novità
+        Route::get('/feed.xml', FeedRssController::class)
+            ->middleware('throttle:60,1')
+            ->name('feed');
 
         // f.11 — sondaggi votabili dall'area riservata account
         Route::prefix('account')

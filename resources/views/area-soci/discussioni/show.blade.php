@@ -28,6 +28,7 @@
                     <span class="small text-muted">{{ $messaggio->created_at?->format('d/m/Y H:i') }}</span>
                 </div>
                 <div>{!! $messaggio->testoHtml() !!}</div>
+                @include('area-soci.discussioni._allegati', ['messaggio' => $messaggio, 'rotta' => 'area-soci.discussioni.allegato'])
                 @if ($messaggio->socio_id !== $socio->id)
                     <details class="mt-2">
                         <summary class="small text-muted">Segnala</summary>
@@ -49,10 +50,11 @@
     @elseif ($bloccoScrittura)
         <p class="small text-muted">{{ $bloccoScrittura }}</p>
     @else
-        <form method="POST" action="{{ route('area-soci.discussioni.rispondi', $discussione) }}" class="card card-body">
+        <form method="POST" action="{{ route('area-soci.discussioni.rispondi', $discussione) }}" class="card card-body" enctype="multipart/form-data">
             @csrf
             <label class="form-label" for="rispTesto">Rispondi</label>
             <textarea name="testo" id="rispTesto" class="form-control mb-3" rows="4" maxlength="5000" required>{{ old('testo') }}</textarea>
+            @include('area-soci.discussioni._campo-immagini', ['id' => 'rispImmagini'])
             <div><button type="submit" class="btn btn-primary">Invia</button></div>
         </form>
     @endif

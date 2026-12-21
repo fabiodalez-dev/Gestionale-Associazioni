@@ -119,6 +119,43 @@
                                             @endforeach
                                         </dl>
                                     @endif
+                                    {{-- Modalità ASD/SSD (fase 5): firma e certificato inviati con il modulo --}}
+                                    @php
+                                        $firmaModulo = $socio ? ($allegati[$socio->id]['firma'] ?? null) : null;
+                                        $certificatoModulo = $socio ? ($allegati[$socio->id]['certificato'] ?? null) : null;
+                                    @endphp
+                                    @if ($firmaModulo)
+                                        <div class="small mt-2" data-firma-richiesta>
+                                            <i class="bi bi-pen me-1" aria-hidden="true"></i>Firmato da {{ $firmaModulo->firmatario_nome }}
+                                            ({{ \Illuminate\Support\Str::lower($firmaModulo->etichettaQualita()) }}) il {{ $firmaModulo->firmata_at->format('d/m/Y H:i') }}
+                                            @if ($firmaModulo->modalita === \App\Models\FirmaModulo::MODALITA_DIGITATA)
+                                                <span class="badge bg-light text-dark border" title="Firma data scrivendo il nome, senza il riquadro">Firma da tastiera</span>
+                                            @endif
+                                            @if ($firmaModulo->documento_socio_id)
+                                                · <a href="{{ route('soci.documenti.download', [$socio, $firmaModulo->documento_socio_id]) }}">Scarica la firma</a>
+                                            @endif
+                                        </div>
+                                    @endif
+                                    @if ($certificatoModulo)
+                                        <div class="small mt-1 d-flex flex-wrap align-items-center gap-1" data-certificato-richiesta>
+                                            <i class="bi bi-heart-pulse me-1" aria-hidden="true"></i>Certificato medico {{ \Illuminate\Support\Str::lower((string) $certificatoModulo->etichettaSottotipo()) }},
+                                            scade il {{ $certificatoModulo->data_scadenza?->format('d/m/Y') }}
+                                            @if ($certificatoModulo->isVerificato())
+                                                <span class="badge bg-success">Verificato</span>
+                                            @else
+                                                <span class="badge bg-info">Da verificare</span>
+                                            @endif
+                                            · <a href="{{ route('soci.documenti.download', [$socio, $certificatoModulo]) }}">Scarica</a>
+                                            @if (! $certificatoModulo->isVerificato() && $asdAttiva)
+                                                @can('create', \App\Models\DocumentoSocio::class)
+                                                    <form method="POST" action="{{ route('certificati-medici.verifica', $certificatoModulo) }}" class="d-inline">
+                                                        @csrf
+                                                        <button type="submit" class="btn btn-link btn-sm p-0 align-baseline">Segna come verificato</button>
+                                                    </form>
+                                                @endcan
+                                            @endif
+                                        </div>
+                                    @endif
                                 </td>
                                 <td>
                                     @if ($socio)
@@ -257,7 +294,10 @@
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="genera_quota" name="genera_quota" value="1" checked>
                         <label class="form-check-label" for="genera_quota">
-                            Genera la quota associativa {{ now()->year }} (da pagare)
+                            @php
+                                $annoSocialeRichieste = \App\Services\Tessere\AnnoSociale::delTenant();
+                            @endphp
+                            Genera la quota associativa {{ $annoSocialeRichieste->etichetta($annoSocialeRichieste->corrente()) }} (da pagare)
                             <span class="text-muted d-block small">Importo dal tipo socio o dall'associazione; se non configurato la quota non viene creata. Il link di pagamento viene incluso nell'email di benvenuto.</span>
                         </label>
                     </div>
@@ -316,7 +356,7 @@
 @endsection
 
 @push('scripts')
-    <script>
+    <script @cspNonce>
         document.addEventListener('DOMContentLoaded', function () {
             // Le modali sono condivise: il bottone della riga imposta action e nome
             function collega(selettoreBottoni, idForm) {

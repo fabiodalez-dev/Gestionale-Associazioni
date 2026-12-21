@@ -27,6 +27,32 @@
     @endforeach
 </ul>
 
+@if ($current && ($nuovoPredefinito ?? null) !== null)
+<div class="alert alert-info" id="aggiornamento-predefinito">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+        <div>
+            <strong><i class="bi bi-stars me-1"></i>È disponibile un nuovo testo predefinito per questo template.</strong>
+            <div class="small">Il template è personalizzato, quindi l'aggiornamento non l'ha toccato. Confronta e, se ti va bene, sostituiscilo: le tue modifiche andranno perse.</div>
+        </div>
+        @can('update', $current)
+            <form method="POST" action="{{ route('email-templates.ripristina-predefinito', ['codice' => $current->codice]) }}"
+                  data-conferma="Sostituire il template con il nuovo testo predefinito? Le personalizzazioni andranno perse.">
+                @csrf
+                @method('PUT')
+                <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-arrow-counterclockwise me-1"></i>Usa il nuovo predefinito</button>
+            </form>
+        @endcan
+    </div>
+    <details class="mt-2">
+        <summary class="small">Anteprima e differenze</summary>
+        <div class="mt-2 small"><strong>Oggetto:</strong> {{ $nuovoPredefinito['oggetto'] }}</div>
+        <div class="border rounded bg-white p-2 mt-2">{!! $nuovoPredefinito['corpo_html'] !!}</div>
+        <pre class="mt-2 mb-0 small bg-white border rounded p-2" style="white-space: pre-wrap;">@foreach ($differenze as $riga)<span class="{{ $riga['tipo'] === '+' ? 'text-success' : ($riga['tipo'] === '-' ? 'text-danger' : 'text-muted') }}">{{ $riga['tipo'] }} {{ $riga['testo'] }}</span>
+@endforeach</pre>
+    </details>
+</div>
+@endif
+
 @if ($current)
 <form method="POST" action="{{ route('email-templates.update', ['codice' => $current->codice]) }}" id="templateForm">
     @csrf
@@ -96,7 +122,7 @@
 <link href="{{ asset('assets/css/grapes-theme.css') }}" rel="stylesheet">
 <script src="{{ asset('assets/vendor/grapesjs/grapes.min.js') }}"></script>
 <script src="{{ asset('assets/vendor/grapesjs/grapesjs-preset-newsletter.min.js') }}"></script>
-<script>
+<script @cspNonce>
 const corpoJson = @json($current?->corpo_json);
 const corpoHtml = @json(old('corpo_html', $current?->corpo_html ?? ''));
 
@@ -119,8 +145,9 @@ const editor = grapesjs.init({
     height: '560px',
     storageManager: false,
     canvasCss: emailCanvasCss,
-    plugins: ['gjs-preset-newsletter'],
-    pluginsOpts: { 'gjs-preset-newsletter': {} },
+    // Il preset si registra come window['grapesjs-preset-newsletter']: con il
+    // nome 'gjs-preset-newsletter' GrapesJS non lo trovava e lo saltava
+    plugins: [window['grapesjs-preset-newsletter']].filter(Boolean),
     assetManager: { upload: false }
 });
 

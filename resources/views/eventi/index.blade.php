@@ -33,12 +33,22 @@
                        placeholder="Cerca per titolo, descrizione o luogo...">
                 <button type="submit" class="btn btn-outline-primary">Cerca</button>
                 @if ($search !== '')
-                    <a href="{{ route('eventi.index') }}" class="btn btn-outline-secondary" title="Azzera ricerca">
+                    <a href="{{ route('eventi.index', array_filter(['lezioni' => $conLezioni ? 1 : null])) }}" class="btn btn-outline-secondary" title="Azzera ricerca">
                         <i class="bi bi-x-lg"></i>
                     </a>
                 @endif
             </div>
         </div>
+        @if ($haLezioni)
+            {{-- Lezioni dei corsi (modalità ASD/SSD): nascoste di default --}}
+            <div class="col-auto d-flex align-items-center">
+                <div class="form-check form-switch mb-0">
+                    <input type="hidden" name="lezioni" value="0">
+                    <input class="form-check-input" type="checkbox" role="switch" id="mostraLezioni" name="lezioni" value="1" @checked($conLezioni) data-invio-automatico>
+                    <label class="form-check-label" for="mostraLezioni">Mostra le lezioni dei corsi</label>
+                </div>
+            </div>
+        @endif
     </form>
 
     <div class="card">
@@ -139,7 +149,7 @@
                                             <i class="bi bi-pencil"></i>
                                         </a>
                                         <form method="POST" action="{{ route('eventi.destroy', $evento) }}" class="d-inline"
-                                              onsubmit="return confirm('Eliminare questo evento?');">
+                                              data-conferma="Eliminare questo evento?">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-outline-danger btn-sm" title="Elimina"
@@ -403,7 +413,7 @@
 @endsection
 
 @push('scripts')
-    <script>
+    <script @cspNonce>
         document.addEventListener('DOMContentLoaded', function () {
             var modalEl = document.getElementById('eventoModal');
 

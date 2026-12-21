@@ -65,7 +65,7 @@
                             <span class="small text-muted">{{ $elezione->posti }} posti · candidature dal {{ $elezione->candidature_dal->format('d/m') }} al {{ $elezione->candidature_al->format('d/m/Y') }}</span>
                         </div>
                         @if ($candidati->isNotEmpty())
-                            <p class="small mb-2">Candidati: {{ $candidati->map(fn ($c) => $c->socio?->nome_completo)->filter()->join(', ') }}</p>
+                            <p class="small mb-2">Candidati: {{ $candidati->map(fn ($c) => $c->socio?->nome_completo ? $c->socio->nome_completo.($c->lista ? ' ('.$c->lista.')' : '') : null)->filter()->join(', ') }}</p>
                         @endif
                         @if ($elezione->stato === 'proclamata')
                             <p class="small mb-0">Eletti: {{ $elezione->candidature->where('eletta', true)->map(fn ($c) => $c->socio?->nome_completo)->join(', ') ?: '—' }}</p>
@@ -78,13 +78,16 @@
                         @elseif ($mia && $elezione->stato === 'candidature')
                             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                                 <span class="small text-success"><i class="bi bi-check-circle me-1"></i>Sei candidato/a.</span>
-                                <form method="POST" action="{{ route('area-soci.elezioni.ritira', $elezione) }}" onsubmit="return confirm('Ritirare la candidatura?');">@csrf @method('DELETE')<button type="submit" class="btn btn-sm btn-outline-danger">Ritira la candidatura</button></form>
+                                <form method="POST" action="{{ route('area-soci.elezioni.ritira', $elezione) }}" data-conferma="Ritirare la candidatura?">@csrf @method('DELETE')<button type="submit" class="btn btn-sm btn-outline-danger">Ritira la candidatura</button></form>
                             </div>
                         @elseif ($elezione->candidatureAperte())
                             <form method="POST" action="{{ route('area-soci.elezioni.candida', $elezione) }}">
                                 @csrf
                                 <label class="form-label small" for="pres-{{ $elezione->id }}">Vuoi candidarti? Presentati in poche righe (facoltativo)</label>
                                 <textarea name="presentazione" id="pres-{{ $elezione->id }}" class="form-control mb-2" rows="2" maxlength="2000"></textarea>
+                                <label class="form-label small" for="lista-{{ $elezione->id }}">Lista (facoltativa)</label>
+                                <input type="text" name="lista" id="lista-{{ $elezione->id }}" class="form-control form-control-sm mb-2" maxlength="100">
+
                                 <button type="submit" class="btn btn-sm btn-primary">Mi candido</button>
                             </form>
                         @endif
@@ -105,7 +108,7 @@
                         <p class="mb-2">Hai delegato <strong>{{ $delegaData->delegato?->nome_completo }}</strong>. Se partecipi di persona la delega decade e voti tu.</p>
                         @if ($aperta)
                             <form method="POST" action="{{ route('area-soci.assemblee.revoca', $riunione) }}"
-                                  onsubmit="return confirm('Revocare la delega?');">
+                                  data-conferma="Revocare la delega?">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="btn btn-outline-danger btn-sm">Revoca la delega</button>
                             </form>

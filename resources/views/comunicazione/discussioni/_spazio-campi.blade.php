@@ -22,6 +22,15 @@
         </select>
     </div>
     <div class="col-md-6">
+        <label class="form-label small" for="gruppo-{{ $prefisso }}">Gruppo dinamico (se l'accesso è per gruppo)</label>
+        <select name="gruppo_dinamico_id" id="gruppo-{{ $prefisso }}" class="form-select form-select-sm">
+            <option value="">—</option>
+            @foreach ($gruppi as $gruppo)
+                <option value="{{ $gruppo->id }}" @selected($spazio?->gruppo_dinamico_id === $gruppo->id)>{{ $gruppo->nome_gruppo }}</option>
+            @endforeach
+        </select>
+    </div>
+    <div class="col-md-6">
         <label class="form-label small" for="ordine-{{ $prefisso }}">Ordine</label>
         <input type="number" name="ordine" id="ordine-{{ $prefisso }}" class="form-control form-control-sm" min="0" max="1000" value="{{ $spazio?->ordine ?? 0 }}">
     </div>

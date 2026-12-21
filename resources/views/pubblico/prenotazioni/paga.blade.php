@@ -2,6 +2,7 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
+    @include('partials.robots-meta')
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pagamento prenotazione — {{ $associazione->nome }}</title>
     <link href="{{ asset('assets/vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
@@ -116,7 +117,7 @@
 </div>
 
 @if ($pagabile && $prenotazione->scadenza_pagamento_at !== null)
-<script>
+<script @cspNonce>
     (function () {
         var el = document.getElementById('countdown');
         if (!el) return;

@@ -47,9 +47,13 @@
 @endsection
 
 @push('scripts')
-    <script>
+    <script @cspNonce>
         document.getElementById('formRegistrazione').addEventListener('submit', function () {
             setTimeout(function () { document.getElementById('btnRegistrati').disabled = true; }, 0);
         });
     </script>
+@endpush
+
+@push('scripts')
+<script src="{{ asset('assets/js/indirizzo-comuni.js') }}" defer></script>
 @endpush

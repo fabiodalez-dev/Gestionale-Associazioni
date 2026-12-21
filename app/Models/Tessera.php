@@ -40,6 +40,15 @@ class Tessera extends Model
 
     public const TIPO_SCADENZA_ANNUALE = 'annuale';
 
+    /** Fine della stagione sportiva (modalità ASD/SSD, issue #83): vedi AnnoSociale. */
+    public const TIPO_SCADENZA_STAGIONE = 'stagione';
+
+    public const TIPI_SCADENZA = [
+        self::TIPO_SCADENZA_SOLARE,
+        self::TIPO_SCADENZA_ANNUALE,
+        self::TIPO_SCADENZA_STAGIONE,
+    ];
+
     protected $table = 'tessere';
 
     protected $fillable = [

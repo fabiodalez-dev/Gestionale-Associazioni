@@ -13,7 +13,9 @@ use Illuminate\Support\Collection;
  *
  * Date in UTC (suffisso Z), testo con escaping RFC (\\ \; \, \n) e line
  * folding a 75 ottetti: compatibile con Google Calendar / Apple Calendar
- * / Outlook senza dipendenze esterne.
+ * / Outlook senza dipendenze esterne. Il feed personale (issue #38) usa
+ * vcalendar() con voci neutre (VoceCalendario), anche giornaliere
+ * (DTSTART;VALUE=DATE).
  */
 class IcsService
 {
@@ -32,6 +34,20 @@ class IcsService
      */
     public function calendario(Collection $eventi, ?Associazione $associazione = null): string
     {
+        return $this->vcalendar(
+            $eventi->map(fn (Evento $evento) => $this->voceEvento($evento, $associazione)),
+            $associazione !== null ? 'Eventi '.$associazione->nome : null
+        );
+    }
+
+    /**
+     * VCALENDAR da voci neutre (issue #38: feed personale con turni,
+     * riunioni, scadenze…). Righe separate da CRLF, piegate a 75 ottetti.
+     *
+     * @param  iterable<VoceCalendario>  $voci
+     */
+    public function vcalendar(iterable $voci, ?string $nomeCalendario = null): string
+    {
         $righe = [
             'BEGIN:VCALENDAR',
             'VERSION:2.0',
@@ -40,12 +56,12 @@ class IcsService
             'METHOD:PUBLISH',
         ];
 
-        if ($associazione !== null) {
-            $righe[] = 'X-WR-CALNAME:'.$this->escape('Eventi '.$associazione->nome);
+        if (filled($nomeCalendario)) {
+            $righe[] = 'X-WR-CALNAME:'.$this->escape((string) $nomeCalendario);
         }
 
-        foreach ($eventi as $evento) {
-            $righe = array_merge($righe, $this->vevent($evento, $associazione));
+        foreach ($voci as $voce) {
+            $righe = array_merge($righe, $this->vevent($voce));
         }
 
         $righe[] = 'END:VCALENDAR';
@@ -64,36 +80,83 @@ class IcsService
     }
 
     /**
-     * @return list<string>
+     * Dominio usato come suffisso degli UID (RFC 5545 §3.8.4.7).
      */
-    protected function vevent(Evento $evento, ?Associazione $associazione): array
+    public function dominioUid(): string
     {
-        $righe = [
-            'BEGIN:VEVENT',
-            'UID:'.$evento->id.'@'.parse_url((string) config('app.url'), PHP_URL_HOST),
-            'DTSTAMP:'.$this->utc($evento->updated_at ?? now()),
-            'DTSTART:'.$this->utc($evento->data_evento),
-        ];
+        $host = parse_url((string) config('app.url'), PHP_URL_HOST);
 
-        if ($evento->data_fine !== null) {
-            $righe[] = 'DTEND:'.$this->utc($evento->data_fine);
-        }
+        return is_string($host) && $host !== '' ? $host : 'localhost';
+    }
 
-        $righe[] = 'SUMMARY:'.$this->escape((string) $evento->titolo);
-
-        if (filled($evento->descrizione)) {
-            $righe[] = 'DESCRIPTION:'.$this->escape((string) $evento->descrizione);
-        }
-
-        if (filled($evento->luogo)) {
-            $righe[] = 'LOCATION:'.$this->escape((string) $evento->luogo);
-        }
+    /**
+     * Voce di calendario di un Evento (URL pubblico se c'è l'associazione).
+     */
+    public function voceEvento(Evento $evento, ?Associazione $associazione = null): VoceCalendario
+    {
+        $url = null;
 
         if ($associazione !== null && filled($associazione->slug)) {
-            $righe[] = 'URL:'.route('pubblico.eventi.show', [
+            $url = route('pubblico.eventi.show', [
                 'associazione' => $associazione->slug,
                 'evento' => $evento->id,
             ]);
+        }
+
+        return new VoceCalendario(
+            uid: $evento->id.'@'.$this->dominioUid(),
+            inizio: $evento->data_evento,
+            titolo: (string) $evento->titolo,
+            fine: $evento->data_fine,
+            luogo: filled($evento->luogo) ? (string) $evento->luogo : null,
+            url: $url,
+            descrizione: filled($evento->descrizione) ? (string) $evento->descrizione : null,
+            aggiornatoIl: $evento->updated_at,
+        );
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected function vevent(VoceCalendario $voce): array
+    {
+        $righe = [
+            'BEGIN:VEVENT',
+            'UID:'.$voce->uid,
+            'DTSTAMP:'.$this->utc($voce->aggiornatoIl ?? now()),
+        ];
+
+        if ($voce->giornaliero) {
+            $inizio = Carbon::parse($voce->inizio)->startOfDay();
+            $fine = $voce->fine !== null ? Carbon::parse($voce->fine)->startOfDay() : $inizio->copy();
+
+            if ($fine->lt($inizio)) {
+                $fine = $inizio->copy();
+            }
+
+            // Il DTEND di un evento giornaliero è esclusivo: il giorno dopo l'ultimo
+            $righe[] = 'DTSTART;VALUE=DATE:'.$inizio->format('Ymd');
+            $righe[] = 'DTEND;VALUE=DATE:'.$fine->addDay()->format('Ymd');
+        } else {
+            $righe[] = 'DTSTART:'.$this->utc($voce->inizio);
+
+            if ($voce->fine !== null) {
+                $righe[] = 'DTEND:'.$this->utc($voce->fine);
+            }
+        }
+
+        $righe[] = 'SUMMARY:'.$this->escape($voce->titolo);
+
+        if (filled($voce->descrizione)) {
+            $righe[] = 'DESCRIPTION:'.$this->escape((string) $voce->descrizione);
+        }
+
+        if (filled($voce->luogo)) {
+            $righe[] = 'LOCATION:'.$this->escape((string) $voce->luogo);
+        }
+
+        if (filled($voce->url)) {
+            $righe[] = 'URL:'.$voce->url;
         }
 
         $righe[] = 'END:VEVENT';

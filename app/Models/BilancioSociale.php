@@ -11,7 +11,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Bilancio sociale di un anno (issue #15): bozza → approvato (con il verbale
  * dell'assemblea) → pubblicato (PDF in Trasparenza). I dati sono uno
- * snapshot del gestionale, i testi si scrivono per sezione.
+ * snapshot del gestionale, i testi si scrivono per sezione e per sezione si
+ * scelgono le immagini dalla galleria degli eventi dell'anno (id dei media).
  */
 class BilancioSociale extends Model
 {
@@ -82,6 +83,7 @@ class BilancioSociale extends Model
         'stato',
         'dati',
         'testi',
+        'immagini',
         'verbale_id',
         'documento_id',
         'generato_at',
@@ -95,6 +97,7 @@ class BilancioSociale extends Model
             'anno' => 'integer',
             'dati' => 'array',
             'testi' => 'array',
+            'immagini' => 'array',
             'generato_at' => 'datetime',
             'approvato_at' => 'datetime',
             'pubblicato_at' => 'datetime',
@@ -109,6 +112,16 @@ class BilancioSociale extends Model
     public function testo(string $sezione): string
     {
         return (string) (($this->testi ?? [])[$sezione] ?? '');
+    }
+
+    /**
+     * Id dei media (galleria eventi) scelti per la sezione.
+     *
+     * @return list<int>
+     */
+    public function immaginiSezione(string $sezione): array
+    {
+        return array_values(array_map('intval', (array) (($this->immagini ?? [])[$sezione] ?? [])));
     }
 
     /**

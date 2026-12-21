@@ -8,7 +8,9 @@
         $totaleSoci = (int) $perStato->sum();
         $oggiSoci = now()->startOfDay();
         $inScadenzaSoci = \App\Models\Tessera::query()->where('stato', 'Attiva')->whereBetween('data_scadenza', [$oggiSoci, $oggiSoci->copy()->addDays(30)->endOfDay()])->count();
-        $quoteAperte = \App\Models\Quota::query()->where('stato', '!=', 'Pagata')->where('anno', now()->year);
+        // Anno sociale: stagione sportiva per le ASD a stagione (issue #83)
+        $annoSocialeSoci = \App\Services\Tessere\AnnoSociale::delTenant();
+        $quoteAperte = \App\Models\Quota::query()->where('stato', '!=', 'Pagata')->where('anno', $annoSocialeSoci->corrente());
         $importoAperto = (float) (clone $quoteAperte)->sum('importo');
         $numeroAperte = (clone $quoteAperte)->count();
         $schede = collect([
@@ -20,9 +22,23 @@
             [\App\Models\Socio::STATO_TRASFERITO, 'Trasferiti', (int) ($perStato[\App\Models\Socio::STATO_TRASFERITO] ?? 0)],
             [\App\Models\Socio::STATO_DECEDUTO, 'Deceduti', (int) ($perStato[\App\Models\Socio::STATO_DECEDUTO] ?? 0)],
         ])->filter(fn ($t) => $t[2] > 0 || in_array($t[0], ['all', \App\Models\Socio::STATO_ATTIVO], true) || $filtri['status'] === $t[0]);
-        $avanzatiAttivi = collect(['tessera_template', 'tessera_scadenza', 'gruppo_id', 'nucleo', 'has_tessera'])
+        $avanzatiAttivi = collect(['tessera_template', 'tessera_scadenza', 'gruppo_id', 'nucleo', 'has_tessera', 'qualifica', 'affiliazione', 'stagione_sportiva'])
             ->filter(fn ($k) => ($filtri[$k] ?? 'all') !== 'all' && filled($filtri[$k] ?? null))->count();
+        // Valori del preset o del link che puntano a dati eliminati (issue #63)
+        $associazioneFiltri = \App\Models\Socio::currentAssociazioneId();
+        $filtriEliminati = $associazioneFiltri !== null
+            ? app(\App\Support\RiferimentiOrfani::class)->mancantiNelPreset($associazioneFiltri, $filtri)
+            : [];
     @endphp
+
+    @if ($filtriEliminati !== [])
+        <div class="alert alert-warning" role="alert" data-riferimenti-orfani>
+            <i class="bi bi-exclamation-triangle me-1"></i>
+            {{ $presetCorrente ? 'Il preset «'.$presetCorrente->name.'»' : 'Il filtro' }} usa
+            {{ collect(array_keys($filtriEliminati))->map(fn ($c) => ['gruppo_id' => 'un gruppo dinamico', 'sede_id' => 'una sede', 'categoria_ids' => 'una categoria', 'nucleo' => 'un nucleo familiare', 'affiliazione' => 'un\'affiliazione sportiva'][$c] ?? $c)->join(', ', ' e ') }}
+            che non esiste più: {{ isset($filtriEliminati['gruppo_id']) ? 'nessun socio corrisponde.' : 'quel filtro non trova nessun socio.' }} Aggiorna o elimina il preset.
+        </div>
+    @endif
 
     <div class="page-head">
         <div>
@@ -92,7 +108,7 @@
         <div class="metric-cell metric-danger">
             <div class="metric-head">
                 <span class="metric-chip"><i class="bi bi-exclamation-triangle"></i></span>
-                <span class="metric-label">Quote non pagate {{ now()->year }}</span>
+                <span class="metric-label">Quote non pagate {{ $annoSocialeSoci->etichetta($annoSocialeSoci->corrente()) }}</span>
             </div>
             <div class="metric-value">€ {{ number_format($importoAperto, 0, ',', '.') }}<span class="metric-delta text-danger">{{ $numeroAperte }} quote</span></div>
             <div class="metric-foot">
@@ -108,7 +124,7 @@
             <i class="bi bi-link-45deg me-1"></i>Link di pagamento da inviare al socio:
             <code id="paymentLink">{{ session('payment_link') }}</code>
             <button type="button" class="btn btn-sm btn-outline-secondary ms-2"
-                    onclick="navigator.clipboard.writeText(document.getElementById('paymentLink').textContent)">
+                    data-copia-da="paymentLink">
                 <i class="bi bi-clipboard"></i> Copia
             </button>
         </div>
@@ -147,6 +163,9 @@
                             @foreach ($categorie as $categoria)
                                 <option value="{{ $categoria->id }}" @selected(in_array($categoria->id, (array) $filtri['categoria_ids'], true))>{{ $categoria->nome }}</option>
                             @endforeach
+                            @foreach ($filtriEliminati['categoria_ids'] ?? [] as $idEliminato)
+                                <option value="{{ $idEliminato }}" disabled selected>(eliminata)</option>
+                            @endforeach
                         </select>
                     </div>
                     <div class="col-6 col-lg-2">
@@ -156,6 +175,9 @@
                             @foreach ($sedi as $sede)
                                 <option value="{{ $sede->id }}" @selected($filtri['sede_id'] === $sede->id)>{{ $sede->nome }}</option>
                             @endforeach
+                            @if (! empty($filtriEliminati['sede_id']))
+                                <option value="{{ $filtriEliminati['sede_id'][0] }}" disabled selected>(eliminata)</option>
+                            @endif
                         </select>
                     </div>
                     <div class="col-6 col-lg-2">
@@ -185,6 +207,38 @@
                             @endforeach
                         </select>
                     </div>
+                    {{-- Qualifica (modalità ASD/SSD, issue #83) --}}
+                    @if ($asdAttiva)
+                        <div class="col-6 col-lg-2">
+                            <label class="form-label small mb-1" for="qualifica">Qualifica</label>
+                            <select class="form-select" id="qualifica" name="qualifica">
+                                <option value="all">Tutte</option>
+                                @foreach (\App\Models\Socio::QUALIFICHE as $valoreQualifica => $etichettaQualifica)
+                                    <option value="{{ $valoreQualifica }}" @selected(($filtri['qualifica'] ?? 'all') === $valoreQualifica)>{{ $etichettaQualifica }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        {{-- Tesseramento sportivo: affiliazione e stagione valgono sullo stesso tesseramento --}}
+                        <div class="col-6 col-lg-2">
+                            <label class="form-label small mb-1" for="affiliazione">Federazione / ente</label>
+                            <select class="form-select" id="affiliazione" name="affiliazione">
+                                <option value="all">Tutti</option>
+                                <option value="nessuna" @selected(($filtri['affiliazione'] ?? 'all') === 'nessuna')>Senza tesseramento sportivo</option>
+                                @foreach ($affiliazioniSportive as $affiliazioneSportiva)
+                                    <option value="{{ $affiliazioneSportiva->id }}" @selected(($filtri['affiliazione'] ?? 'all') === $affiliazioneSportiva->id)>{{ $affiliazioneSportiva->etichetta() }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-6 col-lg-2">
+                            <label class="form-label small mb-1" for="stagione_sportiva">Stagione sportiva</label>
+                            <select class="form-select" id="stagione_sportiva" name="stagione_sportiva">
+                                <option value="all">Tutte</option>
+                                @foreach ($stagioniSportive as $annoStagione => $etichettaStagione)
+                                    <option value="{{ $annoStagione }}" @selected((string) ($filtri['stagione_sportiva'] ?? 'all') === (string) $annoStagione)>{{ $etichettaStagione }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
                     <div class="col-6 col-lg-2">
                         <label class="form-label small mb-1" for="has_tessera">Tessera</label>
                         <select class="form-select" id="has_tessera" name="has_tessera">
@@ -217,6 +271,9 @@
                             @foreach ($gruppi as $gruppo)
                                 <option value="{{ $gruppo->id }}" @selected($filtri['gruppo_id'] === $gruppo->id)>{{ $gruppo->nome_gruppo }}</option>
                             @endforeach
+                            @if (! empty($filtriEliminati['gruppo_id']))
+                                <option value="{{ $filtriEliminati['gruppo_id'][0] }}" disabled selected>(eliminato)</option>
+                            @endif
                         </select>
                     </div>
                     {{-- Filtro nucleo familiare (f.20 piano "Gestione 2" — modulo membri) --}}
@@ -229,6 +286,9 @@
                             @foreach (\App\Models\Nucleo::query()->orderBy('nome')->get(['id', 'nome']) as $nucleoOpzione)
                                 <option value="{{ $nucleoOpzione->id }}" @selected(($filtri['nucleo'] ?? '') === $nucleoOpzione->id)>{{ $nucleoOpzione->nome }}</option>
                             @endforeach
+                            @if (! empty($filtriEliminati['nucleo']))
+                                <option value="{{ $filtriEliminati['nucleo'][0] }}" disabled selected>(eliminato)</option>
+                            @endif
                         </select>
                     </div>
                     </div>
@@ -244,7 +304,7 @@
                 <div class="d-flex gap-2 flex-wrap align-items-center">
                     <form method="GET" action="{{ route('soci.index') }}" class="d-flex gap-2 align-items-center">
                         <label class="small text-muted" for="preset_id">Preset:</label>
-                        <select class="form-select form-select-sm" id="preset_id" name="preset_id" onchange="this.form.submit()" style="width:auto">
+                        <select class="form-select form-select-sm" id="preset_id" name="preset_id" data-invio-automatico style="width:auto">
                             <option value="">— Nessuno —</option>
                             @foreach ($presets as $preset)
                                 <option value="{{ $preset->id }}" @selected($presetCorrente?->id === $preset->id)>
@@ -273,7 +333,7 @@
                     </form>
                     @if ($presetCorrente)
                         <form method="POST" action="{{ route('soci.filtri.destroy', $presetCorrente) }}"
-                              onsubmit="return confirm('Eliminare il preset «{{ $presetCorrente->name }}»?');">
+                              data-conferma="Eliminare il preset «{{ $presetCorrente->name }}»?">
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-bookmark-x"></i> Elimina preset</button>
@@ -342,7 +402,7 @@
 @endsection
 
 @push('scripts')
-<script>
+<script @cspNonce>
 (function () {
     const form = document.getElementById('filtersForm');
     const results = document.getElementById('sociResults');

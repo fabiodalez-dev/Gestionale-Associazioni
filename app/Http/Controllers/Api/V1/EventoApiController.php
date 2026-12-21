@@ -3,13 +3,22 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\ApiKey;
+use App\Http\Middleware\ApiV1\AuthenticateApiV1;
+use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\EventoPartecipante;
 use App\Models\Prenotazione;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Models\Utente;
+use App\Services\ApiV1\ApiClientContext;
+use App\Services\Asd\CarnetSenzaIngressiException;
+use App\Services\Asd\CarnetService;
+use App\Services\Asd\EsitoScalo;
 use App\Services\EventiVita\PresenzeSociService;
+use App\Services\Tessere\IdentificaSocio;
+use App\Services\Tessere\SocioNonAmmessoException;
+use App\Settings\AsdSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,10 +27,11 @@ use Illuminate\Support\Facades\Log;
 /**
  * REST API v1 — modulo eventi (consumata dalla pagina mobile di check-in).
  *
- * Autenticazione: middleware AuthenticateApiKey (Bearer).
- * - Chiave scoped → solo eventi del tenant della chiave.
- * - Chiave globale (super_admin) → tutti i tenant; per il check-in il tenant
- *   è SEMPRE derivato dall'evento, non dalla chiave.
+ * Autenticazione: middleware AuthenticateApiV1 (chiave api_keys o token
+ * Sanctum), contesto in $request->attributes->get('api_client').
+ * - Client scoped → solo eventi del tenant del client.
+ * - Client globale (super_admin) → tutti i tenant; per il check-in il tenant
+ *   è SEMPRE derivato dall'evento, non dalla credenziale.
  *
  * Gli scope globali Eloquent vengono bypassati (allTenants): lo scoping è
  * esplicito e deterministico, indipendente da sessioni web eventualmente attive.
@@ -33,15 +43,16 @@ class EventoApiController extends Controller
      */
     public function ping(Request $request): JsonResponse
     {
-        /** @var ApiKey $apiKey */
-        $apiKey = $request->attributes->get('api_key');
+        $client = $this->client($request);
 
         return response()->json([
             'success' => true,
             'message' => 'API key valida.',
             'api_version' => 'v1',
-            'globale' => $apiKey->isGlobale(),
-            'associazione' => $apiKey->isGlobale() ? null : $apiKey->associazione?->nome,
+            'globale' => $client->isGlobale(),
+            'associazione' => $client->isGlobale()
+                ? null
+                : Associazione::query()->whereKey($client->associazioneId)->value('nome'),
         ]);
     }
 
@@ -51,21 +62,20 @@ class EventoApiController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        /** @var ApiKey $apiKey */
-        $apiKey = $request->attributes->get('api_key');
+        $client = $this->client($request);
 
         $page = max(1, (int) $request->query('page', '1'));
         $limit = min(100, max(1, (int) $request->query('limit', '20')));
 
         $query = Evento::allTenants()
-            ->when(! $apiKey->isGlobale(), fn ($q) => $q->where('associazione_id', $apiKey->associazione_id))
+            ->when(! $client->isGlobale(), fn ($q) => $q->where('associazione_id', $client->associazioneId))
             ->when($request->query('futuri') === '1', fn ($q) => $q->where('data_evento', '>=', now()))
             ->when($request->query('oggi') === '1', fn ($q) => $q->whereDate('data_evento', now()->toDateString()));
 
         $total = (clone $query)->count();
 
         $eventi = $query
-            ->when($apiKey->isGlobale(), fn ($q) => $q->with('associazione:id,nome'))
+            ->when($client->isGlobale(), fn ($q) => $q->with('associazione:id,nome'))
             ->orderByDesc('data_evento')
             ->forPage($page, $limit)
             ->get();
@@ -75,7 +85,7 @@ class EventoApiController extends Controller
             'total' => $total,
             'page' => $page,
             'limit' => $limit,
-            'eventi' => $eventi->map(function (Evento $evento) use ($apiKey) {
+            'eventi' => $eventi->map(function (Evento $evento) use ($client) {
                 $row = [
                     'id' => $evento->id,
                     'titolo' => $evento->titolo,
@@ -84,7 +94,7 @@ class EventoApiController extends Controller
                     'luogo' => $evento->luogo,
                 ];
 
-                if ($apiKey->isGlobale()) {
+                if ($client->isGlobale()) {
                     $row['associazione_id'] = $evento->associazione_id;
                     $row['associazione_nome'] = $evento->associazione?->nome;
                 }
@@ -103,7 +113,7 @@ class EventoApiController extends Controller
             return $this->error(400, 'invalid_id', 'ID evento non valido.');
         }
 
-        $evento = $this->findEvento($request->attributes->get('api_key'), $id);
+        $evento = $this->findEvento($this->client($request), $id);
 
         if (! $evento) {
             return $this->error(404, 'not_found', 'Evento non trovato.');
@@ -159,7 +169,7 @@ class EventoApiController extends Controller
             return $this->error(400, 'invalid_id', 'ID evento non valido.');
         }
 
-        $evento = $this->findEvento($request->attributes->get('api_key'), $id);
+        $evento = $this->findEvento($this->client($request), $id);
 
         if (! $evento) {
             return $this->error(404, 'not_found', 'Evento non trovato.');
@@ -197,8 +207,43 @@ class EventoApiController extends Controller
             );
         }
 
+        // Certificato medico (modalità ASD, issue #83): stesso controllo degli
+        // scanner del gestionale. Motivo e avvisi sono dati sanitari: solo a
+        // una credenziale che può leggere i soci, le altre ricevono il rifiuto
+        // generico come l'addetto al check-in (#74). Per un token personale
+        // conta anche il proprietario: le abilities del token non superano i
+        // suoi permessi (stesso controllo di AuthenticateApiV1)
+        // Con l'ambito "solo lezioni" il certificato conta solo per le
+        // lezioni dei corsi, che scalano anche il carnet (issue #83)
+        $asd = Associazione::query()->find($associazioneId)?->asd();
+        $asd = $asd !== null && $asd->attiva ? $asd : null;
+        $lezione = $asd !== null && $evento->isLezione();
+        $certificato = $asd === null || $asd->certificatoPerCheckin($lezione);
+
+        $identifica = app(IdentificaSocio::class);
+        $proprietario = $request->attributes->get('api_utente');
+        $vedeSoci = $this->client($request)->hasPermesso('soci:read')
+            && (! $proprietario instanceof Utente || AuthenticateApiV1::proprietarioHaPermesso($proprietario, 'soci:read'));
         try {
-            $result = DB::transaction(function () use ($evento, $socio, $associazioneId) {
+            if ($certificato) {
+                $identifica->controllaCertificato($socio);
+            }
+        } catch (SocioNonAmmessoException $e) {
+            return $vedeSoci
+                ? $this->error(400, $e->codice, $e->getMessage())
+                : $this->error(400, SocioNonAmmessoException::NON_CONSENTITO, SocioNonAmmessoException::MESSAGGIO_NON_CONSENTITO);
+        }
+        $avvisi = $vedeSoci ? $identifica->avvisi($socio, $certificato) : [];
+        $carnet = app(CarnetService::class);
+
+        try {
+            $result = DB::transaction(function () use ($evento, $socio, $associazioneId, $lezione, $asd, $carnet) {
+                // Lezione: i carnet del socio si bloccano per primi, così un
+                // check-in concorrente vede lo scalo di questo
+                if ($lezione) {
+                    $carnet->bloccaCarnet($socio);
+                }
+
                 // Stesso allineamento del check-in con la tessera da backoffice,
                 // nella stessa transazione della partecipazione: la prenotazione
                 // confermata dell'account collegato risulta arrivata per il posto
@@ -220,11 +265,13 @@ class EventoApiController extends Controller
                     ->lockForUpdate()
                     ->first();
 
-                if ($partecipazione && $partecipazione->stato_partecipazione === EventoPartecipante::STATO_CONFERMATO) {
-                    return ['already_checked_in' => true];
-                }
+                $giaRegistrato = $partecipazione && $partecipazione->stato_partecipazione === EventoPartecipante::STATO_CONFERMATO;
 
-                if ($partecipazione) {
+                if ($giaRegistrato) {
+                    // Confermato può venire anche dall'elenco partecipanti,
+                    // senza check-in: lo scalo si valuta comunque (è
+                    // idempotente, un ingresso già scalato non si riscala)
+                } elseif ($partecipazione) {
                     $partecipazione->update([
                         'stato_partecipazione' => EventoPartecipante::STATO_CONFERMATO,
                         'data_conferma' => now(),
@@ -240,8 +287,16 @@ class EventoApiController extends Controller
                     ]);
                 }
 
-                return ['already_checked_in' => false];
+                $scalo = $lezione ? $carnet->scalaPerLezione($socio, $evento) : null;
+                if ($scalo !== null && $scalo->senzaIngressi() && $asd->carnet_senza_ingressi === AsdSettings::CARNET_BLOCCO) {
+                    // Annulla anche la partecipazione appena registrata
+                    throw new CarnetSenzaIngressiException;
+                }
+
+                return ['already_checked_in' => $giaRegistrato, 'scalo' => $scalo];
             });
+        } catch (CarnetSenzaIngressiException $e) {
+            return $this->error(400, CarnetSenzaIngressiException::CODICE, $e->getMessage());
         } catch (\Throwable $e) {
             Log::error('Errore check-in evento', [
                 'evento_id' => $evento->id,
@@ -258,33 +313,57 @@ class EventoApiController extends Controller
             'numero_socio' => $socio->numero_socio,
         ];
 
+        /** @var EsitoScalo|null $scalo */
+        $scalo = $result['scalo'];
+        if ($scalo?->senzaIngressi()) {
+            $avvisi[] = EsitoScalo::avvisoSenzaIngressi();
+        }
+        $extra = $avvisi !== [] ? ['avvisi' => $avvisi] : [];
+        if ($scalo?->scalato() && $scalo->carnet !== null) {
+            $extra['carnet'] = ['nome' => $scalo->carnet->nome, 'ingressi_residui' => $scalo->carnet->ingressi_residui];
+        }
+
         if ($result['already_checked_in']) {
             return response()->json([
                 'success' => true,
                 'already_checked_in' => true,
                 'message' => 'Socio già registrato a questo evento.',
                 'socio' => $socioPayload,
-            ]);
+            ] + $extra);
         }
 
         return response()->json([
             'success' => true,
             'already_checked_in' => false,
-            'message' => 'Check-in effettuato con successo.',
+            'message' => trim('Check-in effettuato con successo. '.($scalo?->messaggio() ?? '')),
             'socio' => $socioPayload,
             'evento' => $evento->titolo,
-        ]);
+        ] + $extra);
     }
 
     /**
-     * Lookup evento: chiave scoped → vincolata al tenant della chiave;
-     * chiave globale → solo per id.
+     * Contesto del client autenticato, impostato da AuthenticateApiV1.
      */
-    private function findEvento(ApiKey $apiKey, string $id): ?Evento
+    private function client(Request $request): ApiClientContext
+    {
+        $client = $request->attributes->get('api_client');
+
+        if (! $client instanceof ApiClientContext) {
+            abort(401);
+        }
+
+        return $client;
+    }
+
+    /**
+     * Lookup evento: client scoped → vincolato al tenant del client;
+     * client globale → solo per id.
+     */
+    private function findEvento(ApiClientContext $client, string $id): ?Evento
     {
         return Evento::allTenants()
             ->where('id', $id)
-            ->when(! $apiKey->isGlobale(), fn ($q) => $q->where('associazione_id', $apiKey->associazione_id))
+            ->when(! $client->isGlobale(), fn ($q) => $q->where('associazione_id', $client->associazioneId))
             ->first();
     }
 

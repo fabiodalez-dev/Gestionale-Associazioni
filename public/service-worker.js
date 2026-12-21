@@ -9,7 +9,7 @@
  */
 'use strict';
 
-var CACHE_VERSION = 'v2';
+var CACHE_VERSION = 'v3';
 var STATIC_CACHE = 'static-' + CACHE_VERSION;
 
 var PRECACHE_URLS = [
@@ -21,6 +21,7 @@ var PRECACHE_URLS = [
     '/assets/css/design-system.css',
     '/assets/fonts/PublicSansVariable.woff2',
     '/assets/js/main.js',
+    '/assets/js/tabelle-schede.js',
     '/assets/icons/icon.svg',
     '/assets/icons/icon-192.png',
     '/assets/icons/icon-512.png',

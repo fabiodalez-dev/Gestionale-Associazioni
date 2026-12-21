@@ -4,7 +4,13 @@
 
 @section('content')
     @php
-        $tab = request('tab', 'anagrafica');
+        // Errori del caricamento documenti: si riapre il tab Documenti
+        $tab = request('tab', match (true) {
+            // Errori del form del tesseramento sportivo: si riapre il tab Sport
+            in_array(old('_form'), ['tesseramento_sportivo', 'iscrizione_corso', 'carnet'], true) && $errors->any() => 'sport',
+            $errors->hasAny(['file', 'tipo_documento', 'sottotipo', 'data_rilascio', 'data_scadenza']) => 'documenti',
+            default => 'anagrafica',
+        });
         $badgeStato = match ($socio->stato) {
             'Attivo' => 'success',
             'In Attesa' => 'warning',
@@ -39,8 +45,22 @@
                 <h1>
                     {{ $socio->nome_completo }}
                     <span class="badge bg-{{ $badgeStato }}">{{ $socio->stato }}</span>
+                    @if ($associazioneSocio?->asd()->attiva && $socio->qualifica !== \App\Models\Socio::QUALIFICA_SOCIO && isset(\App\Models\Socio::QUALIFICHE[$socio->qualifica]))
+                        <span class="badge bg-light text-dark border" title="Qualifica (modalità ASD/SSD)" data-qualifica="{{ $socio->qualifica }}"><i class="bi bi-trophy"></i>{{ \App\Models\Socio::QUALIFICHE[$socio->qualifica] }}</span>
+                    @endif
                     @if ($socio->isMinorenne())
                         <span class="badge bg-info" title="Socio minorenne (f.22)"><i class="bi bi-person-exclamation"></i>Minorenne</span>
+                    @endif
+                    {{-- Certificato medico (modalità ASD/SSD, issue #83): dato sanitario, solo con accesso ai documenti --}}
+                    @if ($associazioneSocio?->asd()->attiva && auth()->user()?->can('viewAny', \App\Models\DocumentoSocio::class))
+                        @php
+                            $certificatiMedici = app(\App\Services\Asd\CertificatiMedici::class);
+                            $certificatoCorrente = $certificatiMedici->documentoCorrente($socio);
+                            $statoCertificato = $certificatiMedici->valuta($socio, $certificatoCorrente, $associazioneSocio->asd());
+                        @endphp
+                        <span class="badge {{ \App\Services\Asd\CertificatiMedici::BADGE[$statoCertificato] }}" title="{{ $certificatiMedici->descrizione($statoCertificato, $certificatoCorrente) }}" data-stato-certificato="{{ $statoCertificato }}">
+                            <i class="bi bi-heart-pulse"></i>Certificato {{ \Illuminate\Support\Str::lower(\App\Services\Asd\CertificatiMedici::ETICHETTE[$statoCertificato]) }}
+                        </span>
                     @endif
                     @if ($documentiScaduti->isNotEmpty())
                         <span class="badge bg-danger" title="Documenti scaduti"><i class="bi bi-exclamation-triangle"></i>{{ $documentiScaduti->count() }} {{ $documentiScaduti->count() === 1 ? 'documento scaduto' : 'documenti scaduti' }}</span>
@@ -83,6 +103,13 @@
         </div>
     @php
         $tabs = ['anagrafica' => 'Anagrafica', 'quote-tessere' => 'Quote e Tessere', 'tesseramento' => 'Tesseramento', 'vita-sociale' => 'Vita sociale', 'documenti' => 'Documenti'];
+        // Tab Sport (modalità ASD/SSD, issue #83): tesseramenti sportivi
+        // (permessi delle tessere) e corsi e carnet (modulo corsi)
+        $sportTesseramenti = $associazioneSocio?->asd()->attiva && auth()->user()?->can('viewAny', \App\Models\TesseramentoSportivo::class);
+        $sportCorsi = $associazioneSocio?->asd()->attiva && auth()->user()?->can('viewAny', \App\Models\Corso::class);
+        if ($sportTesseramenti || $sportCorsi) {
+            $tabs['sport'] = 'Sport';
+        }
         // Tab Note interne (f.3 piano "Gestione 2" — modulo operativita)
         if (\Illuminate\Support\Facades\Route::has('soci.note.store')) {
             $tabs['note'] = 'Note';
@@ -94,6 +121,10 @@
         // Tab Prestiti attrezzature (f.10 piano "Organizzazione 3" — modulo spazi-risorse)
         if (\Illuminate\Support\Facades\Route::has('prestiti.index')) {
             $tabs['prestiti'] = 'Prestiti';
+        }
+        // Tab Estratto conto (issue #61)
+        if (\Illuminate\Support\Facades\Route::has('soci.estratto-conto.export') && auth()->user()?->can('viewAny', \App\Models\Quota::class)) {
+            $tabs['estratto-conto'] = 'Estratto conto';
         }
         $tabs['storico'] = 'Storico';
     @endphp
@@ -163,17 +194,24 @@
                             <div class="section-label">Foto</div>
                             <div class="d-flex flex-wrap align-items-start gap-3">
                 @can('update', $socio)
-                                <form method="POST" action="{{ route('soci.foto.store', $socio) }}" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-start">
+                                <form method="POST" action="{{ route('soci.foto.store', $socio) }}" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-start" id="formFotoSocio">
                                     @csrf
                                     <div>
                                         <label for="foto" class="form-label small mb-1">{{ $haFoto ? 'Sostituisci foto' : 'Foto per la tessera' }}</label>
                                         <input type="file" name="foto" id="foto" accept="image/jpeg,image/png,image/webp" class="form-control form-control-sm @error('foto') is-invalid @enderror" required>
                                         @error('foto')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                        {{-- Scatto dal telefono: il file passa nel campo "foto" (main.js) e ne riceve l'anteprima --}}
+                                        @include('partials.scatta-foto', ['per' => 'foto'])
+                                        <div class="form-text">Viene ritagliata in 4:5 (480 × 600 px) e raddrizzata; posizione GPS e altri metadati vengono tolti.</div>
+                                    </div>
+                                    <div class="d-none text-center" id="fotoAnteprimaBox">
+                                        <canvas id="fotoAnteprima" width="96" height="120" class="border rounded" aria-label="Anteprima del ritaglio 4:5"></canvas>
+                                        <div class="small text-muted">Anteprima</div>
                                     </div>
                                     <button type="submit" class="btn btn-sm btn-outline-primary mt-4"><i class="bi bi-upload me-1"></i>Carica</button>
                                 </form>
                                 @if ($haFoto)
-                                    <form method="POST" action="{{ route('soci.foto.destroy', $socio) }}" class="mt-4" onsubmit="return confirm('Rimuovere la foto?')">
+                                    <form method="POST" action="{{ route('soci.foto.destroy', $socio) }}" class="mt-4" data-conferma="Rimuovere la foto?">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1"></i>Rimuovi</button>
@@ -194,12 +232,16 @@
                                 <dt>Telefono</dt><dd>{{ $socio->telefono ?: 'N/D' }}</dd>
                                 <dt>Codice Fiscale</dt><dd>{{ $socio->codice_fiscale ?: 'N/D' }}</dd>
                                 <dt>Data di Nascita</dt><dd>{{ $socio->data_nascita?->format('d/m/Y') ?? 'N/D' }}</dd>
+                                <dt>Sesso</dt><dd>{{ match ($socio->sesso) { 'F' => 'Femmina', 'M' => 'Maschio', default => 'N/D' } }}</dd>
+                                <dt>Luogo di Nascita</dt>
+                                <dd>{{ $socio->luogo_nascita ?: 'N/D' }}@if ($socio->provincia_nascita && $socio->provincia_nascita !== 'EE') ({{ $socio->provincia_nascita }})@elseif ($socio->provincia_nascita === 'EE') <span class="text-muted">· estero</span>@endif</dd>
                                 @if ($socio->isMinorenne() || $socio->hasTutore())
                                     <dt>Tutore</dt>
                                     <dd>
                                         {{ $socio->tutore_nome ?: 'N/D' }}
                                         @if ($socio->tutore_telefono)<span class="text-muted">· <i class="bi bi-telephone me-1"></i>{{ $socio->tutore_telefono }}</span>@endif
                                         @if ($socio->tutore_email)<span class="text-muted">· <i class="bi bi-envelope me-1"></i>{{ $socio->tutore_email }}</span>@endif
+                                        @if ($socio->tutore_codice_fiscale)<span class="text-muted" data-tutore-cf>· C.F. {{ $socio->tutore_codice_fiscale }}</span>@endif
                                     </dd>
                                 @endif
                                 <dt>Data Iscrizione</dt><dd>{{ $socio->data_iscrizione?->format('d/m/Y') ?? 'N/D' }}</dd>
@@ -315,28 +357,58 @@
 
         {{-- Tab Documenti --}}
         <div class="tab-pane fade {{ $tab === 'documenti' ? 'show active' : '' }}" id="tab-documenti" role="tabpanel">
+            @php
+                $tipoDocVecchio = old('tipo_documento');
+                // Valori inviati da questo form: non quelli del form del tesseramento
+                // sportivo (stessi nomi di campo) né array da una richiesta manomessa
+                $vecchioDocumento = fn (string $campo): string => ! in_array(old('_form'), ['tesseramento_sportivo', 'iscrizione_corso', 'carnet'], true) && is_string(old($campo)) ? old($campo) : '';
+            @endphp
             <form method="POST" action="{{ route('soci.documenti.store', $socio) }}" enctype="multipart/form-data" class="row g-2 align-items-end mb-4">
                 @csrf
                 <div class="col-md-4">
                     <label class="form-label" for="doc_file">File *</label>
-                    <input type="file" class="form-control" id="doc_file" name="file" required>
+                    <input type="file" class="form-control @error('file') is-invalid @enderror" id="doc_file" name="file" required>
+                    @include('partials.scatta-foto', ['per' => 'doc_file'])
+                    @error('file')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
                 <div class="col-md-3">
                     <label class="form-label" for="doc_descrizione">Descrizione</label>
-                    <input type="text" class="form-control" id="doc_descrizione" name="descrizione" maxlength="1000">
+                    <input type="text" class="form-control" id="doc_descrizione" name="descrizione" maxlength="1000" value="{{ $vecchioDocumento('descrizione') }}">
                 </div>
                 <div class="col-md-2">
                     <label class="form-label" for="doc_tipo">Tipo</label>
-                    <select class="form-select" id="doc_tipo" name="tipo_documento">
+                    <select class="form-select" id="doc_tipo" name="tipo_documento"
+                            data-mostra-se-valore="{{ \App\Models\DocumentoSocio::TIPO_CERTIFICATO_MEDICO }}" data-mostra-target="doc_certificato">
                         <option value="">—</option>
                         @foreach (\App\Models\DocumentoSocio::TIPI_DOCUMENTO as $tipoKey => $tipoLabel)
-                            <option value="{{ $tipoKey }}">{{ $tipoLabel }}</option>
+                            <option value="{{ $tipoKey }}" @selected($tipoDocVecchio === $tipoKey)>{{ $tipoLabel }}</option>
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-2">
+                <div class="col-md-3">
                     <label class="form-label" for="doc_scadenza">Scadenza</label>
-                    <input type="date" class="form-control" id="doc_scadenza" name="data_scadenza">
+                    <input type="date" class="form-control @error('data_scadenza') is-invalid @enderror" id="doc_scadenza" name="data_scadenza" value="{{ $vecchioDocumento('data_scadenza') }}">
+                    @error('data_scadenza')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+                {{-- Certificato medico (modalità ASD/SSD, issue #83): visibile solo con il tipo "Certificato medico" --}}
+                <div class="col-md-7" id="doc_certificato" @style(['display: none' => $tipoDocVecchio !== \App\Models\DocumentoSocio::TIPO_CERTIFICATO_MEDICO])>
+                    <div class="row g-2">
+                        <div class="col-sm-6">
+                            <label class="form-label" for="doc_sottotipo">Tipo di certificato</label>
+                            <select class="form-select @error('sottotipo') is-invalid @enderror" id="doc_sottotipo" name="sottotipo">
+                                <option value="">—</option>
+                                @foreach (\App\Models\DocumentoSocio::SOTTOTIPI_CERTIFICATO as $sottotipoKey => $sottotipoLabel)
+                                    <option value="{{ $sottotipoKey }}" @selected(old('sottotipo') === $sottotipoKey)>{{ $sottotipoLabel }}</option>
+                                @endforeach
+                            </select>
+                            @error('sottotipo')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label" for="doc_rilascio">Data di rilascio</label>
+                            <input type="date" class="form-control @error('data_rilascio') is-invalid @enderror" id="doc_rilascio" name="data_rilascio" value="{{ $vecchioDocumento('data_rilascio') }}">
+                            @error('data_rilascio')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                    </div>
                 </div>
                 <div class="col-md-2">
                     <button type="submit" class="btn btn-primary w-100"><i class="bi bi-upload me-1"></i>Carica</button>
@@ -354,7 +426,13 @@
                                 <tr>
                                     <td>{{ $documento->nome_file }}</td>
                                     <td>{{ $documento->descrizione ?: '—' }}</td>
-                                    <td>{{ $documento->tipo_documento ? (\App\Models\DocumentoSocio::TIPI_DOCUMENTO[$documento->tipo_documento] ?? $documento->tipo_documento) : '—' }}</td>
+                                    <td>
+                                        {{ $documento->tipo_documento ? (\App\Models\DocumentoSocio::TIPI_DOCUMENTO[$documento->tipo_documento] ?? $documento->tipo_documento) : '—' }}
+                                        {{-- Sottotipo e rilascio del certificato: dati sanitari, come il download --}}
+                                        @if ($documento->sottotipo && auth()->user()->can('view', $documento))
+                                            <div class="small text-muted" data-dettagli-certificato>{{ $documento->etichettaSottotipo() }}@if ($documento->data_rilascio) · rilasciato il {{ $documento->data_rilascio->format('d/m/Y') }}@endif</div>
+                                        @endif
+                                    </td>
                                     <td>
                                         {{ $documento->data_scadenza?->format('d/m/Y') ?? '—' }}
                                         @if ($documento->isScaduto())
@@ -365,11 +443,25 @@
                                     </td>
                                     <td>{{ $documento->created_at?->format('d/m/Y H:i') }}</td>
                                     <td class="text-end text-nowrap">
+                                        {{-- Certificato medico: dato sanitario, si scarica solo con accesso ai documenti --}}
+                                        @if (! $documento->isCertificatoMedico() || auth()->user()?->can('view', $documento))
                                         <a href="{{ route('soci.documenti.download', [$socio, $documento]) }}" class="btn btn-sm btn-outline-primary" title="Scarica">
                                             <i class="bi bi-download"></i>
                                         </a>
+                                        @endif
+                                        {{-- Ogni certificato da verificare, anche non corrente: un rinnovo
+                                             anticipato resta dietro al verificato precedente nell'elenco
+                                             dei certificati, e da qui si verifica prima della scadenza --}}
+                                        @if ($associazioneSocio?->asd()->attiva && $documento->isCertificatoMedico() && ! $documento->isVerificato() && ! $documento->isScaduto())
+                                            @can('create', \App\Models\DocumentoSocio::class)
+                                                <form method="POST" action="{{ route('certificati-medici.verifica', $documento) }}" class="d-inline">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-sm btn-outline-success" title="Segna come verificato" data-verifica-documento><i class="bi bi-check2"></i></button>
+                                                </form>
+                                            @endcan
+                                        @endif
                                         <form method="POST" action="{{ route('soci.documenti.destroy', [$socio, $documento]) }}" class="d-inline"
-                                              onsubmit="return confirm('Eliminare definitivamente questo documento?');">
+                                              data-conferma="Eliminare definitivamente questo documento?">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-sm btn-outline-danger" title="Elimina"><i class="bi bi-trash"></i></button>
@@ -393,6 +485,18 @@
             @include('eventi-vita._vita-sociale-socio', ['socio' => $socio])
         </div>
 
+        {{-- Tab Sport (modalità ASD/SSD, issue #83) --}}
+        @if (isset($tabs['sport']))
+            <div class="tab-pane fade {{ $tab === 'sport' ? 'show active' : '' }}" id="tab-sport" role="tabpanel">
+                @if ($sportTesseramenti)
+                    @include('asd.tesseramenti._tab-socio', ['socio' => $socio, 'associazione' => $associazioneSocio])
+                @endif
+                @if ($sportCorsi)
+                    @include('asd.corsi._tab-socio', ['socio' => $socio, 'associazione' => $associazioneSocio, 'separato' => $sportTesseramenti])
+                @endif
+            </div>
+        @endif
+
         {{-- Tab Note interne (f.3 piano "Gestione 2" — modulo operativita) --}}
         @if (\Illuminate\Support\Facades\Route::has('soci.note.store'))
             <div class="tab-pane fade {{ $tab === 'note' ? 'show active' : '' }}" id="tab-note" role="tabpanel">
@@ -411,6 +515,13 @@
         @if (\Illuminate\Support\Facades\Route::has('volontari.profilo.update'))
             <div class="tab-pane fade {{ $tab === 'volontariato' ? 'show active' : '' }}" id="tab-volontariato" role="tabpanel">
                 @includeIf('volontari-turni.partials._tab-volontariato', ['socio' => $socio])
+            </div>
+        @endif
+
+        {{-- Tab Estratto conto (issue #61) --}}
+        @if (isset($tabs['estratto-conto']))
+            <div class="tab-pane fade {{ $tab === 'estratto-conto' ? 'show active' : '' }}" id="tab-estratto-conto" role="tabpanel">
+                @include('soci.partials.estratto-conto', ['socio' => $socio])
             </div>
         @endif
 
@@ -437,3 +548,70 @@
         </div>
     </div>
 @endsection
+
+@can('update', $socio)
+@push('scripts')
+<script @cspNonce>
+(function () {
+    // Foto del socio (issue #48): anteprima del ritaglio 4:5 e riduzione lato
+    // client sopra i 5 MB o per i formati non accettati (scatto dal telefono,
+    // partials/scatta-foto). Il ritaglio vero lo fa il server.
+    var input = document.getElementById('foto');
+    var box = document.getElementById('fotoAnteprimaBox');
+    var canvas = document.getElementById('fotoAnteprima');
+    if (!input || !canvas) return;
+
+    var MAX_BYTE = 5 * 1024 * 1024;
+    var LATO_MAX = 2400;
+
+    function impostaFile(file) {
+        if (typeof DataTransfer === 'undefined') return false;
+        var dt = new DataTransfer();
+        dt.items.add(file);
+        input.files = dt.files;
+        return true;
+    }
+
+    function anteprima(bitmap) {
+        var ctx = canvas.getContext('2d');
+        var rapporto = 4 / 5;
+        var w = bitmap.width, h = bitmap.height, rw, rh;
+        if (w / h > rapporto) { rh = h; rw = Math.round(h * rapporto); } else { rw = w; rh = Math.round(w / rapporto); }
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(bitmap, Math.round((w - rw) / 2), Math.round((h - rh) / 2), rw, rh, 0, 0, canvas.width, canvas.height);
+        box.classList.remove('d-none');
+    }
+
+    function riduci(bitmap, nome) {
+        var scala = Math.min(1, LATO_MAX / Math.max(bitmap.width, bitmap.height));
+        var c = document.createElement('canvas');
+        c.width = Math.round(bitmap.width * scala);
+        c.height = Math.round(bitmap.height * scala);
+        c.getContext('2d').drawImage(bitmap, 0, 0, c.width, c.height);
+        return new Promise(function (resolve) {
+            c.toBlob(function (blob) {
+                resolve(blob ? new File([blob], (nome || 'foto').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }) : null);
+            }, 'image/jpeg', 0.9);
+        });
+    }
+
+    function gestisci(file) {
+        if (!file || typeof createImageBitmap !== 'function') {
+            return;
+        }
+        createImageBitmap(file).then(function (bitmap) {
+            anteprima(bitmap);
+            if (file.size > MAX_BYTE || !/^image\/(jpeg|png|webp)$/.test(file.type)) {
+                return riduci(bitmap, file.name).then(function (ridotto) { if (ridotto) impostaFile(ridotto); });
+            }
+        }).catch(function () {
+            box.classList.add('d-none');
+        });
+    }
+
+    input.addEventListener('change', function () { gestisci(input.files[0]); });
+})();
+</script>
+@endpush
+@endcan

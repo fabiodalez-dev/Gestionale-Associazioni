@@ -10,6 +10,8 @@ use App\Models\RichiestaIscrizione;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
+use App\Services\Asd\PanoramicaAsd;
+use App\Services\Tessere\AnnoSociale;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -25,6 +27,8 @@ class PanoramicaDashboard
 {
     private const MESI = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
 
+    public function __construct(private readonly PanoramicaAsd $asd) {}
+
     /**
      * @return array<string, mixed>
      */
@@ -36,7 +40,10 @@ class PanoramicaDashboard
         $vediTessere = $puo('tessere.view');
 
         $oggi = now()->startOfDay();
-        $anno = (int) $oggi->year;
+        // Anno sociale del tenant (stagione sportiva per le ASD a stagione,
+        // issue #83); anno solare nella vista globale del super admin
+        $annoSociale = AnnoSociale::delTenant();
+        $anno = $annoSociale->corrente($oggi);
 
         $sociAttivi = $vediSoci || $vediTessere ? Socio::query()->where('stato', 'Attivo')->count() : 0;
         $tesserati = $vediTessere
@@ -52,9 +59,13 @@ class PanoramicaDashboard
             $incassatoAnno = (float) Quota::query()->whereNotNull('data_pagamento')->where('anno', $anno)->sum('importo');
             $incassatoPrecedente = (float) Quota::query()->whereNotNull('data_pagamento')->where('anno', $anno - 1)->sum('importo');
             $incassi = [
+                'etichetta_anno' => $annoSociale->etichetta($anno),
+                'etichetta_precedente' => $annoSociale->etichetta($anno - 1),
                 'incassato_anno' => $incassatoAnno,
                 'variazione' => $this->variazione($incassatoAnno, $incassatoPrecedente),
                 'da_incassare' => (float) Quota::query()->whereNull('data_pagamento')->where('anno', $anno)->sum('importo'),
+                // Modalità ASD/SSD: incassato per categoria di quota (null se spenta)
+                'per_categoria' => $this->asd->incassatoPerCategoria($anno),
             ];
         }
 
@@ -81,6 +92,9 @@ class PanoramicaDashboard
             'composizione' => $vediSoci ? $this->composizione($sociAttivi) : null,
             'rinnovi' => $vediTessere ? $this->rinnovi($oggi) : null,
             'attivita' => $this->attivita($vediSoci, $vediQuote, $puo('iscrizioni.view'), $puo('eventi.view')),
+            // Modalità ASD/SSD: certificati, lezioni di oggi e carnet in
+            // esaurimento, ciascuno con il suo permesso (null se spenta)
+            'asd' => $this->asd->calcola($puo),
         ];
     }
 

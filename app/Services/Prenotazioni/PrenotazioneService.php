@@ -17,6 +17,7 @@ use App\Notifications\Prenotazioni\PagamentoScadutoNotification;
 use App\Notifications\Prenotazioni\PromemoriaEventoNotification;
 use App\Notifications\Prenotazioni\PromozioneListaAttesaNotification;
 use App\Notifications\Prenotazioni\RifiutataNotification;
+use App\Services\Calendario\CalendarioAperture;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\EventiVita\VitaSocialeService;
 use App\Services\Prenotazioni\Contracts\GestiscePagamentoPrenotazione;
@@ -591,8 +592,14 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
                         ? Prenotazione::STATO_IN_ATTESA_PAGAMENTO
                         : Prenotazione::STATO_CONFERMATA,
                     'promossa_at' => now(),
+                    // Se la scadenza cade in un giorno in cui la sede dell'evento
+                    // è chiusa slitta al primo giorno aperto, stessa ora (#35)
                     'scadenza_pagamento_at' => $aPagamento
-                        ? now()->addHours(self::ORE_FINESTRA_PROMOZIONE)
+                        ? app(CalendarioAperture::class)->slittaSeChiuso(
+                            now()->addHours(self::ORE_FINESTRA_PROMOZIONE),
+                            $evento->sede_id,
+                            $evento->associazione_id,
+                        )
                         : null,
                 ])->save();
             }
@@ -861,12 +868,30 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
      * Smaltisce le notifiche accodate. Chiamato dai metodi pubblici DOPO
      * il commit della transazione: un fallimento di invio non fa mai
      * rollback dei posti.
+     *
+     * Se il metodo pubblico gira a sua volta dentro una transazione più
+     * esterna (per esempio la riparazione di integrità, che promuove le liste
+     * d'attesa di più eventi in un'unica transazione), l'invio aspetta il
+     * commit di quella: se torna indietro, le notifiche vengono scartate e
+     * nessuno riceve l'avviso di una promozione annullata.
      */
     protected function inviaNotifichePendenti(): void
     {
         $pendenti = $this->notifichePendenti;
         $this->notifichePendenti = [];
 
+        if ($pendenti === []) {
+            return;
+        }
+
+        DB::afterCommit(fn () => $this->invia($pendenti));
+    }
+
+    /**
+     * @param  list<array{0: string, 1: Prenotazione}>  $pendenti
+     */
+    private function invia(array $pendenti): void
+    {
         foreach ($pendenti as [$metodo, $prenotazione]) {
             try {
                 $this->{$metodo}($prenotazione);

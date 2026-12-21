@@ -17,6 +17,9 @@ use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
+/**
+ * @property string|null $sede_id Sede dell'evento (colonna aggiunta in ciclo da add_sedi_perimetro, che larastan non legge)
+ */
 class Evento extends Model implements HasMedia
 {
     use NelPerimetroSede;
@@ -89,6 +92,9 @@ class Evento extends Model implements HasMedia
         'spazio_id',
         'progetto_id',
         'galleria_pubblica',
+        // Lezione di un corso (modalità ASD/SSD, issue #83) e suo istruttore (fase 4)
+        'corso_id',
+        'istruttore_id',
     ];
 
     protected function casts(): array
@@ -109,6 +115,33 @@ class Evento extends Model implements HasMedia
             'solo_soci' => 'boolean',
             'galleria_pubblica' => 'boolean',
         ];
+    }
+
+    /**
+     * Corso di cui l'evento è una lezione (modalità ASD/SSD, issue #83).
+     *
+     * @return BelongsTo<Corso, $this>
+     */
+    public function corso(): BelongsTo
+    {
+        return $this->belongsTo(Corso::class, 'corso_id');
+    }
+
+    /**
+     * Istruttore della lezione (modalità ASD/SSD, fase 4); vuoto = tutti
+     * gli istruttori assegnati al corso.
+     *
+     * @return BelongsTo<Istruttore, $this>
+     */
+    public function istruttore(): BelongsTo
+    {
+        return $this->belongsTo(Istruttore::class, 'istruttore_id');
+    }
+
+    /** L'evento è la lezione di un corso? */
+    public function isLezione(): bool
+    {
+        return $this->corso_id !== null;
     }
 
     /**
@@ -150,6 +183,46 @@ class Evento extends Model implements HasMedia
     }
 
     /**
+     * Eventi pubblicati aperti a tutti (esclusi i riservati ai soci): sono
+     * quelli da esporre fuori dal mini-sito (sitemap, feed RSS, llms.txt).
+     *
+     * @param  Builder<Evento>  $query
+     * @return Builder<Evento>
+     */
+    public function scopePubblici(Builder $query): Builder
+    {
+        return $query->pubblicati()->where($query->qualifyColumn('solo_soci'), false);
+    }
+
+    /**
+     * Somma dei posti delle prenotazioni attive in `posti_occupati`, letta da
+     * postiDisponibili() al posto di una query per evento.
+     */
+    public function scopeConPostiOccupati(Builder $query): Builder
+    {
+        return $query->withSum(['prenotazioni as posti_occupati' => fn (Builder $q) => $q
+            ->withoutGlobalScope('associazione')
+            ->whereIn('stato', Prenotazione::STATI_ATTIVI)], 'posti');
+    }
+
+    /**
+     * Solo eventi con almeno un posto libero (capienza null = illimitata),
+     * con lo stesso conteggio di Prenotazione::postiOccupati().
+     */
+    public function scopeConPostiLiberi(Builder $query): Builder
+    {
+        $occupati = Prenotazione::query()
+            ->withoutGlobalScope('associazione')
+            ->selectRaw('COALESCE(SUM(posti), 0)')
+            ->whereColumn('prenotazioni.evento_id', 'eventi.id')
+            ->whereIn('stato', Prenotazione::STATI_ATTIVI);
+
+        return $query->where(fn (Builder $w) => $w
+            ->whereNull('capienza')
+            ->orWhere('capienza', '>', $occupati));
+    }
+
+    /**
      * Posti ancora disponibili (null = capienza illimitata).
      *
      * SOLA LETTURA (liste, dettaglio evento): per decidere se accettare una
@@ -162,7 +235,12 @@ class Evento extends Model implements HasMedia
             return null;
         }
 
-        return max(0, $this->capienza - Prenotazione::postiOccupati($this->id));
+        // Elenchi: posti già sommati in query con scopeConPostiOccupati (niente N+1)
+        $occupati = array_key_exists('posti_occupati', $this->attributes)
+            ? (int) $this->attributes['posti_occupati']
+            : Prenotazione::postiOccupati($this->id);
+
+        return max(0, $this->capienza - $occupati);
     }
 
     /**

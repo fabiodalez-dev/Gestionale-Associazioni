@@ -5,8 +5,9 @@ namespace App\Services\Rinnovi;
 use App\Models\Associazione;
 use App\Models\Quota;
 use App\Models\Socio;
+use App\Services\Calendario\CalendarioAperture;
+use App\Services\Tessere\AnnoSociale;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -73,12 +74,21 @@ class AperturaAnnoService
     {
         return DB::transaction(function () use ($associazione, $anno): int {
             $create = 0;
-            $scadenza = Carbon::create($anno, 12, 31)->toDateString();
+            $calendario = app(CalendarioAperture::class);
+            // Fine dell'anno sociale: 31/12, o fine della stagione sportiva per
+            // le ASD (issue #83). Se chiuso per la sede del socio slitta al
+            // primo giorno aperto (#35)
+            $fineAnno = AnnoSociale::per($associazione)->fine($anno);
+            $scadenze = [];
 
             $this->querySociDaAprire($associazione, $anno)
                 ->with('tipoSocio')
-                ->chunkById(200, function ($soci) use ($associazione, $anno, $scadenza, &$create): void {
+                ->chunkById(200, function ($soci) use ($associazione, $anno, $calendario, $fineAnno, &$scadenze, &$create): void {
                     foreach ($soci as $socio) {
+                        $scadenza = $scadenze[$socio->sede_id ?? ''] ??= $calendario
+                            ->slittaSeChiuso($fineAnno, $socio->sede_id, $associazione->id)
+                            ->toDateString();
+
                         Quota::create([
                             'associazione_id' => $associazione->id,
                             'socio_id' => $socio->id,
@@ -113,7 +123,8 @@ class AperturaAnnoService
     }
 
     /**
-     * Soci attivi SENZA quota per l'anno (qualunque stato della quota).
+     * Soci attivi SENZA quota sociale per l'anno (qualunque stato della
+     * quota): una quota di corso o carnet (modalità ASD) non conta.
      *
      * @return Builder<Socio>
      */
@@ -125,7 +136,8 @@ class AperturaAnnoService
                     ->from('quote')
                     ->whereColumn('quote.socio_id', 'soci.id')
                     ->where('quote.associazione_id', $associazione->id)
-                    ->where('quote.anno', $anno);
+                    ->where('quote.anno', $anno)
+                    ->where('quote.categoria', Quota::CATEGORIA_ASSOCIATIVA);
             });
     }
 }

@@ -13,6 +13,8 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Dashboard\PanoramicaDashboard;
+use App\Services\Sistema\StatoCron;
+use App\Services\Tessere\AnnoSociale;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -26,7 +28,7 @@ class DashboardController extends Controller
      * oppure vista globale (super_admin senza tenant): lo scoping è demandato
      * al global scope BelongsToAssociazione, che in vista globale non filtra.
      */
-    public function index(Request $request, PanoramicaDashboard $panoramica): View
+    public function index(Request $request, PanoramicaDashboard $panoramica, StatoCron $statoCron): View
     {
         /** @var Utente $utente */
         $utente = $request->user();
@@ -41,7 +43,7 @@ class DashboardController extends Controller
                 ->count(),
             'quote_pagate' => Quota::query()
                 ->whereNotNull('data_pagamento')
-                ->where('anno', now()->year)
+                ->where('anno', AnnoSociale::delTenant()->corrente())
                 ->count(),
             'scadenze_imminenti' => Tessera::query()
                 ->where('stato', 'Attiva')
@@ -60,6 +62,9 @@ class DashboardController extends Controller
             ? Associazione::query()->where('attiva', true)->orderBy('nome')->get(['id', 'nome'])
             : collect();
 
+        // Il cron è della piattaforma: lo vede (e lo può sistemare) solo il super admin
+        $cronFermo = $utente->isSuperAdmin() && $statoCron->fermo();
+
         return view('dashboard.index', [
             'utente' => $utente,
             'stats' => $stats,
@@ -69,6 +74,10 @@ class DashboardController extends Controller
             'kpiPrenotazioni' => $this->kpiPrenotazioni(),
             'caricheInScadenza' => $this->caricheInScadenza(),
             'panoramica' => $panoramica->calcola($utente),
+            'cronFermo' => $cronFermo,
+            'cronUltimoBattito' => $cronFermo ? $statoCron->ultimoBattito() : null,
+            'comandoCron' => $cronFermo ? $statoCron->comando() : null,
+            'guidaCron' => StatoCron::GUIDA,
             'associazioniGlobali' => $utente->isSuperAdmin() && blank(session('associazione_id')) ? $panoramica->associazioni() : collect(),
         ]);
     }

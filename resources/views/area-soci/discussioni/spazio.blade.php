@@ -19,12 +19,13 @@
         <p class="small text-muted">{{ $bloccoScrittura }} @if (str_contains($bloccoScrittura, 'regolamento'))<a href="{{ route('area-soci.discussioni') }}">Leggi il regolamento</a>@endif</p>
     @else
         <div class="collapse mb-4 @if ($errors->any() || old('titolo')) show @endif" id="nuovaDiscussione">
-            <form method="POST" action="{{ route('area-soci.discussioni.store', $spazio) }}" class="card card-body">
+            <form method="POST" action="{{ route('area-soci.discussioni.store', $spazio) }}" class="card card-body" enctype="multipart/form-data">
                 @csrf
                 <label class="form-label" for="discTitolo">Titolo</label>
                 <input type="text" name="titolo" id="discTitolo" class="form-control mb-2" maxlength="200" value="{{ old('titolo') }}" required>
                 <label class="form-label" for="discTesto">Messaggio</label>
                 <textarea name="testo" id="discTesto" class="form-control mb-3" rows="5" maxlength="5000" required>{{ old('testo') }}</textarea>
+                @include('area-soci.discussioni._campo-immagini', ['id' => 'discImmagini'])
                 <div><button type="submit" class="btn btn-primary">Pubblica</button></div>
             </form>
         </div>

@@ -9,11 +9,20 @@ use Srmklive\PayPal\Services\PayPal as PayPalClient;
 
 /**
  * Implementazione PayPal (srmklive/paypal, Orders API v2) sull'astrazione
- * Pagabile (Quota e Prenotazione), con verifica firma webhook
- * (fix sicurezza §8.4 della spec).
+ * Pagabile (Quota, Prenotazione e Donazione), con verifica firma webhook
+ * obbligatoria (fix sicurezza §8.4 della spec).
  */
 class PayPalGateway implements PayPalGatewayInterface
 {
+    /** Header di firma che PayPal invia con ogni webhook (chiavi in minuscolo). */
+    private const HEADER_FIRMA = [
+        'paypal-auth-algo',
+        'paypal-cert-url',
+        'paypal-transmission-id',
+        'paypal-transmission-sig',
+        'paypal-transmission-time',
+    ];
+
     public function createOrder(
         PaymentGatewaySetting $config,
         Pagabile $pagabile,
@@ -110,27 +119,58 @@ class PayPalGateway implements PayPalGatewayInterface
         }
     }
 
+    public function showOrderDetails(PaymentGatewaySetting $config, string $orderId): ?array
+    {
+        try {
+            $provider = $this->provider($config);
+            $result = $provider->showOrderDetails($orderId);
+
+            return is_array($result) ? $result : null;
+        } catch (\Throwable $e) {
+            Log::error('PayPalGateway::showOrderDetails', ['order_id' => $orderId, 'error' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
     public function verifyWebhookSignature(PaymentGatewaySetting $config, array $headers, array $event): bool
     {
         if (blank($config->paypal_webhook_id)) {
-            // Senza webhook_id configurato non è possibile verificare:
-            // mitigazione di fatto = il capture avviene server-side con le credenziali del tenant.
-            Log::warning('PayPalGateway: paypal_webhook_id non configurato, verifica firma saltata', [
+            // Fail closed: senza webhook_id non è possibile verificare la firma,
+            // quindi il webhook viene rifiutato (il capture server-side da solo
+            // non basta: un ordine può essere creato con il solo client_id pubblico)
+            Log::warning('PayPalGateway: paypal_webhook_id non configurato, webhook rifiutato', [
                 'associazione_id' => $config->associazione_id,
             ]);
 
-            return true;
+            return false;
+        }
+
+        // Un webhook vero di PayPal porta sempre tutti gli header di firma:
+        // senza, la verifica fallirebbe comunque, e si risparmiano la
+        // richiesta del token OAuth e quella di verifica con le credenziali
+        // del tenant (una POST anonima non deve costare due chiamate a PayPal)
+        $firma = [];
+
+        foreach (self::HEADER_FIRMA as $header) {
+            $valore = $headers[$header] ?? null;
+
+            if (! is_string($valore) || trim($valore) === '') {
+                return false;
+            }
+
+            $firma[$header] = $valore;
         }
 
         try {
             $provider = $this->provider($config);
 
             $response = $provider->verifyWebHook([
-                'auth_algo' => $headers['paypal-auth-algo'] ?? '',
-                'cert_url' => $headers['paypal-cert-url'] ?? '',
-                'transmission_id' => $headers['paypal-transmission-id'] ?? '',
-                'transmission_sig' => $headers['paypal-transmission-sig'] ?? '',
-                'transmission_time' => $headers['paypal-transmission-time'] ?? '',
+                'auth_algo' => $firma['paypal-auth-algo'],
+                'cert_url' => $firma['paypal-cert-url'],
+                'transmission_id' => $firma['paypal-transmission-id'],
+                'transmission_sig' => $firma['paypal-transmission-sig'],
+                'transmission_time' => $firma['paypal-transmission-time'],
                 'webhook_id' => $config->paypal_webhook_id,
                 'webhook_event' => $event,
             ]);

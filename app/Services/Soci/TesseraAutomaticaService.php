@@ -4,6 +4,7 @@ namespace App\Services\Soci;
 
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Services\Tessere\AnnoSociale;
 use App\Services\Tessere\TesseraIssuer;
 
 /**
@@ -29,7 +30,8 @@ class TesseraAutomaticaService
      */
     public function creaPerAnnoCorrente(Socio $socio): ?Tessera
     {
-        $anno = (int) now()->year;
+        // Anno sociale in corso: la stagione sportiva per le ASD (issue #83)
+        $anno = AnnoSociale::delSocio($socio)->corrente();
 
         // Numerazione unificata {anno}{NNNN}, etichetta template e QR firmato.
         // Controllo di esistenza sotto lock del socio in TesseraIssuer: una

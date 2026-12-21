@@ -22,6 +22,42 @@
         <div class="text-muted small">Aggiornata alle {{ now('Europe/Rome')->format('H:i') }} del {{ now('Europe/Rome')->format('d/m/Y') }}</div>
     </div>
 
+    {{-- Email di piattaforma non configurate (mailer log/array): l'installer
+         non ha più lo step email, lo ricorda qui al super admin --}}
+    @if ($utente->isSuperAdmin() && \App\Support\Sistema\MailerDiPiattaforma::daConfigurare())
+        <div class="alert alert-warning d-flex gap-3 align-items-start" id="avviso-smtp" role="alert">
+            <i class="bi bi-envelope-exclamation fs-5"></i>
+            <div>
+                <strong>Le email non partono.</strong>
+                Il server di posta della piattaforma non è configurato: inviti, ricevute, conferme e promemoria finiscono nel log invece di arrivare ai destinatari.
+                <a href="{{ route('impostazioni-sistema.index', ['sezione' => 'email']) }}" class="alert-link">Configura l'SMTP in Impostazioni di sistema</a>.
+            </div>
+        </div>
+    @endif
+
+    @if ($cronFermo ?? false)
+        <div class="alert alert-warning" role="alert" data-testid="avviso-cron-fermo">
+            <div class="d-flex gap-3">
+                <i class="bi bi-alarm fs-4" aria-hidden="true"></i>
+                <div class="flex-fill" style="min-width: 0;">
+                    <strong>Il cron non gira da più di un giorno.</strong>
+                    @if ($cronUltimoBattito)
+                        Ultimo passaggio dello scheduler: {{ $cronUltimoBattito->timezone('Europe/Rome')->format('d/m/Y H:i') }}.
+                    @else
+                        Lo scheduler non è mai partito da quando l'app è installata.
+                    @endif
+                    Email in coda, promemoria, scadenze e backup partono solo quando qualcuno apre il sito, e quindi in ritardo.
+                    Nel pannello del tuo hosting (cPanel → Cron Jobs) aggiungi un'attività <strong>ogni minuto</strong> con questo comando:
+                    <pre class="mb-0 mt-2 p-2 bg-body rounded small user-select-all" style="white-space: pre-wrap; word-break: break-all;">{{ $comandoCron }}</pre>
+                    <div class="small mt-1">
+                        L'avviso sparisce da solo appena il cron riparte.
+                        <a href="{{ $guidaCron }}" target="_blank" rel="noopener">Guida alla configurazione</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
+
     {{-- Card onboarding admin: checklist configurazione tenant (piano Gestione 2, f.23) --}}
     @includeIf('piattaforma._onboarding-card')
 
@@ -92,14 +128,21 @@
         @if ($p['incassi'] !== null)
         <div class="card kpi-card">
             <span class="icon-tile tone-ok"><i class="bi bi-currency-euro"></i></span>
-            <div class="kpi-label">Quote incassate {{ now()->year }}</div>
+            <div class="kpi-label">Quote incassate {{ $p['incassi']['etichetta_anno'] }}</div>
             <div class="kpi-value">{{ $euro($p['incassi']['incassato_anno']) }}</div>
             @if ($p['incassi']['variazione'] !== null)
                 <div class="kpi-trend {{ $p['incassi']['variazione'] >= 0 ? 'metric-up' : 'metric-down' }}">
-                    {{ $p['incassi']['variazione'] >= 0 ? '+' : '' }}{{ number_format($p['incassi']['variazione'], 1, ',', '.') }}% sul {{ now()->year - 1 }}
+                    {{ $p['incassi']['variazione'] >= 0 ? '+' : '' }}{{ number_format($p['incassi']['variazione'], 1, ',', '.') }}% sul {{ $p['incassi']['etichetta_precedente'] }}
                 </div>
             @else
                 <div class="kpi-trend text-muted">{{ $stats['quote_pagate'] }} {{ $stats['quote_pagate'] === 1 ? 'quota pagata' : 'quote pagate' }}</div>
+            @endif
+            @if (count($p['incassi']['per_categoria'] ?? []) > 1)
+                <div class="kpi-trend text-muted" data-incassato-categorie>
+                    @foreach ($p['incassi']['per_categoria'] as $categoriaIncasso => $totaleIncasso)
+                        <span class="text-nowrap">{{ \App\Models\Quota::CATEGORIE[$categoriaIncasso] ?? $categoriaIncasso }} {{ $euro($totaleIncasso) }}</span>@if (! $loop->last) · @endif
+                    @endforeach
+                </div>
             @endif
         </div>
         @endif
@@ -380,6 +423,21 @@
                     </li>
                 @endforelse
             </ul>
+        </div>
+    @endif
+
+    {{-- Modalità ASD/SSD (issue #83): certificati medici, lezioni di oggi, carnet in esaurimento --}}
+    @if (($p['asd']['certificati'] ?? null) !== null)
+        @include('asd.dashboard._certificati', ['asd' => $p['asd']['certificati']])
+    @endif
+    @if (($p['asd']['lezioni'] ?? null) !== null || ($p['asd']['carnet'] ?? null) !== null)
+        <div class="row g-4 mb-4">
+            @if ($p['asd']['lezioni'] !== null)
+                <div class="col-12 col-xl-6">@include('asd.dashboard._lezioni', ['lezioni' => $p['asd']['lezioni']])</div>
+            @endif
+            @if ($p['asd']['carnet'] !== null)
+                <div class="col-12 col-xl-6">@include('asd.dashboard._carnet', ['carnet' => $p['asd']['carnet']])</div>
+            @endif
         </div>
     @endif
 

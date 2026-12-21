@@ -18,7 +18,7 @@
                 <form method="POST" action="{{ route('bilancio-sociale.rigenera', $bilancio) }}">@csrf<button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-repeat me-1"></i>Aggiorna i dati</button></form>
             @elseif ($bilancio->stato === 'approvato')
                 <form method="POST" action="{{ route('bilancio-sociale.riapri', $bilancio) }}">@csrf<button type="submit" class="btn btn-sm btn-outline-secondary">Riporta in bozza</button></form>
-                <form method="POST" action="{{ route('bilancio-sociale.pubblica', $bilancio) }}" onsubmit="return confirm('Pubblicare il PDF nella sezione Trasparenza del mini-sito?');">@csrf<button type="submit" class="btn btn-sm btn-success"><i class="bi bi-globe me-1"></i>Pubblica in Trasparenza</button></form>
+                <form method="POST" action="{{ route('bilancio-sociale.pubblica', $bilancio) }}" data-conferma="Pubblicare il PDF nella sezione Trasparenza del mini-sito?">@csrf<button type="submit" class="btn btn-sm btn-success"><i class="bi bi-globe me-1"></i>Pubblica in Trasparenza</button></form>
             @endif
         @endcan
     </div>
@@ -47,6 +47,22 @@
                 @endif
                 <label class="form-label small text-muted" for="testo-{{ $chiave }}">{{ $sezione['guida'] }}</label>
                 <textarea name="testi[{{ $chiave }}]" id="testo-{{ $chiave }}" class="form-control" rows="5" maxlength="20000" @disabled(! $modificabile)>{{ old("testi.{$chiave}", $bilancio->testo($chiave)) }}</textarea>
+                @if ($foto->isNotEmpty())
+                    @php $scelte = $bilancio->immaginiSezione($chiave); @endphp
+                    <details class="mt-3" @if ($scelte !== []) open @endif>
+                        <summary class="small">Immagini dalle gallerie pubbliche degli eventi del {{ $bilancio->anno }} ({{ count($scelte) }} scelte, al massimo {{ \App\Services\Relazioni\BilancioSocialeService::MAX_IMMAGINI_SEZIONE }})</summary>
+                        <div class="form-text">Il PDF va in Trasparenza: si scelgono solo foto di eventi pubblicati, aperti a tutti e con la galleria resa pubblica.</div>
+                        <div class="d-flex flex-wrap gap-2 mt-2">
+                            @foreach ($foto as $media)
+                                <label class="border rounded p-1 text-center small" style="width: 128px;">
+                                    <img src="{{ route('eventi.galleria.file', ['evento' => $media->model_id, 'media' => $media->id, 'conv' => 'thumb']) }}" alt="{{ $media->name }}" class="img-fluid rounded mb-1" style="height: 80px; object-fit: cover;" loading="lazy">
+                                    <span class="d-block text-truncate" title="{{ $media->model?->titolo }}">{{ $media->model?->titolo }}</span>
+                                    <input type="checkbox" name="immagini[{{ $chiave }}][]" value="{{ $media->id }}" class="form-check-input" @checked(in_array($media->id, $scelte, true)) @disabled(! $modificabile) aria-label="Usa la foto {{ $media->name }} nella sezione">
+                                </label>
+                            @endforeach
+                        </div>
+                    </details>
+                @endif
             </div>
         </div>
     @endforeach
@@ -54,7 +70,7 @@
     @if ($modificabile)
         @can('update', $bilancio)
             <div class="d-flex justify-content-between flex-wrap gap-2 mb-5">
-                <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Salva i testi</button>
+                <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Salva testi e immagini</button>
             </div>
         @endcan
     @endif
@@ -72,7 +88,7 @@
                     <option value="{{ $verbale->id }}">n. {{ $verbale->numero_completo }} del {{ $verbale->data_riunione?->format('d/m/Y') }} — {{ $verbale->titolo }}</option>
                 @endforeach
             </select>
-            <div><button type="submit" class="btn btn-outline-success" onclick="return confirm('Approvare il bilancio sociale? I testi non saranno più modificabili.');">Segna come approvato</button></div>
+            <div><button type="submit" class="btn btn-outline-success" data-conferma="Approvare il bilancio sociale? I testi non saranno più modificabili.">Segna come approvato</button></div>
         </form>
     @endcan
 @endif

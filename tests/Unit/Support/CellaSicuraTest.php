@@ -43,4 +43,14 @@ class CellaSicuraTest extends TestCase
         $binder->bindValue($foglio->getCell('A3'), 25.5);
         $this->assertSame(DataType::TYPE_NUMERIC, $foglio->getCell('A3')->getDataType());
     }
+
+    public function test_ripristina_toglie_solo_l_apostrofo_anti_formula(): void
+    {
+        foreach (['=1+1', '+cmd', '-x', '@SUM(A1)', 'Rossi', "D'Amico"] as $originale) {
+            $this->assertSame($originale, CellaSicura::ripristina((string) CellaSicura::valore($originale)));
+        }
+
+        $this->assertSame("'apostrofo", CellaSicura::ripristina("'apostrofo"));
+        $this->assertSame("'", CellaSicura::ripristina("'"));
+    }
 }

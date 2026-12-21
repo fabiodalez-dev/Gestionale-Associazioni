@@ -28,8 +28,9 @@
                         @csrf
                         <div class="mb-2">
                             <input type="file" class="form-control @error('foto.*') is-invalid @enderror"
-                                   name="foto[]" accept="image/jpeg,image/png,image/webp" multiple required>
+                                   id="galleria-foto" name="foto[]" accept="image/jpeg,image/png,image/webp" multiple required>
                             @error('foto.*')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            @include('partials.scatta-foto', ['per' => 'galleria-foto'])
                         </div>
                         <p class="small text-muted">JPEG, PNG o WEBP. Max {{ $maxFoto }} foto totali ({{ $foto->count() }} caricate), 5MB ciascuna.</p>
                         <button type="submit" class="btn btn-primary w-100" {{ $foto->count() >= $maxFoto ? 'disabled' : '' }}>
@@ -74,7 +75,7 @@
                                      alt="Foto galleria" class="card-img-top" style="aspect-ratio: 4/3; object-fit: cover;">
                                 <div class="card-body p-2 text-end">
                                     <form method="POST" action="{{ route('eventi.galleria.destroy', ['evento' => $evento, 'media' => $immagine->id]) }}"
-                                          onsubmit="return confirm('Eliminare questa foto?');">
+                                          data-conferma="Eliminare questa foto?">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>

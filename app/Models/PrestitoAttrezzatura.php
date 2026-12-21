@@ -59,6 +59,33 @@ class PrestitoAttrezzatura extends Model
     }
 
     /**
+     * Sede del prestito per il calendario chiusure (#37): quella dello
+     * spazio dell'attrezzatura. Null se manca l'attrezzatura, lo spazio o la
+     * sede: vale il calendario dell'associazione.
+     *
+     * Senza scope globali, come CalendarioAperture con le chiusure: per un
+     * utente limitato alla sede A lo spazio della sede B sparirebbe e varrebbe
+     * il calendario dell'associazione. Il tenant resta quello dell'attrezzatura.
+     */
+    public function sedeId(): ?string
+    {
+        $attrezzatura = Attrezzatura::query()->withoutGlobalScopes()
+            ->whereKey($this->attrezzatura_id)
+            ->first(['associazione_id', 'spazio_id']);
+
+        if ($attrezzatura === null || $attrezzatura->spazio_id === null) {
+            return null;
+        }
+
+        $sedeId = Spazio::query()->withoutGlobalScopes()
+            ->whereKey($attrezzatura->spazio_id)
+            ->where('associazione_id', $attrezzatura->associazione_id)
+            ->value('sede_id');
+
+        return $sedeId === null ? null : (string) $sedeId;
+    }
+
+    /**
      * Prestiti non ancora restituiti (f.10).
      *
      * @param  Builder<PrestitoAttrezzatura>  $query

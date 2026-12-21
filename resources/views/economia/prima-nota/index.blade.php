@@ -9,6 +9,14 @@
         <a href="{{ route('report-economico.index') }}" class="btn btn-outline-secondary">
             <i class="bi bi-graph-up me-1"></i>Report economico
         </a>
+        @if ($asdAttiva)
+            <a href="{{ route('riepilogo-iva.index') }}" class="btn btn-outline-secondary">
+                <i class="bi bi-percent me-1"></i>Riepilogo IVA
+            </a>
+            <a href="{{ route('categorie-movimento.index') }}" class="btn btn-outline-secondary">
+                <i class="bi bi-tags me-1"></i>Categorie e IVA
+            </a>
+        @endif
         @can('create', \App\Models\Movimento::class)
             <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#movimentoModal" id="btnNuovoMovimento">
                 <i class="bi bi-plus-lg me-1"></i>Nuovo movimento
@@ -114,6 +122,14 @@
                         @if ($movimento->origine_id !== null)
                             <span class="badge bg-secondary ms-1" title="Generato automaticamente dal pagamento">auto</span>
                         @endif
+                        @if ($asdAttiva && $movimento->naturaEffettiva() === \App\Settings\AsdFiscoSettings::NATURA_COMMERCIALE)
+                            <span class="badge bg-warning-subtle text-warning-emphasis ms-1" data-natura-movimento title="Natura fiscale">commerciale</span>
+                            @if ($movimento->haIva())
+                                <div class="small text-muted" data-iva-movimento>
+                                    {{ $movimento->etichettaIva() }}: imponibile € {{ number_format((float) $movimento->imponibile, 2, ',', '.') }}, IVA € {{ number_format((float) $movimento->imposta, 2, ',', '.') }}@if ($movimento->imposta_detraibile !== null && (float) $movimento->imposta_detraibile !== (float) $movimento->imposta), detraibile € {{ number_format((float) $movimento->imposta_detraibile, 2, ',', '.') }}@endif
+                                </div>
+                            @endif
+                        @endif
                         @if ($movimento->progetto)
                             <span class="badge bg-info-subtle text-info-emphasis ms-1" title="Progetto"><i class="bi bi-kanban"></i> {{ $movimento->progetto->nome }}</span>
                         @endif
@@ -141,13 +157,14 @@
                                         data-descrizione="{{ $movimento->descrizione }}"
                                         data-metodo="{{ $movimento->metodo }}"
                                         data-progetto="{{ $movimento->progetto_id }}"
-                                        data-sede="{{ $movimento->sede_id }}">
+                                        data-sede="{{ $movimento->sede_id }}"
+                                        data-natura="{{ $movimento->natura }}">
                                     <i class="bi bi-pencil"></i>
                                 </button>
                             @endcan
                             @can('delete', $movimento)
                                 <form method="POST" action="{{ route('prima-nota.destroy', $movimento) }}" class="d-inline"
-                                      onsubmit="return confirm('Eliminare questo movimento?');">
+                                      data-conferma="Eliminare questo movimento?">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
@@ -223,6 +240,18 @@
                     <input type="text" name="metodo" id="campoMetodo" class="form-control" maxlength="50"
                            placeholder="contanti, bonifico, POS, ..." value="{{ old('metodo') }}">
                 </div>
+                @if ($asdAttiva)
+                    {{-- Natura fiscale (modalità ASD/SSD): vuota segue la categoria --}}
+                    <div class="mb-3">
+                        <label for="campoNatura" class="form-label">Natura fiscale</label>
+                        <select name="natura" id="campoNatura" class="form-select">
+                            <option value="">Come la categoria</option>
+                            @foreach (\App\Settings\AsdFiscoSettings::NATURE as $valoreNatura => $etichettaNatura)
+                                <option value="{{ $valoreNatura }}" @selected(old('natura') === $valoreNatura)>{{ $etichettaNatura }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
                 @include('partials.campo-sede', ['idCampo' => 'campoSede', 'valore' => null, 'vuoto' => "Tutta l'associazione"])
                 @if (isset($progetti) && $progetti->isNotEmpty())
                     <div class="mb-3">
@@ -247,7 +276,7 @@
 @endsection
 
 @push('scripts')
-<script>
+<script @cspNonce>
 (function () {
     var modalEl = document.getElementById('movimentoModal');
     if (!modalEl) return;
@@ -302,6 +331,8 @@
             document.getElementById('campoMetodo').value = btn.dataset.metodo || '';
             var campoProgetto = document.getElementById('campoProgetto');
             if (campoProgetto) campoProgetto.value = btn.dataset.progetto || '';
+            var campoNatura = document.getElementById('campoNatura');
+            if (campoNatura) campoNatura.value = btn.dataset.natura || '';
             var campoSede = document.getElementById('campoSede');
             if (campoSede && (btn.dataset.sede || campoSede.querySelector('option[value=""]'))) campoSede.value = btn.dataset.sede || '';
             if (modal) modal.show();

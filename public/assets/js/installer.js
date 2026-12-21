@@ -52,13 +52,4 @@
                 });
         });
     }
-
-    // --- Step email: mostra i campi SMTP solo se driver = smtp ---
-    var driver = document.getElementById('driver');
-    var smtpFields = document.getElementById('smtpFields');
-    if (driver && smtpFields) {
-        driver.addEventListener('change', function () {
-            smtpFields.classList.toggle('d-none', driver.value !== 'smtp');
-        });
-    }
 })();

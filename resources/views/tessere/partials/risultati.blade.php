@@ -54,9 +54,21 @@
                         <td><span class="badge {{ $badgeClass }}">{{ $statoVis }}</span></td>
                         <td>{{ $tessera->eventoCreazione?->titolo ?? '—' }}</td>
                         <td class="text-end text-nowrap">
-                            <a href="{{ route('tessere.pdf', $tessera) }}" target="_blank" class="btn btn-sm btn-outline-secondary" title="PDF tessera">
-                                <i class="bi bi-file-earmark-pdf"></i>
-                            </a>
+                            <div class="btn-group">
+                                <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="PDF tessera" aria-label="PDF tessera">
+                                    <i class="bi bi-file-earmark-pdf"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    @foreach ($formatiStampa as $valoreFormato => $etichettaFormato)
+                                    <li>
+                                        <a class="dropdown-item" target="_blank" rel="noopener"
+                                           href="{{ route('tessere.pdf', ['tessera' => $tessera, 'formato' => $valoreFormato]) }}">
+                                            {{ $etichettaFormato }}
+                                        </a>
+                                    </li>
+                                    @endforeach
+                                </ul>
+                            </div>
                             <a href="{{ route('tessere.stampa', $tessera) }}" target="_blank" class="btn btn-sm btn-outline-secondary" title="Stampa card">
                                 <i class="bi bi-printer"></i>
                             </a>
@@ -75,7 +87,7 @@
                                 <i class="bi bi-pencil"></i>
                             </button>
                             <form method="POST" action="{{ route('tessere.destroy', $tessera) }}" class="d-inline"
-                                  onsubmit="return confirm('Eliminare definitivamente la tessera {{ $tessera->numero_tessera }}?');">
+                                  data-conferma="Eliminare definitivamente la tessera {{ $tessera->numero_tessera }}?">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="btn btn-sm btn-outline-danger" title="Elimina">

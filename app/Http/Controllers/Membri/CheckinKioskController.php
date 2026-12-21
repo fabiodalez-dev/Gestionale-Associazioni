@@ -4,8 +4,6 @@ namespace App\Http\Controllers\Membri;
 
 use App\Http\Controllers\Controller;
 use App\Models\Evento;
-use App\Models\EventoPartecipante;
-use App\Models\Prenotazione;
 use App\Services\EventiVita\PresenzeSociService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
@@ -28,7 +26,7 @@ class CheckinKioskController extends Controller
 
     public function show(Evento $evento): View
     {
-        $this->authorize('view', $evento);
+        $this->authorize('checkin', $evento);
 
         return view('membri.checkin-kiosk', [
             'evento' => $evento,
@@ -41,7 +39,7 @@ class CheckinKioskController extends Controller
      */
     public function contatore(Evento $evento): JsonResponse
     {
-        $this->authorize('view', $evento);
+        $this->authorize('checkin', $evento);
 
         return response()->json(['presenze' => $this->presenze($evento)]);
     }
@@ -56,17 +54,6 @@ class CheckinKioskController extends Controller
      */
     private function presenze(Evento $evento): int
     {
-        $partecipanti = EventoPartecipante::query()
-            ->where('evento_id', $evento->id)
-            ->where('stato_partecipazione', EventoPartecipante::STATO_CONFERMATO)
-            ->whereNotIn('socio_id', app(PresenzeSociService::class)->sociGiaContatiInPrenotazione($evento))
-            ->count();
-
-        $postiPrenotazioni = (int) Prenotazione::query()
-            ->where('evento_id', $evento->id)
-            ->whereNotNull('checkin_at')
-            ->sum('posti_entrati');
-
-        return $partecipanti + $postiPrenotazioni;
+        return app(PresenzeSociService::class)->presenzeRegistrate($evento);
     }
 }

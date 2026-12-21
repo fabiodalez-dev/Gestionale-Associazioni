@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
+use App\Settings\AsdFiscoSettings;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,6 +14,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Ricevuta di pagamento quota (f.21 del piano): una sola ricevuta per
  * quota (unique a DB), numerazione progressiva per tenant e anno
  * (unique associazione+anno+numero), es. "12/2026".
+ *
+ * Dall'estratto conto del socio (issue #61) anche le prenotazioni pagate
+ * degli eventi hanno la loro ricevuta (prenotazione_id, quota_id null), con la
+ * stessa numerazione; la causale è nell'istantanea (tipo_quota).
  */
 class Ricevuta extends Model
 {
@@ -25,8 +30,17 @@ class Ricevuta extends Model
     protected $fillable = [
         'associazione_id',
         'quota_id',
+        'prenotazione_id',
+        // Socio intestatario della ricevuta di una prenotazione all'emissione:
+        // le aree riservate la servono solo a lui (issue #61)
+        'socio_id',
         'numero',
+        // Anno della numerazione: quello solare del pagamento con la
+        // stagione sportiva (fase 9), altrimenti l'anno della quota
         'anno',
+        // Stagione della quota stampata come anno di riferimento ("2026/27"),
+        // solo con la stagione sportiva (fase 9)
+        'anno_riferimento',
         'importo',
         'emessa_at',
         // Istantanea all'emissione (issue #20): il PDF non cambia se poi
@@ -39,6 +53,19 @@ class Ricevuta extends Model
         'metodo_pagamento',
         'data_pagamento',
         'riferimento_transazione',
+        // Dati fiscali dell'istantanea (modalità ASD/SSD, fase 6): vuoti nelle
+        // ricevute emesse prima, che si stampano come allora
+        'natura',
+        'aliquota_iva',
+        'imponibile',
+        'imposta',
+        'nota_fiscale',
+        // Nota per la detrazione in attesa di un codice fiscale mancante
+        // all'emissione: si completa al primo PDF con i dati presenti
+        'detrazione_in_attesa',
+        'piede',
+        'pagante_nome',
+        'pagante_codice_fiscale',
     ];
 
     /**
@@ -51,6 +78,9 @@ class Ricevuta extends Model
             'numero' => 'integer',
             'anno' => 'integer',
             'importo' => 'decimal:2',
+            'aliquota_iva' => 'decimal:2',
+            'imponibile' => 'decimal:2',
+            'imposta' => 'decimal:2',
             'emessa_at' => 'datetime',
             'data_pagamento' => 'date',
         ];
@@ -85,9 +115,30 @@ class Ricevuta extends Model
      * Dati stampati sulla ricevuta: l'istantanea se presente, altrimenti
      * i dati correnti di socio e quota (ricevute storiche).
      *
-     * @return array{intestatario: string|null, codice_fiscale: string|null, numero_socio: string|null, tipo_quota: string|null, metodo_pagamento: string|null, data_pagamento: CarbonInterface|null, riferimento_transazione: string|null}
+     * I dati fiscali (modalità ASD/SSD, fase 6) vengono solo dall'istantanea:
+     * le ricevute emesse prima o con la modalità spenta non li hanno e
+     * stampano il piede di sempre.
+     *
+     * @return array{intestatario: string|null, codice_fiscale: string|null, numero_socio: string|null, tipo_quota: string|null, metodo_pagamento: string|null, data_pagamento: CarbonInterface|null, riferimento_transazione: string|null, pagante: string|null, pagante_codice_fiscale: string|null, natura: string|null, aliquota_iva: string|null, imponibile: string|null, imposta: string|null, nota_fiscale: string|null, piede: string}
      */
     public function datiStampa(?Quota $quota, ?Socio $socio): array
+    {
+        return $this->datiPagamento($quota, $socio) + [
+            'pagante' => $this->pagante_nome,
+            'pagante_codice_fiscale' => $this->pagante_codice_fiscale,
+            'natura' => $this->natura,
+            'aliquota_iva' => $this->aliquota_iva,
+            'imponibile' => $this->imponibile,
+            'imposta' => $this->imposta,
+            'nota_fiscale' => $this->nota_fiscale,
+            'piede' => $this->piede ?? AsdFiscoSettings::PIEDE_PREDEFINITO,
+        ];
+    }
+
+    /**
+     * @return array{intestatario: string|null, codice_fiscale: string|null, numero_socio: string|null, tipo_quota: string|null, metodo_pagamento: string|null, data_pagamento: CarbonInterface|null, riferimento_transazione: string|null}
+     */
+    private function datiPagamento(?Quota $quota, ?Socio $socio): array
     {
         if ($this->haIstantanea()) {
             // Senza intestatario salvato (socio non disponibile all'emissione)
@@ -126,5 +177,18 @@ class Ricevuta extends Model
     public function quota(): BelongsTo
     {
         return $this->belongsTo(Quota::class, 'quota_id');
+    }
+
+    /**
+     * @return BelongsTo<Prenotazione, $this>
+     */
+    public function prenotazione(): BelongsTo
+    {
+        return $this->belongsTo(Prenotazione::class, 'prenotazione_id');
+    }
+
+    public function isPerPrenotazione(): bool
+    {
+        return $this->prenotazione_id !== null;
     }
 }

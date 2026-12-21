@@ -35,8 +35,8 @@ class RegistrazioneAssociazioneForm extends ModuloFormello
             FormelloField::make('telefono')->label('Telefono')->type('tel')->columns(6)->attributes(['maxlength' => 20]),
             FormelloField::make('codice_fiscale')->label('Codice fiscale')->columns(6)->attributes(['maxlength' => 16]),
             FormelloField::make('partita_iva')->label('Partita IVA')->columns(6)->attributes(['maxlength' => 20]),
-            FormelloField::make('citta')->label('Città')->columns(6)->attributes(['maxlength' => 100]),
-            FormelloField::make('provincia')->label('Provincia')->columns(2)->attributes(['maxlength' => 2, 'placeholder' => 'BO']),
+            FormelloField::make('citta')->label('Città')->columns(6)->attributes(['maxlength' => 100, 'data-indirizzo' => 'citta', 'data-indirizzi-url' => url('indirizzi/pubblici')]),
+            FormelloField::make('provincia')->label('Provincia')->columns(2)->attributes(['maxlength' => 2, 'placeholder' => 'BO', 'data-indirizzo' => 'provincia', 'data-indirizzi-url' => url('indirizzi/pubblici')]),
             FormelloField::make('numero_soci_stimato')->label('Soci (circa)')->type('number')->columns(4)->attributes(['min' => 0, 'max' => 1000000]),
             FormelloField::make('messaggio')->label('Qualcosa da aggiungere?')->widget('textarea')->attributes(['rows' => 3, 'maxlength' => 2000, 'placeholder' => 'Facoltativo: attività, esigenze, da quale gestionale arrivate…']),
 

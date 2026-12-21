@@ -8,6 +8,7 @@ use App\Models\DocumentoSocio;
 use App\Models\Socio;
 use App\Services\Soci\SocioActivityLogger;
 use App\Support\Media\NomeFileSicuro;
+use App\Support\Media\RiduciImmagine;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +36,8 @@ class DocumentoSocioController extends Controller
         $this->authorize('update', $socio);
 
         $file = $request->file('file');
+        // Foto dal telefono: ridotta e senza EXIF (i PDF restano intatti)
+        RiduciImmagine::applica($file);
 
         // File su medialibrary (collezione "file", disco privato local);
         // percorso_file resta valorizzato per download, export GDPR e cestino.
@@ -48,7 +51,7 @@ class DocumentoSocioController extends Controller
                 'tipo_documento' => $request->validated('tipo_documento'),
                 'data_scadenza' => $request->validated('data_scadenza'),
                 'caricato_da' => $request->user()->id,
-            ]);
+            ] + $request->datiCertificato());
 
             $media = $documento->addMedia($file)
                 ->usingFileName(NomeFileSicuro::per($file, '', self::ESTENSIONI_DOCUMENTI))
@@ -76,6 +79,11 @@ class DocumentoSocioController extends Controller
         $this->authorize('view', $socio);
 
         abort_unless($documento->socio_id === $socio->id, 404);
+        // Il certificato medico è un dato sanitario: serve l'accesso ai
+        // documenti, come per il badge e gli allegati delle richieste
+        if ($documento->isCertificatoMedico()) {
+            $this->authorize('view', $documento);
+        }
         abort_unless(Storage::disk(self::DISK)->exists($documento->percorso_file), 404);
 
         return Storage::disk(self::DISK)->download($documento->percorso_file, $documento->nome_file);
@@ -86,6 +94,9 @@ class DocumentoSocioController extends Controller
         $this->authorize('update', $socio);
 
         abort_unless($documento->socio_id === $socio->id, 404);
+
+        // Come nel modulo documenti: eliminare richiede documenti.delete
+        $this->authorize('delete', $documento);
 
         // Soft delete (miglioramento 11): il file resta sul disco finché il
         // documento non viene eliminato definitivamente dal cestino documenti.

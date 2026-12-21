@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Struttura\StoreAssociazioneRequest;
 use App\Http\Requests\Struttura\UpdateAssociazioneRequest;
 use App\Models\Accesso;
+use App\Models\ApiKey;
 use App\Models\Associazione;
+use App\Models\CalendarioFeedToken;
 use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\RichiestaRegistrazione;
@@ -14,6 +16,7 @@ use App\Models\Sede;
 use App\Models\Utente;
 use App\Services\Struttura\CloneAssociazioneConfigService;
 use App\Services\Struttura\LogoAssociazione;
+use App\Services\Verifica\DocumentoVerificaService;
 use App\Support\RuoliAssociazione;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -74,7 +77,10 @@ class AssociazioneController extends Controller
         foreach ($ruoliMatrice as $ruolo) {
             $permessi = RuoliAssociazione::permessi($ruolo);
             foreach (array_keys($moduli) as $modulo) {
-                $azioni = array_map(fn ($p) => substr($p, strlen($modulo) + 1), array_filter($permessi, fn ($p) => str_starts_with($p, $modulo.'.')));
+                $azioni = array_values(array_intersect(
+                    array_map(fn ($p) => substr($p, strlen($modulo) + 1), array_filter($permessi, fn ($p) => str_starts_with($p, $modulo.'.'))),
+                    array_keys(RuoliAssociazione::AZIONI),
+                ));
                 $matrice[$modulo][$ruolo] = match (true) {
                     $azioni === [] => null,
                     count($azioni) === 4 => 'Completo',
@@ -254,8 +260,10 @@ class AssociazioneController extends Controller
     }
 
     /**
-     * Rimuove un admin dall'associazione: scollega soltanto
-     * (associazione_id → NULL), il ruolo NON viene cambiato (spec §1.5).
+     * Rimuove un admin dall'associazione: scollega (associazione_id → NULL)
+     * e disattiva, il ruolo NON viene cambiato (spec §1.5). Un utente staff
+     * senza associazione non ha un contesto in cui lavorare: resta
+     * disattivato finché il super admin non lo ricollega a un'associazione.
      */
     public function removeAdmin(Request $request, Associazione $associazione): RedirectResponse
     {
@@ -263,10 +271,26 @@ class AssociazioneController extends Controller
 
         $request->validate(['utente_id' => ['required', 'uuid']]);
 
-        $aggiornati = Utente::query()
-            ->where('id', $request->input('utente_id'))
-            ->where('associazione_id', $associazione->id) // scoping difensivo
-            ->update(['associazione_id' => null]);
+        $aggiornati = DB::transaction(function () use ($request, $associazione): int {
+            $utente = Utente::query()
+                ->where('id', $request->input('utente_id'))
+                ->where('associazione_id', $associazione->id) // scoping difensivo
+                ->first();
+
+            if (! $utente) {
+                return 0;
+            }
+
+            // I token Sanctum dell'utente scollegato vanno revocati: non
+            // devono restare spendibili se l'utente viene poi riattivato.
+            // Lo stesso per l'URL del calendario personale (l'UPDATE più
+            // sotto non emette eventi del modello)
+            $utente->tokens()->delete();
+            CalendarioFeedToken::revocaTutti($utente);
+
+            return Utente::query()->whereKey($utente->id)
+                ->update(['associazione_id' => null, 'attivo' => false, 'remember_token' => null]);
+        });
 
         return redirect()
             ->route('associazioni.index', ['edit' => $associazione->id])
@@ -278,7 +302,9 @@ class AssociazioneController extends Controller
 
     /**
      * Eliminazione con conferma forte (digitare il nome — spec §9.16):
-     * i dati figli vengono rimossi per cascade FK, gli utenti restano scollegati.
+     * i dati figli vengono rimossi per cascade FK, gli utenti restano scollegati
+     * e disattivati (con i token Sanctum revocati), le chiavi API del tenant
+     * vengono eliminate.
      * Le prenotazioni si eliminano prima: prenotazioni.account_id è RESTRICT
      * (voluto per la cancellazione GDPR del singolo account) e su InnoDB
      * bloccherebbe la cascade associazione → accounts.
@@ -295,11 +321,27 @@ class AssociazioneController extends Controller
         $nome = $associazione->nome;
 
         DB::transaction(function () use ($associazione): void {
-            // Gli utenti collegati vengono scollegati (il cascade DB li eliminerebbe)
-            Utente::query()->where('associazione_id', $associazione->id)->update(['associazione_id' => null]);
+            // Gli utenti collegati vengono scollegati (il cascade DB li
+            // eliminerebbe) e disattivati: senza associazione non hanno un
+            // contesto in cui operare. I loro token Sanctum vengono revocati.
+            $utenti = Utente::query()->where('associazione_id', $associazione->id)->get();
+            foreach ($utenti as $utente) {
+                $utente->tokens()->delete();
+                CalendarioFeedToken::revocaTutti($utente);
+            }
+            Utente::query()->whereKey($utenti->modelKeys())
+                ->update(['associazione_id' => null, 'attivo' => false, 'remember_token' => null]);
+
+            // Chiavi API del tenant eliminate esplicitamente (oltre al cascade
+            // della FK): una chiave senza associazione non deve sopravvivere
+            ApiKey::query()->where('associazione_id', $associazione->id)->delete();
 
             // Dipendenze delle prenotazioni (feedback, ...) già in cascade
             Prenotazione::allTenants()->where('associazione_id', $associazione->id)->delete();
+
+            // Codici di verifica di ricevute e attestati (#77): restano (FK
+            // SET NULL) e risultano annullati, senza il nominativo
+            app(DocumentoVerificaService::class)->annullaPerAssociazione($associazione);
 
             $associazione->delete();
         });
@@ -358,6 +400,15 @@ class AssociazioneController extends Controller
             $utente->syncRoles([Role::findOrCreate(Utente::RUOLO_ADMIN_ASSOCIAZIONE, 'web')]);
         }
         $utente->save();
+
+        // Lo scollegamento disattiva l'utente, ma un utente disattivato per
+        // altri motivi (es. sospeso dal super admin) non è distinguibile:
+        // nessuna riattivazione automatica, che ridarebbe accesso in modo
+        // silenzioso. Il super admin viene avvisato e lo riattiva in modo
+        // consapevole dalla pagina Amministratori.
+        if (! $utente->attivo) {
+            $warnings[] = '(L\'utente '.trim($utente->nome.' '.$utente->cognome).' è collegato ma risulta disattivato: riattivalo dalla pagina Amministratori se deve poter accedere)';
+        }
 
         return true;
     }

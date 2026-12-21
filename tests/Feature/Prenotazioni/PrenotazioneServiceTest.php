@@ -453,6 +453,7 @@ class PrenotazioneServiceTest extends TestCase
 
     public function test_promozione_di_pagante_apre_finestra_24h(): void
     {
+        $this->travelTo('2026-11-10 10:00:00'); // domani è feriale: 24 ore esatte (#35)
         $evento = Evento::factory()->pubblicato()->conCapienza(1)->aPagamento(15.0)->create([
             'data_evento' => now()->addWeek(),
         ]);

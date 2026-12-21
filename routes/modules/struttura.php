@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Struttura\AmministratoreController;
+use App\Http\Controllers\Struttura\AsdController;
 use App\Http\Controllers\Struttura\AssociazioneController;
 use App\Http\Controllers\Struttura\ConfigurazioniController;
 use App\Http\Controllers\Struttura\GoogleCalendarController;
@@ -82,6 +83,8 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/configurazioni/pagamenti', [ConfigurazioniController::class, 'updatePaymentGateway'])->name('configurazioni.pagamenti');
         Route::post('/configurazioni/moduli', [ModuliController::class, 'update'])->name('configurazioni.moduli');
         Route::post('/configurazioni/google-calendar', [GoogleCalendarController::class, 'update'])->name('configurazioni.google-calendar');
+        // Modalità ASD/SSD (issue #83): si accende da qui, le sue pagine sono in routes/modules/asd.php
+        Route::post('/configurazioni/asd', [AsdController::class, 'update'])->name('configurazioni.asd');
         Route::post('/configurazioni/google-calendar/verifica', [GoogleCalendarController::class, 'verifica'])
             ->middleware('throttle:10,1')->name('configurazioni.google-calendar.verifica');
         Route::post('/configurazioni/google-calendar/sincronizza', [GoogleCalendarController::class, 'sincronizzaTutti'])

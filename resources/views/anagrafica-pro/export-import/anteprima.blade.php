@@ -68,7 +68,7 @@
             @csrf
             <input type="hidden" name="token" value="{{ $token }}">
             <button type="submit" class="btn btn-primary"
-                    onclick="return confirm('Applicare le modifiche a {{ count($report['modifiche']) }} soci?');">
+                    data-conferma="Applicare le modifiche a {{ count($report['modifiche']) }} soci?">
                 <i class="bi bi-check-lg me-1"></i>Applica {{ count($report['modifiche']) }} aggiornamenti
             </button>
             <a href="{{ route('export-import.index') }}" class="btn btn-outline-secondary ms-2">Annulla</a>
@@ -95,6 +95,17 @@
             <ul class="list-group list-group-flush">
                 @foreach ($report['errori'] as $voce)
                     <li class="list-group-item">Riga {{ $voce['riga'] }}: {{ implode(' ', $voce['errori']) }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
+    @if (($report['avvisi'] ?? []) !== [])
+        <div class="card mb-3">
+            <div class="card-header text-warning"><i class="bi bi-exclamation-circle me-2"></i>Dati da controllare (non bloccano l'aggiornamento)</div>
+            <ul class="list-group list-group-flush">
+                @foreach ($report['avvisi'] as $voce)
+                    <li class="list-group-item">Riga {{ $voce['riga'] }}: {{ implode(' ', $voce['avvisi']) }}</li>
                 @endforeach
             </ul>
         </div>

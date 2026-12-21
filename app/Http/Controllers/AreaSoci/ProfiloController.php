@@ -4,6 +4,7 @@ namespace App\Http\Controllers\AreaSoci;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AreaSoci\AggiornaProfiloRequest;
+use App\Models\CalendarioFeedToken;
 use App\Models\Socio;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,10 +17,14 @@ class ProfiloController extends Controller
         /** @var Socio $socio */
         $socio = $request->user('socio');
 
+        $token = $request->session()->get('calendario_token');
+
         return view('area-soci.profilo', [
             'socio' => $socio,
             'valoriCampi' => $socio->valoriCampiPersonalizzati()->with('campo')->get(),
             'tags' => $socio->tags()->get(),
+            'calendarioToken' => CalendarioFeedToken::attivoDi($socio, $socio->associazione_id),
+            'calendarioUrl' => is_string($token) ? route('calendario-personale.feed', ['token' => $token]) : null,
         ]);
     }
 
@@ -40,5 +45,34 @@ class ProfiloController extends Controller
         return redirect()
             ->route('area-soci.profilo')
             ->with('success', 'Profilo aggiornato con successo.');
+    }
+
+    /**
+     * Genera (o rigenera) l'indirizzo del calendario personale (issue #38):
+     * il token in chiaro passa in sessione per la sola pagina successiva.
+     */
+    public function generaCalendario(Request $request): RedirectResponse
+    {
+        /** @var Socio $socio */
+        $socio = $request->user('socio');
+
+        $token = CalendarioFeedToken::genera($socio, $socio->associazione_id);
+
+        return redirect()
+            ->route('area-soci.profilo')
+            ->with('calendario_token', $token)
+            ->with('success', 'Nuovo indirizzo del calendario creato: il precedente non funziona più.');
+    }
+
+    public function revocaCalendario(Request $request): RedirectResponse
+    {
+        /** @var Socio $socio */
+        $socio = $request->user('socio');
+
+        CalendarioFeedToken::revoca($socio, $socio->associazione_id);
+
+        return redirect()
+            ->route('area-soci.profilo')
+            ->with('success', 'Indirizzo del calendario disattivato.');
     }
 }

@@ -7,6 +7,7 @@ use App\Http\Requests\Rinnovi\GeneraAperturaAnnoRequest;
 use App\Models\Associazione;
 use App\Models\Quota;
 use App\Services\Rinnovi\AperturaAnnoService;
+use App\Services\Tessere\AnnoSociale;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,13 +36,17 @@ class AperturaAnnoController extends Controller
             return redirect()->route('dashboard')->with('warning', 'Seleziona prima un\'associazione.');
         }
 
-        $anno = $this->annoRichiesto($request->input('anno'));
+        // Anno sociale: stagione sportiva per le ASD a stagione (issue #83)
+        $annoSociale = AnnoSociale::per($associazione);
+        $annoCorrente = $annoSociale->corrente();
+        $anno = $this->annoRichiesto($request->input('anno'), $annoCorrente + 1);
 
         return view('rinnovi.apertura-anno', [
             'associazione' => $associazione,
             'anno' => $anno,
-            'annoProssimo' => (int) now()->year + 1,
-            'annoCorrente' => (int) now()->year,
+            'annoProssimo' => $annoCorrente + 1,
+            'annoCorrente' => $annoCorrente,
+            'annoSociale' => $annoSociale,
             'anteprima' => $this->apertura->anteprima($associazione, $anno),
         ]);
     }
@@ -57,6 +62,17 @@ class AperturaAnnoController extends Controller
         $anno = (int) $request->validated('anno');
 
         $create = $this->apertura->apri($associazione, $anno);
+        $annoSociale = AnnoSociale::per($associazione);
+
+        if ($annoSociale->stagionale()) {
+            $stagione = $annoSociale->etichetta($anno);
+
+            return redirect()
+                ->route('apertura-anno.index', ['anno' => $anno])
+                ->with('success', $create > 0
+                    ? "Stagione {$stagione} aperta: generate {$create} quote per i soci attivi."
+                    : "Nessuna quota da generare per la stagione {$stagione}: tutti i soci attivi hanno già la quota.");
+        }
 
         return redirect()
             ->route('apertura-anno.index', ['anno' => $anno])
@@ -66,11 +82,10 @@ class AperturaAnnoController extends Controller
     }
 
     /**
-     * Anno richiesto (default: anno prossimo), confinato a un range sensato.
+     * Anno richiesto (default: anno sociale prossimo), confinato a un range sensato.
      */
-    private function annoRichiesto(mixed $input): int
+    private function annoRichiesto(mixed $input, int $default): int
     {
-        $default = (int) now()->year + 1;
         $anno = is_numeric($input) ? (int) $input : $default;
 
         return ($anno >= 2000 && $anno <= 2100) ? $anno : $default;

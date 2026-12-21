@@ -4,6 +4,7 @@ use App\Http\Controllers\Membri\CheckinKioskController;
 use App\Http\Controllers\Membri\ModificaDatiAccountController;
 use App\Http\Controllers\Membri\ModificaDatiSocioController;
 use App\Http\Controllers\Membri\NucleoController;
+use App\Http\Controllers\Membri\PresenzeSedeController;
 use App\Http\Controllers\Membri\RichiestaModificaDatiAdminController;
 use App\Http\Middleware\AreaSoci\AutenticaSocio;
 use App\Http\Middleware\AreaSoci\EnsureSocioValido;
@@ -64,6 +65,22 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         ->whereUuid('evento')
         ->middleware('throttle:120,1')
         ->name('checkin-kiosk.contatore');
+
+    // Issue #49 — registro presenze in sede: kiosk all'ingresso e riepilogo
+    Route::get('/presenze-sede', [PresenzeSedeController::class, 'riepilogo'])->name('presenze-sede.index');
+    Route::get('/presenze-sede/kiosk', [PresenzeSedeController::class, 'kiosk'])
+        ->withoutMiddleware([SecurityHeaders::class, AddCspHeaders::class])
+        ->middleware(ScannerSecurityHeaders::class)
+        ->name('presenze-sede.kiosk');
+    Route::post('/presenze-sede/kiosk/sede', [PresenzeSedeController::class, 'scegliSede'])->name('presenze-sede.sede');
+    Route::post('/presenze-sede', [PresenzeSedeController::class, 'store'])
+        ->middleware('throttle:120,1')
+        ->name('presenze-sede.store');
+    Route::get('/presenze-sede/cerca', [PresenzeSedeController::class, 'cerca'])
+        ->middleware('throttle:60,1')
+        ->name('presenze-sede.cerca');
+    Route::delete('/presenze-sede/{presenza}', [PresenzeSedeController::class, 'destroy'])
+        ->whereUuid('presenza')->name('presenze-sede.destroy');
 });
 
 // ---- Area soci (guard 'socio') — f.19 ----

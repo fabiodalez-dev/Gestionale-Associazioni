@@ -35,15 +35,38 @@
             <label class="visually-hidden" for="filterYear">Anno</label>
             <div class="filter-field">
                 <span><i class="bi bi-calendar3 me-1"></i>Anno</span>
-                <select name="year" id="filterYear" class="form-select" onchange="this.form.submit()">
+                <select name="year" id="filterYear" class="form-select" data-invio-automatico>
                     <option value="Tutti">Tutti</option>
                     @foreach ($anni as $anno)
-                        <option value="{{ $anno }}" @selected((string) $filtroAnno === (string) $anno)>{{ $anno }}</option>
+                        <option value="{{ $anno }}" @selected((string) $filtroAnno === (string) $anno)>{{ $annoSociale->etichetta((int) $anno) }}</option>
                     @endforeach
                 </select>
             </div>
+            {{-- Categoria della quota (modalità ASD/SSD): sociale o attività sportiva.
+                 Anche a modalità spenta se il filtro è attivo, per poterlo togliere --}}
+            @if ($asdAttiva || $filtroCategoria !== null)
+                <label class="visually-hidden" for="filterCategoria">Categoria</label>
+                <div class="filter-field">
+                    <span><i class="bi bi-tag me-1"></i>Categoria</span>
+                    <select name="categoria" id="filterCategoria" class="form-select" data-invio-automatico>
+                        <option value="">Tutte</option>
+                        @foreach (\App\Models\Quota::CATEGORIE as $valoreCategoria => $etichettaCategoria)
+                            <option value="{{ $valoreCategoria }}" @selected($filtroCategoria === $valoreCategoria)>{{ $etichettaCategoria }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            @endif
         </form>
-        <a href="{{ route('quote.export', ['year' => $filtroAnno, 'status' => $filtroStato]) }}" class="btn btn-outline-secondary"><i class="bi bi-download"></i>CSV</a>
+        <a href="{{ route('quote.export', array_filter(['year' => $filtroAnno, 'status' => $filtroStato, 'categoria' => $filtroCategoria])) }}" class="btn btn-outline-secondary"><i class="bi bi-download"></i>CSV</a>
+        @can('registraPagamento', new \App\Models\Quota)
+            @php
+                $daVerificare = \App\Models\PagamentoDaVerificare::query()->daVerificare()->count();
+            @endphp
+            <a href="{{ route('quote.da-verificare') }}" class="btn btn-outline-secondary" data-da-verificare="{{ $daVerificare }}">
+                <i class="bi bi-exclamation-diamond"></i>Da verificare
+                @if ($daVerificare > 0)<span class="badge bg-warning text-dark ms-1">{{ $daVerificare }}</span>@endif
+            </a>
+        @endcan
         @if (Route::has('solleciti-quote.index'))
             <a href="{{ route('solleciti-quote.index') }}" class="btn btn-outline-secondary"><i class="bi bi-bell"></i>Solleciti</a>
         @endif
@@ -55,13 +78,35 @@
     </div>
 </div>
 
+{{-- Issue #62: pagamento su quota già pagata, conferma esplicita --}}
+@if (is_array(session('pagamento_doppio')))
+    @php $doppio = session('pagamento_doppio'); @endphp
+    <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2" data-pagamento-doppio>
+        <span><i class="bi bi-exclamation-triangle me-1"></i>La quota è già {{ $doppio['dettagli'] }}. Se il socio ha pagato davvero una seconda volta, registra il pagamento tra quelli da verificare: la quota non cambia.</span>
+        <form method="POST" action="{{ route('quote.pagamento', $doppio['quota_id']) }}" class="m-0">
+            @csrf
+            <input type="hidden" name="payment_method" value="{{ $doppio['payment_method'] }}">
+            <input type="hidden" name="payment_date" value="{{ $doppio['payment_date'] }}">
+            <input type="hidden" name="conferma_doppio" value="1">
+            <button type="submit" class="btn btn-sm btn-warning">Registra comunque</button>
+        </form>
+    </div>
+@endif
+
 <div class="kpi-strip mb-4">
     <div class="kpi-cell">
-        <div><div class="kpi-big">{{ $euro($kpi['incassato'], 0) }}</div><div class="kpi-name">Incassato {{ $kpi['anno'] }}</div>
+        <div><div class="kpi-big">{{ $euro($kpi['incassato'], 0) }}</div><div class="kpi-name">Incassato {{ $annoSociale->etichetta($kpi['anno']) }}</div>
             @if ($kpi['variazione'] !== null)
-                <div class="kpi-note {{ $kpi['variazione'] >= 0 ? 'metric-up' : 'metric-down' }}">{{ $kpi['variazione'] >= 0 ? '+' : '' }}{{ number_format($kpi['variazione'], 1, ',', '.') }}% sul {{ $kpi['anno'] - 1 }}</div>
+                <div class="kpi-note {{ $kpi['variazione'] >= 0 ? 'metric-up' : 'metric-down' }}">{{ $kpi['variazione'] >= 0 ? '+' : '' }}{{ number_format($kpi['variazione'], 1, ',', '.') }}% sul {{ $annoSociale->etichetta($kpi['anno'] - 1) }}</div>
             @else
                 <div class="kpi-note text-muted">{{ $kpi['pagate'] }} {{ $kpi['pagate'] === 1 ? 'quota pagata' : 'quote pagate' }}</div>
+            @endif
+            @if (count($kpi['per_categoria']) > 0)
+                <div class="kpi-note text-muted" data-incassato-categorie>
+                    @foreach ($kpi['per_categoria'] as $categoriaKpi => $totaleCategoria)
+                        <span class="text-nowrap" data-incassato-categoria="{{ $categoriaKpi }}">{{ \App\Models\Quota::CATEGORIE[$categoriaKpi] ?? $categoriaKpi }} {{ $euro($totaleCategoria, 0) }}</span>@if (! $loop->last) · @endif
+                    @endforeach
+                </div>
             @endif
         </div>
         <span class="icon-tile tone-ok"><i class="bi bi-currency-euro"></i></span>
@@ -105,7 +150,7 @@
                 <h2 class="h6 m-0">Transazioni</h2>
                 <nav class="segmented" aria-label="Filtra per stato">
                     @foreach ($schede as $valore => $etichetta)
-                        <a href="{{ route('quote.index', ['year' => $filtroAnno, 'status' => $valore]) }}" class="{{ $filtroStato === $valore ? 'active' : '' }}">
+                        <a href="{{ route('quote.index', array_filter(['year' => $filtroAnno, 'status' => $valore, 'categoria' => $filtroCategoria])) }}" class="{{ $filtroStato === $valore ? 'active' : '' }}">
                             {{ $etichetta }} <span class="badge-count">{{ $conteggiStato[$valore] ?? 0 }}</span>
                         </a>
                     @endforeach
@@ -158,7 +203,7 @@
                                         </div>
                                     </td>
                                     <td>
-                                        <div class="text-body">{{ $quota->tipo }} {{ $quota->anno }}</div>
+                                        <div class="text-body">{{ $quota->tipo }} {{ $quota->anno }}@include('quote.partials.categoria', ['quota' => $quota])</div>
                                         <div class="who-sub">{{ $quota->data_pagamento ? 'pagata il '.$quota->data_pagamento->format('d/m/Y') : 'scade il '.$quota->data_scadenza?->format('d/m/Y') }}</div>
                                     </td>
                                     <td>
@@ -173,7 +218,7 @@
                                     <td class="text-end fw-semibold text-body text-nowrap">{{ $euro((float) $quota->importo) }}</td>
                                     <td><span class="badge bg-{{ $badgeClass[$stato] ?? 'secondary' }}">{{ $stato }}</span></td>
                                     <td class="text-end text-nowrap">
-                                        @include('quote.partials.azioni', ['quota' => $quota, 'stato' => $stato, 'hasOnlineGateway' => $hasOnlineGateway])
+                                        @include('quote.partials.azioni', ['quota' => $quota, 'stato' => $stato, 'hasOnlineGateway' => $hasOnlineGateway, 'asdAttiva' => $asdAttiva])
                                     </td>
                                 </tr>
                             @endforeach
@@ -190,7 +235,7 @@
                                 <div class="d-flex justify-content-between align-items-start">
                                     <div>
                                         <div class="fw-semibold text-body">{{ $quota->socio ? trim($quota->socio->cognome.' '.$quota->socio->nome) : '—' }}</div>
-                                        <div class="small text-muted">{{ $quota->tipo }} — {{ $quota->anno }}</div>
+                                        <div class="small text-muted">{{ $quota->tipo }} — {{ $quota->anno }}@include('quote.partials.categoria', ['quota' => $quota])</div>
                                     </div>
                                     <span class="badge bg-{{ $badgeClass[$stato] ?? 'secondary' }}">{{ $stato }}</span>
                                 </div>
@@ -200,7 +245,7 @@
                                         <span class="small text-muted ms-2">scad. {{ $quota->data_scadenza?->format('d/m/Y') }}</span>
                                     </div>
                                     <div>
-                                        @include('quote.partials.azioni', ['quota' => $quota, 'stato' => $stato, 'hasOnlineGateway' => $hasOnlineGateway])
+                                        @include('quote.partials.azioni', ['quota' => $quota, 'stato' => $stato, 'hasOnlineGateway' => $hasOnlineGateway, 'asdAttiva' => $asdAttiva])
                                     </div>
                                 </div>
                             </div>
@@ -294,7 +339,10 @@
                 <div class="row">
                     <div class="col-6 mb-3">
                         <label for="quotaAnno" class="form-label">Anno *</label>
-                        <input type="number" class="form-control" name="anno" id="quotaAnno" value="{{ now()->year }}" min="2000" max="2100" required>
+                        <input type="number" class="form-control" name="anno" id="quotaAnno" value="{{ $annoSociale->corrente() }}" min="2000" max="2100" required>
+                        @if ($annoSociale->stagionale())
+                            <div class="form-text">Anno di inizio della stagione ({{ $annoSociale->corrente() }} = {{ $annoSociale->etichetta($annoSociale->corrente()) }}).</div>
+                        @endif
                     </div>
                     <div class="col-6 mb-3">
                         <label for="quotaImporto" class="form-label">Importo (&euro;) *</label>
@@ -346,6 +394,20 @@
                     <label for="paymentDate" class="form-label">Data pagamento *</label>
                     <input type="date" class="form-control" name="payment_date" id="paymentDate" value="{{ now()->toDateString() }}">
                 </div>
+                @if ($asdAttiva)
+                    {{-- Chi ha pagato, stampato sulla ricevuta (modalità ASD/SSD): per i minorenni il tutore --}}
+                    <div class="row g-2 mb-3" id="paganteWrapper">
+                        <div class="col-sm-7">
+                            <label for="paganteNome" class="form-label">Pagato da</label>
+                            <input type="text" class="form-control" name="pagante_nome" id="paganteNome" maxlength="200" autocomplete="off">
+                        </div>
+                        <div class="col-sm-5">
+                            <label for="paganteCf" class="form-label">Codice fiscale</label>
+                            <input type="text" class="form-control text-uppercase" name="pagante_codice_fiscale" id="paganteCf" maxlength="16" autocomplete="off">
+                        </div>
+                        <div class="col-12 form-text mt-1">Va sulla ricevuta. Vuoto: ha pagato il socio (per un minorenne, il tutore della scheda). Solo per i pagamenti registrati qui, non per i link online.</div>
+                    </div>
+                @endif
                 <div class="alert alert-info d-none" id="onlineNote">
                     <i class="bi bi-info-circle me-1"></i>Verrà generato un link di pagamento online da inviare al socio.
                 </div>
@@ -360,7 +422,7 @@
 @endsection
 
 @push('scripts')
-<script>
+<script @cspNonce>
 document.addEventListener('DOMContentLoaded', function () {
     // --- Copia link pagamento ---
     const copyBtn = document.getElementById('copyPaymentLink');
@@ -461,6 +523,11 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('pagamentoForm').action = d.pay_url;
             document.getElementById('pagamentoSocio').textContent = d.socio_nome;
             document.getElementById('pagamentoImporto').textContent = d.importo;
+            const paganteNome = document.getElementById('paganteNome');
+            if (paganteNome) {
+                paganteNome.value = d.pagante_nome || '';
+                document.getElementById('paganteCf').value = d.pagante_codice_fiscale || '';
+            }
         });
     });
 
@@ -471,6 +538,12 @@ document.addEventListener('DOMContentLoaded', function () {
             const online = this.value === 'stripe' || this.value === 'paypal';
             document.getElementById('paymentDateWrapper').classList.toggle('d-none', online);
             document.getElementById('onlineNote').classList.toggle('d-none', !online);
+            // Il link online non porta il pagante: campi nascosti e non inviati
+            const pagante = document.getElementById('paganteWrapper');
+            if (pagante) {
+                pagante.classList.toggle('d-none', online);
+                pagante.querySelectorAll('input').forEach((campo) => { campo.disabled = online; });
+            }
         });
     }
 });

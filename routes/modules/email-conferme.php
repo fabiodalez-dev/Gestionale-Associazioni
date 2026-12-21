@@ -40,6 +40,10 @@ Route::prefix('area-soci')->name('area-soci.')
     ->group(function () {
         Route::get('/quote/{quota}/ricevuta', [RicevutaAreaRiservataController::class, 'areaSoci'])
             ->name('quote.ricevuta');
+        // Ricevuta di una prenotazione pagata dell'estratto conto (issue #61)
+        Route::get('/prenotazioni/{prenotazione}/ricevuta', [RicevutaAreaRiservataController::class, 'prenotazioneAreaSoci'])
+            ->whereUuid('prenotazione')
+            ->name('prenotazioni.ricevuta');
     });
 
 // Area account del frontend pubblico: ricevuta delle quote del socio collegato
@@ -55,5 +59,8 @@ Route::prefix('a/{associazione:slug}')->name('pubblico.')
             ->group(function (): void {
                 Route::get('/quote/{quota}/ricevuta', [RicevutaAreaRiservataController::class, 'account'])
                     ->name('quote.ricevuta');
+                Route::get('/prenotazioni/{prenotazione}/ricevuta', [RicevutaAreaRiservataController::class, 'prenotazioneAccount'])
+                    ->whereUuid('prenotazione')
+                    ->name('prenotazioni.ricevuta');
             });
     });

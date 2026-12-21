@@ -2,10 +2,11 @@
 
 namespace App\Http\Requests\DocumentiVerbaliScadenze;
 
+use App\Http\Requests\Concerns\RegoleCertificatoMedico;
 use App\Models\Documento;
 use App\Models\DocumentoSocio;
+use App\Models\Socio;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 /**
  * Upload documento del fascicolo socio (estensione §6.1):
@@ -13,6 +14,8 @@ use Illuminate\Validation\Rule;
  */
 class StoreDocumentoSocioRequest extends FormRequest
 {
+    use RegoleCertificatoMedico;
+
     public function authorize(): bool
     {
         return $this->user()?->can('create', DocumentoSocio::class) ?? false;
@@ -24,7 +27,12 @@ class StoreDocumentoSocioRequest extends FormRequest
             'socio_id' => [
                 'required',
                 'uuid',
-                Rule::exists('soci', 'id')->where('associazione_id', session('associazione_id')),
+                // Query Eloquent: applica scope tenant e scope sede (Rule::exists li ignora)
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! Socio::query()->whereKey($value)->exists()) {
+                        $fail('Il socio selezionato non esiste o non appartiene all\'associazione corrente.');
+                    }
+                },
             ],
             'document_file' => [
                 'required',
@@ -33,8 +41,9 @@ class StoreDocumentoSocioRequest extends FormRequest
                 'mimes:'.implode(',', Documento::ESTENSIONI_PERMESSE),
             ],
             'descrizione' => ['nullable', 'string'],
-            'data_scadenza' => ['nullable', 'date'],
-        ];
+            // Tipo documento (f.23): string libera, suggerimenti in DocumentoSocio::TIPI_DOCUMENTO
+            'tipo_documento' => ['nullable', 'string', 'max:100'],
+        ] + $this->regoleCertificato();
     }
 
     public function attributes(): array
@@ -42,12 +51,12 @@ class StoreDocumentoSocioRequest extends FormRequest
         return [
             'socio_id' => 'socio',
             'document_file' => 'file',
-        ];
+        ] + $this->attributiCertificato();
     }
 
     public function messages(): array
     {
-        return [
+        return $this->messaggiCertificato() + [
             'document_file.max' => 'Errore: file troppo grande (max 10MB).',
             'document_file.mimes' => 'Formato file non consentito. Formati permessi: '.implode(', ', Documento::ESTENSIONI_PERMESSE).'.',
             'socio_id.exists' => 'Il socio selezionato non esiste o non appartiene all\'associazione corrente.',

@@ -3,6 +3,7 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
+    @include('partials.robots-meta')
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Check-in Evento</title>
     <meta name="theme-color" content="#0D9488">
@@ -133,14 +134,16 @@
 
 {{-- html5-qrcode servito come asset locale (CSP irrigidita: nessun CDN esterno) --}}
 <script src="{{ asset('assets/vendor/html5-qrcode/html5-qrcode.min.js') }}"></script>
-<script>
+<script src="{{ asset('assets/js/lettore-codici.js') }}"></script>
+<script @cspNonce>
 (function() {
     'use strict';
 
     var API_BASE = @json($apiBaseUrl);
 
-    // Stato
-    var apiKey = localStorage.getItem('checkin_api_key') || '';
+    // Stato. La chiave API vive in sessionStorage (mai nello storage persistente):
+    // sparisce alla chiusura della scheda e non resta su un dispositivo condiviso.
+    var apiKey = sessionStorage.getItem('checkin_api_key') || '';
     var currentEventId = null;
     var currentEventName = '';
     var checkinCount = 0;
@@ -197,7 +200,7 @@
             .then(function(data) {
                 if (data.success) {
                     apiKey = key;
-                    localStorage.setItem('checkin_api_key', key);
+                    sessionStorage.setItem('checkin_api_key', key);
                     loadEvents();
                 } else {
                     showSetupError(data.error || 'Chiave API non valida.');
@@ -231,7 +234,7 @@
 
     // ---- Logout ----
     document.getElementById('btnLogout').addEventListener('click', function() {
-        localStorage.removeItem('checkin_api_key');
+        sessionStorage.removeItem('checkin_api_key');
         apiKey = '';
         apiKeyInput.value = '';
         showScreen('setup');
@@ -338,6 +341,7 @@
         renderRecent();
         showScreen('checkin');
         startScanner();
+        lettore.rifocalizza();
     }
 
     document.getElementById('btnChangeEvent').addEventListener('click', function() {
@@ -387,18 +391,26 @@
         doCheckin(payload);
     }
 
-    // ---- Inserimento manuale ----
-    document.getElementById('manualForm').addEventListener('submit', function(e) {
-        e.preventDefault();
-        var val = manualInput.value.trim();
-        if (!val) return;
-        manualInput.value = '';
-        doCheckin({ numero_tessera: val });
+    // ---- Inserimento manuale e lettori USB (issue #51) ----
+    // LettoreCodici svuota il campo prima della richiesta, accoda le letture
+    // e tiene il focus; il testo digitato a mano aspetta la conferma.
+    var lettore = LettoreCodici.collega(manualInput, {
+        onCodice: function(val) {
+            var payload = {};
+            try {
+                var url = new URL(val);
+                var tParam = url.searchParams.get('t');
+                if (tParam) payload.tessera_id = tParam; else payload.numero_tessera = val;
+            } catch (e) {
+                payload.numero_tessera = val;
+            }
+            return doCheckin(payload);
+        }
     });
 
     // ---- Chiamata API check-in ----
     function doCheckin(payload) {
-        apiFetch('/eventi/' + encodeURIComponent(currentEventId) + '/checkin', {
+        return apiFetch('/eventi/' + encodeURIComponent(currentEventId) + '/checkin', {
             method: 'POST',
             body: JSON.stringify(payload)
         })
@@ -406,15 +418,17 @@
         .then(function(data) {
             if (data.success) {
                 var nome = (data.socio ? data.socio.cognome + ' ' + data.socio.nome : '');
+                // Avvisi (certificato medico, modalità ASD): check-in registrato, esito in giallo
+                var avviso = (data.avvisi || []).join(' ');
                 if (data.already_checked_in) {
-                    showResult('dup', nome, 'Già registrato');
+                    showResult('dup', nome, 'Già registrato' + (avviso ? '. ' + avviso : ''));
                     addRecent(nome, 'dup');
                 } else {
                     checkinCount++;
                     checkinCounter.textContent = checkinCount;
                     sessionStorage.setItem('checkin_count_' + currentEventId, String(checkinCount));
-                    showResult('ok', nome, 'Check-in OK');
-                    addRecent(nome, 'ok');
+                    showResult(avviso ? 'dup' : 'ok', nome, avviso ? 'Check-in OK. ' + avviso : 'Check-in OK');
+                    addRecent(nome, avviso ? 'dup' : 'ok');
                 }
             } else {
                 showResult('err', '', data.error || 'Errore sconosciuto');
@@ -429,6 +443,7 @@
     function showResult(type, name, msg) {
         var cls = type === 'ok' ? 'result-ok' : (type === 'dup' ? 'result-dup' : 'result-err');
         var icon = type === 'ok' ? 'bi-check-circle-fill' : (type === 'dup' ? 'bi-exclamation-triangle-fill' : 'bi-x-circle-fill');
+        lettore.segnala(type === 'ok' || type === 'dup' ? type : 'err');
 
         overlay.textContent = '';
         var card = document.createElement('div');
@@ -466,6 +481,7 @@
 
     function dismissOverlay() {
         overlay.classList.add('d-none');
+        lettore.rifocalizza();
     }
 
     // ---- Lista recenti (costruita via DOM per sicurezza XSS) ----

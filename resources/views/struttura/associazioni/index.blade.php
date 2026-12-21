@@ -92,7 +92,7 @@
                 </div>
             </div>
             <div class="table-responsive">
-                <table class="table table-sm align-middle matrix">
+                <table class="table table-sm align-middle matrix" data-no-schede>
                     <thead>
                         <tr>
                             <th>Modulo</th>
@@ -331,7 +331,7 @@
 @endsection
 
 @push('scripts')
-<script>
+<script @cspNonce>
 document.addEventListener('DOMContentLoaded', function () {
     // Anteprima URL del mini-sito mentre si modifica lo slug
     var campoSlug = document.getElementById('slug');
@@ -423,4 +423,8 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 });
 </script>
+@endpush
+
+@push('scripts')
+<script src="{{ asset('assets/js/indirizzo-comuni.js') }}" defer></script>
 @endpush

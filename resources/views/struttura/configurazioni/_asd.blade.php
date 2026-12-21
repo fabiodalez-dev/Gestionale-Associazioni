@@ -32,6 +32,7 @@
                         @endforeach
                     </select>
                     @error('tipo_ente')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    <div class="form-text">Per una SSD, al primo salvataggio con la modalità attiva, si accendono anche l'IVA sulle categorie commerciali e la nota per la detrazione (riquadro "Ricevute e fisco"), se non sono già state impostate.</div>
                 </div>
             </div>
 

@@ -72,7 +72,7 @@
                 <div class="col-md-6">
                     <span class="form-label d-block">Altri metodi di pagamento da escludere</span>
                     @foreach (\App\Settings\AsdFiscoSettings::METODI as $valore => $etichetta)
-                        @continue($valore === 'contanti')
+                        @continue($valore === \App\Settings\AsdFiscoSettings::METODO_CONTANTI)
                         <div class="form-check form-check-inline">
                             <input class="form-check-input" type="checkbox" id="fisco_metodo_{{ $valore }}" name="detrazione_metodi_esclusi[]" value="{{ $valore }}" @checked(in_array($valore, (array) $metodiEsclusi, true))>
                             <label class="form-check-label" for="fisco_metodo_{{ $valore }}">{{ $etichetta }}</label>

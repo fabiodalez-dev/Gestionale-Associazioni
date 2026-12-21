@@ -79,6 +79,13 @@ class AsdFiscoSettings extends ImpostazioniAssociazione
     public const CATEGORIE_DEFAULT = [Quota::CATEGORIA_CORSO, Quota::CATEGORIA_CARNET];
 
     /**
+     * Metodo sempre escluso dalla nota per la detrazione: la legge 160/2019
+     * lega le detrazioni del 19% ai pagamenti tracciabili. Non dipende dalle
+     * impostazioni salvate.
+     */
+    public const METODO_CONTANTI = 'contanti';
+
+    /**
      * Nessuna esclusione aggiuntiva. I contanti sono sempre esclusi dalla nota.
      *
      * @var list<string>

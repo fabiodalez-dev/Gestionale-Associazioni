@@ -124,7 +124,7 @@ class NotaFiscaleRicevuta
         }
 
         $metodo = (string) $quota->metodo_pagamento;
-        if ($metodo === 'contanti' || in_array($metodo, $fisco->detrazione_metodi_esclusi, true)) {
+        if ($metodo === AsdFiscoSettings::METODO_CONTANTI || in_array($metodo, $fisco->detrazione_metodi_esclusi, true)) {
             return false;
         }
 
@@ -163,7 +163,7 @@ class NotaFiscaleRicevuta
         return DB::transaction(function () use ($ricevuta): array {
             // Riga bloccata: due PDF insieme non aggiungono la nota due volte
             $bloccata = Ricevuta::allTenants()->whereKey($ricevuta->getKey())->lockForUpdate()->first();
-            if ($bloccata === null || $bloccata->metodo_pagamento === 'contanti') {
+            if ($bloccata === null || $bloccata->metodo_pagamento === AsdFiscoSettings::METODO_CONTANTI) {
                 return [];
             }
             if (blank($bloccata->detrazione_in_attesa)) {
@@ -234,7 +234,7 @@ class NotaFiscaleRicevuta
      */
     public function attendeCodiceFiscalePagante(Ricevuta $ricevuta): bool
     {
-        return $ricevuta->metodo_pagamento !== 'contanti'
+        return $ricevuta->metodo_pagamento !== AsdFiscoSettings::METODO_CONTANTI
             && filled($ricevuta->detrazione_in_attesa)
             && $ricevuta->pagante_nome !== null
             && self::codiceFiscale($ricevuta->pagante_codice_fiscale) === null

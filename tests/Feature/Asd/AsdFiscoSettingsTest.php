@@ -50,7 +50,7 @@ class AsdFiscoSettingsTest extends TestCase
         $this->assertSame(AsdFiscoSettings::ATTIVITA_PREDEFINITA, $fisco->detrazione_attivita);
         $this->assertSame([5, 18], [$fisco->detrazione_eta_min, $fisco->detrazione_eta_max]);
         $this->assertSame([Quota::CATEGORIA_CORSO, Quota::CATEGORIA_CARNET], $fisco->detrazione_categorie);
-        $this->assertSame(['contanti'], $fisco->detrazione_metodi_esclusi);
+        $this->assertSame([], $fisco->detrazione_metodi_esclusi, 'Contanti inclusi di default');
         $this->assertSame("Documento non valido ai fini fiscali se non accompagnato dalle registrazioni contabili dell'associazione.", $fisco->ricevuta_piede);
         $this->assertFalse($fisco->iva_attiva);
         $this->assertSame(22.0, $fisco->aliquota_iva_default);
@@ -79,7 +79,7 @@ class AsdFiscoSettingsTest extends TestCase
 
         $altra = Associazione::factory()->create();
         $this->assertSame(AsdFiscoSettings::PIEDE_PREDEFINITO, $altra->asdFisco()->ricevuta_piede);
-        $this->assertSame(['contanti'], $altra->asdFisco()->detrazione_metodi_esclusi);
+        $this->assertSame([], $altra->asdFisco()->detrazione_metodi_esclusi);
     }
 
     /**

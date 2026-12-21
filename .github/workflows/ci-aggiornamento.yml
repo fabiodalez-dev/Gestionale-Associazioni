@@ -22,11 +22,17 @@ concurrency:
 
 jobs:
   aggiornamento:
-    name: Da v0.1.0 al pacchetto di questo commit
+    name: Da ${{ matrix.da }} al pacchetto di questo commit
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # La prima release (tutte le migration, updater non più correggibile)
+        # e le ultime due minor: il percorso di chi aggiorna oggi.
+        da: [v0.1.0, v0.4.0, v0.5.0]
     permissions:
-      contents: read # Legge il codice e scarica il pacchetto di v0.1.0.
+      contents: read # Legge il codice e scarica il pacchetto di partenza.
 
     services:
       database:
@@ -65,11 +71,12 @@ jobs:
       - name: Pacchetto di questo commit
         run: bash bin/build-release.sh
 
-      - name: Pacchetto pubblicato di v0.1.0
+      - name: Pacchetto pubblicato di partenza
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release download v0.1.0 --pattern 'gestionale-associazioni-v0.1.0.zip' --dir "$RUNNER_TEMP"
+          DA: ${{ matrix.da }}
+        run: gh release download "$DA" --pattern "gestionale-associazioni-$DA.zip" --dir "$RUNNER_TEMP"
 
       - name: .env per la suite
         run: |
@@ -79,9 +86,10 @@ jobs:
       - name: Aggiornamento reale (nessun test saltato)
         env:
           INSTALLER_TEST_MYSQL_DSN: mysql://root:root@127.0.0.1:3306/gestione_installer_test
+          DA: ${{ matrix.da }}
         run: |
           versione="$(tr -d '[:space:]' < VERSION)"
-          export UPDATE_E2E_PACCHETTO_DA="$RUNNER_TEMP/gestionale-associazioni-v0.1.0.zip"
+          export UPDATE_E2E_PACCHETTO_DA="$RUNNER_TEMP/gestionale-associazioni-$DA.zip"
           export UPDATE_E2E_PACCHETTO_A="$PWD/releases/gestionale-associazioni-v$versione.zip"
           php artisan test --filter=AggiornamentoPacchettiRealiTest --fail-on-skipped
 

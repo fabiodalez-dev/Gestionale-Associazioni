@@ -22,6 +22,10 @@ use ZipArchive;
  *     l'updater appena pubblicato, quello degli aggiornamenti futuri. Qui si
  *     interroga il sito durante l'aggiornamento: deve rispondere 503, mai 500.
  *
+ * Il pacchetto di partenza può essere una qualsiasi release pubblicata: la
+ * CI parte dalla prima (v0.1.0, da cui passano tutte le migration) e dalle
+ * ultime, che sono il percorso di chi aggiorna oggi.
+ *
  * Si attiva con UPDATE_E2E_PACCHETTO_DA, UPDATE_E2E_PACCHETTO_A e
  * INSTALLER_TEST_MYSQL_DSN. Il nome non contiene "Mysql" di proposito: il job
  * dei database lancia --filter=Mysql --fail-on-skipped e non ha i pacchetti.
@@ -113,7 +117,7 @@ class AggiornamentoPacchettiRealiTest extends TestCase
         $a = (string) env('UPDATE_E2E_PACCHETTO_A');
 
         $this->installa($da);
-        $this->aggiungiDati();
+        $this->aggiungiDati($this->versioneDi($da));
         $prima = $this->conteggi();
         $envPrima = (string) file_get_contents($this->root.'/.env');
         $this->avviaSito();
@@ -183,12 +187,20 @@ class AggiornamentoPacchettiRealiTest extends TestCase
         $this->assertTrue($esito->isSuccessful(), 'Installazione fallita: '.$esito->getOutput().$esito->getErrorOutput());
     }
 
-    /** Ciò che un aggiornamento non deve toccare, compreso un doppione di tessera. */
-    private function aggiungiDati(): void
+    /**
+     * Ciò che un aggiornamento non deve toccare; partendo da prima della
+     * 0.2.0 anche un doppione di tessera, che dalla 0.2.0 il vincolo unique
+     * non permette più di inserire.
+     */
+    private function aggiungiDati(string $versione): void
     {
         File::ensureDirectoryExists($this->root.'/public/uploads');
         File::put($this->root.'/public/uploads/foto-socio.jpg', 'foto');
         File::put($this->root.'/storage/app/documento.txt', 'documento');
+
+        if (version_compare($versione, '0.2.0', '>=')) {
+            return;
+        }
 
         // Due tessere non annullate dello stesso socio e anno: il vincolo
         // unique della 0.2.0 non può nascere, ma la migration deve reggere

@@ -6,6 +6,7 @@ use App\Exports\SociExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Soci\StoreSocioRequest;
 use App\Http\Requests\Soci\UpdateSocioRequest;
+use App\Models\AffiliazioneSportiva;
 use App\Models\Associazione;
 use App\Models\CampoPersonalizzato;
 use App\Models\CategoriaSocio;
@@ -15,11 +16,13 @@ use App\Models\Sede;
 use App\Models\Socio;
 use App\Models\Tag;
 use App\Models\Tessera;
+use App\Models\TesseramentoSportivo;
 use App\Models\TipoSocio;
 use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\RequiredFieldsConfig;
 use App\Services\Soci\SociFilter;
 use App\Services\Soci\SocioService;
+use App\Services\Tessere\AnnoSociale;
 use App\Support\CellaSicura;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
@@ -82,8 +85,20 @@ class SocioController extends Controller
             ]);
         }
 
+        // Modalità ASD/SSD (issue #83): affiliazioni e stagioni dei tesseramenti sportivi per i filtri
+        $asdAttiva = $filter->asdAttiva();
+        $annoSociale = AnnoSociale::per($associazione);
+
         return view('soci.index', [
             'soci' => $soci,
+            'asdAttiva' => $asdAttiva,
+            'affiliazioniSportive' => $asdAttiva
+                ? AffiliazioneSportiva::query()->orderBy('nome')->get(['id', 'nome', 'sigla'])
+                : collect(),
+            'stagioniSportive' => $asdAttiva
+                ? TesseramentoSportivo::query()->distinct()->orderByDesc('stagione')->pluck('stagione')
+                    ->mapWithKeys(fn ($stagione) => [(int) $stagione => $annoSociale->etichetta((int) $stagione)])
+                : collect(),
             'filtri' => $filter->params(),
             'associazione' => $associazione,
             'isSuperAdmin' => $isSuperAdmin,
@@ -263,15 +278,19 @@ class SocioController extends Controller
     {
         // Scope di tenant e perimetro fissati ora, non quando parte lo stream;
         // ordine stabile (cognome, nome, id) per la paginazione a blocchi
-        $query = $filter->build()->applyScopes()->orderBy((new Socio)->qualifyColumn('id'));
+        $query = SociExport::conTesseramenti($filter->build(), $filter)
+            ->applyScopes()
+            ->orderBy((new Socio)->qualifyColumn('id'));
+        // Colonne ASD (qualifica e tesseramenti sportivi) solo con la modalità accesa
+        $annoSociale = SociExport::annoSocialeAsd($filter);
 
-        return response()->streamDownload(function () use ($query): void {
+        return response()->streamDownload(function () use ($query, $annoSociale): void {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, CellaSicura::riga(SociExport::intestazioni()), ';');
+            fputcsv($out, CellaSicura::riga(SociExport::intestazioni($annoSociale !== null)), ';');
 
             foreach ($query->lazy(self::EXPORT_BLOCCO) as $socio) {
-                fputcsv($out, CellaSicura::riga(SociExport::riga($socio)), ';');
+                fputcsv($out, CellaSicura::riga(SociExport::riga($socio, $annoSociale)), ';');
             }
 
             fclose($out);

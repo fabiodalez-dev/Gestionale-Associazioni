@@ -9,6 +9,7 @@ use App\Models\Ricevuta;
 use App\Models\Socio;
 use App\Models\TesseramentoSportivo;
 use App\Settings\AsdFiscoSettings;
+use App\Support\ScorporoIva;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
@@ -92,15 +93,13 @@ class NotaFiscaleRicevuta
     /**
      * Scorporo dell'IVA da un prezzo comprensivo: imponibile arrotondato al
      * centesimo, imposta per differenza così la somma torna sempre al totale.
+     * Stesso calcolo in centesimi dei movimenti di prima nota (ScorporoIva).
      *
      * @return array{imponibile: float, imposta: float}
      */
     public static function scorporo(float $totale, float $aliquota): array
     {
-        $totale = round($totale, 2);
-        $imponibile = round($totale * 100 / (100 + $aliquota), 2);
-
-        return ['imponibile' => $imponibile, 'imposta' => round($totale - $imponibile, 2)];
+        return ScorporoIva::euro($totale, $aliquota);
     }
 
     /**

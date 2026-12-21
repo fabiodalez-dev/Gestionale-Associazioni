@@ -12,6 +12,8 @@ use App\Http\Controllers\Asd\PaganteRicevutaController;
 use App\Http\Controllers\Asd\PianoAbbonamentoController;
 use App\Http\Controllers\Asd\ServizioCorsoController;
 use App\Http\Controllers\Asd\TesseramentoSportivoController;
+use App\Http\Controllers\Economia\CategoriaMovimentoController;
+use App\Http\Controllers\Economia\RiepilogoIvaController;
 use App\Http\Controllers\Struttura\AsdController;
 use Illuminate\Support\Facades\Route;
 
@@ -56,6 +58,13 @@ Route::middleware(['auth', 'tenant', 'asd'])->group(function () {
     // Codice fiscale di chi ha pagato, per la nota per la detrazione in attesa
     Route::get('/quote/{quota}/ricevuta/pagante', [PaganteRicevutaController::class, 'edit'])->name('quote.ricevuta.pagante');
     Route::put('/quote/{quota}/ricevuta/pagante', [PaganteRicevutaController::class, 'update'])->name('quote.ricevuta.pagante.update');
+    // IVA della prima nota: categorie con natura, aliquota, esenzione e
+    // detraibilità; riepilogo IVA per periodo (permessi economia.*)
+    Route::get('/categorie-movimento', [CategoriaMovimentoController::class, 'index'])->name('categorie-movimento.index');
+    Route::post('/categorie-movimento', [CategoriaMovimentoController::class, 'store'])->name('categorie-movimento.store');
+    Route::put('/categorie-movimento/{categoria}', [CategoriaMovimentoController::class, 'update'])->name('categorie-movimento.update');
+    Route::delete('/categorie-movimento/{categoria}', [CategoriaMovimentoController::class, 'destroy'])->name('categorie-movimento.destroy');
+    Route::get('/riepilogo-iva', [RiepilogoIvaController::class, 'index'])->name('riepilogo-iva.index');
     // Passaggio al tesseramento a stagione: tessere dell'anno portate a fine stagione (fase 2)
     Route::post('/configurazioni/asd/prolunga-tessere', [AsdController::class, 'prolungaTessere'])->name('configurazioni.asd.prolunga-tessere');
 

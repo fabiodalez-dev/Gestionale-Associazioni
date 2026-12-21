@@ -22,7 +22,7 @@
             [\App\Models\Socio::STATO_TRASFERITO, 'Trasferiti', (int) ($perStato[\App\Models\Socio::STATO_TRASFERITO] ?? 0)],
             [\App\Models\Socio::STATO_DECEDUTO, 'Deceduti', (int) ($perStato[\App\Models\Socio::STATO_DECEDUTO] ?? 0)],
         ])->filter(fn ($t) => $t[2] > 0 || in_array($t[0], ['all', \App\Models\Socio::STATO_ATTIVO], true) || $filtri['status'] === $t[0]);
-        $avanzatiAttivi = collect(['tessera_template', 'tessera_scadenza', 'gruppo_id', 'nucleo', 'has_tessera', 'qualifica'])
+        $avanzatiAttivi = collect(['tessera_template', 'tessera_scadenza', 'gruppo_id', 'nucleo', 'has_tessera', 'qualifica', 'affiliazione', 'stagione_sportiva'])
             ->filter(fn ($k) => ($filtri[$k] ?? 'all') !== 'all' && filled($filtri[$k] ?? null))->count();
         // Valori del preset o del link che puntano a dati eliminati (issue #63)
         $associazioneFiltri = \App\Models\Socio::currentAssociazioneId();
@@ -35,7 +35,7 @@
         <div class="alert alert-warning" role="alert" data-riferimenti-orfani>
             <i class="bi bi-exclamation-triangle me-1"></i>
             {{ $presetCorrente ? 'Il preset «'.$presetCorrente->name.'»' : 'Il filtro' }} usa
-            {{ collect(array_keys($filtriEliminati))->map(fn ($c) => ['gruppo_id' => 'un gruppo dinamico', 'sede_id' => 'una sede', 'categoria_ids' => 'una categoria', 'nucleo' => 'un nucleo familiare'][$c] ?? $c)->join(', ', ' e ') }}
+            {{ collect(array_keys($filtriEliminati))->map(fn ($c) => ['gruppo_id' => 'un gruppo dinamico', 'sede_id' => 'una sede', 'categoria_ids' => 'una categoria', 'nucleo' => 'un nucleo familiare', 'affiliazione' => 'un\'affiliazione sportiva'][$c] ?? $c)->join(', ', ' e ') }}
             che non esiste più: {{ isset($filtriEliminati['gruppo_id']) ? 'nessun socio corrisponde.' : 'quel filtro non trova nessun socio.' }} Aggiorna o elimina il preset.
         </div>
     @endif
@@ -208,13 +208,33 @@
                         </select>
                     </div>
                     {{-- Qualifica (modalità ASD/SSD, issue #83) --}}
-                    @if (\App\Models\Associazione::query()->find($associazioneFiltri)?->asd()->attiva)
+                    @if ($asdAttiva)
                         <div class="col-6 col-lg-2">
                             <label class="form-label small mb-1" for="qualifica">Qualifica</label>
                             <select class="form-select" id="qualifica" name="qualifica">
                                 <option value="all">Tutte</option>
                                 @foreach (\App\Models\Socio::QUALIFICHE as $valoreQualifica => $etichettaQualifica)
                                     <option value="{{ $valoreQualifica }}" @selected(($filtri['qualifica'] ?? 'all') === $valoreQualifica)>{{ $etichettaQualifica }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        {{-- Tesseramento sportivo: affiliazione e stagione valgono sullo stesso tesseramento --}}
+                        <div class="col-6 col-lg-2">
+                            <label class="form-label small mb-1" for="affiliazione">Federazione / ente</label>
+                            <select class="form-select" id="affiliazione" name="affiliazione">
+                                <option value="all">Tutti</option>
+                                <option value="nessuna" @selected(($filtri['affiliazione'] ?? 'all') === 'nessuna')>Senza tesseramento sportivo</option>
+                                @foreach ($affiliazioniSportive as $affiliazioneSportiva)
+                                    <option value="{{ $affiliazioneSportiva->id }}" @selected(($filtri['affiliazione'] ?? 'all') === $affiliazioneSportiva->id)>{{ $affiliazioneSportiva->etichetta() }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-6 col-lg-2">
+                            <label class="form-label small mb-1" for="stagione_sportiva">Stagione sportiva</label>
+                            <select class="form-select" id="stagione_sportiva" name="stagione_sportiva">
+                                <option value="all">Tutte</option>
+                                @foreach ($stagioniSportive as $annoStagione => $etichettaStagione)
+                                    <option value="{{ $annoStagione }}" @selected((string) ($filtri['stagione_sportiva'] ?? 'all') === (string) $annoStagione)>{{ $etichettaStagione }}</option>
                                 @endforeach
                             </select>
                         </div>

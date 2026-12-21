@@ -470,6 +470,9 @@ CREATE TABLE `categorie_movimento` (
   `nome` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
   `tipo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
   `natura` varchar(15) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'istituzionale',
+  `aliquota_iva` decimal(5,2) DEFAULT NULL,
+  `natura_iva` varchar(10) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `detraibilita_iva` tinyint unsigned NOT NULL DEFAULT '100',
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -1637,6 +1640,11 @@ CREATE TABLE `movimenti` (
   `data` date NOT NULL,
   `categoria_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `natura` varchar(15) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `aliquota_iva` decimal(5,2) DEFAULT NULL,
+  `natura_iva` varchar(10) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `imponibile` decimal(10,2) DEFAULT NULL,
+  `imposta` decimal(10,2) DEFAULT NULL,
+  `imposta_detraibile` decimal(10,2) DEFAULT NULL,
   `progetto_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `descrizione` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `metodo` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -3303,5 +3311,6 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_15_100200_add_anno_riferimento_to_ricevute', 1),
 ('2026_12_20_100000_soglie_compensi_predefinite_asd', 1),
 ('2026_12_20_100200_add_detrazione_in_attesa_to_ricevute', 1);
+('2026_12_20_100300_add_iva_to_categorie_movimento_e_movimenti', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -97,6 +97,31 @@ class AsdFiscoSettings extends ImpostazioniAssociazione
 
     public const ALIQUOTA_DEFAULT = 22.0;
 
+    /**
+     * Aliquote proposte per le categorie commerciali della prima nota; 0
+     * vuole un codice di esenzione (NATURE_IVA).
+     *
+     * @var list<int>
+     */
+    public const ALIQUOTE_IVA = [22, 10, 5, 4, 0];
+
+    /**
+     * Sottoinsieme dei codici "Natura" della fattura elettronica per le
+     * operazioni senza IVA più frequenti in un'associazione. Restano fuori
+     * esportazioni (N3.1–N3.5), inversione contabile (N6.x) e IVA assolta in
+     * un altro Stato UE (N7).
+     *
+     * @var array<string, string>
+     */
+    public const NATURE_IVA = [
+        'N1' => 'N1 — Escluse ex art. 15',
+        'N2.1' => 'N2.1 — Non soggette (artt. da 7 a 7-septies)',
+        'N2.2' => 'N2.2 — Non soggette, altri casi',
+        'N3.6' => 'N3.6 — Non imponibili, altre operazioni',
+        'N4' => 'N4 — Esenti (art. 10)',
+        'N5' => 'N5 — Regime del margine',
+    ];
+
     public const LUNGHEZZA_MASSIMA_TESTO = 2000;
 
     /** Stampa la nota per la detrazione sulle ricevute che rispettano le condizioni. */

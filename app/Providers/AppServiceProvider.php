@@ -24,6 +24,7 @@ use App\Services\Installer\AllineamentoSchemaService;
 use App\Services\Sistema\ComuniItalianiService;
 use App\Services\Sistema\CronDiRiserva;
 use App\Support\LegameSessione;
+use App\Support\ModalitaAsdAttiva;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Console\Events\ScheduledTaskFinished;
 use Illuminate\Database\Events\MigrationsEnded;
@@ -52,6 +53,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Dataset dei comuni caricato una volta per processo (issue #60)
         $this->app->singleton(ComuniItalianiService::class, fn () => new ComuniItalianiService);
+
+        // Modalità ASD per associazione letta una volta per richiesta o job (issue #83)
+        $this->app->scoped(ModalitaAsdAttiva::class);
     }
 
     /**

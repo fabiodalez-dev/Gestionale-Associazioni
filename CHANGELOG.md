@@ -4,6 +4,9 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+- La nota per la detrazione sportiva è esclusa per i pagamenti in contanti, anche con le impostazioni salvate nelle versioni 0.5.1 e 0.5.2. Le note in attesa di un codice fiscale per pagamenti in contanti non vengono più completate. Per le note già emesse su ricevute in contanti, verificare le copie consegnate con il consulente.
+- Lo script di pubblicazione ritenta la lettura delle esecuzioni di GitHub Actions dopo un errore temporaneo. La CI verifica anche l'aggiornamento dalla v0.5.1.
+
 ## [0.5.2] - 2026-12-21
 
 Nessuna modifica all'applicazione: corregge lo script di pubblicazione delle release. Nessuna migration e nessuna nuova variabile di configurazione; chi è sulla 0.5.1 può aggiornare o restare dov'è.

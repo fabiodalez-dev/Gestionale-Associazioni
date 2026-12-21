@@ -71,11 +71,11 @@ RUN_ID=""
 for _ in $(seq 1 24); do
     # API REST invece di "gh run list --event": l'opzione manca nelle gh
     # vecchie (per esempio la 2.23 di Debian 12), l'endpoint no
-    RUNS="$(gh api "repos/$REPO/actions/workflows/release.yml/runs?event=push&per_page=20")" \
-        || fail "impossibile leggere le esecuzioni del workflow Release"
-    RUN_ID="$(jq -r --arg tag "$TAG" --arg avvio "$AVVIO" \
-        '[.workflow_runs[] | select(.head_branch == $tag and .created_at >= $avvio)][0].id // empty' <<<"$RUNS")"
-    [[ -n "$RUN_ID" ]] && break
+    if RUNS="$(gh api "repos/$REPO/actions/workflows/release.yml/runs?event=push&per_page=20")"; then
+        RUN_ID="$(jq -r --arg tag "$TAG" --arg avvio "$AVVIO" \
+            '[.workflow_runs[] | select(.head_branch == $tag and .created_at >= $avvio)][0].id // empty' <<<"$RUNS")"
+        [[ -n "$RUN_ID" ]] && break
+    fi
     sleep 5
 done
 [[ -n "$RUN_ID" ]] || fail "nessuna esecuzione del workflow trovata per $TAG (controlla su GitHub → Actions)"

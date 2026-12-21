@@ -79,8 +79,7 @@ class AsdFiscoSettings extends ImpostazioniAssociazione
     public const CATEGORIE_DEFAULT = [Quota::CATEGORIA_CORSO, Quota::CATEGORIA_CARNET];
 
     /**
-     * Nessun metodo escluso: la nota vale anche per i pagamenti in contanti.
-     * Chi vuole limitarla ai pagamenti tracciabili spunta i metodi da escludere.
+     * Nessuna esclusione aggiuntiva. I contanti sono sempre esclusi dalla nota.
      *
      * @var list<string>
      */

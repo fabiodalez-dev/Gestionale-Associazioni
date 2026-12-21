@@ -71,6 +71,19 @@ abstract class ImpostazioniAssociazione extends Settings
         return $impostazioni;
     }
 
+    /**
+     * Vero se l'associazione ha già salvato almeno un valore di questo
+     * gruppo: serve a distinguere i default da una scelta fatta.
+     */
+    public static function giaSalvate(Associazione $associazione): bool
+    {
+        return ContestoImpostazioni::con(
+            (string) $associazione->getKey(),
+            fn () => app(SettingsMapper::class)->initialize(static::class)
+                ->getRepository()->getPropertiesInGroup(static::group()),
+        ) !== [];
+    }
+
     public function save(): self
     {
         $associazione = $this->associazione

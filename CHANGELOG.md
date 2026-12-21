@@ -48,6 +48,7 @@ Modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantisti
 - **Esenzione per età.** Solo un certificato agonistico verificato e non scaduto toglie l'esenzione; nei promemoria l'esenzione si valuta alla data di scadenza del certificato; l'età di esenzione arriva al massimo a 6 anni (i valori più alti già salvati valgono 6).
 - **Promemoria il giorno della scadenza.** Tra i promemoria prima della scadenza si può indicare anche 0 giorni.
 - **Posto del titolare escluso.** Il socio escluso dal biglietto che poi entra con la tessera occupa il suo posto: una nuova scansione non fa entrare un'altra persona. Chi non può vedere il socio vede solo «1 posto da verificare in segreteria», senza riferimenti al titolare o al certificato.
+- **SSD con IVA e detrazione accese.** Scegliendo "SSD" come tipo di ente, al primo salvataggio con la modalità attiva si accendono anche l'IVA sulle categorie commerciali e la nota per la detrazione, se le impostazioni fiscali non sono mai state salvate; una scelta già fatta resta com'è (#116).
 
 #### Stagione sportiva
 

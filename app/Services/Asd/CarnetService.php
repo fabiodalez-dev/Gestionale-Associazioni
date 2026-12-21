@@ -8,6 +8,7 @@ use App\Models\CarnetMovimento;
 use App\Models\Corso;
 use App\Models\Evento;
 use App\Models\IscrizioneCorso;
+use App\Models\IscrizioneCorsoPeriodo;
 use App\Models\PianoAbbonamento;
 use App\Models\PresenzaSede;
 use App\Models\Quota;
@@ -124,7 +125,7 @@ class CarnetService
             return new EsitoScalo(EsitoScalo::NON_APPLICABILE);
         }
 
-        return DB::transaction(function () use ($socio, $evento, $operatore): EsitoScalo {
+        return $this->conFreno($socio, 'e', (string) $evento->id, fn (): EsitoScalo => DB::transaction(function () use ($socio, $evento, $operatore): EsitoScalo {
             $carnet = $this->bloccaCarnet($socio);
 
             $giaScalato = $this->giaScalato($carnet, 'evento_id', (string) $evento->id);
@@ -144,7 +145,7 @@ class CarnetService
             $this->scala($scelto, $operatore, eventoId: (string) $evento->id);
 
             return new EsitoScalo(EsitoScalo::SCALATO, $scelto);
-        });
+        }));
     }
 
     /**
@@ -159,7 +160,7 @@ class CarnetService
             return new EsitoScalo(EsitoScalo::NON_APPLICABILE);
         }
 
-        return DB::transaction(function () use ($socio, $presenza, $operatore): EsitoScalo {
+        return $this->conFreno($socio, 'p', (string) $presenza->id, fn (): EsitoScalo => DB::transaction(function () use ($socio, $presenza, $operatore): EsitoScalo {
             $carnet = $this->bloccaCarnet($socio);
 
             $giaScalato = $this->giaScalato($carnet, 'presenza_sede_id', (string) $presenza->id);
@@ -175,7 +176,42 @@ class CarnetService
             $this->scala($scelto, $operatore, presenzaId: (string) $presenza->id);
 
             return new EsitoScalo(EsitoScalo::SCALATO, $scelto);
-        });
+        }));
+    }
+
+    /**
+     * Rete di sicurezza del database (chiave_scalo unica): se uno scalo per
+     * la stessa lezione o presenza del socio è già registrato senza che il
+     * lock lo abbia fatto vedere, l'inserimento fallisce, la transazione
+     * (o il savepoint, dentro quella del check-in) torna indietro con il
+     * saldo del carnet, e l'esito è "già scalato" invece di un errore.
+     *
+     * @param  callable(): EsitoScalo  $scalo
+     */
+    private function conFreno(Socio $socio, string $ambito, string $id, callable $scalo): EsitoScalo
+    {
+        try {
+            return $scalo();
+        } catch (UniqueConstraintViolationException $e) {
+            $esistente = CarnetMovimento::query()->withoutGlobalScopes()
+                ->where('chiave_scalo', self::chiaveScalo((string) $socio->id, $ambito, $id))
+                // Lettura con lock: in una transazione esterna già aperta
+                // una lettura semplice guarderebbe la vecchia istantanea,
+                // senza la riga dello scalo concorrente appena confermata
+                ->lockForUpdate()
+                ->first();
+            if ($esistente === null) {
+                throw $e;
+            }
+
+            return new EsitoScalo(EsitoScalo::GIA_SCALATO, Carnet::query()->withoutGlobalScopes()->find($esistente->carnet_id));
+        }
+    }
+
+    /** Chiave unica di uno scalo: "socio:e:evento" o "socio:p:presenza". */
+    public static function chiaveScalo(string $socioId, string $ambito, string $id): string
+    {
+        return $socioId.':'.$ambito.':'.$id;
     }
 
     /**
@@ -215,6 +251,10 @@ class CarnetService
                 $carnet->ingressi_residui++;
                 $carnet->stato = $this->statoCalcolato($carnet);
                 $carnet->save();
+
+                // Lo scalo stornato libera la chiave: la stessa lezione o
+                // presenza si potrà scalare di nuovo
+                CarnetMovimento::query()->withoutGlobalScopes()->whereKey($scalo->id)->update(['chiave_scalo' => null]);
 
                 return $this->movimento($carnet, CarnetMovimento::TIPO_STORNO, 1, $operatore, [
                     'evento_id' => $scalo->evento_id,
@@ -262,17 +302,46 @@ class CarnetService
         });
     }
 
-    /** Annulla il carnet: non scala più ingressi. Idempotente. */
-    public function annulla(Carnet $carnet): void
+    /**
+     * Annulla il carnet: non scala più ingressi. Se nessun ingresso è stato
+     * usato, la sua quota non pagata che scade da oggi in poi si elimina
+     * (resta se è pagata o già scaduta, come al ritiro da un corso); con
+     * almeno un ingresso usato (scalato e non stornato) la quota resta da
+     * pagare: il servizio è stato in parte goduto. Idempotente.
+     * Restituisce le quote eliminate.
+     */
+    public function annulla(Carnet $carnet): int
     {
-        DB::transaction(function () use ($carnet): void {
+        return DB::transaction(function () use ($carnet): int {
             /** @var Carnet $bloccato */
             $bloccato = Carnet::query()->withoutGlobalScopes()->whereKey($carnet->getKey())->lockForUpdate()->firstOrFail();
+            $eliminate = 0;
             if ($bloccato->stato !== Carnet::STATO_ANNULLATO) {
                 $bloccato->forceFill(['stato' => Carnet::STATO_ANNULLATO])->save();
+                if ($this->ingressiUsati($bloccato) === 0) {
+                    $eliminate = $this->quote->eliminaNonPagateFuture($bloccato)->count();
+                }
+                if ($eliminate > 0 && $bloccato->quota_id !== null && ! Quota::query()->withoutGlobalScopes()->whereKey($bloccato->quota_id)->exists()) {
+                    $bloccato->forceFill(['quota_id' => null])->save();
+                }
             }
             $carnet->setRawAttributes($bloccato->getAttributes(), true);
+
+            return $eliminate;
         });
+    }
+
+    /** Ingressi scalati dal carnet e non stornati. */
+    public function ingressiUsati(Carnet $carnet): int
+    {
+        return CarnetMovimento::query()->withoutGlobalScopes()
+            ->where('carnet_id', $carnet->id)
+            ->where('tipo', CarnetMovimento::TIPO_SCALO)
+            ->whereNotIn('id', CarnetMovimento::query()->withoutGlobalScopes()
+                ->where('carnet_id', $carnet->id)
+                ->whereNotNull('storno_di_id')
+                ->select('storno_di_id'))
+            ->count();
     }
 
     /**
@@ -358,6 +427,16 @@ class CarnetService
                     ->where('tipo', PianoAbbonamento::TIPO_PERIODO)->select('id')))
             ->where(fn ($q) => $q->whereNull('data_inizio')->orWhereDate('data_inizio', '<=', $giorno))
             ->where(fn ($q) => $q->whereNull('data_fine')->orWhereDate('data_fine', '>=', $giorno))
+            // Centro estivo a periodi: solo i giorni dei periodi scelti (le
+            // settimane possono non essere contigue)
+            ->where(fn ($q) => $q
+                ->whereNotIn('id', IscrizioneCorsoPeriodo::query()->withoutGlobalScopes()
+                    ->where('associazione_id', $socio->associazione_id)->select('iscrizione_id'))
+                ->orWhereIn('id', IscrizioneCorsoPeriodo::query()->withoutGlobalScopes()
+                    ->where('associazione_id', $socio->associazione_id)
+                    ->whereDate('data_inizio', '<=', $giorno)
+                    ->whereDate('data_fine', '>=', $giorno)
+                    ->select('iscrizione_id')))
             ->exists();
     }
 
@@ -390,6 +469,9 @@ class CarnetService
         return $this->movimento($carnet, CarnetMovimento::TIPO_SCALO, -1, $operatore, [
             'evento_id' => $eventoId,
             'presenza_sede_id' => $presenzaId,
+            'chiave_scalo' => $eventoId !== null
+                ? self::chiaveScalo((string) $carnet->socio_id, 'e', $eventoId)
+                : ($presenzaId !== null ? self::chiaveScalo((string) $carnet->socio_id, 'p', $presenzaId) : null),
         ]);
     }
 

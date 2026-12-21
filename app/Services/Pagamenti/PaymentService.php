@@ -764,6 +764,37 @@ class PaymentService
     }
 
     /**
+     * Pagamento online arrivato per una quota che non c'è più: in evidenza
+     * tra i pagamenti da verificare, senza socio né quota collegati.
+     */
+    protected function registraPagamentoSenzaQuota(string $quotaId, string $associazioneId, string $gateway, string $transactionId, ?float $importo): void
+    {
+        Log::warning('PaymentService: pagamento online per una quota che non esiste più, transazione da rimborsare', [
+            'quota_id' => $quotaId,
+            'associazione_id' => $associazioneId,
+            'gateway' => $gateway,
+            'transaction_id' => $transactionId,
+        ]);
+
+        if (! Associazione::query()->whereKey($associazioneId)->exists()) {
+            return;
+        }
+
+        PagamentoDaVerificare::query()->withoutGlobalScopes()->firstOrCreate(
+            ['gateway' => $gateway, 'transaction_id' => $transactionId],
+            [
+                'associazione_id' => $associazioneId,
+                'quota_id' => null,
+                'socio_id' => null,
+                'importo' => $importo,
+                'ricevuto_il' => now(),
+                'stato' => PagamentoDaVerificare::STATO_DA_VERIFICARE,
+                'nota' => "Pagamento online arrivato per una quota che non esiste più (eliminata dopo l'apertura del pagamento, rif. {$quotaId}): da verificare per il rimborso.",
+            ]
+        );
+    }
+
+    /**
      * Aggiorna la quota come pagata, logga, auto-attiva il socio (+ tessera)
      * e invia le notifiche. Idempotente: un webhook duplicato viene ack-ato
      * senza ripetere effetti collaterali.
@@ -800,7 +831,12 @@ class PaymentService
                 ->first();
 
             if ($quota === null) {
-                // Quota sparita: stop silenzioso (parità legacy), ack al gateway
+                // Quota sparita (eliminata, per esempio al ritiro da un corso,
+                // mentre il checkout era aperto): il denaro è stato incassato.
+                // Ack al gateway, ma l'incasso resta da verificare per il
+                // rimborso nella pagina "Da verificare" (idempotente sul replay)
+                $this->registraPagamentoSenzaQuota($quotaId, $associazioneId, $gateway, $transactionId, $importoIncassato);
+
                 return true;
             }
 

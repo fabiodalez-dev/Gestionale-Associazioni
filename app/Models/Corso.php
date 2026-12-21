@@ -147,6 +147,17 @@ class Corso extends Model
     }
 
     /**
+     * Periodi datati di un centro estivo (settimane o turni, anche non
+     * contigui), in ordine di data.
+     *
+     * @return HasMany<PeriodoCorso, $this>
+     */
+    public function periodi(): HasMany
+    {
+        return $this->hasMany(PeriodoCorso::class, 'corso_id')->orderBy('data_inizio')->orderBy('nome');
+    }
+
+    /**
      * Istruttori assegnati al corso (modalità ASD/SSD, fase 4).
      *
      * @return HasMany<CorsoIstruttore, $this>

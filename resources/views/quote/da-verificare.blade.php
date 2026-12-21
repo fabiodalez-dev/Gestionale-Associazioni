@@ -22,7 +22,7 @@
     </div>
 </div>
 
-<p class="text-muted">Secondi incassi su quote già pagate: la quota resta com'è e non viene emessa una seconda ricevuta. Il rimborso si fa a mano dal gateway o in sede; qui si registra com'è stato chiuso.</p>
+<p class="text-muted">Secondi incassi su quote già pagate, o incassi online arrivati per una quota nel frattempo eliminata: la quota resta com'è e non viene emessa una seconda ricevuta. Il rimborso si fa a mano dal gateway o in sede; qui si registra com'è stato chiuso.</p>
 
 <div class="card">
     <div class="table-responsive">
@@ -40,7 +40,7 @@
                                 Anno {{ $p->quota->anno }} · {{ $euro($p->quota->importo) }}
                                 <div class="small text-muted">pagata il {{ $p->quota->data_pagamento?->format('d/m/Y') ?? '—' }} ({{ $p->quota->metodo_pagamento ?? '—' }})</div>
                             @else
-                                —
+                                <span class="text-muted">Quota eliminata</span>
                             @endif
                         </td>
                         <td>{{ $p->gateway }}</td>

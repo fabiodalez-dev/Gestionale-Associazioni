@@ -113,8 +113,14 @@ class PromemoriaCertificatiService
             return null;
         }
 
-        // Esente (per età, o con un'esenzione valida): il certificato non serve
-        if ($this->certificati->valuta($socio, $documento, $asd, $oggi) === CertificatiMedici::STATO_ESENTE) {
+        // Esente per età alla scadenza del certificato (o oggi, se è già
+        // passata): chi compie gli anni prima della scadenza riceve i
+        // promemoria, il certificato gli servirà. Oppure esente con una
+        // dichiarazione di esenzione valida
+        $scadenza = Carbon::parse($documento->data_scadenza)->startOfDay();
+        $allaScadenza = $scadenza->lt($oggi) ? $oggi : $scadenza;
+        if ($this->certificati->esentePerEta($socio, $asd, $allaScadenza, $documento)
+            || $this->certificati->statoDocumento($documento, $asd, $oggi) === CertificatiMedici::STATO_ESENTE) {
             return null;
         }
 

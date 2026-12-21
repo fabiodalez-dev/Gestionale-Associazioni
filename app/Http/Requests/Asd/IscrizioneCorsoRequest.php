@@ -36,6 +36,10 @@ class IscrizioneCorsoRequest extends FormRequest
             // protezione contro richieste enormi
             'servizi' => ['nullable', 'array', 'max:500'],
             'servizi.*' => ['uuid', 'distinct'],
+            // Periodi datati dei centri estivi: come i servizi, il controller
+            // tiene solo quelli del corso scelto
+            'periodi_scelti' => ['nullable', 'array', 'max:500'],
+            'periodi_scelti.*' => ['uuid', 'distinct'],
             'note' => ['nullable', 'string', 'max:2000'],
         ];
     }
@@ -51,6 +55,7 @@ class IscrizioneCorsoRequest extends FormRequest
             'data_inizio' => 'data di inizio',
             'periodi' => 'numero di periodi',
             'servizi' => 'servizi',
+            'periodi_scelti' => 'periodi',
             'note' => 'note',
         ];
     }
@@ -63,5 +68,18 @@ class IscrizioneCorsoRequest extends FormRequest
     public static function regoleStato(): array
     {
         return ['stato' => ['required', Rule::in(array_keys(IscrizioneCorso::STATI))]];
+    }
+
+    /**
+     * Periodi scelti dal cambio dei periodi (PUT).
+     *
+     * @return array<string, mixed>
+     */
+    public static function regolePeriodi(): array
+    {
+        return [
+            'periodi_scelti' => ['required', 'array', 'min:1', 'max:500'],
+            'periodi_scelti.*' => ['uuid', 'distinct'],
+        ];
     }
 }

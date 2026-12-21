@@ -13,6 +13,7 @@ use App\Models\StoricoAttivitaSocio;
 use App\Models\TipoSocio;
 use App\Models\ValoreCampoPersonalizzato;
 use App\Services\Asd\AllegatiIscrizione;
+use App\Services\Iscrizioni\IscrizioneException;
 use App\Services\Moduli\RegistroConsensi;
 use App\Services\Struttura\NumeroSocioGenerator;
 use App\Services\Struttura\RequiredFieldsService;
@@ -221,6 +222,9 @@ class PreiscrizioneController extends Controller
 
                 return $socio;
             });
+        } catch (IscrizioneException $e) {
+            // Firma o certificato parcheggiati non più disponibili: il messaggio dice cosa fare
+            return back()->withInput($this->inputDaRiproporre($request))->with('error', $e->getMessage());
         } catch (\Throwable $e) {
             Log::error('Pre-iscrizione fallita: '.$e->getMessage());
 
@@ -295,6 +299,9 @@ class PreiscrizioneController extends Controller
                     'data_attivita' => now(),
                 ]);
             });
+        } catch (IscrizioneException $e) {
+            // Firma o certificato parcheggiati non più disponibili: il messaggio dice cosa fare
+            return back()->withInput($this->inputDaRiproporre($request))->with('error', $e->getMessage());
         } catch (\Throwable $e) {
             Log::error('Rinnovo dati socio fallito: '.$e->getMessage());
 

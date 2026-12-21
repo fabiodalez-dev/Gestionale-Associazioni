@@ -9,6 +9,7 @@ use App\Http\Controllers\Asd\IscrizioneCorsoController;
 use App\Http\Controllers\Asd\IstruttoreController;
 use App\Http\Controllers\Asd\OreIstruttoriController;
 use App\Http\Controllers\Asd\PaganteRicevutaController;
+use App\Http\Controllers\Asd\PeriodoCorsoController;
 use App\Http\Controllers\Asd\PianoAbbonamentoController;
 use App\Http\Controllers\Asd\ServizioCorsoController;
 use App\Http\Controllers\Asd\TesseramentoSportivoController;
@@ -89,6 +90,11 @@ Route::middleware(['auth', 'tenant', 'asd'])->group(function () {
     Route::post('/corsi/{corso}/servizi', [ServizioCorsoController::class, 'store'])->name('corsi.servizi.store');
     Route::put('/corsi/{corso}/servizi/{servizio}', [ServizioCorsoController::class, 'update'])->name('corsi.servizi.update');
     Route::delete('/corsi/{corso}/servizi/{servizio}', [ServizioCorsoController::class, 'destroy'])->name('corsi.servizi.destroy');
+    // Periodi datati dei centri estivi: settimane o turni con prezzo e posti
+    Route::post('/corsi/{corso}/periodi', [PeriodoCorsoController::class, 'store'])->name('corsi.periodi.store');
+    Route::put('/corsi/{corso}/periodi/{periodo}', [PeriodoCorsoController::class, 'update'])->name('corsi.periodi.update');
+    Route::delete('/corsi/{corso}/periodi/{periodo}', [PeriodoCorsoController::class, 'destroy'])->name('corsi.periodi.destroy');
+    Route::put('/corsi/{corso}/iscrizioni/{iscrizione}/periodi', [IscrizioneCorsoController::class, 'periodi'])->name('corsi.iscrizioni.periodi');
     Route::post('/soci/{socio}/iscrizioni-corso', [IscrizioneCorsoController::class, 'store'])->name('soci.iscrizioni-corso.store');
 
     // Piani di abbonamento (a periodo e carnet)

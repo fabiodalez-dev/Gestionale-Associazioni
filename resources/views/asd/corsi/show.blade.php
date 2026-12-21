@@ -15,6 +15,7 @@
     $erroriLezioni = $errors->hasAny(['prima_lezione', 'ora_fine', 'fino_al', 'luogo', 'istruttore_id']);
     $puoVedereIstruttori = auth()->user()?->can('viewAny', \App\Models\Istruttore::class) ?? false;
     $erroriServizio = old('_form') === 'servizio' && $errors->any();
+    $erroriPeriodo = old('_form') === 'periodo' && $errors->any();
 @endphp
 <div class="d-flex justify-content-between flex-wrap align-items-start pt-3 pb-2 mb-3 border-bottom gap-2">
     <div>
@@ -213,7 +214,32 @@
                                 <div class="small text-muted" data-servizi-iscrizione>+ {{ $iscrizione->servizi->pluck('nome')->implode(', ') }}</div>
                             @endif
                         </td>
-                        <td class="text-nowrap small">{{ $iscrizione->data_inizio?->format('d/m/Y') ?? '…' }} – {{ $iscrizione->data_fine?->format('d/m/Y') ?? '…' }}</td>
+                        <td class="small">
+                            @if ($iscrizione->periodiScelti->isNotEmpty())
+                                <div data-periodi-iscrizione>{{ $iscrizione->periodiScelti->map(fn ($p) => $p->etichetta())->implode(', ') }}</div>
+                                @if ($periodi->isNotEmpty() && $iscrizione->stato !== \App\Models\IscrizioneCorso::STATO_RITIRATA)
+                                    @can('update', $iscrizione)
+                                        <details class="mt-1">
+                                            <summary class="text-primary">Cambia periodi</summary>
+                                            <form method="POST" action="{{ route('corsi.iscrizioni.periodi', [$corso, $iscrizione]) }}" class="mt-1">
+                                                @csrf
+                                                @method('PUT')
+                                                @foreach ($periodi as $periodo)
+                                                    <div class="form-check">
+                                                        <input class="form-check-input" type="checkbox" name="periodi_scelti[]" id="ip-{{ $iscrizione->id }}-{{ $periodo->id }}" value="{{ $periodo->id }}" @checked($iscrizione->periodiScelti->contains('periodo_id', $periodo->id))>
+                                                        <label class="form-check-label" for="ip-{{ $iscrizione->id }}-{{ $periodo->id }}">{{ $periodo->etichetta() }}</label>
+                                                    </div>
+                                                @endforeach
+                                                <div class="form-text">Con una quota pagata si cambia solo a parità di totale.</div>
+                                                <button type="submit" class="btn btn-sm btn-outline-primary mt-1">Salva i periodi</button>
+                                            </form>
+                                        </details>
+                                    @endcan
+                                @endif
+                            @else
+                                <span class="text-nowrap">{{ $iscrizione->data_inizio?->format('d/m/Y') ?? '…' }} – {{ $iscrizione->data_fine?->format('d/m/Y') ?? '…' }}</span>
+                            @endif
+                        </td>
                         <td class="text-nowrap">
                             @include('asd.corsi._quota-iscrizione')
                         </td>
@@ -245,6 +271,98 @@
             </tbody>
         </table>
     </div>
+@endif
+
+@if ($corso->isCentroEstivo() || $periodi->isNotEmpty())
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2" id="periodi">
+        <h2 class="h5 mb-0">Periodi</h2>
+        @if ($puoModificare)
+            <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#nuovo-periodo" aria-expanded="{{ $erroriPeriodo ? 'true' : 'false' }}" aria-controls="nuovo-periodo">
+                <i class="bi bi-plus-lg me-1"></i>Aggiungi un periodo
+            </button>
+        @endif
+    </div>
+    <p class="text-muted small">Settimane o turni del centro estivo, anche non di seguito, con il loro prezzo e i posti (vuoti = senza limite). All'iscrizione si scelgono i periodi; i posti si contano periodo per periodo. Le iscrizioni già fatte tengono date e prezzo del momento.</p>
+    @if ($puoModificare)
+        <div class="collapse {{ $erroriPeriodo ? 'show' : '' }} mb-3" id="nuovo-periodo">
+            <form method="POST" action="{{ route('corsi.periodi.store', $corso) }}" class="row g-2 border rounded p-3">
+                @csrf
+                <input type="hidden" name="_form" value="periodo">
+                @if ($erroriPeriodo)
+                    <div class="col-12"><div class="alert alert-danger py-2 mb-0" role="alert">@foreach ($errors->all() as $messaggio)<div>{{ $messaggio }}</div>@endforeach</div></div>
+                @endif
+                <div class="col-md-3">
+                    <label class="form-label" for="periodo-nome">Nome</label>
+                    <input type="text" class="form-control" id="periodo-nome" name="nome" maxlength="150" required value="{{ $erroriPeriodo ? old('nome') : '' }}" placeholder="es. Settimana 1">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" for="periodo-dal">Dal</label>
+                    <input type="date" class="form-control" id="periodo-dal" name="data_inizio" required value="{{ $erroriPeriodo ? old('data_inizio') : '' }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" for="periodo-al">Al</label>
+                    <input type="date" class="form-control" id="periodo-al" name="data_fine" required value="{{ $erroriPeriodo ? old('data_fine') : '' }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" for="periodo-prezzo">Prezzo (€)</label>
+                    <input type="number" class="form-control" id="periodo-prezzo" name="prezzo" min="0" step="0.01" required value="{{ $erroriPeriodo ? old('prezzo') : '' }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" for="periodo-posti">Posti</label>
+                    <input type="number" class="form-control" id="periodo-posti" name="posti" min="1" max="10000" value="{{ $erroriPeriodo ? old('posti') : '' }}" placeholder="senza limite">
+                </div>
+                <div class="col-md-1 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Aggiungi</button>
+                </div>
+            </form>
+        </div>
+    @endif
+    @if ($periodi->isEmpty())
+        <p class="text-muted">Nessun periodo: le iscrizioni usano i piani (prezzo per il numero di periodi).</p>
+    @else
+        <div class="table-responsive mb-4">
+            <table class="table table-sm align-middle">
+                <thead><tr><th>Periodo</th><th>Date</th><th class="text-end">Prezzo</th><th class="text-end">Iscritti / posti</th>@if ($puoModificare)<th class="text-end">Azioni</th>@endif</tr></thead>
+                <tbody>
+                    @foreach ($periodi as $periodo)
+                        <tr data-periodo="{{ $periodo->id }}">
+                            <td>{{ $periodo->nome }}</td>
+                            <td class="text-nowrap small">{{ $periodo->data_inizio->format('d/m/Y') }} – {{ $periodo->data_fine->format('d/m/Y') }}</td>
+                            <td class="text-end text-nowrap">€ {{ number_format((float) $periodo->prezzo, 2, ',', '.') }}</td>
+                            <td class="text-end text-nowrap">{{ $postiPeriodi[$periodo->id] ?? 0 }}{{ $periodo->posti !== null ? ' / '.$periodo->posti : ' (senza limite)' }}</td>
+                            @if ($puoModificare)
+                                <td class="text-end text-nowrap">
+                                    <details class="d-inline-block text-start">
+                                        <summary class="btn btn-sm btn-outline-secondary">Modifica</summary>
+                                        <form method="POST" action="{{ route('corsi.periodi.update', [$corso, $periodo]) }}" class="border rounded p-2 mt-1">
+                                            @csrf
+                                            @method('PUT')
+                                            <label class="form-label small mb-0" for="pm-nome-{{ $periodo->id }}">Nome</label>
+                                            <input type="text" class="form-control form-control-sm mb-1" id="pm-nome-{{ $periodo->id }}" name="nome" maxlength="150" required value="{{ $periodo->nome }}">
+                                            <label class="form-label small mb-0" for="pm-dal-{{ $periodo->id }}">Dal</label>
+                                            <input type="date" class="form-control form-control-sm mb-1" id="pm-dal-{{ $periodo->id }}" name="data_inizio" required value="{{ $periodo->data_inizio->toDateString() }}">
+                                            <label class="form-label small mb-0" for="pm-al-{{ $periodo->id }}">Al</label>
+                                            <input type="date" class="form-control form-control-sm mb-1" id="pm-al-{{ $periodo->id }}" name="data_fine" required value="{{ $periodo->data_fine->toDateString() }}">
+                                            <label class="form-label small mb-0" for="pm-prezzo-{{ $periodo->id }}">Prezzo (€)</label>
+                                            <input type="number" class="form-control form-control-sm mb-1" id="pm-prezzo-{{ $periodo->id }}" name="prezzo" min="0" step="0.01" required value="{{ $periodo->prezzo }}">
+                                            <label class="form-label small mb-0" for="pm-posti-{{ $periodo->id }}">Posti</label>
+                                            <input type="number" class="form-control form-control-sm mb-2" id="pm-posti-{{ $periodo->id }}" name="posti" min="1" max="10000" value="{{ $periodo->posti }}" placeholder="senza limite">
+                                            <button type="submit" class="btn btn-sm btn-primary">Salva</button>
+                                        </form>
+                                    </details>
+                                    <form method="POST" action="{{ route('corsi.periodi.destroy', [$corso, $periodo]) }}" class="d-inline" data-conferma="Eliminare il periodo {{ $periodo->nome }}?">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Elimina" aria-label="Elimina il periodo {{ $periodo->nome }}"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                </td>
+                            @endif
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
 @endif
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2" id="servizi">

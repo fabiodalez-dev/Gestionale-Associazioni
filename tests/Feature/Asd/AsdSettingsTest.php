@@ -57,10 +57,11 @@ class AsdSettingsTest extends TestCase
         ]);
 
         $this->assertSame('asd', $asd->tipo_ente);
-        $this->assertSame([30, 7], $asd->certificati_promemoria_prima);
+        // 0 = il giorno della scadenza, ammesso solo prima
+        $this->assertSame([30, 7, 0], $asd->certificati_promemoria_prima);
         $this->assertSame([1, 15], $asd->certificati_promemoria_dopo);
         $this->assertSame('nessuno', $asd->certificato_blocco_checkin);
-        $this->assertSame(18, $asd->certificato_eta_esenzione);
+        $this->assertSame(AsdSettings::ETA_ESENZIONE_MASSIMA, $asd->certificato_eta_esenzione);
 
         // Un elenco vuoto salvato resta vuoto (nessun promemoria), non torna al default
         $asd = $associazione->asd()->aggiorna(['certificati_promemoria_prima' => '', 'certificati_promemoria_dopo' => []]);

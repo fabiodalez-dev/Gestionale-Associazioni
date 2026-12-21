@@ -71,7 +71,7 @@
                     <input type="text" class="form-control @error('certificati_promemoria_prima') is-invalid @enderror" id="asd_prima" name="certificati_promemoria_prima"
                            value="{{ old('certificati_promemoria_prima', implode(', ', $asd->certificati_promemoria_prima)) }}" placeholder="30, 7" inputmode="numeric" autocomplete="off">
                     @error('certificati_promemoria_prima')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                    <div class="form-text">Il valore più alto decide anche da quando un certificato risulta "in scadenza". Vuoto: nessun promemoria prima.</div>
+                    <div class="form-text">Il valore più alto decide anche da quando un certificato risulta "in scadenza". 0 = il giorno della scadenza. Vuoto: nessun promemoria prima.</div>
                 </div>
                 <div class="col-md-6">
                     <label class="form-label" for="asd_dopo">Promemoria dopo la scadenza (giorni)</label>
@@ -95,16 +95,16 @@
                     </select>
                     @error('certificato_blocco_checkin')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     <div class="form-text">
-                        Vale per scanner, kiosk degli eventi, presenze in sede e API con certificato scaduto o mancante.
+                        Vale per scanner, kiosk degli eventi, presenze in sede e API con certificato scaduto o mancante. Per il biglietto di una prenotazione resta fuori solo il socio titolare e gli altri posti entrano; a chi non può vedere il socio lo scanner segnala solo un posto da verificare in segreteria, senza dire di chi né perché.
                         Chi non può vedere l'anagrafica del socio (es. addetto al check-in) riceve un rifiuto generico e non vede gli avvisi.
                     </div>
                 </div>
                 <div class="col-md-6">
                     <label class="form-label" for="asd_eta">Esenzione sotto i (anni)</label>
-                    <input type="number" class="form-control @error('certificato_eta_esenzione') is-invalid @enderror" id="asd_eta" name="certificato_eta_esenzione" min="0" max="18"
+                    <input type="number" class="form-control @error('certificato_eta_esenzione') is-invalid @enderror" id="asd_eta" name="certificato_eta_esenzione" min="0" max="{{ \App\Settings\AsdSettings::ETA_ESENZIONE_MASSIMA }}"
                            value="{{ old('certificato_eta_esenzione', $asd->certificato_eta_esenzione) }}">
                     @error('certificato_eta_esenzione')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                    <div class="form-text">Calcolata dalla data di nascita del socio. 0 = nessuna esenzione.</div>
+                    <div class="form-text">Calcolata dalla data di nascita del socio, solo per l'attività non agonistica: chi ha un certificato agonistico non è esente. Al massimo 6 anni; 0 = nessuna esenzione.</div>
                 </div>
                 <div class="col-md-6">
                     <label class="form-label" for="asd_ambito">Il controllo vale</label>

@@ -122,8 +122,9 @@ class RateServiziCorsiTest extends TestCase
         $quote = $this->quoteDi($socio);
         $this->assertCount(3, $quote);
         $this->assertSame(['33.33', '33.33', '33.34'], $quote->pluck('importo')->map(fn ($v) => (string) $v)->all());
-        // Prima entro 30 giorni, poi ogni 2 mesi dall'inizio del corso
-        $this->assertSame(['2026-07-10', '2026-11-01', '2027-01-01'], $quote->map(fn (Quota $q) => $q->data_scadenza->toDateString())->all());
+        // Prima all'inizio del corso, poi ogni 2 mesi (1° novembre e 1°
+        // gennaio sono festivi: la scadenza slitta al primo giorno aperto)
+        $this->assertSame(['2026-09-01', '2026-11-02', '2027-01-02'], $quote->map(fn (Quota $q) => $q->data_scadenza->toDateString())->all());
         $this->assertSame('Corso Nuoto agonistico · Stagionale · rata 1/3', $quote[0]->tipo);
         $this->assertSame('Corso Nuoto agonistico · Stagionale · rata 3/3', $quote[2]->tipo);
         $this->assertSame($quote[0]->id, $iscrizione->fresh()->quota_id);
@@ -152,8 +153,8 @@ class RateServiziCorsiTest extends TestCase
 
         app(CorsiService::class)->iscrivi($corso, $socio, $this->piano(['rate' => 2]), Carbon::parse('2026-05-01'));
 
-        // Inizio nel passato: la seconda rata parte da oggi, dopo la prima
-        $this->assertSame(['2026-07-10', '2026-07-11'], $this->quoteDi($socio)->map(fn (Quota $q) => $q->data_scadenza->toDateString())->all());
+        // Inizio nel passato: le rate partono da oggi
+        $this->assertSame(['2026-06-10', '2026-07-10'], $this->quoteDi($socio)->map(fn (Quota $q) => $q->data_scadenza->toDateString())->all());
     }
 
     public function test_dividi_in_rate_somma_sempre_il_totale(): void
@@ -448,6 +449,8 @@ class RateServiziCorsiTest extends TestCase
         // Il duplicato ha avuto il posto e poi si è ritirato; il principale
         // aspetta in lista con la mensa, mai addebitata
         $delDuplicato = $servizio->iscrivi($corso, $duplicato, $this->piano());
+        // Quota pagata: il ritiro la tiene e l'iscrizione resta addebitata
+        Quota::allTenants()->whereKey($delDuplicato->fresh()->quota_id)->update(['stato' => Quota::STATO_PAGATA, 'data_pagamento' => today()->toDateString()]);
         $servizio->iscrivi($corso, $altro, $this->piano());
         $servizio->cambiaStato($delDuplicato, IscrizioneCorso::STATO_RITIRATA);
         $servizio->iscrivi($corso, $principale, $this->piano(), servizi: [$mensa->id]);

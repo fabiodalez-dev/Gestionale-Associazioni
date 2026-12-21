@@ -10,15 +10,18 @@ use App\Models\IscrizioneDaConfermare;
 use App\Models\RichiestaIscrizione;
 use App\Models\Socio;
 use App\Services\Iscrizioni\FormIscrizioneService;
+use App\Services\Iscrizioni\IscrizioneException;
 use App\Services\Moduli\RegistroConsensi;
 use App\Settings\AsdSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
+use Spatie\MediaLibrary\MediaCollections\Events\MediaHasBeenAddedEvent;
 use Tests\Concerns\AllegatiModuloAsd;
 use Tests\Concerns\ConfermaIscrizioneOspite;
 use Tests\Concerns\ModalitaAsd;
@@ -210,6 +213,49 @@ class IscrizioneOspiteAllegatiTest extends TestCase
         $this->assertSame([], $this->fileDeiDocumenti(), 'I file copiati vanno via con il rollback');
         $this->assertCount(2, $this->fileIn($pendente->cartella()), 'Il parcheggio resta per un nuovo tentativo');
         $this->assertNotNull(IscrizioneDaConfermare::withoutGlobalScopes()->find($pendente->id));
+    }
+
+    public function test_file_parcheggiato_mancante_ferma_la_conferma_con_un_errore_chiaro(): void
+    {
+        $this->attivaAllegati();
+        $pendente = $this->inviaConAllegati();
+
+        // Il certificato sparisce dal parcheggio prima del clic sul link
+        Storage::disk('local')->delete($pendente->allegati['certificato']['percorso']);
+
+        $this->get(app(FormIscrizioneService::class)->linkConferma($pendente, $this->associazione))
+            ->assertRedirect()
+            ->assertSessionHasErrors(['iscrizione' => IscrizioneException::allegatoNonDisponibile()->getMessage()]);
+
+        // Nessun socio senza il certificato inviato, niente file orfani
+        $this->assertSame(0, Socio::withoutGlobalScopes()->count());
+        $this->assertSame(0, RichiestaIscrizione::withoutGlobalScopes()->count());
+        $this->assertSame(0, DocumentoSocio::withoutGlobalScopes()->count());
+        $this->assertSame(0, FirmaModulo::withoutGlobalScopes()->count());
+        $this->assertSame([], $this->fileDeiDocumenti());
+    }
+
+    public function test_copia_incompleta_del_file_ferma_la_conferma(): void
+    {
+        $this->attivaAllegati();
+        $pendente = $this->inviaConAllegati();
+
+        // La copia tra i documenti del socio si interrompe a metà
+        Event::listen(MediaHasBeenAddedEvent::class, function (MediaHasBeenAddedEvent $evento): void {
+            Storage::disk('local')->put($evento->media->getPathRelativeToRoot(), 'x');
+        });
+
+        try {
+            app(FormIscrizioneService::class)->confermaOspite($pendente->id, $this->associazione);
+            $this->fail('La conferma doveva fallire');
+        } catch (IscrizioneException $e) {
+            $this->assertSame(IscrizioneException::allegatoNonDisponibile()->getMessage(), $e->getMessage());
+        }
+
+        $this->assertSame(0, Socio::withoutGlobalScopes()->count());
+        $this->assertSame(0, DocumentoSocio::withoutGlobalScopes()->count());
+        $this->assertSame([], $this->fileDeiDocumenti(), 'La copia incompleta va via con il rollback');
+        $this->assertCount(2, $this->fileIn($pendente->cartella()), 'Il parcheggio resta');
     }
 
     public function test_salvataggio_della_riga_fallito_non_lascia_file_parcheggiati(): void

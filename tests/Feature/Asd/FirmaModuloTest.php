@@ -19,6 +19,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Spatie\Activitylog\Models\Activity;
 use Tests\Concerns\AllegatiModuloAsd;
 use Tests\Concerns\ConfermaIscrizioneOspite;
 use Tests\Concerns\ModalitaAsd;
@@ -174,6 +175,38 @@ class FirmaModuloTest extends TestCase
         $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
+    public function test_firma_vuota_rifiutata_dal_server(): void
+    {
+        $this->firma(AsdSettings::MODULO_OBBLIGATORIA);
+
+        $vuota = function (bool $trasparente): string {
+            $immagine = imagecreatetruecolor(600, 180);
+            imagealphablending($immagine, false);
+            imagesavealpha($immagine, true);
+            imagefilledrectangle($immagine, 0, 0, 599, 179, $trasparente
+                ? (int) imagecolorallocatealpha($immagine, 255, 255, 255, 127)
+                : (int) imagecolorallocate($immagine, 255, 255, 255));
+            ob_start();
+            imagepng($immagine);
+            $png = (string) ob_get_clean();
+            imagedestroy($immagine);
+
+            return 'data:image/png;base64,'.base64_encode($png);
+        };
+
+        foreach (['trasparente (canvas mai toccato)' => $vuota(true), 'tutta bianca' => $vuota(false)] as $caso => $valore) {
+            $this->post($this->urlPreiscrizione(), $this->datiPreiscrizione(['firma_png' => $valore, 'firma_nome' => 'Giulia', 'firma_in_qualita_di' => 'interessato']))
+                ->assertSessionHasErrors(['firma_png' => 'La firma è vuota o non è valida: cancellala e firma di nuovo nel riquadro.'], null, 'default');
+            $this->assertNull(app(AllegatiIscrizione::class)->ricodificaFirma($valore), $caso);
+        }
+
+        $this->assertSame(0, Socio::withoutGlobalScopes()->count());
+        $this->assertSame([], Storage::disk('local')->allFiles());
+
+        // Un solo tratto basta
+        $this->assertNotNull(app(AllegatiIscrizione::class)->ricodificaFirma($this->firmaPng()));
+    }
+
     public function test_il_png_viene_ricodificato_senza_dati_estranei(): void
     {
         $this->firma(AsdSettings::MODULO_OBBLIGATORIA);
@@ -300,6 +333,38 @@ class FirmaModuloTest extends TestCase
         $esito = app(MergeSociService::class)->merge($principale, $duplicato);
         $this->assertSame(1, $esito['firme_modulo']);
         $this->assertSame($principale->id, FirmaModulo::withoutGlobalScopes()->sole()->socio_id);
+    }
+
+    public function test_export_collega_la_firma_al_file_e_l_eliminazione_porta_via_tutto(): void
+    {
+        $this->firma(AsdSettings::MODULO_OBBLIGATORIA);
+        $this->post($this->urlPreiscrizione(), $this->datiPreiscrizione($this->campiFirma()))->assertSessionHasNoErrors();
+        $socio = Socio::withoutGlobalScopes()->where('email', 'giulia@example.com')->firstOrFail();
+        $firma = FirmaModulo::withoutGlobalScopes()->sole();
+
+        // Export: la riga della firma dice quale file dell'archivio è l'immagine
+        $export = app(DatiPersonali::class)->socio($socio);
+        $fileFirma = $export['firme_modulo'][0]['file_nell_archivio'];
+        $this->assertNotNull($fileFirma);
+        $this->assertContains($fileFirma, array_column($export['documenti'], 'file_nell_archivio'));
+        $this->assertSame('127.0.0.1', $export['firme_modulo'][0]['ip'], 'Le prove della firma sono dati dell\'interessato');
+
+        // Il registro attività non copia IP e user agent della firma
+        $registro = Activity::query()->where('subject_type', $firma->getMorphClass())->where('subject_id', $firma->id)->get();
+        $this->assertNotEmpty($registro);
+        foreach ($registro as $voce) {
+            $json = json_encode([$voce->properties, $voce->attribute_changes]);
+            $this->assertStringNotContainsString('127.0.0.1', (string) $json);
+            $this->assertStringNotContainsString('user_agent', (string) $json);
+        }
+
+        // Eliminazione definitiva del socio: firma, documento e file vanno via
+        $percorso = DocumentoSocio::withoutGlobalScopes()->findOrFail($firma->documento_socio_id)->percorso_file;
+        Storage::disk('local')->assertExists($percorso);
+        $socio->forceDelete();
+        $this->assertSame(0, FirmaModulo::withoutGlobalScopes()->count());
+        $this->assertSame(0, DocumentoSocio::withoutGlobalScopes()->withTrashed()->count());
+        Storage::disk('local')->assertMissing($percorso);
     }
 
     public function test_configurazione_salva_le_modalita_e_spiega_la_firma_semplice(): void

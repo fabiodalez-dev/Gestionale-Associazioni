@@ -9,9 +9,11 @@ use App\Models\Corso;
 use App\Models\Evento;
 use App\Models\IscrizioneCorso;
 use App\Models\Istruttore;
+use App\Models\PeriodoCorso;
 use App\Models\PianoAbbonamento;
 use App\Models\Sede;
 use App\Services\Asd\CorsiService;
+use App\Services\Asd\PeriodiCentroEstivo;
 use App\Services\Tessere\AnnoSociale;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -30,7 +32,10 @@ class CorsoController extends Controller
 {
     use AuthorizesRequests;
 
-    public function __construct(private readonly CorsiService $corsi) {}
+    public function __construct(
+        private readonly CorsiService $corsi,
+        private readonly PeriodiCentroEstivo $periodiCentro,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -97,7 +102,7 @@ class CorsoController extends Controller
 
         $iscrizioni = $corso->iscrizioni()
             ->with(['socio:id,nome,cognome,numero_socio', 'piano:id,nome,tipo', 'quota:id,importo,data_pagamento',
-                'quote:id,importo,data_pagamento,data_scadenza,riferimento_type,riferimento_id,created_at', 'servizi:id,iscrizione_id,nome'])
+                'quote:id,importo,data_pagamento,data_scadenza,riferimento_type,riferimento_id,created_at', 'servizi:id,iscrizione_id,nome', 'periodiScelti'])
             ->get()
             ->sortBy(fn (IscrizioneCorso $i) => [
                 array_search($i->stato, array_keys(IscrizioneCorso::STATI), true),
@@ -113,8 +118,14 @@ class CorsoController extends Controller
             ->limit(8)
             ->get();
 
+        // Periodi datati (centri estivi) con gli iscritti che occupano un posto
+        $periodi = $corso->periodi()->get();
+        $postiPeriodi = $periodi->mapWithKeys(fn (PeriodoCorso $p): array => [$p->id => $this->periodiCentro->postiOccupati($p)]);
+
         return view('asd.corsi.show', [
             'corso' => $corso->load('sede:id,nome'),
+            'periodi' => $periodi,
+            'postiPeriodi' => $postiPeriodi,
             'iscrizioni' => $iscrizioni,
             'postiOccupati' => $this->corsi->postiOccupati($corso),
             'prossimeLezioni' => $prossimeLezioni,

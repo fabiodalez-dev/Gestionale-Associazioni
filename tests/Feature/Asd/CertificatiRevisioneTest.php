@@ -145,8 +145,8 @@ class CertificatiRevisioneTest extends TestCase
         $this->come($this->admin)->from(route('configurazioni.index', ['section' => 'asd']))
             ->post(route('configurazioni.asd'), $dati + ['certificati_promemoria_prima' => '30, 366', 'certificati_promemoria_dopo' => '0'])
             ->assertSessionHasErrors([
-                'certificati_promemoria_prima' => 'Ogni valore di promemoria prima della scadenza deve essere tra 1 e 365 giorni.',
-                'certificati_promemoria_dopo',
+                'certificati_promemoria_prima' => 'Ogni valore di promemoria prima della scadenza deve essere tra 0 e 365 giorni.',
+                'certificati_promemoria_dopo' => 'Ogni valore di promemoria dopo la scadenza deve essere tra 1 e 365 giorni.',
             ]);
         $this->assertSame([30, 7], $this->associazione->fresh()->asd()->certificati_promemoria_prima);
 

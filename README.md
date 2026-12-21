@@ -222,6 +222,10 @@ php artisan app:aggiorna --pacchetto=/percorso/gestionale-associazioni-vX.Y.Z.zi
 
 Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni versione sono nel [CHANGELOG](CHANGELOG.md).
 
+### Aggiornare alla 0.5.2
+
+Nessuna modifica all'applicazione e nessuna migration: corregge solo lo script con cui si pubblicano le release. Chi è sulla 0.5.1 può aggiornare o restare dov'è. Dettagli nel [CHANGELOG](CHANGELOG.md).
+
 ### Aggiornare alla 0.5.1
 
 Aggiornamento di sicurezza, senza migration: porta Laravel Fortify alla 1.45 per due avvisi sul login. Con la modalità ASD/SSD, la nota per la detrazione vale ora anche per i pagamenti in contanti. Chi ha salvato le impostazioni fiscali con la 0.5.0 trova ancora i contanti esclusi e, se li vuole inclusi, toglie la spunta in Configurazioni → Ricevute e fisco. Dettagli nel [CHANGELOG](CHANGELOG.md).

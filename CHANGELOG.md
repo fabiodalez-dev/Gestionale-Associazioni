@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.5.2] - 2026-12-21
+
+Nessuna modifica all'applicazione: corregge lo script di pubblicazione delle release. Nessuna migration e nessuna nuova variabile di configurazione; chi è sulla 0.5.1 può aggiornare o restare dov'è.
+
 ### Correzioni
 
 - **`bin/create-release.sh` con le versioni vecchie della GitHub CLI.** Dopo il push del tag lo script cercava l'esecuzione della Action con `gh run list --event`, un'opzione che la gh 2.23 di Debian 12 non ha: lo script si fermava e la release andava seguita a mano. Ora la cerca con l'API REST di GitHub, che funziona con qualsiasi versione di gh, e se la lettura fallisce si ferma subito con un errore chiaro invece di riprovare per due minuti.

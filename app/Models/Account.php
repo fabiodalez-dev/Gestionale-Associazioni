@@ -141,7 +141,12 @@ class Account extends Authenticatable implements ExportsPersonalData, MustVerify
             ->where(fn ($query) => $query
                 ->where(fn ($personali) => $personali->where('account_id', $this->id)->whereNull('socio_tutelato_id'))
                 ->when($this->socio_id !== null, fn ($q) => $q->orWhere('socio_tutelato_id', $this->socio_id))
-                ->orWhereIn('socio_tutelato_id', $sociTutelati));
+                ->orWhereIn('socio_tutelato_id', $sociTutelati)
+                // Prenotazioni fatte dal minore con il proprio account: la
+                // policy le mostra già al tutore, l'elenco deve coincidere
+                ->orWhere(fn ($dirette) => $dirette->whereNull('socio_tutelato_id')
+                    ->whereIn('account_id', Account::forAssociazione($this->associazione_id)
+                        ->whereIn('socio_id', $sociTutelati)->select('id'))));
     }
 
     /**

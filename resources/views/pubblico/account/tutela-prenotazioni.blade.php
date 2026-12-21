@@ -13,7 +13,7 @@
                 <a href="{{ route('pubblico.account.prenotazioni.show', [$associazione->slug, $prenotazione]) }}">
                     {{ $prenotazione->evento?->titolo ?? 'Evento archiviato' }}
                 </a>
-                <span class="text-muted">{{ ucfirst(str_replace('_', ' ', $prenotazione->stato)) }}</span>
+                @include('pubblico.account._stato-badge')
             </li>
         @empty
             <li class="list-group-item">Nessuna prenotazione.</li>

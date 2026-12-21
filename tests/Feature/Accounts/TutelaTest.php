@@ -14,6 +14,7 @@ use App\Notifications\Prenotazioni\ConfermataNotification;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
 
 class TutelaTest extends TestCase
@@ -75,6 +76,13 @@ class TutelaTest extends TestCase
         $this->post($url, $dati)->assertSessionHasErrors('valida_dal');
         $this->patch($url.'/'.$tutela->id.'/revoca')->assertSessionHasNoErrors();
         $this->assertSame($admin->id, $tutela->fresh()->revocata_da);
+        // Una seconda revoca non cambia nulla e non scrive un altro evento
+        $this->patch($url.'/'.$tutela->id.'/revoca')->assertSessionHasNoErrors();
+
+        $eventi = Activity::query()->where('subject_type', $tutela->getMorphClass())->where('subject_id', $tutela->id)
+            ->orderBy('id')->pluck('event')->all();
+        $this->assertSame(['tutela_registrata', 'tutela_revocata'], $eventi);
+        $this->assertTrue(Activity::query()->where('event', 'tutela_registrata')->where('causer_id', $admin->id)->exists());
     }
 
     public function test_tutore_accede_solo_ai_propri_minori_nel_periodo_di_validita(): void
@@ -160,5 +168,52 @@ class TutelaTest extends TestCase
 
         $this->actingAs($this->tutore, 'account')
             ->get($this->area('/tutele/'.$tutela->id.'/quote/'.$quota->id.'/ricevuta'))->assertNotFound();
+    }
+
+    public function test_il_link_ai_minori_tutelati_compare_solo_con_una_tutela_attiva(): void
+    {
+        $this->actingAs($this->tutore, 'account')
+            ->get($this->area())->assertOk()->assertDontSee('Minori tutelati');
+
+        $tutela = $this->tutela();
+        $this->get($this->area())->assertOk()->assertSee('Minori tutelati');
+
+        $tutela->update(['revocata_at' => now()]);
+        $this->get($this->area())->assertOk()->assertDontSee('Minori tutelati');
+    }
+
+    public function test_il_tutore_vede_nel_proprio_elenco_anche_le_prenotazioni_fatte_dal_minore(): void
+    {
+        $this->tutela();
+        $accountMinore = Account::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'socio_id' => $this->minore->id,
+        ]);
+        $evento = Evento::factory()->pubblicato()->create([
+            'associazione_id' => $this->associazione->id,
+            'titolo' => 'Torneo Zwirblatt',
+            'data_evento' => now()->addWeek(),
+        ]);
+        Prenotazione::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'evento_id' => $evento->id,
+            'account_id' => $accountMinore->id,
+            'stato' => Prenotazione::STATO_CONFERMATA,
+        ]);
+        $estraneo = Account::factory()->create(['associazione_id' => $this->associazione->id]);
+        $altroEvento = Evento::factory()->pubblicato()->create([
+            'associazione_id' => $this->associazione->id,
+            'titolo' => 'Gara Quorvendi',
+            'data_evento' => now()->addWeek(),
+        ]);
+        Prenotazione::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'evento_id' => $altroEvento->id,
+            'account_id' => $estraneo->id,
+            'stato' => Prenotazione::STATO_CONFERMATA,
+        ]);
+
+        $this->actingAs($this->tutore, 'account')->get($this->area('/prenotazioni'))->assertOk()
+            ->assertSee('Torneo Zwirblatt')->assertDontSee('Gara Quorvendi');
     }
 }

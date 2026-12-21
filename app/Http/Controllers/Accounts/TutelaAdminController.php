@@ -65,7 +65,7 @@ class TutelaAdminController extends Controller
                 throw ValidationException::withMessages(['valida_dal' => 'Esiste già una tutela con un periodo sovrapposto.']);
             }
 
-            Tutela::create([
+            $tutela = Tutela::create([
                 'associazione_id' => $account->associazione_id,
                 'account_id' => $account->id,
                 'socio_id' => $socio->id,
@@ -74,6 +74,11 @@ class TutelaAdminController extends Controller
                 'verificata_at' => now(),
                 'creata_da' => $request->user()->id,
             ]);
+
+            activity()->causedBy($request->user())->performedOn($tutela)->event('tutela_registrata')
+                ->withProperties(['account_id' => $account->id, 'socio_id' => $socio->id,
+                    'valida_dal' => $dati['valida_dal'], 'valida_al' => $dati['valida_al'] ?? null])
+                ->log('Tutela registrata');
         });
 
         return back()->with('success', 'Tutela registrata.');
@@ -85,8 +90,14 @@ class TutelaAdminController extends Controller
 
         $tutela = Tutela::forAssociazione($account->associazione_id)
             ->where('account_id', $account->id)->findOrFail($tutela);
-        Tutela::forAssociazione($account->associazione_id)->whereKey($tutela->id)->whereNull('revocata_at')
+        $revocate = Tutela::forAssociazione($account->associazione_id)->whereKey($tutela->id)->whereNull('revocata_at')
             ->update(['revocata_at' => now(), 'revocata_da' => $request->user()->id]);
+
+        if ($revocate > 0) {
+            activity()->causedBy($request->user())->performedOn($tutela)->event('tutela_revocata')
+                ->withProperties(['account_id' => $account->id, 'socio_id' => $tutela->socio_id])
+                ->log('Tutela revocata');
+        }
 
         return back()->with('success', 'Tutela revocata.');
     }

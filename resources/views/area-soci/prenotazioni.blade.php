@@ -9,7 +9,7 @@
             <li class="list-group-item d-flex flex-wrap gap-3 justify-content-between align-items-center">
                 <div>
                     <strong>{{ $prenotazione->evento?->titolo ?? 'Evento archiviato' }}</strong>
-                    <div>{{ ucfirst(str_replace('_', ' ', $prenotazione->stato)) }}</div>
+                    <div>@include('pubblico.account._stato-badge')</div>
                 </div>
                 <div class="d-flex gap-2">
                     @if ($prenotazione->stato === \App\Models\Prenotazione::STATO_CONFERMATA)

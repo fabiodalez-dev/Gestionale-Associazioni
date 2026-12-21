@@ -22,7 +22,9 @@ class AsdFiscoRequest extends ConfigurazioniRequest
 
         return [
             'detrazione_attiva' => ['nullable', 'boolean'],
-            'detrazione_testo' => ['nullable', 'string', $massimo, 'required_if_accepted:detrazione_attiva'],
+            // Vuoto: il testo proposto (AsdFiscoSettings::TESTO_DETRAZIONE_PREDEFINITO)
+            'detrazione_testo' => ['nullable', 'string', $massimo],
+            'detrazione_attivita' => ['nullable', 'string', 'max:'.AsdFiscoSettings::LUNGHEZZA_MASSIMA_ATTIVITA],
             'detrazione_eta_min' => ['required', 'integer', 'min:0', 'max:120'],
             'detrazione_eta_max' => ['required', 'integer', 'min:0', 'max:120', 'gte:detrazione_eta_min'],
             'detrazione_categorie' => ['nullable', 'array'],
@@ -61,6 +63,7 @@ class AsdFiscoRequest extends ConfigurazioniRequest
     {
         return [
             'detrazione_testo' => 'testo della nota per la detrazione',
+            'detrazione_attivita' => 'attività sportiva',
             'detrazione_eta_min' => 'età minima',
             'detrazione_eta_max' => 'età massima',
             'detrazione_categorie' => 'categorie di quota',
@@ -79,7 +82,6 @@ class AsdFiscoRequest extends ConfigurazioniRequest
     public function messages(): array
     {
         return [
-            'detrazione_testo.required_if_accepted' => 'Scrivi il testo della nota oppure spegni la nota per la detrazione.',
             'detrazione_eta_max.gte' => "L'età massima non può essere minore di quella minima.",
         ];
     }

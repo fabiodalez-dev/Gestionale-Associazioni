@@ -118,6 +118,10 @@ class RicevutaService
                     'anno_riferimento' => $annoRiferimento,
                     'importo' => $quota->importo,
                     'emessa_at' => now(),
+                    // Socio dell'emissione (modalità ASD/SSD): la nota per la
+                    // detrazione si completa con i suoi dati anche se poi la
+                    // quota passa a un altro socio
+                    'socio_id' => $associazione?->asd()->attiva ? $socio?->id : null,
                     'intestatario_nome' => $socio !== null ? (string) $socio->nome : null,
                     'intestatario_cognome' => $socio !== null ? (string) $socio->cognome : null,
                     'intestatario_codice_fiscale' => $socio?->codice_fiscale,
@@ -284,6 +288,11 @@ class RicevutaService
      */
     public function pdfContent(Ricevuta $ricevuta): string
     {
+        // Nota per la detrazione in attesa di un codice fiscale (modalità
+        // ASD/SSD): si completa ora se il dato è arrivato, altrimenti la
+        // ricevuta si stampa senza la nota, mai con un codice fiscale vuoto
+        $this->fisco->completaDetrazione($ricevuta);
+
         $quota = $this->quota($ricevuta);
         $socio = $this->socio($quota);
 

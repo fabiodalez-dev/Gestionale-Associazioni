@@ -186,7 +186,7 @@ class FiscoRevisioneTest extends TestCase
         $this->associazione->asdFisco()->aggiorna(['detrazione_metodi_esclusi' => ['contanti'], 'detrazione_categorie' => ['corso']]);
 
         $this->come()->from(route('configurazioni.index', ['section' => 'asd']))->post(route('configurazioni.asd.fisco'), [
-            '_form' => 'asd-fisco', 'detrazione_attiva' => '1', 'detrazione_testo' => '',
+            '_form' => 'asd-fisco', 'detrazione_attiva' => '1', 'detrazione_testo' => str_repeat('x', 2001),
             'detrazione_eta_min' => 5, 'detrazione_eta_max' => 18, 'aliquota_iva_default' => 22,
         ])->assertSessionHasErrors('detrazione_testo');
 

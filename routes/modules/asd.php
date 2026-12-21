@@ -8,6 +8,7 @@ use App\Http\Controllers\Asd\CorsoController;
 use App\Http\Controllers\Asd\IscrizioneCorsoController;
 use App\Http\Controllers\Asd\IstruttoreController;
 use App\Http\Controllers\Asd\OreIstruttoriController;
+use App\Http\Controllers\Asd\PaganteRicevutaController;
 use App\Http\Controllers\Asd\PeriodoCorsoController;
 use App\Http\Controllers\Asd\PianoAbbonamentoController;
 use App\Http\Controllers\Asd\ServizioCorsoController;
@@ -54,6 +55,10 @@ Route::middleware(['auth', 'tenant', 'asd'])->group(function () {
 
     // Fisco della modalità (fase 6): ricevute, IVA, natura delle categorie
     Route::post('/configurazioni/asd/fisco', [AsdController::class, 'fisco'])->name('configurazioni.asd.fisco');
+
+    // Codice fiscale di chi ha pagato, per la nota per la detrazione in attesa
+    Route::get('/quote/{quota}/ricevuta/pagante', [PaganteRicevutaController::class, 'edit'])->name('quote.ricevuta.pagante');
+    Route::put('/quote/{quota}/ricevuta/pagante', [PaganteRicevutaController::class, 'update'])->name('quote.ricevuta.pagante.update');
     // IVA della prima nota: categorie con natura, aliquota, esenzione e
     // detraibilità; riepilogo IVA per periodo (permessi economia.*)
     Route::get('/categorie-movimento', [CategoriaMovimentoController::class, 'index'])->name('categorie-movimento.index');

@@ -33,11 +33,18 @@
                 <textarea class="form-control @error('detrazione_testo') is-invalid @enderror" id="fisco_testo" name="detrazione_testo" rows="4" maxlength="{{ \App\Settings\AsdFiscoSettings::LUNGHEZZA_MASSIMA_TESTO }}">{{ old('detrazione_testo', $fisco->detrazione_testo) }}</textarea>
                 @error('detrazione_testo')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 <div class="form-text">
-                    Vuoto di proposito: scrivetelo con il consulente. Segnaposto:
+                    Testo proposto con i dati chiesti dal DM 28/03/2007 (art. 15, comma 1, lettera i-quinquies del TUIR): verificatelo con il consulente. Lasciato vuoto torna quello proposto.
+                    Se il testo usa un codice fiscale che manca, la ricevuta si scarica solo dopo averlo inserito nella scheda (o senza la nota). Segnaposto:
                     @foreach (\App\Settings\AsdFiscoSettings::SEGNAPOSTO as $segnaposto => $descrizione)
                         <code>{{ $segnaposto }}</code> {{ $descrizione }}@if (! $loop->last); @endif
                     @endforeach
                 </div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="fisco_attivita">Attività sportiva</label>
+                <input type="text" class="form-control @error('detrazione_attivita') is-invalid @enderror" id="fisco_attivita" name="detrazione_attivita" maxlength="{{ \App\Settings\AsdFiscoSettings::LUNGHEZZA_MASSIMA_ATTIVITA }}" value="{{ old('detrazione_attivita', $fisco->detrazione_attivita) }}">
+                @error('detrazione_attivita')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                <div class="form-text">Per <code>{attivita}</code>: si usano le discipline dei tesseramenti sportivi del socio nella stagione della quota; senza, questa.</div>
             </div>
             <div class="row g-3 mb-3">
                 <div class="col-md-3">
@@ -51,7 +58,7 @@
                     @error('detrazione_eta_max')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
                 <div class="col-md-6">
-                    <div class="form-text mt-md-4">Età compiuta alla data del pagamento; senza data di nascita la nota non si stampa.</div>
+                    <div class="form-text mt-md-4">Anno del pagamento meno anno di nascita (circolare AdE 34/E/2008: basta avere l'età per una parte dell'anno, quindi entra anche chi compie un anno più del massimo nell'anno del pagamento, es. 19 con massimo 18); senza data di nascita la nota non si stampa.</div>
                 </div>
                 <div class="col-md-6">
                     <span class="form-label d-block">Per le quote di</span>

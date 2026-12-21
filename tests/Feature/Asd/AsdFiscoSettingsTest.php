@@ -8,6 +8,7 @@ use App\Models\Utente;
 use App\Settings\AsdFiscoSettings;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Concerns\ModalitaAsd;
 use Tests\TestCase;
 
@@ -45,7 +46,8 @@ class AsdFiscoSettingsTest extends TestCase
         $fisco = $this->associazione->asdFisco();
 
         $this->assertFalse($fisco->detrazione_attiva);
-        $this->assertSame('', $fisco->detrazione_testo);
+        $this->assertSame(AsdFiscoSettings::TESTO_DETRAZIONE_PREDEFINITO, $fisco->detrazione_testo);
+        $this->assertSame(AsdFiscoSettings::ATTIVITA_PREDEFINITA, $fisco->detrazione_attivita);
         $this->assertSame([5, 18], [$fisco->detrazione_eta_min, $fisco->detrazione_eta_max]);
         $this->assertSame([Quota::CATEGORIA_CORSO, Quota::CATEGORIA_CARNET], $fisco->detrazione_categorie);
         $this->assertSame(['contanti'], $fisco->detrazione_metodi_esclusi);
@@ -80,6 +82,25 @@ class AsdFiscoSettingsTest extends TestCase
         $this->assertSame(['contanti'], $altra->asdFisco()->detrazione_metodi_esclusi);
     }
 
+    /**
+     * Le associazioni che avevano salvato il testo vuoto (prima non c'era un
+     * testo proposto) ricevono quello proposto.
+     */
+    public function test_un_testo_gia_salvato_vuoto_diventa_quello_proposto(): void
+    {
+        $this->associazione->asdFisco()->aggiorna(['detrazione_testo' => 'Provvisorio']);
+        $aggiornate = DB::table('settings')
+            ->where('associazione_id', $this->associazione->id)
+            ->where('group', 'asd_fisco')
+            ->whereIn('name', ['detrazione_testo', 'detrazione_attivita'])
+            ->update(['payload' => json_encode('')]);
+        $this->assertGreaterThanOrEqual(1, $aggiornate);
+
+        $fisco = Associazione::query()->findOrFail($this->associazione->id)->asdFisco();
+        $this->assertSame(AsdFiscoSettings::TESTO_DETRAZIONE_PREDEFINITO, $fisco->detrazione_testo);
+        $this->assertSame(AsdFiscoSettings::ATTIVITA_PREDEFINITA, $fisco->detrazione_attivita);
+    }
+
     public function test_la_sezione_avvisa_di_far_verificare_i_testi_al_consulente(): void
     {
         $this->associazione->forceFill(['partita_iva' => null])->save();
@@ -89,10 +110,13 @@ class AsdFiscoSettingsTest extends TestCase
             ->assertOk()
             ->assertSee('data-sezione="asd-fisco"', false)
             ->assertSee('Da far verificare al consulente.')
-            ->assertSee('Vuoto di proposito: scrivetelo con il consulente.')
+            ->assertSee('Testo proposto con i dati chiesti dal DM 28/03/2007')
             ->assertSee('{pagante}')
+            ->assertSee('{attivita}')
+            ->assertSee('{data_nascita}')
             ->assertSee("Serve la partita IVA nei dati dell'associazione.", false)
-            ->assertSee('id="fisco_testo" name="detrazione_testo" rows="4" maxlength="2000"></textarea>', false);
+            ->assertSee('id="fisco_testo" name="detrazione_testo" rows="4" maxlength="2000">'.e(AsdFiscoSettings::TESTO_DETRAZIONE_PREDEFINITO).'</textarea>', false)
+            ->assertSee('name="detrazione_attivita"', false);
     }
 
     public function test_salvataggio_dalle_configurazioni(): void
@@ -103,6 +127,7 @@ class AsdFiscoSettingsTest extends TestCase
         $this->come()->post(route('configurazioni.asd.fisco'), [
             'detrazione_attiva' => '1',
             'detrazione_testo' => 'Testo {importo}',
+            'detrazione_attivita' => ' Nuoto ',
             'detrazione_eta_min' => 6,
             'detrazione_eta_max' => 17,
             'detrazione_categorie' => ['centro_estivo'],
@@ -116,6 +141,7 @@ class AsdFiscoSettingsTest extends TestCase
         $fisco = $this->associazione->fresh()->asdFisco();
         $this->assertTrue($fisco->detrazione_attiva);
         $this->assertSame('Testo {importo}', $fisco->detrazione_testo);
+        $this->assertSame('Nuoto', $fisco->detrazione_attivita);
         $this->assertSame([6, 17], [$fisco->detrazione_eta_min, $fisco->detrazione_eta_max]);
         $this->assertSame(['centro_estivo'], $fisco->detrazione_categorie);
         $this->assertSame(['contanti', 'altro'], $fisco->detrazione_metodi_esclusi);
@@ -137,6 +163,8 @@ class AsdFiscoSettingsTest extends TestCase
         $this->assertSame([], $fisco->detrazione_metodi_esclusi);
         $this->assertFalse($fisco->detrazione_attiva);
         $this->assertSame('', $fisco->ricevuta_piede);
+        $this->assertSame(AsdFiscoSettings::TESTO_DETRAZIONE_PREDEFINITO, $fisco->detrazione_testo, 'Testo vuoto: quello proposto');
+        $this->assertSame(AsdFiscoSettings::ATTIVITA_PREDEFINITA, $fisco->detrazione_attivita);
     }
 
     public function test_validazione_e_autorizzazione(): void
@@ -144,7 +172,8 @@ class AsdFiscoSettingsTest extends TestCase
         $this->attivaAsd($this->associazione);
         $this->come()->post(route('configurazioni.asd.fisco'), [
             'detrazione_attiva' => '1',
-            'detrazione_testo' => '',
+            'detrazione_testo' => str_repeat('x', 2001),
+            'detrazione_attivita' => str_repeat('x', 151),
             'detrazione_eta_min' => 10,
             'detrazione_eta_max' => 5,
             'detrazione_categorie' => ['inventata'],
@@ -152,7 +181,7 @@ class AsdFiscoSettingsTest extends TestCase
             'aliquota_iva_default' => 0,
             'ricevuta_piede' => str_repeat('x', 2001),
         ])->assertSessionHasErrors([
-            'detrazione_testo', 'detrazione_eta_max', 'detrazione_categorie.0', 'detrazione_metodi_esclusi.0', 'aliquota_iva_default', 'ricevuta_piede',
+            'detrazione_testo', 'detrazione_attivita', 'detrazione_eta_max', 'detrazione_categorie.0', 'detrazione_metodi_esclusi.0', 'aliquota_iva_default', 'ricevuta_piede',
         ]);
 
         $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
@@ -172,7 +201,7 @@ class AsdFiscoSettingsTest extends TestCase
         $this->come()->post(route('configurazioni.asd.fisco'), [
             'detrazione_testo' => 'Non deve arrivare', 'detrazione_eta_min' => 5, 'detrazione_eta_max' => 18, 'aliquota_iva_default' => 22,
         ])->assertNotFound();
-        $this->assertSame('', $this->associazione->fresh()->asdFisco()->detrazione_testo);
+        $this->assertSame(AsdFiscoSettings::TESTO_DETRAZIONE_PREDEFINITO, $this->associazione->fresh()->asdFisco()->detrazione_testo);
 
         $this->come()->post(route('configurazioni.asd.prolunga-tessere'))->assertNotFound();
 

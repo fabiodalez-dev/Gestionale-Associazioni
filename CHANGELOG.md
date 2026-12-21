@@ -56,6 +56,7 @@ Modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantisti
 - **Qualifica del socio.** Nella scheda del socio (con la modalità attiva): "Socio", "Solo tesserato (atleta)" o "Socio e tesserato", con un filtro nell'elenco soci. Il solo tesserato resta fuori da libro soci, assemblee, elezioni e proposte: se lo diventa dopo aver confermato la presenza in assemblea perde voto e deleghe, e la sua adesione a una proposta non conta per la soglia. Con la modalità spenta la qualifica resta salvata ma non esclude nessuno, e un preset con il filtro qualifica non si applica.
 - **Affiliazioni.** Nuovo riquadro in Configurazioni → Modalità ASD/SSD con le affiliazioni dell'associazione (FSN, DSA, EPS o altro, con sigla e codice di affiliazione); eliminandone una, i tesseramenti già registrati tengono il nome dell'ente.
 - **Tesseramenti sportivi.** Nuovo tab Sport nella scheda del socio per registrare tessera dell'ente, disciplina, qualifica sportiva (atleta, tecnico, dirigente, giudice), agonista e date per stagione; nuova pagina Sport → Tesseramenti sportivi con filtro per stagione, ricerca ed export CSV. Stessi permessi delle tessere; unione dei soci duplicati ed export dei dati personali li comprendono.
+- **Filtri ed export dell'elenco soci.** Con la modalità attiva l'elenco soci si filtra per federazione o ente (anche "senza tesseramento sportivo") e per stagione sportiva, sullo stesso tesseramento; l'export Excel/CSV e quello della selezione hanno le colonne qualifica, ente, numero di tessera, disciplina e stagione.
 
 #### Corsi, abbonamenti e carnet
 
@@ -103,6 +104,9 @@ Modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantisti
 - **Natura istituzionale o commerciale.** Si sceglie su corsi (istituzionale di default), piani di abbonamento (vuoto = come il corso), categorie di prima nota e singoli movimenti (vuoto = come la categoria). Le quote dei corsi e dei carnet la ereditano (anche da un corso eliminato), l'incasso in prima nota la riporta (una quota senza natura vale istituzionale, come sulla ricevuta) e il pagamento di un compenso prende quella della categoria "Compensi istruttori". Il report economico divide entrate, uscite e saldo per natura.
 - **Quote per categoria.** L'elenco delle quote mostra la categoria (corso, carnet, centro estivo) accanto alla causale, con un filtro che vale anche per l'export CSV (se resta nell'indirizzo a modalità spenta, il selettore si vede per poterlo togliere); KPI delle quote e dashboard dividono l'incassato dell'anno per categoria. L'API v1 riporta `categoria` nelle quote e accetta `filter[categoria]`.
 - **Dashboard.** Nuovi riquadri "Lezioni di oggi" (orario, presenti su iscritti contati come nel kiosk, compresi i posti entrati con le prenotazioni, link al kiosk del check-in per chi può usarlo) e "Carnet in esaurimento" (ingressi residui fino alla soglia configurata, 2 di default, o scadenza entro 14 giorni), per chi vede i corsi; come i certificati, solo con la modalità attiva e nella vista di un'associazione.
+- **IVA delle categorie.** Le categorie commerciali della prima nota hanno l'aliquota IVA (o il codice di esenzione con l'aliquota 0) e, per le uscite, la percentuale di IVA detraibile; nuova pagina "Categorie e IVA" per crearle e modificarle.
+- **IVA dei movimenti.** I movimenti commerciali salvano imponibile, IVA e IVA detraibile al momento della registrazione, con lo stesso calcolo in centesimi delle ricevute (solo con la partita IVA e l'IVA attiva nelle impostazioni fiscali).
+- **Riepilogo IVA.** Nuova pagina con IVA sulle vendite, IVA detraibile e saldo per periodo, mese o trimestre e per aliquota. Il saldo presuppone il regime ordinario: per la L. 398/1991 serve il consulente. Migration: colonne IVA su `categorie_movimento` e `movimenti`.
 - **Lezioni di oggi.** Il riquadro usa il giorno di Roma, esclude le lezioni archiviate o eliminate e quelle dei corsi archiviati, e mostra al massimo 8 righe con il link al calendario.
 - **Carnet in esaurimento.** I giorni alla scadenza sono configurabili (14 di default, 0 per non considerarla) e non compare chi ha già un altro carnet valido.
 
@@ -112,6 +116,9 @@ Modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantisti
 - Il caricamento dalla pagina Documenti soci chiede anche il tipo di documento, come il tab Documenti della scheda socio: senza, un certificato caricato da lì non risultava tale.
 - Il docblock di `documenti:promemoria-scadenze` diceva che il comando non era nello scheduler: gira ogni giorno alle 7:45.
 - **Pagamento online di una quota eliminata.** Non viene più confermato in silenzio: finisce tra i pagamenti da verificare, per il rimborso.
+- **Elenco soci.** Un filtro con un valore non previsto (per esempio un array da un link modificato) viene ignorato invece di dare un errore 500.
+- **Scheda del socio.** Dopo un errore nel form del tesseramento sportivo la pagina si riapre senza errore 500, e il form dei documenti non riprende i valori del tesseramento.
+- **Assemblee e deleghe.** La qualifica dei soci si controlla senza rileggere l'associazione per ogni socio.
 
 ## [0.4.0] - 2026-12-03
 

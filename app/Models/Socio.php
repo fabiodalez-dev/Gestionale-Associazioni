@@ -8,6 +8,7 @@ use App\Models\Concerns\NelPerimetroSede;
 use App\Services\PresenzeSede\AnonimizzaPresenzeService;
 use App\Services\Privacy\ArchivioDatiPersonali;
 use App\Services\Verifica\DocumentoVerificaService;
+use App\Support\ModalitaAsdAttiva;
 use App\Support\Telefono;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -419,16 +420,26 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
     /** Socio con diritti associativi (non solo tesserato sportivo, con la modalità ASD accesa). */
     public function isSocioEffettivo(): bool
     {
-        return $this->qualifica !== self::QUALIFICA_TESSERATO
-            || ! self::qualificaInUso($this->associazione_id);
+        if ($this->qualifica !== self::QUALIFICA_TESSERATO) {
+            return true;
+        }
+
+        // Associazione già caricata: le sue impostazioni sono memorizzate sul modello
+        if ($this->relationLoaded('associazione') && $this->associazione !== null) {
+            return ! $this->associazione->asd()->attiva;
+        }
+
+        return ! self::qualificaInUso($this->associazione_id);
     }
 
-    /** La qualifica "tesserato" ha effetto solo con la modalità ASD accesa. */
+    /**
+     * La qualifica "tesserato" ha effetto solo con la modalità ASD accesa.
+     * Letta una volta per richiesta e associazione (ModalitaAsdAttiva): nei
+     * cicli su soci e deleghe non rilegge l'associazione per ogni socio.
+     */
     private static function qualificaInUso(?string $associazioneId): bool
     {
-        $associazione = filled($associazioneId) ? Associazione::query()->find($associazioneId) : null;
-
-        return $associazione?->asd()->attiva ?? false;
+        return ModalitaAsdAttiva::per($associazioneId);
     }
 
     /**

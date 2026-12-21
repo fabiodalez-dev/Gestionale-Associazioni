@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Operativita;
 use App\Exports\Operativita\SociSelezioneExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Operativita\AzioniBloccoSociRequest;
+use App\Models\Associazione;
 use App\Models\CategoriaSocio;
 use App\Models\Sede;
 use App\Models\Socio;
@@ -88,7 +89,7 @@ class AzioniBloccoSociController extends Controller
         ]);
 
         return Excel::download(
-            new SociSelezioneExport($validated['soci_ids']),
+            new SociSelezioneExport($validated['soci_ids'], Associazione::query()->find(Socio::currentAssociazioneId())),
             'soci-selezione-'.now()->format('Ymd-His').'.xlsx'
         );
     }

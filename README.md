@@ -222,6 +222,18 @@ php artisan app:aggiorna --pacchetto=/percorso/gestionale-associazioni-vX.Y.Z.zi
 
 Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni versione sono nel [CHANGELOG](CHANGELOG.md).
 
+### Aggiornare alla 0.5.0
+
+Porta la modalità ASD/SSD (issue #83), con 32 migration che aggiungono solo colonne e tabelle. Prima di aggiornare, tieni presente che:
+
+- **la modalità nasce spenta per tutte le associazioni**: finché resta spenta, menu, check-in, quote, ricevute, prima nota, report e dashboard si comportano come prima;
+- **l'aggiornamento esegue da solo** `migrate` e `app:aggiorna-permessi`, che porta i nuovi moduli di permessi "Corsi, abbonamenti e carnet" e "Istruttori e compensi"; i ruoli personalizzati vanno ricontrollati;
+- **due nuove attività nello scheduler**, `carnet:aggiorna-stati` alle 6:30 e i promemoria dei certificati medici in quella delle 7:45: con il cron di `schedule:run` già attivo non c'è niente da configurare;
+- **i moduli pubblici con il certificato medico** richiedono un limite di upload di PHP di almeno 10 MB;
+- **valori fiscali e soglie da far verificare al consulente**, se si accende la modalità: età e testo della nota per la detrazione, codici di esenzione e IVA detraibile delle categorie commerciali, soglie dei compensi degli istruttori e numerazione delle ricevute con la stagione sportiva.
+
+I dettagli per chi aggiorna sono in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); l'elenco completo è nel [CHANGELOG](CHANGELOG.md).
+
 ### Aggiornare alla 0.4.0
 
 È una versione funzionale, con 22 migration. Prima di aggiornare, tieni presente che:

@@ -81,20 +81,29 @@ Note specifiche della 0.4.0:
 - **Coda**: il `retry_after` predefinito delle code database, redis e beanstalkd passa a 360 secondi, più del timeout dei blocchi della stampa massiva delle tessere (300 secondi). Un valore fissato nel `.env` (`DB_QUEUE_RETRY_AFTER`, `REDIS_QUEUE_RETRY_AFTER`, `BEANSTALKD_QUEUE_RETRY_AFTER`) prevale e va portato almeno a 360.
 - **Estensione `exif`**: entra tra i requisiti dell'installer; l'updater non la controlla. Senza, le foto dei soci vengono ritagliate ma non raddrizzate e le altre immagini caricate restano come sono.
 
-Note specifiche della prossima versione (modalità ASD/SSD, issue #83). La modalità nasce spenta per tutte le associazioni e, finché resta spenta, menu, check-in, quote, ricevute, prima nota, report e dashboard si comportano come prima.
+Note specifiche della 0.5.0 (modalità ASD/SSD, issue #83). La modalità nasce spenta per tutte le associazioni e, finché resta spenta, menu, check-in, quote, ricevute, prima nota, report e dashboard si comportano come prima.
 
-- **Migration** (ventidue, tutte solo aggiunte; `schema.sql` è aggiornato a mano con le stesse colonne e le righe del registro delle migration):
+- **Migration** (trentadue, tutte solo aggiunte; `schema.sql` è aggiornato a mano con le stesse colonne e le righe del registro delle migration):
   - `2026_12_09_100000_add_certificato_to_documenti_socio`: `sottotipo`, `data_rilascio` e l'indice `idx_documenti_socio_tipo_scadenza` su `documenti_socio`.
   - `2026_12_10_100000` … `2026_12_10_100200`: `soci.qualifica` (default `socio`) e le tabelle `affiliazioni_sportive` e `tesseramenti_sportivi`.
   - `2026_12_11_100000` … `2026_12_11_100600`: `categoria` (default `associativa`), `riferimento_type` e `riferimento_id` su `quote`, `corso_id` su `eventi` e le tabelle `corsi`, `piani_abbonamento`, `iscrizioni_corso`, `carnet`, `carnet_movimenti`.
   - `2026_12_12_100000` … `2026_12_12_100400`: `istruttore_id` su `eventi` e le tabelle `istruttori`, `corso_istruttore`, `compensi_istruttori`, `ore_istruttori`.
   - `2026_12_13_100000` … `2026_12_13_100200`: `verificato_at` e `verificato_da` su `documenti_socio`, con `verificato_at = created_at` per i documenti già presenti (un `UPDATE` su tutta la tabella, veloce anche su archivi grandi); `allegati` (testo cifrato) su `iscrizioni_da_confermare`; tabella `firme_modulo`.
   - `2026_12_14_100000_add_natura_fiscale`, `2026_12_14_100100_add_dati_fiscali_to_ricevute`, `2026_12_14_100200_add_tutore_codice_fiscale_to_soci`: `natura` su `categorie_movimento` e `corsi` (default `istituzionale`) e, vuota, su `movimenti`, `piani_abbonamento` e `quote` (con `aliquota_iva`); dati fiscali e di chi ha pagato su `ricevute`, vuoti per le ricevute esistenti; `soci.tutore_codice_fiscale`.
-- **Impostazioni**: stanno nella tabella `settings`, gruppi `asd` (interruttore, certificati, stagione, carnet, soglie dei compensi, moduli pubblici) e `asd_fisco` (ricevute e fisco), senza migration delle impostazioni e senza colonne su `associazioni`. Il tipo scadenza `stagione` usa la colonna esistente `associazioni.tipo_scadenza_default`. I testi fiscali partono vuoti e il piede delle ricevute dalla frase stampata finora.
+  - `2026_12_15_100000` … `2026_12_15_100200`: `rate` e `rate_ogni_mesi` su `piani_abbonamento` e le tabelle `servizi_corso` e `iscrizioni_corso_servizi`; `firme_modulo.modalita` (default `disegnata`); `ricevute.anno_riferimento`.
+  - `2026_12_20_100000_soglie_compensi_predefinite_asd`: solo dati. Le associazioni con le soglie dei compensi salvate vuote ricevono 5.000 € e 15.000 €.
+  - `2026_12_20_100200` … `2026_12_20_100700`:
+    - `ricevute.detrazione_in_attesa`;
+    - aliquota, codice di esenzione e detraibilità dell'IVA su `categorie_movimento`; aliquota, esenzione, imponibile, imposta e IVA detraibile su `movimenti`;
+    - `piani_abbonamento.fatturazione`;
+    - `carnet_movimenti.chiave_scalo`, con indice univoco: la migration la valorizza sugli scali esistenti non stornati, e solo sul primo se ce n'erano due per lo stesso ingresso;
+    - le tabelle `periodi_corso` e `iscrizioni_corso_periodi`;
+    - `iscrizioni_corso.quote_tolte_al_ritiro`.
+- **Impostazioni**: stanno nella tabella `settings`, gruppi `asd` (interruttore, certificati, stagione, carnet, soglie dei compensi, moduli pubblici) e `asd_fisco` (ricevute e fisco), senza migration delle impostazioni e senza colonne su `associazioni`. Il tipo scadenza `stagione` usa la colonna esistente `associazioni.tipo_scadenza_default`. Le note fiscali partono spente: quella per la detrazione con un testo proposto, quella per le attività commerciali vuota. Il piede delle ricevute parte dalla frase stampata finora. Le soglie dei compensi partono da 5.000 € e 15.000 €. Per una SSD, al primo salvataggio con la modalità attiva, IVA e nota per la detrazione si accendono se le impostazioni fiscali non sono mai state salvate.
 - **Permessi**: nuovi moduli `corsi` e `istruttori`. L'updater lancia `app:aggiorna-permessi`; chi aggiorna a mano lo lancia dopo `migrate`, come per ogni aggiornamento.
 - **Scheduler**: `documenti:promemoria-scadenze` (ogni giorno alle 7:45, come prima) manda i promemoria dei certificati medici al posto del riepilogo generico di quei documenti per le associazioni con la modalità attiva; nuovo `carnet:aggiorna-stati` ogni giorno alle 6:30. Niente da configurare se il cron di `schedule:run` è già attivo.
 - **File dei moduli pubblici**: firma e certificato inviati da un ospite restano in `storage/app/private/iscrizioni-in-sospeso/` (disco `local`) fino alla conferma dell'email; il `model:prune` già pianificato su `IscrizioneDaConfermare` elimina anche i file delle conferme scadute. Il limite di upload di PHP (`upload_max_filesize`, `post_max_size`) deve permettere almeno 10 MB per il certificato.
-- **Ricevute**: quelle già emesse si stampano come prima, piede compreso; la numerazione resta per anno. I dati fiscali entrano solo nelle ricevute emesse con la modalità attiva.
+- **Ricevute**: quelle già emesse si stampano come prima, piede compreso; la numerazione resta per anno; per chi usa il tesseramento a stagione le nuove ricevute si numerano per anno solare del pagamento e stampano l'anno di riferimento. I dati fiscali entrano solo nelle ricevute emesse con la modalità attiva.
 - **`rinnovi:apri-anno` senza argomento** apre il prossimo anno sociale di ogni associazione (la prossima stagione per quelle a stagione) invece di `anno corrente + 1` per tutte. Chi lo lancia da cron con l'anno esplicito non vede differenze; per le associazioni ad anno solare il risultato è lo stesso.
 - **API v1**: le quote riportano il nuovo campo `categoria` e accettano `filter[categoria]`; `/api/v1/health` riporta il flag `asd`. Solo aggiunte.
 

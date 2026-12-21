@@ -60,6 +60,17 @@ class PrimaNotaService
     public const CATEGORIA_DONAZIONI = 'Donazioni';
 
     /**
+     * Categorie usate dai movimenti automatici, per tipo: non si rinominano
+     * né si eliminano dalla gestione delle categorie (modalità ASD/SSD).
+     *
+     * @var array<string, list<string>>
+     */
+    public const CATEGORIE_AUTOMATICHE = [
+        CategoriaMovimento::TIPO_ENTRATA => [self::CATEGORIA_QUOTE, self::CATEGORIA_CORSI, self::CATEGORIA_EVENTI, self::CATEGORIA_DONAZIONI],
+        CategoriaMovimento::TIPO_USCITA => [self::CATEGORIA_COMPENSI],
+    ];
+
+    /**
      * Seeding idempotente delle categorie del tenant: al primo accesso
      * (nessuna categoria presente) crea il set di default. Race-safe:
      * l'unique (associazione, nome, tipo) + catch assorbe i duplicati.

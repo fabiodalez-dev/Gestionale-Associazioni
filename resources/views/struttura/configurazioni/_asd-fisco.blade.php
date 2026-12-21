@@ -95,7 +95,7 @@
                     <div class="form-check form-switch mt-md-4">
                         <input type="hidden" name="iva_attiva" value="0">
                         <input class="form-check-input @error('iva_attiva') is-invalid @enderror" type="checkbox" role="switch" id="fisco_iva" name="iva_attiva" value="1" @checked(old('iva_attiva', $fisco->iva_attiva)) @disabled(blank($associazione->partita_iva) && ! $fisco->iva_attiva)>
-                        <label class="form-check-label" for="fisco_iva">Scorpora l'IVA sulle ricevute commerciali</label>
+                        <label class="form-check-label" for="fisco_iva">Scorpora l'IVA sulle ricevute e sui movimenti commerciali di prima nota</label>
                         @error('iva_attiva')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                     @if (blank($associazione->partita_iva))
@@ -119,7 +119,10 @@
             @if ($categorieMovimento->isEmpty())
                 <p class="text-muted small">Le categorie compaiono al primo accesso alla prima nota.</p>
             @else
-                <p class="text-muted small mb-2">Un movimento senza natura propria prende quella della sua categoria; il report economico le separa.</p>
+                <p class="text-muted small mb-2">
+                    Un movimento senza natura propria prende quella della sua categoria; il report economico le separa.
+                    Aliquota IVA, codice di esenzione, IVA detraibile e nuove categorie: <a href="{{ route('categorie-movimento.index') }}" data-link-categorie-iva>Categorie e IVA</a>.
+                </p>
                 <div class="table-responsive">
                     <table class="table table-sm align-middle">
                         <thead><tr><th>Categoria</th><th>Tipo</th><th>Natura</th></tr></thead>

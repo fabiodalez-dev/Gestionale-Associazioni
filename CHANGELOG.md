@@ -56,6 +56,7 @@ Modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantisti
 - **Qualifica del socio.** Nella scheda del socio (con la modalità attiva): "Socio", "Solo tesserato (atleta)" o "Socio e tesserato", con un filtro nell'elenco soci. Il solo tesserato resta fuori da libro soci, assemblee, elezioni e proposte: se lo diventa dopo aver confermato la presenza in assemblea perde voto e deleghe, e la sua adesione a una proposta non conta per la soglia. Con la modalità spenta la qualifica resta salvata ma non esclude nessuno, e un preset con il filtro qualifica non si applica.
 - **Affiliazioni.** Nuovo riquadro in Configurazioni → Modalità ASD/SSD con le affiliazioni dell'associazione (FSN, DSA, EPS o altro, con sigla e codice di affiliazione); eliminandone una, i tesseramenti già registrati tengono il nome dell'ente.
 - **Tesseramenti sportivi.** Nuovo tab Sport nella scheda del socio per registrare tessera dell'ente, disciplina, qualifica sportiva (atleta, tecnico, dirigente, giudice), agonista e date per stagione; nuova pagina Sport → Tesseramenti sportivi con filtro per stagione, ricerca ed export CSV. Stessi permessi delle tessere; unione dei soci duplicati ed export dei dati personali li comprendono.
+- **Filtri ed export dell'elenco soci.** Con la modalità attiva l'elenco soci si filtra per federazione o ente (anche "senza tesseramento sportivo") e per stagione sportiva, sullo stesso tesseramento; l'export Excel/CSV e quello della selezione hanno le colonne qualifica, ente, numero di tessera, disciplina e stagione.
 
 #### Corsi, abbonamenti e carnet
 
@@ -107,6 +108,9 @@ Modalità ASD/SSD (issue #83) per associazioni e società sportive dilettantisti
 - **Aggiornamento dalla pagina web su PHP-FPM** (#85). I comandi `php artisan` dell'aggiornamento partivano con il binario di PHP-FPM invece che con la CLI: il primo comando falliva e l'aggiornamento tornava indietro. Ora l'updater cerca la CLI della stessa versione di PHP e poi quella nel PATH; sugli hosting con più versioni si indica con `UPDATE_PHP_BINARY` nel `.env`. Se non la trova, o se trova un PHP più vecchio del minimo richiesto, i requisiti lo segnalano prima del backup e della copia dei file. Da terminale, `php artisan app:aggiorna` usa sempre il PHP con cui viene lanciato. Chi è sulla 0.4.0 con PHP-FPM installa questa versione da terminale con `php artisan app:aggiorna`, perché l'aggiornamento dalla pagina usa ancora il vecchio updater; dalla versione successiva la pagina funziona. Chi imposta `UPDATE_PHP_BINARY` modificando il `.env` a mano lancia poi `php artisan config:clear` se la configurazione è in cache.
 - Il caricamento dalla pagina Documenti soci chiede anche il tipo di documento, come il tab Documenti della scheda socio: senza, un certificato caricato da lì non risultava tale.
 - Il docblock di `documenti:promemoria-scadenze` diceva che il comando non era nello scheduler: gira ogni giorno alle 7:45.
+- **Elenco soci.** Un filtro con un valore non previsto (per esempio un array da un link modificato) viene ignorato invece di dare un errore 500.
+- **Scheda del socio.** Dopo un errore nel form del tesseramento sportivo la pagina si riapre senza errore 500, e il form dei documenti non riprende i valori del tesseramento.
+- **Assemblee e deleghe.** La qualifica dei soci si controlla senza rileggere l'associazione per ogni socio.
 
 ## [0.4.0] - 2026-12-03
 

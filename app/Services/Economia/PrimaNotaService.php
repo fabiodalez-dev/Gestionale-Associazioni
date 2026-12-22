@@ -9,6 +9,7 @@ use App\Models\Donazione;
 use App\Models\Movimento;
 use App\Models\Prenotazione;
 use App\Models\Quota;
+use App\Services\Fatture\FattureService;
 use App\Settings\AsdFiscoSettings;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
@@ -66,8 +67,8 @@ class PrimaNotaService
      * @var array<string, list<string>>
      */
     public const CATEGORIE_AUTOMATICHE = [
-        CategoriaMovimento::TIPO_ENTRATA => [self::CATEGORIA_QUOTE, self::CATEGORIA_CORSI, self::CATEGORIA_EVENTI, self::CATEGORIA_DONAZIONI],
-        CategoriaMovimento::TIPO_USCITA => [self::CATEGORIA_COMPENSI],
+        CategoriaMovimento::TIPO_ENTRATA => [self::CATEGORIA_QUOTE, self::CATEGORIA_CORSI, self::CATEGORIA_EVENTI, self::CATEGORIA_DONAZIONI, FattureService::CATEGORIA_ENTRATE],
+        CategoriaMovimento::TIPO_USCITA => [self::CATEGORIA_COMPENSI, FattureService::CATEGORIA_ENTRATE],
     ];
 
     /**

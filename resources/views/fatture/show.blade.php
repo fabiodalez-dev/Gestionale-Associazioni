@@ -43,7 +43,8 @@
                         <tr><td colspan="3" class="text-end">Imponibile</td><td class="text-end text-nowrap">{{ $euro($fattura->imponibile) }}</td></tr>
                         <tr><td colspan="3" class="text-end">{{ \App\Models\Movimento::etichettaTrattamentoIva((float) $fattura->aliquota_iva, $fattura->natura_iva) }}</td><td class="text-end text-nowrap">{{ $euro($fattura->imposta) }}</td></tr>
                         <tr class="fw-bold"><td colspan="3" class="text-end">Totale</td><td class="text-end text-nowrap" data-totale>{{ $euro($fattura->totale) }}</td></tr>
-                        @if ($fattura->esigibilita === 'S')<tr><td colspan="3" class="text-end">Da incassare (l'IVA la versa l'ente)</td><td class="text-end text-nowrap">{{ $euro($fattura->daIncassare()) }}</td></tr>@endif
+                        @if ($fattura->esigibilita === 'S')<tr><td colspan="3" class="text-end">Da incassare (l'IVA la versa l'ente)</td><td class="text-end text-nowrap">{{ $euro($fattura->importoDovuto()) }}</td></tr>@endif
+                        @foreach ($fattura->noteCredito as $nota)<tr><td colspan="3" class="text-end"><a href="{{ route('fatture.show', $nota) }}">{{ ucfirst($nota->etichetta()) }}</a></td><td class="text-end text-nowrap">- {{ $euro($nota->importoDovuto()) }}</td></tr>@endforeach
                     </tfoot>
                 </table>
             </div>
@@ -80,7 +81,12 @@
                         </form>
                     @endcan
                 @else
+                    @unless ($fattura->isDaSaldare())
+                        <p><i class="bi bi-check-circle me-1"></i>{{ $fattura->compensata ? 'Scalata dalla fattura '.$fattura->fatturaCollegata?->numeroCompleto().', che non era ancora incassata: niente da restituire.' : 'Stornata per intero: niente da incassare.' }}</p>
+                    @endunless
                     @can('update', $fattura)
+                        @if ($fattura->isDaSaldare())
+                        <p>{{ $fattura->tipo === \App\Models\FatturaEmessa::TIPO_NOTA_CREDITO ? 'Da restituire' : 'Da incassare' }}: <strong data-da-saldare>{{ $euro($fattura->daIncassare()) }}</strong></p>
                         <form method="POST" action="{{ route('fatture.incassa', $fattura) }}" class="mb-3">
                             @csrf
                             <label class="form-label" for="data">Saldata il</label>
@@ -89,8 +95,6 @@
                             <input type="text" class="form-control mb-2" id="metodo" name="metodo" maxlength="50" value="bonifico">
                             <button type="submit" class="btn btn-success w-100">Registra in prima nota</button>
                         </form>
-                        @if ($fattura->tipo === \App\Models\FatturaEmessa::TIPO_FATTURA)
-                            <a href="{{ route('fatture.create', ['rettifica' => $fattura->id]) }}" class="btn btn-outline-secondary w-100 mb-2">Nota di credito</a>
                         @endif
                         <form method="POST" action="{{ route('fatture.riapri', $fattura) }}" data-conferma="Riaprirla? Fallo solo se il Sistema di interscambio l'ha scartata.">
                             @csrf
@@ -98,6 +102,11 @@
                         </form>
                     @endcan
                 @endif
+                @can('create', \App\Models\FatturaEmessa::class)
+                    @if ($fattura->tipo === \App\Models\FatturaEmessa::TIPO_FATTURA)
+                        <a href="{{ route('fatture.create', ['rettifica' => $fattura->id]) }}" class="btn btn-outline-secondary w-100 mt-2">Nota di credito</a>
+                    @endif
+                @endcan
             @endif
         </div></div>
     </div>

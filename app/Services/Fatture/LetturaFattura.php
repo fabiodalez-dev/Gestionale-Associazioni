@@ -14,7 +14,7 @@ use InvalidArgumentException;
 class LetturaFattura
 {
     /**
-     * @return array{committente: list<string>, fornitore: array{nome: string, partita_iva: string|null, codice_fiscale: string|null, indirizzo: string|null, cap: string|null, comune: string|null, provincia: string|null, nazione: string}, fatture: list<array{tipo: string, numero: string, data: string, scadenza: string|null, descrizione: string|null, aliquota_iva: string|null, imposta: string, totale: string}>}
+     * @return array{committente: list<string>, fornitore: array{nome: string, partita_iva: string|null, codice_fiscale: string|null, indirizzo: string|null, cap: string|null, comune: string|null, provincia: string|null, nazione: string}, fatture: list<array{tipo: string, numero: string, data: string, scadenza: string|null, descrizione: string|null, aliquota_iva: string|null, imposta: string, totale: string, ritenuta: string}>}
      */
     public function leggi(string $contenuto): array
     {
@@ -50,6 +50,11 @@ class LetturaFattura
                 $aliquote[] = (float) $testo('AliquotaIVA', $riepilogo);
             }
             $totale = $testo('DatiGenerali/DatiGeneraliDocumento/ImportoTotaleDocumento', $corpo);
+            // Possono essere più d'una (acconto IRPEF, contributi)
+            $ritenuta = 0.0;
+            foreach ($xpath->query('DatiGenerali/DatiGeneraliDocumento/DatiRitenuta', $corpo) ?: [] as $nodo) {
+                $ritenuta += (float) $testo('ImportoRitenuta', $nodo);
+            }
             $scadenza = $testo('DatiPagamento/DettaglioPagamento/DataScadenzaPagamento', $corpo);
 
             $fatture[] = [
@@ -61,6 +66,7 @@ class LetturaFattura
                 'aliquota_iva' => count(array_unique($aliquote)) === 1 ? number_format($aliquote[0], 2, '.', '') : null,
                 'imposta' => number_format(abs($imposta), 2, '.', ''),
                 'totale' => number_format(abs($totale !== null ? (float) $totale : $imponibile + $imposta), 2, '.', ''),
+                'ritenuta' => number_format(abs($ritenuta), 2, '.', ''),
             ];
         }
 

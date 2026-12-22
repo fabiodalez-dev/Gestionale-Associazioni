@@ -201,7 +201,7 @@ class EstrattoContoService
                     $riga = null;
                 }
 
-                if ($riga === null && $attesa !== null && $importo !== null && $socioId !== null && ! $this->stornataAMano($origine, $tipo)) {
+                if ($riga === null && $attesa !== null && $socioId !== null && ! $this->stornataAMano($origine, $tipo)) {
                     $this->nuovaRiga($origine, $associazioneId, $socioId, $tipo, $importo, $attesa, $registratoDa);
                 }
             }

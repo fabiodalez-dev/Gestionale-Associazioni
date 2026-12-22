@@ -128,10 +128,7 @@ class AllegatiController extends Controller
         /** @var class-string<Model&HasMedia> $classe */
         $classe = self::TIPI[$tipo][0];
 
-        $modello = $classe::query()->findOrFail($id);
-        abort_unless($modello instanceof HasMedia, 404);
-
-        return $modello;
+        return $classe::query()->findOrFail($id);
     }
 
     private function allegato(Model&HasMedia $modello, int $id): Media

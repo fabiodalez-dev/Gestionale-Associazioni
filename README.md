@@ -228,7 +228,7 @@ Nessuna modifica all'applicazione e nessuna migration: corregge solo lo script c
 
 ### Aggiornare alla 0.5.1
 
-Aggiornamento di sicurezza, senza migration: porta Laravel Fortify alla 1.45 per due avvisi sul login. Con la modalità ASD/SSD, la nota per la detrazione vale ora anche per i pagamenti in contanti. Chi ha salvato le impostazioni fiscali con la 0.5.0 trova ancora i contanti esclusi e, se li vuole inclusi, toglie la spunta in Configurazioni → Ricevute e fisco. Dettagli nel [CHANGELOG](CHANGELOG.md).
+Aggiornamento di sicurezza, senza migration: porta Laravel Fortify alla 1.45 per due avvisi sul login. Le versioni 0.5.1 e 0.5.2 possono stampare la nota per la detrazione sportiva anche sui pagamenti in contanti. Per queste versioni, escludi i contanti in Configurazioni → Ricevute e fisco. Dettagli nel [CHANGELOG](CHANGELOG.md).
 
 ### Aggiornare alla 0.5.0
 

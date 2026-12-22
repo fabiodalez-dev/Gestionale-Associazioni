@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Moduli;
 use App\Http\Controllers\Controller;
 use App\Models\FirmaDocumento;
 use App\Services\Moduli\FirmaConCodice;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -44,23 +46,29 @@ class FirmaPubblicaController extends Controller
     public function codice(Request $request, string $firma): RedirectResponse
     {
         $firma = $this->aperta($firma);
-        $dati = $request->validate(['canale' => ['required', 'in:email,sms']]);
-        $this->firme->mandaCodice($firma, $dati['canale']);
+        $canale = $this->conErroriNellaPagina($firma, function () use ($request, $firma): string {
+            $dati = $request->validate(['canale' => ['required', 'in:email,sms']]);
+            $this->firme->mandaCodice($firma, $dati['canale']);
 
-        return redirect()->to($firma->link())->with('success', $dati['canale'] === 'sms' ? 'Codice inviato per SMS.' : 'Codice inviato per email.');
+            return $dati['canale'];
+        });
+
+        return redirect()->to($firma->link())->with('success', $canale === 'sms' ? 'Codice inviato per SMS.' : 'Codice inviato per email.');
     }
 
     public function firma(Request $request, string $firma): RedirectResponse
     {
         $firma = $this->aperta($firma);
-        /** @var array{codice: string, firmatario: string, in_qualita_di: string} $dati */
-        $dati = $request->validate([
-            'codice' => ['required', 'digits:6'],
-            'firmatario' => ['required', 'string', 'max:150'],
-            'in_qualita_di' => ['required', Rule::in(array_keys(FirmaDocumento::QUALITA))],
-            'letto' => ['accepted'],
-        ], ['letto.accepted' => 'Conferma di aver letto il documento.'], ['firmatario' => 'nome e cognome', 'in_qualita_di' => 'qualità']);
-        $this->firme->firma($firma, $dati, $request);
+        $this->conErroriNellaPagina($firma, function () use ($request, $firma): void {
+            /** @var array{codice: string, firmatario: string, in_qualita_di: string} $dati */
+            $dati = $request->validate([
+                'codice' => ['required', 'digits:6'],
+                'firmatario' => ['required', 'string', 'max:150'],
+                'in_qualita_di' => ['required', Rule::in(array_keys(FirmaDocumento::QUALITA))],
+                'letto' => ['accepted'],
+            ], ['letto.accepted' => 'Conferma di aver letto il documento.'], ['firmatario' => 'nome e cognome', 'in_qualita_di' => 'qualità']);
+            $this->firme->firma($firma, $dati, $request);
+        });
 
         return redirect()->to($firma->link())->with('success', 'Documento firmato.');
     }
@@ -71,6 +79,24 @@ class FirmaPubblicaController extends Controller
         $firma->update(['rifiutato_il' => now(), 'codice' => null]);
 
         return redirect()->to($firma->link())->with('success', 'Hai rifiutato la firma.');
+    }
+
+    /**
+     * Gli errori tornano alla pagina della firma. La pagina non manda il
+     * referrer, quindi Laravel tornerebbe all'ultima aperta, che è il PDF.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $azione
+     * @return T
+     */
+    private function conErroriNellaPagina(FirmaDocumento $firma, Closure $azione): mixed
+    {
+        try {
+            return $azione();
+        } catch (ValidationException $e) {
+            throw $e->redirectTo($firma->link());
+        }
     }
 
     /** Il link firmato è la credenziale: la pagina non dipende da chi è collegato. */

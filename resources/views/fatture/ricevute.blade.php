@@ -31,7 +31,7 @@
                     <td>{{ $fattura->numero }}@if ($fattura->isNotaCredito()) <span class="badge text-bg-light border">nota di credito</span>@endif</td>
                     <td>{{ $fattura->data->format('d/m/Y') }}</td>
                     <td @class(['text-danger' => $fattura->pagata_il === null && $fattura->scadenza?->lt(today())])>{{ $fattura->scadenza?->format('d/m/Y') }}</td>
-                    <td class="text-end text-nowrap">{{ $euro($fattura->totale) }}</td>
+                    <td class="text-end text-nowrap">{{ $euro($fattura->totale) }}@if ((float) $fattura->ritenuta > 0)<div class="small text-muted">ritenuta {{ $euro($fattura->ritenuta) }}<br>da pagare {{ $euro($fattura->daPagare()) }}</div>@endif</td>
                     <td>@if ($fattura->pagata_il)<span class="badge text-bg-success">Pagata il {{ $fattura->pagata_il->format('d/m/Y') }}</span>@else<span class="badge text-bg-warning">Da pagare</span>@endif</td>
                     <td class="text-end">
                         <a class="btn btn-sm btn-outline-secondary" href="{{ route('allegati.index', ['fatture-ricevute', $fattura->id]) }}" title="Allegati"><i class="bi bi-paperclip"></i>{{ $fattura->media_count ?: '' }}<span class="visually-hidden">Allegati</span></a>
@@ -59,6 +59,7 @@
                                             @foreach ($categorie->where('tipo', $fattura->isNotaCredito() ? 'entrata' : 'uscita') as $categoria)<option value="{{ $categoria->id }}" @selected($fattura->categoria_id === $categoria->id)>{{ $categoria->nome }}</option>@endforeach
                                         </select></div>
                                     <div class="col-auto"><button type="submit" class="btn btn-sm btn-success">Registra pagamento</button></div>
+                                    @if ((float) $fattura->ritenuta > 0)<p class="small text-muted mb-0">In prima nota va il netto di {{ $euro($fattura->daPagare()) }}. La ritenuta di {{ $euro($fattura->ritenuta) }} si versa con l'F24 entro il 16 del mese dopo il pagamento, e si registra quando la versi.</p>@endif
                                 </form>
                                 <form method="POST" action="{{ route('fatture-ricevute.update', $fattura) }}">
                                     @csrf
@@ -93,7 +94,7 @@
                 <h2 class="h5">Dal file XML</h2>
                 <label class="form-label" for="file">File .xml o .p7m, anche più di uno</label>
                 <input type="file" class="form-control" id="file" name="file[]" accept=".xml,.p7m" multiple required>
-                <p class="form-text">Si scaricano dal portale «Fatture e corrispettivi».</p>
+                <p class="form-text">Si scaricano dal portale «Fatture e corrispettivi». Fino a {{ \App\Http\Controllers\Fatture\FatturaRicevutaController::fileAllaVolta() }} per volta.</p>
                 <button type="submit" class="btn btn-primary">Importa</button>
             </form></div>
         </div>

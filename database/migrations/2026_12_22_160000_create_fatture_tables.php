@@ -49,6 +49,8 @@ return new class extends Migration
             $table->decimal('totale', 12, 2)->default(0);
             $table->longText('xml')->nullable();
             $table->date('incassata_il')->nullable();
+            // Nota di credito su una fattura non ancora incassata: la riduce, senza movimenti
+            $table->boolean('compensata')->default(false);
             $table->timestamps();
             $table->unique(['associazione_id', 'anno', 'numero'], 'uq_fatture_emesse_numero');
         });
@@ -67,6 +69,7 @@ return new class extends Migration
             $table->decimal('aliquota_iva', 5, 2)->nullable();
             $table->decimal('imposta', 12, 2)->default(0);
             $table->decimal('totale', 12, 2);
+            $table->decimal('ritenuta', 12, 2)->default(0);
             $table->date('pagata_il')->nullable();
             $table->timestamps();
             $table->index(['associazione_id', 'scadenza']);

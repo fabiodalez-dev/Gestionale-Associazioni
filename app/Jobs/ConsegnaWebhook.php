@@ -7,6 +7,7 @@ use App\Services\ApiV1\WebhookInUscita;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -19,6 +20,8 @@ class ConsegnaWebhook implements ShouldQueue
 
     private const ATTESE = [60, 600, 3600, 21600];
 
+    private const MUTO = 'Nessuna risposta dal server.';
+
     public int $tries = 5;
 
     public function __construct(public string $consegnaId) {}
@@ -27,17 +30,28 @@ class ConsegnaWebhook implements ShouldQueue
     {
         $consegna = WebhookConsegna::allTenants()->with(['webhook' => fn ($q) => $q->withoutGlobalScopes()])->find($this->consegnaId);
         $webhook = $consegna?->webhook;
-        if ($consegna === null || $webhook === null || ! $webhook->attivo || $consegna->stato === 'consegnata') {
+        if ($consegna === null || $webhook === null || $consegna->stato === 'consegnata') {
             return;
         }
 
-        if (! $consegna->associazione?->attiva) {
-            $consegna->update(['stato' => 'fallita', 'errore' => 'Associazione disattivata.']);
+        $ferma = match (true) {
+            ! $consegna->associazione?->attiva => 'Associazione disattivata.',
+            ! $webhook->attivo => 'Webhook spento.',
+            default => null,
+        };
+        if ($ferma !== null) {
+            $consegna->update(['stato' => 'fallita', 'errore' => $ferma]);
 
             return;
         }
 
-        [$codice, $errore] = $this->invia($webhook->url, $webhook->segreto, $consegna);
+        // Le consegne usano la coda delle email: se il server non risponde, per
+        // un minuto non lo si richiama e le altre vanno al prossimo tentativo
+        $muto = 'webhook-muto:'.$webhook->id.':'.md5($webhook->url);
+        [$codice, $errore] = Cache::has($muto) ? [null, self::MUTO] : $this->invia($webhook->url, $webhook->segreto, $consegna);
+        if ($errore === self::MUTO) {
+            Cache::add($muto, true, self::ATTESE[0] - 5);
+        }
         $tentativi = $consegna->tentativi + 1;
         $riuscita = $errore === null;
         $riprova = ! $riuscita && $this->attempts() < $this->tries;
@@ -75,7 +89,7 @@ class ConsegnaWebhook implements ShouldQueue
                 'X-Webhook-Firma' => "t=$ora,v1=".hash_hmac('sha256', $ora.'.'.$consegna->contenuto, $segreto),
             ])->withOptions($opzioni)->withBody($consegna->contenuto, 'application/json')->withoutRedirecting()->connectTimeout(5)->timeout(10)->post($url);
         } catch (ConnectionException) {
-            return [null, 'Nessuna risposta dal server.'];
+            return [null, self::MUTO];
         }
 
         return [$risposta->status(), $risposta->successful() ? null : 'Il server ha risposto '.$risposta->status().'.'];

@@ -2,6 +2,13 @@
 
 @section('title', 'Safeguarding')
 
+@php
+    // I due moduli hanno gli stessi campi: dopo un errore ognuno riprende solo i suoi
+    $nomina = old('modulo') === 'nomina';
+    $vecchio = fn (string $campo, $altrimenti = null) => $nomina ? $altrimenti : old($campo, $altrimenti);
+    $nuovo = fn (string $campo) => $nomina ? old($campo) : null;
+@endphp
+
 @section('content')
 <div class="d-flex justify-content-between flex-wrap align-items-center gap-2 pt-3 pb-2 mb-3 border-bottom">
     <div><h1 class="h2 mb-0">Safeguarding</h1><p class="text-muted mb-0">Contro abusi, violenze e discriminazioni nello sport (D.Lgs. 39/2021, art. 16).</p></div>
@@ -23,13 +30,13 @@
             @if (! $responsabile->utente_id && ! $responsabile->segnalazioni()->exists())
             <div class="col-md-6"><label class="form-label" for="r-utente_id">Utente del gestionale</label><select class="form-select" id="r-utente_id" name="utente_id"><option value="">Nessuno</option>@foreach ($utenti as $utente)<option value="{{ $utente->id }}" @selected($responsabile->utente_id === $utente->id)>{{ $utente->nome_completo }}</option>@endforeach</select><div class="form-text">Solo questo utente leggerà le segnalazioni.</div></div>
             @endif
-            <div class="col-md-6"><label class="form-label" for="r-nome">Nome e cognome *</label><input type="text" class="form-control" id="r-nome" name="nome" value="{{ old('nome', $responsabile?->nome) }}" required maxlength="150"></div>
-            <div class="col-md-6"><label class="form-label" for="r-email">Email *</label><input type="email" class="form-control" id="r-email" name="email" value="{{ old('email', $responsabile?->email) }}" required maxlength="255"></div>
-            <div class="col-md-6"><label class="form-label" for="r-telefono">Telefono</label><input type="text" class="form-control" id="r-telefono" name="telefono" value="{{ old('telefono', $responsabile?->telefono) }}" maxlength="30"></div>
-            <div class="col-6 col-md-3"><label class="form-label" for="r-nominato_il">Nominato il *</label><input type="date" class="form-control" id="r-nominato_il" name="nominato_il" value="{{ old('nominato_il', $responsabile?->nominato_il?->toDateString()) }}" required></div>
-            <div class="col-6 col-md-3"><label class="form-label" for="r-casellario_il">Certificato del casellario</label><input type="date" class="form-control" id="r-casellario_il" name="casellario_il" value="{{ old('casellario_il', $responsabile?->casellario_il?->toDateString()) }}"></div>
-            <div class="col-6 col-md-3"><label class="form-label" for="r-comunicato_il">Comunicato all'ente</label><input type="date" class="form-control" id="r-comunicato_il" name="comunicato_il" value="{{ old('comunicato_il', $responsabile?->comunicato_il?->toDateString()) }}"></div>
-            <div class="col-6 col-md-3"><label class="form-label" for="r-cessato_il">Fine incarico</label><input type="date" class="form-control" id="r-cessato_il" name="cessato_il" value="{{ old('cessato_il', $responsabile?->cessato_il?->toDateString()) }}"></div>
+            <div class="col-md-6"><label class="form-label" for="r-nome">Nome e cognome *</label><input type="text" class="form-control" id="r-nome" name="nome" value="{{ $vecchio('nome', $responsabile?->nome) }}" required maxlength="150"></div>
+            <div class="col-md-6"><label class="form-label" for="r-email">Email *</label><input type="email" class="form-control" id="r-email" name="email" value="{{ $vecchio('email', $responsabile?->email) }}" required maxlength="255"></div>
+            <div class="col-md-6"><label class="form-label" for="r-telefono">Telefono</label><input type="text" class="form-control" id="r-telefono" name="telefono" value="{{ $vecchio('telefono', $responsabile?->telefono) }}" maxlength="30"></div>
+            <div class="col-6 col-md-3"><label class="form-label" for="r-nominato_il">Nominato il *</label><input type="date" class="form-control" id="r-nominato_il" name="nominato_il" value="{{ $vecchio('nominato_il', $responsabile?->nominato_il?->toDateString()) }}" required></div>
+            <div class="col-6 col-md-3"><label class="form-label" for="r-casellario_il">Certificato del casellario</label><input type="date" class="form-control" id="r-casellario_il" name="casellario_il" value="{{ $vecchio('casellario_il', $responsabile?->casellario_il?->toDateString()) }}"></div>
+            <div class="col-6 col-md-3"><label class="form-label" for="r-comunicato_il">Comunicato all'ente</label><input type="date" class="form-control" id="r-comunicato_il" name="comunicato_il" value="{{ $vecchio('comunicato_il', $responsabile?->comunicato_il?->toDateString()) }}"></div>
+            <div class="col-6 col-md-3"><label class="form-label" for="r-cessato_il">Fine incarico</label><input type="date" class="form-control" id="r-cessato_il" name="cessato_il" value="{{ $vecchio('cessato_il', $responsabile?->cessato_il?->toDateString()) }}"></div>
             <div class="col-12"><button type="submit" class="btn btn-primary">Salva</button></div>
         </div>
     </form>
@@ -37,17 +44,18 @@
         @endcan
     @endif
     @can('create', \App\Models\ResponsabileSafeguarding::class)
-        <details class="mt-3" @if (! $responsabile) open @endif><summary>Nomina un responsabile</summary>
+        <details class="mt-3" @if (! $responsabile || $nomina) open @endif><summary>Nomina un responsabile</summary>
     <form method="POST" action="{{ route('safeguarding.responsabile.store') }}">
         @csrf
+        <input type="hidden" name="modulo" value="nomina">
         <div class="row g-2">
-            <div class="col-md-6"><label class="form-label" for="n-utente_id">Utente del gestionale</label><select class="form-select" id="n-utente_id" name="utente_id"><option value="">Nessuno</option>@foreach ($utenti as $utente)<option value="{{ $utente->id }}">{{ $utente->nome_completo }}</option>@endforeach</select><div class="form-text">Solo questo utente leggerà le segnalazioni.</div></div>
-            <div class="col-md-6"><label class="form-label" for="n-nome">Nome e cognome *</label><input type="text" class="form-control" id="n-nome" name="nome" value="{{ old('nome') }}" required maxlength="150"></div>
-            <div class="col-md-6"><label class="form-label" for="n-email">Email *</label><input type="email" class="form-control" id="n-email" name="email" value="{{ old('email') }}" required maxlength="255"></div>
-            <div class="col-md-6"><label class="form-label" for="n-telefono">Telefono</label><input type="text" class="form-control" id="n-telefono" name="telefono" value="{{ old('telefono') }}" maxlength="30"></div>
-            <div class="col-6 col-md-3"><label class="form-label" for="n-nominato_il">Nominato il *</label><input type="date" class="form-control" id="n-nominato_il" name="nominato_il" value="{{ old('nominato_il') }}" required></div>
-            <div class="col-6 col-md-3"><label class="form-label" for="n-casellario_il">Certificato del casellario</label><input type="date" class="form-control" id="n-casellario_il" name="casellario_il" value="{{ old('casellario_il') }}"></div>
-            <div class="col-6 col-md-3"><label class="form-label" for="n-comunicato_il">Comunicato all'ente</label><input type="date" class="form-control" id="n-comunicato_il" name="comunicato_il" value="{{ old('comunicato_il') }}"></div>
+            <div class="col-md-6"><label class="form-label" for="n-utente_id">Utente del gestionale</label><select class="form-select" id="n-utente_id" name="utente_id"><option value="">Nessuno</option>@foreach ($utenti as $utente)<option value="{{ $utente->id }}" @selected($nuovo('utente_id') === $utente->id)>{{ $utente->nome_completo }}</option>@endforeach</select><div class="form-text">Solo questo utente leggerà le segnalazioni.</div></div>
+            <div class="col-md-6"><label class="form-label" for="n-nome">Nome e cognome *</label><input type="text" class="form-control" id="n-nome" name="nome" value="{{ $nuovo('nome') }}" required maxlength="150"></div>
+            <div class="col-md-6"><label class="form-label" for="n-email">Email *</label><input type="email" class="form-control" id="n-email" name="email" value="{{ $nuovo('email') }}" required maxlength="255"></div>
+            <div class="col-md-6"><label class="form-label" for="n-telefono">Telefono</label><input type="text" class="form-control" id="n-telefono" name="telefono" value="{{ $nuovo('telefono') }}" maxlength="30"></div>
+            <div class="col-6 col-md-3"><label class="form-label" for="n-nominato_il">Nominato il *</label><input type="date" class="form-control" id="n-nominato_il" name="nominato_il" value="{{ $nuovo('nominato_il') }}" required></div>
+            <div class="col-6 col-md-3"><label class="form-label" for="n-casellario_il">Certificato del casellario</label><input type="date" class="form-control" id="n-casellario_il" name="casellario_il" value="{{ $nuovo('casellario_il') }}"></div>
+            <div class="col-6 col-md-3"><label class="form-label" for="n-comunicato_il">Comunicato all'ente</label><input type="date" class="form-control" id="n-comunicato_il" name="comunicato_il" value="{{ $nuovo('comunicato_il') }}"></div>
             <div class="col-12"><button type="submit" class="btn btn-primary">Registra la nomina</button></div>
         </div>
     </form>

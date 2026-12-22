@@ -9,7 +9,6 @@ use App\Models\Utente;
 use App\Services\Banca\AbbinamentoBanca;
 use App\Services\Banca\LetturaEstrattoConto;
 use App\Services\Pagamenti\QuotaGiaPagataException;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,7 +33,7 @@ class EstrattoBancaController extends Controller
 
         $stato = $request->query('stato');
         $stato = is_string($stato) && isset(RigaBanca::STATI[$stato]) ? $stato : RigaBanca::STATO_NUOVA;
-        $righe = RigaBanca::query()->with('movimento')->where('stato', $stato)->orderByDesc('data')->orderBy('id')->paginate(25)->withQueryString();
+        $righe = RigaBanca::query()->with(['movimento', 'distinta'])->where('stato', $stato)->orderByDesc('data')->orderBy('id')->paginate(25)->withQueryString();
         $this->abbinamento->preparaCategorie((string) session('associazione_id'));
 
         return view('banca.index', [
@@ -66,7 +65,7 @@ class EstrattoBancaController extends Controller
     {
         $this->authorize('update', $riga);
 
-        $dati = $request->validate(['proposta' => ['required', 'string', 'regex:/^(movimento|quota|emessa|ricevuta):[a-f0-9\-]{36}$/']]);
+        $dati = $request->validate(['proposta' => ['required', 'string', 'regex:/^(movimento|distinta|quota|emessa|ricevuta):[a-f0-9\-]{36}$/']]);
         try {
             $this->abbinamento->abbina($riga, $dati['proposta'], $this->utente($request));
         } catch (QuotaGiaPagataException) {
@@ -81,23 +80,7 @@ class EstrattoBancaController extends Controller
     {
         $this->authorize('create', RigaBanca::class);
 
-        $righe = RigaBanca::query()->where('stato', RigaBanca::STATO_NUOVA)->orderBy('data')->limit(100)->get();
-        $abbinate = 0;
-        $usate = [];
-        foreach ($this->abbinamento->proposte($righe) as $id => $proposte) {
-            $sicura = collect($proposte)->firstWhere('sicura', true);
-            $riga = $righe->firstWhere('id', $id);
-            if ($sicura === null || $riga === null || isset($usate[$sicura['valore']])) {
-                continue;
-            }
-            $usate[$sicura['valore']] = true;
-            try {
-                $this->abbinamento->abbina($riga, $sicura['valore'], $this->utente($request));
-                $abbinate++;
-            } catch (ValidationException|AuthorizationException|QuotaGiaPagataException) {
-                // La riga resta da abbinare a mano
-            }
-        }
+        $abbinate = $this->abbinamento->abbinaSicure($this->utente($request));
 
         return redirect()->route('banca.index')->with('success', $abbinate === 0 ? 'Nessun abbinamento sicuro: scegli tu riga per riga.' : $abbinate.' righe abbinate.');
     }
@@ -129,7 +112,7 @@ class EstrattoBancaController extends Controller
     {
         $this->authorize('update', $riga);
 
-        $riga->update(['stato' => RigaBanca::STATO_NUOVA, 'movimento_id' => null]);
+        $riga->update(['stato' => RigaBanca::STATO_NUOVA, 'movimento_id' => null, 'distinta_id' => null]);
 
         return back()->with('success', 'Riga di nuovo da abbinare. I movimenti di prima nota non sono cambiati.');
     }

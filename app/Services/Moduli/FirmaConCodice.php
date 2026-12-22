@@ -112,6 +112,8 @@ class FirmaConCodice
         // L'errore si lancia fuori dalla transazione, o il tentativo non resterebbe contato
         $errore = DB::transaction(function () use ($firma, $dati, $request): ?string {
             $bloccata = FirmaDocumento::query()->withoutGlobalScopes()->lockForUpdate()->findOrFail($firma->id);
+            // Già letta senza filtro: chi firma può essere collegato a un'altra associazione
+            $bloccata->setRelation('richiesta', $firma->richiesta);
             if (! $bloccata->aperta()) {
                 return 'Il documento non è più da firmare.';
             }
@@ -131,6 +133,8 @@ class FirmaConCodice
                 'ip' => $request->ip(),
                 'user_agent' => mb_substr((string) $request->userAgent(), 0, 255),
             ]);
+            // Non refresh(): rileggerebbe le relazioni con il filtro
+            $firma->setRawAttributes($bloccata->getAttributes(), true);
 
             return null;
         });
@@ -138,6 +142,6 @@ class FirmaConCodice
             throw ValidationException::withMessages(['codice' => $errore]);
         }
 
-        $firma->socio?->notify(new DocumentoFirmatoNotification($firma->refresh()));
+        $firma->socio?->notify(new DocumentoFirmatoNotification($firma));
     }
 }

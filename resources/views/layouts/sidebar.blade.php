@@ -431,6 +431,13 @@
                         <i class="bi bi-shield-check"></i>Safeguarding
                     </a>
                 </li>
+                @elseif ($asdAttiva && auth()->user()?->can('viewAny', \App\Models\SegnalazioneSafeguarding::class))
+                {{-- Il responsabile può essere un utente senza altri permessi --}}
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('safeguarding.*') ? 'active' : '' }}" href="{{ $nav('safeguarding.segnalazioni') }}">
+                        <i class="bi bi-shield-check"></i>Segnalazioni riservate
+                    </a>
+                </li>
                 @endif
                 @if ($can('documenti.view'))
                 <li class="nav-item">

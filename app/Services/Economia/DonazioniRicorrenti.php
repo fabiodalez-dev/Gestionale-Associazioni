@@ -29,7 +29,7 @@ class DonazioniRicorrenti
     {
         $config = PaymentGatewaySetting::forTenant($ricorrenza->associazione_id);
 
-        return $config !== null && $config->isStripeOperational()
+        return $config !== null && $config->accettaDonazioniRicorrenti()
             ? $this->stripe->createSubscriptionCheckout($config, $ricorrenza, $ritorno, $annulla)
             : null;
     }
@@ -46,12 +46,13 @@ class DonazioniRicorrenti
         }
         $id = (string) ($metadati['pagabile_id'] ?? '');
 
-        return DB::transaction(function () use ($tipoEvento, $oggetto, $id, $associazioneId): EsitoWebhook {
+        /** @var DonazioneRicorrente|null $ricorrenza */
+        $ricorrenza = DB::transaction(function () use ($tipoEvento, $oggetto, $id, $associazioneId): ?DonazioneRicorrente {
             $ricorrenza = DonazioneRicorrente::allTenants()->where('associazione_id', $associazioneId)->lockForUpdate()->find($id);
             if ($ricorrenza === null) {
                 Log::warning('DonazioniRicorrenti: evento per una donazione ricorrente inesistente', ['ricorrenza_id' => $id, 'evento' => $tipoEvento]);
 
-                return EsitoWebhook::IGNORATO;
+                return null;
             }
 
             match ($tipoEvento) {
@@ -61,8 +62,18 @@ class DonazioniRicorrenti
                 default => null,
             };
 
-            return EsitoWebhook::OK;
+            return $ricorrenza;
         });
+        if ($ricorrenza === null) {
+            return EsitoWebhook::IGNORATO;
+        }
+        // Fermata prima che Stripe comunicasse l'abbonamento: si chiude adesso,
+        // e se Stripe non risponde l'evento torna
+        if ($tipoEvento !== 'customer.subscription.deleted' && $ricorrenza->stato === DonazioneRicorrente::STATO_TERMINATA && ! $this->chiudiSuStripe($ricorrenza)) {
+            return EsitoWebhook::FALLITO;
+        }
+
+        return EsitoWebhook::OK;
     }
 
     /** Ferma gli addebiti futuri. Falso se Stripe non risponde. */
@@ -71,8 +82,9 @@ class DonazioniRicorrenti
         if ($ricorrenza->stato === DonazioneRicorrente::STATO_TERMINATA) {
             return true;
         }
-        $config = PaymentGatewaySetting::forTenant($ricorrenza->associazione_id);
-        if (filled($ricorrenza->stripe_subscription_id) && ($config === null || ! $this->stripe->cancelSubscription($config, $ricorrenza->stripe_subscription_id))) {
+        // In attesa non c'è ancora un abbonamento: se il pagamento arriva dopo
+        // lo chiude evento(). Attiva senza abbonamento è un dato mancante
+        if (filled($ricorrenza->stripe_subscription_id) ? ! $this->chiudiSuStripe($ricorrenza) : $ricorrenza->stato === DonazioneRicorrente::STATO_ATTIVA) {
             return false;
         }
         $this->chiudi($ricorrenza);
@@ -80,8 +92,17 @@ class DonazioniRicorrenti
         return true;
     }
 
+    private function chiudiSuStripe(DonazioneRicorrente $ricorrenza): bool
+    {
+        $config = PaymentGatewaySetting::forTenant($ricorrenza->associazione_id);
+
+        return $config !== null && filled($ricorrenza->stripe_subscription_id) && $this->stripe->cancelSubscription($config, $ricorrenza->stripe_subscription_id);
+    }
+
     private function attiva(DonazioneRicorrente $ricorrenza, mixed $abbonamento): void
     {
+        // Un id, oppure l'oggetto intero
+        $abbonamento = is_array($abbonamento) ? ($abbonamento['id'] ?? null) : $abbonamento;
         $ricorrenza->update(array_filter([
             'stato' => $ricorrenza->stato === DonazioneRicorrente::STATO_TERMINATA ? null : DonazioneRicorrente::STATO_ATTIVA,
             'stripe_subscription_id' => is_string($abbonamento) ? $abbonamento : null,

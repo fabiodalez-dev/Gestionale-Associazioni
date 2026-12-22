@@ -6,6 +6,7 @@ use App\Contracts\HaScadenze;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HaAllegati;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Support\ScorporoIva;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -29,6 +30,7 @@ class FatturaRicevuta extends Model implements HaScadenze, HasMedia
     protected $attributes = [
         'tipo' => 'TD01',
         'imposta' => 0,
+        'ritenuta' => 0,
     ];
 
     protected $fillable = [
@@ -44,6 +46,7 @@ class FatturaRicevuta extends Model implements HaScadenze, HasMedia
         'aliquota_iva',
         'imposta',
         'totale',
+        'ritenuta',
         'pagata_il',
     ];
 
@@ -55,6 +58,7 @@ class FatturaRicevuta extends Model implements HaScadenze, HasMedia
             'aliquota_iva' => 'decimal:2',
             'imposta' => 'decimal:2',
             'totale' => 'decimal:2',
+            'ritenuta' => 'decimal:2',
             'pagata_il' => 'date',
         ];
     }
@@ -81,10 +85,16 @@ class FatturaRicevuta extends Model implements HaScadenze, HasMedia
             ->whereDate('scadenza', '>=', $dal)->whereDate('scadenza', '<=', $al)->get()
             ->map(fn (FatturaRicevuta $f) => [
                 'titolo' => ($f->isNotaCredito() ? 'Nota di credito ' : 'Pagare fattura ').$f->numero.' di '.$f->fornitore,
-                'dettaglio' => '€ '.number_format((float) $f->totale, 2, ',', '.'),
+                'dettaglio' => '€ '.number_format($f->daPagare(), 2, ',', '.'),
                 'data' => $f->scadenza,
                 'url' => route('fatture-ricevute.index', ['anno' => $f->data->year]),
             ])->values()->all();
+    }
+
+    /** Importo del bonifico: la ritenuta d'acconto si versa a parte con l'F24. */
+    public function daPagare(): float
+    {
+        return (ScorporoIva::inCentesimi($this->totale) - ScorporoIva::inCentesimi($this->ritenuta)) / 100;
     }
 
     public function isNotaCredito(): bool

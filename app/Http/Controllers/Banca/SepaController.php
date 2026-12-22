@@ -108,17 +108,44 @@ class SepaController extends Controller
     {
         $this->authorize('view', $distinta);
 
-        return view('sepa.show', ['distinta' => $distinta, 'addebiti' => $distinta->addebiti()->with(['mandato', 'quota'])->orderBy('descrizione')->get()]);
+        return view('sepa.show', ['distinta' => $distinta, 'addebiti' => $distinta->addebiti()->with(['mandato', 'quota', 'distinta'])->orderBy('descrizione')->get()]);
     }
 
-    public function file(DistintaSepa $distinta, FileSepa $file): Response
+    public function file(DistintaSepa $distinta, FileSepa $file): Response|RedirectResponse
     {
         $this->authorize('update', $distinta);
+        // Dopo la data il file è già in banca: si può solo rileggere
+        if ($distinta->addebito_il->isFuture() && $distinta->addebiti()->with(['quota', 'mandato'])->get()->contains(fn (AddebitoSepa $a) => $a->daTogliere() !== null)) {
+            return redirect()->route('sepa.show', $distinta)->withErrors(['distinta' => 'Prima togli gli addebiti segnalati qui sotto.']);
+        }
 
         return response($file->genera($distinta, $this->associazione()), 200, [
             'Content-Type' => 'application/xml',
             'Content-Disposition' => 'attachment; filename="sepa-'.$distinta->addebito_il->toDateString().'.xml"',
         ]);
+    }
+
+    public function togli(DistintaSepa $distinta): RedirectResponse
+    {
+        $this->authorize('update', $distinta);
+        abort_unless($distinta->esito_il === null && $distinta->addebito_il->isFuture(), 403, 'La distinta è già stata addebitata.');
+
+        return $this->addebiti->togliSuperati($distinta)
+            ? redirect()->route('sepa.show', $distinta)->with('success', 'Addebiti tolti: ora puoi scaricare il file.')
+            : redirect()->route('sepa.index')->with('success', 'Non restava nessun addebito: la distinta è stata eliminata.');
+    }
+
+    public function contesta(Request $request, AddebitoSepa $addebito): RedirectResponse
+    {
+        $distinta = $addebito->distinta()->firstOrFail();
+        $this->authorize('update', $distinta);
+
+        $dati = $request->validate(['data' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$distinta->addebito_il->toDateString(), 'before_or_equal:today']]);
+        /** @var Utente $utente */
+        $utente = $request->user();
+        $this->addebiti->contesta($addebito, $dati['data'], $utente);
+
+        return redirect()->route('sepa.show', $distinta)->with('success', 'Restituzione registrata: la quota è di nuovo da pagare e la sua ricevuta è annullata.');
     }
 
     public function esito(Request $request, DistintaSepa $distinta): RedirectResponse

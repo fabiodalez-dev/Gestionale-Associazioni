@@ -3,6 +3,7 @@
 namespace Tests\Feature\quote_pagamenti;
 
 use App\Models\Donazione;
+use App\Models\PagamentoSatispay;
 use App\Models\PaymentGatewaySetting;
 use App\Services\Pagamenti\PaymentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -90,6 +91,27 @@ class SatispayTest extends TestCase
         $this->assertSame('satispay', $quota->gateway);
         $this->assertDatabaseCount('movimenti', 1);
         $this->get(route('webhooks.satispay', $this->associazione->id).'?payment_id=../x')->assertStatus(400);
+    }
+
+    public function test_un_pagamento_senza_notifica_si_registra_al_controllo(): void
+    {
+        $this->configura();
+        $quota = $this->creaQuota($this->creaSocio(), ['importo' => 25]);
+        $pagamento = ['id' => 'pagamento-7', 'status' => 'PENDING', 'amount_unit' => 2500, 'currency' => 'EUR', 'metadata' => ['tipo' => 'quota', 'pagabile_id' => $quota->id]];
+        $stato = 'PENDING';
+        Http::fake(function (Request $r) use (&$stato, $pagamento) {
+            return Http::response(['status' => $stato] + $pagamento + ['redirect_url' => 'https://staging.online.satispay.com/pay/pagamento-7']);
+        });
+        $this->post(route('pagamento.checkout', ['token' => app(PaymentService::class)->generatePaymentToken($quota)]), ['gateway' => 'satispay'])->assertRedirect();
+
+        $this->travel(5)->minutes();
+        $this->artisan('satispay:ricontrolla')->assertSuccessful();
+        $this->assertNull(PagamentoSatispay::query()->sole()->chiuso_il);
+        $stato = 'ACCEPTED';
+        $this->artisan('satispay:ricontrolla')->assertSuccessful();
+        $this->assertNotNull($quota->refresh()->data_pagamento);
+        $this->assertNotNull(PagamentoSatispay::query()->sole()->chiuso_il);
+        $this->artisan('satispay:ricontrolla')->expectsOutputToContain('ricontrollati: 0');
     }
 
     public function test_si_dona_con_satispay_dal_sito(): void

@@ -43,7 +43,7 @@
             <tr><td colspan="3" class="num"><strong>Totale</strong></td><td class="num"><strong>{{ $euro($fattura->totale) }}</strong></td></tr>
         </tbody>
     </table>
-    @if ($fattura->esigibilita === 'S')<p>Scissione dei pagamenti: da versare {{ $euro($fattura->daIncassare()) }}, l'IVA è a carico dell'ente.</p>@endif
+    @if ($fattura->esigibilita === 'S')<p>Scissione dei pagamenti: da versare {{ $euro($fattura->importoDovuto()) }}, l'IVA è a carico dell'ente.</p>@endif
     @if ($fattura->scadenza)<p>Pagamento entro il {{ $fattura->scadenza->format('d/m/Y') }}.</p>@endif
     @if ($associazione->fatturazione()->iban !== '')<p>IBAN {{ $associazione->fatturazione()->iban }}</p>@endif
     @if ($fattura->bollo)<p>Imposta di bollo di 2,00 € assolta in modo virtuale.</p>@endif

@@ -10,6 +10,7 @@ use App\Models\IscrizionePush;
 use App\Models\RichiestaFirma;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Models\Utente;
 use App\Notifications\Moduli\CodiceFirmaNotification;
 use App\Notifications\Moduli\DocumentoDaFirmareNotification;
 use App\Notifications\Moduli\DocumentoFirmatoNotification;
@@ -134,7 +135,10 @@ class ServiziSociTest extends TestCase
 
         $dati = ['firmatario' => 'Ada Neri', 'in_qualita_di' => 'interessato', 'letto' => 1];
         $sbagliato = $codice === '000000' ? '111111' : '000000';
-        for ($i = 0; $i < 5; $i++) {
+        // L'errore torna al modulo anche se l'ultima pagina aperta è il PDF
+        $this->get($link('documento'));
+        $this->assertStringContainsString('/firma/'.$firma->id.'?', (string) $this->post($link('firma'), ['codice' => $sbagliato] + $dati)->headers->get('Location'));
+        for ($i = 0; $i < 4; $i++) {
             $this->post($link('firma'), ['codice' => $sbagliato] + $dati)->assertSessionHasErrors('codice');
         }
         // Dopo cinque errori il codice giusto non vale più
@@ -143,6 +147,9 @@ class ServiziSociTest extends TestCase
         $this->post($link('codice'), ['canale' => 'email'])->assertSessionHasNoErrors();
         $codice = Notification::sent(new AnonymousNotifiable, CodiceFirmaNotification::class)->last()->codice;
         $this->post($link('firma'), ['codice' => $codice, 'letto' => 0] + $dati)->assertSessionHasErrors('letto');
+        // Chi firma può essere collegato come staff di un'altra associazione
+        $altrove = Utente::factory()->adminAssociazione()->create();
+        $this->actingAs($altrove)->withSession(['associazione_id' => $altrove->associazione_id]);
         $this->post($link('firma'), ['codice' => $codice] + $dati)->assertSessionHasNoErrors();
         Notification::assertSentTo($this->socio, DocumentoFirmatoNotification::class);
         $this->assertNotNull($firma->fresh()->firmato_il);
@@ -208,6 +215,8 @@ class ServiziSociTest extends TestCase
         $firma = FirmaDocumento::create(['associazione_id' => $this->associazione->id, 'richiesta_id' => $richiesta->id, 'socio_id' => $this->socio->id]);
         $this->socio->notify(new DocumentoDaFirmareNotification($firma));
 
+        // Una sola per dispositivo
+        Http::assertSentCount(1);
         Http::assertSent(function (Request $r): bool {
             $this->assertSame('aes128gcm', $r->header('Content-Encoding')[0]);
             $this->assertMatchesRegularExpression('/^vapid t=([\w-]+)\.([\w-]+)\.([\w-]{86}), k=([\w-]{87})$/', $r->header('Authorization')[0]);

@@ -16,6 +16,9 @@
 @if ($bando->importo_assegnato !== null)
     <p>Assegnati {{ $euro($bando->importo_assegnato) }}, rendicontati {{ $euro($totale) }}. @if ($bando->rendiconto_entro && ! $bando->rendicontato_il)Rendiconto entro il <strong>{{ $bando->rendiconto_entro->format('d/m/Y') }}</strong>.@endif</p>
 @endif
+@if ($avvisi !== [])
+    <div class="alert alert-warning"><ul class="mb-0">@foreach ($avvisi as $avviso)<li>{{ $avviso }}</li>@endforeach</ul></div>
+@endif
 @if ($voci !== [])
 <div class="card mb-4"><div class="card-body">
     <h2 class="h5">Voci di spesa</h2>

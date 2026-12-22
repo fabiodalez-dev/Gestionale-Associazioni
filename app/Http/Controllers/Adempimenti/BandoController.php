@@ -54,6 +54,7 @@ class BandoController extends Controller
             'bando' => $bando,
             'voci' => $this->rendiconto->voci($bando),
             'economia' => $economia,
+            'avvisi' => $economia ? $this->rendiconto->avvisi($bando) : [],
             'spese' => $economia ? $bando->spese()->with('movimento')->get()->sortBy(fn (SpesaBando $s) => $s->movimento?->data?->toDateString())->values() : collect(),
             'candidati' => $economia ? $this->rendiconto->candidati($bando) : collect(),
             'progetti' => Progetto::query()->orderBy('nome')->get(),
@@ -114,6 +115,7 @@ class BandoController extends Controller
         return Pdf::loadView('adempimenti.pdf.bando', [
             'bando' => $bando,
             'voci' => $this->rendiconto->voci($bando),
+            'avvisi' => $this->rendiconto->avvisi($bando),
             'spese' => $bando->spese()->with('movimento')->get()->sortBy(fn (SpesaBando $s) => [$s->voce, $s->movimento?->data?->toDateString()])->values(),
             'associazione' => $associazione,
             'logoImg' => app(LogoAssociazione::class)->imgPdf($associazione, 'height:50px; width:auto;'),

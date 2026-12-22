@@ -49,7 +49,9 @@ class WebhookController extends Controller
     {
         $this->authorize('update', $webhook);
 
-        $webhook->update($this->valida($request) + ['attivo' => $request->boolean('attivo')]);
+        // Per spegnerlo basta togliere la spunta, anche se il dominio non esiste più
+        $attivo = $request->boolean('attivo');
+        $webhook->update($this->valida($request, $attivo) + ['attivo' => $attivo]);
 
         return redirect()->route('webhook.show', $webhook)->with('success', 'Webhook salvato.');
     }
@@ -96,12 +98,12 @@ class WebhookController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function valida(Request $request): array
+    private function valida(Request $request, bool $attivo = true): array
     {
         return $request->validate([
             'nome' => ['required', 'string', 'max:100'],
-            'url' => ['required', 'url:https', 'max:500', function (string $campo, mixed $valore, \Closure $errore): void {
-                if (WebhookInUscita::indirizzi((string) $valore) === null) {
+            'url' => ['required', 'url:https', 'max:500', function (string $campo, mixed $valore, \Closure $errore) use ($attivo): void {
+                if ($attivo && WebhookInUscita::indirizzi((string) $valore) === null) {
                     $errore('Serve un indirizzo pubblico, raggiungibile da internet.');
                 }
             }],

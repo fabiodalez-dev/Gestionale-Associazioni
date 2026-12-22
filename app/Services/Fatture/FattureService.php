@@ -78,6 +78,8 @@ class FattureService
 
             $emesse = FatturaEmessa::query()->forAssociazione($associazione->id);
             $anno = $fattura->data->year;
+            // Fatture già emesse con un altro programma: si continua da lì
+            $partenza = $associazione->fatturazione();
             if ($fattura->numero === null || $fattura->anno !== $anno) {
                 if ($fattura->numero !== null) {
                     throw ValidationException::withMessages(['fattura' => "La fattura ha già il numero {$fattura->numeroCompleto()}: la data deve restare nel {$fattura->anno}."]);
@@ -86,13 +88,14 @@ class FattureService
                 if ($ultima !== null && $fattura->data->lt($ultima->data)) {
                     throw ValidationException::withMessages(['fattura' => "La data non può precedere quella dell'ultima fattura emessa ({$ultima->data->format('d/m/Y')})."]);
                 }
-                $fattura->numero = ($ultima->numero ?? 0) + 1;
+                $fattura->numero = max($ultima->numero ?? 0, $partenza->ultimo_numero_anno === $anno ? $partenza->ultimo_numero : 0) + 1;
                 $fattura->anno = $anno;
             }
 
-            $fattura->progressivo_invio = (int) (clone $emesse)->max('progressivo_invio') + 1;
+            $fattura->progressivo_invio = max((int) (clone $emesse)->max('progressivo_invio'), $partenza->ultimo_progressivo) + 1;
             $fattura->cliente = $cliente->only(['nome', 'partita_iva', 'codice_fiscale', 'indirizzo', 'cap', 'comune', 'provincia', 'nazione', 'codice_destinatario', 'pec']);
             $fattura->stato = FatturaEmessa::STATO_EMESSA;
+            $fattura->compensata = $this->compensa($fattura);
 
             try {
                 $fattura->xml = $this->xml->genera($fattura, $associazione);
@@ -103,20 +106,49 @@ class FattureService
         });
     }
 
+    /**
+     * Vero se la nota di credito riduce una fattura ancora da incassare; se
+     * la fattura è già incassata il denaro va restituito, e la nota si salda
+     * con un'uscita.
+     */
+    private function compensa(FatturaEmessa $nota): bool
+    {
+        if ($nota->tipo !== FatturaEmessa::TIPO_NOTA_CREDITO || $nota->fattura_collegata_id === null) {
+            return false;
+        }
+        $fattura = FatturaEmessa::query()->lockForUpdate()->findOrFail($nota->fattura_collegata_id);
+        if ($fattura->isBozza()) {
+            throw ValidationException::withMessages(['fattura' => 'La fattura da rettificare è stata riaperta: riemettila prima della nota di credito.']);
+        }
+        $giaStornato = $fattura->noteCredito->sum(fn (FatturaEmessa $n) => ScorporoIva::inCentesimi((string) $n->importoDovuto()));
+        if (ScorporoIva::inCentesimi((string) $nota->importoDovuto()) > ScorporoIva::inCentesimi((string) $fattura->importoDovuto()) - $giaStornato) {
+            throw ValidationException::withMessages(['fattura' => 'La nota di credito supera quanto resta da stornare della fattura '.$fattura->numeroCompleto().'.']);
+        }
+
+        return $fattura->incassata_il === null;
+    }
+
     /** Fattura scartata dal Sistema di interscambio: si corregge e si riemette. */
     public function riapri(FatturaEmessa $fattura): void
     {
         if ($fattura->isBozza() || $fattura->incassata_il !== null) {
             throw ValidationException::withMessages(['fattura' => 'Si riapre solo una fattura emessa e non incassata.']);
         }
-        $fattura->update(['stato' => FatturaEmessa::STATO_BOZZA, 'xml' => null]);
+        if ($fattura->noteCredito()->exists()) {
+            throw ValidationException::withMessages(['fattura' => 'La fattura ha una nota di credito: se è stata scartata, riapri prima quella.']);
+        }
+        if ($fattura->compensata && $fattura->fatturaCollegata?->incassata_il !== null) {
+            throw ValidationException::withMessages(['fattura' => 'La fattura rettificata è già saldata: annulla prima il suo saldo.']);
+        }
+        // Il cliente si rilegge dai contatti, che di solito si correggono dopo lo scarto
+        $fattura->update(['stato' => FatturaEmessa::STATO_BOZZA, 'xml' => null, 'cliente' => null, 'compensata' => false]);
     }
 
     public function incassa(FatturaEmessa $fattura, string $data, ?string $metodo, ?string $utenteId): void
     {
         DB::transaction(function () use ($fattura, $data, $metodo, $utenteId): void {
             $fattura = FatturaEmessa::query()->lockForUpdate()->findOrFail($fattura->id);
-            if ($fattura->isBozza() || $fattura->incassata_il !== null) {
+            if (! $fattura->isDaSaldare()) {
                 throw ValidationException::withMessages(['fattura' => 'La fattura non è da incassare.']);
             }
             $fattura->update(['incassata_il' => $data]);
@@ -151,7 +183,7 @@ class FattureService
             $this->primaNota->registraDocumento($fattura, [
                 'associazione_id' => $fattura->associazione_id,
                 'tipo' => $tipo,
-                'importo' => (float) $fattura->totale,
+                'importo' => $fattura->daPagare(),
                 'data' => $data,
                 'categoria_id' => $categoria->id ?? null,
                 'descrizione' => ($fattura->isNotaCredito() ? 'Nota di credito ' : 'Fattura ').$fattura->numero.' — '.$fattura->fornitore,

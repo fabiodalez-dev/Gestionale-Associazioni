@@ -44,7 +44,9 @@ class DocumentoSafeguarding extends Model implements HaScadenze, HasMedia
 
     public static function scadenze(\DateTimeInterface $dal, \DateTimeInterface $al): array
     {
-        return self::query()->whereBetween('rivedere_entro', [$dal, $al])->get()
+        // Solo l'ultima versione di ogni documento: le altre sono già sostituite
+        return self::query()->orderByDesc('adottato_il')->orderByDesc('created_at')->get()->unique('tipo')
+            ->filter(fn (self $d) => $d->rivedere_entro?->betweenIncluded($dal, $al) ?? false)
             ->map(fn (self $d) => ['titolo' => 'Revisione: '.(self::TIPI[$d->tipo] ?? $d->tipo), 'dettaglio' => 'Safeguarding', 'data' => $d->rivedere_entro, 'url' => route('safeguarding.index')])
             ->values()->all();
     }

@@ -294,7 +294,10 @@
                             @else
                                 <div class="empty-hint mb-3">
                                     <i class="bi bi-ui-checks"></i>
-                                    Nessun campo personalizzato. Puoi aggiungerne in <a href="{{ route('config-campi.index') }}">Campi personalizzati</a>.
+                                    Nessun campo personalizzato.
+                                    @can('viewAny', \App\Models\CampoPersonalizzato::class)
+                                        Puoi aggiungerne in <a href="{{ route('config-campi.index') }}">Campi personalizzati</a>.
+                                    @endcan
                                 </div>
                             @endif
                             <label class="form-label" for="note">Note interne{{ $star('note') }}</label>

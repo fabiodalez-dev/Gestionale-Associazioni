@@ -11,6 +11,7 @@ use App\Models\BilancioSociale;
 use App\Models\Carnet;
 use App\Models\CarnetMovimento;
 use App\Models\CompensoIstruttore;
+use App\Models\ContributoCinquePerMille;
 use App\Models\Corso;
 use App\Models\CorsoIstruttore;
 use App\Models\Discussione;
@@ -24,6 +25,7 @@ use App\Models\IscrizioneCorso;
 use App\Models\Istruttore;
 use App\Models\ManualeEsecuzione;
 use App\Models\ManualePagina;
+use App\Models\Movimento;
 use App\Models\OraIstruttore;
 use App\Models\PianoAbbonamento;
 use App\Models\Prenotazione;
@@ -246,6 +248,30 @@ final class RotteMobileDati
             'associazione_id' => $id,
             'anno' => now()->year - 1,
             'stato' => BilancioSociale::STATO_BOZZA,
+        ]);
+
+        // Cinque per mille con accantonamento e una spesa: la pagina mostra
+        // tutte le colonne e il modulo per imputarne un'altra
+        $contributo = ContributoCinquePerMille::withoutGlobalScopes()->create([
+            'associazione_id' => $id,
+            'anno_finanziario' => now()->year - 1,
+            'importo' => 21000,
+            'data_percezione' => today()->subMonth(),
+            'accantonamento' => 5000,
+        ]);
+        $uscita = Movimento::withoutGlobalScopes()->create([
+            'associazione_id' => $id,
+            'tipo' => Movimento::TIPO_USCITA,
+            'importo' => 900,
+            'data' => today()->subWeek(),
+            'descrizione' => 'Affitto della sede per le attività sociali del trimestre',
+            'metodo' => 'bonifico',
+        ]);
+        $contributo->spese()->create([
+            'associazione_id' => $id,
+            'movimento_id' => $uscita->id,
+            'macrovoce' => '2',
+            'importo' => 600,
         ]);
 
         // Import soci "in corso" dell'admin delle fixture: pagina di

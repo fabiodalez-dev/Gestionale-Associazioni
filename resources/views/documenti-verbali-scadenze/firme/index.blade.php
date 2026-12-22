@@ -5,7 +5,7 @@
 @section('content')
 <div class="d-flex justify-content-between flex-wrap align-items-center gap-2 pt-3 pb-2 mb-3 border-bottom">
     <div><h1 class="h2 mb-0">Documenti da firmare</h1></div>
-    
+
 </div>
 <div class="table-responsive mb-3"><table class="table table-hover align-middle">
     <thead><tr><th>Documento</th><th>Entro il</th><th class="text-end">Firme</th></tr></thead>

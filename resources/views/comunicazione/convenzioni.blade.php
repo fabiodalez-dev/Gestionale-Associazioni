@@ -5,7 +5,7 @@
 @section('content')
 <div class="d-flex justify-content-between flex-wrap align-items-center gap-2 pt-3 pb-2 mb-3 border-bottom">
     <div><h1 class="h2 mb-0">Convenzioni</h1><p class="text-muted mb-0">I soci le trovano nell'area riservata. Chi fa lo sconto inquadra il QR della tessera e vede se è valida.</p></div>
-    
+
 </div>
 <div class="table-responsive mb-3"><table class="table table-hover align-middle">
     <thead><tr><th>Convenzione</th><th>Vantaggio</th><th>Periodo</th><th></th></tr></thead>

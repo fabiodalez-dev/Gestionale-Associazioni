@@ -181,6 +181,12 @@ class FattureService
             if ($fattura->pagata_il !== null) {
                 throw ValidationException::withMessages(['fattura' => 'La fattura risulta già pagata.']);
             }
+            // Bolletta azzerata da un conguaglio: si chiude senza movimento
+            if ((float) $fattura->totale === 0.0 && (float) $fattura->ritenuta === 0.0) {
+                $fattura->update(['pagata_il' => $data]);
+
+                return;
+            }
             if ($fattura->daPagare() <= 0) {
                 throw ValidationException::withMessages(['fattura' => 'Non resta niente da pagare: controlla totale e ritenuta.']);
             }

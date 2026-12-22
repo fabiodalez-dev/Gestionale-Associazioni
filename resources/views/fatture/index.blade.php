@@ -78,9 +78,11 @@
             <fieldset class="col-12"><legend class="h6 mb-1">Hai già emesso fatture con un altro programma?</legend>
                 <p class="form-text mt-0">Indica le ultime usate: numeri e nomi dei file continuano da lì, perché il Sistema di interscambio scarta i doppioni.</p>
                 <div class="row g-2">
-                    @foreach (['ultimo_numero' => 'Ultimo numero', 'ultimo_numero_anno' => 'Anno', 'ultimo_progressivo' => 'Ultimo progressivo di file'] as $campo => $etichetta)
+                    @foreach (['ultimo_numero' => 'Ultimo numero', 'ultimo_numero_anno' => 'Anno'] as $campo => $etichetta)
                         <div class="col-6 col-md-3"><label class="form-label small mb-1" for="{{ $campo }}">{{ $etichetta }}</label><input type="number" min="0" class="form-control" id="{{ $campo }}" name="{{ $campo }}" value="{{ old($campo, $associazione->fatturazione()->{$campo} ?: '') }}"></div>
                     @endforeach
+                    @php($ultimoFile = $associazione->fatturazione()->ultimo_progressivo)
+                    <div class="col-12 col-md-6"><label class="form-label small mb-1" for="ultimo_progressivo">Ultimo progressivo di file</label><input type="text" class="form-control" id="ultimo_progressivo" name="ultimo_progressivo" maxlength="5" pattern="[0-9A-Za-z]{1,5}" autocomplete="off" aria-describedby="aiuto-progressivo" value="{{ old('ultimo_progressivo', $ultimoFile > 0 ? \App\Services\Fatture\FatturaXml::progressivo($ultimoFile) : '') }}"><div class="form-text" id="aiuto-progressivo">La parte dopo il trattino basso: per <code>…_00040.xml</code> scrivi 00040.</div></div>
                 </div>
             </fieldset>
             <div class="col-md-2 align-self-end"><button type="submit" class="btn btn-outline-primary w-100">Salva</button></div>

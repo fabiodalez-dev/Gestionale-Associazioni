@@ -184,14 +184,16 @@ class FatturaEmessaController extends Controller
         $associazione = $this->associazione();
         $this->authorize('manageSettings', $associazione);
 
-        $associazione->fatturazione()->aggiorna($request->validate([
+        $dati = $request->validate([
             'regime_fiscale' => ['required', Rule::in(array_keys(FatturazioneSettings::REGIMI))],
             'iban' => ['nullable', 'string', 'max:42', new Iban],
             'ultimo_numero' => ['nullable', 'integer', 'min:0', 'max:9999999'],
             'ultimo_numero_anno' => ['nullable', 'integer', 'min:2000', 'max:2100', 'required_with:ultimo_numero'],
-            // Cinque caratteri in base 36
-            'ultimo_progressivo' => ['nullable', 'integer', 'min:0', 'max:60466175'],
-        ]));
+            // Come appare nel nome del file: fino a cinque cifre o lettere, in base 36
+            'ultimo_progressivo' => ['nullable', 'regex:/^[0-9A-Za-z]{1,5}$/'],
+        ], ['ultimo_progressivo.regex' => 'Scrivi le ultime cinque cifre o lettere del nome del file, per esempio 00040.']);
+        $dati['ultimo_progressivo'] = (int) base_convert((string) ($dati['ultimo_progressivo'] ?? '0'), 36, 10);
+        $associazione->fatturazione()->aggiorna($dati);
 
         return redirect()->route('fatture.index')->with('success', 'Dati per le fatture salvati.');
     }

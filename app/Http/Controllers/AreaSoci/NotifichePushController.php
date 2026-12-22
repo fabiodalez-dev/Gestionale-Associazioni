@@ -9,6 +9,7 @@ use App\Services\Comunicazione\NotifichePush;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 
 /**
  * Dispositivi del socio che ricevono le notifiche push.
@@ -17,12 +18,18 @@ class NotifichePushController extends Controller
 {
     public function store(Request $request): JsonResponse
     {
-        $dati = $request->validate([
+        $validatore = Validator::make($request->all(), [
             'endpoint' => ['required', 'string', 'max:2000', fn (string $campo, mixed $valore, \Closure $errore) => NotifichePush::ammesso((string) $valore) ?: $errore('Browser non supportato.')],
             // Chiave P-256 di 65 byte e segreto di 16, in base64url
             'keys.p256dh' => ['required', 'string', 'regex:/^B[A-Za-z0-9_-]{86}=?$/'],
             'keys.auth' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]{22}={0,2}$/'],
         ]);
+        // Qui le eccezioni non diventano JSON: un reindirizzamento sembrerebbe riuscito alla pagina
+        if ($validatore->fails()) {
+            return response()->json(['errori' => $validatore->errors()], 422);
+        }
+        /** @var array{endpoint: string, keys: array{p256dh: string, auth: string}} $dati */
+        $dati = $validatore->validated();
         /** @var Socio $socio */
         $socio = $request->user('socio');
         // Lo stesso telefono passa al socio che ha fatto l'accesso per ultimo

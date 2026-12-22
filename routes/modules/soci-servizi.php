@@ -44,10 +44,12 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
 });
 
 // Link personale ricevuto via email: la firma dell'URL sostituisce il login
+// Limiti con nome proprio: senza, i contatori si sommano e aprire la pagina
+// consuma i codici
 Route::prefix('firma/{firma}')->name('firma.')->middleware(['signed', 'throttle:30,1'])->whereUuid('firma')->group(function (): void {
     Route::get('/', [FirmaPubblicaController::class, 'show'])->name('show');
     Route::get('/pdf', [FirmaPubblicaController::class, 'documento'])->name('documento');
-    Route::post('/codice', [FirmaPubblicaController::class, 'codice'])->middleware('throttle:5,1')->name('codice');
-    Route::post('/conferma', [FirmaPubblicaController::class, 'firma'])->middleware('throttle:10,1')->name('firma');
+    Route::post('/codice', [FirmaPubblicaController::class, 'codice'])->middleware('throttle:5,1,firma-codice')->name('codice');
+    Route::post('/conferma', [FirmaPubblicaController::class, 'firma'])->middleware('throttle:10,1,firma-conferma')->name('firma');
     Route::post('/rifiuta', [FirmaPubblicaController::class, 'rifiuta'])->name('rifiuta');
 });

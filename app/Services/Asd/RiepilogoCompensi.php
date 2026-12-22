@@ -30,7 +30,7 @@ class RiepilogoCompensi
     public const STATO_SUPERATA = 'superata';
 
     /**
-     * @return Collection<int, array{istruttore: Istruttore, pagato: float, da_pagare: float, compensi: int<0, max>, soglie: list<array{etichetta: string, importo: float, stato: string}>}>
+     * @return Collection<int, array{istruttore: Istruttore, pagato: float, da_pagare: float, compensi: int, soglie: list<array{etichetta: string, importo: float, stato: string}>}>
      */
     public function anno(string $associazioneId, int $anno, AsdSettings $impostazioni): Collection
     {

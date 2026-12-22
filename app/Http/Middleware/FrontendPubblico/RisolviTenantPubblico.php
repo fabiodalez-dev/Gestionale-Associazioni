@@ -5,7 +5,6 @@ namespace App\Http\Middleware\FrontendPubblico;
 use App\Models\Account;
 use App\Models\Associazione;
 use Closure;
-use Illuminate\Auth\SessionGuard;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Auth;
@@ -62,10 +61,6 @@ class RisolviTenantPubblico
         }
 
         $guard = Auth::guard('account');
-
-        if (! $guard instanceof SessionGuard) {
-            return false;
-        }
 
         $accountId = $request->session()->get($guard->getName());
 

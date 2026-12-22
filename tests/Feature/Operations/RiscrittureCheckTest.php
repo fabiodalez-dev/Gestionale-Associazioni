@@ -202,7 +202,12 @@ class RiscrittureCheckTest extends TestCase
         $lock = sys_get_temp_dir().'/installer_test_'.uniqid().'.lock';
         $inCorso = sys_get_temp_dir().'/installer_test_'.uniqid().'.in-corso';
         config(['installer.enforce_in_tests' => true, 'installer.lock_file' => $lock, 'installer.in_progress_file' => $inCorso]);
-        $this->beforeApplicationDestroyed(fn () => File::delete([$lock, $inCorso]));
+        // Con il .env mancante l'installer lo crea e ripete la richiesta: in una
+        // copia nuova del progetto il primo giro finirebbe su /install/admin
+        $env = sys_get_temp_dir().'/installer_test_'.uniqid().'.env';
+        File::copy(base_path('.env.example'), $env);
+        config(['installer.env_file' => $env]);
+        $this->beforeApplicationDestroyed(fn () => File::delete([$lock, $inCorso, $env]));
         $this->seed(RolesSeeder::class);
         $this->partialMock(InstallerService::class, fn ($mock) => $mock->shouldReceive('collegaStorage')->andReturnTrue());
 

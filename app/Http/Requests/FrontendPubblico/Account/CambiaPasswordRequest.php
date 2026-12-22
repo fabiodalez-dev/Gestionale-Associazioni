@@ -46,8 +46,8 @@ class CambiaPasswordRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'password_corrente' => 'password corrente',
-            'password' => 'nuova password',
+            'password_corrente' => __('password corrente'),
+            'password' => __('nuova password'),
         ];
     }
 }

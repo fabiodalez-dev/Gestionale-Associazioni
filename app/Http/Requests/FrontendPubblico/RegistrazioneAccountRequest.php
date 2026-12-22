@@ -59,7 +59,7 @@ class RegistrazioneAccountRequest extends FormRequest
             'email' => 'email',
             'telefono' => 'telefono',
             'password' => 'password',
-            'privacy' => 'consenso privacy',
+            'privacy' => __('consenso privacy'),
         ];
     }
 }

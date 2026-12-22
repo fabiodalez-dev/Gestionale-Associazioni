@@ -15,7 +15,7 @@
         : $immagineSocial;
     $descrizioneOg = filled($evento->descrizione)
         ? \Illuminate\Support\Str::limit(trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $evento->descrizione))), 200)
-        : $evento->data_evento->locale('it')->translatedFormat('j F Y, \o\r\e H:i').(filled($evento->luogo) ? ' — '.$evento->luogo : '');
+        : $evento->data_evento->locale(app()->getLocale())->translatedFormat(__('j F Y, \\o\\r\\e H:i')).(filled($evento->luogo) ? ' — '.$evento->luogo : '');
 @endphp
 @section('canonical', route('pubblico.eventi.show', ['associazione' => $associazione->slug, 'evento' => $evento->id]))
 @section('og_type', 'event')
@@ -42,22 +42,22 @@
         $motivoChiusura = null;
         if (! $evento->isPrenotabile()) {
             if ($evento->data_evento->isPast()) {
-                $motivoChiusura = 'L\'evento si è già svolto.';
+                $motivoChiusura = __('L\'evento si è già svolto.');
             } elseif (! $evento->iscrizioni_aperte) {
-                $motivoChiusura = 'Le iscrizioni a questo evento sono chiuse.';
+                $motivoChiusura = __('Le iscrizioni a questo evento sono chiuse.');
             } elseif ($evento->iscrizioni_dal !== null && $evento->iscrizioni_dal->isFuture()) {
-                $motivoChiusura = 'Le iscrizioni aprono il '.$evento->iscrizioni_dal->format('d/m/Y').' alle '.$evento->iscrizioni_dal->format('H:i').'.';
+                $motivoChiusura = __('Le iscrizioni aprono il ').$evento->iscrizioni_dal->format('d/m/Y').' alle '.$evento->iscrizioni_dal->format('H:i').'.';
             } elseif ($evento->iscrizioni_al !== null && $evento->iscrizioni_al->isPast()) {
-                $motivoChiusura = 'Le iscrizioni si sono chiuse il '.$evento->iscrizioni_al->format('d/m/Y').' alle '.$evento->iscrizioni_al->format('H:i').'.';
+                $motivoChiusura = __('Le iscrizioni si sono chiuse il ').$evento->iscrizioni_al->format('d/m/Y').' alle '.$evento->iscrizioni_al->format('H:i').'.';
             } else {
-                $motivoChiusura = 'Le prenotazioni per questo evento non sono aperte.';
+                $motivoChiusura = __('Le prenotazioni per questo evento non sono aperte.');
             }
         }
     @endphp
 
     @include('pubblico._breadcrumb', ['voci' => [
-        ['nome' => 'Home', 'url' => route('pubblico.home.show', $associazione->slug)],
-        ['nome' => 'Eventi', 'url' => route('pubblico.eventi.index', $associazione->slug)],
+        ['nome' => __('Home'), 'url' => route('pubblico.home.show', $associazione->slug)],
+        ['nome' => __('Eventi'), 'url' => route('pubblico.eventi.index', $associazione->slug)],
         ['nome' => $evento->titolo, 'url' => route('pubblico.eventi.show', ['associazione' => $associazione->slug, 'evento' => $evento->id])],
     ]])
 
@@ -75,24 +75,24 @@
                     <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                         <h1 class="h3 mb-0">{{ $evento->titolo }}</h1>
                         @if ($evento->solo_soci)
-                            <span class="badge text-bg-warning text-nowrap" title="Prenotabile solo dai soci attivi">
-                                <i class="bi bi-person-badge me-1"></i>Riservato ai soci
+                            <span class="badge text-bg-warning text-nowrap" title="{{ __('Prenotabile solo dai soci attivi') }}">
+                                <i class="bi bi-person-badge me-1"></i>{{ __('Riservato ai soci') }}
                             </span>
                         @endif
                         @if ($esaurito)
                             @if ($evento->lista_attesa_attiva)
-                                <span class="badge text-bg-warning">Lista d'attesa</span>
+                                <span class="badge text-bg-warning">{{ __('Lista d\'attesa') }}</span>
                             @else
-                                <span class="badge text-bg-danger">Esaurito</span>
+                                <span class="badge text-bg-danger">{{ __('Esaurito') }}</span>
                             @endif
                         @endif
                     </div>
 
                     <ul class="list-unstyled text-muted mb-4">
                         <li class="mb-1">
-                            <i class="bi bi-calendar3 me-2"></i>{{ $evento->data_evento->format('d/m/Y \o\r\e H:i') }}
+                            <i class="bi bi-calendar3 me-2"></i>{{ $evento->data_evento->format(__('d/m/Y \\o\\r\\e H:i')) }}
                             @if ($evento->data_fine !== null)
-                                &rarr; {{ $evento->data_fine->format('d/m/Y \o\r\e H:i') }}
+                                &rarr; {{ $evento->data_fine->format(__('d/m/Y \\o\\r\\e H:i')) }}
                             @endif
                         </li>
                         @if (filled($evento->luogo))
@@ -101,27 +101,27 @@
                         <li class="mb-1">
                             <i class="bi bi-tag me-2"></i>
                             @if ($aPagamento)
-                                &euro; {{ number_format((float) $evento->prezzo, 2, ',', '.') }} a persona
+                                &euro; {{ __(':prezzo a persona', ['prezzo' => number_format((float) $evento->prezzo, 2, ',', '.')]) }}
                             @else
-                                Gratuito
+                                {{ __('Gratuito') }}
                             @endif
                         </li>
                         @if ($postiDisponibili !== null && ! $esaurito)
                             <li class="mb-1">
-                                <i class="bi bi-people me-2"></i>{{ $postiDisponibili }} {{ $postiDisponibili === 1 ? 'posto disponibile' : 'posti disponibili' }}
+                                <i class="bi bi-people me-2"></i>{{ $postiDisponibili }} {{ $postiDisponibili === 1 ? __('posto disponibile') : __('posti disponibili') }}
                             </li>
                         @endif
                     </ul>
 
                     @if (filled($evento->descrizione))
-                        <h2 class="h5">Descrizione</h2>
+                        <h2 class="h5">{{ __('Descrizione') }}</h2>
                         <p class="mb-0" style="white-space: pre-line;">{{ $evento->descrizione }}</p>
                     @endif
 
                     @if (Route::has('pubblico.eventi.ics'))
                         <a href="{{ route('pubblico.eventi.ics', ['associazione' => $associazione->slug, 'evento' => $evento->id]) }}"
                            class="btn btn-outline-secondary btn-sm mt-3">
-                            <i class="bi bi-calendar-plus me-1"></i>Aggiungi al calendario (.ics)
+                            <i class="bi bi-calendar-plus me-1"></i>{{ __('Aggiungi al calendario (.ics)') }}
                         </a>
                     @endif
                 </div>
@@ -131,7 +131,7 @@
         <div class="col-lg-4">
             <div class="card shadow-sm" style="border-radius: var(--ds-radius-lg);">
                 <div class="card-body p-4">
-                    <h2 class="h5 mb-3">Prenota il tuo posto</h2>
+                    <h2 class="h5 mb-3">{{ __('Prenota il tuo posto') }}</h2>
 
                     @if (! $evento->isPrenotabile())
                         <p class="text-muted mb-2">
@@ -139,41 +139,39 @@
                             {{ $motivoChiusura }}
                         </p>
                         <button type="button" class="btn btn-primary w-100" disabled>
-                            <i class="bi bi-ticket-perforated me-1"></i> Prenota
+                            <i class="bi bi-ticket-perforated me-1"></i> {{ __('Prenota') }}
                         </button>
                     @elseif (! auth('account')->check())
                         @if ($evento->solo_soci)
                             <p class="text-muted small mb-2">
                                 <i class="bi bi-person-badge me-1"></i>
-                                Evento riservato ai soci: per prenotare serve un account collegato a un socio attivo.
+                                {{ __('Evento riservato ai soci: per prenotare serve un account collegato a un socio attivo.') }}
                             </p>
                         @endif
-                        <p class="text-muted">Per prenotare devi accedere con il tuo account.</p>
+                        <p class="text-muted">{{ __('Per prenotare devi accedere con il tuo account.') }}</p>
                         <a href="{{ route('pubblico.login', $associazione->slug) }}" class="btn btn-primary w-100 mb-2">
-                            <i class="bi bi-box-arrow-in-right me-1"></i> Accedi per prenotare
+                            <i class="bi bi-box-arrow-in-right me-1"></i> {{ __('Accedi per prenotare') }}
                         </a>
                         <a href="{{ route('pubblico.registrazione', $associazione->slug) }}" class="btn btn-outline-secondary w-100">
-                            Non hai un account? Registrati
+                            {{ __('Non hai un account? Registrati') }}
                         </a>
                     @elseif ($evento->solo_soci && ! \App\Services\EventiVita\VitaSocialeService::accountAbilitatoSoloSoci(auth('account')->user()))
                         {{-- f.10: CTA spiegata per i non soci --}}
                         <div class="alert alert-warning small">
                             <i class="bi bi-person-badge me-1"></i>
-                            <strong>Evento riservato ai soci.</strong>
-                            Può prenotare solo chi ha un account collegato a un socio attivo
-                            dell'associazione. Se sei già socio, chiedi all'associazione di
-                            collegare il tuo account; altrimenti puoi richiedere l'iscrizione.
+                            <strong>{{ __('Evento riservato ai soci.') }}</strong>
+                            {{ __('Può prenotare solo chi ha un account collegato a un socio attivo dell\'associazione. Se sei già socio, chiedi all\'associazione di collegare il tuo account; altrimenti puoi richiedere l\'iscrizione.') }}
                         </div>
                         @if (Route::has('pubblico.account.diventa-socio'))
                             <a href="{{ route('pubblico.account.diventa-socio', $associazione->slug) }}" class="btn btn-primary w-100">
-                                <i class="bi bi-person-plus me-1"></i> Diventa socio
+                                <i class="bi bi-person-plus me-1"></i> {{ __('Diventa socio') }}
                             </a>
                         @endif
                     @elseif (Route::has('pubblico.eventi.prenota'))
                         <form method="POST" action="{{ route('pubblico.eventi.prenota', ['associazione' => $associazione->slug, 'evento' => $evento->id]) }}">
                             @csrf
                             <div class="mb-3">
-                                <label for="posti" class="form-label">Numero di posti</label>
+                                <label for="posti" class="form-label">{{ __('Numero di posti') }}</label>
                                 <select name="posti" id="posti" class="form-select">
                                     @foreach (range(1, max(1, (int) $evento->max_posti_per_prenotazione)) as $n)
                                         <option value="{{ $n }}" @selected(old('posti') == $n)>{{ $n }}</option>
@@ -182,29 +180,28 @@
                             </div>
                             <button type="submit" class="btn btn-primary w-100">
                                 @if ($esaurito && $evento->lista_attesa_attiva)
-                                    <i class="bi bi-hourglass-split me-1"></i> Entra in lista d'attesa
+                                    <i class="bi bi-hourglass-split me-1"></i> {{ __('Entra in lista d\'attesa') }}
                                 @elseif ($evento->richiede_approvazione)
-                                    <i class="bi bi-person-check me-1"></i> Richiedi la prenotazione
+                                    <i class="bi bi-person-check me-1"></i> {{ __('Richiedi la prenotazione') }}
                                 @else
-                                    <i class="bi bi-ticket-perforated me-1"></i> Prenota
+                                    <i class="bi bi-ticket-perforated me-1"></i> {{ __('Prenota') }}
                                 @endif
                             </button>
                         </form>
                         @if ($evento->richiede_approvazione)
                             <p class="text-muted small mt-2 mb-0">
-                                Le prenotazioni richiedono l'approvazione dell'associazione:
-                                riceverai un'email con l'esito.
+                                {{ __('Le prenotazioni richiedono l\'approvazione dell\'associazione: riceverai un\'email con l\'esito.') }}
                                 @if ($aPagamento)
-                                    Il pagamento sarà richiesto solo dopo l'approvazione.
+                                    {{ __('Il pagamento sarà richiesto solo dopo l\'approvazione.') }}
                                 @endif
                             </p>
                         @elseif ($aPagamento)
                             <p class="text-muted small mt-2 mb-0">
-                                Il posto resta riservato per 30 minuti in attesa del pagamento.
+                                {{ __('Il posto resta riservato per 30 minuti in attesa del pagamento.') }}
                             </p>
                         @endif
                     @else
-                        <p class="text-muted mb-0">Le prenotazioni online saranno disponibili a breve.</p>
+                        <p class="text-muted mb-0">{{ __('Le prenotazioni online saranno disponibili a breve.') }}</p>
                     @endif
                 </div>
             </div>

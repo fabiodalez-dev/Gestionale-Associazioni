@@ -1,7 +1,7 @@
 {{-- Layout del frontend pubblico (/a/{slug}): brandizzato per tenant --}}
 @php /** @var \App\Models\Associazione $associazione */ @endphp
 <!DOCTYPE html>
-<html lang="it">
+<html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="UTF-8">
     @include('partials.robots-meta')
@@ -9,7 +9,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', $associazione->nome)</title>
     @if (Route::has('pubblico.feed'))
-        <link rel="alternate" type="application/rss+xml" title="{{ $associazione->nome }}: eventi e novità" href="{{ route('pubblico.feed', $associazione->slug) }}">
+        <link rel="alternate" type="application/rss+xml" title="{{ $associazione->nome }}: {{ __('eventi e novità') }}" href="{{ route('pubblico.feed', $associazione->slug) }}">
     @endif
     @php
         $descrizioneMeta = filled($associazione->descrizione_pubblica)
@@ -45,7 +45,20 @@
     <meta name="twitter:card" content="@yield('twitter_card', 'summary')">
     @stack('meta')
     {{-- URL canonico: di default la pagina senza query string (utm, fbclid, ...) --}}
-    <link rel="canonical" href="@yield('canonical', url()->current())">
+    @php
+        $lingueSito = \App\Services\FrontendPubblico\LinguaSito::offerte($associazione);
+        // Le sezioni sono già codificate per l'HTML
+        $canonico = html_entity_decode($__env->yieldContent('canonical', url()->current()), ENT_QUOTES);
+        $inLingua = fn (string $lingua) => $lingua === 'it' ? $canonico : $canonico.(str_contains($canonico, '?') ? '&' : '?').'lang='.$lingua;
+        // Link firmati e personali non reggono un parametro in più: da lì si torna alla home
+        $cambiaLingua = fn (string $lingua) => request()->isMethod('GET') && ! request()->hasAny(['signature', 'token']) && request()->route('token') === null
+            ? request()->fullUrlWithQuery(['lang' => $lingua])
+            : route('pubblico.home.show', ['associazione' => $associazione->slug, 'lang' => $lingua]);
+    @endphp
+    <link rel="canonical" href="{{ $inLingua(app()->getLocale()) }}">
+    @foreach ($lingueSito as $codice => $lingua)
+        <link rel="alternate" hreflang="{{ $codice }}" href="{{ $inLingua($codice) }}">
+    @endforeach
     @stack('head')
     <script @cspNonce>
         // Applica il tema salvato prima del paint per evitare flash
@@ -83,44 +96,56 @@
         <div class="container">
             <a class="navbar-brand d-flex align-items-center gap-2" href="{{ route('pubblico.home.show', $associazione->slug) }}">
                 @if ($associazione->moduli()->mostra_logo && filled($associazione->logoUrl()))
-                    <img src="{{ $associazione->logoUrl('miniatura') }}" alt="Logo {{ $associazione->nome }}" class="pubblico-logo">
+                    <img src="{{ $associazione->logoUrl('miniatura') }}" alt="{{ __('Logo :nome', ['nome' => $associazione->nome]) }}" class="pubblico-logo">
                 @else
                     <i class="bi bi-people-fill text-primary fs-4"></i>
                 @endif
                 <span class="fw-semibold">{{ $associazione->nome }}</span>
             </a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navPubblico"
-                    aria-controls="navPubblico" aria-expanded="false" aria-label="Apri il menu">
+                    aria-controls="navPubblico" aria-expanded="false" aria-label="{{ __('Apri il menu') }}">
                 <span class="navbar-toggler-icon"></span>
             </button>
             <div class="collapse navbar-collapse" id="navPubblico">
                 <ul class="navbar-nav me-auto">
                     <li class="nav-item">
                         <a class="nav-link {{ request()->routeIs('pubblico.eventi.*') ? 'active' : '' }}"
-                           href="{{ route('pubblico.eventi.index', $associazione->slug) }}">Eventi</a>
+                           href="{{ route('pubblico.eventi.index', $associazione->slug) }}">{{ __('Eventi') }}</a>
                     </li>
                     @if (Route::has('pubblico.novita'))
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('pubblico.novita') ? 'active' : '' }}"
-                               href="{{ route('pubblico.novita', $associazione->slug) }}">Comunicazioni</a>
+                               href="{{ route('pubblico.novita', $associazione->slug) }}">{{ __('Comunicazioni') }}</a>
                         </li>
                     @endif
                     @if (Route::has('pubblico.trasparenza'))
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('pubblico.trasparenza') ? 'active' : '' }}"
-                               href="{{ route('pubblico.trasparenza', $associazione->slug) }}">Trasparenza</a>
+                               href="{{ route('pubblico.trasparenza', $associazione->slug) }}">{{ __('Trasparenza') }}</a>
                         </li>
                     @endif
                     @if (Route::has('pubblico.dona.show'))
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('pubblico.dona.*') ? 'active' : '' }}"
-                               href="{{ route('pubblico.dona.show', $associazione->slug) }}">Sostienici</a>
+                               href="{{ route('pubblico.dona.show', $associazione->slug) }}">{{ __('Sostienici') }}</a>
                         </li>
                     @endif
                 </ul>
                 <div class="d-flex align-items-center gap-2 py-2 py-md-0">
+                    @if ($lingueSito !== [])
+                        <div class="dropdown">
+                            <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ __('Lingua') }}">
+                                <i class="bi bi-translate me-1" aria-hidden="true"></i>{{ strtoupper(app()->getLocale()) }}
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                @foreach ($lingueSito as $codice => $lingua)
+                                    <li><a class="dropdown-item {{ $codice === app()->getLocale() ? 'active' : '' }}" href="{{ $cambiaLingua($codice) }}" lang="{{ $codice }}" hreflang="{{ $codice }}" rel="nofollow" @if ($codice === app()->getLocale()) aria-current="true" @endif>{{ $lingua }}</a></li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
                     <button id="themeToggle" type="button" class="btn btn-sm btn-outline-secondary"
-                            aria-label="Cambia tema chiaro/scuro" title="Tema chiaro/scuro">
+                            aria-label="{{ __('Cambia tema chiaro/scuro') }}" title="{{ __('Tema chiaro/scuro') }}">
                         <i class="bi bi-circle-half"></i>
                     </button>
                     @if (auth('account')->check())
@@ -134,7 +159,7 @@
                                 @if (Route::has('pubblico.account.dashboard'))
                                     <li>
                                         <a class="dropdown-item" href="{{ route('pubblico.account.dashboard', $associazione->slug) }}">
-                                            <i class="bi bi-speedometer2 me-2"></i>Area riservata
+                                            <i class="bi bi-speedometer2 me-2"></i>{{ __('Area riservata') }}
                                         </a>
                                     </li>
                                     <li><hr class="dropdown-divider"></li>
@@ -143,15 +168,15 @@
                                     <form method="POST" action="{{ route('pubblico.logout', $associazione->slug) }}">
                                         @csrf
                                         <button type="submit" class="dropdown-item">
-                                            <i class="bi bi-box-arrow-right me-2"></i>Esci
+                                            <i class="bi bi-box-arrow-right me-2"></i>{{ __('Esci') }}
                                         </button>
                                     </form>
                                 </li>
                             </ul>
                         </div>
                     @else
-                        <a href="{{ route('pubblico.login', $associazione->slug) }}" class="btn btn-sm btn-outline-secondary">Accedi</a>
-                        <a href="{{ route('pubblico.registrazione', $associazione->slug) }}" class="btn btn-sm btn-primary">Registrati</a>
+                        <a href="{{ route('pubblico.login', $associazione->slug) }}" class="btn btn-sm btn-outline-secondary">{{ __('Accedi') }}</a>
+                        <a href="{{ route('pubblico.registrazione', $associazione->slug) }}" class="btn btn-sm btn-primary">{{ __('Registrati') }}</a>
                     @endif
                 </div>
             </div>
@@ -171,9 +196,9 @@
     <footer class="pubblico-footer py-4 mt-4">
         <div class="container d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 small text-muted">
             <span>&copy; {{ now()->year }} {{ $associazione->nome }}</span>
-            @if (\App\Models\Convenzione::allTenants()->where('associazione_id', $associazione->id)->where('sul_sito', true)->valide()->exists())<a href="{{ route('pubblico.convenzioni', $associazione->slug) }}" class="link-secondary">Convenzioni</a>@endif
-            @if ($associazione->asd()->attiva && \App\Models\ResponsabileSafeguarding::inCarica($associazione->id))<a href="{{ route('pubblico.safeguarding.show', $associazione->slug) }}" class="link-secondary">Safeguarding</a>@endif
-            <a href="{{ route('privacy-policy.show', $associazione->id) }}" class="link-secondary">Informativa sulla privacy</a>
+            @if (\App\Models\Convenzione::allTenants()->where('associazione_id', $associazione->id)->where('sul_sito', true)->valide()->exists())<a href="{{ route('pubblico.convenzioni', $associazione->slug) }}" class="link-secondary">{{ __('Convenzioni') }}</a>@endif
+            @if ($associazione->asd()->attiva && \App\Models\ResponsabileSafeguarding::inCarica($associazione->id))<a href="{{ route('pubblico.safeguarding.show', $associazione->slug) }}" class="link-secondary">{{ __('Safeguarding') }}</a>@endif
+            <a href="{{ route('privacy-policy.show', $associazione->id) }}" class="link-secondary">{{ __('Informativa sulla privacy') }}</a>
         </div>
     </footer>
 

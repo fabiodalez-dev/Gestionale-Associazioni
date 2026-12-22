@@ -7,9 +7,9 @@
 @endphp
 <p class="visually-hidden" data-riepilogo-eventi>
     @if ($eventi->total() === 0)
-        Nessun evento trovato.
+        {{ __('Nessun evento trovato.') }}
     @else
-        {{ $eventi->total() }} {{ $eventi->total() === 1 ? 'evento trovato' : 'eventi trovati' }}.
+        {{ $eventi->total() }} {{ $eventi->total() === 1 ? __('evento trovato') : __('eventi trovati') }}.
     @endif
 </p>
 
@@ -17,12 +17,12 @@
     <div class="text-center text-muted py-5">
         <i class="bi bi-calendar-x display-5 d-block mb-2"></i>
         @if ($filtriAttivi)
-            Nessun evento corrisponde ai filtri scelti.
+            {{ __('Nessun evento corrisponde ai filtri scelti.') }}
             <div class="mt-2">
-                <a href="{{ route('pubblico.eventi.index', $associazione->slug) }}" data-azzera-filtri>Mostra tutti gli eventi</a>
+                <a href="{{ route('pubblico.eventi.index', $associazione->slug) }}" data-azzera-filtri>{{ __('Mostra tutti gli eventi') }}</a>
             </div>
         @else
-            Nessun evento in programma al momento. Torna a trovarci presto!
+            {{ __('Nessun evento in programma al momento. Torna a trovarci presto!') }}
         @endif
     </div>
 @else

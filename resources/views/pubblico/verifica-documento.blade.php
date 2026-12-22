@@ -9,7 +9,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Verifica documento</title>
+    <title>{{ __('Verifica documento') }}</title>
     <meta name="theme-color" content="#0D9488">
     <meta name="robots" content="noindex, nofollow">
     <link rel="apple-touch-icon" href="{{ asset('assets/icons/icon-192.png') }}">
@@ -31,74 +31,73 @@
                     @if ($stato === 'valido' || $stato === 'annullato')
                         @if ($stato === 'valido')
                             <i class="bi bi-check-circle-fill status-icon text-success"></i>
-                            <h4 class="mt-3 text-success">Documento valido</h4>
+                            <h4 class="mt-3 text-success">{{ __('Documento valido') }}</h4>
                         @else
                             <i class="bi bi-slash-circle-fill status-icon text-danger"></i>
-                            <h4 class="mt-3 text-danger">Documento annullato</h4>
+                            <h4 class="mt-3 text-danger">{{ __('Documento annullato') }}</h4>
                             <p class="text-muted">
-                                Il documento con questo codice è stato annullato
-                                @if ($documento->annullato_at) il {{ $documento->annullato_at->format('d/m/Y') }}@endif
-                                e non è più valido.
+                                {{ __('Il documento con questo codice è stato annullato') }}
+                                @if ($documento->annullato_at) {{ __('il :data', ['data' => $documento->annullato_at->format('d/m/Y')]) }}@endif
+                                {{ __('e non è più valido.') }}
                             </p>
                         @endif
                         <hr>
                         <div class="text-start">
-                            <p><strong>Documento:</strong> {{ $documento->tipo_etichetta }}</p>
+                            <p><strong>{{ __('Documento:') }}</strong> {{ $documento->tipo_etichetta }}</p>
                             @if ($associazione)
-                                <p><strong>Associazione:</strong> {{ $associazione->nome }}</p>
+                                <p><strong>{{ __('Associazione:') }}</strong> {{ $associazione->nome }}</p>
                             @endif
                             @if ($documento->nominativo_abbreviato)
-                                <p><strong>Intestatario:</strong> {{ $documento->nominativo_abbreviato }}</p>
+                                <p><strong>{{ __('Intestatario:') }}</strong> {{ $documento->nominativo_abbreviato }}</p>
                             @endif
                             @if ($documento->tipo === 'ricevuta')
-                                <p><strong>Ricevuta n.:</strong> {{ $documento->riferimento }}</p>
+                                <p><strong>{{ __('Ricevuta n.:') }}</strong> {{ $documento->riferimento }}</p>
                                 @if ($documento->importo !== null)
-                                    <p><strong>Importo:</strong> &euro; {{ number_format((float) $documento->importo, 2, ',', '.') }}</p>
+                                    <p><strong>{{ __('Importo:') }}</strong> &euro; {{ number_format((float) $documento->importo, 2, ',', '.') }}</p>
                                 @endif
-                                <p><strong>Emessa il:</strong> {{ $documento->data_documento?->format('d/m/Y') }}</p>
+                                <p><strong>{{ __('Emessa il:') }}</strong> {{ $documento->data_documento?->format('d/m/Y') }}</p>
                             @else
-                                <p><strong>Anno:</strong> {{ $documento->riferimento }}</p>
+                                <p><strong>{{ __('Anno:') }}</strong> {{ $documento->riferimento }}</p>
                                 @if ($documento->ore !== null)
-                                    <p><strong>Ore di volontariato:</strong> {{ rtrim(rtrim(number_format((float) $documento->ore, 2, ',', '.'), '0'), ',') }}</p>
+                                    <p><strong>{{ __('Ore di volontariato:') }}</strong> {{ rtrim(rtrim(number_format((float) $documento->ore, 2, ',', '.'), '0'), ',') }}</p>
                                 @endif
-                                <p><strong>Rilasciato il:</strong> {{ $documento->data_documento?->format('d/m/Y') }}</p>
+                                <p><strong>{{ __('Rilasciato il:') }}</strong> {{ $documento->data_documento?->format('d/m/Y') }}</p>
                             @endif
-                            <p class="mb-0"><strong>Codice:</strong> <span class="codice">{{ $documento->codice_formattato }}</span></p>
+                            <p class="mb-0"><strong>{{ __('Codice:') }}</strong> <span class="codice">{{ $documento->codice_formattato }}</span></p>
                         </div>
                         <hr>
-                        <a href="{{ route('verifica-documento.show') }}" class="small">Verifica un altro codice</a>
+                        <a href="{{ route('verifica-documento.show') }}" class="small">{{ __('Verifica un altro codice') }}</a>
 
                     @else
                         @if ($stato === 'non_trovato')
                             <i class="bi bi-x-circle-fill status-icon text-danger"></i>
-                            <h4 class="mt-3 text-danger">Codice non trovato</h4>
+                            <h4 class="mt-3 text-danger">{{ __('Codice non trovato') }}</h4>
                             <p class="text-muted">
-                                Nessun documento corrisponde al codice <span class="codice">{{ $inserito }}</span>.
-                                Controlla di averlo copiato correttamente.
+                                {{ __('Nessun documento corrisponde al codice') }} <span class="codice">{{ $inserito }}</span>.
+                                {{ __('Controlla di averlo copiato correttamente.') }}
                             </p>
                         @else
                             <i class="bi bi-patch-check status-icon text-muted"></i>
-                            <h4 class="mt-3">Verifica documento</h4>
+                            <h4 class="mt-3">{{ __('Verifica documento') }}</h4>
                             <p class="text-muted">
-                                Inserisci il codice di verifica stampato sulla ricevuta o sull'attestato,
-                                oppure inquadra il QR del documento.
+                                {{ __('Inserisci il codice di verifica stampato sulla ricevuta o sull\'attestato, oppure inquadra il QR del documento.') }}
                             </p>
                         @endif
 
                         <form method="GET" action="{{ route('verifica-documento.show') }}" class="mt-3 text-start">
-                            <label for="codice" class="form-label">Codice di verifica</label>
+                            <label for="codice" class="form-label">{{ __('Codice di verifica') }}</label>
                             <input type="text" id="codice" name="codice" class="form-control codice text-uppercase"
-                                   placeholder="XXXX-XXXX-XXXX" maxlength="20" autocomplete="off" required
+                                   placeholder="{{ __('XXXX-XXXX-XXXX') }}" maxlength="20" autocomplete="off" required
                                    value="{{ $inserito }}">
                             <button type="submit" class="btn btn-primary w-100 mt-3">
-                                <i class="bi bi-search me-1"></i> Verifica
+                                <i class="bi bi-search me-1"></i> {{ __('Verifica') }}
                             </button>
                         </form>
                     @endif
 
                 </div>
             </div>
-            <p class="text-center text-muted mt-3 small">{{ config('app.name') }} &mdash; Verifica ricevute e attestati</p>
+            <p class="text-center text-muted mt-3 small">{{ __(':nome — Verifica ricevute e attestati', ['nome' => config('app.name')]) }}</p>
         </div>
     </div>
 </body>

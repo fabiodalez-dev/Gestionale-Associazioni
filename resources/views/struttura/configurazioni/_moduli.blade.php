@@ -36,6 +36,19 @@
     </div>
 
     <div class="card mb-4">
+        <div class="card-header"><i class="bi bi-translate me-2"></i>Lingue del sito pubblico</div>
+        <div class="card-body">
+            @foreach (\App\Services\FrontendPubblico\LinguaSito::LINGUE as $codice => $lingua)
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="checkbox" name="lingue[]" value="{{ $codice }}" id="mod_lingua_{{ $codice }}" @checked(in_array($codice, old('lingue', $mod->lingue ?? []), true))>
+                    <label class="form-check-label" for="mod_lingua_{{ $codice }}" lang="{{ $codice }}">{{ $lingua }}</label>
+                </div>
+            @endforeach
+            <div class="form-text">L'italiano c'è sempre. Si traducono pulsanti, moduli e avvisi; eventi, documenti e informativa restano come li scrivi. Le email partono in italiano.</div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
         <div class="card-header"><i class="bi bi-card-text me-2"></i>Testi della pre-iscrizione</div>
         <div class="card-body">
             <div class="mb-3">

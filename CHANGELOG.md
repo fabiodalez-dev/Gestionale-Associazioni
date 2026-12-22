@@ -30,6 +30,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Documenti da firmare** con un codice ricevuto via email o SMS (account Twilio dell'associazione), con registro delle firme in PDF.
 - **Divise e materiale**: taglie scelte dai soci, consegne, resi e pezzi da ordinare.
 - **Webhook in uscita**: avvisano altri programmi di nuovi soci, iscrizioni, quote pagate, donazioni, prenotazioni ed eventi. Ogni avviso è firmato, con nuovi tentativi automatici ed elenco delle consegne.
+- **Sito pubblico in più lingue**: inglese, tedesco, francese e spagnolo, da attivare in Configurazioni → Moduli pubblici. Eventi, documenti e informativa restano come li scrive l'associazione, le email restano in italiano.
 
 ### Sicurezza
 

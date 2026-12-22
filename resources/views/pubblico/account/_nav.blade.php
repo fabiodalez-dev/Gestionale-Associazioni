@@ -8,38 +8,38 @@
     <li class="nav-item">
         <a class="nav-link {{ request()->routeIs('pubblico.account.dashboard') ? 'active' : '' }}"
            href="{{ route('pubblico.account.dashboard', $associazione->slug) }}">
-            <i class="bi bi-speedometer2 me-1"></i>Dashboard
+            <i class="bi bi-speedometer2 me-1"></i>{{ __('Dashboard') }}
         </a>
     </li>
     <li class="nav-item">
         <a class="nav-link {{ request()->routeIs('pubblico.account.prenotazioni.*') ? 'active' : '' }}"
            href="{{ route('pubblico.account.prenotazioni.index', $associazione->slug) }}">
-            <i class="bi bi-ticket-perforated me-1"></i>Prenotazioni
+            <i class="bi bi-ticket-perforated me-1"></i>{{ __('Prenotazioni') }}
         </a>
     </li>
     <li class="nav-item">
         <a class="nav-link {{ request()->routeIs('pubblico.account.storico') ? 'active' : '' }}"
            href="{{ route('pubblico.account.storico', $associazione->slug) }}">
-            <i class="bi bi-clock-history me-1"></i>Storico
+            <i class="bi bi-clock-history me-1"></i>{{ __('Storico') }}
         </a>
     </li>
     <li class="nav-item">
         <a class="nav-link {{ request()->routeIs('pubblico.account.profilo') ? 'active' : '' }}"
            href="{{ route('pubblico.account.profilo', $associazione->slug) }}">
-            <i class="bi bi-person me-1"></i>Profilo
+            <i class="bi bi-person me-1"></i>{{ __('Profilo') }}
         </a>
     </li>
     <li class="nav-item">
         <a class="nav-link {{ request()->routeIs('pubblico.account.preferenze') ? 'active' : '' }}"
            href="{{ route('pubblico.account.preferenze', $associazione->slug) }}">
-            <i class="bi bi-toggles me-1"></i>Preferenze
+            <i class="bi bi-toggles me-1"></i>{{ __('Preferenze') }}
         </a>
     </li>
     @if (request()->routeIs('pubblico.account.tutele.*') || ($account instanceof \App\Models\Account && \App\Models\Tutela::attivePer($account)->exists()))
         <li class="nav-item">
             <a class="nav-link {{ request()->routeIs('pubblico.account.tutele.*') ? 'active' : '' }}"
                href="{{ route('pubblico.account.tutele.index', $associazione->slug) }}">
-                <i class="bi bi-people me-1"></i>Minori tutelati
+                <i class="bi bi-people me-1"></i>{{ __('Minori tutelati') }}
             </a>
         </li>
     @endif
@@ -47,28 +47,28 @@
         <li class="nav-item">
             <a class="nav-link {{ request()->routeIs('pubblico.account.sondaggi*') ? 'active' : '' }}"
                href="{{ route('pubblico.account.sondaggi', $associazione->slug) }}">
-                <i class="bi bi-bar-chart me-1"></i>Sondaggi
+                <i class="bi bi-bar-chart me-1"></i>{{ __('Sondaggi') }}
             </a>
         </li>
     @endif
     <li class="nav-item">
         <a class="nav-link {{ request()->routeIs('pubblico.account.privacy') ? 'active' : '' }}"
            href="{{ route('pubblico.account.privacy', $associazione->slug) }}">
-            <i class="bi bi-shield-lock me-1"></i>Privacy
+            <i class="bi bi-shield-lock me-1"></i>{{ __('Privacy') }}
         </a>
     </li>
     @if ($account->socio_id !== null)
         <li class="nav-item">
             <a class="nav-link {{ request()->routeIs('pubblico.account.tessera') ? 'active' : '' }}"
                href="{{ route('pubblico.account.tessera', $associazione->slug) }}">
-                <i class="bi bi-card-heading me-1"></i>Tessera &amp; quote
+                <i class="bi bi-card-heading me-1"></i>{{ __('Tessera & quote') }}
             </a>
         </li>
         @if (\Illuminate\Support\Facades\Route::has('pubblico.account.modifica-dati'))
             <li class="nav-item">
                 <a class="nav-link {{ request()->routeIs('pubblico.account.modifica-dati') ? 'active' : '' }}"
                    href="{{ route('pubblico.account.modifica-dati', $associazione->slug) }}">
-                    <i class="bi bi-pencil-square me-1"></i>Modifica dati
+                    <i class="bi bi-pencil-square me-1"></i>{{ __('Modifica dati') }}
                 </a>
             </li>
         @endif
@@ -76,7 +76,7 @@
         <li class="nav-item">
             <a class="nav-link {{ request()->routeIs('pubblico.account.diventa-socio') ? 'active' : '' }}"
                href="{{ route('pubblico.account.diventa-socio', $associazione->slug) }}">
-                <i class="bi bi-person-heart me-1"></i>Diventa socio
+                <i class="bi bi-person-heart me-1"></i>{{ __('Diventa socio') }}
             </a>
         </li>
     @endif

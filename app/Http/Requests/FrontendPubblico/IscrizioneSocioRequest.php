@@ -137,15 +137,15 @@ class IscrizioneSocioRequest extends FormRequest
         // Familiari (fase 8)
         $attributi += [
             'familiari' => 'familiari',
-            'familiari.*.nome' => 'nome del familiare',
-            'familiari.*.cognome' => 'cognome del familiare',
-            'familiari.*.email' => 'email del familiare',
-            'familiari.*.data_nascita' => 'data di nascita del familiare',
-            'familiari.*.codice_fiscale' => 'codice fiscale del familiare',
-            'familiari.*.certificato_file' => 'certificato medico del familiare',
-            'familiari.*.certificato_sottotipo' => 'tipo di certificato del familiare',
-            'familiari.*.certificato_scadenza' => 'scadenza del certificato del familiare',
-            'privacy_familiari' => 'informativa per i familiari minorenni',
+            'familiari.*.nome' => __('nome del familiare'),
+            'familiari.*.cognome' => __('cognome del familiare'),
+            'familiari.*.email' => __('email del familiare'),
+            'familiari.*.data_nascita' => __('data di nascita del familiare'),
+            'familiari.*.codice_fiscale' => __('codice fiscale del familiare'),
+            'familiari.*.certificato_file' => __('certificato medico del familiare'),
+            'familiari.*.certificato_sottotipo' => __('tipo di certificato del familiare'),
+            'familiari.*.certificato_scadenza' => __('scadenza del certificato del familiare'),
+            'privacy_familiari' => __('informativa per i familiari minorenni'),
         ];
 
         $associazione = $this->associazioneCorrente();

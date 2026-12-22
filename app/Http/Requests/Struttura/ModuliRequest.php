@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Struttura;
 
+use App\Services\FrontendPubblico\LinguaSito;
 use App\Settings\ModuliSettings;
 use Illuminate\Validation\Rule;
 
@@ -25,6 +26,8 @@ class ModuliRequest extends ConfigurazioniRequest
             'campi_visibili.*' => [Rule::in(ModuliSettings::CAMPI_NASCONDIBILI)],
             'campi_personalizzati' => ['nullable', 'array'],
             'campi_personalizzati.*' => ['uuid', Rule::exists('campi_personalizzati', 'id')->where('associazione_id', $this->associazioneCorrente()?->id)],
+            'lingue' => ['nullable', 'array'],
+            'lingue.*' => [Rule::in(array_keys(LinguaSito::LINGUE))],
             'consensi' => ['nullable', 'array', 'max:20'],
             'consensi.*.chiave' => ['nullable', 'string', 'max:100'],
             'consensi.*.testo' => ['nullable', 'string', 'max:500'],

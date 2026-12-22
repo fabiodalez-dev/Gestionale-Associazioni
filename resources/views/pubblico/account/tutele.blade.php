@@ -1,9 +1,9 @@
 @extends('pubblico.layouts.app')
 
-@section('title', 'Minori tutelati')
+@section('title', __('Minori tutelati'))
 
 @section('content')
-    <h1 class="h3 mb-4">Minori tutelati</h1>
+    <h1 class="h3 mb-4">{{ __('Minori tutelati') }}</h1>
     @include('pubblico.account._nav')
 
     <ul class="list-group">
@@ -14,7 +14,7 @@
                 </a>
             </li>
         @empty
-            <li class="list-group-item">Nessuna tutela attiva. Per registrare un collegamento rivolgiti alla segreteria.</li>
+            <li class="list-group-item">{{ __('Nessuna tutela attiva. Per registrare un collegamento rivolgiti alla segreteria.') }}</li>
         @endforelse
     </ul>
 @endsection

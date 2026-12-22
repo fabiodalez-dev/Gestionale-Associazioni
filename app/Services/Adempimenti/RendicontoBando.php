@@ -7,6 +7,7 @@ use App\Models\Movimento;
 use App\Models\SpesaBando;
 use App\Models\SpesaCinquePerMille;
 use App\Support\ScorporoIva;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -52,8 +53,14 @@ class RendicontoBando
             return collect();
         }
 
-        return Movimento::query()->uscite()->delPeriodo($bando->spese_dal, $bando->spese_al)->orderBy('data')->get()
-            ->map(fn (Movimento $m) => ['movimento' => $m, 'residuo' => self::residuo($m) / 100.0])
+        $movimenti = Movimento::query()->uscite()->delPeriodo($bando->spese_dal, $bando->spese_al)->orderBy('data')->get();
+        // Una somma per tabella, non una per movimento
+        $somme = fn (Builder $spese) => $spese->whereIn('movimento_id', $movimenti->modelKeys())
+            ->groupBy('movimento_id')->selectRaw('movimento_id, SUM(importo) as totale')->pluck('totale', 'movimento_id');
+        [$bandi, $cinquePerMille] = [$somme(SpesaBando::query()), $somme(SpesaCinquePerMille::query())];
+
+        return $movimenti
+            ->map(fn (Movimento $m) => ['movimento' => $m, 'residuo' => self::residuo($m, ScorporoIva::inCentesimi($bandi[$m->id] ?? 0) + ScorporoIva::inCentesimi($cinquePerMille[$m->id] ?? 0)) / 100.0])
             ->where('residuo', '>', 0)
             ->values();
     }
@@ -109,11 +116,11 @@ class RendicontoBando
     }
 
     /** Centesimi ancora rendicontabili: l'IVA detraibile si recupera, quindi non è una spesa. */
-    private static function residuo(Movimento $movimento): int
+    private static function residuo(Movimento $movimento, ?int $imputato = null): int
     {
         return ScorporoIva::inCentesimi($movimento->importo)
             - ScorporoIva::inCentesimi($movimento->imposta_detraibile)
-            - ScorporoIva::inCentesimi((string) SpesaBando::query()->where('movimento_id', $movimento->id)->sum('importo'))
-            - ScorporoIva::inCentesimi((string) SpesaCinquePerMille::query()->where('movimento_id', $movimento->id)->sum('importo'));
+            - ($imputato ?? ScorporoIva::inCentesimi((string) SpesaBando::query()->where('movimento_id', $movimento->id)->sum('importo'))
+                + ScorporoIva::inCentesimi((string) SpesaCinquePerMille::query()->where('movimento_id', $movimento->id)->sum('importo')));
     }
 }

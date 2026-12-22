@@ -103,6 +103,10 @@ class Movimento extends Model
                 throw ValidationException::withMessages(['movimento' => 'Il movimento «'.$movimento->descrizione.'» è nel rendiconto di un bando: toglilo prima da lì.']);
             }
         });
+        // La riga della banca abbinata torna fra quelle da abbinare
+        static::deleting(function (Movimento $movimento): void {
+            RigaBanca::allTenants()->where('movimento_id', $movimento->id)->update(['stato' => RigaBanca::STATO_NUOVA, 'movimento_id' => null]);
+        });
     }
 
     /**

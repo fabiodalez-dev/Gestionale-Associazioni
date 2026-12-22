@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Banca;
 
+use App\Models\FatturaRicevuta;
 use App\Models\Movimento;
 use App\Models\RigaBanca;
+use App\Services\Fatture\FattureService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Tests\Feature\Economia\ConfiguraTenantEconomia;
@@ -103,5 +105,27 @@ class EstrattoBancaTest extends TestCase
         $this->post(route('banca.importa'), ['file' => UploadedFile::fake()->createWithContent('e.xml', '<!DOCTYPE a><a/>')])->assertSessionHasErrors('file');
         $this->post(route('banca.importa'), ['file' => UploadedFile::fake()->createWithContent('e.csv', "a;b\n1;2")])->assertSessionHasErrors('file');
         $this->actingAs($this->creaUtenteSenzaPermessi())->get(route('banca.index'))->assertForbidden();
+    }
+
+    public function test_se_il_movimento_si_elimina_la_riga_torna_da_abbinare(): void
+    {
+        $fattura = FatturaRicevuta::create(['fornitore' => 'Tipografia', 'numero' => '7', 'data' => today()->subDays(3), 'totale' => 50]);
+        $data = today()->subDay()->format('d/m/Y');
+        $this->post(route('banca.importa'), ['file' => $this->csv("$data;Bonifico a Tipografia;-50,00;", "$data;Canone conto;-4,50;")])->assertSessionHasNoErrors();
+        $riga = RigaBanca::query()->where('importo', -50)->sole();
+        $canone = RigaBanca::query()->where('importo', -4.5)->sole();
+
+        $this->post(route('banca.abbina', $riga), ['proposta' => 'ricevuta:'.$fattura->id])->assertSessionHasNoErrors();
+        $this->post(route('banca.movimento', $canone), ['descrizione' => 'Canone'])->assertSessionHasNoErrors();
+        app(FattureService::class)->annullaPagamento($fattura->refresh());
+
+        $this->assertSame([RigaBanca::STATO_NUOVA, null], [$riga->refresh()->stato, $riga->movimento_id]);
+        $this->assertSame(RigaBanca::STATO_ABBINATA, $canone->refresh()->stato);
+        // E si può abbinare di nuovo
+        $this->post(route('banca.abbina', $riga), ['proposta' => 'ricevuta:'.$fattura->id])->assertSessionHasNoErrors();
+        $this->assertNotNull($riga->refresh()->movimento_id);
+
+        $this->delete(route('prima-nota.destroy', $canone->movimento_id))->assertSessionHasNoErrors();
+        $this->assertSame(RigaBanca::STATO_NUOVA, $canone->refresh()->stato);
     }
 }

@@ -5,6 +5,7 @@
 @php
     $euro = fn ($v) => '€ '.number_format((float) $v, 2, ',', '.');
     $totale = array_sum(array_column($voci, 'speso'));
+    $righe = old('voci', $bando->voci ?? []);
 @endphp
 
 @section('content')
@@ -73,7 +74,6 @@
             <div class="col-6 col-md-3"><label class="form-label" for="rendicontato_il">Rendicontato il</label><input type="date" class="form-control" id="rendicontato_il" name="rendicontato_il" value="{{ old('rendicontato_il', $bando?->rendicontato_il?->toDateString()) }}"></div>
             <div class="col-md-6"><label class="form-label" for="progetto_id">Progetto</label><select class="form-select" id="progetto_id" name="progetto_id"><option value="">Nessuno</option>@foreach ($progetti as $progetto)<option value="{{ $progetto->id }}" @selected(old('progetto_id', $bando->progetto_id) === $progetto->id)>{{ $progetto->nome }}</option>@endforeach</select></div>
             <fieldset class="col-12"><legend class="h6">Preventivo approvato</legend>
-                @php($righe = old('voci', $bando->voci ?? []))
                 @for ($i = 0; $i < min(30, count($righe) + 3); $i++)
                     <div class="row g-2 mb-1"><div class="col-8"><input type="text" class="form-control" name="voci[{{ $i }}][nome]" maxlength="100" value="{{ $righe[$i]['nome'] ?? '' }}" placeholder="Voce" aria-label="Voce {{ $i + 1 }}"></div><div class="col-4"><input type="number" class="form-control" name="voci[{{ $i }}][importo]" step="0.01" min="0" value="{{ $righe[$i]['importo'] ?? '' }}" placeholder="€" aria-label="Importo della voce {{ $i + 1 }}"></div></div>
                 @endfor

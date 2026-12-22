@@ -279,6 +279,11 @@ Schedule::command('prestiti:promemoria')
     ->dailyAt('09:00')
     ->withoutOverlapping();
 
+// La notifica di Satispay può perdersi: i pagamenti aperti si rileggono
+Schedule::command('satispay:ricontrolla')
+    ->everyTenMinutes()
+    ->withoutOverlapping();
+
 Schedule::command('adempimenti:promemoria')
     ->monthlyOn(1, '08:00')
     ->withoutOverlapping();

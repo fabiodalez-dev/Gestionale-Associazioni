@@ -46,7 +46,7 @@ class ProfiloAccountController extends Controller
 
         return redirect()
             ->route('pubblico.account.profilo', ['associazione' => $associazione->slug])
-            ->with('success', 'Profilo aggiornato.');
+            ->with('success', __('Profilo aggiornato.'));
     }
 
     /**
@@ -68,7 +68,7 @@ class ProfiloAccountController extends Controller
 
         return redirect()
             ->route('pubblico.account.profilo', ['associazione' => $associazione->slug])
-            ->with('success', 'Password aggiornata.');
+            ->with('success', __('Password aggiornata.'));
     }
 
     /**
@@ -88,7 +88,7 @@ class ProfiloAccountController extends Controller
         if ($nuovaEmail === $account->email) {
             return redirect()
                 ->route('pubblico.account.profilo', ['associazione' => $associazione->slug])
-                ->with('success', 'L\'indirizzo email è rimasto invariato.');
+                ->with('success', __('L\'indirizzo email è rimasto invariato.'));
         }
 
         // Esito identico se l'indirizzo è libero o già di un altro account del
@@ -113,6 +113,6 @@ class ProfiloAccountController extends Controller
 
         return redirect()
             ->route('pubblico.verifica-email.avviso', ['associazione' => $associazione->slug])
-            ->with('success', 'Email aggiornata: ti abbiamo inviato un nuovo link di verifica.');
+            ->with('success', __('Email aggiornata: ti abbiamo inviato un nuovo link di verifica.'));
     }
 }

@@ -68,12 +68,12 @@ class VerificaEmailController extends Controller
 
             return redirect()
                 ->route('pubblico.home.show', $associazione->slug)
-                ->with('success', 'Email verificata con successo!');
+                ->with('success', __('Email verificata con successo!'));
         }
 
         return redirect()
             ->route('pubblico.login', $associazione->slug)
-            ->with('success', 'Email verificata con successo! Ora puoi accedere.');
+            ->with('success', __('Email verificata con successo! Ora puoi accedere.'));
     }
 
     public function reinvia(Request $request, Associazione $associazione): RedirectResponse
@@ -84,6 +84,6 @@ class VerificaEmailController extends Controller
             $account->sendEmailVerificationNotification();
         }
 
-        return back()->with('success', 'Ti abbiamo inviato una nuova email di verifica.');
+        return back()->with('success', __('Ti abbiamo inviato una nuova email di verifica.'));
     }
 }

@@ -34,7 +34,7 @@ class PrenotaEventoRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'posti' => 'posti',
+            'posti' => __('posti'),
         ];
     }
 }

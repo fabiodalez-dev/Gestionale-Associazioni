@@ -8,6 +8,7 @@ use App\Models\WebhookConsegna;
 use App\Models\WebhookUscita;
 use App\Services\ApiV1\WebhookInUscita;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -96,6 +97,40 @@ class WebhookInUscitaTest extends TestCase
         $this->post(route('webhook.riprova', [$webhook, $consegna]))->assertNotFound();
         $this->post(route('webhook.prova', $webhook))->assertSessionHasNoErrors();
         Queue::assertPushed(ConsegnaWebhook::class, 3);
+    }
+
+    public function test_server_muto_e_webhook_spento(): void
+    {
+        Queue::fake();
+        $chiamate = 0;
+        Http::fake(function () use (&$chiamate): never {
+            $chiamate++;
+            throw new ConnectionException('timeout');
+        });
+        $webhook = $this->webhook(['quota.pagata']);
+        $servizio = app(WebhookInUscita::class);
+        foreach (['prova', 'prova', 'prova'] as $evento) {
+            $servizio->accoda($this->associazione->id, $webhook->id, $evento, []);
+        }
+        $consegne = WebhookConsegna::query()->get();
+        foreach ($consegne as $consegna) {
+            (new ConsegnaWebhook($consegna->id))->withFakeQueueInteractions()->handle();
+        }
+        // Una sola attesa: la coda è la stessa delle email
+        $this->assertSame(1, $chiamate);
+        $this->assertSame(['Nessuna risposta dal server.'], WebhookConsegna::query()->distinct()->pluck('errore')->all());
+        $this->travel(1)->minutes();
+        (new ConsegnaWebhook($consegne[1]->id))->withFakeQueueInteractions()->handle();
+        $this->assertSame(2, $chiamate);
+
+        // Si spegne anche con un indirizzo che non è più raggiungibile
+        $dati = ['nome' => 'Automazioni', 'url' => 'https://127.0.0.1/x', 'eventi' => ['quota.pagata']];
+        $this->put(route('webhook.update', $webhook), $dati + ['attivo' => 1])->assertSessionHasErrors('url');
+        $this->put(route('webhook.update', $webhook), $dati)->assertSessionHasNoErrors();
+        $this->assertFalse($webhook->fresh()->attivo);
+        (new ConsegnaWebhook($consegne[2]->id))->withFakeQueueInteractions()->handle();
+        $this->assertSame(['fallita', 'Webhook spento.'], [$consegne[2]->fresh()->stato, $consegne[2]->fresh()->errore]);
+        $this->assertSame(2, $chiamate);
     }
 
     public function test_eventi_dai_dati(): void

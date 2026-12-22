@@ -59,7 +59,7 @@ final class PasswordPolicy
         return [
             $field.'.min' => 'La password deve contenere almeno '.self::MIN_LENGTH.' caratteri.',
             $field.'.max' => 'La password non può superare i '.self::MAX_LENGTH.' caratteri.',
-            $field.'.confirmed' => 'Le due password non coincidono.',
+            $field.'.confirmed' => __('Le due password non coincidono.'),
         ];
     }
 
@@ -68,7 +68,7 @@ final class PasswordPolicy
      */
     public static function hint(): string
     {
-        return 'Almeno '.self::MIN_LENGTH.' caratteri. Evita parole comuni, sequenze e dati personali: una frase di tre o quattro parole è sicura e facile da ricordare.';
+        return __('Almeno :minimo caratteri. Evita parole comuni, sequenze e dati personali: una frase di tre o quattro parole è sicura e facile da ricordare.', ['minimo' => self::MIN_LENGTH]);
     }
 
     /**

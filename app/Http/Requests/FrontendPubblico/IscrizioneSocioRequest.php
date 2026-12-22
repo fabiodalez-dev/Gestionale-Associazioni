@@ -78,7 +78,7 @@ class IscrizioneSocioRequest extends FormRequest
             foreach ((array) $this->input('familiari', []) as $indice => $familiare) {
                 $email = is_array($familiare) ? ($familiare['email'] ?? null) : null;
                 if (is_string($email) && mb_strtolower(trim($email)) === mb_strtolower(trim($propria))) {
-                    $validator->errors()->add("familiari.{$indice}.email", 'Ogni familiare ha bisogno di un\'email sua, diversa dalla tua.');
+                    $validator->errors()->add("familiari.{$indice}.email", __('Ogni familiare ha bisogno di un\'email sua, diversa dalla tua.'));
                 }
             }
         });
@@ -129,14 +129,14 @@ class IscrizioneSocioRequest extends FormRequest
         $attributi = [];
 
         foreach (FormIscrizioneService::LABELS as $campo => $label) {
-            $attributi[$campo] = mb_strtolower($label);
+            $attributi[$campo] = app()->isLocale('it') ? mb_strtolower($label) : (string) __($label);
         }
 
         $attributi += app(AllegatiIscrizione::class)->attributi();
 
         // Familiari (fase 8)
         $attributi += [
-            'familiari' => 'familiari',
+            'familiari' => __('familiari'),
             'familiari.*.nome' => __('nome del familiare'),
             'familiari.*.cognome' => __('cognome del familiare'),
             'familiari.*.email' => __('email del familiare'),

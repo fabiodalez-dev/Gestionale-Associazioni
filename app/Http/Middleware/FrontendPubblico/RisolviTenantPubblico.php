@@ -25,7 +25,10 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class RisolviTenantPubblico
 {
-    public function handle(Request $request, Closure $next): Response
+    /** Parametro delle pagine che servono anche con il sito pubblico spento. */
+    public const ANCHE_SPENTO = 'anche-spento';
+
+    public function handle(Request $request, Closure $next, string $opzione = ''): Response
     {
         $associazione = $request->route('associazione');
 
@@ -33,7 +36,7 @@ class RisolviTenantPubblico
             $associazione = Associazione::query()->where('slug', $associazione)->first();
         }
 
-        if ($associazione === null || ! $associazione->isVisibilePubblicamente()) {
+        if ($associazione === null || ($opzione !== self::ANCHE_SPENTO && ! $associazione->isVisibilePubblicamente())) {
             abort(404);
         }
 

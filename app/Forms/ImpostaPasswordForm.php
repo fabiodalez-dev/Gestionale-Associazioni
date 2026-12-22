@@ -27,20 +27,20 @@ class ImpostaPasswordForm extends ModuloFormello
 
         if (filled($this->contesto['password_attuale'] ?? null)) {
             $campi[] = FormelloField::make((string) $this->contesto['password_attuale'])
-                ->label('Password attuale')->widget('password')->required()
+                ->label(__('Password attuale'))->widget('password')->required()
                 ->extra('misuratore', false)
                 ->extra('autocomplete', 'current-password');
         }
 
         $campi[] = FormelloField::make('password')
-            ->label((string) ($this->contesto['etichetta'] ?? 'Nuova password'))
+            ->label((string) ($this->contesto['etichetta'] ?? __('Nuova password')))
             ->widget('password')->columns($colonne)->required()
             ->help(PasswordPolicy::hint())
             ->extra('dati_utente', array_values(array_filter((array) ($this->contesto['dati_utente'] ?? []))))
             ->extra('campi_utente', (array) ($this->contesto['campi_utente'] ?? []));
 
         $campi[] = FormelloField::make('password_confirmation')
-            ->label('Conferma password')->widget('password')->columns($colonne)->required()
+            ->label(__('Conferma password'))->widget('password')->columns($colonne)->required()
             ->extra('misuratore', false);
 
         return $campi;

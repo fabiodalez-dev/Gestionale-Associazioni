@@ -111,6 +111,6 @@ class PrivacyAccountController extends Controller
 
         return redirect()
             ->route('pubblico.home.show', ['associazione' => $associazione->slug])
-            ->with('success', 'Il tuo account è stato cancellato. I dati personali sono stati anonimizzati.');
+            ->with('success', __('Il tuo account è stato cancellato. I dati personali sono stati anonimizzati.'));
     }
 }

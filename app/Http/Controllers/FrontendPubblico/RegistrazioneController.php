@@ -76,7 +76,7 @@ class RegistrazioneController extends Controller
 
         return redirect()
             ->route('pubblico.login', $associazione->slug)
-            ->with('success', self::MESSAGGIO_INVIATA);
+            ->with('success', __(self::MESSAGGIO_INVIATA));
     }
 
     public const MESSAGGIO_INVIATA = 'Registrazione ricevuta! Ti abbiamo inviato un\'email: apri il link per confermare l\'indirizzo, poi accedi con la tua email e la password.';

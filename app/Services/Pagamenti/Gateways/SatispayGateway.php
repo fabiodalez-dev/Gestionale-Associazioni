@@ -2,6 +2,7 @@
 
 namespace App\Services\Pagamenti\Gateways;
 
+use App\Models\PagamentoSatispay;
 use App\Models\PaymentGatewaySetting;
 use App\Services\Pagamenti\Pagabile;
 use Illuminate\Http\Client\ConnectionException;
@@ -72,8 +73,13 @@ class SatispayGateway
             ]),
         ]);
         $url = $pagamento['redirect_url'] ?? null;
+        $id = $pagamento['id'] ?? null;
+        if (! is_string($url) || ! str_starts_with($url, 'https://') || ! is_string($id)) {
+            return null;
+        }
+        PagamentoSatispay::allTenants()->firstOrCreate(['associazione_id' => $pagabile->getAssociazioneId(), 'pagamento_id' => $id]);
 
-        return is_string($url) && str_starts_with($url, 'https://') ? $url : null;
+        return $url;
     }
 
     /**

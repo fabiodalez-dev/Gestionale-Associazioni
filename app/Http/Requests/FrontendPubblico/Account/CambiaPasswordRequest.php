@@ -34,8 +34,8 @@ class CambiaPasswordRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'password_corrente.current_password' => 'La password corrente non è corretta.',
-            'password.different' => 'La nuova password deve essere diversa da quella attuale.',
+            'password_corrente.current_password' => __('La password corrente non è corretta.'),
+            'password.different' => __('La nuova password deve essere diversa da quella attuale.'),
             ...PasswordPolicy::messages(),
         ];
     }

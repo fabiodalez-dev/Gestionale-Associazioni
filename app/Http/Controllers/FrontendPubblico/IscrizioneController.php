@@ -69,7 +69,7 @@ class IscrizioneController extends Controller
         if ($account?->socio_id !== null) {
             return redirect()
                 ->route('pubblico.account.tessera', ['associazione' => $associazione->slug])
-                ->with('success', 'Sei già socio: trovi tessera e quote qui.');
+                ->with('success', __('Sei già socio: trovi tessera e quote qui.'));
         }
 
         $richiesta = $account !== null ? $this->ultimaRichiesta($associazione, $account) : null;
@@ -111,7 +111,7 @@ class IscrizioneController extends Controller
         if (! $account->hasVerifiedEmail()) {
             return redirect()
                 ->route('pubblico.verifica-email.avviso', ['associazione' => $associazione->slug])
-                ->withErrors(['iscrizione' => 'Conferma prima il tuo indirizzo email dal link che ti abbiamo inviato, poi invia la richiesta di iscrizione.']);
+                ->withErrors(['iscrizione' => __('Conferma prima il tuo indirizzo email dal link che ti abbiamo inviato, poi invia la richiesta di iscrizione.')]);
         }
 
         try {
@@ -131,12 +131,12 @@ class IscrizioneController extends Controller
             // Modalità diretta con account: già collegato al nuovo socio
             return redirect()
                 ->route('pubblico.account.tessera', ['associazione' => $associazione->slug])
-                ->with('success', 'Benvenuto/a! La tua iscrizione è stata registrata: ora sei socio di '.$associazione->nome.'.');
+                ->with('success', __('Benvenuto/a! La tua iscrizione è stata registrata: ora sei socio di :nome.', ['nome' => $associazione->nome]));
         }
 
         return redirect()
             ->route('pubblico.iscriviti', ['associazione' => $associazione->slug])
-            ->with('success', 'Richiesta di iscrizione inviata! L\'associazione la valuterà e riceverai una risposta via email.');
+            ->with('success', __('Richiesta di iscrizione inviata! L\'associazione la valuterà e riceverai una risposta via email.'));
     }
 
     /**
@@ -206,8 +206,8 @@ class IscrizioneController extends Controller
         return redirect()
             ->route('pubblico.home.show', ['associazione' => $associazione->slug])
             ->with('success', $richiesta->isApprovata()
-                ? 'Email confermata. Benvenuto/a! La tua iscrizione a '.$associazione->nome.' è stata registrata: riceverai le comunicazioni via email.'
-                : 'Email confermata: la tua richiesta di iscrizione è stata inviata. L\'associazione la valuterà e riceverai una risposta via email.');
+                ? __('Email confermata. Benvenuto/a! La tua iscrizione a :nome è stata registrata: riceverai le comunicazioni via email.', ['nome' => $associazione->nome])
+                : __('Email confermata: la tua richiesta di iscrizione è stata inviata. L\'associazione la valuterà e riceverai una risposta via email.'));
     }
 
     /**

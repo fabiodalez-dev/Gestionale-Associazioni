@@ -37,7 +37,7 @@ class PasswordResetController extends Controller
 
         return back()->with(
             'status',
-            'Se l\'indirizzo email è registrato, riceverai un messaggio con il link per reimpostare la password.'
+            __('Se l\'indirizzo email è registrato, riceverai un messaggio con il link per reimpostare la password.')
         );
     }
 
@@ -67,11 +67,11 @@ class PasswordResetController extends Controller
         if ($status === Password::PASSWORD_RESET) {
             return redirect()
                 ->route('pubblico.login', $associazione->slug)
-                ->with('success', 'Password reimpostata con successo. Ora puoi accedere.');
+                ->with('success', __('Password reimpostata con successo. Ora puoi accedere.'));
         }
 
         return back()
             ->withInput($request->only('email'))
-            ->withErrors(['email' => 'Il link di reimpostazione non è valido o è scaduto.']);
+            ->withErrors(['email' => __('Il link di reimpostazione non è valido o è scaduto.')]);
     }
 }

@@ -24,6 +24,7 @@ class ImpostazioniPagamentiRequest extends FormRequest
             // Le secret sono opzionali: se lasciate vuote NON sovrascrivono quelle salvate
             'stripe_secret_key' => ['nullable', 'string', 'max:255'],
             'stripe_webhook_secret' => ['nullable', 'string', 'max:255'],
+            'stripe_ricorrenti' => ['sometimes', 'boolean'],
             'paypal_enabled' => ['sometimes', 'boolean'],
             'paypal_client_id' => ['nullable', 'string', 'max:255'],
             'paypal_client_secret' => ['nullable', 'string', 'max:255'],

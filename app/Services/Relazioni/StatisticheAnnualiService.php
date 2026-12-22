@@ -104,6 +104,8 @@ class StatisticheAnnualiService
         $donazioni = round((float) Donazione::query()
             ->where('stato', Donazione::STATO_PAGATA)
             ->whereYear('pagata_at', $anno)
+            // Rimborsata nello stesso anno: come nel riepilogo dei donatori, non conta
+            ->where(fn ($q) => $q->whereNull('rimborsata_il')->orWhereYear('rimborsata_il', '>', $anno))
             ->sum('importo'), 2);
 
         return [

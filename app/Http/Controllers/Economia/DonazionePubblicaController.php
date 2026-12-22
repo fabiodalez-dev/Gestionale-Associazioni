@@ -41,6 +41,7 @@ class DonazionePubblicaController extends Controller
         return view('pubblico.dona.show', [
             'associazione' => $associazione,
             'hasStripe' => $config !== null && $config->isStripeOperational(),
+            'ricorrenti' => $config !== null && $config->accettaDonazioniRicorrenti(),
             'hasPayPal' => $config !== null && $config->isPayPalOperational(),
             'hasSatispay' => $config !== null && $config->isSatispayOperational(),
             'importoMinimo' => DonaRequest::IMPORTO_MINIMO,
@@ -64,12 +65,12 @@ class DonazionePubblicaController extends Controller
 
         if (! $gatewayOperativo) {
             return redirect()->route('pubblico.dona.show', $associazione->slug)
-                ->with('checkout_error', 'Metodo di pagamento non disponibile. Riprova.')
+                ->with('checkout_error', __('Metodo di pagamento non disponibile. Riprova.'))
                 ->withInput();
         }
 
         if ($request->filled('frequenza')) {
-            return $this->ricorrente($request, $associazione, $gateway);
+            return $this->ricorrente($request, $associazione, $gateway === 'stripe' && $config->accettaDonazioniRicorrenti());
         }
 
         $donazione = Donazione::create([
@@ -104,18 +105,18 @@ class DonazionePubblicaController extends Controller
         $donazione->delete();
 
         return redirect()->route('pubblico.dona.show', $associazione->slug)
-            ->with('checkout_error', 'Errore nella creazione del pagamento. Riprova.')
+            ->with('checkout_error', __('Errore nella creazione del pagamento. Riprova.'))
             ->withInput();
     }
 
     /**
      * Donazione che si ripete: solo con Stripe, che fa gli addebiti successivi.
      */
-    private function ricorrente(DonaRequest $request, Associazione $associazione, string $gateway): RedirectResponse
+    private function ricorrente(DonaRequest $request, Associazione $associazione, bool $possibile): RedirectResponse
     {
         $indietro = redirect()->route('pubblico.dona.show', $associazione->slug)->withInput();
-        if ($gateway !== 'stripe') {
-            return $indietro->withErrors(['frequenza' => 'La donazione che si ripete è possibile solo con carta (Stripe).']);
+        if (! $possibile) {
+            return $indietro->withErrors(['frequenza' => __('La donazione che si ripete non è disponibile con questo metodo di pagamento.')]);
         }
 
         $ricorrenza = DonazioneRicorrente::create([
@@ -129,7 +130,7 @@ class DonazionePubblicaController extends Controller
         }
         $ricorrenza->delete();
 
-        return $indietro->with('checkout_error', 'Errore nella creazione del pagamento. Riprova.');
+        return $indietro->with('checkout_error', __('Errore nella creazione del pagamento. Riprova.'));
     }
 
     private function urlRicorrente(DonazioneRicorrente $ricorrenza, Associazione $associazione): string
@@ -161,8 +162,8 @@ class DonazionePubblicaController extends Controller
         $risposta = redirect()->to($this->urlRicorrente($modello, $associazione));
 
         return $this->ricorrenti->termina($modello)
-            ? $risposta->with('success', 'Donazione fermata: non ci saranno altri addebiti.')
-            : $risposta->with('checkout_error', 'Non siamo riusciti a fermarla. Riprova fra poco o scrivi all\'associazione.');
+            ? $risposta->with('success', __('Donazione fermata: non ci saranno altri addebiti.'))
+            : $risposta->with('checkout_error', __('Non siamo riusciti a fermarla. Riprova fra poco o scrivi all\'associazione.'));
     }
 
     /**

@@ -11,21 +11,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('righe_banca', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('associazione_id')->constrained('associazioni')->cascadeOnDelete();
-            $table->date('data');
-            $table->decimal('importo', 12, 2);
-            $table->text('descrizione');
-            $table->string('impronta', 64);
-            $table->string('stato', 20)->default('nuova');
-            $table->foreignUuid('movimento_id')->nullable()->constrained('movimenti')->nullOnDelete();
-            $table->string('nome_file')->nullable();
-            $table->timestamps();
-            $table->unique(['associazione_id', 'impronta']);
-            $table->index(['associazione_id', 'stato', 'data']);
-        });
-
         Schema::create('mandati_sepa', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('associazione_id')->constrained('associazioni')->cascadeOnDelete();
@@ -62,7 +47,37 @@ return new class extends Migration
             $table->timestamps();
         });
 
+        Schema::create('righe_banca', function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('associazione_id')->constrained('associazioni')->cascadeOnDelete();
+            $table->date('data');
+            $table->decimal('importo', 12, 2);
+            $table->text('descrizione');
+            $table->string('impronta', 64);
+            $table->string('stato', 20)->default('nuova');
+            $table->foreignUuid('movimento_id')->nullable()->constrained('movimenti')->nullOnDelete();
+            // Accredito unico di una distinta SEPA: i movimenti sono quelli delle quote
+            $table->foreignUuid('distinta_id')->nullable()->constrained('distinte_sepa')->nullOnDelete();
+            $table->string('nome_file')->nullable();
+            $table->timestamps();
+            $table->unique(['associazione_id', 'impronta']);
+            $table->index(['associazione_id', 'stato', 'data']);
+        });
+
+        // Pagamenti Satispay creati: se la notifica si perde si ricontrollano
+        Schema::create('pagamenti_satispay', function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('associazione_id')->constrained('associazioni')->cascadeOnDelete();
+            $table->string('pagamento_id', 64);
+            $table->timestamp('chiuso_il')->nullable();
+            $table->timestamps();
+            $table->unique(['associazione_id', 'pagamento_id']);
+            $table->index(['chiuso_il', 'created_at']);
+        });
+
         Schema::table('payment_gateway_settings', function (Blueprint $table): void {
+            // Solo con il webhook che riceve anche invoice.paid e customer.subscription.deleted
+            $table->boolean('stripe_ricorrenti')->default(false)->after('stripe_webhook_secret_encrypted');
             $table->boolean('satispay_enabled')->default(false)->after('paypal_webhook_id');
             $table->string('satispay_mode', 10)->default('live')->after('satispay_enabled');
             $table->string('satispay_key_id')->nullable()->after('satispay_mode');
@@ -73,11 +88,12 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('payment_gateway_settings', function (Blueprint $table): void {
-            $table->dropColumn(['satispay_enabled', 'satispay_mode', 'satispay_key_id', 'satispay_private_key_encrypted']);
+            $table->dropColumn(['stripe_ricorrenti', 'satispay_enabled', 'satispay_mode', 'satispay_key_id', 'satispay_private_key_encrypted']);
         });
+        Schema::dropIfExists('pagamenti_satispay');
+        Schema::dropIfExists('righe_banca');
         Schema::dropIfExists('addebiti_sepa');
         Schema::dropIfExists('distinte_sepa');
         Schema::dropIfExists('mandati_sepa');
-        Schema::dropIfExists('righe_banca');
     }
 };

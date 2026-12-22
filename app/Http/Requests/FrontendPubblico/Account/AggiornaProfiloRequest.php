@@ -32,9 +32,9 @@ class AggiornaProfiloRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'nome' => 'nome',
-            'cognome' => 'cognome',
-            'telefono' => 'telefono',
+            'nome' => __('nome'),
+            'cognome' => __('cognome'),
+            'telefono' => __('telefono'),
         ];
     }
 }

@@ -14,22 +14,22 @@ class IscrizioneException extends RuntimeException
 {
     public static function iscrizioniChiuse(): self
     {
-        return new self('Le iscrizioni a questa associazione non sono aperte.');
+        return new self(__('Le iscrizioni a questa associazione non sono aperte.'));
     }
 
     public static function giaSocio(): self
     {
-        return new self('Il tuo account è già collegato a un socio.');
+        return new self(__('Il tuo account è già collegato a un socio.'));
     }
 
     public static function emailGiaSocio(): self
     {
-        return new self("Risulta già un socio con questa email: se sei tu, contatta l'associazione oppure accedi al tuo account.");
+        return new self(__('Risulta già un socio con questa email: se sei tu, contatta l\'associazione oppure accedi al tuo account.'));
     }
 
     public static function richiestaGiaInAttesa(): self
     {
-        return new self('Hai già una richiesta di iscrizione in attesa di approvazione.');
+        return new self(__('Hai già una richiesta di iscrizione in attesa di approvazione.'));
     }
 
     /**
@@ -37,22 +37,22 @@ class IscrizioneException extends RuntimeException
      */
     public static function confermaNonValida(): self
     {
-        return new self('Il link di conferma non è più valido (scaduto o già usato): se la richiesta non è arrivata, compila di nuovo il modulo.');
+        return new self(__('Il link di conferma non è più valido (scaduto o già usato): se la richiesta non è arrivata, compila di nuovo il modulo.'));
     }
 
     public static function richiestaGiaGestita(): self
     {
-        return new self('Questa richiesta di iscrizione è già stata gestita.');
+        return new self(__('Questa richiesta di iscrizione è già stata gestita.'));
     }
 
     public static function socioPreiscrittoMancante(): self
     {
-        return new self('Il socio preiscritto collegato alla richiesta non esiste più.');
+        return new self(__('Il socio preiscritto collegato alla richiesta non esiste più.'));
     }
 
     public static function accountGiaCollegato(): self
     {
-        return new self('L\'account della richiesta è già collegato a un altro socio.');
+        return new self(__('L\'account della richiesta è già collegato a un altro socio.'));
     }
 
     /**
@@ -61,6 +61,6 @@ class IscrizioneException extends RuntimeException
      */
     public static function allegatoNonDisponibile(): self
     {
-        return new self('Non è stato possibile recuperare la firma o il certificato medico inviati con il modulo: compila di nuovo il modulo.');
+        return new self(__('Non è stato possibile recuperare la firma o il certificato medico inviati con il modulo: compila di nuovo il modulo.'));
     }
 }

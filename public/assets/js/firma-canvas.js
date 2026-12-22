@@ -51,15 +51,20 @@
             ctx.fillStyle = COLORE;
         }
 
-        function annuncia(testo) {
+        // Nel sito in altre lingue i testi arrivano tradotti dalla pagina
+        function testo(chiave, predefinito) {
+            return (stato && stato.dataset[chiave]) || predefinito;
+        }
+
+        function annuncia(messaggio) {
             if (stato) {
-                stato.textContent = testo;
+                stato.textContent = messaggio;
             }
         }
 
         function salva() {
             campo.value = haFirma ? canvas.toDataURL('image/png') : '';
-            annuncia(haFirma ? 'Firma acquisita.' : 'Nessuna firma.');
+            annuncia(haFirma ? testo('acquisita', 'Firma acquisita.') : testo('nessuna', 'Nessuna firma.'));
         }
 
         function svuota() {
@@ -146,12 +151,12 @@
             dimensiona();
             svuota();
             campo.value = '';
-            annuncia(avevaFirma ? 'Lo schermo è cambiato: firma di nuovo.' : 'Nessuna firma.');
+            annuncia(avevaFirma ? testo('cambiato', 'Lo schermo è cambiato: firma di nuovo.') : testo('nessuna', 'Nessuna firma.'));
         });
 
         dimensiona();
         campo.value = '';
-        annuncia('Nessuna firma.');
+        annuncia(testo('nessuna', 'Nessuna firma.'));
     }
 
     function avvia() {

@@ -8,7 +8,7 @@
     <div class="d-flex flex-wrap gap-2"><a href="{{ route('registro-volontari.export') }}" class="btn btn-outline-secondary">CSV per l'assicurazione</a><a href="{{ route('registro-volontari.pdf') }}" class="btn btn-primary">PDF</a></div>
 </div>
 @if ($scoperte !== [])
-    <div class="alert alert-danger">Nessuna polizza valida oggi per: {{ implode(', ', $scoperte) }}. L'assicurazione è obbligatoria (art. 18 D.Lgs. 117/2017).</div>
+    <div class="alert alert-danger">Le polizze valide oggi non bastano per: {{ implode(', ', $scoperte) }}. L'assicurazione è obbligatoria (art. 18 D.Lgs. 117/2017).</div>
 @endif
 <p>In attività: {{ $attivi['stabile'] ?? 0 }} non occasionali, {{ $attivi['occasionale'] ?? 0 }} occasionali.
     <a href="{{ route('registro-volontari.index', $tutti ? [] : ['stato' => 'tutti']) }}">{{ $tutti ? 'Mostra solo chi è in attività' : 'Mostra anche chi ha cessato' }}</a></p>

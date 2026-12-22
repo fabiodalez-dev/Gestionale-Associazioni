@@ -30,7 +30,8 @@ return new class extends Migration
         Schema::create('violazioni_dati', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('associazione_id')->constrained('associazioni')->cascadeOnDelete();
-            $table->timestamp('scoperta_il');
+            // Non timestamp: su MySQL 5.7 il primo obbligatorio si aggiorna a ogni modifica
+            $table->dateTime('scoperta_il');
             $table->text('descrizione');
             $table->unsignedInteger('interessati_numero')->nullable();
             $table->string('dati_coinvolti');

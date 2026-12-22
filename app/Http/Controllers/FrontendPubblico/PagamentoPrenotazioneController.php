@@ -103,7 +103,7 @@ class PagamentoPrenotazioneController extends Controller
         return redirect()->route('pubblico.prenotazioni.paga', [
             'associazione' => $associazione->slug,
             'prenotazione' => $prenotazione->id,
-        ])->with('checkout_error', 'Errore nella creazione del pagamento. Riprova.');
+        ])->with('checkout_error', __('Errore nella creazione del pagamento. Riprova.'));
     }
 
     /**

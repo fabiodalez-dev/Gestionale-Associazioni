@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -58,6 +59,17 @@ class VolontarioRegistro extends Model
     public function socio(): BelongsTo
     {
         return $this->belongsTo(Socio::class, 'socio_id');
+    }
+
+    /**
+     * Una fine attività futura non toglie ancora il volontario.
+     *
+     * @param  Builder<VolontarioRegistro>  $query
+     * @return Builder<VolontarioRegistro>
+     */
+    public function scopeAttivi(Builder $query): Builder
+    {
+        return $query->where(fn ($q) => $q->whereNull('cessato_il')->orWhereDate('cessato_il', '>', today()));
     }
 
     public function getNomeCompletoAttribute(): string

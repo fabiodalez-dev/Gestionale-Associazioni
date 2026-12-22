@@ -36,7 +36,7 @@ class RegistroConsensi
     {
         $messaggi = [];
         foreach ($associazione->impostazioni(ModuliSettings::class)->elencoConsensi() as $consenso) {
-            $messaggi['consensi.'.$consenso['chiave'].'.accepted'] = 'Per proseguire è necessario accettare: '.$consenso['testo'];
+            $messaggi['consensi.'.$consenso['chiave'].'.accepted'] = __('Per proseguire è necessario accettare: :testo', ['testo' => $consenso['testo']]);
         }
 
         return $messaggi;

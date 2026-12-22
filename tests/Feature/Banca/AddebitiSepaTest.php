@@ -4,9 +4,14 @@ namespace Tests\Feature\Banca;
 
 use App\Models\DistintaSepa;
 use App\Models\MandatoSepa;
+use App\Models\Movimento;
+use App\Models\Quota;
+use App\Models\RigaBanca;
 use App\Notifications\Quote\PreavvisoAddebitoNotification;
+use App\Services\Pagamenti\PaymentService;
 use DOMDocument;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -89,5 +94,67 @@ class AddebitiSepaTest extends TestCase
         $this->post(route('sepa.mandati.revoca', $mandato))->assertSessionHasNoErrors();
         $this->post(route('sepa.store'), $corpo)->assertSessionHasErrors('quote');
         $this->assertSame(0, DistintaSepa::query()->count());
+    }
+
+    /** @return array{0: DistintaSepa, 1: list<Quota>} */
+    private function distinta(float ...$importi): array
+    {
+        $this->impostazioni();
+        $quote = [];
+        foreach ($importi as $n => $importo) {
+            $socio = $this->creaSocio(['numero_socio' => 'S'.$n]);
+            MandatoSepa::create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'intestatario' => 'X', 'iban' => self::IBAN, 'riferimento' => 'M'.$n, 'firmato_il' => today()]);
+            $quote[] = $this->creaQuota($socio, ['importo' => $importo]);
+        }
+        $this->post(route('sepa.store'), ['addebito_il' => today()->addDays(15)->toDateString(), 'quote' => array_column($quote, 'id')])->assertSessionHasNoErrors();
+
+        return [DistintaSepa::query()->sole(), $quote];
+    }
+
+    public function test_quote_pagate_e_mandati_revocati_non_finiscono_nel_file(): void
+    {
+        [$distinta, $quote] = $this->distinta(10, 20, 30);
+        $quote[0]->update(['data_pagamento' => today(), 'metodo_pagamento' => 'contanti']);
+        $this->post(route('sepa.mandati.revoca', MandatoSepa::query()->where('socio_id', $quote[1]->socio_id)->sole()));
+
+        $this->get(route('sepa.file', $distinta))->assertRedirect(route('sepa.show', $distinta))->assertSessionHasErrors('distinta');
+        $this->get(route('sepa.show', $distinta))->assertSee('la quota è già pagata')->assertSee('il mandato è revocato');
+        $this->post(route('sepa.togli', $distinta))->assertSessionHasNoErrors();
+        $this->assertSame('30.00', $distinta->refresh()->totale);
+        $this->assertStringContainsString('<NbOfTxs>1</NbOfTxs>', (string) $this->get(route('sepa.file', $distinta))->assertOk()->getContent());
+
+        $quote[2]->update(['data_pagamento' => today(), 'metodo_pagamento' => 'contanti']);
+        $this->post(route('sepa.togli', $distinta))->assertRedirect(route('sepa.index'));
+        $this->assertSame(0, DistintaSepa::query()->count());
+    }
+
+    public function test_conta_l_importo_addebitato_e_la_restituzione_riapre_la_quota(): void
+    {
+        [$distinta, $quote] = $this->distinta(25, 40);
+        $quote[0]->update(['importo' => 35]);
+        $this->travelTo(today()->addDays(16));
+        $this->post(route('sepa.esito', $distinta))->assertSessionHasErrors();
+        $this->assertSame('25.00', $quote[0]->refresh()->importo);
+        $this->assertSame(65.0, (float) Movimento::query()->sum('importo'));
+
+        // In banca arriva un accredito unico
+        $csv = UploadedFile::fake()->createWithContent('e.csv', "Data contabile;Descrizione;Dare;Avere\n".today()->format('d/m/Y').';Accredito SDD;;65,00');
+        $this->post(route('banca.importa'), ['file' => $csv])->assertSessionHasNoErrors();
+        $this->post(route('banca.abbina-sicure'))->assertSessionHas('success', '1 righe abbinate.');
+        $this->assertSame($distinta->id, RigaBanca::query()->sole()->distinta_id);
+        $this->get(route('banca.index', ['stato' => 'abbinata']))->assertOk()->assertSee('Addebiti SEPA del');
+
+        $this->travelTo(today()->addDays(20));
+        $addebito = $distinta->addebiti()->where('quota_id', $quote[1]->id)->sole();
+        $this->get(route('sepa.show', $distinta))->assertOk()->assertSee('Registra restituzione');
+        $this->post(route('sepa.contesta', $addebito), ['data' => today()->toDateString()])->assertSessionHasNoErrors();
+        $this->post(route('sepa.contesta', $addebito), ['data' => today()->toDateString()])->assertSessionHasErrors('data');
+        $this->assertNull($quote[1]->refresh()->data_pagamento);
+        $this->assertNull($quote[1]->ricevuta()->first());
+        $this->assertSame('40.00', Movimento::query()->where('tipo', 'uscita')->sole()->importo);
+
+        // Pagata di nuovo, il nuovo incasso entra in prima nota
+        app(PaymentService::class)->registerOfflinePayment($quote[1], 'bonifico', today()->toDateString());
+        $this->assertSame(2, Movimento::query()->where('tipo', 'entrata')->where('importo', 40)->count());
     }
 }

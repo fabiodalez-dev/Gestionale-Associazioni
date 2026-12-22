@@ -4,8 +4,12 @@
 
 @section('content')
     <h1 class="h3 mb-3">{{ __('Safeguarding') }}</h1>
+    @if ($responsabile)
     <p>{{ __('Chi subisce o vede abusi, violenze, molestie o discriminazioni può rivolgersi a') }} <strong>{{ $responsabile->nome }}</strong>, {{ __('responsabile contro abusi, violenze e discriminazioni:') }}
         <a href="mailto:{{ $responsabile->email }}">{{ $responsabile->email }}</a>@if ($responsabile->telefono), {{ $responsabile->telefono }}@endif. {{ __('In caso di pericolo immediato chiama il 112.') }}</p>
+    @else
+    <p>{{ __('In questo momento non c\'è un responsabile in carica. Se hai già inviato una segnalazione puoi leggere qui la risposta. In caso di pericolo immediato chiama il 112.') }}</p>
+    @endif
 
     @if (session('codice'))
         <div class="alert alert-success"><p class="mb-1">{{ __('Segnalazione inviata. Con questo codice puoi leggere la risposta: annotalo ora, non si può recuperare.') }}</p><p class="h4 mb-0 user-select-all">{{ session('codice') }}</p></div>
@@ -32,7 +36,7 @@
         </ul>
     @endif
 
-    @if ($responsabile->utente_id)
+    @if ($responsabile?->utente_id)
         <div class="card mb-4"><div class="card-body">
             <h2 class="h5">{{ __('Invia una segnalazione riservata') }}</h2>
             <p>{{ __('La legge solo il responsabile. Puoi restare anonimo: non scrivere il contatto.') }}</p>
@@ -44,10 +48,10 @@
                 <button type="submit" class="btn btn-primary">{{ __('Invia') }}</button>
             </form>
         </div></div>
+    @endif
         <form method="POST" action="{{ route('pubblico.safeguarding.segui', $associazione->slug) }}" class="row g-2 align-items-end">
             @csrf
             <div class="col-auto"><label class="form-label" for="codice">{{ __('Hai già un codice?') }}</label><input type="text" class="form-control" id="codice" name="codice" maxlength="40" required autocomplete="off"></div>
             <div class="col-auto"><button type="submit" class="btn btn-outline-secondary">{{ __('Leggi la risposta') }}</button></div>
         </form>
-    @endif
 @endsection

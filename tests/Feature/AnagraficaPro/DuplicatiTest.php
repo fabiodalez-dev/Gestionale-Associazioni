@@ -2,18 +2,25 @@
 
 namespace Tests\Feature\AnagraficaPro;
 
+use App\Models\ArticoloMateriale;
 use App\Models\Associazione;
+use App\Models\ConsegnaMateriale;
 use App\Models\DocumentoSocio;
 use App\Models\EstrattoContoRiga;
 use App\Models\Evento;
 use App\Models\EventoPartecipante;
+use App\Models\FirmaDocumento;
+use App\Models\MandatoSepa;
 use App\Models\PagamentoDaVerificare;
 use App\Models\PresenzaSede;
 use App\Models\Quota;
+use App\Models\RichiestaFirma;
+use App\Models\RimborsoSpese;
 use App\Models\Socio;
 use App\Models\StoricoAttivitaSocio;
 use App\Models\Tessera;
 use App\Models\Utente;
+use App\Models\VolontarioRegistro;
 use App\Services\AnagraficaPro\MergeSociService;
 use App\Services\Economia\EstrattoContoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -211,6 +218,48 @@ class DuplicatiTest extends TestCase
             ->where('origine_id', $credito->id)
             ->attive()
             ->count());
+    }
+
+    public function test_merge_sposta_registro_volontari_mandati_e_rimborsi(): void
+    {
+        [$principale, $duplicato] = [$this->socio(), $this->socio()];
+        foreach ([$principale, $duplicato] as $n => $socio) {
+            $base = ['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id];
+            VolontarioRegistro::create($base + ['numero' => $n + 1, 'sezione' => 'stabile', 'nome' => 'A', 'cognome' => 'B', 'residenza' => 'C', 'iniziato_il' => today()]);
+            MandatoSepa::create($base + ['intestatario' => 'A', 'iban' => 'IT60X0542811101000000123456', 'riferimento' => 'M'.$n, 'firmato_il' => today()]);
+            RimborsoSpese::create($base + ['descrizione' => 'Viaggio', 'voci' => [], 'totale' => 10]);
+        }
+
+        $esito = app(MergeSociService::class)->merge($principale, $duplicato, $this->admin);
+
+        foreach ([VolontarioRegistro::class, MandatoSepa::class, RimborsoSpese::class] as $modello) {
+            $this->assertSame(2, $modello::allTenants()->where('socio_id', $principale->id)->count(), $modello);
+        }
+        $this->assertStringContainsString('2 mandati SEPA attivi', implode(' ', $esito['avvisi']));
+        $this->assertStringContainsString('2 iscrizioni attive nel registro dei volontari', implode(' ', $esito['avvisi']));
+    }
+
+    public function test_merge_tiene_la_firma_gia_fatta_e_sposta_materiale_e_dispositivi(): void
+    {
+        [$principale, $duplicato] = [$this->socio(), $this->socio()];
+        $assoc = ['associazione_id' => $this->associazione->id];
+        $firma = fn (string $titolo, Socio $socio, bool $firmata) => FirmaDocumento::create($assoc + [
+            'richiesta_id' => RichiestaFirma::query()->withoutGlobalScopes()->firstOrCreate(['titolo' => $titolo], $assoc + ['impronta' => str_repeat('0', 64), 'scade_il' => today()->addDay()])->id,
+            'socio_id' => $socio->id, 'firmato_il' => $firmata ? now() : null,
+        ]);
+        $firma('Statuto', $principale, false);
+        $fatta = $firma('Statuto', $duplicato, true);
+        $firma('Regolamento', $principale, true);
+        $doppia = $firma('Regolamento', $duplicato, true);
+        $sola = $firma('Privacy', $duplicato, false);
+        $articolo = ArticoloMateriale::create($assoc + ['nome' => 'Maglia']);
+        $consegna = ConsegnaMateriale::create($assoc + ['articolo_id' => $articolo->id, 'socio_id' => $duplicato->id]);
+
+        $esito = app(MergeSociService::class)->merge($principale, $duplicato, $this->admin);
+
+        $this->assertSame([$principale->id, $duplicato->id, $principale->id, $principale->id], [$fatta->fresh()->socio_id, $doppia->fresh()->socio_id, $sola->fresh()->socio_id, $consegna->fresh()->socio_id]);
+        $this->assertSame(3, FirmaDocumento::query()->withoutGlobalScopes()->where('socio_id', $principale->id)->count());
+        $this->assertStringContainsString('Entrambi avevano firmato', implode(' ', $esito['avvisi']));
     }
 
     public function test_merge_non_sposta_partecipazioni_in_conflitto(): void

@@ -2,14 +2,12 @@
 
 namespace App\Services\EventiVita;
 
-use App\Models\Account;
 use App\Models\Evento;
 use App\Models\EventoPartecipante;
 use App\Models\Prenotazione;
 use App\Models\Socio;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -42,16 +40,10 @@ class PresenzeSociService
      */
     public function segnaPrenotazioneDelSocio(Evento $evento, Socio $socio, ?string $utenteId, string $origine = Prenotazione::CHECKIN_ORIGINE_TESSERA): int
     {
-        $accountIds = $this->accountDelSocio((string) $socio->associazione_id, (string) $socio->id);
-
-        if ($accountIds->isEmpty()) {
-            return 0;
-        }
-
         $segnate = Prenotazione::query()
             ->withoutGlobalScope('associazione')
             ->where('evento_id', $evento->id)
-            ->whereIn('account_id', $accountIds)
+            ->delSocio($socio)
             ->where('stato', Prenotazione::STATO_CONFERMATA)
             ->whereNull('checkin_at')
             ->update([
@@ -69,7 +61,7 @@ class PresenzeSociService
         return $segnate + Prenotazione::query()
             ->withoutGlobalScope('associazione')
             ->where('evento_id', $evento->id)
-            ->whereIn('account_id', $accountIds)
+            ->delSocio($socio)
             ->where('stato', Prenotazione::STATO_CONFERMATA)
             ->whereNotNull('checkin_at')
             ->where('checkin_origine', Prenotazione::CHECKIN_ORIGINE_BIGLIETTO)
@@ -92,16 +84,10 @@ class PresenzeSociService
      */
     public function annullaCheckinSincronizzato(Evento $evento, string $socioId): int
     {
-        $accountIds = $this->accountDelSocio((string) $evento->associazione_id, $socioId);
-
-        if ($accountIds->isEmpty()) {
-            return 0;
-        }
-
         return Prenotazione::query()
             ->withoutGlobalScope('associazione')
             ->where('evento_id', $evento->id)
-            ->whereIn('account_id', $accountIds)
+            ->delBeneficiario($evento->associazione_id, $socioId)
             ->whereIn('checkin_origine', Prenotazione::CHECKIN_ORIGINI_SINCRONIZZATE)
             ->update([
                 'checkin_at' => null,
@@ -174,19 +160,9 @@ class PresenzeSociService
             ->whereNull('deleted_at')
             ->where('associazione_id', $evento->associazione_id)
             ->where('stato', Socio::STATO_ATTIVO)
-            ->whereIn('id', Account::query()
-                ->withoutGlobalScope('associazione')
-                ->whereNotNull('socio_id')
-                ->whereIn('id', Prenotazione::query()
-                    ->withoutGlobalScope('associazione')
-                    ->where('evento_id', $evento->id)
-                    ->whereIn('id', $prenotazioneIds)
-                    // Solo biglietti validi: una prenotazione annullata dopo
-                    // il check-in non registra il socio tra i presenti
-                    ->where('stato', Prenotazione::STATO_CONFERMATA)
-                    ->whereNotNull('checkin_at')
-                    ->select('account_id'))
-                ->select('socio_id'))
+            ->whereIn('id', $this->sociGiaContatiInPrenotazione($evento)
+                ->whereIn('prenotazioni.id', $prenotazioneIds)
+                ->where('prenotazioni.stato', Prenotazione::STATO_CONFERMATA))
             ->pluck('id');
 
         $registrati = 0;
@@ -254,19 +230,20 @@ class PresenzeSociService
      * soci e posti delle prenotazioni, per non contare due volte la
      * stessa persona.
      *
-     * @return Builder<Account>
+     * @return Builder<Prenotazione>
      */
     public function sociGiaContatiInPrenotazione(Evento $evento): Builder
     {
-        return Account::query()
-            ->withoutGlobalScope('associazione')
-            ->whereNotNull('socio_id')
-            ->whereIn('id', Prenotazione::query()
-                ->withoutGlobalScope('associazione')
-                ->where('evento_id', $evento->id)
-                ->whereNotNull('checkin_at')
-                ->select('account_id'))
-            ->select('socio_id');
+        return Prenotazione::forAssociazione($evento->associazione_id)
+            ->leftJoin('accounts', function ($join): void {
+                $join->on('accounts.id', '=', 'prenotazioni.account_id')
+                    ->on('accounts.associazione_id', '=', 'prenotazioni.associazione_id')
+                    ->whereNull('accounts.deleted_at');
+            })
+            ->where('prenotazioni.evento_id', $evento->id)
+            ->whereNotNull('prenotazioni.checkin_at')
+            ->where(fn ($query) => $query->whereNotNull('prenotazioni.socio_tutelato_id')->orWhereNotNull('accounts.socio_id'))
+            ->selectRaw('COALESCE(prenotazioni.socio_tutelato_id, accounts.socio_id)');
     }
 
     /**
@@ -289,19 +266,5 @@ class PresenzeSociService
             ->sum('posti_entrati');
 
         return $partecipanti + $postiPrenotazioni;
-    }
-
-    /**
-     * Account (frontend pubblico) collegati al socio.
-     *
-     * @return Collection<int, string>
-     */
-    private function accountDelSocio(string $associazioneId, string $socioId): Collection
-    {
-        return Account::query()
-            ->withoutGlobalScope('associazione')
-            ->where('associazione_id', $associazioneId)
-            ->where('socio_id', $socioId)
-            ->pluck('id');
     }
 }

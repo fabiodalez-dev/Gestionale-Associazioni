@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\EmailConferme\RicevutaAreaRiservataController;
 use App\Http\Controllers\FrontendPubblico\Account\DashboardAccountController;
 use App\Http\Controllers\FrontendPubblico\Account\DiventaSocioController;
 use App\Http\Controllers\FrontendPubblico\Account\PreferenzeAccountController;
@@ -7,6 +8,7 @@ use App\Http\Controllers\FrontendPubblico\Account\PrenotazioniAccountController;
 use App\Http\Controllers\FrontendPubblico\Account\PrivacyAccountController;
 use App\Http\Controllers\FrontendPubblico\Account\ProfiloAccountController;
 use App\Http\Controllers\FrontendPubblico\Account\TesseraQuoteController;
+use App\Http\Controllers\FrontendPubblico\Account\TutelaController;
 use App\Http\Controllers\FrontendPubblico\CatalogoEventiController;
 use App\Http\Controllers\FrontendPubblico\HomeController;
 use App\Http\Controllers\FrontendPubblico\IscrizioneController;
@@ -19,11 +21,15 @@ use App\Http\Controllers\FrontendPubblico\RegistrazioneController;
 use App\Http\Controllers\FrontendPubblico\SitemapController;
 use App\Http\Controllers\FrontendPubblico\VerificaEmailController;
 use App\Http\Controllers\IndirizziController;
+use App\Http\Controllers\Membri\ModificaDatiAccountController;
 use App\Http\Controllers\Privacy\DatiPersonaliController;
+use App\Http\Controllers\Quote\PaginaPagamentoController;
+use App\Http\Controllers\Rinnovi\RinnovoAccountController;
 use App\Http\Middleware\FrontendPubblico\AutenticaAccount;
 use App\Http\Middleware\FrontendPubblico\EnsureAccountValido;
 use App\Http\Middleware\FrontendPubblico\EnsureAccountVerificato;
 use App\Http\Middleware\FrontendPubblico\RisolviTenantPubblico;
+use App\Http\Middleware\FrontendPubblico\RisolviTutela;
 use Illuminate\Support\Facades\Route;
 use Spatie\Honeypot\ProtectAgainstSpam;
 
@@ -239,6 +245,21 @@ Route::prefix('a/{associazione:slug}')
             ])->group(function (): void {
 
                 Route::get('/', [DashboardAccountController::class, 'show'])->name('dashboard');
+
+                Route::prefix('tutele')->name('tutele.')->group(function (): void {
+                    Route::get('/', [TutelaController::class, 'index'])->name('index');
+                    Route::prefix('{tutela}')->middleware(RisolviTutela::class)->group(function (): void {
+                        Route::get('/', [TesseraQuoteController::class, 'show'])->name('show');
+                        Route::get('/quote/{quota}/pagamento', [PaginaPagamentoController::class, 'showTutela'])->name('pagamento');
+                        Route::post('/quote/{quota}/pagamento', [PaginaPagamentoController::class, 'checkoutTutela'])->middleware('throttle:10,1')->name('checkout');
+                        Route::get('/quote/{quota}/ricevuta', [RicevutaAreaRiservataController::class, 'tutela'])->name('ricevuta');
+                        Route::post('/rinnova', [RinnovoAccountController::class, 'store'])->middleware('throttle:10,1')->name('rinnova');
+                        Route::get('/modifica-dati', [ModificaDatiAccountController::class, 'show'])->name('modifica-dati');
+                        Route::post('/modifica-dati', [ModificaDatiAccountController::class, 'store'])->middleware('throttle:10,1')->name('modifica-dati.store');
+                        Route::get('/prenotazioni', [TutelaController::class, 'prenotazioni'])->name('prenotazioni');
+                        Route::post('/eventi/{evento}/prenota', [TutelaController::class, 'prenota'])->middleware('throttle:10,1')->name('prenota');
+                    });
+                });
 
                 // Prenotazioni: elenco con filtri, dettaglio con QR inline,
                 // biglietto PDF (solo confermate), annullo, storico passato

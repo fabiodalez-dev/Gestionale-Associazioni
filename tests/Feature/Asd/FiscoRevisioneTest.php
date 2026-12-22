@@ -183,7 +183,7 @@ class FiscoRevisioneTest extends TestCase
 
     public function test_dopo_un_errore_gli_elenchi_deselezionati_restano_vuoti(): void
     {
-        $this->associazione->asdFisco()->aggiorna(['detrazione_metodi_esclusi' => ['contanti'], 'detrazione_categorie' => ['corso']]);
+        $this->associazione->asdFisco()->aggiorna(['detrazione_metodi_esclusi' => ['carta'], 'detrazione_categorie' => ['corso']]);
 
         $this->come()->from(route('configurazioni.index', ['section' => 'asd']))->post(route('configurazioni.asd.fisco'), [
             '_form' => 'asd-fisco', 'detrazione_attiva' => '1', 'detrazione_testo' => str_repeat('x', 2001),
@@ -191,11 +191,11 @@ class FiscoRevisioneTest extends TestCase
         ])->assertSessionHasErrors('detrazione_testo');
 
         $html = $this->come()->get(route('configurazioni.index', ['section' => 'asd']))->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('/id="fisco_metodo_contanti"[^>]*value="contanti"\s*>/', $html, 'contanti non più spuntato');
+        $this->assertMatchesRegularExpression('/id="fisco_metodo_carta"[^>]*value="carta"\s*>/', $html, 'carta non più spuntata');
 
         // Senza errori il form mostra i valori salvati
         $html = $this->come()->get(route('configurazioni.index', ['section' => 'asd']))->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('/id="fisco_metodo_contanti"[^>]*value="contanti"\s*checked/', $html);
+        $this->assertMatchesRegularExpression('/id="fisco_metodo_carta"[^>]*value="carta"\s*checked/', $html);
     }
 
     public function test_filtro_categoria_rimasto_attivo_a_modalita_spenta_resta_visibile(): void

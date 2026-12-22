@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\Prenotazione;
+use App\Models\Socio;
 use App\Services\Struttura\LogoAssociazione;
 use App\Services\Tessere\TesseraQrService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -84,11 +85,15 @@ class BigliettoService
         $account = $prenotazione->account()->withoutGlobalScope('associazione')->firstOrFail();
         /** @var Associazione $associazione */
         $associazione = $prenotazione->associazione()->firstOrFail();
+        $socioTutelato = $prenotazione->socio_tutelato_id !== null
+            ? Socio::forAssociazione($prenotazione->associazione_id)->withTrashed()->find($prenotazione->socio_tutelato_id)
+            : null;
 
         return Pdf::loadView('pubblico.biglietti.pdf', [
             'prenotazione' => $prenotazione,
             'evento' => $evento,
-            'account' => $account,
+            'intestatario' => $socioTutelato !== null ? $socioTutelato->nome_completo
+                : ($prenotazione->socio_tutelato_id === null ? $account->nome_completo : 'Socio archiviato'),
             'associazione' => $associazione,
             'qrSvg' => $this->qrSvg($prenotazione, 4),
             'logoImg' => $this->logoImg($associazione),

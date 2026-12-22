@@ -5,6 +5,7 @@ namespace App\Services\Prenotazioni;
 use App\Models\Account;
 use App\Models\Evento;
 use App\Models\Prenotazione;
+use App\Models\Tutela;
 use App\Models\Utente;
 use App\Notifications\Prenotazioni\AnnullataNotification;
 use App\Notifications\Prenotazioni\ConfermataNotification;
@@ -17,6 +18,7 @@ use App\Notifications\Prenotazioni\PagamentoScadutoNotification;
 use App\Notifications\Prenotazioni\PromemoriaEventoNotification;
 use App\Notifications\Prenotazioni\PromozioneListaAttesaNotification;
 use App\Notifications\Prenotazioni\RifiutataNotification;
+use App\Policies\PrenotazionePolicy;
 use App\Services\Calendario\CalendarioAperture;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\EventiVita\VitaSocialeService;
@@ -84,13 +86,21 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
      *
      * @throws PrenotazioneException
      */
-    public function crea(Account $account, Evento $evento, int $posti = 1): Prenotazione
+    public function crea(Account $account, Evento $evento, int $posti = 1, ?Tutela $tutela = null): Prenotazione
     {
         if ($account->associazione_id !== $evento->associazione_id) {
             throw PrenotazioneException::tenantNonCoerente();
         }
 
-        $prenotazione = DB::transaction(function () use ($account, $evento, $posti): Prenotazione {
+        $prenotazione = DB::transaction(function () use ($account, $evento, $posti, $tutela): Prenotazione {
+            $socioTutelato = null;
+            if ($tutela !== null) {
+                $rapporto = Tutela::attivePer($account)->lockForUpdate()->find($tutela->id);
+                $socioTutelato = $rapporto?->socio;
+                if ($socioTutelato === null || ! $socioTutelato->isAttivo() || $posti !== 1) {
+                    throw PrenotazioneException::nonAutorizzato();
+                }
+            }
             // Mutex per-evento: tutte le decisioni sui posti avvengono qui dentro
             $evento = $this->lockEvento($evento->id);
 
@@ -103,7 +113,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
             // Evento riservato ai soci (f.10 piano Vita sociale): prenotabile
             // solo da account collegati a un socio Attivo del tenant
             if ($evento->isRiservatoAiSoci()
-                && ! VitaSocialeService::accountAbilitatoSoloSoci($account)) {
+                && $socioTutelato === null && ! VitaSocialeService::accountAbilitatoSoloSoci($account)) {
                 throw PrenotazioneException::riservatoAiSoci();
             }
 
@@ -118,7 +128,9 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
             $giaPrenotato = Prenotazione::query()
                 ->withoutGlobalScope('associazione')
                 ->where('evento_id', $evento->id)
-                ->where('account_id', $account->id)
+                ->when($socioTutelato ?? $account->socio,
+                    fn ($query, $socio) => $query->delSocio($socio),
+                    fn ($query) => $query->where('account_id', $account->id)->whereNull('socio_tutelato_id'))
                 ->whereIn('stato', [
                     Prenotazione::STATO_CONFERMATA,
                     Prenotazione::STATO_IN_ATTESA_PAGAMENTO,
@@ -161,6 +173,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
                 'associazione_id' => $evento->associazione_id,
                 'evento_id' => $evento->id,
                 'account_id' => $account->id,
+                'socio_tutelato_id' => $socioTutelato?->id,
                 'codice' => $this->generaCodiceUnivoco($evento->associazione_id),
                 'qr_token' => Prenotazione::generaQrToken(),
                 'stato' => $stato,
@@ -453,7 +466,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
             return;
         }
 
-        if ($attore->id !== $prenotazione->account_id) {
+        if (! app(PrenotazionePolicy::class)->annulla($attore, $prenotazione)) {
             throw PrenotazioneException::nonAutorizzato();
         }
 
@@ -782,7 +795,9 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
             ->each(function (Prenotazione $prenotazione) use (&$inviati): void {
                 $account = $prenotazione->account;
 
-                if ($account === null || ! $account->attivo) {
+                if ($account === null || ! $account->attivo
+                || ($prenotazione->socio_tutelato_id !== null
+                    && (! $account->hasVerifiedEmail() || ! app(PrenotazionePolicy::class)->view($account, $prenotazione)))) {
                     return;
                 }
 

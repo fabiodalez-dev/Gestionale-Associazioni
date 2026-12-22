@@ -120,13 +120,24 @@ class RicevutaDetrazioneTest extends TestCase
         $this->assertStringContainsString('class="nota-fiscale">Spesa sostenuta da Luca Bianchi', $this->html($ricevuta));
     }
 
-    public function test_contanti_inclusi_di_default_ed_escludibili(): void
+    public function test_contanti_esclusi_anche_con_le_impostazioni_salvate_nella_versione_precedente(): void
     {
-        $this->assertNotNull($this->emetti($this->quotaPagata($this->socio(), 'contanti'))->nota_fiscale, 'contanti inclusi di default');
+        $this->assertNull($this->emetti($this->quotaPagata($this->socio(), 'contanti'))->nota_fiscale);
 
-        $this->associazione->asdFisco()->aggiorna(['detrazione_metodi_esclusi' => ['contanti']]);
-        $this->assertNull($this->emetti($this->quotaPagata($this->socio(), 'contanti'))->nota_fiscale, 'contanti esclusi se spuntati');
-        $this->assertNotNull($this->emetti($this->quotaPagata($this->socio(), 'bonifico'))->nota_fiscale, 'bonifico sempre incluso');
+        $this->associazione->asdFisco()->aggiorna(['detrazione_metodi_esclusi' => []]);
+        $this->assertNull($this->emetti($this->quotaPagata($this->socio(), 'contanti'))->nota_fiscale);
+        $this->assertNotNull($this->emetti($this->quotaPagata($this->socio(), 'bonifico'))->nota_fiscale);
+    }
+
+    public function test_non_completa_una_nota_in_attesa_per_una_ricevuta_in_contanti(): void
+    {
+        $socio = $this->socio('2016-05-01', ['codice_fiscale' => 'BNCLCU16E01H501L']);
+        $ricevuta = $this->emetti($this->quotaPagata($socio, 'contanti'));
+        $ricevuta->update(['detrazione_in_attesa' => 'Spesa sostenuta da {codice_fiscale}.']);
+
+        $this->assertSame([], app(NotaFiscaleRicevuta::class)->completaDetrazione($ricevuta));
+        $this->assertNull($ricevuta->fresh()->nota_fiscale);
+        $this->assertNotNull($ricevuta->fresh()->detrazione_in_attesa);
     }
 
     public function test_maggiorenne_categoria_esclusa_o_nota_spenta_non_hanno_la_nota(): void
@@ -157,10 +168,11 @@ class RicevutaDetrazioneTest extends TestCase
 
     public function test_metodi_e_categorie_configurabili(): void
     {
-        $this->associazione->asdFisco()->aggiorna(['detrazione_metodi_esclusi' => [], 'detrazione_categorie' => [Quota::CATEGORIA_CENTRO_ESTIVO]]);
+        $this->associazione->asdFisco()->aggiorna(['detrazione_metodi_esclusi' => ['carta'], 'detrazione_categorie' => [Quota::CATEGORIA_CENTRO_ESTIVO]]);
 
-        $this->assertNull($this->emetti($this->quotaPagata($this->socio(), 'contanti'))->nota_fiscale);
-        $this->assertNotNull($this->emetti($this->quotaPagata($this->socio(), 'contanti', ['categoria' => Quota::CATEGORIA_CENTRO_ESTIVO]))->nota_fiscale);
+        $this->assertNull($this->emetti($this->quotaPagata($this->socio(), 'bonifico'))->nota_fiscale);
+        $this->assertNull($this->emetti($this->quotaPagata($this->socio(), 'carta', ['categoria' => Quota::CATEGORIA_CENTRO_ESTIVO]))->nota_fiscale);
+        $this->assertNotNull($this->emetti($this->quotaPagata($this->socio(), 'bonifico', ['categoria' => Quota::CATEGORIA_CENTRO_ESTIVO]))->nota_fiscale);
     }
 
     public function test_la_nota_e_un_istantanea(): void

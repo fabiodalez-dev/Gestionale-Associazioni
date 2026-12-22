@@ -45,7 +45,7 @@ class PrenotazioniAccountController extends Controller
             $stato = null;
         }
 
-        $prenotazioni = $account->prenotazioni()
+        $prenotazioni = $account->prenotazioniVisibili()
             ->when($stato !== null, fn ($q) => $q->where('stato', $stato))
             ->with(['evento' => fn ($q) => $q->withoutGlobalScope('associazione')])
             ->orderByDesc('created_at')
@@ -144,7 +144,7 @@ class PrenotazioniAccountController extends Controller
         /** @var Account $account */
         $account = $request->user('account');
 
-        $storico = $account->prenotazioni()
+        $storico = $account->prenotazioniVisibili()
             ->whereHas('evento', fn ($q) => $q->where('data_evento', '<', now()))
             ->with(['evento' => fn ($q) => $q->withoutGlobalScope('associazione')])
             ->get()

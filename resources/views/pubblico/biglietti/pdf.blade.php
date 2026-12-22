@@ -54,7 +54,7 @@
         <table class="grid">
             <tr>
                 <td class="label">Intestatario</td>
-                <td>{{ trim($account->nome.' '.$account->cognome) }}</td>
+                <td>{{ $intestatario }}</td>
             </tr>
             <tr>
                 <td class="label">Posti</td>

@@ -29,8 +29,8 @@ jobs:
       fail-fast: false
       matrix:
         # La prima release (tutte le migration, updater non più correggibile)
-        # e le ultime due minor: il percorso di chi aggiorna oggi.
-        da: [v0.1.0, v0.4.0, v0.5.0]
+        # e le versioni da cui chi usa l'app può aggiornare oggi.
+        da: [v0.1.0, v0.4.0, v0.5.0, v0.5.1]
     permissions:
       contents: read # Legge il codice e scarica il pacchetto di partenza.
 

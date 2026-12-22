@@ -36,7 +36,7 @@
                     <h2 class="h5 mt-3">Pagamento completato con successo!</h2>
                     <p class="text-muted">Riceverai una conferma via email.</p>
                     @if ($alreadyPaid)
-                        <a href="{{ route('pagamento.ricevuta', ['token' => $token]) }}" class="btn btn-outline-secondary mt-2">
+                        <a href="{{ $link['ricevuta'] }}" class="btn btn-outline-secondary mt-2">
                             <i class="bi bi-file-earmark-pdf me-1"></i>Scarica ricevuta
                         </a>
                     @endif
@@ -52,7 +52,7 @@
                     <i class="bi bi-check-circle text-success" style="font-size: 4rem;"></i>
                     <h2 class="h5 mt-3">Pagamento già effettuato</h2>
                     <p class="text-muted">Questa quota risulta già pagata.</p>
-                    <a href="{{ route('pagamento.ricevuta', ['token' => $token]) }}" class="btn btn-outline-secondary mt-2">
+                    <a href="{{ $link['ricevuta'] }}" class="btn btn-outline-secondary mt-2">
                         <i class="bi bi-file-earmark-pdf me-1"></i>Scarica ricevuta
                     </a>
                 </div>
@@ -80,7 +80,7 @@
                 @if ($hasStripe || $hasPayPal)
                     <div class="d-grid gap-2">
                         @if ($hasStripe)
-                            <form method="POST" action="{{ route('pagamento.checkout', ['token' => $token]) }}">
+                            <form method="POST" action="{{ $link['checkout'] }}">
                                 @csrf
                                 <input type="hidden" name="gateway" value="stripe">
                                 <button type="submit" class="btn btn-brand btn-lg w-100">
@@ -89,7 +89,7 @@
                             </form>
                         @endif
                         @if ($hasPayPal)
-                            <form method="POST" action="{{ route('pagamento.checkout', ['token' => $token]) }}">
+                            <form method="POST" action="{{ $link['checkout'] }}">
                                 @csrf
                                 <input type="hidden" name="gateway" value="paypal">
                                 <button type="submit" class="btn btn-primary btn-lg w-100">

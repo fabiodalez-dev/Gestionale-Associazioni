@@ -104,10 +104,33 @@ class Prenotazione extends Model implements Pagabile
 
     protected $table = 'prenotazioni';
 
+    /** @param Builder<self> $query */
+    public function scopeDelSocio(Builder $query, Socio $socio): Builder
+    {
+        return $query->delBeneficiario($socio->associazione_id, $socio->id);
+    }
+
+    /** @param Builder<self> $query */
+    public function scopeDelBeneficiario(Builder $query, string $associazioneId, string $socioId): Builder
+    {
+        return $query->where('prenotazioni.associazione_id', $associazioneId)
+            ->where(fn (Builder $q) => $q->where('socio_tutelato_id', $socioId)
+                ->orWhere(fn (Builder $diretta) => $diretta->whereNull('socio_tutelato_id')
+                    ->whereIn('account_id', Account::forAssociazione($associazioneId)
+                        ->where('socio_id', $socioId)->select('id'))));
+    }
+
+    /** @return BelongsTo<Socio, $this> */
+    public function socioTutelato(): BelongsTo
+    {
+        return $this->belongsTo(Socio::class, 'socio_tutelato_id');
+    }
+
     protected $fillable = [
         'associazione_id',
         'evento_id',
         'account_id',
+        'socio_tutelato_id',
         'codice',
         'qr_token',
         'stato',

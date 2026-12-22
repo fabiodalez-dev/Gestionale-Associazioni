@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Donazione;
 use App\Models\PagamentoDaVerificare;
+use App\Models\PagamentoSatispay;
 use App\Models\PaymentGatewaySetting;
 use App\Models\Prenotazione;
 use App\Models\Quota;
@@ -554,6 +555,10 @@ class PaymentService
         }
         if (($pagamento['status'] ?? null) !== 'ACCEPTED' || ($pagamento['id'] ?? null) !== $pagamentoId) {
             // In attesa o annullato: nulla da registrare
+            if (($pagamento['status'] ?? null) === 'CANCELED') {
+                $this->chiudiSatispay($associazioneId, $pagamentoId);
+            }
+
             return EsitoWebhook::IGNORATO;
         }
 
@@ -572,6 +577,7 @@ class PaymentService
                 'pagabile_id' => $pagabileId,
                 'amount_unit' => $importo,
             ]);
+            $this->chiudiSatispay($associazioneId, $pagamentoId);
 
             return EsitoWebhook::IGNORATO;
         }
@@ -585,7 +591,18 @@ class PaymentService
             default => $this->onPaymentCompleted($pagabileId, $associazioneId, 'satispay', $pagamentoId, $importo / 100, $pagatore),
         };
 
-        return $ok ? EsitoWebhook::OK : EsitoWebhook::FALLITO;
+        if (! $ok) {
+            return EsitoWebhook::FALLITO;
+        }
+        $this->chiudiSatispay($associazioneId, $pagamentoId);
+
+        return EsitoWebhook::OK;
+    }
+
+    private function chiudiSatispay(string $associazioneId, string $pagamentoId): void
+    {
+        PagamentoSatispay::allTenants()->where('associazione_id', $associazioneId)->where('pagamento_id', $pagamentoId)
+            ->whereNull('chiuso_il')->update(['chiuso_il' => now()]);
     }
 
     /**

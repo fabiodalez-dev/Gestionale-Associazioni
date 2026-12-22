@@ -40,10 +40,6 @@
     <div class="col-12 col-md-2"><button type="submit" class="btn btn-sm btn-outline-primary w-100">Aggiorna</button></div>
 </form>
 
-@if ($errors->any())
-    <div class="alert alert-danger"><ul class="mb-0">@foreach ($errors->all() as $errore)<li>{{ $errore }}</li>@endforeach</ul></div>
-@endif
-
 @foreach ([$anno, $anno - 1] as $a)
     @if (($mancanti = $rendiconto->daClassificare($a))['numero'] > 0)
         <div class="alert alert-warning" data-da-classificare="{{ $a }}">
@@ -55,9 +51,9 @@
 @endforeach
 
 @if ($limiteSuperato === 'D')
-    <div class="alert alert-warning" data-limite="D">Entrate del {{ $anno }}: {{ $importo($entrate) }}. Oltre 300.000 € il rendiconto per cassa di norma non basta: serve il bilancio con rendiconto gestionale.</div>
+    <div class="alert alert-warning" data-limite="D">Entrate del {{ $anno - 1 }}, quelle che contano per il {{ $anno }}: {{ $importo($entrate) }}. Oltre 300.000 € il rendiconto per cassa di norma non basta: serve il bilancio con rendiconto gestionale.</div>
 @elseif ($limiteSuperato === 'E')
-    <div class="alert alert-warning" data-limite="E">Entrate del {{ $anno }}: {{ $importo($entrate) }}. Il Modello E è ammesso fino a 60.000 €: usa il Modello D.</div>
+    <div class="alert alert-warning" data-limite="E">Entrate del {{ $anno - 1 }}, quelle che contano per il {{ $anno }}: {{ $importo($entrate) }}. Il Modello E è ammesso fino a 60.000 €: usa il Modello D. Con la personalità giuridica serve invece il bilancio con rendiconto gestionale.</div>
 @endif
 @if ($modello === 'E' && $anno < 2026)
     <div class="alert alert-warning" data-modello-e-anno>Il Modello E si usa dal rendiconto dell'esercizio 2026: per il {{ $anno }} usa il Modello D.</div>
@@ -114,6 +110,7 @@
         <input type="hidden" name="modello" value="{{ $modello }}">
         <p class="text-muted">
             La voce vale per tutti i movimenti della categoria, anche degli anni passati. Se una categoria mescola attività diverse, dividila in due.
+            Gli incassi automatici (quote, prenotazioni, donazioni) restano però nella loro categoria: se vanno in sezioni diverse, correggi gli importi nel documento finale.
             In caso di dubbio chiedi al consulente.
             @if ($daAssegnare > 0)<strong>Senza voce: {{ $daAssegnare }}.</strong>@endif
         </p>
@@ -166,7 +163,8 @@
 </div>
 
 <p class="small text-muted">
-    Anno solare, importi lordi della prima nota. Modello D: enti senza personalità giuridica con entrate fino a 300.000 €.
+    Anno solare, importi lordi della prima nota. I limiti si verificano sulle entrate dell'anno precedente.
+    Modello D: enti non commerciali con entrate fino a 300.000 €, o fino a 60.000 € se hanno la personalità giuridica.
     Modello E: enti non commerciali con entrate fino a 60.000 €, dall'esercizio 2026. Prima del deposito al RUNTS fai verificare il rendiconto al consulente.
 </p>
 @endsection

@@ -5,9 +5,11 @@ namespace App\Models;
 use App\Contracts\HaScadenze;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Support\ScorporoIva;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Fattura emessa in formato elettronico (FPR12/FPA12). La bozza si modifica;
@@ -51,6 +53,7 @@ class FatturaEmessa extends Model implements HaScadenze
         'stato' => 'bozza',
         'esigibilita' => 'I',
         'bollo' => false,
+        'compensata' => false,
         'imponibile' => 0,
         'imposta' => 0,
         'totale' => 0,
@@ -80,6 +83,7 @@ class FatturaEmessa extends Model implements HaScadenze
         'totale',
         'xml',
         'incassata_il',
+        'compensata',
     ];
 
     protected function casts(): array
@@ -98,6 +102,7 @@ class FatturaEmessa extends Model implements HaScadenze
             'imposta' => 'decimal:2',
             'totale' => 'decimal:2',
             'incassata_il' => 'date',
+            'compensata' => 'boolean',
         ];
     }
 
@@ -117,10 +122,21 @@ class FatturaEmessa extends Model implements HaScadenze
         return $this->belongsTo(FatturaEmessa::class, 'fattura_collegata_id');
     }
 
+    /**
+     * Note di credito emesse su questa fattura.
+     *
+     * @return HasMany<FatturaEmessa, $this>
+     */
+    public function noteCredito(): HasMany
+    {
+        return $this->hasMany(FatturaEmessa::class, 'fattura_collegata_id')->where('stato', self::STATO_EMESSA);
+    }
+
     public static function scadenze(\DateTimeInterface $dal, \DateTimeInterface $al): array
     {
-        return self::query()->where('stato', self::STATO_EMESSA)->whereNull('incassata_il')
+        return self::query()->with('noteCredito')->where('stato', self::STATO_EMESSA)->whereNull('incassata_il')
             ->whereDate('scadenza', '>=', $dal)->whereDate('scadenza', '<=', $al)->get()
+            ->filter(fn (FatturaEmessa $f) => $f->isDaSaldare())
             ->map(fn (FatturaEmessa $f) => [
                 'titolo' => 'Incassare '.$f->etichetta(),
                 'dettaglio' => ($f->cliente['nome'] ?? '').', € '.number_format($f->daIncassare(), 2, ',', '.'),
@@ -144,9 +160,30 @@ class FatturaEmessa extends Model implements HaScadenze
         return mb_strtolower(self::TIPI[$this->tipo] ?? 'Fattura').' '.$this->numeroCompleto();
     }
 
-    /** Con la scissione dei pagamenti l'ente pubblico versa l'IVA da sé. */
-    public function daIncassare(): float
+    /** Importo del documento: con la scissione dei pagamenti l'ente pubblico versa l'IVA da sé. */
+    public function importoDovuto(): float
     {
         return (float) ($this->esigibilita === 'S' ? $this->imponibile : $this->totale);
+    }
+
+    /**
+     * Quanto resta da incassare, o da restituire per una nota di credito:
+     * le note emesse prima dell'incasso riducono la fattura e si chiudono con lei.
+     */
+    public function daIncassare(): float
+    {
+        if ($this->compensata) {
+            return 0.0;
+        }
+
+        $centesimi = ScorporoIva::inCentesimi((string) $this->importoDovuto())
+            - $this->noteCredito->where('compensata', true)->sum(fn (FatturaEmessa $n) => ScorporoIva::inCentesimi((string) $n->importoDovuto()));
+
+        return $centesimi / 100;
+    }
+
+    public function isDaSaldare(): bool
+    {
+        return ! $this->isBozza() && $this->incassata_il === null && $this->daIncassare() > 0;
     }
 }

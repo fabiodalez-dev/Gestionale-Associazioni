@@ -41,6 +41,8 @@
                             <span class="badge text-bg-secondary">Bozza</span>
                         @elseif ($fattura->incassata_il)
                             <span class="badge text-bg-success">Saldata il {{ $fattura->incassata_il->format('d/m/Y') }}</span>
+                        @elseif (! $fattura->isDaSaldare())
+                            <span class="badge text-bg-secondary">{{ $fattura->compensata ? 'Scalata dalla fattura' : 'Stornata' }}</span>
                         @else
                             <span class="badge text-bg-warning">Da saldare</span>
                         @endif
@@ -73,6 +75,14 @@
                 <label class="form-label" for="iban">IBAN dell'associazione</label>
                 <input type="text" class="form-control" id="iban" name="iban" maxlength="42" value="{{ old('iban', $associazione->fatturazione()->iban) }}">
             </div>
+            <fieldset class="col-12"><legend class="h6 mb-1">Hai già emesso fatture con un altro programma?</legend>
+                <p class="form-text mt-0">Indica le ultime usate: numeri e nomi dei file continuano da lì, perché il Sistema di interscambio scarta i doppioni.</p>
+                <div class="row g-2">
+                    @foreach (['ultimo_numero' => 'Ultimo numero', 'ultimo_numero_anno' => 'Anno', 'ultimo_progressivo' => 'Ultimo progressivo di file'] as $campo => $etichetta)
+                        <div class="col-6 col-md-3"><label class="form-label small mb-1" for="{{ $campo }}">{{ $etichetta }}</label><input type="number" min="0" class="form-control" id="{{ $campo }}" name="{{ $campo }}" value="{{ old($campo, $associazione->fatturazione()->{$campo} ?: '') }}"></div>
+                    @endforeach
+                </div>
+            </fieldset>
             <div class="col-md-2 align-self-end"><button type="submit" class="btn btn-outline-primary w-100">Salva</button></div>
         </form>
     </div>

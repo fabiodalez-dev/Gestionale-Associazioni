@@ -7,6 +7,7 @@ use App\Models\CategoriaMovimento;
 use App\Models\Movimento;
 use App\Models\VocePreventivo;
 use App\Services\Economia\PrimaNotaService;
+use App\Support\VociRendiconto;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,12 +28,15 @@ class PreventivoController extends Controller
         $primaNota->seedCategorie((string) session('associazione_id'));
 
         $anno = $this->anno($request);
+        // I giroconti fra cassa e banca non sono entrate né uscite
+        $giroconti = CategoriaMovimento::query()->where('voce_rendiconto', VociRendiconto::ESCLUSA)->pluck('id');
         $consuntivo = Movimento::query()->whereYear('data', $anno)
+            ->where(fn ($q) => $q->whereNull('categoria_id')->orWhereNotIn('categoria_id', $giroconti))
             ->selectRaw('categoria_id, tipo, sum(importo) as totale')->groupBy('categoria_id', 'tipo')->toBase()->get();
 
         return view('economia.preventivo.index', [
             'anno' => $anno,
-            'categorie' => CategoriaMovimento::query()->orderBy('nome')->get()->groupBy('tipo'),
+            'categorie' => CategoriaMovimento::query()->whereKeyNot($giroconti)->orderBy('nome')->get()->groupBy('tipo'),
             'voci' => VocePreventivo::query()->where('anno', $anno)->get()->keyBy('categoria_id'),
             // Un movimento può avere un tipo diverso dalla categoria: conta il tipo del movimento
             'consuntivo' => $consuntivo->mapWithKeys(fn ($r) => [$r->tipo.'|'.$r->categoria_id => (float) $r->totale]),

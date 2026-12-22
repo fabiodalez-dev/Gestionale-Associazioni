@@ -35,6 +35,8 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::get('/{distinta}', [SepaController::class, 'show'])->name('show')->whereUuid('distinta');
         Route::get('/{distinta}/file', [SepaController::class, 'file'])->name('file');
         Route::post('/{distinta}/esito', [SepaController::class, 'esito'])->name('esito');
+        Route::post('/{distinta}/togli', [SepaController::class, 'togli'])->name('togli');
+        Route::post('/addebiti/{addebito}/restituito', [SepaController::class, 'contesta'])->name('contesta');
         Route::delete('/{distinta}', [SepaController::class, 'destroy'])->name('destroy');
     });
 

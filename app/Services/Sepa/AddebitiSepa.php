@@ -6,11 +6,15 @@ use App\Models\AddebitoSepa;
 use App\Models\Associazione;
 use App\Models\DistintaSepa;
 use App\Models\MandatoSepa;
+use App\Models\Movimento;
 use App\Models\Quota;
 use App\Models\Utente;
 use App\Notifications\Quote\PreavvisoAddebitoNotification;
+use App\Services\Economia\PrimaNotaService;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Pagamenti\QuotaGiaPagataException;
+use App\Services\Verifica\DocumentoVerificaService;
+use App\Support\ScorporoIva;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +27,11 @@ use Illuminate\Validation\ValidationException;
  */
 class AddebitiSepa
 {
-    public function __construct(private readonly PaymentService $pagamenti) {}
+    public function __construct(
+        private readonly PaymentService $pagamenti,
+        private readonly PrimaNotaService $primaNota,
+        private readonly DocumentoVerificaService $verifiche,
+    ) {}
 
     /**
      * Quote non pagate di soci con un mandato valido alla data, non già in
@@ -65,7 +73,7 @@ class AddebitiSepa
                 'associazione_id' => $associazione->id,
                 'addebito_il' => $data->toDateString(),
                 'messaggio' => 'GA'.now()->format('YmdHis').strtoupper(bin2hex(random_bytes(3))),
-                'totale' => $scelte->sum(fn (array $v) => (float) $v['quota']->importo),
+                'totale' => $scelte->sum(fn (array $v) => ScorporoIva::inCentesimi($v['quota']->importo)) / 100,
             ]);
             foreach ($scelte as ['quota' => $quota, 'mandato' => $mandato]) {
                 $distinta->addebiti()->create([
@@ -119,6 +127,11 @@ class AddebitiSepa
 
                 continue;
             }
+            // Conta quanto ha incassato la banca, non una modifica successiva
+            if (! $addebito->quota->isPagata() && (float) $addebito->quota->importo !== (float) $addebito->importo) {
+                $avvisi[] = $addebito->descrizione.': dopo la distinta l\'importo era cambiato in € '.number_format((float) $addebito->quota->importo, 2, ',', '.').'. La quota risulta pagata per l\'importo addebitato, l\'eventuale differenza va gestita a parte.';
+            }
+            $addebito->quota->importo = $addebito->importo;
             try {
                 $this->pagamenti->registerOfflinePayment($addebito->quota, 'sepa', $distinta->addebito_il->toDateString(), $utente);
             } catch (QuotaGiaPagataException) {
@@ -129,5 +142,67 @@ class AddebitiSepa
         $distinta->update(['esito_il' => now()->toDateString()]);
 
         return $avvisi;
+    }
+
+    /**
+     * Toglie gli addebiti di quote già pagate o con il mandato revocato, prima
+     * di mandare il file. Senza più addebiti la distinta si elimina.
+     *
+     * @return bool falso se la distinta è rimasta vuota ed è stata eliminata
+     */
+    public function togliSuperati(DistintaSepa $distinta): bool
+    {
+        return DB::transaction(function () use ($distinta): bool {
+            $addebiti = $distinta->addebiti()->with(['quota', 'mandato'])->lockForUpdate()->get();
+            [$superati, $validi] = $addebiti->partition(fn (AddebitoSepa $a) => $a->daTogliere() !== null);
+            $superati->each->delete();
+            if ($validi->isEmpty()) {
+                $distinta->delete();
+
+                return false;
+            }
+            $distinta->update(['totale' => $validi->sum(fn (AddebitoSepa $a) => ScorporoIva::inCentesimi($a->importo)) / 100]);
+
+            return true;
+        });
+    }
+
+    /**
+     * Rimborso chiesto dal socio alla sua banca dopo l'esito: l'incasso resta
+     * in prima nota con la restituzione accanto, e la quota torna da pagare.
+     */
+    public function contesta(AddebitoSepa $addebito, string $data, Utente $utente): void
+    {
+        DB::transaction(function () use ($addebito, $data, $utente): void {
+            $bloccato = AddebitoSepa::query()->with(['quota', 'distinta'])->lockForUpdate()->findOrFail($addebito->id);
+            if (! $bloccato->isContestabile()) {
+                throw ValidationException::withMessages(['data' => 'Questo addebito non risulta incassato, o è troppo vecchio.']);
+            }
+            $bloccato->update(['esito' => AddebitoSepa::ESITO_INSOLUTO]);
+            $quota = $bloccato->quota;
+            // Quota eliminata o pagata in altro modo: in prima nota non c'è questo incasso
+            if ($quota === null || $quota->metodo_pagamento !== 'sepa' || $quota->data_pagamento?->isSameDay($bloccato->distinta?->addebito_il) !== true) {
+                return;
+            }
+
+            // L'incasso passa dalla quota all'addebito, così un nuovo pagamento della quota si registra
+            $incasso = Movimento::query()->where('origine_type', $quota->getMorphClass())->where('origine_id', $quota->id)->first();
+            $incasso?->update(['origine_type' => $bloccato->getMorphClass(), 'origine_id' => $bloccato->id]);
+            Movimento::create([
+                'associazione_id' => $bloccato->associazione_id,
+                'tipo' => Movimento::TIPO_USCITA,
+                'importo' => $bloccato->importo,
+                'data' => $data,
+                'categoria_id' => $this->primaNota->categoria($bloccato->associazione_id, 'Addebiti SEPA restituiti', Movimento::TIPO_USCITA)?->id,
+                'descrizione' => 'Addebito SEPA restituito — '.$bloccato->descrizione,
+                'metodo' => 'sepa',
+                'registrato_da' => $utente->id,
+            ]);
+
+            // La ricevuta non vale più: la verifica pubblica risponde "annullata"
+            $this->verifiche->annullaPerQuota($quota);
+            $quota->ricevuta()->get()->each->delete();
+            $quota->update(['data_pagamento' => null, 'metodo_pagamento' => null]);
+        });
     }
 }

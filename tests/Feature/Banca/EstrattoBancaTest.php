@@ -71,6 +71,27 @@ class EstrattoBancaTest extends TestCase
         $this->assertNotNull($altra->refresh()->data_pagamento);
     }
 
+    public function test_un_movimento_e_sicuro_solo_se_anche_il_nome_coincide(): void
+    {
+        $oggi = today()->format('d/m/Y');
+        $crea = fn (string $descrizione, float $importo, string $metodo = 'bonifico') => Movimento::create(['associazione_id' => $this->associazione->id, 'tipo' => 'entrata', 'importo' => $importo, 'data' => today()->toDateString(), 'descrizione' => $descrizione, 'metodo' => $metodo]);
+        // La quota di un altro, i contanti, e un cognome contenuto in una parola più lunga
+        $crea('Quota 2026 — Verdi Anna', 30);
+        $crea('Quota 2026 — Bianchi Lucia', 40, 'contanti');
+        $this->creaQuota($this->creaSocio(['nome' => 'Mario', 'cognome' => 'Ros']), ['importo' => 50]);
+        $giusto = $crea('Quota 2026 — Rossi Mario', 60);
+        // Due bonifici uguali per un movimento solo
+        $crea('Quota 2026 — Neri Ugo', 70);
+        $this->post(route('banca.importa'), ['file' => $this->csv("$oggi;Bianchi Lucia;;30,00", "$oggi;Bianchi Lucia;;40,00", "$oggi;Mario Rossi;;50,00", "$oggi;Bonifico MARIO ROSSI;;60,00", "$oggi;Neri Ugo;;70,00", "$oggi;Neri Ugo saldo;;70,00")])->assertSessionHasNoErrors();
+
+        $this->get(route('banca.index'))->assertSee('Verdi Anna')->assertDontSee('Quota 2026 — Bianchi Lucia');
+        $this->post(route('banca.abbina-sicure'))->assertSessionHas('success', '1 righe abbinate.');
+        $this->assertSame($giusto->id, RigaBanca::query()->where('stato', RigaBanca::STATO_ABBINATA)->sole()->movimento_id);
+        // Da sola la decide una persona
+        $riga = RigaBanca::query()->where('importo', 70)->firstOrFail();
+        $this->post(route('banca.abbina', $riga), ['proposta' => 'movimento:'.Movimento::query()->where('importo', 70)->value('id')])->assertSessionHasNoErrors();
+    }
+
     public function test_legge_camt_e_rifiuta_i_file_estranei(): void
     {
         $voce = fn (string $segno, string $importo) => "<Ntry><Amt Ccy=\"EUR\">$importo</Amt><CdtDbtInd>$segno</CdtDbtInd><BookgDt><Dt>2026-03-01</Dt></BookgDt><NtryDtls><TxDtls><RltdPties><Dbtr><Nm>Mario Rossi</Nm></Dbtr></RltdPties><RmtInf><Ustrd>Donazione</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>";

@@ -3,18 +3,20 @@
 namespace App\Policies;
 
 use App\Models\Utente;
+use App\Policies\Concerns\PermessiModulo;
 
 /**
- * Autorizzazioni elenco donazioni admin (f.15 del piano "Gestione 2"):
- * famiglia economica quote.* come per la prima nota. Le donazioni
- * nascono SOLO dalla pagina pubblica /a/{slug}/dona: in admin sono in
- * sola lettura.
+ * Donazioni: l'elenco segue la prima nota; registrarle, rimborsarle e
+ * vedere i riepiloghi con i codici fiscali spetta a chi gestisce l'economia
+ * di tutta l'associazione.
  */
 class DonazionePolicy
 {
-    public function before(Utente $utente): ?bool
+    use PermessiModulo;
+
+    protected function modulo(): string
     {
-        return $utente->isSuperAdmin() ? true : null;
+        return 'economia';
     }
 
     public function viewAny(Utente $utente): bool

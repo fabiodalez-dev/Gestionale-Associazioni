@@ -13,7 +13,7 @@
 @section('content')
 <div class="d-flex justify-content-between flex-wrap align-items-center pt-3 pb-2 mb-3 border-bottom">
     <h1 class="h2"><i class="bi bi-heart me-2"></i>Donazioni</h1>
-    <a href="{{ route('donazioni.riepilogo') }}" class="btn btn-outline-primary">Riepiloghi annuali e 730</a>
+    @can('create', \App\Models\Donazione::class)<a href="{{ route('donazioni.riepilogo') }}" class="btn btn-outline-primary">Riepiloghi annuali e 730</a>@endcan
 </div>
 
 @can('create', \App\Models\Donazione::class)

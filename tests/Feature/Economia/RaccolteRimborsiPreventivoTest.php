@@ -6,6 +6,7 @@ use App\Models\CategoriaMovimento;
 use App\Models\Movimento;
 use App\Models\RaccoltaFondi;
 use App\Models\RimborsoSpese;
+use App\Models\Socio;
 use App\Models\VocePreventivo;
 use App\Services\Privacy\DatiPersonali;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -45,7 +46,7 @@ class RaccolteRimborsiPreventivoTest extends TestCase
     public function test_rimborso_dalla_richiesta_del_volontario_al_pagamento(): void
     {
         Storage::fake('media_private');
-        $socio = $this->creaSocio();
+        $socio = Socio::factory()->conAccessoAreaSoci()->create(['associazione_id' => $this->associazione->id]);
         $voce = fn (float $importo, bool $auto, string $data = '2026-12-10') => ['data' => $data, 'descrizione' => 'Autobus', 'importo' => $importo, 'autocertificata' => $auto ? 1 : 0];
         $chiedi = fn (array $voci, array $altro = []) => $this->actingAs($socio, 'socio')->post(route('area-soci.rimborsi.store'), $altro + ['descrizione' => 'Turno in mensa', 'voci' => $voci, 'dichiaro' => 1]);
 

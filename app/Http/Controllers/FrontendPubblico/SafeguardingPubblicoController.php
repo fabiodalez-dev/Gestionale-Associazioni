@@ -17,7 +17,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Pagina safeguarding del mini-sito: responsabile, documenti e segnalazioni
- * riservate. Esiste solo per le ASD e SSD con un responsabile in carica.
+ * riservate. Esiste solo per le ASD e SSD che ne hanno nominato uno: fra un
+ * incarico e l'altro resta aperta per leggere le risposte già date.
  */
 class SafeguardingPubblicoController extends Controller
 {
@@ -37,7 +38,7 @@ class SafeguardingPubblicoController extends Controller
     {
         $responsabile = $this->responsabile($associazione);
         // Senza un utente collegato nessuno potrebbe leggerla
-        abort_if($responsabile->utente_id === null, 404);
+        abort_if($responsabile?->utente_id === null, 404);
 
         $dati = $request->validate([
             'testo' => ['required', 'string', 'min:20', 'max:10000'],
@@ -82,10 +83,10 @@ class SafeguardingPubblicoController extends Controller
         }, AllegatiController::nomeAllegato($allegato), ['Content-Type' => $allegato->mime_type ?: 'application/octet-stream']);
     }
 
-    private function responsabile(Associazione $associazione): ResponsabileSafeguarding
+    private function responsabile(Associazione $associazione): ?ResponsabileSafeguarding
     {
-        abort_unless($associazione->asd()->attiva, 404);
+        abort_unless($associazione->asd()->attiva && ResponsabileSafeguarding::allTenants()->where('associazione_id', $associazione->id)->exists(), 404);
 
-        return ResponsabileSafeguarding::inCarica($associazione->id) ?? abort(404);
+        return ResponsabileSafeguarding::inCarica($associazione->id);
     }
 }

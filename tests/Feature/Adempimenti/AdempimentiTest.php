@@ -4,12 +4,15 @@ namespace Tests\Feature\Adempimenti;
 
 use App\Models\Bando;
 use App\Models\ContributoCinquePerMille;
+use App\Models\Corso;
+use App\Models\IscrizioneCorso;
 use App\Models\Movimento;
 use App\Models\PraticaRegistro;
 use App\Models\RegistrazioneProtocollo;
 use App\Models\TrattamentoDati;
 use App\Models\ViolazioneDati;
 use App\Models\VolontarioRegistro;
+use App\Services\Adempimenti\DatiRegistri;
 use App\Services\Economia\RendicontoCinquePerMille;
 use App\Services\Privacy\DatiPersonali;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -43,15 +46,25 @@ class AdempimentiTest extends TestCase
         $this->assertSame([$socio->id, $socio->cognome], [$primo->socio_id, $primo->cognome]);
         $this->assertStringContainsString('Via Emilia 1', $primo->residenza);
 
-        $this->get(route('registro-volontari.index'))->assertOk()->assertSee('Nessuna polizza valida oggi per: Non occasionali, Occasionali');
+        $this->get(route('registro-volontari.index'))->assertOk()->assertSee('non bastano per: Non occasionali (1 in attività, 0 assicurati), Occasionali (1 in attività');
         $polizza = ['compagnia' => 'Assicura', 'numero' => '77', 'tipo' => 'collettiva', 'copertura' => 'stabile', 'dal' => '2026-01-01', 'al' => '2027-01-31'];
         $this->post(route('registro-volontari.polizze.store'), ['tipo' => 'numerica'] + $polizza)->assertSessionHasErrors('persone');
         $this->post(route('registro-volontari.polizze.store'), $polizza)->assertSessionHasNoErrors();
-        $this->get(route('registro-volontari.index'))->assertSee('Nessuna polizza valida oggi per: Occasionali');
+        $this->get(route('registro-volontari.index'))->assertSee('non bastano per: Occasionali (1 in attività')->assertDontSee('Non occasionali (1');
+        // Una numerica copre solo le persone dichiarate
+        $this->post(route('registro-volontari.polizze.store'), ['tipo' => 'numerica', 'copertura' => 'occasionale', 'persone' => 1] + $polizza)->assertSessionHasNoErrors();
+        $this->get(route('registro-volontari.index'))->assertDontSee('non bastano per');
+        VolontarioRegistro::create(['associazione_id' => $this->associazione->id, 'numero' => 3, 'sezione' => 'occasionale', 'nome' => 'Bea', 'cognome' => 'Blu', 'residenza' => 'Modena', 'iniziato_il' => '2026-12-20', 'cessato_il' => '2026-12-21']);
+        $this->get(route('registro-volontari.index'))->assertDontSee('non bastano per');
+        VolontarioRegistro::query()->where('numero', 3)->sole()->update(['cessato_il' => '2027-02-28']);
+        $this->get(route('registro-volontari.index'))->assertSee('Occasionali (2 in attività, 1 assicurati)');
         $this->get(route('scadenzario.index', ['dal' => '2027-01-01', 'al' => '2027-02-28']))->assertSee('Scadenza della polizza dei volontari');
 
         $this->put(route('registro-volontari.update', $primo), ['cessato_il' => '2026-12-01'] + $primo->only('sezione', 'nome', 'cognome', 'codice_fiscale', 'residenza') + ['iniziato_il' => '2026-12-22'])->assertSessionHasErrors('cessato_il');
         $this->put(route('registro-volontari.update', $primo), ['cessato_il' => '2026-12-31'] + $primo->only('sezione', 'nome', 'cognome', 'codice_fiscale', 'residenza') + ['iniziato_il' => '2026-12-22'])->assertSessionHasNoErrors();
+        // La fine è fra qualche giorno: per ora resta assicurato
+        $this->assertStringContainsString('Via Emilia', $this->get(route('registro-volontari.export'))->streamedContent());
+        $primo->fresh()->update(['cessato_il' => '2026-12-22']);
         $this->assertStringNotContainsString('Via Emilia', $this->get(route('registro-volontari.export'))->streamedContent());
         $this->get(route('registro-volontari.edit', $primo))->assertOk();
         $this->get(route('registro-volontari.pdf'))->assertOk()->assertHeader('Content-Type', 'application/pdf');
@@ -98,6 +111,12 @@ class AdempimentiTest extends TestCase
         $this->get(route('scadenzario.index', ['dal' => '2027-01-01', 'al' => '2027-01-20']))->assertDontSee('RUNTS: Modifica dello statuto');
         $this->get(route('pratiche.export', $statuto))->assertNotFound();
         $this->get(route('pratiche.export', PraticaRegistro::query()->where('tipo', 'sport')->firstOrFail()))->assertOk();
+        // Nel Registro dello sport ritirati e lista d'attesa non sono partecipanti
+        $corso = Corso::factory()->create(['associazione_id' => $this->associazione->id, 'stato' => Corso::STATO_ATTIVO, 'data_inizio' => '2026-10-01', 'data_fine' => '2027-05-31']);
+        foreach (array_keys(IscrizioneCorso::STATI) as $n => $stato) {
+            IscrizioneCorso::create(['associazione_id' => $this->associazione->id, 'corso_id' => $corso->id, 'socio_id' => $this->creaSocio(['numero_socio' => 'C'.$n])->id, 'stato' => $stato, 'data_iscrizione' => '2026-10-01']);
+        }
+        $this->assertSame(2, app(DatiRegistri::class)->attivita(2026)[0]['partecipanti']);
         $this->delete(route('pratiche.destroy', $statuto))->assertSessionHasNoErrors();
     }
 
@@ -139,6 +158,16 @@ class AdempimentiTest extends TestCase
         $imputa($bando, $spesa, '70')->assertSessionHasNoErrors();
         $imputa($secondo, $spesa, '40')->assertSessionHasErrors('importo');
         $imputa($secondo, $spesa, '30')->assertSessionHasNoErrors();
+
+        // Il movimento cambia dopo: il rendiconto avvisa
+        $this->get(route('bandi.show', $bando))->assertDontSee('Spesa da rivedere');
+        Movimento::query()->whereKey($spesa->id)->update(['importo' => 90]);
+        $this->get(route('bandi.show', $bando))->assertSee('rendicontata per più del suo importo');
+        Movimento::query()->whereKey($spesa->id)->update(['importo' => 100, 'data' => '2027-03-01']);
+        $this->get(route('bandi.show', $bando))->assertSee('fuori dal periodo ammesso');
+        Movimento::query()->whereKey($spesa->id)->update(['data' => '2026-11-10']);
+        // E non sparisce dal rendiconto in silenzio
+        $this->delete(route('prima-nota.destroy', $spesa))->assertSessionHasErrors('movimento');
 
         // Rendicontata per intero sui bandi: non si offre più al cinque per mille
         $contributo = ContributoCinquePerMille::create(['associazione_id' => $this->associazione->id, 'anno_finanziario' => 2025, 'importo' => 500, 'data_percezione' => '2026-10-01']);

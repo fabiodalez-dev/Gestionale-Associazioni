@@ -6,6 +6,7 @@ use App\Models\AffiliazioneSportiva;
 use App\Models\Associazione;
 use App\Models\Carica;
 use App\Models\Corso;
+use App\Models\IscrizioneCorso;
 use App\Models\PraticaRegistro;
 use App\Models\Socio;
 use App\Models\TesseramentoSportivo;
@@ -72,7 +73,7 @@ class DatiRegistri
      */
     public function attivita(int $anno): array
     {
-        return array_values(Corso::query()->withCount('iscrizioni')->where('stato', '!=', Corso::STATO_BOZZA)
+        return array_values(Corso::query()->withCount(['iscrizioni' => fn ($q) => $q->whereIn('stato', IscrizioneCorso::STATI_OCCUPANO_POSTO)])->where('stato', '!=', Corso::STATO_BOZZA)
             ->whereDate('data_inizio', '<=', "$anno-12-31")->where(fn ($q) => $q->whereNull('data_fine')->orWhereDate('data_fine', '>=', "$anno-01-01"))
             ->orderBy('data_inizio')->get()
             ->map(fn (Corso $c) => [

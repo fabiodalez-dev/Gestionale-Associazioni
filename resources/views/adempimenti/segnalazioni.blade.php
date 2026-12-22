@@ -5,7 +5,7 @@
 @section('content')
 <div class="d-flex justify-content-between flex-wrap align-items-center gap-2 pt-3 pb-2 mb-3 border-bottom">
     <div><h1 class="h2 mb-0">Segnalazioni riservate</h1><p class="text-muted mb-0">Le leggi solo tu. In caso di pericolo o di reato avvisa le autorità.</p></div>
-    <div class="d-flex flex-wrap gap-2"><a href="{{ route('safeguarding.index') }}" class="btn btn-outline-secondary">Safeguarding</a></div>
+    <div class="d-flex flex-wrap gap-2">@can('viewAny', \App\Models\ResponsabileSafeguarding::class)<a href="{{ route('safeguarding.index') }}" class="btn btn-outline-secondary">Safeguarding</a>@endcan</div>
 </div>
 @forelse ($segnalazioni as $s)
     <div class="card mb-3"><div class="card-body">

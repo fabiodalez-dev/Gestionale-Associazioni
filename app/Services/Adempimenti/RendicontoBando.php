@@ -59,6 +59,32 @@ class RendicontoBando
     }
 
     /**
+     * La prima nota o il periodo del bando possono cambiare dopo
+     * l'imputazione: ogni spesa si ricontrolla.
+     *
+     * @return list<string>
+     */
+    public function avvisi(Bando $bando): array
+    {
+        $avvisi = [];
+        foreach ($bando->spese()->with('movimento')->get() as $spesa) {
+            $movimento = $spesa->movimento;
+            $problema = match (true) {
+                $movimento === null => 'non è più in prima nota',
+                $movimento->tipo !== Movimento::TIPO_USCITA => 'non è più un\'uscita',
+                $bando->spese_dal === null || $bando->spese_al === null || ! $movimento->data->betweenIncluded($bando->spese_dal, $bando->spese_al) => 'la data è fuori dal periodo ammesso',
+                self::residuo($movimento) < 0 => 'è rendicontata per più del suo importo',
+                default => null,
+            };
+            if ($problema !== null) {
+                $avvisi[] = 'Spesa da rivedere, '.($movimento->descrizione ?? 'movimento eliminato').': '.$problema.'.';
+            }
+        }
+
+        return $avvisi;
+    }
+
+    /**
      * @throws ValidationException
      */
     public function imputa(Bando $bando, string $movimentoId, string $voce, ?string $importo): void

@@ -3674,7 +3674,7 @@ DROP TABLE IF EXISTS `violazioni_dati`;
 CREATE TABLE `violazioni_dati` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `scoperta_il` timestamp NOT NULL,
+  `scoperta_il` datetime NOT NULL,
   `descrizione` text COLLATE utf8mb4_unicode_ci NOT NULL,
   `interessati_numero` int unsigned DEFAULT NULL,
   `dati_coinvolti` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,

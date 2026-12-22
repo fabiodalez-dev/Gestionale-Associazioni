@@ -31,6 +31,12 @@ class ConsegnaWebhook implements ShouldQueue
             return;
         }
 
+        if (! $consegna->associazione?->attiva) {
+            $consegna->update(['stato' => 'fallita', 'errore' => 'Associazione disattivata.']);
+
+            return;
+        }
+
         [$codice, $errore] = $this->invia($webhook->url, $webhook->segreto, $consegna);
         $tentativi = $consegna->tentativi + 1;
         $riuscita = $errore === null;
@@ -58,7 +64,7 @@ class ConsegnaWebhook implements ShouldQueue
         if ($indirizzi === null) {
             return [null, 'Indirizzo non raggiungibile o non pubblico.'];
         }
-        $opzioni = $indirizzi === [] ? [] : ['curl' => [CURLOPT_RESOLVE => ["$host:$porta:".implode(',', array_map(fn (string $ip) => str_contains($ip, ':') ? "[$ip]" : $ip, $indirizzi))]]];
+        $opzioni = $indirizzi === [] ? [] : ['proxy' => '', 'curl' => [CURLOPT_RESOLVE => ["$host:$porta:".implode(',', array_map(fn (string $ip) => str_contains($ip, ':') ? "[$ip]" : $ip, $indirizzi))]]];
 
         $ora = now()->getTimestamp();
         try {

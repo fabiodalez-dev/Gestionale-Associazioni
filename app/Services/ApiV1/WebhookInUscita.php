@@ -3,6 +3,7 @@
 namespace App\Services\ApiV1;
 
 use App\Jobs\ConsegnaWebhook;
+use App\Models\Associazione;
 use App\Models\Donazione;
 use App\Models\Evento;
 use App\Models\Prenotazione;
@@ -40,10 +41,13 @@ class WebhookInUscita
         /** @var array<string, list<string>> $webhook */
         $webhook = Cache::rememberForever('webhook-uscita:'.$associazioneId, fn () => WebhookUscita::allTenants()
             ->where('associazione_id', $associazioneId)->where('attivo', true)->get()->mapWithKeys(fn (WebhookUscita $w) => [$w->id => $w->eventi])->all());
-        foreach ($webhook as $id => $eventi) {
-            if (in_array($evento, $eventi, true)) {
-                $this->accoda($associazioneId, $id, $evento, $this->dati($modello));
-            }
+        $interessati = array_keys(array_filter($webhook, fn (array $eventi) => in_array($evento, $eventi, true)));
+        // Di un'associazione disattivata non esce niente
+        if ($interessati === [] || ! Associazione::query()->whereKey($associazioneId)->where('attiva', true)->exists()) {
+            return;
+        }
+        foreach ($interessati as $id) {
+            $this->accoda($associazioneId, $id, $evento, $this->dati($modello));
         }
     }
 
@@ -73,7 +77,7 @@ class WebhookInUscita
     {
         $parti = parse_url($url);
         $host = (string) ($parti['host'] ?? '');
-        if (($parti['scheme'] ?? '') !== 'https' || isset($parti['user']) || preg_match('/^[a-z0-9.-]+$/i', $host) !== 1) {
+        if (($parti['scheme'] ?? '') !== 'https' || isset($parti['user']) || preg_match('/^[a-z0-9.-]*[a-z0-9]$/i', $host) !== 1) {
             return null;
         }
         $indirizzi = HostSmtpPubblico::indirizziAmmessi($host, $parti['port'] ?? 443);

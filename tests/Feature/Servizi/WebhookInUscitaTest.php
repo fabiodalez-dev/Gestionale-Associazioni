@@ -38,7 +38,7 @@ class WebhookInUscitaTest extends TestCase
     public function test_solo_indirizzi_https_pubblici(): void
     {
         $dati = ['nome' => 'Zapier', 'eventi' => ['quota.pagata']];
-        foreach (['http://hooks.example.com', 'https://127.0.0.1/x', 'https://10.0.0.8', 'https://169.254.169.254/latest', 'https://100.64.0.1/x', 'https://localhost/x', 'https://u:p@hooks.example.com/x', 'https://[::1]/x'] as $url) {
+        foreach (['http://hooks.example.com', 'https://127.0.0.1/x', 'https://10.0.0.8', 'https://169.254.169.254/latest', 'https://100.64.0.1/x', 'https://localhost/x', 'https://u:p@hooks.example.com/x', 'https://[::1]/x', 'https://hooks.example.com./x'] as $url) {
             $this->post(route('webhook.store'), ['url' => $url] + $dati)->assertSessionHasErrors('url');
         }
         $this->post(route('webhook.store'), ['url' => 'https://hooks.example.com/x', 'eventi' => ['altro']] + $dati)->assertSessionHasErrors('eventi.0');
@@ -128,6 +128,16 @@ class WebhookInUscitaTest extends TestCase
             ->update(['stato' => Donazione::STATO_PAGATA]);
         $donazione = WebhookConsegna::query()->where('evento', 'donazione.ricevuta')->sole();
         $this->assertStringNotContainsString('Riservata', $donazione->contenuto);
+
+        // Associazione disattivata: non parte niente, nemmeno ciò che era in coda
+        $this->associazione->update(['attiva' => false]);
+        $socio->update(['nome' => 'Rita']);
+        $this->assertCount(3, $eventi());
+        Http::fake();
+        (new ConsegnaWebhook($donazione->id))->withFakeQueueInteractions()->handle();
+        Http::assertNothingSent();
+        $this->assertSame('fallita', $donazione->fresh()->stato);
+        $this->associazione->update(['attiva' => true]);
 
         // Spento: niente più avvisi
         $webhook->update(['attivo' => false]);

@@ -8,6 +8,7 @@ use App\Models\Concerns\HasDefaultActivityLog;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\MediaLibrary\HasMedia;
 
 /**
@@ -54,6 +55,14 @@ class ResponsabileSafeguarding extends Model implements HasMedia
     public function utente(): BelongsTo
     {
         return $this->belongsTo(Utente::class, 'utente_id');
+    }
+
+    /**
+     * @return HasMany<SegnalazioneSafeguarding, $this>
+     */
+    public function segnalazioni(): HasMany
+    {
+        return $this->hasMany(SegnalazioneSafeguarding::class, 'responsabile_id');
     }
 
     public static function inCarica(string $associazioneId): ?self

@@ -103,9 +103,16 @@ class SafeguardingTest extends TestCase
         $this->post(route('safeguarding.responsabile.store'), ['utente_id' => $this->admin->id, 'nome' => 'Admin', 'email' => 'admin@example.com', 'nominato_il' => today()->toDateString()])->assertSessionHasNoErrors();
         $this->get(route('safeguarding.segnalazioni'))->assertOk()->assertDontSee('spogliatoi');
         $this->post(route('safeguarding.segnalazioni.passa', $segnalazione))->assertForbidden();
-        $this->comeStaff($responsabile)->post(route('safeguarding.segnalazioni.passa', $segnalazione))->assertSessionHasNoErrors();
+        $nuovo = ResponsabileSafeguarding::inCarica($this->associazione->id);
+        $this->comeStaff($responsabile)->post(route('safeguarding.segnalazioni.passa', $segnalazione), ['responsabile_id' => $incarico->id, 'utente_id' => $responsabile->id])->assertConflict();
+        $this->post(route('safeguarding.segnalazioni.passa', $segnalazione), ['responsabile_id' => $nuovo->id, 'utente_id' => $nuovo->utente_id])->assertSessionHasNoErrors();
         $this->get(route('safeguarding.segnalazioni'))->assertOk()->assertDontSee('spogliatoi');
         $this->comeStaff($this->admin)->get(route('safeguarding.segnalazioni'))->assertSee('spogliatoi');
+
+        // Eliminato l'utente, l'incarico con segnalazioni non si riassegna
+        $nuovo->update(['utente_id' => null]);
+        $this->put(route('safeguarding.responsabile.update', $nuovo), ['utente_id' => $this->admin->id, 'nome' => 'Admin', 'email' => 'admin@example.com', 'nominato_il' => today()->toDateString()])->assertSessionHasNoErrors();
+        $this->assertNull($nuovo->fresh()->utente_id);
 
         // Il casellario non lo vede chi ha solo la lettura
         $lettore = $this->creaUtenteSenzaPermessi();

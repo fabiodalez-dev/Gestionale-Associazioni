@@ -80,8 +80,9 @@ class SafeguardingController extends Controller
         $this->authorize('update', $responsabile);
 
         $dati = $this->validaResponsabile($request);
-        // Cambiare utente darebbe a un altro le segnalazioni già ricevute: serve una nuova nomina
-        if ($responsabile->utente_id !== null) {
+        // Cambiare utente darebbe a un altro le segnalazioni già ricevute: serve una
+        // nuova nomina, anche se l'utente di prima è stato eliminato
+        if ($responsabile->utente_id !== null || $responsabile->segnalazioni()->exists()) {
             unset($dati['utente_id']);
         }
         $responsabile->update($dati);
@@ -153,10 +154,12 @@ class SafeguardingController extends Controller
         $this->authorize('update', $segnalazione);
         $successore = $this->successore($request);
         abort_if($successore === null, 404);
+        // Tra la pagina e il clic la nomina può cambiare: passa solo a chi era indicato
+        abort_unless($request->input('utente_id') === $successore->utente_id && $request->input('responsabile_id') === $successore->id, 409);
 
         $segnalazione->update(['responsabile_id' => $successore->id]);
 
-        return redirect()->route('safeguarding.index')->with('success', 'Segnalazione passata a '.$successore->nome.'.');
+        return redirect()->route('safeguarding.index')->with('success', 'Segnalazione passata a '.$successore->utente?->nome_completo.'.');
     }
 
     /** Responsabile in carica, se non è chi sta guardando. */

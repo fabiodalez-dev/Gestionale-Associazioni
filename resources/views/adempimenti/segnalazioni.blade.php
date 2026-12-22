@@ -19,7 +19,7 @@
             <div class="col-auto"><label class="visually-hidden" for="stato-{{ $s->id }}">Stato</label><select class="form-select" id="stato-{{ $s->id }}" name="stato">@foreach (\App\Models\SegnalazioneSafeguarding::STATI as $codice => $nome)<option value="{{ $codice }}" @selected($s->stato === $codice)>{{ $nome }}</option>@endforeach</select></div>
             <div class="col-auto"><button type="submit" class="btn btn-primary">Salva</button></div>
         </form>
-        @if ($successore)<form method="POST" action="{{ route('safeguarding.segnalazioni.passa', $s) }}" class="mt-2" data-conferma="Passare la segnalazione a {{ $successore->nome }}? Tu non la leggerai più.">@csrf<button type="submit" class="btn btn-sm btn-outline-secondary">Passa a {{ $successore->nome }}</button></form>@endif
+        @if ($successore)<form method="POST" action="{{ route('safeguarding.segnalazioni.passa', $s) }}" class="mt-2" data-conferma="Passare la segnalazione a {{ $successore->utente?->nome_completo }}? Tu non la leggerai più.">@csrf<input type="hidden" name="responsabile_id" value="{{ $successore->id }}"><input type="hidden" name="utente_id" value="{{ $successore->utente_id }}"><button type="submit" class="btn btn-sm btn-outline-secondary">Passa a {{ $successore->utente?->nome_completo }}</button></form>@endif
     </div></div>
 @empty
     <p class="text-muted">Nessuna segnalazione.</p>

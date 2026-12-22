@@ -42,8 +42,14 @@
                     </div>
                     <p class="small text-muted mb-0">
                         Endpoint webhook da configurare su Stripe:<br>
-                        <code>{{ $stripeWebhookUrl }}</code> (evento <code>checkout.session.completed</code>; per le donazioni ricorrenti anche <code>invoice.paid</code> e <code>customer.subscription.deleted</code>)
+                        <code>{{ $stripeWebhookUrl }}</code> (evento <code>checkout.session.completed</code>)
                     </p>
+                    <div class="form-check mt-3">
+                        <input class="form-check-input" type="checkbox" name="stripe_ricorrenti" value="1" id="stripeRicorrenti" aria-describedby="stripeRicorrentiAiuto"
+                               @checked(old('stripe_ricorrenti', $settings?->stripe_ricorrenti))>
+                        <label class="form-check-label" for="stripeRicorrenti">Accetta donazioni ricorrenti</label>
+                        <div class="form-text" id="stripeRicorrentiAiuto">Prima aggiungi allo stesso endpoint gli eventi <code>invoice.paid</code> e <code>customer.subscription.deleted</code>. Senza, Stripe addebita ogni mese ma qui non arriva né la donazione né la ricevuta. Serve anche il signing secret. Se spegni l'opzione, le donazioni già attive continuano.</div>
+                    </div>
                 </div>
             </div>
         </div>

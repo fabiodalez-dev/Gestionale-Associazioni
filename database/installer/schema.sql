@@ -2007,6 +2007,20 @@ CREATE TABLE `pagamenti_da_verificare` (
   CONSTRAINT `pagamenti_da_verificare_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `pagamenti_satispay`;
+CREATE TABLE `pagamenti_satispay` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `pagamento_id` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `chiuso_il` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `pagamenti_satispay_associazione_id_pagamento_id_unique` (`associazione_id`,`pagamento_id`),
+  KEY `pagamenti_satispay_chiuso_il_created_at_index` (`chiuso_il`,`created_at`),
+  CONSTRAINT `pagamenti_satispay_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `password_reset_tokens`;
 CREATE TABLE `password_reset_tokens` (
   `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -2023,6 +2037,7 @@ CREATE TABLE `payment_gateway_settings` (
   `stripe_publishable_key` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT '',
   `stripe_secret_key_encrypted` text COLLATE utf8mb4_unicode_ci,
   `stripe_webhook_secret_encrypted` text COLLATE utf8mb4_unicode_ci,
+  `stripe_ricorrenti` tinyint(1) NOT NULL DEFAULT '0',
   `paypal_enabled` tinyint(1) NOT NULL DEFAULT '0',
   `paypal_client_id` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT '',
   `paypal_client_secret_encrypted` text COLLATE utf8mb4_unicode_ci,
@@ -2614,14 +2629,17 @@ CREATE TABLE `righe_banca` (
   `impronta` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
   `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'nuova',
   `movimento_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `distinta_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `nome_file` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `righe_banca_associazione_id_impronta_unique` (`associazione_id`,`impronta`),
   KEY `righe_banca_movimento_id_foreign` (`movimento_id`),
+  KEY `righe_banca_distinta_id_foreign` (`distinta_id`),
   KEY `righe_banca_associazione_id_stato_data_index` (`associazione_id`,`stato`,`data`),
   CONSTRAINT `righe_banca_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `righe_banca_distinta_id_foreign` FOREIGN KEY (`distinta_id`) REFERENCES `distinte_sepa` (`id`) ON DELETE SET NULL,
   CONSTRAINT `righe_banca_movimento_id_foreign` FOREIGN KEY (`movimento_id`) REFERENCES `movimenti` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

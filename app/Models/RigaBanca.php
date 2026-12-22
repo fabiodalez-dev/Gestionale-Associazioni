@@ -45,6 +45,7 @@ class RigaBanca extends Model
         'impronta',
         'stato',
         'movimento_id',
+        'distinta_id',
         'nome_file',
     ];
 
@@ -62,5 +63,15 @@ class RigaBanca extends Model
     public function movimento(): BelongsTo
     {
         return $this->belongsTo(Movimento::class, 'movimento_id');
+    }
+
+    /**
+     * Distinta SEPA accreditata in un importo solo.
+     *
+     * @return BelongsTo<DistintaSepa, $this>
+     */
+    public function distinta(): BelongsTo
+    {
+        return $this->belongsTo(DistintaSepa::class, 'distinta_id');
     }
 }

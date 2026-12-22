@@ -171,6 +171,13 @@ Route::prefix('a/{associazione:slug}')
             ->name('dona.store');
 
         Route::get('/dona/{donazione}/esito', [DonazionePubblicaController::class, 'esito'])->name('dona.esito');
+    });
+
+// Chi dona ogni mese deve potersi fermare anche se il sito viene spento
+Route::prefix('a/{associazione:slug}')
+    ->name('pubblico.')
+    ->middleware(RisolviTenantPubblico::class.':'.RisolviTenantPubblico::ANCHE_SPENTO)
+    ->group(function (): void {
         Route::get('/dona/ricorrente/{ricorrenza}', [DonazionePubblicaController::class, 'gestisci'])->name('dona.ricorrente');
         Route::post('/dona/ricorrente/{ricorrenza}/ferma', [DonazionePubblicaController::class, 'ferma'])
             ->middleware('throttle:10,1')

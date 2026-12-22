@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Support\ScorporoIva;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -43,5 +44,12 @@ class DistintaSepa extends Model
     public function addebiti(): HasMany
     {
         return $this->hasMany(AddebitoSepa::class, 'distinta_id');
+    }
+
+    /** Totale degli addebiti andati a buon fine. */
+    public function incassato(): float
+    {
+        return $this->addebiti->where('esito', AddebitoSepa::ESITO_INCASSATO)
+            ->sum(fn (AddebitoSepa $a) => ScorporoIva::inCentesimi($a->importo)) / 100;
     }
 }

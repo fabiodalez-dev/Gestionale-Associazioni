@@ -69,4 +69,22 @@ class AddebitoSepa extends Model
     {
         return $this->belongsTo(Quota::class, 'quota_id');
     }
+
+    /** Perché non va più mandato in banca, null se è tutto a posto. */
+    public function daTogliere(): ?string
+    {
+        return match (true) {
+            $this->esito !== self::ESITO_IN_CORSO => null,
+            $this->quota === null => 'la quota non esiste più',
+            $this->quota->isPagata() => 'la quota è già pagata',
+            $this->mandato?->revocato_il !== null => 'il mandato è revocato',
+            default => null,
+        };
+    }
+
+    /** Il socio può farsi rimborsare per 8 settimane, 13 mesi se nega il mandato. */
+    public function isContestabile(): bool
+    {
+        return $this->esito === self::ESITO_INCASSATO && $this->distinta?->addebito_il->copy()->addMonthsNoOverflow(13)->isFuture() === true;
+    }
 }

@@ -76,7 +76,7 @@
                                 </div>
                             </div>
 
-                            @if ($hasStripe)
+                            @if ($ricorrenti)
                                 <div class="mb-3">
                                     <label for="campoFrequenza" class="form-label">Quando</label>
                                     <select name="frequenza" id="campoFrequenza" class="form-select @error('frequenza') is-invalid @enderror">

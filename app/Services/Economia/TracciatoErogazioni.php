@@ -4,6 +4,7 @@ namespace App\Services\Economia;
 
 use App\Models\Associazione;
 use App\Models\Donazione;
+use App\Support\ScorporoIva;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use LogicException;
@@ -55,7 +56,7 @@ class TracciatoErogazioni
             // L'opposizione vale per la donazione su cui è stata espressa
             ->filter(fn (Donazione $d) => self::personaFisica($d->donatore_codice_fiscale) && $d->isTracciabile() && ! $d->no_precompilata)
             ->groupBy('donatore_codice_fiscale')
-            ->map(fn (Collection $sue) => (int) $sue->sum('importo'))
+            ->map(fn (Collection $sue) => self::euroInteri($sue))
             ->reject(fn (int $importo) => $importo <= 0);
     }
 
@@ -71,8 +72,19 @@ class TracciatoErogazioni
             ->where('no_precompilata', false)->whereNotNull('donatore_codice_fiscale')->get()
             ->filter(fn (Donazione $d) => $d->isTracciabile() && self::personaFisica($d->donatore_codice_fiscale))
             ->groupBy(fn (Donazione $d) => $d->donatore_codice_fiscale.'|'.$d->pagata_at?->year)
-            ->map(fn (Collection $sue, string $chiave) => ['codice_fiscale' => explode('|', $chiave)[0], 'anno' => (int) explode('|', $chiave)[1], 'importo' => (int) $sue->sum('importo')])
+            ->map(fn (Collection $sue, string $chiave) => ['codice_fiscale' => explode('|', $chiave)[0], 'anno' => (int) explode('|', $chiave)[1], 'importo' => self::euroInteri($sue)])
             ->reject(fn (array $r) => $r['importo'] <= 0)->values();
+    }
+
+    /**
+     * Euro interi, troncati. Si somma in centesimi: con i decimali 0,10 + 0,70
+     * + 0,20 può dare 0,99… e perdere un euro.
+     *
+     * @param  Collection<int, Donazione>  $donazioni
+     */
+    private static function euroInteri(Collection $donazioni): int
+    {
+        return intdiv($donazioni->sum(fn (Donazione $d) => ScorporoIva::inCentesimi($d->importo)), 100);
     }
 
     public function genera(Associazione $associazione, int $anno, string $invio = self::ORDINARIO, string $protocollo = ''): string

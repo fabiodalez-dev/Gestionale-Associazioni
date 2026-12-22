@@ -46,6 +46,7 @@ class ImpostazioniPagamentiController extends Controller
         $settings->fill([
             'stripe_enabled' => $request->boolean('stripe_enabled'),
             'stripe_publishable_key' => (string) $request->input('stripe_publishable_key', ''),
+            'stripe_ricorrenti' => $request->boolean('stripe_ricorrenti'),
             'paypal_enabled' => $request->boolean('paypal_enabled'),
             'paypal_client_id' => (string) $request->input('paypal_client_id', ''),
             'paypal_mode' => (string) $request->input('paypal_mode', 'sandbox'),

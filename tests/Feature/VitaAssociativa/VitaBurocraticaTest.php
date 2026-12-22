@@ -2199,6 +2199,8 @@ class VitaBurocraticaTest extends TestCase
             ->assertSessionHas('success');
         $this->assertSame(10, DB::table('socio_tags')->where('tag_id', $tag->id)->count());
         $this->assertEqualsCanonicalizing($tre, Socio::query()->where('categoria_socio_id', $fondatore->id)->pluck('id')->all());
+        // Il nome del file contiene i secondi
+        $this->freezeSecond();
         Excel::fake();
         $this->post(route('soci.azioni-blocco.export'), ['soci_ids' => $tre])->assertOk();
         Excel::assertDownloaded('soci-selezione-'.now()->format('Ymd-His').'.xlsx', fn ($export) => $export->query()->count() === 3);

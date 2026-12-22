@@ -33,7 +33,7 @@ class DonazioneRicorrente extends Model
         'frequenza' => 'month',
         'anonimo' => false,
         'no_precompilata' => false,
-        'stato' => 'in_attesa',
+        'stato' => self::STATO_IN_ATTESA,
     ];
 
     protected $fillable = [

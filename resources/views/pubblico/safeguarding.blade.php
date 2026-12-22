@@ -1,0 +1,53 @@
+@extends('pubblico.layouts.app')
+
+@section('title', 'Safeguarding — '.$associazione->nome)
+
+@section('content')
+    <h1 class="h3 mb-3">Safeguarding</h1>
+    <p>Chi subisce o vede abusi, violenze, molestie o discriminazioni può rivolgersi a <strong>{{ $responsabile->nome }}</strong>, responsabile contro abusi, violenze e discriminazioni:
+        <a href="mailto:{{ $responsabile->email }}">{{ $responsabile->email }}</a>@if ($responsabile->telefono), {{ $responsabile->telefono }}@endif. In caso di pericolo immediato chiama il 112.</p>
+
+    @if (session('codice'))
+        <div class="alert alert-success"><p class="mb-1">Segnalazione inviata. Con questo codice puoi leggere la risposta: annotalo ora, non si può recuperare.</p><p class="h4 mb-0 user-select-all">{{ session('codice') }}</p></div>
+    @endif
+    @if ($segnalazione === false)
+        <div class="alert alert-warning">Nessuna segnalazione con questo codice.</div>
+    @elseif ($segnalazione)
+        <div class="card mb-4"><div class="card-body">
+            <h2 class="h5">La tua segnalazione del {{ $segnalazione->created_at?->format('d/m/Y') }}</h2>
+            <p>Stato: {{ mb_strtolower(\App\Models\SegnalazioneSafeguarding::STATI[$segnalazione->stato] ?? '') }}.</p>
+            <p class="mb-0" style="white-space: pre-line">{{ $segnalazione->risposta ?: 'Non c\'è ancora una risposta.' }}</p>
+        </div></div>
+    @endif
+
+    @if ($documenti->isNotEmpty())
+        <h2 class="h5">Documenti</h2>
+        <ul>
+            @foreach ($documenti as $documento)
+                <li>{{ \App\Models\DocumentoSafeguarding::TIPI[$documento->tipo] ?? '' }}, adottato il {{ $documento->adottato_il->format('d/m/Y') }}
+                    @foreach ($documento->getMedia(\App\Models\DocumentoSafeguarding::COLLEZIONE_ALLEGATI) as $file)
+                        <a href="{{ route('pubblico.safeguarding.documento', [$associazione->slug, $documento, $file->id]) }}">Scarica</a>
+                    @endforeach</li>
+            @endforeach
+        </ul>
+    @endif
+
+    @if ($responsabile->utente_id)
+        <div class="card mb-4"><div class="card-body">
+            <h2 class="h5">Invia una segnalazione riservata</h2>
+            <p>La legge solo il responsabile. Puoi restare anonimo: non scrivere il contatto.</p>
+            <form method="POST" action="{{ route('pubblico.safeguarding.store', $associazione->slug) }}">
+                @csrf
+                <x-honeypot />
+                <div class="mb-3"><label class="form-label" for="testo">Che cosa è successo *</label><textarea class="form-control" id="testo" name="testo" rows="6" minlength="20" maxlength="10000" required>{{ old('testo') }}</textarea></div>
+                <div class="mb-3"><label class="form-label" for="contatto">Come ricontattarti</label><input type="text" class="form-control" id="contatto" name="contatto" maxlength="255" value="{{ old('contatto') }}"></div>
+                <button type="submit" class="btn btn-primary">Invia</button>
+            </form>
+        </div></div>
+        <form method="POST" action="{{ route('pubblico.safeguarding.segui', $associazione->slug) }}" class="row g-2 align-items-end">
+            @csrf
+            <div class="col-auto"><label class="form-label" for="codice">Hai già un codice?</label><input type="text" class="form-control" id="codice" name="codice" maxlength="40" required autocomplete="off"></div>
+            <div class="col-auto"><button type="submit" class="btn btn-outline-secondary">Leggi la risposta</button></div>
+        </form>
+    @endif
+@endsection

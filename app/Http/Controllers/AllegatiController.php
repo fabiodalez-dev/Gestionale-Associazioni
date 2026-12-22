@@ -2,12 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Bando;
+use App\Models\DocumentoSafeguarding;
 use App\Models\FatturaRicevuta;
+use App\Models\PolizzaVolontari;
+use App\Models\PraticaRegistro;
 use App\Models\Progetto;
 use App\Models\RaccoltaFondi;
+use App\Models\RegistrazioneProtocollo;
+use App\Models\ResponsabileSafeguarding;
 use App\Models\RimborsoSpese;
 use App\Models\Riunione;
 use App\Models\Verbale;
+use App\Models\ViolazioneDati;
 use App\Support\Media\NomeFileSicuro;
 use App\Support\Media\RiduciImmagine;
 use Illuminate\Database\Eloquent\Model;
@@ -34,6 +41,13 @@ class AllegatiController extends Controller
         'fatture-ricevute' => [FatturaRicevuta::class, 'Fattura ricevuta', 'fatture-ricevute.index'],
         'raccolte' => [RaccoltaFondi::class, 'Raccolta fondi', 'raccolte.show'],
         'rimborsi' => [RimborsoSpese::class, 'Rimborso spese', 'rimborsi.show'],
+        'polizze' => [PolizzaVolontari::class, 'Polizza dei volontari', 'registro-volontari.index'],
+        'protocollo' => [RegistrazioneProtocollo::class, 'Protocollo', 'protocollo.index'],
+        'pratiche' => [PraticaRegistro::class, 'Pratica', 'pratiche.show'],
+        'safeguarding' => [DocumentoSafeguarding::class, 'Documento safeguarding', 'safeguarding.index'],
+        'responsabile-safeguarding' => [ResponsabileSafeguarding::class, 'Responsabile safeguarding', 'safeguarding.index'],
+        'violazioni' => [ViolazioneDati::class, 'Violazione dei dati', 'privacy-registri.violazioni.edit'],
+        'bandi' => [Bando::class, 'Bando', 'bandi.show'],
     ];
 
     public const ESTENSIONI = 'pdf,doc,docx,odt,xls,xlsx,ods,ppt,pptx,odp,txt,csv,jpg,jpeg,png,webp,zip';

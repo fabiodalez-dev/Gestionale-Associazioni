@@ -33,7 +33,7 @@ final class RuoliAssociazione
         'progetti' => 'Progetti',
         'riunioni' => 'Riunioni e decisioni',
         'proposte' => 'Proposte dei soci',
-        'verbali' => 'Verbali',
+        'verbali' => 'Verbali e protocollo',
         'documenti' => 'Documenti',
         'manuale' => 'Manuale operativo',
         'scadenze' => 'Scadenze',

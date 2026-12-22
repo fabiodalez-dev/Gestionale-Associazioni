@@ -27,7 +27,7 @@
     $relazioniActive = request()->routeIs('contatti-esterni.*', 'sponsor.*', 'ambasciatori.*');
     $configurazioneActive = request()->routeIs('config-campi.*', 'config-tags.*', 'categorie-socio.*', 'tipi-socio.*', 'config-gruppi.*', 'chiusure.*')
         || (request()->routeIs('configurazioni.*') && request('section') === 'sedi');
-    $datiActive = request()->routeIs('registro-modifiche.*', 'audit-accessi.*', 'soci-duplicati.*', 'export-import.*', 'importazioni.*', 'cestino.*');
+    $datiActive = request()->routeIs('registro-modifiche.*', 'audit-accessi.*', 'privacy-registri.*', 'soci-duplicati.*', 'export-import.*', 'importazioni.*', 'cestino.*');
 
     // Modalità ASD/SSD (issue #83): gruppo "Sport" solo se l'associazione l'ha attivata
     $asdAttiva = $associazioneCorrente?->asd()->attiva ?? false;
@@ -397,6 +397,41 @@
                     </a>
                 </li>
                 @endif
+                @if ($can('verbali.view'))
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('protocollo.*') ? 'active' : '' }}" href="{{ $nav('protocollo.index') }}">
+                        <i class="bi bi-inboxes"></i>Protocollo
+                    </a>
+                </li>
+                @endif
+                @if ($can('scadenze.view'))
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('pratiche.*') ? 'active' : '' }}" href="{{ $nav('pratiche.index') }}">
+                        <i class="bi bi-building"></i>RUNTS e registri
+                    </a>
+                </li>
+                @endif
+                @if ($can('progetti.view'))
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('bandi.*') ? 'active' : '' }}" href="{{ $nav('bandi.index') }}">
+                        <i class="bi bi-award"></i>Bandi
+                    </a>
+                </li>
+                @endif
+                @if ($can('soci.view'))
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('registro-volontari.*') ? 'active' : '' }}" href="{{ $nav('registro-volontari.index') }}">
+                        <i class="bi bi-person-lines-fill"></i>Registro volontari
+                    </a>
+                </li>
+                @endif
+                @if ($asdAttiva && $can('struttura.view'))
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('safeguarding.*') ? 'active' : '' }}" href="{{ $nav('safeguarding.index') }}">
+                        <i class="bi bi-shield-check"></i>Safeguarding
+                    </a>
+                </li>
+                @endif
                 @if ($can('manuale.view'))
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('manuale.*') ? 'active' : '' }}" href="{{ $nav('manuale.index') }}">
@@ -581,6 +616,7 @@
                         @if ($can('struttura.view'))
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('registro-modifiche.*') ? 'active' : '' }}" href="{{ $nav('registro-modifiche.index') }}"><i class="bi bi-clock-history"></i>Registro modifiche</a></li>
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('audit-accessi.*') ? 'active' : '' }}" href="{{ $nav('audit-accessi.index') }}"><i class="bi bi-shield-lock"></i>Audit accessi</a></li>
+                        <li class="nav-item"><a class="nav-link {{ request()->routeIs('privacy-registri.*') ? 'active' : '' }}" href="{{ $nav('privacy-registri.index') }}"><i class="bi bi-shield-check"></i>Registri privacy</a></li>
                         @endif
                         @if ($can('soci.view'))
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('soci-duplicati.*') ? 'active' : '' }}" href="{{ $nav('soci-duplicati.index') }}"><i class="bi bi-people-fill"></i>Duplicati</a></li>

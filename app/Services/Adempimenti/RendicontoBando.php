@@ -1,0 +1,91 @@
+<?php
+
+namespace App\Services\Adempimenti;
+
+use App\Models\Bando;
+use App\Models\Movimento;
+use App\Models\SpesaBando;
+use App\Models\SpesaCinquePerMille;
+use App\Support\ScorporoIva;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Spese di un bando per voce, a confronto con il preventivo approvato. Uno
+ * stesso movimento non si rendiconta due volte, né su un altro bando né sul
+ * cinque per mille. Somme in centesimi interi.
+ */
+class RendicontoBando
+{
+    /**
+     * @return list<array{voce: string, previsto: float, speso: float}>
+     */
+    public function voci(Bando $bando): array
+    {
+        $speso = [];
+        foreach ($bando->spese()->get() as $spesa) {
+            $speso[$spesa->voce] = ($speso[$spesa->voce] ?? 0) + ScorporoIva::inCentesimi($spesa->importo);
+        }
+
+        $righe = [];
+        foreach ($bando->voci ?? [] as $voce) {
+            $righe[] = ['voce' => (string) $voce['nome'], 'previsto' => (float) $voce['importo'], 'speso' => ($speso[$voce['nome']] ?? 0) / 100.0];
+            unset($speso[$voce['nome']]);
+        }
+        // Voci tolte dal preventivo dopo l'imputazione
+        foreach ($speso as $nome => $centesimi) {
+            $righe[] = ['voce' => (string) $nome, 'previsto' => 0.0, 'speso' => $centesimi / 100.0];
+        }
+
+        return $righe;
+    }
+
+    /**
+     * Uscite del periodo ammesso con qualcosa ancora da rendicontare.
+     *
+     * @return Collection<int, array{movimento: Movimento, residuo: float}>
+     */
+    public function candidati(Bando $bando): Collection
+    {
+        if ($bando->spese_dal === null || $bando->spese_al === null) {
+            return collect();
+        }
+
+        return Movimento::query()->uscite()->delPeriodo($bando->spese_dal, $bando->spese_al)->orderBy('data')->get()
+            ->map(fn (Movimento $m) => ['movimento' => $m, 'residuo' => self::residuo($m) / 100.0])
+            ->filter(fn (array $riga) => $riga['residuo'] > 0)
+            ->values();
+    }
+
+    /**
+     * @throws ValidationException
+     */
+    public function imputa(Bando $bando, string $movimentoId, string $voce, ?string $importo): void
+    {
+        DB::transaction(function () use ($bando, $movimentoId, $voce, $importo): void {
+            // Il blocco evita che due imputazioni insieme superino l'importo
+            $movimento = Movimento::query()->lockForUpdate()->find($movimentoId);
+            if ($movimento === null || $movimento->tipo !== Movimento::TIPO_USCITA) {
+                throw ValidationException::withMessages(['movimento_id' => 'Scegli un\'uscita di prima nota.']);
+            }
+            if ($bando->spese_dal === null || $bando->spese_al === null || ! $movimento->data->betweenIncluded($bando->spese_dal, $bando->spese_al)) {
+                throw ValidationException::withMessages(['movimento_id' => 'La data è fuori dal periodo ammesso dal bando.']);
+            }
+            $residuo = self::residuo($movimento);
+            $centesimi = filled($importo) ? ScorporoIva::inCentesimi($importo) : $residuo;
+            if ($centesimi <= 0 || $centesimi > $residuo) {
+                throw ValidationException::withMessages(['importo' => 'Di questo movimento si possono ancora rendicontare '.number_format(max(0, $residuo) / 100, 2, ',', '.').' €.']);
+            }
+
+            $bando->spese()->create(['associazione_id' => $bando->associazione_id, 'movimento_id' => $movimento->id, 'voce' => $voce, 'importo' => $centesimi / 100]);
+        });
+    }
+
+    private static function residuo(Movimento $movimento): int
+    {
+        return ScorporoIva::inCentesimi($movimento->importo)
+            - ScorporoIva::inCentesimi((string) SpesaBando::query()->where('movimento_id', $movimento->id)->sum('importo'))
+            - ScorporoIva::inCentesimi((string) SpesaCinquePerMille::query()->where('movimento_id', $movimento->id)->sum('importo'));
+    }
+}

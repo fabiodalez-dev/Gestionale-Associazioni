@@ -7,6 +7,7 @@ use App\Models\AffiliazioneSportiva;
 use App\Models\Annuncio;
 use App\Models\Associazione;
 use App\Models\Attrezzatura;
+use App\Models\Bando;
 use App\Models\BilancioSociale;
 use App\Models\Carnet;
 use App\Models\CarnetMovimento;
@@ -33,11 +34,13 @@ use App\Models\ManualePagina;
 use App\Models\Movimento;
 use App\Models\OraIstruttore;
 use App\Models\PianoAbbonamento;
+use App\Models\PraticaRegistro;
 use App\Models\Prenotazione;
 use App\Models\Progetto;
 use App\Models\Proposta;
 use App\Models\Quota;
 use App\Models\RaccoltaFondi;
+use App\Models\ResponsabileSafeguarding;
 use App\Models\RevisioneInventario;
 use App\Models\RimborsoSpese;
 use App\Models\Riunione;
@@ -46,8 +49,11 @@ use App\Models\Socio;
 use App\Models\Sondaggio;
 use App\Models\Tessera;
 use App\Models\TesseramentoSportivo;
+use App\Models\TrattamentoDati;
 use App\Models\Turno;
 use App\Models\Utente;
+use App\Models\ViolazioneDati;
+use App\Models\VolontarioRegistro;
 use App\Services\Soci\NumeroProgressivoService;
 use App\Services\Tessere\AnnoSociale;
 use Illuminate\Support\Str;
@@ -280,6 +286,14 @@ final class RotteMobileDati
             'macrovoce' => '2',
             'importo' => 600,
         ]);
+
+        // Adempimenti
+        VolontarioRegistro::withoutGlobalScopes()->create(['associazione_id' => $id, 'numero' => 1, 'socio_id' => $socio->id, 'nome' => 'Mobile', 'cognome' => 'Socio', 'nato_a' => 'Bologna', 'nato_il' => '1980-01-01', 'residenza' => 'Via Emilia 1, Bologna', 'iniziato_il' => today()->subMonth()]);
+        PraticaRegistro::withoutGlobalScopes()->create(['associazione_id' => $id, 'tipo' => 'sport', 'evento_il' => today()->subYear()->endOfYear()]);
+        TrattamentoDati::withoutGlobalScopes()->create(['associazione_id' => $id] + TrattamentoDati::TIPICI[0]);
+        ViolazioneDati::withoutGlobalScopes()->create(['associazione_id' => $id, 'scoperta_il' => now()->subHour(), 'descrizione' => 'Email inviata al destinatario sbagliato', 'dati_coinvolti' => 'Nomi ed email', 'rischio' => 'probabile']);
+        Bando::withoutGlobalScopes()->create(['associazione_id' => $id, 'titolo' => 'Bando per le attività di quartiere', 'ente' => 'Comune', 'stato' => 'vinto', 'importo_assegnato' => 5000, 'spese_dal' => today()->subMonths(3), 'spese_al' => today()->addMonths(3), 'voci' => [['nome' => 'Materiali', 'importo' => 1500]]]);
+        ResponsabileSafeguarding::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Responsabile Mobile', 'email' => 'safeguarding@example.com', 'nominato_il' => today()->subMonth()]);
 
         // Raccolta fondi, rimborso, distinta SEPA e donazione ricorrente
         RaccoltaFondi::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Cena di beneficenza di Natale', 'dal' => today()->subDays(20), 'al' => today()->subDays(20)]);

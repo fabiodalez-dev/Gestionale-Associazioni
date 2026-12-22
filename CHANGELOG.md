@@ -18,6 +18,12 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Rendiconto delle raccolte fondi.** Ogni raccolta occasionale ha movimenti, relazione, allegati, PDF e scadenza del deposito al RUNTS.
 - **Rimborsi ai volontari.** Il volontario chiede il rimborso dall'area soci con i giustificativi o l'autocertificazione, nei limiti di 10 € al giorno e 150 € al mese. Il pagamento crea l'uscita in prima nota.
 - **Preventivo.** Gli importi previsti per categoria si confrontano con quelli reali dell'anno.
+- **Registro dei volontari** numerato, con i periodi di attività, le polizze e l'elenco per l'assicurazione. Un avviso segnala i volontari senza copertura.
+- **Protocollo** della corrispondenza in entrata e in uscita, con numero per anno, documenti allegati e PDF.
+- **Pratiche per RUNTS e Registro delle attività sportive**: termini nello scadenzario, documenti da preparare e dati già pronti da riportare sui portali.
+- **Safeguarding per ASD e SSD**: responsabile, modello organizzativo, codice di condotta e segnalazioni riservate dal sito, leggibili solo dal responsabile in carica.
+- **Registri privacy**: trattamenti (art. 30 GDPR) con voci tipiche da adattare e violazioni dei dati con il termine di 72 ore.
+- **Bandi e contributi**: scadenze, preventivo per voci, spese prese dalla prima nota e rendiconto in PDF. Una spesa non si rendiconta due volte.
 
 ### Sicurezza
 

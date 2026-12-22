@@ -18,6 +18,7 @@ use App\Http\Controllers\FrontendPubblico\PagamentoPrenotazioneController;
 use App\Http\Controllers\FrontendPubblico\PasswordResetController;
 use App\Http\Controllers\FrontendPubblico\PrenotazioneController;
 use App\Http\Controllers\FrontendPubblico\RegistrazioneController;
+use App\Http\Controllers\FrontendPubblico\SafeguardingPubblicoController;
 use App\Http\Controllers\FrontendPubblico\SitemapController;
 use App\Http\Controllers\FrontendPubblico\VerificaEmailController;
 use App\Http\Controllers\IndirizziController;
@@ -89,6 +90,15 @@ Route::prefix('a/{associazione:slug}')
         Route::get('/eventi/{evento}', [CatalogoEventiController::class, 'show'])->name('eventi.show');
         Route::get('/eventi/{evento}/immagine-social.png', [CatalogoEventiController::class, 'immagineSocial'])
             ->name('eventi.immagine-social');
+
+        // Safeguarding delle ASD: responsabile, documenti e segnalazioni riservate
+        Route::get('/safeguarding', [SafeguardingPubblicoController::class, 'show'])->name('safeguarding.show');
+        Route::post('/safeguarding', [SafeguardingPubblicoController::class, 'store'])
+            ->middleware([ProtectAgainstSpam::class, 'throttle:5,1'])->name('safeguarding.store');
+        Route::post('/safeguarding/segui', [SafeguardingPubblicoController::class, 'segui'])
+            ->middleware('throttle:5,1')->name('safeguarding.segui');
+        Route::get('/safeguarding/documenti/{documento}/{media}', [SafeguardingPubblicoController::class, 'documento'])
+            ->whereUuid('documento')->whereNumber('media')->name('safeguarding.documento');
 
         // Sitemap del mini-sito (issue #39): pagine fisse + eventi pubblici
         Route::get('/sitemap.xml', [SitemapController::class, 'associazione'])

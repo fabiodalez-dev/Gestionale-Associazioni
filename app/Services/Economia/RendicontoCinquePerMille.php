@@ -4,6 +4,7 @@ namespace App\Services\Economia;
 
 use App\Models\ContributoCinquePerMille;
 use App\Models\Movimento;
+use App\Models\SpesaBando;
 use App\Models\SpesaCinquePerMille;
 use App\Support\ScorporoIva;
 use Illuminate\Database\Eloquent\Collection;
@@ -172,14 +173,15 @@ class RendicontoCinquePerMille
     }
 
     /**
-     * Centesimi ancora imputabili di un'uscita, su tutti i contributi. L'IVA
+     * Centesimi ancora imputabili di un'uscita, su tutti i contributi e i bandi. L'IVA
      * detraibile si recupera, quindi non è una spesa.
      */
     private static function residuo(Movimento $movimento): int
     {
         return ScorporoIva::inCentesimi($movimento->importo)
             - ScorporoIva::inCentesimi($movimento->imposta_detraibile)
-            - ScorporoIva::inCentesimi((string) SpesaCinquePerMille::query()->where('movimento_id', $movimento->id)->sum('importo'));
+            - ScorporoIva::inCentesimi((string) SpesaCinquePerMille::query()->where('movimento_id', $movimento->id)->sum('importo'))
+            - ScorporoIva::inCentesimi((string) SpesaBando::query()->where('movimento_id', $movimento->id)->sum('importo'));
     }
 
     private function accantonato(): int

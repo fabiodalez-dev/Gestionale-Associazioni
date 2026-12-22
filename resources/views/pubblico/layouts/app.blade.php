@@ -171,6 +171,7 @@
     <footer class="pubblico-footer py-4 mt-4">
         <div class="container d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 small text-muted">
             <span>&copy; {{ now()->year }} {{ $associazione->nome }}</span>
+            @if ($associazione->asd()->attiva && \App\Models\ResponsabileSafeguarding::inCarica($associazione->id))<a href="{{ route('pubblico.safeguarding.show', $associazione->slug) }}" class="link-secondary">Safeguarding</a>@endif
             <a href="{{ route('privacy-policy.show', $associazione->id) }}" class="link-secondary">Informativa sulla privacy</a>
         </div>
     </footer>

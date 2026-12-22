@@ -264,7 +264,7 @@
         <div class="card">
             <div class="card-head pb-3">
                 <h2>Listino quote {{ $kpi['anno'] }}</h2>
-                @if (Route::has('tipi-socio.index'))
+                @if (Route::has('tipi-socio.index') && auth()->user()?->can('viewAny', \App\Models\TipoSocio::class))
                     <a href="{{ route('tipi-socio.index') }}">Modifica</a>
                 @endif
             </div>

@@ -22,7 +22,7 @@
 
     <div class="page-head">
         <div>
-            <div class="crumb"><a href="{{ route('configurazioni.index') }}">Configurazioni</a> / Moduli pubblici</div>
+            <div class="crumb">@can('manageSettings', $associazione)<a href="{{ route('configurazioni.index') }}">Configurazioni</a>@else Configurazioni @endcan / Moduli pubblici</div>
             <h1 class="d-flex align-items-center gap-2 flex-wrap">
                 Modulo di iscrizione
                 <span class="badge {{ $aperte ? 'bg-success' : 'bg-secondary' }}" id="badgeStato">{{ $aperte ? 'Pubblicato' : 'Chiuso' }}</span>
@@ -78,13 +78,15 @@
                     <a class="other-form is-current" href="{{ route('configurazioni.modulo-iscrizione') }}">
                         <b>Iscrizione online</b><small>{{ $statistiche['invii'] }} invii negli ultimi 30 giorni · {{ $aperte ? 'attivo' : 'chiuso' }}</small>
                     </a>
+                    @can('manageSettings', $associazione)
                     <a class="other-form" href="{{ route('configurazioni.index', ['section' => 'moduli']) }}">
                         <b>Pre-iscrizione e aspetto</b><small>Colori, logo, testi e consensi</small>
                     </a>
-                    @if (\Illuminate\Support\Facades\Route::has('donazioni.index'))
+                    @endcan
+                    @if (\Illuminate\Support\Facades\Route::has('donazioni.index') && auth()->user()?->can('viewAny', \App\Models\Donazione::class))
                         <a class="other-form" href="{{ route('donazioni.index') }}"><b>Donazioni</b><small>Pagina pubblica per le donazioni</small></a>
                     @endif
-                    @if (\Illuminate\Support\Facades\Route::has('turni.index'))
+                    @if (\Illuminate\Support\Facades\Route::has('turni.index') && auth()->user()?->can('viewAny', \App\Models\Turno::class))
                         <a class="other-form" href="{{ route('turni.index') }}"><b>Candidature volontari</b><small>Turni aperti alle candidature</small></a>
                     @endif
                 </div>
@@ -131,7 +133,7 @@
 
                 <div class="d-flex justify-content-between align-items-center mt-4">
                     <div class="section-label m-0">Campi dell'associazione</div>
-                    @if (\Illuminate\Support\Facades\Route::has('config-campi.index'))
+                    @if (\Illuminate\Support\Facades\Route::has('config-campi.index') && auth()->user()?->can('viewAny', \App\Models\CampoPersonalizzato::class))
                         <a class="small" href="{{ route('config-campi.index') }}">Gestisci campi personalizzati</a>
                     @endif
                 </div>

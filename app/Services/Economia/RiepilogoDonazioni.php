@@ -33,15 +33,20 @@ class RiepilogoDonazioni
             // Codice fiscale ed email li scrive chi dona, senza verifica: unire
             // donazioni con email diverse manderebbe i dati di uno all'altro
             ->groupBy(fn (Donazione $d) => $d->donatore_codice_fiscale.'|'.Str::lower((string) $d->donatore_email))
-            ->map(fn (Collection $sue) => [
-                'id' => (string) $sue->first()?->id,
-                'nome' => (string) ($sue->pluck('donatore_nome')->filter()->last() ?? $sue->first()?->donatore_email),
-                'email' => $sue->pluck('donatore_email')->filter()->last(),
-                'codice_fiscale' => $sue->pluck('donatore_codice_fiscale')->filter()->last(),
-                'donazioni' => $sue->values(),
-                'tracciabile' => (float) $sue->filter->isTracciabile()->sum('importo'),
-                'contanti' => (float) $sue->reject->isTracciabile()->sum('importo'),
-            ])->sortBy(fn (array $d) => Str::lower($d['nome']))->values();
+            ->map(function (Collection $sue): array {
+                /** @var Donatore $donatore */
+                $donatore = [
+                    'id' => (string) $sue->first()?->id,
+                    'nome' => (string) ($sue->pluck('donatore_nome')->filter()->last() ?? $sue->first()?->donatore_email),
+                    'email' => $sue->pluck('donatore_email')->filter()->last(),
+                    'codice_fiscale' => $sue->pluck('donatore_codice_fiscale')->filter()->last(),
+                    'donazioni' => $sue->values(),
+                    'tracciabile' => (float) $sue->filter->isTracciabile()->sum('importo'),
+                    'contanti' => (float) $sue->reject->isTracciabile()->sum('importo'),
+                ];
+
+                return $donatore;
+            })->sortBy(fn (array $d) => Str::lower($d['nome']))->values();
     }
 
     /**

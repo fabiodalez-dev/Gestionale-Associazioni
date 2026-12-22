@@ -5,7 +5,7 @@
 @section('content')
 <div class="d-flex justify-content-between flex-wrap align-items-center gap-2 pt-3 pb-2 mb-3 border-bottom">
     <div><h1 class="h2 mb-0">Pratiche dei registri</h1><p class="text-muted mb-0">Documenti e termini per il RUNTS e per il Registro dello sport. L'invio si fa sui portali.</p></div>
-    
+
 </div>
 <div class="table-responsive mb-3"><table class="table table-hover align-middle">
     <thead><tr><th>Pratica</th><th>Data</th><th>Entro</th><th>Stato</th></tr></thead>

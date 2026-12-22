@@ -439,21 +439,21 @@
                     </a>
                 </li>
                 @endif
-                @if ($can('documenti.view'))
+                @if ($can('documenti.view') && auth()->user()?->can('viewAny', \App\Models\RichiestaFirma::class))
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('firme.*') ? 'active' : '' }}" href="{{ $nav('firme.index') }}">
                         <i class="bi bi-pen"></i>Documenti da firmare
                     </a>
                 </li>
                 @endif
-                @if ($can('soci.view'))
+                @if ($can('soci.view') && auth()->user()?->can('viewAny', \App\Models\ArticoloMateriale::class))
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('materiale.*') ? 'active' : '' }}" href="{{ $nav('materiale.index') }}">
                         <i class="bi bi-bag"></i>Divise e materiale
                     </a>
                 </li>
                 @endif
-                @if ($can('comunicazione.view'))
+                @if ($can('comunicazione.view') && auth()->user()?->can('viewAny', \App\Models\Convenzione::class))
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('convenzioni.*') ? 'active' : '' }}" href="{{ $nav('convenzioni.index') }}">
                         <i class="bi bi-percent"></i>Convenzioni
@@ -645,7 +645,9 @@
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('registro-modifiche.*') ? 'active' : '' }}" href="{{ $nav('registro-modifiche.index') }}"><i class="bi bi-clock-history"></i>Registro modifiche</a></li>
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('audit-accessi.*') ? 'active' : '' }}" href="{{ $nav('audit-accessi.index') }}"><i class="bi bi-shield-lock"></i>Audit accessi</a></li>
                         @can('viewAny', \App\Models\TrattamentoDati::class)
+                        @can('viewAny', \App\Models\TrattamentoDati::class)
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('privacy-registri.*') ? 'active' : '' }}" href="{{ $nav('privacy-registri.index') }}"><i class="bi bi-shield-check"></i>Registri privacy</a></li>
+                        @endcan
                         @endcan
                         @endif
                         @if ($can('soci.view'))

@@ -102,6 +102,7 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::put('/donazioni/impostazioni', [DonazioneAdminController::class, 'impostazioni'])->name('donazioni.impostazioni');
     Route::post('/donazioni/ricorrenti/{ricorrenza}/ferma', [DonazioneAdminController::class, 'fermaRicorrente'])->name('donazioni.ricorrenti.ferma');
     Route::post('/donazioni/{donazione}/rimborsa', [DonazioneAdminController::class, 'rimborsa'])->name('donazioni.rimborsa');
+    Route::put('/donazioni/{donazione}/donatore', [DonazioneAdminController::class, 'donatore'])->name('donazioni.donatore');
     Route::get('/donazioni/{donazione}/attestazione/pdf', [DonazioneAdminController::class, 'attestazione'])->name('donazioni.attestazione');
 
     // Raccolte pubbliche di fondi, rimborsi ai volontari, preventivo, banca

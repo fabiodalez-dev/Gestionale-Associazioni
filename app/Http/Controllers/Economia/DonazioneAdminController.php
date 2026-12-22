@@ -114,6 +114,21 @@ class DonazioneAdminController extends Controller
         ]);
     }
 
+    /** La segreteria completa il codice fiscale del donatore, dopo averlo verificato. */
+    public function donatore(Request $request, Donazione $donazione): RedirectResponse
+    {
+        $this->authorize('update', $donazione);
+
+        $request->merge(['codice_fiscale' => strtoupper((string) preg_replace('/\s+/', '', (string) $request->input('codice_fiscale')))]);
+        $dati = $request->validate(['codice_fiscale' => ['required', 'string', 'max:16', 'codice_fiscale']]);
+        $anno = $this->anno($request);
+        $donatore = $this->riepilogo->donatore($this->associazione()->id, $anno, $donazione->id);
+        abort_if($donatore === null || filled($donatore['codice_fiscale']), 404);
+        $donatore['donazioni']->each->update(['donatore_codice_fiscale' => $dati['codice_fiscale']]);
+
+        return redirect()->route('donazioni.riepilogo', ['anno' => $anno])->with('success', 'Codice fiscale salvato.');
+    }
+
     public function attestazione(Request $request, Donazione $donazione): Response
     {
         $this->authorize('view', $donazione);

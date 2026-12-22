@@ -10,8 +10,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
- * Donazioni di un anno per donatore. Lo stesso donatore si riconosce dal
- * codice fiscale o, se manca, dall'email.
+ * Donazioni di un anno per donatore: stesso codice fiscale e stessa email.
+ * Chi ha donato con email diverse ha un riepilogo per ciascuna.
  *
  * @phpstan-type Donatore array{id: string, nome: string, email: string|null, codice_fiscale: string|null, donazioni: Collection<int, Donazione>, tracciabile: float, contanti: float}
  */
@@ -28,13 +28,11 @@ class RiepilogoDonazioni
             ->where(fn ($q) => $q->whereNull('rimborsata_il')->orWhereYear('rimborsata_il', '>', $anno))
             ->orderBy('pagata_at')->get();
 
-        // L'email di chi ha dato il codice fiscale almeno una volta porta a quel codice
-        $codici = $donazioni->whereNotNull('donatore_codice_fiscale')->whereNotNull('donatore_email')
-            ->mapWithKeys(fn (Donazione $d) => [Str::lower((string) $d->donatore_email) => $d->donatore_codice_fiscale]);
-
         return $donazioni
             ->filter(fn (Donazione $d) => filled($d->donatore_codice_fiscale) || filled($d->donatore_email))
-            ->groupBy(fn (Donazione $d) => (string) ($d->donatore_codice_fiscale ?: $codici[Str::lower((string) $d->donatore_email)] ?? Str::lower((string) $d->donatore_email)))
+            // Codice fiscale ed email li scrive chi dona, senza verifica: unire
+            // donazioni con email diverse manderebbe i dati di uno all'altro
+            ->groupBy(fn (Donazione $d) => $d->donatore_codice_fiscale.'|'.Str::lower((string) $d->donatore_email))
             ->map(fn (Collection $sue) => [
                 'id' => (string) $sue->first()?->id,
                 'nome' => (string) ($sue->pluck('donatore_nome')->filter()->last() ?? $sue->first()?->donatore_email),

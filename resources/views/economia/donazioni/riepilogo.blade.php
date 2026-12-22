@@ -28,7 +28,15 @@
             @forelse ($donatori as $donatore)
                 <tr>
                     <td>{{ $donatore['nome'] }}<div class="small text-muted">{{ $donatore['email'] }}</div></td>
-                    <td>{{ $donatore['codice_fiscale'] ?: 'Manca' }}</td>
+                    <td>
+                        @if ($donatore['codice_fiscale'])
+                            {{ $donatore['codice_fiscale'] }}
+                        @elsecan('update', $donatore['donazioni'][0])
+                            <form method="POST" action="{{ route('donazioni.donatore', $donatore['id']) }}" class="d-flex gap-1">@csrf @method('PUT')<input type="hidden" name="anno" value="{{ $anno }}"><input type="text" name="codice_fiscale" class="form-control form-control-sm text-uppercase" style="width: 11rem" maxlength="16" required aria-label="Codice fiscale di {{ $donatore['nome'] }}"><button type="submit" class="btn btn-sm btn-outline-secondary">Salva</button></form>
+                        @else
+                            Manca
+                        @endif
+                    </td>
                     <td class="text-end text-nowrap">{{ $euro($donatore['tracciabile']) }}</td>
                     <td class="text-end text-nowrap">{{ $euro($donatore['contanti']) }}</td>
                     <td class="text-end text-nowrap">

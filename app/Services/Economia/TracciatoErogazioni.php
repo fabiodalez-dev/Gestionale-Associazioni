@@ -44,15 +44,19 @@ class TracciatoErogazioni
 
     /**
      * Importi in euro interi per codice fiscale: solo mezzi tracciabili e
-     * donatori che non si sono opposti.
+     * donazioni senza opposizione.
      *
      * @return Collection<string, int>
      */
     public function erogazioni(string $associazioneId, int $anno): Collection
     {
         return $this->riepilogo->donatori($associazioneId, $anno)
-            ->filter(fn (array $d) => self::personaFisica($d['codice_fiscale']) && ! $d['donazioni']->contains('no_precompilata', true) && (int) $d['tracciabile'] > 0)
-            ->mapWithKeys(fn (array $d) => [(string) $d['codice_fiscale'] => (int) $d['tracciabile']]);
+            ->flatMap(fn (array $d) => $d['donazioni'])
+            // L'opposizione vale per la donazione su cui è stata espressa
+            ->filter(fn (Donazione $d) => self::personaFisica($d->donatore_codice_fiscale) && $d->isTracciabile() && ! $d->no_precompilata)
+            ->groupBy('donatore_codice_fiscale')
+            ->map(fn (Collection $sue) => (int) $sue->sum('importo'))
+            ->filter(fn (int $importo) => $importo > 0);
     }
 
     /**

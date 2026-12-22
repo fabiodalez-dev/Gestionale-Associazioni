@@ -51,8 +51,7 @@ class RimborsoSpeseController extends Controller
             'stato' => ['required', Rule::in([RimborsoSpese::STATO_APPROVATO, RimborsoSpese::STATO_RIFIUTATO])],
             'motivazione' => ['nullable', 'string', 'max:255', 'required_if:stato,'.RimborsoSpese::STATO_RIFIUTATO],
         ], ['motivazione.required_if' => 'Scrivi perché la richiesta è rifiutata.']);
-        abort_unless(in_array($rimborso->stato, [RimborsoSpese::STATO_RICHIESTO, RimborsoSpese::STATO_APPROVATO], true), 403);
-        $rimborso->update($dati + ['deciso_da' => $request->user()?->getAuthIdentifier(), 'deciso_il' => now()]);
+        $this->rimborsi->decidi($rimborso, $dati['stato'], $dati['motivazione'] ?? null, (string) $request->user()?->getAuthIdentifier());
 
         return redirect()->route('rimborsi.show', $rimborso)->with('success', $dati['stato'] === RimborsoSpese::STATO_APPROVATO ? 'Rimborso approvato.' : 'Rimborso rifiutato.');
     }

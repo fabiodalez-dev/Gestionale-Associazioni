@@ -5,6 +5,7 @@ namespace Tests\Feature\Economia;
 use App\Models\Donazione;
 use App\Models\DonazioneRicorrente;
 use App\Notifications\Economia\RiepilogoDonazioniNotification;
+use App\Services\Economia\RiepilogoDonazioni;
 use App\Services\Pagamenti\Gateways\StripeGatewayInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -80,8 +81,10 @@ class DonazioniAnnualiTest extends TestCase
         Notification::fake();
         $this->associazione->update(['nome' => 'Società Più', 'codice_fiscale' => '01234567890', 'citta' => 'Roma', 'provincia' => 'RM', 'email' => 'ente@example.com']);
         $prima = $this->donazione();
-        // Stesso donatore riconosciuto dall'email, contanti a parte, importi troncati all'euro
-        $this->donazione(['donatore_codice_fiscale' => null, 'importo' => 20.9]);
+        // Senza codice fiscale: lo completa la segreteria. Contanti a parte, importi troncati all'euro
+        $senza = $this->donazione(['donatore_codice_fiscale' => null, 'importo' => 20.9]);
+        // Chi scrive il codice fiscale di un altro non ne riceve i dati né blocca la comunicazione
+        $estranea = $this->donazione(['donatore_email' => 'estraneo@example.com', 'importo' => 1, 'no_precompilata' => true]);
         $this->donazione(['gateway' => 'contanti', 'importo' => 50]);
         $this->donazione(['donatore_codice_fiscale' => 'VRDLGI80A01H501O', 'donatore_email' => 'no@example.com', 'no_precompilata' => true]);
         // Donazione del 2025 restituita nel 2026
@@ -90,6 +93,9 @@ class DonazioniAnnualiTest extends TestCase
         $this->post(route('donazioni.rimborsa', $vecchia), ['data' => '2026-04-01'])->assertSessionHasErrors('data');
         $this->assertDatabaseHas('movimenti', ['tipo' => 'uscita', 'importo' => 70]);
 
+        $this->put(route('donazioni.donatore', $senza), ['anno' => 2026, 'codice_fiscale' => self::CF])->assertSessionHasNoErrors();
+        $this->put(route('donazioni.donatore', $senza), ['anno' => 2026, 'codice_fiscale' => self::CF])->assertNotFound();
+        $this->assertCount(1, app(RiepilogoDonazioni::class)->donatore($this->associazione->id, 2026, $estranea->id)['donazioni']);
         $this->get(route('donazioni.riepilogo', ['anno' => 2026]))->assertOk()->assertSee('120,90')->assertSee('50,00');
         $this->get(route('donazioni.attestazione', [$prima, 'anno' => 2026]))->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->get(route('donazioni.attestazione', [$prima, 'anno' => 2024]))->assertNotFound();
@@ -109,7 +115,7 @@ class DonazioniAnnualiTest extends TestCase
         $this->get(route('donazioni.tracciato-file', ['anno' => 2026, 'invio' => '1']))->assertSessionHasErrors('protocollo');
 
         $this->post(route('donazioni.invia'), ['anno' => 2026])->assertSessionHasNoErrors();
-        Notification::assertSentOnDemandTimes(RiepilogoDonazioniNotification::class, 2);
+        Notification::assertSentOnDemandTimes(RiepilogoDonazioniNotification::class, 3);
         $email = (new RiepilogoDonazioniNotification($this->associazione, 2026, $prima->id))->toMail(new \stdClass);
         $this->assertCount(1, $email->rawAttachments);
     }

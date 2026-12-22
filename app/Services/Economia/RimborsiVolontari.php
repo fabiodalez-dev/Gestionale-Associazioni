@@ -62,6 +62,19 @@ class RimborsiVolontari
         });
     }
 
+    /** Approva o rifiuta, finché il rimborso non è pagato o già rifiutato. */
+    public function decidi(RimborsoSpese $rimborso, string $stato, ?string $motivazione, string $utenteId): void
+    {
+        DB::transaction(function () use ($rimborso, $stato, $motivazione, $utenteId): void {
+            // Riletto con il blocco: un pagamento nel frattempo non va sovrascritto
+            $bloccato = RimborsoSpese::query()->lockForUpdate()->findOrFail($rimborso->id);
+            if (! in_array($bloccato->stato, [RimborsoSpese::STATO_RICHIESTO, RimborsoSpese::STATO_APPROVATO], true)) {
+                throw ValidationException::withMessages(['stato' => 'La richiesta è già chiusa o pagata.']);
+            }
+            $bloccato->update(['stato' => $stato, 'motivazione' => $motivazione, 'deciso_da' => $utenteId, 'deciso_il' => now()]);
+        });
+    }
+
     /**
      * Segna il rimborso pagato e crea l'uscita in prima nota.
      */

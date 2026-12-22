@@ -70,6 +70,8 @@ class RaccolteRimborsiPreventivoTest extends TestCase
         $this->post(route('rimborsi.decidi', $rimborso), ['stato' => 'approvato'])->assertSessionHasNoErrors();
         $this->post(route('rimborsi.paga', $rimborso), $paga)->assertSessionHasNoErrors();
         $this->assertDatabaseHas('movimenti', ['tipo' => 'uscita', 'importo' => 30, 'origine_id' => $rimborso->id]);
+        // Un rifiuto arrivato tardi non sovrascrive il pagamento
+        $this->post(route('rimborsi.decidi', $rimborso), ['stato' => 'rifiutato', 'motivazione' => 'x'])->assertSessionHasErrors('stato');
         $this->post(route('rimborsi.annulla', $rimborso))->assertSessionHasNoErrors();
         $this->assertDatabaseMissing('movimenti', ['origine_id' => $rimborso->id]);
         $this->assertSame('approvato', $rimborso->refresh()->stato);

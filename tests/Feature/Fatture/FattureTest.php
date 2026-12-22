@@ -183,8 +183,7 @@ class FattureTest extends TestCase
         // Una ritenuta che supera il totale non entra, né dal file né al pagamento
         $prima = FatturaRicevuta::query()->count();
         $falsa = UploadedFile::fake()->createWithContent('f.xml', str_replace('<ImportoRitenuta>20.00', '<ImportoRitenuta>99999.00', $xml));
-        $this->post(route('fatture-ricevute.importa'), ['file' => [$falsa]]);
-        $this->assertStringContainsString('la ritenuta non può raggiungere il totale', session('errors')->first());
+        $this->followingRedirects()->post(route('fatture-ricevute.importa'), ['file' => [$falsa]])->assertSee('la ritenuta non può raggiungere il totale');
         $this->assertSame($prima, FatturaRicevuta::query()->count());
         $anomala = FatturaRicevuta::create(['fornitore' => 'X', 'numero' => '9', 'data' => '2027-03-01', 'totale' => 10, 'ritenuta' => 50]);
         $this->post(route('fatture-ricevute.paga', $anomala), ['data' => '2027-03-02'])->assertSessionHasErrors('fattura');

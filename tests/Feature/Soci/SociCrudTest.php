@@ -95,7 +95,8 @@ class SociCrudTest extends TestCase
 
     public function test_il_progressivo_numero_socio_incrementa_per_associazione(): void
     {
-        Socio::factory()->create(['associazione_id' => $this->associazione->id, 'numero_socio' => '007']);
+        // Email fissa: quella casuale a volte è la stessa del modulo
+        Socio::factory()->create(['associazione_id' => $this->associazione->id, 'numero_socio' => '007', 'email' => 'primo@example.com']);
 
         // Un'altra associazione non influenza il progressivo
         Socio::factory()->create(['numero_socio' => '999']);

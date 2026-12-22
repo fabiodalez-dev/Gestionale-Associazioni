@@ -153,10 +153,12 @@ class FattureTest extends TestCase
 
     public function test_numerazione_da_un_altro_programma_e_cliente_estero(): void
     {
-        $this->put(route('fatture.impostazioni'), ['regime_fiscale' => 'RF01', 'ultimo_numero' => 14, 'ultimo_numero_anno' => 2027, 'ultimo_progressivo' => 35])->assertSessionHasNoErrors();
+        $this->put(route('fatture.impostazioni'), ['regime_fiscale' => 'RF01', 'ultimo_numero' => 14, 'ultimo_numero_anno' => 2027, 'ultimo_progressivo' => '0004z'])->assertSessionHasNoErrors();
+        $this->get(route('fatture.index'))->assertSee('value="0004Z"', false);
         $fattura = $this->emessa();
         $this->assertSame('15/2027', $fattura->numeroCompleto());
-        $this->get(route('fatture.xml', $fattura))->assertDownload('IT90012345678_00010.xml');
+        $this->get(route('fatture.xml', $fattura))->assertDownload('IT90012345678_00050.xml');
+        $this->put(route('fatture.impostazioni'), ['regime_fiscale' => 'RF01', 'ultimo_progressivo' => '0-1'])->assertSessionHasErrors('ultimo_progressivo');
         $this->assertSame('16/2027', $this->emessa()->numeroCompleto());
 
         // All'estero il codice fiscale non finisce nel file: serve l'identificativo
@@ -175,7 +177,7 @@ class FattureTest extends TestCase
         $this->get(route('fatture-ricevute.index'))->assertOk()->assertSee('1.020,00');
         $this->post(route('fatture-ricevute.paga', $fattura), ['data' => '2027-03-10', 'categoria_id' => $categoria->id])->assertSessionHasNoErrors();
         $movimento = Movimento::query()->sole();
-        $this->assertSame(['1020.00', '220.00', '220.00', '22.00'], [$movimento->importo, $movimento->imposta, $movimento->imposta_detraibile, $movimento->aliquota_iva]);
+        $this->assertSame(['1020.00', '1000.00', '220.00', '220.00', '22.00'], [$movimento->importo, $movimento->imponibile, $movimento->imposta, $movimento->imposta_detraibile, $movimento->aliquota_iva]);
 
         $xml = str_replace('<ImportoTotaleDocumento>', '<DatiRitenuta><TipoRitenuta>RT01</TipoRitenuta><ImportoRitenuta>20.00</ImportoRitenuta><AliquotaRitenuta>20.00</AliquotaRitenuta><CausalePagamento>A</CausalePagamento></DatiRitenuta><ImportoTotaleDocumento>', $this->fileRicevuto());
         $this->assertSame('20.00', (new LetturaFattura)->leggi($xml)['fatture'][0]['ritenuta']);
@@ -188,6 +190,13 @@ class FattureTest extends TestCase
         $anomala = FatturaRicevuta::create(['fornitore' => 'X', 'numero' => '9', 'data' => '2027-03-01', 'totale' => 10, 'ritenuta' => 50]);
         $this->post(route('fatture-ricevute.paga', $anomala), ['data' => '2027-03-02'])->assertSessionHasErrors('fattura');
         $this->assertNull($anomala->fresh()->pagata_il);
+
+        // Totale zero: si chiude senza movimento
+        $movimenti = Movimento::query()->count();
+        $azzerata = FatturaRicevuta::create(['fornitore' => 'Luce', 'numero' => '10', 'data' => '2027-03-01', 'totale' => 0]);
+        $this->post(route('fatture-ricevute.paga', $azzerata), ['data' => '2027-03-02'])->assertSessionHasNoErrors();
+        $this->assertNotNull($azzerata->fresh()->pagata_il);
+        $this->assertSame($movimenti, Movimento::query()->count());
     }
 
     public function test_incasso_in_prima_nota_con_l_iva_della_fattura(): void

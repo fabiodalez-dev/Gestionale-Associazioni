@@ -23,6 +23,17 @@ class AddebitoSepa extends Model
 
     public const ESITO_INSOLUTO = 'insoluto';
 
+    /** Incassato e poi rimborsato al socio dalla sua banca. */
+    public const ESITO_RESTITUITO = 'restituito';
+
+    /** @var array<string, string> */
+    public const ESITI = [
+        self::ESITO_IN_CORSO => 'In corso',
+        self::ESITO_INCASSATO => 'Incassato',
+        self::ESITO_INSOLUTO => 'Insoluto',
+        self::ESITO_RESTITUITO => 'Restituito',
+    ];
+
     protected $table = 'addebiti_sepa';
 
     protected $attributes = [

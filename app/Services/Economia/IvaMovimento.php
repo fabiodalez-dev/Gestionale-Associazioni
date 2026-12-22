@@ -193,7 +193,7 @@ class IvaMovimento
         return [
             'aliquota_iva' => number_format((float) $aliquota, 2, '.', ''),
             'natura_iva' => null,
-            'imponibile' => self::euro(ScorporoIva::inCentesimi($movimento->importo) - $imposta),
+            'imponibile' => self::euro($imponibile),
             'imposta' => self::euro($imposta),
             'imposta_detraibile' => $movimento->tipo === Movimento::TIPO_USCITA ? self::euro(ScorporoIva::detraibile($imposta, $percentualeDetraibile)) : null,
         ];

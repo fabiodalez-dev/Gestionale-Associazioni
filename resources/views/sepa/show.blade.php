@@ -38,7 +38,7 @@
                         <td><label for="a-{{ $addebito->id }}">{{ $addebito->descrizione }}</label></td>
                         <td class="text-nowrap">{{ $addebito->mandato?->ibanMascherato() }}</td>
                         <td class="text-end text-nowrap">{{ $euro($addebito->importo) }}</td>
-                        <td>{{ ['in_corso' => 'In corso', 'incassato' => 'Incassato', 'insoluto' => 'Insoluto'][$addebito->esito] ?? $addebito->esito }}</td>
+                        <td>{{ \App\Models\AddebitoSepa::ESITI[$addebito->esito] ?? $addebito->esito }}</td>
                     </tr>
                 @endforeach
             </tbody>

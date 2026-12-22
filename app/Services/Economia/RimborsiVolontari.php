@@ -91,7 +91,7 @@ class RimborsiVolontari
                 'tipo' => Movimento::TIPO_USCITA,
                 'importo' => (float) $bloccato->totale,
                 'data' => $data,
-                'categoria_id' => $this->primaNota->categoria($bloccato->associazione_id, 'Rimborsi ai volontari', Movimento::TIPO_USCITA)?->id,
+                'categoria_id' => $this->primaNota->categoria($bloccato->associazione_id, PrimaNotaService::CATEGORIA_RIMBORSI_VOLONTARI, Movimento::TIPO_USCITA)?->id,
                 'descrizione' => 'Rimborso spese — '.$bloccato->socio?->nome_completo.', '.$bloccato->descrizione,
                 'metodo' => $metodo,
                 'registrato_da' => $utenteId,

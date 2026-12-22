@@ -552,11 +552,13 @@
             </li>
             @endif
             @if ($sidebarHasAssoc && $can('struttura.view'))
+            @can('manageSettings', $associazioneCorrente)
             <li class="nav-item">
                 <a class="nav-link {{ request()->routeIs('configurazioni.*') && request('section') !== 'sedi' ? 'active' : '' }}" href="{{ $nav('configurazioni.index') }}">
                     <i class="bi bi-gear"></i>Impostazioni
                 </a>
             </li>
+            @endcan
             @if (\Illuminate\Support\Facades\Route::has('integrita.index') && (auth()->user()?->isSuperAdmin() || auth()->user()?->isAdminAssociazione()))
             <li class="nav-item">
                 <a class="nav-link {{ request()->routeIs('integrita.*') ? 'active' : '' }}" href="{{ $nav('integrita.index') }}">
@@ -564,11 +566,13 @@
                 </a>
             </li>
             @endif
+            @can('viewAny', \App\Models\Utente::class)
             <li class="nav-item">
                 <a class="nav-link {{ request()->routeIs('amministratori.*') ? 'active' : '' }}" href="{{ $nav('amministratori.index') }}">
                     <i class="bi bi-person-badge"></i>Utenti
                 </a>
             </li>
+            @endcan
             @if ($isAdmin)
             <li class="nav-item">
                 <a class="nav-link {{ request()->routeIs('ruoli.*') ? 'active' : '' }}" href="{{ $nav('ruoli.index') }}">
@@ -601,13 +605,25 @@
                 </a>
                 <div class="collapse {{ $configurazioneActive ? 'show' : '' }}" id="configurazioneSubmenu">
                     <ul class="nav flex-column">
+                        @can('manageSettings', $associazioneCorrente)
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('configurazioni.*') && request('section') === 'sedi' ? 'active' : '' }}" href="{{ $nav('configurazioni.index', ['section' => 'sedi']) }}"><i class="bi bi-geo-alt"></i>Sedi</a></li>
+                        @endcan
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('chiusure.*') ? 'active' : '' }}" href="{{ $nav('chiusure.index') }}"><i class="bi bi-calendar-x"></i>Calendario chiusure</a></li>
+                        @can('viewAny', \App\Models\CategoriaSocio::class)
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('categorie-socio.*') ? 'active' : '' }}" href="{{ $nav('categorie-socio.index') }}"><i class="bi bi-bookmark-star"></i>Categorie Socio</a></li>
+                        @endcan
+                        @can('viewAny', \App\Models\TipoSocio::class)
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('tipi-socio.*') ? 'active' : '' }}" href="{{ $nav('tipi-socio.index') }}"><i class="bi bi-person-badge"></i>Tipi Socio</a></li>
+                        @endcan
+                        @can('viewAny', \App\Models\CampoPersonalizzato::class)
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('config-campi.*') ? 'active' : '' }}" href="{{ $nav('config-campi.index') }}"><i class="bi bi-journal-plus"></i>Campi Personalizzati</a></li>
+                        @endcan
+                        @can('viewAny', \App\Models\Tag::class)
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('config-tags.*') ? 'active' : '' }}" href="{{ $nav('config-tags.index') }}"><i class="bi bi-tags"></i>Gestione Tag</a></li>
+                        @endcan
+                        @can('viewAny', \App\Models\GruppoDinamico::class)
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('config-gruppi.*') ? 'active' : '' }}" href="{{ $nav('config-gruppi.index') }}"><i class="bi bi-collection"></i>Gruppi Dinamici</a></li>
+                        @endcan
                     </ul>
                 </div>
             </li>

@@ -200,26 +200,37 @@ class AdempimentiTest extends TestCase
         $this->assertDatabaseHas('movimenti', ['id' => $spesa->id]);
     }
 
-    /**
-     * Chi lavora su una sola sede non trova nel menu pagine che gli rispondono 403.
-     */
-    public function test_menu_senza_voci_vietate_a_chi_ha_una_sola_sede(): void
+    public function test_menu_senza_voci_vietate(): void
     {
         $this->associazione->asd()->aggiorna(['attiva' => true]);
         $limitato = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id, 'limitato_sedi' => true]);
         $limitato->givePermissionTo(Permission::query()->where('name', 'like', '%.view')->pluck('name')->all());
         $limitato->sedi()->attach(Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Nord'])->id);
 
-        $pagina = (string) $this->actingAs($limitato)->get(route('soci.index'))->assertOk()->getContent();
-        preg_match_all('/class="nav-link [^"]*" href="(http[^"]+)"/', $pagina, $trovati);
-        $vietate = [];
-        foreach (array_unique($trovati[1]) as $indirizzo) {
-            // Il gruppo Struttura chiede l'amministratore, non una sede: resta fuori
-            if (preg_match('#/(configurazioni|amministratori|categorie-socio|tipi-socio|config-\w+)\b#', $indirizzo) === 0 && $this->get(html_entity_decode($indirizzo))->status() === 403) {
-                $vietate[] = $indirizzo;
+        // Chi legge tutto ma in una sola sede, e chi amministra l'associazione
+        foreach (['sede' => $limitato, 'amministratore' => $this->admin] as $chi => $utente) {
+            $pagina = (string) $this->actingAs($utente)->get(route('soci.index'))->assertOk()->getContent();
+            preg_match_all('/class="nav-link [^"]*" href="(http[^"]+)"/', $pagina, $trovati);
+            $vietate = [];
+            foreach (array_unique($trovati[1]) as $indirizzo) {
+                if ($this->get(html_entity_decode($indirizzo))->status() === 403) {
+                    $vietate[] = $indirizzo;
+                }
             }
+            $this->assertGreaterThan(10, count($trovati[1]));
+            $this->assertSame([], $vietate, $chi);
         }
-        $this->assertGreaterThan(10, count($trovati[1]));
-        $this->assertSame([], $vietate);
+
+        // La ricerca e la pagina Impostazioni seguono la stessa regola
+        $trovate = fn (string $q) => collect($this->getJson(route('ricerca-globale', ['q' => $q]))->assertOk()->json('gruppi'))->pluck('risultati')->flatten(1)->pluck('titolo');
+        $this->assertContains('Impostazioni', $trovate('impostazioni'));
+        $this->assertNotContains('Utenti', $trovate('utenti'));
+        $this->get(route('configurazioni.index'))->assertOk()->assertDontSee(route('amministratori.index'));
+        $this->actingAs($limitato);
+        $this->assertNotContains('Impostazioni', $trovate('impostazioni'));
+        $this->actingAs($this->admin);
+
+        // L'amministratore conserva le sue voci
+        $this->get(route('soci.index'))->assertSee(route('configurazioni.index'))->assertSee(route('config-tags.index'))->assertDontSee(route('amministratori.index'));
     }
 }

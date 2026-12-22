@@ -4,6 +4,14 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.5.3] - 2026-12-22
+
+Account tutore per i soci minorenni, una correzione alla nota per la detrazione sportiva, una per il super admin e un aggiornamento di sicurezza. Due migration che aggiungono solo una tabella e una colonna; nessuna nuova variabile di configurazione.
+
+### Sicurezza
+
+- **league/commonmark 2.11.1.** Corregge un avviso sulla libreria che legge il Markdown (GHSA-3jp3-hwvj-8g9p): circa 32 KB di testo costruito apposta potevano esaurire la memoria di PHP.
+
 ### Novità
 
 - **Tutori dei soci minorenni (#123).** La segreteria registra e revoca i rapporti di tutela da Account frontend → Gestisci tutele, dopo aver verificato identità e rapporto. Un account verificato del mini-sito può seguire più minori e ogni minore può avere più tutori. Da "Minori tutelati" il tutore vede tessera e quote del minore, paga le quote online, scarica le ricevute, avvia il rinnovo, prenota gli eventi e propone modifiche ai dati. Assemblee, deleghe, voti e candidature restano fuori. L'accesso finisce da solo alla scadenza, alla revoca o ai 18 anni. Due migration che aggiungono solo una tabella e una colonna. Dettagli in [Tutela dei soci minorenni](docs/specs/tutele.md).

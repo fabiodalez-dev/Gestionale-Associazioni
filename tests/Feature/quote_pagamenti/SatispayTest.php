@@ -19,6 +19,7 @@ class SatispayTest extends TestCase
     {
         parent::setUp();
         $this->configuraTenant();
+        $this->associazione->update(['frontend_pubblico_attivo' => true]);
         $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
     }
 
@@ -42,7 +43,7 @@ class SatispayTest extends TestCase
     public function test_l_attivazione_salva_la_chiave_cifrata(): void
     {
         Http::fake(['staging.authservices.satispay.com/*' => Http::sequence()->push(['code' => 'x'], 403)->push(['key_id' => 'abc'])]);
-        $corpo = ['satispay_enabled' => 1, 'satispay_mode' => 'sandbox', 'satispay_codice' => 'ABC123', 'valuta' => 'EUR'];
+        $corpo = ['satispay_enabled' => 1, 'satispay_mode' => 'sandbox', 'satispay_codice' => 'ABC123', 'paypal_mode' => 'sandbox', 'valuta' => 'EUR'];
         $this->put(route('quote.impostazioni.update'), $corpo)->assertSessionHasErrors('satispay_codice');
         $this->put(route('quote.impostazioni.update'), $corpo)->assertSessionHasNoErrors();
         $config = PaymentGatewaySetting::forTenant($this->associazione->id);
@@ -64,7 +65,7 @@ class SatispayTest extends TestCase
                 ? $pagamento + ['redirect_url' => 'https://staging.online.satispay.com/pay/pagamento-1']
                 : array_merge($pagamento, ['status' => $stato, 'amount_unit' => $importo]));
         });
-        $this->post(route('quote.checkout', $quota), ['gateway' => 'satispay'])->assertRedirect('https://staging.online.satispay.com/pay/pagamento-1');
+        $this->post(route('pagamento.checkout', ['token' => $quota->payment_token]), ['gateway' => 'satispay'])->assertRedirect('https://staging.online.satispay.com/pay/pagamento-1');
 
         Http::assertSent(function (Request $r) use ($quota): bool {
             preg_match('/signature="([^"]+)"/', $r->header('Authorization')[0], $firma);

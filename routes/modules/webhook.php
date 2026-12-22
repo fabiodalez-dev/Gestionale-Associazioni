@@ -9,13 +9,13 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-Route::middleware(['auth', 'tenant'])->prefix('webhook-uscita')->name('webhook.')->controller(WebhookController::class)->group(function (): void {
-    Route::get('/', 'index')->name('index');
-    Route::post('/', 'store')->name('store');
-    Route::get('/{webhook}', 'show')->name('show');
-    Route::put('/{webhook}', 'update')->name('update');
-    Route::delete('/{webhook}', 'destroy')->name('destroy');
-    Route::post('/{webhook}/segreto', 'segreto')->name('segreto');
-    Route::post('/{webhook}/prova', 'prova')->middleware('throttle:10,1')->name('prova');
-    Route::post('/{webhook}/consegne/{consegna}', 'riprova')->middleware('throttle:10,1')->name('riprova');
+Route::middleware(['auth', 'tenant'])->prefix('webhook-uscita')->name('webhook.')->group(function (): void {
+    Route::get('/', [WebhookController::class, 'index'])->name('index');
+    Route::post('/', [WebhookController::class, 'store'])->name('store');
+    Route::get('/{webhook}', [WebhookController::class, 'show'])->name('show');
+    Route::put('/{webhook}', [WebhookController::class, 'update'])->name('update');
+    Route::delete('/{webhook}', [WebhookController::class, 'destroy'])->name('destroy');
+    Route::post('/{webhook}/segreto', [WebhookController::class, 'segreto'])->name('segreto');
+    Route::post('/{webhook}/prova', [WebhookController::class, 'prova'])->middleware('throttle:10,1')->name('prova');
+    Route::post('/{webhook}/consegne/{consegna}', [WebhookController::class, 'riprova'])->middleware('throttle:10,1')->name('riprova');
 });

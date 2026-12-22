@@ -54,7 +54,7 @@ class RendicontoBando
 
         return Movimento::query()->uscite()->delPeriodo($bando->spese_dal, $bando->spese_al)->orderBy('data')->get()
             ->map(fn (Movimento $m) => ['movimento' => $m, 'residuo' => self::residuo($m) / 100.0])
-            ->filter(fn (array $riga) => $riga['residuo'] > 0)
+            ->where('residuo', '>', 0)
             ->values();
     }
 

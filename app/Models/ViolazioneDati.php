@@ -55,7 +55,7 @@ class ViolazioneDati extends Model implements HaScadenze, HasMedia
     /** Termine per la notifica al Garante, null se non serve. */
     public function notificareEntro(): ?Carbon
     {
-        return $this->rischio === 'improbabile' ? null : $this->scoperta_il->copy()->addHours(self::ORE_NOTIFICA);
+        return $this->rischio === 'improbabile' ? null : Carbon::instance($this->scoperta_il->copy()->addHours(self::ORE_NOTIFICA));
     }
 
     public static function scadenze(\DateTimeInterface $dal, \DateTimeInterface $al): array

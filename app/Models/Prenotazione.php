@@ -120,6 +120,31 @@ class Prenotazione extends Model implements Pagabile
                         ->where('socio_id', $socioId)->select('id'))));
     }
 
+    /**
+     * Prenotazioni fatte dall'account per un minore e pagate mentre la sua
+     * tutela era valida: la ricevuta resta sua anche dopo la revoca, la
+     * scadenza o i 18 anni del minore. Un pagamento arrivato dopo la fine
+     * della tutela è di qualcun altro e non conta.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopePagateInTutelaDa(Builder $query, Account $account): Builder
+    {
+        return $query->where('prenotazioni.associazione_id', $account->associazione_id)
+            ->where('prenotazioni.account_id', $account->id)
+            ->whereNotNull('prenotazioni.socio_tutelato_id')
+            ->whereNotNull('prenotazioni.pagata_at')
+            ->where('prenotazioni.importo_totale', '>', 0)
+            ->whereExists(Tutela::forAssociazione($account->associazione_id)
+                ->where('tutele.account_id', $account->id)
+                ->whereColumn('tutele.socio_id', 'prenotazioni.socio_tutelato_id')
+                ->whereRaw('DATE(tutele.valida_dal) <= DATE(prenotazioni.pagata_at)')
+                ->where(fn (Builder $q) => $q->whereNull('tutele.valida_al')
+                    ->orWhereRaw('DATE(tutele.valida_al) >= DATE(prenotazioni.pagata_at)'))
+                ->where(fn (Builder $q) => $q->whereNull('tutele.revocata_at')
+                    ->orWhereColumn('tutele.revocata_at', '>=', 'prenotazioni.pagata_at')));
+    }
+
     /** @return BelongsTo<Socio, $this> */
     public function socioTutelato(): BelongsTo
     {

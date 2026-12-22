@@ -152,6 +152,11 @@
                                 Annullabile fino a {{ (int) $evento->annullamento_entro_ore }} ore prima dell'evento.
                             </p>
                         @endif
+                    @elseif ($annullaSoloTutore)
+                        <hr>
+                        <p class="text-muted small mb-0">
+                            Questa prenotazione è stata fatta da un tuo tutore: può annullarla solo un tutore.
+                        </p>
                     @endif
                 </div>
             </div>

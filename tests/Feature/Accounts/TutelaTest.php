@@ -216,4 +216,121 @@ class TutelaTest extends TestCase
         $this->actingAs($this->tutore, 'account')->get($this->area('/prenotazioni'))->assertOk()
             ->assertSee('Torneo Zwirblatt')->assertDontSee('Gara Quorvendi');
     }
+
+    private function prenotazioneDelTutore(array $attributi = []): Prenotazione
+    {
+        $evento = Evento::factory()->pubblicato()->create([
+            'associazione_id' => $this->associazione->id,
+            'titolo' => 'Gita Brelmoor',
+            'data_evento' => now()->addMonth(),
+        ]);
+
+        return Prenotazione::factory()->create($attributi + [
+            'associazione_id' => $this->associazione->id,
+            'evento_id' => $evento->id,
+            'account_id' => $this->tutore->id,
+            'socio_tutelato_id' => $this->minore->id,
+            'stato' => Prenotazione::STATO_CONFERMATA,
+            'posti' => 1,
+            'prezzo_unitario' => 15,
+            'importo_totale' => 15,
+            'gateway' => 'stripe',
+            'pagata_at' => now()->subHour(),
+        ]);
+    }
+
+    public function test_dopo_la_revoca_al_tutore_resta_solo_la_ricevuta_di_cio_che_ha_pagato(): void
+    {
+        $tutela = $this->tutela();
+        $prenotazione = $this->prenotazioneDelTutore();
+        $url = $this->area('/prenotazioni/'.$prenotazione->id);
+
+        $this->actingAs($this->tutore, 'account')->get($this->area('/prenotazioni'))
+            ->assertOk()->assertSee('Gita Brelmoor')->assertDontSee('Ricevute di tutele concluse');
+
+        $tutela->update(['revocata_at' => now()]);
+
+        $this->get($this->area('/prenotazioni'))->assertOk()
+            ->assertSee('Ricevute di tutele concluse')->assertSee($url.'/ricevuta', false)
+            ->assertDontSee($prenotazione->codice);
+        $this->get($url.'/ricevuta')->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->get($url)->assertForbidden();
+        $this->get($url.'/biglietto.pdf')->assertForbidden();
+        $this->post($url.'/annulla')->assertForbidden();
+        $this->assertFalse((new ConfermataNotification($prenotazione))->shouldSend($this->tutore));
+
+        $estraneo = Account::factory()->create(['associazione_id' => $this->associazione->id]);
+        $this->actingAs($estraneo, 'account')->get($url.'/ricevuta')->assertNotFound();
+    }
+
+    public function test_la_ricevuta_resta_dopo_la_scadenza_e_dopo_i_18_anni(): void
+    {
+        $tutela = $this->tutela(['valida_dal' => today()->subDays(10), 'valida_al' => today()->subDays(2)]);
+        // Pagata nell'ultimo giorno di validità, che è compreso
+        $prenotazione = $this->prenotazioneDelTutore(['pagata_at' => today()->subDays(2)->setTime(20, 0)]);
+        $url = $this->area('/prenotazioni/'.$prenotazione->id.'/ricevuta');
+
+        $this->actingAs($this->tutore, 'account')->get($url)->assertOk();
+
+        $tutela->update(['valida_al' => null]);
+        $this->minore->update(['data_nascita' => today()->subYears(18)]);
+        $this->get($url)->assertOk();
+    }
+
+    public function test_un_pagamento_successivo_alla_revoca_non_da_la_ricevuta_all_ex_tutore(): void
+    {
+        $this->tutela(['revocata_at' => now()->subHours(2)]);
+        $prenotazione = $this->prenotazioneDelTutore();
+
+        $this->actingAs($this->tutore, 'account')
+            ->get($this->area('/prenotazioni/'.$prenotazione->id.'/ricevuta'))->assertNotFound();
+        $this->get($this->area('/prenotazioni'))->assertOk()->assertDontSee('Gita Brelmoor');
+    }
+
+    public function test_il_minore_non_annulla_la_prenotazione_del_tutore_finche_ha_un_tutore_attivo(): void
+    {
+        Notification::fake();
+        $tutela = $this->tutela();
+        $accountMinore = Account::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'socio_id' => $this->minore->id,
+        ]);
+        $prenotazione = $this->prenotazioneDelTutore();
+        $url = $this->area('/prenotazioni/'.$prenotazione->id);
+
+        $this->actingAs($accountMinore, 'account')->get($url)->assertOk()
+            ->assertSee('può annullarla solo un tutore')->assertDontSee($url.'/annulla', false);
+        $this->post($url.'/annulla')->assertForbidden();
+        $this->assertSame(Prenotazione::STATO_CONFERMATA, $prenotazione->fresh()->stato);
+
+        // Senza più tutori attivi la prenotazione resta al beneficiario
+        $tutela->update(['revocata_at' => now()]);
+        $this->get($url)->assertOk()->assertSee($url.'/annulla', false);
+        $this->post($url.'/annulla')->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame(Prenotazione::STATO_ANNULLATA, $prenotazione->fresh()->stato);
+    }
+
+    public function test_il_tutore_annulla_le_proprie_prenotazioni_e_quelle_del_minore(): void
+    {
+        Notification::fake();
+        $this->tutela();
+        $accountMinore = Account::factory()->create([
+            'associazione_id' => $this->associazione->id,
+            'socio_id' => $this->minore->id,
+        ]);
+        $delTutore = $this->prenotazioneDelTutore();
+        $delMinore = $this->prenotazioneDelTutore(['account_id' => $accountMinore->id, 'socio_tutelato_id' => null]);
+        $altraDelMinore = $this->prenotazioneDelTutore(['account_id' => $accountMinore->id, 'socio_tutelato_id' => null]);
+
+        $this->actingAs($this->tutore, 'account');
+        foreach ([$delTutore, $delMinore] as $prenotazione) {
+            $this->post($this->area('/prenotazioni/'.$prenotazione->id.'/annulla'))->assertSessionHasNoErrors()->assertRedirect();
+            $this->assertSame(Prenotazione::STATO_ANNULLATA, $prenotazione->fresh()->stato);
+        }
+
+        // Le prenotazioni fatte da sé il minore le annulla come prima
+        $this->actingAs($accountMinore, 'account')
+            ->post($this->area('/prenotazioni/'.$altraDelMinore->id.'/annulla'))->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame(Prenotazione::STATO_ANNULLATA, $altraDelMinore->fresh()->stato);
+    }
 }

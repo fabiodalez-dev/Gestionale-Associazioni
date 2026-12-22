@@ -141,7 +141,7 @@ class AdempimentiTest extends TestCase
         $imputa($secondo, $spesa, '30')->assertSessionHasNoErrors();
 
         // Rendicontata per intero sui bandi: non si offre più al cinque per mille
-        $contributo = ContributoCinquePerMille::create(['associazione_id' => $this->associazione->id, 'anno_finanziario' => 2025, 'importo' => 500, 'percepito_il' => '2026-10-01']);
+        $contributo = ContributoCinquePerMille::create(['associazione_id' => $this->associazione->id, 'anno_finanziario' => 2025, 'importo' => 500, 'data_percezione' => '2026-10-01']);
         $this->assertSame([], (new RendicontoCinquePerMille($contributo))->candidati());
 
         $this->get(route('bandi.show', $bando))->assertOk()->assertSee('530,00');

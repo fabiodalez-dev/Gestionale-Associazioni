@@ -46,7 +46,7 @@ class TracciatoErogazioni
      * Importi in euro interi per codice fiscale: solo mezzi tracciabili e
      * donazioni senza opposizione.
      *
-     * @return Collection<string, int>
+     * @return Collection<array-key, int>
      */
     public function erogazioni(string $associazioneId, int $anno): Collection
     {
@@ -56,7 +56,7 @@ class TracciatoErogazioni
             ->filter(fn (Donazione $d) => self::personaFisica($d->donatore_codice_fiscale) && $d->isTracciabile() && ! $d->no_precompilata)
             ->groupBy('donatore_codice_fiscale')
             ->map(fn (Collection $sue) => (int) $sue->sum('importo'))
-            ->filter(fn (int $importo) => $importo > 0);
+            ->reject(fn (int $importo) => $importo <= 0);
     }
 
     /**
@@ -72,7 +72,7 @@ class TracciatoErogazioni
             ->filter(fn (Donazione $d) => $d->isTracciabile() && self::personaFisica($d->donatore_codice_fiscale))
             ->groupBy(fn (Donazione $d) => $d->donatore_codice_fiscale.'|'.$d->pagata_at?->year)
             ->map(fn (Collection $sue, string $chiave) => ['codice_fiscale' => explode('|', $chiave)[0], 'anno' => (int) explode('|', $chiave)[1], 'importo' => (int) $sue->sum('importo')])
-            ->filter(fn (array $r) => $r['importo'] > 0)->values();
+            ->reject(fn (array $r) => $r['importo'] <= 0)->values();
     }
 
     public function genera(Associazione $associazione, int $anno, string $invio = self::ORDINARIO, string $protocollo = ''): string

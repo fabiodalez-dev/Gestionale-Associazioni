@@ -53,7 +53,9 @@
                 <a class="list-group-item list-group-item-action" href="{{ $nav('configurazioni.modulo-iscrizione') }}">Modulo di iscrizione</a>
                 <a class="list-group-item list-group-item-action" href="{{ $nav('tipi-socio.index') }}">Tipi Socio</a>
                 <a class="list-group-item list-group-item-action" href="{{ $nav('categorie-socio.index') }}">Categorie Socio</a>
+                @can('viewAny', \App\Models\Utente::class)
                 <a class="list-group-item list-group-item-action" href="{{ $nav('amministratori.index') }}">Amministratori</a>
+                @endcan
             </div>
         </div>
     </div>

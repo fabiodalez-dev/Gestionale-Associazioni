@@ -315,8 +315,17 @@ class RicercaGlobaleController extends Controller
     private function gruppoPagine(Utente $utente, string $q): ?array
     {
         $risultati = [];
+        // Pagine che non si aprono con il solo permesso di lettura
+        $riservate = [
+            'configurazioni.index' => $utente->isSuperAdmin() || $utente->isAdminAssociazione(),
+            'amministratori.index' => $utente->can('viewAny', Utente::class),
+        ];
 
         foreach ($this->pagineAdmin() as $pagina) {
+            if (! ($riservate[$pagina['route']] ?? true)) {
+                continue;
+            }
+
             if ($pagina['permesso'] !== null && ! $this->can($utente, $pagina['permesso'])) {
                 continue;
             }

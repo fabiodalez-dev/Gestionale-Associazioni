@@ -175,7 +175,7 @@ class IscrizioneController extends Controller
 
         return redirect()
             ->route('pubblico.home.show', ['associazione' => $associazione->slug])
-            ->with('success', self::MESSAGGIO_CONFERMA_OSPITE);
+            ->with('success', __(self::MESSAGGIO_CONFERMA_OSPITE));
     }
 
     /**

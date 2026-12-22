@@ -40,7 +40,7 @@ final class PasswordPolicy
                 $password = mb_strtolower((string) $value);
                 foreach ($inputs as $input) {
                     if (mb_strlen($input) >= 3 && str_contains($password, $input)) {
-                        $fail('La password non può contenere il tuo nome, cognome o indirizzo email.');
+                        $fail(__('La password non può contenere il tuo nome, cognome o indirizzo email.'));
 
                         return;
                     }

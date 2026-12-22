@@ -121,14 +121,14 @@ class PaginaPagamentoController extends Controller
             }
 
             return redirect()->route($pagina, $parametri)
-                ->with('checkout_error', 'Errore nella creazione del pagamento Stripe. Riprova.');
+                ->with('checkout_error', __('Errore nella creazione del pagamento Stripe. Riprova.'));
         }
 
         if ($validated['gateway'] === 'satispay') {
             $url = $this->paymentService->createSatispay($quota, $returnUrl);
 
             return $url !== null ? redirect()->away($url) : redirect()->route($pagina, $parametri)
-                ->with('checkout_error', 'Errore nella creazione del pagamento Satispay. Riprova.');
+                ->with('checkout_error', __('Errore nella creazione del pagamento Satispay. Riprova.'));
         }
 
         $url = $this->paymentService->createPayPalOrder($quota, $returnUrl, $cancelUrl);
@@ -138,7 +138,7 @@ class PaginaPagamentoController extends Controller
         }
 
         return redirect()->route($pagina, $parametri)
-            ->with('checkout_error', 'Errore nella creazione del pagamento PayPal. Riprova.');
+            ->with('checkout_error', __('Errore nella creazione del pagamento PayPal. Riprova.'));
     }
 
     /**

@@ -2,17 +2,17 @@
 @if (!empty($sostenitori) && $sostenitori->isNotEmpty())
     <section class="my-5">
         <div class="text-center mb-4">
-            <h2 class="h4 mb-1">I nostri sostenitori</h2>
-            <p class="text-muted small mb-0">Grazie a chi ci sostiene e rende possibile la nostra attività.</p>
+            <h2 class="h4 mb-1">{{ __('I nostri sostenitori') }}</h2>
+            <p class="text-muted small mb-0">{{ __('Grazie a chi ci sostiene e rende possibile la nostra attività.') }}</p>
         </div>
         <div class="row g-3 justify-content-center align-items-stretch">
             @foreach ($sostenitori as $sponsor)
                 @php
                     $badge = match ($sponsor->livello) {
-                        \App\Models\Sponsor::LIVELLO_ORO => ['text-bg-warning', 'Oro'],
-                        \App\Models\Sponsor::LIVELLO_ARGENTO => ['text-bg-secondary', 'Argento'],
-                        \App\Models\Sponsor::LIVELLO_BRONZO => ['text-bg-danger', 'Bronzo'],
-                        default => ['text-bg-info', 'Partner'],
+                        \App\Models\Sponsor::LIVELLO_ORO => ['text-bg-warning', __('Oro')],
+                        \App\Models\Sponsor::LIVELLO_ARGENTO => ['text-bg-secondary', __('Argento')],
+                        \App\Models\Sponsor::LIVELLO_BRONZO => ['text-bg-danger', __('Bronzo')],
+                        default => ['text-bg-info', __('Partner')],
                     };
                 @endphp
                 <div class="col-6 col-md-4 col-lg-3">

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\FrontendPubblico;
 
+use App\Http\Controllers\FrontendPubblico\IscrizioneController;
 use App\Http\Controllers\FrontendPubblico\RegistrazioneController;
 use App\Models\DocumentoSocio;
 use App\Models\Evento;
@@ -9,8 +10,13 @@ use App\Models\FirmaModulo;
 use App\Services\FrontendPubblico\LinguaSito;
 use App\Services\Prenotazioni\PrenotazioneException;
 use App\Settings\ModuliSettings;
+use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Route;
+use ReflectionClass;
+use ReflectionMethod;
+use ReflectionNamedType;
 use Tests\Feature\Economia\ConfiguraTenantEconomia;
 use Tests\TestCase;
 
@@ -103,20 +109,36 @@ class LingueSitoTest extends TestCase
             }
         }
         foreach ($viste as $testo) {
-            preg_match_all("/@include\('([\w.-]+)'/", $testo, $inclusi);
+            preg_match_all("/@include(?:If)?\('([\w.-]+)'/", $testo, $inclusi);
             foreach ($inclusi[1] as $nome) {
                 $percorso = resource_path('views/'.str_replace('.', '/', $nome).'.blade.php');
                 $viste[$percorso] = (string) file_get_contents($percorso);
             }
         }
-        $codice = array_map(fn ($file) => $file->getPathname(), [
-            ...File::allFiles(app_path('Http/Controllers/FrontendPubblico')),
-            ...File::allFiles(app_path('Http/Requests/FrontendPubblico')),
-        ]);
+        // Controller e validazioni di tutte le rotte del sito
+        $codice = [];
+        foreach (Route::getRoutes() as $rotta) {
+            $azione = explode('@', $rotta->getActionName());
+            $metodo = $azione[1] ?? '__invoke';
+            if (! str_starts_with((string) $rotta->getName(), 'pubblico.') || ! method_exists($azione[0], $metodo)) {
+                continue;
+            }
+            $classi = [$azione[0]];
+            foreach ((new ReflectionMethod($azione[0], $metodo))->getParameters() as $parametro) {
+                $tipo = $parametro->getType() instanceof ReflectionNamedType ? $parametro->getType()->getName() : '';
+                for (; is_subclass_of($tipo, FormRequest::class); $tipo = (string) get_parent_class($tipo)) {
+                    $classi[] = $tipo;
+                }
+            }
+            foreach ($classi as $classe) {
+                $codice[(string) (new ReflectionClass($classe))->getFileName()] = true;
+            }
+        }
+        $codice = array_keys($codice);
 
         return [...array_keys($viste), ...$codice, ...array_map(app_path(...), [
-            'Forms/ImpostaPasswordForm.php', 'Forms/RegistrazioneAccountForm.php', 'Http/Controllers/Comunicazione/SondaggiAccountController.php',
-            'Http/Controllers/Economia/DonazionePubblicaController.php', 'Http/Requests/Economia/DonaRequest.php', 'Services/Asd/AllegatiIscrizione.php',
+            'Forms/ImpostaPasswordForm.php', 'Forms/RegistrazioneAccountForm.php',
+            'Services/Asd/AllegatiIscrizione.php',
             'Services/Iscrizioni/FormIscrizioneService.php', 'Services/Iscrizioni/IscrizioneException.php', 'Services/Prenotazioni/PrenotazioneException.php',
             'Services/Prenotazioni/PrenotazioneService.php', 'Support/PasswordPolicy.php',
         ])];
@@ -135,9 +157,9 @@ class LingueSitoTest extends TestCase
                 continue;
             }
             // Frasi intere passate come errore o avviso senza __()
-            preg_match_all('/(?:with\(\'\w+\', |=> |new self\(|fallisci\(|add\([^,]+, )(\'[A-ZÈ](?:[^\'\\\\]|\\\\.)* (?:[^\'\\\\]|\\\\.)*[.!)]\')/u', $testo, $trovati);
+            preg_match_all('/(?:with\(\'\w+\', |=> |new self\(|fallisci\(|fail\(|add\([^,]+, )(\'[A-ZÈ](?:[^\'\\\\]|\\\\.)* (?:[^\'\\\\]|\\\\.)*[.!)]\')/u', $testo, $trovati);
             foreach ($trovati[1] as $frase) {
-                if (! str_contains($percorso, 'TrasparenzaController') && ! str_contains($frase, 'Sostituita dalla domanda')) {
+                if (! preg_match('/(Trasparenza|GalleriaEvento)Controller/', $percorso) && ! str_contains($frase, 'Sostituita dalla domanda')) {
                     $scoperti[] = basename($percorso).': '.$frase;
                 }
             }
@@ -149,7 +171,7 @@ class LingueSitoTest extends TestCase
     public function test_dizionari_completi(): void
     {
         $uguali = ['breadcrumb', 'Privacy', 'Newsletter', 'Check-in', 'Email', 'Password', 'Safeguarding', 'CSV', 'JSON', 'XXXX-XXXX-XXXX', ':riga KB', 'Dashboard', 'Home', 'Logo :nome', 'Safeguarding — ', 'Privacy — ', 'Motivo: :motivo_rifiuto'];
-        $testi = [RegistrazioneController::MESSAGGIO_INVIATA, ...array_values(DocumentoSocio::SOTTOTIPI_CERTIFICATO), ...array_values(FirmaModulo::IN_QUALITA_DI)];
+        $testi = [RegistrazioneController::MESSAGGIO_INVIATA, IscrizioneController::MESSAGGIO_CONFERMA_OSPITE, ...array_values(DocumentoSocio::SOTTOTIPI_CERTIFICATO), ...array_values(FirmaModulo::IN_QUALITA_DI)];
         foreach (self::sorgenti() as $vista) {
             preg_match_all("/__\('((?:[^'\\\\]|\\\\.)*)'/", (string) file_get_contents($vista), $trovati);
             array_push($testi, ...array_map(fn (string $t) => str_replace(["\\'", '\\\\'], ["'", '\\'], $t), $trovati[1]));

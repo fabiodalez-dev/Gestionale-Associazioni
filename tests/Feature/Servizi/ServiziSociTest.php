@@ -296,7 +296,8 @@ class ServiziSociTest extends TestCase
         $ca = openssl_csr_sign(openssl_csr_new(['commonName' => 'WWDR di prova'], $chiaveCa), null, $chiaveCa, 30);
         openssl_x509_export($ca, $intermedio);
         $chiave = $rsa();
-        $certificato = openssl_csr_sign(openssl_csr_new(['UID' => 'pass.it.esempio.tessera', 'commonName' => 'Pass', 'organizationalUnitName' => 'TEAM123456'], $chiave), $ca, $chiaveCa, 30);
+        // Numero di serie diverso dall'autorità, o la verifica sceglie la chiave sbagliata
+        $certificato = openssl_csr_sign(openssl_csr_new(['UID' => 'pass.it.esempio.tessera', 'commonName' => 'Pass', 'organizationalUnitName' => 'TEAM123456'], $chiave), $ca, $chiaveCa, 30, null, 2);
         openssl_pkcs12_export($certificato, $p12, $chiave, 'prova');
 
         return [$google, $intermedio, $p12];

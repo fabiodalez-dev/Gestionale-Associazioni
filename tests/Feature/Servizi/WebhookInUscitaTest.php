@@ -1,0 +1,141 @@
+<?php
+
+namespace Tests\Feature\Servizi;
+
+use App\Jobs\ConsegnaWebhook;
+use App\Models\Donazione;
+use App\Models\WebhookConsegna;
+use App\Models\WebhookUscita;
+use App\Services\ApiV1\WebhookInUscita;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Tests\Feature\Economia\ConfiguraTenantEconomia;
+use Tests\TestCase;
+
+class WebhookInUscitaTest extends TestCase
+{
+    use ConfiguraTenantEconomia;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->configuraTenant();
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+    }
+
+    /**
+     * @param  list<string>  $eventi
+     */
+    private function webhook(array $eventi): WebhookUscita
+    {
+        return WebhookUscita::create(['associazione_id' => $this->associazione->id, 'nome' => 'Automazioni', 'url' => 'https://hooks.example.com/x', 'segreto' => 'prova', 'eventi' => $eventi]);
+    }
+
+    public function test_solo_indirizzi_https_pubblici(): void
+    {
+        $dati = ['nome' => 'Zapier', 'eventi' => ['quota.pagata']];
+        foreach (['http://hooks.example.com', 'https://127.0.0.1/x', 'https://10.0.0.8', 'https://169.254.169.254/latest', 'https://100.64.0.1/x', 'https://localhost/x', 'https://u:p@hooks.example.com/x', 'https://[::1]/x'] as $url) {
+            $this->post(route('webhook.store'), ['url' => $url] + $dati)->assertSessionHasErrors('url');
+        }
+        $this->post(route('webhook.store'), ['url' => 'https://hooks.example.com/x', 'eventi' => ['altro']] + $dati)->assertSessionHasErrors('eventi.0');
+        $this->post(route('webhook.store'), ['url' => 'https://hooks.example.com/x'] + $dati)->assertSessionHasNoErrors();
+        $webhook = WebhookUscita::query()->firstOrFail();
+
+        // Il segreto si vede una volta sola ed è cifrato in tabella
+        $segreto = $webhook->segreto;
+        $this->assertStringNotContainsString($segreto, (string) DB::table('webhook_uscita')->value('segreto'));
+        $this->get(route('webhook.show', $webhook))->assertOk()->assertSee($segreto);
+        $this->get(route('webhook.show', $webhook))->assertOk()->assertDontSee($segreto);
+        $this->get(route('webhook.index'))->assertOk()->assertSee('hooks.example.com');
+        $this->post(route('webhook.segreto', $webhook))->assertSessionHasNoErrors();
+        $this->assertNotSame($segreto, $webhook->fresh()->segreto);
+
+        $this->actingAs($this->creaUtenteSenzaPermessi());
+        $this->get(route('webhook.index'))->assertForbidden();
+        $this->put(route('webhook.update', $webhook), ['url' => 'https://hooks.example.com/y'] + $dati)->assertForbidden();
+    }
+
+    public function test_consegna_firmata_e_nuovi_tentativi(): void
+    {
+        Http::fake(['hooks.example.com/*' => Http::sequence()->push('ok')->push('no', 500)->push('', 302, ['Location' => 'http://127.0.0.1/'])]);
+        $webhook = $this->webhook(['quota.pagata']);
+        $quota = $this->creaQuota($this->creaSocio());
+        $this->assertSame(0, WebhookConsegna::query()->count());
+        $quota->update(['data_pagamento' => today(), 'metodo_pagamento' => 'contanti']);
+
+        $consegna = WebhookConsegna::query()->sole();
+        $this->assertSame(['consegnata', 200, 1], [$consegna->stato, $consegna->codice_http, $consegna->tentativi]);
+        Http::assertSent(function (Request $r) use ($quota, $consegna): bool {
+            preg_match('/^t=(\d+),v1=([0-9a-f]{64})$/', $r->header('X-Webhook-Firma')[0], $m);
+            $dati = json_decode($r->body(), true);
+
+            return hash_equals(hash_hmac('sha256', $m[1].'.'.$r->body(), 'prova'), $m[2]) && $r->header('X-Webhook-Id')[0] === $consegna->id
+                && $dati['evento'] === 'quota.pagata' && $dati['dati']['id'] === $quota->id && $dati['dati']['data_pagamento'] === today()->toDateString();
+        });
+        // Correggere la data di una quota già pagata non è un nuovo pagamento
+        $quota->update(['data_pagamento' => today()->subDay()]);
+        $this->assertSame(1, WebhookConsegna::query()->count());
+
+        // Errore e reindirizzamento: non consegnata, si può riprovare a mano
+        Queue::fake();
+        app(WebhookInUscita::class)->accoda($this->associazione->id, $webhook->id, 'prova', []);
+        $fallita = WebhookConsegna::query()->where('evento', 'prova')->sole();
+        $lavoro = (new ConsegnaWebhook($fallita->id))->withFakeQueueInteractions();
+        $lavoro->handle();
+        $lavoro->assertReleased(60);
+        $this->assertSame(['in_attesa', 500], [$fallita->fresh()->stato, $fallita->fresh()->codice_http]);
+        (new ConsegnaWebhook($fallita->id))->withFakeQueueInteractions()->handle();
+        $this->assertSame([302, 2], [$fallita->fresh()->codice_http, $fallita->fresh()->tentativi]);
+        $fallita->update(['stato' => 'fallita']);
+        $this->get(route('webhook.show', $webhook))->assertSee('Il server ha risposto 302.')->assertSee('Riprova');
+        $this->post(route('webhook.riprova', [$webhook, $fallita]))->assertSessionHasNoErrors();
+        $this->post(route('webhook.riprova', [$webhook, $consegna]))->assertNotFound();
+        $this->post(route('webhook.prova', $webhook))->assertSessionHasNoErrors();
+        Queue::assertPushed(ConsegnaWebhook::class, 3);
+    }
+
+    public function test_eventi_dai_dati(): void
+    {
+        Queue::fake([ConsegnaWebhook::class]);
+        $eventi = fn () => WebhookConsegna::query()->orderBy('created_at')->pluck('evento')->all();
+        $webhook = $this->webhook(['socio.creato', 'socio.aggiornato', 'donazione.ricevuta']);
+
+        // Transazione annullata: nessun avviso
+        try {
+            DB::transaction(function (): never {
+                $this->creaSocio();
+                throw new \RuntimeException('annulla');
+            });
+        } catch (\RuntimeException) {
+        }
+        $this->assertSame([], $eventi());
+        Queue::assertNothingPushed();
+
+        $socio = $this->creaSocio();
+        $this->assertSame(['socio.creato'], $eventi());
+        // Un accesso all'area soci non è una modifica del socio
+        $socio->forceFill(['password_reset_token' => 'abc'])->save();
+        $this->assertCount(1, $eventi());
+        $socio->update(['nome' => 'Grazia']);
+        $this->assertCount(2, $eventi());
+
+        // Il nome di chi dona in forma anonima non esce
+        Donazione::create(['associazione_id' => $this->associazione->id, 'donatore_nome' => 'Ada Riservata', 'donatore_email' => 'ada@example.com', 'importo' => 10, 'anonimo' => true, 'stato' => Donazione::STATO_IN_ATTESA])
+            ->update(['stato' => Donazione::STATO_PAGATA]);
+        $donazione = WebhookConsegna::query()->where('evento', 'donazione.ricevuta')->sole();
+        $this->assertStringNotContainsString('Riservata', $donazione->contenuto);
+
+        // Spento: niente più avvisi
+        $webhook->update(['attivo' => false]);
+        $socio->update(['nome' => 'Gina']);
+        $this->assertCount(3, $eventi());
+
+        $this->travel(31)->days();
+        $this->artisan('model:prune', ['--model' => [WebhookConsegna::class]])->assertSuccessful();
+        $this->assertSame([], $eventi());
+    }
+}

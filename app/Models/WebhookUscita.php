@@ -1,0 +1,75 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\BelongsToAssociazione;
+use App\Models\Concerns\HasDefaultActivityLog;
+use App\Services\ApiV1\WebhookInUscita;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * Indirizzo di un altro programma da avvisare quando succede qualcosa.
+ */
+class WebhookUscita extends Model
+{
+    use BelongsToAssociazione;
+    use HasDefaultActivityLog;
+    use HasUuids;
+
+    /** @var array<string, string> */
+    public const EVENTI = [
+        'socio.creato' => 'Nuovo socio',
+        'socio.aggiornato' => 'Socio modificato',
+        'iscrizione.ricevuta' => 'Richiesta di iscrizione dal sito',
+        'quota.pagata' => 'Quota pagata',
+        'donazione.ricevuta' => 'Donazione ricevuta',
+        'prenotazione.creata' => 'Prenotazione a un evento',
+        'evento.pubblicato' => 'Evento pubblicato',
+    ];
+
+    /** @var list<string> */
+    protected array $activityLogExcept = ['segreto'];
+
+    protected $hidden = ['segreto'];
+
+    protected $table = 'webhook_uscita';
+
+    protected $attributes = [
+        'attivo' => true,
+    ];
+
+    protected $fillable = [
+        'associazione_id',
+        'nome',
+        'url',
+        'segreto',
+        'eventi',
+        'attivo',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'segreto' => 'encrypted',
+            'eventi' => 'array',
+            'attivo' => 'boolean',
+        ];
+    }
+
+    /**
+     * @return HasMany<WebhookConsegna, $this>
+     */
+    public function consegne(): HasMany
+    {
+        return $this->hasMany(WebhookConsegna::class, 'webhook_id');
+    }
+
+    protected static function booted(): void
+    {
+        // L'elenco è in cache: si rilegge solo dopo una modifica
+        static::saved(fn (self $w) => WebhookInUscita::dimentica($w->associazione_id));
+        static::deleted(fn (self $w) => WebhookInUscita::dimentica($w->associazione_id));
+    }
+}

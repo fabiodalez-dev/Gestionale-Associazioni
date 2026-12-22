@@ -59,6 +59,7 @@ use App\Models\Turno;
 use App\Models\Utente;
 use App\Models\ViolazioneDati;
 use App\Models\VolontarioRegistro;
+use App\Models\WebhookUscita;
 use App\Services\Soci\NumeroProgressivoService;
 use App\Services\Tessere\AnnoSociale;
 use Illuminate\Support\Str;
@@ -299,6 +300,8 @@ final class RotteMobileDati
         ViolazioneDati::withoutGlobalScopes()->create(['associazione_id' => $id, 'scoperta_il' => now()->subHour(), 'descrizione' => 'Email inviata al destinatario sbagliato', 'dati_coinvolti' => 'Nomi ed email', 'rischio' => 'probabile']);
         Bando::withoutGlobalScopes()->create(['associazione_id' => $id, 'titolo' => 'Bando per le attività di quartiere', 'ente' => 'Comune', 'stato' => 'vinto', 'importo_assegnato' => 5000, 'spese_dal' => today()->subMonths(3), 'spese_al' => today()->addMonths(3), 'voci' => [['nome' => 'Materiali', 'importo' => 1500]]]);
         ResponsabileSafeguarding::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Responsabile Mobile', 'email' => 'safeguarding@example.com', 'nominato_il' => today()->subMonth()]);
+
+        WebhookUscita::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Automazioni', 'url' => 'https://example.com/webhook', 'segreto' => 'prova', 'eventi' => ['quota.pagata'], 'attivo' => false]);
 
         // Servizi ai soci
         Convenzione::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Libreria del centro storico', 'vantaggio' => '10% di sconto sui libri', 'sul_sito' => true]);

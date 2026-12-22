@@ -10,13 +10,17 @@ use App\Health\SchemaAllineatoCheck;
 use App\Listeners\NotificaPushAlSocio;
 use App\Listeners\RegistraAccesso;
 use App\Models\Account;
+use App\Models\Donazione;
 use App\Models\Evento;
 use App\Models\Prenotazione;
 use App\Models\Quota;
+use App\Models\RichiestaIscrizione;
+use App\Models\Socio;
 use App\Observers\AccountObserver;
 use App\Observers\EventoGoogleCalendarObserver;
 use App\Observers\PrenotazioneObserver;
 use App\Observers\QuotaObserver;
+use App\Observers\WebhookObserver;
 use App\Services\Calendario\CalendarioAperture;
 use App\Services\Calendario\CalendarioEsterno;
 use App\Services\Calendario\GoogleCalendarSpatie;
@@ -99,6 +103,10 @@ class AppServiceProvider extends ServiceProvider
                 LegameSessione::aggiorna(request(), $evento->guard, $evento->user);
             }
         });
+
+        foreach ([Socio::class, RichiestaIscrizione::class, Quota::class, Donazione::class, Prenotazione::class, Evento::class] as $modello) {
+            $modello::observe(WebhookObserver::class);
+        }
 
         // Notifiche push ai soci insieme alle email automatiche
         Event::listen(NotificationSent::class, NotificaPushAlSocio::class);

@@ -1,0 +1,50 @@
+@extends('layouts.app')
+
+@section('title', 'Rimborso spese')
+
+@php($euro = fn ($v) => '€ '.number_format((float) $v, 2, ',', '.'))
+
+@section('content')
+<div class="d-flex justify-content-between flex-wrap align-items-center gap-2 pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">{{ $rimborso->descrizione }}</h1>
+    <a href="{{ route('rimborsi.index') }}" class="btn btn-outline-secondary">Tutti i rimborsi</a>
+</div>
+<p>{{ $rimborso->socio?->nome_completo }}, richiesta del {{ $rimborso->created_at?->format('d/m/Y') }}. Stato: <strong>{{ ['richiesto' => 'da approvare', 'approvato' => 'approvato, da pagare', 'rifiutato' => 'rifiutato', 'pagato' => 'pagato il '.$rimborso->pagato_il?->format('d/m/Y')][$rimborso->stato] }}</strong>.
+    @if ($rimborso->deciso_il)Deciso da {{ $rimborso->deciso?->nome_completo }} il {{ $rimborso->deciso_il->format('d/m/Y') }}.@endif {{ $rimborso->motivazione }}</p>
+<div class="table-responsive"><table class="table align-middle">
+    <thead><tr><th>Data</th><th>Spesa</th><th>Prova</th><th class="text-end">Importo</th></tr></thead>
+    <tbody>
+        @foreach ($rimborso->voci as $voce)
+            <tr><td>{{ \Illuminate\Support\Carbon::parse($voce['data'])->format('d/m/Y') }}</td><td>{{ $voce['descrizione'] }}</td><td>{{ $voce['autocertificata'] ? 'Autocertificazione' : 'Giustificativo' }}</td><td class="text-end text-nowrap">{{ $euro($voce['importo']) }}</td></tr>
+        @endforeach
+        <tr class="fw-bold"><td colspan="3">Totale</td><td class="text-end text-nowrap">{{ $euro($rimborso->totale) }}</td></tr>
+    </tbody>
+</table></div>
+@include('allegati._elenco', ['tipo' => 'rimborsi', 'modello' => $rimborso])
+@can('update', $rimborso)
+    <div class="card mt-3"><div class="card-body">
+        @if (in_array($rimborso->stato, ['richiesto', 'approvato'], true))
+            <form method="POST" action="{{ route('rimborsi.decidi', $rimborso) }}" class="row g-2 align-items-end mb-3">
+                @csrf
+                <div class="col-md-6"><label class="form-label" for="motivazione">Nota per il volontario</label><input type="text" class="form-control" id="motivazione" name="motivazione" maxlength="255" value="{{ old('motivazione') }}"></div>
+                <div class="col-auto d-flex gap-2">
+                    @if ($rimborso->stato === 'richiesto')<button type="submit" name="stato" value="approvato" class="btn btn-success">Approva</button>@endif
+                    <button type="submit" name="stato" value="rifiutato" class="btn btn-outline-danger">Rifiuta</button>
+                </div>
+            </form>
+        @endif
+        @if ($rimborso->stato === 'approvato')
+            <form method="POST" action="{{ route('rimborsi.paga', $rimborso) }}" class="row g-2 align-items-end">
+                @csrf
+                <div class="col-6 col-md-3"><label class="form-label" for="data">Pagato il</label><input type="date" class="form-control" id="data" name="data" required value="{{ today()->toDateString() }}"></div>
+                <div class="col-6 col-md-3"><label class="form-label" for="metodo">Metodo</label><select class="form-select" id="metodo" name="metodo">@foreach (\App\Http\Controllers\Economia\RimborsoSpeseController::METODI as $codice => $nome)<option value="{{ $codice }}">{{ $nome }}</option>@endforeach</select></div>
+                <div class="col-auto"><button type="submit" class="btn btn-primary">Registra pagamento</button></div>
+            </form>
+        @elseif ($rimborso->stato === 'pagato')
+            <form method="POST" action="{{ route('rimborsi.annulla', $rimborso) }}" data-conferma="Annullare il pagamento? Sparisce anche l'uscita in prima nota.">@csrf<button type="submit" class="btn btn-outline-danger">Annulla pagamento</button></form>
+        @elseif ($rimborso->stato === 'rifiutato')
+            <p class="mb-0 text-muted">La richiesta è chiusa. Il volontario può presentarne una nuova.</p>
+        @endif
+    </div></div>
+@endcan
+@endsection

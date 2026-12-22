@@ -32,12 +32,17 @@ class PaymentGatewaySetting extends Model
         'paypal_webhook_id',
         'auto_attivazione_pagamento',
         'valuta',
+        'satispay_enabled',
+        'satispay_mode',
+        'satispay_key_id',
+        'satispay_private_key_encrypted',
     ];
 
     protected $hidden = [
         'stripe_secret_key_encrypted',
         'stripe_webhook_secret_encrypted',
         'paypal_client_secret_encrypted',
+        'satispay_private_key_encrypted',
     ];
 
     /** @var list<string> attributi esclusi dall'activity log */
@@ -45,17 +50,20 @@ class PaymentGatewaySetting extends Model
         'stripe_secret_key_encrypted',
         'stripe_webhook_secret_encrypted',
         'paypal_client_secret_encrypted',
+        'satispay_private_key_encrypted',
     ];
 
     protected function casts(): array
     {
         return [
+            'satispay_enabled' => 'boolean',
             'stripe_enabled' => 'boolean',
             // Cifratura applicativa gestita da Laravel (sostituisce l'AES-256-CBC custom del legacy)
             'stripe_secret_key_encrypted' => 'encrypted',
             'stripe_webhook_secret_encrypted' => 'encrypted',
             'paypal_enabled' => 'boolean',
             'paypal_client_secret_encrypted' => 'encrypted',
+            'satispay_private_key_encrypted' => 'encrypted',
             'auto_attivazione_pagamento' => 'boolean',
         ];
     }
@@ -77,6 +85,11 @@ class PaymentGatewaySetting extends Model
     public function getPaypalClientSecretAttribute(): string
     {
         return $this->decryptedOrEmpty('paypal_client_secret_encrypted');
+    }
+
+    public function getSatispayPrivateKeyAttribute(): string
+    {
+        return $this->decryptedOrEmpty('satispay_private_key_encrypted');
     }
 
     protected function decryptedOrEmpty(string $attribute): string
@@ -112,6 +125,18 @@ class PaymentGatewaySetting extends Model
             && filled($this->paypal_webhook_id);
     }
 
+    /** Satispay accetta solo euro: con un'altra valuta non si propone. */
+    public function isSatispayOperational(): bool
+    {
+        return $this->satispay_enabled && $this->haChiaviSatispay() && strtoupper($this->valuta ?: 'EUR') === 'EUR';
+    }
+
+    /** Anche con Satispay spento un pagamento già avviato va registrato. */
+    public function haChiaviSatispay(): bool
+    {
+        return filled($this->satispay_key_id) && $this->satispay_private_key !== '';
+    }
+
     /**
      * Modalità attesa degli eventi Stripe (true = live, false = test),
      * ricavata dal prefisso della chiave segreta (sk_live_/rk_live_ oppure
@@ -134,7 +159,7 @@ class PaymentGatewaySetting extends Model
 
     public function hasOperationalGateway(): bool
     {
-        return $this->isStripeOperational() || $this->isPayPalOperational();
+        return $this->isStripeOperational() || $this->isPayPalOperational() || $this->isSatispayOperational();
     }
 
     /**

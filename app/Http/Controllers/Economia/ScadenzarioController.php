@@ -10,6 +10,7 @@ use App\Models\DocumentoSocio;
 use App\Models\FatturaEmessa;
 use App\Models\FatturaRicevuta;
 use App\Models\Quota;
+use App\Models\RaccoltaFondi;
 use App\Models\Scadenza;
 use App\Models\Utente;
 use Illuminate\Http\Request;
@@ -38,6 +39,7 @@ class ScadenzarioController extends Controller
     public const FONTI = [
         'fattura' => [['receipt', 'primary', 'Fattura'], [FatturaEmessa::class, FatturaRicevuta::class]],
         'cinque-per-mille' => [['piggy-bank', 'info', 'Cinque per mille'], [ContributoCinquePerMille::class]],
+        'raccolta' => [['basket', 'secondary', 'Raccolta fondi'], [RaccoltaFondi::class]],
     ];
 
     /** Range di default: da oggi a +90 giorni. */

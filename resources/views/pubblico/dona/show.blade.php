@@ -24,7 +24,7 @@
                 </div>
             @endif
 
-            @if (! $hasStripe && ! $hasPayPal)
+            @if (! $hasStripe && ! $hasPayPal && ! $hasSatispay)
                 <div class="alert alert-info">
                     <i class="bi bi-info-circle me-1"></i>
                     Le donazioni online non sono al momento disponibili. Contatta l'associazione per altre modalità di donazione.
@@ -65,6 +65,31 @@
                                 @error('donatore_email')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
 
+                            <div class="mb-3">
+                                <label for="campoCf" class="form-label">Codice fiscale <span class="text-muted small">(serve per la detrazione)</span></label>
+                                <input type="text" name="donatore_codice_fiscale" id="campoCf" maxlength="16" autocomplete="off"
+                                       class="form-control text-uppercase @error('donatore_codice_fiscale') is-invalid @enderror" value="{{ old('donatore_codice_fiscale') }}">
+                                @error('donatore_codice_fiscale')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                <div class="form-check mt-2">
+                                    <input class="form-check-input" type="checkbox" name="no_precompilata" id="campoNoPrecompilata" value="1" @checked(old('no_precompilata'))>
+                                    <label class="form-check-label small" for="campoNoPrecompilata">Non comunicate la donazione all'Agenzia delle entrate per la dichiarazione precompilata</label>
+                                </div>
+                            </div>
+
+                            @if ($hasStripe)
+                                <div class="mb-3">
+                                    <label for="campoFrequenza" class="form-label">Quando</label>
+                                    <select name="frequenza" id="campoFrequenza" class="form-select @error('frequenza') is-invalid @enderror">
+                                        <option value="">Una volta sola</option>
+                                        @foreach (\App\Models\DonazioneRicorrente::FREQUENZE as $valore => $nome)
+                                            <option value="{{ $valore }}" @selected(old('frequenza') === $valore)>{{ $nome }} (solo con carta)</option>
+                                        @endforeach
+                                    </select>
+                                    @error('frequenza')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                    <div class="form-text">Puoi fermarla quando vuoi dal link nelle ricevute.</div>
+                                </div>
+                            @endif
+
                             <div class="form-check mb-4">
                                 <input class="form-check-input" type="checkbox" name="anonimo" id="campoAnonimo" value="1" @checked(old('anonimo'))>
                                 <label class="form-check-label" for="campoAnonimo">
@@ -85,6 +110,9 @@
                                     <button type="submit" name="gateway" value="paypal" class="btn btn-outline-primary btn-lg">
                                         <i class="bi bi-paypal me-2"></i>Dona con PayPal
                                     </button>
+                                @endif
+                                @if ($hasSatispay)
+                                    <button type="submit" name="gateway" value="satispay" class="btn btn-outline-danger btn-lg">Dona con Satispay</button>
                                 @endif
                             </div>
 

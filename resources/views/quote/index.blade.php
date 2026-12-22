@@ -9,7 +9,7 @@
         \App\Models\Quota::STATO_IN_SCADENZA => 'warning',
         \App\Models\Quota::STATO_SCADUTA => 'danger',
     ];
-    $hasOnlineGateway = $hasStripe || $hasPayPal;
+    $hasOnlineGateway = $hasStripe || $hasPayPal || $hasSatispay;
 @endphp
 
 @section('content')

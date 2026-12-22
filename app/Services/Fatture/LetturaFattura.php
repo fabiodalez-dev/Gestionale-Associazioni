@@ -18,7 +18,9 @@ class LetturaFattura
      */
     public function leggi(string $contenuto): array
     {
-        $xpath = $this->apri(str_contains(substr($contenuto, 0, 200), '<') ? $contenuto : $this->togliFirma($contenuto));
+        // Un XML comincia con "<" (dopo l'eventuale BOM); in un .p7m il "<" c'è, ma più avanti
+        $firmato = ! str_starts_with(ltrim((string) preg_replace('/^\xEF\xBB\xBF/', '', $contenuto)), '<');
+        $xpath = $this->apri($firmato ? $this->togliFirma($contenuto) : $contenuto);
         $testo = function (string $percorso, ?\DOMNode $nodo = null) use ($xpath): ?string {
             $valore = trim((string) $xpath->evaluate('string('.$percorso.')', $nodo));
 

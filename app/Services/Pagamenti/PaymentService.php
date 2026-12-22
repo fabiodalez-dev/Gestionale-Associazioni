@@ -18,8 +18,10 @@ use App\Notifications\Quote\PagamentoQuotaNotification;
 use App\Notifications\Quote\RicevutaQuotaNotification;
 use App\Services\Calendario\CalendarioAperture;
 use App\Services\Economia\DonazioneService;
+use App\Services\Economia\DonazioniRicorrenti;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Pagamenti\Gateways\PayPalGatewayInterface;
+use App\Services\Pagamenti\Gateways\SatispayGateway;
 use App\Services\Pagamenti\Gateways\StripeGatewayInterface;
 use App\Services\Prenotazioni\Contracts\GestiscePagamentoPrenotazione;
 use App\Services\Tessere\AnnoSociale;
@@ -320,6 +322,19 @@ class PaymentService
         return $this->paypal->createOrder($config, $pagabile, $returnUrl, $cancelUrl);
     }
 
+    public function createSatispay(Pagabile $pagabile, string $returnUrl): ?string
+    {
+        $config = PaymentGatewaySetting::forTenant($pagabile->getAssociazioneId());
+
+        if ($config === null || ! $config->isSatispayOperational()) {
+            return null;
+        }
+
+        return app(SatispayGateway::class)->creaPagamento($config, $pagabile, $returnUrl,
+            // {uuid} lo sostituisce Satispay: non va codificato
+            route('webhooks.satispay', ['associazione' => $pagabile->getAssociazioneId()]).'?payment_id={uuid}');
+    }
+
     // ------------------------------------------------------------------
     // Webhook
     // ------------------------------------------------------------------
@@ -346,7 +361,7 @@ class PaymentService
             return EsitoWebhook::FALLITO;
         }
 
-        if (($event['type'] ?? null) !== 'checkout.session.completed') {
+        if (! in_array($event['type'] ?? null, ['checkout.session.completed', 'invoice.paid', 'customer.subscription.deleted'], true)) {
             // Eventi diversi: ack senza azione (evita retry inutili da Stripe)
             return EsitoWebhook::OK;
         }
@@ -382,7 +397,10 @@ class PaymentService
         }
 
         try {
-            $esito = $this->elaboraSessioneStripe($event, $config, $associazioneId);
+            $oggetto = (array) data_get($event, 'data.object', []);
+            $esito = $event['type'] !== 'checkout.session.completed' || data_get($oggetto, 'metadata.tipo') === DonazioniRicorrenti::TIPO
+                ? app(DonazioniRicorrenti::class)->evento($event['type'], $oggetto, $associazioneId)
+                : $this->elaboraSessioneStripe($event, $config, $associazioneId);
         } catch (\Throwable $e) {
             // Eccezione (deadlock, timeout del DB): la chiave non deve restare, altrimenti
             // il retry di Stripe verrebbe scartato come replay e il pagamento non registrato
@@ -517,6 +535,57 @@ class PaymentService
         }
 
         return true;
+    }
+
+    /**
+     * Notifica di Satispay: stato, importo e pagabile si leggono dall'API.
+     */
+    public function handleSatispay(string $associazioneId, string $pagamentoId): EsitoWebhook
+    {
+        $config = PaymentGatewaySetting::forTenant($associazioneId);
+
+        if ($config === null || ! $config->haChiaviSatispay()) {
+            return EsitoWebhook::FALLITO;
+        }
+
+        $pagamento = app(SatispayGateway::class)->pagamento($config, $pagamentoId);
+        if ($pagamento === null) {
+            return EsitoWebhook::FALLITO;
+        }
+        if (($pagamento['status'] ?? null) !== 'ACCEPTED' || ($pagamento['id'] ?? null) !== $pagamentoId) {
+            // In attesa o annullato: nulla da registrare
+            return EsitoWebhook::IGNORATO;
+        }
+
+        $tipo = (string) data_get($pagamento, 'metadata.tipo');
+        $pagabileId = (string) data_get($pagamento, 'metadata.pagabile_id');
+        if ($pagabileId === '') {
+            // Pagamento fatto con Satispay fuori dal gestionale
+            return EsitoWebhook::IGNORATO;
+        }
+
+        $importo = (int) ($pagamento['amount_unit'] ?? 0);
+        $pagabile = $this->trovaPagabile($tipo, $pagabileId, $associazioneId);
+        if ($pagabile !== null && ($importo !== (int) round($pagabile->getImporto() * 100) || ($pagamento['currency'] ?? 'EUR') !== 'EUR')) {
+            Log::warning('PaymentService: importo Satispay diverso da quello del pagabile, nessun accredito', [
+                'tipo' => $tipo,
+                'pagabile_id' => $pagabileId,
+                'amount_unit' => $importo,
+            ]);
+
+            return EsitoWebhook::IGNORATO;
+        }
+
+        $pagatore = data_get($pagamento, 'metadata.pagato_da');
+        $pagatore = is_string($pagatore) ? $this->accountPagatore($pagatore, $associazioneId) : null;
+
+        $ok = match ($tipo) {
+            Pagabile::TIPO_PRENOTAZIONE => $this->onPagamentoPrenotazioneCompletato($pagabileId, $associazioneId, 'satispay', $pagamentoId, $pagatore),
+            Pagabile::TIPO_DONAZIONE => $this->onPagamentoDonazioneCompletato($pagabileId, $associazioneId, 'satispay', $pagamentoId),
+            default => $this->onPaymentCompleted($pagabileId, $associazioneId, 'satispay', $pagamentoId, $importo / 100, $pagatore),
+        };
+
+        return $ok ? EsitoWebhook::OK : EsitoWebhook::FALLITO;
     }
 
     /**

@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Quote\ImpostazioniPagamentiRequest;
 use App\Models\PaymentGatewaySetting;
 use App\Models\Quota;
+use App\Services\Pagamenti\Gateways\SatispayGateway;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -32,7 +34,7 @@ class ImpostazioniPagamentiController extends Controller
         ]);
     }
 
-    public function update(ImpostazioniPagamentiRequest $request): RedirectResponse
+    public function update(ImpostazioniPagamentiRequest $request, SatispayGateway $satispay): RedirectResponse
     {
         $this->authorize('gestisciImpostazioni', Quota::class);
 
@@ -48,6 +50,8 @@ class ImpostazioniPagamentiController extends Controller
             'paypal_client_id' => (string) $request->input('paypal_client_id', ''),
             'paypal_mode' => (string) $request->input('paypal_mode', 'sandbox'),
             'paypal_webhook_id' => (string) $request->input('paypal_webhook_id', ''),
+            'satispay_enabled' => $request->boolean('satispay_enabled'),
+            'satispay_mode' => (string) $request->input('satispay_mode', 'live'),
             'auto_attivazione_pagamento' => $request->boolean('auto_attivazione_pagamento'),
             'valuta' => (string) $request->input('valuta', 'EUR'),
         ]);
@@ -61,6 +65,15 @@ class ImpostazioniPagamentiController extends Controller
         }
         if (filled($request->input('paypal_client_secret'))) {
             $settings->paypal_client_secret_encrypted = (string) $request->input('paypal_client_secret');
+        }
+
+        if (filled($request->input('satispay_codice'))) {
+            $chiavi = $satispay->attiva((string) $request->input('satispay_codice'), $settings->satispay_mode);
+            if ($chiavi === null) {
+                throw ValidationException::withMessages(['satispay_codice' => 'Satispay non ha accettato il codice di attivazione: controlla ambiente e codice, che vale una volta sola.']);
+            }
+            $settings->satispay_key_id = $chiavi['key_id'];
+            $settings->satispay_private_key_encrypted = $chiavi['private_key'];
         }
 
         $settings->save();

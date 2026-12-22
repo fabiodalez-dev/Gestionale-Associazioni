@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\BelongsToAssociazione;
+use App\Models\Concerns\HasDefaultActivityLog;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * Riga dell'estratto conto della banca importata da file: resta da abbinare
+ * finché non è collegata a un movimento di prima nota o messa da parte.
+ * L'impronta impedisce di importare due volte la stessa riga.
+ */
+class RigaBanca extends Model
+{
+    use BelongsToAssociazione;
+    use HasDefaultActivityLog;
+    use HasUuids;
+
+    public const STATO_NUOVA = 'nuova';
+
+    public const STATO_ABBINATA = 'abbinata';
+
+    public const STATO_IGNORATA = 'ignorata';
+
+    public const STATI = [
+        self::STATO_NUOVA => 'Da abbinare',
+        self::STATO_ABBINATA => 'Abbinate',
+        self::STATO_IGNORATA => 'Ignorate',
+    ];
+
+    protected $table = 'righe_banca';
+
+    protected $attributes = [
+        'stato' => 'nuova',
+    ];
+
+    protected $fillable = [
+        'associazione_id',
+        'data',
+        'importo',
+        'descrizione',
+        'impronta',
+        'stato',
+        'movimento_id',
+        'nome_file',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'data' => 'date',
+            'importo' => 'decimal:2',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<Movimento, $this>
+     */
+    public function movimento(): BelongsTo
+    {
+        return $this->belongsTo(Movimento::class, 'movimento_id');
+    }
+}

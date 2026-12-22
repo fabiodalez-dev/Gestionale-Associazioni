@@ -1,0 +1,125 @@
+<?php
+
+namespace Tests\Feature\Economia;
+
+use App\Models\Donazione;
+use App\Models\DonazioneRicorrente;
+use App\Notifications\Economia\RiepilogoDonazioniNotification;
+use App\Services\Pagamenti\Gateways\StripeGatewayInterface;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\URL;
+use Tests\TestCase;
+
+class DonazioniAnnualiTest extends TestCase
+{
+    use ConfiguraTenantEconomia;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->configuraTenant();
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+    }
+
+    private const CF = 'RSSMRA80A01H501U';
+
+    private function donazione(array $dati = []): Donazione
+    {
+        return Donazione::create($dati + [
+            'associazione_id' => $this->associazione->id,
+            'donatore_nome' => 'Mario Rossi',
+            'donatore_email' => 'mario@example.com',
+            'donatore_codice_fiscale' => self::CF,
+            'importo' => 100,
+            'stato' => Donazione::STATO_PAGATA,
+            'gateway' => 'bonifico',
+            'pagata_at' => '2026-03-10 10:00:00',
+        ]);
+    }
+
+    public function test_ricorrente_ogni_fattura_stripe_crea_una_sola_donazione_e_si_ferma_dal_link(): void
+    {
+        Notification::fake();
+        $this->configuraStripe();
+        $eventi = [];
+        $this->mock(StripeGatewayInterface::class, function ($mock) {
+            $mock->shouldReceive('constructWebhookEvent')->andReturnUsing(fn (string $p) => json_decode($p, true));
+            $mock->shouldReceive('createSubscriptionCheckout')->once()->andReturn('https://checkout.stripe.com/x');
+            $mock->shouldReceive('cancelSubscription')->once()->withArgs(fn ($c, string $id) => $id === 'sub_1')->andReturn(true);
+        });
+        $slug = $this->associazione->slug;
+        $corpo = ['importo' => 10, 'frequenza' => 'month', 'donatore_nome' => 'Mario Rossi', 'donatore_email' => 'mario@example.com', 'donatore_codice_fiscale' => strtolower(self::CF), 'gateway' => 'stripe'];
+        $this->post(route('pubblico.dona.store', $slug), ['gateway' => 'paypal'] + $corpo)->assertSessionHas('checkout_error');
+        $this->post(route('pubblico.dona.store', $slug), $corpo)->assertRedirect('https://checkout.stripe.com/x');
+        $ricorrenza = DonazioneRicorrente::query()->firstOrFail();
+        $this->assertSame(self::CF, $ricorrenza->donatore_codice_fiscale);
+
+        $meta = ['tipo' => 'donazione_ricorrente', 'pagabile_id' => $ricorrenza->id, 'associazione_id' => $this->associazione->id];
+        $invia = fn (string $id, string $tipo, array $oggetto) => $this->postJson(route('webhooks.stripe'), ['id' => $id, 'type' => $tipo, 'data' => ['object' => $oggetto]], ['Stripe-Signature' => 't=1,v1=a'])->assertOk();
+        $fattura = ['id' => 'in_1', 'amount_paid' => 1000, 'parent' => ['subscription_details' => ['subscription' => 'sub_1', 'metadata' => $meta]]];
+        $invia('evt_1', 'invoice.paid', $fattura);
+        $invia('evt_2', 'invoice.paid', $fattura);
+        $invia('evt_3', 'invoice.paid', ['id' => 'in_2'] + $fattura);
+        // Una fattura Stripe che non è nostra non tocca nulla
+        $invia('evt_4', 'invoice.paid', ['id' => 'in_9', 'amount_paid' => 500]);
+        $this->assertSame(2, $ricorrenza->donazioni()->count());
+        $this->assertDatabaseCount('movimenti', 2);
+        $this->assertSame(DonazioneRicorrente::STATO_ATTIVA, $ricorrenza->refresh()->stato);
+
+        $parametri = ['associazione' => $slug, 'ricorrenza' => $ricorrenza->id];
+        $this->get(route('pubblico.dona.ricorrente', $parametri))->assertForbidden();
+        $this->get(URL::signedRoute('pubblico.dona.ricorrente', $parametri))->assertOk()->assertSee('Ferma la donazione');
+        $this->post(URL::signedRoute('pubblico.dona.ricorrente.ferma', $parametri))->assertSessionHas('success');
+        $this->assertSame(DonazioneRicorrente::STATO_TERMINATA, $ricorrenza->refresh()->stato);
+    }
+
+    public function test_riepilogo_per_donatore_e_file_per_il_730(): void
+    {
+        Notification::fake();
+        $this->associazione->update(['nome' => 'Società Più', 'codice_fiscale' => '01234567890', 'citta' => 'Roma', 'provincia' => 'RM', 'email' => 'ente@example.com']);
+        $prima = $this->donazione();
+        // Stesso donatore riconosciuto dall'email, contanti a parte, importi troncati all'euro
+        $this->donazione(['donatore_codice_fiscale' => null, 'importo' => 20.9]);
+        $this->donazione(['gateway' => 'contanti', 'importo' => 50]);
+        $this->donazione(['donatore_codice_fiscale' => 'VRDLGI80A01H501O', 'donatore_email' => 'no@example.com', 'no_precompilata' => true]);
+        // Donazione del 2025 restituita nel 2026
+        $vecchia = $this->donazione(['importo' => 70, 'pagata_at' => '2025-05-01']);
+        $this->post(route('donazioni.rimborsa', $vecchia), ['data' => '2026-04-01'])->assertSessionHasNoErrors();
+        $this->post(route('donazioni.rimborsa', $vecchia), ['data' => '2026-04-01'])->assertSessionHasErrors('data');
+        $this->assertDatabaseHas('movimenti', ['tipo' => 'uscita', 'importo' => 70]);
+
+        $this->get(route('donazioni.riepilogo', ['anno' => 2026]))->assertOk()->assertSee('120,90')->assertSee('50,00');
+        $this->get(route('donazioni.attestazione', [$prima, 'anno' => 2026]))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->get(route('donazioni.attestazione', [$prima, 'anno' => 2024]))->assertNotFound();
+
+        $file = $this->get(route('donazioni.tracciato-file', ['anno' => 2026, 'invio' => '0']))->assertOk()->getContent();
+        $righe = str_split($file, 1800);
+        $this->assertCount(4, $righe);
+        $this->assertSame(['0', '1', '2', '9'], array_map(fn (string $r) => $r[0], $righe));
+        foreach ($righe as $riga) {
+            $this->assertSame("A\r\n", substr($riga, 1797));
+        }
+        $this->assertSame('EON000'.str_repeat(' ', 17).'01234567890'.str_pad('SOCIETA PIU', 60).str_pad('ROMA', 40).'RM', substr($righe[0], 1, 136));
+        $this->assertSame('  82026', substr($righe[0], 137, 7));
+        $this->assertSame('ente@example.com', rtrim(substr($righe[0], 161, 100)));
+        $this->assertSame(self::CF.'000000120', substr($righe[1], 1, 25));
+        $this->assertSame(self::CF.'2025000000070', substr($righe[2], 1, 29));
+        $this->get(route('donazioni.tracciato-file', ['anno' => 2026, 'invio' => '1']))->assertSessionHasErrors('protocollo');
+
+        $this->post(route('donazioni.invia'), ['anno' => 2026])->assertSessionHasNoErrors();
+        Notification::assertSentOnDemandTimes(RiepilogoDonazioniNotification::class, 2);
+        $email = (new RiepilogoDonazioniNotification($this->associazione, 2026, $prima->id))->toMail(new \stdClass);
+        $this->assertCount(1, $email->rawAttachments);
+    }
+
+    public function test_registra_una_donazione_a_mano(): void
+    {
+        $this->post(route('donazioni.store'), ['donatore_nome' => 'A', 'donatore_codice_fiscale' => 'SBAGLIATO', 'importo' => 10, 'pagata_at' => today()->toDateString(), 'gateway' => 'bonifico'])->assertSessionHasErrors('donatore_codice_fiscale');
+        $this->post(route('donazioni.store'), ['donatore_nome' => 'A', 'importo' => 10, 'pagata_at' => today()->toDateString(), 'gateway' => 'bonifico'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('movimenti', ['importo' => 10, 'tipo' => 'entrata', 'metodo' => 'bonifico']);
+        $this->get(route('donazioni.index'))->assertOk()->assertSee('Registra una donazione');
+        $this->actingAs($this->creaUtenteSenzaPermessi())->get(route('donazioni.riepilogo'))->assertForbidden();
+    }
+}

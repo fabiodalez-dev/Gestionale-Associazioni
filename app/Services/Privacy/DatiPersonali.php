@@ -10,9 +10,11 @@ use App\Models\DocumentoSocio;
 use App\Models\FirmaModulo;
 use App\Models\IscrizioneCorso;
 use App\Models\Istruttore;
+use App\Models\MandatoSepa;
 use App\Models\Prenotazione;
 use App\Models\Proposta;
 use App\Models\RichiestaIscrizione;
+use App\Models\RimborsoSpese;
 use App\Models\RubricaScheda;
 use App\Models\Socio;
 use Illuminate\Database\Eloquent\Model;
@@ -61,6 +63,8 @@ class DatiPersonali
                 ->map(fn (Model $v) => ['campo' => $v->campo?->nome_campo, 'valore' => $v->valore])->all(),
             'tessere' => $this->righe($socio->tessere()->orderBy('data_emissione')->get()),
             'quote' => $this->righe($socio->quote()->orderBy('anno')->get()),
+            'mandati_sepa' => $this->righe(MandatoSepa::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('firmato_il')->get()),
+            'rimborsi_spese' => $this->righe(RimborsoSpese::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('created_at')->get(), ['deciso_da']),
             // Modalità ASD/SSD (issue #83)
             'tesseramenti_sportivi' => $this->righe($socio->tesseramentiSportivi()->withoutGlobalScopes()->orderBy('stagione')->get(), ['affiliazione_id']),
             'iscrizioni_corso' => $socio->iscrizioniCorso()->withoutGlobalScopes()->with(['corso' => fn ($q) => $q->withoutGlobalScopes()->withTrashed()])->orderBy('data_iscrizione')->get()

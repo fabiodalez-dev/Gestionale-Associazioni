@@ -31,6 +31,9 @@ class ImpostazioniPagamentiRequest extends FormRequest
             // Senza webhook id la firma dei webhook non è verificabile: obbligatorio se PayPal è abilitato
             'paypal_webhook_id' => [Rule::requiredIf(fn () => $this->boolean('paypal_enabled')), 'nullable', 'string', 'max:255'],
             'auto_attivazione_pagamento' => ['sometimes', 'boolean'],
+            'satispay_enabled' => ['sometimes', 'boolean'],
+            'satispay_mode' => ['sometimes', Rule::in(['live', 'sandbox'])],
+            'satispay_codice' => ['nullable', 'string', 'alpha_num:ascii', 'max:20'],
             'valuta' => ['required', 'string', 'size:3', 'alpha'],
         ];
     }

@@ -64,6 +64,7 @@ class Movimento extends Model
         'origine_type',
         'origine_id',
         'registrato_da',
+        'raccolta_id',
     ];
 
     protected function casts(): array

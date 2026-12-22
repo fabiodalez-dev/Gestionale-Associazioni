@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\FatturaRicevuta;
 use App\Models\Progetto;
+use App\Models\RaccoltaFondi;
+use App\Models\RimborsoSpese;
 use App\Models\Riunione;
 use App\Models\Verbale;
 use App\Support\Media\NomeFileSicuro;
@@ -30,6 +32,8 @@ class AllegatiController extends Controller
         'riunioni' => [Riunione::class, 'Riunione', 'riunioni.show'],
         'progetti' => [Progetto::class, 'Progetto', 'progetti.show'],
         'fatture-ricevute' => [FatturaRicevuta::class, 'Fattura ricevuta', 'fatture-ricevute.index'],
+        'raccolte' => [RaccoltaFondi::class, 'Raccolta fondi', 'raccolte.show'],
+        'rimborsi' => [RimborsoSpese::class, 'Rimborso spese', 'rimborsi.show'],
     ];
 
     public const ESTENSIONI = 'pdf,doc,docx,odt,xls,xlsx,ods,ppt,pptx,odp,txt,csv,jpg,jpeg,png,webp,zip';

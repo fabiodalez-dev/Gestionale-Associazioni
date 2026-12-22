@@ -1,0 +1,72 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\BelongsToAssociazione;
+use App\Models\Concerns\HasDefaultActivityLog;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * Quota di una distinta SEPA, con l'importo del momento dell'invio.
+ */
+class AddebitoSepa extends Model
+{
+    use BelongsToAssociazione;
+    use HasDefaultActivityLog;
+    use HasUuids;
+
+    public const ESITO_IN_CORSO = 'in_corso';
+
+    public const ESITO_INCASSATO = 'incassato';
+
+    public const ESITO_INSOLUTO = 'insoluto';
+
+    protected $table = 'addebiti_sepa';
+
+    protected $attributes = [
+        'esito' => 'in_corso',
+    ];
+
+    protected $fillable = [
+        'associazione_id',
+        'distinta_id',
+        'mandato_id',
+        'quota_id',
+        'importo',
+        'descrizione',
+        'esito',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'importo' => 'decimal:2',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<DistintaSepa, $this>
+     */
+    public function distinta(): BelongsTo
+    {
+        return $this->belongsTo(DistintaSepa::class, 'distinta_id');
+    }
+
+    /**
+     * @return BelongsTo<MandatoSepa, $this>
+     */
+    public function mandato(): BelongsTo
+    {
+        return $this->belongsTo(MandatoSepa::class, 'mandato_id');
+    }
+
+    /**
+     * @return BelongsTo<Quota, $this>
+     */
+    public function quota(): BelongsTo
+    {
+        return $this->belongsTo(Quota::class, 'quota_id');
+    }
+}

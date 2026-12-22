@@ -65,7 +65,7 @@
                     @endif
                 </div>
 
-                @if ($hasStripe || $hasPayPal)
+                @if ($hasStripe || $hasPayPal || $hasSatispay)
                     <div class="d-grid gap-2">
                         @if ($hasStripe)
                             <form method="POST"
@@ -83,6 +83,12 @@
                                 <button type="submit" class="btn btn-outline-secondary btn-lg w-100">
                                     <i class="bi bi-paypal me-2"></i>Paga con PayPal
                                 </button>
+                            </form>
+                        @endif
+                        @if ($hasSatispay)
+                            <form method="POST" action="{{ route('pubblico.prenotazioni.checkout', ['associazione' => $associazione->slug, 'prenotazione' => $prenotazione->id, 'gateway' => 'satispay']) }}">
+                                @csrf
+                                <button type="submit" class="btn btn-outline-danger btn-lg w-100">Paga con Satispay</button>
                             </form>
                         @endif
                     </div>

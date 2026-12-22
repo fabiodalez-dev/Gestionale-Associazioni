@@ -2,6 +2,7 @@
 
 namespace App\Services\Pagamenti\Gateways;
 
+use App\Models\DonazioneRicorrente;
 use App\Models\PaymentGatewaySetting;
 use App\Services\Pagamenti\Pagabile;
 
@@ -24,6 +25,21 @@ interface StripeGatewayInterface
         string $successUrl,
         string $cancelUrl
     ): ?string;
+
+    /**
+     * Checkout di un abbonamento per una donazione che si ripete.
+     *
+     * @return string|null URL di checkout (null su errore API)
+     */
+    public function createSubscriptionCheckout(
+        PaymentGatewaySetting $config,
+        DonazioneRicorrente $ricorrenza,
+        string $successUrl,
+        string $cancelUrl
+    ): ?string;
+
+    /** Vero se l'abbonamento non farà altri addebiti. */
+    public function cancelSubscription(PaymentGatewaySetting $config, string $subscriptionId): bool;
 
     /**
      * Verifica la firma del webhook e restituisce l'evento come array.

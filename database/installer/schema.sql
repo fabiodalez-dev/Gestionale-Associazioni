@@ -75,6 +75,29 @@ CREATE TABLE `activity_log` (
   KEY `activity_log_log_name_index` (`log_name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `addebiti_sepa`;
+CREATE TABLE `addebiti_sepa` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `distinta_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `mandato_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `quota_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `importo` decimal(12,2) NOT NULL,
+  `descrizione` varchar(140) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `esito` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'in_corso',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `addebiti_sepa_associazione_id_foreign` (`associazione_id`),
+  KEY `addebiti_sepa_distinta_id_foreign` (`distinta_id`),
+  KEY `addebiti_sepa_mandato_id_foreign` (`mandato_id`),
+  KEY `addebiti_sepa_quota_id_foreign` (`quota_id`),
+  CONSTRAINT `addebiti_sepa_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `addebiti_sepa_distinta_id_foreign` FOREIGN KEY (`distinta_id`) REFERENCES `distinte_sepa` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `addebiti_sepa_mandato_id_foreign` FOREIGN KEY (`mandato_id`) REFERENCES `mandati_sepa` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `addebiti_sepa_quota_id_foreign` FOREIGN KEY (`quota_id`) REFERENCES `quote` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `adempimenti`;
 CREATE TABLE `adempimenti` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -903,6 +926,21 @@ CREATE TABLE `discussioni_spazi` (
   CONSTRAINT `discussioni_spazi_tag_id_foreign` FOREIGN KEY (`tag_id`) REFERENCES `tags` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `distinte_sepa`;
+CREATE TABLE `distinte_sepa` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `addebito_il` date NOT NULL,
+  `messaggio` varchar(35) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `totale` decimal(12,2) NOT NULL,
+  `esito_il` date DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `distinte_sepa_associazione_id_foreign` (`associazione_id`),
+  CONSTRAINT `distinte_sepa_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `documenti`;
 CREATE TABLE `documenti` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -992,13 +1030,40 @@ CREATE TABLE `donazioni` (
   `gateway` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `transaction_id` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `pagata_at` datetime DEFAULT NULL,
+  `donatore_codice_fiscale` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `no_precompilata` tinyint(1) NOT NULL DEFAULT '0',
+  `rimborsata_il` date DEFAULT NULL,
+  `ricorrenza_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_donazioni_assoc_stato` (`associazione_id`,`stato`),
   KEY `idx_donazioni_assoc_pagata` (`associazione_id`,`pagata_at`),
   KEY `donazioni_associazione_id_index` (`associazione_id`),
-  CONSTRAINT `donazioni_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+  KEY `donazioni_ricorrenza_id_foreign` (`ricorrenza_id`),
+  CONSTRAINT `donazioni_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `donazioni_ricorrenza_id_foreign` FOREIGN KEY (`ricorrenza_id`) REFERENCES `donazioni_ricorrenti` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `donazioni_ricorrenti`;
+CREATE TABLE `donazioni_ricorrenti` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `donatore_nome` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `donatore_email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `donatore_codice_fiscale` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `importo` decimal(10,2) NOT NULL,
+  `frequenza` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'month',
+  `anonimo` tinyint(1) NOT NULL DEFAULT '0',
+  `no_precompilata` tinyint(1) NOT NULL DEFAULT '0',
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'in_attesa',
+  `stripe_subscription_id` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `terminata_il` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `donazioni_ricorrenti_associazione_id_stato_index` (`associazione_id`,`stato`),
+  CONSTRAINT `donazioni_ricorrenti_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `elezioni`;
@@ -1572,6 +1637,26 @@ CREATE TABLE `jobs` (
   KEY `jobs_queue_index` (`queue`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `mandati_sepa`;
+CREATE TABLE `mandati_sepa` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `intestatario` varchar(70) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `iban` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `riferimento` varchar(35) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `firmato_il` date NOT NULL,
+  `revocato_il` date DEFAULT NULL,
+  `usato_il` date DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `mandati_sepa_associazione_id_riferimento_unique` (`associazione_id`,`riferimento`),
+  KEY `mandati_sepa_socio_id_foreign` (`socio_id`),
+  CONSTRAINT `mandati_sepa_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `mandati_sepa_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `mansioni`;
 CREATE TABLE `mansioni` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -1769,6 +1854,7 @@ CREATE TABLE `movimenti` (
   `imposta` decimal(10,2) DEFAULT NULL,
   `imposta_detraibile` decimal(10,2) DEFAULT NULL,
   `progetto_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `raccolta_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `descrizione` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `metodo` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `origine_type` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -1786,9 +1872,11 @@ CREATE TABLE `movimenti` (
   KEY `movimenti_categoria_id_index` (`categoria_id`),
   KEY `movimenti_progetto_id_index` (`progetto_id`),
   KEY `movimenti_sede_id_index` (`sede_id`),
+  KEY `movimenti_raccolta_id_foreign` (`raccolta_id`),
   CONSTRAINT `movimenti_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `movimenti_categoria_id_foreign` FOREIGN KEY (`categoria_id`) REFERENCES `categorie_movimento` (`id`) ON DELETE SET NULL,
   CONSTRAINT `movimenti_progetto_id_foreign` FOREIGN KEY (`progetto_id`) REFERENCES `progetti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `movimenti_raccolta_id_foreign` FOREIGN KEY (`raccolta_id`) REFERENCES `raccolte_fondi` (`id`) ON DELETE SET NULL,
   CONSTRAINT `movimenti_registrato_da_foreign` FOREIGN KEY (`registrato_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
   CONSTRAINT `movimenti_sede_id_foreign` FOREIGN KEY (`sede_id`) REFERENCES `sedi` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -1940,6 +2028,10 @@ CREATE TABLE `payment_gateway_settings` (
   `paypal_client_secret_encrypted` text COLLATE utf8mb4_unicode_ci,
   `paypal_mode` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'sandbox',
   `paypal_webhook_id` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT '',
+  `satispay_enabled` tinyint(1) NOT NULL DEFAULT '0',
+  `satispay_mode` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'live',
+  `satispay_key_id` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `satispay_private_key_encrypted` text COLLATE utf8mb4_unicode_ci,
   `auto_attivazione_pagamento` tinyint(1) NOT NULL DEFAULT '1',
   `valuta` varchar(3) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'EUR',
   `created_at` timestamp NULL DEFAULT NULL,
@@ -2252,6 +2344,23 @@ CREATE TABLE `quote` (
   CONSTRAINT `quote_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `raccolte_fondi`;
+CREATE TABLE `raccolte_fondi` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `dal` date NOT NULL,
+  `al` date NOT NULL,
+  `luogo` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `relazione` text COLLATE utf8mb4_unicode_ci,
+  `depositata_il` date DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `raccolte_fondi_associazione_id_foreign` (`associazione_id`),
+  CONSTRAINT `raccolte_fondi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `rendiconti_cassa`;
 CREATE TABLE `rendiconti_cassa` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -2493,6 +2602,51 @@ CREATE TABLE `richieste_registrazione` (
   KEY `richieste_registrazione_associazione_id_index` (`associazione_id`),
   CONSTRAINT `richieste_registrazione_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE SET NULL,
   CONSTRAINT `richieste_registrazione_gestita_da_foreign` FOREIGN KEY (`gestita_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `righe_banca`;
+CREATE TABLE `righe_banca` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `data` date NOT NULL,
+  `importo` decimal(12,2) NOT NULL,
+  `descrizione` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `impronta` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'nuova',
+  `movimento_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nome_file` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `righe_banca_associazione_id_impronta_unique` (`associazione_id`,`impronta`),
+  KEY `righe_banca_movimento_id_foreign` (`movimento_id`),
+  KEY `righe_banca_associazione_id_stato_data_index` (`associazione_id`,`stato`,`data`),
+  CONSTRAINT `righe_banca_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `righe_banca_movimento_id_foreign` FOREIGN KEY (`movimento_id`) REFERENCES `movimenti` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `rimborsi_spese`;
+CREATE TABLE `rimborsi_spese` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `descrizione` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `voci` json NOT NULL,
+  `totale` decimal(10,2) NOT NULL,
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'richiesto',
+  `motivazione` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `deciso_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `deciso_il` timestamp NULL DEFAULT NULL,
+  `pagato_il` date DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `rimborsi_spese_socio_id_foreign` (`socio_id`),
+  KEY `rimborsi_spese_deciso_da_foreign` (`deciso_da`),
+  KEY `rimborsi_spese_associazione_id_stato_index` (`associazione_id`,`stato`),
+  CONSTRAINT `rimborsi_spese_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `rimborsi_spese_deciso_da_foreign` FOREIGN KEY (`deciso_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `rimborsi_spese_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `risposte_sondaggio`;
@@ -3307,6 +3461,23 @@ CREATE TABLE `verbali` (
   CONSTRAINT `verbali_evento_id_foreign` FOREIGN KEY (`evento_id`) REFERENCES `eventi` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `voci_preventivo`;
+CREATE TABLE `voci_preventivo` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `anno` smallint unsigned NOT NULL,
+  `categoria_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `importo` decimal(12,2) NOT NULL,
+  `nota` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `voci_preventivo_associazione_id_anno_categoria_id_unique` (`associazione_id`,`anno`,`categoria_id`),
+  KEY `voci_preventivo_categoria_id_foreign` (`categoria_id`),
+  CONSTRAINT `voci_preventivo_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `voci_preventivo_categoria_id_foreign` FOREIGN KEY (`categoria_id`) REFERENCES `categorie_movimento` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `votanti_elezione`;
 CREATE TABLE `votanti_elezione` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -3534,6 +3705,9 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_22_100000_add_pagata_da_account_to_quote_e_prenotazioni', 1),
 ('2026_12_22_120000_add_rendiconto_per_cassa', 1),
 ('2026_12_22_140000_create_cinque_per_mille_tables', 1),
-('2026_12_22_160000_create_fatture_tables', 1);
+('2026_12_22_160000_create_fatture_tables', 1),
+('2026_12_22_170000_create_banca_sepa_e_satispay', 1),
+('2026_12_22_170100_create_donazioni_ricorrenti_e_raccolte', 1),
+('2026_12_22_170200_create_rimborsi_spese_e_preventivo', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

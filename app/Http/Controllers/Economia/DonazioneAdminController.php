@@ -3,18 +3,36 @@
 namespace App\Http\Controllers\Economia;
 
 use App\Http\Controllers\Controller;
+use App\Models\Associazione;
 use App\Models\Donazione;
+use App\Models\DonazioneRicorrente;
+use App\Notifications\Economia\RiepilogoDonazioniNotification;
+use App\Services\Economia\DonazioneService;
+use App\Services\Economia\DonazioniRicorrenti;
+use App\Services\Economia\RiepilogoDonazioni;
+use App\Services\Economia\TracciatoErogazioni;
+use App\Settings\DonazioniSettings;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Elenco donazioni admin (f.15 del piano "Gestione 2"): sola lettura,
- * filtro per stato, totale incassato del tenant.
+ * Donazioni lato segreteria: elenco, donazioni ricevute fuori dal sito,
+ * rimborsi, donazioni ricorrenti, attestazioni annuali e file per il 730
+ * precompilato.
  */
 class DonazioneAdminController extends Controller
 {
     use AuthorizesRequests;
+
+    /** Metodi di una donazione registrata a mano. */
+    public const METODI = ['bonifico' => 'Bonifico', 'carta' => 'Carta', 'assegno' => 'Assegno', 'satispay' => 'Satispay', 'contanti' => 'Contanti'];
+
+    public function __construct(private readonly RiepilogoDonazioni $riepilogo) {}
 
     public function index(Request $request): View
     {
@@ -30,9 +48,149 @@ class DonazioneAdminController extends Controller
 
         return view('economia.donazioni.index', [
             'donazioni' => $query->paginate(25)->withQueryString(),
-            'totalePagate' => (float) Donazione::query()->pagate()->sum('importo'),
-            'numeroPagate' => Donazione::query()->pagate()->count(),
+            'totalePagate' => (float) Donazione::query()->pagate()->whereNull('rimborsata_il')->sum('importo'),
+            'numeroPagate' => Donazione::query()->pagate()->whereNull('rimborsata_il')->count(),
             'filtroStato' => $stato,
+            'ricorrenti' => DonazioneRicorrente::query()->where('stato', DonazioneRicorrente::STATO_ATTIVA)->withCount('donazioni')->orderBy('created_at')->get(),
         ]);
+    }
+
+    public function store(Request $request, DonazioneService $donazioni): RedirectResponse
+    {
+        $this->authorize('create', Donazione::class);
+
+        $request->merge(['donatore_codice_fiscale' => strtoupper((string) preg_replace('/\s+/', '', (string) $request->input('donatore_codice_fiscale'))) ?: null]);
+        $dati = $request->validate([
+            'donatore_nome' => ['required', 'string', 'max:150'],
+            'donatore_email' => ['nullable', 'email:rfc', 'max:255'],
+            'donatore_codice_fiscale' => ['nullable', 'string', 'max:16', 'codice_fiscale'],
+            'importo' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999'],
+            'pagata_at' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'gateway' => ['required', Rule::in(array_keys(self::METODI))],
+            'anonimo' => ['boolean'],
+            'no_precompilata' => ['boolean'],
+            'ricevuta' => ['boolean'],
+        ], [], ['gateway' => 'metodo', 'pagata_at' => 'data']);
+        unset($dati['ricevuta']);
+        $donazioni->registraPagata($dati + ['associazione_id' => $this->associazione()->id], $request->boolean('ricevuta'));
+
+        return redirect()->route('donazioni.index')->with('success', 'Donazione registrata, anche in prima nota.');
+    }
+
+    public function rimborsa(Request $request, Donazione $donazione, DonazioneService $donazioni): RedirectResponse
+    {
+        $this->authorize('update', $donazione);
+
+        $dati = $request->validate(['data' => ['required', 'date_format:Y-m-d', 'before_or_equal:today', 'after_or_equal:'.($donazione->pagata_at?->toDateString() ?? 'today')]]);
+        $donazioni->rimborsa($donazione, $dati['data'], (string) $request->user()?->getAuthIdentifier());
+
+        return redirect()->route('donazioni.index')->with('success', 'Rimborso registrato. Il denaro va restituito dal conto o dal circuito di pagamento.');
+    }
+
+    public function fermaRicorrente(DonazioneRicorrente $ricorrenza, DonazioniRicorrenti $ricorrenti): RedirectResponse
+    {
+        $this->authorize('update', $ricorrenza);
+
+        return $ricorrenti->termina($ricorrenza)
+            ? redirect()->route('donazioni.index')->with('success', 'Donazione ricorrente fermata.')
+            : redirect()->route('donazioni.index')->withErrors(['ricorrenza' => 'Stripe non ha confermato: riprova o fermala dalla dashboard di Stripe.']);
+    }
+
+    public function riepilogo(Request $request, TracciatoErogazioni $tracciato): View
+    {
+        $this->authorize('viewAny', Donazione::class);
+
+        $anno = $this->anno($request);
+        $associazione = $this->associazione();
+
+        return view('economia.donazioni.riepilogo', [
+            'anno' => $anno,
+            'donatori' => $this->riepilogo->donatori($associazione->id, $anno),
+            'associazione' => $associazione,
+            'impostazioni' => $associazione->datiDonazioni(),
+            'mancanti' => $tracciato->mancanti($associazione),
+            'erogazioni' => $tracciato->erogazioni($associazione->id, $anno),
+            'rimborsi' => $tracciato->rimborsi($associazione->id, $anno),
+        ]);
+    }
+
+    public function attestazione(Request $request, Donazione $donazione): Response
+    {
+        $this->authorize('view', $donazione);
+
+        $anno = $this->anno($request);
+        $associazione = $this->associazione();
+        $donatore = $this->riepilogo->donatore($associazione->id, $anno, $donazione->id);
+        abort_if($donatore === null, 404);
+
+        return response($this->riepilogo->pdf($associazione, $anno, $donatore), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="donazioni-'.$anno.'.pdf"',
+        ]);
+    }
+
+    /** Invia l'attestazione a un donatore, o a tutti quelli con un'email. */
+    public function invia(Request $request): RedirectResponse
+    {
+        $this->authorize('create', Donazione::class);
+
+        $request->validate(['donazione_id' => ['nullable', 'uuid']]);
+        $anno = $this->anno($request);
+        $associazione = $this->associazione();
+        $destinatari = $this->riepilogo->donatori($associazione->id, $anno)
+            ->filter(fn (array $d) => filled($d['email']) && (! $request->filled('donazione_id') || $d['id'] === $request->input('donazione_id')));
+        foreach ($destinatari as $donatore) {
+            Notification::route('mail', $donatore['email'])->notify(new RiepilogoDonazioniNotification($associazione, $anno, $donatore['id']));
+        }
+
+        return redirect()->route('donazioni.riepilogo', ['anno' => $anno])
+            ->with('success', $destinatari->count() === 1 ? 'Riepilogo in invio.' : $destinatari->count().' riepiloghi in invio.');
+    }
+
+    /** File per il 730 precompilato, da controllare e trasmettere con i programmi dell'Agenzia. */
+    public function tracciato(Request $request, TracciatoErogazioni $tracciato): Response|RedirectResponse
+    {
+        $this->authorize('create', Donazione::class);
+
+        $dati = $request->validate([
+            'invio' => ['required', Rule::in([TracciatoErogazioni::ORDINARIO, TracciatoErogazioni::SOSTITUTIVO, TracciatoErogazioni::ANNULLAMENTO])],
+            'protocollo' => ['nullable', 'digits_between:1,17', Rule::requiredIf($request->input('invio') !== TracciatoErogazioni::ORDINARIO)],
+        ], ['protocollo.required' => 'Serve il protocollo del file già inviato.']);
+        $anno = $this->anno($request);
+        $associazione = $this->associazione();
+        $manca = $tracciato->mancanti($associazione);
+        if ($manca !== []) {
+            return redirect()->route('donazioni.riepilogo', ['anno' => $anno])->withErrors($manca);
+        }
+
+        return response($tracciato->genera($associazione, $anno, $dati['invio'], (string) ($dati['protocollo'] ?? '')), 200, [
+            'Content-Type' => 'text/plain; charset=us-ascii',
+            'Content-Disposition' => 'attachment; filename="erogazioni-'.$anno.'.txt"',
+        ]);
+    }
+
+    public function impostazioni(Request $request): RedirectResponse
+    {
+        $associazione = $this->associazione();
+        $this->authorize('manageSettings', $associazione);
+
+        $dati = $request->validate([
+            'tipologia' => ['required', Rule::in(array_map('strval', array_keys(DonazioniSettings::TIPOLOGIE)))],
+            'requisiti' => ['boolean'],
+            'testo_attestazione' => ['nullable', 'string', 'max:2000'],
+        ]);
+        $associazione->datiDonazioni()->aggiorna(['requisiti' => $request->boolean('requisiti'), 'testo_attestazione' => (string) ($dati['testo_attestazione'] ?? ''), 'tipologia' => $dati['tipologia']]);
+
+        return redirect()->route('donazioni.riepilogo')->with('success', 'Impostazioni salvate.');
+    }
+
+    private function anno(Request $request): int
+    {
+        return min(max((int) $request->input('anno', now()->year - 1), 2017), now()->year);
+    }
+
+    private function associazione(): Associazione
+    {
+        return Associazione::query()->findOrFail((string) session('associazione_id'));
     }
 }

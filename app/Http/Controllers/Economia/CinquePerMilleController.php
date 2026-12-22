@@ -79,14 +79,15 @@ class CinquePerMilleController extends Controller
     {
         $this->authorize('update', $contributo);
 
-        /** @var array{movimento_id: string, macrovoce: string, importo?: string|null, descrizione?: string|null, da_accantonamento?: bool} $dati */
+        /** @var array{movimento_id: string, macrovoce: string, importo_spesa?: string|null, descrizione?: string|null, da_accantonamento?: bool} $dati */
         $dati = $request->validate([
             'movimento_id' => ['required', 'uuid'],
             'macrovoce' => ['required', 'string', Rule::in(array_map('strval', array_keys(ContributoCinquePerMille::MACROVOCI)))],
-            'importo' => ['nullable', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999999'],
+            // Nome diverso dall'importo del contributo: i due moduli stanno nella stessa pagina
+            'importo_spesa' => ['nullable', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999999'],
             'descrizione' => ['nullable', 'string', 'max:255'],
             'da_accantonamento' => ['boolean'],
-        ], [], ['movimento_id' => 'movimento']);
+        ], [], ['movimento_id' => 'movimento', 'importo_spesa' => 'importo']);
 
         (new RendicontoCinquePerMille($contributo))->imputa($dati);
 

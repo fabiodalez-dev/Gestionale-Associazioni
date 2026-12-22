@@ -80,6 +80,8 @@ class RendicontoCinquePerMille
         }
         if ($this->residuoAccantonamento() < 0) {
             $avvisi[] = "Le spese dell'accantonamento lo superano di ".$euro($this->residuoAccantonamento()).'.';
+        } elseif ($this->residuoAccantonamento() > 0 && $this->contributo->periodo(true)[1]->isBefore(today())) {
+            $avvisi[] = "Dell'accantonamento restano ".$euro($this->residuoAccantonamento()).' non spesi, e il termine è passato il '.$this->contributo->periodo(true)[1]->format('d/m/Y').'.';
         }
         if (blank($this->contributo->relazione)) {
             $avvisi[] = 'Manca la relazione illustrativa.';
@@ -102,7 +104,7 @@ class RendicontoCinquePerMille
     /**
      * Imputa al contributo un'uscita, per intero o in parte.
      *
-     * @param  array{movimento_id: string, macrovoce: string, importo?: string|null, descrizione?: string|null, da_accantonamento?: bool}  $dati
+     * @param  array{movimento_id: string, macrovoce: string, importo_spesa?: string|null, descrizione?: string|null, da_accantonamento?: bool}  $dati
      *
      * @throws ValidationException
      */
@@ -119,10 +121,10 @@ class RendicontoCinquePerMille
             }
 
             $residuo = self::residuo($movimento);
-            $importo = filled($dati['importo'] ?? null) ? ScorporoIva::inCentesimi($dati['importo']) : $residuo;
+            $importo = filled($dati['importo_spesa'] ?? null) ? ScorporoIva::inCentesimi($dati['importo_spesa']) : $residuo;
             if ($importo <= 0 || $importo > $residuo) {
                 throw ValidationException::withMessages([
-                    'importo' => 'Di questo movimento si possono ancora imputare '.number_format(max(0, $residuo) / 100, 2, ',', '.').' €.',
+                    'importo_spesa' => 'Di questo movimento si possono ancora imputare '.number_format(max(0, $residuo) / 100, 2, ',', '.').' €.',
                 ]);
             }
 
@@ -146,9 +148,13 @@ class RendicontoCinquePerMille
     {
         [$dal, $al] = $this->contributo->periodo($this->accantonato() > 0);
 
+        $movimenti = Movimento::query()->uscite()->delPeriodo($dal, $al)->orderBy('data')->get();
+        $imputati = SpesaCinquePerMille::query()->whereIn('movimento_id', $movimenti->modelKeys())
+            ->groupBy('movimento_id')->selectRaw('movimento_id, SUM(importo) as totale')->pluck('totale', 'movimento_id');
+
         $righe = [];
-        foreach (Movimento::query()->uscite()->delPeriodo($dal, $al)->orderBy('data')->get() as $movimento) {
-            $residuo = self::residuo($movimento);
+        foreach ($movimenti as $movimento) {
+            $residuo = self::residuo($movimento, (string) ($imputati[$movimento->id] ?? '0'));
             if ($residuo > 0) {
                 $righe[] = ['movimento' => $movimento, 'residuo' => $residuo / 100.0];
             }
@@ -175,11 +181,11 @@ class RendicontoCinquePerMille
      * Centesimi ancora imputabili di un'uscita, su tutti i contributi. L'IVA
      * detraibile si recupera, quindi non è una spesa.
      */
-    private static function residuo(Movimento $movimento): int
+    private static function residuo(Movimento $movimento, ?string $imputato = null): int
     {
         return ScorporoIva::inCentesimi($movimento->importo)
             - ScorporoIva::inCentesimi($movimento->imposta_detraibile)
-            - ScorporoIva::inCentesimi((string) SpesaCinquePerMille::query()->where('movimento_id', $movimento->id)->sum('importo'));
+            - ScorporoIva::inCentesimi($imputato ?? (string) SpesaCinquePerMille::query()->where('movimento_id', $movimento->id)->sum('importo'));
     }
 
     private function accantonato(): int

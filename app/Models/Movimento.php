@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Movimento di prima nota (f.13 del piano "Gestione 2"): entrata o uscita
@@ -91,6 +92,12 @@ class Movimento extends Model
         static::saving(function (Movimento $movimento) use ($iva): void {
             if ($movimento->exists) {
                 $iva($movimento);
+            }
+        });
+        // Un'uscita già rendicontata non sparisce in silenzio dal rendiconto
+        static::deleting(function (Movimento $movimento): void {
+            if (SpesaCinquePerMille::allTenants()->where('movimento_id', $movimento->id)->exists()) {
+                throw ValidationException::withMessages(['movimento' => 'Il movimento «'.$movimento->descrizione.'» è nel rendiconto del cinque per mille: toglilo prima da lì.']);
             }
         });
     }

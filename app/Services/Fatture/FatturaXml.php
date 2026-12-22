@@ -33,6 +33,9 @@ class FatturaXml
         if (preg_match('/^\d{11}$/', self::partitaIva($associazione->partita_iva)) !== 1) {
             $manca[] = "Partita IVA dell'associazione (11 cifre).";
         }
+        if (preg_match('/^(\d{11}|[A-Z0-9]{16})$/', self::codiceFiscale($associazione)) !== 1) {
+            $manca[] = "Codice fiscale dell'associazione (11 cifre).";
+        }
         foreach (['indirizzo' => 'Indirizzo', 'citta' => 'Città'] as $campo => $nome) {
             if (blank($associazione->{$campo})) {
                 $manca[] = $nome." dell'associazione.";
@@ -46,7 +49,9 @@ class FatturaXml
             return [...$manca, 'Cliente.'];
         }
 
-        if (blank($cliente->partita_iva) && blank($cliente->codice_fiscale)) {
+        if ($cliente->nazione !== 'IT' && blank($cliente->partita_iva)) {
+            $manca[] = 'Partita IVA del cliente estero (o il suo identificativo fiscale, nello stesso campo).';
+        } elseif (blank($cliente->partita_iva) && blank($cliente->codice_fiscale)) {
             $manca[] = 'Partita IVA o codice fiscale del cliente.';
         }
         foreach (['indirizzo' => 'Indirizzo', 'comune' => 'Comune'] as $campo => $nome) {
@@ -63,7 +68,7 @@ class FatturaXml
 
     public static function nomeFile(Associazione $associazione, FatturaEmessa $fattura): string
     {
-        return 'IT'.self::partitaIva($associazione->partita_iva).'_'.self::progressivo($fattura).'.xml';
+        return 'IT'.self::codiceFiscale($associazione).'_'.self::progressivo($fattura).'.xml';
     }
 
     /**
@@ -92,7 +97,8 @@ class FatturaXml
         $iva = self::partitaIva($associazione->partita_iva);
 
         $trasmissione = $this->figlio($testata, 'DatiTrasmissione');
-        $this->idFiscale($trasmissione, 'IdTrasmittente', 'IT', $iva);
+        // Per i soggetti italiani è il codice fiscale, non la partita IVA: altrimenti scarto 00300
+        $this->idFiscale($trasmissione, 'IdTrasmittente', 'IT', self::codiceFiscale($associazione));
         $this->campo($trasmissione, 'ProgressivoInvio', self::progressivo($fattura));
         $this->campo($trasmissione, 'FormatoTrasmissione', $pubblica ? 'FPA12' : 'FPR12');
         $this->campo($trasmissione, 'CodiceDestinatario', $codice);
@@ -104,7 +110,7 @@ class FatturaXml
         $anagrafica = $this->figlio($cedente, 'DatiAnagrafici');
         $this->idFiscale($anagrafica, 'IdFiscaleIVA', 'IT', $iva);
         if (filled($associazione->codice_fiscale)) {
-            $this->campo($anagrafica, 'CodiceFiscale', strtoupper(trim((string) $associazione->codice_fiscale)));
+            $this->campo($anagrafica, 'CodiceFiscale', self::codiceFiscale($associazione));
         }
         $this->campo($this->figlio($anagrafica, 'Anagrafica'), 'Denominazione', $associazione->nome, 80);
         $this->campo($anagrafica, 'RegimeFiscale', $associazione->fatturazione()->regime_fiscale);
@@ -214,7 +220,7 @@ class FatturaXml
             if ($fattura->scadenza !== null) {
                 $this->campo($dettaglio, 'DataScadenzaPagamento', $fattura->scadenza->toDateString());
             }
-            $this->campo($dettaglio, 'ImportoPagamento', number_format($fattura->daIncassare(), 2, '.', ''));
+            $this->campo($dettaglio, 'ImportoPagamento', number_format($fattura->importoDovuto(), 2, '.', ''));
             $this->campo($dettaglio, 'IBAN', $iban);
         }
     }
@@ -275,6 +281,11 @@ class FatturaXml
         $valore = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) $valore));
 
         return str_starts_with($valore, $nazione) ? substr($valore, 2) : $valore;
+    }
+
+    private static function codiceFiscale(Associazione $associazione): string
+    {
+        return strtoupper((string) preg_replace('/\s+/', '', (string) $associazione->codice_fiscale));
     }
 
     private static function progressivo(FatturaEmessa $fattura): string

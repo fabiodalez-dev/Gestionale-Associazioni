@@ -12,6 +12,7 @@ use App\Services\Fatture\LetturaFattura;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -40,7 +41,7 @@ class FatturaRicevutaController extends Controller
                 ->paginate(25)->withQueryString(),
             'anno' => $anno,
             'daPagare' => $daPagare,
-            'totaleDaPagare' => (float) FatturaRicevuta::query()->whereNull('pagata_il')->where('tipo', '!=', FatturaRicevuta::TIPO_NOTA_CREDITO)->sum('totale'),
+            'totaleDaPagare' => (float) FatturaRicevuta::query()->whereNull('pagata_il')->where('tipo', '!=', FatturaRicevuta::TIPO_NOTA_CREDITO)->toBase()->sum(DB::raw('totale - ritenuta')),
             'categorie' => CategoriaMovimento::query()->orderBy('nome')->get(['id', 'nome', 'tipo']),
             'fornitori' => ContattoEsterno::query()->orderBy('nome')->pluck('nome', 'id'),
         ]);
@@ -64,7 +65,7 @@ class FatturaRicevutaController extends Controller
         $this->authorize('create', FatturaRicevuta::class);
 
         $request->validate([
-            'file' => ['required', 'array', 'max:50'],
+            'file' => ['required', 'array', 'max:'.self::fileAllaVolta()],
             'file.*' => ['file', 'max:5120', 'extensions:xml,p7m'],
         ], ['file.*.extensions' => 'Carica file .xml o .p7m.']);
 
@@ -101,6 +102,10 @@ class FatturaRicevutaController extends Controller
         }
 
         $risposta = redirect()->route('fatture-ricevute.index');
+        // PHP scarta i file oltre il limite senza dirlo: a limite pieno si avvisa
+        if (count($request->file('file')) === self::fileAllaVolta()) {
+            $risposta->with('warning', 'Sono arrivati '.self::fileAllaVolta().' file, il massimo per volta: se ne avevi scelti di più, carica anche gli altri.');
+        }
         if ($nuove > 0) {
             $risposta->with('success', $nuove === 1 ? 'Una fattura registrata.' : $nuove.' fatture registrate.');
         }
@@ -169,9 +174,10 @@ class FatturaRicevutaController extends Controller
             'descrizione' => ['nullable', 'string', 'max:255'],
             'imposta' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'lt:totale'],
             'totale' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999'],
+            'ritenuta' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'lt:totale'],
         ]);
 
-        return ['imposta' => $dati['imposta'] ?? 0] + $dati;
+        return ['imposta' => $dati['imposta'] ?? 0, 'ritenuta' => $dati['ritenuta'] ?? 0] + $dati;
     }
 
     private function doppia(string $fornitore, string $numero, string $data, ?FatturaRicevuta $tranne = null): bool
@@ -197,6 +203,12 @@ class FatturaRicevutaController extends Controller
         return $request->user()?->can('create', ContattoEsterno::class)
             ? ContattoEsterno::create(['tipo' => ContattoEsterno::TIPO_FORNITORE] + $dati)
             : null;
+    }
+
+    /** File accettati in un caricamento, secondo la configurazione di PHP. */
+    public static function fileAllaVolta(): int
+    {
+        return min(50, max(1, (int) ini_get('max_file_uploads') ?: 20));
     }
 
     private static function codice(?string $valore): string

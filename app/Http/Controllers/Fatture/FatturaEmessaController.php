@@ -37,7 +37,7 @@ class FatturaEmessaController extends Controller
         $anno = (int) $request->query('anno', (string) now()->year);
 
         return view('fatture.index', [
-            'fatture' => FatturaEmessa::query()->with('contattoEsterno')->whereYear('data', $anno)
+            'fatture' => FatturaEmessa::query()->with(['contattoEsterno', 'noteCredito'])->whereYear('data', $anno)
                 ->orderByDesc('data')->orderByDesc('numero')->paginate(25)->withQueryString(),
             'anno' => $anno,
             'associazione' => $this->associazione(),
@@ -52,7 +52,7 @@ class FatturaEmessaController extends Controller
         $origine = $request->query('rettifica')
             ? FatturaEmessa::query()->where('stato', FatturaEmessa::STATO_EMESSA)->where('tipo', FatturaEmessa::TIPO_FATTURA)->findOrFail((string) $request->query('rettifica'))
             : null;
-        $fattura = $origine?->replicate(['numero', 'anno', 'progressivo_invio', 'xml', 'incassata_il', 'scadenza', 'cliente']) ?? new FatturaEmessa(['righe' => [], 'aliquota_iva' => 22]);
+        $fattura = $origine?->replicate(['numero', 'anno', 'progressivo_invio', 'xml', 'incassata_il', 'scadenza', 'cliente', 'compensata']) ?? new FatturaEmessa(['righe' => [], 'aliquota_iva' => 22]);
         if ($origine !== null) {
             $fattura->fill(['tipo' => FatturaEmessa::TIPO_NOTA_CREDITO, 'fattura_collegata_id' => $origine->id, 'causale' => 'Storno della fattura '.$origine->numeroCompleto()]);
         }
@@ -187,6 +187,10 @@ class FatturaEmessaController extends Controller
         $associazione->fatturazione()->aggiorna($request->validate([
             'regime_fiscale' => ['required', Rule::in(array_keys(FatturazioneSettings::REGIMI))],
             'iban' => ['nullable', 'string', 'max:42', new Iban],
+            'ultimo_numero' => ['nullable', 'integer', 'min:0', 'max:9999999'],
+            'ultimo_numero_anno' => ['nullable', 'integer', 'min:2000', 'max:2100', 'required_with:ultimo_numero'],
+            // Cinque caratteri in base 36
+            'ultimo_progressivo' => ['nullable', 'integer', 'min:0', 'max:60466175'],
         ]));
 
         return redirect()->route('fatture.index')->with('success', 'Dati per le fatture salvati.');

@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Banca;
 
-use App\Models\CategoriaMovimento;
 use App\Models\DistintaSepa;
 use App\Models\MandatoSepa;
 use App\Models\Movimento;
@@ -166,9 +165,11 @@ class AddebitiSepaTest extends TestCase
     {
         $this->associazione->asd()->aggiorna(['attiva' => true]);
         $this->associazione->asdFisco()->aggiorna(['iva_attiva' => true, 'aliquota_iva_default' => 22]);
-        app(PrimaNotaService::class)->seedCategorie($this->associazione->id);
-        CategoriaMovimento::query()->where('nome', PrimaNotaService::CATEGORIA_QUOTE)->update(['natura' => 'commerciale']);
-        [$distinta] = $this->distinta(25, 40);
+        $this->associazione->update(['partita_iva' => '12345678903']);
+        [$distinta, $quote] = $this->distinta(25, 40);
+        foreach ($quote as $quota) {
+            $quota->update(['natura' => 'commerciale']);
+        }
         $this->travelTo(today()->addDays(16));
         $this->post(route('sepa.esito', $distinta))->assertSessionHasNoErrors();
         $iva = fn () => (new RiepilogoIva(CarbonImmutable::now()->subMonth(), CarbonImmutable::now()->addMonth()))->saldo()['saldo'];

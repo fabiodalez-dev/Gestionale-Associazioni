@@ -34,7 +34,7 @@ class DatiRegistri
         if (in_array($pratica->tipo, ['iscrizione', 'cariche', 'sport'], true)) {
             foreach (Carica::query()->with('socio')->attive()->orderBy('ruolo')->get() as $carica) {
                 $socio = $carica->socio;
-                $voce = $carica->ruolo.': '.($socio?->nome_completo ?? '');
+                $voce = $carica->ruolo.': '.($socio->nome_completo ?? '');
                 $dati[$voce] = trim(($socio->codice_fiscale ?? '').', dal '.$carica->inizio->format('d/m/Y'), ', ');
             }
         }

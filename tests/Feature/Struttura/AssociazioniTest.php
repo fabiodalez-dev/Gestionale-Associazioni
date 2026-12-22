@@ -279,4 +279,62 @@ class AssociazioniTest extends TestCase
             $this->assertNull($item['associazione_id']);
         }
     }
+
+    public function test_eliminare_l_associazione_del_super_admin_non_lo_disattiva(): void
+    {
+        // Come dopo il wizard: il super admin è collegato alla prima associazione
+        $prima = Associazione::factory()->create(['nome' => 'Prima Associazione']);
+        $seconda = Associazione::factory()->create(['nome' => 'Seconda Associazione', 'attiva' => true]);
+        $superAdmin = Utente::factory()->superAdmin()->create(['associazione_id' => $prima->id]);
+        $superAdmin->createToken('script', ['soci:read']);
+        $admin = Utente::factory()->adminAssociazione()->create(['associazione_id' => $prima->id]);
+
+        $this->actingAs($superAdmin)
+            ->withSession(['associazione_id' => $prima->id, 'associazione_nome' => $prima->nome])
+            ->delete('/associazioni/'.$prima->id, ['conferma_nome' => 'Prima Associazione'])
+            ->assertRedirect(route('associazioni.index'))
+            ->assertSessionMissing('associazione_id');
+
+        $superAdmin->refresh();
+        $this->assertTrue($superAdmin->attivo);
+        $this->assertNull($superAdmin->associazione_id);
+        $this->assertSame(0, $superAdmin->tokens()->count(), 'il token valeva solo per la prima: scollegato diventerebbe globale');
+        $this->assertFalse($admin->fresh()->attivo, 'gli altri utenti restano disattivati');
+
+        // Continua a lavorare sulla seconda associazione
+        $this->get('/associazioni')->assertOk();
+        $this->post('/tenant/switch', ['associazione_id' => $seconda->id])->assertSessionHas('associazione_id', $seconda->id);
+        $this->get('/soci')->assertOk();
+    }
+
+    public function test_rimuovere_un_super_admin_dall_associazione_lo_scollega_senza_disattivarlo(): void
+    {
+        $associazione = Associazione::factory()->create();
+        $superAdmin = Utente::factory()->superAdmin()->create(['associazione_id' => $associazione->id]);
+        $superAdmin->createToken('script', ['soci:read']);
+
+        $this->actingAs($superAdmin)
+            ->post('/associazioni/'.$associazione->id.'/rimuovi-admin', ['utente_id' => $superAdmin->id])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $superAdmin->refresh();
+        $this->assertNull($superAdmin->associazione_id);
+        $this->assertTrue($superAdmin->attivo);
+        $this->assertSame(0, $superAdmin->tokens()->count());
+    }
+
+    public function test_super_admin_con_un_associazione_eliminata_in_sessione_torna_alla_vista_globale(): void
+    {
+        $superAdmin = Utente::factory()->superAdmin()->create();
+        $eliminata = Associazione::factory()->create();
+        $id = $eliminata->id;
+        $eliminata->delete();
+
+        $this->actingAs($superAdmin)
+            ->withSession(['associazione_id' => $id, 'associazione_nome' => 'Eliminata'])
+            ->get('/soci')
+            ->assertRedirect(route('dashboard'))
+            ->assertSessionMissing('associazione_id');
+    }
 }

@@ -197,6 +197,7 @@ Il percorso esatto lo mostrano la pagina finale dell'installer e, se il cron si 
 ```bash
 php artisan app:disinstalla          # backup, poi svuota database e file caricati e riapre l'installer
 php artisan admin:recupera-accesso   # recupero dell'accesso di un amministratore
+php artisan admin:recupera-accesso <email> --riattiva   # riattiva un super admin disattivato
 php artisan installer:genera-schema  # rigenera database/installer/schema.sql dopo una migration
 php artisan app:allinea-schema       # aggiunge tabelle e colonne mancanti rispetto allo schema della versione
 php artisan app:comuni-aggiorna --sorgente=/percorso/Elenco-comuni-italiani.csv --geonames=/percorso/IT.txt  # rigenera il dataset dei comuni da ISTAT e GeoNames

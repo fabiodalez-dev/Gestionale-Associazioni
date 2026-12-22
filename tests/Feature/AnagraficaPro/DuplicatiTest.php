@@ -7,13 +7,16 @@ use App\Models\DocumentoSocio;
 use App\Models\EstrattoContoRiga;
 use App\Models\Evento;
 use App\Models\EventoPartecipante;
+use App\Models\MandatoSepa;
 use App\Models\PagamentoDaVerificare;
 use App\Models\PresenzaSede;
 use App\Models\Quota;
+use App\Models\RimborsoSpese;
 use App\Models\Socio;
 use App\Models\StoricoAttivitaSocio;
 use App\Models\Tessera;
 use App\Models\Utente;
+use App\Models\VolontarioRegistro;
 use App\Services\AnagraficaPro\MergeSociService;
 use App\Services\Economia\EstrattoContoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -211,6 +214,25 @@ class DuplicatiTest extends TestCase
             ->where('origine_id', $credito->id)
             ->attive()
             ->count());
+    }
+
+    public function test_merge_sposta_registro_volontari_mandati_e_rimborsi(): void
+    {
+        [$principale, $duplicato] = [$this->socio(), $this->socio()];
+        foreach ([$principale, $duplicato] as $n => $socio) {
+            $base = ['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id];
+            VolontarioRegistro::create($base + ['numero' => $n + 1, 'sezione' => 'stabile', 'nome' => 'A', 'cognome' => 'B', 'residenza' => 'C', 'iniziato_il' => today()]);
+            MandatoSepa::create($base + ['intestatario' => 'A', 'iban' => 'IT60X0542811101000000123456', 'riferimento' => 'M'.$n, 'firmato_il' => today()]);
+            RimborsoSpese::create($base + ['descrizione' => 'Viaggio', 'voci' => [], 'totale' => 10]);
+        }
+
+        $esito = app(MergeSociService::class)->merge($principale, $duplicato, $this->admin);
+
+        foreach ([VolontarioRegistro::class, MandatoSepa::class, RimborsoSpese::class] as $modello) {
+            $this->assertSame(2, $modello::allTenants()->where('socio_id', $principale->id)->count(), $modello);
+        }
+        $this->assertStringContainsString('2 mandati SEPA attivi', implode(' ', $esito['avvisi']));
+        $this->assertStringContainsString('2 iscrizioni attive nel registro dei volontari', implode(' ', $esito['avvisi']));
     }
 
     public function test_merge_non_sposta_partecipazioni_in_conflitto(): void

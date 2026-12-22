@@ -28,6 +28,10 @@
         @endforeach
         <tr><th>Totale</th><th>{{ $euro(array_sum(array_column($voci, 'previsto'))) }}</th><th>{{ $euro(array_sum(array_column($voci, 'speso'))) }}</th></tr>
     </table>
+    @if ($avvisi !== [])
+        <h2>Da sistemare prima dell'invio</h2>
+        <ul>@foreach ($avvisi as $avviso)<li>{{ $avviso }}</li>@endforeach</ul>
+    @endif
     <h2>Elenco delle spese</h2>
     <table>
         <tr><th>Voce</th><th>Data</th><th>Descrizione</th><th>Pagamento</th><th>Importo</th></tr>

@@ -44,6 +44,8 @@
         </div>
         @if ($riga->movimento)
             <div class="small text-muted">Prima nota: {{ $riga->movimento->descrizione }}, {{ $riga->movimento->data->format('d/m/Y') }}</div>
+        @elseif ($riga->distinta)
+            <div class="small text-muted">Addebiti SEPA del {{ $riga->distinta->addebito_il->format('d/m/Y') }}</div>
         @endif
         @can('update', $riga)
             @if ($riga->stato === \App\Models\RigaBanca::STATO_NUOVA)

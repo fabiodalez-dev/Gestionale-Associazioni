@@ -4,8 +4,12 @@ namespace Tests\Feature\Economia;
 
 use App\Models\Donazione;
 use App\Models\DonazioneRicorrente;
+use App\Models\PaymentGatewaySetting;
 use App\Notifications\Economia\RiepilogoDonazioniNotification;
+use App\Services\Economia\DonazioniRicorrenti;
 use App\Services\Economia\RiepilogoDonazioni;
+use App\Services\Economia\TracciatoErogazioni;
+use App\Services\Pagamenti\EsitoWebhook;
 use App\Services\Pagamenti\Gateways\StripeGatewayInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -45,7 +49,6 @@ class DonazioniAnnualiTest extends TestCase
     {
         Notification::fake();
         $this->configuraStripe();
-        $eventi = [];
         $this->mock(StripeGatewayInterface::class, function ($mock) {
             $mock->shouldReceive('constructWebhookEvent')->andReturnUsing(fn (string $p) => json_decode($p, true));
             $mock->shouldReceive('createSubscriptionCheckout')->once()->andReturn('https://checkout.stripe.com/x');
@@ -54,6 +57,12 @@ class DonazioniAnnualiTest extends TestCase
         $slug = $this->associazione->slug;
         $corpo = ['importo' => 10, 'frequenza' => 'month', 'donatore_nome' => 'Mario Rossi', 'donatore_email' => 'mario@example.com', 'donatore_codice_fiscale' => strtolower(self::CF), 'gateway' => 'stripe'];
         $this->post(route('pubblico.dona.store', $slug), ['gateway' => 'paypal'] + $corpo)->assertSessionHas('checkout_error');
+        // Finché non si dichiara il webhook pronto non si offre: gli addebiti non arriverebbero qui
+        $this->get(route('pubblico.dona.show', $slug))->assertOk()->assertDontSee('Ogni mese');
+        $this->post(route('pubblico.dona.store', $slug), $corpo)->assertSessionHasErrors('frequenza');
+        $this->assertSame(0, DonazioneRicorrente::query()->count());
+        PaymentGatewaySetting::forTenant($this->associazione->id)->update(['stripe_ricorrenti' => true]);
+        $this->get(route('pubblico.dona.show', $slug))->assertSee('Ogni mese');
         $this->post(route('pubblico.dona.store', $slug), $corpo)->assertRedirect('https://checkout.stripe.com/x');
         $ricorrenza = DonazioneRicorrente::query()->firstOrFail();
         $this->assertSame(self::CF, $ricorrenza->donatore_codice_fiscale);
@@ -72,9 +81,45 @@ class DonazioniAnnualiTest extends TestCase
 
         $parametri = ['associazione' => $slug, 'ricorrenza' => $ricorrenza->id];
         $this->get(route('pubblico.dona.ricorrente', $parametri))->assertForbidden();
+        // Il link per fermarsi funziona anche con il sito spento
+        $this->associazione->update(['frontend_pubblico_attivo' => false]);
         $this->get(URL::signedRoute('pubblico.dona.ricorrente', $parametri))->assertOk()->assertSee('Ferma la donazione');
         $this->post(URL::signedRoute('pubblico.dona.ricorrente.ferma', $parametri))->assertSessionHas('success');
         $this->assertSame(DonazioneRicorrente::STATO_TERMINATA, $ricorrenza->refresh()->stato);
+    }
+
+    public function test_fermata_prima_della_conferma_di_stripe_l_abbonamento_si_chiude_all_arrivo(): void
+    {
+        Notification::fake();
+        $this->configuraStripe();
+        $chiuso = false;
+        $this->mock(StripeGatewayInterface::class, function ($mock) use (&$chiuso) {
+            $mock->shouldReceive('constructWebhookEvent')->andReturnUsing(fn (string $p) => json_decode($p, true));
+            $mock->shouldReceive('cancelSubscription')->andReturnUsing(function () use (&$chiuso): bool {
+                return $chiuso;
+            });
+        });
+        $ricorrenza = DonazioneRicorrente::create(['associazione_id' => $this->associazione->id, 'donatore_nome' => 'A', 'donatore_email' => 'a@example.com', 'importo' => 10, 'frequenza' => 'month']);
+        $servizio = app(DonazioniRicorrenti::class);
+        $this->assertTrue($servizio->termina($ricorrenza));
+
+        $evento = ['subscription' => 'sub_9', 'metadata' => ['tipo' => 'donazione_ricorrente', 'pagabile_id' => $ricorrenza->id, 'associazione_id' => $this->associazione->id]];
+        $this->assertSame(EsitoWebhook::FALLITO, $servizio->evento('checkout.session.completed', $evento, $this->associazione->id));
+        $chiuso = true;
+        $this->assertSame(EsitoWebhook::OK, $servizio->evento('checkout.session.completed', $evento, $this->associazione->id));
+        $this->assertSame([DonazioneRicorrente::STATO_TERMINATA, 'sub_9'], [$ricorrenza->refresh()->stato, $ricorrenza->stripe_subscription_id]);
+
+        // Attiva ma senza abbonamento: non si dice che è ferma
+        $ricorrenza->update(['stato' => DonazioneRicorrente::STATO_ATTIVA, 'stripe_subscription_id' => null]);
+        $this->assertFalse($servizio->termina($ricorrenza));
+    }
+
+    public function test_il_file_per_il_730_somma_i_centesimi(): void
+    {
+        foreach ([0.1, 0.7, 0.2] as $importo) {
+            $this->donazione(['importo' => $importo]);
+        }
+        $this->assertSame([self::CF => 1], app(TracciatoErogazioni::class)->erogazioni($this->associazione->id, 2026)->all());
     }
 
     public function test_riepilogo_per_donatore_e_file_per_il_730(): void

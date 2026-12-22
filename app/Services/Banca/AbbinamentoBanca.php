@@ -2,6 +2,7 @@
 
 namespace App\Services\Banca;
 
+use App\Models\DistintaSepa;
 use App\Models\FatturaEmessa;
 use App\Models\FatturaRicevuta;
 use App\Models\Movimento;
@@ -11,7 +12,10 @@ use App\Models\Utente;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Fatture\FattureService;
 use App\Services\Pagamenti\PaymentService;
+use App\Services\Pagamenti\QuotaGiaPagataException;
 use Closure;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -28,6 +32,9 @@ class AbbinamentoBanca
 {
     /** Giorni di scarto fra la data in banca e quella del movimento. */
     private const GIORNI = 10;
+
+    /** Forme societarie, che le banche scrivono in modi diversi. */
+    private const FORME = ['srl', 'srls', 'spa', 'snc', 'sas', 'scarl', 'aps', 'odv', 'ets', 'asd', 'ssd', 'onlus'];
 
     public function __construct(
         private readonly PaymentService $pagamenti,
@@ -69,48 +76,61 @@ class AbbinamentoBanca
             return [];
         }
 
-        $movimenti = Movimento::query()->whereIn('importo', $importi)
-            ->whereBetween('data', [$righe->min('data')->copy()->subDays(self::GIORNI), $righe->max('data')->copy()->addDays(self::GIORNI)->endOfDay()])
+        $dal = $righe->min('data')->copy()->subDays(self::GIORNI);
+        $al = $righe->max('data')->copy()->addDays(self::GIORNI)->endOfDay();
+        $movimenti = Movimento::query()->whereIn('importo', $importi)->whereBetween('data', [$dal, $al])
+            // I contanti non passano dal conto
+            ->where(fn ($q) => $q->whereNull('metodo')->orWhere('metodo', '!=', 'contanti'))
             ->whereNotIn('id', RigaBanca::query()->whereNotNull('movimento_id')->select('movimento_id'))
             ->get();
+        $distinte = DistintaSepa::query()->with('addebiti')->whereNotNull('esito_il')->whereBetween('addebito_il', [$dal, $al])
+            ->whereNotIn('id', RigaBanca::query()->whereNotNull('distinta_id')->select('distinta_id'))->get();
         $quote = Gate::allows('viewAny', Quota::class)
-            ? Quota::query()->with('socio')->whereNull('data_pagamento')->whereIn('importo', $importi)->orderBy('data_scadenza')->limit(500)->get()
+            ? Quota::query()->with('socio')->whereNull('data_pagamento')->whereIn('importo', $importi)->orderBy('data_scadenza')->limit(2000)->get()
             : collect();
-        // L'importo da incassare cambia con la scissione dei pagamenti: si confronta dopo
-        $emesse = FatturaEmessa::query()->where('stato', FatturaEmessa::STATO_EMESSA)->whereNull('incassata_il')->limit(500)->get();
-        $ricevute = FatturaRicevuta::query()->whereNull('pagata_il')->whereIn('totale', $importi)->get();
+        // L'importo da incassare cambia con la scissione dei pagamenti e le note di credito: si confronta dopo
+        $emesse = FatturaEmessa::query()->with('noteCredito')->where('stato', FatturaEmessa::STATO_EMESSA)->whereNull('incassata_il')->get();
+        $ricevute = FatturaRicevuta::query()->whereNull('pagata_il')->get();
 
         $proposte = [];
         foreach ($righe as $riga) {
             $importo = abs((float) $riga->importo);
             $entrata = (float) $riga->importo > 0;
-            $testo = ' '.Str::lower(Str::ascii($riga->descrizione)).' ';
-            $contiene = fn (?string $cerca) => filled($cerca) && str_contains($testo, Str::lower(Str::ascii((string) $cerca)));
+            $testo = self::parole($riga->descrizione);
             $uguale = fn (float $altro) => abs($importo - $altro) < 0.005;
             $voci = [];
 
             foreach ($movimenti as $m) {
                 $giorni = (int) abs($m->data->diffInDays($riga->data));
                 if ($uguale((float) $m->importo) && ($m->tipo === Movimento::TIPO_ENTRATA) === $entrata && $giorni <= self::GIORNI) {
-                    $voci[] = ['valore' => 'movimento:'.$m->id, 'etichetta' => 'Movimento del '.$m->data->format('d/m/Y').': '.Str::limit((string) $m->descrizione, 70), 'sicura' => $giorni <= 3, 'peso' => $giorni];
+                    // La data e l'importo non bastano: due soci pagano la stessa quota lo stesso giorno
+                    $trovato = $giorni <= 3 && self::nomina($testo, preg_replace('/^(Quota \d+|Donazione) — /u', '', (string) $m->descrizione));
+                    $voci[] = ['valore' => 'movimento:'.$m->id, 'etichetta' => 'Movimento del '.$m->data->format('d/m/Y').': '.Str::limit((string) $m->descrizione, 70), 'sicura' => $trovato, 'peso' => $trovato ? 0 : 1 + $giorni];
+                }
+            }
+            foreach ($entrata ? $distinte : [] as $d) {
+                $giorni = (int) abs($d->addebito_il->diffInDays($riga->data));
+                if ($uguale($d->incassato()) && $giorni <= self::GIORNI) {
+                    $trovato = $giorni <= 5 && (self::nomina($testo, 'sdd') || self::nomina($testo, 'sepa') || self::nomina($testo, $d->messaggio));
+                    $voci[] = ['valore' => 'distinta:'.$d->id, 'etichetta' => 'Addebiti SEPA del '.$d->addebito_il->format('d/m/Y').', totale incassato', 'sicura' => $trovato, 'peso' => $trovato ? 0 : 2];
                 }
             }
             foreach ($entrata ? $quote : [] as $q) {
-                $trovato = $contiene($q->socio?->cognome) && $contiene($q->socio?->nome) || $contiene($q->socio?->codice_fiscale);
-                if ($uguale((float) $q->importo) && ($trovato || $contiene($q->socio?->cognome))) {
+                if ($uguale((float) $q->importo) && self::nomina($testo, $q->socio?->cognome)) {
+                    $trovato = self::nomina($testo, $q->socio?->nome) || self::nomina($testo, $q->socio?->codice_fiscale);
                     $voci[] = ['valore' => 'quota:'.$q->id, 'etichetta' => 'Quota '.$q->anno.' di '.$q->socio?->nome_completo, 'sicura' => $trovato, 'peso' => $trovato ? 0 : 5];
                 }
             }
             foreach ($emesse as $f) {
-                if ($uguale($f->daIncassare()) && ($f->tipo === FatturaEmessa::TIPO_FATTURA) === $entrata) {
-                    $trovato = $contiene($f->cliente['nome'] ?? null) || $contiene($f->numeroCompleto());
+                if (($f->tipo === FatturaEmessa::TIPO_FATTURA) === $entrata && $f->isDaSaldare() && $uguale($f->daIncassare())) {
+                    $trovato = self::nomina($testo, $f->cliente['nome'] ?? null) || self::cita($riga->descrizione, $f->numeroCompleto());
                     $voci[] = ['valore' => 'emessa:'.$f->id, 'etichetta' => ucfirst($f->etichetta()).' a '.($f->cliente['nome'] ?? ''), 'sicura' => $trovato, 'peso' => $trovato ? 0 : 6];
                 }
             }
             foreach ($ricevute as $f) {
-                if ($uguale((float) $f->totale) && $f->isNotaCredito() === $entrata) {
-                    $trovato = $contiene($f->fornitore) || $contiene($f->numero) && strlen($f->numero) > 2;
-                    $voci[] = ['valore' => 'ricevuta:'.$f->id, 'etichetta' => 'Fattura '.$f->numero.' di '.$f->fornitore, 'sicura' => $trovato, 'peso' => $trovato ? 0 : 6];
+                if ($f->isNotaCredito() === $entrata && $uguale($f->daPagare())) {
+                    $trovato = self::nomina($testo, $f->fornitore);
+                    $voci[] = ['valore' => 'ricevuta:'.$f->id, 'etichetta' => 'Fattura '.$f->numero.' di '.$f->fornitore, 'sicura' => $trovato, 'peso' => $trovato ? 0 : (self::cita($riga->descrizione, $f->numero) ? 3 : 6)];
                 }
             }
 
@@ -120,10 +140,64 @@ class AbbinamentoBanca
             $proposte[$riga->id] = array_map(fn (array $v) => ['valore' => $v['valore'], 'etichetta' => $v['etichetta'], 'sicura' => $v['sicura'] && $sicure === 1], array_slice($voci, 0, 8));
         }
 
-        return $proposte;
+        // E solo se nessun'altra riga la reclama
+        $contese = array_count_values(array_column(array_filter(array_merge(...array_values($proposte)), fn (array $v) => $v['sicura']), 'valore'));
+
+        return array_map(fn (array $voci) => array_map(fn (array $v) => ['sicura' => $v['sicura'] && $contese[$v['valore']] === 1] + $v, $voci), $proposte);
     }
 
-    /** @param  string  $valore  "movimento:{id}", "quota:{id}", "emessa:{id}" o "ricevuta:{id}" */
+    /**
+     * Abbina tutte le righe con una sola proposta sicura.
+     *
+     * @return int righe abbinate
+     */
+    public function abbinaSicure(Utente $utente): int
+    {
+        $sicure = [];
+        RigaBanca::query()->where('stato', RigaBanca::STATO_NUOVA)->orderBy('data')->orderBy('id')->chunk(200, function (Collection $righe) use (&$sicure): void {
+            foreach ($this->proposte($righe) as $id => $proposte) {
+                $sicura = collect($proposte)->firstWhere('sicura', true);
+                if ($sicura !== null) {
+                    $sicure[$id] = $sicura['valore'];
+                }
+            }
+        });
+
+        $volte = array_count_values($sicure);
+        $abbinate = 0;
+        foreach (array_filter($sicure, fn (string $valore) => $volte[$valore] === 1) as $id => $valore) {
+            try {
+                $this->abbina(RigaBanca::query()->findOrFail($id), $valore, $utente);
+                $abbinate++;
+            } catch (ValidationException|AuthorizationException|ModelNotFoundException|QuotaGiaPagataException) {
+                // La riga resta da abbinare a mano
+            }
+        }
+
+        return $abbinate;
+    }
+
+    /** Testo ridotto a parole separate da uno spazio, con uno spazio ai lati. */
+    private static function parole(?string $testo): string
+    {
+        return ' '.trim((string) preg_replace('/[^a-z0-9]+/', ' ', Str::lower(Str::ascii((string) $testo)))).' ';
+    }
+
+    /** Vero se il testo contiene tutte le parole del nome, intere e in qualunque ordine. */
+    private static function nomina(string $testo, ?string $nome): bool
+    {
+        $parole = array_filter(explode(' ', trim(self::parole($nome))), fn (string $p) => strlen($p) > 1 && ! in_array($p, self::FORME, true));
+
+        return $parole !== [] && collect($parole)->every(fn (string $p) => str_contains($testo, ' '.$p.' '));
+    }
+
+    /** Vero se il testo riporta il numero di documento così com'è scritto ("12/2027" non è in "01/12/2027"). */
+    private static function cita(string $testo, string $numero): bool
+    {
+        return strlen($numero) > 2 && preg_match('#(?<![\w/.\-])'.preg_quote($numero, '#').'(?![\w/])#i', $testo) === 1;
+    }
+
+    /** @param  string  $valore  "movimento:{id}", "distinta:{id}", "quota:{id}", "emessa:{id}" o "ricevuta:{id}" */
     public function abbina(RigaBanca $riga, string $valore, Utente $utente): void
     {
         [$tipo, $id] = array_pad(explode(':', $valore, 2), 2, '');
@@ -131,7 +205,15 @@ class AbbinamentoBanca
         $importo = abs((float) $riga->importo);
         $entrata = (float) $riga->importo > 0;
 
-        $this->registra($riga, function () use ($tipo, $id, $data, $importo, $entrata, $utente): ?string {
+        $this->registra($riga, function () use ($riga, $tipo, $id, $data, $importo, $entrata, $utente): ?string {
+            if ($tipo === 'distinta') {
+                $distinta = DistintaSepa::query()->whereNotNull('esito_il')->findOrFail($id);
+                $this->pretendi($entrata && abs($distinta->incassato() - $importo) < 0.005, 'La distinta ha un altro totale incassato.');
+                $this->pretendi(RigaBanca::query()->where('distinta_id', $id)->doesntExist(), 'La distinta è già abbinata a un\'altra riga.');
+                $riga->update(['distinta_id' => $distinta->id]);
+
+                return null;
+            }
             if ($tipo === 'movimento') {
                 $movimento = Movimento::query()->findOrFail($id);
                 $this->pretendi(($movimento->tipo === Movimento::TIPO_ENTRATA) === $entrata && abs((float) $movimento->importo - $importo) < 0.005, 'Il movimento ha un altro importo.');
@@ -153,7 +235,7 @@ class AbbinamentoBanca
                 $this->pretendi(($fattura->tipo === FatturaEmessa::TIPO_FATTURA) === $entrata && abs($fattura->daIncassare() - $importo) < 0.005, 'La fattura ha un altro importo.');
                 $this->fatture->incassa($fattura, $data, 'bonifico', $utente->id);
             } else {
-                $this->pretendi($fattura->isNotaCredito() === $entrata && abs((float) $fattura->totale - $importo) < 0.005, 'La fattura ha un altro importo.');
+                $this->pretendi($fattura->isNotaCredito() === $entrata && abs($fattura->daPagare() - $importo) < 0.005, 'La fattura ha un altro importo.');
                 $this->fatture->paga($fattura, $data, 'bonifico', $fattura->categoria_id, $utente->id);
             }
 

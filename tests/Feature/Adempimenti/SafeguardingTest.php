@@ -8,6 +8,7 @@ use App\Models\SegnalazioneSafeguarding;
 use App\Models\Utente;
 use App\Notifications\Adempimenti\SegnalazioneRicevutaNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Tests\Feature\Economia\ConfiguraTenantEconomia;
@@ -60,6 +61,14 @@ class SafeguardingTest extends TestCase
         $this->post(route('safeguarding.documenti.pubblica', $documento))->assertSessionHasNoErrors();
         $this->get($pagina)->assertSee('Codice di condotta');
 
+        // Un errore nella nomina non finisce nel modulo di chi è in carica
+        $this->from(route('safeguarding.index'))->followingRedirects()
+            ->post(route('safeguarding.responsabile.store'), ['modulo' => 'nomina', 'nome' => 'Zeno Alt', 'email' => 'no', 'nominato_il' => today()->toDateString()])
+            ->assertSee('id="n-nome" name="nome" value="Zeno Alt"', false)->assertSee('id="r-nome" name="nome" value="Ada Neri"', false);
+        // Nello scadenzario solo l'ultima versione
+        DocumentoSafeguarding::create(['associazione_id' => $this->associazione->id, 'tipo' => 'codice', 'adottato_il' => '2026-11-01', 'rivedere_entro' => '2030-11-01']);
+        $this->assertCount(1, DocumentoSafeguarding::scadenze(Carbon::parse('2030-01-01'), Carbon::parse('2030-12-31')));
+
         // Una nuova nomina chiude la precedente
         $this->post(route('safeguarding.responsabile.store'), ['nome' => 'Ugo Bo', 'nominato_il' => today()->toDateString()] + $dati)->assertSessionHasNoErrors();
         $this->assertSame('Ugo Bo', ResponsabileSafeguarding::inCarica($this->associazione->id)?->nome);
@@ -105,14 +114,22 @@ class SafeguardingTest extends TestCase
         $this->post(route('safeguarding.segnalazioni.passa', $segnalazione))->assertForbidden();
         $nuovo = ResponsabileSafeguarding::inCarica($this->associazione->id);
         $this->comeStaff($responsabile)->post(route('safeguarding.segnalazioni.passa', $segnalazione), ['responsabile_id' => $incarico->id, 'utente_id' => $responsabile->id])->assertConflict();
-        $this->post(route('safeguarding.segnalazioni.passa', $segnalazione), ['responsabile_id' => $nuovo->id, 'utente_id' => $nuovo->utente_id])->assertSessionHasNoErrors();
-        $this->get(route('safeguarding.segnalazioni'))->assertOk()->assertDontSee('spogliatoi');
+        $this->post(route('safeguarding.segnalazioni.passa', $segnalazione), ['responsabile_id' => $nuovo->id, 'utente_id' => $nuovo->utente_id])->assertRedirect(route('safeguarding.segnalazioni'));
+        // Senza permessi di configurazione, ma con la voce di menu
+        $this->get(route('dashboard'))->assertSee('Segnalazioni riservate');
+        $this->get(route('safeguarding.segnalazioni'))->assertOk()->assertDontSee(route('safeguarding.index').'"', false)->assertDontSee('spogliatoi');
         $this->comeStaff($this->admin)->get(route('safeguarding.segnalazioni'))->assertSee('spogliatoi');
 
         // Eliminato l'utente, l'incarico con segnalazioni non si riassegna
         $nuovo->update(['utente_id' => null]);
         $this->put(route('safeguarding.responsabile.update', $nuovo), ['utente_id' => $this->admin->id, 'nome' => 'Admin', 'email' => 'admin@example.com', 'nominato_il' => today()->toDateString()])->assertSessionHasNoErrors();
         $this->assertNull($nuovo->fresh()->utente_id);
+
+        // Fra un incarico e l'altro chi ha segnalato legge ancora la risposta
+        $nuovo->update(['cessato_il' => today()]);
+        $this->get(route('pubblico.safeguarding.show', $slug))->assertOk()->assertSee('non c\'è un responsabile in carica')->assertDontSee('Invia una segnalazione');
+        $this->post(route('pubblico.safeguarding.segui', $slug), ['codice' => $codice])->assertOk()->assertSee('me ne occupo');
+        $this->post(route('pubblico.safeguarding.store', $slug), ['testo' => str_repeat('x', 30)])->assertNotFound();
 
         // Il casellario non lo vede chi ha solo la lettura
         $lettore = $this->creaUtenteSenzaPermessi();

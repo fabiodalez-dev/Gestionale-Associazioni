@@ -25,6 +25,7 @@ class PaymentGatewaySetting extends Model
         'stripe_publishable_key',
         'stripe_secret_key_encrypted',
         'stripe_webhook_secret_encrypted',
+        'stripe_ricorrenti',
         'paypal_enabled',
         'paypal_client_id',
         'paypal_client_secret_encrypted',
@@ -58,6 +59,7 @@ class PaymentGatewaySetting extends Model
         return [
             'satispay_enabled' => 'boolean',
             'stripe_enabled' => 'boolean',
+            'stripe_ricorrenti' => 'boolean',
             // Cifratura applicativa gestita da Laravel (sostituisce l'AES-256-CBC custom del legacy)
             'stripe_secret_key_encrypted' => 'encrypted',
             'stripe_webhook_secret_encrypted' => 'encrypted',
@@ -110,6 +112,16 @@ class PaymentGatewaySetting extends Model
         return $this->stripe_enabled
             && filled($this->stripe_publishable_key)
             && filled($this->stripe_secret_key);
+    }
+
+    /**
+     * Donazioni ricorrenti: Stripe addebita da sé e il gestionale lo sa solo
+     * dal webhook, che deve ricevere eventi in più. Le accende chi lo ha
+     * configurato, altrimenti ci sarebbero addebiti mai registrati.
+     */
+    public function accettaDonazioniRicorrenti(): bool
+    {
+        return $this->stripe_ricorrenti && $this->isStripeOperational() && filled($this->stripe_webhook_secret);
     }
 
     /**

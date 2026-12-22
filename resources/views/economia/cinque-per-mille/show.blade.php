@@ -34,6 +34,9 @@
 @else
     <div class="alert alert-success" data-completo>Il contributo è giustificato per intero.</div>
 @endif
+@if ($rendiconto->residuoAccantonamento() > 0)
+    <p data-residuo-accantonamento>Accantonamento ancora da spendere: <strong>{{ $euro($rendiconto->residuoAccantonamento()) }}</strong>, entro il {{ $contributo->periodo(true)[1]->format('d/m/Y') }}.</p>
+@endif
 
 <div class="row g-4 mb-4">
     <div class="col-lg-7">
@@ -68,7 +71,11 @@
             @unless ($contributo->vaTrasmesso())
                 <p class="small text-muted mb-2">Sotto 20.000 € il rendiconto non si trasmette e non va pubblicato: si conserva in sede per 10 anni.</p>
             @endunless
-            <p class="small text-muted mb-0">Il prospetto PDF contiene i dati da riportare sui <a href="https://www.lavoro.gov.it/temi-e-priorita/terzo-settore-e-responsabilita-sociale-imprese/focus-on/cinque-per-mille/pagine/la-rendicontazione-del-contributo" target="_blank" rel="noopener noreferrer">modelli del Ministero</a>: valgono solo quelli.</p>
+            @if ($contributo->vaTrasmesso())
+                <p class="small text-muted mb-0">Da 20.000 € in su il rendiconto si compila e si trasmette solo sulla <a href="https://servizi.lavoro.gov.it" target="_blank" rel="noopener noreferrer">piattaforma del Ministero</a>: usa il prospetto PDF per ricopiare i dati.</p>
+            @else
+                <p class="small text-muted mb-0">Il prospetto PDF contiene i dati da riportare sui <a href="https://www.lavoro.gov.it/temi-e-priorita/terzo-settore-e-responsabilita-sociale-imprese/focus-on/cinque-per-mille/pagine/la-rendicontazione-del-contributo" target="_blank" rel="noopener noreferrer">modelli del Ministero</a>: valgono solo quelli.</p>
+            @endif
         </div></div>
     </div>
 </div>
@@ -127,7 +134,7 @@
                     </div>
                     <div class="col-6 col-lg-3">
                         <label class="form-label small mb-1" for="importo_spesa">Importo</label>
-                        <input type="number" step="0.01" min="0.01" class="form-control form-control-sm" id="importo_spesa" name="importo" placeholder="tutto il residuo">
+                        <input type="number" step="0.01" min="0.01" class="form-control form-control-sm" id="importo_spesa" name="importo_spesa" value="{{ old('importo_spesa') }}" placeholder="tutto il residuo">
                     </div>
                     <div class="col-12 col-lg-6">
                         <label class="form-label small mb-1" for="descrizione">Descrizione del giustificativo</label>

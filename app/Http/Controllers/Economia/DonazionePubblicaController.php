@@ -41,6 +41,7 @@ class DonazionePubblicaController extends Controller
         return view('pubblico.dona.show', [
             'associazione' => $associazione,
             'hasStripe' => $config !== null && $config->isStripeOperational(),
+            'ricorrenti' => $config !== null && $config->accettaDonazioniRicorrenti(),
             'hasPayPal' => $config !== null && $config->isPayPalOperational(),
             'hasSatispay' => $config !== null && $config->isSatispayOperational(),
             'importoMinimo' => DonaRequest::IMPORTO_MINIMO,
@@ -69,7 +70,7 @@ class DonazionePubblicaController extends Controller
         }
 
         if ($request->filled('frequenza')) {
-            return $this->ricorrente($request, $associazione, $gateway);
+            return $this->ricorrente($request, $associazione, $gateway === 'stripe' && $config->accettaDonazioniRicorrenti());
         }
 
         $donazione = Donazione::create([
@@ -111,11 +112,11 @@ class DonazionePubblicaController extends Controller
     /**
      * Donazione che si ripete: solo con Stripe, che fa gli addebiti successivi.
      */
-    private function ricorrente(DonaRequest $request, Associazione $associazione, string $gateway): RedirectResponse
+    private function ricorrente(DonaRequest $request, Associazione $associazione, bool $possibile): RedirectResponse
     {
         $indietro = redirect()->route('pubblico.dona.show', $associazione->slug)->withInput();
-        if ($gateway !== 'stripe') {
-            return $indietro->withErrors(['frequenza' => 'La donazione che si ripete è possibile solo con carta (Stripe).']);
+        if (! $possibile) {
+            return $indietro->withErrors(['frequenza' => 'La donazione che si ripete non è disponibile con questo metodo di pagamento.']);
         }
 
         $ricorrenza = DonazioneRicorrente::create([

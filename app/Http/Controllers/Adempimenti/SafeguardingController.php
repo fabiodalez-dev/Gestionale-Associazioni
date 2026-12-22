@@ -159,7 +159,7 @@ class SafeguardingController extends Controller
 
         $segnalazione->update(['responsabile_id' => $successore->id]);
 
-        return redirect()->route('safeguarding.index')->with('success', 'Segnalazione passata a '.$successore->utente?->nome_completo.'.');
+        return redirect()->route('safeguarding.segnalazioni')->with('success', 'Segnalazione passata a '.$successore->utente?->nome_completo.'.');
     }
 
     /** Responsabile in carica, se non è chi sta guardando. */

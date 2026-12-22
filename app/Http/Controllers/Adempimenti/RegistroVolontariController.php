@@ -31,17 +31,29 @@ class RegistroVolontariController extends Controller
         $this->authorize('viewAny', VolontarioRegistro::class);
 
         $polizze = PolizzaVolontari::query()->orderByDesc('al')->get();
-        $attivi = VolontarioRegistro::query()->whereNull('cessato_il')->selectRaw('sezione, count(*) as numero')->groupBy('sezione')->pluck('numero', 'sezione');
+        $attivi = VolontarioRegistro::query()->attivi()->selectRaw('sezione, count(*) as numero')->groupBy('sezione')->pluck('numero', 'sezione');
+        $valide = $polizze->filter(fn (PolizzaVolontari $p) => today()->betweenIncluded($p->dal, $p->al));
         $scoperte = [];
+        $daAssicurare = 0;
         foreach (VolontarioRegistro::SEZIONI as $sezione => $nome) {
-            $valide = $polizze->filter(fn (PolizzaVolontari $p) => in_array($p->copertura, ['tutti', $sezione], true) && today()->betweenIncluded($p->dal, $p->al));
-            if (($attivi[$sezione] ?? 0) > 0 && $valide->isEmpty()) {
-                $scoperte[] = $nome;
+            $sue = $valide->filter(fn (PolizzaVolontari $p) => in_array($p->copertura, ['tutti', $sezione], true));
+            $numero = (int) ($attivi[$sezione] ?? 0);
+            if ($numero === 0 || $sue->contains('tipo', 'collettiva')) {
+                continue;
             }
+            // Una polizza numerica copre solo le persone dichiarate
+            $daAssicurare += $numero;
+            if ((int) $sue->sum('persone') < $numero) {
+                $scoperte[] = $nome.' ('.$numero.' in attività, '.(int) $sue->sum('persone').' assicurati)';
+            }
+        }
+        $assicurate = (int) $valide->where('tipo', 'numerica')->sum('persone');
+        if ($scoperte === [] && $assicurate < $daAssicurare) {
+            $scoperte[] = 'tutte le sezioni insieme ('.$daAssicurare.' in attività, '.$assicurate.' assicurati)';
         }
 
         return view('adempimenti.volontari', [
-            'volontari' => VolontarioRegistro::query()->when($request->query('stato') !== 'tutti', fn ($q) => $q->whereNull('cessato_il'))->orderByDesc('numero')->paginate(50)->withQueryString(),
+            'volontari' => VolontarioRegistro::query()->when($request->query('stato') !== 'tutti', fn ($q) => $q->attivi())->orderByDesc('numero')->paginate(50)->withQueryString(),
             'tutti' => $request->query('stato') === 'tutti',
             'attivi' => $attivi,
             'polizze' => $polizze,
@@ -120,7 +132,7 @@ class RegistroVolontariController extends Controller
             }
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, ['Numero', 'Cognome', 'Nome', 'Codice fiscale', 'Nato a', 'Nato il', 'Residenza', 'Sezione', 'Inizio'], ';', escape: '');
-            foreach (VolontarioRegistro::query()->whereNull('cessato_il')->orderBy('numero')->get() as $v) {
+            foreach (VolontarioRegistro::query()->attivi()->orderBy('numero')->get() as $v) {
                 fputcsv($out, CellaSicura::riga([$v->numero, $v->cognome, $v->nome, $v->codice_fiscale, $v->nato_a, $v->nato_il?->format('d/m/Y'), $v->residenza, VolontarioRegistro::SEZIONI[$v->sezione] ?? $v->sezione, $v->iniziato_il->format('d/m/Y')]), ';', escape: '');
             }
             fclose($out);

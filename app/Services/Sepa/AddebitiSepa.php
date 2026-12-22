@@ -178,7 +178,7 @@ class AddebitiSepa
             if (! $bloccato->isContestabile()) {
                 throw ValidationException::withMessages(['data' => 'Questo addebito non risulta incassato, o è troppo vecchio.']);
             }
-            $bloccato->update(['esito' => AddebitoSepa::ESITO_INSOLUTO]);
+            $bloccato->update(['esito' => AddebitoSepa::ESITO_RESTITUITO]);
             $quota = $bloccato->quota;
             // Quota eliminata o pagata in altro modo: in prima nota non c'è questo incasso
             if ($quota === null || $quota->metodo_pagamento !== 'sepa' || $quota->data_pagamento?->isSameDay($bloccato->distinta?->addebito_il) !== true) {
@@ -188,16 +188,21 @@ class AddebitiSepa
             // L'incasso passa dalla quota all'addebito, così un nuovo pagamento della quota si registra
             $incasso = Movimento::query()->where('origine_type', $quota->getMorphClass())->where('origine_id', $quota->id)->first();
             $incasso?->update(['origine_type' => $bloccato->getMorphClass(), 'origine_id' => $bloccato->id]);
-            Movimento::create([
+            $uscita = Movimento::create([
                 'associazione_id' => $bloccato->associazione_id,
                 'tipo' => Movimento::TIPO_USCITA,
                 'importo' => $bloccato->importo,
                 'data' => $data,
-                'categoria_id' => $this->primaNota->categoria($bloccato->associazione_id, 'Addebiti SEPA restituiti', Movimento::TIPO_USCITA)?->id,
+                'categoria_id' => $this->primaNota->categoria($bloccato->associazione_id, PrimaNotaService::CATEGORIA_SEPA_RESTITUITI, Movimento::TIPO_USCITA)?->id,
                 'descrizione' => 'Addebito SEPA restituito — '.$bloccato->descrizione,
                 'metodo' => 'sepa',
+                'natura' => $incasso?->naturaEffettiva(),
                 'registrato_da' => $utente->id,
             ]);
+            // Quota commerciale: l'uscita storna la stessa IVA dell'incasso
+            if ($incasso?->haIva()) {
+                $uscita->forceFill($incasso->only(['aliquota_iva', 'natura_iva', 'imponibile', 'imposta']) + ['imposta_detraibile' => $incasso->imposta])->saveQuietly();
+            }
 
             // La ricevuta non vale più: la verifica pubblica risponde "annullata"
             $this->verifiche->annullaPerQuota($quota);

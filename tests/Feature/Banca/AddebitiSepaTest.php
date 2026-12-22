@@ -2,13 +2,17 @@
 
 namespace Tests\Feature\Banca;
 
+use App\Models\CategoriaMovimento;
 use App\Models\DistintaSepa;
 use App\Models\MandatoSepa;
 use App\Models\Movimento;
 use App\Models\Quota;
 use App\Models\RigaBanca;
 use App\Notifications\Quote\PreavvisoAddebitoNotification;
+use App\Services\Economia\PrimaNotaService;
+use App\Services\Economia\RiepilogoIva;
 use App\Services\Pagamenti\PaymentService;
+use Carbon\CarbonImmutable;
 use DOMDocument;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -156,5 +160,30 @@ class AddebitiSepaTest extends TestCase
         // Pagata di nuovo, il nuovo incasso entra in prima nota
         app(PaymentService::class)->registerOfflinePayment($quote[1], 'bonifico', today()->toDateString());
         $this->assertSame(2, Movimento::query()->where('tipo', 'entrata')->where('importo', 40)->count());
+    }
+
+    public function test_restituzione_prima_dell_estratto_conto_e_con_iva(): void
+    {
+        $this->associazione->asd()->aggiorna(['attiva' => true]);
+        $this->associazione->asdFisco()->aggiorna(['iva_attiva' => true, 'aliquota_iva_default' => 22]);
+        app(PrimaNotaService::class)->seedCategorie($this->associazione->id);
+        CategoriaMovimento::query()->where('nome', PrimaNotaService::CATEGORIA_QUOTE)->update(['natura' => 'commerciale']);
+        [$distinta] = $this->distinta(25, 40);
+        $this->travelTo(today()->addDays(16));
+        $this->post(route('sepa.esito', $distinta))->assertSessionHasNoErrors();
+        $iva = fn () => (new RiepilogoIva(CarbonImmutable::now()->subMonth(), CarbonImmutable::now()->addMonth()))->saldo()['saldo'];
+        $this->assertSame(11.72, $iva());
+
+        $this->post(route('sepa.contesta', $distinta->addebiti()->where('importo', 40)->sole()), ['data' => today()->toDateString()])->assertSessionHasNoErrors();
+        $this->assertSame(4.51, $iva());
+        $this->get(route('sepa.show', $distinta))->assertSee('Restituito');
+
+        // L'accredito della banca resta di 65 €
+        $csv = UploadedFile::fake()->createWithContent('e.csv', "Data contabile;Descrizione;Dare;Avere\n".today()->format('d/m/Y').';Accredito SDD;;65,00');
+        $this->post(route('banca.importa'), ['file' => $csv])->assertSessionHasNoErrors();
+        $this->post(route('banca.abbina-sicure'))->assertSessionHas('success', '1 righe abbinate.');
+
+        // Rinominata, alla prossima restituzione si sdoppierebbe
+        $this->assertContains(PrimaNotaService::CATEGORIA_SEPA_RESTITUITI, PrimaNotaService::CATEGORIE_AUTOMATICHE['uscita']);
     }
 }

@@ -36,7 +36,7 @@
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
                 body: JSON.stringify(nuova)
             });
-            if (!risposta.ok) { throw new Error(); }
+            if (!risposta.ok || risposta.redirected) { throw new Error(); }
             esito.textContent = 'Notifiche attive su questo dispositivo.';
         } catch (e) {
             esito.textContent = 'Non riesco ad attivare le notifiche. Riprova tra poco.';

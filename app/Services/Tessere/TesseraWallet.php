@@ -32,6 +32,7 @@ class TesseraWallet
             return null;
         }
 
+        // Google consiglia link sotto i 1800 caratteri: nomi troncati e niente dati ripetuti
         $testo = fn (string $valore) => ['defaultValue' => ['language' => 'it', 'value' => $valore]];
         $classe = $impostazioni->google_emittente.'.tessera_'.str_replace('-', '', $associazione->id);
         $oggetto = [
@@ -39,11 +40,11 @@ class TesseraWallet
             'id' => $impostazioni->google_emittente.'.'.str_replace('-', '', $tessera->id).'_'.$tessera->data_scadenza->format('Ymd'),
             'classId' => $classe,
             'state' => 'ACTIVE',
-            'cardTitle' => $testo($associazione->nome),
-            'header' => $testo((string) $tessera->socio?->nome_completo),
+            'cardTitle' => $testo(mb_strimwidth($associazione->nome, 0, 40, '…')),
+            'header' => $testo(mb_strimwidth((string) $tessera->socio?->nome_completo, 0, 40, '…')),
             'subheader' => $testo('Socio'),
             'hexBackgroundColor' => vsprintf('#%02x%02x%02x', self::COLORE),
-            'barcode' => ['type' => 'QR_CODE', 'value' => $this->qr->verificationUrl($tessera), 'alternateText' => $tessera->numero_tessera],
+            'barcode' => ['type' => 'QR_CODE', 'value' => $this->qr->verificationUrl($tessera)],
             'validTimeInterval' => ['end' => ['date' => $tessera->data_scadenza->copy()->endOfDay()->toIso8601String()]],
             'textModulesData' => [
                 ['id' => 'numero', 'header' => 'Tessera', 'body' => $tessera->numero_tessera],

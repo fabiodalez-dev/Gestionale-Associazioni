@@ -123,7 +123,7 @@ class ServiziSociTest extends TestCase
         $this->get($link('show'))->assertOk()->assertSee('Regolamento')->assertDontSee('per SMS');
         $this->get($link('documento'))->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->post($link('codice'), ['canale' => 'sms'])->assertSessionHasErrors('canale');
-        $this->post($link('codice'), ['canale' => 'email'])->assertSessionHasNoErrors();
+        $this->post($link('codice'), ['canale' => 'email'])->assertRedirect()->assertSessionHas('success', 'Codice inviato per email.');
         $codice = null;
         Notification::assertSentOnDemand(CodiceFirmaNotification::class, function (CodiceFirmaNotification $n, array $canali, AnonymousNotifiable $a) use (&$codice): bool {
             $codice = $n->codice;
@@ -259,7 +259,7 @@ class ServiziSociTest extends TestCase
         $this->assertSame($url, json_decode(NotifichePush::daBase64($corpo), true)['payload']['genericObjects'][0]['barcode']['value']);
         $this->assertLessThan(1800, strlen((string) $link));
 
-        $this->actingAs($this->socio, 'socio')->get(route('area-soci.tessere'))->assertSee('Aggiungi ad Apple Wallet')->assertSee('Aggiungi a Google Wallet');
+        $this->actingAs($this->socio->fresh(), 'socio')->get(route('area-soci.tessere'))->assertSee('Aggiungi ad Apple Wallet')->assertSee('Aggiungi a Google Wallet');
         $pass = $this->get(route('area-soci.tessere.wallet', $tessera))->assertOk()->assertHeader('Content-Type', 'application/vnd.apple.pkpass')->getContent();
         $cartella = sys_get_temp_dir().'/wallet-test-'.uniqid();
         mkdir($cartella);

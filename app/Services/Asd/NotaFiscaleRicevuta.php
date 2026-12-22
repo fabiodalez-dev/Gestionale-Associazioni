@@ -123,7 +123,8 @@ class NotaFiscaleRicevuta
             return false;
         }
 
-        if (in_array((string) $quota->metodo_pagamento, $fisco->detrazione_metodi_esclusi, true)) {
+        $metodo = (string) $quota->metodo_pagamento;
+        if ($metodo === AsdFiscoSettings::METODO_CONTANTI || in_array($metodo, $fisco->detrazione_metodi_esclusi, true)) {
             return false;
         }
 
@@ -139,8 +140,8 @@ class NotaFiscaleRicevuta
      * nota entra nella nota fiscale e i codici fiscali vuoti dell'istantanea
      * si riempiono. Una nota completata non cambia più.
      *
-     * Con la modalità ASD/SSD o la nota per la detrazione spente la nota in
-     * attesa resta ferma: niente completamento e niente avviso.
+     * La nota resta in attesa se la modalità o la detrazione sono spente,
+     * oppure se la ricevuta riporta un pagamento in contanti.
      *
      * Il completamento resta nel registro attività della ricevuta (chi,
      * quando, cosa è stato aggiunto): le copie già inviate o scaricate non
@@ -162,7 +163,7 @@ class NotaFiscaleRicevuta
         return DB::transaction(function () use ($ricevuta): array {
             // Riga bloccata: due PDF insieme non aggiungono la nota due volte
             $bloccata = Ricevuta::allTenants()->whereKey($ricevuta->getKey())->lockForUpdate()->first();
-            if ($bloccata === null) {
+            if ($bloccata === null || $bloccata->metodo_pagamento === AsdFiscoSettings::METODO_CONTANTI) {
                 return [];
             }
             if (blank($bloccata->detrazione_in_attesa)) {
@@ -233,7 +234,8 @@ class NotaFiscaleRicevuta
      */
     public function attendeCodiceFiscalePagante(Ricevuta $ricevuta): bool
     {
-        return filled($ricevuta->detrazione_in_attesa)
+        return $ricevuta->metodo_pagamento !== AsdFiscoSettings::METODO_CONTANTI
+            && filled($ricevuta->detrazione_in_attesa)
             && $ricevuta->pagante_nome !== null
             && self::codiceFiscale($ricevuta->pagante_codice_fiscale) === null
             && str_contains((string) $ricevuta->detrazione_in_attesa, '{codice_fiscale_pagante}');

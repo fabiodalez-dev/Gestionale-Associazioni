@@ -4,6 +4,11 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Correzioni
+
+- **Niente detrazione sportiva per i pagamenti in contanti.** La legge 160/2019 lega le detrazioni del 19% ai pagamenti tracciabili: la nota per la detrazione non compare più sulle ricevute pagate in contanti, qualunque cosa dicano le impostazioni salvate con la 0.5.1 o la 0.5.2. In Configurazioni → Ricevute e fisco i contanti non sono più tra i metodi da spuntare. Le note in attesa del codice fiscale del pagante non vengono più completate se il pagamento è in contanti. Le ricevute in contanti già emesse con la nota restano come sono: le copie consegnate vanno verificate con il consulente.
+- **Script di pubblicazione.** `bin/create-release.sh` riprova a leggere le esecuzioni di GitHub Actions dopo un errore temporaneo invece di fermarsi. La CI verifica anche l'aggiornamento dalla v0.5.1.
+
 ## [0.5.2] - 2026-12-21
 
 Nessuna modifica all'applicazione: corregge lo script di pubblicazione delle release. Nessuna migration e nessuna nuova variabile di configurazione; chi è sulla 0.5.1 può aggiornare o restare dov'è.

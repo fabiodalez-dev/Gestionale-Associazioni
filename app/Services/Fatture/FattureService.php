@@ -131,17 +131,22 @@ class FattureService
     /** Fattura scartata dal Sistema di interscambio: si corregge e si riemette. */
     public function riapri(FatturaEmessa $fattura): void
     {
-        if ($fattura->isBozza() || $fattura->incassata_il !== null) {
-            throw ValidationException::withMessages(['fattura' => 'Si riapre solo una fattura emessa e non incassata.']);
-        }
-        if ($fattura->noteCredito()->exists()) {
-            throw ValidationException::withMessages(['fattura' => 'La fattura ha una nota di credito: se è stata scartata, riapri prima quella.']);
-        }
-        if ($fattura->compensata && $fattura->fatturaCollegata?->incassata_il !== null) {
-            throw ValidationException::withMessages(['fattura' => 'La fattura rettificata è già saldata: annulla prima il suo saldo.']);
-        }
-        // Il cliente si rilegge dai contatti, che di solito si correggono dopo lo scarto
-        $fattura->update(['stato' => FatturaEmessa::STATO_BOZZA, 'xml' => null, 'cliente' => null, 'compensata' => false]);
+        DB::transaction(function () use ($fattura): void {
+            // Stesso ordine di emetti(): associazione, documento, fattura rettificata
+            Associazione::query()->lockForUpdate()->findOrFail($fattura->associazione_id);
+            $fattura = FatturaEmessa::query()->lockForUpdate()->findOrFail($fattura->id);
+            if ($fattura->isBozza() || $fattura->incassata_il !== null) {
+                throw ValidationException::withMessages(['fattura' => 'Si riapre solo una fattura emessa e non incassata.']);
+            }
+            if ($fattura->noteCredito()->exists()) {
+                throw ValidationException::withMessages(['fattura' => 'La fattura ha una nota di credito: se è stata scartata, riapri prima quella.']);
+            }
+            if ($fattura->compensata && $fattura->fatturaCollegata()->lockForUpdate()->first()?->incassata_il !== null) {
+                throw ValidationException::withMessages(['fattura' => 'La fattura rettificata è già saldata: annulla prima il suo saldo.']);
+            }
+            // Il cliente si rilegge dai contatti, che di solito si correggono dopo lo scarto
+            $fattura->update(['stato' => FatturaEmessa::STATO_BOZZA, 'xml' => null, 'cliente' => null, 'compensata' => false]);
+        });
     }
 
     public function incassa(FatturaEmessa $fattura, string $data, ?string $metodo, ?string $utenteId): void
@@ -175,6 +180,9 @@ class FattureService
             $fattura = FatturaRicevuta::query()->lockForUpdate()->findOrFail($fattura->id);
             if ($fattura->pagata_il !== null) {
                 throw ValidationException::withMessages(['fattura' => 'La fattura risulta già pagata.']);
+            }
+            if ($fattura->daPagare() <= 0) {
+                throw ValidationException::withMessages(['fattura' => 'Non resta niente da pagare: controlla totale e ritenuta.']);
             }
             $tipo = $fattura->isNotaCredito() ? Movimento::TIPO_ENTRATA : Movimento::TIPO_USCITA;
             $categoria = $categoriaId !== null ? CategoriaMovimento::query()->where('tipo', $tipo)->find($categoriaId) : null;

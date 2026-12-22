@@ -127,7 +127,7 @@ class SafeguardingTest extends TestCase
 
         // Fra un incarico e l'altro chi ha segnalato legge ancora la risposta
         $nuovo->update(['cessato_il' => today()]);
-        $this->get(route('pubblico.safeguarding.show', $slug))->assertOk()->assertSee('non c\'è un responsabile in carica')->assertDontSee('Invia una segnalazione');
+        $this->get(route('pubblico.safeguarding.show', $slug))->assertOk()->assertSee('un responsabile in carica. Se hai già inviato')->assertDontSee('Invia una segnalazione');
         $this->post(route('pubblico.safeguarding.segui', $slug), ['codice' => $codice])->assertOk()->assertSee('me ne occupo');
         $this->post(route('pubblico.safeguarding.store', $slug), ['testo' => str_repeat('x', 30)])->assertNotFound();
 

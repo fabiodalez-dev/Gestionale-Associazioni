@@ -179,6 +179,15 @@ class FattureTest extends TestCase
 
         $xml = str_replace('<ImportoTotaleDocumento>', '<DatiRitenuta><TipoRitenuta>RT01</TipoRitenuta><ImportoRitenuta>20.00</ImportoRitenuta><AliquotaRitenuta>20.00</AliquotaRitenuta><CausalePagamento>A</CausalePagamento></DatiRitenuta><ImportoTotaleDocumento>', $this->fileRicevuto());
         $this->assertSame('20.00', (new LetturaFattura)->leggi($xml)['fatture'][0]['ritenuta']);
+
+        // Una ritenuta che supera il totale non entra, né dal file né al pagamento
+        $prima = FatturaRicevuta::query()->count();
+        $falsa = UploadedFile::fake()->createWithContent('f.xml', str_replace('<ImportoRitenuta>20.00', '<ImportoRitenuta>99999.00', $xml));
+        $this->followingRedirects()->post(route('fatture-ricevute.importa'), ['file' => [$falsa]])->assertSee('la ritenuta non può raggiungere il totale');
+        $this->assertSame($prima, FatturaRicevuta::query()->count());
+        $anomala = FatturaRicevuta::create(['fornitore' => 'X', 'numero' => '9', 'data' => '2027-03-01', 'totale' => 10, 'ritenuta' => 50]);
+        $this->post(route('fatture-ricevute.paga', $anomala), ['data' => '2027-03-02'])->assertSessionHasErrors('fattura');
+        $this->assertNull($anomala->fresh()->pagata_il);
     }
 
     public function test_incasso_in_prima_nota_con_l_iva_della_fattura(): void

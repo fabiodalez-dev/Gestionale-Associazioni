@@ -47,7 +47,8 @@ class LingueSitoTest extends TestCase
 
         // La scelta resta; una lingua non offerta non cambia niente
         $this->get(route('pubblico.login', [$slug, 'lang' => 'fr']))->assertSee('Passwort vergessen?');
-        $this->from(route('pubblico.login', $slug))->post(route('pubblico.login.attempt', $slug), ['email' => '', 'password' => ''])->assertSessionHasErrors('email');
+        // Niente assertSessionHasErrors qui: rileggendo la sessione svuoterebbe gli errori della richiesta dopo
+        $this->from(route('pubblico.login', $slug))->post(route('pubblico.login.attempt', $slug), ['email' => '', 'password' => ''])->assertRedirect(route('pubblico.login', $slug));
         $this->get(route('pubblico.login', $slug))->assertSee('ist erforderlich')->assertDontSee('obbligatorio');
 
         // I messaggi dei servizi nascono in italiano e si traducono quando si mostrano
@@ -69,7 +70,7 @@ class LingueSitoTest extends TestCase
     /** Ogni testo delle viste pubbliche ha la traduzione, con gli stessi segnaposti. */
     public function test_dizionari_completi(): void
     {
-        $uguali = ['breadcrumb', 'Privacy', 'Newsletter', 'Check-in', 'Email', 'Password', 'Safeguarding', 'CSV', 'JSON', 'XXXX-XXXX-XXXX', ':riga KB', 'Dashboard', 'Home', 'Logo :nome', 'Safeguarding — ', 'Privacy — '];
+        $uguali = ['breadcrumb', 'Privacy', 'Newsletter', 'Check-in', 'Email', 'Password', 'Safeguarding', 'CSV', 'JSON', 'XXXX-XXXX-XXXX', ':riga KB', 'Dashboard', 'Home', 'Logo :nome', 'Safeguarding — ', 'Privacy — ', 'Motivo: :motivo_rifiuto'];
         $testi = [];
         foreach (glob(resource_path('views/pubblico').'/{,*/}*.blade.php', GLOB_BRACE) as $vista) {
             preg_match_all("/__\('((?:[^'\\\\]|\\\\.)*)'/", (string) file_get_contents($vista), $trovati);

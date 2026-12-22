@@ -113,7 +113,8 @@ class WebhookInUscitaTest extends TestCase
         } catch (\RuntimeException) {
         }
         $this->assertSame([], $eventi());
-        Queue::assertNothingPushed();
+        // La coda finta non aspetta la transazione: si controlla che l'avviso lo chieda
+        Queue::assertPushed(ConsegnaWebhook::class, fn (ConsegnaWebhook $lavoro) => $lavoro->afterCommit === true);
 
         $socio = $this->creaSocio();
         $this->assertSame(['socio.creato'], $eventi());

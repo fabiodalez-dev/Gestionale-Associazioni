@@ -159,7 +159,7 @@ class LingueSitoTest extends TestCase
             // Frasi intere passate come errore o avviso senza __()
             preg_match_all('/(?:with\(\'\w+\', |=> |new self\(|fallisci\(|fail\(|add\([^,]+, )(\'[A-ZÈ](?:[^\'\\\\]|\\\\.)* (?:[^\'\\\\]|\\\\.)*[.!)]\')/u', $testo, $trovati);
             foreach ($trovati[1] as $frase) {
-                if (! preg_match('/(Trasparenza|GalleriaEvento)Controller/', $percorso) && ! str_contains($frase, 'Sostituita dalla domanda')) {
+                if (preg_match('/(Trasparenza|GalleriaEvento)Controller/', $percorso) === 0 && ! str_contains($frase, 'Sostituita dalla domanda')) {
                     $scoperti[] = basename($percorso).': '.$frase;
                 }
             }

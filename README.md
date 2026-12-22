@@ -223,6 +223,10 @@ php artisan app:aggiorna --pacchetto=/percorso/gestionale-associazioni-vX.Y.Z.zi
 
 Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni versione sono nel [CHANGELOG](CHANGELOG.md).
 
+### Aggiornare alla 0.5.3
+
+Due migration, eseguite dall'aggiornamento, aggiungono una tabella e una colonna; nessuna nuova variabile di configurazione. Un account verificato può ora seguire i soci minorenni di cui è tutore: la segreteria registra il rapporto da Account frontend → Gestisci tutele. La nota per la detrazione sportiva non compare più sulle ricevute pagate in contanti, qualunque cosa dicano le impostazioni salvate; quelle già emesse restano come sono. Eliminare un'associazione non disattiva più il super admin collegato: chi è già rimasto chiuso fuori rientra con `php artisan admin:recupera-accesso <email> --riattiva`. Corregge anche un avviso di sicurezza su league/commonmark. Dettagli nel [CHANGELOG](CHANGELOG.md).
+
 ### Aggiornare alla 0.5.2
 
 Nessuna modifica all'applicazione e nessuna migration: corregge solo lo script con cui si pubblicano le release. Chi è sulla 0.5.1 può aggiornare o restare dov'è. Dettagli nel [CHANGELOG](CHANGELOG.md).

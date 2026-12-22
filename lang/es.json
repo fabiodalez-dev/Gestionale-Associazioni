@@ -659,5 +659,7 @@
     "È già annullata o scaduta.": "Ya está anulada o ha caducado.",
     "Il check-in è già stato effettuato.": "El check-in ya se ha realizado.",
     "l'informativa sulla privacy": "la política de privacidad",
-    "Le due password non coincidono.": "Las dos contraseñas no coinciden."
+    "Le due password non coincidono.": "Las dos contraseñas no coinciden.",
+    "La password deve contenere almeno :minimo caratteri.": "La contraseña debe tener al menos :minimo caracteres.",
+    "La password non può superare i :massimo caratteri.": "La contraseña no puede superar los :massimo caracteres."
 }

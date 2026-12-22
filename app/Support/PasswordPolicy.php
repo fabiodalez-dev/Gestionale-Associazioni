@@ -57,8 +57,8 @@ final class PasswordPolicy
     public static function messages(string $field = 'password'): array
     {
         return [
-            $field.'.min' => 'La password deve contenere almeno '.self::MIN_LENGTH.' caratteri.',
-            $field.'.max' => 'La password non può superare i '.self::MAX_LENGTH.' caratteri.',
+            $field.'.min' => __('La password deve contenere almeno :minimo caratteri.', ['minimo' => self::MIN_LENGTH]),
+            $field.'.max' => __('La password non può superare i :massimo caratteri.', ['massimo' => self::MAX_LENGTH]),
             $field.'.confirmed' => __('Le due password non coincidono.'),
         ];
     }

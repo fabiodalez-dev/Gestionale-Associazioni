@@ -669,5 +669,7 @@
     "È già annullata o scaduta.": "It has already been cancelled or has expired.",
     "Il check-in è già stato effettuato.": "Check-in has already been done.",
     "l'informativa sulla privacy": "the privacy policy",
-    "Le due password non coincidono.": "The two passwords do not match."
+    "Le due password non coincidono.": "The two passwords do not match.",
+    "La password deve contenere almeno :minimo caratteri.": "The password must be at least :minimo characters long.",
+    "La password non può superare i :massimo caratteri.": "The password cannot be longer than :massimo characters."
 }

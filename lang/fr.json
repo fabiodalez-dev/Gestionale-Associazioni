@@ -675,5 +675,7 @@
     "È già annullata o scaduta.": "Elle est déjà annulée ou expirée.",
     "Il check-in è già stato effettuato.": "Le check-in a déjà été effectué.",
     "l'informativa sulla privacy": "la politique de confidentialité",
-    "Le due password non coincidono.": "Les deux mots de passe ne correspondent pas."
+    "Le due password non coincidono.": "Les deux mots de passe ne correspondent pas.",
+    "La password deve contenere almeno :minimo caratteri.": "Le mot de passe doit contenir au moins :minimo caractères.",
+    "La password non può superare i :massimo caratteri.": "Le mot de passe ne peut pas dépasser :massimo caractères."
 }

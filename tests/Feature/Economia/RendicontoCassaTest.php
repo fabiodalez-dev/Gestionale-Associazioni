@@ -86,8 +86,9 @@ class RendicontoCassaTest extends TestCase
         $this->assertSame([-310.0, 0.0], $totali['investimenti']);
         $this->assertSame([750.30, 700.0], $totali['complessivo']);
         $this->assertSame(0, $rendiconto->daClassificare()['numero']);
-        // I finanziamenti ricevuti non contano per i limiti
-        $this->assertSame(1300.30, $rendiconto->entratePerLimiti());
+        // Per i limiti contano le entrate dell'anno prima, senza i finanziamenti ricevuti
+        $this->assertSame(700.0, $rendiconto->entratePerLimiti());
+        $this->assertSame(1300.30, (new RendicontoPerCassa(2027))->entratePerLimiti());
     }
 
     public function test_i_movimenti_senza_voce_restano_fuori_e_si_vedono(): void
@@ -165,15 +166,17 @@ class RendicontoCassaTest extends TestCase
 
     public function test_avvisa_oltre_i_limiti_dei_modelli(): void
     {
-        $this->movimento('entrata', 'A.1', 60000);
+        // Contano le entrate dell'esercizio precedente, non quelle dell'anno
+        $this->movimento('entrata', 'A.1', 350000);
+        $this->movimento('entrata', 'A.1', 60000, '2025-06-15');
         $this->get(route('rendiconto-cassa.index', ['anno' => 2026, 'modello' => 'E']))->assertDontSee('data-limite', false);
 
         // Conta anche ciò che non è ancora classificato
-        $this->movimento('entrata', null, 0.01);
+        $this->movimento('entrata', null, 0.01, '2025-06-15');
         $this->get(route('rendiconto-cassa.index', ['anno' => 2026, 'modello' => 'E']))->assertSee('data-limite="E"', false);
         $this->get(route('rendiconto-cassa.index', ['anno' => 2026]))->assertDontSee('data-limite', false);
 
-        $this->movimento('entrata', 'A.8', 240000);
+        $this->movimento('entrata', 'A.8', 240000, '2025-06-15');
         $this->get(route('rendiconto-cassa.index', ['anno' => 2026]))->assertSee('data-limite="D"', false);
         $this->get(route('rendiconto-cassa.index', ['anno' => 2025, 'modello' => 'E']))->assertSee('data-modello-e-anno', false);
     }

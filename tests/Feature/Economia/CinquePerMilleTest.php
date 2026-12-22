@@ -71,12 +71,12 @@ class CinquePerMilleTest extends TestCase
         $altro = $this->contributo(['anno_finanziario' => 2024, 'data_percezione' => '2026-11-01']);
         $affitto = $this->uscita(700);
 
-        $this->imputa($contributo, $affitto, ['importo' => '400.10'])->assertSessionHasNoErrors();
-        $this->imputa($altro, $affitto, ['importo' => '300'])->assertSessionHasErrors('importo');
+        $this->imputa($contributo, $affitto, ['importo_spesa' => '400.10'])->assertSessionHasNoErrors();
+        $this->imputa($altro, $affitto, ['importo_spesa' => '300'])->assertSessionHasErrors('importo_spesa');
         // Senza importo si imputa il residuo
         $this->imputa($altro, $affitto)->assertSessionHasNoErrors();
         $this->assertSame('299.90', $altro->spese()->sole()->importo);
-        $this->imputa($contributo, $affitto)->assertSessionHasErrors('importo');
+        $this->imputa($contributo, $affitto)->assertSessionHasErrors('importo_spesa');
 
         $rendiconto = new RendicontoCinquePerMille($contributo);
         $this->assertSame(400.10, $rendiconto->perMacrovoce()['2']);
@@ -117,7 +117,7 @@ class CinquePerMilleTest extends TestCase
         $movimento = $this->uscita(122);
         $movimento->forceFill(['aliquota_iva' => 22, 'imponibile' => 100, 'imposta' => 22, 'imposta_detraibile' => 22])->saveQuietly();
 
-        $this->imputa($contributo, $movimento, ['importo' => '100.01'])->assertSessionHasErrors('importo');
+        $this->imputa($contributo, $movimento, ['importo_spesa' => '100.01'])->assertSessionHasErrors('importo_spesa');
         $this->imputa($contributo, $movimento)->assertSessionHasNoErrors();
         $this->assertSame('100.00', $contributo->spese()->sole()->importo);
     }
@@ -131,7 +131,7 @@ class CinquePerMilleTest extends TestCase
         $this->imputa($contributo, $this->uscita(400))->assertSessionHasNoErrors();
         $acquisto = $this->uscita(650, '2029-06-01');
         $this->imputa($contributo, $acquisto, ['macrovoce' => '3'])->assertSessionHasErrors('movimento_id');
-        $this->imputa($contributo, $acquisto, ['macrovoce' => '3', 'importo' => '600', 'da_accantonamento' => '1'])->assertSessionHasNoErrors();
+        $this->imputa($contributo, $acquisto, ['macrovoce' => '3', 'importo_spesa' => '600', 'da_accantonamento' => '1'])->assertSessionHasNoErrors();
 
         $rendiconto = new RendicontoCinquePerMille($contributo->fresh());
         $this->assertSame([400.0, 0.0], [$rendiconto->perMacrovoce()['2'], $rendiconto->perMacrovoce()['3']]);
@@ -140,6 +140,30 @@ class CinquePerMilleTest extends TestCase
         $this->assertSame([], $rendiconto->avvisi());
         $this->get(route('cinque-per-mille.show', $contributo))->assertSee('data-completo', false);
         $this->get(route('cinque-per-mille.pdf', $contributo))->assertOk()->assertDownload('cinque-per-mille-2025.pdf');
+    }
+
+    public function test_residuo_dell_accantonamento_e_movimenti_rendicontati(): void
+    {
+        $contributo = $this->contributo(['importo' => 21000, 'accantonamento' => 700, 'relazione' => 'R', 'delibera' => 'D', 'finalita_accantonamento' => 'F']);
+        $affitto = $this->uscita(20300);
+        $this->imputa($contributo, $affitto)->assertSessionHasNoErrors();
+        $pagina = fn () => $this->get(route('cinque-per-mille.show', $contributo));
+        $pagina()->assertSee('data-residuo-accantonamento', false)->assertSee('data-completo', false)->assertSee('piattaforma del Ministero');
+
+        // Un errore sulla spesa non tocca l'importo del contributo nell'altro modulo
+        $this->from(route('cinque-per-mille.show', $contributo))->followingRedirects()
+            ->post(route('cinque-per-mille.spese.imputa', $contributo), ['movimento_id' => $affitto->id, 'macrovoce' => '2', 'importo_spesa' => '350'])
+            ->assertSee('name="importo" value="21000.00"', false);
+
+        // Il movimento rendicontato non si elimina finché non si toglie dal rendiconto
+        $this->delete(route('prima-nota.destroy', $affitto))->assertSessionHasErrors('movimento');
+        $this->assertModelExists($affitto);
+        $this->delete(route('cinque-per-mille.spese.togli', [$contributo, $contributo->spese()->sole()]));
+        $this->delete(route('prima-nota.destroy', $affitto))->assertSessionHasNoErrors();
+        $this->assertModelMissing($affitto);
+
+        $this->travelTo('2029-12-11 09:00:00');
+        $pagina()->assertSee('non spesi, e il termine è passato il 10/12/2029');
     }
 
     public function test_da_ventimila_euro_si_trasmette_e_si_pubblica(): void

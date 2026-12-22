@@ -33,7 +33,7 @@
         Cinque per mille, anno finanziario {{ $contributo->anno_finanziario }}: {{ $euro($contributo->importo) }} euro
         percepiti il {{ $contributo->data_percezione->format('d/m/Y') }}.
     </p>
-    <p class="nota">Prospetto interno: il rendiconto si presenta solo sui modelli del Ministero del lavoro.</p>
+    <p class="nota">Prospetto interno: {{ $contributo->vaTrasmesso() ? 'da 20.000 euro in su il rendiconto si compila solo sulla piattaforma del Ministero del lavoro.' : 'il rendiconto si redige solo sui modelli del Ministero del lavoro.' }}</p>
     @if ($avvisi !== [])
         <div class="avviso"><strong>Bozza da completare</strong><br>@foreach ($avvisi as $avviso){{ $avviso }}<br>@endforeach</div>
     @endif

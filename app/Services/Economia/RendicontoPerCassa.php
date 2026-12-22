@@ -124,16 +124,17 @@ class RendicontoPerCassa
     }
 
     /**
-     * Entrate dell'anno da confrontare con i limiti di legge: senza
-     * disinvestimenti e finanziamenti, ma con quelle ancora da classificare.
+     * Entrate da confrontare con i limiti di legge: quelle dell'esercizio
+     * precedente (DM 5 marzo 2020), senza disinvestimenti e finanziamenti, ma
+     * con quelle ancora da classificare.
      */
     public function entratePerLimiti(): float
     {
-        return ($this->gestione($this->anno, Movimento::TIPO_ENTRATA) + $this->daClassificare[$this->anno]['entrate']) / 100.0;
+        return ($this->gestione($this->anno - 1, Movimento::TIPO_ENTRATA) + $this->daClassificare[$this->anno - 1]['entrate']) / 100.0;
     }
 
     /**
-     * Modello di cui le entrate dell'anno superano il limite, a partire da
+     * Modello di cui le entrate superano il limite, a partire da
      * quello scelto: oltre 300.000 euro non basta nemmeno il D.
      */
     public function limiteSuperato(string $modello): ?string

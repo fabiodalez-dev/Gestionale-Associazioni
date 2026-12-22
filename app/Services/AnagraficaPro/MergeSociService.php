@@ -4,11 +4,14 @@ namespace App\Services\AnagraficaPro;
 
 use App\Models\Account;
 use App\Models\Carnet;
+use App\Models\ConsegnaMateriale;
 use App\Models\Corso;
 use App\Models\DocumentoSocio;
 use App\Models\EventoPartecipante;
+use App\Models\FirmaDocumento;
 use App\Models\FirmaModulo;
 use App\Models\IscrizioneCorso;
+use App\Models\IscrizionePush;
 use App\Models\Istruttore;
 use App\Models\MandatoSepa;
 use App\Models\PagamentoDaVerificare;
@@ -239,9 +242,9 @@ class MergeSociService
                 $avvisi[] = "{$conflittiPartecipazioni} partecipazioni a eventi non spostate (il principale risultava già partecipante).";
             }
 
-            // Registro dei volontari, mandati SEPA e rimborsi spese: nessun
-            // vincolo unique, si spostano tutti
-            foreach ([VolontarioRegistro::class, MandatoSepa::class, RimborsoSpese::class] as $modello) {
+            // Registro dei volontari, mandati SEPA, rimborsi spese, materiale
+            // e dispositivi push: nessun vincolo sul socio, si spostano tutti
+            foreach ([VolontarioRegistro::class, MandatoSepa::class, RimborsoSpese::class, ConsegnaMateriale::class, IscrizionePush::class] as $modello) {
                 $modello::query()->withoutGlobalScopes()
                     ->where('associazione_id', $associazioneId)
                     ->where('socio_id', $duplicato->id)
@@ -254,6 +257,28 @@ class MergeSociService
             $iscrizioni = VolontarioRegistro::query()->withoutGlobalScopes()->where('socio_id', $principale->id)->attivi()->count();
             if ($iscrizioni > 1) {
                 $avvisi[] = "Il socio ha ora {$iscrizioni} iscrizioni attive nel registro dei volontari: chiudi quelle doppie.";
+            }
+
+            // Firme con codice: unique (richiesta_id, socio_id). Se entrambi
+            // sono stati invitati allo stesso documento resta la firma già
+            // fatta; con due firme fatte quella del duplicato resta dov'è
+            $firmeDocumento = FirmaDocumento::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId);
+            foreach ((clone $firmeDocumento)->where('socio_id', $duplicato->id)->lockForUpdate()->get() as $firma) {
+                $altra = (clone $firmeDocumento)->where('socio_id', $principale->id)->where('richiesta_id', $firma->richiesta_id)->lockForUpdate()->first();
+                if ($altra !== null && $firma->firmato_il !== null && $altra->firmato_il !== null) {
+                    $avvisi[] = 'Entrambi avevano firmato lo stesso documento: la firma del duplicato resta sulla sua scheda. Scarica il registro delle firme prima di svuotare il cestino.';
+
+                    continue;
+                }
+                if ($altra !== null) {
+                    if ($firma->firmato_il === null) {
+                        $firma->delete();
+
+                        continue;
+                    }
+                    $altra->delete();
+                }
+                $firma->update(['socio_id' => $principale->id]);
             }
 
             // Prenotazioni: viaggiano con l'account pubblico collegato al socio

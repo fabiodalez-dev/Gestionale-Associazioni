@@ -7,7 +7,6 @@ use App\Health\JobFallitiCheck;
 use App\Health\RiferimentiOrfaniCheck;
 use App\Health\RiscrittureCheck;
 use App\Health\SchemaAllineatoCheck;
-use App\Listeners\NotificaPushAlSocio;
 use App\Listeners\RegistraAccesso;
 use App\Models\Account;
 use App\Models\Evento;
@@ -29,7 +28,6 @@ use App\Support\ModalitaAsdAttiva;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Console\Events\ScheduledTaskFinished;
 use Illuminate\Database\Events\MigrationsEnded;
-use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
@@ -99,9 +97,6 @@ class AppServiceProvider extends ServiceProvider
                 LegameSessione::aggiorna(request(), $evento->guard, $evento->user);
             }
         });
-
-        // Notifiche push ai soci insieme alle email automatiche
-        Event::listen(NotificationSent::class, NotificaPushAlSocio::class);
 
         // Sincronizzazione eventi → Google Calendar (solo associazioni che l'hanno attivata)
         Evento::observe(EventoGoogleCalendarObserver::class);

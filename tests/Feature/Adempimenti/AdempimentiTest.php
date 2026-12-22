@@ -112,7 +112,7 @@ class AdempimentiTest extends TestCase
         $this->get(route('pratiche.export', $statuto))->assertNotFound();
         $this->get(route('pratiche.export', PraticaRegistro::query()->where('tipo', 'sport')->firstOrFail()))->assertOk();
         // Nel Registro dello sport ritirati e lista d'attesa non sono partecipanti
-        $corso = Corso::factory()->create(['associazione_id' => $this->associazione->id, 'stato' => Corso::STATO_ATTIVO, 'data_inizio' => '2026-10-01', 'data_fine' => '2027-05-31']);
+        $corso = Corso::create(['associazione_id' => $this->associazione->id, 'nome' => 'Vela', 'stato' => Corso::STATO_ATTIVO, 'data_inizio' => '2026-10-01', 'data_fine' => '2027-05-31']);
         foreach (array_keys(IscrizioneCorso::STATI) as $n => $stato) {
             IscrizioneCorso::create(['associazione_id' => $this->associazione->id, 'corso_id' => $corso->id, 'socio_id' => $this->creaSocio(['numero_socio' => 'C'.$n])->id, 'stato' => $stato, 'data_iscrizione' => '2026-10-01']);
         }

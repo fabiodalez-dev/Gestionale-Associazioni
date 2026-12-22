@@ -45,7 +45,8 @@ class StripeGateway implements StripeGatewayInterface
      * Parametri della Checkout Session (estratti per testabilità senza API).
      *
      * Metadata: {tipo, pagabile_id, associazione_id} + quota_id SOLO se
-     * tipo=quota (retrocompatibilità con il webhook handler legacy).
+     * tipo=quota (retrocompatibilità con il webhook handler legacy) e
+     * pagato_da se l'account che paga è noto.
      *
      * @return array<string, mixed>
      */
@@ -63,6 +64,10 @@ class StripeGateway implements StripeGatewayInterface
 
         if ($pagabile->getPagabileTipo() === Pagabile::TIPO_QUOTA) {
             $metadata['quota_id'] = $pagabile->getPagabileId();
+        }
+
+        if ($pagabile->getPagatoreAccountId() !== null) {
+            $metadata['pagato_da'] = $pagabile->getPagatoreAccountId();
         }
 
         $params = [

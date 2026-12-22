@@ -3,6 +3,7 @@
 namespace App\Services\Pagamenti\Gateways;
 
 use App\Models\PaymentGatewaySetting;
+use App\Services\Pagamenti\CustomIdPayPal;
 use App\Services\Pagamenti\Pagabile;
 use Illuminate\Support\Facades\Log;
 use Srmklive\PayPal\Services\PayPal as PayPalClient;
@@ -71,8 +72,7 @@ class PayPalGateway implements PayPalGatewayInterface
     /**
      * Payload dell'ordine PayPal (estratto per testabilità senza API).
      *
-     * custom_id: UUID nudo per le quote (retrocompatibilità con gli ordini
-     * legacy in volo), "prenotazione:{uuid}" per le prenotazioni.
+     * custom_id: vedi CustomIdPayPal.
      *
      * @return array<string, mixed>
      */
@@ -82,10 +82,6 @@ class PayPalGateway implements PayPalGatewayInterface
         string $returnUrl,
         string $cancelUrl
     ): array {
-        $customId = $pagabile->getPagabileTipo() === Pagabile::TIPO_QUOTA
-            ? $pagabile->getPagabileId()
-            : $pagabile->getPagabileTipo().':'.$pagabile->getPagabileId();
-
         return [
             'intent' => 'CAPTURE',
             'purchase_units' => [[
@@ -94,7 +90,7 @@ class PayPalGateway implements PayPalGatewayInterface
                     'value' => number_format($pagabile->getImporto(), 2, '.', ''),
                 ],
                 // Chiave di correlazione per il webhook
-                'custom_id' => $customId,
+                'custom_id' => CustomIdPayPal::componi($pagabile),
                 'description' => $pagabile->getDescrizioneRiga(),
             ]],
             // Migliorìa rispetto al legacy: ritorno esplicito sulla pagina di pagamento

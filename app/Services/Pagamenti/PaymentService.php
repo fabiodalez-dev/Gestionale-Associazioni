@@ -2,6 +2,7 @@
 
 namespace App\Services\Pagamenti;
 
+use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Donazione;
 use App\Models\PagamentoDaVerificare;
@@ -124,6 +125,7 @@ class PaymentService
             $quota->forceFill([
                 'data_pagamento' => $dataPagamento,
                 'metodo_pagamento' => $metodo,
+                'pagata_da_account_id' => null,
                 // Il pagante resta con il pagamento: se l'emissione best-effort
                 // fallisce, o un download la anticipa, la ricevuta lo ritrova
                 'pagante_nome' => filled($pagante['nome'] ?? null) ? (string) $pagante['nome'] : null,
@@ -451,10 +453,13 @@ class PaymentService
             return EsitoWebhook::IGNORATO;
         }
 
+        $pagatore = data_get($session, 'metadata.pagato_da');
+        $pagatore = is_string($pagatore) ? $this->accountPagatore($pagatore, $associazioneId) : null;
+
         $ok = match ($tipo) {
-            Pagabile::TIPO_PRENOTAZIONE => $this->onPagamentoPrenotazioneCompletato($pagabileId, $associazioneId, 'stripe', $transactionId),
+            Pagabile::TIPO_PRENOTAZIONE => $this->onPagamentoPrenotazioneCompletato($pagabileId, $associazioneId, 'stripe', $transactionId, $pagatore),
             Pagabile::TIPO_DONAZIONE => $this->onPagamentoDonazioneCompletato($pagabileId, $associazioneId, 'stripe', $transactionId),
-            default => $this->onPaymentCompleted($pagabileId, $associazioneId, 'stripe', $transactionId, is_numeric(data_get($session, 'amount_total')) ? ((int) data_get($session, 'amount_total')) / 100 : null),
+            default => $this->onPaymentCompleted($pagabileId, $associazioneId, 'stripe', $transactionId, is_numeric(data_get($session, 'amount_total')) ? ((int) data_get($session, 'amount_total')) / 100 : null, $pagatore),
         };
 
         return $ok ? EsitoWebhook::OK : EsitoWebhook::FALLITO;
@@ -584,7 +589,8 @@ class PaymentService
 
         // custom_id "prenotazione:{uuid}" / "donazione:{uuid}" → tipo esplicito;
         // UUID nudo → quota (retrocompatibilità con gli ordini legacy in volo)
-        [$tipo, $pagabileId] = $this->parseCustomId((string) $customId);
+        [$entita, $pagatoreId] = CustomIdPayPal::separa((string) $customId);
+        [$tipo, $pagabileId] = $this->parseCustomId($entita);
 
         // Importo e valuta catturati devono corrispondere al pagabile:
         // altrimenti nessun accredito (ack "ignorato" a PayPal)
@@ -594,10 +600,12 @@ class PaymentService
             return EsitoWebhook::IGNORATO;
         }
 
+        $pagatore = $pagatoreId !== null ? $this->accountPagatore($pagatoreId, $associazioneId) : null;
+
         $ok = match ($tipo) {
-            Pagabile::TIPO_PRENOTAZIONE => $this->onPagamentoPrenotazioneCompletato($pagabileId, $associazioneId, 'paypal', $transactionId),
+            Pagabile::TIPO_PRENOTAZIONE => $this->onPagamentoPrenotazioneCompletato($pagabileId, $associazioneId, 'paypal', $transactionId, $pagatore),
             Pagabile::TIPO_DONAZIONE => $this->onPagamentoDonazioneCompletato($pagabileId, $associazioneId, 'paypal', $transactionId),
-            default => $this->onPaymentCompleted($pagabileId, $associazioneId, 'paypal', $transactionId, is_numeric(data_get($capture, 'purchase_units.0.payments.captures.0.amount.value')) ? (float) data_get($capture, 'purchase_units.0.payments.captures.0.amount.value') : null),
+            default => $this->onPaymentCompleted($pagabileId, $associazioneId, 'paypal', $transactionId, is_numeric(data_get($capture, 'purchase_units.0.payments.captures.0.amount.value')) ? (float) data_get($capture, 'purchase_units.0.payments.captures.0.amount.value') : null, $pagatore),
         };
 
         return $ok ? EsitoWebhook::OK : EsitoWebhook::FALLITO;
@@ -690,6 +698,19 @@ class PaymentService
         return [Pagabile::TIPO_QUOTA, $customId];
     }
 
+    /**
+     * Account indicato nel checkout, solo se è della stessa associazione
+     * (anche se nel frattempo è stato chiuso). Un valore non valido non
+     * blocca l'incasso: il pagamento si registra senza pagatore.
+     */
+    protected function accountPagatore(string $accountId, string $associazioneId): ?Account
+    {
+        return Account::query()->withoutGlobalScopes()
+            ->where('associazione_id', $associazioneId)
+            ->whereKey($accountId)
+            ->first();
+    }
+
     // ------------------------------------------------------------------
     // Post-pagamento prenotazione
     // ------------------------------------------------------------------
@@ -703,9 +724,9 @@ class PaymentService
      * Ack SEMPRE al gateway: anche una prenotazione inesistente (null) non
      * va ritentata (parità col flusso quote).
      */
-    public function onPagamentoPrenotazioneCompletato(string $prenotazioneId, string $associazioneId, string $gateway, string $transactionId): bool
+    public function onPagamentoPrenotazioneCompletato(string $prenotazioneId, string $associazioneId, string $gateway, string $transactionId, ?Account $pagatore = null): bool
     {
-        $this->prenotazioni->onPagamentoCompletato($prenotazioneId, $associazioneId, $gateway, $transactionId);
+        $this->prenotazioni->onPagamentoCompletato($prenotazioneId, $associazioneId, $gateway, $transactionId, $pagatore?->id);
 
         return true;
     }
@@ -809,7 +830,7 @@ class PaymentService
      * l'ultimo tentativo fallisce il webhook risponde errore e il gateway lo
      * rimanda.
      */
-    public function onPaymentCompleted(string $quotaId, string $associazioneId, string $gateway, string $transactionId, ?float $importoIncassato = null): bool
+    public function onPaymentCompleted(string $quotaId, string $associazioneId, string $gateway, string $transactionId, ?float $importoIncassato = null, ?Account $pagatore = null): bool
     {
         $notifiche = [];
 
@@ -818,7 +839,13 @@ class PaymentService
         // delle tessere, sono ammesse solo letture bloccanti
         $annoAttivazione = AnnoSociale::per(Associazione::query()->find($associazioneId))->corrente();
 
-        $ok = DB::transaction(function () use ($quotaId, $associazioneId, $gateway, $transactionId, $importoIncassato, $annoAttivazione, &$notifiche): bool {
+        // Anche chi ha pagato si legge prima, per lo stesso motivo
+        $socioId = $pagatore !== null ? Quota::allTenants()->whereKey($quotaId)->value('socio_id') : null;
+        $pagante = $pagatore !== null
+            ? PaganteOnline::per($pagatore, $socioId !== null ? Socio::allTenants()->withTrashed()->find($socioId) : null)
+            : null;
+
+        $ok = DB::transaction(function () use ($quotaId, $associazioneId, $gateway, $transactionId, $importoIncassato, $annoAttivazione, $pagatore, $pagante, &$notifiche): bool {
             // Nuovo tentativo dopo un deadlock: si riparte senza le notifiche
             // raccolte da quello annullato
             $notifiche = [];
@@ -898,6 +925,9 @@ class PaymentService
                 'gateway' => $gateway,
                 'gateway_transaction_id' => $transactionId,
                 'metodo_pagamento' => $gateway,
+                'pagata_da_account_id' => $pagatore?->id,
+                'pagante_nome' => $pagante['nome'] ?? null,
+                'pagante_codice_fiscale' => $pagante['codice_fiscale'] ?? null,
                 // Il link pubblico ha fatto il suo lavoro: resta valido solo per
                 // la finestra di grazia (ritorno dal gateway + ricevuta)
                 'payment_token_expires' => $this->scadenzaTokenDopoPagamento($quota),

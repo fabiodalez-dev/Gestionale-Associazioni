@@ -23,6 +23,7 @@ class PagamentoPrenotazioneNoOp implements GestiscePagamentoPrenotazione
         string $associazioneId,
         string $gateway,
         string $transactionId,
+        ?string $pagataDaAccountId = null,
     ): ?Prenotazione {
         Log::warning('PagamentoPrenotazioneNoOp: pagamento prenotazione ricevuto ma PrenotazioneService non è disponibile (riconciliare manualmente)', [
             'prenotazione_id' => $prenotazioneId,

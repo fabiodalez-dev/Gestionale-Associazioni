@@ -7,6 +7,8 @@ use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\Prenotazione;
+use App\Models\Quota;
+use App\Models\Tutela;
 use App\Services\Prenotazioni\BigliettoService;
 use App\Services\Prenotazioni\PrenotazioneException;
 use App\Services\Prenotazioni\PrenotazioneService;
@@ -64,10 +66,14 @@ class PrenotazioniAccountController extends Controller
             'statoFiltro' => $stato,
             'posizioniCoda' => $posizioniCoda,
             // Tutele finite: di quelle prenotazioni restano solo le ricevute
-            'ricevutePassate' => Prenotazione::query()->pagateInTutelaDa($account)
+            'ricevutePassate' => Prenotazione::query()->pagateDa($account)
                 ->whereNotIn('id', $account->prenotazioniVisibili()->select('id'))
                 ->with(['evento' => fn ($q) => $q->withoutGlobalScope('associazione')->withTrashed()])
                 ->orderByDesc('pagata_at')
+                ->get(),
+            'quotePassate' => Quota::query()->pagateInTutelaDa($account)
+                ->whereNotIn('socio_id', Tutela::attivePer($account)->select('socio_id'))
+                ->orderByDesc('data_pagamento')
                 ->get(),
         ]);
     }

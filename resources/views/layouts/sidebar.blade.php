@@ -645,11 +645,7 @@
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('registro-modifiche.*') ? 'active' : '' }}" href="{{ $nav('registro-modifiche.index') }}"><i class="bi bi-clock-history"></i>Registro modifiche</a></li>
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('audit-accessi.*') ? 'active' : '' }}" href="{{ $nav('audit-accessi.index') }}"><i class="bi bi-shield-lock"></i>Audit accessi</a></li>
                         @can('viewAny', \App\Models\TrattamentoDati::class)
-                        @can('viewAny', \App\Models\TrattamentoDati::class)
-                        @can('viewAny', \App\Models\TrattamentoDati::class)
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('privacy-registri.*') ? 'active' : '' }}" href="{{ $nav('privacy-registri.index') }}"><i class="bi bi-shield-check"></i>Registri privacy</a></li>
-                        @endcan
-                        @endcan
                         @endcan
                         @endif
                         @if ($can('soci.view'))

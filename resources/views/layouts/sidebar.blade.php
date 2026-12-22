@@ -397,35 +397,35 @@
                     </a>
                 </li>
                 @endif
-                @if ($can('verbali.view'))
+                @if ($can('verbali.view') && auth()->user()?->can('viewAny', \App\Models\RegistrazioneProtocollo::class))
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('protocollo.*') ? 'active' : '' }}" href="{{ $nav('protocollo.index') }}">
                         <i class="bi bi-inboxes"></i>Protocollo
                     </a>
                 </li>
                 @endif
-                @if ($can('scadenze.view'))
+                @if ($can('scadenze.view') && auth()->user()?->can('viewAny', \App\Models\PraticaRegistro::class))
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('pratiche.*') ? 'active' : '' }}" href="{{ $nav('pratiche.index') }}">
                         <i class="bi bi-building"></i>RUNTS e registri
                     </a>
                 </li>
                 @endif
-                @if ($can('progetti.view'))
+                @if ($can('progetti.view') && auth()->user()?->can('viewAny', \App\Models\Bando::class))
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('bandi.*') ? 'active' : '' }}" href="{{ $nav('bandi.index') }}">
                         <i class="bi bi-award"></i>Bandi
                     </a>
                 </li>
                 @endif
-                @if ($can('soci.view'))
+                @if ($can('soci.view') && auth()->user()?->can('viewAny', \App\Models\VolontarioRegistro::class))
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('registro-volontari.*') ? 'active' : '' }}" href="{{ $nav('registro-volontari.index') }}">
                         <i class="bi bi-person-lines-fill"></i>Registro volontari
                     </a>
                 </li>
                 @endif
-                @if ($asdAttiva && $can('struttura.view'))
+                @if ($asdAttiva && $can('struttura.view') && auth()->user()?->can('viewAny', \App\Models\ResponsabileSafeguarding::class))
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('safeguarding.*') ? 'active' : '' }}" href="{{ $nav('safeguarding.index') }}">
                         <i class="bi bi-shield-check"></i>Safeguarding
@@ -623,7 +623,9 @@
                         @if ($can('struttura.view'))
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('registro-modifiche.*') ? 'active' : '' }}" href="{{ $nav('registro-modifiche.index') }}"><i class="bi bi-clock-history"></i>Registro modifiche</a></li>
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('audit-accessi.*') ? 'active' : '' }}" href="{{ $nav('audit-accessi.index') }}"><i class="bi bi-shield-lock"></i>Audit accessi</a></li>
+                        @can('viewAny', \App\Models\TrattamentoDati::class)
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('privacy-registri.*') ? 'active' : '' }}" href="{{ $nav('privacy-registri.index') }}"><i class="bi bi-shield-check"></i>Registri privacy</a></li>
+                        @endcan
                         @endif
                         @if ($can('soci.view'))
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('soci-duplicati.*') ? 'active' : '' }}" href="{{ $nav('soci-duplicati.index') }}"><i class="bi bi-people-fill"></i>Duplicati</a></li>

@@ -5,7 +5,7 @@
 @section('content')
 <div class="d-flex justify-content-between flex-wrap align-items-center gap-2 pt-3 pb-2 mb-3 border-bottom">
     <div><h1 class="h2 mb-0">Webhook</h1><p class="text-muted mb-0">Avvisano un altro programma (Zapier, Make, n8n, un tuo sito) quando succede qualcosa. Gli avvisi contengono nomi ed email: aggiungi il destinatario al registro dei trattamenti.</p></div>
-    
+
 </div>
 <div class="table-responsive mb-3"><table class="table table-hover align-middle">
     <thead><tr><th>Nome</th><th>Indirizzo</th><th>Stato</th></tr></thead>

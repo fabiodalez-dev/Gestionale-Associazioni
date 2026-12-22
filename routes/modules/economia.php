@@ -4,6 +4,7 @@ use App\Http\Controllers\Economia\DonazioneAdminController;
 use App\Http\Controllers\Economia\DonazionePubblicaController;
 use App\Http\Controllers\Economia\EconomiaEventoController;
 use App\Http\Controllers\Economia\PrimaNotaController;
+use App\Http\Controllers\Economia\RendicontoCassaController;
 use App\Http\Controllers\Economia\ReportEconomicoController;
 use App\Http\Controllers\Economia\ScadenzarioController;
 use App\Http\Controllers\Economia\SollecitoQuoteController;
@@ -37,6 +38,13 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     // f.14 — report economico
     Route::get('/report-economico', [ReportEconomicoController::class, 'index'])->name('report-economico.index');
     Route::get('/report-economico/export', [ReportEconomicoController::class, 'export'])->name('report-economico.export');
+
+    // Rendiconto per cassa degli ETS (Modelli D ed E)
+    Route::get('/rendiconto-cassa', [RendicontoCassaController::class, 'index'])->name('rendiconto-cassa.index');
+    Route::get('/rendiconto-cassa/pdf', [RendicontoCassaController::class, 'pdf'])->name('rendiconto-cassa.pdf');
+    Route::post('/rendiconto-cassa/categorie', [RendicontoCassaController::class, 'creaCategoria'])->name('rendiconto-cassa.categorie');
+    Route::put('/rendiconto-cassa/voci', [RendicontoCassaController::class, 'classifica'])->name('rendiconto-cassa.classifica');
+    Route::put('/rendiconto-cassa/dati', [RendicontoCassaController::class, 'dati'])->name('rendiconto-cassa.dati');
 
     // f.15 — elenco donazioni
     Route::get('/donazioni', [DonazioneAdminController::class, 'index'])->name('donazioni.index');

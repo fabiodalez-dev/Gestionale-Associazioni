@@ -477,6 +477,7 @@ CREATE TABLE `categorie_movimento` (
   `detraibilita_iva` tinyint unsigned NOT NULL DEFAULT '100',
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `voce_rendiconto` varchar(10) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_categorie_movimento_nome_tipo` (`associazione_id`,`nome`,`tipo`),
   KEY `categorie_movimento_associazione_id_index` (`associazione_id`),
@@ -2153,6 +2154,21 @@ CREATE TABLE `quote` (
   CONSTRAINT `quote_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `rendiconti_cassa`;
+CREATE TABLE `rendiconti_cassa` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `anno` smallint unsigned NOT NULL,
+  `saldo_cassa` decimal(12,2) DEFAULT NULL,
+  `saldo_banca` decimal(12,2) DEFAULT NULL,
+  `annotazioni` text COLLATE utf8mb4_unicode_ci,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_rendiconti_cassa_anno` (`associazione_id`,`anno`),
+  CONSTRAINT `rendiconti_cassa_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `revisioni_inventario`;
 CREATE TABLE `revisioni_inventario` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -3396,6 +3412,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_20_100700_add_quote_tolte_al_ritiro_to_iscrizioni_corso', 1),
 ('2026_12_21_160000_create_tutele_table', 1),
 ('2026_12_21_160100_add_socio_tutelato_to_prenotazioni', 1),
-('2026_12_22_100000_add_pagata_da_account_to_quote_e_prenotazioni', 1);
+('2026_12_22_100000_add_pagata_da_account_to_quote_e_prenotazioni', 1),
+('2026_12_22_120000_add_rendiconto_per_cassa', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

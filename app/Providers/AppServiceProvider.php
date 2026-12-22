@@ -104,12 +104,12 @@ class AppServiceProvider extends ServiceProvider
             }
         });
 
-        Socio::class::observe(WebhookObserver::class);
-        RichiestaIscrizione::class::observe(WebhookObserver::class);
-        Quota::class::observe(WebhookObserver::class);
-        Donazione::class::observe(WebhookObserver::class);
-        Prenotazione::class::observe(WebhookObserver::class);
-        Evento::class::observe(WebhookObserver::class);
+        Socio::observe(WebhookObserver::class);
+        RichiestaIscrizione::observe(WebhookObserver::class);
+        Quota::observe(WebhookObserver::class);
+        Donazione::observe(WebhookObserver::class);
+        Prenotazione::observe(WebhookObserver::class);
+        Evento::observe(WebhookObserver::class);
 
         // Notifiche push ai soci insieme alle email automatiche
         Event::listen(NotificationSent::class, NotificaPushAlSocio::class);

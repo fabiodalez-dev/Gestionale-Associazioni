@@ -46,7 +46,7 @@ class TracciatoErogazioni
      * Importi in euro interi per codice fiscale: solo mezzi tracciabili e
      * donazioni senza opposizione.
      *
-     * @return Collection<array-key, int>
+     * @return Collection<array-key, int<1, max>>
      */
     public function erogazioni(string $associazioneId, int $anno): Collection
     {
@@ -62,7 +62,7 @@ class TracciatoErogazioni
     /**
      * Rimborsi fatti nell'anno di donazioni di anni precedenti.
      *
-     * @return Collection<int, array{codice_fiscale: string, anno: int, importo: int}>
+     * @return Collection<int, array{codice_fiscale: string, anno: int, importo: int<1, max>}>
      */
     public function rimborsi(string $associazioneId, int $anno): Collection
     {

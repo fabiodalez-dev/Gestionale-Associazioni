@@ -101,7 +101,7 @@ class PraticaRegistro extends Model implements HaScadenze, HasMedia
             null => null,
             'gennaio' => Carbon::create($this->evento_il->year + 1, 1, 31),
             'giugno' => Carbon::create($this->evento_il->year + 1, 6, 30),
-            default => $this->evento_il->copy()->modify($termine),
+            default => Carbon::instance($this->evento_il->copy()->modify($termine)),
         };
     }
 

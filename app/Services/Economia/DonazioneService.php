@@ -103,7 +103,7 @@ class DonazioneService
                 'tipo' => Movimento::TIPO_USCITA,
                 'importo' => $bloccata->importo,
                 'data' => $data,
-                'categoria_id' => $this->primaNota->categoria($bloccata->associazione_id, 'Rimborsi donazioni', Movimento::TIPO_USCITA)?->id,
+                'categoria_id' => $this->primaNota->categoria($bloccata->associazione_id, PrimaNotaService::CATEGORIA_RIMBORSI_DONAZIONI, Movimento::TIPO_USCITA)?->id,
                 'descrizione' => 'Rimborso donazione del '.$bloccata->pagata_at?->format('d/m/Y').' di '.$bloccata->nomePubblico(),
                 'metodo' => $bloccata->gateway,
                 'registrato_da' => $utenteId,

@@ -646,7 +646,9 @@
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('audit-accessi.*') ? 'active' : '' }}" href="{{ $nav('audit-accessi.index') }}"><i class="bi bi-shield-lock"></i>Audit accessi</a></li>
                         @can('viewAny', \App\Models\TrattamentoDati::class)
                         @can('viewAny', \App\Models\TrattamentoDati::class)
+                        @can('viewAny', \App\Models\TrattamentoDati::class)
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('privacy-registri.*') ? 'active' : '' }}" href="{{ $nav('privacy-registri.index') }}"><i class="bi bi-shield-check"></i>Registri privacy</a></li>
+                        @endcan
                         @endcan
                         @endcan
                         @endif
@@ -671,7 +673,7 @@
                 <div class="collapse {{ $apiActive ? 'show' : '' }}" id="apiSubmenu">
                     <ul class="nav flex-column">
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('api-keys.*') ? 'active' : '' }}" href="{{ $nav('api-keys.index') }}"><i class="bi bi-key"></i>Chiavi API</a></li>
-                        @if ($sidebarHasAssoc)<li class="nav-item"><a class="nav-link {{ request()->routeIs('webhook.*') ? 'active' : '' }}" href="{{ $nav('webhook.index') }}"><i class="bi bi-broadcast"></i>Webhook</a></li>@endif
+                        @if ($sidebarHasAssoc && auth()->user()?->can('viewAny', \App\Models\WebhookUscita::class))<li class="nav-item"><a class="nav-link {{ request()->routeIs('webhook.*') ? 'active' : '' }}" href="{{ $nav('webhook.index') }}"><i class="bi bi-broadcast"></i>Webhook</a></li>@endif
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('api-docs.*') ? 'active' : '' }}" href="{{ $nav('api-docs.index') }}"><i class="bi bi-book"></i>Documentazione</a></li>
                     </ul>
                 </div>

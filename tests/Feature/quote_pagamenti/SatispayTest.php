@@ -4,6 +4,7 @@ namespace Tests\Feature\quote_pagamenti;
 
 use App\Models\Donazione;
 use App\Models\PaymentGatewaySetting;
+use App\Services\Pagamenti\PaymentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -65,7 +66,7 @@ class SatispayTest extends TestCase
                 ? $pagamento + ['redirect_url' => 'https://staging.online.satispay.com/pay/pagamento-1']
                 : array_merge($pagamento, ['status' => $stato, 'amount_unit' => $importo]));
         });
-        $this->post(route('pagamento.checkout', ['token' => $quota->payment_token]), ['gateway' => 'satispay'])->assertRedirect('https://staging.online.satispay.com/pay/pagamento-1');
+        $this->post(route('pagamento.checkout', ['token' => app(PaymentService::class)->generatePaymentToken($quota)]), ['gateway' => 'satispay'])->assertRedirect('https://staging.online.satispay.com/pay/pagamento-1');
 
         Http::assertSent(function (Request $r) use ($quota): bool {
             preg_match('/signature="([^"]+)"/', $r->header('Authorization')[0], $firma);

@@ -143,7 +143,7 @@
         </div>
         @if ($puoGestire)<button type="submit" class="btn btn-primary mt-3">Salva le voci</button>@endif
     </form>
-    @if ($puoGestire)
+    @can('creaCategoria', \App\Models\RendicontoCassa::class)
         <form method="POST" action="{{ route('rendiconto-cassa.categorie') }}" class="card-footer row g-2 align-items-end mx-0">
             @csrf
             <input type="hidden" name="anno" value="{{ $anno }}">
@@ -162,7 +162,7 @@
             </div>
             <div class="col-6 col-md-2"><button type="submit" class="btn btn-sm btn-outline-primary w-100">Aggiungi</button></div>
         </form>
-    @endif
+    @endcan
 </div>
 
 <p class="small text-muted">

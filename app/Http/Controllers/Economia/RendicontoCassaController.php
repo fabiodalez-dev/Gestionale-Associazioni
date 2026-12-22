@@ -58,7 +58,7 @@ class RendicontoCassaController extends Controller
      */
     public function creaCategoria(Request $request): RedirectResponse
     {
-        $this->authorize('gestisci', RendicontoCassa::class);
+        $this->authorize('creaCategoria', RendicontoCassa::class);
 
         $dati = $request->validate([
             'tipo' => ['required', Rule::in(CategoriaMovimento::TIPI)],

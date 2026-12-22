@@ -211,7 +211,13 @@ class RendicontoCassaTest extends TestCase
         $this->actingAs($lettore)->get(route('rendiconto-cassa.index'))->assertOk()->assertDontSee('Salva le voci');
         $this->put(route('rendiconto-cassa.dati'), ['anno' => 2026])->assertForbidden();
         $this->put(route('rendiconto-cassa.classifica'), ['voci' => ['x' => null]])->assertForbidden();
+
+        // Classificare non basta per creare una categoria
+        $lettore->givePermissionTo('economia.update');
+        $this->get(route('rendiconto-cassa.index'))->assertSee('Salva le voci')->assertDontSee('Nuova categoria');
         $this->post(route('rendiconto-cassa.categorie'), ['nome' => 'X', 'tipo' => 'uscita'])->assertForbidden();
+        $lettore->givePermissionTo('economia.create');
+        $this->post(route('rendiconto-cassa.categorie'), ['nome' => 'X', 'tipo' => 'uscita'])->assertSessionHasNoErrors()->assertRedirect();
     }
 
     public function test_le_voci_dei_modelli_sono_complete(): void

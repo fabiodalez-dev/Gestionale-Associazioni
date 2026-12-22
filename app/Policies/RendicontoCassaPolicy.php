@@ -27,4 +27,13 @@ class RendicontoCassaPolicy
     {
         return $utente->can('economia.update') && PerimetroSedi::sediDi($utente) === null;
     }
+
+    /**
+     * Aggiungere una categoria da qui: solo nome e tipo. Natura e IVA restano
+     * quelle predefinite e si cambiano solo con CategoriaMovimentoPolicy.
+     */
+    public function creaCategoria(Utente $utente): bool
+    {
+        return $utente->can('economia.create') && $this->gestisci($utente);
+    }
 }

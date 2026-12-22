@@ -421,7 +421,7 @@ class Percorso02_TesseramentoQuoteTest extends TestCase
         $this->actingAs($this->admin)
             ->post(route('quote.payment-link', $quota))
             ->assertRedirect(route('quote.index'))
-            ->assertSessionHas('error', 'Nessun metodo di pagamento online configurato. Configura Stripe o PayPal nelle impostazioni pagamenti.');
+            ->assertSessionHas('error', 'Nessun metodo di pagamento online configurato. Configura Stripe, PayPal o Satispay nelle impostazioni pagamenti.');
 
         $this->assertNull($quota->fresh()->payment_token);
 

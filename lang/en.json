@@ -519,5 +519,6 @@
     "Questa prenotazione non può essere annullata. È già annullata o scaduta.": "This booking cannot be cancelled. It is already cancelled or expired.",
     "Questa prenotazione non può essere annullata. Il check-in è già stato effettuato.": "This booking cannot be cancelled. Check-in has already taken place.",
     "Serve il tuo codice fiscale: sei il tutore dei familiari minorenni.": "We need your Italian tax code: you are the guardian of the minor family members.",
-    "Per iscrivere un familiare minorenne serve il codice fiscale del tutore, che questo modulo non chiede: rivolgiti alla segreteria.": "To sign up a minor we need the guardian's Italian tax code, which this form does not ask for: contact the association's office."
+    "Per iscrivere un familiare minorenne serve il codice fiscale del tutore, che questo modulo non chiede: rivolgiti alla segreteria.": "To sign up a minor we need the guardian's Italian tax code, which this form does not ask for: contact the association's office.",
+    "The :attribute must be stronger.": "The password is too easy to guess: use a longer, less predictable phrase without personal details."
 }

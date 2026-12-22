@@ -515,5 +515,6 @@
     "Questa prenotazione non può essere annullata. È già annullata o scaduta.": "Esta reserva no se puede anular. Ya está anulada o caducada.",
     "Questa prenotazione non può essere annullata. Il check-in è già stato effettuato.": "Esta reserva no se puede anular. El check-in ya se ha realizado.",
     "Serve il tuo codice fiscale: sei il tutore dei familiari minorenni.": "Hace falta tu código fiscal italiano: eres el tutor de los familiares menores.",
-    "Per iscrivere un familiare minorenne serve il codice fiscale del tutore, che questo modulo non chiede: rivolgiti alla segreteria.": "Para inscribir a un familiar menor hace falta el código fiscal italiano del tutor, que este formulario no pide: dirígete a la secretaría."
+    "Per iscrivere un familiare minorenne serve il codice fiscale del tutore, che questo modulo non chiede: rivolgiti alla segreteria.": "Para inscribir a un familiar menor hace falta el código fiscal italiano del tutor, que este formulario no pide: dirígete a la secretaría.",
+    "The :attribute must be stronger.": "La contraseña es demasiado fácil de adivinar: usa una frase más larga y menos previsible, sin datos personales."
 }

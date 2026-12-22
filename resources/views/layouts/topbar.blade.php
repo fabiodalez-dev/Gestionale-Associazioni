@@ -90,7 +90,7 @@
                 </div>
                 <div class="dropdown-divider"></div>
                 <a class="dropdown-item" href="{{ route('profile.show') }}"><i class="bi bi-person-gear"></i>Profilo e sicurezza</a>
-                @if (\Illuminate\Support\Facades\Route::has('configurazioni.index') && $tenantAttivo && ($utente->isSuperAdmin() || $utente->can('struttura.view')))
+                @if (\Illuminate\Support\Facades\Route::has('configurazioni.index') && $tenantAttivo && ($utente->isSuperAdmin() || $utente->isAdminAssociazione()))
                     <a class="dropdown-item" href="{{ route('configurazioni.index') }}"><i class="bi bi-gear"></i>Impostazioni associazione</a>
                 @endif
                 <div class="dropdown-divider"></div>

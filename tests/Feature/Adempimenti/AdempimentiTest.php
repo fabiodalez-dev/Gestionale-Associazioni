@@ -210,7 +210,7 @@ class AdempimentiTest extends TestCase
         // Chi legge tutto ma in una sola sede, e chi amministra l'associazione
         foreach (['sede' => $limitato, 'amministratore' => $this->admin] as $chi => $utente) {
             $pagina = (string) $this->actingAs($utente)->get(route('soci.index'))->assertOk()->getContent();
-            preg_match_all('/class="nav-link [^"]*" href="(http[^"]+)"/', $pagina, $trovati);
+            preg_match_all('/class="(?:nav-link |dropdown-item)[^"]*" href="(http[^"]+)"/', $pagina, $trovati);
             $vietate = [];
             foreach (array_unique($trovati[1]) as $indirizzo) {
                 if ($this->get(html_entity_decode($indirizzo))->status() === 403) {
@@ -228,6 +228,12 @@ class AdempimentiTest extends TestCase
         $this->get(route('configurazioni.index'))->assertOk()->assertDontSee(route('amministratori.index'));
         $this->actingAs($limitato);
         $this->assertNotContains('Impostazioni', $trovate('impostazioni'));
+        // Nemmeno i rimandi dentro le pagine portano a pagine vietate
+        $limitato->givePermissionTo(['soci.create', 'struttura.update']);
+        foreach (['quote.index', 'riepilogo-iva.index', 'categorie-movimento.index', 'configurazioni.modulo-iscrizione', 'soci.create'] as $rotta) {
+            $html = (string) $this->get(route($rotta))->assertOk()->getContent();
+            $this->assertDoesNotMatchRegularExpression('#href="[^"]*/(configurazioni(\?|")|config-|tipi-socio|categorie-socio|amministratori)#', $html, $rotta);
+        }
         $this->actingAs($this->admin);
 
         // L'amministratore conserva le sue voci

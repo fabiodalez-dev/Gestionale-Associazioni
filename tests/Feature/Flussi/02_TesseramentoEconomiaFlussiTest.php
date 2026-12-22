@@ -7,6 +7,7 @@ use App\Models\Associazione;
 use App\Models\CategoriaMovimento;
 use App\Models\Cessazione;
 use App\Models\Donazione;
+use App\Models\DonazioneRicorrente;
 use App\Models\EmailQueue;
 use App\Models\Evento;
 use App\Models\EventoPartecipante;
@@ -200,6 +201,16 @@ class Flussi02_TesseramentoEconomiaFlussiTest extends TestCase
 
             /** @param list<string|null> $risposte */
             public function __construct(public array $risposte) {}
+
+            public function createSubscriptionCheckout(PaymentGatewaySetting $config, DonazioneRicorrente $ricorrenza, string $successUrl, string $cancelUrl): ?string
+            {
+                return null;
+            }
+
+            public function cancelSubscription(PaymentGatewaySetting $config, string $subscriptionId): bool
+            {
+                return true;
+            }
 
             public function createCheckoutSession(PaymentGatewaySetting $config, Pagabile $pagabile, string $successUrl, string $cancelUrl): ?string
             {

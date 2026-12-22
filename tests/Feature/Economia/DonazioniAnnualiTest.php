@@ -21,6 +21,7 @@ class DonazioniAnnualiTest extends TestCase
     {
         parent::setUp();
         $this->configuraTenant();
+        $this->associazione->update(['frontend_pubblico_attivo' => true]);
         $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
     }
 

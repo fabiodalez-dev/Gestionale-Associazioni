@@ -98,7 +98,7 @@ class DonazioneAdminController extends Controller
 
     public function riepilogo(Request $request, TracciatoErogazioni $tracciato): View
     {
-        $this->authorize('viewAny', Donazione::class);
+        $this->authorize('create', Donazione::class);
 
         $anno = $this->anno($request);
         $associazione = $this->associazione();
@@ -131,7 +131,7 @@ class DonazioneAdminController extends Controller
 
     public function attestazione(Request $request, Donazione $donazione): Response
     {
-        $this->authorize('view', $donazione);
+        $this->authorize('update', $donazione);
 
         $anno = $this->anno($request);
         $associazione = $this->associazione();

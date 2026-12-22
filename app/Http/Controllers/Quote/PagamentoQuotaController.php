@@ -103,7 +103,7 @@ class PagamentoQuotaController extends Controller
 
         if ($config === null || ! $config->hasOperationalGateway()) {
             return redirect()->route('quote.index')
-                ->with('error', 'Nessun metodo di pagamento online configurato. Configura Stripe o PayPal nelle impostazioni pagamenti.');
+                ->with('error', 'Nessun metodo di pagamento online configurato. Configura Stripe, PayPal o Satispay nelle impostazioni pagamenti.');
         }
 
         $this->paymentService->generatePaymentToken($quota);

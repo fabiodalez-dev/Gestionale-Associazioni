@@ -40,6 +40,7 @@ final class RotteMobile
         '#^(api|sanctum|docs/api)(/|\.|$)#' => 'API',
         '#^install(/|$)#' => 'installer',
         '#^_debugbar(/|$)#' => 'strumento di sviluppo',
+        '#^webhooks/#' => 'notifica di un servizio esterno',
         '#^(up|health|storage/\{path\})$#' => 'endpoint tecnico',
         '#kiosk#' => 'kiosk a schermo intero',
         '#(^|/)(export|esporta-csv|excel|pdf|report-pdf|download|ricevuta|file|foto|stampa|tessere-stampa-massiva|backup|dati-personali|attestato-volontariato|foglio-presenze\.pdf|biglietto\.pdf)(/|$)#' => 'export, PDF o download',

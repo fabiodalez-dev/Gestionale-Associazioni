@@ -96,6 +96,12 @@ class FatturaRicevutaController extends Controller
 
                     continue;
                 }
+                // Stesso limite del modulo a mano
+                if ((float) $fattura['ritenuta'] > 0 && (float) $fattura['ritenuta'] >= (float) $fattura['totale']) {
+                    $scartate[] = $nome.': fattura '.$fattura['numero'].': la ritenuta non può raggiungere il totale.';
+
+                    continue;
+                }
                 FatturaRicevuta::create(['fornitore' => $letta['fornitore']['nome'], 'contatto_esterno_id' => $contatto?->id] + $fattura);
                 $nuove++;
             }

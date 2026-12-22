@@ -26,7 +26,13 @@ class AddebitoSepa extends Model
     /** Incassato e poi rimborsato al socio dalla sua banca. */
     public const ESITO_RESTITUITO = 'restituito';
 
-    /** @var array<string, string> */
+    /**
+     * Etichette lette dalla vista della distinta.
+     *
+     * @api
+     *
+     * @var array<string, string>
+     */
     public const ESITI = [
         self::ESITO_IN_CORSO => 'In corso',
         self::ESITO_INCASSATO => 'Incassato',

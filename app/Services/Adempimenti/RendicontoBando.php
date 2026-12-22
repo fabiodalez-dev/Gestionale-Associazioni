@@ -108,9 +108,11 @@ class RendicontoBando
         });
     }
 
+    /** Centesimi ancora rendicontabili: l'IVA detraibile si recupera, quindi non è una spesa. */
     private static function residuo(Movimento $movimento): int
     {
         return ScorporoIva::inCentesimi($movimento->importo)
+            - ScorporoIva::inCentesimi($movimento->imposta_detraibile)
             - ScorporoIva::inCentesimi((string) SpesaBando::query()->where('movimento_id', $movimento->id)->sum('importo'))
             - ScorporoIva::inCentesimi((string) SpesaCinquePerMille::query()->where('movimento_id', $movimento->id)->sum('importo'));
     }

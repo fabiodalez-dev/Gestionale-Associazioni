@@ -169,6 +169,13 @@ class AdempimentiTest extends TestCase
         // E non sparisce dal rendiconto in silenzio
         $this->delete(route('prima-nota.destroy', $spesa))->assertSessionHasErrors('movimento');
 
+        // L'IVA detraibile non è una spesa: di 122 € se ne rendicontano 100
+        $conIva = $crea('2026-11-12');
+        Movimento::query()->whereKey($conIva->id)->update(['importo' => 122, 'imposta_detraibile' => 22]);
+        $imputa($secondo, $conIva, '100.01')->assertSessionHasErrors('importo');
+        $imputa($secondo, $conIva)->assertSessionHasNoErrors();
+        $this->assertSame('100.00', $secondo->spese()->where('movimento_id', $conIva->id)->sole()->importo);
+
         // Rendicontata per intero sui bandi: non si offre più al cinque per mille
         $contributo = ContributoCinquePerMille::create(['associazione_id' => $this->associazione->id, 'anno_finanziario' => 2025, 'importo' => 500, 'data_percezione' => '2026-10-01']);
         $this->assertSame([], (new RendicontoCinquePerMille($contributo))->candidati());

@@ -9,13 +9,16 @@ use App\Models\IscrizioneCorso;
 use App\Models\Movimento;
 use App\Models\PraticaRegistro;
 use App\Models\RegistrazioneProtocollo;
+use App\Models\Sede;
 use App\Models\TrattamentoDati;
+use App\Models\Utente;
 use App\Models\ViolazioneDati;
 use App\Models\VolontarioRegistro;
 use App\Services\Adempimenti\DatiRegistri;
 use App\Services\Economia\RendicontoCinquePerMille;
 use App\Services\Privacy\DatiPersonali;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Permission;
 use Tests\Feature\Economia\ConfiguraTenantEconomia;
 use Tests\TestCase;
 
@@ -195,5 +198,28 @@ class AdempimentiTest extends TestCase
         $this->delete(route('bandi.spese.destroy', [$bando, $bando->spese()->firstOrFail()]))->assertSessionHasNoErrors();
         $this->delete(route('bandi.destroy', $secondo))->assertSessionHasNoErrors();
         $this->assertDatabaseHas('movimenti', ['id' => $spesa->id]);
+    }
+
+    /**
+     * Chi lavora su una sola sede non trova nel menu pagine che gli rispondono 403.
+     */
+    public function test_menu_senza_voci_vietate_a_chi_ha_una_sola_sede(): void
+    {
+        $this->associazione->asd()->aggiorna(['attiva' => true]);
+        $limitato = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id, 'limitato_sedi' => true]);
+        $limitato->givePermissionTo(Permission::query()->where('name', 'like', '%.view')->pluck('name')->all());
+        $limitato->sedi()->attach(Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Nord'])->id);
+
+        $pagina = (string) $this->actingAs($limitato)->get(route('soci.index'))->assertOk()->getContent();
+        preg_match_all('/class="nav-link [^"]*" href="(http[^"]+)"/', $pagina, $trovati);
+        $vietate = [];
+        foreach (array_unique($trovati[1]) as $indirizzo) {
+            // Il gruppo Struttura chiede l'amministratore, non una sede: resta fuori
+            if (preg_match('#/(configurazioni|amministratori|categorie-socio|tipi-socio|config-\w+)\b#', $indirizzo) === 0 && $this->get(html_entity_decode($indirizzo))->status() === 403) {
+                $vietate[] = $indirizzo;
+            }
+        }
+        $this->assertGreaterThan(10, count($trovati[1]));
+        $this->assertSame([], $vietate);
     }
 }

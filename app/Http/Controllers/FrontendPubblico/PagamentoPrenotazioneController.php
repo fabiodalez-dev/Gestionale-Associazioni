@@ -75,6 +75,9 @@ class PagamentoPrenotazioneController extends Controller
             ]);
         }
 
+        // Paga l'account collegato, che può non essere chi ha prenotato
+        $prenotazione->pagataDa((string) $request->user('account')->getAuthIdentifier());
+
         $returnUrl = route('pubblico.prenotazioni.esito', [
             'associazione' => $associazione->slug,
             'prenotazione' => $prenotazione->id,

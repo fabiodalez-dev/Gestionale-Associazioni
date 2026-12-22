@@ -10,6 +10,8 @@ namespace App\Services\Pagamenti;
  * - Stripe → metadata {tipo, pagabile_id, associazione_id, quota_id solo se tipo=quota};
  * - PayPal → custom_id ("prenotazione:{uuid}" per le prenotazioni,
  *   UUID nudo per le quote — retrocompatibilità con le sessioni legacy in volo).
+ * L'account che paga, se noto, viaggia in metadata.pagato_da e nel suffisso
+ * del custom_id (CustomIdPayPal).
  */
 interface Pagabile
 {
@@ -48,4 +50,9 @@ interface Pagabile
      * Email del pagatore (precompila il checkout), null se non disponibile.
      */
     public function getEmailPagatore(): ?string;
+
+    /**
+     * Account che sta pagando, null se non è noto (link pubblico, donazioni).
+     */
+    public function getPagatoreAccountId(): ?string;
 }

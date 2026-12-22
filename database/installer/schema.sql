@@ -1955,6 +1955,7 @@ CREATE TABLE `prenotazioni` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `socio_tutelato_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `pagata_da_account_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `prenotazioni_associazione_id_codice_unique` (`associazione_id`,`codice`),
   UNIQUE KEY `prenotazioni_qr_token_unique` (`qr_token`),
@@ -1965,6 +1966,7 @@ CREATE TABLE `prenotazioni` (
   KEY `prenotazioni_associazione_id_index` (`associazione_id`),
   KEY `prenotazioni_approvata_da_foreign` (`approvata_da`),
   KEY `prenotazioni_socio_tutelato_id_index` (`socio_tutelato_id`),
+  KEY `prenotazioni_pagata_da_account_id_index` (`pagata_da_account_id`),
   CONSTRAINT `prenotazioni_account_id_foreign` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `prenotazioni_approvata_da_foreign` FOREIGN KEY (`approvata_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
   CONSTRAINT `prenotazioni_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
@@ -2139,12 +2141,14 @@ CREATE TABLE `quote` (
   `payment_token_expires` datetime DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `pagata_da_account_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `quote_socio_id_index` (`socio_id`),
   KEY `quote_associazione_id_index` (`associazione_id`),
   KEY `quote_payment_token_index` (`payment_token`),
   KEY `quote_associazione_id_categoria_index` (`associazione_id`,`categoria`),
   KEY `quote_riferimento_type_riferimento_id_index` (`riferimento_type`,`riferimento_id`),
+  KEY `quote_pagata_da_account_id_index` (`pagata_da_account_id`),
   CONSTRAINT `quote_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `quote_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -3391,6 +3395,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_20_100600_create_periodi_corso_tables', 1),
 ('2026_12_20_100700_add_quote_tolte_al_ritiro_to_iscrizioni_corso', 1),
 ('2026_12_21_160000_create_tutele_table', 1),
-('2026_12_21_160100_add_socio_tutelato_to_prenotazioni', 1);
+('2026_12_21_160100_add_socio_tutelato_to_prenotazioni', 1),
+('2026_12_22_100000_add_pagata_da_account_to_quote_e_prenotazioni', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

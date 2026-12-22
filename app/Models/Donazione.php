@@ -134,4 +134,9 @@ class Donazione extends Model implements Pagabile
     {
         return $this->donatore_email;
     }
+
+    public function getPagatoreAccountId(): ?string
+    {
+        return null;
+    }
 }

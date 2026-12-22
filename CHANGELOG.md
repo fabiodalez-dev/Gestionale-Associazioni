@@ -10,7 +10,8 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ### Modifiche
 
-- **Ricevute dopo la fine di una tutela.** Il tutore conserva le ricevute delle prenotazioni che ha fatto per il minore e che sono state pagate mentre la tutela era valida, anche dopo la revoca, la scadenza o i 18 anni: le trova in fondo a "Le mie prenotazioni". Dettaglio, biglietto ed email restano chiusi.
+- **Ricevute dopo la fine di una tutela.** Il tutore conserva le ricevute delle quote e delle prenotazioni che ha pagato online per il minore, anche dopo la revoca, la scadenza o i 18 anni: le trova in fondo a "Le mie prenotazioni". Dettaglio, biglietto ed email restano chiusi.
+- **Chi ha pagato online.** I pagamenti online fatti da un account registrano quale account li ha completati. Con la modalità ASD/SSD, la ricevuta di una quota pagata dal tutore indica lui come pagante, non più il tutore scritto nella scheda. Il codice fiscale è quello del socio collegato al suo account o, se il nome coincide, del tutore nella scheda; se manca, la nota per la detrazione aspetta che la segreteria lo inserisca. Una migration aggiunge una colonna a quote e prenotazioni; i pagamenti già registrati non cambiano.
 - **Annullamento delle prenotazioni fatte dal tutore.** Il minore non può più annullarle finché ha un tutore attivo. Le prenotazioni fatte da sé può annullarle come prima.
 
 ## [0.5.3] - 2026-12-22

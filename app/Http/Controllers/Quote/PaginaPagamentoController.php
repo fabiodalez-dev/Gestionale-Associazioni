@@ -79,8 +79,10 @@ class PaginaPagamentoController extends Controller
 
     public function checkoutTutela(Request $request, Associazione $associazione, string $tutela, Quota $quota): RedirectResponse
     {
-        return $this->avviaCheckout($request, $quota, 'pubblico.account.tutele.pagamento',
-            $this->parametriTutela($request, $associazione, $quota));
+        $parametri = $this->parametriTutela($request, $associazione, $quota);
+        $quota->pagataDa((string) $request->user('account')->getAuthIdentifier());
+
+        return $this->avviaCheckout($request, $quota, 'pubblico.account.tutele.pagamento', $parametri);
     }
 
     /** @return array{associazione: string, tutela: string, quota: string} */

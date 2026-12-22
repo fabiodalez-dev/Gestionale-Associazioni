@@ -23,6 +23,7 @@ interface GestiscePagamentoPrenotazione
      * @param  string  $associazioneId  UUID del tenant (già validato dal webhook)
      * @param  string  $gateway  'stripe' | 'paypal'
      * @param  string  $transactionId  id transazione del gateway
+     * @param  string|null  $pagataDaAccountId  account che ha pagato, se noto
      * @return Prenotazione|null la prenotazione aggiornata; null solo se
      *                           inesistente per quel tenant (il chiamante
      *                           ack-a comunque il webhook)
@@ -32,5 +33,6 @@ interface GestiscePagamentoPrenotazione
         string $associazioneId,
         string $gateway,
         string $transactionId,
+        ?string $pagataDaAccountId = null,
     ): ?Prenotazione;
 }

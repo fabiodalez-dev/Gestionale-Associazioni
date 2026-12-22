@@ -652,8 +652,9 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
         string $associazioneId,
         string $gateway,
         string $transactionId,
+        ?string $pagataDaAccountId = null,
     ): ?Prenotazione {
-        $risultato = DB::transaction(function () use ($prenotazioneId, $associazioneId, $gateway, $transactionId): ?Prenotazione {
+        $risultato = DB::transaction(function () use ($prenotazioneId, $associazioneId, $gateway, $transactionId, $pagataDaAccountId): ?Prenotazione {
             // Prima lettura senza lock: serve solo l'evento_id per il mutex
             $prenotazione = Prenotazione::allTenants()
                 ->where('associazione_id', $associazioneId)
@@ -688,6 +689,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
                 'gateway' => $gateway,
                 'gateway_transaction_id' => $transactionId,
                 'pagata_at' => now(),
+                'pagata_da_account_id' => $pagataDaAccountId,
             ];
 
             $confermabile = in_array($prenotazione->stato, [

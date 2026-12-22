@@ -68,14 +68,14 @@ class PrenotazionePolicy
     }
 
     /**
-     * Ricevuta di una prenotazione pagata: chi la vede e il tutore che l'ha
-     * fatta, se è stata pagata durante la sua tutela, anche dopo la fine.
+     * Ricevuta di una prenotazione pagata: chi la vede e chi l'ha pagata,
+     * anche quando la sua tutela è finita.
      */
     public function scaricaRicevuta(Account|Utente $user, Prenotazione $prenotazione): bool
     {
         return $this->view($user, $prenotazione)
             || ($user instanceof Account
-                && Prenotazione::allTenants()->pagateInTutelaDa($user)->whereKey($prenotazione->id)->exists());
+                && Prenotazione::allTenants()->pagateDa($user)->whereKey($prenotazione->id)->exists());
     }
 
     /**

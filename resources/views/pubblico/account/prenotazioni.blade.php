@@ -72,9 +72,9 @@
         </div>
     @endif
 
-    @if ($ricevutePassate->isNotEmpty())
+    @if ($ricevutePassate->isNotEmpty() || $quotePassate->isNotEmpty())
         <h2 class="h5 mt-4">Ricevute di tutele concluse</h2>
-        <p class="text-muted small">Prenotazioni che hai fatto e pagato per un minore quando ne eri tutore.</p>
+        <p class="text-muted small">Prenotazioni e quote che hai pagato per un minore quando ne eri tutore.</p>
         <ul class="list-group">
             @foreach ($ricevutePassate as $passata)
                 <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -84,6 +84,18 @@
                     </div>
                     <a class="btn btn-sm btn-outline-secondary"
                        href="{{ route('pubblico.account.prenotazioni.ricevuta', ['associazione' => $associazione->slug, 'prenotazione' => $passata->id]) }}">
+                        <i class="bi bi-file-earmark-pdf me-1"></i>Ricevuta
+                    </a>
+                </li>
+            @endforeach
+            @foreach ($quotePassate as $quota)
+                <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <span class="fw-semibold">{{ $quota->tipo }} {{ $quota->anno }}</span>
+                        <span class="text-muted small d-block">Pagata il {{ $quota->data_pagamento?->format('d/m/Y') }}</span>
+                    </div>
+                    <a class="btn btn-sm btn-outline-secondary"
+                       href="{{ route('pubblico.account.quote.ricevuta', ['associazione' => $associazione->slug, 'quota' => $quota->id]) }}">
                         <i class="bi bi-file-earmark-pdf me-1"></i>Ricevuta
                     </a>
                 </li>

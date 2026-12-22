@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Donazione;
 use App\Models\Prenotazione;
 use App\Models\Quota;
+use App\Services\Pagamenti\CustomIdPayPal;
 use App\Services\Pagamenti\EsitoWebhook;
 use App\Services\Pagamenti\Pagabile;
 use App\Services\Pagamenti\PaymentService;
@@ -47,7 +48,7 @@ class PayPalWebhookController extends Controller
                 return response()->json(['status' => 'ignored', 'reason' => 'no custom_id in resource']);
             }
 
-            $associazioneId = $this->resolveAssociazioneId((string) $customId);
+            $associazioneId = $this->resolveAssociazioneId(CustomIdPayPal::separa((string) $customId)[0]);
 
             if ($associazioneId instanceof JsonResponse) {
                 return $associazioneId;

@@ -23,12 +23,13 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * - area soci (guard 'socio'): solo le proprie quote pagate;
  * - area account del frontend pubblico (guard 'account'): solo le quote
- *   del socio collegato all'account.
+ *   del socio collegato all'account e quelle di un minore che l'account ha
+ *   pagato online come tutore, anche a tutela finita.
  *
  * Le stesse due aree scaricano anche la ricevuta di una prenotazione pagata
  * di un evento (issue #61): in area soci quelle dell'estratto conto del
- * socio, nell'area account quelle dell'account, comprese quelle che un
- * tutore ha prenotato e pagato prima della fine della tutela.
+ * socio, nell'area account quelle dell'account, comprese quelle che ha
+ * pagato come tutore prima della fine della tutela.
  *
  * 404 uniforme per quote altrui o non pagate (nessun information leak).
  * La ricevuta viene emessa on demand (idempotente) per coprire i
@@ -59,8 +60,10 @@ class RicevutaAreaRiservataController extends Controller
         /** @var Account $account */
         $account = $request->user('account');
 
-        abort_if($account->socio_id === null, 404);
-        abort_if($quota->socio_id !== $account->socio_id, 404);
+        if ($account->socio_id === null || $quota->socio_id !== $account->socio_id) {
+            abort_unless(Quota::allTenants()->pagateInTutelaDa($account)->whereKey($quota->id)->exists(), 404);
+            $this->verificaSocioDellEmissione($quota);
+        }
 
         return $this->pdf($quota);
     }
@@ -106,11 +109,18 @@ class RicevutaAreaRiservataController extends Controller
             && $quota->socio_id === $rapporto->socio_id
             && $quota->associazione_id === $associazione->id, 404);
 
-        $ricevuta = Ricevuta::forAssociazione($associazione->id)->where('quota_id', $quota->id)->first();
-        abort_if($ricevuta !== null
-            && app(NotaFiscaleRicevuta::class)->socioDellEmissione($ricevuta, $quota)?->id !== $rapporto->socio_id, 404);
+        $this->verificaSocioDellEmissione($quota);
 
         return $this->pdf($quota);
+    }
+
+    /** Una ricevuta emessa a un altro socio, prima che la quota cambiasse, non si serve al tutore. */
+    private function verificaSocioDellEmissione(Quota $quota): void
+    {
+        $ricevuta = Ricevuta::allTenants()->where('quota_id', $quota->id)->first();
+
+        abort_if($ricevuta !== null
+            && app(NotaFiscaleRicevuta::class)->socioDellEmissione($ricevuta, $quota)?->id !== $quota->socio_id, 404);
     }
 
     protected function pdf(Quota $quota): Response

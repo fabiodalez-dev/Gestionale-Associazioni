@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\NelPerimetroSedeTramite;
+use App\Services\Pagamenti\ConPagatore;
 use App\Services\Pagamenti\Pagabile;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -48,6 +49,7 @@ class Prenotazione extends Model implements Pagabile
     public const PERIMETRO_TRAMITE = 'evento';
 
     use BelongsToAssociazione;
+    use ConPagatore;
     use HasFactory;
     use HasUuids;
 
@@ -121,28 +123,30 @@ class Prenotazione extends Model implements Pagabile
     }
 
     /**
-     * Prenotazioni fatte dall'account per un minore e pagate mentre la sua
-     * tutela era valida: la ricevuta resta sua anche dopo la revoca, la
-     * scadenza o i 18 anni del minore. Un pagamento arrivato dopo la fine
-     * della tutela è di qualcun altro e non conta.
+     * Prenotazioni pagate dall'account: la ricevuta resta sua anche dopo la
+     * revoca, la scadenza o i 18 anni del minore. Se non si sa chi ha pagato
+     * (pagamenti precedenti o registrati a mano) vale chi ha prenotato, ma
+     * solo se la tutela era valida al momento del pagamento.
      *
      * @param  Builder<self>  $query
      */
-    public function scopePagateInTutelaDa(Builder $query, Account $account): Builder
+    public function scopePagateDa(Builder $query, Account $account): Builder
     {
         return $query->where('prenotazioni.associazione_id', $account->associazione_id)
-            ->where('prenotazioni.account_id', $account->id)
-            ->whereNotNull('prenotazioni.socio_tutelato_id')
             ->whereNotNull('prenotazioni.pagata_at')
             ->where('prenotazioni.importo_totale', '>', 0)
-            ->whereExists(Tutela::forAssociazione($account->associazione_id)
-                ->where('tutele.account_id', $account->id)
-                ->whereColumn('tutele.socio_id', 'prenotazioni.socio_tutelato_id')
-                ->whereRaw('DATE(tutele.valida_dal) <= DATE(prenotazioni.pagata_at)')
-                ->where(fn (Builder $q) => $q->whereNull('tutele.valida_al')
-                    ->orWhereRaw('DATE(tutele.valida_al) >= DATE(prenotazioni.pagata_at)'))
-                ->where(fn (Builder $q) => $q->whereNull('tutele.revocata_at')
-                    ->orWhereColumn('tutele.revocata_at', '>=', 'prenotazioni.pagata_at')));
+            ->where(fn (Builder $chi) => $chi->where('prenotazioni.pagata_da_account_id', $account->id)
+                ->orWhere(fn (Builder $q) => $q->whereNull('prenotazioni.pagata_da_account_id')
+                    ->where('prenotazioni.account_id', $account->id)
+                    ->whereNotNull('prenotazioni.socio_tutelato_id')
+                    ->whereExists(Tutela::forAssociazione($account->associazione_id)
+                        ->where('tutele.account_id', $account->id)
+                        ->whereColumn('tutele.socio_id', 'prenotazioni.socio_tutelato_id')
+                        ->whereRaw('DATE(tutele.valida_dal) <= DATE(prenotazioni.pagata_at)')
+                        ->where(fn (Builder $t) => $t->whereNull('tutele.valida_al')
+                            ->orWhereRaw('DATE(tutele.valida_al) >= DATE(prenotazioni.pagata_at)'))
+                        ->where(fn (Builder $t) => $t->whereNull('tutele.revocata_at')
+                            ->orWhereColumn('tutele.revocata_at', '>=', 'prenotazioni.pagata_at')))));
     }
 
     /** @return BelongsTo<Socio, $this> */

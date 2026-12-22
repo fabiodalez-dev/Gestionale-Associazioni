@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSedeTramite;
+use App\Services\Pagamenti\ConPagatore;
 use App\Services\Pagamenti\Pagabile;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -18,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 class Quota extends Model implements Pagabile
 {
     use BelongsToAssociazione;
+    use ConPagatore;
     use HasDefaultActivityLog;
     use HasFactory;
     use HasUuids;
@@ -153,6 +155,23 @@ class Quota extends Model implements Pagabile
     public function scopeAssociative(Builder $query): Builder
     {
         return $query->where($query->qualifyColumn('categoria'), self::CATEGORIA_ASSOCIATIVA);
+    }
+
+    /**
+     * Quote di un minore pagate online dall'account quando ne era tutore: la
+     * ricevuta resta sua anche a tutela finita. Se la quota passa a un socio
+     * di cui non è mai stato tutore non vale più.
+     *
+     * @param  Builder<Quota>  $query
+     * @return Builder<Quota>
+     */
+    public function scopePagateInTutelaDa(Builder $query, Account $account): Builder
+    {
+        return $query->where('quote.associazione_id', $account->associazione_id)
+            ->where('quote.pagata_da_account_id', $account->id)
+            ->whereNotNull('quote.data_pagamento')
+            ->whereIn('quote.socio_id', Tutela::forAssociazione($account->associazione_id)
+                ->where('account_id', $account->id)->select('socio_id'));
     }
 
     public function isAssociativa(): bool

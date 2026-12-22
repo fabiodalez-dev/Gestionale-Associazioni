@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Sicurezza
+
+- **Anteprima del modulo di iscrizione.** Il testo introduttivo scritto nel costruttore del modulo si legge ora in un documento inerte: prima il filtro toglieva solo gli script, e un gestore di eventi nell'HTML incollato poteva essere eseguito nel browser di chi modifica il modulo, se la CSP era spenta.
+
 ### Modifiche
 
 - **Ricevute dopo la fine di una tutela.** Il tutore conserva le ricevute delle prenotazioni che ha fatto per il minore e che sono state pagate mentre la tutela era valida, anche dopo la revoca, la scadenza o i 18 anni: le trova in fondo a "Le mie prenotazioni". Dettaglio, biglietto ed email restano chiusi.

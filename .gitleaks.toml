@@ -45,3 +45,19 @@ description = "Password fittizia storica di InstallerServiceTest"
 condition = "AND"
 paths = ['''^tests/Feature/Installer/InstallerServiceTest\.php$''']
 regexes = ['''^Abc123generata$''']
+
+# NotifichePush::privata scrive intestazione e chiusura PEM attorno a una
+# chiave calcolata: nel codice non c'è nessuna chiave.
+[[allowlists]]
+description = "Intestazione PEM di NotifichePush"
+condition = "AND"
+paths = ['''^app/Services/Comunicazione/NotifichePush\.php$''']
+regexes = ['''^-----BEGIN EC PRIVATE KEY-----\\n"\.chunk_split\(base64_encode\(\$der\)''']
+
+# Valore `auth` dell'esempio pubblico della RFC 8291 (sezione 5), usato per
+# provare la cifratura delle notifiche push.
+[[allowlists]]
+description = "Vettore di prova della RFC 8291"
+condition = "AND"
+paths = ['''^tests/Feature/Servizi/ServiziSociTest\.php$''']
+regexes = ['''^BTBZMqHH6r4Tts7J_aSIgg$''']

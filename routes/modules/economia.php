@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Economia\CinquePerMilleController;
 use App\Http\Controllers\Economia\DonazioneAdminController;
 use App\Http\Controllers\Economia\DonazionePubblicaController;
 use App\Http\Controllers\Economia\EconomiaEventoController;
@@ -45,6 +46,16 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::post('/rendiconto-cassa/categorie', [RendicontoCassaController::class, 'creaCategoria'])->name('rendiconto-cassa.categorie');
     Route::put('/rendiconto-cassa/voci', [RendicontoCassaController::class, 'classifica'])->name('rendiconto-cassa.classifica');
     Route::put('/rendiconto-cassa/dati', [RendicontoCassaController::class, 'dati'])->name('rendiconto-cassa.dati');
+
+    // Cinque per mille: contributi, spese imputate e prospetto del rendiconto
+    Route::get('/cinque-per-mille', [CinquePerMilleController::class, 'index'])->name('cinque-per-mille.index');
+    Route::post('/cinque-per-mille', [CinquePerMilleController::class, 'store'])->name('cinque-per-mille.store');
+    Route::get('/cinque-per-mille/{contributo}', [CinquePerMilleController::class, 'show'])->name('cinque-per-mille.show');
+    Route::put('/cinque-per-mille/{contributo}', [CinquePerMilleController::class, 'update'])->name('cinque-per-mille.update');
+    Route::delete('/cinque-per-mille/{contributo}', [CinquePerMilleController::class, 'destroy'])->name('cinque-per-mille.destroy');
+    Route::get('/cinque-per-mille/{contributo}/pdf', [CinquePerMilleController::class, 'pdf'])->name('cinque-per-mille.pdf');
+    Route::post('/cinque-per-mille/{contributo}/spese', [CinquePerMilleController::class, 'imputa'])->name('cinque-per-mille.spese.imputa');
+    Route::delete('/cinque-per-mille/{contributo}/spese/{spesa}', [CinquePerMilleController::class, 'togli'])->name('cinque-per-mille.spese.togli');
 
     // f.15 — elenco donazioni
     Route::get('/donazioni', [DonazioneAdminController::class, 'index'])->name('donazioni.index');

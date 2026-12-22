@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Economia;
 
 use App\Http\Controllers\Controller;
 use App\Models\Carica;
+use App\Models\ContributoCinquePerMille;
 use App\Models\DocumentoSocio;
 use App\Models\Quota;
 use App\Models\Scadenza;
@@ -24,7 +25,7 @@ use Illuminate\View\View;
  */
 class ScadenzarioController extends Controller
 {
-    public const TIPI = ['quota', 'documento', 'carica', 'scadenza'];
+    public const TIPI = ['quota', 'documento', 'carica', 'scadenza', 'cinque-per-mille'];
 
     /** Range di default: da oggi a +90 giorni. */
     public const GIORNI_DEFAULT = 90;
@@ -53,6 +54,10 @@ class ScadenzarioController extends Controller
 
         if ($this->includi('scadenza', $tipo, $utente, 'scadenze.view')) {
             $voci = $voci->merge($this->scadenzeCustom($dal, $al));
+        }
+
+        if ($this->includi('cinque-per-mille', $tipo, $utente, 'economia.view') && $utente->can('viewAny', ContributoCinquePerMille::class)) {
+            $voci = $voci->merge($this->cinquePerMille($dal, $al));
         }
 
         return view('economia.scadenzario.index', [
@@ -122,6 +127,31 @@ class ScadenzarioController extends Controller
                 'url' => route('quote.index', ['year' => $quota->anno]),
             ])
             ->all();
+    }
+
+    /**
+     * Adempimenti del cinque per mille ancora da fare nel range.
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function cinquePerMille(Carbon $dal, Carbon $al): array
+    {
+        $voci = [];
+        foreach (ContributoCinquePerMille::query()->get() as $contributo) {
+            foreach ($contributo->adempimenti() as $adempimento) {
+                if ($adempimento['fatto'] === null && $adempimento['entro']->betweenIncluded($dal, $al)) {
+                    $voci[] = [
+                        'tipo' => 'cinque-per-mille',
+                        'titolo' => $adempimento['titolo'],
+                        'dettaglio' => 'Cinque per mille '.$contributo->anno_finanziario,
+                        'data' => $adempimento['entro'],
+                        'url' => route('cinque-per-mille.show', $contributo),
+                    ];
+                }
+            }
+        }
+
+        return $voci;
     }
 
     /**

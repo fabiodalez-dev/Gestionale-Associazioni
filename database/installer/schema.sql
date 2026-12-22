@@ -621,6 +621,30 @@ CREATE TABLE `contatti_esterni` (
   CONSTRAINT `contatti_esterni_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `contributi_cinque_per_mille`;
+CREATE TABLE `contributi_cinque_per_mille` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `anno_finanziario` smallint unsigned NOT NULL,
+  `importo` decimal(12,2) NOT NULL,
+  `data_percezione` date NOT NULL,
+  `spese_dal` date DEFAULT NULL,
+  `accantonamento` decimal(12,2) NOT NULL DEFAULT '0.00',
+  `delibera` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `finalita_accantonamento` text COLLATE utf8mb4_unicode_ci,
+  `relazione` text COLLATE utf8mb4_unicode_ci,
+  `redatto_il` date DEFAULT NULL,
+  `trasmesso_il` date DEFAULT NULL,
+  `pubblicato_il` date DEFAULT NULL,
+  `comunicato_il` date DEFAULT NULL,
+  `accantonamento_rendicontato_il` date DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_cinque_per_mille_anno` (`associazione_id`,`anno_finanziario`),
+  CONSTRAINT `contributi_cinque_per_mille_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `corsi`;
 CREATE TABLE `corsi` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -2812,6 +2836,27 @@ CREATE TABLE `spazi` (
   CONSTRAINT `spazi_sede_id_foreign` FOREIGN KEY (`sede_id`) REFERENCES `sedi` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `spese_cinque_per_mille`;
+CREATE TABLE `spese_cinque_per_mille` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `contributo_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `movimento_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `macrovoce` varchar(3) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `importo` decimal(12,2) NOT NULL,
+  `descrizione` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `da_accantonamento` tinyint(1) NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `spese_cinque_per_mille_associazione_id_foreign` (`associazione_id`),
+  KEY `spese_cinque_per_mille_contributo_id_foreign` (`contributo_id`),
+  KEY `spese_cinque_per_mille_movimento_id_foreign` (`movimento_id`),
+  CONSTRAINT `spese_cinque_per_mille_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `spese_cinque_per_mille_contributo_id_foreign` FOREIGN KEY (`contributo_id`) REFERENCES `contributi_cinque_per_mille` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `spese_cinque_per_mille_movimento_id_foreign` FOREIGN KEY (`movimento_id`) REFERENCES `movimenti` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `spese_evento`;
 CREATE TABLE `spese_evento` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -3413,6 +3458,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_21_160000_create_tutele_table', 1),
 ('2026_12_21_160100_add_socio_tutelato_to_prenotazioni', 1),
 ('2026_12_22_100000_add_pagata_da_account_to_quote_e_prenotazioni', 1),
-('2026_12_22_120000_add_rendiconto_per_cassa', 1);
+('2026_12_22_120000_add_rendiconto_per_cassa', 1),
+('2026_12_22_140000_create_cinque_per_mille_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

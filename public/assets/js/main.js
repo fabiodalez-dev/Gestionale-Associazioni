@@ -341,19 +341,6 @@ function showToast(message, type, options) {
     return toastEl;
 }
 
-function showSuccessToast(message, options) { return showToast(message, 'success', Object.assign({ title: 'Successo' }, options || {})); }
-function showErrorToast(message, options) { return showToast(message, 'error', Object.assign({ title: 'Errore' }, options || {})); }
-function showWarningToast(message, options) { return showToast(message, 'warning', Object.assign({ title: 'Attenzione' }, options || {})); }
-function showInfoToast(message, options) { return showToast(message, 'info', Object.assign({ title: 'Informazione' }, options || {})); }
-
-function formatCurrency(amount) {
-    return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(amount);
-}
-
-function formatDate(dateString) {
-    return new Date(dateString).toLocaleDateString('it-IT');
-}
-
 // PWA Install Prompt Handler
 (function() {
     var deferredPrompt = null;

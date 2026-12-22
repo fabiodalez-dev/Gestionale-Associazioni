@@ -87,10 +87,11 @@
         });
         var conteggio = form.querySelector('[data-conteggio-campi]');
         if (conteggio) conteggio.textContent = visibili + (visibili === 1 ? ' campo' : ' campi') + ' nel modulo';
-        // Il testo introduttivo nell'anteprima è solo testo (niente HTML eseguito qui)
-        var tmp = document.createElement('div');
-        tmp.innerHTML = $('intro_html').value.replace(/<script[\s\S]*?<\/script>/gi, '');
-        $('previewIntro').textContent = (tmp.textContent || '').trim();
+        // Il testo introduttivo nell'anteprima è solo testo: DOMParser crea un
+        // documento inerte, dove script e gestori di eventi non partono mai
+        var intro = new DOMParser().parseFromString($('intro_html').value, 'text/html');
+        intro.querySelectorAll('script, style').forEach(function (n) { n.remove(); });
+        $('previewIntro').textContent = (intro.body.textContent || '').trim();
     }
 
     document.querySelectorAll('[data-dispositivo]').forEach(function (b) {

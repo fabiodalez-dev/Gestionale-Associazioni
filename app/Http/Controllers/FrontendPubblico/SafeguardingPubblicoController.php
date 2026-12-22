@@ -45,7 +45,7 @@ class SafeguardingPubblicoController extends Controller
         ], [], ['testo' => 'segnalazione']);
 
         $codice = Str::upper(Str::password(16, symbols: false));
-        SegnalazioneSafeguarding::create($dati + ['associazione_id' => $associazione->id, 'codice' => SegnalazioneSafeguarding::impronta($codice)]);
+        SegnalazioneSafeguarding::create($dati + ['associazione_id' => $associazione->id, 'responsabile_id' => $responsabile->id, 'codice' => SegnalazioneSafeguarding::impronta($codice)]);
         $responsabile->utente?->notify(new SegnalazioneRicevutaNotification($associazione));
 
         return redirect()->route('pubblico.safeguarding.show', $associazione->slug)->with('codice', implode('-', str_split($codice, 4)));

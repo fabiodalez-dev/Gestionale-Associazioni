@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Adempimenti;
 use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\Bando;
+use App\Models\Movimento;
 use App\Models\Progetto;
 use App\Models\SpesaBando;
 use App\Services\Adempimenti\RendicontoBando;
@@ -43,15 +44,18 @@ class BandoController extends Controller
         return redirect()->route('bandi.show', Bando::create($this->valida($request)))->with('success', 'Bando aggiunto.');
     }
 
-    public function show(Bando $bando): View
+    public function show(Request $request, Bando $bando): View
     {
         $this->authorize('view', $bando);
+        // Chi segue i progetti ma non l'economia vede i totali, non i movimenti
+        $economia = (bool) $request->user()?->can('viewAny', Movimento::class);
 
         return view('adempimenti.bando', [
             'bando' => $bando,
             'voci' => $this->rendiconto->voci($bando),
-            'spese' => $bando->spese()->with('movimento')->get()->sortBy(fn (SpesaBando $s) => $s->movimento?->data?->toDateString())->values(),
-            'candidati' => $this->rendiconto->candidati($bando),
+            'economia' => $economia,
+            'spese' => $economia ? $bando->spese()->with('movimento')->get()->sortBy(fn (SpesaBando $s) => $s->movimento?->data?->toDateString())->values() : collect(),
+            'candidati' => $economia ? $this->rendiconto->candidati($bando) : collect(),
             'progetti' => Progetto::query()->orderBy('nome')->get(),
         ]);
     }
@@ -77,6 +81,7 @@ class BandoController extends Controller
     public function imputa(Request $request, Bando $bando): RedirectResponse
     {
         $this->authorize('update', $bando);
+        $this->authorize('viewAny', Movimento::class);
 
         $dati = $request->validate([
             'movimento_id' => ['required', 'uuid'],
@@ -91,6 +96,7 @@ class BandoController extends Controller
     public function togli(Bando $bando, SpesaBando $spesa): RedirectResponse
     {
         $this->authorize('update', $bando);
+        $this->authorize('viewAny', Movimento::class);
         abort_unless($spesa->bando_id === $bando->id, 404);
 
         $spesa->delete();
@@ -101,6 +107,7 @@ class BandoController extends Controller
     public function pdf(Bando $bando): Response
     {
         $this->authorize('view', $bando);
+        $this->authorize('viewAny', Movimento::class);
 
         $associazione = $this->associazione();
 

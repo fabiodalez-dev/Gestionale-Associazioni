@@ -52,6 +52,7 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
         Route::delete('/documenti/{documento}', 'eliminaDocumento')->name('documenti.destroy');
         Route::get('/segnalazioni', 'segnalazioni')->name('segnalazioni');
         Route::put('/segnalazioni/{segnalazione}', 'rispondi')->name('segnalazioni.update');
+        Route::post('/segnalazioni/{segnalazione}/passa', 'passa')->name('segnalazioni.passa');
     });
 
     Route::prefix('registri-privacy')->name('privacy-registri.')->controller(RegistriPrivacyController::class)->group(function (): void {

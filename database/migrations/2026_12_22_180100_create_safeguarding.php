@@ -38,6 +38,7 @@ return new class extends Migration
         Schema::create('segnalazioni_safeguarding', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('associazione_id')->constrained('associazioni')->cascadeOnDelete();
+            $table->foreignUuid('responsabile_id')->constrained('responsabili_safeguarding')->restrictOnDelete();
             $table->string('codice', 64);
             $table->longText('testo');
             $table->text('contatto')->nullable();

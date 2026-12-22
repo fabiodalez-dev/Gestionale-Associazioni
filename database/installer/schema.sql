@@ -3017,6 +3017,7 @@ DROP TABLE IF EXISTS `segnalazioni_safeguarding`;
 CREATE TABLE `segnalazioni_safeguarding` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `responsabile_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `codice` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
   `testo` longtext COLLATE utf8mb4_unicode_ci NOT NULL,
   `contatto` text COLLATE utf8mb4_unicode_ci,
@@ -3028,8 +3029,10 @@ CREATE TABLE `segnalazioni_safeguarding` (
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `segnalazioni_safeguarding_codice_unique` (`codice`),
+  KEY `segnalazioni_safeguarding_responsabile_id_foreign` (`responsabile_id`),
   KEY `segnalazioni_safeguarding_associazione_id_stato_index` (`associazione_id`,`stato`),
-  CONSTRAINT `segnalazioni_safeguarding_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+  CONSTRAINT `segnalazioni_safeguarding_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `segnalazioni_safeguarding_responsabile_id_foreign` FOREIGN KEY (`responsabile_id`) REFERENCES `responsabili_safeguarding` (`id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `servizi_corso`;

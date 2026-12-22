@@ -148,6 +148,13 @@ class AdempimentiTest extends TestCase
         $this->get(route('bandi.index'))->assertOk()->assertSee('70,00');
         $this->get(route('bandi.pdf', $bando))->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->get(route('scadenzario.index', ['dal' => '2027-02-01', 'al' => '2027-02-28']))->assertSee('Rendiconto del bando Quartiere');
+        // Chi segue i progetti ma non l'economia non vede i movimenti
+        $progettista = $this->creaUtenteSenzaPermessi();
+        $progettista->givePermissionTo(['progetti.view', 'progetti.update']);
+        $this->actingAs($progettista)->get(route('bandi.show', $bando))->assertOk()->assertSee('530,00')->assertDontSee('Vernice');
+        $this->get(route('bandi.pdf', $bando))->assertForbidden();
+        $imputa($bando, $spesa)->assertForbidden();
+        $this->actingAs($this->admin);
         $this->delete(route('bandi.spese.destroy', [$secondo, $bando->spese()->firstOrFail()]))->assertNotFound();
         $this->delete(route('bandi.spese.destroy', [$bando, $bando->spese()->firstOrFail()]))->assertSessionHasNoErrors();
         $this->delete(route('bandi.destroy', $secondo))->assertSessionHasNoErrors();

@@ -79,7 +79,12 @@ class SafeguardingController extends Controller
     {
         $this->authorize('update', $responsabile);
 
-        $responsabile->update($this->validaResponsabile($request));
+        $dati = $this->validaResponsabile($request);
+        // Cambiare utente darebbe a un altro le segnalazioni già ricevute: serve una nuova nomina
+        if ($responsabile->utente_id !== null) {
+            unset($dati['utente_id']);
+        }
+        $responsabile->update($dati);
 
         return redirect()->route('safeguarding.index')->with('success', 'Dati del responsabile salvati.');
     }
@@ -116,11 +121,16 @@ class SafeguardingController extends Controller
         return redirect()->route('safeguarding.index')->with('success', 'Documento eliminato.');
     }
 
-    public function segnalazioni(): View
+    public function segnalazioni(Request $request): View
     {
         $this->authorize('viewAny', SegnalazioneSafeguarding::class);
 
-        return view('adempimenti.segnalazioni', ['segnalazioni' => SegnalazioneSafeguarding::query()->orderByRaw('chiusa_il is not null')->orderByDesc('created_at')->paginate(20)]);
+        return view('adempimenti.segnalazioni', [
+            'successore' => $this->successore($request),
+            'segnalazioni' => SegnalazioneSafeguarding::query()
+                ->whereHas('responsabile', fn ($q) => $q->where('utente_id', $request->user()?->getAuthIdentifier()))
+                ->orderByRaw('chiusa_il is not null')->orderByDesc('created_at')->paginate(20),
+        ]);
     }
 
     public function rispondi(Request $request, SegnalazioneSafeguarding $segnalazione): RedirectResponse
@@ -135,6 +145,26 @@ class SafeguardingController extends Controller
         $segnalazione->update($dati + ['chiusa_il' => $dati['stato'] === 'chiusa' ? ($segnalazione->chiusa_il ?? now()) : null]);
 
         return redirect()->route('safeguarding.segnalazioni')->with('success', 'Segnalazione aggiornata.');
+    }
+
+    /** Consegna al nuovo responsabile, decisa da chi ha ricevuto la segnalazione. */
+    public function passa(Request $request, SegnalazioneSafeguarding $segnalazione): RedirectResponse
+    {
+        $this->authorize('update', $segnalazione);
+        $successore = $this->successore($request);
+        abort_if($successore === null, 404);
+
+        $segnalazione->update(['responsabile_id' => $successore->id]);
+
+        return redirect()->route('safeguarding.index')->with('success', 'Segnalazione passata a '.$successore->nome.'.');
+    }
+
+    /** Responsabile in carica, se non è chi sta guardando. */
+    private function successore(Request $request): ?ResponsabileSafeguarding
+    {
+        $inCarica = ResponsabileSafeguarding::inCarica((string) session('associazione_id'));
+
+        return $inCarica?->utente_id !== null && $inCarica->utente_id !== $request->user()?->getAuthIdentifier() ? $inCarica : null;
     }
 
     /**

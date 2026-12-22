@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="d-flex justify-content-between flex-wrap align-items-center gap-2 pt-3 pb-2 mb-3 border-bottom">
-    <div><h1 class="h2 mb-0">Segnalazioni riservate</h1><p class="text-muted mb-0">Le leggi solo tu, finché sei in carica. In caso di pericolo o di reato avvisa le autorità.</p></div>
+    <div><h1 class="h2 mb-0">Segnalazioni riservate</h1><p class="text-muted mb-0">Le leggi solo tu. In caso di pericolo o di reato avvisa le autorità.</p></div>
     <div class="d-flex flex-wrap gap-2"><a href="{{ route('safeguarding.index') }}" class="btn btn-outline-secondary">Safeguarding</a></div>
 </div>
 @forelse ($segnalazioni as $s)
@@ -19,6 +19,7 @@
             <div class="col-auto"><label class="visually-hidden" for="stato-{{ $s->id }}">Stato</label><select class="form-select" id="stato-{{ $s->id }}" name="stato">@foreach (\App\Models\SegnalazioneSafeguarding::STATI as $codice => $nome)<option value="{{ $codice }}" @selected($s->stato === $codice)>{{ $nome }}</option>@endforeach</select></div>
             <div class="col-auto"><button type="submit" class="btn btn-primary">Salva</button></div>
         </form>
+        @if ($successore)<form method="POST" action="{{ route('safeguarding.segnalazioni.passa', $s) }}" class="mt-2" data-conferma="Passare la segnalazione a {{ $successore->nome }}? Tu non la leggerai più.">@csrf<button type="submit" class="btn btn-sm btn-outline-secondary">Passa a {{ $successore->nome }}</button></form>@endif
     </div></div>
 @empty
     <p class="text-muted">Nessuna segnalazione.</p>

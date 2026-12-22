@@ -67,7 +67,7 @@ class SafeguardingTest extends TestCase
         $this->delete(route('safeguarding.documenti.destroy', $documento))->assertSessionHasNoErrors();
     }
 
-    public function test_la_segnalazione_la_legge_solo_il_responsabile_in_carica(): void
+    public function test_la_segnalazione_la_legge_solo_il_responsabile_a_cui_e_inviata(): void
     {
         Notification::fake();
         $this->associazione->asd()->aggiorna(['attiva' => true]);
@@ -97,8 +97,19 @@ class SafeguardingTest extends TestCase
         $this->post(route('pubblico.safeguarding.segui', $slug), ['codice' => strtolower($codice)])->assertOk()->assertSee('me ne occupo')->assertDontSee('mister');
         $this->post(route('pubblico.safeguarding.segui', $slug), ['codice' => 'AAAA-BBBB'])->assertOk()->assertSee('Nessuna segnalazione con questo codice');
 
-        // Finito l'incarico finisce anche l'accesso
-        $incarico->update(['cessato_il' => today()]);
-        $this->comeStaff($responsabile)->get(route('safeguarding.segnalazioni'))->assertForbidden();
+        // Chi si nomina dopo non apre le vecchie; le riceve solo se il responsabile gliele passa
+        $this->comeStaff($this->admin)->put(route('safeguarding.responsabile.update', $incarico), ['utente_id' => $this->admin->id, 'nome' => 'Ada', 'email' => 'ada@example.com', 'nominato_il' => today()->subMonth()->toDateString()])->assertSessionHasNoErrors();
+        $this->assertSame($responsabile->id, $incarico->fresh()->utente_id);
+        $this->post(route('safeguarding.responsabile.store'), ['utente_id' => $this->admin->id, 'nome' => 'Admin', 'email' => 'admin@example.com', 'nominato_il' => today()->toDateString()])->assertSessionHasNoErrors();
+        $this->get(route('safeguarding.segnalazioni'))->assertOk()->assertDontSee('spogliatoi');
+        $this->post(route('safeguarding.segnalazioni.passa', $segnalazione))->assertForbidden();
+        $this->comeStaff($responsabile)->post(route('safeguarding.segnalazioni.passa', $segnalazione))->assertSessionHasNoErrors();
+        $this->get(route('safeguarding.segnalazioni'))->assertOk()->assertDontSee('spogliatoi');
+        $this->comeStaff($this->admin)->get(route('safeguarding.segnalazioni'))->assertSee('spogliatoi');
+
+        // Il casellario non lo vede chi ha solo la lettura
+        $lettore = $this->creaUtenteSenzaPermessi();
+        $lettore->givePermissionTo('struttura.view');
+        $this->comeStaff($lettore)->get(route('allegati.index', ['responsabile-safeguarding', $incarico]))->assertForbidden();
     }
 }

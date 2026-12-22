@@ -12,7 +12,7 @@ use Spatie\MediaLibrary\HasMedia;
 
 /**
  * Responsabile contro abusi, violenze e discriminazioni (delibera CONI
- * 255/2023). Solo chi è in carica, con il suo utente, legge le segnalazioni.
+ * 255/2023). Il suo utente è l'unico a leggere le segnalazioni che riceve.
  */
 class ResponsabileSafeguarding extends Model implements HasMedia
 {

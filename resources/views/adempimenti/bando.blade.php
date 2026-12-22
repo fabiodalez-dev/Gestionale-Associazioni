@@ -10,7 +10,7 @@
 @section('content')
 <div class="d-flex justify-content-between flex-wrap align-items-center gap-2 pt-3 pb-2 mb-3 border-bottom">
     <div><h1 class="h2 mb-0">{{ $bando->titolo }}</h1><p class="text-muted mb-0">{{ $bando->ente }}@if ($bando->url), <a href="{{ $bando->url }}" rel="noopener noreferrer" target="_blank">pagina del bando</a>@endif</p></div>
-    <div class="d-flex flex-wrap gap-2"><a href="{{ route('bandi.index') }}" class="btn btn-outline-secondary">Tutti i bandi</a><a href="{{ route('bandi.pdf', $bando) }}" class="btn btn-primary">Rendiconto PDF</a></div>
+    <div class="d-flex flex-wrap gap-2"><a href="{{ route('bandi.index') }}" class="btn btn-outline-secondary">Tutti i bandi</a>@if ($economia)<a href="{{ route('bandi.pdf', $bando) }}" class="btn btn-primary">Rendiconto PDF</a>@endif</div>
 </div>
 @if ($bando->importo_assegnato !== null)
     <p>Assegnati {{ $euro($bando->importo_assegnato) }}, rendicontati {{ $euro($totale) }}. @if ($bando->rendiconto_entro && ! $bando->rendicontato_il)Rendiconto entro il <strong>{{ $bando->rendiconto_entro->format('d/m/Y') }}</strong>.@endif</p>
@@ -26,6 +26,7 @@
         @endforeach
     </tbody>
 </table></div>
+@if ($economia)
 <div class="table-responsive mb-3"><table class="table table-hover align-middle">
     <thead><tr><th>Data</th><th>Spesa</th><th>Voce</th><th class="text-end">Importo</th><th></th></tr></thead>
     <tbody>
@@ -49,6 +50,7 @@
             <p class="text-muted mb-0">Scrivi il periodo delle spese ammesse per collegare la prima nota.</p>
         @endif
     @endcan
+    @endif
 </div></div>
 @endif
 @can('update', $bando)

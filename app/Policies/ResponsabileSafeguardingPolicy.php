@@ -19,6 +19,12 @@ class ResponsabileSafeguardingPolicy
         return 'struttura';
     }
 
+    /** Gli allegati contengono il certificato del casellario. */
+    public function view(Utente $utente, Model $modello): bool
+    {
+        return $this->puo($utente, 'update', $modello);
+    }
+
     public function create(Utente $utente): bool
     {
         return $this->puo($utente, 'update');

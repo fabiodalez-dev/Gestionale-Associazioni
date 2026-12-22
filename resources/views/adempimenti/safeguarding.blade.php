@@ -20,7 +20,9 @@
         @csrf
         @method('PUT')
         <div class="row g-2">
+            @if (! $responsabile->utente_id)
             <div class="col-md-6"><label class="form-label" for="r-utente_id">Utente del gestionale</label><select class="form-select" id="r-utente_id" name="utente_id"><option value="">Nessuno</option>@foreach ($utenti as $utente)<option value="{{ $utente->id }}" @selected($responsabile->utente_id === $utente->id)>{{ $utente->nome_completo }}</option>@endforeach</select><div class="form-text">Solo questo utente leggerà le segnalazioni.</div></div>
+            @endif
             <div class="col-md-6"><label class="form-label" for="r-nome">Nome e cognome *</label><input type="text" class="form-control" id="r-nome" name="nome" value="{{ old('nome', $responsabile?->nome) }}" required maxlength="150"></div>
             <div class="col-md-6"><label class="form-label" for="r-email">Email *</label><input type="email" class="form-control" id="r-email" name="email" value="{{ old('email', $responsabile?->email) }}" required maxlength="255"></div>
             <div class="col-md-6"><label class="form-label" for="r-telefono">Telefono</label><input type="text" class="form-control" id="r-telefono" name="telefono" value="{{ old('telefono', $responsabile?->telefono) }}" maxlength="30"></div>

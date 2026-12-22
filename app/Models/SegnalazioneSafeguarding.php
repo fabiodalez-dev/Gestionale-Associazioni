@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Segnalazione riservata, anche anonima. Testo, contatto, risposta e note sono
@@ -26,6 +27,7 @@ class SegnalazioneSafeguarding extends Model
 
     protected $fillable = [
         'associazione_id',
+        'responsabile_id',
         'codice',
         'testo',
         'contatto',
@@ -44,6 +46,16 @@ class SegnalazioneSafeguarding extends Model
             'note' => 'encrypted',
             'chiusa_il' => 'datetime',
         ];
+    }
+
+    /**
+     * Responsabile a cui è stata inviata: la legge solo il suo utente.
+     *
+     * @return BelongsTo<ResponsabileSafeguarding, $this>
+     */
+    public function responsabile(): BelongsTo
+    {
+        return $this->belongsTo(ResponsabileSafeguarding::class, 'responsabile_id');
     }
 
     public static function impronta(string $codice): string

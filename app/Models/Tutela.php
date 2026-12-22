@@ -36,15 +36,30 @@ class Tutela extends Model
     /** @return Builder<self> */
     public static function attivePer(Account $account): Builder
     {
+        return self::attive($account->associazione_id)->where('account_id', $account->id);
+    }
+
+    /** Il minore ha almeno un tutore che oggi può agire dal proprio account. */
+    public static function haTutoreAttivo(string $associazioneId, string $socioId): bool
+    {
+        return self::attive($associazioneId)
+            ->where('socio_id', $socioId)
+            ->whereIn('account_id', Account::forAssociazione($associazioneId)
+                ->where('attivo', true)->whereNotNull('email_verified_at')->select('id'))
+            ->exists();
+    }
+
+    /** @return Builder<self> */
+    private static function attive(string $associazioneId): Builder
+    {
         $oggi = today();
 
-        return self::forAssociazione($account->associazione_id)
-            ->where('account_id', $account->id)
+        return self::forAssociazione($associazioneId)
             ->whereNull('revocata_at')
             ->whereDate('valida_dal', '<=', $oggi->toDateString())
             ->where(fn (Builder $query) => $query->whereNull('valida_al')->orWhereDate('valida_al', '>=', $oggi->toDateString()))
             ->whereHas('socio', fn (Builder $query) => $query
-                ->where('associazione_id', $account->associazione_id)
+                ->where('associazione_id', $associazioneId)
                 ->whereDate('data_nascita', '>', $oggi->copy()->subYearsNoOverflow(18)->toDateString())
                 ->whereDate('data_nascita', '<=', $oggi->toDateString()));
     }

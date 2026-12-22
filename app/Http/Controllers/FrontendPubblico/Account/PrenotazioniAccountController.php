@@ -63,6 +63,12 @@ class PrenotazioniAccountController extends Controller
             'prenotazioni' => $prenotazioni,
             'statoFiltro' => $stato,
             'posizioniCoda' => $posizioniCoda,
+            // Tutele finite: di quelle prenotazioni restano solo le ricevute
+            'ricevutePassate' => Prenotazione::query()->pagateInTutelaDa($account)
+                ->whereNotIn('id', $account->prenotazioniVisibili()->select('id'))
+                ->with(['evento' => fn ($q) => $q->withoutGlobalScope('associazione')->withTrashed()])
+                ->orderByDesc('pagata_at')
+                ->get(),
         ]);
     }
 
@@ -74,7 +80,11 @@ class PrenotazioniAccountController extends Controller
     {
         $prenotazione = $this->trovaPrenotazione($prenotazione);
 
-        Gate::forUser($request->user('account'))->authorize('view', $prenotazione);
+        $gate = Gate::forUser($request->user('account'));
+        $gate->authorize('view', $prenotazione);
+
+        $annullabile = $this->annullabileDaAccount($prenotazione);
+        $puoAnnullare = $gate->allows('annulla', $prenotazione);
 
         return view('pubblico.account.prenotazione-dettaglio', [
             'associazione' => $associazione,
@@ -86,7 +96,8 @@ class PrenotazioniAccountController extends Controller
             'posizioneCoda' => $prenotazione->stato === Prenotazione::STATO_LISTA_ATTESA
                 ? $this->posizioneInCoda($prenotazione)
                 : null,
-            'annullabile' => $this->annullabileDaAccount($prenotazione),
+            'annullabile' => $annullabile && $puoAnnullare,
+            'annullaSoloTutore' => $annullabile && ! $puoAnnullare,
         ]);
     }
 

@@ -4,6 +4,11 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Modifiche
+
+- **Ricevute dopo la fine di una tutela.** Il tutore conserva le ricevute delle prenotazioni che ha fatto per il minore e che sono state pagate mentre la tutela era valida, anche dopo la revoca, la scadenza o i 18 anni: le trova in fondo a "Le mie prenotazioni". Dettaglio, biglietto ed email restano chiusi.
+- **Annullamento delle prenotazioni fatte dal tutore.** Il minore non può più annullarle finché ha un tutore attivo. Le prenotazioni fatte da sé può annullarle come prima.
+
 ## [0.5.3] - 2026-12-22
 
 Account tutore per i soci minorenni, una correzione alla nota per la detrazione sportiva, una per il super admin e un aggiornamento di sicurezza. Due migration che aggiungono solo una tabella e una colonna; nessuna nuova variabile di configurazione.

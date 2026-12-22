@@ -27,7 +27,8 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * Le stesse due aree scaricano anche la ricevuta di una prenotazione pagata
  * di un evento (issue #61): in area soci quelle dell'estratto conto del
- * socio, nell'area account quelle dell'account.
+ * socio, nell'area account quelle dell'account, comprese quelle che un
+ * tutore ha prenotato e pagato prima della fine della tutela.
  *
  * 404 uniforme per quote altrui o non pagate (nessun information leak).
  * La ricevuta viene emessa on demand (idempotente) per coprire i
@@ -93,7 +94,7 @@ class RicevutaAreaRiservataController extends Controller
             ->where('associazione_id', $associazione->id)
             ->find($prenotazione);
 
-        abort_if($record === null || ! Gate::forUser($account)->allows('view', $record), 404);
+        abort_if($record === null || ! Gate::forUser($account)->allows('scaricaRicevuta', $record), 404);
 
         return $this->pdfPrenotazione($record, app(EstrattoContoService::class)->socioDellaPrenotazione($record));
     }

@@ -410,7 +410,7 @@ class Percorso04_EventiVitaSocialeTest extends TestCase
 
         $this->get($this->urlPubblica('account.prenotazioni.index'))
             ->assertOk()
-            ->assertSee('Lista d\'attesa', false);
+            ->assertSee('Lista d\'attesa');
 
         // L'admin apre il tab: due richieste da approvare, una in coda
         $tab = $this->comeAdmin()->get(route('eventi.prenotazioni.index', $evento))->assertOk();

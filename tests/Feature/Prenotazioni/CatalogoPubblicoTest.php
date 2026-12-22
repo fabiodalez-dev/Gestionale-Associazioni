@@ -172,7 +172,7 @@ class CatalogoPubblicoTest extends TestCase
         $this->get($this->urlTenant('eventi'))
             ->assertOk()
             ->assertSee('2 posti rimasti')
-            ->assertSee("Lista d'attesa", false)
+            ->assertSee("Lista d'attesa")
             ->assertSee('Esaurito');
     }
 

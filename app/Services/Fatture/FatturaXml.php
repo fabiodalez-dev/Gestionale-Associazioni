@@ -68,7 +68,7 @@ class FatturaXml
 
     public static function nomeFile(Associazione $associazione, FatturaEmessa $fattura): string
     {
-        return 'IT'.self::codiceFiscale($associazione).'_'.self::progressivo($fattura).'.xml';
+        return 'IT'.self::codiceFiscale($associazione).'_'.self::progressivo((int) $fattura->progressivo_invio).'.xml';
     }
 
     /**
@@ -99,7 +99,7 @@ class FatturaXml
         $trasmissione = $this->figlio($testata, 'DatiTrasmissione');
         // Per i soggetti italiani è il codice fiscale, non la partita IVA: altrimenti scarto 00300
         $this->idFiscale($trasmissione, 'IdTrasmittente', 'IT', self::codiceFiscale($associazione));
-        $this->campo($trasmissione, 'ProgressivoInvio', self::progressivo($fattura));
+        $this->campo($trasmissione, 'ProgressivoInvio', self::progressivo((int) $fattura->progressivo_invio));
         $this->campo($trasmissione, 'FormatoTrasmissione', $pubblica ? 'FPA12' : 'FPR12');
         $this->campo($trasmissione, 'CodiceDestinatario', $codice);
         if ($codice === '0000000' && filled($cliente['pec'] ?? null)) {
@@ -288,8 +288,9 @@ class FatturaXml
         return strtoupper((string) preg_replace('/\s+/', '', (string) $associazione->codice_fiscale));
     }
 
-    private static function progressivo(FatturaEmessa $fattura): string
+    /** Il progressivo come appare nel nome del file: cinque caratteri in base 36. */
+    public static function progressivo(int $numero): string
     {
-        return str_pad(strtoupper(base_convert((string) $fattura->progressivo_invio, 10, 36)), 5, '0', STR_PAD_LEFT);
+        return str_pad(strtoupper(base_convert((string) $numero, 10, 36)), 5, '0', STR_PAD_LEFT);
     }
 }

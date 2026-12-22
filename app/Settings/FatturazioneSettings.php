@@ -27,7 +27,7 @@ class FatturazioneSettings extends ImpostazioniAssociazione
 
     public int $ultimo_numero_anno;
 
-    /** Ultimo progressivo di file (in base 10) già usato con un altro programma. */
+    /** Ultimo progressivo di file già usato con un altro programma, convertito da base 36. */
     public int $ultimo_progressivo;
 
     public static function group(): string

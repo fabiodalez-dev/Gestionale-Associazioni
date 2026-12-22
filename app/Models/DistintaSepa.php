@@ -46,10 +46,10 @@ class DistintaSepa extends Model
         return $this->hasMany(AddebitoSepa::class, 'distinta_id');
     }
 
-    /** Totale degli addebiti andati a buon fine. */
+    /** Accredito della banca all'esito, comprese le quote restituite dopo. */
     public function incassato(): float
     {
-        return $this->addebiti->where('esito', AddebitoSepa::ESITO_INCASSATO)
+        return $this->addebiti->whereIn('esito', [AddebitoSepa::ESITO_INCASSATO, AddebitoSepa::ESITO_RESTITUITO])
             ->sum(fn (AddebitoSepa $a) => ScorporoIva::inCentesimi($a->importo)) / 100;
     }
 }

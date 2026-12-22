@@ -59,7 +59,7 @@
                                             @foreach ($categorie->where('tipo', $fattura->isNotaCredito() ? 'entrata' : 'uscita') as $categoria)<option value="{{ $categoria->id }}" @selected($fattura->categoria_id === $categoria->id)>{{ $categoria->nome }}</option>@endforeach
                                         </select></div>
                                     <div class="col-auto"><button type="submit" class="btn btn-sm btn-success">Registra pagamento</button></div>
-                                    @if ((float) $fattura->ritenuta > 0)<p class="small text-muted mb-0">In prima nota va il netto di {{ $euro($fattura->daPagare()) }}. La ritenuta di {{ $euro($fattura->ritenuta) }} si versa con l'F24 entro il 16 del mese dopo il pagamento, e si registra quando la versi.</p>@endif
+                                    @if ((float) $fattura->ritenuta > 0)<p class="small text-muted mb-0">In prima nota va il netto di {{ $euro($fattura->daPagare()) }}. La ritenuta di {{ $euro($fattura->ritenuta) }} si versa con l'F24 entro il 16 del mese dopo il pagamento, e si registra quando la versi: usa una categoria non commerciale, perché l'IVA della fattura è già contata tutta.</p>@endif
                                 </form>
                                 <form method="POST" action="{{ route('fatture-ricevute.update', $fattura) }}">
                                     @csrf

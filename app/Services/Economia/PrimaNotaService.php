@@ -60,6 +60,12 @@ class PrimaNotaService
 
     public const CATEGORIA_DONAZIONI = 'Donazioni';
 
+    public const CATEGORIA_SEPA_RESTITUITI = 'Addebiti SEPA restituiti';
+
+    public const CATEGORIA_RIMBORSI_DONAZIONI = 'Rimborsi donazioni';
+
+    public const CATEGORIA_RIMBORSI_VOLONTARI = 'Rimborsi ai volontari';
+
     /**
      * Categorie usate dai movimenti automatici, per tipo: non si rinominano
      * né si eliminano dalla gestione delle categorie (modalità ASD/SSD).
@@ -68,7 +74,7 @@ class PrimaNotaService
      */
     public const CATEGORIE_AUTOMATICHE = [
         CategoriaMovimento::TIPO_ENTRATA => [self::CATEGORIA_QUOTE, self::CATEGORIA_CORSI, self::CATEGORIA_EVENTI, self::CATEGORIA_DONAZIONI, FattureService::CATEGORIA_ENTRATE],
-        CategoriaMovimento::TIPO_USCITA => [self::CATEGORIA_COMPENSI, FattureService::CATEGORIA_ENTRATE],
+        CategoriaMovimento::TIPO_USCITA => [self::CATEGORIA_COMPENSI, FattureService::CATEGORIA_ENTRATE, self::CATEGORIA_SEPA_RESTITUITI, self::CATEGORIA_RIMBORSI_DONAZIONI, self::CATEGORIA_RIMBORSI_VOLONTARI],
     ];
 
     /**

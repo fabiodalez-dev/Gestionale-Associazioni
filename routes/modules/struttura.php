@@ -12,6 +12,7 @@ use App\Http\Controllers\Struttura\PreiscrizioneController;
 use App\Http\Controllers\Struttura\PrivacyPolicyController;
 use App\Http\Controllers\Struttura\RuoliController;
 use App\Http\Controllers\Struttura\SedeController;
+use App\Http\Controllers\Struttura\ServiziEsterniController;
 use App\Http\Controllers\Struttura\UtenteSearchController;
 use Illuminate\Support\Facades\Route;
 use Spatie\Honeypot\ProtectAgainstSpam;
@@ -84,6 +85,8 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/configurazioni/moduli', [ModuliController::class, 'update'])->name('configurazioni.moduli');
         Route::post('/configurazioni/google-calendar', [GoogleCalendarController::class, 'update'])->name('configurazioni.google-calendar');
         // Modalità ASD/SSD (issue #83): si accende da qui, le sue pagine sono in routes/modules/asd.php
+        Route::post('/configurazioni/wallet', [ServiziEsterniController::class, 'wallet'])->name('configurazioni.wallet');
+        Route::post('/configurazioni/sms', [ServiziEsterniController::class, 'sms'])->name('configurazioni.sms');
         Route::post('/configurazioni/asd', [AsdController::class, 'update'])->name('configurazioni.asd');
         Route::post('/configurazioni/google-calendar/verifica', [GoogleCalendarController::class, 'verifica'])
             ->middleware('throttle:10,1')->name('configurazioni.google-calendar.verifica');

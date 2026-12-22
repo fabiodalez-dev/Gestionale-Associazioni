@@ -5,6 +5,7 @@ namespace App\Http\Controllers\AreaSoci;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AreaSoci\AggiornaProfiloRequest;
 use App\Models\CalendarioFeedToken;
+use App\Models\IscrizionePush;
 use App\Models\Socio;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,6 +21,7 @@ class ProfiloController extends Controller
         $token = $request->session()->get('calendario_token');
 
         return view('area-soci.profilo', [
+            'dispositiviPush' => IscrizionePush::query()->where('socio_id', $request->user('socio')?->getAuthIdentifier())->count(),
             'socio' => $socio,
             'valoriCampi' => $socio->valoriCampiPersonalizzati()->with('campo')->get(),
             'tags' => $socio->tags()->get(),

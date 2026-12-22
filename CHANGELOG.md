@@ -24,6 +24,11 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Safeguarding per ASD e SSD**: responsabile, modello organizzativo, codice di condotta e segnalazioni riservate dal sito, leggibili solo dal responsabile che le riceve.
 - **Registri privacy**: trattamenti (art. 30 GDPR) con voci tipiche da adattare e violazioni dei dati con il termine di 72 ore.
 - **Bandi e contributi**: scadenze, preventivo per voci, spese prese dalla prima nota e rendiconto in PDF. Una spesa non si rendiconta due volte.
+- **Tessera in Google Wallet e Apple Wallet**, dall'area soci. Servono le chiavi dell'associazione, da caricare nelle impostazioni.
+- **Notifiche push** sul telefono dei soci, insieme alle email. Su iPhone funzionano con l'app aggiunta alla schermata Home.
+- **Convenzioni per i soci**, nell'area riservata e sul sito, con il QR della tessera da mostrare.
+- **Documenti da firmare** con un codice ricevuto via email o SMS (account Twilio dell'associazione), con registro delle firme in PDF.
+- **Divise e materiale**: taglie scelte dai soci, consegne, resi e pezzi da ordinare.
 
 ### Sicurezza
 

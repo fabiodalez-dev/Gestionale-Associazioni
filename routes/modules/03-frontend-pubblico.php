@@ -10,6 +10,7 @@ use App\Http\Controllers\FrontendPubblico\Account\ProfiloAccountController;
 use App\Http\Controllers\FrontendPubblico\Account\TesseraQuoteController;
 use App\Http\Controllers\FrontendPubblico\Account\TutelaController;
 use App\Http\Controllers\FrontendPubblico\CatalogoEventiController;
+use App\Http\Controllers\FrontendPubblico\ConvenzioniPubblicheController;
 use App\Http\Controllers\FrontendPubblico\HomeController;
 use App\Http\Controllers\FrontendPubblico\IscrizioneController;
 use App\Http\Controllers\FrontendPubblico\LlmsTxtController;
@@ -90,6 +91,8 @@ Route::prefix('a/{associazione:slug}')
         Route::get('/eventi/{evento}', [CatalogoEventiController::class, 'show'])->name('eventi.show');
         Route::get('/eventi/{evento}/immagine-social.png', [CatalogoEventiController::class, 'immagineSocial'])
             ->name('eventi.immagine-social');
+
+        Route::get('/convenzioni', ConvenzioniPubblicheController::class)->name('convenzioni');
 
         // Safeguarding delle ASD: responsabile, documenti e segnalazioni riservate
         Route::get('/safeguarding', [SafeguardingPubblicoController::class, 'show'])->name('safeguarding.show');

@@ -432,6 +432,27 @@
                     </a>
                 </li>
                 @endif
+                @if ($can('documenti.view'))
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('firme.*') ? 'active' : '' }}" href="{{ $nav('firme.index') }}">
+                        <i class="bi bi-pen"></i>Documenti da firmare
+                    </a>
+                </li>
+                @endif
+                @if ($can('soci.view'))
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('materiale.*') ? 'active' : '' }}" href="{{ $nav('materiale.index') }}">
+                        <i class="bi bi-bag"></i>Divise e materiale
+                    </a>
+                </li>
+                @endif
+                @if ($can('comunicazione.view'))
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('convenzioni.*') ? 'active' : '' }}" href="{{ $nav('convenzioni.index') }}">
+                        <i class="bi bi-percent"></i>Convenzioni
+                    </a>
+                </li>
+                @endif
                 @if ($can('manuale.view'))
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('manuale.*') ? 'active' : '' }}" href="{{ $nav('manuale.index') }}">

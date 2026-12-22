@@ -104,9 +104,12 @@ class AppServiceProvider extends ServiceProvider
             }
         });
 
-        foreach ([Socio::class, RichiestaIscrizione::class, Quota::class, Donazione::class, Prenotazione::class, Evento::class] as $modello) {
-            $modello::observe(WebhookObserver::class);
-        }
+        Socio::class::observe(WebhookObserver::class);
+        RichiestaIscrizione::class::observe(WebhookObserver::class);
+        Quota::class::observe(WebhookObserver::class);
+        Donazione::class::observe(WebhookObserver::class);
+        Prenotazione::class::observe(WebhookObserver::class);
+        Evento::class::observe(WebhookObserver::class);
 
         // Notifiche push ai soci insieme alle email automatiche
         Event::listen(NotificationSent::class, NotificaPushAlSocio::class);

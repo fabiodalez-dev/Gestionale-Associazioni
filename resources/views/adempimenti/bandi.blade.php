@@ -9,7 +9,7 @@
 @section('content')
 <div class="d-flex justify-content-between flex-wrap align-items-center gap-2 pt-3 pb-2 mb-3 border-bottom">
     <div><h1 class="h2 mb-0">Bandi e contributi</h1></div>
-    
+
 </div>
 <div class="table-responsive mb-3"><table class="table table-hover align-middle">
     <thead><tr><th>Bando</th><th>Domanda entro</th><th>Stato</th><th class="text-end">Assegnato</th><th class="text-end">Speso</th></tr></thead>

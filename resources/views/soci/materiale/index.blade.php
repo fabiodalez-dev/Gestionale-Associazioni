@@ -5,7 +5,7 @@
 @section('content')
 <div class="d-flex justify-content-between flex-wrap align-items-center gap-2 pt-3 pb-2 mb-3 border-bottom">
     <div><h1 class="h2 mb-0">Divise e materiale</h1><p class="text-muted mb-0">Chi ha ricevuto che cosa, in che taglia, e quanti pezzi mancano.</p></div>
-    
+
 </div>
 <div class="table-responsive mb-3"><table class="table table-hover align-middle">
     <thead><tr><th>Articolo</th><th class="text-end">Da consegnare</th><th class="text-end">Consegnati</th><th class="text-end">Da ordinare</th></tr></thead>

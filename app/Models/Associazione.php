@@ -6,6 +6,7 @@ use App\Models\Concerns\HasDefaultActivityLog;
 use App\Services\Struttura\LogoAssociazione;
 use App\Settings\AsdFiscoSettings;
 use App\Settings\AsdSettings;
+use App\Settings\FatturazioneSettings;
 use App\Settings\ImpostazioniAssociazione;
 use App\Settings\IscrizioniSettings;
 use App\Settings\ModuliSettings;
@@ -146,6 +147,11 @@ class Associazione extends Model implements HasMedia
     public function asdFisco(): AsdFiscoSettings
     {
         return $this->impostazioni(AsdFiscoSettings::class);
+    }
+
+    public function fatturazione(): FatturazioneSettings
+    {
+        return $this->impostazioni(FatturazioneSettings::class);
     }
 
     /**

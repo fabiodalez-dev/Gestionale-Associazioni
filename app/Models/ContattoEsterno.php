@@ -50,6 +50,16 @@ class ContattoEsterno extends Model
         'telefono',
         'note',
         'tag',
+        'partita_iva',
+        'codice_fiscale',
+        'indirizzo',
+        'cap',
+        'comune',
+        'provincia',
+        'nazione',
+        'codice_destinatario',
+        'pec',
+        'iban',
     ];
 
     protected function casts(): array

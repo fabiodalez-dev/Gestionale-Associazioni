@@ -280,6 +280,29 @@ class PrimaNotaService
     }
 
     /**
+     * Movimento di un documento (fattura, rimborso…) pagato o incassato, da
+     * chiamare nella stessa transazione che segna il documento. A differenza
+     * degli incassi dei gateway non è best-effort: se il movimento non nasce
+     * l'errore risale e il documento resta da pagare.
+     *
+     * @param  array{associazione_id: string, tipo: string, importo: float, data: string, categoria_id: string|null, descrizione: string, metodo: string|null, registrato_da?: string|null, natura?: string|null}  $attributi
+     */
+    public function registraDocumento(Model $origine, array $attributi): Movimento
+    {
+        return $this->creaMovimentoPerOrigine($origine, $attributi)
+            ?? throw new UscitaNonRegistrata('Movimento di '.$origine->getMorphClass().' '.$origine->getKey().' non registrato in prima nota.');
+    }
+
+    /** Toglie il movimento di un documento di cui si annulla il pagamento. */
+    public function annullaDocumento(Model $origine): void
+    {
+        Movimento::allTenants()
+            ->where('origine_type', $origine->getMorphClass())
+            ->where('origine_id', $origine->getKey())
+            ->get()->each->delete();
+    }
+
+    /**
      * Crea il movimento collegato all'origine se non esiste già.
      * Idempotenza a doppio livello: exists-check + unique DB
      * (origine_type, origine_id) con catch della violazione.

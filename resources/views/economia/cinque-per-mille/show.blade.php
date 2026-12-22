@@ -26,8 +26,6 @@
     </div>
 </div>
 
-@include('economia.cinque-per-mille._errori')
-
 @if ($avvisi !== [])
     <div class="alert alert-warning" data-avvisi>
         <strong>Prima di firmare il rendiconto</strong>

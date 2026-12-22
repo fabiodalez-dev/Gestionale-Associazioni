@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Contracts\HaScadenze;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use Carbon\CarbonImmutable;
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * prima nota che lo rendicontano. Regole: DPCM 23 luglio 2020 e linee guida
  * del Ministero del lavoro (D.D. 257 del 15 ottobre 2026).
  */
-class ContributoCinquePerMille extends Model
+class ContributoCinquePerMille extends Model implements HaScadenze
 {
     use BelongsToAssociazione;
     use HasDefaultActivityLog;
@@ -126,5 +127,24 @@ class ContributoCinquePerMille extends Model
         }
 
         return $righe;
+    }
+
+    public static function scadenze(\DateTimeInterface $dal, \DateTimeInterface $al): array
+    {
+        $voci = [];
+        foreach (self::query()->get() as $contributo) {
+            foreach ($contributo->adempimenti() as $adempimento) {
+                if ($adempimento['fatto'] === null && $adempimento['entro']->betweenIncluded($dal, $al)) {
+                    $voci[] = [
+                        'titolo' => $adempimento['titolo'],
+                        'dettaglio' => 'Cinque per mille '.$contributo->anno_finanziario,
+                        'data' => $adempimento['entro'],
+                        'url' => route('cinque-per-mille.show', $contributo),
+                    ];
+                }
+            }
+        }
+
+        return $voci;
     }
 }

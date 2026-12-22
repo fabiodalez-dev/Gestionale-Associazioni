@@ -1,0 +1,206 @@
+<?php
+
+namespace App\Http\Controllers\Fatture;
+
+use App\Http\Controllers\Controller;
+use App\Models\Associazione;
+use App\Models\CategoriaMovimento;
+use App\Models\ContattoEsterno;
+use App\Models\FatturaRicevuta;
+use App\Services\Fatture\FattureService;
+use App\Services\Fatture\LetturaFattura;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+use InvalidArgumentException;
+
+/**
+ * Fatture dei fornitori: inserimento a mano o dal file XML, scadenza,
+ * pagamento in prima nota.
+ */
+class FatturaRicevutaController extends Controller
+{
+    use AuthorizesRequests;
+
+    public function __construct(private FattureService $fatture) {}
+
+    public function index(Request $request): View
+    {
+        $this->authorize('viewAny', FatturaRicevuta::class);
+
+        $anno = (int) $request->query('anno', (string) now()->year);
+        $daPagare = $request->boolean('da_pagare');
+
+        return view('fatture.ricevute', [
+            'fatture' => FatturaRicevuta::query()->withCount('media')
+                ->when($daPagare, fn ($q) => $q->whereNull('pagata_il')->orderBy('scadenza'), fn ($q) => $q->whereYear('data', $anno)->orderByDesc('data'))
+                ->paginate(25)->withQueryString(),
+            'anno' => $anno,
+            'daPagare' => $daPagare,
+            'totaleDaPagare' => (float) FatturaRicevuta::query()->whereNull('pagata_il')->where('tipo', '!=', FatturaRicevuta::TIPO_NOTA_CREDITO)->sum('totale'),
+            'categorie' => CategoriaMovimento::query()->orderBy('nome')->get(['id', 'nome', 'tipo']),
+            'fornitori' => ContattoEsterno::query()->orderBy('nome')->pluck('nome', 'id'),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $this->authorize('create', FatturaRicevuta::class);
+
+        $dati = $this->valida($request);
+        if ($this->doppia($dati['fornitore'], $dati['numero'], $dati['data'])) {
+            throw ValidationException::withMessages(['numero' => 'Questa fattura è già registrata.']);
+        }
+        FatturaRicevuta::create($dati);
+
+        return redirect()->route('fatture-ricevute.index')->with('success', 'Fattura registrata.');
+    }
+
+    public function importa(Request $request, LetturaFattura $lettura): RedirectResponse
+    {
+        $this->authorize('create', FatturaRicevuta::class);
+
+        $request->validate([
+            'file' => ['required', 'array', 'max:50'],
+            'file.*' => ['file', 'max:5120', 'extensions:xml,p7m'],
+        ], ['file.*.extensions' => 'Carica file .xml o .p7m.']);
+
+        $associazione = Associazione::query()->findOrFail((string) session('associazione_id'));
+        $nostri = array_filter([self::codice($associazione->partita_iva), self::codice($associazione->codice_fiscale)]);
+        $nuove = 0;
+        $scartate = [];
+
+        foreach ($request->file('file') as $file) {
+            $nome = $file->getClientOriginalName();
+            try {
+                $letta = $lettura->leggi((string) $file->get());
+            } catch (InvalidArgumentException $e) {
+                $scartate[] = $nome.': '.$e->getMessage();
+
+                continue;
+            }
+            if ($nostri === [] || array_intersect($nostri, array_map(self::codice(...), $letta['committente'])) === []) {
+                $scartate[] = $nome.": non è intestata all'associazione (controlla partita IVA e codice fiscale nelle configurazioni).";
+
+                continue;
+            }
+
+            $contatto = $this->fornitore($request, $letta['fornitore']);
+            foreach ($letta['fatture'] as $fattura) {
+                if ($this->doppia($letta['fornitore']['nome'], $fattura['numero'], $fattura['data'])) {
+                    $scartate[] = $nome.': fattura '.$fattura['numero'].' già registrata.';
+
+                    continue;
+                }
+                FatturaRicevuta::create(['fornitore' => $letta['fornitore']['nome'], 'contatto_esterno_id' => $contatto?->id] + $fattura);
+                $nuove++;
+            }
+        }
+
+        $risposta = redirect()->route('fatture-ricevute.index');
+        if ($nuove > 0) {
+            $risposta->with('success', $nuove === 1 ? 'Una fattura registrata.' : $nuove.' fatture registrate.');
+        }
+
+        return $scartate === [] ? $risposta : $risposta->withErrors($scartate);
+    }
+
+    public function update(Request $request, FatturaRicevuta $fattura): RedirectResponse
+    {
+        $this->authorize('update', $fattura);
+        abort_if($fattura->pagata_il !== null, 403, 'Una fattura pagata non si modifica: annulla prima il pagamento.');
+
+        $dati = $this->valida($request);
+        if ($this->doppia($dati['fornitore'], $dati['numero'], $dati['data'], $fattura)) {
+            throw ValidationException::withMessages(['numero' => 'Questa fattura è già registrata.']);
+        }
+        $fattura->update($dati);
+
+        return redirect()->route('fatture-ricevute.index')->with('success', 'Fattura aggiornata.');
+    }
+
+    public function destroy(FatturaRicevuta $fattura): RedirectResponse
+    {
+        $this->authorize('delete', $fattura);
+        abort_if($fattura->pagata_il !== null, 403, 'Una fattura pagata non si elimina: annulla prima il pagamento.');
+
+        $fattura->delete();
+
+        return redirect()->route('fatture-ricevute.index')->with('success', 'Fattura eliminata.');
+    }
+
+    public function paga(Request $request, FatturaRicevuta $fattura): RedirectResponse
+    {
+        $this->authorize('update', $fattura);
+
+        $dati = $request->validate([
+            'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'metodo' => ['nullable', 'string', 'max:50'],
+            'categoria_id' => ['nullable', 'uuid'],
+        ]);
+        $this->fatture->paga($fattura, $dati['data'], $dati['metodo'] ?? null, $dati['categoria_id'] ?? null, $request->user()?->id);
+
+        return redirect()->route('fatture-ricevute.index')->with('success', 'Pagamento registrato in prima nota.');
+    }
+
+    public function annullaPagamento(FatturaRicevuta $fattura): RedirectResponse
+    {
+        $this->authorize('update', $fattura);
+
+        $this->fatture->annullaPagamento($fattura);
+
+        return redirect()->route('fatture-ricevute.index')->with('success', 'Pagamento annullato e movimento tolto dalla prima nota.');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function valida(Request $request): array
+    {
+        $dati = $request->validate([
+            'fornitore' => ['required', 'string', 'max:200'],
+            'contatto_esterno_id' => ['nullable', 'uuid', Rule::exists('contatti_esterni', 'id')->where('associazione_id', (string) session('associazione_id'))],
+            'numero' => ['required', 'string', 'max:50'],
+            'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'scadenza' => ['nullable', 'date_format:Y-m-d'],
+            'descrizione' => ['nullable', 'string', 'max:255'],
+            'imposta' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'lt:totale'],
+            'totale' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999'],
+        ]);
+
+        return ['imposta' => $dati['imposta'] ?? 0] + $dati;
+    }
+
+    private function doppia(string $fornitore, string $numero, string $data, ?FatturaRicevuta $tranne = null): bool
+    {
+        return FatturaRicevuta::query()->where('fornitore', $fornitore)->where('numero', $numero)->whereDate('data', $data)
+            ->when($tranne, fn ($q) => $q->whereKeyNot($tranne->id))->exists();
+    }
+
+    /**
+     * Contatto del fornitore: quello con la stessa partita IVA o codice
+     * fiscale, altrimenti nuovo se l'utente può creare contatti.
+     *
+     * @param  array{nome: string, partita_iva: string|null, codice_fiscale: string|null, indirizzo: string|null, cap: string|null, comune: string|null, provincia: string|null, nazione: string}  $dati
+     */
+    private function fornitore(Request $request, array $dati): ?ContattoEsterno
+    {
+        foreach (['partita_iva', 'codice_fiscale'] as $campo) {
+            if ($dati[$campo] !== null && ($contatto = ContattoEsterno::query()->where($campo, $dati[$campo])->first()) !== null) {
+                return $contatto;
+            }
+        }
+
+        return $request->user()?->can('create', ContattoEsterno::class)
+            ? ContattoEsterno::create(['tipo' => ContattoEsterno::TIPO_FORNITORE] + $dati)
+            : null;
+    }
+
+    private static function codice(?string $valore): string
+    {
+        return (string) preg_replace('/^IT(?=\d{11}$)/', '', strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) $valore)));
+    }
+}

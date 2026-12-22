@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\FatturaRicevuta;
 use App\Models\Progetto;
 use App\Models\Riunione;
 use App\Models\Verbale;
@@ -28,6 +29,7 @@ class AllegatiController extends Controller
         'verbali' => [Verbale::class, 'Verbale', 'verbali.index'],
         'riunioni' => [Riunione::class, 'Riunione', 'riunioni.show'],
         'progetti' => [Progetto::class, 'Progetto', 'progetti.show'],
+        'fatture-ricevute' => [FatturaRicevuta::class, 'Fattura ricevuta', 'fatture-ricevute.index'],
     ];
 
     public const ESTENSIONI = 'pdf,doc,docx,odt,xls,xlsx,ods,ppt,pptx,odp,txt,csv,jpg,jpeg,png,webp,zip';

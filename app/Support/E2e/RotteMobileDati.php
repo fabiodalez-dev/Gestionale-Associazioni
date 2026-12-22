@@ -11,6 +11,7 @@ use App\Models\BilancioSociale;
 use App\Models\Carnet;
 use App\Models\CarnetMovimento;
 use App\Models\CompensoIstruttore;
+use App\Models\ContattoEsterno;
 use App\Models\ContributoCinquePerMille;
 use App\Models\Corso;
 use App\Models\CorsoIstruttore;
@@ -19,6 +20,7 @@ use App\Models\DiscussioneSpazio;
 use App\Models\Elezione;
 use App\Models\EmailLog;
 use App\Models\Evento;
+use App\Models\FatturaEmessa;
 use App\Models\Importazione;
 use App\Models\ImportazioneErrore;
 use App\Models\IscrizioneCorso;
@@ -272,6 +274,18 @@ final class RotteMobileDati
             'movimento_id' => $uscita->id,
             'macrovoce' => '2',
             'importo' => 600,
+        ]);
+
+        // Fattura in bozza: la pagina di modifica si apre solo da bozza
+        FatturaEmessa::withoutGlobalScopes()->create([
+            'associazione_id' => $id,
+            'contatto_esterno_id' => ContattoEsterno::withoutGlobalScopes()->create(['associazione_id' => $id, 'tipo' => 'sponsor', 'nome' => 'Sponsor mobile con una ragione sociale piuttosto lunga S.r.l.'])->id,
+            'data' => today(),
+            'righe' => [['descrizione' => 'Sponsorizzazione del torneo estivo', 'quantita' => '1.00', 'prezzo' => '1500.00', 'totale' => '1500.00']],
+            'aliquota_iva' => 22,
+            'imponibile' => 1500,
+            'imposta' => 330,
+            'totale' => 1830,
         ]);
 
         // Import soci "in corso" dell'admin delle fixture: pagina di

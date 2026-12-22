@@ -8,8 +8,6 @@
     <p class="text-muted mb-0">Contributi ricevuti, spese che li giustificano e scadenze del rendiconto.</p>
 </div>
 
-@include('economia.cinque-per-mille._errori')
-
 <div class="table-responsive mb-4">
     <table class="table table-hover align-middle">
         <thead><tr><th>Anno finanziario</th><th class="text-end">Importo</th><th>Accreditato il</th><th>Prossima scadenza</th></tr></thead>

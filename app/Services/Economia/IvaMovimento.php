@@ -4,6 +4,8 @@ namespace App\Services\Economia;
 
 use App\Models\Associazione;
 use App\Models\CategoriaMovimento;
+use App\Models\FatturaEmessa;
+use App\Models\FatturaRicevuta;
 use App\Models\Movimento;
 use App\Models\Quota;
 use App\Settings\AsdFiscoSettings;
@@ -180,6 +182,21 @@ class IvaMovimento
             $quota = Quota::allTenants()->find($movimento->origine_id);
             if ($quota !== null) {
                 return [$quota->aliquota_iva !== null ? (float) $quota->aliquota_iva : $predefinita, null];
+            }
+        }
+
+        // Fatture: l'aliquota è quella del documento. Con la scissione dei
+        // pagamenti si incassa solo l'imponibile
+        if ($movimento->origine_type === (new FatturaEmessa)->getMorphClass()) {
+            $fattura = FatturaEmessa::allTenants()->find($movimento->origine_id);
+            if ($fattura !== null) {
+                return $fattura->esigibilita === 'S' ? [0.0, null] : [(float) $fattura->aliquota_iva, $fattura->natura_iva];
+            }
+        }
+        if ($movimento->origine_type === (new FatturaRicevuta)->getMorphClass()) {
+            $aliquota = FatturaRicevuta::allTenants()->find($movimento->origine_id)?->aliquota_iva;
+            if ($aliquota !== null) {
+                return [(float) $aliquota, null];
             }
         }
 

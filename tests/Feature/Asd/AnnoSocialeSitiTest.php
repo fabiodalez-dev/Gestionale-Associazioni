@@ -466,6 +466,8 @@ class AnnoSocialeSitiTest extends TestCase
     public function test_export_anagrafica_dell_anno_sociale(string $modo, string $data, int $anno): void
     {
         $this->prepara($modo, $data);
+        // Il nome del file contiene i secondi
+        $this->freezeSecond();
         Excel::fake();
 
         $this->actingAs($this->admin)->get(route('export-import.index'))

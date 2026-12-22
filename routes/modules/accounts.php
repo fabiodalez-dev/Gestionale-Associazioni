@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Accounts\AccountAdminController;
+use App\Http\Controllers\Accounts\TutelaAdminController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -19,6 +20,10 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth', 'tenant'])->group(function () {
     Route::get('/accounts', [AccountAdminController::class, 'index'])->name('accounts.index');
     Route::get('/accounts/{account}', [AccountAdminController::class, 'show'])->name('accounts.show');
+
+    Route::get('/accounts/{account}/tutele', [TutelaAdminController::class, 'index'])->name('accounts.tutele.index');
+    Route::post('/accounts/{account}/tutele', [TutelaAdminController::class, 'store'])->name('accounts.tutele.store');
+    Route::patch('/accounts/{account}/tutele/{tutela}/revoca', [TutelaAdminController::class, 'revoca'])->name('accounts.tutele.revoca');
 
     Route::post('/accounts/{account}/collega-socio', [AccountAdminController::class, 'collegaSocio'])
         ->name('accounts.collega-socio');

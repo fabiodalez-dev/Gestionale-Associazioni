@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Quote;
 
 use App\Http\Controllers\Controller;
+use App\Models\Associazione;
 use App\Models\PaymentGatewaySetting;
 use App\Models\Quota;
+use App\Models\Tutela;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Pagamenti\RicevutaService;
 use Illuminate\Http\RedirectResponse;
@@ -26,6 +28,15 @@ class PaginaPagamentoController extends Controller
     {
         $quota = $this->resolveQuota($token);
 
+        return $this->pagina($request, $quota, [
+            'checkout' => route('pagamento.checkout', $token),
+            'ricevuta' => route('pagamento.ricevuta', $token),
+        ]);
+    }
+
+    /** @param array{checkout: string, ricevuta: string} $link */
+    private function pagina(Request $request, Quota $quota, array $link): View
+    {
         $config = PaymentGatewaySetting::forTenant($quota->associazione_id);
         $tokenExpired = $this->tokenScaduto($quota);
 
@@ -44,7 +55,7 @@ class PaginaPagamentoController extends Controller
             'alreadyPaid' => ! $tokenExpired && $quota->isPagata(),
             // result=success è puramente informativo: la conferma reale arriva dal webhook
             'result' => $request->query('result'),
-            'token' => $token,
+            'link' => $link,
         ]);
     }
 
@@ -53,19 +64,51 @@ class PaginaPagamentoController extends Controller
      */
     public function checkout(Request $request, string $token): RedirectResponse
     {
-        $quota = $this->resolveQuota($token);
+        return $this->avviaCheckout($request, $this->resolveQuota($token), 'pagamento.show', ['token' => $token]);
+    }
 
+    public function showTutela(Request $request, Associazione $associazione, string $tutela, Quota $quota): View
+    {
+        $parametri = $this->parametriTutela($request, $associazione, $quota);
+
+        return $this->pagina($request, $quota, [
+            'checkout' => route('pubblico.account.tutele.checkout', $parametri),
+            'ricevuta' => route('pubblico.account.tutele.ricevuta', $parametri),
+        ]);
+    }
+
+    public function checkoutTutela(Request $request, Associazione $associazione, string $tutela, Quota $quota): RedirectResponse
+    {
+        return $this->avviaCheckout($request, $quota, 'pubblico.account.tutele.pagamento',
+            $this->parametriTutela($request, $associazione, $quota));
+    }
+
+    /** @return array{associazione: string, tutela: string, quota: string} */
+    private function parametriTutela(Request $request, Associazione $associazione, Quota $quota): array
+    {
+        $tutela = $request->attributes->get(Tutela::class);
+        abort_unless($tutela instanceof Tutela
+            && $quota->associazione_id === $associazione->id
+            && $quota->socio_id === $tutela->socio_id
+            && ($quota->payment_token !== null || $quota->isPagata()), 404);
+
+        return ['associazione' => $associazione->slug, 'tutela' => $tutela->id, 'quota' => $quota->id];
+    }
+
+    /** @param array<string, string> $parametri */
+    private function avviaCheckout(Request $request, Quota $quota, string $pagina, array $parametri): RedirectResponse
+    {
         $validated = $request->validate([
             'gateway' => ['required', 'in:stripe,paypal'],
         ]);
 
         // Doppio guard server-side (parità legacy §6.3)
         if ($this->tokenScaduto($quota) || $quota->isPagata()) {
-            return redirect()->route('pagamento.show', ['token' => $token]);
+            return redirect()->route($pagina, $parametri);
         }
 
-        $returnUrl = route('pagamento.show', ['token' => $token, 'result' => 'success']);
-        $cancelUrl = route('pagamento.show', ['token' => $token, 'result' => 'cancel']);
+        $returnUrl = route($pagina, $parametri + ['result' => 'success']);
+        $cancelUrl = route($pagina, $parametri + ['result' => 'cancel']);
 
         if ($validated['gateway'] === 'stripe') {
             $url = $this->paymentService->createStripeCheckout($quota, $returnUrl, $cancelUrl);
@@ -74,7 +117,7 @@ class PaginaPagamentoController extends Controller
                 return redirect()->away($url);
             }
 
-            return redirect()->route('pagamento.show', ['token' => $token])
+            return redirect()->route($pagina, $parametri)
                 ->with('checkout_error', 'Errore nella creazione del pagamento Stripe. Riprova.');
         }
 
@@ -84,7 +127,7 @@ class PaginaPagamentoController extends Controller
             return redirect()->away($url);
         }
 
-        return redirect()->route('pagamento.show', ['token' => $token])
+        return redirect()->route($pagina, $parametri)
             ->with('checkout_error', 'Errore nella creazione del pagamento PayPal. Riprova.');
     }
 

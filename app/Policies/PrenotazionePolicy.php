@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Models\Account;
 use App\Models\Evento;
 use App\Models\Prenotazione;
+use App\Models\Tutela;
 use App\Models\Utente;
 
 /**
@@ -24,7 +25,19 @@ class PrenotazionePolicy
                 || $user->associazione_id === $prenotazione->associazione_id;
         }
 
-        return $user->id === $prenotazione->account_id;
+        if ($user->associazione_id !== $prenotazione->associazione_id) {
+            return false;
+        }
+
+        if ($prenotazione->socio_tutelato_id === null && $user->id === $prenotazione->account_id) {
+            return true;
+        }
+
+        $socioId = $prenotazione->socio_tutelato_id
+            ?? Account::forAssociazione($prenotazione->associazione_id)->whereKey($prenotazione->account_id)->value('socio_id');
+
+        return $socioId !== null && ($user->socio_id === $socioId
+            || Tutela::attivePer($user)->where('socio_id', $socioId)->exists());
     }
 
     /**
@@ -47,8 +60,6 @@ class PrenotazionePolicy
      */
     public function paga(Account|Utente $user, Prenotazione $prenotazione): bool
     {
-        return $user instanceof Account
-            && $user->id === $prenotazione->account_id
-            && $user->associazione_id === $prenotazione->associazione_id;
+        return $user instanceof Account && $this->view($user, $prenotazione);
     }
 }

@@ -6,8 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Quota;
-use App\Models\Socio;
 use App\Models\Tessera;
+use App\Models\Tutela;
 use App\Services\AreaSoci\TesseraQrService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -25,14 +25,14 @@ class TesseraQuoteController extends Controller
         /** @var Account $account */
         $account = $request->user('account');
 
-        // 404 uniforme: la pagina esiste solo per gli account collegati a un socio
-        abort_if($account->socio_id === null, 404);
+        /** @var Tutela|null $tutela */
+        $tutela = $request->attributes->get(Tutela::class);
 
-        /** @var Socio $socio */
-        $socio = $account->socio()
+        $socio = $tutela !== null ? $tutela->socio : $account->socio()
             ->withoutGlobalScope('associazione')
             ->where('associazione_id', $account->associazione_id)
             ->firstOrFail();
+        abort_if($socio === null, 404);
 
         // Tessera attiva più recente (QR generato dal servizio area-soci)
         /** @var Tessera|null $tessera */
@@ -54,6 +54,7 @@ class TesseraQuoteController extends Controller
             'associazione' => $associazione,
             'account' => $account,
             'socio' => $socio,
+            'tutela' => $tutela,
             'tessera' => $tessera,
             'tesseraQr' => $tessera !== null ? TesseraQrService::svgDataUri($tessera) : null,
             'quote' => $quote,
@@ -62,7 +63,9 @@ class TesseraQuoteController extends Controller
             'linkPagamento' => $quote
                 ->filter(fn (Quota $q) => $q->hasValidPaymentToken())
                 ->mapWithKeys(fn (Quota $q) => [
-                    $q->id => route('pagamento.show', ['token' => $q->payment_token]),
+                    $q->id => $tutela
+                        ? route('pubblico.account.tutele.pagamento', [$associazione->slug, $tutela, $q])
+                        : route('pagamento.show', ['token' => $q->payment_token]),
                 ]),
         ]);
     }

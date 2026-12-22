@@ -3,15 +3,18 @@
 @section('title', 'Tessera e quote — '.$associazione->nome)
 
 @section('content')
-    <h1 class="h3 mb-4">Tessera &amp; quote</h1>
+    <h1 class="h3 mb-4">{{ $tutela ? 'Tessera e quote di '.$socio->nome_completo : 'Tessera e quote' }}</h1>
 
     @include('pubblico.account._nav')
+    @if ($tutela)
+        @include('pubblico.account._tutela-nav')
+    @endif
 
     <div class="row g-4">
         {{-- Tessera attiva con QR --}}
         <div class="col-12 col-lg-5">
             <div class="card h-100">
-                <div class="card-header fw-semibold"><i class="bi bi-card-heading me-1"></i>La mia tessera</div>
+                <div class="card-header fw-semibold"><i class="bi bi-card-heading me-1"></i>{{ $tutela ? 'Tessera' : 'La mia tessera' }}</div>
                 <div class="card-body text-center">
                     @if ($tessera !== null)
                         <div class="fw-semibold fs-5">{{ $socio->nome }} {{ $socio->cognome }}</div>
@@ -43,7 +46,7 @@
         {{-- Quote con link pagamento --}}
         <div class="col-12 col-lg-7">
             <div class="card h-100">
-                <div class="card-header fw-semibold"><i class="bi bi-cash-coin me-1"></i>Le mie quote</div>
+                <div class="card-header fw-semibold"><i class="bi bi-cash-coin me-1"></i>{{ $tutela ? 'Quote' : 'Le mie quote' }}</div>
                 <div class="card-body p-0">
                     @if ($quote->isEmpty())
                         <p class="text-muted text-center py-4 mb-0">Nessuna quota registrata.</p>
@@ -86,7 +89,7 @@
                                                     </a>
                                                 @endif
                                                 @if ($quota->isPagata() && \Illuminate\Support\Facades\Route::has('pubblico.account.quote.ricevuta'))
-                                                    <a href="{{ route('pubblico.account.quote.ricevuta', ['associazione' => $associazione->slug, 'quota' => $quota->id]) }}"
+                                                    <a href="{{ $tutela ? route('pubblico.account.tutele.ricevuta', [$associazione->slug, $tutela, $quota]) : route('pubblico.account.quote.ricevuta', [$associazione->slug, $quota]) }}"
                                                        class="btn btn-sm btn-outline-secondary">
                                                         <i class="bi bi-file-earmark-pdf me-1"></i>Ricevuta
                                                     </a>

@@ -28,7 +28,7 @@ class DashboardAccountController extends Controller
 
         // Prossime prenotazioni: eventi futuri, stati "vivi"
         // (confermata / in attesa di pagamento / lista d'attesa)
-        $prossime = $account->prenotazioni()
+        $prossime = $account->prenotazioniVisibili()
             ->whereIn('stato', [
                 Prenotazione::STATO_CONFERMATA,
                 Prenotazione::STATO_IN_ATTESA_PAGAMENTO,

@@ -7,6 +7,7 @@ use App\Models\Evento;
 use App\Models\Prenotazione;
 use App\Models\Utente;
 use App\Notifications\Prenotazioni\BigliettoPrenotazioneNotification;
+use App\Policies\PrenotazionePolicy;
 use App\Services\Prenotazioni\PrenotazioneException;
 use App\Services\Prenotazioni\PrenotazioneService;
 use App\Support\CellaSicura;
@@ -52,6 +53,7 @@ class PrenotazioneEventoController extends Controller
             ->with([
                 'account' => fn ($q) => $q->withTrashed(),
                 'checkinUtente',
+                'socioTutelato',
             ])
             ->when($stato !== 'all', fn ($q) => $q->where('stato', $stato))
             ->orderByDesc('created_at')
@@ -241,7 +243,9 @@ class PrenotazioneEventoController extends Controller
 
         $account = $record->account()->first();
 
-        if ($account === null || ! $account->attivo || blank($account->email)) {
+        if ($account === null || ! $account->attivo || blank($account->email)
+            || ($record->socio_tutelato_id !== null
+                && (! $account->hasVerifiedEmail() || ! app(PrenotazionePolicy::class)->view($account, $record)))) {
             return redirect()
                 ->route('eventi.prenotazioni.index', $evento)
                 ->with('error', 'L\'account della prenotazione non è più raggiungibile via email.');

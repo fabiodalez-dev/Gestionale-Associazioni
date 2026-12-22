@@ -221,7 +221,7 @@ class CheckinBigliettoService
      */
     private function controlloCertificato(Prenotazione $prenotazione, ?Utente $operatore): array
     {
-        $socioId = $prenotazione->account?->socio_id;
+        $socioId = $prenotazione->socio_tutelato_id ?? $prenotazione->account?->socio_id;
         $evento = $prenotazione->evento;
         if ($socioId === null || $evento === null) {
             return [null, null];
@@ -265,7 +265,7 @@ class CheckinBigliettoService
     /** Il socio dell'account del biglietto è già tra i partecipanti confermati. */
     private function titolarePresente(Prenotazione $prenotazione): bool
     {
-        $socioId = $prenotazione->account?->socio_id;
+        $socioId = $prenotazione->socio_tutelato_id ?? $prenotazione->account?->socio_id;
 
         return $socioId !== null && EventoPartecipante::query()->withoutGlobalScopes()
             ->where('evento_id', $prenotazione->evento_id)

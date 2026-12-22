@@ -3,6 +3,10 @@
 @section('title', 'Prenotazione '.$prenotazione->codice.' — '.$associazione->nome)
 
 @section('content')
+    @if ($prenotazione->socioTutelato)
+        <p>Partecipante <strong>{{ $prenotazione->socioTutelato->nome_completo }}</strong></p>
+    @endif
+
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h1 class="h3 mb-0">Prenotazione <span class="font-monospace">{{ $prenotazione->codice }}</span></h1>
         <a href="{{ route('pubblico.account.prenotazioni.index', $associazione->slug) }}" class="btn btn-sm btn-outline-secondary">

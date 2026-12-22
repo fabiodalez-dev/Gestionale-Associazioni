@@ -9,9 +9,12 @@ use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\Ricevuta;
 use App\Models\Socio;
+use App\Models\Tutela;
+use App\Services\Asd\NotaFiscaleRicevuta;
 use App\Services\Economia\EstrattoContoService;
 use App\Services\Pagamenti\RicevutaService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -88,12 +91,25 @@ class RicevutaAreaRiservataController extends Controller
 
         $record = Prenotazione::query()->withoutGlobalScopes()
             ->where('associazione_id', $associazione->id)
-            ->where('account_id', $account->id)
             ->find($prenotazione);
 
-        abort_if($record === null, 404);
+        abort_if($record === null || ! Gate::forUser($account)->allows('view', $record), 404);
 
-        return $this->pdfPrenotazione($record, $account->socio_id);
+        return $this->pdfPrenotazione($record, app(EstrattoContoService::class)->socioDellaPrenotazione($record));
+    }
+
+    public function tutela(Request $request, Associazione $associazione, string $tutela, Quota $quota): Response
+    {
+        $rapporto = $request->attributes->get(Tutela::class);
+        abort_unless($rapporto instanceof Tutela
+            && $quota->socio_id === $rapporto->socio_id
+            && $quota->associazione_id === $associazione->id, 404);
+
+        $ricevuta = Ricevuta::forAssociazione($associazione->id)->where('quota_id', $quota->id)->first();
+        abort_if($ricevuta !== null
+            && app(NotaFiscaleRicevuta::class)->socioDellEmissione($ricevuta, $quota)?->id !== $rapporto->socio_id, 404);
+
+        return $this->pdf($quota);
     }
 
     protected function pdf(Quota $quota): Response

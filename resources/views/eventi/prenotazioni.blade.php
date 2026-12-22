@@ -137,6 +137,9 @@
                                         @else
                                             <a href="{{ route('accounts.show', $account) }}">{{ $account->cognome }} {{ $account->nome }}</a>
                                             <div class="text-muted small">{{ $account->email }}</div>
+                                            @if ($prenotazione->socioTutelato)
+                                                <div class="small">Per {{ $prenotazione->socioTutelato->nome_completo }}</div>
+                                            @endif
                                         @endif
                                     @else
                                         <span class="text-muted">-</span>

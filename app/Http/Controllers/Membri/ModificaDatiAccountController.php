@@ -8,6 +8,7 @@ use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\RichiestaModificaDati;
 use App\Models\Socio;
+use App\Models\Tutela;
 use App\Services\Membri\ModificaDatiService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -26,7 +27,8 @@ class ModificaDatiAccountController extends Controller
     public function show(Request $request, Associazione $associazione): View
     {
         $account = $request->user('account');
-        $socio = $this->socioCollegato($account);
+        $tutela = $request->attributes->get(Tutela::class);
+        $socio = $tutela instanceof Tutela ? $tutela->socio : $this->socioCollegato($account);
 
         abort_if($socio === null, 404);
 
@@ -34,6 +36,7 @@ class ModificaDatiAccountController extends Controller
             'associazione' => $associazione,
             'account' => $account,
             'socio' => $socio,
+            'tutela' => $tutela,
             'service' => $this->modifiche,
             'richiestaPendente' => $this->richiestePerSocio($socio)->inAttesa()->first(),
             'richieste' => $this->richiestePerSocio($socio)->orderByDesc('created_at')->limit(10)->get(),
@@ -48,24 +51,26 @@ class ModificaDatiAccountController extends Controller
         /** @var Socio $socio */
         $socio = $request->socioTarget();
 
+        $tutela = $request->attributes->get(Tutela::class);
+        $pagina = $tutela instanceof Tutela
+            ? route('pubblico.account.tutele.modifica-dati', [$associazione->slug, $tutela])
+            : route('pubblico.account.modifica-dati', $associazione->slug);
+
         if ($this->modifiche->haRichiestaPendente($socio)) {
-            return redirect()
-                ->route('pubblico.account.modifica-dati', ['associazione' => $associazione->slug])
+            return redirect($pagina)
                 ->with('error', 'C\'è già una richiesta in attesa: attendi che venga gestita prima di inviarne un\'altra.');
         }
 
         $proposte = $this->modifiche->proposteDaInput($socio, $request->validated());
 
         if ($proposte === []) {
-            return redirect()
-                ->route('pubblico.account.modifica-dati', ['associazione' => $associazione->slug])
+            return redirect($pagina)
                 ->with('error', 'Nessuna modifica rilevata: i valori inseriti coincidono con quelli attuali.');
         }
 
         $this->modifiche->proponi($socio, $account, $proposte);
 
-        return redirect()
-            ->route('pubblico.account.modifica-dati', ['associazione' => $associazione->slug])
+        return redirect($pagina)
             ->with('success', 'Richiesta inviata: l\'associazione la esaminerà al più presto.');
     }
 

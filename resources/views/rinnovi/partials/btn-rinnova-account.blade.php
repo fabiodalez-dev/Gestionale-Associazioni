@@ -13,7 +13,7 @@
 @endphp
 
 @if ($rinnovoService->puoRinnovare($socio, $annoRinnovo))
-    <form method="POST" action="{{ route('pubblico.account.rinnova', $associazione) }}" class="mt-3 mb-0">
+    <form method="POST" action="{{ isset($tutela) ? route('pubblico.account.tutele.rinnova', [$associazione->slug, $tutela]) : route('pubblico.account.rinnova', $associazione) }}" class="mt-3 mb-0">
         @csrf
         @if ($rinnovoService->quotaAnnoPagata($socio, $annoRinnovo))
             {{-- Quota già pagata ma tessera mancante: si emette solo la tessera --}}

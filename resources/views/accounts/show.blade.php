@@ -28,6 +28,9 @@
             <p class="text-muted mb-0">Account del frontend pubblico</p>
         </div>
         <div class="d-flex gap-2">
+            @can('gestisci', $account)
+                <a class="btn btn-outline-primary" href="{{ route('accounts.tutele.index', $account) }}">Gestisci tutele</a>
+            @endcan
             <a href="{{ route('accounts.index') }}" class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-left me-1"></i>Account
             </a>

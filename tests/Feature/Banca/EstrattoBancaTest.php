@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Banca;
 
+use App\Models\Donazione;
 use App\Models\FatturaRicevuta;
 use App\Models\Movimento;
 use App\Models\Prenotazione;
@@ -153,8 +154,11 @@ class EstrattoBancaTest extends TestCase
         $this->assertCount(8, $valori);
         $this->assertSame(['movimento:'.$prenotazione->id, 'quota:'.$quota->id], [$valori[0], $valori[7]]);
 
-        // Senza la prenotazione le quote degli altri non creano dubbi
-        $prenotazione->delete();
+        // Una donazione anonima lascia il dubbio, quella di un altro e le quote degli altri no
+        $prenotazione->update(['origine_type' => (new Donazione)->getMorphClass(), 'descrizione' => 'Donazione — Anonimo']);
+        $this->post(route('banca.abbina-sicure'));
+        $this->assertNull($quota->refresh()->data_pagamento);
+        $prenotazione->update(['descrizione' => 'Donazione — Mario Rossi']);
         $this->post(route('banca.abbina-sicure'))->assertSessionHas('success', '1 righe abbinate.');
         $this->assertNotNull($quota->refresh()->data_pagamento);
     }

@@ -4,6 +4,7 @@ namespace Tests\Feature\Banca;
 
 use App\Models\FatturaRicevuta;
 use App\Models\Movimento;
+use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\Ricevuta;
 use App\Models\RigaBanca;
@@ -16,6 +17,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Tests\Feature\Economia\ConfiguraTenantEconomia;
 use Tests\TestCase;
 
@@ -108,8 +110,8 @@ class EstrattoBancaTest extends TestCase
         $anna = $this->creaSocio(['nome' => 'Anna', 'cognome' => 'Verdi']);
         $paga = fn (Quota $quota, int $giorniFa) => app(PaymentService::class)->registerOfflinePayment($quota, 'bonifico', today()->subDays($giorniFa)->toDateString());
         // Rata di un corso già registrata, e quota associativa registrata con 5 giorni di scarto
-        $paga($this->creaQuota($lucia, ['importo' => 30, 'tipo' => 'Corso di yoga']), 0);
-        $rata = $this->creaQuota($lucia, ['importo' => 30, 'tipo' => 'Corso di yoga', 'anno' => now()->year + 1]);
+        $paga($this->creaQuota($lucia, ['importo' => 30, 'categoria' => 'corso', 'tipo' => 'Corso di yoga']), 0);
+        $rata = $this->creaQuota($lucia, ['importo' => 30, 'categoria' => 'corso', 'tipo' => 'Corso di yoga', 'anno' => now()->year + 1]);
         $paga($this->creaQuota($lucia, ['importo' => 45]), 5);
         $nuova = $this->creaQuota($lucia, ['importo' => 45, 'anno' => now()->year + 1]);
         // Il pagamento di un'altra persona non crea dubbi; un movimento scritto a mano sì
@@ -132,6 +134,29 @@ class EstrattoBancaTest extends TestCase
         foreach (app(AbbinamentoBanca::class)->proposte($righe) as $proposte) {
             $this->assertSame(['movimento', 'quota'], array_map(fn (array $p) => strtok($p['valore'], ':'), $proposte));
         }
+    }
+
+    public function test_una_prenotazione_pagata_crea_il_dubbio_e_la_quota_resta_fra_le_proposte(): void
+    {
+        $socio = $this->creaSocio(['nome' => 'Lucia', 'cognome' => 'Bianchi']);
+        $quota = $this->creaQuota($socio, ['importo' => 30]);
+        // Nove quote di altri, già registrate, e una prenotazione che non dice chi ha pagato
+        foreach (['Verdi', 'Neri', 'Gialli', 'Rossi', 'Viola', 'Blu', 'Rosa', 'Grigi', 'Marroni'] as $cognome) {
+            app(PaymentService::class)->registerOfflinePayment($this->creaQuota($this->creaSocio(['nome' => 'Ugo', 'cognome' => $cognome]), ['importo' => 30]), 'bonifico', today()->toDateString());
+        }
+        $prenotazione = Movimento::create(['associazione_id' => $this->associazione->id, 'tipo' => 'entrata', 'importo' => 30, 'data' => today()->subDays(4)->toDateString(), 'descrizione' => 'Prenotazione ABC123 — Cena sociale', 'metodo' => 'manuale', 'origine_type' => (new Prenotazione)->getMorphClass(), 'origine_id' => (string) Str::uuid()]);
+        $this->post(route('banca.importa'), ['file' => $this->csv(today()->format('d/m/Y').';Bonifico da BIANCHI LUCIA;;30,00')])->assertSessionHasNoErrors();
+
+        $this->post(route('banca.abbina-sicure'));
+        $this->assertNull($quota->refresh()->data_pagamento);
+        $valori = array_column(app(AbbinamentoBanca::class)->proposte(RigaBanca::query()->get())[RigaBanca::query()->value('id')], 'valore');
+        $this->assertCount(8, $valori);
+        $this->assertSame(['movimento:'.$prenotazione->id, 'quota:'.$quota->id], [$valori[0], $valori[7]]);
+
+        // Senza la prenotazione le quote degli altri non creano dubbi
+        $prenotazione->delete();
+        $this->post(route('banca.abbina-sicure'))->assertSessionHas('success', '1 righe abbinate.');
+        $this->assertNotNull($quota->refresh()->data_pagamento);
     }
 
     public function test_legge_camt_e_rifiuta_i_file_estranei(): void

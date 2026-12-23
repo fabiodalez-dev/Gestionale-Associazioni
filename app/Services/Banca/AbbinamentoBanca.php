@@ -38,6 +38,14 @@ class AbbinamentoBanca
     /** Tentativi se un altro pagamento blocca le stesse righe (deadlock). */
     private const TENTATIVI = 3;
 
+    /** Voci mostrate per riga, e quante al massimo sono tenute per quelle dubbie. */
+    private const VOCI = 8;
+
+    private const VOCI_DUBBIE = 3;
+
+    /** I gateway accreditano somme cumulative, non il singolo bonifico di chi paga. */
+    private const GATEWAY = ['stripe', 'paypal', 'satispay'];
+
     /** Forme societarie, che le banche scrivono in modi diversi. */
     private const FORME = ['srl', 'srls', 'spa', 'snc', 'sas', 'scarl', 'aps', 'odv', 'ets', 'asd', 'ssd', 'onlus'];
 
@@ -109,15 +117,20 @@ class AbbinamentoBanca
             foreach ($movimenti as $m) {
                 $giorni = (int) abs($m->data->diffInDays($riga->data));
                 if ($uguale((float) $m->importo) && ($m->tipo === Movimento::TIPO_ENTRATA) === $entrata && $giorni <= self::GIORNI) {
-                    $registrati[] = $m;
                     // La data e l'importo non bastano: due soci pagano la stessa quota lo stesso giorno
-                    $trovato = $giorni <= 3 && self::nomina($testo, preg_replace('/^(Quota \d+|Donazione) — /u', '', (string) $m->descrizione));
-                    $voci[] = ['valore' => 'movimento:'.$m->id, 'etichetta' => 'Movimento del '.$m->data->format('d/m/Y').': '.Str::limit((string) $m->descrizione, 70), 'sicura' => $trovato, 'peso' => $trovato ? 0 : 1 + $giorni];
+                    $diQuota = $m->origine_type === (new Quota)->getMorphClass();
+                    $nominato = self::nomina($testo, $diQuota ? Str::afterLast((string) $m->descrizione, ' — ') : preg_replace('/^(Quota \d+|Donazione) — /u', '', (string) $m->descrizione));
+                    $trovato = $giorni <= 3 && $nominato;
+                    // Il movimento di una quota porta il nome del socio: se non è nel testo è di un altro
+                    $altrui = ! $nominato && ($diQuota || in_array($m->metodo, self::GATEWAY, true));
+                    $registrati[] = [$m, $altrui];
+                    $voci[] = ['valore' => 'movimento:'.$m->id, 'etichetta' => 'Movimento del '.$m->data->format('d/m/Y').': '.Str::limit((string) $m->descrizione, 70), 'sicura' => $trovato, 'peso' => $trovato ? 0 : 1 + $giorni + ($altrui ? 20 : 0)];
                 }
             }
-            // Il bonifico può essere già in prima nota, a nome della stessa persona
-            // o scritto a mano: pagarci un'altra quota o fattura lo conterebbe due volte
-            $dubbia = fn (?string $nome): bool => collect($registrati)->contains(fn (Movimento $m) => $m->origine_id === null || self::nomina(self::parole($m->descrizione), $nome));
+            // Il bonifico può essere già in prima nota, a nome della stessa persona o
+            // senza dire di chi è (scritto a mano, prenotazione, donazione anonima):
+            // pagarci un'altra quota o fattura lo conterebbe due volte
+            $dubbia = fn (?string $nome): bool => collect($registrati)->contains(fn (array $r) => ! $r[1] || self::nomina(self::parole($r[0]->descrizione), $nome));
             foreach ($entrata ? $distinte : [] as $d) {
                 $giorni = (int) abs($d->addebito_il->diffInDays($riga->data));
                 if ($uguale($d->incassato()) && $giorni <= self::GIORNI) {
@@ -144,11 +157,14 @@ class AbbinamentoBanca
                 }
             }
 
-            // La prima voce è quella preselezionata: le dubbie vanno in fondo
-            usort($voci, fn (array $a, array $b) => [$a['dubbia'] ?? false, $a['peso']] <=> [$b['dubbia'] ?? false, $b['peso']]);
+            usort($voci, fn (array $a, array $b) => $a['peso'] <=> $b['peso']);
             // Sicura solo se è l'unica: con due candidate decide una persona
             $sicure = count(array_filter($voci, fn (array $v) => $v['sicura']));
-            $proposte[$riga->id] = array_map(fn (array $v) => ['valore' => $v['valore'], 'etichetta' => $v['etichetta'], 'sicura' => $v['sicura'] && $sicure === 1 && ! ($v['dubbia'] ?? false)], array_slice($voci, 0, 8));
+            // La prima voce è quella preselezionata: le dubbie vanno in fondo, ma con il posto riservato
+            [$dubbie, $altre] = collect($voci)->partition(fn (array $v) => $v['dubbia'] ?? false);
+            $dubbie = $dubbie->take(self::VOCI_DUBBIE);
+            $voci = $altre->take(self::VOCI - $dubbie->count())->concat($dubbie)->values()->all();
+            $proposte[$riga->id] = array_map(fn (array $v) => ['valore' => $v['valore'], 'etichetta' => $v['etichetta'], 'sicura' => $v['sicura'] && $sicure === 1 && ! ($v['dubbia'] ?? false)], $voci);
         }
 
         // E solo se nessun'altra riga la reclama

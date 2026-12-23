@@ -13,9 +13,11 @@ use App\Services\Economia\RiepilogoIva;
 use App\Services\Pagamenti\PaymentService;
 use Carbon\CarbonImmutable;
 use DOMDocument;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Feature\Economia\ConfiguraTenantEconomia;
@@ -129,6 +131,25 @@ class AddebitiSepaTest extends TestCase
         $quote[2]->update(['data_pagamento' => today(), 'metodo_pagamento' => 'contanti']);
         $this->post(route('sepa.togli', $distinta))->assertRedirect(route('sepa.index'));
         $this->assertSame(0, DistintaSepa::query()->count());
+    }
+
+    public function test_un_errore_a_meta_esito_non_perde_l_incasso(): void
+    {
+        [$distinta, $quote] = $this->distinta(25, 40);
+        $quote[0]->update(['importo' => 35]);
+        $this->travelTo(today()->addDays(16));
+        $evento = 'eloquent.creating: '.Movimento::class;
+        Event::listen($evento, fn () => throw new QueryException('mysql', 'insert', [], new \PDOException('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock; try restarting transaction')));
+        $this->post(route('sepa.esito', $distinta))->assertStatus(500);
+        Event::forget($evento);
+        $this->assertSame(['in_corso'], $distinta->addebiti()->distinct()->pluck('esito')->all());
+        $this->assertSame(['35.00', null], [$quote[0]->refresh()->importo, $quote[0]->data_pagamento]);
+
+        // Ripetendo l'operazione l'esito si registra per intero
+        $this->post(route('sepa.esito', $distinta));
+        $this->assertNotNull($quote[0]->refresh()->data_pagamento);
+        $this->assertNotNull($quote[1]->refresh()->data_pagamento);
+        $this->assertSame(65.0, (float) Movimento::query()->sum('importo'));
     }
 
     public function test_conta_l_importo_addebitato_e_la_restituzione_riapre_la_quota(): void

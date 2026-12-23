@@ -104,15 +104,20 @@ class AbbinamentoBanca
             $testo = self::parole($riga->descrizione);
             $uguale = fn (float $altro) => abs($importo - $altro) < 0.005;
             $voci = [];
+            $registrati = [];
 
             foreach ($movimenti as $m) {
                 $giorni = (int) abs($m->data->diffInDays($riga->data));
                 if ($uguale((float) $m->importo) && ($m->tipo === Movimento::TIPO_ENTRATA) === $entrata && $giorni <= self::GIORNI) {
+                    $registrati[] = $m;
                     // La data e l'importo non bastano: due soci pagano la stessa quota lo stesso giorno
                     $trovato = $giorni <= 3 && self::nomina($testo, preg_replace('/^(Quota \d+|Donazione) — /u', '', (string) $m->descrizione));
                     $voci[] = ['valore' => 'movimento:'.$m->id, 'etichetta' => 'Movimento del '.$m->data->format('d/m/Y').': '.Str::limit((string) $m->descrizione, 70), 'sicura' => $trovato, 'peso' => $trovato ? 0 : 1 + $giorni];
                 }
             }
+            // Il bonifico può essere già in prima nota, a nome della stessa persona
+            // o scritto a mano: pagarci un'altra quota o fattura lo conterebbe due volte
+            $dubbia = fn (?string $nome): bool => collect($registrati)->contains(fn (Movimento $m) => $m->origine_id === null || self::nomina(self::parole($m->descrizione), $nome));
             foreach ($entrata ? $distinte : [] as $d) {
                 $giorni = (int) abs($d->addebito_il->diffInDays($riga->data));
                 if ($uguale($d->incassato()) && $giorni <= self::GIORNI) {
@@ -123,26 +128,26 @@ class AbbinamentoBanca
             foreach ($entrata ? $quote : [] as $q) {
                 if ($uguale((float) $q->importo) && self::nomina($testo, $q->socio?->cognome)) {
                     $trovato = self::nomina($testo, $q->socio?->nome) || self::nomina($testo, $q->socio?->codice_fiscale);
-                    $voci[] = ['valore' => 'quota:'.$q->id, 'etichetta' => 'Quota '.$q->anno.' di '.$q->socio?->nome_completo, 'sicura' => $trovato, 'peso' => $trovato ? 0 : 5];
+                    $voci[] = ['valore' => 'quota:'.$q->id, 'etichetta' => 'Quota '.$q->anno.' di '.$q->socio?->nome_completo, 'sicura' => $trovato, 'dubbia' => $dubbia($q->socio?->cognome), 'peso' => $trovato ? 0 : 5];
                 }
             }
             foreach ($emesse as $f) {
                 if (($f->tipo === FatturaEmessa::TIPO_FATTURA) === $entrata && $f->isDaSaldare() && $uguale($f->daIncassare())) {
                     $trovato = self::nomina($testo, $f->cliente['nome'] ?? null) || self::cita($riga->descrizione, $f->numeroCompleto());
-                    $voci[] = ['valore' => 'emessa:'.$f->id, 'etichetta' => ucfirst($f->etichetta()).' a '.($f->cliente['nome'] ?? ''), 'sicura' => $trovato, 'peso' => $trovato ? 0 : 6];
+                    $voci[] = ['valore' => 'emessa:'.$f->id, 'etichetta' => ucfirst($f->etichetta()).' a '.($f->cliente['nome'] ?? ''), 'sicura' => $trovato, 'dubbia' => $dubbia($f->cliente['nome'] ?? null), 'peso' => $trovato ? 0 : 6];
                 }
             }
             foreach ($ricevute as $f) {
                 if ($f->isNotaCredito() === $entrata && $uguale($f->daPagare())) {
                     $trovato = self::nomina($testo, $f->fornitore);
-                    $voci[] = ['valore' => 'ricevuta:'.$f->id, 'etichetta' => 'Fattura '.$f->numero.' di '.$f->fornitore, 'sicura' => $trovato, 'peso' => $trovato ? 0 : (self::cita($riga->descrizione, $f->numero) ? 3 : 6)];
+                    $voci[] = ['valore' => 'ricevuta:'.$f->id, 'etichetta' => 'Fattura '.$f->numero.' di '.$f->fornitore, 'sicura' => $trovato, 'dubbia' => $dubbia($f->fornitore), 'peso' => $trovato ? 0 : (self::cita($riga->descrizione, $f->numero) ? 3 : 6)];
                 }
             }
 
             usort($voci, fn (array $a, array $b) => $a['peso'] <=> $b['peso']);
             // Sicura solo se è l'unica: con due candidate decide una persona
             $sicure = count(array_filter($voci, fn (array $v) => $v['sicura']));
-            $proposte[$riga->id] = array_map(fn (array $v) => ['valore' => $v['valore'], 'etichetta' => $v['etichetta'], 'sicura' => $v['sicura'] && $sicure === 1], array_slice($voci, 0, 8));
+            $proposte[$riga->id] = array_map(fn (array $v) => ['valore' => $v['valore'], 'etichetta' => $v['etichetta'], 'sicura' => $v['sicura'] && $sicure === 1 && ! ($v['dubbia'] ?? false)], array_slice($voci, 0, 8));
         }
 
         // E solo se nessun'altra riga la reclama

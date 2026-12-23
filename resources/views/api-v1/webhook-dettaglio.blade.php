@@ -38,7 +38,7 @@
     <thead><tr><th>Quando</th><th>Evento</th><th>Esito</th><th></th></tr></thead>
     <tbody>
         @forelse ($consegne as $c)
-            <tr><td class="text-nowrap">{{ $c->created_at?->format('d/m/Y H:i') }}</td><td><code>{{ $c->evento }}</code></td><td>{{ ['in_attesa' => 'In attesa', 'consegnata' => 'Consegnata', 'fallita' => 'Fallita'][$c->stato] ?? $c->stato }}@if ($c->errore)<div class="small text-muted">{{ $c->errore }} Tentativi: {{ $c->tentativi }}.</div>@endif</td>
+            <tr><td class="text-nowrap">{{ $c->created_at?->timezone('Europe/Rome')->format('d/m/Y H:i') }}</td><td><code>{{ $c->evento }}</code></td><td>{{ ['in_attesa' => 'In attesa', 'consegnata' => 'Consegnata', 'fallita' => 'Fallita'][$c->stato] ?? $c->stato }}@if ($c->errore)<div class="small text-muted">{{ $c->errore }} Tentativi: {{ $c->tentativi }}.</div>@endif</td>
                 <td class="text-end">@if ($c->stato === 'fallita')<form method="POST" action="{{ route('webhook.riprova', [$webhook, $c]) }}">@csrf<button type="submit" class="btn btn-sm btn-outline-secondary">Riprova</button></form>@endif</td></tr>
         @empty
             <tr><td colspan="4" class="text-center text-muted py-4">Nessuna consegna.</td></tr>

@@ -17,9 +17,9 @@
     @if ($richiesta->testo)<p style="white-space: pre-line">{{ $richiesta->testo }}</p>@endif
     <p><a href="{{ $documento }}" class="btn btn-outline-primary" target="_blank" rel="noopener">Leggi il documento (PDF)</a></p>
     @if ($firma->firmato_il)
-        <p>Firmato da {{ $firma->firmatario }} il {{ $firma->firmato_il->format('d/m/Y H:i') }}.</p>
+        <p>Firmato da {{ $firma->firmatario }} il {{ $firma->firmato_il->timezone('Europe/Rome')->format('d/m/Y H:i') }}.</p>
     @elseif ($firma->rifiutato_il)
-        <p>Firma rifiutata il {{ $firma->rifiutato_il->format('d/m/Y') }}.</p>
+        <p>Firma rifiutata il {{ $firma->rifiutato_il->timezone('Europe/Rome')->format('d/m/Y') }}.</p>
     @elseif (! $firma->aperta())
         <p>Il termine per firmare è passato.</p>
     @else

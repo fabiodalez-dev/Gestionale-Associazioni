@@ -32,7 +32,7 @@ class DocumentoFirmatoNotification extends Notification implements ShouldQueue
         $messaggio = (new MailMessage)
             ->subject('Hai firmato: '.$richiesta?->titolo)
             ->greeting('Ciao '.$this->firma->socio?->nome.',')
-            ->line('la firma è registrata il '.$this->firma->firmato_il?->format('d/m/Y \\a\\l\\l\\e H:i').'. In allegato trovi il documento.');
+            ->line('la firma è registrata il '.$this->firma->firmato_il?->timezone('Europe/Rome')->format('d/m/Y \\a\\l\\l\\e H:i').'. In allegato trovi il documento.');
         $pdf = $richiesta?->contenuto();
         if ($pdf !== null) {
             $messaggio->attachData($pdf, 'documento.pdf', ['mime' => 'application/pdf']);

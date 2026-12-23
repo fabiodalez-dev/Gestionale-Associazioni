@@ -144,7 +144,8 @@ class AbbinamentoBanca
                 }
             }
 
-            usort($voci, fn (array $a, array $b) => $a['peso'] <=> $b['peso']);
+            // La prima voce è quella preselezionata: le dubbie vanno in fondo
+            usort($voci, fn (array $a, array $b) => [$a['dubbia'] ?? false, $a['peso']] <=> [$b['dubbia'] ?? false, $b['peso']]);
             // Sicura solo se è l'unica: con due candidate decide una persona
             $sicure = count(array_filter($voci, fn (array $v) => $v['sicura']));
             $proposte[$riga->id] = array_map(fn (array $v) => ['valore' => $v['valore'], 'etichetta' => $v['etichetta'], 'sicura' => $v['sicura'] && $sicure === 1 && ! ($v['dubbia'] ?? false)], array_slice($voci, 0, 8));

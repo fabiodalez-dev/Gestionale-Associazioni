@@ -4,15 +4,20 @@ namespace App\Http\Controllers\Economia;
 
 use App\Contracts\HaScadenze;
 use App\Http\Controllers\Controller;
+use App\Models\Bando;
 use App\Models\Carica;
 use App\Models\ContributoCinquePerMille;
+use App\Models\DocumentoSafeguarding;
 use App\Models\DocumentoSocio;
 use App\Models\FatturaEmessa;
 use App\Models\FatturaRicevuta;
+use App\Models\PolizzaVolontari;
+use App\Models\PraticaRegistro;
 use App\Models\Quota;
 use App\Models\RaccoltaFondi;
 use App\Models\Scadenza;
 use App\Models\Utente;
+use App\Models\ViolazioneDati;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
@@ -40,6 +45,11 @@ class ScadenzarioController extends Controller
         'fattura' => [['receipt', 'primary', 'Fattura'], [FatturaEmessa::class, FatturaRicevuta::class]],
         'cinque-per-mille' => [['piggy-bank', 'info', 'Cinque per mille'], [ContributoCinquePerMille::class]],
         'raccolta' => [['basket', 'secondary', 'Raccolta fondi'], [RaccoltaFondi::class]],
+        'volontari' => [['person-raised-hand', 'primary', 'Volontari'], [PolizzaVolontari::class]],
+        'pratica' => [['building', 'warning', 'Pratica'], [PraticaRegistro::class]],
+        'safeguarding' => [['shield-check', 'info', 'Safeguarding'], [DocumentoSafeguarding::class]],
+        'privacy' => [['shield-lock', 'danger', 'Privacy'], [ViolazioneDati::class]],
+        'bando' => [['award', 'success', 'Bando'], [Bando::class]],
     ];
 
     /** Range di default: da oggi a +90 giorni. */

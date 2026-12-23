@@ -158,6 +158,8 @@ class AzioniBloccoSociTest extends TestCase
 
     public function test_export_della_selezione(): void
     {
+        // Il nome del file contiene i secondi
+        $this->freezeSecond();
         Excel::fake();
 
         $soci = Socio::factory()->count(2)->create(['associazione_id' => $this->associazione->id]);

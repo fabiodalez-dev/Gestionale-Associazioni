@@ -1,0 +1,81 @@
+<?php
+
+use App\Http\Controllers\Adempimenti\BandoController;
+use App\Http\Controllers\Adempimenti\PraticaRegistroController;
+use App\Http\Controllers\Adempimenti\ProtocolloController;
+use App\Http\Controllers\Adempimenti\RegistriPrivacyController;
+use App\Http\Controllers\Adempimenti\RegistroVolontariController;
+use App\Http\Controllers\Adempimenti\SafeguardingController;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| Modulo: adempimenti (registro volontari, protocollo, pratiche dei registri,
+| safeguarding, registri privacy, bandi)
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware(['auth', 'tenant'])->group(function (): void {
+    Route::prefix('registro-volontari')->name('registro-volontari.')->group(function (): void {
+        Route::get('/', [RegistroVolontariController::class, 'index'])->name('index');
+        Route::post('/', [RegistroVolontariController::class, 'store'])->name('store');
+        Route::get('/pdf', [RegistroVolontariController::class, 'pdf'])->name('pdf');
+        Route::get('/export', [RegistroVolontariController::class, 'export'])->name('export');
+        Route::post('/polizze', [RegistroVolontariController::class, 'polizza'])->name('polizze.store');
+        Route::delete('/polizze/{polizza}', [RegistroVolontariController::class, 'eliminaPolizza'])->name('polizze.destroy');
+        Route::get('/{volontario}/modifica', [RegistroVolontariController::class, 'edit'])->name('edit');
+        Route::put('/{volontario}', [RegistroVolontariController::class, 'update'])->name('update');
+    });
+
+    Route::prefix('protocollo')->name('protocollo.')->group(function (): void {
+        Route::get('/', [ProtocolloController::class, 'index'])->name('index');
+        Route::post('/', [ProtocolloController::class, 'store'])->name('store');
+        Route::get('/pdf', [ProtocolloController::class, 'pdf'])->name('pdf');
+        Route::post('/{registrazione}/annulla', [ProtocolloController::class, 'annulla'])->name('annulla');
+    });
+
+    Route::prefix('pratiche-registri')->name('pratiche.')->group(function (): void {
+        Route::get('/', [PraticaRegistroController::class, 'index'])->name('index');
+        Route::post('/', [PraticaRegistroController::class, 'store'])->name('store');
+        Route::get('/{pratica}', [PraticaRegistroController::class, 'show'])->name('show');
+        Route::put('/{pratica}', [PraticaRegistroController::class, 'update'])->name('update');
+        Route::delete('/{pratica}', [PraticaRegistroController::class, 'destroy'])->name('destroy');
+        Route::get('/{pratica}/export', [PraticaRegistroController::class, 'export'])->name('export');
+    });
+
+    Route::prefix('safeguarding')->name('safeguarding.')->middleware('asd')->group(function (): void {
+        Route::get('/', [SafeguardingController::class, 'index'])->name('index');
+        Route::post('/responsabile', [SafeguardingController::class, 'nomina'])->name('responsabile.store');
+        Route::put('/responsabile/{responsabile}', [SafeguardingController::class, 'aggiorna'])->name('responsabile.update');
+        Route::post('/documenti', [SafeguardingController::class, 'documento'])->name('documenti.store');
+        Route::post('/documenti/{documento}/pubblica', [SafeguardingController::class, 'pubblica'])->name('documenti.pubblica');
+        Route::delete('/documenti/{documento}', [SafeguardingController::class, 'eliminaDocumento'])->name('documenti.destroy');
+        Route::get('/segnalazioni', [SafeguardingController::class, 'segnalazioni'])->name('segnalazioni');
+        Route::put('/segnalazioni/{segnalazione}', [SafeguardingController::class, 'rispondi'])->name('segnalazioni.update');
+        Route::post('/segnalazioni/{segnalazione}/passa', [SafeguardingController::class, 'passa'])->name('segnalazioni.passa');
+    });
+
+    Route::prefix('registri-privacy')->name('privacy-registri.')->group(function (): void {
+        Route::get('/', [RegistriPrivacyController::class, 'index'])->name('index');
+        Route::post('/', [RegistriPrivacyController::class, 'store'])->name('store');
+        Route::post('/tipici', [RegistriPrivacyController::class, 'tipici'])->name('tipici');
+        Route::get('/pdf', [RegistriPrivacyController::class, 'pdf'])->name('pdf');
+        Route::post('/violazioni', [RegistriPrivacyController::class, 'violazione'])->name('violazioni.store');
+        Route::get('/violazioni/{violazione}', [RegistriPrivacyController::class, 'modificaViolazione'])->name('violazioni.edit');
+        Route::put('/violazioni/{violazione}', [RegistriPrivacyController::class, 'aggiornaViolazione'])->name('violazioni.update');
+        Route::get('/{trattamento}/modifica', [RegistriPrivacyController::class, 'edit'])->name('edit');
+        Route::put('/{trattamento}', [RegistriPrivacyController::class, 'update'])->name('update');
+        Route::delete('/{trattamento}', [RegistriPrivacyController::class, 'destroy'])->name('destroy');
+    });
+
+    Route::prefix('bandi')->name('bandi.')->group(function (): void {
+        Route::get('/', [BandoController::class, 'index'])->name('index');
+        Route::post('/', [BandoController::class, 'store'])->name('store');
+        Route::get('/{bando}', [BandoController::class, 'show'])->name('show');
+        Route::put('/{bando}', [BandoController::class, 'update'])->name('update');
+        Route::delete('/{bando}', [BandoController::class, 'destroy'])->name('destroy');
+        Route::post('/{bando}/spese', [BandoController::class, 'imputa'])->name('spese.store');
+        Route::delete('/{bando}/spese/{spesa}', [BandoController::class, 'togli'])->name('spese.destroy');
+        Route::get('/{bando}/pdf', [BandoController::class, 'pdf'])->name('pdf');
+    });
+});

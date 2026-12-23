@@ -4,8 +4,10 @@ namespace App\Services\Economia;
 
 use App\Models\ContributoCinquePerMille;
 use App\Models\Movimento;
+use App\Models\SpesaBando;
 use App\Models\SpesaCinquePerMille;
 use App\Support\ScorporoIva;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -149,12 +151,14 @@ class RendicontoCinquePerMille
         [$dal, $al] = $this->contributo->periodo($this->accantonato() > 0);
 
         $movimenti = Movimento::query()->uscite()->delPeriodo($dal, $al)->orderBy('data')->get();
-        $imputati = SpesaCinquePerMille::query()->whereIn('movimento_id', $movimenti->modelKeys())
+        // Una somma per tabella, non una per movimento
+        $somme = fn (Builder $spese) => $spese->whereIn('movimento_id', $movimenti->modelKeys())
             ->groupBy('movimento_id')->selectRaw('movimento_id, SUM(importo) as totale')->pluck('totale', 'movimento_id');
+        [$cinquePerMille, $bandi] = [$somme(SpesaCinquePerMille::query()), $somme(SpesaBando::query())];
 
         $righe = [];
         foreach ($movimenti as $movimento) {
-            $residuo = self::residuo($movimento, (string) ($imputati[$movimento->id] ?? '0'));
+            $residuo = self::residuo($movimento, ScorporoIva::inCentesimi($cinquePerMille[$movimento->id] ?? 0) + ScorporoIva::inCentesimi($bandi[$movimento->id] ?? 0));
             if ($residuo > 0) {
                 $righe[] = ['movimento' => $movimento, 'residuo' => $residuo / 100.0];
             }
@@ -178,14 +182,15 @@ class RendicontoCinquePerMille
     }
 
     /**
-     * Centesimi ancora imputabili di un'uscita, su tutti i contributi. L'IVA
+     * Centesimi ancora imputabili di un'uscita, su tutti i contributi e i bandi. L'IVA
      * detraibile si recupera, quindi non è una spesa.
      */
-    private static function residuo(Movimento $movimento, ?string $imputato = null): int
+    private static function residuo(Movimento $movimento, ?int $imputato = null): int
     {
         return ScorporoIva::inCentesimi($movimento->importo)
             - ScorporoIva::inCentesimi($movimento->imposta_detraibile)
-            - ScorporoIva::inCentesimi($imputato ?? (string) SpesaCinquePerMille::query()->where('movimento_id', $movimento->id)->sum('importo'));
+            - ($imputato ?? ScorporoIva::inCentesimi((string) SpesaCinquePerMille::query()->where('movimento_id', $movimento->id)->sum('importo'))
+                + ScorporoIva::inCentesimi((string) SpesaBando::query()->where('movimento_id', $movimento->id)->sum('importo')));
     }
 
     private function accantonato(): int

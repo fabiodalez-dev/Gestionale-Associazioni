@@ -57,7 +57,12 @@
     <div class="alert alert-info small" data-avviso-iva-spenta>
         <i class="bi bi-info-circle me-1"></i>
         Lo scorporo dell'IVA è spento: i nuovi movimenti commerciali non registrano imponibile e imposta.
-        Si attiva in <a href="{{ route('configurazioni.index', ['section' => 'asd']) }}">Configurazioni › ASD/SSD › Ricevute e fisco</a> (serve la partita IVA).
+        Si attiva in
+        @if (auth()->user()?->isSuperAdmin() || auth()->user()?->isAdminAssociazione())
+            <a href="{{ route('configurazioni.index', ['section' => 'asd']) }}">Configurazioni › ASD/SSD › Ricevute e fisco</a> (serve la partita IVA).
+        @else
+            Configurazioni › ASD/SSD › Ricevute e fisco, da un amministratore (serve la partita IVA).
+        @endif
     </div>
 @endunless
 

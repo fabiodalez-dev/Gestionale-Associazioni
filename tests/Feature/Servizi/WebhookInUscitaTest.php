@@ -99,6 +99,21 @@ class WebhookInUscitaTest extends TestCase
         Queue::assertPushed(ConsegnaWebhook::class, 3);
     }
 
+    public function test_con_coda_sincrona_un_errore_permette_di_riprovare_a_mano(): void
+    {
+        config(['queue.default' => 'sync']);
+        Http::fake(['hooks.example.com/*' => Http::sequence()->push('no', 500)->push('ok')]);
+        $webhook = $this->webhook(['quota.pagata']);
+
+        app(WebhookInUscita::class)->accoda($this->associazione->id, $webhook->id, 'prova', []);
+        $consegna = WebhookConsegna::query()->sole();
+        $this->assertSame(['fallita', 500, 1], [$consegna->stato, $consegna->codice_http, $consegna->tentativi]);
+
+        $this->post(route('webhook.riprova', [$webhook, $consegna]))->assertSessionHasNoErrors();
+        $consegna->refresh();
+        $this->assertSame(['consegnata', 200, 2], [$consegna->stato, $consegna->codice_http, $consegna->tentativi]);
+    }
+
     public function test_server_muto_e_webhook_spento(): void
     {
         Queue::fake();

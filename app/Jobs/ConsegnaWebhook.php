@@ -7,6 +7,7 @@ use App\Services\ApiV1\WebhookInUscita;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
@@ -54,7 +55,7 @@ class ConsegnaWebhook implements ShouldQueue
         }
         $tentativi = $consegna->tentativi + 1;
         $riuscita = $errore === null;
-        $riprova = ! $riuscita && $this->attempts() < $this->tries;
+        $riprova = ! $riuscita && ! ($this->job instanceof SyncJob) && $this->attempts() < $this->tries;
         $consegna->update([
             'stato' => $riuscita ? 'consegnata' : ($riprova ? 'in_attesa' : 'fallita'),
             'tentativi' => $tentativi,

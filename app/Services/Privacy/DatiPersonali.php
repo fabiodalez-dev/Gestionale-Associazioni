@@ -4,11 +4,14 @@ namespace App\Services\Privacy;
 
 use App\Models\Account;
 use App\Models\Carnet;
+use App\Models\ConsegnaMateriale;
 use App\Models\DichiarazioneInteressi;
 use App\Models\DiscussioneMessaggio;
 use App\Models\DocumentoSocio;
+use App\Models\FirmaDocumento;
 use App\Models\FirmaModulo;
 use App\Models\IscrizioneCorso;
+use App\Models\IscrizionePush;
 use App\Models\Istruttore;
 use App\Models\MandatoSepa;
 use App\Models\Prenotazione;
@@ -67,6 +70,11 @@ class DatiPersonali
             'mandati_sepa' => $this->righe(MandatoSepa::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('firmato_il')->get()),
             'rimborsi_spese' => $this->righe(RimborsoSpese::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('created_at')->get(), ['deciso_da']),
             'registro_volontari' => $this->righe(VolontarioRegistro::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('numero')->get()),
+            'materiale' => ConsegnaMateriale::query()->withoutGlobalScopes()->with(['articolo' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->get()
+                ->map(fn (ConsegnaMateriale $c) => $this->riga($c, ['articolo' => $c->articolo?->nome], ['articolo_id']))->all(),
+            'documenti_firmati' => FirmaDocumento::query()->withoutGlobalScopes()->with(['richiesta' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->get()
+                ->map(fn (FirmaDocumento $f) => $this->riga($f, ['documento' => $f->richiesta?->titolo], ['richiesta_id', 'codice', 'tentativi', 'codici_oggi', 'codici_il']))->all(),
+            'dispositivi_notifiche' => $this->righe(IscrizionePush::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->get(), ['impronta', 'p256dh', 'auth']),
             // Modalità ASD/SSD (issue #83)
             'tesseramenti_sportivi' => $this->righe($socio->tesseramentiSportivi()->withoutGlobalScopes()->orderBy('stagione')->get(), ['affiliazione_id']),
             'iscrizioni_corso' => $socio->iscrizioniCorso()->withoutGlobalScopes()->with(['corso' => fn ($q) => $q->withoutGlobalScopes()->withTrashed()])->orderBy('data_iscrizione')->get()

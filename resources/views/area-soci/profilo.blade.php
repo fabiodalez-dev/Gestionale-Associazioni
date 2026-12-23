@@ -12,6 +12,8 @@
         @endif
     </div>
 
+    @include('area-soci._notifiche-push')
+
     <div class="row g-4">
         <div class="col-lg-8">
             <div class="card">

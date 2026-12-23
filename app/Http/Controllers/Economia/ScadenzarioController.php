@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Bando;
 use App\Models\Carica;
 use App\Models\ContributoCinquePerMille;
+use App\Models\Convenzione;
 use App\Models\DocumentoSafeguarding;
 use App\Models\DocumentoSocio;
 use App\Models\FatturaEmessa;
@@ -50,6 +51,7 @@ class ScadenzarioController extends Controller
         'safeguarding' => [['shield-check', 'info', 'Safeguarding'], [DocumentoSafeguarding::class]],
         'privacy' => [['shield-lock', 'danger', 'Privacy'], [ViolazioneDati::class]],
         'bando' => [['award', 'success', 'Bando'], [Bando::class]],
+        'convenzione' => [['percent', 'primary', 'Convenzione'], [Convenzione::class]],
     ];
 
     /** Range di default: da oggi a +90 giorni. */

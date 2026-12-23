@@ -48,6 +48,8 @@
                                         <a href="{{ route('area-soci.tessere.pdf', ['tessera' => $tessera->id]) }}" class="btn btn-outline-primary btn-sm">
                                             <i class="bi bi-file-earmark-pdf me-1"></i> PDF
                                         </a>
+                                        @if (in_array($tessera->id, $apple, true))<a href="{{ route('area-soci.tessere.wallet', $tessera->id) }}" class="btn btn-dark btn-sm">Aggiungi ad Apple Wallet</a>@endif
+                                        @isset($google[$tessera->id])<a href="{{ $google[$tessera->id] }}" class="btn btn-dark btn-sm" target="_blank" rel="noopener">Aggiungi a Google Wallet</a>@endisset
                                     </td>
                                 </tr>
                             @endforeach

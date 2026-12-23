@@ -1,0 +1,5 @@
+{{-- Scelta dei soci per DestinatariSoci --}}
+@php($corsi = \App\Models\Corso::query()->where('stato', \App\Models\Corso::STATO_ATTIVO)->orderBy('nome')->get())
+            <div class="col-md-4"><label class="form-label" for="chi">A chi</label><select class="form-select" id="chi" name="chi"><option value="numeri" @selected(old('chi') === 'numeri')>Soci che indico</option>@if ($corsi->isNotEmpty())<option value="corso" @selected(old('chi') === 'corso')>Iscritti a un corso</option>@endif<option value="tutti" @selected(old('chi') === 'tutti')>Tutti i soci attivi</option></select></div>
+            <div class="col-md-4"><label class="form-label" for="numeri">Numeri socio</label><input type="text" class="form-control" id="numeri" name="numeri" value="{{ old('numeri') }}" placeholder="Es. 12, 15, 40"></div>
+            @if ($corsi->isNotEmpty())<div class="col-md-4"><label class="form-label" for="corso_id">Corso</label><select class="form-select" id="corso_id" name="corso_id"><option value=""></option>@foreach ($corsi as $corso)<option value="{{ $corso->id }}" @selected(old('corso_id') === $corso->id)>{{ $corso->nome }}</option>@endforeach</select></div>@endif

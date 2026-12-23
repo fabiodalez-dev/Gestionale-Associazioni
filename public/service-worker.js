@@ -9,7 +9,7 @@
  */
 'use strict';
 
-var CACHE_VERSION = 'v3';
+var CACHE_VERSION = 'v4';
 var STATIC_CACHE = 'static-' + CACHE_VERSION;
 
 var PRECACHE_URLS = [
@@ -107,3 +107,18 @@ function isStaticAsset(pathname) {
     // Solo i file pubblicati dell'app: niente foto, documenti o risposte JSON degli utenti
     return pathname.indexOf('/assets/') === 0 || pathname === '/manifest.json' || pathname === '/offline.html';
 }
+
+// Notifiche push dell'area soci (NotifichePush): titolo, testo e pagina da aprire
+self.addEventListener('push', function(event) {
+    var dati = event.data ? event.data.json() : {};
+    event.waitUntil(self.registration.showNotification(dati.titolo || 'Nuovo avviso', {
+        body: dati.testo || '',
+        icon: '/assets/icons/icon-192.png',
+        data: { url: dati.url || '/area-soci' }
+    }));
+});
+
+self.addEventListener('notificationclick', function(event) {
+    event.notification.close();
+    event.waitUntil(self.clients.openWindow(event.notification.data.url));
+});

@@ -2,15 +2,19 @@
 
 namespace Tests\Feature\AnagraficaPro;
 
+use App\Models\ArticoloMateriale;
 use App\Models\Associazione;
+use App\Models\ConsegnaMateriale;
 use App\Models\DocumentoSocio;
 use App\Models\EstrattoContoRiga;
 use App\Models\Evento;
 use App\Models\EventoPartecipante;
+use App\Models\FirmaDocumento;
 use App\Models\MandatoSepa;
 use App\Models\PagamentoDaVerificare;
 use App\Models\PresenzaSede;
 use App\Models\Quota;
+use App\Models\RichiestaFirma;
 use App\Models\RimborsoSpese;
 use App\Models\Socio;
 use App\Models\StoricoAttivitaSocio;
@@ -233,6 +237,29 @@ class DuplicatiTest extends TestCase
         }
         $this->assertStringContainsString('2 mandati SEPA attivi', implode(' ', $esito['avvisi']));
         $this->assertStringContainsString('2 iscrizioni attive nel registro dei volontari', implode(' ', $esito['avvisi']));
+    }
+
+    public function test_merge_tiene_la_firma_gia_fatta_e_sposta_materiale_e_dispositivi(): void
+    {
+        [$principale, $duplicato] = [$this->socio(), $this->socio()];
+        $assoc = ['associazione_id' => $this->associazione->id];
+        $firma = fn (string $titolo, Socio $socio, bool $firmata) => FirmaDocumento::create($assoc + [
+            'richiesta_id' => RichiestaFirma::query()->withoutGlobalScopes()->firstOrCreate(['titolo' => $titolo], $assoc + ['impronta' => str_repeat('0', 64), 'scade_il' => today()->addDay()])->id,
+            'socio_id' => $socio->id, 'firmato_il' => $firmata ? now() : null,
+        ]);
+        $firma('Statuto', $principale, false);
+        $fatta = $firma('Statuto', $duplicato, true);
+        $firma('Regolamento', $principale, true);
+        $doppia = $firma('Regolamento', $duplicato, true);
+        $sola = $firma('Privacy', $duplicato, false);
+        $articolo = ArticoloMateriale::create($assoc + ['nome' => 'Maglia']);
+        $consegna = ConsegnaMateriale::create($assoc + ['articolo_id' => $articolo->id, 'socio_id' => $duplicato->id]);
+
+        $esito = app(MergeSociService::class)->merge($principale, $duplicato, $this->admin);
+
+        $this->assertSame([$principale->id, $duplicato->id, $principale->id, $principale->id], [$fatta->fresh()->socio_id, $doppia->fresh()->socio_id, $sola->fresh()->socio_id, $consegna->fresh()->socio_id]);
+        $this->assertSame(3, FirmaDocumento::query()->withoutGlobalScopes()->where('socio_id', $principale->id)->count());
+        $this->assertStringContainsString('Entrambi avevano firmato', implode(' ', $esito['avvisi']));
     }
 
     public function test_merge_non_sposta_partecipazioni_in_conflitto(): void

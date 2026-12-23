@@ -1,11 +1,15 @@
 <?php
 
 use App\Http\Controllers\AreaSoci\AssembleeController;
+use App\Http\Controllers\AreaSoci\ConvenzioniController;
 use App\Http\Controllers\AreaSoci\DashboardController;
 use App\Http\Controllers\AreaSoci\DichiarazioneInteressiController;
+use App\Http\Controllers\AreaSoci\DocumentiDaFirmareController;
 use App\Http\Controllers\AreaSoci\EmailOptOutController;
 use App\Http\Controllers\AreaSoci\EstrattoContoController;
 use App\Http\Controllers\AreaSoci\LoginController;
+use App\Http\Controllers\AreaSoci\MaterialeController;
+use App\Http\Controllers\AreaSoci\NotifichePushController;
 use App\Http\Controllers\AreaSoci\PasswordResetController;
 use App\Http\Controllers\AreaSoci\PrenotazioniController;
 use App\Http\Controllers\AreaSoci\ProfiloController;
@@ -100,11 +104,18 @@ Route::prefix('area-soci')->name('area-soci.')->group(function () {
         // Estratto conto: quote e prenotazioni a pagamento (issue #61)
         Route::get('/prenotazioni', [PrenotazioniController::class, 'index'])->name('prenotazioni.index');
         Route::get('/prenotazioni/{prenotazione}/biglietto', [PrenotazioniController::class, 'biglietto'])->name('prenotazioni.biglietto');
+        Route::get('/convenzioni', ConvenzioniController::class)->name('convenzioni');
+        Route::get('/documenti-da-firmare', DocumentiDaFirmareController::class)->name('firme');
+        Route::get('/materiale', [MaterialeController::class, 'index'])->name('materiale');
+        Route::put('/materiale/{consegna}', [MaterialeController::class, 'taglia'])->name('materiale.taglia');
+        Route::post('/notifiche', [NotifichePushController::class, 'store'])->middleware('throttle:10,1')->name('push.store');
+        Route::delete('/notifiche', [NotifichePushController::class, 'destroy'])->name('push.destroy');
         Route::get('/estratto-conto', [EstrattoContoController::class, 'index'])->name('estratto-conto');
         Route::get('/estratto-conto/export', [EstrattoContoController::class, 'export'])->name('estratto-conto.export');
 
         Route::get('/tessere', [TessereController::class, 'index'])->name('tessere');
         Route::get('/tessere/{tessera}/pdf', [TessereController::class, 'pdf'])->name('tessere.pdf');
+        Route::get('/tessere/{tessera}/wallet/download', [TessereController::class, 'wallet'])->name('tessere.wallet');
 
         // Archivio dei dati personali (GDPR): richiesta (email con link) e download firmato
         Route::post('/dati-personali', [DatiPersonaliController::class, 'richiediSocio'])

@@ -5,6 +5,7 @@ namespace App\Support\E2e;
 use App\Models\Account;
 use App\Models\AffiliazioneSportiva;
 use App\Models\Annuncio;
+use App\Models\ArticoloMateriale;
 use App\Models\Associazione;
 use App\Models\Attrezzatura;
 use App\Models\Bando;
@@ -12,8 +13,10 @@ use App\Models\BilancioSociale;
 use App\Models\Carnet;
 use App\Models\CarnetMovimento;
 use App\Models\CompensoIstruttore;
+use App\Models\ConsegnaMateriale;
 use App\Models\ContattoEsterno;
 use App\Models\ContributoCinquePerMille;
+use App\Models\Convenzione;
 use App\Models\Corso;
 use App\Models\CorsoIstruttore;
 use App\Models\Discussione;
@@ -24,6 +27,7 @@ use App\Models\Elezione;
 use App\Models\EmailLog;
 use App\Models\Evento;
 use App\Models\FatturaEmessa;
+use App\Models\FirmaDocumento;
 use App\Models\Importazione;
 use App\Models\ImportazioneErrore;
 use App\Models\IscrizioneCorso;
@@ -42,6 +46,7 @@ use App\Models\Quota;
 use App\Models\RaccoltaFondi;
 use App\Models\ResponsabileSafeguarding;
 use App\Models\RevisioneInventario;
+use App\Models\RichiestaFirma;
 use App\Models\RimborsoSpese;
 use App\Models\Riunione;
 use App\Models\RubricaContatto;
@@ -294,6 +299,13 @@ final class RotteMobileDati
         ViolazioneDati::withoutGlobalScopes()->create(['associazione_id' => $id, 'scoperta_il' => now()->subHour(), 'descrizione' => 'Email inviata al destinatario sbagliato', 'dati_coinvolti' => 'Nomi ed email', 'rischio' => 'probabile']);
         Bando::withoutGlobalScopes()->create(['associazione_id' => $id, 'titolo' => 'Bando per le attività di quartiere', 'ente' => 'Comune', 'stato' => 'vinto', 'importo_assegnato' => 5000, 'spese_dal' => today()->subMonths(3), 'spese_al' => today()->addMonths(3), 'voci' => [['nome' => 'Materiali', 'importo' => 1500]]]);
         ResponsabileSafeguarding::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Responsabile Mobile', 'email' => 'safeguarding@example.com', 'nominato_il' => today()->subMonth()]);
+
+        // Servizi ai soci
+        Convenzione::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Libreria del centro storico', 'vantaggio' => '10% di sconto sui libri', 'sul_sito' => true]);
+        $maglia = ArticoloMateriale::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Maglia da gara', 'taglie' => ['S' => 10, 'M' => 20]]);
+        ConsegnaMateriale::withoutGlobalScopes()->create(['associazione_id' => $id, 'articolo_id' => $maglia->id, 'socio_id' => $socio->id]);
+        $daFirmare = RichiestaFirma::withoutGlobalScopes()->create(['associazione_id' => $id, 'titolo' => 'Regolamento interno aggiornato', 'impronta' => hash('sha256', ''), 'scade_il' => today()->addMonth()]);
+        FirmaDocumento::withoutGlobalScopes()->create(['associazione_id' => $id, 'richiesta_id' => $daFirmare->id, 'socio_id' => $socio->id]);
 
         // Raccolta fondi, rimborso, distinta SEPA e donazione ricorrente
         RaccoltaFondi::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Cena di beneficenza di Natale', 'dal' => today()->subDays(20), 'al' => today()->subDays(20)]);

@@ -8,6 +8,7 @@ use App\Models\EmailQueue;
 use App\Models\EmailTemplate;
 use App\Models\SmtpSetting;
 use App\Models\Socio;
+use App\Services\Comunicazione\NotifichePush;
 use Illuminate\Support\Str;
 
 /**
@@ -328,5 +329,10 @@ class EmailService
             'sent_by' => $sentBy,
             'sent_at' => now(),
         ]);
+
+        $socio = $status === 'sent' && $item->socio_id !== null ? Socio::allTenants()->find($item->socio_id) : null;
+        if ($socio !== null) {
+            app(NotifichePush::class)->accoda($socio, $item->subject);
+        }
     }
 }

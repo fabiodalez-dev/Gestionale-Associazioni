@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\AreaSoci\TesseraQrService;
+use App\Services\Tessere\TesseraWallet;
+use App\Settings\WalletSettings;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -14,7 +16,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class TessereController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, TesseraWallet $wallet): View
     {
         /** @var Socio $socio */
         $socio = $request->user('socio');
@@ -24,7 +26,12 @@ class TessereController extends Controller
             ->orderByDesc('data_emissione')
             ->get();
 
+        // Nel telefono solo le tessere ancora valide
+        $attive = $tessere->filter(fn (Tessera $t) => in_array($this->statoCalcolato($t), [Tessera::STATO_ATTIVA, 'In Scadenza'], true));
+
         return view('area-soci.tessere', [
+            'google' => $attive->mapWithKeys(fn (Tessera $t) => [$t->id => $wallet->linkGoogle($t)])->filter(),
+            'apple' => $socio->associazione?->impostazioni(WalletSettings::class)->apple() ? $attive->pluck('id')->all() : [],
             'socio' => $socio,
             'tessere' => $tessere,
             'statiCalcolati' => $tessere->mapWithKeys(
@@ -68,6 +75,17 @@ class TessereController extends Controller
         ])->setPaper('a5', 'landscape');
 
         return $pdf->download($filename);
+    }
+
+    public function wallet(Request $request, string $tesseraId, TesseraWallet $wallet): Response
+    {
+        /** @var Socio $socio */
+        $socio = $request->user('socio');
+        /** @var Tessera $tessera */
+        $tessera = $socio->tessere()->findOrFail($tesseraId);
+        abort_unless(in_array($this->statoCalcolato($tessera), [Tessera::STATO_ATTIVA, 'In Scadenza'], true), 404);
+
+        return response($wallet->passApple($tessera) ?? abort(404), 200, ['Content-Type' => 'application/vnd.apple.pkpass', 'Content-Disposition' => 'attachment; filename="tessera.pkpass"']);
     }
 
     /**

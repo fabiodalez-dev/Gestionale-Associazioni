@@ -19,6 +19,8 @@
                 $voce('area-soci.dashboard', 'area-soci.dashboard', 'bi-grid-1x2', 'Panoramica'),
                 $voce('area-soci.tessere', 'area-soci.tessere*', 'bi-credit-card-2-front', 'Le mie tessere'),
                 $voce('area-soci.quote', 'area-soci.quote*', 'bi-wallet2', 'Le mie quote'),
+                $voce('area-soci.firme', 'area-soci.firme', 'bi-pen', 'Documenti da firmare'),
+                $voce('area-soci.materiale', 'area-soci.materiale*', 'bi-bag', 'Divise e materiale'),
                 $voce('area-soci.prenotazioni.index', 'area-soci.prenotazioni.*', 'bi-ticket-perforated', 'Le mie prenotazioni'),
                 $voce('area-soci.estratto-conto', 'area-soci.estratto-conto*', 'bi-journal-text', 'Estratto conto'),
                 $voce('area-soci.profilo', 'area-soci.profilo*', 'bi-person', 'Il mio profilo'),
@@ -26,6 +28,7 @@
             ]),
             'Vita associativa' => array_filter([
                 $voce('area-soci.bacheca', 'area-soci.bacheca', 'bi-megaphone', 'Bacheca'),
+                $voce('area-soci.convenzioni', 'area-soci.convenzioni', 'bi-percent', 'Convenzioni'),
                 $voce('area-soci.assemblee', 'area-soci.assemblee*', 'bi-people', 'Assemblee'),
                 $voce('area-soci.discussioni', 'area-soci.discussioni*', 'bi-chat-square-text', 'Discussioni'),
                 $associazione?->impostazioni(\App\Settings\PartecipazioneSettings::class)->rubrica_attiva

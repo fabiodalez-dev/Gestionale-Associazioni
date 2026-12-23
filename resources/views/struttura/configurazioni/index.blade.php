@@ -14,6 +14,8 @@
         'tessera-template' => ['bi-postcard', 'Template tessera'],
         'pagamenti' => ['bi-credit-card', 'Pagamenti online'],
         'google-calendar' => ['bi-calendar-week', 'Google Calendar'],
+        'wallet' => ['bi-wallet2', 'Tessera sul telefono'],
+        'sms' => ['bi-chat-dots', 'SMS'],
         'moduli' => ['bi-palette', 'Moduli pubblici'],
         'asd' => ['bi-trophy', 'Modalità ASD/SSD'],
         'comunicazione' => ['bi-megaphone', 'Comunicazione'],
@@ -529,6 +531,14 @@
 
         @if ($section === 'google-calendar')
             @include('struttura.configurazioni._google-calendar')
+        @endif
+
+        @if ($section === 'wallet')
+            @include('struttura.configurazioni._wallet')
+        @endif
+
+        @if ($section === 'sms')
+            @include('struttura.configurazioni._sms')
         @endif
 
         @if ($section === 'asd')

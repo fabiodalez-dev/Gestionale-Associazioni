@@ -110,38 +110,52 @@ class AddebitiSepa
     public function registraEsito(DistintaSepa $distinta, array $insoluti, Utente $utente): array
     {
         $avvisi = [];
-        foreach ($distinta->addebiti()->with(['quota', 'mandato'])->where('esito', AddebitoSepa::ESITO_IN_CORSO)->get() as $addebito) {
-            if (in_array($addebito->id, $insoluti, true)) {
-                $addebito->update(['esito' => AddebitoSepa::ESITO_INSOLUTO]);
-
-                continue;
-            }
-            // Prima l'esito, poi l'incasso: un doppio clic non paga due volte
-            $preso = AddebitoSepa::query()->whereKey($addebito->id)->where('esito', AddebitoSepa::ESITO_IN_CORSO)->update(['esito' => AddebitoSepa::ESITO_INCASSATO]);
-            if ($preso !== 1) {
-                continue;
-            }
-            $addebito->mandato?->update(['usato_il' => $distinta->addebito_il->toDateString()]);
-            if ($addebito->quota === null) {
-                $avvisi[] = $addebito->descrizione.': la quota non esiste più, il denaro incassato va rimborsato o registrato a mano.';
-
-                continue;
-            }
-            // Conta quanto ha incassato la banca, non una modifica successiva
-            if (! $addebito->quota->isPagata() && (float) $addebito->quota->importo !== (float) $addebito->importo) {
-                $avvisi[] = $addebito->descrizione.': dopo la distinta l\'importo era cambiato in € '.number_format((float) $addebito->quota->importo, 2, ',', '.').'. La quota risulta pagata per l\'importo addebitato, l\'eventuale differenza va gestita a parte.';
-            }
-            $addebito->quota->importo = $addebito->importo;
-            try {
-                $this->pagamenti->registerOfflinePayment($addebito->quota, 'sepa', $distinta->addebito_il->toDateString(), $utente);
-            } catch (QuotaGiaPagataException) {
-                $this->pagamenti->registraPagamentoDoppioManuale($addebito->quota, 'sepa', $distinta->addebito_il->toDateString(), $utente, 'Addebito SEPA su una quota già pagata.');
-                $avvisi[] = $addebito->descrizione.': era già pagata, il secondo incasso è fra i pagamenti da verificare.';
+        foreach ($distinta->addebiti()->where('esito', AddebitoSepa::ESITO_IN_CORSO)->pluck('id') as $id) {
+            // Esito e incasso insieme: se qualcosa fallisce l'addebito resta in
+            // corso e si riprende da lì ripetendo l'operazione
+            $avviso = DB::transaction(fn (): ?string => $this->registraEsitoAddebito($distinta, (string) $id, in_array($id, $insoluti, true), $utente), 3);
+            if ($avviso !== null) {
+                $avvisi[] = $avviso;
             }
         }
         $distinta->update(['esito_il' => now()->toDateString()]);
 
         return $avvisi;
+    }
+
+    /** @return string|null avviso da mostrare */
+    private function registraEsitoAddebito(DistintaSepa $distinta, string $id, bool $insoluto, Utente $utente): ?string
+    {
+        // Riletto e bloccato: un doppio clic non paga due volte
+        $addebito = AddebitoSepa::query()->whereKey($id)->where('esito', AddebitoSepa::ESITO_IN_CORSO)->lockForUpdate()->first();
+        if ($addebito === null) {
+            return null;
+        }
+        $addebito->update(['esito' => $insoluto ? AddebitoSepa::ESITO_INSOLUTO : AddebitoSepa::ESITO_INCASSATO]);
+        if ($insoluto) {
+            return null;
+        }
+
+        $data = $distinta->addebito_il->toDateString();
+        $addebito->mandato?->update(['usato_il' => $data]);
+        $quota = $addebito->quota;
+        if ($quota === null) {
+            return $addebito->descrizione.': la quota non esiste più, il denaro incassato va rimborsato o registrato a mano.';
+        }
+        // Conta quanto ha incassato la banca, non una modifica successiva
+        $avviso = ! $quota->isPagata() && (float) $quota->importo !== (float) $addebito->importo
+            ? $addebito->descrizione.': dopo la distinta l\'importo era cambiato in € '.number_format((float) $quota->importo, 2, ',', '.').'. La quota risulta pagata per l\'importo addebitato, l\'eventuale differenza va gestita a parte.'
+            : null;
+        $quota->importo = $addebito->importo;
+        try {
+            $this->pagamenti->registerOfflinePayment($quota, 'sepa', $data, $utente);
+        } catch (QuotaGiaPagataException) {
+            $this->pagamenti->registraPagamentoDoppioManuale($quota, 'sepa', $data, $utente, 'Addebito SEPA su una quota già pagata.');
+
+            return $addebito->descrizione.': era già pagata, il secondo incasso è fra i pagamenti da verificare.';
+        }
+
+        return $avviso;
     }
 
     /**

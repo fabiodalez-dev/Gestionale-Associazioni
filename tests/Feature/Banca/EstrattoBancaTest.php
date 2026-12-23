@@ -4,10 +4,12 @@ namespace Tests\Feature\Banca;
 
 use App\Models\FatturaRicevuta;
 use App\Models\Movimento;
+use App\Models\Quota;
 use App\Models\Ricevuta;
 use App\Models\RigaBanca;
 use App\Notifications\Quote\PagamentoQuotaNotification;
 use App\Services\Fatture\FattureService;
+use App\Services\Pagamenti\PaymentService;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -97,6 +99,32 @@ class EstrattoBancaTest extends TestCase
         // Da sola la decide una persona
         $riga = RigaBanca::query()->where('importo', 70)->firstOrFail();
         $this->post(route('banca.abbina', $riga), ['proposta' => 'movimento:'.Movimento::query()->where('importo', 70)->value('id')])->assertSessionHasNoErrors();
+    }
+
+    public function test_un_bonifico_gia_registrato_non_paga_da_solo_un_altra_quota(): void
+    {
+        $lucia = $this->creaSocio(['nome' => 'Lucia', 'cognome' => 'Bianchi']);
+        $anna = $this->creaSocio(['nome' => 'Anna', 'cognome' => 'Verdi']);
+        $paga = fn (Quota $quota, int $giorniFa) => app(PaymentService::class)->registerOfflinePayment($quota, 'bonifico', today()->subDays($giorniFa)->toDateString());
+        // Rata di un corso già registrata, e quota associativa registrata con 5 giorni di scarto
+        $paga($this->creaQuota($lucia, ['importo' => 30, 'tipo' => 'Corso di yoga']), 0);
+        $rata = $this->creaQuota($lucia, ['importo' => 30, 'tipo' => 'Corso di yoga', 'anno' => now()->year + 1]);
+        $paga($this->creaQuota($lucia, ['importo' => 45]), 5);
+        $nuova = $this->creaQuota($lucia, ['importo' => 45, 'anno' => now()->year + 1]);
+        // Il pagamento di un'altra persona non crea dubbi; un movimento scritto a mano sì
+        $verdi = $this->creaQuota($anna, ['importo' => 30]);
+        $aMano = $this->creaQuota($anna, ['importo' => 70, 'anno' => now()->year + 1]);
+        Movimento::create(['associazione_id' => $this->associazione->id, 'tipo' => 'entrata', 'importo' => 70, 'data' => today()->toDateString(), 'descrizione' => 'Bonifico corso', 'metodo' => 'bonifico']);
+        $oggi = today()->format('d/m/Y');
+        $this->post(route('banca.importa'), ['file' => $this->csv("$oggi;Bonifico da BIANCHI LUCIA;;30,00", "$oggi;Bonifico da BIANCHI LUCIA;;45,00", "$oggi;Verdi Anna;;30,00", "$oggi;Verdi Anna;;70,00")])->assertSessionHasNoErrors();
+
+        $this->post(route('banca.abbina-sicure'))->assertSessionHas('success', '1 righe abbinate.');
+
+        $this->assertNotNull($verdi->refresh()->data_pagamento);
+        foreach ([$rata, $nuova, $aMano] as $quota) {
+            $this->assertNull($quota->refresh()->data_pagamento);
+        }
+        $this->assertSame(4, Movimento::query()->count());
     }
 
     public function test_legge_camt_e_rifiuta_i_file_estranei(): void

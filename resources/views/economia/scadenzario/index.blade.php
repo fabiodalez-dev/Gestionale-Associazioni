@@ -7,9 +7,8 @@
         'quota' => ['credit-card', 'info', 'Quota'],
         'documento' => ['file-earmark', 'warning', 'Documento'],
         'carica' => ['person-badge', 'primary', 'Mandato'],
-        'cinque-per-mille' => ['piggy-bank', 'info', 'Cinque per mille'],
         'scadenza' => ['calendar-check', 'secondary', 'Scadenza'],
-    ];
+    ] + $badgeFonti;
 @endphp
 
 @section('content')
@@ -19,7 +18,7 @@
 
 <p class="text-muted">
     Vista unificata di tutte le scadenze: quote da pagare, documenti dei soci,
-    mandati delle cariche sociali e scadenze personalizzate.
+    mandati delle cariche sociali, fatture, adempimenti e scadenze personalizzate.
 </p>
 
 <form method="GET" action="{{ route('scadenzario.index') }}" class="row g-2 mb-3">
@@ -31,6 +30,9 @@
             <option value="documento" @selected($filtroTipo === 'documento')>Documenti socio</option>
             <option value="carica" @selected($filtroTipo === 'carica')>Mandati cariche</option>
             <option value="scadenza" @selected($filtroTipo === 'scadenza')>Scadenze custom</option>
+            @foreach ($badgeFonti as $chiave => $badge)
+                <option value="{{ $chiave }}" @selected($filtroTipo === $chiave)>{{ $badge[2] }}</option>
+            @endforeach
         </select>
     </div>
     <div class="col-auto">

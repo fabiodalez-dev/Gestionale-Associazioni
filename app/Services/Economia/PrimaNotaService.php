@@ -9,6 +9,7 @@ use App\Models\Donazione;
 use App\Models\Movimento;
 use App\Models\Prenotazione;
 use App\Models\Quota;
+use App\Services\Fatture\FattureService;
 use App\Settings\AsdFiscoSettings;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
@@ -66,8 +67,8 @@ class PrimaNotaService
      * @var array<string, list<string>>
      */
     public const CATEGORIE_AUTOMATICHE = [
-        CategoriaMovimento::TIPO_ENTRATA => [self::CATEGORIA_QUOTE, self::CATEGORIA_CORSI, self::CATEGORIA_EVENTI, self::CATEGORIA_DONAZIONI],
-        CategoriaMovimento::TIPO_USCITA => [self::CATEGORIA_COMPENSI],
+        CategoriaMovimento::TIPO_ENTRATA => [self::CATEGORIA_QUOTE, self::CATEGORIA_CORSI, self::CATEGORIA_EVENTI, self::CATEGORIA_DONAZIONI, FattureService::CATEGORIA_ENTRATE],
+        CategoriaMovimento::TIPO_USCITA => [self::CATEGORIA_COMPENSI, FattureService::CATEGORIA_ENTRATE],
     ];
 
     /**
@@ -277,6 +278,29 @@ class PrimaNotaService
         }
 
         return $movimento;
+    }
+
+    /**
+     * Movimento di un documento (fattura, rimborso…) pagato o incassato, da
+     * chiamare nella stessa transazione che segna il documento. A differenza
+     * degli incassi dei gateway non è best-effort: se il movimento non nasce
+     * l'errore risale e il documento resta da pagare.
+     *
+     * @param  array{associazione_id: string, tipo: string, importo: float, data: string, categoria_id: string|null, descrizione: string, metodo: string|null, registrato_da?: string|null, natura?: string|null}  $attributi
+     */
+    public function registraDocumento(Model $origine, array $attributi): Movimento
+    {
+        return $this->creaMovimentoPerOrigine($origine, $attributi)
+            ?? throw new UscitaNonRegistrata('Movimento di '.$origine->getMorphClass().' '.$origine->getKey().' non registrato in prima nota.');
+    }
+
+    /** Toglie il movimento di un documento di cui si annulla il pagamento. */
+    public function annullaDocumento(Model $origine): void
+    {
+        Movimento::allTenants()
+            ->where('origine_type', $origine->getMorphClass())
+            ->where('origine_id', $origine->getKey())
+            ->get()->each->delete();
     }
 
     /**

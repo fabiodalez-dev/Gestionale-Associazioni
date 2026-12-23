@@ -4,6 +4,8 @@ namespace App\Services\Economia;
 
 use App\Models\Associazione;
 use App\Models\CategoriaMovimento;
+use App\Models\FatturaEmessa;
+use App\Models\FatturaRicevuta;
 use App\Models\Movimento;
 use App\Models\Quota;
 use App\Settings\AsdFiscoSettings;
@@ -111,6 +113,13 @@ class IvaMovimento
             return null;
         }
 
+        // Fattura di un fornitore: l'IVA è quella scritta sul documento, anche
+        // con più aliquote o con la ritenuta, che cambiano l'importo pagato
+        if ($movimento->origine_type === (new FatturaRicevuta)->getMorphClass()
+            && ($fattura = FatturaRicevuta::allTenants()->find($movimento->origine_id)) !== null) {
+            return $this->daFatturaRicevuta($movimento, $fattura, $categoria !== null ? (int) $categoria->detraibilita_iva : 100);
+        }
+
         $predefinita = $associazione->asdFisco()->aliquota_iva_default;
         [$aliquota, $naturaIva] = $this->aliquota($movimento, $categoria, $predefinita);
 
@@ -172,6 +181,25 @@ class IvaMovimento
     }
 
     /**
+     * @return array{aliquota_iva: string, natura_iva: null, imponibile: string, imposta: string, imposta_detraibile: string|null}
+     */
+    private function daFatturaRicevuta(Movimento $movimento, FatturaRicevuta $fattura, int $percentualeDetraibile): array
+    {
+        $imposta = ScorporoIva::inCentesimi($fattura->imposta);
+        $imponibile = ScorporoIva::inCentesimi($fattura->totale) - $imposta;
+        // Con più aliquote si salva quella media, che serve solo a raggruppare
+        $aliquota = $fattura->aliquota_iva ?? ($imponibile > 0 ? round($imposta * 100 / $imponibile, 2) : 0);
+
+        return [
+            'aliquota_iva' => number_format((float) $aliquota, 2, '.', ''),
+            'natura_iva' => null,
+            'imponibile' => self::euro($imponibile),
+            'imposta' => self::euro($imposta),
+            'imposta_detraibile' => $movimento->tipo === Movimento::TIPO_USCITA ? self::euro(ScorporoIva::detraibile($imposta, $percentualeDetraibile)) : null,
+        ];
+    }
+
+    /**
      * @return array{0: float, 1: string|null} aliquota e codice di esenzione
      */
     private function aliquota(Movimento $movimento, ?CategoriaMovimento $categoria, float $predefinita): array
@@ -180,6 +208,15 @@ class IvaMovimento
             $quota = Quota::allTenants()->find($movimento->origine_id);
             if ($quota !== null) {
                 return [$quota->aliquota_iva !== null ? (float) $quota->aliquota_iva : $predefinita, null];
+            }
+        }
+
+        // Fatture: l'aliquota è quella del documento. Con la scissione dei
+        // pagamenti si incassa solo l'imponibile
+        if ($movimento->origine_type === (new FatturaEmessa)->getMorphClass()) {
+            $fattura = FatturaEmessa::allTenants()->find($movimento->origine_id);
+            if ($fattura !== null) {
+                return $fattura->esigibilita === 'S' ? [0.0, null] : [(float) $fattura->aliquota_iva, $fattura->natura_iva];
             }
         }
 

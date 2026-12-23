@@ -611,6 +611,16 @@ CREATE TABLE `contatti_esterni` (
   `referente` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `email` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `telefono` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `partita_iva` varchar(28) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `codice_fiscale` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `indirizzo` varchar(60) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `cap` varchar(5) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `comune` varchar(60) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `provincia` varchar(2) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nazione` varchar(2) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'IT',
+  `codice_destinatario` varchar(7) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `pec` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `iban` varchar(34) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `note` text COLLATE utf8mb4_unicode_ci,
   `tag` json DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
@@ -1224,6 +1234,72 @@ CREATE TABLE `failed_jobs` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `failed_jobs_uuid_unique` (`uuid`),
   KEY `failed_jobs_connection_queue_failed_at_index` (`connection`,`queue`,`failed_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `fatture_emesse`;
+CREATE TABLE `fatture_emesse` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `contatto_esterno_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `fattura_collegata_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `tipo` varchar(4) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'TD01',
+  `stato` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'bozza',
+  `anno` smallint unsigned DEFAULT NULL,
+  `numero` int unsigned DEFAULT NULL,
+  `progressivo_invio` int unsigned DEFAULT NULL,
+  `data` date NOT NULL,
+  `scadenza` date DEFAULT NULL,
+  `causale` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `cliente` json DEFAULT NULL,
+  `righe` json NOT NULL,
+  `aliquota_iva` decimal(5,2) NOT NULL,
+  `natura_iva` varchar(5) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `riferimento_normativo` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `esigibilita` varchar(1) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'I',
+  `bollo` tinyint(1) NOT NULL DEFAULT '0',
+  `imponibile` decimal(12,2) NOT NULL DEFAULT '0.00',
+  `imposta` decimal(12,2) NOT NULL DEFAULT '0.00',
+  `totale` decimal(12,2) NOT NULL DEFAULT '0.00',
+  `xml` longtext COLLATE utf8mb4_unicode_ci,
+  `incassata_il` date DEFAULT NULL,
+  `compensata` tinyint(1) NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_fatture_emesse_numero` (`associazione_id`,`anno`,`numero`),
+  KEY `fatture_emesse_contatto_esterno_id_foreign` (`contatto_esterno_id`),
+  KEY `fatture_emesse_fattura_collegata_id_foreign` (`fattura_collegata_id`),
+  CONSTRAINT `fatture_emesse_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fatture_emesse_contatto_esterno_id_foreign` FOREIGN KEY (`contatto_esterno_id`) REFERENCES `contatti_esterni` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fatture_emesse_fattura_collegata_id_foreign` FOREIGN KEY (`fattura_collegata_id`) REFERENCES `fatture_emesse` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `fatture_ricevute`;
+CREATE TABLE `fatture_ricevute` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `contatto_esterno_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `categoria_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `tipo` varchar(4) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'TD01',
+  `fornitore` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `numero` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `data` date NOT NULL,
+  `scadenza` date DEFAULT NULL,
+  `descrizione` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `aliquota_iva` decimal(5,2) DEFAULT NULL,
+  `imposta` decimal(12,2) NOT NULL DEFAULT '0.00',
+  `totale` decimal(12,2) NOT NULL,
+  `ritenuta` decimal(12,2) NOT NULL DEFAULT '0.00',
+  `pagata_il` date DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `fatture_ricevute_contatto_esterno_id_foreign` (`contatto_esterno_id`),
+  KEY `fatture_ricevute_categoria_id_foreign` (`categoria_id`),
+  KEY `fatture_ricevute_associazione_id_scadenza_index` (`associazione_id`,`scadenza`),
+  CONSTRAINT `fatture_ricevute_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fatture_ricevute_categoria_id_foreign` FOREIGN KEY (`categoria_id`) REFERENCES `categorie_movimento` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fatture_ricevute_contatto_esterno_id_foreign` FOREIGN KEY (`contatto_esterno_id`) REFERENCES `contatti_esterni` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `feedback_eventi`;
@@ -3459,6 +3535,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_21_160100_add_socio_tutelato_to_prenotazioni', 1),
 ('2026_12_22_100000_add_pagata_da_account_to_quote_e_prenotazioni', 1),
 ('2026_12_22_120000_add_rendiconto_per_cassa', 1),
-('2026_12_22_140000_create_cinque_per_mille_tables', 1);
+('2026_12_22_140000_create_cinque_per_mille_tables', 1),
+('2026_12_22_160000_create_fatture_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

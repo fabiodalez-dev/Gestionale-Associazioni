@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Relazioni;
 
 use App\Models\ContattoEsterno;
+use App\Rules\Iban;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -31,6 +32,16 @@ class ContattoEsternoRequest extends FormRequest
             'telefono' => ['nullable', 'string', 'max:30'],
             'note' => ['nullable', 'string', 'max:5000'],
             'tag' => ['nullable', 'string', 'max:500'],
+            'partita_iva' => ['nullable', 'string', 'max:28', 'regex:/^[A-Za-z0-9]+$/'],
+            'codice_fiscale' => ['nullable', 'string', 'regex:/^([A-Za-z0-9]{16}|\d{11})$/'],
+            'indirizzo' => ['nullable', 'string', 'max:60'],
+            'cap' => ['nullable', 'digits:5'],
+            'comune' => ['nullable', 'string', 'max:60'],
+            'provincia' => ['nullable', 'alpha', 'size:2'],
+            'nazione' => ['nullable', 'alpha', 'size:2'],
+            'codice_destinatario' => ['nullable', 'alpha_num:ascii', 'min:6', 'max:7'],
+            'pec' => ['nullable', 'email', 'max:255'],
+            'iban' => ['nullable', 'string', 'max:34', new Iban],
         ];
     }
 
@@ -50,7 +61,34 @@ class ContattoEsternoRequest extends FormRequest
             'telefono' => $this->validated('telefono'),
             'note' => $this->validated('note'),
             'tag' => $this->tagNormalizzati(),
+            ...$this->datiFiscali(),
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $maiuscoli = [];
+        foreach (['partita_iva', 'codice_fiscale', 'provincia', 'nazione', 'codice_destinatario', 'iban'] as $campo) {
+            if (is_string($this->input($campo))) {
+                $maiuscoli[$campo] = strtoupper((string) preg_replace('/\s+/', '', $this->input($campo))) ?: null;
+            }
+        }
+        $this->merge($maiuscoli);
+    }
+
+    /**
+     * Dati per le fatture: solo quelli presenti nel modulo inviato.
+     *
+     * @return array<string, mixed>
+     */
+    private function datiFiscali(): array
+    {
+        $dati = $this->safe()->only(['partita_iva', 'codice_fiscale', 'indirizzo', 'cap', 'comune', 'provincia', 'nazione', 'codice_destinatario', 'pec', 'iban']);
+        if (array_key_exists('nazione', $dati)) {
+            $dati['nazione'] ??= 'IT';
+        }
+
+        return $dati;
     }
 
     /**

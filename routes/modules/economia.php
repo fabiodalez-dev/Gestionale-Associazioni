@@ -9,6 +9,8 @@ use App\Http\Controllers\Economia\RendicontoCassaController;
 use App\Http\Controllers\Economia\ReportEconomicoController;
 use App\Http\Controllers\Economia\ScadenzarioController;
 use App\Http\Controllers\Economia\SollecitoQuoteController;
+use App\Http\Controllers\Fatture\FatturaEmessaController;
+use App\Http\Controllers\Fatture\FatturaRicevutaController;
 use App\Http\Middleware\FrontendPubblico\RisolviTenantPubblico;
 use Illuminate\Support\Facades\Route;
 use Spatie\Honeypot\ProtectAgainstSpam;
@@ -56,6 +58,33 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::get('/cinque-per-mille/{contributo}/pdf', [CinquePerMilleController::class, 'pdf'])->name('cinque-per-mille.pdf');
     Route::post('/cinque-per-mille/{contributo}/spese', [CinquePerMilleController::class, 'imputa'])->name('cinque-per-mille.spese.imputa');
     Route::delete('/cinque-per-mille/{contributo}/spese/{spesa}', [CinquePerMilleController::class, 'togli'])->name('cinque-per-mille.spese.togli');
+
+    // Fatture elettroniche: emesse (file XML) e ricevute
+    Route::prefix('fatture')->name('fatture.')->group(function (): void {
+        Route::get('/', [FatturaEmessaController::class, 'index'])->name('index');
+        Route::post('/', [FatturaEmessaController::class, 'store'])->name('store');
+        Route::get('/nuova', [FatturaEmessaController::class, 'create'])->name('create');
+        Route::put('/impostazioni', [FatturaEmessaController::class, 'impostazioni'])->name('impostazioni');
+        Route::get('/{fattura}', [FatturaEmessaController::class, 'show'])->name('show')->whereUuid('fattura');
+        Route::put('/{fattura}', [FatturaEmessaController::class, 'update'])->name('update')->whereUuid('fattura');
+        Route::delete('/{fattura}', [FatturaEmessaController::class, 'destroy'])->name('destroy')->whereUuid('fattura');
+        Route::get('/{fattura}/modifica', [FatturaEmessaController::class, 'edit'])->name('edit')->whereUuid('fattura');
+        Route::get('/{fattura}/pdf', [FatturaEmessaController::class, 'pdf'])->name('pdf');
+        Route::get('/{fattura}/file', [FatturaEmessaController::class, 'xml'])->name('xml');
+        Route::post('/{fattura}/emetti', [FatturaEmessaController::class, 'emetti'])->name('emetti');
+        Route::post('/{fattura}/riapri', [FatturaEmessaController::class, 'riapri'])->name('riapri');
+        Route::post('/{fattura}/incassa', [FatturaEmessaController::class, 'incassa'])->name('incassa');
+        Route::post('/{fattura}/annulla-incasso', [FatturaEmessaController::class, 'annullaIncasso'])->name('annulla-incasso');
+    });
+    Route::prefix('fatture-ricevute')->name('fatture-ricevute.')->group(function (): void {
+        Route::get('/', [FatturaRicevutaController::class, 'index'])->name('index');
+        Route::post('/', [FatturaRicevutaController::class, 'store'])->name('store');
+        Route::post('/importa', [FatturaRicevutaController::class, 'importa'])->name('importa');
+        Route::put('/{fattura}', [FatturaRicevutaController::class, 'update'])->name('update');
+        Route::delete('/{fattura}', [FatturaRicevutaController::class, 'destroy'])->name('destroy');
+        Route::post('/{fattura}/paga', [FatturaRicevutaController::class, 'paga'])->name('paga');
+        Route::post('/{fattura}/annulla', [FatturaRicevutaController::class, 'annullaPagamento'])->name('annulla');
+    });
 
     // f.15 — elenco donazioni
     Route::get('/donazioni', [DonazioneAdminController::class, 'index'])->name('donazioni.index');

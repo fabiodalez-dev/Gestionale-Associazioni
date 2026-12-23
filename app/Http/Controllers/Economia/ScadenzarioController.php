@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers\Economia;
 
+use App\Contracts\HaScadenze;
 use App\Http\Controllers\Controller;
 use App\Models\Carica;
 use App\Models\ContributoCinquePerMille;
 use App\Models\DocumentoSocio;
+use App\Models\FatturaEmessa;
+use App\Models\FatturaRicevuta;
 use App\Models\Quota;
 use App\Models\Scadenza;
 use App\Models\Utente;
@@ -25,7 +28,17 @@ use Illuminate\View\View;
  */
 class ScadenzarioController extends Controller
 {
-    public const TIPI = ['quota', 'documento', 'carica', 'scadenza', 'cinque-per-mille'];
+    public const TIPI = ['quota', 'documento', 'carica', 'scadenza'];
+
+    /**
+     * Moduli con scadenze proprie: li vede chi può vedere il modello.
+     *
+     * @var array<string, array{0: array{0: string, 1: string, 2: string}, 1: list<class-string<HaScadenze>>}>
+     */
+    public const FONTI = [
+        'fattura' => [['receipt', 'primary', 'Fattura'], [FatturaEmessa::class, FatturaRicevuta::class]],
+        'cinque-per-mille' => [['piggy-bank', 'info', 'Cinque per mille'], [ContributoCinquePerMille::class]],
+    ];
 
     /** Range di default: da oggi a +90 giorni. */
     public const GIORNI_DEFAULT = 90;
@@ -36,7 +49,7 @@ class ScadenzarioController extends Controller
         $utente = $request->user();
 
         [$dal, $al] = $this->range($request);
-        $tipo = in_array($request->query('tipo'), self::TIPI, true) ? (string) $request->query('tipo') : null;
+        $tipo = in_array($request->query('tipo'), [...self::TIPI, ...array_keys(self::FONTI)], true) ? (string) $request->query('tipo') : null;
 
         $voci = collect();
 
@@ -56,8 +69,15 @@ class ScadenzarioController extends Controller
             $voci = $voci->merge($this->scadenzeCustom($dal, $al));
         }
 
-        if ($this->includi('cinque-per-mille', $tipo, $utente, 'economia.view') && $utente->can('viewAny', ContributoCinquePerMille::class)) {
-            $voci = $voci->merge($this->cinquePerMille($dal, $al));
+        foreach (self::FONTI as $chiave => [, $classi]) {
+            if ($tipo !== null && $tipo !== $chiave) {
+                continue;
+            }
+            foreach ($classi as $classe) {
+                if ($utente->can('viewAny', $classe)) {
+                    $voci = $voci->merge(array_map(fn (array $voce) => ['tipo' => $chiave] + $voce, $classe::scadenze($dal, $al)));
+                }
+            }
         }
 
         return view('economia.scadenzario.index', [
@@ -65,6 +85,7 @@ class ScadenzarioController extends Controller
             'dal' => $dal,
             'al' => $al,
             'filtroTipo' => $tipo,
+            'badgeFonti' => array_map(fn (array $fonte) => $fonte[0], self::FONTI),
         ]);
     }
 
@@ -127,31 +148,6 @@ class ScadenzarioController extends Controller
                 'url' => route('quote.index', ['year' => $quota->anno]),
             ])
             ->all();
-    }
-
-    /**
-     * Adempimenti del cinque per mille ancora da fare nel range.
-     *
-     * @return list<array<string, mixed>>
-     */
-    protected function cinquePerMille(Carbon $dal, Carbon $al): array
-    {
-        $voci = [];
-        foreach (ContributoCinquePerMille::query()->get() as $contributo) {
-            foreach ($contributo->adempimenti() as $adempimento) {
-                if ($adempimento['fatto'] === null && $adempimento['entro']->betweenIncluded($dal, $al)) {
-                    $voci[] = [
-                        'tipo' => 'cinque-per-mille',
-                        'titolo' => $adempimento['titolo'],
-                        'dettaglio' => 'Cinque per mille '.$contributo->anno_finanziario,
-                        'data' => $adempimento['entro'],
-                        'url' => route('cinque-per-mille.show', $contributo),
-                    ];
-                }
-            }
-        }
-
-        return $voci;
     }
 
     /**

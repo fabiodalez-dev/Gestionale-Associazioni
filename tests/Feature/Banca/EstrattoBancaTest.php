@@ -4,10 +4,15 @@ namespace Tests\Feature\Banca;
 
 use App\Models\FatturaRicevuta;
 use App\Models\Movimento;
+use App\Models\Ricevuta;
 use App\Models\RigaBanca;
+use App\Notifications\Quote\PagamentoQuotaNotification;
 use App\Services\Fatture\FattureService;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
 use Tests\Feature\Economia\ConfiguraTenantEconomia;
 use Tests\TestCase;
 
@@ -127,5 +132,31 @@ class EstrattoBancaTest extends TestCase
 
         $this->delete(route('prima-nota.destroy', $canone->movimento_id))->assertSessionHasNoErrors();
         $this->assertSame(RigaBanca::STATO_NUOVA, $canone->refresh()->stato);
+    }
+
+    public function test_un_deadlock_sulla_ricevuta_o_in_prima_nota_annulla_tutto_e_non_manda_email(): void
+    {
+        Notification::fake();
+        $socio = $this->creaSocio(['nome' => 'Lucia', 'cognome' => 'Bianchi']);
+        $quota = $this->creaQuota($socio, ['importo' => 30]);
+        $this->post(route('banca.importa'), ['file' => $this->csv(today()->format('d/m/Y').';Bianchi Lucia;;30,00')]);
+        $riga = RigaBanca::query()->sole();
+        $abbina = fn () => $this->post(route('banca.abbina', $riga), ['proposta' => 'quota:'.$quota->id]);
+
+        foreach ([Ricevuta::class, Movimento::class] as $modello) {
+            $evento = 'eloquent.creating: '.$modello;
+            Event::listen($evento, fn () => throw new QueryException('mysql', 'insert', [], new \PDOException('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock; try restarting transaction')));
+            $abbina()->assertStatus(500);
+            Event::forget($evento);
+
+            $this->assertNull($quota->refresh()->data_pagamento, $modello);
+            $this->assertSame([RigaBanca::STATO_NUOVA, null], [$riga->refresh()->stato, $riga->movimento_id], $modello);
+            $this->assertSame([0, 0], [Ricevuta::query()->count(), Movimento::query()->count()], $modello);
+        }
+        Notification::assertNothingSent();
+
+        $abbina()->assertSessionHasNoErrors();
+        $this->assertNotNull($riga->refresh()->movimento_id);
+        Notification::assertSentToTimes($socio, PagamentoQuotaNotification::class, 1);
     }
 }

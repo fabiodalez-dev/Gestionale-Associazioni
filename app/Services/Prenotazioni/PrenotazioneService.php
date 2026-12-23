@@ -458,7 +458,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
     protected function verificaAnnullabile(Prenotazione $prenotazione, Evento $evento, Account|Utente $attore): void
     {
         if (in_array($prenotazione->stato, [Prenotazione::STATO_ANNULLATA, Prenotazione::STATO_SCADUTA], true)) {
-            throw PrenotazioneException::nonAnnullabile('È già annullata o scaduta.');
+            throw PrenotazioneException::nonAnnullabile(__('È già annullata o scaduta.'));
         }
 
         // Admin: sempre (rimborsi manuali in v1)
@@ -471,7 +471,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
         }
 
         if ($prenotazione->checkin_at !== null) {
-            throw PrenotazioneException::nonAnnullabile('Il check-in è già stato effettuato.');
+            throw PrenotazioneException::nonAnnullabile(__('Il check-in è già stato effettuato.'));
         }
 
         if ($prenotazione->stato === Prenotazione::STATO_CONFERMATA) {

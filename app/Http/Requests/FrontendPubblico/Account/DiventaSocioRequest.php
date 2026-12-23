@@ -31,7 +31,7 @@ class DiventaSocioRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'motivazione' => 'motivazione',
+            'motivazione' => __('motivazione'),
         ];
     }
 }

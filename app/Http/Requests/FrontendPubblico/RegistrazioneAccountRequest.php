@@ -43,7 +43,7 @@ class RegistrazioneAccountRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'privacy.accepted' => 'Devi accettare l\'informativa sulla privacy per registrarti.',
+            'privacy.accepted' => __('Devi accettare l\'informativa sulla privacy per registrarti.'),
             ...PasswordPolicy::messages(),
         ];
     }
@@ -54,12 +54,12 @@ class RegistrazioneAccountRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'nome' => 'nome',
-            'cognome' => 'cognome',
-            'email' => 'email',
-            'telefono' => 'telefono',
-            'password' => 'password',
-            'privacy' => 'consenso privacy',
+            'nome' => __('nome'),
+            'cognome' => __('cognome'),
+            'email' => __('email'),
+            'telefono' => __('telefono'),
+            'password' => __('password'),
+            'privacy' => __('consenso privacy'),
         ];
     }
 }

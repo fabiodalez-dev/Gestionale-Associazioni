@@ -2,6 +2,7 @@
 
 namespace App\Settings;
 
+use App\Services\FrontendPubblico\LinguaSito;
 use Illuminate\Support\Str;
 
 /**
@@ -35,6 +36,9 @@ class ModuliSettings extends ImpostazioniAssociazione
 
     /** Id dei campi personalizzati mostrati nella preiscrizione (null = tutti). */
     public ?array $campi_personalizzati_preiscrizione;
+
+    /** Lingue del sito oltre all'italiano (null = solo italiano). */
+    public ?array $lingue;
 
     public static function group(): string
     {
@@ -107,6 +111,7 @@ class ModuliSettings extends ImpostazioniAssociazione
 
         $nascosti = array_values(array_intersect(self::CAMPI_NASCONDIBILI, (array) ($valori['campi_nascosti_preiscrizione'] ?? [])));
         $personalizzati = $valori['campi_personalizzati_preiscrizione'] ?? null;
+        $lingue = array_values(array_intersect(array_keys(LinguaSito::LINGUE), (array) ($valori['lingue'] ?? [])));
 
         return [
             'colore_primario' => preg_match('/^#[0-9a-fA-F]{6}$/', $colore) === 1 ? strtoupper($colore) : self::COLORE_DEFAULT,
@@ -117,6 +122,7 @@ class ModuliSettings extends ImpostazioniAssociazione
             'consensi' => $consensi === [] ? null : array_values($consensi),
             'campi_nascosti_preiscrizione' => $nascosti === [] ? null : $nascosti,
             'campi_personalizzati_preiscrizione' => is_array($personalizzati) ? array_values(array_map('strval', $personalizzati)) : null,
+            'lingue' => $lingue === [] ? null : $lingue,
         ];
     }
 }

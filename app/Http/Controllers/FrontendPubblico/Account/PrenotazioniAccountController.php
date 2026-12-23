@@ -150,7 +150,7 @@ class PrenotazioniAccountController extends Controller
                 'associazione' => $associazione->slug,
                 'prenotazione' => $prenotazione->id,
             ])
-            ->with('success', 'Prenotazione annullata.');
+            ->with('success', __('Prenotazione annullata.'));
     }
 
     /**

@@ -12,17 +12,17 @@
 @if ($linkInvito !== null)
     <div class="col-12">
         <div class="card border-primary">
-            <div class="card-header bg-primary text-white"><i class="bi bi-megaphone me-2"></i>Porta un amico</div>
+            <div class="card-header bg-primary text-white"><i class="bi bi-megaphone me-2"></i>{{ __('Porta un amico') }}</div>
             <div class="card-body">
-                <p class="mb-2">Invita i tuoi amici a iscriversi! Condividi il tuo link personale: quando si iscrivono con questo link, vieni conteggiato come ambasciatore.</p>
+                <p class="mb-2">{{ __('Invita i tuoi amici a iscriversi! Condividi il tuo link personale: quando si iscrivono con questo link, vieni conteggiato come ambasciatore.') }}</p>
                 <div class="input-group">
-                    <input type="text" class="form-control" id="referralLink" value="{{ $linkInvito }}" readonly aria-label="Link di invito">
+                    <input type="text" class="form-control" id="referralLink" value="{{ $linkInvito }}" readonly aria-label="{{ __('Link di invito') }}">
                     <button class="btn btn-outline-primary" type="button"
                             data-copia-da="referralLink" data-copia-icona="bi bi-check-lg" data-copia-feedback=" Copiato">
-                        <i class="bi bi-clipboard me-1"></i>Copia
+                        <i class="bi bi-clipboard me-1"></i>{{ __('Copia') }}
                     </button>
                 </div>
-                <div class="small text-muted mt-2">Il tuo codice: <code>{{ $codice }}</code></div>
+                <div class="small text-muted mt-2">{{ __('Il tuo codice:') }} <code>{{ $codice }}</code></div>
             </div>
         </div>
     </div>

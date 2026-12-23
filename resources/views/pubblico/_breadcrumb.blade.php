@@ -16,7 +16,7 @@
         ])->all(),
     ];
 @endphp
-<nav aria-label="breadcrumb" class="mb-3">
+<nav aria-label="{{ __('breadcrumb') }}" class="mb-3">
     <ol class="breadcrumb small">
         @foreach ($voci as $voce)
             @if ($loop->last)

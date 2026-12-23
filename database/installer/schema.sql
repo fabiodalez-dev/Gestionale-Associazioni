@@ -3931,6 +3931,42 @@ CREATE TABLE `voti_riunione` (
   CONSTRAINT `voti_riunione_votazione_id_foreign` FOREIGN KEY (`votazione_id`) REFERENCES `votazioni_riunione` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `webhook_consegne`;
+CREATE TABLE `webhook_consegne` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `webhook_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `evento` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `contenuto` longtext COLLATE utf8mb4_unicode_ci NOT NULL,
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'in_attesa',
+  `tentativi` smallint unsigned NOT NULL DEFAULT '0',
+  `codice_http` smallint unsigned DEFAULT NULL,
+  `errore` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `webhook_consegne_associazione_id_foreign` (`associazione_id`),
+  KEY `webhook_consegne_webhook_id_created_at_index` (`webhook_id`,`created_at`),
+  CONSTRAINT `webhook_consegne_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `webhook_consegne_webhook_id_foreign` FOREIGN KEY (`webhook_id`) REFERENCES `webhook_uscita` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `webhook_uscita`;
+CREATE TABLE `webhook_uscita` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nome` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `url` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `segreto` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `eventi` json NOT NULL,
+  `attivo` tinyint(1) NOT NULL DEFAULT '1',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `webhook_uscita_associazione_id_foreign` (`associazione_id`),
+  CONSTRAINT `webhook_uscita_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Migration già applicate dallo schema: `php artisan migrate` eseguirà solo quelle nuove.
 INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('0001_01_01_000000_create_users_table', 1),
@@ -4087,6 +4123,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_22_180200_create_registro_trattamenti_e_violazioni', 1),
 ('2026_12_22_180300_create_bandi', 1),
 ('2026_12_22_190000_create_convenzioni_materiale_e_push', 1),
-('2026_12_22_190100_create_richieste_firma', 1);
+('2026_12_22_190100_create_richieste_firma', 1),
+('2026_12_22_200000_create_webhook_uscita', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -58,7 +58,7 @@ class RinnovoAccountController extends Controller
         // è stata emessa adesso e l'esito è un successo, non un avviso
         if ($quota === null && ! $avevaTessera && $this->rinnovi->haTesseraAnno($socio, $anno)) {
             return redirect($pagina)
-                ->with('success', 'La quota '.$anno.' risulta già pagata: la tessera per il '.$anno.' è stata emessa.');
+                ->with('success', __('La quota :anno risulta già pagata: la tessera per il :anno è stata emessa.', ['anno' => $anno]));
         }
 
         // Quota già pagata ma emissione della tessera non riuscita: la tessera
@@ -66,12 +66,12 @@ class RinnovoAccountController extends Controller
         if ($quota === null && ! $this->rinnovi->haTesseraAnno($socio, $anno)
             && $this->rinnovi->puoRinnovare($socio, $anno) && $this->rinnovi->quotaAnnoPagata($socio, $anno)) {
             return redirect($pagina)
-                ->with('warning', 'La quota '.$anno.' risulta già pagata, ma la tessera non è stata emessa. Riprova più tardi o contatta la segreteria.');
+                ->with('warning', __('La quota :anno risulta già pagata, ma la tessera non è stata emessa. Riprova più tardi o contatta la segreteria.', ['anno' => $anno]));
         }
 
         if ($quota === null) {
             return redirect($pagina)
-                ->with('warning', 'Il rinnovo non è disponibile: la tessera per il '.$anno.' risulta già emessa oppure il profilo socio non è attivo.');
+                ->with('warning', __('Il rinnovo non è disponibile: la tessera per il :anno risulta già emessa oppure il profilo socio non è attivo.', ['anno' => $anno]));
         }
 
         if ($tutela !== null) {

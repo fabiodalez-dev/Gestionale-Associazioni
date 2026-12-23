@@ -385,7 +385,7 @@ class FormIscrizioneService
             // Solo indici interi: i certificati si parcheggiano per indice
             'familiari' => ['nullable', 'array', 'max:'.$massimo, function (string $attributo, mixed $valore, Closure $fallisci): void {
                 if (is_array($valore) && array_filter(array_keys($valore), fn ($k) => ! is_int($k) || $k < 0) !== []) {
-                    $fallisci('I familiari non sono validi: ricarica la pagina e compila di nuovo il modulo.');
+                    $fallisci(__('I familiari non sono validi: ricarica la pagina e compila di nuovo il modulo.'));
                 }
             }],
             'familiari.*.nome' => ['required', 'string', 'max:100'],
@@ -421,7 +421,7 @@ class FormIscrizioneService
 
         $errori = [];
         if (! filter_var($input['privacy_familiari'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
-            $errori['privacy_familiari'] = 'Per iscrivere un familiare minorenne accetta l\'informativa sulla privacy anche per lui, come genitore o tutore.';
+            $errori['privacy_familiari'] = __('Per iscrivere un familiare minorenne accetta l\'informativa sulla privacy anche per lui, come genitore o tutore.');
         }
 
         // Chi compila minorenne: il tutore è il suo, già chiesto in rules()
@@ -433,8 +433,8 @@ class FormIscrizioneService
             $chiedeCodice = collect($this->schema($associazione)['campi_standard'])
                 ->contains(fn (array $riga): bool => $riga['campo'] === 'codice_fiscale' && $riga['visibile']);
             $errori += $chiedeCodice
-                ? ['codice_fiscale' => 'Serve il tuo codice fiscale: sei il tutore dei familiari minorenni.']
-                : ['familiari' => 'Per iscrivere un familiare minorenne serve il codice fiscale del tutore, che questo modulo non chiede: rivolgiti alla segreteria.'];
+                ? ['codice_fiscale' => __('Serve il tuo codice fiscale: sei il tutore dei familiari minorenni.')]
+                : ['familiari' => __('Per iscrivere un familiare minorenne serve il codice fiscale del tutore, che questo modulo non chiede: rivolgiti alla segreteria.')];
         }
 
         return $errori;

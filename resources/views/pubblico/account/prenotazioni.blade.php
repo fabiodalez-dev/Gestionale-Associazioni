@@ -1,16 +1,16 @@
 @extends('pubblico.layouts.app')
 
-@section('title', 'Le mie prenotazioni — '.$associazione->nome)
+@section('title', __('Le mie prenotazioni — ').$associazione->nome)
 
 @section('content')
-    <h1 class="h3 mb-4">Le mie prenotazioni</h1>
+    <h1 class="h3 mb-4">{{ __('Le mie prenotazioni') }}</h1>
 
     @include('pubblico.account._nav')
 
     {{-- Filtri per stato --}}
     <div class="d-flex flex-wrap gap-2 mb-3">
         <a href="{{ route('pubblico.account.prenotazioni.index', $associazione->slug) }}"
-           class="btn btn-sm {{ $statoFiltro === null ? 'btn-primary' : 'btn-outline-secondary' }}">Tutte</a>
+           class="btn btn-sm {{ $statoFiltro === null ? 'btn-primary' : 'btn-outline-secondary' }}">{{ __('Tutte') }}</a>
         @foreach ([
             \App\Models\Prenotazione::STATO_CONFERMATA => 'Confermate',
             \App\Models\Prenotazione::STATO_IN_APPROVAZIONE => 'In approvazione',
@@ -27,7 +27,7 @@
     @if ($prenotazioni->isEmpty())
         <div class="text-center text-muted py-5">
             <i class="bi bi-ticket-perforated display-5 d-block mb-2"></i>
-            Nessuna prenotazione{{ $statoFiltro !== null ? ' con questo stato' : '' }}.
+            {{ $statoFiltro !== null ? __('Nessuna prenotazione con questo stato.') : __('Nessuna prenotazione.') }}
         </div>
     @else
         <div class="card">
@@ -35,11 +35,11 @@
                 <table class="table table-hover align-middle mb-0">
                     <thead>
                         <tr>
-                            <th>Evento</th>
-                            <th>Data</th>
-                            <th>Posti</th>
-                            <th>Codice</th>
-                            <th>Stato</th>
+                            <th>{{ __('Evento') }}</th>
+                            <th>{{ __('Data') }}</th>
+                            <th>{{ __('Posti') }}</th>
+                            <th>{{ __('Codice') }}</th>
+                            <th>{{ __('Stato') }}</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -53,12 +53,12 @@
                                 <td>
                                     @include('pubblico.account._stato-badge')
                                     @if ($posizioniCoda->has($prenotazione->id))
-                                        <span class="small text-muted d-block">in coda: {{ $posizioniCoda->get($prenotazione->id) }}&ordm;</span>
+                                        <span class="small text-muted d-block">{{ __('in coda: :idº', ['id' => $posizioniCoda->get($prenotazione->id)]) }}</span>
                                     @endif
                                 </td>
                                 <td class="text-end">
                                     <a href="{{ route('pubblico.account.prenotazioni.show', ['associazione' => $associazione->slug, 'prenotazione' => $prenotazione->id]) }}"
-                                       class="btn btn-sm btn-outline-secondary">Dettaglio</a>
+                                       class="btn btn-sm btn-outline-secondary">{{ __('Dettaglio') }}</a>
                                 </td>
                             </tr>
                         @endforeach
@@ -73,18 +73,18 @@
     @endif
 
     @if ($ricevutePassate->isNotEmpty() || $quotePassate->isNotEmpty())
-        <h2 class="h5 mt-4">Ricevute di tutele concluse</h2>
-        <p class="text-muted small">Prenotazioni e quote che hai pagato per un minore quando ne eri tutore.</p>
+        <h2 class="h5 mt-4">{{ __('Ricevute di tutele concluse') }}</h2>
+        <p class="text-muted small">{{ __('Prenotazioni e quote che hai pagato per un minore quando ne eri tutore.') }}</p>
         <ul class="list-group">
             @foreach ($ricevutePassate as $passata)
                 <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <div>
-                        <span class="fw-semibold">{{ $passata->evento?->titolo ?? 'Evento archiviato' }}</span>
-                        <span class="text-muted small d-block">Pagata il {{ $passata->pagata_at?->format('d/m/Y') }}</span>
+                        <span class="fw-semibold">{{ $passata->evento?->titolo ?? __('Evento archiviato') }}</span>
+                        <span class="text-muted small d-block">{{ __('Pagata il :data', ['data' => $passata->pagata_at?->format('d/m/Y')]) }}</span>
                     </div>
                     <a class="btn btn-sm btn-outline-secondary"
                        href="{{ route('pubblico.account.prenotazioni.ricevuta', ['associazione' => $associazione->slug, 'prenotazione' => $passata->id]) }}">
-                        <i class="bi bi-file-earmark-pdf me-1"></i>Ricevuta
+                        <i class="bi bi-file-earmark-pdf me-1"></i>{{ __('Ricevuta') }}
                     </a>
                 </li>
             @endforeach
@@ -92,11 +92,11 @@
                 <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <div>
                         <span class="fw-semibold">{{ $quota->tipo }} {{ $quota->anno }}</span>
-                        <span class="text-muted small d-block">Pagata il {{ $quota->data_pagamento?->format('d/m/Y') }}</span>
+                        <span class="text-muted small d-block">{{ __('Pagata il :data', ['data' => $quota->data_pagamento?->format('d/m/Y')]) }}</span>
                     </div>
                     <a class="btn btn-sm btn-outline-secondary"
                        href="{{ route('pubblico.account.quote.ricevuta', ['associazione' => $associazione->slug, 'quota' => $quota->id]) }}">
-                        <i class="bi bi-file-earmark-pdf me-1"></i>Ricevuta
+                        <i class="bi bi-file-earmark-pdf me-1"></i>{{ __('Ricevuta') }}
                     </a>
                 </li>
             @endforeach

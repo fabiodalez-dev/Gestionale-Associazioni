@@ -164,7 +164,7 @@ class AllegatiIscrizione
                 'max:'.self::FIRMA_LUNGHEZZA_MASSIMA,
                 function (string $attributo, mixed $valore, Closure $fallisci): void {
                     if (! is_string($valore) || $this->ricodificaFirma($valore) === null) {
-                        $fallisci('La firma è vuota o non è valida: cancellala e firma di nuovo nel riquadro.');
+                        $fallisci(__('La firma è vuota o non è valida: cancellala e firma di nuovo nel riquadro.'));
                     }
                 },
             ];
@@ -184,7 +184,7 @@ class AllegatiIscrizione
                 // l'EXIF: si chiede una foto più piccola (i PDF non c'entrano)
                 function (string $attributo, mixed $valore, Closure $fallisci): void {
                     if ($valore instanceof UploadedFile && RiduciImmagine::oltreIlLimite($valore)) {
-                        $fallisci('La foto del certificato è troppo grande: scattala con una risoluzione più bassa o caricala in PDF.');
+                        $fallisci(__('La foto del certificato è troppo grande: scattala con una risoluzione più bassa o caricala in PDF.'));
                     }
                 },
             ];
@@ -223,14 +223,14 @@ class AllegatiIscrizione
     public function attributi(): array
     {
         return [
-            self::CAMPO_FIRMA => 'firma',
-            self::CAMPO_FIRMATARIO => 'nome di chi firma',
-            self::CAMPO_DIGITATA => 'firma da tastiera',
-            self::CAMPO_QUALITA => 'firmo come',
-            self::CAMPO_CERTIFICATO => 'certificato medico',
-            self::CAMPO_SOTTOTIPO => 'tipo di certificato',
-            self::CAMPO_RILASCIO => 'data di rilascio del certificato',
-            self::CAMPO_SCADENZA => 'scadenza del certificato',
+            self::CAMPO_FIRMA => __('firma'),
+            self::CAMPO_FIRMATARIO => __('nome di chi firma'),
+            self::CAMPO_DIGITATA => __('firma da tastiera'),
+            self::CAMPO_QUALITA => __('firmo come'),
+            self::CAMPO_CERTIFICATO => __('certificato medico'),
+            self::CAMPO_SOTTOTIPO => __('tipo di certificato'),
+            self::CAMPO_RILASCIO => __('data di rilascio del certificato'),
+            self::CAMPO_SCADENZA => __('scadenza del certificato'),
         ];
     }
 
@@ -240,21 +240,21 @@ class AllegatiIscrizione
     public function messaggi(): array
     {
         return [
-            self::CAMPO_FIRMA.'.required' => 'Firma il modulo nel riquadro della firma.',
-            self::CAMPO_FIRMA.'.required_without' => 'Firma il modulo nel riquadro, oppure scrivi il tuo nome e spunta "Firmo scrivendo il mio nome".',
-            self::CAMPO_FIRMATARIO.'.required_with' => 'Scrivi nome e cognome di chi firma.',
-            'familiari.*.'.self::CAMPO_CERTIFICATO.'.required' => 'Carica il certificato medico di ogni familiare.',
-            'familiari.*.'.self::CAMPO_CERTIFICATO.'.max' => 'Il certificato medico non può superare 10 MB.',
-            'familiari.*.'.self::CAMPO_CERTIFICATO.'.mimes' => 'Il certificato medico deve essere un PDF o una foto (JPG, PNG o WebP).',
-            'familiari.*.'.self::CAMPO_CERTIFICATO.'.mimetypes' => 'Il certificato medico deve essere un PDF o una foto (JPG, PNG o WebP).',
-            'familiari.*.'.self::CAMPO_SCADENZA.'.after_or_equal' => 'Il certificato medico di un familiare è già scaduto: carica quello in corso di validità.',
-            self::CAMPO_FIRMA.'.max' => 'La firma è troppo grande: cancellala e firma di nuovo.',
-            self::CAMPO_CERTIFICATO.'.required' => 'Carica il certificato medico.',
-            self::CAMPO_CERTIFICATO.'.max' => 'Il certificato medico non può superare 10 MB.',
-            self::CAMPO_CERTIFICATO.'.mimes' => 'Il certificato medico deve essere un PDF o una foto (JPG, PNG o WebP).',
-            self::CAMPO_CERTIFICATO.'.mimetypes' => 'Il certificato medico deve essere un PDF o una foto (JPG, PNG o WebP).',
-            self::CAMPO_SCADENZA.'.after_or_equal' => 'Il certificato medico è già scaduto: carica quello in corso di validità.',
-            self::CAMPO_RILASCIO.'.before_or_equal' => 'La data di rilascio del certificato non può essere nel futuro.',
+            self::CAMPO_FIRMA.'.required' => __('Firma il modulo nel riquadro della firma.'),
+            self::CAMPO_FIRMA.'.required_without' => __('Firma il modulo nel riquadro, oppure scrivi il tuo nome e spunta "Firmo scrivendo il mio nome".'),
+            self::CAMPO_FIRMATARIO.'.required_with' => __('Scrivi nome e cognome di chi firma.'),
+            'familiari.*.'.self::CAMPO_CERTIFICATO.'.required' => __('Carica il certificato medico di ogni familiare.'),
+            'familiari.*.'.self::CAMPO_CERTIFICATO.'.max' => __('Il certificato medico non può superare 10 MB.'),
+            'familiari.*.'.self::CAMPO_CERTIFICATO.'.mimes' => __('Il certificato medico deve essere un PDF o una foto (JPG, PNG o WebP).'),
+            'familiari.*.'.self::CAMPO_CERTIFICATO.'.mimetypes' => __('Il certificato medico deve essere un PDF o una foto (JPG, PNG o WebP).'),
+            'familiari.*.'.self::CAMPO_SCADENZA.'.after_or_equal' => __('Il certificato medico di un familiare è già scaduto: carica quello in corso di validità.'),
+            self::CAMPO_FIRMA.'.max' => __('La firma è troppo grande: cancellala e firma di nuovo.'),
+            self::CAMPO_CERTIFICATO.'.required' => __('Carica il certificato medico.'),
+            self::CAMPO_CERTIFICATO.'.max' => __('Il certificato medico non può superare 10 MB.'),
+            self::CAMPO_CERTIFICATO.'.mimes' => __('Il certificato medico deve essere un PDF o una foto (JPG, PNG o WebP).'),
+            self::CAMPO_CERTIFICATO.'.mimetypes' => __('Il certificato medico deve essere un PDF o una foto (JPG, PNG o WebP).'),
+            self::CAMPO_SCADENZA.'.after_or_equal' => __('Il certificato medico è già scaduto: carica quello in corso di validità.'),
+            self::CAMPO_RILASCIO.'.before_or_equal' => __('La data di rilascio del certificato non può essere nel futuro.'),
         ];
     }
 

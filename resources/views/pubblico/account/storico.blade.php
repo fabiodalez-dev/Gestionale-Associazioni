@@ -1,16 +1,16 @@
 @extends('pubblico.layouts.app')
 
-@section('title', 'Storico eventi — '.$associazione->nome)
+@section('title', __('Storico eventi — ').$associazione->nome)
 
 @section('content')
-    <h1 class="h3 mb-4">Storico eventi</h1>
+    <h1 class="h3 mb-4">{{ __('Storico eventi') }}</h1>
 
     @include('pubblico.account._nav')
 
     @if ($storico->isEmpty())
         <div class="text-center text-muted py-5">
             <i class="bi bi-clock-history display-5 d-block mb-2"></i>
-            Non hai ancora partecipato a nessun evento.
+            {{ __('Non hai ancora partecipato a nessun evento.') }}
         </div>
     @else
         <div class="card">
@@ -18,11 +18,11 @@
                 <table class="table table-hover align-middle mb-0">
                     <thead>
                         <tr>
-                            <th>Evento</th>
-                            <th>Data</th>
-                            <th>Posti</th>
-                            <th>Stato</th>
-                            <th>Esito check-in</th>
+                            <th>{{ __('Evento') }}</th>
+                            <th>{{ __('Data') }}</th>
+                            <th>{{ __('Posti') }}</th>
+                            <th>{{ __('Stato') }}</th>
+                            <th>{{ __('Esito check-in') }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -35,11 +35,11 @@
                                 <td>
                                     @if ($prenotazione->checkin_at !== null)
                                         <span class="badge text-bg-success">
-                                            <i class="bi bi-check-lg me-1"></i>Presente
+                                            <i class="bi bi-check-lg me-1"></i>{{ __('Presente') }}
                                         </span>
                                         <span class="small text-muted d-block">{{ $prenotazione->checkin_at->format('d/m/Y H:i') }}</span>
                                     @elseif ($prenotazione->stato === \App\Models\Prenotazione::STATO_CONFERMATA)
-                                        <span class="badge text-bg-secondary">Nessun check-in</span>
+                                        <span class="badge text-bg-secondary">{{ __('Nessun check-in') }}</span>
                                     @else
                                         <span class="text-muted small">&mdash;</span>
                                     @endif

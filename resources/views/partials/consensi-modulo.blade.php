@@ -10,9 +10,9 @@
         <label class="form-check-label" for="{{ $idConsenso }}">
             {{ $consenso['testo'] }}
             @if ($consenso['link_url'])
-                <a href="{{ $consenso['link_url'] }}" target="_blank" rel="noopener">— dettagli</a>
+                <a href="{{ $consenso['link_url'] }}" target="_blank" rel="noopener">— {{ __('dettagli') }}</a>
             @endif
-            @if ($consenso['obbligatorio'])<span class="text-danger ms-1" aria-hidden="true">*</span>@else<span class="text-muted small ms-1">(facoltativo)</span>@endif
+            @if ($consenso['obbligatorio'])<span class="text-danger ms-1" aria-hidden="true">*</span>@else<span class="text-muted small ms-1">({{ __('facoltativo') }})</span>@endif
         </label>
         @if ($erroreConsenso)<div class="invalid-feedback d-block">{{ $erroreConsenso }}</div>@endif
     </div>

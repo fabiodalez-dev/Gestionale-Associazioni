@@ -106,7 +106,7 @@ class PrenotaEventoHttpTest extends TestCase
         $this->actingAs($this->account, 'account')
             ->get("/a/{$this->associazione->slug}/prenotazioni/{$inCoda->id}/esito")
             ->assertOk()
-            ->assertSee('lista d\'attesa', false)
+            ->assertSee('lista d\'attesa')
             ->assertSee('<strong>2</strong>', false);
     }
 

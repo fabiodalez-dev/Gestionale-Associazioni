@@ -4,6 +4,7 @@ namespace App\Http\Middleware\FrontendPubblico;
 
 use App\Models\Account;
 use App\Models\Associazione;
+use App\Services\FrontendPubblico\LinguaSito;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
@@ -42,6 +43,7 @@ class RisolviTenantPubblico
         $sloggato = $this->logoutAccountCrossTenant($request, $associazione);
 
         app()->instance('tenant.pubblico', $associazione->id);
+        app(LinguaSito::class)->applica($request, $associazione);
 
         // Rotta riservata all'account: dopo il logout cross-tenant non si
         // prosegue con un account nullo, si riparte dalla login di QUESTO tenant

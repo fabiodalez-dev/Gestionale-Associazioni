@@ -1,9 +1,9 @@
 @extends('pubblico.layouts.app')
 
-@section('title', 'Prenotazioni di '.$socio->nome_completo)
+@section('title', __('Prenotazioni di ').$socio->nome_completo)
 
 @section('content')
-    <h1 class="h3 mb-4">Prenotazioni di {{ $socio->nome_completo }}</h1>
+    <h1 class="h3 mb-4">{{ __('Prenotazioni di :nome_completo', ['nome_completo' => $socio->nome_completo]) }}</h1>
     @include('pubblico.account._nav')
     @include('pubblico.account._tutela-nav')
 
@@ -11,18 +11,18 @@
         @forelse ($prenotazioni as $prenotazione)
             <li class="list-group-item">
                 <a href="{{ route('pubblico.account.prenotazioni.show', [$associazione->slug, $prenotazione]) }}">
-                    {{ $prenotazione->evento?->titolo ?? 'Evento archiviato' }}
+                    {{ $prenotazione->evento?->titolo ?? __('Evento archiviato') }}
                 </a>
                 @include('pubblico.account._stato-badge')
             </li>
         @empty
-            <li class="list-group-item">Nessuna prenotazione.</li>
+            <li class="list-group-item">{{ __('Nessuna prenotazione.') }}</li>
         @endforelse
     </ul>
     {{ $prenotazioni->links() }}
 
     @if ($socio->isAttivo() && $eventi->isNotEmpty())
-        <h2 class="h5 mt-4">Eventi prenotabili</h2>
+        <h2 class="h5 mt-4">{{ __('Eventi prenotabili') }}</h2>
         <ul class="list-group">
             @foreach ($eventi as $evento)
                 <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -33,8 +33,8 @@
                     <form method="POST" action="{{ route('pubblico.account.tutele.prenota', [$associazione->slug, $tutela, $evento]) }}">
                         @csrf
                         <button class="btn btn-primary" type="submit"
-                                aria-label="Prenota un posto per {{ $evento->titolo }}">
-                            Prenota un posto
+                                aria-label="{{ __('Prenota un posto per :titolo', ['titolo' => $evento->titolo]) }}">
+                            {{ __('Prenota un posto') }}
                         </button>
                     </form>
                 </li>

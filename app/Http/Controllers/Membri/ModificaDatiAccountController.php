@@ -58,20 +58,20 @@ class ModificaDatiAccountController extends Controller
 
         if ($this->modifiche->haRichiestaPendente($socio)) {
             return redirect($pagina)
-                ->with('error', 'C\'è già una richiesta in attesa: attendi che venga gestita prima di inviarne un\'altra.');
+                ->with('error', __('C\'è già una richiesta in attesa: attendi che venga gestita prima di inviarne un\'altra.'));
         }
 
         $proposte = $this->modifiche->proposteDaInput($socio, $request->validated());
 
         if ($proposte === []) {
             return redirect($pagina)
-                ->with('error', 'Nessuna modifica rilevata: i valori inseriti coincidono con quelli attuali.');
+                ->with('error', __('Nessuna modifica rilevata: i valori inseriti coincidono con quelli attuali.'));
         }
 
         $this->modifiche->proponi($socio, $account, $proposte);
 
         return redirect($pagina)
-            ->with('success', 'Richiesta inviata: l\'associazione la esaminerà al più presto.');
+            ->with('success', __('Richiesta inviata: l\'associazione la esaminerà al più presto.'));
     }
 
     private function socioCollegato(?Account $account): ?Socio

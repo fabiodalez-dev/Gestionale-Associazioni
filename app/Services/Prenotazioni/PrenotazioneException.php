@@ -14,57 +14,51 @@ class PrenotazioneException extends RuntimeException
 {
     public static function eventoNonPrenotabile(): self
     {
-        return new self('Le prenotazioni per questo evento non sono aperte.');
+        return new self(__('Le prenotazioni per questo evento non sono aperte.'));
     }
 
     public static function postiNonValidi(int $max): self
     {
-        return new self("Puoi prenotare da 1 a {$max} posti per questo evento.");
+        return new self(__('Puoi prenotare da 1 a :max posti per questo evento.', ['max' => $max]));
     }
 
     public static function doppiaPrenotazione(): self
     {
-        return new self('Hai già una prenotazione attiva per questo evento.');
+        return new self(__('Hai già una prenotazione attiva per questo evento.'));
     }
 
     public static function postiEsauriti(): self
     {
-        return new self('I posti per questo evento sono esauriti.');
+        return new self(__('I posti per questo evento sono esauriti.'));
     }
 
     public static function riservatoAiSoci(): self
     {
-        return new self(
-            'Questo evento è riservato ai soci: per prenotare il tuo account '
-            .'deve essere collegato a un socio attivo dell\'associazione.'
-        );
+        return new self(__('Questo evento è riservato ai soci: per prenotare il tuo account deve essere collegato a un socio attivo dell\'associazione.'));
     }
 
     public static function tenantNonCoerente(): self
     {
-        return new self('La prenotazione non appartiene a questa associazione.');
+        return new self(__('La prenotazione non appartiene a questa associazione.'));
     }
 
     public static function nonAutorizzato(): self
     {
-        return new self('Non sei autorizzato a operare su questa prenotazione.');
+        return new self(__('Non sei autorizzato a operare su questa prenotazione.'));
     }
 
     public static function nonAnnullabile(string $motivo = ''): self
     {
-        return new self(trim('Questa prenotazione non può essere annullata. '.$motivo));
+        return new self(trim(__('Questa prenotazione non può essere annullata.').' '.$motivo));
     }
 
     public static function nonInApprovazione(): self
     {
-        return new self('La prenotazione non è in attesa di approvazione.');
+        return new self(__('La prenotazione non è in attesa di approvazione.'));
     }
 
     public static function annullamentoOltreTermine(int $ore): self
     {
-        return new self(
-            "Il termine per l'annullamento è scaduto: era possibile annullare "
-            ."fino a {$ore} ore prima dell'evento."
-        );
+        return new self(__('Il termine per l\'annullamento è scaduto: era possibile annullare fino a :ore ore prima dell\'evento.', ['ore' => $ore]));
     }
 }

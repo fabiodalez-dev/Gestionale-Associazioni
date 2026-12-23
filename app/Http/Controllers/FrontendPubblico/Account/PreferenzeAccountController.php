@@ -51,6 +51,6 @@ class PreferenzeAccountController extends Controller
 
         return redirect()
             ->route('pubblico.account.preferenze', ['associazione' => $associazione->slug])
-            ->with('success', 'Preferenze salvate.');
+            ->with('success', __('Preferenze salvate.'));
     }
 }

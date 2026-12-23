@@ -10,19 +10,19 @@
     <div class="card-header fw-semibold">
         <i class="bi bi-bar-chart me-1"></i>{{ $sondaggio->domanda }}
         @if ($sondaggio->solo_soci)
-            <span class="badge bg-primary ms-1">Solo soci</span>
+            <span class="badge bg-primary ms-1">{{ __('Solo soci') }}</span>
         @endif
     </div>
     <div class="card-body">
         @if ($sondaggio->aperto_al)
             <p class="text-muted small mb-3">
-                <i class="bi bi-clock me-1"></i>Aperto fino al {{ $sondaggio->aperto_al->format('d/m/Y H:i') }}
+                <i class="bi bi-clock me-1"></i>{{ __('Aperto fino al :data', ['data' => $sondaggio->aperto_al->format('d/m/Y H:i')]) }}
             </p>
         @endif
 
         @if ($risposta === null && ! ($puoVotare ?? true))
             <p class="text-muted small mb-0">
-                <i class="bi bi-lock me-1"></i>Questo sondaggio è riservato ai soci attivi.
+                <i class="bi bi-lock me-1"></i>{{ __('Questo sondaggio è riservato ai soci attivi.') }}
             </p>
         @elseif ($risposta === null)
             <form method="POST" action="{{ $actionVota }}">
@@ -35,13 +35,13 @@
                     </div>
                 @endforeach
                 <button type="submit" class="btn btn-primary btn-sm mt-2">
-                    <i class="bi bi-check2-square me-1"></i>Vota
+                    <i class="bi bi-check2-square me-1"></i>{{ __('Vota') }}
                 </button>
             </form>
         @else
             <p class="text-success small mb-3">
-                <i class="bi bi-check-circle me-1"></i>Hai votato:
-                <strong>{{ $opzioni[$risposta->opzione] ?? 'Opzione n. '.($risposta->opzione + 1) }}</strong>
+                <i class="bi bi-check-circle me-1"></i>{{ __('Hai votato:') }}
+                <strong>{{ $opzioni[$risposta->opzione] ?? __('Opzione n. :numero', ['numero' => $risposta->opzione + 1]) }}</strong>
             </p>
             @foreach ($opzioni as $indice => $opzione)
                 @php
@@ -59,7 +59,7 @@
                     </div>
                 </div>
             @endforeach
-            <p class="text-muted small mb-0 mt-2">{{ $totaleVoti }} {{ $totaleVoti === 1 ? 'voto totale' : 'voti totali' }}</p>
+            <p class="text-muted small mb-0 mt-2">{{ $totaleVoti }} {{ $totaleVoti === 1 ? __('voto totale') : __('voti totali') }}</p>
         @endif
     </div>
 </div>

@@ -31,7 +31,7 @@ class CancellaAccountRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'password.current_password' => 'La password non è corretta: cancellazione non eseguita.',
+            'password.current_password' => __('La password non è corretta: cancellazione non eseguita.'),
         ];
     }
 }

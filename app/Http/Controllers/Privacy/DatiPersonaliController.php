@@ -93,14 +93,14 @@ class DatiPersonaliController extends Controller
     private function richiedi(Socio|Account $titolare, RedirectResponse $risposta): RedirectResponse
     {
         if (blank($titolare->email)) {
-            return $risposta->with('error', 'Per ricevere i tuoi dati serve un indirizzo email nel profilo.');
+            return $risposta->with('error', __('Per ricevere i tuoi dati serve un indirizzo email nel profilo.'));
         }
 
         $chiave = 'dati-personali:'.$titolare::class.':'.$titolare->getKey();
         if (RateLimiter::tooManyAttempts($chiave, 1)) {
             $ore = (int) ceil(RateLimiter::availableIn($chiave) / 3600);
 
-            return $risposta->with('error', "Hai già richiesto i tuoi dati: puoi fare una nuova richiesta tra circa {$ore} ore.");
+            return $risposta->with('error', __('Hai già richiesto i tuoi dati: puoi fare una nuova richiesta tra circa :ore ore.', ['ore' => $ore]));
         }
         RateLimiter::hit($chiave, self::SECONDI_TRA_RICHIESTE);
 
@@ -110,7 +110,7 @@ class DatiPersonaliController extends Controller
             ->event('dati_personali_richiesti')
             ->log('Richiesta dell\'archivio dei dati personali');
 
-        return $risposta->with('success', 'Richiesta ricevuta: ti invieremo un\'email con il link per scaricare i tuoi dati.');
+        return $risposta->with('success', __('Richiesta ricevuta: ti invieremo un\'email con il link per scaricare i tuoi dati.'));
     }
 
     private function scarica(Socio|Account|null $titolare, string $file): StreamedResponse

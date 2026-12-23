@@ -65,7 +65,7 @@ class DonazionePubblicaController extends Controller
 
         if (! $gatewayOperativo) {
             return redirect()->route('pubblico.dona.show', $associazione->slug)
-                ->with('checkout_error', 'Metodo di pagamento non disponibile. Riprova.')
+                ->with('checkout_error', __('Metodo di pagamento non disponibile. Riprova.'))
                 ->withInput();
         }
 
@@ -105,7 +105,7 @@ class DonazionePubblicaController extends Controller
         $donazione->delete();
 
         return redirect()->route('pubblico.dona.show', $associazione->slug)
-            ->with('checkout_error', 'Errore nella creazione del pagamento. Riprova.')
+            ->with('checkout_error', __('Errore nella creazione del pagamento. Riprova.'))
             ->withInput();
     }
 
@@ -116,7 +116,7 @@ class DonazionePubblicaController extends Controller
     {
         $indietro = redirect()->route('pubblico.dona.show', $associazione->slug)->withInput();
         if (! $possibile) {
-            return $indietro->withErrors(['frequenza' => 'La donazione che si ripete non è disponibile con questo metodo di pagamento.']);
+            return $indietro->withErrors(['frequenza' => __('La donazione che si ripete non è disponibile con questo metodo di pagamento.')]);
         }
 
         $ricorrenza = DonazioneRicorrente::create([
@@ -130,7 +130,7 @@ class DonazionePubblicaController extends Controller
         }
         $ricorrenza->delete();
 
-        return $indietro->with('checkout_error', 'Errore nella creazione del pagamento. Riprova.');
+        return $indietro->with('checkout_error', __('Errore nella creazione del pagamento. Riprova.'));
     }
 
     private function urlRicorrente(DonazioneRicorrente $ricorrenza, Associazione $associazione): string
@@ -162,8 +162,8 @@ class DonazionePubblicaController extends Controller
         $risposta = redirect()->to($this->urlRicorrente($modello, $associazione));
 
         return $this->ricorrenti->termina($modello)
-            ? $risposta->with('success', 'Donazione fermata: non ci saranno altri addebiti.')
-            : $risposta->with('checkout_error', 'Non siamo riusciti a fermarla. Riprova fra poco o scrivi all\'associazione.');
+            ? $risposta->with('success', __('Donazione fermata: non ci saranno altri addebiti.'))
+            : $risposta->with('checkout_error', __('Non siamo riusciti a fermarla. Riprova fra poco o scrivi all\'associazione.'));
     }
 
     /**

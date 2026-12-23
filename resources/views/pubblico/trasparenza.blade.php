@@ -1,36 +1,36 @@
 @extends('pubblico.layouts.app')
 
-@section('title', 'Trasparenza — '.$associazione->nome)
+@section('title', __('Trasparenza — ').$associazione->nome)
 
 @section('content')
     @include('pubblico._breadcrumb', ['voci' => [
-        ['nome' => 'Home', 'url' => route('pubblico.home.show', $associazione->slug)],
-        ['nome' => 'Trasparenza', 'url' => route('pubblico.trasparenza', $associazione->slug)],
+        ['nome' => __('Home'), 'url' => route('pubblico.home.show', $associazione->slug)],
+        ['nome' => __('Trasparenza'), 'url' => route('pubblico.trasparenza', $associazione->slug)],
     ]])
 
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1 class="h3 mb-0"><i class="bi bi-journal-check me-2"></i>Trasparenza</h1>
-        <a href="{{ route('pubblico.home.show', $associazione->slug) }}" class="small">Torna alla home</a>
+        <h1 class="h3 mb-0"><i class="bi bi-journal-check me-2"></i>{{ __('Trasparenza') }}</h1>
+        <a href="{{ route('pubblico.home.show', $associazione->slug) }}" class="small">{{ __('Torna alla home') }}</a>
     </div>
 
     @if ($gruppi->isNotEmpty())
         <p class="small text-muted mb-4">
-            Elenco scaricabile:
-            <a href="{{ route('pubblico.trasparenza.esporta', [$associazione->slug, 'csv']) }}">CSV</a> ·
-            <a href="{{ route('pubblico.trasparenza.esporta', [$associazione->slug, 'json']) }}">JSON</a>
+            {{ __('Elenco scaricabile:') }}
+            <a href="{{ route('pubblico.trasparenza.esporta', [$associazione->slug, 'csv']) }}">{{ __('CSV') }}</a> ·
+            <a href="{{ route('pubblico.trasparenza.esporta', [$associazione->slug, 'json']) }}">{{ __('JSON') }}</a>
         </p>
     @endif
 
     @if ($gruppi->isEmpty())
         <div class="text-center text-muted py-5">
             <i class="bi bi-journal-check display-5 d-block mb-2"></i>
-            Nessun documento pubblicato al momento.
+            {{ __('Nessun documento pubblicato al momento.') }}
         </div>
     @else
         @foreach ($gruppi as $categoria => $righe)
             <section class="mb-4">
                 <h2 class="h5 mb-3 text-capitalize">
-                    <i class="bi bi-folder2-open me-2"></i>{{ $categoria === 'bilancio' ? 'Bilanci' : ucfirst($categoria) }}
+                    <i class="bi bi-folder2-open me-2"></i>{{ $categoria === 'bilancio' ? __('Bilanci') : __(ucfirst($categoria)) }}
                 </h2>
                 <div class="card">
                     <ul class="list-group list-group-flush">
@@ -43,13 +43,13 @@
                                     @endif
                                     <div class="small text-muted">
                                         @if ($riga['dimensione_kb'])
-                                            {{ number_format($riga['dimensione_kb'], 0, ',', '.') }} KB ·
+                                            {{ __(':riga KB', ['riga' => number_format($riga['dimensione_kb'], 0, ',', '.')]) }} ·
                                         @endif
                                         {{ $riga['pubblicato_il'] ? \Illuminate\Support\Carbon::parse($riga['pubblicato_il'])->format('d/m/Y') : '' }}
                                     </div>
                                 </div>
                                 <a href="{{ $riga['url'] }}" class="btn btn-sm btn-outline-primary">
-                                    <i class="bi bi-download me-1"></i>Scarica
+                                    <i class="bi bi-download me-1"></i>{{ __('Scarica') }}
                                 </a>
                             </li>
                         @endforeach

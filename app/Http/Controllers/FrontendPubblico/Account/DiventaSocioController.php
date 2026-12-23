@@ -64,13 +64,13 @@ class DiventaSocioController extends Controller
         if ($account->socio_id !== null) {
             return redirect()
                 ->route('pubblico.account.tessera', ['associazione' => $associazione->slug])
-                ->with('success', 'Sei già socio: trovi tessera e quote qui.');
+                ->with('success', __('Sei già socio: trovi tessera e quote qui.'));
         }
 
         if ($account->richiesta_socio_at !== null) {
             return redirect()
                 ->route('pubblico.account.diventa-socio', ['associazione' => $associazione->slug])
-                ->with('success', 'La tua richiesta è già stata inviata: l\'associazione ti contatterà.');
+                ->with('success', __('La tua richiesta è già stata inviata: l\'associazione ti contatterà.'));
         }
 
         $motivazione = (string) $request->validated('motivazione');
@@ -88,7 +88,7 @@ class DiventaSocioController extends Controller
 
         return redirect()
             ->route('pubblico.account.diventa-socio', ['associazione' => $associazione->slug])
-            ->with('success', 'Richiesta inviata! L\'associazione la valuterà e ti contatterà.');
+            ->with('success', __('Richiesta inviata! L\'associazione la valuterà e ti contatterà.'));
     }
 
     /**

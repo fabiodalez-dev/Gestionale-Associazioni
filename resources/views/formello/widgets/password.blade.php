@@ -5,7 +5,7 @@
             class="form-control {{ $config['attributes']['class'] ?? '' }} @if ($errors) is-invalid @endif"
             @if (filled($config['help'] ?? null)) aria-describedby="{{ $config['attributes']['id'] }}-help" @endif
             @include('formello::widgets.bootstrap5._attributi', ['attributi' => $config['attributes'], 'escludi' => ['class']])>
-        <button type="button" class="btn btn-outline-secondary" data-toggle-password="{{ $config['attributes']['id'] }}" aria-label="Mostra password" aria-pressed="false">
+        <button type="button" class="btn btn-outline-secondary" data-toggle-password="{{ $config['attributes']['id'] }}" aria-label="{{ __('Mostra password') }}" aria-pressed="false">
             <i class="bi bi-eye"></i>
         </button>
     </div>

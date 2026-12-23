@@ -4,6 +4,7 @@ use App\Console\Commands\LogPulisci;
 use App\Models\Importazione;
 use App\Models\IscrizioneDaConfermare;
 use App\Models\RichiestaRegistrazione;
+use App\Models\WebhookConsegna;
 use App\Services\Importazioni\ImportSociABlocchi;
 use App\Services\Pdf\PdfABlocchi;
 use Illuminate\Foundation\Inspiring;
@@ -86,7 +87,7 @@ Schedule::command('queue:prune-batches', ['--hours' => 168])
 // Richieste di iscrizione delle associazioni mai confermate via email (7 giorni)
 // e iscrizioni da ospite non confermate (48 ore); storico importazioni
 // con le righe scartate dei file (dati personali) dopo 12 mesi
-Schedule::command('model:prune', ['--model' => [RichiestaRegistrazione::class, IscrizioneDaConfermare::class, Importazione::class]])
+Schedule::command('model:prune', ['--model' => [RichiestaRegistrazione::class, IscrizioneDaConfermare::class, Importazione::class, WebhookConsegna::class]])
     ->daily()
     ->withoutOverlapping();
 

@@ -14,9 +14,9 @@
 @if ($ultimiAnnunciHome->isNotEmpty())
     <section class="mb-5">
         <div class="d-flex justify-content-between align-items-center mb-3">
-            <h2 class="h4 mb-0"><i class="bi bi-megaphone me-2"></i>Novità</h2>
+            <h2 class="h4 mb-0"><i class="bi bi-megaphone me-2"></i>{{ __('Novità') }}</h2>
             @if (\Illuminate\Support\Facades\Route::has('pubblico.novita'))
-                <a href="{{ route('pubblico.novita', $associazione->slug) }}" class="small">Vedi tutte</a>
+                <a href="{{ route('pubblico.novita', $associazione->slug) }}" class="small">{{ __('Vedi tutte') }}</a>
             @endif
         </div>
         @foreach ($ultimiAnnunciHome as $annuncio)

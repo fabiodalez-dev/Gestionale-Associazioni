@@ -15,14 +15,12 @@
 <div class="col-12" data-familiari-modulo>
     <fieldset class="border rounded p-3">
         <legend class="fs-6 fw-semibold float-none w-auto px-1 mb-1">
-            <i class="bi bi-people me-1" aria-hidden="true"></i>Iscrivi anche dei familiari <span class="text-muted fw-normal small">(facoltativo)</span>
+            <i class="bi bi-people me-1" aria-hidden="true"></i>{{ __('Iscrivi anche dei familiari') }} <span class="text-muted fw-normal small">({{ __('facoltativo') }})</span>
         </legend>
         <p class="form-text mt-0 mb-3">
-            Figli, fratelli o altri familiari, al massimo {{ $massimo }}: ognuno riceve la sua richiesta di iscrizione e tutti finiscono nello stesso nucleo familiare.
-            Per i minorenni il tutore sei tu (o il tutore indicato sopra) e la tua firma vale anche per loro.
-            Ogni familiare ha bisogno di un'email sua.
+            {{ __('Figli, fratelli o altri familiari, al massimo :massimo: ognuno riceve la sua richiesta di iscrizione e tutti finiscono nello stesso nucleo familiare. Per i minorenni il tutore sei tu (o il tutore indicato sopra) e la tua firma vale anche per loro. Ogni familiare ha bisogno di un\'email sua.', ['massimo' => $massimo]) }}
             @if (($cfTutore ?? \App\Settings\AsdSettings::MODULO_NO) === \App\Settings\AsdSettings::MODULO_OBBLIGATORIA)
-                Per i minorenni serve anche il codice fiscale del tutore: il tuo, o quello del tuo tutore se sei minorenne.
+                {{ __('Per i minorenni serve anche il codice fiscale del tutore: il tuo, o quello del tuo tutore se sei minorenne.') }}
             @endif
         </p>
         @error('familiari')<div class="alert alert-danger py-2">{{ $message }}</div>@enderror
@@ -33,34 +31,34 @@
                 $aperto = filled(old($chiave.'.nome')) || filled(old($chiave.'.cognome')) || filled(old($chiave.'.email')) || $errors->has($chiave.'.*');
             @endphp
             <details class="border rounded mb-2" data-familiare="{{ $i }}" @if ($aperto) open @endif>
-                <summary class="px-3 py-2 fw-semibold">Familiare {{ $i + 1 }}</summary>
+                <summary class="px-3 py-2 fw-semibold">{{ __('Familiare :i', ['i' => $i + 1]) }}</summary>
                 <div class="row g-3 px-3 pb-3">
                     <div class="col-md-6">
-                        <label for="familiare-{{ $i }}-nome" class="form-label">Nome</label>
+                        <label for="familiare-{{ $i }}-nome" class="form-label">{{ __('Nome') }}</label>
                         <input type="text" name="familiari[{{ $i }}][nome]" id="familiare-{{ $i }}-nome" maxlength="100" value="{{ old($chiave.'.nome') }}"
                                class="form-control @error($chiave.'.nome') is-invalid @enderror">
                         @error($chiave.'.nome')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                     <div class="col-md-6">
-                        <label for="familiare-{{ $i }}-cognome" class="form-label">Cognome</label>
+                        <label for="familiare-{{ $i }}-cognome" class="form-label">{{ __('Cognome') }}</label>
                         <input type="text" name="familiari[{{ $i }}][cognome]" id="familiare-{{ $i }}-cognome" maxlength="100" value="{{ old($chiave.'.cognome') }}"
                                class="form-control @error($chiave.'.cognome') is-invalid @enderror">
                         @error($chiave.'.cognome')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                     <div class="col-md-6">
-                        <label for="familiare-{{ $i }}-email" class="form-label">Email</label>
+                        <label for="familiare-{{ $i }}-email" class="form-label">{{ __('Email') }}</label>
                         <input type="email" name="familiari[{{ $i }}][email]" id="familiare-{{ $i }}-email" maxlength="255" value="{{ old($chiave.'.email') }}"
                                class="form-control @error($chiave.'.email') is-invalid @enderror">
                         @error($chiave.'.email')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                     <div class="col-md-6">
-                        <label for="familiare-{{ $i }}-nascita" class="form-label">Data di nascita</label>
+                        <label for="familiare-{{ $i }}-nascita" class="form-label">{{ __('Data di nascita') }}</label>
                         <input type="date" name="familiari[{{ $i }}][data_nascita]" id="familiare-{{ $i }}-nascita" max="{{ today()->subDay()->toDateString() }}" value="{{ old($chiave.'.data_nascita') }}"
                                class="form-control @error($chiave.'.data_nascita') is-invalid @enderror">
                         @error($chiave.'.data_nascita')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                     <div class="col-md-6">
-                        <label for="familiare-{{ $i }}-cf" class="form-label">Codice fiscale <span class="text-muted small">(facoltativo)</span></label>
+                        <label for="familiare-{{ $i }}-cf" class="form-label">{{ __('Codice fiscale') }} <span class="text-muted small">({{ __('facoltativo') }})</span></label>
                         <input type="text" name="familiari[{{ $i }}][codice_fiscale]" id="familiare-{{ $i }}-cf" maxlength="16" autocomplete="off" style="text-transform: uppercase;" value="{{ old($chiave.'.codice_fiscale') }}"
                                class="form-control @error($chiave.'.codice_fiscale') is-invalid @enderror">
                         @error($chiave.'.codice_fiscale')<div class="invalid-feedback">{{ $message }}</div>@enderror
@@ -68,34 +66,34 @@
                     @if ($certificatoFamiliari)
                         <div class="col-12">
                             <div class="small fw-semibold mb-1">
-                                <i class="bi bi-heart-pulse me-1" aria-hidden="true"></i>Certificato medico del familiare
-                                @if ($certificatoObbligatorio)<span class="text-danger">*</span>@else<span class="text-muted fw-normal">(facoltativo)</span>@endif
+                                <i class="bi bi-heart-pulse me-1" aria-hidden="true"></i>{{ __('Certificato medico del familiare') }}
+                                @if ($certificatoObbligatorio)<span class="text-danger">*</span>@else<span class="text-muted fw-normal">({{ __('facoltativo') }})</span>@endif
                             </div>
                             <div class="row g-2">
                                 <div class="col-12">
-                                    <label for="familiare-{{ $i }}-certificato" class="form-label visually-hidden">File del certificato del familiare {{ $i + 1 }}</label>
+                                    <label for="familiare-{{ $i }}-certificato" class="form-label visually-hidden">{{ __('File del certificato del familiare :i', ['i' => $i + 1]) }}</label>
                                     <input type="file" name="familiari[{{ $i }}][certificato_file]" id="familiare-{{ $i }}-certificato" accept="application/pdf,image/jpeg,image/png,image/webp"
                                            class="form-control @error($chiave.'.certificato_file') is-invalid @enderror">
                                     @error($chiave.'.certificato_file')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                 </div>
                                 <div class="col-md-4">
-                                    <label for="familiare-{{ $i }}-sottotipo" class="form-label small">Tipo</label>
+                                    <label for="familiare-{{ $i }}-sottotipo" class="form-label small">{{ __('Tipo') }}</label>
                                     <select name="familiari[{{ $i }}][certificato_sottotipo]" id="familiare-{{ $i }}-sottotipo" class="form-select form-select-sm @error($chiave.'.certificato_sottotipo') is-invalid @enderror">
                                         <option value="">—</option>
                                         @foreach (\App\Models\DocumentoSocio::SOTTOTIPI_CERTIFICATO as $valore => $etichetta)
-                                            <option value="{{ $valore }}" @selected(old($chiave.'.certificato_sottotipo') === $valore)>{{ $etichetta }}</option>
+                                            <option value="{{ $valore }}" @selected(old($chiave.'.certificato_sottotipo') === $valore)>{{ __($etichetta) }}</option>
                                         @endforeach
                                     </select>
                                     @error($chiave.'.certificato_sottotipo')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                 </div>
                                 <div class="col-6 col-md-4">
-                                    <label for="familiare-{{ $i }}-rilascio" class="form-label small">Rilasciato il</label>
+                                    <label for="familiare-{{ $i }}-rilascio" class="form-label small">{{ __('Rilasciato il') }}</label>
                                     <input type="date" name="familiari[{{ $i }}][certificato_rilascio]" id="familiare-{{ $i }}-rilascio" value="{{ old($chiave.'.certificato_rilascio') }}"
                                            class="form-control form-control-sm @error($chiave.'.certificato_rilascio') is-invalid @enderror">
                                     @error($chiave.'.certificato_rilascio')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                 </div>
                                 <div class="col-6 col-md-4">
-                                    <label for="familiare-{{ $i }}-scadenza" class="form-label small">Scade il</label>
+                                    <label for="familiare-{{ $i }}-scadenza" class="form-label small">{{ __('Scade il') }}</label>
                                     <input type="date" name="familiari[{{ $i }}][certificato_scadenza]" id="familiare-{{ $i }}-scadenza" value="{{ old($chiave.'.certificato_scadenza') }}"
                                            class="form-control form-control-sm @error($chiave.'.certificato_scadenza') is-invalid @enderror">
                                     @error($chiave.'.certificato_scadenza')<div class="invalid-feedback">{{ $message }}</div>@enderror
@@ -112,9 +110,9 @@
                    class="form-check-input @error('privacy_familiari') is-invalid @enderror" @checked(old('privacy_familiari'))
                    aria-describedby="aiuto-privacy-familiari">
             <label for="campo-privacy-familiari" class="form-check-label">
-                Come genitore o tutore, accetto l'<a href="{{ route('privacy-policy.show', $associazione->id) }}" target="_blank">informativa sulla privacy</a> anche per i familiari minorenni che iscrivo
+                {{ __('Come genitore o tutore, accetto l\'') }}<a href="{{ route('privacy-policy.show', $associazione->id) }}" target="_blank">{{ __('informativa sulla privacy') }}</a> {{ __('anche per i familiari minorenni che iscrivo') }}
             </label>
-            <div id="aiuto-privacy-familiari" class="form-text">Serve solo se iscrivi un familiare minorenne; i maggiorenni la accettano per conto loro.</div>
+            <div id="aiuto-privacy-familiari" class="form-text">{{ __('Serve solo se iscrivi un familiare minorenne; i maggiorenni la accettano per conto loro.') }}</div>
             @error('privacy_familiari')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
         </div>
     </fieldset>

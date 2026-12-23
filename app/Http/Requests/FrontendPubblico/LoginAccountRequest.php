@@ -58,7 +58,7 @@ class LoginAccountRequest extends FormRequest
             RateLimiter::hit($this->throttleKey(), LimiteAccessi::secondiBlocco());
 
             throw ValidationException::withMessages([
-                'email' => 'Credenziali non valide.',
+                'email' => __('Credenziali non valide.'),
             ]);
         }
 
@@ -79,7 +79,7 @@ class LoginAccountRequest extends FormRequest
         $seconds = RateLimiter::availableIn($this->throttleKey());
 
         throw ValidationException::withMessages([
-            'email' => "Troppi tentativi di accesso. Riprova tra {$seconds} secondi.",
+            'email' => __('Troppi tentativi di accesso. Riprova tra :secondi secondi.', ['secondi' => $seconds]),
         ]);
     }
 

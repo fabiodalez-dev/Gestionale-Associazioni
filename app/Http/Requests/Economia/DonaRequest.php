@@ -54,12 +54,12 @@ class DonaRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'importo' => 'importo',
-            'donatore_nome' => 'nome',
-            'donatore_email' => 'email',
-            'anonimo' => 'donazione anonima',
-            'gateway' => 'metodo di pagamento',
-            'donatore_codice_fiscale' => 'codice fiscale',
+            'importo' => __('importo'),
+            'donatore_nome' => __('nome'),
+            'donatore_email' => __('email'),
+            'anonimo' => __('donazione anonima'),
+            'gateway' => __('metodo di pagamento'),
+            'donatore_codice_fiscale' => __('codice fiscale'),
         ];
     }
 
@@ -69,9 +69,9 @@ class DonaRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'importo.min' => 'L\'importo minimo della donazione è € '.self::IMPORTO_MINIMO.'.',
-            'donatore_nome.required_unless' => 'Inserisci il tuo nome (oppure scegli la donazione anonima).',
-            'donatore_email.required' => 'L\'email è necessaria per inviarti la ricevuta.',
+            'importo.min' => __('L\'importo minimo della donazione è € :importo.', ['importo' => self::IMPORTO_MINIMO]),
+            'donatore_nome.required_unless' => __('Inserisci il tuo nome (oppure scegli la donazione anonima).'),
+            'donatore_email.required' => __('L\'email è necessaria per inviarti la ricevuta.'),
         ];
     }
 

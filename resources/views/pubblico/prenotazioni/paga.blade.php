@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     @include('partials.robots-meta')
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pagamento prenotazione — {{ $associazione->nome }}</title>
+    <title>{{ __('Pagamento prenotazione — :nome', ['nome' => $associazione->nome]) }}</title>
     <link href="{{ asset('assets/vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ asset('assets/vendor/bootstrap-icons/font/bootstrap-icons.min.css') }}" rel="stylesheet">
     <link href="{{ asset('assets/css/design-system.css') }}" rel="stylesheet">
@@ -27,7 +27,7 @@
                 <img src="{{ $associazione->logoUrl('miniatura') }}" alt="{{ $associazione->nome }}" class="mb-2 d-block mx-auto">
             @endif
             <h1 class="h4 mb-0">{{ $associazione->nome }}</h1>
-            <div class="small opacity-75">Pagamento prenotazione</div>
+            <div class="small opacity-75">{{ __('Pagamento prenotazione') }}</div>
         </div>
         <div class="card-body p-4">
 
@@ -46,8 +46,8 @@
                     @endif
                 </div>
                 <div class="text-muted small mt-1">
-                    Prenotazione <span class="codice-prenotazione">{{ $prenotazione->codice }}</span>
-                    &middot; Posti: <strong>{{ $prenotazione->posti }}</strong>
+                    {{ __('Prenotazione') }} <span class="codice-prenotazione">{{ $prenotazione->codice }}</span>
+                    &middot; {{ __('Posti:') }} <strong>{{ $prenotazione->posti }}</strong>
                 </div>
             </div>
 
@@ -57,10 +57,9 @@
                     <div class="text-muted small">{{ $valuta }}</div>
                     @if ($prenotazione->scadenza_pagamento_at !== null)
                         <p class="text-muted mt-2 mb-0">
-                            I tuoi posti restano riservati ancora per
+                            {{ __('I tuoi posti restano riservati ancora per') }}
                             <strong><span id="countdown" data-scadenza="{{ $prenotazione->scadenza_pagamento_at->toIso8601String() }}">&mdash;</span></strong>
-                            (fino alle {{ $prenotazione->scadenza_pagamento_at->format('H:i') }}
-                            del {{ $prenotazione->scadenza_pagamento_at->format('d/m/Y') }}).
+                            ({{ __('fino alle :data del :data2).', ['data' => $prenotazione->scadenza_pagamento_at->format('H:i'), 'data2' => $prenotazione->scadenza_pagamento_at->format('d/m/Y')]) }}
                         </p>
                     @endif
                 </div>
@@ -72,7 +71,7 @@
                                   action="{{ route('pubblico.prenotazioni.checkout', ['associazione' => $associazione->slug, 'prenotazione' => $prenotazione->id, 'gateway' => 'stripe']) }}">
                                 @csrf
                                 <button type="submit" class="btn btn-brand btn-lg w-100">
-                                    <i class="bi bi-credit-card me-2"></i>Paga con carta (Stripe)
+                                    <i class="bi bi-credit-card me-2"></i>{{ __('Paga con carta (Stripe)') }}
                                 </button>
                             </form>
                         @endif
@@ -81,22 +80,21 @@
                                   action="{{ route('pubblico.prenotazioni.checkout', ['associazione' => $associazione->slug, 'prenotazione' => $prenotazione->id, 'gateway' => 'paypal']) }}">
                                 @csrf
                                 <button type="submit" class="btn btn-outline-secondary btn-lg w-100">
-                                    <i class="bi bi-paypal me-2"></i>Paga con PayPal
+                                    <i class="bi bi-paypal me-2"></i>{{ __('Paga con PayPal') }}
                                 </button>
                             </form>
                         @endif
                         @if ($hasSatispay)
                             <form method="POST" action="{{ route('pubblico.prenotazioni.checkout', ['associazione' => $associazione->slug, 'prenotazione' => $prenotazione->id, 'gateway' => 'satispay']) }}">
                                 @csrf
-                                <button type="submit" class="btn btn-outline-danger btn-lg w-100">Paga con Satispay</button>
+                                <button type="submit" class="btn btn-outline-danger btn-lg w-100">{{ __('Paga con Satispay') }}</button>
                             </form>
                         @endif
                     </div>
                 @else
                     <div class="alert alert-warning mb-0" role="alert">
                         <i class="bi bi-exclamation-triangle me-1"></i>
-                        Il pagamento online non è al momento disponibile.
-                        Contatta l'associazione per completare la prenotazione.
+                        {{ __('Il pagamento online non è al momento disponibile. Contatta l\'associazione per completare la prenotazione.') }}
                     </div>
                 @endif
             @else
@@ -104,10 +102,9 @@
                      la marcherà scaduta a breve (i posti verranno rilasciati) --}}
                 <div class="text-center py-3">
                     <i class="bi bi-hourglass-bottom text-warning" style="font-size: 4rem;"></i>
-                    <h2 class="h5 mt-3">Tempo per il pagamento scaduto</h2>
+                    <h2 class="h5 mt-3">{{ __('Tempo per il pagamento scaduto') }}</h2>
                     <p class="text-muted mb-0">
-                        La finestra per completare il pagamento è terminata e i posti
-                        riservati verranno rilasciati. Puoi effettuare una nuova prenotazione.
+                        {{ __('La finestra per completare il pagamento è terminata e i posti riservati verranno rilasciati. Puoi effettuare una nuova prenotazione.') }}
                     </p>
                 </div>
             @endif
@@ -115,7 +112,7 @@
             <div class="text-center mt-3 pt-3 border-top">
                 <a href="{{ route('pubblico.prenotazioni.esito', ['associazione' => $associazione->slug, 'prenotazione' => $prenotazione->id]) }}"
                    class="btn btn-outline-secondary btn-sm">
-                    <i class="bi bi-arrow-left me-1"></i>Stato della prenotazione
+                    <i class="bi bi-arrow-left me-1"></i>{{ __('Stato della prenotazione') }}
                 </a>
             </div>
         </div>

@@ -48,7 +48,7 @@ abstract class ProponiModificaDatiRequest extends FormRequest
      */
     public function attributes(): array
     {
-        return array_map('mb_strtolower', ModificaDatiService::LABELS);
+        return array_map(fn (string $label): string => app()->isLocale('it') ? mb_strtolower($label) : (string) __($label), ModificaDatiService::LABELS);
     }
 
     /**
@@ -57,9 +57,9 @@ abstract class ProponiModificaDatiRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'email.unique' => 'Questa email appartiene già a un altro socio.',
-            'codice_fiscale.unique' => 'Questo codice fiscale appartiene già a un altro socio.',
-            'codice_fiscale.codice_fiscale' => 'Il codice fiscale non è valido.',
+            'email.unique' => __('Questa email appartiene già a un altro socio.'),
+            'codice_fiscale.unique' => __('Questo codice fiscale appartiene già a un altro socio.'),
+            'codice_fiscale.codice_fiscale' => __('Il codice fiscale non è valido.'),
         ];
     }
 }

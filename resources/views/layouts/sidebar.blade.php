@@ -18,7 +18,7 @@
     $isAdmin = $isSuperAdmin || ($utente?->isAdminAssociazione() ?? false);
 
     $emailActive = request()->routeIs('comunicazioni.*', 'email-templates.*', 'email-coda.*', 'email-log.*', 'email-impostazioni.*', 'email-anteprime.*', 'annunci.*', 'newsletter.*', 'sondaggi.*', 'discussioni.*', 'rubrica-soci.*');
-    $apiActive = request()->routeIs('api-keys.*', 'api-docs.*');
+    $apiActive = request()->routeIs('api-keys.*', 'api-docs.*', 'webhook.*');
     $registroActive = request()->routeIs('libro-soci.*', 'cessazioni.*', 'organi-sociali.*');
     $economiaActive = request()->routeIs('prima-nota.*', 'report-economico.*', 'rendiconto-cassa.*', 'cinque-per-mille.*', 'fatture.*', 'fatture-ricevute.*', 'donazioni.*', 'categorie-movimento.*', 'riepilogo-iva.*', 'raccolte.*', 'rimborsi.*', 'preventivo.*', 'banca.*', 'sepa.*');
     // Piano "Organizzazione 3": volontari/turni, spazi, inventario, progetti, riunioni e decisioni
@@ -685,6 +685,7 @@
                 <div class="collapse {{ $apiActive ? 'show' : '' }}" id="apiSubmenu">
                     <ul class="nav flex-column">
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('api-keys.*') ? 'active' : '' }}" href="{{ $nav('api-keys.index') }}"><i class="bi bi-key"></i>Chiavi API</a></li>
+                        @if ($sidebarHasAssoc && auth()->user()?->can('viewAny', \App\Models\WebhookUscita::class))<li class="nav-item"><a class="nav-link {{ request()->routeIs('webhook.*') ? 'active' : '' }}" href="{{ $nav('webhook.index') }}"><i class="bi bi-broadcast"></i>Webhook</a></li>@endif
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('api-docs.*') ? 'active' : '' }}" href="{{ $nav('api-docs.index') }}"><i class="bi bi-book"></i>Documentazione</a></li>
                     </ul>
                 </div>

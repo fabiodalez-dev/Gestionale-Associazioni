@@ -20,22 +20,22 @@ class RegistrazioneAccountForm extends ModuloFormello
         $associazione = $this->contesto['associazione'];
 
         return [
-            FormelloField::make('nome')->label('Nome')->columns(6)->required()
+            FormelloField::make('nome')->label(__('Nome'))->columns(6)->required()
                 ->attributes(['maxlength' => 100, 'autocomplete' => 'given-name']),
-            FormelloField::make('cognome')->label('Cognome')->columns(6)->required()
+            FormelloField::make('cognome')->label(__('Cognome'))->columns(6)->required()
                 ->attributes(['maxlength' => 100, 'autocomplete' => 'family-name']),
-            FormelloField::make('email')->label('Email')->type('email')->columns(6)->required()
+            FormelloField::make('email')->label(__('Email'))->type('email')->columns(6)->required()
                 ->attributes(['maxlength' => 255, 'autocomplete' => 'email']),
-            FormelloField::make('telefono')->label('Telefono')->type('tel')->columns(6)
+            FormelloField::make('telefono')->label(__('Telefono'))->type('tel')->columns(6)
                 ->attributes(['maxlength' => 30, 'autocomplete' => 'tel']),
-            FormelloField::make('password')->label('Password')->widget('password')->columns(6)->required()
+            FormelloField::make('password')->label(__('Password'))->widget('password')->columns(6)->required()
                 ->help(PasswordPolicy::hint())
                 ->extra('campi_utente', ['nome', 'cognome', 'email']),
-            FormelloField::make('password_confirmation')->label('Conferma password')->widget('password')->columns(6)->required()
+            FormelloField::make('password_confirmation')->label(__('Conferma password'))->widget('password')->columns(6)->required()
                 ->extra('misuratore', false),
-            FormelloField::make('privacy')->label('Ho letto e accetto')->widget('consenso')->required()
+            FormelloField::make('privacy')->label(__('Ho letto e accetto'))->widget('consenso')->required()
                 ->extra('link_url', route('privacy-policy.show', $associazione->id))
-                ->extra('link_testo', 'l\'informativa sulla privacy'),
+                ->extra('link_testo', __('l\'informativa sulla privacy')),
         ];
     }
 }

@@ -3,7 +3,7 @@
     @if (session($key))
         <div class="alert alert-{{ $type }} alert-dismissible fade show mt-3 {{ in_array($type, ['danger', 'warning'], true) ? '' : 'auto-dismiss' }}" role="alert">
             {{ session($key) }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Chiudi"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{{ __('Chiudi') }}"></button>
         </div>
     @endif
 @endforeach
@@ -18,7 +18,7 @@
         @if (filled(session('avviso_detrazione')['url_senza'] ?? null))
             <a href="{{ session('avviso_detrazione')['url_senza'] }}" class="alert-link ms-1">Scarica la ricevuta senza la nota</a>
         @endif
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Chiudi"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{{ __('Chiudi') }}"></button>
     </div>
 @endif
 
@@ -29,7 +29,7 @@
                 <li>{{ $errore }}</li>
             @endforeach
         </ul>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Chiudi"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{{ __('Chiudi') }}"></button>
     </div>
 @endif
 

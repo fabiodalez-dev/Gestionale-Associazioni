@@ -11,6 +11,7 @@ use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Services\Fatture\FattureService;
 use App\Settings\AsdFiscoSettings;
+use App\Support\RilanciaConflitti;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
@@ -23,12 +24,15 @@ use Illuminate\Support\Facades\Log;
  * I metodi *BestEffort sono pensati per essere agganciati ai flussi di
  * pagamento esistenti (PaymentService::onPaymentCompleted,
  * PrenotazioneService::onPagamentoCompletato) SENZA romperli: non
- * sollevano mai eccezioni e sono idempotenti — l'unique a DB su
+ * sollevano eccezioni (tranne un deadlock dentro la transazione di chi
+ * chiama, vedi RilanciaConflitti) e sono idempotenti — l'unique a DB su
  * (origine_type, origine_id) garantisce al massimo un movimento per
  * origine anche su webhook replay o race.
  */
 class PrimaNotaService
 {
+    use RilanciaConflitti;
+
     /** Categorie seedate per tenant al primo accesso (f.13). */
     public const CATEGORIE_DEFAULT = [
         ['nome' => 'Quote associative', 'tipo' => CategoriaMovimento::TIPO_ENTRATA],
@@ -99,7 +103,8 @@ class PrimaNotaService
                     'nome' => $categoria['nome'],
                     'tipo' => $categoria['tipo'],
                 ]);
-            } catch (QueryException) {
+            } catch (QueryException $e) {
+                $this->rilanciaConflitto($e);
                 // Già creata in concorrenza: ok
             }
         }
@@ -119,7 +124,9 @@ class PrimaNotaService
                 'nome' => $nome,
                 'tipo' => $tipo,
             ]);
-        } catch (QueryException) {
+        } catch (QueryException $e) {
+            $this->rilanciaConflitto($e);
+
             return CategoriaMovimento::allTenants()
                 ->where('associazione_id', $associazioneId)
                 ->where('nome', $nome)
@@ -172,6 +179,7 @@ class PrimaNotaService
                     : null),
             ]);
         } catch (\Throwable $e) {
+            $this->rilanciaConflitto($e);
             Log::warning('PrimaNotaService::registraIncassoQuotaBestEffort', [
                 'quota_id' => $quotaId,
                 'error' => $e->getMessage(),
@@ -205,6 +213,7 @@ class PrimaNotaService
                 'metodo' => $prenotazione->gateway,
             ]);
         } catch (\Throwable $e) {
+            $this->rilanciaConflitto($e);
             Log::warning('PrimaNotaService::registraIncassoPrenotazioneBestEffort', [
                 'prenotazione_id' => $prenotazione->id,
                 'error' => $e->getMessage(),
@@ -234,6 +243,7 @@ class PrimaNotaService
                 'metodo' => $donazione->gateway,
             ]);
         } catch (\Throwable $e) {
+            $this->rilanciaConflitto($e);
             Log::warning('PrimaNotaService::registraDonazioneBestEffort', [
                 'donazione_id' => $donazione->id,
                 'error' => $e->getMessage(),
@@ -334,7 +344,9 @@ class PrimaNotaService
                 'origine_type' => $origine->getMorphClass(),
                 'origine_id' => $origine->getKey(),
             ]);
-        } catch (QueryException) {
+        } catch (QueryException $e) {
+            $this->rilanciaConflitto($e);
+
             // Race sul webhook replay: il movimento esiste già
             return null;
         }

@@ -27,8 +27,8 @@ use App\Services\Pagamenti\Gateways\StripeGatewayInterface;
 use App\Services\Prenotazioni\Contracts\GestiscePagamentoPrenotazione;
 use App\Services\Tessere\AnnoSociale;
 use App\Services\Tessere\TesseraIssuer;
+use App\Support\RilanciaConflitti;
 use Carbon\CarbonInterface;
-use Illuminate\Database\DetectsConcurrencyErrors;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -43,7 +43,7 @@ use Illuminate\Support\Facades\Log;
  */
 class PaymentService
 {
-    use DetectsConcurrencyErrors;
+    use RilanciaConflitti;
 
     public const TOKEN_EXPIRY_HOURS = 72;
 
@@ -251,13 +251,9 @@ class PaymentService
         try {
             app(TesseraIssuer::class)->emettiSeAssente($socio, (int) $quota->anno);
         } catch (\Throwable $e) {
-            // Deadlock/lock timeout dentro una transazione esterna (es.
-            // onPaymentCompleted): il database ha già annullato o compromesso
-            // la transazione, quindi non va ingoiato. Si rilancia perché il
-            // pagamento fallisca in modo esplicito e il webhook venga ritentato.
-            if (DB::transactionLevel() > 0 && $this->causedByConcurrencyError($e)) {
-                throw $e;
-            }
+            // Dentro una transazione esterna (es. onPaymentCompleted) il
+            // pagamento fallisce in modo esplicito e il webhook viene ritentato
+            $this->rilanciaConflitto($e);
 
             Log::warning('PaymentService: emissione tessera di rinnovo fallita', [
                 'socio_id' => $socio->id,
@@ -1122,6 +1118,7 @@ class PaymentService
                 $this->notifyBestEffort($socio, new RicevutaQuotaNotification($ricevuta));
             }
         } catch (\Throwable $e) {
+            $this->rilanciaConflitto($e);
             Log::warning('PaymentService::emettiRicevutaBestEffort', [
                 'quota_id' => $quotaId,
                 'error' => $e->getMessage(),
@@ -1238,6 +1235,7 @@ class PaymentService
                 'data_attivita' => now(),
             ]);
         } catch (\Throwable $e) {
+            $this->rilanciaConflitto($e);
             Log::warning('PaymentService::logSocioActivity', ['error' => $e->getMessage()]);
         }
     }
@@ -1248,14 +1246,18 @@ class PaymentService
      */
     protected function notifyBestEffort(Socio $socio, object $notification): void
     {
-        try {
-            $socio->notify($notification);
-        } catch (\Throwable $e) {
-            Log::warning('PaymentService::notifyBestEffort', [
-                'socio_id' => $socio->id,
-                'notification' => $notification::class,
-                'error' => $e->getMessage(),
-            ]);
-        }
+        // Se chi chiama ha una transazione aperta si aspetta il commit: niente
+        // conferme per un pagamento annullato, né invii con le righe bloccate
+        DB::afterCommit(function () use ($socio, $notification): void {
+            try {
+                $socio->notify($notification);
+            } catch (\Throwable $e) {
+                Log::warning('PaymentService::notifyBestEffort', [
+                    'socio_id' => $socio->id,
+                    'notification' => $notification::class,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        });
     }
 }

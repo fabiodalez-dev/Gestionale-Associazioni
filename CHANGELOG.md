@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Rendiconto per cassa degli enti del Terzo settore.** Da Economia → Rendiconto per cassa si scarica il PDF del Modello D o del nuovo Modello E in forma aggregata, utilizzabile dall'esercizio 2026 fino a 60.000 € di entrate, con il confronto dell'anno precedente. Si assegna una voce ministeriale a ogni categoria della prima nota, si inseriscono i saldi di cassa e banca al 31 dicembre e la pagina controlla che i conti tornino. I movimenti senza voce restano fuori e sono segnalati, anche nel PDF. Le categorie nuove si creano da qui anche senza la modalità ASD/SSD. Una migration aggiunge una tabella e una colonna.
+
 ### Sicurezza
 
 - **Anteprima del modulo di iscrizione.** Il testo introduttivo scritto nel costruttore del modulo si legge ora in un documento inerte: prima il filtro toglieva solo gli script, e un gestore di eventi nell'HTML incollato poteva essere eseguito nel browser di chi modifica il modulo, se la CSP era spenta.

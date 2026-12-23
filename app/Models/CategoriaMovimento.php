@@ -56,6 +56,8 @@ class CategoriaMovimento extends Model
         'aliquota_iva',
         'natura_iva',
         'detraibilita_iva',
+        // Voce dei Modelli D ed E (VociRendiconto); vuota = da classificare
+        'voce_rendiconto',
     ];
 
     protected function casts(): array
@@ -64,6 +66,16 @@ class CategoriaMovimento extends Model
             'aliquota_iva' => 'decimal:2',
             'detraibilita_iva' => 'integer',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Passando da entrata a uscita lo stesso codice indica un'altra voce
+        static::updating(function (CategoriaMovimento $categoria): void {
+            if ($categoria->isDirty('tipo') && ! $categoria->isDirty('voce_rendiconto')) {
+                $categoria->voce_rendiconto = null;
+            }
+        });
     }
 
     public function isCommerciale(): bool

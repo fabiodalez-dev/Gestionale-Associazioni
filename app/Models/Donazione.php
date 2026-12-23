@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 
 /**
@@ -54,11 +55,17 @@ class Donazione extends Model implements Pagabile
         'gateway',
         'transaction_id',
         'pagata_at',
+        'donatore_codice_fiscale',
+        'no_precompilata',
+        'rimborsata_il',
+        'ricorrenza_id',
     ];
 
     protected function casts(): array
     {
         return [
+            'no_precompilata' => 'boolean',
+            'rimborsata_il' => 'date',
             'importo' => 'decimal:2',
             'anonimo' => 'boolean',
             'pagata_at' => 'datetime',
@@ -77,6 +84,22 @@ class Donazione extends Model implements Pagabile
     public function scopePagate(Builder $query): Builder
     {
         return $query->where('stato', self::STATO_PAGATA);
+    }
+
+    /**
+     * Le donazioni in contanti non danno diritto a detrazioni o deduzioni.
+     */
+    public function isTracciabile(): bool
+    {
+        return $this->gateway !== 'contanti';
+    }
+
+    /**
+     * @return BelongsTo<DonazioneRicorrente, $this>
+     */
+    public function ricorrenza(): BelongsTo
+    {
+        return $this->belongsTo(DonazioneRicorrente::class, 'ricorrenza_id');
     }
 
     /**

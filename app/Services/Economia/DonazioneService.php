@@ -3,10 +3,12 @@
 namespace App\Services\Economia;
 
 use App\Models\Donazione;
+use App\Models\Movimento;
 use App\Notifications\Economia\RicevutaDonazioneNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Donazioni online (f.15 del piano "Gestione 2"): post-pagamento dal
@@ -63,15 +65,61 @@ class DonazioneService
             $donazione = Donazione::allTenants()->find($donazioneId);
 
             if ($donazione !== null) {
-                // Movimento automatico in prima nota (f.13/f.15)
-                $this->primaNota->registraDonazioneBestEffort($donazione);
-
-                // Ricevuta email al donatore (best-effort)
-                $this->inviaRicevutaBestEffort($donazione);
+                $this->dopoIncasso($donazione);
             }
         }
 
         return true;
+    }
+
+    /**
+     * Donazione ricevuta fuori dal sito (bonifico, contanti, assegno…) o da
+     * un addebito ricorrente: già pagata.
+     *
+     * @param  array<string, mixed>  $dati
+     */
+    public function registraPagata(array $dati, bool $ricevuta = true): Donazione
+    {
+        $donazione = Donazione::create(['stato' => Donazione::STATO_PAGATA] + $dati);
+        $this->dopoIncasso($donazione, $ricevuta);
+
+        return $donazione;
+    }
+
+    /**
+     * Donazione restituita: resta nell'elenco con la data del rimborso e in
+     * prima nota nasce l'uscita. Il denaro lo restituisce l'associazione.
+     */
+    public function rimborsa(Donazione $donazione, string $data, ?string $utenteId): void
+    {
+        DB::transaction(function () use ($donazione, $data, $utenteId): void {
+            $bloccata = Donazione::query()->lockForUpdate()->findOrFail($donazione->id);
+            if (! $bloccata->isPagata() || $bloccata->rimborsata_il !== null) {
+                throw ValidationException::withMessages(['data' => 'Questa donazione non è pagata o è già stata rimborsata.']);
+            }
+            $bloccata->update(['rimborsata_il' => $data]);
+            Movimento::create([
+                'associazione_id' => $bloccata->associazione_id,
+                'tipo' => Movimento::TIPO_USCITA,
+                'importo' => $bloccata->importo,
+                'data' => $data,
+                'categoria_id' => $this->primaNota->categoria($bloccata->associazione_id, PrimaNotaService::CATEGORIA_RIMBORSI_DONAZIONI, Movimento::TIPO_USCITA)?->id,
+                'descrizione' => 'Rimborso donazione del '.$bloccata->pagata_at?->format('d/m/Y').' di '.$bloccata->nomePubblico(),
+                'metodo' => $bloccata->gateway,
+                'registrato_da' => $utenteId,
+            ]);
+        });
+    }
+
+    private function dopoIncasso(Donazione $donazione, bool $ricevuta = true): void
+    {
+        // Movimento automatico in prima nota (f.13/f.15)
+        $this->primaNota->registraDonazioneBestEffort($donazione);
+
+        // Ricevuta email al donatore (best-effort)
+        if ($ricevuta) {
+            $this->inviaRicevutaBestEffort($donazione);
+        }
     }
 
     /**

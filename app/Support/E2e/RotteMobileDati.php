@@ -17,6 +17,8 @@ use App\Models\Corso;
 use App\Models\CorsoIstruttore;
 use App\Models\Discussione;
 use App\Models\DiscussioneSpazio;
+use App\Models\DistintaSepa;
+use App\Models\DonazioneRicorrente;
 use App\Models\Elezione;
 use App\Models\EmailLog;
 use App\Models\Evento;
@@ -25,6 +27,7 @@ use App\Models\Importazione;
 use App\Models\ImportazioneErrore;
 use App\Models\IscrizioneCorso;
 use App\Models\Istruttore;
+use App\Models\MandatoSepa;
 use App\Models\ManualeEsecuzione;
 use App\Models\ManualePagina;
 use App\Models\Movimento;
@@ -34,7 +37,9 @@ use App\Models\Prenotazione;
 use App\Models\Progetto;
 use App\Models\Proposta;
 use App\Models\Quota;
+use App\Models\RaccoltaFondi;
 use App\Models\RevisioneInventario;
+use App\Models\RimborsoSpese;
 use App\Models\Riunione;
 use App\Models\RubricaContatto;
 use App\Models\Socio;
@@ -275,6 +280,20 @@ final class RotteMobileDati
             'macrovoce' => '2',
             'importo' => 600,
         ]);
+
+        // Raccolta fondi, rimborso, distinta SEPA e donazione ricorrente
+        RaccoltaFondi::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Cena di beneficenza di Natale', 'dal' => today()->subDays(20), 'al' => today()->subDays(20)]);
+        RimborsoSpese::withoutGlobalScopes()->create([
+            'associazione_id' => $id,
+            'socio_id' => $socio->id,
+            'descrizione' => 'Trasporto dei pacchi alimentari',
+            'voci' => [['data' => today()->subDay()->toDateString(), 'descrizione' => 'Biglietto del treno andata e ritorno', 'importo' => 24.5, 'autocertificata' => false]],
+            'totale' => 24.5,
+        ]);
+        $mandato = MandatoSepa::withoutGlobalScopes()->create(['associazione_id' => $id, 'socio_id' => $socio->id, 'intestatario' => 'Socio Mobile', 'iban' => 'IT60X0542811101000000123456', 'riferimento' => 'M260101MOBILE', 'firmato_il' => today()->subMonth()]);
+        DistintaSepa::withoutGlobalScopes()->create(['associazione_id' => $id, 'addebito_il' => today(), 'messaggio' => 'GAMOBILE0001', 'totale' => 30])
+            ->addebiti()->create(['associazione_id' => $id, 'mandato_id' => $mandato->id, 'importo' => 30, 'descrizione' => 'Quota associativa del socio con la descrizione lunga']);
+        DonazioneRicorrente::withoutGlobalScopes()->create(['associazione_id' => $id, 'donatore_nome' => 'Sostenitore', 'donatore_email' => 'sostenitore-mobile@example.com', 'importo' => 10, 'stato' => DonazioneRicorrente::STATO_ATTIVA]);
 
         // Fattura in bozza: la pagina di modifica si apre solo da bozza
         FatturaEmessa::withoutGlobalScopes()->create([

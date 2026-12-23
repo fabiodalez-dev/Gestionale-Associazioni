@@ -52,6 +52,7 @@ class PagamentoPrenotazioneController extends Controller
             'evento' => $prenotazione->evento,
             'hasStripe' => $config !== null && $config->isStripeOperational(),
             'hasPayPal' => $config !== null && $config->isPayPalOperational(),
+            'hasSatispay' => $config !== null && $config->isSatispayOperational(),
             'valuta' => strtoupper($config->valuta ?? 'EUR'),
             'pagabile' => $this->isPagabileOra($prenotazione),
         ]);
@@ -89,9 +90,11 @@ class PagamentoPrenotazioneController extends Controller
             'esito' => 'cancel',
         ]);
 
-        $url = $gateway === 'stripe'
-            ? $this->paymentService->createStripeCheckoutPrenotazione($prenotazione, $returnUrl, $cancelUrl)
-            : $this->paymentService->createPayPalOrderPrenotazione($prenotazione, $returnUrl, $cancelUrl);
+        $url = match ($gateway) {
+            'stripe' => $this->paymentService->createStripeCheckoutPrenotazione($prenotazione, $returnUrl, $cancelUrl),
+            'satispay' => $this->paymentService->createSatispay($prenotazione, $returnUrl),
+            default => $this->paymentService->createPayPalOrderPrenotazione($prenotazione, $returnUrl, $cancelUrl),
+        };
 
         if ($url !== null) {
             return redirect()->away($url);

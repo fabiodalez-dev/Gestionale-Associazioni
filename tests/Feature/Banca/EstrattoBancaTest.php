@@ -1,0 +1,226 @@
+<?php
+
+namespace Tests\Feature\Banca;
+
+use App\Models\Donazione;
+use App\Models\FatturaRicevuta;
+use App\Models\Movimento;
+use App\Models\Prenotazione;
+use App\Models\Quota;
+use App\Models\Ricevuta;
+use App\Models\RigaBanca;
+use App\Notifications\Quote\PagamentoQuotaNotification;
+use App\Services\Banca\AbbinamentoBanca;
+use App\Services\Fatture\FattureService;
+use App\Services\Pagamenti\PaymentService;
+use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
+use Tests\Feature\Economia\ConfiguraTenantEconomia;
+use Tests\TestCase;
+
+class EstrattoBancaTest extends TestCase
+{
+    use ConfiguraTenantEconomia;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->configuraTenant();
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+    }
+
+    private function csv(string ...$righe): UploadedFile
+    {
+        return UploadedFile::fake()->createWithContent('estratto.csv', "Conto;IT60X0542811101000000123456\nData contabile;Descrizione;Dare;Avere\n".implode("\n", $righe));
+    }
+
+    public function test_importa_senza_doppioni_e_abbina_da_sola_la_quota_del_socio(): void
+    {
+        $socio = $this->creaSocio(['nome' => 'Lucia', 'cognome' => 'Bianchi']);
+        $quota = $this->creaQuota($socio, ['importo' => 30]);
+        $data = today()->subDay()->format('d/m/Y');
+        $file = fn () => $this->csv("$data;Bonifico da BIANCHI LUCIA quota;;30,00", "$data;Canone conto;-4,50;", "$data;Canone conto;-4,50;");
+
+        $this->post(route('banca.importa'), ['file' => $file()])->assertRedirect(route('banca.index'))->assertSessionHasNoErrors();
+        // Due righe uguali nello stesso file sono due movimenti veri
+        $this->assertSame(3, RigaBanca::query()->count());
+        $this->post(route('banca.importa'), ['file' => $file()])->assertSessionHasNoErrors();
+        $this->assertSame(3, RigaBanca::query()->count());
+
+        $this->get(route('banca.index'))->assertOk()->assertSee('Quota '.$quota->anno);
+        $this->post(route('banca.abbina-sicure'))->assertSessionHas('success', '1 righe abbinate.');
+        $this->assertNotNull($quota->refresh()->data_pagamento);
+        $this->assertSame('bonifico', $quota->metodo_pagamento);
+        $riga = RigaBanca::query()->where('importo', 30)->firstOrFail();
+        $this->assertSame(RigaBanca::STATO_ABBINATA, $riga->stato);
+        $this->assertNotNull($riga->movimento_id);
+        // Trattata: non si incassa due volte
+        $this->post(route('banca.abbina', $riga), ['proposta' => 'quota:'.$quota->id])->assertSessionHasErrors('riga');
+
+        $canone = RigaBanca::query()->where('importo', -4.5)->firstOrFail();
+        $this->post(route('banca.movimento', $canone), ['descrizione' => 'Canone'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('movimenti', ['descrizione' => 'Canone', 'tipo' => Movimento::TIPO_USCITA, 'importo' => 4.5]);
+    }
+
+    public function test_con_due_candidate_non_decide_da_sola_e_rifiuta_un_importo_diverso(): void
+    {
+        $socio = $this->creaSocio(['nome' => 'Lucia', 'cognome' => 'Bianchi']);
+        $this->creaQuota($socio, ['importo' => 30, 'anno' => now()->year]);
+        $altra = $this->creaQuota($socio, ['importo' => 30, 'anno' => now()->year - 1]);
+        $diversa = $this->creaQuota($socio, ['importo' => 45, 'anno' => now()->year - 2]);
+        $this->post(route('banca.importa'), ['file' => $this->csv(today()->format('d/m/Y').';Bianchi Lucia;;30,00')]);
+
+        $this->post(route('banca.abbina-sicure'));
+        $riga = RigaBanca::query()->firstOrFail();
+        $this->assertSame(RigaBanca::STATO_NUOVA, $riga->stato);
+        $this->post(route('banca.abbina', $riga), ['proposta' => 'quota:'.$diversa->id])->assertSessionHasErrors('riga');
+        // Il rifiuto lascia la riga libera
+        $this->post(route('banca.abbina', $riga), ['proposta' => 'quota:'.$altra->id])->assertSessionHasNoErrors();
+        $this->assertNotNull($altra->refresh()->data_pagamento);
+    }
+
+    public function test_un_movimento_e_sicuro_solo_se_anche_il_nome_coincide(): void
+    {
+        $oggi = today()->format('d/m/Y');
+        $crea = fn (string $descrizione, float $importo, string $metodo = 'bonifico') => Movimento::create(['associazione_id' => $this->associazione->id, 'tipo' => 'entrata', 'importo' => $importo, 'data' => today()->toDateString(), 'descrizione' => $descrizione, 'metodo' => $metodo]);
+        // La quota di un altro, i contanti, e un cognome contenuto in una parola più lunga
+        $crea('Quota 2026 — Verdi Anna', 30);
+        $crea('Quota 2026 — Bianchi Lucia', 40, 'contanti');
+        $this->creaQuota($this->creaSocio(['nome' => 'Mario', 'cognome' => 'Ros']), ['importo' => 50]);
+        $giusto = $crea('Quota 2026 — Rossi Mario', 60);
+        // Due bonifici uguali per un movimento solo
+        $crea('Quota 2026 — Neri Ugo', 70);
+        $this->post(route('banca.importa'), ['file' => $this->csv("$oggi;Bianchi Lucia;;30,00", "$oggi;Bianchi Lucia;;40,00", "$oggi;Mario Rossi;;50,00", "$oggi;Bonifico MARIO ROSSI;;60,00", "$oggi;Neri Ugo;;70,00", "$oggi;Neri Ugo saldo;;70,00")])->assertSessionHasNoErrors();
+
+        $this->get(route('banca.index'))->assertSee('Verdi Anna')->assertDontSee('Quota 2026 — Bianchi Lucia');
+        $this->post(route('banca.abbina-sicure'))->assertSessionHas('success', '1 righe abbinate.');
+        $this->assertSame($giusto->id, RigaBanca::query()->where('stato', RigaBanca::STATO_ABBINATA)->sole()->movimento_id);
+        // Da sola la decide una persona
+        $riga = RigaBanca::query()->where('importo', 70)->firstOrFail();
+        $this->post(route('banca.abbina', $riga), ['proposta' => 'movimento:'.Movimento::query()->where('importo', 70)->value('id')])->assertSessionHasNoErrors();
+    }
+
+    public function test_un_bonifico_gia_registrato_non_paga_da_solo_un_altra_quota(): void
+    {
+        $lucia = $this->creaSocio(['nome' => 'Lucia', 'cognome' => 'Bianchi']);
+        $anna = $this->creaSocio(['nome' => 'Anna', 'cognome' => 'Verdi']);
+        $paga = fn (Quota $quota, int $giorniFa) => app(PaymentService::class)->registerOfflinePayment($quota, 'bonifico', today()->subDays($giorniFa)->toDateString());
+        // Rata di un corso già registrata, e quota associativa registrata con 5 giorni di scarto
+        $paga($this->creaQuota($lucia, ['importo' => 30, 'categoria' => 'corso', 'tipo' => 'Corso di yoga']), 0);
+        $rata = $this->creaQuota($lucia, ['importo' => 30, 'categoria' => 'corso', 'tipo' => 'Corso di yoga', 'anno' => now()->year + 1]);
+        $paga($this->creaQuota($lucia, ['importo' => 45]), 5);
+        $nuova = $this->creaQuota($lucia, ['importo' => 45, 'anno' => now()->year + 1]);
+        // Il pagamento di un'altra persona non crea dubbi; un movimento scritto a mano sì
+        $verdi = $this->creaQuota($anna, ['importo' => 30]);
+        $aMano = $this->creaQuota($anna, ['importo' => 70, 'anno' => now()->year + 1]);
+        Movimento::create(['associazione_id' => $this->associazione->id, 'tipo' => 'entrata', 'importo' => 70, 'data' => today()->toDateString(), 'descrizione' => 'Bonifico corso', 'metodo' => 'bonifico']);
+        $oggi = today()->format('d/m/Y');
+        $this->post(route('banca.importa'), ['file' => $this->csv("$oggi;Bonifico da BIANCHI LUCIA;;30,00", "$oggi;Bonifico da BIANCHI LUCIA;;45,00", "$oggi;Verdi Anna;;30,00", "$oggi;Verdi Anna;;70,00")])->assertSessionHasNoErrors();
+
+        $this->post(route('banca.abbina-sicure'))->assertSessionHas('success', '1 righe abbinate.');
+
+        $this->assertNotNull($verdi->refresh()->data_pagamento);
+        foreach ([$rata, $nuova, $aMano] as $quota) {
+            $this->assertNull($quota->refresh()->data_pagamento);
+        }
+        $this->assertSame(4, Movimento::query()->count());
+        // Nell'elenco la voce preselezionata è il movimento, non la quota dubbia
+        $righe = RigaBanca::query()->where('stato', RigaBanca::STATO_NUOVA)->get();
+        $this->assertCount(3, $righe);
+        foreach (app(AbbinamentoBanca::class)->proposte($righe) as $proposte) {
+            $this->assertSame(['movimento', 'quota'], array_map(fn (array $p) => strtok($p['valore'], ':'), $proposte));
+        }
+    }
+
+    public function test_una_prenotazione_pagata_crea_il_dubbio_e_la_quota_resta_fra_le_proposte(): void
+    {
+        $socio = $this->creaSocio(['nome' => 'Lucia', 'cognome' => 'Bianchi']);
+        $quota = $this->creaQuota($socio, ['importo' => 30]);
+        // Nove quote di altri, già registrate, e una prenotazione che non dice chi ha pagato
+        foreach (['Verdi', 'Neri', 'Gialli', 'Rossi', 'Viola', 'Blu', 'Rosa', 'Grigi', 'Marroni'] as $cognome) {
+            app(PaymentService::class)->registerOfflinePayment($this->creaQuota($this->creaSocio(['nome' => 'Ugo', 'cognome' => $cognome]), ['importo' => 30]), 'bonifico', today()->toDateString());
+        }
+        $prenotazione = Movimento::create(['associazione_id' => $this->associazione->id, 'tipo' => 'entrata', 'importo' => 30, 'data' => today()->subDays(4)->toDateString(), 'descrizione' => 'Prenotazione ABC123 — Cena sociale', 'metodo' => 'manuale', 'origine_type' => (new Prenotazione)->getMorphClass(), 'origine_id' => (string) Str::uuid()]);
+        $this->post(route('banca.importa'), ['file' => $this->csv(today()->format('d/m/Y').';Bonifico da BIANCHI LUCIA;;30,00')])->assertSessionHasNoErrors();
+
+        $this->post(route('banca.abbina-sicure'));
+        $this->assertNull($quota->refresh()->data_pagamento);
+        $valori = array_column(app(AbbinamentoBanca::class)->proposte(RigaBanca::query()->get())[RigaBanca::query()->value('id')], 'valore');
+        $this->assertCount(8, $valori);
+        $this->assertSame(['movimento:'.$prenotazione->id, 'quota:'.$quota->id], [$valori[0], $valori[7]]);
+
+        // Una donazione anonima lascia il dubbio, quella di un altro e le quote degli altri no
+        $prenotazione->update(['origine_type' => (new Donazione)->getMorphClass(), 'descrizione' => 'Donazione — Anonimo']);
+        $this->post(route('banca.abbina-sicure'));
+        $this->assertNull($quota->refresh()->data_pagamento);
+        $prenotazione->update(['descrizione' => 'Donazione — Mario Rossi']);
+        $this->post(route('banca.abbina-sicure'))->assertSessionHas('success', '1 righe abbinate.');
+        $this->assertNotNull($quota->refresh()->data_pagamento);
+    }
+
+    public function test_legge_camt_e_rifiuta_i_file_estranei(): void
+    {
+        $voce = fn (string $segno, string $importo) => "<Ntry><Amt Ccy=\"EUR\">$importo</Amt><CdtDbtInd>$segno</CdtDbtInd><BookgDt><Dt>2026-03-01</Dt></BookgDt><NtryDtls><TxDtls><RltdPties><Dbtr><Nm>Mario Rossi</Nm></Dbtr></RltdPties><RmtInf><Ustrd>Donazione</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>";
+        $xml = '<?xml version="1.0"?><Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08"><BkToCstmrStmt><Stmt>'.$voce('CRDT', '50.00').$voce('DBIT', '7.10').'</Stmt></BkToCstmrStmt></Document>';
+        $this->post(route('banca.importa'), ['file' => UploadedFile::fake()->createWithContent('e.xml', $xml)])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('righe_banca', ['importo' => 50, 'descrizione' => 'Mario Rossi Donazione']);
+        $this->assertDatabaseHas('righe_banca', ['importo' => -7.1]);
+
+        $this->post(route('banca.importa'), ['file' => UploadedFile::fake()->createWithContent('e.xml', '<!DOCTYPE a><a/>')])->assertSessionHasErrors('file');
+        $this->post(route('banca.importa'), ['file' => UploadedFile::fake()->createWithContent('e.csv', "a;b\n1;2")])->assertSessionHasErrors('file');
+        $this->actingAs($this->creaUtenteSenzaPermessi())->get(route('banca.index'))->assertForbidden();
+    }
+
+    public function test_se_il_movimento_si_elimina_la_riga_torna_da_abbinare(): void
+    {
+        $fattura = FatturaRicevuta::create(['fornitore' => 'Tipografia', 'numero' => '7', 'data' => today()->subDays(3), 'totale' => 50]);
+        $data = today()->subDay()->format('d/m/Y');
+        $this->post(route('banca.importa'), ['file' => $this->csv("$data;Bonifico a Tipografia;-50,00;", "$data;Canone conto;-4,50;")])->assertSessionHasNoErrors();
+        $riga = RigaBanca::query()->where('importo', -50)->sole();
+        $canone = RigaBanca::query()->where('importo', -4.5)->sole();
+
+        $this->post(route('banca.abbina', $riga), ['proposta' => 'ricevuta:'.$fattura->id])->assertSessionHasNoErrors();
+        $this->post(route('banca.movimento', $canone), ['descrizione' => 'Canone'])->assertSessionHasNoErrors();
+        app(FattureService::class)->annullaPagamento($fattura->refresh());
+
+        $this->assertSame([RigaBanca::STATO_NUOVA, null], [$riga->refresh()->stato, $riga->movimento_id]);
+        $this->assertSame(RigaBanca::STATO_ABBINATA, $canone->refresh()->stato);
+        // E si può abbinare di nuovo
+        $this->post(route('banca.abbina', $riga), ['proposta' => 'ricevuta:'.$fattura->id])->assertSessionHasNoErrors();
+        $this->assertNotNull($riga->refresh()->movimento_id);
+
+        $this->delete(route('prima-nota.destroy', $canone->movimento_id))->assertSessionHasNoErrors();
+        $this->assertSame(RigaBanca::STATO_NUOVA, $canone->refresh()->stato);
+    }
+
+    public function test_un_deadlock_sulla_ricevuta_o_in_prima_nota_annulla_tutto_e_non_manda_email(): void
+    {
+        Notification::fake();
+        $socio = $this->creaSocio(['nome' => 'Lucia', 'cognome' => 'Bianchi']);
+        $quota = $this->creaQuota($socio, ['importo' => 30]);
+        $this->post(route('banca.importa'), ['file' => $this->csv(today()->format('d/m/Y').';Bianchi Lucia;;30,00')]);
+        $riga = RigaBanca::query()->sole();
+        $abbina = fn () => $this->post(route('banca.abbina', $riga), ['proposta' => 'quota:'.$quota->id]);
+
+        foreach ([Ricevuta::class, Movimento::class] as $modello) {
+            $evento = 'eloquent.creating: '.$modello;
+            Event::listen($evento, fn () => throw new QueryException('mysql', 'insert', [], new \PDOException('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock; try restarting transaction')));
+            $abbina()->assertStatus(500);
+            Event::forget($evento);
+
+            $this->assertNull($quota->refresh()->data_pagamento, $modello);
+            $this->assertSame([RigaBanca::STATO_NUOVA, null], [$riga->refresh()->stato, $riga->movimento_id], $modello);
+            $this->assertSame([0, 0], [Ricevuta::query()->count(), Movimento::query()->count()], $modello);
+        }
+        Notification::assertNothingSent();
+
+        $abbina()->assertSessionHasNoErrors();
+        $this->assertNotNull($riga->refresh()->movimento_id);
+        Notification::assertSentToTimes($socio, PagamentoQuotaNotification::class, 1);
+    }
+}

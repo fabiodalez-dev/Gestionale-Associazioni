@@ -1,16 +1,23 @@
 <?php
 
+use App\Http\Controllers\AreaSoci\RimborsiController;
+use App\Http\Controllers\Banca\EstrattoBancaController;
 use App\Http\Controllers\Economia\CinquePerMilleController;
 use App\Http\Controllers\Economia\DonazioneAdminController;
 use App\Http\Controllers\Economia\DonazionePubblicaController;
 use App\Http\Controllers\Economia\EconomiaEventoController;
+use App\Http\Controllers\Economia\PreventivoController;
 use App\Http\Controllers\Economia\PrimaNotaController;
+use App\Http\Controllers\Economia\RaccoltaFondiController;
 use App\Http\Controllers\Economia\RendicontoCassaController;
 use App\Http\Controllers\Economia\ReportEconomicoController;
+use App\Http\Controllers\Economia\RimborsoSpeseController;
 use App\Http\Controllers\Economia\ScadenzarioController;
 use App\Http\Controllers\Economia\SollecitoQuoteController;
 use App\Http\Controllers\Fatture\FatturaEmessaController;
 use App\Http\Controllers\Fatture\FatturaRicevutaController;
+use App\Http\Middleware\AreaSoci\AutenticaSocio;
+use App\Http\Middleware\AreaSoci\EnsureSocioValido;
 use App\Http\Middleware\FrontendPubblico\RisolviTenantPubblico;
 use Illuminate\Support\Facades\Route;
 use Spatie\Honeypot\ProtectAgainstSpam;
@@ -88,6 +95,45 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
 
     // f.15 — elenco donazioni
     Route::get('/donazioni', [DonazioneAdminController::class, 'index'])->name('donazioni.index');
+    Route::post('/donazioni', [DonazioneAdminController::class, 'store'])->name('donazioni.store');
+    Route::get('/donazioni/riepilogo', [DonazioneAdminController::class, 'riepilogo'])->name('donazioni.riepilogo');
+    Route::post('/donazioni/riepilogo/invia', [DonazioneAdminController::class, 'invia'])->middleware('throttle:20,1')->name('donazioni.invia');
+    Route::get('/donazioni/riepilogo/file', [DonazioneAdminController::class, 'tracciato'])->name('donazioni.tracciato-file');
+    Route::put('/donazioni/impostazioni', [DonazioneAdminController::class, 'impostazioni'])->name('donazioni.impostazioni');
+    Route::post('/donazioni/ricorrenti/{ricorrenza}/ferma', [DonazioneAdminController::class, 'fermaRicorrente'])->name('donazioni.ricorrenti.ferma');
+    Route::post('/donazioni/{donazione}/rimborsa', [DonazioneAdminController::class, 'rimborsa'])->name('donazioni.rimborsa');
+    Route::put('/donazioni/{donazione}/donatore', [DonazioneAdminController::class, 'donatore'])->name('donazioni.donatore');
+    Route::get('/donazioni/{donazione}/attestazione/pdf', [DonazioneAdminController::class, 'attestazione'])->name('donazioni.attestazione');
+
+    // Raccolte pubbliche di fondi, rimborsi ai volontari, preventivo, banca
+    Route::get('/raccolte-fondi', [RaccoltaFondiController::class, 'index'])->name('raccolte.index');
+    Route::post('/raccolte-fondi', [RaccoltaFondiController::class, 'store'])->name('raccolte.store');
+    Route::get('/raccolte-fondi/{raccolta}', [RaccoltaFondiController::class, 'show'])->name('raccolte.show');
+    Route::put('/raccolte-fondi/{raccolta}', [RaccoltaFondiController::class, 'update'])->name('raccolte.update');
+    Route::delete('/raccolte-fondi/{raccolta}', [RaccoltaFondiController::class, 'destroy'])->name('raccolte.destroy');
+    Route::post('/raccolte-fondi/{raccolta}/movimenti', [RaccoltaFondiController::class, 'collega'])->name('raccolte.collega');
+    Route::delete('/raccolte-fondi/{raccolta}/movimenti/{movimento}', [RaccoltaFondiController::class, 'scollega'])->name('raccolte.scollega');
+    Route::get('/raccolte-fondi/{raccolta}/pdf', [RaccoltaFondiController::class, 'pdf'])->name('raccolte.pdf');
+
+    Route::get('/rimborsi-spese', [RimborsoSpeseController::class, 'index'])->name('rimborsi.index');
+    Route::get('/rimborsi-spese/{rimborso}', [RimborsoSpeseController::class, 'show'])->name('rimborsi.show');
+    Route::post('/rimborsi-spese/{rimborso}/decidi', [RimborsoSpeseController::class, 'decidi'])->name('rimborsi.decidi');
+    Route::post('/rimborsi-spese/{rimborso}/paga', [RimborsoSpeseController::class, 'paga'])->name('rimborsi.paga');
+    Route::post('/rimborsi-spese/{rimborso}/annulla', [RimborsoSpeseController::class, 'annulla'])->name('rimborsi.annulla');
+
+    Route::get('/preventivo', [PreventivoController::class, 'index'])->name('preventivo.index');
+    Route::put('/preventivo', [PreventivoController::class, 'update'])->name('preventivo.update');
+    Route::post('/preventivo/copia', [PreventivoController::class, 'copia'])->name('preventivo.copia');
+
+    Route::prefix('banca')->name('banca.')->group(function (): void {
+        Route::get('/', [EstrattoBancaController::class, 'index'])->name('index');
+        Route::post('/importa', [EstrattoBancaController::class, 'importa'])->name('importa');
+        Route::post('/abbina-sicure', [EstrattoBancaController::class, 'abbinaSicure'])->name('abbina-sicure');
+        Route::post('/{riga}/abbina', [EstrattoBancaController::class, 'abbina'])->name('abbina');
+        Route::post('/{riga}/movimento', [EstrattoBancaController::class, 'movimento'])->name('movimento');
+        Route::post('/{riga}/ignora', [EstrattoBancaController::class, 'ignora'])->name('ignora');
+        Route::post('/{riga}/riapri', [EstrattoBancaController::class, 'riapri'])->name('riapri');
+    });
 
     // f.16 — solleciti quote non pagate
     Route::get('/solleciti-quote', [SollecitoQuoteController::class, 'index'])->name('solleciti-quote.index');
@@ -104,6 +150,15 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::get('/scadenzario', [ScadenzarioController::class, 'index'])->name('scadenzario.index');
 });
 
+// ---- Rimborsi spese dall'area soci ----
+Route::prefix('area-soci')
+    ->name('area-soci.')
+    ->middleware([AutenticaSocio::class.':socio', EnsureSocioValido::class, 'tenant'])
+    ->group(function (): void {
+        Route::get('/rimborsi', [RimborsiController::class, 'index'])->name('rimborsi');
+        Route::post('/rimborsi', [RimborsiController::class, 'store'])->middleware('throttle:10,1')->name('rimborsi.store');
+    });
+
 // ---- Donazioni dal mini-sito pubblico (/a/{slug}/dona) ----
 Route::prefix('a/{associazione:slug}')
     ->name('pubblico.')
@@ -116,4 +171,15 @@ Route::prefix('a/{associazione:slug}')
             ->name('dona.store');
 
         Route::get('/dona/{donazione}/esito', [DonazionePubblicaController::class, 'esito'])->name('dona.esito');
+    });
+
+// Chi dona ogni mese deve potersi fermare anche se il sito viene spento
+Route::prefix('a/{associazione:slug}')
+    ->name('pubblico.')
+    ->middleware(RisolviTenantPubblico::class.':'.RisolviTenantPubblico::ANCHE_SPENTO)
+    ->group(function (): void {
+        Route::get('/dona/ricorrente/{ricorrenza}', [DonazionePubblicaController::class, 'gestisci'])->name('dona.ricorrente');
+        Route::post('/dona/ricorrente/{ricorrenza}/ferma', [DonazionePubblicaController::class, 'ferma'])
+            ->middleware('throttle:10,1')
+            ->name('dona.ricorrente.ferma');
     });

@@ -94,7 +94,7 @@ class QuotaController extends Controller
             'scadute' => (float) $base()->whereNull('data_pagamento')->whereDate('data_scadenza', '<', $oggi)->sum('importo'),
             'numero_scadute' => $base()->whereNull('data_pagamento')->whereDate('data_scadenza', '<', $oggi)->count(),
             'pagate' => $base()->whereNotNull('data_pagamento')->count(),
-            'online' => $base()->whereNotNull('data_pagamento')->whereIn('metodo_pagamento', ['stripe', 'paypal', 'carta'])->count(),
+            'online' => $base()->whereNotNull('data_pagamento')->whereIn('metodo_pagamento', ['stripe', 'paypal', 'satispay', 'carta'])->count(),
         ];
         $perAnno = fn () => Quota::query()
             ->when($year !== 'Tutti' && $year !== '', fn ($q) => $q->where('anno', (int) $year))
@@ -137,6 +137,7 @@ class QuotaController extends Controller
             'asdAttiva' => $asdAttiva,
             'hasStripe' => $hasStripe,
             'hasPayPal' => $hasPayPal,
+            'hasSatispay' => $config !== null && $config->isSatispayOperational(),
         ]);
     }
 

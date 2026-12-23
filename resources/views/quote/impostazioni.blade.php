@@ -44,6 +44,12 @@
                         Endpoint webhook da configurare su Stripe:<br>
                         <code>{{ $stripeWebhookUrl }}</code> (evento <code>checkout.session.completed</code>)
                     </p>
+                    <div class="form-check mt-3">
+                        <input class="form-check-input" type="checkbox" name="stripe_ricorrenti" value="1" id="stripeRicorrenti" aria-describedby="stripeRicorrentiAiuto"
+                               @checked(old('stripe_ricorrenti', $settings?->stripe_ricorrenti))>
+                        <label class="form-check-label" for="stripeRicorrenti">Accetta donazioni ricorrenti</label>
+                        <div class="form-text" id="stripeRicorrentiAiuto">Prima aggiungi allo stesso endpoint gli eventi <code>invoice.paid</code> e <code>customer.subscription.deleted</code>. Senza, Stripe addebita ogni mese ma qui non arriva né la donazione né la ricevuta. Serve anche il signing secret. Se spegni l'opzione, le donazioni già attive continuano.</div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -97,6 +103,32 @@
                         <code>{{ $paypalWebhookUrl }}</code> (evento <code>CHECKOUT.ORDER.APPROVED</code>)
                     </p>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Satispay --}}
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <strong>Satispay</strong>
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" name="satispay_enabled" value="1" id="satispayEnabled" @checked(old('satispay_enabled', $settings?->satispay_enabled))>
+                <label class="form-check-label" for="satispayEnabled">Abilitato</label>
+            </div>
+        </div>
+        <div class="card-body row g-3">
+            <div class="col-md-6">
+                <label class="form-label" for="satispayCodice">Codice di attivazione</label>
+                <input type="text" class="form-control @error('satispay_codice') is-invalid @enderror" id="satispayCodice" name="satispay_codice" maxlength="20" autocomplete="off">
+                @error('satispay_codice')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                <div class="form-text">{{ $settings?->haChiaviSatispay() ? 'Collegato: scrivi un codice nuovo solo per collegarlo di nuovo.' : 'Si crea nella dashboard di Satispay Business e vale una volta sola.' }}</div>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" for="satispayMode">Ambiente</label>
+                <select class="form-select" id="satispayMode" name="satispay_mode">
+                    <option value="live" @selected(old('satispay_mode', $settings?->satispay_mode ?? 'live') === 'live')>Reale</option>
+                    <option value="sandbox" @selected(old('satispay_mode', $settings?->satispay_mode) === 'sandbox')>Prova</option>
+                </select>
             </div>
         </div>
     </div>

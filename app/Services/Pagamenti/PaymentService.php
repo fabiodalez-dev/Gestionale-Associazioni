@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Donazione;
 use App\Models\PagamentoDaVerificare;
+use App\Models\PagamentoSatispay;
 use App\Models\PaymentGatewaySetting;
 use App\Models\Prenotazione;
 use App\Models\Quota;
@@ -18,14 +19,16 @@ use App\Notifications\Quote\PagamentoQuotaNotification;
 use App\Notifications\Quote\RicevutaQuotaNotification;
 use App\Services\Calendario\CalendarioAperture;
 use App\Services\Economia\DonazioneService;
+use App\Services\Economia\DonazioniRicorrenti;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Pagamenti\Gateways\PayPalGatewayInterface;
+use App\Services\Pagamenti\Gateways\SatispayGateway;
 use App\Services\Pagamenti\Gateways\StripeGatewayInterface;
 use App\Services\Prenotazioni\Contracts\GestiscePagamentoPrenotazione;
 use App\Services\Tessere\AnnoSociale;
 use App\Services\Tessere\TesseraIssuer;
+use App\Support\RilanciaConflitti;
 use Carbon\CarbonInterface;
-use Illuminate\Database\DetectsConcurrencyErrors;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -40,7 +43,7 @@ use Illuminate\Support\Facades\Log;
  */
 class PaymentService
 {
-    use DetectsConcurrencyErrors;
+    use RilanciaConflitti;
 
     public const TOKEN_EXPIRY_HOURS = 72;
 
@@ -248,13 +251,9 @@ class PaymentService
         try {
             app(TesseraIssuer::class)->emettiSeAssente($socio, (int) $quota->anno);
         } catch (\Throwable $e) {
-            // Deadlock/lock timeout dentro una transazione esterna (es.
-            // onPaymentCompleted): il database ha già annullato o compromesso
-            // la transazione, quindi non va ingoiato. Si rilancia perché il
-            // pagamento fallisca in modo esplicito e il webhook venga ritentato.
-            if (DB::transactionLevel() > 0 && $this->causedByConcurrencyError($e)) {
-                throw $e;
-            }
+            // Dentro una transazione esterna (es. onPaymentCompleted) il
+            // pagamento fallisce in modo esplicito e il webhook viene ritentato
+            $this->rilanciaConflitto($e);
 
             Log::warning('PaymentService: emissione tessera di rinnovo fallita', [
                 'socio_id' => $socio->id,
@@ -320,6 +319,19 @@ class PaymentService
         return $this->paypal->createOrder($config, $pagabile, $returnUrl, $cancelUrl);
     }
 
+    public function createSatispay(Pagabile $pagabile, string $returnUrl): ?string
+    {
+        $config = PaymentGatewaySetting::forTenant($pagabile->getAssociazioneId());
+
+        if ($config === null || ! $config->isSatispayOperational()) {
+            return null;
+        }
+
+        return app(SatispayGateway::class)->creaPagamento($config, $pagabile, $returnUrl,
+            // {uuid} lo sostituisce Satispay: non va codificato
+            route('webhooks.satispay', ['associazione' => $pagabile->getAssociazioneId()]).'?payment_id={uuid}');
+    }
+
     // ------------------------------------------------------------------
     // Webhook
     // ------------------------------------------------------------------
@@ -346,7 +358,7 @@ class PaymentService
             return EsitoWebhook::FALLITO;
         }
 
-        if (($event['type'] ?? null) !== 'checkout.session.completed') {
+        if (! in_array($event['type'] ?? null, ['checkout.session.completed', 'invoice.paid', 'customer.subscription.deleted'], true)) {
             // Eventi diversi: ack senza azione (evita retry inutili da Stripe)
             return EsitoWebhook::OK;
         }
@@ -382,7 +394,10 @@ class PaymentService
         }
 
         try {
-            $esito = $this->elaboraSessioneStripe($event, $config, $associazioneId);
+            $oggetto = (array) data_get($event, 'data.object', []);
+            $esito = $event['type'] !== 'checkout.session.completed' || data_get($oggetto, 'metadata.tipo') === DonazioniRicorrenti::TIPO
+                ? app(DonazioniRicorrenti::class)->evento($event['type'], $oggetto, $associazioneId)
+                : $this->elaboraSessioneStripe($event, $config, $associazioneId);
         } catch (\Throwable $e) {
             // Eccezione (deadlock, timeout del DB): la chiave non deve restare, altrimenti
             // il retry di Stripe verrebbe scartato come replay e il pagamento non registrato
@@ -517,6 +532,73 @@ class PaymentService
         }
 
         return true;
+    }
+
+    /**
+     * Notifica di Satispay: stato, importo e pagabile si leggono dall'API.
+     */
+    public function handleSatispay(string $associazioneId, string $pagamentoId): EsitoWebhook
+    {
+        $config = PaymentGatewaySetting::forTenant($associazioneId);
+
+        if ($config === null || ! $config->haChiaviSatispay()) {
+            return EsitoWebhook::FALLITO;
+        }
+
+        $pagamento = app(SatispayGateway::class)->pagamento($config, $pagamentoId);
+        if ($pagamento === null) {
+            return EsitoWebhook::FALLITO;
+        }
+        if (($pagamento['status'] ?? null) !== 'ACCEPTED' || ($pagamento['id'] ?? null) !== $pagamentoId) {
+            // In attesa o annullato: nulla da registrare
+            if (($pagamento['status'] ?? null) === 'CANCELED') {
+                $this->chiudiSatispay($associazioneId, $pagamentoId);
+            }
+
+            return EsitoWebhook::IGNORATO;
+        }
+
+        $tipo = (string) data_get($pagamento, 'metadata.tipo');
+        $pagabileId = (string) data_get($pagamento, 'metadata.pagabile_id');
+        if ($pagabileId === '') {
+            // Pagamento fatto con Satispay fuori dal gestionale
+            return EsitoWebhook::IGNORATO;
+        }
+
+        $importo = (int) ($pagamento['amount_unit'] ?? 0);
+        $pagabile = $this->trovaPagabile($tipo, $pagabileId, $associazioneId);
+        if ($pagabile !== null && ($importo !== (int) round($pagabile->getImporto() * 100) || ($pagamento['currency'] ?? 'EUR') !== 'EUR')) {
+            Log::warning('PaymentService: importo Satispay diverso da quello del pagabile, nessun accredito', [
+                'tipo' => $tipo,
+                'pagabile_id' => $pagabileId,
+                'amount_unit' => $importo,
+            ]);
+            $this->chiudiSatispay($associazioneId, $pagamentoId);
+
+            return EsitoWebhook::IGNORATO;
+        }
+
+        $pagatore = data_get($pagamento, 'metadata.pagato_da');
+        $pagatore = is_string($pagatore) ? $this->accountPagatore($pagatore, $associazioneId) : null;
+
+        $ok = match ($tipo) {
+            Pagabile::TIPO_PRENOTAZIONE => $this->onPagamentoPrenotazioneCompletato($pagabileId, $associazioneId, 'satispay', $pagamentoId, $pagatore),
+            Pagabile::TIPO_DONAZIONE => $this->onPagamentoDonazioneCompletato($pagabileId, $associazioneId, 'satispay', $pagamentoId),
+            default => $this->onPaymentCompleted($pagabileId, $associazioneId, 'satispay', $pagamentoId, $importo / 100, $pagatore),
+        };
+
+        if (! $ok) {
+            return EsitoWebhook::FALLITO;
+        }
+        $this->chiudiSatispay($associazioneId, $pagamentoId);
+
+        return EsitoWebhook::OK;
+    }
+
+    private function chiudiSatispay(string $associazioneId, string $pagamentoId): void
+    {
+        PagamentoSatispay::allTenants()->where('associazione_id', $associazioneId)->where('pagamento_id', $pagamentoId)
+            ->whereNull('chiuso_il')->update(['chiuso_il' => now()]);
     }
 
     /**
@@ -1036,6 +1118,7 @@ class PaymentService
                 $this->notifyBestEffort($socio, new RicevutaQuotaNotification($ricevuta));
             }
         } catch (\Throwable $e) {
+            $this->rilanciaConflitto($e);
             Log::warning('PaymentService::emettiRicevutaBestEffort', [
                 'quota_id' => $quotaId,
                 'error' => $e->getMessage(),
@@ -1152,6 +1235,7 @@ class PaymentService
                 'data_attivita' => now(),
             ]);
         } catch (\Throwable $e) {
+            $this->rilanciaConflitto($e);
             Log::warning('PaymentService::logSocioActivity', ['error' => $e->getMessage()]);
         }
     }
@@ -1162,14 +1246,18 @@ class PaymentService
      */
     protected function notifyBestEffort(Socio $socio, object $notification): void
     {
-        try {
-            $socio->notify($notification);
-        } catch (\Throwable $e) {
-            Log::warning('PaymentService::notifyBestEffort', [
-                'socio_id' => $socio->id,
-                'notification' => $notification::class,
-                'error' => $e->getMessage(),
-            ]);
-        }
+        // Se chi chiama ha una transazione aperta si aspetta il commit: niente
+        // conferme per un pagamento annullato, né invii con le righe bloccate
+        DB::afterCommit(function () use ($socio, $notification): void {
+            try {
+                $socio->notify($notification);
+            } catch (\Throwable $e) {
+                Log::warning('PaymentService::notifyBestEffort', [
+                    'socio_id' => $socio->id,
+                    'notification' => $notification::class,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        });
     }
 }

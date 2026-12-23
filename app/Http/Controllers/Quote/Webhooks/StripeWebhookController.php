@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Quote\Webhooks;
 
 use App\Http\Controllers\Controller;
+use App\Services\Economia\DonazioniRicorrenti;
 use App\Services\Pagamenti\EsitoWebhook;
 use App\Services\Pagamenti\PaymentService;
 use Illuminate\Http\JsonResponse;
@@ -32,7 +33,7 @@ class StripeWebhookController extends Controller
                 return response()->json(['error' => 'Invalid JSON'], 400);
             }
 
-            $associazioneId = data_get($event, 'data.object.metadata.associazione_id');
+            $associazioneId = DonazioniRicorrenti::metadati((array) data_get($event, 'data.object', []))['associazione_id'] ?? null;
 
             if (blank($associazioneId)) {
                 // Eventi non-checkout: ack per non far ritentare Stripe

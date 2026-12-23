@@ -1,0 +1,324 @@
+<?php
+
+namespace App\Services\Banca;
+
+use App\Models\DistintaSepa;
+use App\Models\Donazione;
+use App\Models\FatturaEmessa;
+use App\Models\FatturaRicevuta;
+use App\Models\Movimento;
+use App\Models\Quota;
+use App\Models\RigaBanca;
+use App\Models\Socio;
+use App\Models\Utente;
+use App\Services\Economia\PrimaNotaService;
+use App\Services\Fatture\FattureService;
+use App\Services\Pagamenti\PaymentService;
+use App\Services\Pagamenti\QuotaGiaPagataException;
+use Closure;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Abbina le righe dell'estratto conto a ciò che il gestionale conosce già:
+ * movimenti di prima nota, quote da incassare, fatture emesse e ricevute.
+ * Abbinare una quota o una fattura ne registra anche il pagamento.
+ *
+ * @phpstan-type Proposta array{valore: string, etichetta: string, sicura: bool}
+ */
+class AbbinamentoBanca
+{
+    /** Giorni di scarto fra la data in banca e quella del movimento. */
+    private const GIORNI = 10;
+
+    /** Tentativi se un altro pagamento blocca le stesse righe (deadlock). */
+    private const TENTATIVI = 3;
+
+    /** Voci mostrate per riga, e quante al massimo sono tenute per quelle dubbie. */
+    private const VOCI = 8;
+
+    private const VOCI_DUBBIE = 3;
+
+    /** I gateway accreditano somme cumulative, non il singolo bonifico di chi paga. */
+    private const GATEWAY = ['stripe', 'paypal', 'satispay'];
+
+    /** Forme societarie, che le banche scrivono in modi diversi. */
+    private const FORME = ['srl', 'srls', 'spa', 'snc', 'sas', 'scarl', 'aps', 'odv', 'ets', 'asd', 'ssd', 'onlus'];
+
+    public function __construct(
+        private readonly PaymentService $pagamenti,
+        private readonly FattureService $fatture,
+        private readonly PrimaNotaService $primaNota,
+    ) {}
+
+    /**
+     * Salva le righe nuove. Due righe uguali nello stesso file sono due
+     * movimenti diversi, la stessa riga in un file importato dopo no.
+     *
+     * @param  list<array{data: string, importo: float, descrizione: string}>  $righe
+     * @return array{nuove: int, doppie: int}
+     */
+    public function importa(array $righe, string $nomeFile): array
+    {
+        $viste = [];
+        $nuove = 0;
+        foreach ($righe as $riga) {
+            $base = $riga['data'].'|'.number_format($riga['importo'], 2, '.', '').'|'.Str::lower($riga['descrizione']);
+            $viste[$base] = ($viste[$base] ?? 0) + 1;
+            $salvata = RigaBanca::query()->firstOrCreate(['impronta' => hash('sha256', $base.'|'.$viste[$base])], $riga + ['nome_file' => mb_substr($nomeFile, 0, 255)]);
+            $nuove += $salvata->wasRecentlyCreated ? 1 : 0;
+        }
+
+        return ['nuove' => $nuove, 'doppie' => count($righe) - $nuove];
+    }
+
+    /**
+     * Proposte per riga, le più probabili per prime.
+     *
+     * @param  Collection<int, RigaBanca>  $righe
+     * @return array<string, list<Proposta>>
+     */
+    public function proposte(Collection $righe): array
+    {
+        $importi = $righe->map(fn (RigaBanca $r) => number_format(abs((float) $r->importo), 2, '.', ''))->unique()->values()->all();
+        if ($importi === []) {
+            return [];
+        }
+
+        $dal = $righe->min('data')->copy()->subDays(self::GIORNI);
+        $al = $righe->max('data')->copy()->addDays(self::GIORNI)->endOfDay();
+        $movimenti = Movimento::query()->whereIn('importo', $importi)->whereBetween('data', [$dal, $al])
+            // I contanti non passano dal conto
+            ->where(fn ($q) => $q->whereNull('metodo')->orWhere('metodo', '!=', 'contanti'))
+            ->whereNotIn('id', RigaBanca::query()->whereNotNull('movimento_id')->select('movimento_id'))
+            ->get();
+        $distinte = DistintaSepa::query()->with('addebiti')->whereNotNull('esito_il')->whereBetween('addebito_il', [$dal, $al])
+            ->whereNotIn('id', RigaBanca::query()->whereNotNull('distinta_id')->select('distinta_id'))->get();
+        $quote = Gate::allows('viewAny', Quota::class)
+            ? Quota::query()->with('socio')->whereNull('data_pagamento')->whereIn('importo', $importi)->orderBy('data_scadenza')->limit(2000)->get()
+            : collect();
+        // L'importo da incassare cambia con la scissione dei pagamenti e le note di credito: si confronta dopo
+        $emesse = FatturaEmessa::query()->with('noteCredito')->where('stato', FatturaEmessa::STATO_EMESSA)->whereNull('incassata_il')->get();
+        $ricevute = FatturaRicevuta::query()->whereNull('pagata_il')->get();
+
+        // Movimenti automatici che finiscono con il nome di chi paga ("Quota 2026 — Bianchi Lucia")
+        $intestati = array_map(fn (Model $m) => $m->getMorphClass(), [new Quota, new Donazione, new FatturaEmessa, new FatturaRicevuta]);
+        $proposte = [];
+        foreach ($righe as $riga) {
+            $importo = abs((float) $riga->importo);
+            $entrata = (float) $riga->importo > 0;
+            $testo = self::parole($riga->descrizione);
+            $uguale = fn (float $altro) => abs($importo - $altro) < 0.005;
+            $voci = [];
+            $registrati = [];
+
+            foreach ($movimenti as $m) {
+                $giorni = (int) abs($m->data->diffInDays($riga->data));
+                if ($uguale((float) $m->importo) && ($m->tipo === Movimento::TIPO_ENTRATA) === $entrata && $giorni <= self::GIORNI) {
+                    // La data e l'importo non bastano: due soci pagano la stessa quota lo stesso giorno
+                    $conNome = in_array($m->origine_type, $intestati, true) && str_contains((string) $m->descrizione, ' — ') && ! str_ends_with((string) $m->descrizione, ' — Anonimo');
+                    $nominato = self::nomina($testo, $conNome ? Str::afterLast((string) $m->descrizione, ' — ') : preg_replace('/^(Quota \d+|Donazione) — /u', '', (string) $m->descrizione));
+                    $trovato = $giorni <= 3 && $nominato;
+                    // Se il movimento dice di chi è e quel nome non è nel testo, è di un altro
+                    $altrui = ! $nominato && ($conNome || in_array($m->metodo, self::GATEWAY, true));
+                    $registrati[] = [$m, $altrui];
+                    $voci[] = ['valore' => 'movimento:'.$m->id, 'etichetta' => 'Movimento del '.$m->data->format('d/m/Y').': '.Str::limit((string) $m->descrizione, 70), 'sicura' => $trovato, 'peso' => $trovato ? 0 : 1 + $giorni + ($altrui ? 20 : 0)];
+                }
+            }
+            // Il bonifico può essere già in prima nota, a nome della stessa persona o
+            // senza dire di chi è (scritto a mano, prenotazione, donazione anonima):
+            // pagarci un'altra quota o fattura lo conterebbe due volte
+            $dubbia = fn (?string $nome): bool => collect($registrati)->contains(fn (array $r) => ! $r[1] || self::nomina(self::parole($r[0]->descrizione), $nome));
+            foreach ($entrata ? $distinte : [] as $d) {
+                $giorni = (int) abs($d->addebito_il->diffInDays($riga->data));
+                if ($uguale($d->incassato()) && $giorni <= self::GIORNI) {
+                    $trovato = $giorni <= 5 && (self::nomina($testo, 'sdd') || self::nomina($testo, 'sepa') || self::nomina($testo, $d->messaggio));
+                    $voci[] = ['valore' => 'distinta:'.$d->id, 'etichetta' => 'Addebiti SEPA del '.$d->addebito_il->format('d/m/Y').', totale incassato', 'sicura' => $trovato, 'peso' => $trovato ? 0 : 2];
+                }
+            }
+            foreach ($entrata ? $quote : [] as $q) {
+                if ($uguale((float) $q->importo) && self::nomina($testo, $q->socio?->cognome)) {
+                    $trovato = self::nomina($testo, $q->socio?->nome) || self::nomina($testo, $q->socio?->codice_fiscale);
+                    $voci[] = ['valore' => 'quota:'.$q->id, 'etichetta' => 'Quota '.$q->anno.' di '.$q->socio?->nome_completo, 'sicura' => $trovato, 'dubbia' => $dubbia($q->socio?->cognome), 'peso' => $trovato ? 0 : 5];
+                }
+            }
+            foreach ($emesse as $f) {
+                if (($f->tipo === FatturaEmessa::TIPO_FATTURA) === $entrata && $f->isDaSaldare() && $uguale($f->daIncassare())) {
+                    $trovato = self::nomina($testo, $f->cliente['nome'] ?? null) || self::cita($riga->descrizione, $f->numeroCompleto());
+                    $voci[] = ['valore' => 'emessa:'.$f->id, 'etichetta' => ucfirst($f->etichetta()).' a '.($f->cliente['nome'] ?? ''), 'sicura' => $trovato, 'dubbia' => $dubbia($f->cliente['nome'] ?? null), 'peso' => $trovato ? 0 : 6];
+                }
+            }
+            foreach ($ricevute as $f) {
+                if ($f->isNotaCredito() === $entrata && $uguale($f->daPagare())) {
+                    $trovato = self::nomina($testo, $f->fornitore);
+                    $voci[] = ['valore' => 'ricevuta:'.$f->id, 'etichetta' => 'Fattura '.$f->numero.' di '.$f->fornitore, 'sicura' => $trovato, 'dubbia' => $dubbia($f->fornitore), 'peso' => $trovato ? 0 : (self::cita($riga->descrizione, $f->numero) ? 3 : 6)];
+                }
+            }
+
+            usort($voci, fn (array $a, array $b) => $a['peso'] <=> $b['peso']);
+            // Sicura solo se è l'unica: con due candidate decide una persona
+            $sicure = count(array_filter($voci, fn (array $v) => $v['sicura']));
+            // La prima voce è quella preselezionata: le dubbie vanno in fondo, ma con il posto riservato
+            [$dubbie, $altre] = collect($voci)->partition(fn (array $v) => $v['dubbia'] ?? false);
+            $dubbie = $dubbie->take(self::VOCI_DUBBIE);
+            $voci = $altre->take(self::VOCI - $dubbie->count())->concat($dubbie)->values()->all();
+            $proposte[$riga->id] = array_map(fn (array $v) => ['valore' => $v['valore'], 'etichetta' => $v['etichetta'], 'sicura' => $v['sicura'] && $sicure === 1 && ! ($v['dubbia'] ?? false)], $voci);
+        }
+
+        // E solo se nessun'altra riga la reclama
+        $contese = array_count_values(array_column(array_filter(array_merge(...array_values($proposte)), fn (array $v) => $v['sicura']), 'valore'));
+
+        return array_map(fn (array $voci) => array_map(fn (array $v) => ['sicura' => $v['sicura'] && $contese[$v['valore']] === 1] + $v, $voci), $proposte);
+    }
+
+    /**
+     * Abbina tutte le righe con una sola proposta sicura.
+     *
+     * @return int righe abbinate
+     */
+    public function abbinaSicure(Utente $utente): int
+    {
+        $sicure = [];
+        RigaBanca::query()->where('stato', RigaBanca::STATO_NUOVA)->orderBy('data')->orderBy('id')->chunk(200, function (Collection $righe) use (&$sicure): void {
+            foreach ($this->proposte($righe) as $id => $proposte) {
+                $sicura = collect($proposte)->firstWhere('sicura', true);
+                if ($sicura !== null) {
+                    $sicure[$id] = $sicura['valore'];
+                }
+            }
+        });
+
+        $volte = array_count_values($sicure);
+        $abbinate = 0;
+        foreach (array_filter($sicure, fn (string $valore) => $volte[$valore] === 1) as $id => $valore) {
+            try {
+                $this->abbina(RigaBanca::query()->findOrFail($id), $valore, $utente);
+                $abbinate++;
+            } catch (ValidationException|AuthorizationException|ModelNotFoundException|QuotaGiaPagataException) {
+                // La riga resta da abbinare a mano
+            }
+        }
+
+        return $abbinate;
+    }
+
+    /** Testo ridotto a parole separate da uno spazio, con uno spazio ai lati. */
+    private static function parole(?string $testo): string
+    {
+        return ' '.trim((string) preg_replace('/[^a-z0-9]+/', ' ', Str::lower(Str::ascii((string) $testo)))).' ';
+    }
+
+    /** Vero se il testo contiene tutte le parole del nome, intere e in qualunque ordine. */
+    private static function nomina(string $testo, ?string $nome): bool
+    {
+        $parole = array_filter(explode(' ', trim(self::parole($nome))), fn (string $p) => strlen($p) > 1 && ! in_array($p, self::FORME, true));
+
+        return $parole !== [] && collect($parole)->every(fn (string $p) => str_contains($testo, ' '.$p.' '));
+    }
+
+    /** Vero se il testo riporta il numero di documento così com'è scritto ("12/2027" non è in "01/12/2027"). */
+    private static function cita(string $testo, string $numero): bool
+    {
+        return strlen($numero) > 2 && preg_match('#(?<![\w/.\-])'.preg_quote($numero, '#').'(?![\w/])#i', $testo) === 1;
+    }
+
+    /** @param  string  $valore  "movimento:{id}", "distinta:{id}", "quota:{id}", "emessa:{id}" o "ricevuta:{id}" */
+    public function abbina(RigaBanca $riga, string $valore, Utente $utente): void
+    {
+        [$tipo, $id] = array_pad(explode(':', $valore, 2), 2, '');
+        $data = $riga->data->toDateString();
+        $importo = abs((float) $riga->importo);
+        $entrata = (float) $riga->importo > 0;
+
+        $this->registra($riga, function () use ($riga, $tipo, $id, $data, $importo, $entrata, $utente): ?string {
+            if ($tipo === 'distinta') {
+                $distinta = DistintaSepa::query()->whereNotNull('esito_il')->lockForUpdate()->findOrFail($id);
+                $this->pretendi($entrata && abs($distinta->incassato() - $importo) < 0.005, 'La distinta ha un altro totale incassato.');
+                $this->pretendi(RigaBanca::query()->where('distinta_id', $id)->doesntExist(), 'La distinta è già abbinata a un\'altra riga.');
+                RigaBanca::query()->whereKey($riga->id)->update(['distinta_id' => $distinta->id]);
+
+                return null;
+            }
+            if ($tipo === 'movimento') {
+                $movimento = Movimento::query()->lockForUpdate()->findOrFail($id);
+                $this->pretendi(($movimento->tipo === Movimento::TIPO_ENTRATA) === $entrata && abs((float) $movimento->importo - $importo) < 0.005, 'Il movimento ha un altro importo.');
+                $this->pretendi(RigaBanca::query()->where('movimento_id', $id)->doesntExist(), 'Il movimento è già abbinato a un\'altra riga.');
+
+                return $movimento->id;
+            }
+            if ($tipo === 'quota') {
+                // Quota e socio bloccati prima di ogni altra lettura: i pagamenti
+                // dello stesso socio si mettono in fila invece di incrociarsi
+                $quota = Quota::query()->lockForUpdate()->findOrFail($id);
+                Socio::query()->withoutGlobalScopes()->whereKey($quota->socio_id)->lockForUpdate()->first();
+                Gate::forUser($utente)->authorize('registraPagamento', $quota);
+                $this->pretendi($entrata && abs((float) $quota->importo - $importo) < 0.005, 'La quota ha un altro importo.');
+                $this->pagamenti->registerOfflinePayment($quota, 'bonifico', $data, $utente);
+
+                return $quota->movimento()->value('id');
+            }
+            $fattura = $tipo === 'emessa' ? FatturaEmessa::query()->findOrFail($id) : FatturaRicevuta::query()->findOrFail($id);
+            Gate::forUser($utente)->authorize('update', $fattura);
+            if ($fattura instanceof FatturaEmessa) {
+                $this->pretendi(($fattura->tipo === FatturaEmessa::TIPO_FATTURA) === $entrata && abs($fattura->daIncassare() - $importo) < 0.005, 'La fattura ha un altro importo.');
+                $this->fatture->incassa($fattura, $data, 'bonifico', $utente->id);
+            } else {
+                $this->pretendi($fattura->isNotaCredito() === $entrata && abs($fattura->daPagare() - $importo) < 0.005, 'La fattura ha un altro importo.');
+                $this->fatture->paga($fattura, $data, 'bonifico', $fattura->categoria_id, $utente->id);
+            }
+
+            return Movimento::query()->where('origine_type', $fattura->getMorphClass())->where('origine_id', $fattura->id)->value('id');
+        });
+    }
+
+    /** Movimento nuovo di prima nota dalla riga (spese del conto, bonifici senza quota…). */
+    public function creaMovimento(RigaBanca $riga, ?string $categoriaId, string $descrizione, Utente $utente): void
+    {
+        $this->registra($riga, fn () => Movimento::create([
+            'associazione_id' => $riga->associazione_id,
+            'tipo' => (float) $riga->importo > 0 ? Movimento::TIPO_ENTRATA : Movimento::TIPO_USCITA,
+            'importo' => abs((float) $riga->importo),
+            'data' => $riga->data->toDateString(),
+            'categoria_id' => $categoriaId,
+            'descrizione' => $descrizione,
+            'metodo' => 'bonifico',
+            'registrato_da' => $utente->id,
+        ])->id);
+    }
+
+    public function preparaCategorie(string $associazioneId): void
+    {
+        $this->primaNota->seedCategorie($associazioneId);
+    }
+
+    /**
+     * Prende la riga prima di registrare, così due schede aperte non
+     * incassano due volte; se la registrazione fallisce la riga torna libera.
+     * L'azione può ripartire da capo: rilegge dal database ciò che modifica.
+     *
+     * @param  Closure(): (string|null)  $azione
+     */
+    private function registra(RigaBanca $riga, Closure $azione): void
+    {
+        DB::transaction(function () use ($riga, $azione): void {
+            $presa = RigaBanca::query()->whereKey($riga->id)->where('stato', RigaBanca::STATO_NUOVA)->update(['stato' => RigaBanca::STATO_ABBINATA]);
+            $this->pretendi($presa === 1, 'Questa riga è già stata trattata.');
+
+            $movimentoId = $azione();
+            $riga->refresh()->update(['movimento_id' => $movimentoId]);
+        }, self::TENTATIVI);
+    }
+
+    private function pretendi(bool $vero, string $altrimenti): void
+    {
+        if (! $vero) {
+            throw ValidationException::withMessages(['riga' => $altrimenti]);
+        }
+    }
+}

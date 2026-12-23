@@ -5,6 +5,7 @@ namespace Tests\Feature\Flussi;
 use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\CategoriaMovimento;
+use App\Models\DonazioneRicorrente;
 use App\Models\Evento;
 use App\Models\EventoPartecipante;
 use App\Models\FeedbackEvento;
@@ -264,6 +265,16 @@ class Flussi03_EventiPrenotazioniFlussiTest extends TestCase
         {
             /** @var list<array{tipo: string, id: string, importo: float}> */
             public array $checkout = [];
+
+            public function createSubscriptionCheckout(PaymentGatewaySetting $config, DonazioneRicorrente $ricorrenza, string $successUrl, string $cancelUrl): ?string
+            {
+                return null;
+            }
+
+            public function cancelSubscription(PaymentGatewaySetting $config, string $subscriptionId): bool
+            {
+                return true;
+            }
 
             public function createCheckoutSession(PaymentGatewaySetting $config, Pagabile $pagabile, string $successUrl, string $cancelUrl): ?string
             {

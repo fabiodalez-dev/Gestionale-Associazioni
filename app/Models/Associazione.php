@@ -6,10 +6,12 @@ use App\Models\Concerns\HasDefaultActivityLog;
 use App\Services\Struttura\LogoAssociazione;
 use App\Settings\AsdFiscoSettings;
 use App\Settings\AsdSettings;
+use App\Settings\DonazioniSettings;
 use App\Settings\FatturazioneSettings;
 use App\Settings\ImpostazioniAssociazione;
 use App\Settings\IscrizioniSettings;
 use App\Settings\ModuliSettings;
+use App\Settings\SepaSettings;
 use App\Settings\TesseramentoSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -152,6 +154,16 @@ class Associazione extends Model implements HasMedia
     public function fatturazione(): FatturazioneSettings
     {
         return $this->impostazioni(FatturazioneSettings::class);
+    }
+
+    public function sepa(): SepaSettings
+    {
+        return $this->impostazioni(SepaSettings::class);
+    }
+
+    public function datiDonazioni(): DonazioniSettings
+    {
+        return $this->impostazioni(DonazioniSettings::class);
     }
 
     /**

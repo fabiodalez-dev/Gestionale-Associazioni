@@ -20,7 +20,7 @@
     $emailActive = request()->routeIs('comunicazioni.*', 'email-templates.*', 'email-coda.*', 'email-log.*', 'email-impostazioni.*', 'email-anteprime.*', 'annunci.*', 'newsletter.*', 'sondaggi.*', 'discussioni.*', 'rubrica-soci.*');
     $apiActive = request()->routeIs('api-keys.*', 'api-docs.*');
     $registroActive = request()->routeIs('libro-soci.*', 'cessazioni.*', 'organi-sociali.*');
-    $economiaActive = request()->routeIs('prima-nota.*', 'report-economico.*', 'rendiconto-cassa.*', 'cinque-per-mille.*', 'fatture.*', 'fatture-ricevute.*', 'donazioni.*', 'categorie-movimento.*', 'riepilogo-iva.*');
+    $economiaActive = request()->routeIs('prima-nota.*', 'report-economico.*', 'rendiconto-cassa.*', 'cinque-per-mille.*', 'fatture.*', 'fatture-ricevute.*', 'donazioni.*', 'categorie-movimento.*', 'riepilogo-iva.*', 'raccolte.*', 'rimborsi.*', 'preventivo.*', 'banca.*', 'sepa.*');
     // Piano "Organizzazione 3": volontari/turni, spazi, inventario, progetti, riunioni e decisioni
     $organizzazioneActive = request()->routeIs('turni.*', 'volontari.*', 'spazi.*', 'attrezzature.*', 'revisioni-inventario.*', 'prestiti.*', 'progetti.*', 'riunioni.*', 'decisioni.*', 'elezioni.*', 'proposte.*', 'conflitti.*');
     // Piano "Organizzazione 3": mini-CRM, sponsor e referral
@@ -339,6 +339,21 @@
                                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('riepilogo-iva.*') ? 'active' : '' }}" href="{{ $nav('riepilogo-iva.index') }}"><i class="bi bi-percent"></i>Riepilogo IVA</a></li>
                             @endif
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('donazioni.*') ? 'active' : '' }}" href="{{ $nav('donazioni.index') }}"><i class="bi bi-heart"></i>Donazioni</a></li>
+                            @can('viewAny', \App\Models\RigaBanca::class)
+                                <li class="nav-item"><a class="nav-link {{ request()->routeIs('banca.*') ? 'active' : '' }}" href="{{ $nav('banca.index') }}"><i class="bi bi-bank"></i>Estratto conto</a></li>
+                            @endcan
+                            @can('viewAny', \App\Models\DistintaSepa::class)
+                                <li class="nav-item"><a class="nav-link {{ request()->routeIs('sepa.*') ? 'active' : '' }}" href="{{ $nav('sepa.index') }}"><i class="bi bi-arrow-repeat"></i>Addebiti SEPA</a></li>
+                            @endcan
+                            @can('viewAny', \App\Models\RaccoltaFondi::class)
+                                <li class="nav-item"><a class="nav-link {{ request()->routeIs('raccolte.*') ? 'active' : '' }}" href="{{ $nav('raccolte.index') }}"><i class="bi bi-basket"></i>Raccolte fondi</a></li>
+                            @endcan
+                            @can('viewAny', \App\Models\RimborsoSpese::class)
+                                <li class="nav-item"><a class="nav-link {{ request()->routeIs('rimborsi.*') ? 'active' : '' }}" href="{{ $nav('rimborsi.index') }}"><i class="bi bi-receipt-cutoff"></i>Rimborsi volontari</a></li>
+                            @endcan
+                            @can('viewAny', \App\Models\VocePreventivo::class)
+                                <li class="nav-item"><a class="nav-link {{ request()->routeIs('preventivo.*') ? 'active' : '' }}" href="{{ $nav('preventivo.index') }}"><i class="bi bi-clipboard-data"></i>Preventivo</a></li>
+                            @endcan
                         </ul>
                     </div>
                 </li>

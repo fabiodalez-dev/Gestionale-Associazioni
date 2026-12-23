@@ -221,7 +221,7 @@ Route::prefix('a/{associazione:slug}')
                 ->name('prenotazioni.paga');
 
             Route::post('/prenotazioni/{prenotazione}/checkout/{gateway}', [PagamentoPrenotazioneController::class, 'checkout'])
-                ->whereIn('gateway', ['stripe', 'paypal'])
+                ->whereIn('gateway', ['stripe', 'paypal', 'satispay'])
                 ->middleware('throttle:10,1')
                 ->name('prenotazioni.checkout');
         });

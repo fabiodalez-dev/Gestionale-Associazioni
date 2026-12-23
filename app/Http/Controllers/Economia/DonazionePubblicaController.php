@@ -6,11 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Economia\DonaRequest;
 use App\Models\Associazione;
 use App\Models\Donazione;
+use App\Models\DonazioneRicorrente;
 use App\Models\PaymentGatewaySetting;
+use App\Services\Economia\DonazioniRicorrenti;
 use App\Services\Pagamenti\PaymentService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\URL;
 
 /**
@@ -26,7 +29,7 @@ use Illuminate\Support\Facades\URL;
  */
 class DonazionePubblicaController extends Controller
 {
-    public function __construct(protected PaymentService $paymentService) {}
+    public function __construct(protected PaymentService $paymentService, private readonly DonazioniRicorrenti $ricorrenti) {}
 
     /**
      * GET /a/{slug}/dona — form di donazione.
@@ -38,7 +41,9 @@ class DonazionePubblicaController extends Controller
         return view('pubblico.dona.show', [
             'associazione' => $associazione,
             'hasStripe' => $config !== null && $config->isStripeOperational(),
+            'ricorrenti' => $config !== null && $config->accettaDonazioniRicorrenti(),
             'hasPayPal' => $config !== null && $config->isPayPalOperational(),
+            'hasSatispay' => $config !== null && $config->isSatispayOperational(),
             'importoMinimo' => DonaRequest::IMPORTO_MINIMO,
         ]);
     }
@@ -52,14 +57,20 @@ class DonazionePubblicaController extends Controller
         $config = PaymentGatewaySetting::forTenant($associazione->id);
         $gateway = (string) $request->input('gateway');
 
-        $gatewayOperativo = $gateway === 'stripe'
-            ? $config !== null && $config->isStripeOperational()
-            : $config !== null && $config->isPayPalOperational();
+        $gatewayOperativo = $config !== null && match ($gateway) {
+            'stripe' => $config->isStripeOperational(),
+            'satispay' => $config->isSatispayOperational(),
+            default => $config->isPayPalOperational(),
+        };
 
         if (! $gatewayOperativo) {
             return redirect()->route('pubblico.dona.show', $associazione->slug)
                 ->with('checkout_error', 'Metodo di pagamento non disponibile. Riprova.')
                 ->withInput();
+        }
+
+        if ($request->filled('frequenza')) {
+            return $this->ricorrente($request, $associazione, $gateway === 'stripe' && $config->accettaDonazioniRicorrenti());
         }
 
         $donazione = Donazione::create([
@@ -80,9 +91,11 @@ class DonazionePubblicaController extends Controller
             'esito' => 'cancel',
         ]);
 
-        $url = $gateway === 'stripe'
-            ? $this->paymentService->createStripeCheckoutDonazione($donazione, $returnUrl, $cancelUrl)
-            : $this->paymentService->createPayPalOrderDonazione($donazione, $returnUrl, $cancelUrl);
+        $url = match ($gateway) {
+            'stripe' => $this->paymentService->createStripeCheckoutDonazione($donazione, $returnUrl, $cancelUrl),
+            'satispay' => $this->paymentService->createSatispay($donazione, $returnUrl),
+            default => $this->paymentService->createPayPalOrderDonazione($donazione, $returnUrl, $cancelUrl),
+        };
 
         if ($url !== null) {
             return redirect()->away($url);
@@ -94,6 +107,63 @@ class DonazionePubblicaController extends Controller
         return redirect()->route('pubblico.dona.show', $associazione->slug)
             ->with('checkout_error', 'Errore nella creazione del pagamento. Riprova.')
             ->withInput();
+    }
+
+    /**
+     * Donazione che si ripete: solo con Stripe, che fa gli addebiti successivi.
+     */
+    private function ricorrente(DonaRequest $request, Associazione $associazione, bool $possibile): RedirectResponse
+    {
+        $indietro = redirect()->route('pubblico.dona.show', $associazione->slug)->withInput();
+        if (! $possibile) {
+            return $indietro->withErrors(['frequenza' => 'La donazione che si ripete non è disponibile con questo metodo di pagamento.']);
+        }
+
+        $ricorrenza = DonazioneRicorrente::create([
+            ...Arr::except($request->datiDonazione(), 'stato'),
+            'associazione_id' => $associazione->id,
+            'frequenza' => $request->input('frequenza'),
+        ]);
+        $url = $this->ricorrenti->avvia($ricorrenza, $this->urlRicorrente($ricorrenza, $associazione), route('pubblico.dona.show', $associazione->slug));
+        if ($url !== null) {
+            return redirect()->away($url);
+        }
+        $ricorrenza->delete();
+
+        return $indietro->with('checkout_error', 'Errore nella creazione del pagamento. Riprova.');
+    }
+
+    private function urlRicorrente(DonazioneRicorrente $ricorrenza, Associazione $associazione): string
+    {
+        return URL::signedRoute('pubblico.dona.ricorrente', ['associazione' => $associazione->slug, 'ricorrenza' => $ricorrenza->id]);
+    }
+
+    /**
+     * Pagina della donazione ricorrente, dal link firmato ricevuto per email:
+     * stato e pulsante per fermarla.
+     */
+    public function gestisci(Request $request, Associazione $associazione, string $ricorrenza): View
+    {
+        abort_unless($request->hasValidSignatureWhileIgnoring(self::PARAMETRI_GATEWAY), 403);
+        $modello = DonazioneRicorrente::query()->findOrFail($ricorrenza);
+
+        return view('pubblico.dona.ricorrente', [
+            'associazione' => $associazione,
+            'ricorrenza' => $modello,
+            'urlFerma' => URL::signedRoute('pubblico.dona.ricorrente.ferma', ['associazione' => $associazione->slug, 'ricorrenza' => $modello->id]),
+        ]);
+    }
+
+    public function ferma(Request $request, Associazione $associazione, string $ricorrenza): RedirectResponse
+    {
+        abort_unless($request->hasValidSignature(), 403);
+        $modello = DonazioneRicorrente::query()->findOrFail($ricorrenza);
+
+        $risposta = redirect()->to($this->urlRicorrente($modello, $associazione));
+
+        return $this->ricorrenti->termina($modello)
+            ? $risposta->with('success', 'Donazione fermata: non ci saranno altri addebiti.')
+            : $risposta->with('checkout_error', 'Non siamo riusciti a fermarla. Riprova fra poco o scrivi all\'associazione.');
     }
 
     /**

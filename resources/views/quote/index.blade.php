@@ -9,7 +9,7 @@
         \App\Models\Quota::STATO_IN_SCADENZA => 'warning',
         \App\Models\Quota::STATO_SCADUTA => 'danger',
     ];
-    $hasOnlineGateway = $hasStripe || $hasPayPal;
+    $hasOnlineGateway = $hasStripe || $hasPayPal || $hasSatispay;
 @endphp
 
 @section('content')
@@ -303,6 +303,10 @@
                 <li>
                     <div class="who-cell"><span class="method-tile">PP</span><div><div class="text-body fw-medium">PayPal</div><div class="who-sub">{{ $gateway?->paypal_mode === 'live' ? 'Conto reale' : 'Ambiente di prova' }}</div></div></div>
                     <span class="badge {{ $paypalOk ? 'bg-success' : 'bg-secondary' }}">{{ $paypalOk ? 'Attivo' : 'Da collegare' }}</span>
+                </li>
+                <li>
+                    <div class="who-cell"><span class="method-tile">SAT</span><div><div class="text-body fw-medium">Satispay</div><div class="who-sub">Conto Business</div></div></div>
+                    <span class="badge {{ $hasSatispay ? 'bg-success' : 'bg-secondary' }}">{{ $hasSatispay ? 'Attivo' : 'Da collegare' }}</span>
                 </li>
                 <li>
                     <div class="who-cell"><span class="method-tile">BON</span><div><div class="text-body fw-medium">Bonifico</div><div class="who-sub">Registrato a mano dalla segreteria</div></div></div>

@@ -2,10 +2,13 @@
 
 namespace App\Services\Pagamenti\Gateways;
 
+use App\Models\DonazioneRicorrente;
 use App\Models\PaymentGatewaySetting;
+use App\Services\Economia\DonazioniRicorrenti;
 use App\Services\Pagamenti\Pagabile;
 use Illuminate\Support\Facades\Log;
 use Stripe\Exception\ApiErrorException;
+use Stripe\Exception\InvalidRequestException;
 use Stripe\Exception\SignatureVerificationException;
 use Stripe\StripeClient;
 use Stripe\Webhook;
@@ -97,6 +100,60 @@ class StripeGateway implements StripeGatewayInterface
         }
 
         return $params;
+    }
+
+    public function createSubscriptionCheckout(
+        PaymentGatewaySetting $config,
+        DonazioneRicorrente $ricorrenza,
+        string $successUrl,
+        string $cancelUrl
+    ): ?string {
+        $metadata = [
+            'tipo' => DonazioniRicorrenti::TIPO,
+            'pagabile_id' => $ricorrenza->id,
+            'associazione_id' => $ricorrenza->associazione_id,
+        ];
+
+        try {
+            return (new StripeClient($config->stripe_secret_key))->checkout->sessions->create([
+                'mode' => 'subscription',
+                'line_items' => [[
+                    'price_data' => [
+                        'currency' => strtolower($config->valuta ?: 'eur'),
+                        'product_data' => ['name' => 'Donazione liberale'],
+                        'unit_amount' => (int) round((float) $ricorrenza->importo * 100),
+                        'recurring' => ['interval' => $ricorrenza->frequenza],
+                    ],
+                    'quantity' => 1,
+                ]],
+                'customer_email' => $ricorrenza->donatore_email,
+                'success_url' => $successUrl,
+                'cancel_url' => $cancelUrl,
+                'metadata' => $metadata,
+                // Copiati da Stripe sull'abbonamento e su ogni sua fattura
+                'subscription_data' => ['metadata' => $metadata],
+            ])->url;
+        } catch (ApiErrorException $e) {
+            Log::error('StripeGateway::createSubscriptionCheckout', ['ricorrenza_id' => $ricorrenza->id, 'error' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    public function cancelSubscription(PaymentGatewaySetting $config, string $subscriptionId): bool
+    {
+        try {
+            (new StripeClient($config->stripe_secret_key))->subscriptions->cancel($subscriptionId);
+
+            return true;
+        } catch (InvalidRequestException $e) {
+            // Abbonamento già chiuso o cancellato dalla dashboard
+            return $e->getStripeCode() === 'resource_missing';
+        } catch (ApiErrorException $e) {
+            Log::error('StripeGateway::cancelSubscription', ['error' => $e->getMessage()]);
+
+            return false;
+        }
     }
 
     public function constructWebhookEvent(string $payload, string $signatureHeader, string $webhookSecret): ?array

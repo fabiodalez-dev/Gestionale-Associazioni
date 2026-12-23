@@ -77,7 +77,7 @@
                     <div class="importo-big">{{ $valuta }} {{ number_format((float) $quota->importo, 2, ',', '.') }}</div>
                 </div>
 
-                @if ($hasStripe || $hasPayPal)
+                @if ($hasStripe || $hasPayPal || $hasSatispay)
                     <div class="d-grid gap-2">
                         @if ($hasStripe)
                             <form method="POST" action="{{ $link['checkout'] }}">
@@ -95,6 +95,13 @@
                                 <button type="submit" class="btn btn-primary btn-lg w-100">
                                     <i class="bi bi-paypal me-2"></i>Paga con PayPal
                                 </button>
+                            </form>
+                        @endif
+                        @if ($hasSatispay)
+                            <form method="POST" action="{{ $link['checkout'] }}">
+                                @csrf
+                                <input type="hidden" name="gateway" value="satispay">
+                                <button type="submit" class="btn btn-outline-danger btn-lg w-100">Paga con Satispay</button>
                             </form>
                         @endif
                     </div>

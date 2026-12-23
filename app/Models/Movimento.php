@@ -65,6 +65,7 @@ class Movimento extends Model
         'origine_type',
         'origine_id',
         'registrato_da',
+        'raccolta_id',
     ];
 
     protected function casts(): array
@@ -98,6 +99,10 @@ class Movimento extends Model
             if (SpesaCinquePerMille::allTenants()->where('movimento_id', $movimento->id)->exists()) {
                 throw ValidationException::withMessages(['movimento' => 'Il movimento «'.$movimento->descrizione.'» è nel rendiconto del cinque per mille: toglilo prima da lì.']);
             }
+        });
+        // La riga della banca abbinata torna fra quelle da abbinare
+        static::deleting(function (Movimento $movimento): void {
+            RigaBanca::allTenants()->where('movimento_id', $movimento->id)->update(['stato' => RigaBanca::STATO_NUOVA, 'movimento_id' => null]);
         });
     }
 

@@ -25,6 +25,7 @@ class PaymentGatewaySetting extends Model
         'stripe_publishable_key',
         'stripe_secret_key_encrypted',
         'stripe_webhook_secret_encrypted',
+        'stripe_ricorrenti',
         'paypal_enabled',
         'paypal_client_id',
         'paypal_client_secret_encrypted',
@@ -32,12 +33,17 @@ class PaymentGatewaySetting extends Model
         'paypal_webhook_id',
         'auto_attivazione_pagamento',
         'valuta',
+        'satispay_enabled',
+        'satispay_mode',
+        'satispay_key_id',
+        'satispay_private_key_encrypted',
     ];
 
     protected $hidden = [
         'stripe_secret_key_encrypted',
         'stripe_webhook_secret_encrypted',
         'paypal_client_secret_encrypted',
+        'satispay_private_key_encrypted',
     ];
 
     /** @var list<string> attributi esclusi dall'activity log */
@@ -45,17 +51,21 @@ class PaymentGatewaySetting extends Model
         'stripe_secret_key_encrypted',
         'stripe_webhook_secret_encrypted',
         'paypal_client_secret_encrypted',
+        'satispay_private_key_encrypted',
     ];
 
     protected function casts(): array
     {
         return [
+            'satispay_enabled' => 'boolean',
             'stripe_enabled' => 'boolean',
+            'stripe_ricorrenti' => 'boolean',
             // Cifratura applicativa gestita da Laravel (sostituisce l'AES-256-CBC custom del legacy)
             'stripe_secret_key_encrypted' => 'encrypted',
             'stripe_webhook_secret_encrypted' => 'encrypted',
             'paypal_enabled' => 'boolean',
             'paypal_client_secret_encrypted' => 'encrypted',
+            'satispay_private_key_encrypted' => 'encrypted',
             'auto_attivazione_pagamento' => 'boolean',
         ];
     }
@@ -79,6 +89,11 @@ class PaymentGatewaySetting extends Model
         return $this->decryptedOrEmpty('paypal_client_secret_encrypted');
     }
 
+    public function getSatispayPrivateKeyAttribute(): string
+    {
+        return $this->decryptedOrEmpty('satispay_private_key_encrypted');
+    }
+
     protected function decryptedOrEmpty(string $attribute): string
     {
         try {
@@ -100,6 +115,16 @@ class PaymentGatewaySetting extends Model
     }
 
     /**
+     * Donazioni ricorrenti: Stripe addebita da sé e il gestionale lo sa solo
+     * dal webhook, che deve ricevere eventi in più. Le accende chi lo ha
+     * configurato, altrimenti ci sarebbero addebiti mai registrati.
+     */
+    public function accettaDonazioniRicorrenti(): bool
+    {
+        return $this->stripe_ricorrenti && $this->isStripeOperational() && filled($this->stripe_webhook_secret);
+    }
+
+    /**
      * Check forte: abilitato + client_id + client_secret + webhook_id.
      * Il webhook id è richiesto perché senza non si può verificare la firma
      * dei webhook e l'incasso non potrebbe mai essere confermato in sicurezza.
@@ -110,6 +135,18 @@ class PaymentGatewaySetting extends Model
             && filled($this->paypal_client_id)
             && filled($this->paypal_client_secret)
             && filled($this->paypal_webhook_id);
+    }
+
+    /** Satispay accetta solo euro: con un'altra valuta non si propone. */
+    public function isSatispayOperational(): bool
+    {
+        return $this->satispay_enabled && $this->haChiaviSatispay() && strtoupper($this->valuta ?: 'EUR') === 'EUR';
+    }
+
+    /** Anche con Satispay spento un pagamento già avviato va registrato. */
+    public function haChiaviSatispay(): bool
+    {
+        return filled($this->satispay_key_id) && $this->satispay_private_key !== '';
     }
 
     /**
@@ -134,7 +171,7 @@ class PaymentGatewaySetting extends Model
 
     public function hasOperationalGateway(): bool
     {
-        return $this->isStripeOperational() || $this->isPayPalOperational();
+        return $this->isStripeOperational() || $this->isPayPalOperational() || $this->isSatispayOperational();
     }
 
     /**

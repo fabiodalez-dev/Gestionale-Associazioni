@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Banca\SepaController;
 use App\Http\Controllers\Quote\ImpostazioniPagamentiController;
 use App\Http\Controllers\Quote\PagamentiDaVerificareController;
 use App\Http\Controllers\Quote\PagamentoQuotaController;
@@ -7,6 +8,7 @@ use App\Http\Controllers\Quote\PaginaPagamentoController;
 use App\Http\Controllers\Quote\QuotaController;
 use App\Http\Controllers\Quote\RicevutaController;
 use App\Http\Controllers\Quote\Webhooks\PayPalWebhookController;
+use App\Http\Controllers\Quote\Webhooks\SatispayWebhookController;
 use App\Http\Controllers\Quote\Webhooks\StripeWebhookController;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
@@ -23,6 +25,21 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::middleware(['auth', 'tenant'])->group(function () {
+    // Addebiti SEPA delle quote
+    Route::prefix('sepa')->name('sepa.')->group(function (): void {
+        Route::get('/', [SepaController::class, 'index'])->name('index');
+        Route::post('/', [SepaController::class, 'store'])->name('store');
+        Route::put('/impostazioni', [SepaController::class, 'impostazioni'])->name('impostazioni');
+        Route::post('/mandati', [SepaController::class, 'mandato'])->name('mandati.store');
+        Route::post('/mandati/{mandato}/revoca', [SepaController::class, 'revoca'])->name('mandati.revoca');
+        Route::get('/{distinta}', [SepaController::class, 'show'])->name('show')->whereUuid('distinta');
+        Route::get('/{distinta}/file', [SepaController::class, 'file'])->name('file');
+        Route::post('/{distinta}/esito', [SepaController::class, 'esito'])->name('esito');
+        Route::post('/{distinta}/togli', [SepaController::class, 'togli'])->name('togli');
+        Route::post('/addebiti/{addebito}/restituito', [SepaController::class, 'contesta'])->name('contesta');
+        Route::delete('/{distinta}', [SepaController::class, 'destroy'])->name('destroy');
+    });
+
     Route::get('/quote', [QuotaController::class, 'index'])->name('quote.index');
     Route::post('/quote', [QuotaController::class, 'store'])->name('quote.store');
     Route::put('/quote/{quota}', [QuotaController::class, 'update'])->name('quote.update');
@@ -69,3 +86,9 @@ Route::post('/webhooks/paypal', PayPalWebhookController::class)
     ->withoutMiddleware([ValidateCsrfToken::class])
     ->middleware('throttle:60,1')
     ->name('webhooks.paypal');
+
+// Satispay notifica con una GET senza firma: lo stato si legge dalla sua API
+Route::get('/webhooks/satispay/{associazione}', SatispayWebhookController::class)
+    ->whereUuid('associazione')
+    ->middleware('throttle:60,1')
+    ->name('webhooks.satispay');

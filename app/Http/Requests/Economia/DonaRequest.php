@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Economia;
 
 use App\Models\Donazione;
+use App\Models\DonazioneRicorrente;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -24,6 +25,12 @@ class DonaRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $codice = strtoupper((string) preg_replace('/\s+/', '', (string) $this->input('donatore_codice_fiscale')));
+        $this->merge(['donatore_codice_fiscale' => $codice === '' ? null : $codice]);
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -34,7 +41,10 @@ class DonaRequest extends FormRequest
             'donatore_nome' => ['nullable', 'string', 'max:150', 'required_unless:anonimo,1'],
             'donatore_email' => ['required', 'email:rfc', 'max:255'],
             'anonimo' => ['nullable', 'boolean'],
-            'gateway' => ['required', Rule::in(['stripe', 'paypal'])],
+            'gateway' => ['required', Rule::in(['stripe', 'paypal', 'satispay'])],
+            'frequenza' => ['nullable', Rule::in(array_keys(DonazioneRicorrente::FREQUENZE))],
+            'donatore_codice_fiscale' => ['nullable', 'string', 'max:16', 'codice_fiscale'],
+            'no_precompilata' => ['nullable', 'boolean'],
         ];
     }
 
@@ -49,6 +59,7 @@ class DonaRequest extends FormRequest
             'donatore_email' => 'email',
             'anonimo' => 'donazione anonima',
             'gateway' => 'metodo di pagamento',
+            'donatore_codice_fiscale' => 'codice fiscale',
         ];
     }
 
@@ -67,7 +78,7 @@ class DonaRequest extends FormRequest
     /**
      * Attributi della Donazione da creare (stato in_attesa).
      *
-     * @return array{donatore_nome: string|null, donatore_email: string, importo: float, anonimo: bool, stato: string}
+     * @return array{donatore_nome: string|null, donatore_email: string, importo: float, anonimo: bool, donatore_codice_fiscale: string|null, no_precompilata: bool, stato: string}
      */
     public function datiDonazione(): array
     {
@@ -76,6 +87,8 @@ class DonaRequest extends FormRequest
             'donatore_email' => (string) $this->input('donatore_email'),
             'importo' => round((float) $this->input('importo'), 2),
             'anonimo' => $this->boolean('anonimo'),
+            'donatore_codice_fiscale' => $this->filled('donatore_codice_fiscale') ? (string) $this->input('donatore_codice_fiscale') : null,
+            'no_precompilata' => $this->boolean('no_precompilata'),
             'stato' => Donazione::STATO_IN_ATTESA,
         ];
     }

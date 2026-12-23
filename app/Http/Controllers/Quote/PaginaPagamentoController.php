@@ -47,6 +47,7 @@ class PaginaPagamentoController extends Controller
             'config' => $config,
             'hasStripe' => $config !== null && $config->isStripeOperational(),
             'hasPayPal' => $config !== null && $config->isPayPalOperational(),
+            'hasSatispay' => $config !== null && $config->isSatispayOperational(),
             'valuta' => strtoupper($config->valuta ?? 'EUR'),
             'tokenExpired' => $tokenExpired,
             // A token scaduto la pagina mostra solo "link scaduto": non rivela
@@ -101,7 +102,7 @@ class PaginaPagamentoController extends Controller
     private function avviaCheckout(Request $request, Quota $quota, string $pagina, array $parametri): RedirectResponse
     {
         $validated = $request->validate([
-            'gateway' => ['required', 'in:stripe,paypal'],
+            'gateway' => ['required', 'in:stripe,paypal,satispay'],
         ]);
 
         // Doppio guard server-side (parità legacy §6.3)
@@ -121,6 +122,13 @@ class PaginaPagamentoController extends Controller
 
             return redirect()->route($pagina, $parametri)
                 ->with('checkout_error', 'Errore nella creazione del pagamento Stripe. Riprova.');
+        }
+
+        if ($validated['gateway'] === 'satispay') {
+            $url = $this->paymentService->createSatispay($quota, $returnUrl);
+
+            return $url !== null ? redirect()->away($url) : redirect()->route($pagina, $parametri)
+                ->with('checkout_error', 'Errore nella creazione del pagamento Satispay. Riprova.');
         }
 
         $url = $this->paymentService->createPayPalOrder($quota, $returnUrl, $cancelUrl);

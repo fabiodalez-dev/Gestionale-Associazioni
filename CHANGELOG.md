@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.6.0] - 2026-12-23
+
+Fatture elettroniche, rendiconti, banca, pagamenti, adempimenti e servizi per i soci. 14 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione. Le funzioni che dipendono da servizi esterni (SEPA, Satispay, donazioni ricorrenti, wallet, SMS) si attivano dalle impostazioni con i dati dell'associazione e finora sono state provate solo con risposte simulate.
+
 ### Novità
 
 - **Rendiconto per cassa degli enti del Terzo settore.** Da Economia → Rendiconto per cassa si scarica il PDF del Modello D o del nuovo Modello E in forma aggregata, utilizzabile dall'esercizio 2026 fino a 60.000 € di entrate, con il confronto dell'anno precedente. Si assegna una voce ministeriale a ogni categoria della prima nota, si inseriscono i saldi di cassa e banca al 31 dicembre e la pagina controlla che i conti tornino. I movimenti senza voce restano fuori e sono segnalati, anche nel PDF. Le categorie nuove si creano da qui anche senza la modalità ASD/SSD. Una migration aggiunge una tabella e una colonna.

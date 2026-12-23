@@ -17,6 +17,7 @@ use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -207,7 +208,7 @@ class AbbinamentoBanca
 
         $this->registra($riga, function () use ($riga, $tipo, $id, $data, $importo, $entrata, $utente): ?string {
             if ($tipo === 'distinta') {
-                $distinta = DistintaSepa::query()->whereNotNull('esito_il')->findOrFail($id);
+                $distinta = DistintaSepa::query()->whereNotNull('esito_il')->lockForUpdate()->findOrFail($id);
                 $this->pretendi($entrata && abs($distinta->incassato() - $importo) < 0.005, 'La distinta ha un altro totale incassato.');
                 $this->pretendi(RigaBanca::query()->where('distinta_id', $id)->doesntExist(), 'La distinta è già abbinata a un\'altra riga.');
                 $riga->update(['distinta_id' => $distinta->id]);
@@ -215,7 +216,7 @@ class AbbinamentoBanca
                 return null;
             }
             if ($tipo === 'movimento') {
-                $movimento = Movimento::query()->findOrFail($id);
+                $movimento = Movimento::query()->lockForUpdate()->findOrFail($id);
                 $this->pretendi(($movimento->tipo === Movimento::TIPO_ENTRATA) === $entrata && abs((float) $movimento->importo - $importo) < 0.005, 'Il movimento ha un altro importo.');
                 $this->pretendi(RigaBanca::query()->where('movimento_id', $id)->doesntExist(), 'Il movimento è già abbinato a un\'altra riga.');
 
@@ -271,16 +272,13 @@ class AbbinamentoBanca
      */
     private function registra(RigaBanca $riga, Closure $azione): void
     {
-        $presa = RigaBanca::query()->whereKey($riga->id)->where('stato', RigaBanca::STATO_NUOVA)->update(['stato' => RigaBanca::STATO_ABBINATA]);
-        $this->pretendi($presa === 1, 'Questa riga è già stata trattata.');
+        DB::transaction(function () use ($riga, $azione): void {
+            $presa = RigaBanca::query()->whereKey($riga->id)->where('stato', RigaBanca::STATO_NUOVA)->update(['stato' => RigaBanca::STATO_ABBINATA]);
+            $this->pretendi($presa === 1, 'Questa riga è già stata trattata.');
 
-        try {
-            $riga->refresh()->update(['movimento_id' => $azione()]);
-        } catch (\Throwable $e) {
-            RigaBanca::query()->whereKey($riga->id)->update(['stato' => RigaBanca::STATO_NUOVA]);
-
-            throw $e;
-        }
+            $movimentoId = $azione();
+            $riga->refresh()->update(['movimento_id' => $movimentoId]);
+        });
     }
 
     private function pretendi(bool $vero, string $altrimenti): void

@@ -12,7 +12,7 @@
     <thead><tr><th>Socio</th><th>Stato</th><th>Firmatario</th></tr></thead>
     <tbody>
         @forelse ($firme as $f)
-            <tr><td>{{ $f->socio?->nome_completo }}</td><td>{{ $f->firmato_il ? 'Firmato il '.$f->firmato_il->format('d/m/Y H:i') : ($f->rifiutato_il ? 'Rifiutato il '.$f->rifiutato_il->format('d/m/Y') : ($richiesta->scaduta() ? 'Non firmato' : 'In attesa')) }}</td><td>{{ $f->firmatario }}@if ($f->in_qualita_di === 'tutore') (genitore o tutore)@endif</td></tr>
+            <tr><td>{{ $f->socio?->nome_completo }}</td><td>{{ $f->firmato_il ? 'Firmato il '.$f->firmato_il->timezone('Europe/Rome')->format('d/m/Y H:i') : ($f->rifiutato_il ? 'Rifiutato il '.$f->rifiutato_il->timezone('Europe/Rome')->format('d/m/Y') : ($richiesta->scaduta() ? 'Non firmato' : 'In attesa')) }}</td><td>{{ $f->firmatario }}@if ($f->in_qualita_di === 'tutore') (genitore o tutore)@endif</td></tr>
         @empty
             <tr><td colspan="3" class="text-center text-muted py-4">Nessun destinatario.</td></tr>
         @endforelse

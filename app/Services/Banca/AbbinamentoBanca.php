@@ -3,6 +3,7 @@
 namespace App\Services\Banca;
 
 use App\Models\DistintaSepa;
+use App\Models\Donazione;
 use App\Models\FatturaEmessa;
 use App\Models\FatturaRicevuta;
 use App\Models\Movimento;
@@ -16,6 +17,7 @@ use App\Services\Pagamenti\PaymentService;
 use App\Services\Pagamenti\QuotaGiaPagataException;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -105,6 +107,8 @@ class AbbinamentoBanca
         $emesse = FatturaEmessa::query()->with('noteCredito')->where('stato', FatturaEmessa::STATO_EMESSA)->whereNull('incassata_il')->get();
         $ricevute = FatturaRicevuta::query()->whereNull('pagata_il')->get();
 
+        // Movimenti automatici che finiscono con il nome di chi paga ("Quota 2026 — Bianchi Lucia")
+        $intestati = array_map(fn (Model $m) => $m->getMorphClass(), [new Quota, new Donazione, new FatturaEmessa, new FatturaRicevuta]);
         $proposte = [];
         foreach ($righe as $riga) {
             $importo = abs((float) $riga->importo);
@@ -118,11 +122,11 @@ class AbbinamentoBanca
                 $giorni = (int) abs($m->data->diffInDays($riga->data));
                 if ($uguale((float) $m->importo) && ($m->tipo === Movimento::TIPO_ENTRATA) === $entrata && $giorni <= self::GIORNI) {
                     // La data e l'importo non bastano: due soci pagano la stessa quota lo stesso giorno
-                    $diQuota = $m->origine_type === (new Quota)->getMorphClass();
-                    $nominato = self::nomina($testo, $diQuota ? Str::afterLast((string) $m->descrizione, ' — ') : preg_replace('/^(Quota \d+|Donazione) — /u', '', (string) $m->descrizione));
+                    $conNome = in_array($m->origine_type, $intestati, true) && str_contains((string) $m->descrizione, ' — ') && ! str_ends_with((string) $m->descrizione, ' — Anonimo');
+                    $nominato = self::nomina($testo, $conNome ? Str::afterLast((string) $m->descrizione, ' — ') : preg_replace('/^(Quota \d+|Donazione) — /u', '', (string) $m->descrizione));
                     $trovato = $giorni <= 3 && $nominato;
-                    // Il movimento di una quota porta il nome del socio: se non è nel testo è di un altro
-                    $altrui = ! $nominato && ($diQuota || in_array($m->metodo, self::GATEWAY, true));
+                    // Se il movimento dice di chi è e quel nome non è nel testo, è di un altro
+                    $altrui = ! $nominato && ($conNome || in_array($m->metodo, self::GATEWAY, true));
                     $registrati[] = [$m, $altrui];
                     $voci[] = ['valore' => 'movimento:'.$m->id, 'etichetta' => 'Movimento del '.$m->data->format('d/m/Y').': '.Str::limit((string) $m->descrizione, 70), 'sicura' => $trovato, 'peso' => $trovato ? 0 : 1 + $giorni + ($altrui ? 20 : 0)];
                 }

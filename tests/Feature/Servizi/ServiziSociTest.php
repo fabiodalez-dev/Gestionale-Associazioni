@@ -153,6 +153,12 @@ class ServiziSociTest extends TestCase
         $this->post($link('firma'), ['codice' => $codice] + $dati)->assertSessionHasNoErrors();
         Notification::assertSentTo($this->socio, DocumentoFirmatoNotification::class);
         $this->assertNotNull($firma->fresh()->firmato_il);
+        // Salvata in UTC, la firma si legge all'ora italiana: qui è già il giorno dopo
+        $firma->fresh()->forceFill(['firmato_il' => '2027-07-10 22:30:15'])->save();
+        $this->get($link('show'))->assertSee('11/07/2027 00:30');
+        $this->staff()->get(route('firme.show', $richiesta))->assertSee('Firmato il 11/07/2027 00:30');
+        $this->assertStringContainsString('11/07/2027 00:30:15', view('documenti-verbali-scadenze.firme.pdf', ['richiesta' => $richiesta, 'firme' => $richiesta->firme()->get(), 'associazione' => $this->socio->associazione, 'logoImg' => ''])->render());
+        $this->assertStringContainsString('11/07/2027 alle 00:30', implode(' ', (new DocumentoFirmatoNotification($firma->fresh()))->toMail($this->socio)->introLines));
         $this->post($link('rifiuta'))->assertNotFound();
 
         $this->staff()->get(route('firme.pdf', $richiesta))->assertOk()->assertHeader('Content-Type', 'application/pdf');

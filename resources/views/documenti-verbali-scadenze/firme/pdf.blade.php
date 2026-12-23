@@ -18,12 +18,12 @@
 <body>
     {!! $logoImg !!}
     <h1>Firme: {{ $richiesta->titolo }}</h1>
-    <p>{{ $associazione->nome }}@if ($associazione->codice_fiscale), C.F. {{ $associazione->codice_fiscale }}@endif. Stampato il {{ now()->format('d/m/Y') }}.</p>
+    <p>{{ $associazione->nome }}@if ($associazione->codice_fiscale), C.F. {{ $associazione->codice_fiscale }}@endif. Stampato il {{ now('Europe/Rome')->format('d/m/Y') }}.</p>
     <p>Impronta SHA-256 del documento: {{ $richiesta->impronta }}</p>
     <table>
-        <tr><th>Socio</th><th>Firmatario</th><th>Qualità</th><th>Firmato il</th><th>Codice ricevuto via</th><th>Indirizzo IP</th><th>Dispositivo</th></tr>
+        <tr><th>Socio</th><th>Firmatario</th><th>Qualità</th><th>Firmato il (ora italiana)</th><th>Codice ricevuto via</th><th>Indirizzo IP</th><th>Dispositivo</th></tr>
         @foreach ($firme as $f)
-            <tr><td>{{ $f->socio?->nome_completo }}</td><td>{{ $f->firmatario }}</td><td>{{ $f->in_qualita_di === 'tutore' ? 'Genitore o tutore' : 'Interessato' }}</td><td>{{ $f->firmato_il?->format('d/m/Y H:i:s') }}</td><td>{{ $f->canale }}</td><td>{{ $f->ip }}</td><td>{{ $f->user_agent }}</td></tr>
+            <tr><td>{{ $f->socio?->nome_completo }}</td><td>{{ $f->firmatario }}</td><td>{{ $f->in_qualita_di === 'tutore' ? 'Genitore o tutore' : 'Interessato' }}</td><td>{{ $f->firmato_il?->timezone('Europe/Rome')->format('d/m/Y H:i:s') }}</td><td>{{ $f->canale }}</td><td>{{ $f->ip }}</td><td>{{ $f->user_agent }}</td></tr>
         @endforeach
     </table>
 </body>

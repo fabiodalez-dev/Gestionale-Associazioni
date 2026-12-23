@@ -9,7 +9,7 @@
 </div>
 @forelse ($segnalazioni as $s)
     <div class="card mb-3"><div class="card-body">
-        <p class="small text-muted mb-1">{{ $s->created_at?->format('d/m/Y H:i') }}, {{ mb_strtolower(\App\Models\SegnalazioneSafeguarding::STATI[$s->stato] ?? '') }}@if ($s->contatto), contatto: {{ $s->contatto }}@else, anonima @endif</p>
+        <p class="small text-muted mb-1">{{ $s->created_at?->timezone('Europe/Rome')->format('d/m/Y H:i') }}, {{ mb_strtolower(\App\Models\SegnalazioneSafeguarding::STATI[$s->stato] ?? '') }}@if ($s->contatto), contatto: {{ $s->contatto }}@else, anonima @endif</p>
         <p style="white-space: pre-line">{{ $s->testo }}</p>
         <form method="POST" action="{{ route('safeguarding.segnalazioni.update', $s) }}" class="row g-2">
             @csrf

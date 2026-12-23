@@ -8,6 +8,7 @@ use App\Models\FatturaRicevuta;
 use App\Models\Movimento;
 use App\Models\Quota;
 use App\Models\RigaBanca;
+use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Fatture\FattureService;
@@ -33,6 +34,9 @@ class AbbinamentoBanca
 {
     /** Giorni di scarto fra la data in banca e quella del movimento. */
     private const GIORNI = 10;
+
+    /** Tentativi se un altro pagamento blocca le stesse righe (deadlock). */
+    private const TENTATIVI = 3;
 
     /** Forme societarie, che le banche scrivono in modi diversi. */
     private const FORME = ['srl', 'srls', 'spa', 'snc', 'sas', 'scarl', 'aps', 'odv', 'ets', 'asd', 'ssd', 'onlus'];
@@ -211,7 +215,7 @@ class AbbinamentoBanca
                 $distinta = DistintaSepa::query()->whereNotNull('esito_il')->lockForUpdate()->findOrFail($id);
                 $this->pretendi($entrata && abs($distinta->incassato() - $importo) < 0.005, 'La distinta ha un altro totale incassato.');
                 $this->pretendi(RigaBanca::query()->where('distinta_id', $id)->doesntExist(), 'La distinta è già abbinata a un\'altra riga.');
-                $riga->update(['distinta_id' => $distinta->id]);
+                RigaBanca::query()->whereKey($riga->id)->update(['distinta_id' => $distinta->id]);
 
                 return null;
             }
@@ -223,7 +227,10 @@ class AbbinamentoBanca
                 return $movimento->id;
             }
             if ($tipo === 'quota') {
-                $quota = Quota::query()->findOrFail($id);
+                // Quota e socio bloccati prima di ogni altra lettura: i pagamenti
+                // dello stesso socio si mettono in fila invece di incrociarsi
+                $quota = Quota::query()->lockForUpdate()->findOrFail($id);
+                Socio::query()->withoutGlobalScopes()->whereKey($quota->socio_id)->lockForUpdate()->first();
                 Gate::forUser($utente)->authorize('registraPagamento', $quota);
                 $this->pretendi($entrata && abs((float) $quota->importo - $importo) < 0.005, 'La quota ha un altro importo.');
                 $this->pagamenti->registerOfflinePayment($quota, 'bonifico', $data, $utente);
@@ -267,6 +274,7 @@ class AbbinamentoBanca
     /**
      * Prende la riga prima di registrare, così due schede aperte non
      * incassano due volte; se la registrazione fallisce la riga torna libera.
+     * L'azione può ripartire da capo: rilegge dal database ciò che modifica.
      *
      * @param  Closure(): (string|null)  $azione
      */
@@ -278,7 +286,7 @@ class AbbinamentoBanca
 
             $movimentoId = $azione();
             $riga->refresh()->update(['movimento_id' => $movimentoId]);
-        });
+        }, self::TENTATIVI);
     }
 
     private function pretendi(bool $vero, string $altrimenti): void

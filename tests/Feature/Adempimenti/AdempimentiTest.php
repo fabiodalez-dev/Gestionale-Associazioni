@@ -143,6 +143,11 @@ class AdempimentiTest extends TestCase
         $this->put(route('privacy-registri.violazioni.update', $salvata), ['rischio' => 'elevato', 'notificata_il' => '2026-12-22T09:00', 'interessati_avvisati_il' => '2026-12-22'] + $violazione)->assertSessionHasNoErrors();
         $this->get(route('privacy-registri.index'))->assertDontSee('Avvisa le persone coinvolte')->assertSee('Fatta il 22/12/2026 09:00');
         $this->delete(route('privacy-registri.destroy', $trattamento))->assertSessionHasNoErrors();
+
+        // Alle 11:00 italiane (10:00 UTC) le 10:55 sono già passate, le 11:30 no
+        $this->travelTo('2027-01-15 10:00:00');
+        $this->post(route('privacy-registri.violazioni.store'), ['rischio' => 'elevato', 'scoperta_il' => '2027-01-15T10:55'] + $violazione)->assertSessionHasNoErrors();
+        $this->post(route('privacy-registri.violazioni.store'), ['rischio' => 'elevato', 'scoperta_il' => '2027-01-15T11:30'] + $violazione)->assertSessionHasErrors('scoperta_il');
     }
 
     public function test_bando_dal_preventivo_al_rendiconto_senza_doppie_imputazioni(): void

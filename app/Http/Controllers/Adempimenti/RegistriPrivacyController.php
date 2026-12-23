@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\TrattamentoDati;
 use App\Models\ViolazioneDati;
+use App\Services\Asd\PanoramicaAsd;
 use App\Services\Struttura\LogoAssociazione;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -140,8 +141,11 @@ class RegistriPrivacyController extends Controller
      */
     private function validaViolazione(Request $request): array
     {
+        // Gli orari si scrivono all'ora italiana, l'applicazione lavora in UTC
+        $adesso = 'before_or_equal:'.now(PanoramicaAsd::FUSO_EVENTI)->format('Y-m-d\TH:i');
+
         return $request->validate([
-            'scoperta_il' => ['required', 'date_format:Y-m-d\TH:i', 'before_or_equal:now'],
+            'scoperta_il' => ['required', 'date_format:Y-m-d\TH:i', $adesso],
             'descrizione' => ['required', 'string', 'max:5000'],
             'dati_coinvolti' => ['required', 'string', 'max:255'],
             'interessati_numero' => ['nullable', 'integer', 'min:0', 'max:4000000'],
@@ -150,7 +154,7 @@ class RegistriPrivacyController extends Controller
             'rischio' => ['required', Rule::in(array_keys(ViolazioneDati::RISCHI))],
             // Senza notifica il motivo va documentato (art. 33 comma 5)
             'motivazione_rischio' => ['nullable', 'string', 'max:5000', 'required_if:rischio,improbabile'],
-            'notificata_il' => ['nullable', 'date_format:Y-m-d\TH:i', 'after_or_equal:scoperta_il', 'before_or_equal:now'],
+            'notificata_il' => ['nullable', 'date_format:Y-m-d\TH:i', 'after_or_equal:scoperta_il', $adesso],
             'interessati_avvisati_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
         ], ['motivazione_rischio.required_if' => 'Scrivi perché il rischio è improbabile: serve se non notifichi al Garante.'], ['scoperta_il' => 'data della scoperta', 'notificata_il' => 'data della notifica', 'interessati_avvisati_il' => "data dell'avviso agli interessati"]);
     }

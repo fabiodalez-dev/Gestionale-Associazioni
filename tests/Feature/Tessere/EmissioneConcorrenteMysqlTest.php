@@ -5,8 +5,10 @@ namespace Tests\Feature\Tessere;
 use App\Models\Associazione;
 use App\Models\Quota;
 use App\Models\Ricevuta;
+use App\Models\RigaBanca;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Models\Utente;
 use App\Services\Installer\InstallerService;
 use App\Services\Tessere\TesseraIssuer;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -194,6 +196,29 @@ class EmissioneConcorrenteMysqlTest extends TestCase
         $this->assertNotNull($quota->fresh()->data_pagamento);
     }
 
+    public function test_due_righe_della_banca_per_due_quote_dello_stesso_socio_si_abbinano_entrambe(): void
+    {
+        $associazione = Associazione::factory()->create();
+        $utente = Utente::factory()->superAdmin()->create(['associazione_id' => $associazione->id]);
+        $socio = Socio::factory()->create(['associazione_id' => $associazione->id, 'stato' => Socio::STATO_ATTIVO]);
+        $quote = [];
+        foreach ([2031, 2032] as $anno) {
+            $quote[] = $id = Quota::factory()->create(['socio_id' => $socio->id, 'associazione_id' => $associazione->id, 'anno' => $anno, 'importo' => 30])->id;
+            // La descrizione dice al worker quale quota pagare
+            RigaBanca::query()->create(['associazione_id' => $associazione->id, 'data' => '2031-01-10', 'importo' => 30, 'descrizione' => $id, 'impronta' => hash('sha256', $id)]);
+        }
+
+        // Ogni worker si ferma dopo aver scritto lo storico del socio, che
+        // blocca la sua riga in lettura: senza il lock iniziale i due si
+        // incrociano e uno va in deadlock
+        $esiti = $this->avviaWorker('banca', $utente->id, $quote);
+
+        $this->assertSame(['OK', 'OK'], $esiti);
+        $this->assertSame(2, RigaBanca::query()->withoutGlobalScopes()->where('stato', RigaBanca::STATO_ABBINATA)->whereNotNull('movimento_id')->distinct()->count('movimento_id'));
+        $this->assertSame(2, Ricevuta::allTenants()->whereIn('quota_id', $quote)->count());
+        $this->assertSame(2, Tessera::allTenants()->where('socio_id', $socio->id)->count());
+    }
+
     public function test_violazione_dentro_una_transazione_esterna_vale_come_gia_presente_anche_se_la_tessera_non_e_nello_snapshot(): void
     {
         $associazione = Associazione::factory()->create();
@@ -369,6 +394,9 @@ Illuminate\Support\Facades\DB::listen(function ($query) use ($modo): void {
     if ($modo === 'contatore' && str_starts_with($sql, 'insert into `tessera_counters`')) {
         usleep(500000);
     }
+    if ($modo === 'banca' && str_starts_with($sql, 'insert into `storico_attivita_socio`')) {
+        usleep(500000);
+    }
     // Numerazione delle ricevute: dopo il lock del contatore (o, prima, dopo
     // il MAX(numero) bloccante sulle ricevute)
     if ($modo === 'ricevuta' && str_contains($sql, 'for update')
@@ -390,6 +418,15 @@ try {
     if ($modo === 'massivo') {
         $associazione = App\Models\Associazione::query()->findOrFail($associazioneId);
         echo 'OK '.app(App\Services\Tessere\TesseraIssuer::class)->generaMassivo($associazione, 2031);
+        exit;
+    }
+
+    if ($modo === 'banca') {
+        // Al posto dell'associazione arriva l'utente che abbina
+        $utente = App\Models\Utente::query()->withoutGlobalScopes()->findOrFail($associazioneId);
+        $riga = App\Models\RigaBanca::query()->withoutGlobalScopes()->where('descrizione', $quotaId)->firstOrFail();
+        app(App\Services\Banca\AbbinamentoBanca::class)->abbina($riga, 'quota:'.$quotaId, $utente);
+        echo 'OK';
         exit;
     }
 

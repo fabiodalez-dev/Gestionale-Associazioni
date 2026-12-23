@@ -8,6 +8,7 @@ use App\Models\Quota;
 use App\Models\Ricevuta;
 use App\Models\RigaBanca;
 use App\Notifications\Quote\PagamentoQuotaNotification;
+use App\Services\Banca\AbbinamentoBanca;
 use App\Services\Fatture\FattureService;
 use App\Services\Pagamenti\PaymentService;
 use Illuminate\Database\QueryException;
@@ -125,6 +126,12 @@ class EstrattoBancaTest extends TestCase
             $this->assertNull($quota->refresh()->data_pagamento);
         }
         $this->assertSame(4, Movimento::query()->count());
+        // Nell'elenco la voce preselezionata è il movimento, non la quota dubbia
+        $righe = RigaBanca::query()->where('stato', RigaBanca::STATO_NUOVA)->get();
+        $this->assertCount(3, $righe);
+        foreach (app(AbbinamentoBanca::class)->proposte($righe) as $proposte) {
+            $this->assertSame(['movimento', 'quota'], array_map(fn (array $p) => strtok($p['valore'], ':'), $proposte));
+        }
     }
 
     public function test_legge_camt_e_rifiuta_i_file_estranei(): void

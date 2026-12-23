@@ -7,6 +7,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 ### Novità
 
 - **Rendiconto per cassa degli enti del Terzo settore.** Da Economia → Rendiconto per cassa si scarica il PDF del Modello D o del nuovo Modello E in forma aggregata, utilizzabile dall'esercizio 2026 fino a 60.000 € di entrate, con il confronto dell'anno precedente. Si assegna una voce ministeriale a ogni categoria della prima nota, si inseriscono i saldi di cassa e banca al 31 dicembre e la pagina controlla che i conti tornino. I movimenti senza voce restano fuori e sono segnalati, anche nel PDF. Le categorie nuove si creano da qui anche senza la modalità ASD/SSD. Una migration aggiunge una tabella e una colonna.
+- **Cinque per mille.** Da Economia → Cinque per mille si registra il contributo di ogni anno finanziario e si imputano le uscite di prima nota alle macrovoci ministeriali, anche in parte. La pagina controlla periodo ammesso, contanti vietati per le erogazioni ad altri enti, IVA detraibile e doppie imputazioni, gestisce l'accantonamento fino a 36 mesi e porta le scadenze nello scadenzario. Il PDF riunisce i dati da riportare sui modelli A e B e l'elenco dei giustificativi. Regole del D.D. 257 del 15 ottobre 2026. Una migration aggiunge due tabelle.
 
 ### Sicurezza
 

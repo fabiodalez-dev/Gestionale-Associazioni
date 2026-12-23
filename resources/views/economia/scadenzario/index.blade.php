@@ -7,6 +7,7 @@
         'quota' => ['credit-card', 'info', 'Quota'],
         'documento' => ['file-earmark', 'warning', 'Documento'],
         'carica' => ['person-badge', 'primary', 'Mandato'],
+        'cinque-per-mille' => ['piggy-bank', 'info', 'Cinque per mille'],
         'scadenza' => ['calendar-check', 'secondary', 'Scadenza'],
     ];
 @endphp

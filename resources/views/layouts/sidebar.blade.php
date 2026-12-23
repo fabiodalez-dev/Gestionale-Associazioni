@@ -20,7 +20,7 @@
     $emailActive = request()->routeIs('comunicazioni.*', 'email-templates.*', 'email-coda.*', 'email-log.*', 'email-impostazioni.*', 'email-anteprime.*', 'annunci.*', 'newsletter.*', 'sondaggi.*', 'discussioni.*', 'rubrica-soci.*');
     $apiActive = request()->routeIs('api-keys.*', 'api-docs.*');
     $registroActive = request()->routeIs('libro-soci.*', 'cessazioni.*', 'organi-sociali.*');
-    $economiaActive = request()->routeIs('prima-nota.*', 'report-economico.*', 'rendiconto-cassa.*', 'donazioni.*', 'categorie-movimento.*', 'riepilogo-iva.*');
+    $economiaActive = request()->routeIs('prima-nota.*', 'report-economico.*', 'rendiconto-cassa.*', 'cinque-per-mille.*', 'donazioni.*', 'categorie-movimento.*', 'riepilogo-iva.*');
     // Piano "Organizzazione 3": volontari/turni, spazi, inventario, progetti, riunioni e decisioni
     $organizzazioneActive = request()->routeIs('turni.*', 'volontari.*', 'spazi.*', 'attrezzature.*', 'revisioni-inventario.*', 'prestiti.*', 'progetti.*', 'riunioni.*', 'decisioni.*', 'elezioni.*', 'proposte.*', 'conflitti.*');
     // Piano "Organizzazione 3": mini-CRM, sponsor e referral
@@ -326,6 +326,9 @@
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('report-economico.*') ? 'active' : '' }}" href="{{ $nav('report-economico.index') }}"><i class="bi bi-graph-up"></i>Report economico</a></li>
                             @can('viewAny', \App\Models\RendicontoCassa::class)
                                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('rendiconto-cassa.*') ? 'active' : '' }}" href="{{ $nav('rendiconto-cassa.index') }}"><i class="bi bi-file-earmark-spreadsheet"></i>Rendiconto per cassa</a></li>
+                            @endcan
+                            @can('viewAny', \App\Models\ContributoCinquePerMille::class)
+                                <li class="nav-item"><a class="nav-link {{ request()->routeIs('cinque-per-mille.*') ? 'active' : '' }}" href="{{ $nav('cinque-per-mille.index') }}"><i class="bi bi-piggy-bank"></i>Cinque per mille</a></li>
                             @endcan
                             @if ($asdAttiva)
                                 {{-- Modalità ASD/SSD (issue #83): categorie con natura e IVA, riepilogo IVA --}}

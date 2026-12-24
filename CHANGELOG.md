@@ -7,6 +7,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 ### Novità
 
 - **Quote con bonifico e QR.** Ogni quota ha un codice breve. Da Impostazioni pagamenti si attivano le coordinate: la pagina di pagamento mostra IBAN, intestatario, causale con il codice e un QR nello standard europeo dei bonifici. Solleciti, promemoria e lettere usano la stessa causale (segnaposto `{BONIFICO}`). Quando importi l'estratto conto il codice abbina il bonifico anche se lo paga un'altra persona. All'inizio è spento.
+- **Rimborsi forfettari dei volontari sportivi** (modalità ASD/SSD). La segreteria li registra per manifestazione, dopo aver scritto la delibera che li ammette. Il gestionale rifiuta più di 400 € al mese a persona e chi ha un rapporto retribuito come istruttore, prepara l'elenco del trimestre in CSV e mette nello scadenzario la comunicazione al Registro. Una migration aggiunge tre colonne ai rimborsi.
 
 ## [0.7.0] - 2026-12-24
 

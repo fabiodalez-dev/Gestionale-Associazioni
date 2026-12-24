@@ -30,8 +30,8 @@
                        value="{{ old('cognome', $socio->cognome ?? '') }}">
             </div>
             <div class="col-md-3">
-                <label class="form-label" for="email">Email *</label>
-                <input type="email" class="form-control" id="email" name="email" required
+                <label class="form-label" for="email">Email</label>
+                <input type="email" class="form-control" id="email" name="email"
                        value="{{ old('email', $socio->email ?? '') }}">
             </div>
             <div class="col-md-3">

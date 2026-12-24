@@ -3355,7 +3355,7 @@ CREATE TABLE `soci` (
   `provincia_nascita` char(2) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `codice_catastale_nascita` char(4) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `codice_fiscale` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `email` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `telefono` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `telefono_normalizzato` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `indirizzo` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -4216,6 +4216,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_24_100000_add_ricorso_to_richieste_iscrizione', 1),
 ('2026_12_24_110000_create_link_accesso_table', 1),
 ('2026_12_24_120000_create_esercizi_table', 1),
+('2026_12_24_125000_make_email_nullable_on_soci', 1),
 ('2026_12_24_130000_create_lettere_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

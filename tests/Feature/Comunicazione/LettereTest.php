@@ -112,6 +112,19 @@ class LettereTest extends TestCase
         $this->post(route('lettere.store'), ['riunione_id' => $riunione->id, 'solo_senza_email' => '1', 'oggetto' => 'x', 'testo' => 'y'])->assertSessionHasErrors('chi');
     }
 
+    public function test_email_facoltativa_salvo_per_chi_entra_nell_area_soci(): void
+    {
+        $dati = fn (Socio $s) => ['nome' => $s->nome, 'cognome' => $s->cognome, 'email' => '', 'data_nascita' => '1950-01-01', 'data_iscrizione' => '2020-01-01', 'stato' => Socio::STATO_ATTIVO];
+        $this->con->forceFill(['password_hash' => 'Una-Password-Sicura-2026!'])->save();
+        $this->put(route('soci.update', $this->con), $dati($this->con))->assertSessionHasErrors('email');
+
+        $this->con->forceFill(['password_hash' => null])->save();
+        $this->put(route('soci.update', $this->con), $dati($this->con))->assertSessionHasNoErrors();
+        $this->assertNull($this->con->fresh()->email);
+        $this->get(route('soci.show', $this->con))->assertOk();
+        $this->get(route('soci.index'))->assertOk();
+    }
+
     public function test_isolamento_permessi_e_unione_dei_soci(): void
     {
         $lettera = $this->prepara(['solo_senza_email' => null]);

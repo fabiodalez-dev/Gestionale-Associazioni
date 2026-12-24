@@ -15,7 +15,7 @@
                 Al passo successivo scegli in quale campo del socio importare ogni colonna: le intestazioni più comuni,
                 in italiano o in inglese (per esempio <code>Cognome</code>/<code>Last name</code>, <code>C.F.</code>/<code>Tax code</code>,
                 <code>E-mail</code>), vengono riconosciute da sole, così come i nomi dei campi personalizzati.
-                Sono obbligatori nome, cognome ed email. Una riga che corrisponde a un socio già presente (per codice fiscale, email o numero socio) lo aggiorna con le sole celle non vuote: reimportare lo stesso file non crea doppioni. Le righe non valide vengono saltate e riportate sotto.
+                Sono obbligatori nome, cognome ed email; l'email può mancare se c'è il codice fiscale o il numero socio. Una riga che corrisponde a un socio già presente (per codice fiscale, email o numero socio) lo aggiorna con le sole celle non vuote: reimportare lo stesso file non crea doppioni. Le righe non valide vengono saltate e riportate sotto.
             </p>
             <form method="POST" action="{{ route('soci.import.store') }}" enctype="multipart/form-data" class="row g-2 align-items-end">
                 @csrf

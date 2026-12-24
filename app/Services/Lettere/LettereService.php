@@ -25,7 +25,11 @@ class LettereService
 {
     public const PER_PARTE = 150;
 
-    /** Segnaposto della lettera: quelle delle email che hanno senso su carta. */
+    /**
+     * Segnaposto della lettera: quelli delle email che hanno senso su carta.
+     *
+     * @api elencati nella vista
+     */
     public const SEGNAPOSTO = ['NOME', 'COGNOME', 'NUMERO_SOCIO', 'NOME_ASSOCIAZIONE', 'EMAIL_ASSOCIAZIONE', 'ANNO', 'DATA_CORRENTE', 'IMPORTO'];
 
     /**

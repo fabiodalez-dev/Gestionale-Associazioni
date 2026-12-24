@@ -1217,6 +1217,7 @@ CREATE TABLE `elenchi_trasparenza` (
   `pubblicato_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `indirizzo_esterno` varchar(300) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `elenchi_trasparenza_associazione_id_tipo_anno_unique` (`associazione_id`,`tipo`,`anno`),
   KEY `elenchi_trasparenza_pubblicato_da_foreign` (`pubblicato_da`),
@@ -4037,6 +4038,7 @@ CREATE TABLE `voci_trasparenza` (
   `incassato_il` date DEFAULT NULL,
   `causale` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL,
   `movimento_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `da_prima_nota` tinyint(1) NOT NULL DEFAULT '0',
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -4329,6 +4331,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_24_130000_create_lettere_tables', 1),
 ('2026_12_24_140000_add_dimensioni_to_rendiconti_cassa', 1),
 ('2026_12_24_150000_create_trasparenza_tables', 1),
-('2026_12_24_160000_create_conti_tables', 1);
+('2026_12_24_160000_create_conti_tables', 1),
+('2026_12_24_170000_add_indirizzo_esterno_to_elenchi_trasparenza', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

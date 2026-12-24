@@ -66,7 +66,7 @@ class TrasparenzaController extends Controller
     public function esporta(Associazione $associazione, string $formato): StreamedResponse|JsonResponse
     {
         $righe = $this->righe($associazione);
-        $nome = 'trasparenza-'.$associazione->slug;
+        $nome = ($formato === 'elenchi' ? 'contributi-compensi-' : 'trasparenza-').$associazione->slug;
 
         if ($formato === 'json') {
             return response()->json([
@@ -91,11 +91,20 @@ class TrasparenzaController extends Controller
             ], 200, ['Content-Disposition' => 'attachment; filename="'.$nome.'.json"'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         }
 
-        return response()->streamDownload(function () use ($righe): void {
+        $intestazione = array_keys(self::CAMPI);
+        if ($formato === 'elenchi') {
+            // Contributi e compensi hanno colonne loro: un file a parte
+            $intestazione = ['tipo', 'anno', 'soggetto', 'codice_fiscale', 'importo', 'incassato_il', 'causale'];
+            $righe = $this->elenchi($associazione)->toBase()->flatMap(fn (ElencoTrasparenza $e) => $e->voci->toBase()->map(fn (VoceTrasparenza $v) => [
+                $e->tipo, $e->anno, $v->soggetto, $e->tipo === ElencoTrasparenza::CONTRIBUTI ? $v->codice_fiscale : null, $v->importo, $v->incassato_il?->toDateString(), $v->causale,
+            ]))->all();
+        }
+
+        return response()->streamDownload(function () use ($righe, $intestazione): void {
             $out = fopen('php://output', 'w');
             // BOM UTF-8 per compatibilità Excel
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, CellaSicura::riga(array_keys(self::CAMPI)), ';');
+            fputcsv($out, CellaSicura::riga($intestazione), ';');
             foreach ($righe as $riga) {
                 fputcsv($out, CellaSicura::riga(array_values($riga)), ';');
             }
@@ -110,7 +119,7 @@ class TrasparenzaController extends Controller
      */
     private function elenchi(Associazione $associazione): Collection
     {
-        return ElencoTrasparenza::allTenants()->where('associazione_id', $associazione->id)->whereNotNull('pubblicato_il')
+        return ElencoTrasparenza::allTenants()->where('associazione_id', $associazione->id)->whereNotNull('pubblicato_il')->whereNull('indirizzo_esterno')
             ->with(['voci' => fn ($q) => $q->withoutGlobalScopes()])
             ->orderByDesc('anno')->orderByDesc('tipo')->get();
     }

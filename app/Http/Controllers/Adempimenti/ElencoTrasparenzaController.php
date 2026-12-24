@@ -11,7 +11,6 @@ use App\Services\Economia\RendicontoPerCassa;
 use App\Support\SoglieDiLegge;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -25,24 +24,20 @@ use Illuminate\View\View;
  */
 class ElencoTrasparenzaController extends Controller
 {
-    /**
-     * Voci del rendiconto con i contributi di enti pubblici. Restano fuori i
-     * contratti (sono corrispettivi) e il cinque per mille (è un beneficio
-     * generale, con le sue regole): circolare Ministero del lavoro 6/2021.
-     */
-    private const VOCI_CONTRIBUTI = ['A.8', 'B.4'];
-
     public function index(Request $request): View
     {
         Gate::authorize('viewAny', ElencoTrasparenza::class);
         $anno = (int) ($request->validate(['anno' => ['nullable', 'integer', 'min:2018', 'max:'.now()->year]])['anno'] ?? now()->year - 1);
-        $elenchi = ElencoTrasparenza::query()->with('voci')->where('anno', $anno)->get()->keyBy('tipo');
+        $elenchi = ElencoTrasparenza::query()->with('voci.movimento')->where('anno', $anno)->get()->keyBy('tipo');
+        $elenco = $elenchi->get(ElencoTrasparenza::CONTRIBUTI);
+        $fuori = ElencoTrasparenza::contributiFuoriElenco($anno, $elenco);
 
         return view('adempimenti.trasparenza', [
             'anno' => $anno,
             'associazione' => $this->associazione(),
             'elenchi' => $elenchi,
-            'proposte' => $this->proposte($anno, $elenchi->get(ElencoTrasparenza::CONTRIBUTI)),
+            'fuori' => $fuori,
+            'totaleContributi' => ($elenco?->totaleAttuale() ?? 0.0) + (float) $fuori->sum(fn (Movimento $m) => (float) $m->importo),
             'entrate' => (new RendicontoPerCassa($anno))->entrate($anno),
             'sogliaCompensi' => SoglieDiLegge::COMPENSI_PUBBLICATI,
         ]);
@@ -52,6 +47,10 @@ class ElencoTrasparenzaController extends Controller
     {
         Gate::authorize('gestisci', ElencoTrasparenza::class);
         $contributi = $request->input('tipo') === ElencoTrasparenza::CONTRIBUTI;
+        $codice = $request->input('codice_fiscale');
+        if (is_string($codice)) {
+            $request->merge(['codice_fiscale' => strtoupper((string) preg_replace('/\s+/', '', $codice)) ?: null]);
+        }
         $dati = $request->validate([
             'tipo' => ['required', Rule::in(array_keys(ElencoTrasparenza::TIPI))],
             'anno' => ['required', 'integer', 'min:2018', 'max:'.now()->year],
@@ -65,7 +64,7 @@ class ElencoTrasparenzaController extends Controller
         ], [], ['incassato_il' => 'data di incasso', 'soggetto' => $contributi ? 'ente' : 'carica o persona']);
 
         $this->sulElenco($dati['tipo'], (int) $dati['anno'], function (ElencoTrasparenza $elenco) use ($dati): void {
-            if (filled($dati['movimento_id'] ?? null) && ! $this->proposte($elenco->anno, $elenco)->contains('id', $dati['movimento_id'])) {
+            if (filled($dati['movimento_id'] ?? null) && ! ElencoTrasparenza::contributiFuoriElenco($elenco->anno, $elenco)->contains('id', $dati['movimento_id'])) {
                 throw ValidationException::withMessages(['movimento_id' => 'Questo movimento è già nell\'elenco o non è un contributo pubblico dell\'anno.']);
             }
             $elenco->voci()->create(['associazione_id' => $elenco->associazione_id] + collect($dati)->except(['tipo', 'anno'])->all());
@@ -86,23 +85,30 @@ class ElencoTrasparenzaController extends Controller
     public function pubblica(Request $request, ElencoTrasparenza $elenco): RedirectResponse
     {
         Gate::authorize('gestisci', ElencoTrasparenza::class);
-        $request->validate(['conferma' => ['accepted']], ['conferma.accepted' => 'Conferma che questi dati possono andare sul sito.']);
-        $this->sulElenco($elenco->tipo, $elenco->anno, function (ElencoTrasparenza $elenco) use ($request): void {
+        // Chi non ha il sito qui può averli pubblicati altrove: il proprio sito, la rete associativa, una pagina social
+        $esterno = $request->validate([
+            'conferma' => ['accepted'],
+            'indirizzo_esterno' => ['nullable', 'url:http,https', 'max:300'],
+        ], ['conferma.accepted' => 'Conferma che questi dati possono essere letti da chiunque.'])['indirizzo_esterno'] ?? null;
+        if ($esterno === null && ! $this->associazione()->frontend_pubblico_attivo) {
+            throw ValidationException::withMessages(['indirizzo_esterno' => 'Il sito pubblico è spento: attivalo nei dati dell\'associazione oppure scrivi dove hai pubblicato l\'elenco.']);
+        }
+        $this->sulElenco($elenco->tipo, $elenco->anno, function (ElencoTrasparenza $elenco) use ($request, $esterno): void {
             if (! $elenco->voci()->exists()) {
                 throw ValidationException::withMessages(['conferma' => 'L\'elenco è vuoto.']);
             }
-            $elenco->update(['pubblicato_il' => now(), 'pubblicato_da' => $request->user()?->id]);
+            $elenco->update(['pubblicato_il' => now(), 'pubblicato_da' => $request->user()?->id, 'indirizzo_esterno' => $esterno]);
         });
 
-        return $this->ritorno($elenco->anno)->with('success', 'Elenco pubblicato in Trasparenza.');
+        return $this->ritorno($elenco->anno)->with('success', $esterno === null ? 'Elenco pubblicato in Trasparenza.' : 'Elenco segnato come pubblicato.');
     }
 
     public function ritira(ElencoTrasparenza $elenco): RedirectResponse
     {
         Gate::authorize('gestisci', ElencoTrasparenza::class);
-        $elenco->update(['pubblicato_il' => null, 'pubblicato_da' => null]);
+        $elenco->update(['pubblicato_il' => null, 'pubblicato_da' => null, 'indirizzo_esterno' => null]);
 
-        return $this->ritorno($elenco->anno)->with('success', 'Elenco tolto dal sito: ora puoi modificarlo.');
+        return $this->ritorno($elenco->anno)->with('success', 'Elenco non più pubblicato: ora puoi modificarlo.');
     }
 
     /**
@@ -117,25 +123,10 @@ class ElencoTrasparenzaController extends Controller
             ElencoTrasparenza::query()->firstOrCreate($chiave);
             $elenco = ElencoTrasparenza::query()->where($chiave)->lockForUpdate()->firstOrFail();
             if ($elenco->pubblicato_il !== null) {
-                throw ValidationException::withMessages(['elenco' => 'L\'elenco è sul sito: toglilo prima di modificarlo.']);
+                throw ValidationException::withMessages(['elenco' => 'L\'elenco è pubblicato: toglilo prima di modificarlo.']);
             }
             $azione($elenco);
         });
-    }
-
-    /**
-     * Entrate dell'anno classificate come contributi di enti pubblici e non
-     * ancora nell'elenco.
-     *
-     * @return Collection<int, Movimento>
-     */
-    private function proposte(int $anno, ?ElencoTrasparenza $elenco): Collection
-    {
-        return Movimento::query()->where('tipo', Movimento::TIPO_ENTRATA)
-            ->whereDate('data', '>=', "{$anno}-01-01")->whereDate('data', '<=', "{$anno}-12-31")
-            ->whereHas('categoria', fn ($q) => $q->whereIn('voce_rendiconto', self::VOCI_CONTRIBUTI))
-            ->when($elenco !== null, fn ($q) => $q->whereNotIn('id', $elenco->voci()->reorder()->whereNotNull('movimento_id')->select('movimento_id')))
-            ->orderBy('data')->orderBy('id')->limit(100)->get()->toBase();
     }
 
     private function ritorno(int $anno): RedirectResponse

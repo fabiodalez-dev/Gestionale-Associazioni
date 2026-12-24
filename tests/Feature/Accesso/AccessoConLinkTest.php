@@ -6,6 +6,7 @@ use App\Mail\LinkAccessoMail;
 use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\LinkAccesso;
+use App\Models\SmtpSetting;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Settings\AccessoSettings;
@@ -87,7 +88,9 @@ class AccessoConLinkTest extends TestCase
     {
         $primo = (string) $this->chiedi();
         Mail::fake();
+        $this->travel(11)->minutes();
         $secondo = (string) $this->chiedi();
+        $this->get($primo)->assertOk();
         $this->post($secondo)->assertRedirect(route('area-soci.dashboard'));
         auth('socio')->logout();
         $this->get($primo)->assertStatus(410);
@@ -139,7 +142,29 @@ class AccessoConLinkTest extends TestCase
         for ($i = 0; $i < 6; $i++) {
             $this->post(route('area-soci.accesso-link'), ['email' => 'rosa@example.test'])->assertSessionHas('status');
         }
-        Mail::assertSent(LinkAccessoMail::class, 8);
+        Mail::assertSent(LinkAccessoMail::class, 2);
+
+        // Dopo la pausa ne parte un altro mentre il primo vale ancora: chi
+        // chiede a nome d'altri non lascia mai nessuno senza link
+        $this->travel(11)->minutes();
+        $this->post(route('area-soci.accesso-link'), ['email' => 'rosa@example.test']);
+        Mail::assertSent(LinkAccessoMail::class, 4);
+    }
+
+    public function test_un_invio_fallito_non_blocca_il_tentativo_dopo(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        Mail::shouldReceive('mailer')->twice()->andThrow(new \RuntimeException('server di posta spento'));
+        $this->post(route('area-soci.accesso-link'), ['email' => 'rosa@example.test'])->assertSessionHas('status');
+        $this->post(route('area-soci.accesso-link'), ['email' => 'rosa@example.test'])->assertSessionHas('status');
+    }
+
+    public function test_parte_con_l_smtp_dell_associazione(): void
+    {
+        SmtpSetting::query()->create(['associazione_id' => $this->associazione->id, 'smtp_host' => '93.184.216.34', 'smtp_port' => 587, 'smtp_pass_encrypted' => 'segretissima', 'smtp_encryption' => 'tls', 'from_email' => 'segreteria@example.test', 'from_name' => 'Segreteria']);
+        $this->chiedi();
+        Mail::assertSent(LinkAccessoMail::class, fn (LinkAccessoMail $mail) => $mail->from[0]['address'] === 'segreteria@example.test');
+        $this->assertNotNull(config('mail.mailers.tenant-'.$this->associazione->id));
     }
 
     public function test_account_del_sito_solo_nella_sua_associazione_e_con_email_verificata(): void

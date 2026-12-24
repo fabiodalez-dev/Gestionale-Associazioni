@@ -17,6 +17,7 @@ use App\Services\Economia\PrimaNotaService;
 use App\Services\Economia\RendicontoPerCassa;
 use App\Services\Economia\SaldiConti;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -162,5 +163,71 @@ class ContiCasseTest extends TestCase
         $this->get(route('conti.show', $generale))->assertNotFound();
         $this->post(route('conti.assegna'), ['metodo' => 'contanti', 'conto_id' => $generale->id])->assertNotFound();
         $this->assertNull(Conto::perMetodo($altra->id, 'contanti', null));
+    }
+
+    public function test_cambiare_metodo_cambia_conto_salvo_quello_scelto_a_mano(): void
+    {
+        $cassa = $this->conto('Cassa', 'cassa', 0, ['metodi' => 'contanti']);
+        $banca = $this->conto('Banca', 'banca', 0, ['metodi' => 'bonifico']);
+        $carta = $this->conto('Carta', 'carta');
+        $movimento = $this->movimento('entrata', 5, 'contanti');
+        $this->assertSame($cassa->id, $movimento->conto_id);
+        $salva = fn (string $metodo, string $conto) => $this->put(route('prima-nota.update', $movimento), ['tipo' => 'entrata', 'importo' => 5, 'data' => '2026-06-15', 'categoria_id' => $movimento->categoria_id, 'metodo' => $metodo, 'conto_id' => $conto])->assertSessionHasNoErrors();
+
+        // Il modulo rimanda il conto che aveva: vale quello del metodo nuovo
+        $salva('bonifico', $cassa->id);
+        $this->assertSame($banca->id, $movimento->fresh()->conto_id);
+        $salva('contanti', $carta->id);
+        $this->assertSame($carta->id, $movimento->fresh()->conto_id);
+        $salva('bonifico', $carta->id);
+        $this->assertSame($carta->id, $movimento->fresh()->conto_id);
+    }
+
+    public function test_un_movimento_automatico_cambia_solo_conto(): void
+    {
+        $online = $this->conto('Stripe', 'online', 0, ['metodi' => 'stripe']);
+        $banca = $this->conto('Banca', 'banca');
+        $quota = Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => Socio::factory()->create(['associazione_id' => $this->associazione->id])->id, 'importo' => 25, 'data_pagamento' => '2026-03-01', 'metodo_pagamento' => null, 'gateway' => 'stripe']);
+        app(PrimaNotaService::class)->registraIncassoQuotaBestEffort($quota->id);
+        $movimento = Movimento::query()->sole();
+        $this->assertSame($online->id, $movimento->conto_id);
+
+        $this->get(route('prima-nota.index'))->assertOk()->assertSee('data-cambia-conto', false);
+        $this->put(route('prima-nota.conto', $movimento), ['conto_id' => $banca->id, 'importo' => 1])->assertSessionHas('success');
+        $this->assertSame([$banca->id, '25.00'], [$movimento->fresh()->conto_id, $movimento->fresh()->importo]);
+        $this->put(route('prima-nota.conto', $movimento), ['conto_id' => (string) Str::uuid()])->assertNotFound();
+    }
+
+    public function test_il_conto_generale_non_prende_i_movimenti_della_cassa_di_sede(): void
+    {
+        $sede = Sede::query()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Padova']);
+        $senzaCassa = Sede::query()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Rovigo']);
+        $movimenti = [];
+        foreach ([null, $sede->id, $senzaCassa->id] as $id) {
+            $movimenti[] = $m = $this->movimento('entrata', 10, 'contanti');
+            $m->update(['sede_id' => $id]);
+        }
+        $generale = $this->conto('Cassa', 'cassa');
+        $diSede = $this->conto('Cassa Padova', 'cassa', 0, ['sede_id' => $sede->id]);
+
+        $this->post(route('conti.assegna'), ['metodo' => 'contanti', 'conto_id' => $generale->id])->assertSessionHasNoErrors();
+        $this->assertSame([$generale->id, null, $generale->id], array_map(fn (Movimento $m) => $m->fresh()->conto_id, $movimenti));
+        $this->post(route('conti.assegna'), ['metodo' => 'contanti', 'conto_id' => $diSede->id])->assertSessionHasNoErrors();
+        $this->assertSame($diSede->id, $movimenti[1]->fresh()->conto_id);
+    }
+
+    public function test_dice_quali_conti_mancano_dal_totale_del_rendiconto(): void
+    {
+        $this->conto('Banca', 'banca', 100);
+        $this->conto('Banca nuova', 'banca', 50, ['saldo_dal' => '2027-01-15']);
+        $this->get(route('rendiconto-cassa.index', ['anno' => 2026]))->assertOk()->assertSee('Dai conti: € 100,00 (senza Banca nuova');
+    }
+
+    public function test_dopo_un_errore_riapre_la_modifica_e_non_un_movimento_nuovo(): void
+    {
+        $movimento = $this->movimento('entrata', 5, 'contanti');
+        $this->from(route('prima-nota.index'))->followingRedirects()
+            ->put(route('prima-nota.update', $movimento), ['tipo' => 'entrata', 'importo' => '', 'data' => '2026-06-15', 'categoria_id' => $movimento->categoria_id, 'movimento' => $movimento->id])
+            ->assertOk()->assertSee('modifica("', false)->assertSee('value="'.$movimento->id.'" id="movimentoId"', false);
     }
 }

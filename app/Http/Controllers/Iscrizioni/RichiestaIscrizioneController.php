@@ -16,6 +16,7 @@ use App\Services\Iscrizioni\ApprovazioneIscrizioneService;
 use App\Services\Iscrizioni\IscrizioneException;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 /**
@@ -62,7 +63,7 @@ class RichiestaIscrizioneController extends Controller
             'allegati' => $this->allegati($pendenti->pluck('socio_id')->filter()->values()->all()),
             'asdAttiva' => $associazione?->asd()->attiva ?? false,
             'iscrizioni' => $associazione?->iscrizioni(),
-            'assemblee' => Riunione::query()->where('stato', Riunione::STATO_PIANIFICATA)->whereIn('organo', array_keys(Riunione::QUORUM_PREDEFINITI))->orderBy('data_ora')->get(),
+            'assemblee' => Riunione::query()->where('stato', Riunione::STATO_PIANIFICATA)->whereIn('organo', array_keys(Riunione::QUORUM_PREDEFINITI))->orderBy('data_ora')->get()->filter(fn (Riunione $r) => Gate::allows('update', $r)),
         ]);
     }
 

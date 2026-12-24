@@ -156,7 +156,18 @@
                             <span class="badge bg-info-subtle text-info-emphasis ms-1" title="Progetto"><i class="bi bi-kanban"></i> {{ $movimento->progetto->nome }}</span>
                         @endif
                     </td>
-                    <td>{{ $movimento->metodo ?: '—' }}@if ($movimento->conto)<div class="small text-muted">{{ $movimento->conto->nome }}</div>@endif</td>
+                    <td>{{ $movimento->metodo ?: '—' }}@if ($movimento->conto)<div class="small text-muted">{{ $movimento->conto->nome }}</div>@endif
+                        @if ($movimento->origine_id !== null && $conti->isNotEmpty() && ($movimento->conto_id === null || $movimento->conto) && auth()->user()?->can('update', $movimento))
+                            <details class="small" data-cambia-conto>
+                                <summary>Cambia conto</summary>
+                                <form method="POST" action="{{ route('prima-nota.conto', $movimento) }}" class="d-flex gap-1 mt-1">
+                                    @csrf @method('PUT')
+                                    <select name="conto_id" class="form-select form-select-sm" aria-label="Conto" required><option value=""></option>@foreach ($conti as $conto)<option value="{{ $conto->id }}" @selected($conto->id === $movimento->conto_id)>{{ $conto->nome }}{{ $conto->attivo ? '' : ' (chiuso)' }}</option>@endforeach</select>
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">Salva</button>
+                                </form>
+                            </details>
+                        @endif
+                    </td>
                     <td class="text-end text-success">
                         {{ $movimento->tipo === \App\Models\Movimento::TIPO_ENTRATA ? '€ '.number_format((float) $movimento->importo, 2, ',', '.') : '' }}
                     </td>
@@ -183,6 +194,7 @@
                             @can('update', $movimento)
                                 <button type="button"
                                         class="btn btn-sm btn-outline-secondary btn-edit-movimento"
+                                        data-id="{{ $movimento->id }}"
                                         data-update-url="{{ route('prima-nota.update', $movimento) }}"
                                         data-tipo="{{ $movimento->tipo }}"
                                         data-importo="{{ $movimento->importo }}"
@@ -224,6 +236,8 @@
         <form method="POST" action="{{ route('prima-nota.store') }}" class="modal-content" id="movimentoForm" enctype="multipart/form-data">
             @csrf
             <input type="hidden" name="_method" value="POST" id="movimentoMethod">
+            {{-- Dopo un errore riapre la modifica dello stesso movimento, non uno nuovo --}}
+            <input type="hidden" name="movimento" value="{{ old('movimento') }}" id="movimentoId">
             <div class="modal-header">
                 <h5 class="modal-title" id="movimentoModalTitle">Nuovo movimento</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
@@ -361,17 +375,23 @@
         btnNuovo.addEventListener('click', function () {
             form.action = storeUrl;
             methodField.value = 'POST';
+            document.getElementById('movimentoId').value = '';
             title.textContent = 'Nuovo movimento';
             form.reset();
             filtraCategorie();
         });
     }
 
+    function modifica(url, id) {
+        form.action = url;
+        methodField.value = 'PUT';
+        document.getElementById('movimentoId').value = id;
+        title.textContent = 'Modifica movimento';
+    }
+
     document.querySelectorAll('.btn-edit-movimento').forEach(function (btn) {
         btn.addEventListener('click', function () {
-            form.action = btn.dataset.updateUrl;
-            methodField.value = 'PUT';
-            title.textContent = 'Modifica movimento';
+            modifica(btn.dataset.updateUrl, btn.dataset.id);
             document.getElementById('campoFile').value = '';
             campoTipo.value = btn.dataset.tipo || 'entrata';
             filtraCategorie();
@@ -393,6 +413,9 @@
     });
 
     @if ($errors->any())
+        @if (\Illuminate\Support\Str::isUuid(old('movimento')))
+            modifica(@json(route('prima-nota.update', old('movimento'))), @json(old('movimento')));
+        @endif
         if (modal) modal.show();
     @endif
 })();

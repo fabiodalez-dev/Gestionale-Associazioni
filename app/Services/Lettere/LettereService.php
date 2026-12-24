@@ -3,6 +3,7 @@
 namespace App\Services\Lettere;
 
 use App\Models\Associazione;
+use App\Models\Carica;
 use App\Models\Lettera;
 use App\Models\LetteraDestinatario;
 use App\Models\Quota;
@@ -10,6 +11,7 @@ use App\Models\Riunione;
 use App\Models\RiunionePartecipante;
 use App\Models\Socio;
 use App\Services\Email\EmailPlaceholders;
+use App\Services\Rinnovi\RinnovoService;
 use App\Services\Stampa\FoglioEtichette;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -25,6 +27,13 @@ class LettereService
 {
     public const PER_PARTE = 150;
 
+    /** Fogli di etichette e righe dell'elenco per la consegna in un solo PDF. */
+    public const FOGLI_PER_PARTE = 20;
+
+    public const RIGHE_PER_PARTE = 500;
+
+    public function __construct(private readonly RinnovoService $rinnovi) {}
+
     /**
      * Segnaposto della lettera: quelli delle email che hanno senso su carta.
      *
@@ -38,10 +47,12 @@ class LettereService
      */
     public function crea(Associazione $associazione, string $oggetto, string $testo, Collection $soci, bool $soloSenzaEmail, ?string $utenteId, array $importi = []): Lettera
     {
-        // Chi ha rifiutato le email non le riceve: la carta serve anche a lui
-        $soci = $soloSenzaEmail ? $soci->filter(fn (Socio $s) => blank($s->email) || $s->email_opt_out) : $soci;
         if ($soci->isEmpty()) {
-            throw ValidationException::withMessages(['chi' => $soloSenzaEmail ? 'Tutti i soci scelti ricevono le email: togli la spunta per scrivere anche a loro.' : 'Nessun socio da questa scelta.']);
+            throw ValidationException::withMessages(['chi' => 'Nessun socio da questa scelta.']);
+        }
+        $soci = $soloSenzaEmail ? $soci->filter(self::soloCarta(...)) : $soci;
+        if ($soci->isEmpty()) {
+            throw ValidationException::withMessages(['chi' => 'Tutti i soci scelti ricevono le email: togli la spunta per scrivere anche a loro.']);
         }
 
         return DB::transaction(function () use ($associazione, $oggetto, $testo, $soci, $utenteId, $importi): Lettera {
@@ -68,14 +79,45 @@ class LettereService
         return [Socio::query()->whereKey(array_keys($importi))->whereNotIn('stato', Socio::STATI_CESSATI)->get(), $importi];
     }
 
+    /** Chi ha rifiutato le email non le riceve: la carta serve anche a lui. */
+    private static function soloCarta(Socio $socio): bool
+    {
+        return blank($socio->email) || $socio->email_opt_out;
+    }
+
     /**
-     * Invitati alla riunione che sono soci.
+     * Quota di rinnovo dei soci che la campagna mostra da rinnovare: come con
+     * l'email, chi non ha ancora la quota dell'anno la riceve ora.
+     *
+     * @param  Collection<int, Socio>  $soci  da CampagnaRinnoviService::sociDaRinnovare()
+     * @return array{0: Collection<int, Socio>, 1: array<string, string>}
+     */
+    public function daRinnovare(Collection $soci, int $anno, bool $soloSenzaEmail): array
+    {
+        $importi = [];
+        foreach ($soloSenzaEmail ? $soci->filter(self::soloCarta(...)) : $soci as $socio) {
+            $quota = $this->rinnovi->quotaPerRinnovo($socio, $anno);
+            if ($quota !== null) {
+                $importi[$socio->id] = number_format((float) $quota->importo, 2, '.', '');
+            }
+        }
+
+        return [$soci->filter(fn (Socio $s) => isset($importi[$s->id]))->values(), $importi];
+    }
+
+    /**
+     * Invitati alla riunione che sono soci. Prima della convocazione di un
+     * organo, chi ha una carica in corso.
      *
      * @return Collection<int, Socio>
      */
     public function invitati(Riunione $riunione): Collection
     {
-        return Socio::query()->whereIn('id', RiunionePartecipante::query()->where('riunione_id', $riunione->id)->whereNotNull('socio_id')->select('socio_id'))->get();
+        $invitati = fn () => RiunionePartecipante::query()->where('riunione_id', $riunione->id)->whereNotNull('socio_id');
+
+        return Socio::query()->whereIn('id', $riunione->isAssemblea() || $invitati()->exists()
+            ? $invitati()->select('socio_id')
+            : Carica::query()->attive()->whereNotNull('socio_id')->select('socio_id'))->get();
     }
 
     /**
@@ -126,7 +168,7 @@ class LettereService
      *
      * @return list<list<array{x: float, y: float, righe: list<string>}>>
      */
-    public function etichette(Lettera $lettera, FoglioEtichette $foglio, int $salta = 0): array
+    public function etichette(Lettera $lettera, FoglioEtichette $foglio, int $salta = 0, int $parte = 1): array
     {
         $fogli = [];
         $indice = $salta;
@@ -138,7 +180,7 @@ class LettereService
             $indice++;
         }
 
-        return array_values($fogli);
+        return array_slice($fogli, ($parte - 1) * self::FOGLI_PER_PARTE, self::FOGLI_PER_PARTE);
     }
 
     public static function haIndirizzo(Socio $socio): bool

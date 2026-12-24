@@ -144,4 +144,45 @@ class TerminiAmmissioneTest extends TestCase
         $this->assertFalse($domanda->ricorsoDaDecidere());
         $this->get($link)->assertNotFound();
     }
+
+    public function test_storico_con_i_dati_di_chi_non_ha_un_account(): void
+    {
+        RichiestaIscrizione::factory()->rifiutata()->create(['associazione_id' => $this->associazione->id, 'account_id' => null, 'dati_form' => ['nome' => 'Ospite', 'cognome' => 'Senzaconto', 'email' => 'ospite@example.test']]);
+        $this->actingAs($this->admin)->get(route('richieste-iscrizione.index'))->assertOk()->assertSee('Senzaconto')->assertSee('ospite@example.test')->assertDontSee('Account eliminato');
+    }
+
+    public function test_ricorso_di_nuovo_in_assemblea_e_moduli_solo_a_chi_puo(): void
+    {
+        $domanda = $this->rifiuta($this->domanda());
+        $crea = fn () => Riunione::factory()->create(['associazione_id' => $this->associazione->id, 'organo' => (string) array_key_first(Riunione::QUORUM_PREDEFINITI), 'stato' => Riunione::STATO_PIANIFICATA, 'odg' => []]);
+        [$prima, $dopo] = [$crea(), $crea()];
+        $domanda->forceFill(['ricorso_chiesto_il' => now(), 'ricorso_riunione_id' => $prima->id])->save();
+        $modulo = route('richieste-iscrizione.ricorso.odg', $domanda);
+        $this->get(route('richieste-iscrizione.index'))->assertOk()->assertDontSee($modulo, false);
+        $prima->update(['stato' => Riunione::STATO_ANNULLATA]);
+        $this->get(route('richieste-iscrizione.index'))->assertOk()->assertSee($modulo, false);
+        $this->post($modulo, ['riunione_id' => $dopo->id])->assertSessionHasNoErrors();
+        $this->assertSame($dopo->id, $domanda->fresh()->ricorso_riunione_id);
+    }
+
+    public function test_accolto_a_iscrizioni_chiuse_invita_a_scrivere(): void
+    {
+        IscrizioniSettings::per($this->associazione)->aggiorna(['iscrizioni_socio_aperte' => false]);
+        $domanda = $this->rifiuta($this->domanda());
+        $domanda->forceFill(['ricorso_chiesto_il' => now()])->save();
+        $this->post(route('richieste-iscrizione.ricorso.esito', $domanda), ['esito' => 'accolto', 'data' => now()->toDateString()])->assertSessionHasNoErrors();
+        Notification::assertSentTo($domanda->account, AvvisoIscrizioneNotification::class, function ($n) use ($domanda) {
+            $email = $n->toMail($domanda->account);
+
+            return $n->tipo === 'ricorso_iscrizione_deciso' && $email->actionUrl === null && str_contains(implode(' ', $email->introLines), 'rispondi a questa email');
+        });
+    }
+
+    public function test_nessun_promemoria_per_un_associazione_spenta(): void
+    {
+        $this->domanda(['created_at' => now()->subDays(52)]);
+        $this->associazione->forceFill(['attiva' => false])->save();
+        $this->artisan('iscrizioni:promemoria')->assertSuccessful();
+        Notification::assertNotSentTo($this->admin, AvvisoIscrizioneNotification::class);
+    }
 }

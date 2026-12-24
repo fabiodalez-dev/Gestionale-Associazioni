@@ -30,6 +30,8 @@ return new class extends Migration
             $table->date('incassato_il')->nullable();
             $table->string('causale', 500);
             $table->foreignUuid('movimento_id')->nullable()->constrained('movimenti')->nullOnDelete();
+            // Resta vero anche se poi il movimento si elimina
+            $table->boolean('da_prima_nota')->default(false);
             $table->timestamps();
             $table->unique(['elenco_id', 'movimento_id']);
         });

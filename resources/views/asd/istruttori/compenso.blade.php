@@ -69,7 +69,7 @@
 
 @can('update', $compenso)
     @if ($compenso->isPagato())
-        <form method="POST" action="{{ route('compensi-istruttori.pagamento.destroy', $compenso) }}" class="mb-4" data-conferma="Annullare il pagamento? L'uscita in prima nota viene eliminata.">
+        <form method="POST" action="{{ route('compensi-istruttori.pagamento.destroy', $compenso) }}" class="mb-4" data-conferma="Annullare il pagamento? L'uscita in prima nota viene eliminata, con i giustificativi allegati a quella riga.">
             @csrf
             @method('DELETE')
             <button type="submit" class="btn btn-outline-secondary">Annulla il pagamento</button>

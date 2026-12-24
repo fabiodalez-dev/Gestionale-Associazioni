@@ -212,7 +212,7 @@ window.compilaDaCodiceFiscale = function (root, c) {
         var chiave = email + '|' + cf;
         if (chiave === ultima) return;
         ultima = chiave;
-        if (!email) check('email', 'pending', 'Email da inserire');
+        if (!email) check('email', 'pending', 'Email facoltativa');
         if (!cf) { check('cf', 'pending', 'Codice fiscale da inserire'); marca($('codice_fiscale'), '', 'codice_fiscale'); }
         if (!email && !cf) return;
         var url = form.dataset.verificaUrl + '?' + new URLSearchParams({ email: email, codice_fiscale: cf }).toString();

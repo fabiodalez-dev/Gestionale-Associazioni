@@ -18,6 +18,7 @@
             {{ __('Elenco scaricabile:') }}
             <a href="{{ route('pubblico.trasparenza.esporta', [$associazione->slug, 'csv']) }}">{{ __('CSV') }}</a> ·
             <a href="{{ route('pubblico.trasparenza.esporta', [$associazione->slug, 'json']) }}">{{ __('JSON') }}</a>
+            @if ($elenchi->isNotEmpty())· <a href="{{ route('pubblico.trasparenza.esporta', [$associazione->slug, 'elenchi']) }}">{{ __('Contributi e compensi (CSV)') }}</a>@endif
         </p>
     @endif
 

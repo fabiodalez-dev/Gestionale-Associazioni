@@ -81,17 +81,18 @@
         @method('PUT')
         <input type="hidden" name="anno" value="{{ $anno }}">
         <input type="hidden" name="modello" value="{{ $modello }}">
+        <fieldset @disabled($esercizio)>
         <div class="row g-3">
             @foreach ([['_precedente', 1], ['', 0]] as [$suffisso, $i])
                 <div class="col-6 col-md-3">
                     <label class="form-label" for="saldo_cassa{{ $suffisso }}">Cassa al 31/12/{{ $anno - $i }}</label>
                     <input type="number" step="0.01" min="0" class="form-control" id="saldo_cassa{{ $suffisso }}" name="saldo_cassa{{ $suffisso }}" value="{{ old('saldo_cassa'.$suffisso, $campo($saldi['cassa'][$i])) }}">
-                    @if ($daiConti[$i]['cassa'] !== null)<div class="form-text" data-dai-conti>Dai conti: {{ $importo($daiConti[$i]['cassa']) }}</div>@endif
+                    @if ($daiConti[$i]['cassa'] !== null)<div class="form-text" data-dai-conti>Dai conti: {{ $importo($daiConti[$i]['cassa']) }}@if ($contiFuori[$i]['cassa'] !== []) (senza {{ implode(', ', $contiFuori[$i]['cassa']) }}: il saldo iniziale è di dopo)@endif</div>@endif
                 </div>
                 <div class="col-6 col-md-3">
                     <label class="form-label" for="saldo_banca{{ $suffisso }}">Banca al 31/12/{{ $anno - $i }}</label>
                     <input type="number" step="0.01" class="form-control" id="saldo_banca{{ $suffisso }}" name="saldo_banca{{ $suffisso }}" value="{{ old('saldo_banca'.$suffisso, $campo($saldi['banca'][$i])) }}">
-                    @if ($daiConti[$i]['banca'] !== null)<div class="form-text" data-dai-conti>Dai conti: {{ $importo($daiConti[$i]['banca']) }}</div>@endif
+                    @if ($daiConti[$i]['banca'] !== null)<div class="form-text" data-dai-conti>Dai conti: {{ $importo($daiConti[$i]['banca']) }}@if ($contiFuori[$i]['banca'] !== []) (senza {{ implode(', ', $contiFuori[$i]['banca']) }}: il saldo iniziale è di dopo)@endif</div>@endif
                 </div>
             @endforeach
             <div class="col-12">
@@ -100,7 +101,8 @@
                 <div class="form-text">In fondo al PDF: carattere secondario e strumentale delle attività diverse (art. 13, comma 6), raccolte fondi occasionali (art. 48, comma 3), costi e proventi figurativi.</div>
             </div>
         </div>
-        <button type="submit" class="btn btn-primary mt-3">Salva</button>
+        </fieldset>
+        @if ($esercizio)<p class="text-muted mt-3 mb-0">L'esercizio è chiuso: questi dati restano quelli approvati.</p>@else<button type="submit" class="btn btn-primary mt-3">Salva</button>@endif
     </form>
 </div>
 @endif

@@ -4,13 +4,15 @@
         <strong>Ricorso del {{ $richiesta->ricorso_chiesto_il->timezone('Europe/Rome')->format('d/m/Y') }}</strong>
         @if (filled($richiesta->ricorso_motivi))<div style="white-space: pre-line">{{ $richiesta->ricorso_motivi }}</div>@endif
         @if ($richiesta->ricorsoRiunione)
-            <div>In ordine del giorno: <a href="{{ route('riunioni.show', $richiesta->ricorsoRiunione) }}">{{ $richiesta->ricorsoRiunione->titolo }}</a></div>
+            <div>In ordine del giorno: @can('view', $richiesta->ricorsoRiunione)<a href="{{ route('riunioni.show', $richiesta->ricorsoRiunione) }}">{{ $richiesta->ricorsoRiunione->titolo }}</a>@else{{ $richiesta->ricorsoRiunione->titolo }}@endcan</div>
         @endif
         @if ($richiesta->ricorso_esito)
             <span class="badge {{ $richiesta->ricorso_esito === \App\Models\RichiestaIscrizione::RICORSO_ACCOLTO ? 'bg-success' : 'bg-secondary' }}">{{ ucfirst($richiesta->ricorso_esito) }} il {{ $richiesta->ricorso_deciso_il?->format('d/m/Y') }}</span>
         @else
             @can('gestisci', $richiesta)
-                @if (! $richiesta->ricorsoRiunione && $assemblee->isNotEmpty())
+                {{-- Di nuovo se l'assemblea scelta è annullata o si è chiusa senza decidere --}}
+                @php $daPortare = $richiesta->ricorsoRiunione?->stato !== \App\Models\Riunione::STATO_PIANIFICATA && auth()->user()?->can('viewAny', \App\Models\Riunione::class); @endphp
+                @if ($daPortare && $assemblee->isNotEmpty())
                     <form method="POST" action="{{ route('richieste-iscrizione.ricorso.odg', $richiesta) }}" class="d-flex flex-wrap gap-1 my-1">
                         @csrf
                         <select name="riunione_id" class="form-select form-select-sm w-auto" aria-label="Assemblea" required>
@@ -20,7 +22,7 @@
                         </select>
                         <button type="submit" class="btn btn-sm btn-outline-primary">Metti all'ordine del giorno</button>
                     </form>
-                @elseif (! $richiesta->ricorsoRiunione)
+                @elseif ($daPortare)
                     <div class="text-muted">Per portarlo in assemblea, prima pianificane una in <a href="{{ route('riunioni.index') }}">Riunioni e assemblee</a>.</div>
                 @endif
                 <form method="POST" action="{{ route('richieste-iscrizione.ricorso.esito', $richiesta) }}" class="d-flex flex-wrap gap-1 my-1" data-conferma="Registrare l'esito? Il richiedente lo riceve via email.">

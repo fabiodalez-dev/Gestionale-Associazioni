@@ -46,6 +46,7 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::get('/prima-nota/giustificativi/download', [PrimaNotaController::class, 'giustificativi'])->name('prima-nota.giustificativi');
     Route::post('/prima-nota', [PrimaNotaController::class, 'store'])->name('prima-nota.store');
     Route::put('/prima-nota/{movimento}', [PrimaNotaController::class, 'update'])->name('prima-nota.update');
+    Route::put('/prima-nota/{movimento}/conto', [PrimaNotaController::class, 'conto'])->name('prima-nota.conto');
     Route::delete('/prima-nota/{movimento}', [PrimaNotaController::class, 'destroy'])->name('prima-nota.destroy');
 
     // f.14 — report economico

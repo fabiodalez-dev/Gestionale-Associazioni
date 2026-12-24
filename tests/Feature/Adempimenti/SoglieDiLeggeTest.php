@@ -68,7 +68,7 @@ class SoglieDiLeggeTest extends TestCase
         $movimento = $this->movimento('entrata', 'A.4', 79999.99);
         $casi = [
             [79999.99, 'compensi', 'ok'], [80000, 'compensi', 'vicina'], [100000, 'compensi', 'vicina'], [100000.01, 'compensi', 'superata'],
-            [239999, 'rendiconto', 'ok'], [300000, 'rendiconto', 'vicina'], [300000.01, 'rendiconto', 'superata'],
+            [239999, 'rendiconto', 'ok'], [300000, 'rendiconto', 'vicina'], [300000.01, 'rendiconto', 'vicina'],
             [1000000, 'bilancio_sociale', 'vicina'], [1000000.01, 'bilancio_sociale', 'superata'],
         ];
         foreach ($casi as [$importo, $codice, $stato]) {
@@ -82,7 +82,9 @@ class SoglieDiLeggeTest extends TestCase
         $this->assertSame('vicina', $this->stati()['rendiconto']);
         $this->assertNull((new RendicontoPerCassa(2027))->limiteSuperato('E', true));
         $movimento->update(['importo' => 60000.01]);
-        $this->assertSame('superata', $this->stati()['rendiconto']);
+        // Contano per il rendiconto dell'anno dopo, come nella pagina del rendiconto
+        $this->assertSame('vicina', $this->stati()['rendiconto']);
+        $this->assertSame('superata', $this->stati(2027)['rendiconto']);
         $this->assertSame('D', (new RendicontoPerCassa(2027))->limiteSuperato('D', true));
         $this->assertNull((new RendicontoPerCassa(2027))->limiteSuperato('D'));
     }
@@ -94,8 +96,11 @@ class SoglieDiLeggeTest extends TestCase
 
         $dati = fn (float $attivo, float $dipendenti) => ['totale_attivo' => $attivo, 'dipendenti_medi' => $dipendenti];
         $salva = fn (array $attuale, array $precedente) => $this->put(route('soglie.dati'), ['anno' => 2026, 'esercizi' => compact('attuale', 'precedente')])->assertSessionHasNoErrors();
-        $salva($dati(150000, 7), $dati(150000, 7));
+        $salva($dati(119999, 5.5), $dati(150000.01, 7.5));
         $this->assertSame('ok', $this->stati()['organo_controllo']);
+        // Due valori quasi al limite: avvisa prima che sia superato
+        $salva($dati(120000, 5.6), $dati(100, 1));
+        $this->assertSame('vicina', $this->stati()['organo_controllo']);
         $salva($dati(150000.01, 7.5), $dati(150000, 7.5));
         $this->assertSame('vicina', $this->stati()['organo_controllo']);
         $salva($dati(150000.01, 7.5), $dati(150000.01, 7.5));
@@ -132,6 +137,15 @@ class SoglieDiLeggeTest extends TestCase
         }
         RendicontoCassa::query()->create(['associazione_id' => $this->associazione->id, 'anno' => 2026, 'dipendenti_medi' => 1.2]);
         $this->assertSame('superata', $this->stati()['lavoratori_odv']);
+        // Esattamente all'80%: 2,4 lavoratori con un limite di 3
+        foreach ($soci->slice(2, 4)->values() as $i => $socio) {
+            VolontarioRegistro::query()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'numero' => $i + 3, 'sezione' => 'stabile', 'nome' => 'A', 'cognome' => 'B', 'residenza' => 'C', 'iniziato_il' => '2026-01-01']);
+        }
+        RendicontoCassa::query()->sole()->update(['dipendenti_medi' => 2.4]);
+        $this->assertSame('vicina', $this->stati()['lavoratori_odv']);
+        VolontarioRegistro::query()->where('numero', '>', 2)->delete();
+        RendicontoCassa::query()->sole()->update(['dipendenti_medi' => 1.2]);
+
         // Nelle APS vale anche il 20% dei soci: 7 soci, 1,4 lavoratori
         $this->ente('aps');
         $this->assertSame('vicina', $this->stati()['lavoratori_aps']);
@@ -162,5 +176,16 @@ class SoglieDiLeggeTest extends TestCase
         $this->actingAs($semplice)->get(route('soglie.index'))->assertForbidden();
         $this->post(route('soglie.ente'), ['tipo' => 'odv'])->assertForbidden();
         $this->put(route('soglie.dati'), ['anno' => 2026, 'esercizi' => ['attuale' => []]])->assertForbidden();
+    }
+
+    public function test_a_gennaio_la_dashboard_ricorda_gli_obblighi_dell_anno_finito(): void
+    {
+        $this->ente('ets');
+        $this->movimento('entrata', 'A.4', 120000);
+        $this->travelTo('2027-01-02 09:00:00');
+
+        $voci = app(ControlloSoglie::class)->daSeguire($this->associazione->fresh());
+        $this->assertSame([['compensi', 'superata', 2026]], array_map(fn (array $v) => [$v['codice'], $v['stato'], $v['anno']], $voci));
+        $this->get(route('dashboard'))->assertOk()->assertSee('Compensi da pubblicare 2026, superata');
     }
 }

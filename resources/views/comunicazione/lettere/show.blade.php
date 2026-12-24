@@ -23,13 +23,20 @@
                 <select class="form-select form-select-sm" id="formato" name="formato">@foreach ($formati as $codice => $nome)<option value="{{ $codice }}">{{ $nome }}</option>@endforeach</select></div>
             <div class="col-12"><label class="form-label small mb-1" for="salta">Etichette già usate sul primo foglio</label>
                 <input type="number" class="form-control form-control-sm" id="salta" name="salta" min="0" max="23" value="0"></div>
+            {{-- Il foglio più piccolo ha 8 etichette e se ne possono saltare 23 --}}
+            @if ($destinatari->count() + 23 > 8 * \App\Services\Lettere\LettereService::FOGLI_PER_PARTE)
+                <div class="col-12"><label class="form-label small mb-1" for="parte">Parte</label>
+                    <input type="number" class="form-control form-control-sm" id="parte" name="parte" min="1" value="1"><div class="form-text">Ogni PDF ha al massimo {{ \App\Services\Lettere\LettereService::FOGLI_PER_PARTE }} fogli.</div></div>
+            @endif
             <div class="col-12"><button type="submit" class="btn btn-sm btn-primary">Scarica etichette</button></div>
         </form>
     </div></div></div>
     <div class="col-md-4"><div class="card h-100"><div class="card-body">
         <h2 class="h6">Consegna a mano</h2>
         <p class="small text-muted">Elenco con la colonna per la firma di chi riceve.</p>
-        <a class="btn btn-sm btn-primary" href="{{ route('lettere.consegna', $lettera) }}">Scarica elenco</a>
+        @for ($parte = 1; $parte <= $partiConsegna; $parte++)
+            <a class="btn btn-sm btn-primary mb-1" href="{{ route('lettere.consegna', [$lettera, 'parte' => $parte]) }}">{{ $partiConsegna === 1 ? 'Scarica elenco' : "Scarica parte {$parte}" }}</a>
+        @endfor
     </div></div></div>
 </div>
 

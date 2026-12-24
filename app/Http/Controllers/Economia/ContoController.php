@@ -144,10 +144,24 @@ class ContoController extends Controller
         $numero = Movimento::query()->whereNull('conto_id')->whereDate('data', '>=', $conto->saldo_dal)
             // Il conto di una sede prende solo i movimenti di quella o di tutta l'associazione, come Conto::perMetodo
             ->when($conto->sede_id !== null, fn ($q) => $q->where(fn ($q) => $q->whereNull('sede_id')->orWhere('sede_id', $conto->sede_id)))
+            // Un conto generale non prende i movimenti delle sedi che ne hanno uno loro
+            ->when($conto->sede_id === null, fn ($q) => $q->where(fn ($q) => $q->whereNull('sede_id')->orWhereNotIn('sede_id', $this->sediConContoProprio($conto, $dati['metodo'] ?? null))))
             ->where(fn ($q) => filled($dati['metodo'] ?? null) ? $q->where('metodo', $dati['metodo']) : $q->whereNull('metodo')->orWhere('metodo', ''))
             ->update(['conto_id' => $conto->id]);
 
         return redirect()->route('conti.index')->with('success', $numero === 1 ? "1 movimento assegnato a {$conto->nome}." : "{$numero} movimenti assegnati a {$conto->nome}.");
+    }
+
+    /**
+     * Sedi con un conto attivo dello stesso genere o che riceve quel metodo.
+     *
+     * @return list<string>
+     */
+    private function sediConContoProprio(Conto $conto, ?string $metodo): array
+    {
+        return array_values(Conto::query()->where('attivo', true)->whereNotNull('sede_id')->get()
+            ->filter(fn (Conto $c) => $c->tipo === $conto->tipo || (filled($metodo) && in_array(mb_strtolower((string) $metodo), $c->elencoMetodi(), true)))
+            ->map(fn (Conto $c) => (string) $c->sede_id)->unique()->all());
     }
 
     /**

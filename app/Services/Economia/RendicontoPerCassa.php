@@ -26,13 +26,22 @@ class RendicontoPerCassa
     /** @var array<int, array{numero: int, entrate: int, uscite: int}> */
     private array $daClassificare = [];
 
-    /** @var array<int, RendicontoCassa|null> */
-    private array $dati = [];
+    /** @var array<int, array{saldo_cassa: string|null, saldo_banca: string|null}> */
+    private array $saldi = [];
+
+    private ?string $annotazioni = null;
 
     public function __construct(public readonly int $anno)
     {
-        foreach ([$anno, $anno - 1] as $a) {
-            $this->carica($a);
+        $approvato = $this->carica($anno);
+
+        // Con l'esercizio chiuso anche la colonna dell'anno prima resta quella approvata
+        if (isset($approvato['precedente'])) {
+            $this->importi[$anno - 1] = $approvato['precedente']['importi'];
+            $this->daClassificare[$anno - 1] = $approvato['precedente']['da_classificare'];
+            $this->saldi[$anno - 1] = $approvato['precedente']['saldi'];
+        } else {
+            $this->carica($anno - 1);
         }
     }
 
@@ -83,7 +92,7 @@ class RendicontoPerCassa
      */
     public function disponibilita(): array
     {
-        $saldo = fn (int $a, string $campo): ?float => ($valore = $this->dati[$a]?->getAttribute($campo)) === null ? null : (float) $valore;
+        $saldo = fn (int $a, string $campo): ?float => $this->saldi[$a][$campo] === null ? null : (float) $this->saldi[$a][$campo];
 
         return [
             'cassa' => [$saldo($this->anno, 'saldo_cassa'), $saldo($this->anno - 1, 'saldo_cassa')],
@@ -152,22 +161,36 @@ class RendicontoPerCassa
 
     public function annotazioni(): ?string
     {
-        return $this->dati[$this->anno]?->annotazioni;
+        return $this->annotazioni;
     }
 
     /**
-     * Importi per voce da conservare alla chiusura dell'esercizio.
+     * Importi per voce da conservare alla chiusura dell'esercizio, con la
+     * colonna di confronto e i suoi saldi.
      *
-     * @return array{importi: array<string, int>, da_classificare: array{numero: int, entrate: int, uscite: int}}
+     * @return array{importi: array<string, int>, da_classificare: array{numero: int, entrate: int, uscite: int}, precedente: array{importi: array<string, int>, da_classificare: array{numero: int, entrate: int, uscite: int}, saldi: array{saldo_cassa: string|null, saldo_banca: string|null}}}
      */
     public function daConservare(): array
     {
-        return ['importi' => $this->importi[$this->anno], 'da_classificare' => $this->daClassificare[$this->anno]];
+        return [
+            'importi' => $this->importi[$this->anno],
+            'da_classificare' => $this->daClassificare[$this->anno],
+            'precedente' => [
+                'importi' => $this->importi[$this->anno - 1],
+                'da_classificare' => $this->daClassificare[$this->anno - 1],
+                'saldi' => $this->saldi[$this->anno - 1],
+            ],
+        ];
     }
 
-    private function carica(int $anno): void
+    /** @return array<string, mixed>|null il rendiconto approvato, se l'esercizio è chiuso */
+    private function carica(int $anno): ?array
     {
-        $this->dati[$anno] = RendicontoCassa::query()->where('anno', $anno)->first();
+        $dati = RendicontoCassa::query()->where('anno', $anno)->first();
+        $this->saldi[$anno] = ['saldo_cassa' => $dati?->saldo_cassa, 'saldo_banca' => $dati?->saldo_banca];
+        if ($anno === $this->anno) {
+            $this->annotazioni = $dati?->annotazioni;
+        }
 
         // Esercizio chiuso: valgono gli importi approvati
         $chiuso = Esercizio::query()->chiusi()->whereDate('dal', $anno.'-01-01')->whereDate('al', $anno.'-12-31')->first();
@@ -175,7 +198,7 @@ class RendicontoPerCassa
             $this->importi[$anno] = $chiuso->rendiconto['importi'];
             $this->daClassificare[$anno] = $chiuso->rendiconto['da_classificare'];
 
-            return;
+            return $chiuso->rendiconto;
         }
 
         $this->importi[$anno] = [];
@@ -203,6 +226,8 @@ class RendicontoPerCassa
 
             $this->importi[$anno][$riga->tipo.'|'.$riga->voce] = $centesimi;
         }
+
+        return null;
     }
 
     /**

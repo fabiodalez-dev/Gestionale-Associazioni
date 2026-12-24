@@ -144,7 +144,13 @@ class PrimaNotaController extends Controller
                 // Conto di un'altra sede, che chi modifica non vede: resta quello
                 unset($dati['conto_id']);
             } else {
-                $dati['conto_id'] ??= Conto::perMetodo($movimento->associazione_id, $dati['metodo'] ?? null, $dati['sede_id'] ?? null);
+                // Il conto scelto dal metodo cambia con il metodo o la sede; uno scelto a mano resta
+                $sede = array_key_exists('sede_id', $dati) ? $dati['sede_id'] : $movimento->sede_id;
+                $cambiato = ($dati['metodo'] ?? null) !== $movimento->metodo || $sede !== $movimento->sede_id;
+                if ($cambiato && ($dati['conto_id'] ?? null) === $movimento->conto_id && $movimento->conto_id === Conto::perMetodo($movimento->associazione_id, $movimento->metodo, $movimento->sede_id)) {
+                    $dati['conto_id'] = null;
+                }
+                $dati['conto_id'] ??= Conto::perMetodo($movimento->associazione_id, $dati['metodo'] ?? null, $sede);
             }
             $movimento->update($dati);
 
@@ -153,6 +159,19 @@ class PrimaNotaController extends Controller
 
         return $this->avvisaContanti($request, redirect()->route('prima-nota.index')
             ->with('success', 'Movimento aggiornato.'));
+    }
+
+    /** Sposta il movimento su un altro conto: vale anche per quelli automatici, che per il resto non si toccano. */
+    public function conto(Request $request, Movimento $movimento): RedirectResponse
+    {
+        $this->authorize('update', $movimento);
+        $conto = Conto::query()->findOrFail($request->validate(['conto_id' => ['required', 'uuid']])['conto_id']);
+        if ($movimento->conto_id !== null && $movimento->conto === null) {
+            return back()->with('error', 'Il movimento è sul conto di un\'altra sede.');
+        }
+        $movimento->update(['conto_id' => $conto->id]);
+
+        return back()->with('success', "Movimento spostato su {$conto->nome}.");
     }
 
     /** Avvisa, senza bloccare, se il movimento in contanti supera il limite di legge. */

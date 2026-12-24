@@ -10,7 +10,7 @@
         $inScadenzaSoci = \App\Models\Tessera::query()->where('stato', 'Attiva')->whereBetween('data_scadenza', [$oggiSoci, $oggiSoci->copy()->addDays(30)->endOfDay()])->count();
         // Anno sociale: stagione sportiva per le ASD a stagione (issue #83)
         $annoSocialeSoci = \App\Services\Tessere\AnnoSociale::delTenant();
-        $quoteAperte = \App\Models\Quota::query()->where('stato', '!=', 'Pagata')->where('anno', $annoSocialeSoci->corrente());
+        $quoteAperte = \App\Models\Quota::query()->whereNull('data_pagamento')->where('anno', $annoSocialeSoci->corrente());
         $importoAperto = (float) (clone $quoteAperte)->sum('importo');
         $numeroAperte = (clone $quoteAperte)->count();
         $schede = collect([

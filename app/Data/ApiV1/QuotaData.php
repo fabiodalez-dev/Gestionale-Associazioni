@@ -42,7 +42,8 @@ class QuotaData extends Data
             importo: $quota->importo,
             data_scadenza: $quota->data_scadenza->format('Y-m-d'),
             data_pagamento: $quota->data_pagamento?->format('Y-m-d'),
-            stato: $quota->stato,
+            // Dalla data di pagamento: la colonna può essere rimasta indietro
+            stato: $quota->isPagata() ? Quota::STATO_PAGATA : Quota::STATO_DA_PAGARE,
             tipo: $quota->tipo,
             categoria: (string) ($quota->categoria ?? Quota::CATEGORIA_ASSOCIATIVA),
             note: $quota->note,

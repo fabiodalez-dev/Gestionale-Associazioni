@@ -126,6 +126,18 @@ class Quota extends Model implements Pagabile
         static::creating(function (self $quota): void {
             $quota->codice_pagamento ??= self::nuovoCodicePagamento();
         });
+        // La data di pagamento decide: la colonna `stato` la segue sempre,
+        // anche per contanti, bonifici, addebiti SEPA e addebiti restituiti
+        static::saving(function (self $quota): void {
+            if ($quota->exists && ! $quota->isDirty(['data_pagamento', 'stato'])) {
+                return;
+            }
+            if ($quota->isPagata()) {
+                $quota->stato = self::STATO_PAGATA;
+            } elseif (in_array($quota->getAttribute('stato'), [null, self::STATO_PAGATA], true)) {
+                $quota->stato = self::STATO_DA_PAGARE;
+            }
+        });
         // Importo cambiato a mano: la riduzione non lo spiega più
         static::updating(function (self $quota): void {
             if ($quota->isDirty('importo') && ! $quota->isDirty(['importo_pieno', 'riduzione_id', 'riduzione_motivo'])) {
@@ -203,6 +215,28 @@ class Quota extends Model implements Pagabile
     public function scopeAssociative(Builder $query): Builder
     {
         return $query->where($query->qualifyColumn('categoria'), self::CATEGORIA_ASSOCIATIVA);
+    }
+
+    /**
+     * Quote in uno stato, con le stesse regole di statoCalcolato(). Un valore
+     * diverso (es. "Tutti") non filtra.
+     *
+     * @param  Builder<Quota>  $query
+     * @return Builder<Quota>
+     */
+    public function scopeConStato(Builder $query, string $stato, int $giorniPreavviso = 30): Builder
+    {
+        $oggi = now()->startOfDay();
+        $soglia = $oggi->copy()->addDays($giorniPreavviso);
+
+        return match ($stato) {
+            self::STATO_PAGATA => $query->whereNotNull('data_pagamento'),
+            self::STATO_SCADUTA => $query->whereNull('data_pagamento')->whereDate('data_scadenza', '<', $oggi),
+            self::STATO_IN_SCADENZA => $query->whereNull('data_pagamento')
+                ->whereDate('data_scadenza', '>=', $oggi)->whereDate('data_scadenza', '<=', $soglia),
+            self::STATO_DA_PAGARE => $query->whereNull('data_pagamento')->whereDate('data_scadenza', '>', $soglia),
+            default => $query,
+        };
     }
 
     /**

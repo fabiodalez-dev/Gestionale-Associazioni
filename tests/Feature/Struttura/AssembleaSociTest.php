@@ -12,6 +12,7 @@ use App\Models\Utente;
 use App\Models\Verbale;
 use App\Models\VotazioneRiunione;
 use App\Notifications\Struttura\ConvocazioneRiunioneNotification;
+use App\Services\Pagamenti\PaymentService;
 use App\Services\Struttura\AssembleaService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -190,6 +191,29 @@ class AssembleaSociTest extends TestCase
 
         $quorum = app(AssembleaService::class)->quorum($riunione);
         $this->assertSame(1, $quorum['aventi_diritto']);
+    }
+
+    public function test_chi_paga_la_quota_in_contanti_ha_diritto_di_voto(): void
+    {
+        $riunione = $this->assemblea(['requisito_quota_pagata' => true]);
+        $anno = (int) $riunione->data_ora->year;
+        $contanti = $this->socio();
+        $quota = Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $contanti->id, 'anno' => $anno]);
+        // Registrata prima della correzione: data presente, colonna ferma
+        $storico = $this->socio();
+        $vecchia = Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $storico->id, 'anno' => $anno]);
+        Quota::query()->withoutGlobalScopes()->whereKey($vecchia->id)->toBase()->update(['data_pagamento' => now()->toDateString()]);
+        $this->assertSame(Quota::STATO_DA_PAGARE, $vecchia->fresh()->stato);
+
+        app(PaymentService::class)->registerOfflinePayment($quota, 'contanti', now()->toDateString());
+        $this->assertSame(Quota::STATO_PAGATA, $quota->fresh()->stato);
+
+        app(AssembleaService::class)->generaAventiDiritto($riunione);
+        $this->assertEqualsCanonicalizing([$contanti->id, $storico->id], $riunione->partecipanti()->pluck('socio_id')->all());
+
+        // Pagamento annullato: la colonna torna indietro
+        $quota->fresh()->update(['data_pagamento' => null]);
+        $this->assertSame(Quota::STATO_DA_PAGARE, $quota->fresh()->stato);
     }
 
     public function test_senza_requisito_quota_hanno_diritto_tutti_i_soci_attivi(): void

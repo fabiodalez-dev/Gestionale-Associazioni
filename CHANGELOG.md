@@ -6,6 +6,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ### Correzioni
 
+- **Quote pagate in contanti o con bonifico.** Un pagamento registrato a mano o con addebito SEPA segnava la data ma non lo stato. Per questo l'elenco degli aventi diritto di un'assemblea riservata a chi è in regola escludeva quei soci, e il calendario dello staff, il riquadro «Quote non pagate» e l'API li contavano ancora come da pagare. Ora decide sempre la data di pagamento, anche per le quote già registrate. **Se hai già preparato l'elenco di un'assemblea futura, aggiornalo.**
 - **Finestre che non scorrevano.** Nella modifica di un'associazione e nelle finestre delle riunioni, su schermi bassi e telefoni, il contenuto ora scorre e i pulsanti restano visibili (#156).
 - **Menu laterale.** Cambiando pagina il menu resta dov'era e la voce attiva è sempre visibile (#155).
 

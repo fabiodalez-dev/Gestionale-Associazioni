@@ -44,9 +44,8 @@ class PagamentoOfflineTest extends TestCase
         $quota->refresh();
         $this->assertSame('2026-06-01', $quota->data_pagamento?->toDateString());
         $this->assertSame('bonifico', $quota->metodo_pagamento);
-        // Parità legacy: la colonna stato NON viene toccata dal pagamento manuale
-        $this->assertSame(Quota::STATO_DA_PAGARE, $quota->getRawOriginal('stato'));
-        // ...ma lo stato calcolato è Pagata (data_pagamento è la fonte di verità)
+        // La colonna segue la data di pagamento, che resta la fonte di verità
+        $this->assertSame(Quota::STATO_PAGATA, $quota->getRawOriginal('stato'));
         $this->assertSame(Quota::STATO_PAGATA, $quota->statoCalcolato());
 
         $this->assertDatabaseHas('storico_attivita_socio', [

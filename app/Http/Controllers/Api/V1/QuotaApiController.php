@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Quota;
 use App\Models\Socio;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -95,7 +96,7 @@ class QuotaApiController extends Controller
             )
                 ->allowedFilters(...[
                     AllowedFilter::exact('anno'),
-                    AllowedFilter::exact('stato'),
+                    AllowedFilter::callback('stato', fn (Builder $q, mixed $valore) => $this->filtraStato($q, $valore)),
                     AllowedFilter::partial('tipo'),
                     // Modalità ASD/SSD: associativa, corso, carnet, centro_estivo
                     AllowedFilter::exact('categoria'),
@@ -116,7 +117,7 @@ class QuotaApiController extends Controller
 
         $stato = $request->query('stato');
         if (is_string($stato) && in_array($stato, self::STATI, true)) {
-            $query->where('stato', $stato);
+            $this->filtraStato($query, $stato);
         }
 
         $total = (clone $query)->count();
@@ -149,5 +150,29 @@ class QuotaApiController extends Controller
                 ->map(fn (Quota $q) => QuotaData::fromQuota($q, conSocio: true, globale: $client->isGlobale()))
                 ->values(),
         ]);
+    }
+
+    /**
+     * Le risposte distinguono solo Pagata e Da Pagare, quindi il filtro
+     * "Da Pagare" comprende le quote scadute e in scadenza.
+     *
+     * @param  Builder<covariant Model>  $query
+     */
+    private function filtraStato(Builder $query, mixed $valori): void
+    {
+        $stati = array_intersect(array_map(strval(...), (array) $valori), self::STATI);
+
+        // Solo valori sconosciuti: nessun risultato, come un filtro esatto
+        if ($stati === []) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
+        $query->where(function (Builder $q) use ($stati): void {
+            foreach ($stati as $stato) {
+                $q->orWhere(fn (Builder $uno) => $stato === Quota::STATO_DA_PAGARE ? $uno->whereNull('data_pagamento') : $uno->scopes(['conStato' => [$stato]]));
+            }
+        });
     }
 }

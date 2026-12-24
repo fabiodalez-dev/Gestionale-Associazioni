@@ -589,7 +589,9 @@ class RiunioneController extends Controller
 
         return redirect()
             ->route('riunioni.show', $riunione)
-            ->with('success', "Convocazione dell'assemblea inviata a {$destinatari->count()} soci.");
+            ->with('success', "Convocazione dell'assemblea inviata a {$destinatari->count()} soci.")
+            // Si prova lo stesso: la convocazione deve raggiungere tutti
+            ->with('warning', ($guasti = $destinatari->filter->emailNonFunziona()->count()) > 0 ? "A {$guasti} di loro l'email probabilmente non arriva: convocali anche con una lettera." : null);
     }
 
     /**

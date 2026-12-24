@@ -120,7 +120,7 @@ class CampagnaRinnoviService
         $saltati += count($socioIds) - $soci->count();
 
         foreach ($soci as $socio) {
-            if (blank($socio->email) || $socio->email_opt_out || $this->rinnovi->haTesseraAnno($socio, $anno)) {
+            if (! $socio->riceveEmail() || $this->rinnovi->haTesseraAnno($socio, $anno)) {
                 $saltati++;
 
                 continue;

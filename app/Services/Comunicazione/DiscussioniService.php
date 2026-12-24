@@ -219,7 +219,7 @@ class DiscussioniService
                 /** @var Socio|null $socio */
                 $socio = $iscrizioni->first()->socio;
 
-                if ($socio === null || $socio->trashed() || ! $socio->isAttivo() || blank($socio->email) || $socio->email_opt_out) {
+                if ($socio === null || $socio->trashed() || ! $socio->isAttivo() || ! $socio->riceveEmail()) {
                     return;
                 }
 

@@ -250,7 +250,7 @@ class Abilitazioni
         $notifica = new AbilitazioneInScadenzaNotification($associazione, $persona->nome, (string) $abilitazione->tipo?->nome, $abilitazione->scade_il->format('d/m/Y'), $persona instanceof Socio ? $persona : null);
         if ($persona instanceof Istruttore) {
             Notification::route('mail', $persona->email)->notify($notifica);
-        } elseif (! $persona->email_opt_out) {
+        } elseif ($persona->riceveEmail()) {
             $persona->notify($notifica);
         }
     }

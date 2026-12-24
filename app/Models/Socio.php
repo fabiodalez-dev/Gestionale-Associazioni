@@ -103,6 +103,9 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
 
     protected $table = 'soci';
 
+    /** Errori di recapito dopo cui l'indirizzo è dato per non funzionante. */
+    public const EMAIL_ERRORI_MASSIMI = 3;
+
     protected $fillable = [
         'associazione_id',
         'sede_id',
@@ -155,6 +158,28 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         'email_opt_out_token',
     ];
 
+    public function emailNonFunziona(): bool
+    {
+        return $this->email_errori >= self::EMAIL_ERRORI_MASSIMI;
+    }
+
+    /** Ha un indirizzo che funziona e non ha rifiutato le comunicazioni. */
+    public function riceveEmail(): bool
+    {
+        return filled($this->email) && ! $this->email_opt_out && ! $this->emailNonFunziona();
+    }
+
+    /** @param  Builder<self>  $query */
+    public function scopeEmailFunzionante(Builder $query): void
+    {
+        $query->where('soci.email_errori', '<', self::EMAIL_ERRORI_MASSIMI);
+    }
+
+    public function azzeraErroriEmail(): void
+    {
+        $this->forceFill(['email_errori' => 0, 'email_errore' => null, 'email_errore_il' => null]);
+    }
+
     protected function casts(): array
     {
         return [
@@ -162,6 +187,8 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
             'data_iscrizione' => 'date',
             'privacy_consenso' => 'boolean',
             'email_opt_out' => 'boolean',
+            'email_errori' => 'integer',
+            'email_errore_il' => 'datetime',
             'disponibilita' => 'array',
             'volontario_attivo' => 'boolean',
             'password_hash' => 'hashed',
@@ -194,6 +221,10 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         // Forma canonica del telefono per la ricerca globale (issue #73)
         static::saving(function (self $socio): void {
             $socio->telefono_normalizzato = Telefono::normalizza($socio->telefono);
+            // Un indirizzo nuovo parte senza gli errori di quello vecchio
+            if ($socio->exists && $socio->isDirty('email') && ! $socio->isDirty('email_errori')) {
+                $socio->azzeraErroriEmail();
+            }
         });
 
         // Eliminazione definitiva: i documenti del fascicolo vanno via con i loro file.

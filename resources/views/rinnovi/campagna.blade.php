@@ -90,7 +90,7 @@
                                     $quota = $socio->getAttribute('quota_anno');
                                     $inviata = (bool) $socio->getAttribute('campagna_inviata');
                                     $pagata = (bool) $socio->getAttribute('campagna_pagata');
-                                    $contattabile = filled($socio->email) && ! $socio->email_opt_out;
+                                    $contattabile = $socio->riceveEmail();
                                 @endphp
                                 <tr>
                                     <td>
@@ -106,6 +106,8 @@
                                             <span class="text-muted">—</span>
                                         @elseif ($socio->email_opt_out)
                                             {{ $socio->email }} <span class="badge text-bg-secondary">Opt-out</span>
+                                        @elseif ($socio->emailNonFunziona())
+                                            {{ $socio->email }} <span class="badge text-bg-danger">Non funziona</span>
                                         @else
                                             {{ $socio->email }}
                                         @endif

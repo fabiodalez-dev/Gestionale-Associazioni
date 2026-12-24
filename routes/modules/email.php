@@ -4,6 +4,7 @@ use App\Http\Controllers\Email\ComunicazioniController;
 use App\Http\Controllers\Email\EmailCodaController;
 use App\Http\Controllers\Email\EmailImpostazioniController;
 use App\Http\Controllers\Email\EmailLogController;
+use App\Http\Controllers\Email\EmailRecapitiController;
 use App\Http\Controllers\Email\EmailTemplateController;
 use App\Http\Controllers\Email\UnsubscribeController;
 use Illuminate\Support\Facades\Route;
@@ -44,6 +45,11 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     // Storico email
     Route::get('/email/log', [EmailLogController::class, 'index'])->name('email-log.index');
     Route::get('/email/log/{log}', [EmailLogController::class, 'show'])->name('email-log.show');
+
+    // Indirizzi che non funzionano
+    Route::get('/email/non-recapitate', [EmailRecapitiController::class, 'index'])->name('email-recapiti.index');
+    Route::post('/email/non-recapitate', [EmailRecapitiController::class, 'store'])->name('email-recapiti.store');
+    Route::delete('/email/non-recapitate/{socio}', [EmailRecapitiController::class, 'destroy'])->name('email-recapiti.destroy');
 
     // Impostazioni SMTP
     Route::get('/email/impostazioni', [EmailImpostazioniController::class, 'index'])->name('email-impostazioni.index');

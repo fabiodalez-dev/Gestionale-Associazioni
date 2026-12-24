@@ -99,7 +99,7 @@ class DocumentiPromemoriaScadenze extends Command
                 }
 
                 // Promemoria anche al socio, se raggiungibile via email (f.23)
-                if (filled($socio->email) && ! $socio->email_opt_out) {
+                if ($socio->riceveEmail()) {
                     $socio->notify($notifica);
                 }
 

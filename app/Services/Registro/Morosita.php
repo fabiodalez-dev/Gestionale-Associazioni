@@ -93,7 +93,7 @@ class Morosita
                 $socio = $quota->socio;
                 $minore = $socio->isMinorenne();
                 $indirizzo = $minore ? $socio->tutore_email : $socio->email;
-                if (blank($indirizzo) || $socio->email_opt_out) {
+                if (blank($indirizzo) || $socio->email_opt_out || (! $minore && $socio->emailNonFunziona())) {
                     $suCarta[] = $quota;
 
                     continue;

@@ -305,6 +305,7 @@ class ProposteService
                 ->whereIn('id', AdesioneProposta::query()->where('proposta_id', $proposta->id)->select('socio_id'))
                 ->where('id', '!=', $proposta->socio_id)
                 ->where('email_opt_out', false)
+                ->emailFunzionante()
                 ->get();
             $destinatari = $destinatari->merge($aderenti);
         }

@@ -82,10 +82,10 @@ class LettereService
         return [Socio::query()->whereKey(array_keys($importi))->whereNotIn('stato', Socio::STATI_CESSATI)->get(), $importi, $quote];
     }
 
-    /** Chi ha rifiutato le email non le riceve: la carta serve anche a lui. */
+    /** Chi ha rifiutato le email, o ha un indirizzo che non funziona, non le riceve. */
     private static function soloCarta(Socio $socio): bool
     {
-        return blank($socio->email) || $socio->email_opt_out;
+        return ! $socio->riceveEmail();
     }
 
     /**

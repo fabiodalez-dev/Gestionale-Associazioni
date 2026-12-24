@@ -29,6 +29,7 @@ class EmailService
 
     public function __construct(
         private readonly TenantMailer $mailer,
+        private readonly MancatiRecapiti $recapiti,
     ) {}
 
     // ── Configurazione ───────────────────────────────────────────────
@@ -212,12 +213,17 @@ class EmailService
                 } else {
                     $failed++;
 
-                    if ($item->attempts >= $item->max_attempts) {
+                    $socio = $item->socio_id === null ? null : Socio::forAssociazione($associazione->id)->whereKey($item->socio_id)->first();
+                    // Un indirizzo inesistente non si riprova
+                    $inutile = $socio !== null && $this->recapiti->daInvio($socio, $item->to_email, (string) $result['error']);
+
+                    if ($inutile || $item->attempts >= $item->max_attempts) {
                         // Esito definitivo: failed + log
                         $item->forceFill([
                             'status' => EmailQueue::STATUS_FAILED,
                             'error_message' => $result['error'],
                             'next_attempt_at' => null,
+                            'attempts' => $item->max_attempts,
                         ])->save();
 
                         $this->logOutcome($item, EmailLog::STATUS_FAILED, $result['error'], $sentBy);

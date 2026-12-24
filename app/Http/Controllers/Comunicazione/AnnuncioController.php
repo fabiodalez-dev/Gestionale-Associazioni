@@ -123,6 +123,7 @@ class AnnuncioController extends Controller
             ->whereNotNull('email')
             ->where('email', '!=', '')
             ->where('email_opt_out', false)
+            ->emailFunzionante()
             ->get();
 
         // Notifica ShouldQueue: l'invio effettivo avviene sul worker

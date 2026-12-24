@@ -46,7 +46,7 @@ class TurniPromemoria extends Command
             foreach ($turno->assegnazioni as $assegnazione) {
                 $socio = $assegnazione->socio;
 
-                if ($socio === null || blank($socio->email) || $socio->email_opt_out) {
+                if ($socio === null || ! $socio->riceveEmail()) {
                     continue;
                 }
 

@@ -187,7 +187,7 @@ class PromemoriaCertificatiService
 
         $avviato = false;
 
-        if (filled($socio->email)) {
+        if ($socio->riceveEmail()) {
             $avviato = $this->notifica($socio, $documento, fn () => $socio->notify(new CertificatoMedicoInScadenzaNotification($socio, $documento)));
         }
 

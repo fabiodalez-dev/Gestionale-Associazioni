@@ -177,6 +177,23 @@ class PromemoriaCertificatiTest extends TestCase
         );
     }
 
+    public function test_indirizzo_che_non_funziona_scrive_solo_al_tutore_e_la_segreteria_lo_sa(): void
+    {
+        $minore = $this->socio(['data_nascita' => '2014-02-01', 'email' => 'ragazzo@example.test', 'tutore_nome' => 'Paola Verdi', 'tutore_email' => 'genitore@example.test']);
+        $adulto = $this->socio(['email' => 'adulto@example.test']);
+        foreach ([$minore, $adulto] as $socio) {
+            $socio->forceFill(['email_errori' => Socio::EMAIL_ERRORI_MASSIMI])->saveQuietly();
+            $this->certificato($socio, ['data_scadenza' => '2026-12-20']);
+        }
+
+        $this->esegui();
+
+        Notification::assertNothingSentTo($minore);
+        Notification::assertNothingSentTo($adulto);
+        Notification::assertSentOnDemandTimes(CertificatoMedicoInScadenzaNotification::class, 1);
+        Notification::assertSentTo($this->admin, CertificatiDigestNotification::class, fn (CertificatiDigestNotification $n): bool => str_contains(json_encode($n->toMail($this->admin)->toArray(), JSON_UNESCAPED_UNICODE), $adulto->nome_completo));
+    }
+
     public function test_opt_out_nessuna_email_al_socio_ne_al_tutore(): void
     {
         $socio = $this->socio([

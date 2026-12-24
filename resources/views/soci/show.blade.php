@@ -233,7 +233,7 @@
                         <div class="card-body">
                             <div class="section-label">Dati personali</div>
                             <dl class="kv">
-                                <dt>Email</dt><dd>{{ $socio->email ?: 'N/D' }}</dd>
+                                <dt>Email</dt><dd>{{ $socio->email ?: 'N/D' }} @if ($socio->emailNonFunziona())<span class="badge bg-danger">Non funziona</span> <span class="small text-muted">{{ $socio->email_errore }}</span>@endif</dd>
                                 <dt>Telefono</dt><dd>{{ $socio->telefono ?: 'N/D' }}</dd>
                                 <dt>Codice Fiscale</dt><dd>{{ $socio->codice_fiscale ?: 'N/D' }}</dd>
                                 <dt>Data di Nascita</dt><dd>{{ $socio->data_nascita?->format('d/m/Y') ?? 'N/D' }}</dd>

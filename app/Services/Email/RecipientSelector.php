@@ -44,6 +44,7 @@ class RecipientSelector
             ->whereNotNull('email')
             ->where('email', '!=', '')
             ->where('stato', 'Attivo')
+            ->emailFunzionante()
             ->where(function (Builder $q) {
                 $q->where('email_opt_out', false)->orWhereNull('email_opt_out');
             });

@@ -3839,6 +3839,9 @@ CREATE TABLE `soci` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
+  `email_errori` tinyint unsigned NOT NULL DEFAULT '0',
+  `email_errore` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `email_errore_il` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `soci_associazione_id_numero_socio_unique` (`associazione_id`,`numero_socio`),
   UNIQUE KEY `soci_associazione_id_email_unique` (`associazione_id`,`email`),
@@ -4793,6 +4796,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_100000_create_modelli_delibera_table', 1),
 ('2026_12_26_110000_create_abilitazioni_tables', 1),
 ('2026_12_26_120000_create_sinistri_table', 1),
-('2026_12_26_130000_create_manifestazioni_sorte_table', 1);
+('2026_12_26_130000_create_manifestazioni_sorte_table', 1),
+('2026_12_26_140000_add_email_errori_to_soci_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -66,9 +66,11 @@ class SollecitoQuoteService
     /** Email a cui va il sollecito: per un minorenne che non ne ha una, quella di chi ne ha la tutela. */
     public static function indirizzo(Socio $socio): ?string
     {
-        $email = blank($socio->email) && $socio->isMinorenne() ? $socio->tutore_email : $socio->email;
+        if (blank($socio->email) && $socio->isMinorenne()) {
+            return blank($socio->tutore_email) || $socio->email_opt_out ? null : $socio->tutore_email;
+        }
 
-        return blank($email) || $socio->email_opt_out ? null : $email;
+        return $socio->riceveEmail() ? $socio->email : null;
     }
 
     /** Un sollecito su carta vale come quello per email. */

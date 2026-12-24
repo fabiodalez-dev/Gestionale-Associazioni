@@ -239,6 +239,7 @@ class EmailsSendReminders extends Command
         $query->where('stato', 'Attivo')
             ->whereNotNull('email')
             ->where('email', '!=', '')
+            ->emailFunzionante()
             ->where(function ($q) {
                 $q->where('email_opt_out', false)->orWhereNull('email_opt_out');
             });

@@ -66,6 +66,7 @@ class CompleanniService
             ->whereDay('soci.data_nascita', now()->day)
             ->whereNotNull('soci.email')
             ->where('soci.email', '!=', '')
+            ->emailFunzionante()
             ->where(function (Builder $q) {
                 $q->where('soci.email_opt_out', false)->orWhereNull('soci.email_opt_out');
             })

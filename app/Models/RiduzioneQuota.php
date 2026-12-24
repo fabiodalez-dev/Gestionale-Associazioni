@@ -88,7 +88,11 @@ class RiduzioneQuota extends Model
             : number_format((float) $this->importo, 2, ',', '.').' €';
     }
 
-    /** La condizione in parole. */
+    /**
+     * La condizione in parole.
+     *
+     * @api chiamato dalla vista
+     */
     public function condizione(): string
     {
         $p = $this->parametri;

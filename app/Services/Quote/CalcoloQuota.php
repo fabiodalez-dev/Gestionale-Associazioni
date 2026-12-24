@@ -53,12 +53,12 @@ class CalcoloQuota
         $migliore = $combinazioni->filter(fn (Collection $c) => $c->isNotEmpty() && $sconto($c) > 0 && $sconto($c) < $centesimi)->sortByDesc($sconto)->first();
 
         if ($migliore === null) {
-            return ['importo' => $centesimi / 100, 'importo_pieno' => null, 'riduzione_id' => null, 'riduzione_motivo' => null, 'riduzioni_automatiche' => $automatiche];
+            return ['importo' => round($centesimi / 100, 2), 'importo_pieno' => null, 'riduzione_id' => null, 'riduzione_motivo' => null, 'riduzioni_automatiche' => $automatiche];
         }
 
         return [
-            'importo' => ($centesimi - $sconto($migliore)) / 100,
-            'importo_pieno' => $centesimi / 100,
+            'importo' => round(($centesimi - $sconto($migliore)) / 100, 2),
+            'importo_pieno' => round($centesimi / 100, 2),
             // Con un codice è il codice: da qui si contano gli usi
             'riduzione_id' => ($codice !== null && $migliore->contains('id', $codice->id) ? $codice : $migliore->first())->id,
             'riduzione_motivo' => mb_substr($migliore->pluck('nome')->implode(', '), 0, 255),

@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Quote con bonifico e QR.** Ogni quota ha un codice breve. Da Impostazioni pagamenti si attivano le coordinate: la pagina di pagamento mostra IBAN, intestatario, causale con il codice e un QR nello standard europeo dei bonifici. Solleciti, promemoria e lettere usano la stessa causale (segnaposto `{BONIFICO}`). Quando importi l'estratto conto il codice abbina il bonifico anche se lo paga un'altra persona. All'inizio è spento.
+
 ## [0.7.0] - 2026-12-24
 
 Conti, chiusura dell'anno, obblighi di trasparenza, ammissione dei soci e lettere. 9 migration che aggiungono tabelle e colonne e rendono facoltativa l'email dei soci; nessuna nuova variabile di configurazione.

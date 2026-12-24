@@ -11,6 +11,7 @@ use App\Models\Riunione;
 use App\Models\RiunionePartecipante;
 use App\Models\Socio;
 use App\Services\Email\EmailPlaceholders;
+use App\Services\Pagamenti\BonificoQuota;
 use App\Services\Rinnovi\RinnovoService;
 use App\Services\Stampa\FoglioEtichette;
 use Illuminate\Database\Eloquent\Builder;
@@ -39,7 +40,7 @@ class LettereService
      *
      * @api elencati nella vista
      */
-    public const SEGNAPOSTO = ['NOME', 'COGNOME', 'NUMERO_SOCIO', 'NOME_ASSOCIAZIONE', 'EMAIL_ASSOCIAZIONE', 'ANNO', 'DATA_CORRENTE', 'IMPORTO'];
+    public const SEGNAPOSTO = ['NOME', 'COGNOME', 'NUMERO_SOCIO', 'NOME_ASSOCIAZIONE', 'EMAIL_ASSOCIAZIONE', 'ANNO', 'DATA_CORRENTE', 'IMPORTO', 'BONIFICO'];
 
     /**
      * @param  Collection<int, Socio>  $soci
@@ -144,10 +145,18 @@ class LettereService
     {
         $comuni = EmailPlaceholders::buildValues($associazione);
 
-        return $this->destinatari($lettera)->forPage($parte, self::PER_PARTE)->get()
-            ->map(function (LetteraDestinatario $d) use ($lettera, $comuni): array {
+        $destinatari = $this->destinatari($lettera)->forPage($parte, self::PER_PARTE)->get();
+        // Le coordinate del bonifico valgono per una quota sola: quella da pagare con l'importo della lettera
+        $quote = str_contains((string) $lettera->testo, '{BONIFICO}')
+            ? Quota::query()->associative()->whereNull('data_pagamento')->whereIn('socio_id', $destinatari->whereNotNull('importo')->pluck('socio_id'))->orderByDesc('anno')->get()->groupBy('socio_id')
+            : collect();
+        $bonifico = app(BonificoQuota::class);
+
+        return $destinatari
+            ->map(function (LetteraDestinatario $d) use ($lettera, $comuni, $quote, $bonifico): array {
                 /** @var Socio $socio */
                 $socio = $d->socio;
+                $quota = $quote->get($d->socio_id)?->first(fn (Quota $q) => (float) $q->importo === (float) $d->importo);
 
                 return [
                     'socio' => $socio,
@@ -158,6 +167,7 @@ class LettereService
                         'COGNOME' => e($socio->cognome),
                         'NUMERO_SOCIO' => e($socio->numero_socio),
                         'IMPORTO' => $d->importo === null ? '' : '€ '.number_format((float) $d->importo, 2, ',', '.'),
+                        'BONIFICO' => $quota === null ? '' : e($bonifico->testo($quota)),
                     ] + $comuni))),
                 ];
             })->toBase();

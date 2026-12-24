@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Quote;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Quote\ImpostazioniPagamentiRequest;
+use App\Models\Associazione;
 use App\Models\PaymentGatewaySetting;
 use App\Models\Quota;
 use App\Services\Pagamenti\Gateways\SatispayGateway;
+use App\Settings\BonificoSettings;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,6 +31,7 @@ class ImpostazioniPagamentiController extends Controller
 
         return view('quote.impostazioni', [
             'settings' => $settings,
+            'bonifico' => $this->associazione()->impostazioni(BonificoSettings::class),
             'stripeWebhookUrl' => route('webhooks.stripe'),
             'paypalWebhookUrl' => route('webhooks.paypal'),
         ]);
@@ -79,7 +82,21 @@ class ImpostazioniPagamentiController extends Controller
 
         $settings->save();
 
+        // Assenti dal modulo = non cambiano
+        if ($request->hasAny(['bonifico_attivo', 'bonifico_iban', 'bonifico_intestatario'])) {
+            $this->associazione()->impostazioni(BonificoSettings::class)->aggiorna([
+                'attivo' => $request->boolean('bonifico_attivo'),
+                'iban' => (string) $request->input('bonifico_iban', ''),
+                'intestatario' => (string) $request->input('bonifico_intestatario', ''),
+            ]);
+        }
+
         return redirect()->route('quote.impostazioni.edit')
             ->with('success', 'Impostazioni pagamenti salvate.');
+    }
+
+    private function associazione(): Associazione
+    {
+        return Associazione::query()->findOrFail((string) session('associazione_id'));
     }
 }

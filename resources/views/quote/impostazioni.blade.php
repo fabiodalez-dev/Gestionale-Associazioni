@@ -134,6 +134,29 @@
     </div>
 
     <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <strong>Bonifico</strong>
+            <div class="form-check form-switch mb-0">
+                <input type="hidden" name="bonifico_attivo" value="0">
+                <input class="form-check-input" type="checkbox" name="bonifico_attivo" value="1" id="bonificoAttivo" @checked(old('bonifico_attivo', $bonifico->attivo))>
+                <label class="form-check-label" for="bonificoAttivo">Mostra le coordinate</label>
+            </div>
+        </div>
+        <div class="card-body row g-3">
+            <div class="col-md-6">
+                <label class="form-label" for="bonificoIban">IBAN</label>
+                <input type="text" class="form-control @error('bonifico_iban') is-invalid @enderror" id="bonificoIban" name="bonifico_iban" maxlength="42" value="{{ old('bonifico_iban', $bonifico->iban) }}">
+                @error('bonifico_iban')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" for="bonificoIntestatario">Intestatario</label>
+                <input type="text" class="form-control" id="bonificoIntestatario" name="bonifico_intestatario" maxlength="70" value="{{ old('bonifico_intestatario', $bonifico->intestatario) }}" placeholder="Nome dell'associazione">
+            </div>
+            <div class="col-12 form-text">La pagina di pagamento della quota mostra IBAN, causale e QR; nei solleciti e nelle lettere compare la stessa causale. Il codice nella causale fa abbinare il bonifico quando importi l'estratto conto.</div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
         <div class="card-header"><strong>Opzioni generali</strong></div>
         <div class="card-body">
             <div class="row align-items-end">

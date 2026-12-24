@@ -2723,7 +2723,9 @@ CREATE TABLE `quote` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `pagata_da_account_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `codice_pagamento` varchar(8) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `quote_codice_pagamento_unique` (`associazione_id`,`codice_pagamento`),
   KEY `quote_socio_id_index` (`socio_id`),
   KEY `quote_associazione_id_index` (`associazione_id`),
   KEY `quote_payment_token_index` (`payment_token`),
@@ -4332,6 +4334,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_24_140000_add_dimensioni_to_rendiconti_cassa', 1),
 ('2026_12_24_150000_create_trasparenza_tables', 1),
 ('2026_12_24_160000_create_conti_tables', 1),
+('2026_12_24_170000_add_codice_pagamento_to_quote', 1),
 ('2026_12_24_170000_add_indirizzo_esterno_to_elenchi_trasparenza', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

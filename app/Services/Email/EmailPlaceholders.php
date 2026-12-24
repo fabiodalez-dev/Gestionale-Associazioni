@@ -28,7 +28,7 @@ class EmailPlaceholders
         'scadenza_tessera' => ['DATA_SCADENZA', 'NUMERO_TESSERA', 'LINK_RINNOVO', 'LINK_PAGAMENTO'],
         'rinnovo_tessera' => ['DATA_SCADENZA', 'NUMERO_TESSERA', 'LINK_RINNOVO', 'LINK_PAGAMENTO'],
         'nuova_preiscrizione' => ['TELEFONO', 'CODICE_FISCALE', 'LINK_ADMIN'],
-        'scadenza_quota' => ['DATA_SCADENZA', 'IMPORTO', 'LINK_PAGAMENTO'],
+        'scadenza_quota' => ['DATA_SCADENZA', 'IMPORTO', 'BONIFICO', 'LINK_PAGAMENTO'],
         'pagamento_quota' => ['IMPORTO', 'DATA_PAGAMENTO'],
         'assemblea' => ['TITOLO_EVENTO', 'DATA_EVENTO', 'LUOGO_EVENTO'],
     ];

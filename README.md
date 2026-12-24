@@ -119,13 +119,13 @@ Volontari con mansioni, disponibilità, turni a posti limitati, candidature dall
 Tessera in Apple Wallet e Google Wallet, notifiche sul telefono insieme alle email automatiche, convenzioni in area soci e sul sito, taglie e consegna di divise e materiale, documenti da firmare con un codice ricevuto via email o SMS. Inoltre: iscrizione ai corsi online, area dell'istruttore con l'appello, scheda dei minori con ritiro, squadre e convocazioni.
 
 ### Adempimenti
-Registro dei volontari con polizze ed elenco per l'assicurazione, protocollo della corrispondenza, pratiche per RUNTS e Registro delle attività sportive con termini e dati pronti, safeguarding per ASD e SSD con segnalazioni riservate, registri dei trattamenti e delle violazioni dei dati (GDPR), bandi con preventivo e rendiconto. I termini sono nello scadenzario. L'invio ai portali pubblici si fa a mano. Inoltre: formazione e abilitazioni, infortuni con la denuncia, lotterie e tombole, tempi di conservazione e richieste sui dati.
+Registro dei volontari con polizze ed elenco per l'assicurazione, protocollo della corrispondenza, pratiche per RUNTS e Registro delle attività sportive con termini e dati pronti, safeguarding per ASD e SSD con segnalazioni riservate, registri dei trattamenti e delle violazioni dei dati (GDPR), bandi con preventivo e rendiconto. I termini sono nello scadenzario. L'invio ai portali pubblici si fa a mano. Inoltre: formazione e abilitazioni, infortuni con la denuncia, lotterie e tombole, tempi di conservazione e richieste sui dati, beneficiari e servizi erogati, con numeri senza persone.
 
 ### Comunicazione
 SMTP per associazione, layout email brandizzato, template modificabili, centro anteprime, coda con retry e log, notifiche di piattaforma. Annunci in bacheca, convocazioni di assemblea con email ai soci, **proposte dei soci** con raccolta di adesioni, soglia configurabile e inserimento nell'ordine del giorno, newsletter con anteprima e opt-out (doppio), sondaggi votabili dall'area soci e dagli account, **discussioni tra soci** per spazi tematici (anche per tag) con regolamento, segnalazioni, moderazione e riepilogo email, auguri di compleanno, contatti rapidi. Inoltre: moduli online con risposte e firma, indirizzi email da correggere.
 
 ### Piattaforma e amministrazione
-Registrazione autonoma delle associazioni (conferma email, revisione del super admin), sedi e **perimetro per sede** (operatori che vedono solo la propria sede), amministratori su invito, ruoli dell'associazione (presidente, tesoriere, segretario…, fino all'addetto al check-in che usa solo scanner, kiosk, presenze e appello) con matrice dei permessi, configurazioni (dati, logo, tesseramento, campi obbligatori, pagamenti, email, moduli pubblici), impostazioni di sistema, audit accessi, job falliti, cestino unificato, health check, **manuale operativo** interno (procedure per sezione, checklist da spuntare, collegamento agli adempimenti, guide per i soci, storico delle revisioni), calendario personale .ics per staff e soci, backup pianificati, API REST v1 (Sanctum e chiavi API) con documentazione OpenAPI ed endpoint `/api/v1/health`, **webhook in uscita** firmati, sitemap, `robots.txt`, dati strutturati e `llms.txt` per i motori di ricerca, pagine provate alla larghezza di un telefono, app installabile (PWA).
+Registrazione autonoma delle associazioni (conferma email, revisione del super admin), sedi e **perimetro per sede** (operatori che vedono solo la propria sede), amministratori su invito, ruoli dell'associazione (presidente, tesoriere, segretario…, fino all'addetto al check-in che usa solo scanner, kiosk, presenze e appello) con matrice dei permessi, configurazioni (dati, logo, tesseramento, campi obbligatori, pagamenti, email, moduli pubblici), impostazioni di sistema, audit accessi, job falliti, cestino unificato, health check, **manuale operativo** interno (procedure per sezione, checklist da spuntare, collegamento agli adempimenti, guide per i soci, storico delle revisioni), calendario personale .ics per staff e soci, backup pianificati, API REST v1 (Sanctum e chiavi API) con documentazione OpenAPI ed endpoint `/api/v1/health`, **webhook in uscita** firmati, sitemap, `robots.txt`, dati strutturati e `llms.txt` per i motori di ricerca, pagine provate alla larghezza di un telefono, app installabile (PWA). Inoltre: esportazione completa di un'associazione e importazione in un'altra installazione.
 
 ---
 
@@ -228,6 +228,18 @@ php artisan app:aggiorna --pacchetto=/percorso/gestionale-associazioni-vX.Y.Z.zi
 ```
 
 Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni versione sono nel [CHANGELOG](CHANGELOG.md).
+
+### Aggiornare alla 0.11.0
+
+È una versione funzionale, con 2 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:
+
+- **l'esportazione completa contiene tutti i dati**: la chiedono solo l'amministratore e il presidente, con password e codice di verifica, e il file si scarica per 24 ore. Conservalo in un posto sicuro;
+- **esportazione e importazione passano dalla coda `stampa`**: servono il cron vero e, con un worker, `--queue=default,stampa`;
+- **l'importazione è del super admin** e vuole la stessa versione nelle due installazioni. Fai prima un backup; password e chiavi dei servizi esterni si scelgono di nuovo;
+- **i beneficiari sono spenti**: prima di accenderli senti chi segue la privacy. Si parte dal solo codice e dal solo amministratore; per gli altri ci sono le cariche «Referente dei beneficiari» e «Addetto ai servizi»;
+- **un nuovo comando nello scheduler**, `esportazioni:pulisci` ogni ora: con il cron di `schedule:run` già attivo non c'è niente da configurare.
+
+L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
 
 ### Aggiornare alla 0.10.0
 

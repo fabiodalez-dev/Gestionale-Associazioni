@@ -15,6 +15,7 @@ use App\Models\Utente;
 use App\Services\Asd\CarnetService;
 use App\Services\Asd\CorsiService;
 use App\Services\Pagamenti\PaymentService;
+use App\Services\Quote\CalcoloQuota;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -239,19 +240,16 @@ class RitiroQuoteCorsiTest extends TestCase
     {
         $socio = $this->socio();
         $iscrizione = app(CorsiService::class)->iscrivi($this->corso(), $socio, $this->piano(['rate' => 3, 'rate_ogni_mesi' => 1]));
-        [$conLink, $linkScadutoDaPoco, $linkVecchio] = $this->quoteDi($socio)->all();
-        // Link di pagamento valido: il socio può essere sul checkout
-        app(PaymentService::class)->generatePaymentToken($conLink);
-        // Scaduto da due ore: una sessione aperta prima può ancora concludersi
-        $linkScadutoDaPoco->forceFill(['payment_token' => str_repeat('a', 64), 'payment_token_expires' => now()->subHours(2)])->save();
-        // Scaduto da due giorni: nessun checkout può essere ancora aperto
-        $linkVecchio->forceFill(['payment_token' => str_repeat('b', 64), 'payment_token_expires' => now()->subDays(2)])->save();
+        [$conCheckout, $pagamentoFallito, $soloLink] = $this->quoteDi($socio)->all();
+        // Pagina del gateway aperta: il pagamento può ancora arrivare
+        CalcoloQuota::checkoutAperto($conCheckout);
+        CalcoloQuota::checkoutFallito($pagamentoFallito, (string) CalcoloQuota::checkoutAperto($pagamentoFallito));
+        // Un link mandato per email e mai aperto non trattiene la quota
+        app(PaymentService::class)->generatePaymentToken($soloLink);
 
         app(CorsiService::class)->cambiaStato($iscrizione, IscrizioneCorso::STATO_RITIRATA);
 
-        $this->assertNotNull(Quota::allTenants()->find($conLink->id));
-        $this->assertNotNull(Quota::allTenants()->find($linkScadutoDaPoco->id));
-        $this->assertNull(Quota::allTenants()->find($linkVecchio->id));
+        $this->assertSame([$conCheckout->id], Quota::allTenants()->whereIn('id', [$conCheckout->id, $pagamentoFallito->id, $soloLink->id])->pluck('id')->all());
     }
 
     public function test_un_pagamento_online_per_una_quota_eliminata_resta_da_verificare(): void

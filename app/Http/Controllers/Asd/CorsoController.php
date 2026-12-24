@@ -102,7 +102,7 @@ class CorsoController extends Controller
         $this->authorize('view', $corso);
 
         $iscrizioni = $corso->iscrizioni()
-            ->with(['socio:id,nome,cognome,numero_socio', 'piano:id,nome,tipo', 'quota:id,importo,data_pagamento',
+            ->with(['socio:id,nome,cognome,numero_socio', 'piano:id,nome,tipo', 'quota:id,importo,data_pagamento,stato',
                 'quote:id,importo,data_pagamento,data_scadenza,riferimento_type,riferimento_id,created_at', 'servizi:id,iscrizione_id,nome', 'periodiScelti'])
             ->get()
             ->sortBy(fn (IscrizioneCorso $i) => [

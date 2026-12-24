@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AreaSoci\CorsiController as CorsiAreaSociController;
 use App\Http\Controllers\AreaSoci\IstruttoreController as LezioniIstruttoreController;
 use App\Http\Controllers\Asd\AffiliazioneController;
 use App\Http\Controllers\Asd\CarnetController;
@@ -146,10 +147,13 @@ Route::middleware(['auth', 'tenant', 'corsi'])->group(function () {
     Route::delete('/compensi-istruttori/{compenso}/pagamento', [CompensoController::class, 'annullaPagamento'])->name('compensi-istruttori.pagamento.destroy');
 });
 
-// «I miei corsi»: area soci del socio che insegna
+// Area soci: corsi aperti e, per chi insegna, «I miei corsi»
 Route::prefix('area-soci')->name('area-soci.')
     ->middleware([AutenticaSocio::class.':socio', EnsureSocioValido::class, 'tenant'])
     ->group(function (): void {
+        Route::get('/corsi', [CorsiAreaSociController::class, 'index'])->name('corsi');
+        Route::get('/corsi/{corso}', [CorsiAreaSociController::class, 'show'])->whereUuid('corso')->name('corsi.show');
+        Route::post('/corsi/{corso}', [CorsiAreaSociController::class, 'store'])->whereUuid('corso')->middleware('throttle:10,1')->name('corsi.iscrivi');
         Route::get('/lezioni', [LezioniIstruttoreController::class, 'index'])->name('lezioni');
         Route::get('/lezioni/{lezione}', [LezioniIstruttoreController::class, 'show'])->whereUuid('lezione')->name('lezioni.show');
         Route::post('/lezioni/{lezione}', [LezioniIstruttoreController::class, 'appello'])->whereUuid('lezione')->middleware('throttle:30,1')->name('lezioni.appello');

@@ -118,6 +118,38 @@
         <textarea class="form-control @error('descrizione') is-invalid @enderror" id="corso-descrizione" name="descrizione" rows="3">{{ old('descrizione', $corso->descrizione) }}</textarea>
         @error('descrizione')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
+    <fieldset class="col-12 border rounded p-3">
+        <legend class="fs-6 float-none w-auto px-2 mb-0">Sito e iscrizioni online</legend>
+        <div class="row g-3">
+            @foreach ([
+                'sul_sito' => 'Mostra il corso sul sito pubblico',
+                'iscrizioni_online' => 'I soci si iscrivono dal sito o dall\'area soci',
+                'iscrizioni_approvazione' => 'Ogni richiesta va approvata dalla segreteria',
+            ] as $campo => $etichetta)
+                <div class="col-12"><div class="form-check form-switch">
+                    <input type="hidden" name="{{ $campo }}" value="0">
+                    <input class="form-check-input" type="checkbox" role="switch" id="corso-{{ $campo }}" name="{{ $campo }}" value="1" @checked(old($campo, $corso->{$campo}))>
+                    <label class="form-check-label" for="corso-{{ $campo }}">{{ $etichetta }}</label>
+                </div></div>
+            @endforeach
+            <div class="col-md-4">
+                <label class="form-label" for="corso-iscrizioni-dal">Iscrizioni dal</label>
+                <input type="date" class="form-control @error('iscrizioni_dal') is-invalid @enderror" id="corso-iscrizioni-dal" name="iscrizioni_dal" value="{{ old('iscrizioni_dal', $corso->iscrizioni_dal?->toDateString()) }}">
+                @error('iscrizioni_dal')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="corso-iscrizioni-al">Iscrizioni fino al</label>
+                <input type="date" class="form-control @error('iscrizioni_al') is-invalid @enderror" id="corso-iscrizioni-al" name="iscrizioni_al" value="{{ old('iscrizioni_al', $corso->iscrizioni_al?->toDateString()) }}">
+                @error('iscrizioni_al')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="corso-giorni-pagamento">Giorni per pagare</label>
+                <input type="number" class="form-control @error('iscrizioni_giorni_pagamento') is-invalid @enderror" id="corso-giorni-pagamento" name="iscrizioni_giorni_pagamento" min="1" max="60" value="{{ old('iscrizioni_giorni_pagamento', $corso->iscrizioni_giorni_pagamento) }}">
+                @error('iscrizioni_giorni_pagamento')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                <div class="form-text">Se la prima quota non arriva in tempo il posto si libera; se un pagamento online è già aperto si aspetta un giorno. Vuoto: nessun termine. Con il bonifico lascia qualche giorno in più.</div>
+            </div>
+        </div>
+    </fieldset>
     <div class="col-12">
         <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i>Salva</button>
     </div>

@@ -395,11 +395,13 @@ final class RotteMobileDati
     private function preparaCorsi(Associazione $tenant, Socio $socio): void
     {
         $nome = 'Corso di pallavolo e2e con un nome piuttosto lungo';
-        if (Corso::withoutGlobalScopes()->where('associazione_id', $tenant->id)->where('nome', $nome)->exists()) {
+        // Corsi sul sito e aperti alle iscrizioni online, anche per i tenant già preparati
+        $aperti = ['sul_sito' => true, 'iscrizioni_online' => true];
+        if (Corso::withoutGlobalScopes()->where('associazione_id', $tenant->id)->where('nome', $nome)->update($aperti) > 0) {
             return;
         }
 
-        $corso = Corso::create([
+        $corso = Corso::create($aperti + [
             'associazione_id' => $tenant->id,
             'nome' => $nome,
             'disciplina' => 'Pallavolo',

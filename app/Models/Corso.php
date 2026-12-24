@@ -69,6 +69,10 @@ class Corso extends Model
         'stato' => self::STATO_BOZZA,
         'certificato_richiesto' => self::CERTIFICATO_NESSUNO,
         'natura' => AsdFiscoSettings::NATURA_ISTITUZIONALE,
+        'sul_sito' => false,
+        'iscrizioni_online' => false,
+        // Finché non si sceglie altro, le richieste online le valuta la segreteria
+        'iscrizioni_approvazione' => true,
     ];
 
     protected $fillable = [
@@ -88,6 +92,12 @@ class Corso extends Model
         // Natura fiscale delle quote del corso (fase 6): istituzionale o commerciale
         'natura',
         'stato',
+        'sul_sito',
+        'iscrizioni_online',
+        'iscrizioni_dal',
+        'iscrizioni_al',
+        'iscrizioni_approvazione',
+        'iscrizioni_giorni_pagamento',
     ];
 
     protected function casts(): array
@@ -99,6 +109,12 @@ class Corso extends Model
             'capienza' => 'integer',
             'eta_min' => 'integer',
             'eta_max' => 'integer',
+            'sul_sito' => 'boolean',
+            'iscrizioni_online' => 'boolean',
+            'iscrizioni_dal' => 'date',
+            'iscrizioni_al' => 'date',
+            'iscrizioni_approvazione' => 'boolean',
+            'iscrizioni_giorni_pagamento' => 'integer',
         ];
     }
 

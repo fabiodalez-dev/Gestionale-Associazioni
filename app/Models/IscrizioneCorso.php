@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSedeTramite;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -32,8 +33,12 @@ class IscrizioneCorso extends Model
 
     public const STATO_LISTA_ATTESA = 'lista_attesa';
 
+    /** Chiesta online, da valutare: non occupa un posto e non ha quote. */
+    public const STATO_IN_APPROVAZIONE = 'in_approvazione';
+
     /** @var array<string, string> */
     public const STATI = [
+        self::STATO_IN_APPROVAZIONE => 'Da approvare',
         self::STATO_ATTIVA => 'Attiva',
         self::STATO_SOSPESA => 'Sospesa',
         self::STATO_LISTA_ATTESA => "In lista d'attesa",
@@ -66,6 +71,8 @@ class IscrizioneCorso extends Model
         'attivata_at',
         'quote_tolte_al_ritiro',
         'note',
+        'online',
+        'paga_entro',
     ];
 
     protected function casts(): array
@@ -78,6 +85,8 @@ class IscrizioneCorso extends Model
             'genera_quota' => 'boolean',
             'attivata_at' => 'datetime',
             'quote_tolte_al_ritiro' => 'array',
+            'online' => 'boolean',
+            'paga_entro' => 'datetime',
         ];
     }
 
@@ -157,6 +166,13 @@ class IscrizioneCorso extends Model
     public function scopeOccupanoPosto(Builder $query): Builder
     {
         return $query->whereIn($query->qualifyColumn('stato'), self::STATI_OCCUPANO_POSTO);
+    }
+
+    /** Termine per pagare la prima quota, se è ancora da pagare. */
+    public function daPagareEntro(): ?CarbonInterface
+    {
+        return $this->paga_entro !== null && $this->stato === self::STATO_ATTIVA && $this->quota !== null && ! $this->quota->isPagata()
+            ? $this->paga_entro : null;
     }
 
     public function etichettaStato(): string

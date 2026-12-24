@@ -279,6 +279,11 @@ Schedule::command('prestiti:promemoria')
     ->dailyAt('09:00')
     ->withoutOverlapping();
 
+// Corsi: posti presi online e non pagati entro il termine
+Schedule::command('corsi:libera-posti')
+    ->hourlyAt(35)
+    ->withoutOverlapping();
+
 // La notifica di Satispay può perdersi: i pagamenti aperti si rileggono
 Schedule::command('satispay:ricontrolla')
     ->everyTenMinutes()

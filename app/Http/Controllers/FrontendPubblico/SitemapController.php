@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Annuncio;
 use App\Models\Associazione;
 use App\Models\Evento;
+use App\Services\Asd\IscrizioneCorsoOnline;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Response;
@@ -81,6 +82,14 @@ class SitemapController extends Controller
             if (Route::has($rotta)) {
                 $this->url($xml, route($rotta, $slug), $lastmod, $frequenza, $priorita);
             }
+        }
+
+        $corsi = app(IscrizioneCorsoOnline::class)->catalogo($associazione, sito: true)->get(['id', 'updated_at']);
+        if ($corsi->isNotEmpty()) {
+            $this->url($xml, route('pubblico.corsi.index', $slug), $lastmod, 'weekly', '0.8');
+        }
+        foreach ($corsi as $corso) {
+            $this->url($xml, route('pubblico.corsi.show', [$slug, $corso->id]), $corso->updated_at ?? $lastmod, 'weekly', '0.7');
         }
 
         $eventi = $this->eventi($associazione)

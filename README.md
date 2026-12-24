@@ -98,10 +98,10 @@ Ogni associazione costruisce il proprio modulo (`/a/{slug}/iscriviti`): campi st
 Tessere con numero progressivo, QR e PDF da template configurabile in A4, CR80 o A4 da 10 biglietti, verifica pubblica (HTML e JSON), scanner, kiosk, lettori di codici USB, ricerca per nome e file dei lettori offline per il check-in, ruolo Addetto check-in, registro delle presenze in sede con kiosk all'ingresso, tessere automatiche all'approvazione. Rinnovo dall'area soci con pagamento online, campagna rinnovi con email personalizzate e promemoria multi-step, apertura del nuovo anno sociale con generazione delle quote, stampa massiva (in coda oltre le 500 tessere, con il link allo ZIP), storico tesseramento esportabile.
 
 ### Quote e pagamenti
-Quote per anno e tipo socio, pagamento registrato in sede o online (Stripe, PayPal, Satispay, credenziali per associazione), link pubblico di pagamento, ricevute PDF numerate con codice di verifica pubblica (anche per le prenotazioni degli eventi), solleciti ai morosi con tracciamento, webhook idempotenti, pagamenti doppi messi da parte per la verifica. **Estratto conto del socio** con saldo, storni ed export, anche nell'area soci. Ogni incasso finisce in prima nota.
+Quote per anno e tipo socio, pagamento registrato in sede o online (Stripe, PayPal, Satispay, credenziali per associazione), link pubblico di pagamento, ricevute PDF numerate con codice di verifica pubblica (anche per le prenotazioni degli eventi), solleciti ai morosi con tracciamento, webhook idempotenti, pagamenti doppi messi da parte per la verifica. **Estratto conto del socio** con saldo, storni ed export, anche nell'area soci. Ogni incasso finisce in prima nota. Inoltre: bonifico con codice e QR, riduzioni e codici sconto, decadenza per morosità.
 
 ### Eventi
-Eventi pubblici o riservati ai soci, bozze, catalogo pubblico con ricerca e filtri, immagine per i social generata per ogni evento, capienza con **lista d'attesa e promozione automatica**, prenotazioni con o senza approvazione, eventi a pagamento con conferma offline o online, biglietti PDF con QR e check-in la sera dell'evento (doppio passaggio rifiutato), partecipanti e foglio presenze, serie ricorrenti modificabili in blocco, feedback post-evento solo a chi ha partecipato, galleria pubblica o privata, budget e spese, sincronizzazione con Google Calendar, export ICS.
+Eventi pubblici o riservati ai soci, bozze, catalogo pubblico con ricerca e filtri, immagine per i social generata per ogni evento, capienza con **lista d'attesa e promozione automatica**, prenotazioni con o senza approvazione, eventi a pagamento con conferma offline o online, biglietti PDF con QR e check-in la sera dell'evento (doppio passaggio rifiutato), partecipanti e foglio presenze, serie ricorrenti modificabili in blocco, feedback post-evento solo a chi ha partecipato, galleria pubblica o privata, budget e spese, sincronizzazione con Google Calendar, export ICS. Inoltre: tariffe ed extra per evento, acconto e saldo.
 
 ### Economia
 Prima nota con categorie e movimenti automatici da quote, prenotazioni e donazioni, report economico per anno con export, **rendiconto per cassa** degli enti del Terzo settore (Modelli D ed E) in PDF con controllo di quadratura, rendiconto del **cinque per mille** con scadenze, **fatture elettroniche** in XML da caricare a mano e fatture dei fornitori importate dal file, donazioni dal sito pubblico anche ricorrenti, riepilogo annuale per il donatore e file per il 730 precompilato, raccolte fondi con rendiconto, rimborsi spese dei volontari, preventivo a confronto con il consuntivo, scadenzario unificato, solleciti.
@@ -228,6 +228,19 @@ php artisan app:aggiorna --pacchetto=/percorso/gestionale-associazioni-vX.Y.Z.zi
 ```
 
 Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni versione sono nel [CHANGELOG](CHANGELOG.md).
+
+### Aggiornare alla 0.8.0
+
+È una versione funzionale, con 8 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:
+
+- **quasi tutto è spento**: bonifico con QR, riduzioni, decadenza per morosità, commissioni dei pagamenti online e acconto si attivano dalle loro pagine. Senza regole gli importi non cambiano;
+- **la decadenza per morosità segue lo statuto**: scrivi le sue regole prima di accenderla; il gestionale prepara preavviso e bozza, decide l'organo competente;
+- **le commissioni online** si contano dalla data che scegli. Quella di Satispay si ricava dall'importo accreditato;
+- **con l'acconto** il biglietto arriva dopo il saldo, i rimborsi sono manuali e nessuna prenotazione si annulla da sola. Per gite con pernottamento chiedi quali regole valgono;
+- **l'esercizio non solare** va concordato con il consulente: compensi sportivi, donazioni, cinque per mille e IVA restano per anno solare, e con un esercizio chiuso il mese non si cambia più;
+- **un nuovo comando nello scheduler**, `pagamenti:commissioni` ogni ora: con il cron di `schedule:run` già attivo non c'è niente da configurare.
+
+L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
 
 ### Aggiornare alla 0.7.0
 

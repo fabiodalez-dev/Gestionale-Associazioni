@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.8.0] - 2026-12-24
+
+Quote, pagamenti ed eventi: bonifico con QR, riduzioni, morosità, commissioni, tariffe, acconti ed esercizio non solare. 8 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione.
+
 ### Novità
 
 - **Quote con bonifico e QR.** Ogni quota ha un codice breve. Da Impostazioni pagamenti si attivano le coordinate: la pagina di pagamento mostra IBAN, intestatario, causale con il codice e un QR nello standard europeo dei bonifici. Solleciti, promemoria e lettere usano la stessa causale (segnaposto `{BONIFICO}`). Quando importi l'estratto conto il codice abbina il bonifico anche se lo paga un'altra persona. All'inizio è spento.
@@ -14,6 +18,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Tariffe ed extra per gli eventi.** Un evento può avere più tariffe, come adulto, bambino o socio, e gli extra facoltativi, come pranzo o bus. Ognuna ha il suo prezzo, un massimo prenotabile e può valere solo per i soci. Chi prenota sceglie le quantità, il tutore anche per il minore; ogni prenotazione tiene i prezzi del suo momento. In una serie le tariffe si copiano sulle altre date.
 - **Acconto e saldo per gli eventi.** Per gite e cene si può chiedere una percentuale alla prenotazione e il resto entro un certo numero di giorni prima. Con l'acconto i posti sono riservati, il biglietto arriva con il saldo. Chi prenota riceve un promemoria nella settimana prima della data e uno se la data passa; i saldi compaiono nello scadenzario. Ogni versamento ha la sua ricevuta e il suo movimento in prima nota. Chi non salda non viene annullato da solo: decide l'associazione. I rimborsi restano manuali. Senza acconto non cambia nulla.
 - **Esercizio non solare.** Chi chiude il 31 agosto o il 30 giugno sceglie il mese di inizio dalla pagina del rendiconto. Report, rendiconto, preventivo, statistiche, bilancio sociale, soglie di legge, giustificativi e chiusura seguono l'esercizio. Compensi sportivi, donazioni, cinque per mille e IVA restano per anno solare. Se il mese cambia in corsa, il primo esercizio nuovo comincia dove finisce il vecchio. Gli esercizi chiusi non si spostano. Con l'inizio a gennaio i numeri sono quelli di prima.
+
+### Correzioni
+
+- **Conferma dopo l'invio di un modulo.** Scrivendo la città e inviando subito, la ricerca dei comuni poteva far sparire il messaggio di conferma o gli errori. Ora non parte più mentre il modulo si invia.
 
 ## [0.7.0] - 2026-12-24
 

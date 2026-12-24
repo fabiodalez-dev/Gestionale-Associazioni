@@ -2,10 +2,12 @@
 
 use App\Http\Controllers\AreaSoci\CorsiController as CorsiAreaSociController;
 use App\Http\Controllers\AreaSoci\IstruttoreController as LezioniIstruttoreController;
+use App\Http\Controllers\AreaSoci\SquadreController as SquadreAreaSociController;
 use App\Http\Controllers\Asd\AffiliazioneController;
 use App\Http\Controllers\Asd\CarnetController;
 use App\Http\Controllers\Asd\CertificatiMediciController;
 use App\Http\Controllers\Asd\CompensoController;
+use App\Http\Controllers\Asd\ConvocazioneController;
 use App\Http\Controllers\Asd\CorsoController;
 use App\Http\Controllers\Asd\IscrizioneCorsoController;
 use App\Http\Controllers\Asd\IstruttoreController;
@@ -14,6 +16,7 @@ use App\Http\Controllers\Asd\PaganteRicevutaController;
 use App\Http\Controllers\Asd\PeriodoCorsoController;
 use App\Http\Controllers\Asd\PianoAbbonamentoController;
 use App\Http\Controllers\Asd\ServizioCorsoController;
+use App\Http\Controllers\Asd\SquadraController;
 use App\Http\Controllers\Asd\TesseramentoSportivoController;
 use App\Http\Controllers\Economia\CategoriaMovimentoController;
 use App\Http\Controllers\Economia\RiepilogoIvaController;
@@ -56,6 +59,23 @@ Route::middleware(['auth', 'tenant', 'asd'])->group(function () {
     Route::post('/soci/{socio}/tesseramenti-sportivi', [TesseramentoSportivoController::class, 'store'])->name('soci.tesseramenti-sportivi.store');
     Route::put('/soci/{socio}/tesseramenti-sportivi/{tesseramento}', [TesseramentoSportivoController::class, 'update'])->name('soci.tesseramenti-sportivi.update');
     Route::delete('/soci/{socio}/tesseramenti-sportivi/{tesseramento}', [TesseramentoSportivoController::class, 'destroy'])->name('soci.tesseramenti-sportivi.destroy');
+
+    // Squadre, convocazioni e gare
+    Route::get('/squadre', [SquadraController::class, 'index'])->name('squadre.index');
+    Route::post('/squadre', [SquadraController::class, 'store'])->name('squadre.store');
+    Route::get('/squadre/{squadra}', [SquadraController::class, 'show'])->name('squadre.show');
+    Route::put('/squadre/{squadra}', [SquadraController::class, 'update'])->name('squadre.update');
+    Route::delete('/squadre/{squadra}', [SquadraController::class, 'destroy'])->name('squadre.destroy');
+    Route::post('/squadre/{squadra}/membri', [SquadraController::class, 'aggiungi'])->name('squadre.membri.store');
+    Route::put('/squadre/{squadra}/membri/{membro}', [SquadraController::class, 'modifica'])->name('squadre.membri.update');
+    Route::delete('/squadre/{squadra}/membri/{membro}', [SquadraController::class, 'togli'])->name('squadre.membri.destroy');
+    Route::post('/squadre/{squadra}/convocazioni', [ConvocazioneController::class, 'store'])->name('squadre.convocazioni.store');
+    Route::get('/convocazioni/{convocazione}', [ConvocazioneController::class, 'show'])->name('convocazioni.show');
+    Route::put('/convocazioni/{convocazione}', [ConvocazioneController::class, 'update'])->name('convocazioni.update');
+    Route::post('/convocazioni/{convocazione}/annulla', [ConvocazioneController::class, 'annulla'])->name('convocazioni.annulla');
+    Route::post('/convocazioni/{convocazione}/risultato', [ConvocazioneController::class, 'risultato'])->name('convocazioni.risultato');
+    Route::post('/convocazioni/{convocazione}/convocati/{convocato}', [ConvocazioneController::class, 'risposta'])->name('convocazioni.risposta');
+    Route::get('/convocazioni/{convocazione}/distinta/pdf', [ConvocazioneController::class, 'distinta'])->name('convocazioni.distinta');
 
     // Fisco della modalità (fase 6): ricevute, IVA, natura delle categorie
     Route::post('/configurazioni/asd/fisco', [AsdController::class, 'fisco'])->name('configurazioni.asd.fisco');
@@ -161,5 +181,16 @@ Route::prefix('area-soci')->name('area-soci.')
         Route::get('/lezioni/{lezione}/foto/{socio}', [LezioniIstruttoreController::class, 'foto'])->whereUuid(['lezione', 'socio'])->name('lezioni.foto');
         Route::get('/lezioni/{lezione}/minori/{socio}', [LezioniIstruttoreController::class, 'minore'])->whereUuid(['lezione', 'socio'])->name('lezioni.minore');
         Route::post('/lezioni/{lezione}/minori/{socio}', [LezioniIstruttoreController::class, 'movimento'])->whereUuid(['lezione', 'socio'])->middleware('throttle:60,1')->name('lezioni.minore.movimento');
+        // Convocazioni alle gare: risposta dell'atleta e, per lo staff, gestione
+        Route::get('/squadre', [SquadreAreaSociController::class, 'index'])->name('squadre');
+        Route::post('/convocati/{convocato}', [SquadreAreaSociController::class, 'rispondi'])->whereUuid('convocato')->middleware('throttle:30,1')->name('squadre.rispondi');
+        Route::get('/squadre/{squadra}', [SquadreAreaSociController::class, 'show'])->whereUuid('squadra')->name('squadre.show');
+        Route::post('/squadre/{squadra}', [SquadreAreaSociController::class, 'store'])->whereUuid('squadra')->middleware('throttle:10,1')->name('squadre.store');
+        Route::get('/convocazioni/{convocazione}', [SquadreAreaSociController::class, 'convocazione'])->whereUuid('convocazione')->name('convocazioni.show');
+        Route::put('/convocazioni/{convocazione}', [SquadreAreaSociController::class, 'update'])->whereUuid('convocazione')->middleware('throttle:10,1')->name('convocazioni.update');
+        Route::post('/convocazioni/{convocazione}/annulla', [SquadreAreaSociController::class, 'annulla'])->whereUuid('convocazione')->middleware('throttle:10,1')->name('convocazioni.annulla');
+        Route::post('/convocazioni/{convocazione}/risultato', [SquadreAreaSociController::class, 'risultato'])->whereUuid('convocazione')->middleware('throttle:10,1')->name('convocazioni.risultato');
+        Route::post('/convocazioni/{convocazione}/convocati/{convocato}', [SquadreAreaSociController::class, 'risposta'])->whereUuid(['convocazione', 'convocato'])->middleware('throttle:60,1')->name('convocazioni.risposta');
+        Route::get('/convocazioni/{convocazione}/distinta/pdf', [SquadreAreaSociController::class, 'distinta'])->whereUuid('convocazione')->middleware('throttle:20,1')->name('convocazioni.distinta');
         Route::post('/ore', [LezioniIstruttoreController::class, 'proponi'])->middleware('throttle:20,1')->name('ore.store');
     });

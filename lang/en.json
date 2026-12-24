@@ -812,5 +812,16 @@
     "Hai già chiesto troppi codici oggi: la scheda resta com'era. Riprova domani.": "You have requested too many codes today: the record stays as it was. Try again tomorrow.",
     "Codice scaduto: chiedine un altro.": "Code expired: request another.",
     "Codice sbagliato.": "Wrong code.",
-    "L'associazione non usa più le schede dei minori. Puoi cancellare quella che hai scritto.": "The association no longer uses children's records. You can delete the one you wrote."
+    "L'associazione non usa più le schede dei minori. Puoi cancellare quella che hai scritto.": "The association no longer uses children's records. You can delete the one you wrote.",
+    "Convocazioni": "Call-ups",
+    "Convocazioni di :nome": "Call-ups for :nome",
+    "Nessuna convocazione.": "No call-ups.",
+    "Risposta mandata.": "Reply sent.",
+    "Ritrovo: :quando": "Meeting time: :quando",
+    "Risultato: :risultato": "Result: :risultato",
+    "Non ha risposto": "No reply yet",
+    "Ci sarà": "Will be there",
+    "Non ci sarà": "Won't be there",
+    "Rispondi entro il :data. Puoi cambiare idea fino all'inizio.": "Reply by :data. You can change your mind until the start.",
+    "Se manca, perché (facoltativo)": "If not, why (optional)"
 }

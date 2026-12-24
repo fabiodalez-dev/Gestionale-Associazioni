@@ -4,6 +4,7 @@ namespace App\Services\Email;
 
 use App\Models\Account;
 use App\Models\Associazione;
+use App\Models\Convocazione;
 use App\Models\Evento;
 use App\Models\IscrizioneCorso;
 use App\Models\PagamentoPrenotazione;
@@ -19,6 +20,7 @@ use App\Notifications\Accounts\BenvenutoAccount;
 use App\Notifications\Accounts\ResetPasswordAccount;
 use App\Notifications\Accounts\RichiestaSocioRicevuta;
 use App\Notifications\Accounts\VerificaEmailAccount;
+use App\Notifications\Asd\ConvocazioneNotification;
 use App\Notifications\Asd\IscrizioneCorsoNotification;
 use App\Notifications\Iscrizioni\ConfermaRichiestaInviataNotification;
 use App\Notifications\Iscrizioni\IscrizioneApprovataNotification;
@@ -117,6 +119,11 @@ class EmailAnteprimaService
             ],
 
             // --- Prenotazioni & eventi ------------------------------------
+            'convocazione_gara' => [
+                'nome' => 'Convocazione a una gara',
+                'categoria' => 'Prenotazioni',
+                'descrizione' => 'All\'atleta convocato, e al tutore se è minorenne: convocazione, cambi, promemoria.',
+            ],
             'prenotazione_spazio' => [
                 'nome' => 'Prenotazione di uno spazio',
                 'categoria' => 'Prenotazioni',
@@ -303,6 +310,13 @@ class EmailAnteprimaService
             ],
             'iscrizione_corso' => [
                 new IscrizioneCorsoNotification($socio, 'Yoga per tutti', IscrizioneCorso::STATO_ATTIVA, today()->addDays(7)->format('d/m/Y')),
+                $socio,
+            ],
+            'convocazione_gara' => [
+                new ConvocazioneNotification($socio, new Convocazione([
+                    'titolo' => 'Trofeo di primavera', 'luogo' => 'Palestra comunale', 'inizio' => today()->addDays(7)->setTime(10, 0),
+                    'ritrovo' => today()->addDays(7)->setTime(9, 0), 'rispondi_entro' => today()->addDays(4),
+                ]), 'Under 14', ConvocazioneNotification::NUOVA, url('/area-soci')),
                 $socio,
             ],
             'prenotazione_spazio' => [

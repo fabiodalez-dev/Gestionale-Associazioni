@@ -294,6 +294,11 @@ Schedule::command('minori:cancella-schede')
     ->dailyAt('03:40')
     ->withoutOverlapping();
 
+// Convocazioni senza risposta
+Schedule::command('convocazioni:promemoria')
+    ->dailyAt('09:10')
+    ->withoutOverlapping();
+
 // La notifica di Satispay può perdersi: i pagamenti aperti si rileggono
 Schedule::command('satispay:ricontrolla')
     ->everyTenMinutes()

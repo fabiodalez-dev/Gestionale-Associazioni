@@ -5,6 +5,7 @@ namespace App\Services\Privacy;
 use App\Models\Account;
 use App\Models\Carnet;
 use App\Models\ConsegnaMateriale;
+use App\Models\Convocato;
 use App\Models\DichiarazioneInteressi;
 use App\Models\DiscussioneMessaggio;
 use App\Models\DocumentoSocio;
@@ -23,6 +24,7 @@ use App\Models\RichiestaIscrizione;
 use App\Models\RimborsoSpese;
 use App\Models\RubricaScheda;
 use App\Models\Socio;
+use App\Models\SquadraMembro;
 use App\Models\Utente;
 use App\Models\VolontarioRegistro;
 use App\Services\Asd\SchedeMinori;
@@ -91,6 +93,10 @@ class DatiPersonali
                 ->map(fn (IscrizioneCorso $i) => $this->riga($i, ['corso' => $i->corso?->nome], ['corso_id', 'piano_id', 'quota_id']))->all(),
             'carnet' => $socio->carnet()->withoutGlobalScopes()->with(['movimenti' => fn ($q) => $q->withoutGlobalScopes()->orderBy('created_at')])->orderBy('data_acquisto')->get()
                 ->map(fn (Carnet $c) => $this->riga($c, ['movimenti' => $this->righe($c->movimenti, ['carnet_id', 'evento_id', 'presenza_sede_id', 'storno_di_id', 'registrato_da'])], ['piano_id', 'corso_id', 'quota_id']))->all(),
+            'squadre' => SquadraMembro::query()->withoutGlobalScopes()->with(['squadra' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->get()
+                ->map(fn (SquadraMembro $m) => $this->riga($m, ['squadra' => $m->squadra?->nome], ['squadra_id']))->all(),
+            'convocazioni' => Convocato::query()->withoutGlobalScopes()->with(['convocazione' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->get()
+                ->map(fn (Convocato $c) => $this->riga($c, ['gara' => $c->convocazione?->titolo, 'inizio' => $c->convocazione?->inizio?->format('Y-m-d H:i')], ['convocazione_id', 'promemoria_il']))->all(),
             // Fase 4: scheda istruttore collegata al socio, con ore e compensi
             'istruttore' => $socio->istruttori()->withoutGlobalScopes()
                 ->with([

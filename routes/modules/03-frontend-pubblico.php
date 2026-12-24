@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccessoConLinkController;
 use App\Http\Controllers\EmailConferme\RicevutaAreaRiservataController;
+use App\Http\Controllers\FrontendPubblico\Account\ConvocazioniController;
 use App\Http\Controllers\FrontendPubblico\Account\DashboardAccountController;
 use App\Http\Controllers\FrontendPubblico\Account\DiventaSocioController;
 use App\Http\Controllers\FrontendPubblico\Account\PreferenzeAccountController;
@@ -292,6 +293,8 @@ Route::prefix('a/{associazione:slug}')
                         Route::get('/modifica-dati', [ModificaDatiAccountController::class, 'show'])->name('modifica-dati');
                         Route::post('/modifica-dati', [ModificaDatiAccountController::class, 'store'])->middleware('throttle:10,1')->name('modifica-dati.store');
                         Route::get('/prenotazioni', [TutelaController::class, 'prenotazioni'])->name('prenotazioni');
+                        Route::get('/convocazioni', [ConvocazioniController::class, 'index'])->name('convocazioni');
+                        Route::post('/convocazioni/{convocato}', [ConvocazioniController::class, 'rispondi'])->middleware('throttle:30,1')->name('convocazioni.rispondi');
                         Route::get('/scheda', [SchedaMinoreController::class, 'show'])->name('scheda');
                         Route::post('/scheda', [SchedaMinoreController::class, 'store'])->middleware('throttle:10,1')->name('scheda.store');
                         Route::delete('/scheda', [SchedaMinoreController::class, 'destroy'])->name('scheda.destroy');

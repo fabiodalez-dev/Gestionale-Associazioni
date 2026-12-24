@@ -11,7 +11,7 @@
         $associazione = $socioLayout?->associazione;
         $inizialiAssoc = mb_strtoupper(collect(preg_split('/\s+/', trim((string) $associazione?->nome)) ?: [])->filter()->take(2)->map(fn ($p) => mb_substr($p, 0, 1))->join('')) ?: 'A';
         $inizialiSocio = mb_strtoupper(mb_substr((string) $socioLayout?->nome, 0, 1).mb_substr((string) $socioLayout?->cognome, 0, 1));
-        $voce = fn (string $rotta, string $attiva, string $icona, string $etichetta) => \Illuminate\Support\Facades\Route::has($rotta)
+        $voce = fn (string $rotta, string|array $attiva, string $icona, string $etichetta) => \Illuminate\Support\Facades\Route::has($rotta)
             ? ['url' => route($rotta), 'attiva' => request()->routeIs($attiva), 'icona' => $icona, 'etichetta' => $etichetta]
             : null;
         $gruppi = [
@@ -36,6 +36,10 @@
                 // Solo per chi insegna, se l'associazione ha acceso l'area
                 $socioLayout && app(\App\Services\Asd\AreaIstruttore::class)->istruttore($socioLayout) !== null
                     ? $voce('area-soci.lezioni', 'area-soci.lezioni*', 'bi-calendar2-week', 'I miei corsi')
+                    : null,
+                // Solo per chi è in una squadra o è stato convocato
+                $socioLayout && app(\App\Services\Asd\Convocazioni::class)->riguarda($socioLayout)
+                    ? $voce('area-soci.squadre', ['area-soci.squadre*', 'area-soci.convocazioni*'], 'bi-trophy', 'Convocazioni')
                     : null,
                 $voce('area-soci.bacheca', 'area-soci.bacheca', 'bi-megaphone', 'Bacheca'),
                 $voce('area-soci.convenzioni', 'area-soci.convenzioni', 'bi-percent', 'Convenzioni'),

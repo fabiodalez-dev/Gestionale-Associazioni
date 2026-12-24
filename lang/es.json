@@ -803,5 +803,16 @@
     "Hai già chiesto troppi codici oggi: la scheda resta com'era. Riprova domani.": "Hoy has pedido demasiados códigos: la ficha queda como estaba. Inténtalo mañana.",
     "Codice scaduto: chiedine un altro.": "Código caducado: pide otro.",
     "Codice sbagliato.": "Código incorrecto.",
-    "L'associazione non usa più le schede dei minori. Puoi cancellare quella che hai scritto.": "La asociación ya no usa las fichas de menores. Puedes borrar la que escribiste."
+    "L'associazione non usa più le schede dei minori. Puoi cancellare quella che hai scritto.": "La asociación ya no usa las fichas de menores. Puedes borrar la que escribiste.",
+    "Convocazioni": "Convocatorias",
+    "Convocazioni di :nome": "Convocatorias de :nome",
+    "Nessuna convocazione.": "Ninguna convocatoria.",
+    "Risposta mandata.": "Respuesta enviada.",
+    "Ritrovo: :quando": "Encuentro: :quando",
+    "Risultato: :risultato": "Resultado: :risultato",
+    "Non ha risposto": "Sin respuesta",
+    "Ci sarà": "Asistirá",
+    "Non ci sarà": "No asistirá",
+    "Rispondi entro il :data. Puoi cambiare idea fino all'inizio.": "Responde antes del :data. Puedes cambiar de idea hasta el inicio.",
+    "Se manca, perché (facoltativo)": "Si no asiste, por qué (opcional)"
 }

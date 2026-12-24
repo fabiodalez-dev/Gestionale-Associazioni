@@ -269,6 +269,13 @@
                         <i class="bi bi-calendar2-week"></i>Corsi
                     </a>
                 </li>
+                @if ($asdAttiva)
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('squadre.*', 'convocazioni.*') ? 'active' : '' }}" href="{{ $nav('squadre.index') }}">
+                        <i class="bi bi-trophy"></i>Squadre
+                    </a>
+                </li>
+                @endif
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('carnet.*') ? 'active' : '' }}" href="{{ $nav('carnet.index') }}">
                         <i class="bi bi-ticket-perforated"></i>Carnet

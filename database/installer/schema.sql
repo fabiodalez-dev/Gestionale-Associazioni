@@ -804,6 +804,51 @@ CREATE TABLE `convenzioni` (
   CONSTRAINT `convenzioni_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `convocati`;
+CREATE TABLE `convocati` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `convocazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'in_attesa',
+  `motivo` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `risposto_da` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `risposto_il` timestamp NULL DEFAULT NULL,
+  `promemoria_il` date DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `convocati_convocazione_id_socio_id_unique` (`convocazione_id`,`socio_id`),
+  KEY `convocati_associazione_id_foreign` (`associazione_id`),
+  KEY `convocati_socio_id_foreign` (`socio_id`),
+  CONSTRAINT `convocati_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `convocati_convocazione_id_foreign` FOREIGN KEY (`convocazione_id`) REFERENCES `convocazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `convocati_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `convocazioni`;
+CREATE TABLE `convocazioni` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `squadra_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `titolo` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `luogo` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `ritrovo` datetime DEFAULT NULL,
+  `inizio` datetime NOT NULL,
+  `rispondi_entro` date NOT NULL,
+  `note` text COLLATE utf8mb4_unicode_ci,
+  `annullata` tinyint(1) NOT NULL DEFAULT '0',
+  `risultato` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `creata_da` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `convocazioni_associazione_id_foreign` (`associazione_id`),
+  KEY `convocazioni_squadra_id_inizio_index` (`squadra_id`,`inizio`),
+  CONSTRAINT `convocazioni_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `convocazioni_squadra_id_foreign` FOREIGN KEY (`squadra_id`) REFERENCES `squadre` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `corsi`;
 CREATE TABLE `corsi` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -3843,6 +3888,40 @@ CREATE TABLE `sponsor` (
   CONSTRAINT `sponsor_contatto_esterno_id_foreign` FOREIGN KEY (`contatto_esterno_id`) REFERENCES `contatti_esterni` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `squadra_membri`;
+CREATE TABLE `squadra_membri` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `squadra_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `ruolo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `maglia` smallint unsigned DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `squadra_membri_squadra_id_socio_id_unique` (`squadra_id`,`socio_id`),
+  KEY `squadra_membri_associazione_id_foreign` (`associazione_id`),
+  KEY `squadra_membri_socio_id_foreign` (`socio_id`),
+  CONSTRAINT `squadra_membri_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `squadra_membri_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `squadra_membri_squadra_id_foreign` FOREIGN KEY (`squadra_id`) REFERENCES `squadre` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `squadre`;
+CREATE TABLE `squadre` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `disciplina` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `categoria` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `attiva` tinyint(1) NOT NULL DEFAULT '1',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `squadre_associazione_id_foreign` (`associazione_id`),
+  CONSTRAINT `squadre_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `storico_attivita_socio`;
 CREATE TABLE `storico_attivita_socio` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -4576,6 +4655,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_25_100000_create_proposte_ore_table', 1),
 ('2026_12_25_110000_add_iscrizioni_online_to_corsi', 1),
 ('2026_12_25_120000_add_prenotazioni_soci_to_spazi', 1),
-('2026_12_25_130000_create_schede_minore_tables', 1);
+('2026_12_25_130000_create_schede_minore_tables', 1),
+('2026_12_25_140000_create_squadre_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

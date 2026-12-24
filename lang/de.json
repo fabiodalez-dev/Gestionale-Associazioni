@@ -823,5 +823,16 @@
     "Hai già chiesto troppi codici oggi: la scheda resta com'era. Riprova domani.": "Du hast heute zu viele Codes angefordert: Das Blatt bleibt, wie es war. Versuche es morgen erneut.",
     "Codice scaduto: chiedine un altro.": "Code abgelaufen: Fordere einen neuen an.",
     "Codice sbagliato.": "Falscher Code.",
-    "L'associazione non usa più le schede dei minori. Puoi cancellare quella che hai scritto.": "Der Verein nutzt die Blätter für Minderjährige nicht mehr. Du kannst dein ausgefülltes Blatt löschen."
+    "L'associazione non usa più le schede dei minori. Puoi cancellare quella che hai scritto.": "Der Verein nutzt die Blätter für Minderjährige nicht mehr. Du kannst dein ausgefülltes Blatt löschen.",
+    "Convocazioni": "Aufgebote",
+    "Convocazioni di :nome": "Aufgebote für :nome",
+    "Nessuna convocazione.": "Keine Aufgebote.",
+    "Risposta mandata.": "Antwort gesendet.",
+    "Ritrovo: :quando": "Treffpunkt: :quando",
+    "Risultato: :risultato": "Ergebnis: :risultato",
+    "Non ha risposto": "Noch keine Antwort",
+    "Ci sarà": "Ist dabei",
+    "Non ci sarà": "Ist nicht dabei",
+    "Rispondi entro il :data. Puoi cambiare idea fino all'inizio.": "Antworte bis zum :data. Du kannst deine Antwort bis zum Beginn ändern.",
+    "Se manca, perché (facoltativo)": "Falls nicht, warum (optional)"
 }

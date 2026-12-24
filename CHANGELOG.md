@@ -11,6 +11,7 @@ Aggiornamento di sicurezza, consigliato a tutti. Nessuna migration e nessuna nuo
 ### Sicurezza
 
 - **Sessioni dello staff dopo un cambio di password.** Con le sessioni su file, la scelta predefinita, cambiare o reimpostare la password non chiudeva gli accessi già aperti su altri dispositivi: una sessione rubata restava valida. Ora si chiudono alla prima richiesta successiva, anche quando la password la impone il super admin. Dopo l'aggiornamento decadono anche le vecchie sessioni nate con una password già cambiata. Segnalato da Ugur Celik (@ucsurf).
+- **spomky-labs/pki-framework 1.6.5.** Corregge un avviso sulla libreria che verifica i certificati (GHSA-p4fv-3wh4-fgcj): una catena costruita apposta poteva tenere occupato il server per diversi secondi.
 
 ## [0.6.0] - 2026-12-23
 

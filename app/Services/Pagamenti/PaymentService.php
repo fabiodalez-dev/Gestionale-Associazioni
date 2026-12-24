@@ -25,6 +25,7 @@ use App\Services\Pagamenti\Gateways\PayPalGatewayInterface;
 use App\Services\Pagamenti\Gateways\SatispayGateway;
 use App\Services\Pagamenti\Gateways\StripeGatewayInterface;
 use App\Services\Prenotazioni\Contracts\GestiscePagamentoPrenotazione;
+use App\Services\Quote\CalcoloQuota;
 use App\Services\Tessere\AnnoSociale;
 use App\Services\Tessere\TesseraIssuer;
 use App\Support\RilanciaConflitti;
@@ -1189,7 +1190,8 @@ class PaymentService
             'socio_id' => $socio->id,
             'associazione_id' => $socio->associazione_id,
             'anno' => $anno,
-            'importo' => $importo,
+            // Una quota già pagata si registra per quanto è stato incassato
+            ...($dataPagamento === null ? app(CalcoloQuota::class)->attributi($socio, $importo, $anno) : ['importo' => $importo]),
             'data_scadenza' => $dataScadenza,
             'data_pagamento' => $dataPagamento,
             'stato' => $dataPagamento !== null ? Quota::STATO_PAGATA : Quota::STATO_DA_PAGARE,

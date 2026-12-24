@@ -6,10 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\PaymentGatewaySetting;
 use App\Models\Quota;
+use App\Models\RiduzioneQuota;
 use App\Models\Tutela;
 use App\Services\Pagamenti\BonificoQuota;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Pagamenti\RicevutaService;
+use App\Services\Quote\CalcoloQuota;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -31,11 +33,12 @@ class PaginaPagamentoController extends Controller
 
         return $this->pagina($request, $quota, [
             'checkout' => route('pagamento.checkout', $token),
+            'codice' => route('pagamento.codice', $token),
             'ricevuta' => route('pagamento.ricevuta', $token),
         ]);
     }
 
-    /** @param array{checkout: string, ricevuta: string} $link */
+    /** @param array{checkout: string, codice: string, ricevuta: string} $link */
     private function pagina(Request $request, Quota $quota, array $link): View
     {
         $config = PaymentGatewaySetting::forTenant($quota->associazione_id);
@@ -59,6 +62,7 @@ class PaginaPagamentoController extends Controller
             // result=success è puramente informativo: la conferma reale arriva dal webhook
             'result' => $request->query('result'),
             'link' => $link,
+            'codiciAttivi' => RiduzioneQuota::query()->withoutGlobalScopes()->where('associazione_id', $quota->associazione_id)->where('tipo', RiduzioneQuota::CODICE)->where('attiva', true)->exists(),
             'bonifico' => $coordinate,
             'qrBonifico' => $coordinate === null ? null : $this->bonifico->qr($coordinate),
         ]);
@@ -78,6 +82,7 @@ class PaginaPagamentoController extends Controller
 
         return $this->pagina($request, $quota, [
             'checkout' => route('pubblico.account.tutele.checkout', $parametri),
+            'codice' => route('pubblico.account.tutele.codice', $parametri),
             'ricevuta' => route('pubblico.account.tutele.ricevuta', $parametri),
         ]);
     }
@@ -88,6 +93,27 @@ class PaginaPagamentoController extends Controller
         $quota->pagataDa((string) $request->user('account')->getAuthIdentifier());
 
         return $this->avviaCheckout($request, $quota, 'pubblico.account.tutele.pagamento', $parametri);
+    }
+
+    public function codice(Request $request, string $token): RedirectResponse
+    {
+        return $this->applicaCodice($request, $this->resolveQuota($token), 'pagamento.show', ['token' => $token]);
+    }
+
+    public function codiceTutela(Request $request, Associazione $associazione, string $tutela, Quota $quota): RedirectResponse
+    {
+        return $this->applicaCodice($request, $quota, 'pubblico.account.tutele.pagamento', $this->parametriTutela($request, $associazione, $quota));
+    }
+
+    /** @param array<string, string> $parametri */
+    private function applicaCodice(Request $request, Quota $quota, string $pagina, array $parametri): RedirectResponse
+    {
+        $dati = $request->validate(['codice' => ['required', 'string', 'max:40']]);
+        if (! $this->tokenScaduto($quota) && ! $quota->isPagata()) {
+            app(CalcoloQuota::class)->applicaCodice($quota, $dati['codice']);
+        }
+
+        return redirect()->route($pagina, $parametri);
     }
 
     /** @return array{associazione: string, tutela: string, quota: string} */
@@ -114,6 +140,9 @@ class PaginaPagamentoController extends Controller
             return redirect()->route($pagina, $parametri);
         }
 
+        if (! CalcoloQuota::checkoutAperto($quota)) {
+            return redirect()->route($pagina, $parametri);
+        }
         $returnUrl = route($pagina, $parametri + ['result' => 'success']);
         $cancelUrl = route($pagina, $parametri + ['result' => 'cancel']);
 

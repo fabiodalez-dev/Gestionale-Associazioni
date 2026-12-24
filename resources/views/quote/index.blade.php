@@ -67,6 +67,9 @@
                 @if ($daVerificare > 0)<span class="badge bg-warning text-dark ms-1">{{ $daVerificare }}</span>@endif
             </a>
         @endcan
+        @can('viewAny', \App\Models\RiduzioneQuota::class)
+            <a href="{{ route('quote.riduzioni.index') }}" class="btn btn-outline-secondary"><i class="bi bi-percent"></i>Riduzioni</a>
+        @endcan
         @if (Route::has('solleciti-quote.index'))
             <a href="{{ route('solleciti-quote.index') }}" class="btn btn-outline-secondary"><i class="bi bi-bell"></i>Solleciti</a>
         @endif
@@ -215,7 +218,7 @@
                                             <span class="text-muted">—</span>
                                         @endif
                                     </td>
-                                    <td class="text-end fw-semibold text-body text-nowrap">{{ $euro((float) $quota->importo) }}</td>
+                                    <td class="text-end fw-semibold text-body text-nowrap">{{ $euro((float) $quota->importo) }}@if ($quota->importo_pieno !== null)<div class="small fw-normal text-muted text-wrap">da {{ $euro((float) $quota->importo_pieno) }}: {{ $quota->riduzione_motivo }}</div>@endif</td>
                                     <td><span class="badge bg-{{ $badgeClass[$stato] ?? 'secondary' }}">{{ $stato }}</span></td>
                                     <td class="text-end text-nowrap">
                                         @include('quote.partials.azioni', ['quota' => $quota, 'stato' => $stato, 'hasOnlineGateway' => $hasOnlineGateway, 'asdAttiva' => $asdAttiva])

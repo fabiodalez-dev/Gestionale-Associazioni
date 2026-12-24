@@ -75,6 +75,18 @@
 
                 <div class="text-center mb-4">
                     <div class="importo-big">{{ $valuta }} {{ number_format((float) $quota->importo, 2, ',', '.') }}</div>
+                    @if ($quota->importo_pieno !== null)
+                        <div class="small text-muted">Invece di {{ $valuta }} {{ number_format((float) $quota->importo_pieno, 2, ',', '.') }}: {{ $quota->riduzione_motivo }}</div>
+                    @endif
+                    @if ($codiciAttivi && $quota->categoria !== \App\Models\Quota::CATEGORIA_CARNET)
+                        <form method="POST" action="{{ $link['codice'] }}" class="input-group input-group-sm mx-auto mt-3" style="max-width: 280px;">
+                            @csrf
+                            <label class="visually-hidden" for="codice">Codice sconto</label>
+                            <input type="text" class="form-control @error('codice') is-invalid @enderror" id="codice" name="codice" maxlength="40" placeholder="Codice sconto" required>
+                            <button type="submit" class="btn btn-outline-secondary">Applica</button>
+                        </form>
+                        @error('codice')<div class="small text-danger mt-1" role="alert">{{ $message }}</div>@enderror
+                    @endif
                 </div>
 
                 @if ($hasStripe || $hasPayPal || $hasSatispay)

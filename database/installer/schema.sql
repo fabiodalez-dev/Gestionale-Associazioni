@@ -2724,6 +2724,10 @@ CREATE TABLE `quote` (
   `updated_at` timestamp NULL DEFAULT NULL,
   `pagata_da_account_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `codice_pagamento` varchar(8) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `importo_pieno` decimal(10,2) DEFAULT NULL,
+  `riduzione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `riduzione_motivo` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `riduzioni_automatiche` tinyint(1) NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   UNIQUE KEY `quote_codice_pagamento_unique` (`associazione_id`,`codice_pagamento`),
   KEY `quote_socio_id_index` (`socio_id`),
@@ -2732,7 +2736,9 @@ CREATE TABLE `quote` (
   KEY `quote_associazione_id_categoria_index` (`associazione_id`,`categoria`),
   KEY `quote_riferimento_type_riferimento_id_index` (`riferimento_type`,`riferimento_id`),
   KEY `quote_pagata_da_account_id_index` (`pagata_da_account_id`),
+  KEY `quote_riduzione_id_foreign` (`riduzione_id`),
   CONSTRAINT `quote_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `quote_riduzione_id_foreign` FOREIGN KEY (`riduzione_id`) REFERENCES `riduzioni_quota` (`id`) ON DELETE SET NULL,
   CONSTRAINT `quote_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -3067,6 +3073,29 @@ CREATE TABLE `richieste_registrazione` (
   KEY `richieste_registrazione_associazione_id_index` (`associazione_id`),
   CONSTRAINT `richieste_registrazione_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE SET NULL,
   CONSTRAINT `richieste_registrazione_gestita_da_foreign` FOREIGN KEY (`gestita_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `riduzioni_quota`;
+CREATE TABLE `riduzioni_quota` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nome` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tipo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `ambito` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'associativa',
+  `parametri` json NOT NULL,
+  `percentuale` decimal(5,2) DEFAULT NULL,
+  `importo` decimal(10,2) DEFAULT NULL,
+  `cumulabile` tinyint(1) NOT NULL DEFAULT '0',
+  `codice` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `usi_massimi` int unsigned DEFAULT NULL,
+  `dal` date DEFAULT NULL,
+  `al` date DEFAULT NULL,
+  `attiva` tinyint(1) NOT NULL DEFAULT '1',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `riduzioni_quota_codice_unique` (`associazione_id`,`codice`),
+  CONSTRAINT `riduzioni_quota_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `righe_banca`;
@@ -4339,6 +4368,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_24_160000_create_conti_tables', 1),
 ('2026_12_24_170000_add_codice_pagamento_to_quote', 1),
 ('2026_12_24_170000_add_indirizzo_esterno_to_elenchi_trasparenza', 1),
-('2026_12_24_180000_add_forfettari_to_rimborsi_spese', 1);
+('2026_12_24_180000_add_forfettari_to_rimborsi_spese', 1),
+('2026_12_24_190000_create_riduzioni_quota_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

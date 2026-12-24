@@ -229,6 +229,18 @@ php artisan app:aggiorna --pacchetto=/percorso/gestionale-associazioni-vX.Y.Z.zi
 
 Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni versione sono nel [CHANGELOG](CHANGELOG.md).
 
+### Aggiornare alla 0.7.0
+
+È una versione funzionale, con 9 migration che aggiungono tabelle e colonne e rendono facoltativa l'email dei soci; nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:
+
+- **soglie di legge ed elenchi per la Trasparenza vanno riletti con il consulente**: il gestionale fa i conti con i dati che trova e indica la norma, non dà un parere. Niente va sul sito senza la tua conferma;
+- **un anno chiuso non si modifica più**: movimenti, giustificativi e saldi restano fermi finché l'amministratore o il presidente non lo riapre scrivendo il motivo;
+- **i movimenti già registrati si assegnano ai conti a mano**, un metodo di pagamento alla volta, da Economia → Conti e casse;
+- **l'accesso con un link via email è spento**: si attiva in Configurazioni → Accesso dei soci. Chi usa la stessa casella di un altro socio può entrare al suo posto;
+- **un nuovo comando nello scheduler**, `iscrizioni:promemoria` alle 8:20: con il cron di `schedule:run` già attivo non c'è niente da configurare.
+
+L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
+
 ### Aggiornare alla 0.6.1
 
 Aggiornamento di sicurezza, senza migration: cambiare o reimpostare la password dello staff chiude ora tutti gli altri accessi aperti, anche con le sessioni su file. Chi ha cambiato la password dal suo ultimo accesso dovrà accedere di nuovo. Dettagli nel [CHANGELOG](CHANGELOG.md).

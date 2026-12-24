@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.7.0] - 2026-12-24
+
+Conti, chiusura dell'anno, obblighi di trasparenza, ammissione dei soci e lettere. 9 migration che aggiungono tabelle e colonne e rendono facoltativa l'email dei soci; nessuna nuova variabile di configurazione.
+
 ### Novità
 
 - **Giustificativi dei movimenti.** A ogni movimento di prima nota si allegano scontrini, ricevute e foto, anche dal telefono. Un filtro mostra le uscite senza giustificativo e un pulsante scarica lo ZIP dell'anno, con i file rinominati per data e numero e l'elenco in CSV. Per i movimenti nati da una fattura o da un rimborso valgono gli allegati già presenti lì.

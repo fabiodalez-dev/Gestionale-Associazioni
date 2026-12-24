@@ -35,6 +35,7 @@
     <dd class="col-sm-9">{{ $carnet->data_acquisto?->format('d/m/Y') }}</dd>
     <dt class="col-sm-3">Scadenza</dt>
     <dd class="col-sm-9">{{ $carnet->data_scadenza?->format('d/m/Y') ?? 'Nessuna' }}</dd>
+    @can('viewAny', \App\Models\Quota::class)
     <dt class="col-sm-3">Quota</dt>
     <dd class="col-sm-9">
         @if ($carnet->quota)
@@ -44,6 +45,7 @@
             —
         @endif
     </dd>
+    @endcan
 </dl>
 
 @if ($puoModificare && ! $annullato)

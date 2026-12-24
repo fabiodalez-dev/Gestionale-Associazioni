@@ -21,6 +21,7 @@ class StoricoTesseramentoExport implements FromCollection, ShouldAutoSize, WithH
     public function __construct(
         private readonly Socio $socio,
         private readonly StoricoTesseramentoService $storico,
+        private readonly bool $conQuote = true,
     ) {}
 
     public function title(): string
@@ -35,13 +36,13 @@ class StoricoTesseramentoExport implements FromCollection, ShouldAutoSize, WithH
     {
         return [
             'Anno', 'Tessere', 'Scadenza tessera', 'Stato tessera',
-            'Quote', 'Importo quote', 'Importo pagato', 'Pagamenti', 'Presenze eventi',
+            ...($this->conQuote ? ['Quote', 'Importo quote', 'Importo pagato', 'Pagamenti'] : []), 'Presenze eventi',
         ];
     }
 
     public function collection(): Collection
     {
-        return $this->storico->timeline($this->socio)->map(function (array $riga) {
+        return $this->storico->timeline($this->socio, $this->conQuote)->map(function (array $riga) {
             /** @var Collection<int, Tessera> $tessere */
             $tessere = $riga['tessere'];
             /** @var Collection<int, Quota> $quote */
@@ -57,10 +58,12 @@ class StoricoTesseramentoExport implements FromCollection, ShouldAutoSize, WithH
                 $tessere->map(fn (Tessera $t) => 'n. '.$t->numero_tessera)->implode('; '),
                 $tessere->map(fn (Tessera $t) => $t->data_scadenza->format('d/m/Y'))->implode('; '),
                 $tessere->map(fn (Tessera $t) => $t->statoVisualizzato())->implode('; '),
-                $quote->map(fn (Quota $q) => $q->tipo)->implode('; '),
-                (float) $quote->sum(fn (Quota $q) => (float) $q->importo),
-                (float) $quote->filter(fn (Quota $q) => $q->isPagata())->sum(fn (Quota $q) => (float) $q->importo),
-                $pagamenti,
+                ...($this->conQuote ? [
+                    $quote->map(fn (Quota $q) => $q->tipo)->implode('; '),
+                    (float) $quote->sum(fn (Quota $q) => (float) $q->importo),
+                    (float) $quote->filter(fn (Quota $q) => $q->isPagata())->sum(fn (Quota $q) => (float) $q->importo),
+                    $pagamenti,
+                ] : []),
                 $riga['presenze'],
             ];
         });

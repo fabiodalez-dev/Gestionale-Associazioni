@@ -58,7 +58,7 @@ class QuoteAnnoSheet implements FromQuery, ShouldAutoSize, WithHeadings, WithMap
             $quota->socio?->cognome,
             $quota->socio?->nome,
             (float) $quota->importo,
-            $quota->stato,
+            $quota->statoCalcolato(),
             $quota->data_pagamento?->format('d/m/Y'),
             $quota->metodo_pagamento,
             $quota->note,

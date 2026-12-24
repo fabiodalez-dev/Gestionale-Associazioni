@@ -105,6 +105,7 @@
             <div class="metric-value">{{ $pendingCount }}<span class="metric-delta text-info">nuove</span></div>
             <div class="metric-foot">pre-iscrizioni in attesa</div>
         </a>
+        @can('viewAny', \App\Models\Quota::class)
         <div class="metric-cell metric-danger">
             <div class="metric-head">
                 <span class="metric-chip"><i class="bi bi-exclamation-triangle"></i></span>
@@ -117,6 +118,7 @@
                 @endif
             </div>
         </div>
+        @endcan
     </div>
 
     @if (session('payment_link'))

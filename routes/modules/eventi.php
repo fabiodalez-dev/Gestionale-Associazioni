@@ -4,6 +4,7 @@ use App\Http\Controllers\Eventi\CheckinPageController;
 use App\Http\Controllers\Eventi\EventoController;
 use App\Http\Controllers\Eventi\PartecipanteController;
 use App\Http\Controllers\Eventi\PrenotazioneEventoController;
+use App\Http\Controllers\Eventi\TariffaEventoController;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Support\Facades\Route;
 use Spatie\Csp\AddCspHeaders;
@@ -27,6 +28,13 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::post('/eventi', [EventoController::class, 'store'])->name('eventi.store');
     Route::put('/eventi/{evento}', [EventoController::class, 'update'])->name('eventi.update');
     Route::delete('/eventi/{evento}', [EventoController::class, 'destroy'])->name('eventi.destroy');
+
+    // Tariffe ed extra
+    Route::get('/eventi/{evento}/tariffe', [TariffaEventoController::class, 'index'])->name('eventi.tariffe.index');
+    Route::post('/eventi/{evento}/tariffe', [TariffaEventoController::class, 'store'])->name('eventi.tariffe.store');
+    Route::post('/eventi/{evento}/tariffe/copia', [TariffaEventoController::class, 'copia'])->name('eventi.tariffe.copia');
+    Route::put('/eventi/{evento}/tariffe/{tariffa}', [TariffaEventoController::class, 'update'])->name('eventi.tariffe.update');
+    Route::delete('/eventi/{evento}/tariffe/{tariffa}', [TariffaEventoController::class, 'destroy'])->name('eventi.tariffe.destroy');
 
     Route::get('/eventi/{evento}/partecipanti', [PartecipanteController::class, 'index'])
         ->name('eventi.partecipanti.index');

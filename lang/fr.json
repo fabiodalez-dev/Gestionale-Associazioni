@@ -725,5 +725,15 @@
     "Ente": "Organisme",
     "Carica o persona": "Fonction ou personne",
     "Causale": "Motif",
-    "Incassato il": "Reçu le"
+    "Incassato il": "Reçu le",
+    "Posto": "Place",
+    "da": "à partir de",
+    "Extra facoltativi": "Options facultatives",
+    "Posti per tariffa": "Places par tarif",
+    "riservata ai soci": "réservé aux membres",
+    "Scegli almeno un posto fra le tariffe.": "Choisissez au moins une place parmi les tarifs.",
+    "Le tariffe di questo evento sono cambiate: ricarica la pagina e scegli di nuovo.": "Les tarifs de cet événement ont changé : rechargez la page et choisissez à nouveau.",
+    "La tariffa «:nome» è riservata ai soci.": "Le tarif « :nome » est réservé aux membres.",
+    "Per «:nome» non ci sono abbastanza posti.": "Il ne reste pas assez de places pour « :nome ».",
+    "Puoi scegliere «:nome» al massimo una volta per posto.": "Vous pouvez choisir « :nome » au maximum une fois par place."
 }

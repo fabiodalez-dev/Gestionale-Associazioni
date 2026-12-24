@@ -97,6 +97,19 @@ class Evento extends Model implements HasMedia
         'istruttore_id',
     ];
 
+    protected static function booted(): void
+    {
+        // Con le tariffe il prezzo dell'evento è quello più basso: quello scritto
+        // nel modulo resta da parte e torna quando le tariffe non ci sono più
+        static::updating(function (self $evento): void {
+            $prezzo = $evento->isDirty('prezzo') ? TariffaEvento::prezzoDa($evento->id) : null;
+            if ($prezzo !== null && (float) $evento->prezzo !== $prezzo) {
+                $evento->prezzo_senza_tariffe = $evento->prezzo;
+                $evento->prezzo = $prezzo;
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [
@@ -104,6 +117,7 @@ class Evento extends Model implements HasMedia
             'data_fine' => 'datetime',
             'capienza' => 'integer',
             'prezzo' => 'decimal:2',
+            'prezzo_senza_tariffe' => 'decimal:2',
             'budget' => 'decimal:2',
             'iscrizioni_dal' => 'datetime',
             'iscrizioni_al' => 'datetime',
@@ -271,6 +285,12 @@ class Evento extends Model implements HasMedia
         }
 
         return true;
+    }
+
+    /** @return HasMany<TariffaEvento, $this> */
+    public function tariffe(): HasMany
+    {
+        return $this->hasMany(TariffaEvento::class, 'evento_id');
     }
 
     public function isAPagamento(): bool

@@ -729,5 +729,15 @@
     "Ente": "Stelle",
     "Carica o persona": "Amt oder Person",
     "Causale": "Zweck",
-    "Incassato il": "Erhalten am"
+    "Incassato il": "Erhalten am",
+    "Posto": "Platz",
+    "da": "ab",
+    "Extra facoltativi": "Optionale Extras",
+    "Posti per tariffa": "Plätze nach Tarif",
+    "riservata ai soci": "nur für Mitglieder",
+    "Scegli almeno un posto fra le tariffe.": "Wähle mindestens einen Platz aus den Tarifen.",
+    "Le tariffe di questo evento sono cambiate: ricarica la pagina e scegli di nuovo.": "Die Tarife dieser Veranstaltung haben sich geändert: Lade die Seite neu und wähle noch einmal.",
+    "La tariffa «:nome» è riservata ai soci.": "Der Tarif „:nome“ ist nur für Mitglieder.",
+    "Per «:nome» non ci sono abbastanza posti.": "Für „:nome“ gibt es nicht genug freie Plätze.",
+    "Puoi scegliere «:nome» al massimo una volta per posto.": "Du kannst „:nome“ höchstens einmal pro Platz wählen."
 }

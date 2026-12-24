@@ -46,7 +46,8 @@ class PrenotazioneController extends Controller
             $prenotazione = $this->prenotazioni->crea(
                 $account,
                 $evento,
-                (int) $request->validated('posti'),
+                (int) ($request->validated('posti') ?? 1),
+                tariffe: $request->tariffe(),
             );
         } catch (PrenotazioneException $e) {
             return back()

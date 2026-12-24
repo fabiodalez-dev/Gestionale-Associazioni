@@ -708,5 +708,15 @@
     "Ente": "Entidad",
     "Carica o persona": "Cargo o persona",
     "Causale": "Concepto",
-    "Incassato il": "Cobrado el"
+    "Incassato il": "Cobrado el",
+    "Posto": "Plaza",
+    "da": "desde",
+    "Extra facoltativi": "Extras opcionales",
+    "Posti per tariffa": "Plazas por tarifa",
+    "riservata ai soci": "solo para socios",
+    "Scegli almeno un posto fra le tariffe.": "Elige al menos una plaza entre las tarifas.",
+    "Le tariffe di questo evento sono cambiate: ricarica la pagina e scegli di nuovo.": "Las tarifas de este evento han cambiado: recarga la página y elige de nuevo.",
+    "La tariffa «:nome» è riservata ai soci.": "La tarifa «:nome» es solo para socios.",
+    "Per «:nome» non ci sono abbastanza posti.": "No quedan plazas suficientes para «:nome».",
+    "Puoi scegliere «:nome» al massimo una volta per posto.": "Puedes elegir «:nome» como máximo una vez por plaza."
 }

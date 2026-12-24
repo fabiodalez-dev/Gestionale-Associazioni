@@ -86,7 +86,7 @@
                         <dl class="row mb-0 small">
                             <dt class="col-5">{{ __('Importo totale') }}</dt>
                             <dd class="col-7">&euro; {{ number_format((float) $prenotazione->importo_totale, 2, ',', '.') }}
-                                <span class="text-muted">({{ $prenotazione->posti }} &times; &euro; {{ number_format((float) $prenotazione->prezzo_unitario, 2, ',', '.') }})</span>
+                                @if ($prenotazione->righe->isNotEmpty()) @include('pubblico.prenotazioni._righe') @else <span class="text-muted">({{ $prenotazione->posti }} &times; &euro; {{ number_format((float) $prenotazione->prezzo_unitario, 2, ',', '.') }})</span> @endif
                             </dd>
                             @if ($prenotazione->pagata_at !== null)
                                 <dt class="col-5">{{ __('Pagata il') }}</dt>

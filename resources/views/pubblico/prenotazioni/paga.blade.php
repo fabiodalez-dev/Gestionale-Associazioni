@@ -48,6 +48,7 @@
                 <div class="text-muted small mt-1">
                     {{ __('Prenotazione') }} <span class="codice-prenotazione">{{ $prenotazione->codice }}</span>
                     &middot; {{ __('Posti:') }} <strong>{{ $prenotazione->posti }}</strong>
+                    @include('pubblico.prenotazioni._righe')
                 </div>
             </div>
 

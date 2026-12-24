@@ -32,6 +32,8 @@
                     </div>
                     <form method="POST" action="{{ route('pubblico.account.tutele.prenota', [$associazione->slug, $tutela, $evento]) }}">
                         @csrf
+                        <input type="hidden" name="posti" value="1">
+                        @include('pubblico.eventi._scelta-tariffe', ['tariffe' => $evento->tariffe, 'massimo' => 1, 'socio' => true])
                         <button class="btn btn-primary" type="submit"
                                 aria-label="{{ __('Prenota un posto per :titolo', ['titolo' => $evento->titolo]) }}">
                             {{ __('Prenota un posto') }}

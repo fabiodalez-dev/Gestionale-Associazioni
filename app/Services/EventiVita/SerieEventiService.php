@@ -131,6 +131,12 @@ class SerieEventiService
 
         $dati = array_intersect_key($dati, array_flip(self::CAMPI_SERIE));
 
+        // Con le tariffe il prezzo è il più basso di questa data: alle altre
+        // non si propaga, altrimenti chi non ha tariffe costerebbe così poco
+        if ($evento->tariffe()->where('attiva', true)->where('extra', false)->exists()) {
+            unset($dati['prezzo']);
+        }
+
         if ($dati === []) {
             return 0;
         }

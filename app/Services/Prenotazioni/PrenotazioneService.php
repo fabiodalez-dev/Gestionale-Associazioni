@@ -84,15 +84,25 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
      * - evento pieno + lista d'attesa attiva → lista_attesa;
      * - evento pieno + lista d'attesa disattivata → PrenotazioneException.
      *
+     * Se l'evento ha tariffe, i posti sono la somma di quelle scelte.
+     *
+     * @param  array<string, int>  $tariffe  tariffa_id => quantità
+     *
      * @throws PrenotazioneException
      */
-    public function crea(Account $account, Evento $evento, int $posti = 1, ?Tutela $tutela = null): Prenotazione
+    public function crea(Account $account, Evento $evento, int $posti = 1, ?Tutela $tutela = null, array $tariffe = []): Prenotazione
     {
         if ($account->associazione_id !== $evento->associazione_id) {
             throw PrenotazioneException::tenantNonCoerente();
         }
 
-        $prenotazione = DB::transaction(function () use ($account, $evento, $posti, $tutela): Prenotazione {
+        $prenotazione = DB::transaction(function () use ($account, $evento, $posti, $tutela, $tariffe): Prenotazione {
+            // Mutex per-evento: tutte le decisioni sui posti avvengono qui dentro.
+            // Viene prima di ogni lettura: una SELECT semplice fisserebbe la
+            // fotografia dei dati prima del lock e i posti presi nel frattempo
+            // non si vedrebbero
+            $evento = $this->lockEvento($evento->id);
+
             $socioTutelato = null;
             if ($tutela !== null) {
                 $rapporto = Tutela::attivePer($account)->lockForUpdate()->find($tutela->id);
@@ -101,8 +111,6 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
                     throw PrenotazioneException::nonAutorizzato();
                 }
             }
-            // Mutex per-evento: tutte le decisioni sui posti avvengono qui dentro
-            $evento = $this->lockEvento($evento->id);
 
             // Evento eliminato mentre la richiesta attendeva il lock (il
             // lock non applica il filtro del cestino): non prenotabile
@@ -115,6 +123,11 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
             if ($evento->isRiservatoAiSoci()
                 && $socioTutelato === null && ! VitaSocialeService::accountAbilitatoSoloSoci($account)) {
                 throw PrenotazioneException::riservatoAiSoci();
+            }
+
+            ['posti' => $posti, 'righe' => $righe] = app(TariffeEvento::class)->componi($evento, $posti, $tariffe, $socioTutelato !== null || VitaSocialeService::accountAbilitatoSoloSoci($account));
+            if ($socioTutelato !== null && $posti !== 1) {
+                throw PrenotazioneException::nonAutorizzato();
             }
 
             $maxPosti = max(1, (int) $evento->max_posti_per_prenotazione);
@@ -143,7 +156,11 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
                 throw PrenotazioneException::doppiaPrenotazione();
             }
 
-            $aPagamento = $evento->isAPagamento();
+            // Prezzi del momento della prenotazione
+            $importo = round($righe === []
+                ? (float) $evento->prezzo * $posti
+                : array_sum(array_map(fn (array $r) => $r['prezzo'] * $r['quantita'], $righe)), 2);
+            $aPagamento = $importo > 0;
             $disponibili = $this->postiDisponibiliLocked($evento);
 
             if ($disponibili === null || $posti <= $disponibili) {
@@ -167,8 +184,6 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
                 throw PrenotazioneException::postiEsauriti();
             }
 
-            $prezzoUnitario = round((float) $evento->prezzo, 2);
-
             $prenotazione = Prenotazione::create([
                 'associazione_id' => $evento->associazione_id,
                 'evento_id' => $evento->id,
@@ -178,11 +193,14 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
                 'qr_token' => Prenotazione::generaQrToken(),
                 'stato' => $stato,
                 'posti' => $posti,
-                // Snapshot del prezzo al momento della prenotazione
-                'prezzo_unitario' => $prezzoUnitario,
-                'importo_totale' => round($prezzoUnitario * $posti, 2),
+                // Con le tariffe è una media: il dettaglio sta nelle righe
+                'prezzo_unitario' => round($importo / $posti, 2),
+                'importo_totale' => $importo,
                 'scadenza_pagamento_at' => $scadenzaPagamento,
             ]);
+            foreach ($righe as $riga) {
+                $prenotazione->righe()->create($riga + ['associazione_id' => $evento->associazione_id]);
+            }
 
             $this->accodaNotifica(match ($stato) {
                 Prenotazione::STATO_CONFERMATA => 'notificaConfermata',

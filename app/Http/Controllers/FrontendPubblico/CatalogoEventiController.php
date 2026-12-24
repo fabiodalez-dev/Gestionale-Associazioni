@@ -73,7 +73,7 @@ class CatalogoEventiController extends Controller
 
         $dati = [
             'associazione' => $associazione,
-            'eventi' => $query->paginate(self::PER_PAGINA)->withQueryString(),
+            'eventi' => $query->withExists(['tariffe' => fn (Builder $q) => $q->where('attiva', true)->where('extra', false)])->paginate(self::PER_PAGINA)->withQueryString(),
             'filtri' => $filtri,
             'filtriAttivi' => $filtri['q'] !== '' || $filtri['periodo'] !== '' || $filtri['prezzo'] !== '' || $filtri['disponibili'],
         ];

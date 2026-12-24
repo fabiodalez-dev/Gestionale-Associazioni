@@ -56,6 +56,7 @@
                     @if ((float) $prenotazione->importo_totale > 0)
                         &middot; {{ __('Totale:') }} <strong>&euro; {{ number_format((float) $prenotazione->importo_totale, 2, ',', '.') }}</strong>
                     @endif
+                    @include('pubblico.prenotazioni._righe')
                 </div>
             </div>
 

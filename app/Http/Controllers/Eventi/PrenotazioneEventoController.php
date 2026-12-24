@@ -53,6 +53,7 @@ class PrenotazioneEventoController extends Controller
             ->with([
                 'account' => fn ($q) => $q->withTrashed(),
                 'checkinUtente',
+                'righe',
                 'socioTutelato',
             ])
             ->when($stato !== 'all', fn ($q) => $q->where('stato', $stato))
@@ -286,6 +287,7 @@ class PrenotazioneEventoController extends Controller
             ->with([
                 'account' => fn ($q) => $q->withTrashed(),
                 'checkinUtente',
+                'righe',
             ])
             ->when($stato !== 'all', fn ($q) => $q->where('stato', $stato))
             ->orderByDesc('created_at')
@@ -299,7 +301,7 @@ class PrenotazioneEventoController extends Controller
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, CellaSicura::riga([
                 'Codice', 'Cognome', 'Nome', 'Email', 'Posti', 'Stato',
-                'Importo', 'Gateway', 'Pagata il', 'Posti entrati', 'Check-in', 'Operatore check-in', 'Creata il',
+                'Importo', 'Gateway', 'Pagata il', 'Posti entrati', 'Check-in', 'Operatore check-in', 'Creata il', 'Tariffe',
             ]), ';');
 
             foreach ($prenotazioni as $p) {
@@ -319,6 +321,7 @@ class PrenotazioneEventoController extends Controller
                     $p->checkin_at?->format('d/m/Y H:i'),
                     $p->checkinUtente?->nome_completo,
                     $p->created_at?->format('d/m/Y H:i'),
+                    $p->righe->map(fn ($r) => $r->quantita.' × '.$r->nome)->implode(', '),
                 ]), ';');
             }
 

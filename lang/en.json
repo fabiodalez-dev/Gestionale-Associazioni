@@ -718,5 +718,15 @@
     "Ente": "Body",
     "Carica o persona": "Office or person",
     "Causale": "Purpose",
-    "Incassato il": "Received on"
+    "Incassato il": "Received on",
+    "Posto": "Place",
+    "da": "from",
+    "Extra facoltativi": "Optional extras",
+    "Posti per tariffa": "Places by ticket type",
+    "riservata ai soci": "members only",
+    "Scegli almeno un posto fra le tariffe.": "Choose at least one place from the ticket types.",
+    "Le tariffe di questo evento sono cambiate: ricarica la pagina e scegli di nuovo.": "The ticket types for this event have changed: reload the page and choose again.",
+    "La tariffa «:nome» è riservata ai soci.": "The “:nome” ticket is for members only.",
+    "Per «:nome» non ci sono abbastanza posti.": "There are not enough places left for “:nome”.",
+    "Puoi scegliere «:nome» al massimo una volta per posto.": "You can choose “:nome” at most once per place."
 }

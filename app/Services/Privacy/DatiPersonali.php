@@ -156,6 +156,7 @@ class DatiPersonali
                     'evento' => $p->evento?->titolo,
                     'data_evento' => $p->evento?->data_evento?->toIso8601String(),
                     'luogo' => $p->evento?->luogo,
+                    'tariffe' => $p->righe()->withoutGlobalScopes()->get()->map->only(['nome', 'prezzo', 'quantita'])->all(),
                 ], ['qr_token', 'gateway_transaction_id', 'checkin_utente_id', 'approvata_da']))
                 ->all(),
             'richieste_iscrizione' => $this->righe(

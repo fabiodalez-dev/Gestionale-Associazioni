@@ -36,7 +36,8 @@
 @section('content')
     @php
         $esaurito = $postiDisponibili !== null && $postiDisponibili <= 0;
-        $aPagamento = (float) $evento->prezzo > 0;
+        $tariffe = $evento->tariffe()->attive()->orderByDesc('prezzo')->get();
+        $aPagamento = (float) $evento->prezzo > 0 || $tariffe->contains(fn ($t) => (float) $t->prezzo > 0);
 
         // Motivo specifico per la CTA disabilitata (evento non prenotabile)
         $motivoChiusura = null;
@@ -100,7 +101,9 @@
                         @endif
                         <li class="mb-1">
                             <i class="bi bi-tag me-2"></i>
-                            @if ($aPagamento)
+                            @if ($tariffe->isNotEmpty())
+                                @foreach ($tariffe->sortBy('extra') as $tariffa)<span class="d-inline-block me-2">{{ $tariffa->nome }}: {{ (float) $tariffa->prezzo > 0 ? '€ '.number_format((float) $tariffa->prezzo, 2, ',', '.') : __('Gratuito') }}</span>@endforeach
+                            @elseif ($aPagamento)
                                 &euro; {{ __(':prezzo a persona', ['prezzo' => number_format((float) $evento->prezzo, 2, ',', '.')]) }}
                             @else
                                 {{ __('Gratuito') }}
@@ -170,6 +173,7 @@
                     @elseif (Route::has('pubblico.eventi.prenota'))
                         <form method="POST" action="{{ route('pubblico.eventi.prenota', ['associazione' => $associazione->slug, 'evento' => $evento->id]) }}">
                             @csrf
+                            @if (! $tariffe->contains('extra', false))
                             <div class="mb-3">
                                 <label for="posti" class="form-label">{{ __('Numero di posti') }}</label>
                                 <select name="posti" id="posti" class="form-select">
@@ -178,6 +182,8 @@
                                     @endforeach
                                 </select>
                             </div>
+                            @endif
+                            @include('pubblico.eventi._scelta-tariffe', ['massimo' => (int) $evento->max_posti_per_prenotazione, 'socio' => \App\Services\EventiVita\VitaSocialeService::accountAbilitatoSoloSoci(auth('account')->user())])
                             <button type="submit" class="btn btn-primary w-100">
                                 @if ($esaurito && $evento->lista_attesa_attiva)
                                     <i class="bi bi-hourglass-split me-1"></i> {{ __('Entra in lista d\'attesa') }}

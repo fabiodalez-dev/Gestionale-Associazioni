@@ -18,14 +18,31 @@ class PrenotaEventoRequest extends FormRequest
         return $this->user('account') !== null;
     }
 
+    /** Il tutore prenota sempre un solo posto, quello del minore: il modulo non lo chiede. */
+    protected function prepareForValidation(): void
+    {
+        if ($this->route('tutela') !== null) {
+            $this->merge(['posti' => 1]);
+        }
+    }
+
     /**
      * @return array<string, array<int, string>>
      */
     public function rules(): array
     {
         return [
-            'posti' => ['required', 'integer', 'min:1', 'max:255'],
+            // Con le tariffe i posti sono la somma delle quantità
+            'posti' => ['required_without:tariffe', 'integer', 'min:1', 'max:255'],
+            'tariffe' => ['array', 'max:50'],
+            'tariffe.*' => ['nullable', 'integer', 'between:0,255'],
         ];
+    }
+
+    /** @return array<string, int> */
+    public function tariffe(): array
+    {
+        return array_map(intval(...), $this->validated('tariffe') ?? []);
     }
 
     /**

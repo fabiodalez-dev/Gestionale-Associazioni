@@ -7,6 +7,7 @@ use App\Models\Associazione;
 use App\Services\Tessere\TesseraWallet;
 use App\Settings\AccessoSettings;
 use App\Settings\AsdSettings;
+use App\Settings\BeneficiariSettings;
 use App\Settings\CorsiSettings;
 use App\Settings\GoogleCalendarSettings;
 use App\Settings\SmsSettings;
@@ -104,6 +105,15 @@ class ServiziEsterniController extends Controller
         $associazione->asd()->aggiorna($dati + ['carnet_scala_al_kiosk' => $request->boolean('carnet_scala_al_kiosk')]);
 
         return redirect()->route('configurazioni.index', ['section' => 'corsi'])->with('success', 'Impostazioni salvate.');
+    }
+
+    public function beneficiari(Request $request): RedirectResponse
+    {
+        $associazione = $this->associazione();
+        $this->authorize('manageSettings', $associazione);
+        $associazione->impostazioni(BeneficiariSettings::class)->aggiorna(['attivo' => $request->boolean('attivo'), 'solo_codice' => $request->boolean('solo_codice')]);
+
+        return redirect()->route('configurazioni.index', ['section' => 'beneficiari'])->with('success', 'Impostazioni salvate.');
     }
 
     /** Area dell'istruttore in area soci: spenta finché non si sceglie. */

@@ -29,6 +29,11 @@ class RegolaConservazione extends Model
             'da' => 'dalla decisione',
             'cosa' => 'Restano data ed esito. Si cancellano i dati del modulo e i motivi del rifiuto e del ricorso.',
         ],
+        'beneficiari' => [
+            'nome' => 'Beneficiari dei servizi',
+            'da' => 'dall\'ultimo servizio ricevuto',
+            'cosa' => 'Restano codice, tipo, numero di persone e servizi, per i conteggi. Si cancellano nome, recapito, note e tessera, e la scheda si chiude.',
+        ],
         'account_inutilizzati' => [
             'nome' => 'Account mai più usati',
             'da' => 'dall\'ultimo accesso o dall\'ultima prenotazione',

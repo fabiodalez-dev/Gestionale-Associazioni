@@ -40,6 +40,12 @@
             @if (! empty($d['attivita']['eventi_per_tipo']))
                 <li>Per tipo: {{ collect($d['attivita']['eventi_per_tipo'])->map(fn ($n, $t) => "{$t} {$n}")->join('; ') }}{{ ! empty($d['attivita']['eventi_in_serie']) ? '; '.$d['attivita']['eventi_in_serie'].' in serie ricorrenti' : '' }}.</li>
             @endif
+            @if (! empty($d['attivita']['servizi']['servizi']))
+                <li>Aiuti e servizi: {{ $d['attivita']['servizi']['interventi'] }} interventi per {{ $d['attivita']['servizi']['persone'] }} persone.</li>
+                @foreach ($d['attivita']['servizi']['servizi'] as $servizio)
+                    <li>{{ $servizio['nome'] }}: {{ rtrim(rtrim(number_format((float) $servizio['quantita'], 2, ',', '.'), '0'), ',') }} {{ $servizio['unita'] }}, {{ $servizio['persone'] }} persone.</li>
+                @endforeach
+            @endif
             @foreach ($d['attivita']['progetti'] ?? [] as $progetto)
                 <li>Progetto {{ $progetto['nome'] }}: {{ $progetto['stato'] }}, avanzamento {{ $progetto['avanzamento'] }}%.</li>
             @endforeach

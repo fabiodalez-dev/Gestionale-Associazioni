@@ -10,6 +10,7 @@ use App\Models\ArticoloMateriale;
 use App\Models\Associazione;
 use App\Models\Attrezzatura;
 use App\Models\Bando;
+use App\Models\Beneficiario;
 use App\Models\BilancioSociale;
 use App\Models\Carnet;
 use App\Models\CarnetMovimento;
@@ -34,6 +35,7 @@ use App\Models\FatturaEmessa;
 use App\Models\FirmaDocumento;
 use App\Models\Importazione;
 use App\Models\ImportazioneErrore;
+use App\Models\Intervento;
 use App\Models\IscrizioneCorso;
 use App\Models\Istruttore;
 use App\Models\Lettera;
@@ -68,6 +70,7 @@ use App\Models\SquadraMembro;
 use App\Models\Tessera;
 use App\Models\TesseramentoSportivo;
 use App\Models\TipoAbilitazione;
+use App\Models\TipoServizio;
 use App\Models\TrattamentoDati;
 use App\Models\Turno;
 use App\Models\Utente;
@@ -76,6 +79,7 @@ use App\Models\VolontarioRegistro;
 use App\Models\WebhookUscita;
 use App\Services\Soci\NumeroProgressivoService;
 use App\Services\Tessere\AnnoSociale;
+use App\Settings\BeneficiariSettings;
 use App\Settings\CorsiSettings;
 use Illuminate\Support\Str;
 
@@ -111,6 +115,7 @@ final class RotteMobileDati
             $this->preparaSquadre($tenant, $esistente);
             $this->preparaAbilitazioni($tenant, $esistente);
             $this->preparaInfortuni($tenant);
+            $this->preparaBeneficiari($tenant);
             $this->preparaLotteria($tenant);
             $this->preparaModulo($tenant);
 
@@ -169,6 +174,7 @@ final class RotteMobileDati
         $this->preparaSquadre($tenant, $socio);
         $this->preparaAbilitazioni($tenant, $socio);
         $this->preparaInfortuni($tenant);
+        $this->preparaBeneficiari($tenant);
         $this->preparaLotteria($tenant);
         $this->preparaModulo($tenant);
 
@@ -437,6 +443,18 @@ final class RotteMobileDati
             Sinistro::create(['associazione_id' => $tenant->id, 'accaduto_il' => now()->subDays(2)->setTime(18, 30), 'registrato_da' => 'E2E', 'denuncia_entro' => today()->addDay(),
                 'dati' => ['persona' => 'Persona di prova con un nome lungo', 'ruolo' => 'pubblico', 'luogo' => 'Palestra comunale', 'descrizione' => 'Caduta durante la prova.', 'copertura' => 'Polizza del tesseramento']]);
         }
+    }
+
+    private function preparaBeneficiari(Associazione $tenant): void
+    {
+        $tenant->impostazioni(BeneficiariSettings::class)->aggiorna(['attivo' => true, 'solo_codice' => false]);
+        if (Beneficiario::withoutGlobalScopes()->where('associazione_id', $tenant->id)->exists()) {
+            return;
+        }
+        $scheda = Beneficiario::create(['associazione_id' => $tenant->id, 'codice' => 'B-0001', 'tipo' => 'nucleo', 'componenti' => 4, 'informativa_il' => today(), 'dati' => ['nome' => 'Nucleo di prova con un nome lungo', 'recapito' => '3330000000']]);
+        $scheda->nuovaTessera();
+        $tipo = TipoServizio::create(['associazione_id' => $tenant->id, 'nome' => 'Pacco alimentare', 'unita' => 'pacchi']);
+        Intervento::create(['associazione_id' => $tenant->id, 'beneficiario_id' => $scheda->id, 'tipo_servizio_id' => $tipo->id, 'data' => today(), 'quantita' => 2]);
     }
 
     private function preparaAbilitazioni(Associazione $tenant, Socio $socio): void

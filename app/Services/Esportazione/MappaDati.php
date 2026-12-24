@@ -82,6 +82,7 @@ class MappaDati
         'accounts' => ['password', 'remember_token'],
         // Il testo contiene i link personali di pagamento, rinnovo e disiscrizione
         'email_log' => ['body_html'],
+        'beneficiari' => ['token'],
         'feedback_eventi' => ['token'],
         'quote' => ['payment_token', 'payment_token_expires'],
         'soci' => ['email_opt_out_token', 'password_hash', 'password_reset_token', 'password_reset_expires', 'rinnovo_token', 'rinnovo_token_expires'],
@@ -93,6 +94,8 @@ class MappaDati
 
     /** Tabelle che escono solo per chi ha il permesso di leggerle. */
     public const RISERVATE = [
+        'beneficiari' => 'beneficiari.gestire',
+        'interventi' => 'beneficiari.gestire',
         'movimenti_ingresso' => 'minori.salute',
         'schede_minore' => 'minori.salute',
         'sinistri' => 'sinistri.gestire',

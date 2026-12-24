@@ -19,6 +19,7 @@
         'sms' => ['bi-chat-dots', 'SMS'],
         'moduli' => ['bi-palette', 'Moduli pubblici'],
         'corsi' => ['bi-calendar2-week', 'Corsi e laboratori'],
+        'beneficiari' => ['bi-box2-heart', 'Beneficiari e servizi'],
         'asd' => ['bi-trophy', 'Modalità ASD/SSD'],
         'comunicazione' => ['bi-megaphone', 'Comunicazione'],
         'invito' => ['bi-qr-code', 'Invita al mini-sito'],
@@ -566,6 +567,10 @@
 
         @if ($section === 'corsi')
             @include('struttura.configurazioni._corsi')
+        @endif
+
+        @if ($section === 'beneficiari')
+            @include('struttura.configurazioni._beneficiari')
         @endif
 
         @if ($section === 'asd')

@@ -64,6 +64,9 @@ final class RuoliAssociazione
         'minori.salute' => 'Schede riservate dei minori',
         // Dati sulla salute: all'inizio solo l'amministratore
         'sinistri.gestire' => 'Registro degli infortuni',
+        // Persone aiutate, spesso fragili: all'inizio solo l'amministratore
+        'beneficiari.gestire' => 'Schede dei beneficiari e numeri dei servizi',
+        'beneficiari.consegnare' => 'Registrare i servizi con il solo codice del beneficiario',
         // Dato giudiziario: all'inizio solo l'amministratore
         'abilitazioni.riservate' => 'Controlli riservati (casellario)',
     ];
@@ -82,6 +85,8 @@ final class RuoliAssociazione
         'checkin.create' => ['presidente', 'vicepresidente', 'segretario', 'addetto_checkin'],
         'minori.salute' => ['referente_minori'],
         'sinistri.gestire' => ['referente_infortuni'],
+        'beneficiari.gestire' => ['referente_beneficiari'],
+        'beneficiari.consegnare' => ['referente_beneficiari', 'addetto_servizi'],
         'abilitazioni.riservate' => ['referente_controlli'],
     ];
 
@@ -98,6 +103,8 @@ final class RuoliAssociazione
         'addetto_checkin' => ['label' => 'Addetto check-in', 'descrizione' => 'Solo scanner, kiosk e presenze di eventi e assemblee, e kiosk delle presenze in sede: nessun accesso ad anagrafica, quote, tessere ed export.'],
         'referente_minori' => ['label' => 'Referente dei minori', 'descrizione' => 'Apre le schede riservate dei minori e può registrare le tutele. Si aggiunge a un\'altra carica che vede i soci.'],
         'referente_infortuni' => ['label' => 'Referente degli infortuni', 'descrizione' => 'Tiene il registro degli infortuni, con i dati sulla salute. Serve vedere tutte le sedi; per collegare i soci si aggiunge a un\'altra carica che li vede.'],
+        'referente_beneficiari' => ['label' => 'Referente dei beneficiari', 'descrizione' => 'Gestisce le schede dei beneficiari e i numeri dei servizi. Serve vedere tutte le sedi.'],
+        'addetto_servizi' => ['label' => 'Addetto ai servizi', 'descrizione' => 'Registra i servizi con il solo codice o la tessera del beneficiario, senza vedere le schede. Serve vedere tutte le sedi.'],
         'referente_controlli' => ['label' => 'Referente dei controlli', 'descrizione' => 'Registra e vede i controlli riservati, come il casellario. Si aggiunge a un\'altra carica che gestisce le abilitazioni.'],
     ];
 
@@ -164,6 +171,8 @@ final class RuoliAssociazione
             // Solo il permesso speciale: si somma a una carica che vede i soci
             'referente_minori' => ['manuale' => 'v'],
             'referente_controlli' => ['manuale' => 'v', 'abilitazioni' => 'v'],
+            'referente_beneficiari' => ['manuale' => 'v'],
+            'addetto_servizi' => ['manuale' => 'v'],
             'referente_infortuni' => ['manuale' => 'v'],
         ];
     }

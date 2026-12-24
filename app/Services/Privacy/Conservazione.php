@@ -3,6 +3,7 @@
 namespace App\Services\Privacy;
 
 use App\Models\Account;
+use App\Models\Beneficiario;
 use App\Models\Cessazione;
 use App\Models\Istruttore;
 use App\Models\RegolaConservazione;
@@ -67,6 +68,7 @@ class Conservazione
                     match (true) {
                         $riga instanceof Socio => $this->soci->riduci($riga),
                         $riga instanceof RichiestaIscrizione => activity()->withoutLogging(fn () => $riga->forceFill(['dati_form' => [], 'motivo_rifiuto' => null, 'ricorso_motivi' => null])->save()),
+                        $riga instanceof Beneficiario => $riga->riduci(),
                         $riga instanceof Account => activity()->withoutLogging(fn () => $riga->anonimizza()),
                         default => null,
                     };
@@ -95,7 +97,7 @@ class Conservazione
             ->whereIn('categoria', array_keys(RegolaConservazione::CATEGORIE))->orderBy('categoria')->pluck('mesi', 'categoria')->all();
     }
 
-    /** @return Builder<Socio>|Builder<RichiestaIscrizione>|Builder<Account> */
+    /** @return Builder<Socio>|Builder<RichiestaIscrizione>|Builder<Beneficiario>|Builder<Account> */
     private function query(string $categoria, string $associazioneId, int $mesi): Builder
     {
         $limite = today()->subMonthsNoOverflow($mesi);
@@ -107,6 +109,9 @@ class Conservazione
                 // Un ricorso si chiude da quando è deciso
                 ->where(fn (Builder $q) => $q->whereNull('ricorso_chiesto_il')->orWhere('ricorso_deciso_il', '<', $limite->toDateString()))
                 ->where(fn (Builder $q) => $q->whereJsonLength('dati_form', '>', 0)->orWhereNotNull('motivo_rifiuto')->orWhereNotNull('ricorso_motivi')),
+            'beneficiari' => Beneficiario::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)
+                ->whereNull('ridotto_il')->whereNotNull('dati')->where('created_at', '<', $limite)
+                ->whereDoesntHave('interventi', fn (Builder $q) => $q->withoutGlobalScopes()->whereDate('data', '>=', $limite->toDateString())),
             default => $this->accountInutilizzati($associazioneId, $limite),
         };
     }
@@ -154,6 +159,8 @@ class Conservazione
         return ['id' => (string) $m->getKey()] + match (true) {
             $m instanceof Socio => ['nome' => $m->nome_completo.' (n. '.$m->numero_socio.')', 'dettaglio' => 'cessato il '.$data($m->cessazioni()->withoutGlobalScopes()->latest('data')->first()?->data)],
             $m instanceof RichiestaIscrizione => ['nome' => trim(($m->dati_form['nome'] ?? '').' '.($m->dati_form['cognome'] ?? '')) ?: 'Domanda senza nome', 'dettaglio' => 'rifiutata il '.$data($m->gestita_at)],
+            // Chi cura la conservazione può non avere il permesso sulle schede: solo il codice
+            $m instanceof Beneficiario => ['nome' => $m->codice, 'dettaglio' => 'registrato il '.$data($m->created_at)],
             $m instanceof Account => ['nome' => trim($m->nome.' '.$m->cognome), 'dettaglio' => $m->ultimo_accesso_at === null ? 'mai entrato, creato il '.$data($m->created_at) : 'ultimo accesso il '.$data($m->ultimo_accesso_at)],
             default => ['nome' => '', 'dettaglio' => ''],
         };

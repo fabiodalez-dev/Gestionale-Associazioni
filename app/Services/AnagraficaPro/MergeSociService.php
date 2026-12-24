@@ -12,6 +12,7 @@ use App\Models\DocumentoSocio;
 use App\Models\EventoPartecipante;
 use App\Models\FirmaDocumento;
 use App\Models\FirmaModulo;
+use App\Models\Intervento;
 use App\Models\IscrizioneCorso;
 use App\Models\IscrizionePush;
 use App\Models\Istruttore;
@@ -260,7 +261,7 @@ class MergeSociService
                 SchedaMinore::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)->where('socio_id', $duplicato->id)->update(['socio_id' => $principale->id]);
             }
 
-            foreach ([VolontarioRegistro::class, MandatoSepa::class, RimborsoSpese::class, ConsegnaMateriale::class, IscrizionePush::class, PrenotazioneSpazio::class, MovimentoIngresso::class, Abilitazione::class, Sinistro::class, RispostaModulo::class, RichiestaInteressato::class] as $modello) {
+            foreach ([VolontarioRegistro::class, MandatoSepa::class, RimborsoSpese::class, ConsegnaMateriale::class, IscrizionePush::class, PrenotazioneSpazio::class, MovimentoIngresso::class, Abilitazione::class, Sinistro::class, Intervento::class, RispostaModulo::class, RichiestaInteressato::class] as $modello) {
                 $modello::query()->withoutGlobalScopes()
                     ->where('associazione_id', $associazioneId)
                     ->where('socio_id', $duplicato->id)

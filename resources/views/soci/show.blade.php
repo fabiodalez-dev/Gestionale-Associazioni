@@ -4,8 +4,10 @@
 
 @section('content')
     @php
+        // Errori delle finestre delle quote: il loro tab vince anche su ?tab=
+        $erroreQuote = in_array(old('_form'), ['quota', 'pagamento_quota'], true) && $errors->any();
         // Errori del caricamento documenti: si riapre il tab Documenti
-        $tab = request('tab', match (true) {
+        $tab = $erroreQuote ? 'quote-tessere' : request('tab', match (true) {
             // Errori del form del tesseramento sportivo: si riapre il tab Sport
             in_array(old('_form'), ['tesseramento_sportivo', 'iscrizione_corso', 'carnet'], true) && $errors->any() => 'sport',
             $errors->hasAny(['file', 'tipo_documento', 'sottotipo', 'data_rilascio', 'data_scadenza']) => 'documenti',
@@ -28,7 +30,7 @@
         $tesseraCorrente = $socio->ultimaTessera;
         $associazioneSocio = $socio->associazione;
         $inizialiSocio = mb_strtoupper(mb_substr((string) $socio->nome, 0, 1).mb_substr((string) $socio->cognome, 0, 1));
-        $versatoTotale = $vedeQuote ? (float) $socio->quote()->whereNotNull('data_pagamento')->sum('importo') : null;
+        $versatoTotale = $vedeQuote ? $riepilogoQuote['versato'] : null;
         $anniSocio = $socio->data_iscrizione ? (int) $socio->data_iscrizione->diffInYears(now()) : null;
         $numeroTessere = $socio->tessere()->count();
     @endphp
@@ -311,26 +313,7 @@
         {{-- Tab Quote e Tessere --}}
         <div class="tab-pane fade {{ $tab === 'quote-tessere' ? 'show active' : '' }}" id="tab-quote-tessere" role="tabpanel">
             @if ($vedeQuote)
-            <h5>Quote</h5>
-            @if ($socio->quote->isEmpty())
-                <p class="text-muted">Nessuna quota registrata.</p>
-            @else
-                <div class="table-responsive">
-                    <table class="table table-sm">
-                        <thead><tr><th>Anno</th><th>Importo</th><th>Stato</th><th>Data pagamento</th></tr></thead>
-                        <tbody>
-                            @foreach ($socio->quote as $quota)
-                                <tr>
-                                    <td>{{ $quota->anno }}</td>
-                                    <td>€ {{ number_format((float) $quota->importo, 2, ',', '.') }}</td>
-                                    <td><span class="badge bg-{{ $quota->isPagata() ? 'success' : 'warning text-dark' }}">{{ $quota->statoCalcolato() }}</span></td>
-                                    <td>{{ $quota->data_pagamento?->format('d/m/Y') ?? '—' }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
+                @include('soci.partials.quote')
             @endif
 
             <h5 class="{{ $vedeQuote ? 'mt-4' : '' }}">Tessere</h5>
@@ -373,7 +356,7 @@
                 $tipoDocVecchio = old('tipo_documento');
                 // Valori inviati da questo form: non quelli del form del tesseramento
                 // sportivo (stessi nomi di campo) né array da una richiesta manomessa
-                $vecchioDocumento = fn (string $campo): string => ! in_array(old('_form'), ['tesseramento_sportivo', 'iscrizione_corso', 'carnet'], true) && is_string(old($campo)) ? old($campo) : '';
+                $vecchioDocumento = fn (string $campo): string => ! in_array(old('_form'), ['tesseramento_sportivo', 'iscrizione_corso', 'carnet', 'quota', 'pagamento_quota'], true) && is_string(old($campo)) ? old($campo) : '';
             @endphp
             <form method="POST" action="{{ route('soci.documenti.store', $socio) }}" enctype="multipart/form-data" class="row g-2 align-items-end mb-4">
                 @csrf
@@ -559,6 +542,11 @@
             @endif
         </div>
     </div>
+
+    {{-- Finestre delle quote: una volta sola, fuori dai tab --}}
+    @if ($vedeQuote)
+        @include('quote.partials.modali', ['socioFisso' => $socio])
+    @endif
 @endsection
 
 @can('update', $socio)

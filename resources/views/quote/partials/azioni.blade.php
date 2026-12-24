@@ -36,6 +36,7 @@
             @if ($hasOnlineGateway)
                 <form method="POST" action="{{ route('quote.payment-link', $quota) }}" class="d-inline">
                     @csrf
+                    @if ($daSocio ?? false)<input type="hidden" name="da" value="socio">@endif
                     <button type="submit" class="btn btn-outline-primary" title="Genera link pagamento">
                         <i class="bi bi-link-45deg"></i>
                     </button>
@@ -43,7 +44,7 @@
             @endif
         @endcan
     @else
-        <a href="{{ route('quote.ricevuta', $quota) }}" class="btn btn-outline-secondary" title="Scarica ricevuta PDF">
+        <a href="{{ route('quote.ricevuta', ['quota' => $quota] + (($daSocio ?? false) ? ['da' => 'socio'] : [])) }}" class="btn btn-outline-secondary" title="Scarica ricevuta PDF">
             <i class="bi bi-file-earmark-pdf"></i>
         </a>
     @endif
@@ -62,6 +63,7 @@
               data-conferma="Eliminare definitivamente questa quota?">
             @csrf
             @method('DELETE')
+            @if ($daSocio ?? false)<input type="hidden" name="da" value="socio">@endif
             <button type="submit" class="btn btn-outline-danger" title="Elimina">
                 <i class="bi bi-trash"></i>
             </button>

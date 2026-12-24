@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Quote;
 
 use App\Http\Controllers\Concerns\AvvisaGiornoChiuso;
+use App\Http\Controllers\Concerns\TornaAlleQuote;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Quote\StoreQuotaRequest;
 use App\Http\Requests\Quote\UpdateQuotaRequest;
@@ -13,6 +14,7 @@ use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\TipoSocio;
 use App\Services\Quote\CalcoloQuota;
+use App\Services\Quote\FiltroQuote;
 use App\Services\Tessere\AnnoSociale;
 use App\Services\Verifica\DocumentoVerificaService;
 use App\Support\CellaSicura;
@@ -21,6 +23,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -28,6 +31,7 @@ class QuotaController extends Controller
 {
     use AuthorizesRequests;
     use AvvisaGiornoChiuso;
+    use TornaAlleQuote;
 
     /**
      * Lista quote con filtro anno (SQL) e filtro stato.
@@ -38,26 +42,15 @@ class QuotaController extends Controller
     {
         $this->authorize('viewAny', Quota::class);
 
-        $year = $request->query('year', 'Tutti');
-        $status = $request->query('status', 'Tutti');
-        $categoria = $this->categoriaFiltro($request);
+        $filtro = FiltroQuote::daRichiesta($request);
+        $year = $filtro->anno;
 
         $oggi = now()->startOfDay();
 
-        $query = Quota::query()
+        $quote = $filtro->applica(Quota::query())
             ->with(['socio' => fn ($q) => $q->withTrashed()])
-            ->orderByDesc('data_scadenza');
-
-        if ($year !== 'Tutti' && $year !== '') {
-            $query->where('anno', (int) $year);
-        }
-
-        // Categoria (quota associativa, corso, carnet, centro estivo: modalità ASD)
-        if ($categoria !== null) {
-            $query->where('categoria', $categoria);
-        }
-
-        $quote = $query->conStato(is_string($status) ? $status : 'Tutti')->paginate(25)->withQueryString();
+            ->orderByDesc('data_scadenza')
+            ->paginate(25)->withQueryString();
 
         $anni = Quota::query()->distinct()->orderByDesc('anno')->pluck('anno');
 
@@ -69,7 +62,7 @@ class QuotaController extends Controller
         // KPI dell'anno scelto (anno sociale corrente se il filtro è "Tutti":
         // la stagione sportiva per le ASD a stagione, issue #83)
         $annoSociale = AnnoSociale::delTenant();
-        $annoKpi = $year !== 'Tutti' && $year !== '' ? (int) $year : $annoSociale->corrente($oggi);
+        $annoKpi = $filtro->annoScelto() ?? $annoSociale->corrente($oggi);
         $base = fn () => Quota::query()->where('anno', $annoKpi);
         $incassato = (float) $base()->whereNotNull('data_pagamento')->sum('importo');
         $incassatoPrecedente = (float) Quota::query()->where('anno', $annoKpi - 1)->whereNotNull('data_pagamento')->sum('importo');
@@ -84,9 +77,7 @@ class QuotaController extends Controller
             'pagate' => $base()->whereNotNull('data_pagamento')->count(),
             'online' => $base()->whereNotNull('data_pagamento')->whereIn('metodo_pagamento', ['stripe', 'paypal', 'satispay', 'carta'])->count(),
         ];
-        $perAnno = fn () => Quota::query()
-            ->when($year !== 'Tutti' && $year !== '', fn ($q) => $q->where('anno', (int) $year))
-            ->when($categoria !== null, fn ($q) => $q->where('categoria', $categoria));
+        $perAnno = fn () => $filtro->senzaStato(Quota::query());
         $conteggiStato = [
             'Tutti' => $perAnno()->count(),
             Quota::STATO_PAGATA => $perAnno()->conStato(Quota::STATO_PAGATA)->count(),
@@ -120,49 +111,47 @@ class QuotaController extends Controller
             'gateway' => $config,
             'quote' => $quote,
             'anni' => $anni,
+            'filtro' => $filtro,
             'filtroAnno' => $year,
-            'filtroStato' => $status,
-            'filtroCategoria' => $categoria,
+            'filtroStato' => $filtro->stato,
+            'filtroCategoria' => $filtro->categoria,
             'asdAttiva' => $asdAttiva,
             'corsiAttivi' => $corsiAttivi,
             'hasStripe' => $hasStripe,
             'hasPayPal' => $hasPayPal,
             'hasSatispay' => $config !== null && $config->isSatispayOperational(),
+            'hasOnlineGateway' => $config !== null && $config->hasOperationalGateway(),
         ]);
     }
 
     /**
-     * Export CSV delle quote con gli stessi filtri dell'elenco (anno, stato).
+     * Export CSV delle quote con gli stessi filtri dell'elenco; con `socio`
+     * (scheda del socio) solo le sue. Il socio passa dagli scope di
+     * associazione e di sede: uno non raggiungibile dà 404.
      */
     public function export(Request $request): StreamedResponse
     {
         $this->authorize('viewAny', Quota::class);
 
-        $year = (string) $request->query('year', 'Tutti');
-        $status = (string) $request->query('status', 'Tutti');
-        $categoria = $this->categoriaFiltro($request);
-        $oggi = now()->startOfDay();
-
-        $query = Quota::query()->with(['socio' => fn ($q) => $q->withTrashed()])->orderBy('anno')->orderBy('data_scadenza');
-        if ($year !== 'Tutti' && $year !== '') {
-            $query->where('anno', (int) $year);
-        }
-        if ($categoria !== null) {
-            $query->where('categoria', $categoria);
+        $filtro = FiltroQuote::daRichiesta($request);
+        $query = $filtro->applica(Quota::query())->with(['socio' => fn ($q) => $q->withTrashed()])
+            ->orderBy('anno')->orderBy('data_scadenza')->orderBy('id');
+        $socio = null;
+        if ($request->has('socio')) {
+            $socio = Socio::query()->findOrFail((string) $request->string('socio'));
+            $this->authorize('view', $socio);
+            $query->where('socio_id', $socio->id);
         }
 
-        $nome = 'quote-'.($year !== 'Tutti' ? $year.'-' : '').now()->format('Ymd').'.csv';
+        $nome = 'quote-'.($socio !== null ? Str::slug($socio->cognome.'-'.$socio->nome).'-' : '')
+            .($filtro->annoScelto() !== null ? $filtro->annoScelto().'-' : '').now()->format('Ymd').'.csv';
 
-        return response()->streamDownload(function () use ($query, $status): void {
+        return response()->streamDownload(function () use ($query): void {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // BOM: Excel apre correttamente gli accenti
             fputcsv($out, CellaSicura::riga(['Numero socio', 'Cognome', 'Nome', 'Email', 'Tipo', 'Anno', 'Importo', 'Scadenza', 'Stato', 'Data pagamento', 'Metodo']), ';');
-            $query->chunk(500, function ($quote) use ($out, $status): void {
+            $query->chunk(500, function ($quote) use ($out): void {
                 foreach ($quote as $quota) {
-                    $stato = $quota->statoCalcolato();
-                    if ($status !== 'Tutti' && $status !== $stato) {
-                        continue;
-                    }
                     fputcsv($out, CellaSicura::riga([
                         $quota->socio?->numero_socio,
                         $quota->socio?->cognome,
@@ -172,7 +161,7 @@ class QuotaController extends Controller
                         $quota->anno,
                         number_format((float) $quota->importo, 2, ',', ''),
                         $quota->data_scadenza->format('d/m/Y'),
-                        $stato,
+                        $quota->statoCalcolato(),
                         $quota->data_pagamento?->format('d/m/Y'),
                         $quota->metodo_pagamento,
                     ]), ';');
@@ -180,16 +169,6 @@ class QuotaController extends Controller
             });
             fclose($out);
         }, $nome, ['Content-Type' => 'text/csv; charset=UTF-8']);
-    }
-
-    /**
-     * Categoria scelta nel filtro dell'elenco, null per tutte o se non valida.
-     */
-    private function categoriaFiltro(Request $request): ?string
-    {
-        $categoria = $request->query('categoria');
-
-        return is_string($categoria) && array_key_exists($categoria, Quota::CATEGORIE) ? $categoria : null;
     }
 
     public function store(StoreQuotaRequest $request): RedirectResponse
@@ -202,7 +181,7 @@ class QuotaController extends Controller
         ]);
 
         return $this->avvisaScadenzaChiusa(
-            redirect()->route('quote.index')->with('success', 'Quota creata.'),
+            $this->tornaAlleQuote($quota)->with('success', 'Quota creata.'),
             $quota,
         );
     }
@@ -212,7 +191,7 @@ class QuotaController extends Controller
         $this->authorize('update', $quota);
 
         $quota->update($request->validated());
-        $risposta = redirect()->route('quote.index')->with('success', 'Quota aggiornata.');
+        $risposta = $this->tornaAlleQuote($quota)->with('success', 'Quota aggiornata.');
 
         return $quota->wasChanged('data_scadenza') ? $this->avvisaScadenzaChiusa($risposta, $quota) : $risposta;
     }
@@ -273,10 +252,10 @@ class QuotaController extends Controller
         });
 
         if ($blocco !== null) {
-            return redirect()->route('quote.index')->with('error', $blocco);
+            return $this->tornaAlleQuote($quota)->with('error', $blocco);
         }
 
-        return redirect()->route('quote.index')->with('success', 'Quota eliminata con successo.');
+        return $this->tornaAlleQuote($quota)->with('success', 'Quota eliminata con successo.');
     }
 
     /**

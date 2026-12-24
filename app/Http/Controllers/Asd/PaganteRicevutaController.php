@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Asd;
 
+use App\Http\Controllers\Concerns\TornaAlleQuote;
 use App\Http\Controllers\Controller;
 use App\Models\Quota;
 use App\Models\Ricevuta;
@@ -27,6 +28,7 @@ use Illuminate\Support\Facades\DB;
 class PaganteRicevutaController extends Controller
 {
     use AuthorizesRequests;
+    use TornaAlleQuote;
 
     public function __construct(private readonly NotaFiscaleRicevuta $fisco) {}
 
@@ -71,14 +73,15 @@ class PaganteRicevutaController extends Controller
 
         $ricevuta->refresh();
         $mancanti = $this->fisco->completaDetrazione($ricevuta);
+        $da = $this->dallaSchedaSocio() ? ['da' => 'socio'] : [];
         if ($mancanti !== []) {
             // Manca ancora altro: il download ripete l'avviso con cosa manca
-            return redirect()->route('quote.ricevuta', $quota);
+            return redirect()->route('quote.ricevuta', ['quota' => $quota] + $da);
         }
 
         $socio = Socio::query()->find($ricevuta->socio_id ?? $quota->socio_id);
 
-        return redirect()->to($socio !== null ? route('soci.show', $socio) : route('quote.index'))
+        return redirect()->to($socio !== null ? route('soci.show', ['socio' => $socio] + ($da !== [] ? ['tab' => 'quote-tessere'] : [])) : route('quote.index'))
             ->with('success', "Nota per la detrazione aggiunta alla ricevuta n. {$ricevuta->numero_completo}. "
                 .'Una copia già inviata per email o scaricata prima non ha la nota: va mandata di nuovo.');
     }

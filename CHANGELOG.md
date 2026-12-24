@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Quote e pagamenti nella scheda del socio.** Il tab «Quote e Tessere» ha lo stesso dettaglio e le stesse azioni della pagina delle quote: nuova quota con il socio già scelto, modifica, pagamento, link, ricevuta ed eliminazione. In più ci sono versato, da pagare e scaduto, i filtri e il CSV del solo socio. Dopo ogni azione si resta nella scheda (#178).
+
 ### Correzioni
 
 - **Quote pagate in contanti o con bonifico.** Un pagamento registrato a mano o con addebito SEPA segnava la data ma non lo stato. Per questo l'elenco degli aventi diritto di un'assemblea riservata a chi è in regola escludeva quei soci, e il calendario dello staff, il riquadro «Quote non pagate» e l'API li contavano ancora come da pagare. Ora decide sempre la data di pagamento, anche per le quote già registrate. **Se hai già preparato l'elenco di un'assemblea futura, aggiornalo.**

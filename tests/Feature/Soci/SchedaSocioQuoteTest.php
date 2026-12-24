@@ -5,8 +5,10 @@ namespace Tests\Feature\Soci;
 use App\Exports\AnagraficaPro\AnagraficaProExport;
 use App\Exports\AnagraficaPro\QuoteAnnoSheet;
 use App\Exports\StoricoTesseramentoExport;
+use App\Models\Associazione;
 use App\Models\Carnet;
 use App\Models\Quota;
+use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Pagamenti\PaymentService;
@@ -128,5 +130,103 @@ class SchedaSocioQuoteTest extends TestCase
         $this->freezeSecond();
         $controlla($this->admin, 9, [2026, 2019]);
         $controlla($this->utenteCon(['soci.view']), 5, [2026]);
+    }
+
+    public function test_le_azioni_dalla_scheda_tornano_alla_scheda(): void
+    {
+        $socio = $this->creaSocio();
+        $scheda = route('soci.show', ['socio' => $socio, 'tab' => 'quote-tessere']);
+        $dati = ['socio_id' => $socio->id, 'anno' => 2026, 'importo' => '30', 'data_scadenza' => now()->addDays(60)->toDateString(), 'tipo' => 'Quota Associativa'];
+        $this->configuraStripe();
+        $this->actingAs($this->admin);
+
+        $this->post(route('quote.store'), $dati + ['da' => 'socio'])->assertRedirect($scheda)->assertSessionHas('success');
+        $quota = Quota::query()->sole();
+        $this->put(route('quote.update', $quota), ['importo' => '35'] + $dati + ['da' => 'socio'])->assertRedirect($scheda);
+        $this->assertSame('35.00', $quota->fresh()->importo);
+
+        $this->followingRedirects()->post(route('quote.payment-link', $quota), ['da' => 'socio'])->assertOk()
+            ->assertViewIs('soci.show')->assertSee('id="paymentLinkInput"', false);
+
+        $paga = ['payment_method' => 'contanti', 'payment_date' => now()->toDateString(), 'da' => 'socio'];
+        $this->post(route('quote.pagamento', $quota), $paga)->assertRedirect($scheda);
+        $this->followingRedirects()->post(route('quote.pagamento', $quota), $paga)->assertOk()
+            ->assertViewIs('soci.show')->assertSee('data-pagamento-doppio', false)->assertSee('Registra comunque');
+
+        $this->post(route('quote.destroy', $quota), ['_method' => 'DELETE', 'da' => 'socio'])->assertRedirect($scheda);
+        $this->assertSame(0, Quota::query()->count());
+
+        // Senza `da`, o con un valore qualsiasi, si torna all'elenco delle quote
+        $this->post(route('quote.store'), $dati)->assertRedirect(route('quote.index'));
+        $this->post(route('quote.store'), $dati + ['da' => 'https://example.test'])->assertRedirect(route('quote.index'));
+    }
+
+    public function test_dalla_scheda_la_quota_resta_del_socio_e_gli_errori_riaprono_il_tab(): void
+    {
+        $socio = $this->creaSocio();
+        $altro = $this->creaSocio();
+        $quota = $this->creaQuota($socio);
+        $dati = ['anno' => 2026, 'importo' => '30', 'data_scadenza' => '2026-12-31', 'tipo' => 'Quota Associativa', '_form' => 'quota'];
+        $this->actingAs($this->admin);
+
+        $this->put(route('quote.update', $quota), $dati + ['socio_id' => $altro->id, 'da' => 'socio'])->assertSessionHasErrors('socio_id');
+        $this->assertSame($socio->id, $quota->fresh()->socio_id);
+
+        // data_scadenza è anche un campo dei documenti, e l'indirizzo chiedeva un altro tab
+        $this->from(route('soci.show', [$socio, 'tab' => 'documenti']))->followingRedirects()
+            ->post(route('quote.store'), ['data_scadenza' => 'non una data', 'socio_id' => $socio->id, 'da' => 'socio'] + $dati)->assertOk()
+            ->assertSee('class="tab-pane fade show active" id="tab-quote-tessere"', false)
+            ->assertDontSee('class="tab-pane fade show active" id="tab-documenti"', false)
+            ->assertDontSee('non una data');
+
+        // Dall'elenco delle quote il socio si può ancora cambiare
+        $this->put(route('quote.update', $quota), $dati + ['socio_id' => $altro->id])->assertRedirect(route('quote.index'));
+        $this->assertSame($altro->id, $quota->fresh()->socio_id);
+    }
+
+    public function test_filtri_riepilogo_e_csv_solo_del_socio(): void
+    {
+        $socio = $this->creaSocio(['cognome' => 'Rossi', 'nome' => 'Ada']);
+        $altro = $this->creaSocio(['cognome' => 'Estraneo']);
+        $this->creaQuota($socio, ['tipo' => 'Vecchia pagata', 'anno' => 2024, 'importo' => 10, 'data_pagamento' => '2024-02-01', 'data_scadenza' => '2024-03-01']);
+        $this->creaQuota($socio, ['tipo' => 'Scaduta ieri', 'anno' => 2025, 'importo' => 20, 'data_scadenza' => now()->subDay()->toDateString()]);
+        $this->creaQuota($socio, ['tipo' => 'Futura', 'anno' => 2026, 'importo' => 40, 'data_scadenza' => now()->addDays(90)->toDateString()]);
+        $this->creaQuota($altro, ['tipo' => 'Di un altro', 'anno' => 2025, 'data_scadenza' => now()->subDay()->toDateString()]);
+        $this->actingAs($this->admin);
+
+        $this->get(route('soci.show', [$socio, 'tab' => 'quote-tessere']))->assertOk()
+            ->assertSeeInOrder(['data-riepilogo-quote', '€ 10,00', '€ 60,00', '€ 20,00'], false);
+        $risposta = $this->get(route('soci.show', [$socio, 'tab' => 'quote-tessere', 'status' => Quota::STATO_SCADUTA]))->assertOk();
+        $this->assertSame(['Scaduta ieri'], $risposta->viewData('quoteFiltrate')->pluck('tipo')->all());
+        // Il riepilogo resta su tutte le quote
+        $this->assertSame(60.0, $risposta->viewData('riepilogoQuote')['da_pagare']);
+
+        $csv = $this->get(route('quote.export', ['socio' => $socio->id, 'status' => Quota::STATO_SCADUTA]))->assertOk();
+        $this->assertStringContainsString('quote-rossi-ada-', (string) $csv->headers->get('content-disposition'));
+        $testo = $csv->streamedContent();
+        $this->assertStringContainsString('Scaduta ieri', $testo);
+        $this->assertStringNotContainsString('Futura', $testo);
+        $this->assertStringNotContainsString('Di un altro', $testo);
+
+        $estraneo = Socio::factory()->create(['associazione_id' => Associazione::factory()->create()->id]);
+        $this->get(route('quote.export', ['socio' => $estraneo->id]))->assertNotFound();
+        // Un valore vuoto non diventa "tutti i soci"
+        $this->get(route('quote.export').'?socio=')->assertNotFound();
+    }
+
+    public function test_azioni_secondo_i_permessi_e_pagante_del_minorenne(): void
+    {
+        $this->associazione->asd()->aggiorna(['attiva' => true]);
+        $socio = $this->creaSocio(['data_nascita' => now()->subYears(10)->toDateString(), 'tutore_nome' => 'Tina Tutrice', 'tutore_codice_fiscale' => 'RSSTNI80A41H501X']);
+        $this->creaQuota($socio);
+        $url = route('soci.show', [$socio, 'tab' => 'quote-tessere']);
+
+        $this->actingAs($this->admin)->get($url)->assertOk()
+            ->assertSee('data-quota-pay', false)->assertSee('Tina Tutrice')->assertSee('btnNuovaQuota', false);
+        // Solo modifica: la finestra c'è, "Nuova quota" ed "Elimina" no
+        $this->actingAs($this->utenteCon(['soci.view', 'quote.view', 'quote.update']))->get($url)->assertOk()
+            ->assertSee('id="quotaModal"', false)->assertDontSee('id="btnNuovaQuota"', false)->assertDontSee('Eliminare definitivamente questa quota?');
+        $this->actingAs($this->utenteCon(['soci.view', 'quote.view']))->get($url)->assertOk()
+            ->assertDontSee('id="quotaModal"', false)->assertDontSee('data-quota-pay=', false);
     }
 }

@@ -128,4 +128,20 @@ class TerminiAmmissioneTest extends TestCase
             ->post(route('richieste-iscrizione.ricorso.esito', $domanda), ['esito' => 'accolto', 'data' => now()->toDateString()])->assertNotFound();
         $this->assertNull($domanda->fresh()->ricorso_esito);
     }
+
+    public function test_la_cancellazione_dell_account_svuota_domanda_e_ricorso(): void
+    {
+        IscrizioniSettings::per($this->associazione)->aggiorna(['ricorso_giorni' => 60]);
+        $domanda = $this->rifiuta($this->domanda());
+        $link = (string) $domanda->linkRicorso();
+        $domanda->forceFill(['ricorso_chiesto_il' => now(), 'ricorso_motivi' => 'Motivi personali'])->save();
+
+        $domanda->account->anonimizza();
+
+        $domanda->refresh();
+        $this->assertSame([], $domanda->dati_form);
+        $this->assertNull($domanda->ricorso_motivi);
+        $this->assertFalse($domanda->ricorsoDaDecidere());
+        $this->get($link)->assertNotFound();
+    }
 }

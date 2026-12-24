@@ -96,7 +96,7 @@ class ImpostazioniAssociazioneTest extends TestCase
             $iscrizioni->save();
         }
 
-        $this->assertSame(4, DB::table('settings')->where('associazione_id', $associazione->id)->count());
+        $this->assertSame(6, DB::table('settings')->where('associazione_id', $associazione->id)->count());
         $this->assertFalse(IscrizioniSettings::per($associazione->fresh())->diretta());
     }
 

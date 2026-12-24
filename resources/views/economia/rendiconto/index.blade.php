@@ -7,6 +7,7 @@
 
     /** @var \App\Services\Economia\RendicontoPerCassa $rendiconto */
     $anno = $rendiconto->anno;
+    $cal = $rendiconto->calendario;
     $importo = fn (float $valore) => '€ '.number_format($valore, 2, ',', '.');
     $saldi = $rendiconto->disponibilita();
     $entrate = $rendiconto->entratePerLimiti();
@@ -28,7 +29,7 @@
 <form method="GET" action="{{ route('rendiconto-cassa.index') }}" class="row g-2 align-items-end mb-3">
     <div class="col-6 col-md-2">
         <label class="form-label small mb-1" for="anno">Anno</label>
-        <input type="number" class="form-control form-control-sm" id="anno" name="anno" min="2000" max="{{ now()->year + 1 }}" value="{{ $anno }}">
+        <input type="number" class="form-control form-control-sm" id="anno" name="anno" min="2000" max="{{ now()->year + 1 }}" value="{{ $anno }}" @if (! $cal->solare()) aria-describedby="annoAiuto" @endif>
     </div>
     <div class="col-6 col-md-4">
         <label class="form-label small mb-1" for="modello">Modello</label>
@@ -38,22 +39,23 @@
         </select>
     </div>
     <div class="col-12 col-md-2"><button type="submit" class="btn btn-sm btn-outline-primary w-100">Aggiorna</button></div>
+    @if (! $cal->solare())<div class="col-12 form-text" id="annoAiuto">Esercizio {{ $cal->etichetta($anno) }}, {{ $cal->periodo($anno) }}. L'anno è quello in cui finisce.</div>@endif
 </form>
 
 @foreach ([$anno, $anno - 1] as $a)
     @if (($mancanti = $rendiconto->daClassificare($a))['numero'] > 0)
         <div class="alert alert-warning" data-da-classificare="{{ $a }}">
-            <strong>{{ $mancanti['numero'] === 1 ? '1 movimento' : $mancanti['numero'].' movimenti' }} del {{ $a }} fuori dal rendiconto</strong>
+            <strong>{{ $mancanti['numero'] === 1 ? '1 movimento' : $mancanti['numero'].' movimenti' }} del {{ $cal->etichetta($a) }} fuori dal rendiconto</strong>
             perché senza una voce: entrate {{ $importo($mancanti['entrate']) }}, uscite {{ $importo($mancanti['uscite']) }}.
-            Assegna una voce alle categorie qui sotto; i movimenti senza categoria si completano nella <a href="{{ route('prima-nota.index', ['dal' => $a.'-01-01', 'al' => $a.'-12-31']) }}">prima nota</a>.
+            Assegna una voce alle categorie qui sotto; i movimenti senza categoria si completano nella <a href="{{ route('prima-nota.index', array_combine(['dal', 'al'], $cal->giorni($a))) }}">prima nota</a>.
         </div>
     @endif
 @endforeach
 
 @if ($limiteSuperato === 'D')
-    <div class="alert alert-warning" data-limite="D">Entrate del {{ $anno - 1 }}, quelle che contano per il {{ $anno }}: {{ $importo($entrate) }}. Oltre {{ $personalita ? '60.000 € con la personalità giuridica' : '300.000 €' }} il rendiconto per cassa non basta: serve il bilancio con rendiconto gestionale.</div>
+    <div class="alert alert-warning" data-limite="D">Entrate del {{ $cal->etichetta($anno - 1) }}, quelle che contano per il {{ $cal->etichetta($anno) }}: {{ $importo($entrate) }}. Oltre {{ $personalita ? '60.000 € con la personalità giuridica' : '300.000 €' }} il rendiconto per cassa non basta: serve il bilancio con rendiconto gestionale.</div>
 @elseif ($limiteSuperato === 'E')
-    <div class="alert alert-warning" data-limite="E">Entrate del {{ $anno - 1 }}, quelle che contano per il {{ $anno }}: {{ $importo($entrate) }}. Il Modello E è ammesso fino a 60.000 €: usa il Modello D. Con la personalità giuridica serve invece il bilancio con rendiconto gestionale.</div>
+    <div class="alert alert-warning" data-limite="E">Entrate del {{ $cal->etichetta($anno - 1) }}, quelle che contano per il {{ $cal->etichetta($anno) }}: {{ $importo($entrate) }}. Il Modello E è ammesso fino a 60.000 €: usa il Modello D. Con la personalità giuridica serve invece il bilancio con rendiconto gestionale.</div>
 @endif
 @if ($modello === 'E' && $anno < 2026)
     <div class="alert alert-warning" data-modello-e-anno>Il Modello E si usa dal rendiconto dell'esercizio 2026: per il {{ $anno }} usa il Modello D.</div>
@@ -85,12 +87,12 @@
         <div class="row g-3">
             @foreach ([['_precedente', 1], ['', 0]] as [$suffisso, $i])
                 <div class="col-6 col-md-3">
-                    <label class="form-label" for="saldo_cassa{{ $suffisso }}">Cassa al 31/12/{{ $anno - $i }}</label>
+                    <label class="form-label" for="saldo_cassa{{ $suffisso }}">Cassa al {{ $cal->al($anno - $i)->format('d/m/Y') }}</label>
                     <input type="number" step="0.01" min="0" class="form-control" id="saldo_cassa{{ $suffisso }}" name="saldo_cassa{{ $suffisso }}" value="{{ old('saldo_cassa'.$suffisso, $campo($saldi['cassa'][$i])) }}">
                     @if ($daiConti[$i]['cassa'] !== null)<div class="form-text" data-dai-conti>Dai conti: {{ $importo($daiConti[$i]['cassa']) }}@if ($contiFuori[$i]['cassa'] !== []) (senza {{ implode(', ', $contiFuori[$i]['cassa']) }}: il saldo iniziale è di dopo)@endif</div>@endif
                 </div>
                 <div class="col-6 col-md-3">
-                    <label class="form-label" for="saldo_banca{{ $suffisso }}">Banca al 31/12/{{ $anno - $i }}</label>
+                    <label class="form-label" for="saldo_banca{{ $suffisso }}">Banca al {{ $cal->al($anno - $i)->format('d/m/Y') }}</label>
                     <input type="number" step="0.01" class="form-control" id="saldo_banca{{ $suffisso }}" name="saldo_banca{{ $suffisso }}" value="{{ old('saldo_banca'.$suffisso, $campo($saldi['banca'][$i])) }}">
                     @if ($daiConti[$i]['banca'] !== null)<div class="form-text" data-dai-conti>Dai conti: {{ $importo($daiConti[$i]['banca']) }}@if ($contiFuori[$i]['banca'] !== []) (senza {{ implode(', ', $contiFuori[$i]['banca']) }}: il saldo iniziale è di dopo)@endif</div>@endif
                 </div>
@@ -169,7 +171,7 @@
 </div>
 
 <p class="small text-muted">
-    Anno solare, importi lordi della prima nota. I limiti si verificano sulle entrate dell'anno precedente.
+    {{ $cal->solare() ? 'Anno solare' : 'Esercizio '.$cal->periodo($anno) }}, importi lordi della prima nota. I limiti si verificano sulle entrate dell'esercizio precedente.
     Modello D: enti non commerciali con entrate fino a 300.000 €, o fino a 60.000 € se hanno la personalità giuridica.
     Modello E: enti non commerciali con entrate fino a 60.000 €, dall'esercizio 2026. Prima del deposito al RUNTS fai verificare il rendiconto al consulente.
 </p>

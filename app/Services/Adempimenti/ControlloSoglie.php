@@ -7,6 +7,7 @@ use App\Models\Movimento;
 use App\Models\RendicontoCassa;
 use App\Models\Socio;
 use App\Models\VolontarioRegistro;
+use App\Services\Economia\CalendarioEsercizi;
 use App\Services\Economia\RendicontoPerCassa;
 use App\Settings\EnteSettings;
 use App\Support\ModalitaAsdAttiva;
@@ -37,26 +38,27 @@ class ControlloSoglie
     public function calcola(Associazione $associazione, int $anno): array
     {
         $ente = $associazione->impostazioni(EnteSettings::class);
+        $calendario = CalendarioEsercizi::per($associazione);
         $voci = [];
         if ($ente->terzoSettore()) {
-            $rendiconto = new RendicontoPerCassa($anno);
+            $rendiconto = new RendicontoPerCassa($anno, $calendario);
             $entrate = [$anno => $rendiconto->entrate($anno), $anno - 1 => $rendiconto->entrate($anno - 1)];
             $dati = RendicontoCassa::query()->whereIn('anno', [$anno, $anno - 1])->get()->keyBy('anno');
             $dipendenti = $dati->get($anno)?->dipendenti_medi;
             $dipendenti = $dipendenti === null ? null : (float) $dipendenti;
 
-            $voci[] = $this->rendiconto($anno, $rendiconto->entratePerLimiti(), $entrate[$anno], $ente->personalita_giuridica);
+            $voci[] = $this->rendiconto([$calendario->etichetta($anno - 1), $calendario->etichetta($anno), $calendario->etichetta($anno + 1)], $rendiconto->entratePerLimiti(), $entrate[$anno], $ente->personalita_giuridica);
             $voci[] = $this->entrate('compensi', 'Compensi da pubblicare', $entrate[$anno], SoglieDiLegge::COMPENSI_PUBBLICATI, 'Pubblica ogni anno sul sito i compensi dati ad amministratori, organi di controllo, dirigenti e associati.');
             $voci[] = $this->entrate('bilancio_sociale', 'Bilancio sociale', $entrate[$anno], SoglieDiLegge::BILANCIO_SOCIALE, 'Deposita il bilancio sociale al RUNTS e pubblicalo sul sito.');
-            $voci[] = $this->dueSuTre('organo_controllo', 'Organo di controllo', SoglieDiLegge::ORGANO_CONTROLLO, $anno, $entrate, $dati, 'L\'assemblea deve nominare un organo di controllo.');
-            $voci[] = $this->dueSuTre('revisione', 'Revisione legale dei conti', SoglieDiLegge::REVISIONE_LEGALE, $anno, $entrate, $dati, 'Serve un revisore legale dei conti o una società di revisione.');
+            $voci[] = $this->dueSuTre('organo_controllo', 'Organo di controllo', SoglieDiLegge::ORGANO_CONTROLLO, $anno, $entrate, $dati, $calendario, 'L\'assemblea deve nominare un organo di controllo.');
+            $voci[] = $this->dueSuTre('revisione', 'Revisione legale dei conti', SoglieDiLegge::REVISIONE_LEGALE, $anno, $entrate, $dati, $calendario, 'Serve un revisore legale dei conti o una società di revisione.');
             $voci[] = $this->diverse($rendiconto, $entrate[$anno]);
             if ($ente->tipo !== 'ets') {
                 $voci[] = $this->lavoratori($ente->tipo, $dipendenti);
                 $voci[] = $this->soci($ente->tipo);
             }
         }
-        $voci[] = $this->contanti($anno, self::sportiva($associazione));
+        $voci[] = $this->contanti($calendario->giorni($anno), self::sportiva($associazione));
 
         return $voci;
     }
@@ -66,19 +68,20 @@ class ControlloSoglie
      * finito, che hanno già fatto scattare un obbligo, e quelle superate o
      * vicine nell'anno in corso.
      *
-     * @return list<array{codice: string, nome: string, stato: string, dato: string, testo: string, norma: string, url: string, anno: int|null}>
+     * @return list<array{codice: string, nome: string, stato: string, dato: string, testo: string, norma: string, url: string, esercizio: string|null}>
      */
     public function daSeguire(Associazione $associazione): array
     {
-        $anno = (int) now('Europe/Rome')->format('Y');
+        $calendario = CalendarioEsercizi::per($associazione);
+        $anno = $calendario->corrente();
         // Soci, volontari e contanti si guardano solo oggi
         $diOggi = fn (array $v): bool => preg_match('/^(soci|lavoratori|contanti)/', $v['codice']) === 1;
         $finito = array_filter($this->calcola($associazione, $anno - 1), fn (array $v) => $v['stato'] === self::SUPERATA && ! $diOggi($v));
         $corrente = array_filter($this->calcola($associazione, $anno), fn (array $v) => in_array($v['stato'], [self::VICINA, self::SUPERATA], true));
 
         return [
-            ...array_map(fn (array $v) => $v + ['anno' => $anno - 1], array_values($finito)),
-            ...array_map(fn (array $v) => $v + ['anno' => $diOggi($v) ? null : $anno], array_values($corrente)),
+            ...array_map(fn (array $v) => $v + ['esercizio' => $calendario->etichetta($anno - 1)], array_values($finito)),
+            ...array_map(fn (array $v) => $v + ['esercizio' => $diOggi($v) ? null : $calendario->etichetta($anno)], array_values($corrente)),
         ];
     }
 
@@ -98,8 +101,11 @@ class ControlloSoglie
         return preg_match('/contant|cash/i', (string) $metodo) === 1;
     }
 
-    /** @return array{codice: string, nome: string, stato: string, dato: string, testo: string, norma: string, url: string} */
-    private function rendiconto(int $anno, float $entrate, float $dellAnno, bool $personalita): array
+    /**
+     * @param  array{0: string, 1: string, 2: string}  $esercizi  precedente, corrente e successivo
+     * @return array{codice: string, nome: string, stato: string, dato: string, testo: string, norma: string, url: string}
+     */
+    private function rendiconto(array $esercizi, float $entrate, float $dellAnno, bool $personalita): array
     {
         // Il modello dipende dalle entrate dell'anno prima, come nella pagina del rendiconto
         $limite = $personalita ? SoglieDiLegge::RENDICONTO_AGGREGATO : SoglieDiLegge::RENDICONTO_CASSA;
@@ -110,11 +116,11 @@ class ControlloSoglie
         };
 
         if ($entrate <= $limite && $dellAnno > $limite) {
-            $testo .= ' Con le entrate del '.$anno.' non basterà più dal rendiconto del '.($anno + 1).'.';
+            $testo .= ' Con le entrate del '.$esercizi[1].' non basterà più dal rendiconto del '.$esercizi[2].'.';
         }
 
-        return $this->voce('rendiconto', "Rendiconto per cassa del {$anno}", $entrate > $limite ? self::SUPERATA : $this->stato(min(1, max($entrate, $dellAnno) / $limite)),
-            'Entrate del '.($anno - 1).': '.$this->euro($entrate).', limite '.$this->euro($limite).". Entrate del {$anno}, che contano per l'anno dopo: ".$this->euro($dellAnno), $testo);
+        return $this->voce('rendiconto', "Rendiconto per cassa del {$esercizi[1]}", $entrate > $limite ? self::SUPERATA : $this->stato(min(1, max($entrate, $dellAnno) / $limite)),
+            "Entrate del {$esercizi[0]}: ".$this->euro($entrate).', limite '.$this->euro($limite).". Entrate del {$esercizi[1]}, che contano per l'anno dopo: ".$this->euro($dellAnno), $testo);
     }
 
     /** @return array{codice: string, nome: string, stato: string, dato: string, testo: string, norma: string, url: string} */
@@ -132,7 +138,7 @@ class ControlloSoglie
      * @param  Collection<int|string, RendicontoCassa>  $dati
      * @return array{codice: string, nome: string, stato: string, dato: string, testo: string, norma: string, url: string}
      */
-    private function dueSuTre(string $codice, string $nome, array $limiti, int $anno, array $entrate, Collection $dati, string $obbligo): array
+    private function dueSuTre(string $codice, string $nome, array $limiti, int $anno, array $entrate, Collection $dati, CalendarioEsercizi $calendario, string $obbligo): array
     {
         $esito = $righe = [];
         $vicini = 0;
@@ -142,7 +148,7 @@ class ControlloSoglie
             $vicini = count(array_filter($limiti, fn (int $limite, string $k) => $valori[$k] !== null && (float) $valori[$k] >= round($limite * self::AVVISO, 2), ARRAY_FILTER_USE_BOTH));
             $mancanti = count(array_filter($valori, fn ($v) => $v === null));
             $esito[] = $superati >= 2 ? true : ($superati + $mancanti >= 2 ? null : false);
-            $righe[] = "{$a}: {$superati} su 3 superati".($mancanti > 0 ? ' ('.($mancanti === 1 ? 'manca 1 dato' : "mancano {$mancanti} dati").')' : '');
+            $righe[] = "{$calendario->etichetta($a)}: {$superati} su 3 superati".($mancanti > 0 ? ' ('.($mancanti === 1 ? 'manca 1 dato' : "mancano {$mancanti} dati").')' : '');
         }
         $stato = match (true) {
             // Nell'ultimo anno due limiti superati, o quasi
@@ -208,11 +214,14 @@ class ControlloSoglie
             'Servono almeno 7 persone o 3 associazioni dello stesso tipo. Se scendi sotto hai un anno per tornare al minimo, poi l\'ente viene cancellato dal RUNTS salvo passaggio a un\'altra sezione.');
     }
 
-    /** @return array{codice: string, nome: string, stato: string, dato: string, testo: string, norma: string, url: string} */
-    private function contanti(int $anno, bool $sport): array
+    /**
+     * @param  array{0: string, 1: string}  $giorni
+     * @return array{codice: string, nome: string, stato: string, dato: string, testo: string, norma: string, url: string}
+     */
+    private function contanti(array $giorni, bool $sport): array
     {
         $limite = $sport ? SoglieDiLegge::CONTANTI_SPORT : SoglieDiLegge::CONTANTI;
-        $numero = Movimento::query()->whereDate('data', '>=', "{$anno}-01-01")->whereDate('data', '<=', "{$anno}-12-31")
+        $numero = Movimento::query()->delPeriodo(...$giorni)
             ->where('importo', '>=', $limite)->where(fn (Builder $q) => $q->where('metodo', 'like', '%contant%')->orWhere('metodo', 'like', '%cash%'))->count();
 
         return $this->voce($sport ? 'contanti_sport' : 'contanti', 'Pagamenti in contanti', $numero > 0 ? self::SUPERATA : self::OK,

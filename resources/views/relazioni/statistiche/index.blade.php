@@ -24,14 +24,14 @@
     <div class="d-flex justify-content-between flex-wrap align-items-center pt-3 pb-2 mb-3 border-bottom">
         <div>
             <h1 class="h2"><i class="bi bi-graph-up-arrow me-2"></i>Statistiche annuali</h1>
-            <p class="text-muted mb-0">"Anno in cifre": {{ $anno }} a confronto con {{ $dati['anno_precedente'] }}.</p>
+            <p class="text-muted mb-0">"Anno in cifre": {{ $dati['etichetta'] }} a confronto con {{ $dati['etichetta_precedente'] }}.@if (! $calendario->solare()) Esercizio {{ $dati['periodo'] }}.@endif</p>
         </div>
         <div class="d-flex gap-2 align-items-end">
             <form method="GET" action="{{ route('statistiche-annuali.index') }}">
                 <label class="form-label small mb-1" for="anno">Anno</label>
                 <select class="form-select form-select-sm" id="anno" name="anno" data-invio-automatico>
                     @foreach ($anniDisponibili as $a)
-                        <option value="{{ $a }}" @selected($a === $anno)>{{ $a }}</option>
+                        <option value="{{ $a }}" @selected($a === $anno)>{{ $calendario->etichetta($a) }}</option>
                     @endforeach
                 </select>
             </form>
@@ -64,10 +64,10 @@
                         <div class="h4 mb-0 mt-1">{{ $fmt($chiave, $valore) }}</div>
                         <div class="small {{ $colore }}">
                             @if ($var === null)
-                                <span class="text-muted">{{ $dati['anno_precedente'] }}: {{ $fmt($chiave, $prec) }}</span>
+                                <span class="text-muted">{{ $dati['etichetta_precedente'] }}: {{ $fmt($chiave, $prec) }}</span>
                             @else
                                 <i class="bi {{ $var >= 0 ? 'bi-arrow-up' : 'bi-arrow-down' }}"></i>
-                                {{ number_format(abs($var), 1, ',', '.') }}% vs {{ $dati['anno_precedente'] }}
+                                {{ number_format(abs($var), 1, ',', '.') }}% vs {{ $dati['etichetta_precedente'] }}
                             @endif
                         </div>
                     </div>
@@ -84,14 +84,14 @@
         $datiCorrenti = array_map(fn ($k) => $dati['corrente'][$k], $chiaviGrafico);
     @endphp
     <div class="card">
-        <div class="card-header"><i class="bi bi-bar-chart me-1"></i>Confronto {{ $dati['anno_precedente'] }} vs {{ $anno }}</div>
+        <div class="card-header"><i class="bi bi-bar-chart me-1"></i>Confronto {{ $dati['etichetta_precedente'] }} vs {{ $dati['etichetta'] }}</div>
         <div class="card-body">
             <canvas id="chartConfronto" height="120"
                     data-labels='@json($etichetteGrafico)'
                     data-precedente='@json($datiPrecedenti)'
                     data-corrente='@json($datiCorrenti)'
-                    data-anno-corrente="{{ $anno }}"
-                    data-anno-precedente="{{ $dati['anno_precedente'] }}"></canvas>
+                    data-anno-corrente="{{ $dati['etichetta'] }}"
+                    data-anno-precedente="{{ $dati['etichetta_precedente'] }}"></canvas>
         </div>
     </div>
 @endsection

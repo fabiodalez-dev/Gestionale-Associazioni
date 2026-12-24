@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
-    <title>Statistiche annuali {{ $anno }}</title>
+    <title>Statistiche annuali {{ $dati['etichetta'] }}</title>
     <style>
         * { font-family: DejaVu Sans, sans-serif; }
         body { font-size: 11px; color: #222; }
@@ -45,7 +45,7 @@
     };
 @endphp
     <div class="header">
-        <h1>{{ $associazione?->nome ?? 'Associazione' }} — Anno in cifre {{ $anno }}</h1>
+        <h1>{{ $associazione?->nome ?? 'Associazione' }} — Anno in cifre {{ $dati['etichetta'] }}</h1>
         <div class="assoc-info">
             @if ($associazione?->indirizzo){{ $associazione->indirizzo }}@endif
             @if ($associazione?->citta) — {{ $associazione->cap }} {{ $associazione->citta }} ({{ $associazione->provincia }})@endif
@@ -53,15 +53,15 @@
         </div>
     </div>
 
-    <p class="intro">Riepilogo delle attività dell'anno {{ $anno }} a confronto con l'anno {{ $dati['anno_precedente'] }},
+    <p class="intro">Riepilogo delle attività dell'anno {{ $dati['etichetta'] }} a confronto con l'anno {{ $dati['etichetta_precedente'] }},
         per la presentazione in assemblea.</p>
 
     <table class="cifre">
         <thead>
             <tr>
                 <th style="width: 40%;">Indicatore</th>
-                <th style="width: 20%;" class="num">{{ $dati['anno_precedente'] }}</th>
-                <th style="width: 20%;" class="num">{{ $anno }}</th>
+                <th style="width: 20%;" class="num">{{ $dati['etichetta_precedente'] }}</th>
+                <th style="width: 20%;" class="num">{{ $dati['etichetta'] }}</th>
                 <th style="width: 20%;" class="num">Variazione</th>
             </tr>
         </thead>

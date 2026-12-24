@@ -17,7 +17,7 @@
             <li>Decisioni approvate: {{ $d['governo']['decisioni'] ?? 0 }}.</li>
             <li>Proposte dei soci presentate: {{ $d['governo']['proposte_presentate'] ?? 0 }}, accolte: {{ $d['governo']['proposte_accolte'] ?? 0 }}.</li>
             @if (! empty($d['governo']['cariche']))
-                <li>Cariche al 31/12: {{ collect($d['governo']['cariche'])->map(fn ($c) => $c['ruolo'].' '.$c['nome'])->join('; ') }}.</li>
+                <li>Cariche al {{ $d['al'] ?? '31/12' }}: {{ collect($d['governo']['cariche'])->map(fn ($c) => $c['ruolo'].' '.$c['nome'])->join('; ') }}.</li>
             @endif
         </ul>
 @elseif ($sezione === 'persone')

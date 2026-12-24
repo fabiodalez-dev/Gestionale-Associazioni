@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\RendicontoCassa;
 use App\Services\Adempimenti\ControlloSoglie;
+use App\Services\Economia\CalendarioEsercizi;
 use App\Settings\EnteSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,11 +20,13 @@ class SoglieController extends Controller
     public function index(Request $request, ControlloSoglie $soglie): View
     {
         Gate::authorize('viewAny', RendicontoCassa::class);
-        $anno = (int) ($request->validate(['anno' => ['nullable', 'integer', 'min:2000', 'max:'.now()->year]])['anno'] ?? now()->year);
         $associazione = $this->associazione();
+        $calendario = CalendarioEsercizi::per($associazione);
+        $anno = (int) ($request->validate(['anno' => ['nullable', 'integer', 'min:2000', 'max:'.$calendario->corrente()]])['anno'] ?? $calendario->corrente());
 
         return view('adempimenti.soglie', [
             'anno' => $anno,
+            'calendario' => $calendario,
             'associazione' => $associazione,
             'ente' => $associazione->impostazioni(EnteSettings::class),
             'voci' => $soglie->calcola($associazione, $anno),
@@ -45,7 +48,7 @@ class SoglieController extends Controller
     {
         Gate::authorize('gestisci', RendicontoCassa::class);
         $dati = $request->validate([
-            'anno' => ['required', 'integer', 'min:2001', 'max:'.now()->year],
+            'anno' => ['required', 'integer', 'min:2001', 'max:'.CalendarioEsercizi::delTenant()->corrente()],
             'esercizi' => ['required', 'array:attuale,precedente'],
             'esercizi.*.totale_attivo' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999'],
             'esercizi.*.dipendenti_medi' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999'],

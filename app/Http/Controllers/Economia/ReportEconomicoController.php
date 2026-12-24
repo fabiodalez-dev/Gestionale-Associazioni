@@ -6,6 +6,7 @@ use App\Exports\Economia\MovimentiExport;
 use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\Movimento;
+use App\Services\Economia\CalendarioEsercizi;
 use App\Settings\AsdFiscoSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -114,26 +115,29 @@ class ReportEconomicoController extends Controller
     }
 
     /**
-     * Periodo selezionato (default: anno corrente), sempre dal <= al.
+     * Periodo selezionato (default: esercizio in corso), sempre dal <= al.
      *
      * @return array{0: Carbon, 1: Carbon}
      */
     protected function periodo(Request $request): array
     {
+        [$inizio, $fine] = array_map(Carbon::parse(...), CalendarioEsercizi::delTenant()->giorni(CalendarioEsercizi::delTenant()->corrente()));
+        $fine->endOfDay();
+
         try {
             $dal = filled($request->query('dal'))
                 ? Carbon::parse((string) $request->query('dal'))->startOfDay()
-                : now()->startOfYear();
+                : $inizio;
         } catch (\Throwable) {
-            $dal = now()->startOfYear();
+            $dal = $inizio;
         }
 
         try {
             $al = filled($request->query('al'))
                 ? Carbon::parse((string) $request->query('al'))->endOfDay()
-                : now()->endOfYear();
+                : $fine;
         } catch (\Throwable) {
-            $al = now()->endOfYear();
+            $al = $fine;
         }
 
         if ($dal->gt($al)) {

@@ -7,6 +7,7 @@ use App\Models\Associazione;
 use App\Models\BilancioSociale;
 use App\Models\Documento;
 use App\Models\Verbale;
+use App\Services\Economia\CalendarioEsercizi;
 use App\Services\Relazioni\BilancioSocialeService;
 use App\Services\Struttura\LogoAssociazione;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -45,7 +46,7 @@ class BilancioSocialeController extends Controller
     {
         $this->authorize('create', BilancioSociale::class);
 
-        $dati = $request->validate(['anno' => ['required', 'integer', 'min:2000', 'max:'.(now()->year)]]);
+        $dati = $request->validate(['anno' => ['required', 'integer', 'min:2000', 'max:'.CalendarioEsercizi::delTenant()->corrente()]]);
 
         if (BilancioSociale::query()->where('anno', $dati['anno'])->exists()) {
             return redirect()->route('bilancio-sociale.index')->with('warning', "Il bilancio sociale {$dati['anno']} esiste già.");
@@ -169,7 +170,7 @@ class BilancioSocialeController extends Controller
             $documento = Documento::create([
                 'nome_file' => $nome,
                 'percorso_file' => '',
-                'descrizione' => "Bilancio sociale {$bilancio->anno}",
+                'descrizione' => "Bilancio sociale {$bilancio->etichetta()}",
                 'categoria' => 'Bilancio sociale',
                 'pubblico' => true,
                 'categoria_pubblica' => 'bilancio',

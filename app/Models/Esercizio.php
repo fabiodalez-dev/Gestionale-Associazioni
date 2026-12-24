@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Services\Economia\CalendarioEsercizi;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -49,7 +50,7 @@ class Esercizio extends Model
 
     public function etichetta(): string
     {
-        return $this->dal->format('Y') === $this->al->format('Y') ? $this->dal->format('Y') : $this->dal->format('Y').'/'.$this->al->format('Y');
+        return CalendarioEsercizi::nome($this->dal, $this->al);
     }
 
     /** @return BelongsTo<Utente, $this> */

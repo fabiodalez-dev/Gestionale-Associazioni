@@ -15,6 +15,8 @@ use App\Models\Sede;
 use App\Models\Socio;
 use App\Models\TurnoAssegnazione;
 use App\Models\VotazioneRiunione;
+use App\Services\Economia\CalendarioEsercizi;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
@@ -52,12 +54,14 @@ class BilancioSocialeService
      */
     public function calcola(Associazione $associazione, int $anno): array
     {
-        $inizio = "{$anno}-01-01";
-        $fine = "{$anno}-12-31";
+        $calendario = CalendarioEsercizi::per($associazione);
+        [$inizio, $fine] = $calendario->giorni($anno);
         $confronto = $this->statistiche->confronto($anno);
 
         return [
             'anno' => $anno,
+            'etichetta' => $calendario->etichetta($anno),
+            'al' => $calendario->al($anno)->format('d/m/Y'),
             'ente' => [
                 'nome' => $associazione->nome,
                 'codice_fiscale' => $associazione->codice_fiscale,
@@ -66,12 +70,13 @@ class BilancioSocialeService
                 'missione' => filled($associazione->descrizione_pubblica) ? trim((string) $associazione->descrizione_pubblica) : null,
                 'sedi' => Sede::query()->orderBy('nome')->pluck('nome')->all(),
             ],
-            'governo' => $this->governo($anno, $inizio, $fine),
-            'persone' => $this->persone($anno, $fine, $confronto),
-            'attivita' => $this->attivita($anno, $inizio, $fine, $confronto),
-            'economia' => $this->economia($anno, $confronto),
+            'governo' => $this->governo($inizio, $fine),
+            'persone' => $this->persone($inizio, $fine, $confronto),
+            'attivita' => $this->attivita($inizio, $fine, $confronto),
+            'economia' => $this->economia($inizio, $fine, $confronto),
             'confronto' => [
                 'anno_precedente' => $confronto['anno_precedente'],
+                'etichetta_precedente' => $confronto['etichetta_precedente'],
                 'precedente' => $confronto['precedente'],
                 'variazioni' => $confronto['variazioni'],
             ],
@@ -81,7 +86,7 @@ class BilancioSocialeService
     /**
      * @return array<string, mixed>
      */
-    private function governo(int $anno, string $inizio, string $fine): array
+    private function governo(string $inizio, string $fine): array
     {
         $cariche = Carica::query()
             ->whereDate('inizio', '<=', $fine)
@@ -94,7 +99,7 @@ class BilancioSocialeService
             ->all();
 
         $riunioni = Riunione::query()
-            ->whereYear('data_ora', $anno)
+            ->tap($this->tra('data_ora', $inizio, $fine))
             ->where('stato', Riunione::STATO_SVOLTA)
             ->get(['id', 'organo']);
 
@@ -114,9 +119,9 @@ class BilancioSocialeService
             'riunioni_direttivo' => $riunioni->where('organo', Riunione::ORGANO_DIRETTIVO)->count(),
             'assemblee' => $assemblee->count(),
             'partecipazione_assemblee' => $partecipazione->isEmpty() ? null : round($partecipazione->avg(), 1),
-            'decisioni' => VotazioneRiunione::query()->approvate()->whereHas('riunione', fn ($q) => $q->whereYear('data_ora', $anno))->count(),
+            'decisioni' => VotazioneRiunione::query()->approvate()->whereHas('riunione', $this->tra('data_ora', $inizio, $fine))->count(),
             'proposte_presentate' => Proposta::query()->whereBetween('created_at', [$inizio.' 00:00:00', $fine.' 23:59:59'])->count(),
-            'proposte_accolte' => Proposta::query()->where('stato', Proposta::STATO_ACCOLTA)->whereYear('esito_at', $anno)->count(),
+            'proposte_accolte' => Proposta::query()->where('stato', Proposta::STATO_ACCOLTA)->tap($this->tra('esito_at', $inizio, $fine))->count(),
         ];
     }
 
@@ -124,7 +129,7 @@ class BilancioSocialeService
      * @param  array<string, mixed>  $confronto
      * @return array<string, mixed>
      */
-    private function persone(int $anno, string $fine, array $confronto): array
+    private function persone(string $inizio, string $fine, array $confronto): array
     {
         $soci = Socio::query()
             ->withoutGlobalScope('sede')
@@ -148,14 +153,14 @@ class BilancioSocialeService
             ->all();
 
         $volontari = TurnoAssegnazione::query()
-            ->whereHas('turno', fn ($q) => $q->whereYear('data', $anno))
+            ->whereHas('turno', $this->tra('data', $inizio, $fine))
             ->whereNotNull('ore_effettive')
             ->distinct()
             ->count('socio_id');
 
         // Mansioni svolte dai volontari nei turni dell'anno (dalla mansione del turno)
         $mansioni = TurnoAssegnazione::query()
-            ->whereHas('turno', fn ($q) => $q->whereYear('data', $anno))
+            ->whereHas('turno', $this->tra('data', $inizio, $fine))
             ->whereNotNull('ore_effettive')
             ->with(['turno' => fn ($q) => $q->select(['id', 'mansione_id']), 'turno.mansione:id,nome'])
             ->get(['id', 'turno_id', 'socio_id', 'ore_effettive'])
@@ -183,7 +188,7 @@ class BilancioSocialeService
      * @param  array<string, mixed>  $confronto
      * @return array<string, mixed>
      */
-    private function attivita(int $anno, string $inizio, string $fine, array $confronto): array
+    private function attivita(string $inizio, string $fine, array $confronto): array
     {
         $progetti = Progetto::query()
             ->whereDate('dal', '<=', $fine)
@@ -196,7 +201,7 @@ class BilancioSocialeService
             ->all();
 
         $eventi = Evento::query()
-            ->whereYear('data_evento', $anno)
+            ->tap($this->tra('data_evento', $inizio, $fine))
             ->where('stato_pubblicazione', '!=', Evento::STATO_BOZZA)
             ->get(['id', 'solo_soci', 'prezzo', 'serie_id']);
 
@@ -221,11 +226,11 @@ class BilancioSocialeService
      * @param  array<string, mixed>  $confronto
      * @return array<string, mixed>
      */
-    private function economia(int $anno, array $confronto): array
+    private function economia(string $inizio, string $fine, array $confronto): array
     {
         $perCategoria = fn (string $tipo) => Movimento::query()
             ->where('tipo', $tipo)
-            ->whereYear('data', $anno)
+            ->tap($this->tra('data', $inizio, $fine))
             ->with('categoria:id,nome')
             ->get(['id', 'categoria_id', 'importo'])
             ->groupBy(fn (Movimento $m) => $m->categoria->nome ?? 'Senza categoria')
@@ -241,6 +246,12 @@ class BilancioSocialeService
             'entrate_per_categoria' => $perCategoria(Movimento::TIPO_ENTRATA),
             'uscite_per_categoria' => $perCategoria(Movimento::TIPO_USCITA),
         ];
+    }
+
+    /** Condizione: il campo cade fra i due giorni, compresi. */
+    private function tra(string $campo, string $dal, string $al): \Closure
+    {
+        return fn (Builder $q) => $q->whereDate($campo, '>=', $dal)->whereDate($campo, '<=', $al);
     }
 
     /**
@@ -259,7 +270,7 @@ class BilancioSocialeService
     {
         $eventi = Evento::query()
             ->withoutGlobalScope('sede')
-            ->whereYear('data_evento', $anno)
+            ->tap($this->tra('data_evento', ...CalendarioEsercizi::delTenant()->giorni($anno)))
             ->where('stato_pubblicazione', '!=', Evento::STATO_BOZZA)
             ->where('solo_soci', false)
             ->where('galleria_pubblica', true)

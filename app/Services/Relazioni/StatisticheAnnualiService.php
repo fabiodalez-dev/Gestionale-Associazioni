@@ -9,6 +9,9 @@ use App\Models\Movimento;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\TurnoAssegnazione;
+use App\Services\Economia\CalendarioEsercizi;
+use App\Services\Tessere\AnnoSociale;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * "Anno in cifre" (f.25 del piano "Organizzazione 3"): aggrega le metriche
@@ -16,8 +19,8 @@ use App\Models\TurnoAssegnazione;
  * Statistiche annuali (grafici Chart.js) e l'export PDF per l'assemblea.
  *
  * Tutte le query si appoggiano al global scope BelongsToAssociazione
- * (isolamento multi-tenant); l'estrazione dell'anno usa whereYear, portabile
- * fra SQLite (test) e MySQL (E2E/produzione).
+ * (isolamento multi-tenant). L'anno è l'esercizio (CalendarioEsercizi), di
+ * norma l'anno solare; le tessere sono quelle dell'anno sociale in corso alla fine.
  *
  * @phpstan-type Metriche array{
  *     nuovi_soci: int, cessazioni: int, retention: float, tessere: int,
@@ -33,6 +36,9 @@ class StatisticheAnnualiService
      * @return array{
      *     anno: int,
      *     anno_precedente: int,
+     *     etichetta: string,
+     *     etichetta_precedente: string,
+     *     periodo: string,
      *     corrente: Metriche,
      *     precedente: Metriche,
      *     variazioni: array<string, ?float>
@@ -40,6 +46,7 @@ class StatisticheAnnualiService
      */
     public function confronto(int $anno): array
     {
+        $calendario = CalendarioEsercizi::delTenant();
         $corrente = $this->metriche($anno);
         $precedente = $this->metriche($anno - 1);
 
@@ -54,6 +61,9 @@ class StatisticheAnnualiService
         return [
             'anno' => $anno,
             'anno_precedente' => $anno - 1,
+            'etichetta' => $calendario->etichetta($anno),
+            'etichetta_precedente' => $calendario->etichetta($anno - 1),
+            'periodo' => $calendario->periodo($anno),
             'corrente' => $corrente,
             'precedente' => $precedente,
             'variazioni' => $variazioni,
@@ -61,51 +71,55 @@ class StatisticheAnnualiService
     }
 
     /**
-     * Tutte le metriche per un singolo anno solare.
+     * Tutte le metriche di un esercizio.
      *
      * @return Metriche
      */
     public function metriche(int $anno): array
     {
-        $nuoviSoci = Socio::query()->whereYear('data_iscrizione', $anno)->count();
-        $cessazioni = Cessazione::query()->whereYear('data', $anno)->count();
+        $calendario = CalendarioEsercizi::delTenant();
+        [$dal, $al] = $calendario->giorni($anno);
+        $nelPeriodo = fn (string $campo): \Closure => fn (Builder $q) => $q->whereDate($campo, '>=', $dal)->whereDate($campo, '<=', $al);
+
+        $nuoviSoci = Socio::query()->tap($nelPeriodo('data_iscrizione'))->count();
+        $cessazioni = Cessazione::query()->tap($nelPeriodo('data'))->count();
 
         // Soci attivi a fine anno precedente (base di calcolo della retention)
         $baseInizio = Socio::query()
-            ->whereDate('data_iscrizione', '<', $anno.'-01-01')
+            ->whereDate('data_iscrizione', '<', $dal)
             ->count();
 
         $retention = $baseInizio > 0
             ? round((($baseInizio - $cessazioni) / $baseInizio) * 100, 1)
             : 0.0;
 
-        $tessere = Tessera::query()->where('anno_validita', $anno)->count();
+        $tessere = Tessera::query()->where('anno_validita', AnnoSociale::delTenant()->corrente($calendario->al($anno)))->count();
 
         $partecipazioni = EventoPartecipante::query()
             ->where('stato_partecipazione', EventoPartecipante::STATO_CONFERMATO)
-            ->whereHas('evento', fn ($q) => $q->whereYear('data_evento', $anno))
+            ->whereHas('evento', $nelPeriodo('data_evento'))
             ->count();
 
         $oreVolontariato = round((float) TurnoAssegnazione::query()
             ->whereNotNull('ore_effettive')
-            ->whereHas('turno', fn ($q) => $q->whereYear('data', $anno))
+            ->whereHas('turno', $nelPeriodo('data'))
             ->sum('ore_effettive'), 2);
 
         $entrate = round((float) Movimento::query()
             ->where('tipo', Movimento::TIPO_ENTRATA)
-            ->whereYear('data', $anno)
+            ->tap($nelPeriodo('data'))
             ->sum('importo'), 2);
 
         $uscite = round((float) Movimento::query()
             ->where('tipo', Movimento::TIPO_USCITA)
-            ->whereYear('data', $anno)
+            ->tap($nelPeriodo('data'))
             ->sum('importo'), 2);
 
         $donazioni = round((float) Donazione::query()
             ->where('stato', Donazione::STATO_PAGATA)
-            ->whereYear('pagata_at', $anno)
-            // Rimborsata nello stesso anno: come nel riepilogo dei donatori, non conta
-            ->where(fn ($q) => $q->whereNull('rimborsata_il')->orWhereYear('rimborsata_il', '>', $anno))
+            ->tap($nelPeriodo('pagata_at'))
+            // Rimborsata nello stesso esercizio: come nel riepilogo dei donatori, non conta
+            ->where(fn ($q) => $q->whereNull('rimborsata_il')->orWhereDate('rimborsata_il', '>', $al))
             ->sum('importo'), 2);
 
         return [
@@ -144,14 +158,15 @@ class StatisticheAnnualiService
     public function anniDisponibili(): array
     {
         $anni = [];
+        $calendario = CalendarioEsercizi::delTenant();
 
         foreach (Socio::query()->pluck('data_iscrizione') as $data) {
             if ($data !== null) {
-                $anni[(int) $data->format('Y')] = true;
+                $anni[$calendario->corrente($data)] = true;
             }
         }
 
-        $anni[(int) date('Y')] = true;
+        $anni[$calendario->corrente()] = true;
 
         $lista = array_keys($anni);
         rsort($lista);

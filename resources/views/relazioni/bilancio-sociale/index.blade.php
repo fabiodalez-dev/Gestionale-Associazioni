@@ -21,7 +21,7 @@
 <div class="list-group">
     @forelse ($bilanci as $bilancio)
         <a href="{{ route('bilancio-sociale.show', $bilancio) }}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
-            <span class="fw-semibold">Bilancio sociale {{ $bilancio->anno }}</span>
+            <span class="fw-semibold">Bilancio sociale {{ $bilancio->etichetta() }}</span>
             <span class="small text-muted">{{ $bilancio->statoLabel() }} · dati del {{ $bilancio->generato_at?->format('d/m/Y') }}</span>
         </a>
     @empty

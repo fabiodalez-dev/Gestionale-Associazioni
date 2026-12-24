@@ -36,8 +36,9 @@
 </div>
 
 <form method="GET" action="{{ route('soglie.index') }}" class="row g-2 align-items-end mb-3">
-    <div class="col-6 col-md-2"><label class="form-label small mb-1" for="anno">Anno</label><input type="number" class="form-control form-control-sm" id="anno" name="anno" min="2000" max="{{ now()->year }}" value="{{ $anno }}"></div>
+    <div class="col-6 col-md-2"><label class="form-label small mb-1" for="anno">Anno</label><input type="number" class="form-control form-control-sm" id="anno" name="anno" min="2000" max="{{ $calendario->corrente() }}" value="{{ $anno }}"></div>
     <div class="col-6 col-md-2"><button type="submit" class="btn btn-sm btn-outline-primary">Aggiorna</button></div>
+    @if (! $calendario->solare())<div class="col-12 form-text">Esercizio {{ $calendario->etichetta($anno) }}, {{ $calendario->periodo($anno) }}. L'anno è quello in cui finisce.</div>@endif
 </form>
 
 <div class="card mb-4"><ul class="list-group list-group-flush">
@@ -63,8 +64,8 @@
             <input type="hidden" name="anno" value="{{ $anno }}">
             @foreach (['attuale' => $anno, 'precedente' => $anno - 1] as $quale => $a)
                 <div class="row g-3 mb-3">
-                    <div class="col-md-4"><label class="form-label" for="attivo_{{ $quale }}">Totale dell'attivo {{ $a }}</label><input type="number" step="0.01" min="0" class="form-control" id="attivo_{{ $quale }}" name="esercizi[{{ $quale }}][totale_attivo]" value="{{ old("esercizi.$quale.totale_attivo", $dati->get($a)?->totale_attivo) }}"></div>
-                    <div class="col-md-4"><label class="form-label" for="dipendenti_{{ $quale }}">Dipendenti medi {{ $a }}</label><input type="number" step="0.01" min="0" class="form-control" id="dipendenti_{{ $quale }}" name="esercizi[{{ $quale }}][dipendenti_medi]" value="{{ old("esercizi.$quale.dipendenti_medi", $dati->get($a)?->dipendenti_medi) }}"></div>
+                    <div class="col-md-4"><label class="form-label" for="attivo_{{ $quale }}">Totale dell'attivo {{ $calendario->etichetta($a) }}</label><input type="number" step="0.01" min="0" class="form-control" id="attivo_{{ $quale }}" name="esercizi[{{ $quale }}][totale_attivo]" value="{{ old("esercizi.$quale.totale_attivo", $dati->get($a)?->totale_attivo) }}"></div>
+                    <div class="col-md-4"><label class="form-label" for="dipendenti_{{ $quale }}">Dipendenti medi {{ $calendario->etichetta($a) }}</label><input type="number" step="0.01" min="0" class="form-control" id="dipendenti_{{ $quale }}" name="esercizi[{{ $quale }}][dipendenti_medi]" value="{{ old("esercizi.$quale.dipendenti_medi", $dati->get($a)?->dipendenti_medi) }}"></div>
                 </div>
             @endforeach
             <button type="submit" class="btn btn-primary">Salva dati</button>

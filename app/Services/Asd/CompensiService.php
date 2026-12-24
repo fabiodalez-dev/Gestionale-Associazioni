@@ -13,6 +13,7 @@ use App\Models\OraIstruttore;
 use App\Models\Quota;
 use App\Models\Utente;
 use App\Services\Economia\PrimaNotaService;
+use App\Support\ParolaDocente;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -163,7 +164,7 @@ class CompensiService
             // se nel frattempo qualcuna è sparita o è stata liquidata, tutto
             // torna indietro e si ricalcola
             if ($collegate !== $calcolo['ore']->count()) {
-                throw ValidationException::withMessages(['periodo_dal' => 'Le ore dell\'istruttore sono cambiate durante la liquidazione: riprova.']);
+                throw ValidationException::withMessages(['periodo_dal' => ParolaDocente::in('Le ore dell\'istruttore sono cambiate durante la liquidazione: riprova.')]);
             }
 
             return $compenso;
@@ -225,7 +226,7 @@ class CompensiService
             // una scheda da cui liquidarle
             // (withoutGlobalScopes toglie anche il filtro del cestino: deleted_at esplicito)
             if (! Istruttore::query()->withoutGlobalScopes()->whereKey($bloccato->istruttore_id)->whereNull('deleted_at')->exists()) {
-                throw ValidationException::withMessages(['compenso' => 'L\'istruttore è stato eliminato: il compenso non si può più eliminare.']);
+                throw ValidationException::withMessages(['compenso' => ParolaDocente::in('L\'istruttore è stato eliminato: il compenso non si può più eliminare.')]);
             }
 
             OraIstruttore::query()->withoutGlobalScopes()

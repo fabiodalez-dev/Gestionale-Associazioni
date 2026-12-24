@@ -215,8 +215,7 @@ class EventoApiController extends Controller
         // suoi permessi (stesso controllo di AuthenticateApiV1)
         // Con l'ambito "solo lezioni" il certificato conta solo per le
         // lezioni dei corsi, che scalano anche il carnet (issue #83)
-        $asd = Associazione::query()->find($associazioneId)?->asd();
-        $asd = $asd !== null && $asd->attiva ? $asd : null;
+        $asd = Associazione::query()->find($associazioneId)?->corsi();
         $lezione = $asd !== null && $evento->isLezione();
         $certificato = $asd === null || $asd->certificatoPerCheckin($lezione);
 

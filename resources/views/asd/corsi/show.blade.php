@@ -58,9 +58,11 @@
         <dt class="col-sm-3">Età</dt>
         <dd class="col-sm-9">{{ $corso->eta_min ?? 0 }}–{{ $corso->eta_max ?? '…' }} anni</dd>
     @endif
+    @if (\App\Support\ModalitaAsdAttiva::per($corso->associazione_id))
     <dt class="col-sm-3">Certificato richiesto</dt>
     <dd class="col-sm-9">{{ \App\Models\Corso::CERTIFICATI[$corso->certificato_richiesto] ?? $corso->certificato_richiesto }}</dd>
-    <dt class="col-sm-3">Istruttori</dt>
+    @endif
+    <dt class="col-sm-3">{{ \App\Support\ParolaDocente::in('Istruttori') }}</dt>
     <dd class="col-sm-9" data-istruttori-corso>
         @forelse ($istruttori as $istruttore)
             <span class="me-2">
@@ -71,7 +73,7 @@
                 @endif
             </span>
         @empty
-            <span class="text-muted">Nessuno{{ $puoVedereIstruttori ? ': si assegnano dalla scheda dell\'istruttore.' : '.' }}</span>
+            <span class="text-muted">Nessuno{{ $puoVedereIstruttori ? \App\Support\ParolaDocente::in(': si assegnano dalla scheda dell\'istruttore.') : '.' }}</span>
         @endforelse
     </dd>
     @if ($corso->descrizione)
@@ -114,9 +116,9 @@
             </div>
             @if ($istruttori->isNotEmpty())
                 <div class="col-md-4">
-                    <label class="form-label" for="lezioni-istruttore">Istruttore</label>
+                    <label class="form-label" for="lezioni-istruttore">{{ \App\Support\ParolaDocente::in('Istruttore') }}</label>
                     <select class="form-select @error('istruttore_id') is-invalid @enderror" id="lezioni-istruttore" name="istruttore_id">
-                        <option value="">Tutti gli istruttori del corso</option>
+                        <option value="">{{ \App\Support\ParolaDocente::in('Tutti gli istruttori del corso') }}</option>
                         @foreach ($istruttori as $istruttore)
                             <option value="{{ $istruttore->id }}" @selected(old('istruttore_id') === $istruttore->id)>{{ $istruttore->cognome }} {{ $istruttore->nome }}</option>
                         @endforeach
@@ -139,7 +141,7 @@
 @else
     <div class="table-responsive mb-4">
         <table class="table table-sm align-middle">
-            <thead><tr><th>Prossime lezioni</th><th>Orario</th><th>Luogo</th><th>Istruttore</th><th class="text-end"></th></tr></thead>
+            <thead><tr><th>Prossime lezioni</th><th>Orario</th><th>Luogo</th><th>{{ \App\Support\ParolaDocente::in('Istruttore') }}</th><th class="text-end"></th></tr></thead>
             <tbody>
                 @foreach ($prossimeLezioni as $lezione)
                     <tr>
@@ -151,12 +153,12 @@
                                 <form method="POST" action="{{ route('corsi.lezioni.istruttore', [$corso, $lezione]) }}" class="d-inline-flex gap-1">
                                     @csrf
                                     @method('PUT')
-                                    <label class="visually-hidden" for="istruttore-lezione-{{ $lezione->id }}">Istruttore della lezione</label>
+                                    <label class="visually-hidden" for="istruttore-lezione-{{ $lezione->id }}">{{ \App\Support\ParolaDocente::in('Istruttore della lezione') }}</label>
                                     <select class="form-select form-select-sm" id="istruttore-lezione-{{ $lezione->id }}" name="istruttore_id">
                                         <option value="">Tutti</option>
                                         {{-- Istruttore della lezione non più assegnato al corso: resta visibile e selezionato --}}
                                         @if ($lezione->istruttore_id !== null && ! $istruttori->contains('id', $lezione->istruttore_id))
-                                            <option value="{{ $lezione->istruttore_id }}" selected data-istruttore-conservato>{{ $lezione->istruttore ? $lezione->istruttore->cognome.' '.$lezione->istruttore->nome : 'Istruttore eliminato' }} (non più assegnato)</option>
+                                            <option value="{{ $lezione->istruttore_id }}" selected data-istruttore-conservato>{{ $lezione->istruttore ? $lezione->istruttore->cognome.' '.$lezione->istruttore->nome : \App\Support\ParolaDocente::in('Istruttore eliminato') }} (non più assegnato)</option>
                                         @endif
                                         @foreach ($istruttori as $istruttore)
                                             <option value="{{ $istruttore->id }}" @selected($lezione->istruttore_id === $istruttore->id)>{{ $istruttore->cognome }} {{ $istruttore->nome }}</option>
@@ -181,7 +183,7 @@
 @endif
 
 <h2 class="h5">Iscritti <span class="text-muted fw-normal">({{ $iscrizioni->count() }})</span></h2>
-<p class="text-muted small">Si iscrivono dalla scheda del socio, tab Sport.</p>
+<p class="text-muted small">Si iscrivono dalla scheda del socio, tab {{ \App\Support\ModalitaAsdAttiva::per($corso->associazione_id) ? 'Sport' : 'Corsi' }}.</p>
 @if ($iscrizioni->isEmpty())
     <p class="text-muted">Nessun iscritto.</p>
 @else

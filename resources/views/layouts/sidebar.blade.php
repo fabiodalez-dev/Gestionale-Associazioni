@@ -31,6 +31,7 @@
 
     // Modalità ASD/SSD (issue #83): gruppo "Sport" solo se l'associazione l'ha attivata
     $asdAttiva = $associazioneCorrente?->asd()->attiva ?? false;
+    $corsiAttivi = $associazioneCorrente?->corsi() !== null;
 
     $sediPerimetro = \App\Support\PerimetroSedi::sedi();
 @endphp
@@ -242,12 +243,12 @@
             @php
                 $asdCertificati = $asdAttiva && $can('soci.view') && $can('documenti.view');
                 $asdTesseramenti = $asdAttiva && $can('tessere.view');
-                $asdCorsi = $asdAttiva && $can('corsi.view');
-                $asdIstruttori = $asdAttiva && $can('istruttori.view');
+                $asdCorsi = $corsiAttivi && $can('corsi.view');
+                $asdIstruttori = $corsiAttivi && $can('istruttori.view');
             @endphp
             @if ($asdCertificati || $asdTesseramenti || $asdCorsi || $asdIstruttori)
-            <p class="sidebar-heading">Sport</p>
-            <ul class="nav flex-column" data-gruppo="sport">
+            <p class="sidebar-heading">{{ $asdAttiva ? 'Sport' : 'Corsi e laboratori' }}</p>
+            <ul class="nav flex-column" data-gruppo="{{ $asdAttiva ? 'sport' : 'corsi' }}">
                 @if ($asdCertificati)
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('certificati-medici.*') ? 'active' : '' }}" href="{{ $nav('certificati-medici.index') }}">
@@ -282,12 +283,12 @@
                 @if ($asdIstruttori)
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('istruttori.*') ? 'active' : '' }}" href="{{ $nav('istruttori.index') }}">
-                        <i class="bi bi-person-video3"></i>Istruttori
+                        <i class="bi bi-person-video3"></i>{{ \App\Support\ParolaDocente::in('Istruttori') }}
                     </a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('compensi-istruttori.*') ? 'active' : '' }}" href="{{ $nav('compensi-istruttori.index') }}">
-                        <i class="bi bi-cash-stack"></i>Compensi istruttori
+                        <i class="bi bi-cash-stack"></i>{{ \App\Support\ParolaDocente::in('Compensi istruttori') }}
                     </a>
                 </li>
                 @endif

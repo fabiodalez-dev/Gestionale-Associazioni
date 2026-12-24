@@ -6,6 +6,7 @@ use App\Models\Concerns\HasDefaultActivityLog;
 use App\Services\Struttura\LogoAssociazione;
 use App\Settings\AsdFiscoSettings;
 use App\Settings\AsdSettings;
+use App\Settings\CorsiSettings;
 use App\Settings\DonazioniSettings;
 use App\Settings\FatturazioneSettings;
 use App\Settings\ImpostazioniAssociazione;
@@ -143,6 +144,15 @@ class Associazione extends Model implements HasMedia
     public function asd(): AsdSettings
     {
         return $this->impostazioni(AsdSettings::class);
+    }
+
+    /**
+     * Impostazioni di corsi e carnet, null se i corsi sono spenti: accesi con
+     * la modalità ASD/SSD oppure da soli (CorsiSettings).
+     */
+    public function corsi(): ?AsdSettings
+    {
+        return $this->asd()->attiva || $this->impostazioni(CorsiSettings::class)->attivi ? $this->asd() : null;
     }
 
     /** Impostazioni fiscali della modalità ASD/SSD (issue #83, fase 6). */

@@ -10,6 +10,7 @@ use App\Models\Istruttore;
 use App\Models\OraIstruttore;
 use App\Models\Utente;
 use App\Services\Asd\OreIstruttoriService;
+use App\Support\ParolaDocente;
 use Carbon\Carbon;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -35,7 +36,7 @@ class OreIstruttoriController extends Controller
         $n = $this->ore->registraLezioni($istruttore, $ids, $this->operatore());
 
         return redirect()->route('istruttori.show', $istruttore)->with('success', match ($n) {
-            0 => 'Nessuna lezione registrata: erano già registrate o non sono dell\'istruttore.',
+            0 => ParolaDocente::in('Nessuna lezione registrata: erano già registrate o non sono dell\'istruttore.'),
             1 => 'Registrata 1 lezione.',
             default => "Registrate {$n} lezioni.",
         });

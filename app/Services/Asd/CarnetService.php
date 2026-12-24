@@ -371,12 +371,10 @@ class CarnetService
         };
     }
 
-    /** Impostazioni ASD del socio, null se la modalità è spenta. */
+    /** Impostazioni dei carnet, null se i corsi sono spenti. */
     private function impostazioni(Socio $socio): ?AsdSettings
     {
-        $asd = Associazione::query()->find($socio->associazione_id)?->asd();
-
-        return $asd !== null && $asd->attiva ? $asd : null;
+        return Associazione::query()->find($socio->associazione_id)?->corsi();
     }
 
     /**

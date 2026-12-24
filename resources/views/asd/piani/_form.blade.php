@@ -55,6 +55,7 @@
         <label class="form-label" for="{{ $prefisso }}-prezzo">Prezzo (€)</label>
         <input type="number" class="form-control" id="{{ $prefisso }}-prezzo" name="prezzo" min="0" step="0.01" required value="{{ $valore('prezzo', $piano?->prezzo ?? '0.00') }}">
     </div>
+    @if (\App\Support\ModalitaAsdAttiva::per(session('associazione_id')))
     <div class="col-md-3">
         <label class="form-label" for="{{ $prefisso }}-natura">Natura fiscale</label>
         <select class="form-select" id="{{ $prefisso }}-natura" name="natura">
@@ -64,6 +65,7 @@
             @endforeach
         </select>
     </div>
+    @endif
     <div class="col-md-3">
         <label class="form-label" for="{{ $prefisso }}-rate">Rate</label>
         <input type="number" class="form-control" id="{{ $prefisso }}-rate" name="rate" min="1" max="12" value="{{ $valore('rate', $piano?->rate) }}" placeholder="1" aria-describedby="{{ $prefisso }}-rate-aiuto">

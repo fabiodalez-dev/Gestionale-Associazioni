@@ -85,7 +85,7 @@ class RiepilogoCompensi
                     'etichetta' => $soglia['etichetta'],
                     'importo' => $soglia['importo'],
                     'stato' => $this->stato($pagato + $rimborsati, $daPagare + $daRimborsare, $soglia['importo'], $percentuale),
-                ], $impostazioni->compensi_soglie),
+                ], $impostazioni->attiva ? $impostazioni->compensi_soglie : []),
             ];
         })->values();
     }

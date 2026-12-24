@@ -74,6 +74,11 @@ Route::middleware(['auth', 'tenant', 'asd'])->group(function () {
     Route::put('/configurazioni/asd/affiliazioni/{affiliazione}', [AffiliazioneController::class, 'update'])->name('configurazioni.asd.affiliazioni.update');
     Route::delete('/configurazioni/asd/affiliazioni/{affiliazione}', [AffiliazioneController::class, 'destroy'])->name('configurazioni.asd.affiliazioni.destroy');
 
+});
+
+// Corsi, piani, carnet, docenti e compensi: con la modalità ASD/SSD o con
+// «Corsi e laboratori» accesi dalla configurazione (middleware 'corsi')
+Route::middleware(['auth', 'tenant', 'corsi'])->group(function () {
     // Corsi e centri estivi: lezioni (eventi con corso_id) e iscrizioni
     Route::get('/corsi', [CorsoController::class, 'index'])->name('corsi.index');
     Route::get('/corsi/create', [CorsoController::class, 'create'])->name('corsi.create');

@@ -7,7 +7,7 @@
     <div>
         <h1 class="h2"><i class="bi bi-ticket-perforated me-2"></i>Carnet</h1>
         <p class="text-muted mb-0">
-            {{ $carnet->total() }} carnet. Si vendono dalla scheda del socio, tab Sport;
+            {{ $carnet->total() }} carnet. Si vendono dalla scheda del socio, tab {{ \App\Support\ModalitaAsdAttiva::per(session('associazione_id')) ? 'Sport' : 'Corsi' }};
             il check-in alle lezioni scala un ingresso.
         </p>
     </div>

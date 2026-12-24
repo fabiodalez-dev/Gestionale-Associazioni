@@ -16,6 +16,7 @@ use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\Calendario\CalendarioAperture;
 use App\Services\EventiVita\SerieEventiService;
+use App\Support\ParolaDocente;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -80,7 +81,7 @@ class CorsiService
     public function creaLezioni(Corso $corso, CarbonInterface $primaLezione, string $oraFine, CarbonInterface $finoAl, ?string $luogo = null, ?string $istruttoreId = null): array
     {
         if ($istruttoreId !== null && ! $corso->assegnazioniIstruttori()->withoutGlobalScopes()->where('istruttore_id', $istruttoreId)->exists()) {
-            throw ValidationException::withMessages(['istruttore_id' => 'L\'istruttore scelto non è assegnato al corso.']);
+            throw ValidationException::withMessages(['istruttore_id' => ParolaDocente::in('L\'istruttore scelto non è assegnato al corso.')]);
         }
 
         $fine = Carbon::parse($primaLezione->toDateString().' '.$oraFine);
@@ -372,10 +373,10 @@ class CorsiService
                     'attivata_at' => $tenuta->attivata_at ?? $tolta->attivata_at,
                 ])->save();
 
-                // Con la modalità ASD/SSD spenta il posto resta libero: la
-                // promozione addebiterebbe piano e servizi mentre Sport è
-                // chiuso (si promuove a mano quando si riattiva)
-                if ($liberaPosto && Associazione::query()->find($corso->associazione_id)?->asd()->attiva) {
+                // Con i corsi spenti il posto resta libero: la
+                // promozione addebiterebbe piano e servizi mentre sono
+                // chiusi (si promuove a mano quando si riattiva)
+                if ($liberaPosto && Associazione::query()->find($corso->associazione_id)?->corsi() !== null) {
                     $this->promuoviPrimoInAttesa($corso, $operatore);
                 }
             });

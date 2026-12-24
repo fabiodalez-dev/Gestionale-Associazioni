@@ -3,6 +3,7 @@
 @section('title', ($corso->exists ? 'Modifica corso' : 'Nuovo corso').' - '.session('app_name', config('app.name')))
 
 @section('content')
+@php $asdAttiva = \App\Support\ModalitaAsdAttiva::per(session('associazione_id')); @endphp
 <div class="d-flex justify-content-between flex-wrap align-items-center pt-3 pb-2 mb-3 border-bottom gap-2">
     <h1 class="h2"><i class="bi bi-calendar2-week me-2"></i>{{ $corso->exists ? 'Modifica corso' : 'Nuovo corso' }}</h1>
     <a href="{{ $corso->exists ? route('corsi.show', $corso) : route('corsi.index') }}" class="btn btn-outline-secondary">Annulla</a>
@@ -78,6 +79,7 @@
         <input type="number" class="form-control @error('eta_max') is-invalid @enderror" id="corso-eta-max" name="eta_max" min="0" max="120" value="{{ old('eta_max', $corso->eta_max) }}">
         @error('eta_max')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
+    @if ($asdAttiva)
     <div class="col-md-6">
         <label class="form-label" for="corso-certificato">Certificato medico richiesto</label>
         <select class="form-select @error('certificato_richiesto') is-invalid @enderror" id="corso-certificato" name="certificato_richiesto">
@@ -88,6 +90,7 @@
         @error('certificato_richiesto')<div class="invalid-feedback">{{ $message }}</div>@enderror
         <div class="form-text">All'iscrizione chi vede i documenti riceve un avviso se il certificato del socio non va bene.</div>
     </div>
+    @endif
     <div class="col-md-6">
         <label class="form-label" for="corso-stato">Stato</label>
         <select class="form-select @error('stato') is-invalid @enderror" id="corso-stato" name="stato">
@@ -98,6 +101,7 @@
         @error('stato')<div class="invalid-feedback">{{ $message }}</div>@enderror
         <div class="form-text">Un corso archiviato non accetta iscrizioni.</div>
     </div>
+    @if ($asdAttiva)
     <div class="col-md-6">
         <label class="form-label" for="corso-natura">Natura fiscale delle quote</label>
         <select class="form-select @error('natura') is-invalid @enderror" id="corso-natura" name="natura">
@@ -108,6 +112,7 @@
         @error('natura')<div class="invalid-feedback">{{ $message }}</div>@enderror
         <div class="form-text">Passa alle quote delle iscrizioni e alle ricevute; un piano può indicarne una diversa. Da far verificare al consulente.</div>
     </div>
+    @endif
     <div class="col-12">
         <label class="form-label" for="corso-descrizione">Descrizione</label>
         <textarea class="form-control @error('descrizione') is-invalid @enderror" id="corso-descrizione" name="descrizione" rows="3">{{ old('descrizione', $corso->descrizione) }}</textarea>

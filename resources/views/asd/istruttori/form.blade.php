@@ -1,10 +1,10 @@
 @extends('layouts.app')
 
-@section('title', ($istruttore->exists ? 'Modifica istruttore' : 'Nuovo istruttore').' - '.session('app_name', config('app.name')))
+@section('title', \App\Support\ParolaDocente::in($istruttore->exists ? 'Modifica istruttore' : 'Nuovo istruttore').' - '.session('app_name', config('app.name')))
 
 @section('content')
 <div class="d-flex justify-content-between flex-wrap align-items-center pt-3 pb-2 mb-3 border-bottom gap-2">
-    <h1 class="h2"><i class="bi bi-person-video3 me-2"></i>{{ $istruttore->exists ? 'Modifica istruttore' : 'Nuovo istruttore' }}</h1>
+    <h1 class="h2"><i class="bi bi-person-video3 me-2"></i>{{ \App\Support\ParolaDocente::in($istruttore->exists ? 'Modifica istruttore' : 'Nuovo istruttore') }}</h1>
     <a href="{{ $istruttore->exists ? route('istruttori.show', $istruttore) : route('istruttori.index') }}" class="btn btn-outline-secondary">Annulla</a>
 </div>
 
@@ -26,7 +26,7 @@
     <div class="col-md-6">
         <label class="form-label" for="istruttore-socio">Socio collegato</label>
         <select class="form-select @error('socio_id') is-invalid @enderror" id="istruttore-socio" name="socio_id">
-            <option value="">Nessuno (istruttore esterno)</option>
+            <option value="">{{ \App\Support\ParolaDocente::in('Nessuno (istruttore esterno)') }}</option>
             @foreach ($soci as $socio)
                 <option value="{{ $socio->id }}" @selected(old('socio_id', $istruttore->socio_id) === $socio->id)>{{ $socio->cognome }} {{ $socio->nome }} (n. {{ $socio->numero_socio }})</option>
             @endforeach
@@ -87,7 +87,7 @@
         <div class="form-text">Sulle quote pagate dei suoi corsi (corso, centro estivo e carnet del corso) nel periodo liquidato.</div>
     </div>
     <div class="col-12">
-        <div class="form-text mt-0">Ogni corso assegnato può avere tariffa e percentuale proprie, dalla scheda dell'istruttore.</div>
+        <div class="form-text mt-0">{{ \App\Support\ParolaDocente::in('Ogni corso assegnato può avere tariffa e percentuale proprie, dalla scheda dell\'istruttore.') }}</div>
     </div>
 
     <div class="col-12">

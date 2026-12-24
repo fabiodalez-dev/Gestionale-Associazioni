@@ -210,12 +210,10 @@ class CheckinTesseraService
         return false;
     }
 
-    /** Impostazioni ASD dell'associazione, null se la modalità è spenta. */
+    /** Impostazioni di corsi e carnet, null se i corsi sono spenti; il certificato lo controlla IdentificaSocio, solo con la modalità ASD. */
     private function impostazioniAsd(string $associazioneId): ?AsdSettings
     {
-        $asd = Associazione::query()->find($associazioneId)?->asd();
-
-        return $asd !== null && $asd->attiva ? $asd : null;
+        return Associazione::query()->find($associazioneId)?->corsi();
     }
 
     private function errore(string $esito, string $messaggio, string $codice, int $stato): EsitoLettura

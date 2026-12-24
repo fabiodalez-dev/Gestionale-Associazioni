@@ -109,10 +109,11 @@ class QuotaController extends Controller
 
         $associazione = Associazione::query()->find(Quota::currentAssociazioneId());
         $asdAttiva = $associazione !== null && $associazione->asd()->attiva;
+        $corsiAttivi = $associazione?->corsi() !== null;
 
-        // Modalità ASD: incassato dell'anno diviso per categoria (solo le
+        // Con i corsi: incassato dell'anno diviso per categoria (solo le
         // categorie con incassi), per distinguere quote sociali e attività
-        $kpi['per_categoria'] = $asdAttiva
+        $kpi['per_categoria'] = $corsiAttivi
             ? $base()->whereNotNull('data_pagamento')
                 ->selectRaw('categoria, sum(importo) as totale')
                 ->groupBy('categoria')
@@ -135,6 +136,7 @@ class QuotaController extends Controller
             'filtroStato' => $status,
             'filtroCategoria' => $categoria,
             'asdAttiva' => $asdAttiva,
+            'corsiAttivi' => $corsiAttivi,
             'hasStripe' => $hasStripe,
             'hasPayPal' => $hasPayPal,
             'hasSatispay' => $config !== null && $config->isSatispayOperational(),

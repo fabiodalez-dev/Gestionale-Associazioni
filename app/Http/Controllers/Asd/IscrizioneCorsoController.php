@@ -157,7 +157,7 @@ class IscrizioneCorsoController extends Controller
         }
 
         $asd = $socio->associazione()->first()?->asd();
-        if ($asd === null) {
+        if ($asd === null || ! $asd->attiva) {
             return null;
         }
 

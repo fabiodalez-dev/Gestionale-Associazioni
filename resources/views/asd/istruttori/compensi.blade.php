@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Compensi istruttori '.$anno.' - '.session('app_name', config('app.name')))
+@section('title', \App\Support\ParolaDocente::in('Compensi istruttori ').$anno.' - '.session('app_name', config('app.name')))
 
 @section('content')
 @php
@@ -13,7 +13,7 @@
 @endphp
 <div class="d-flex justify-content-between flex-wrap align-items-center pt-3 pb-2 mb-3 border-bottom gap-2">
     <div>
-        <div class="small text-muted"><a href="{{ route('istruttori.index') }}">Istruttori</a></div>
+        <div class="small text-muted"><a href="{{ route('istruttori.index') }}">{{ \App\Support\ParolaDocente::in('Istruttori') }}</a></div>
         <h1 class="h2"><i class="bi bi-cash-stack me-2"></i>Compensi {{ $anno }}</h1>
         <p class="text-muted mb-0">Per anno solare: pagato = compensi con data di pagamento nell'anno; da pagare = liquidati e non ancora pagati.</p>
     </div>
@@ -34,7 +34,7 @@
     </div>
 </form>
 
-@if ($soglie === [])
+@if ($soglie === [] && \App\Support\ModalitaAsdAttiva::per(session('associazione_id')))
     <div class="alert alert-light border small">
         Nessuna soglia configurata. Gli importi di riferimento (da far verificare al consulente) si impostano in
         @if ($puoConfigurare)
@@ -43,7 +43,7 @@
             Configurazione › Modalità ASD/SSD, da un amministratore.
         @endif
     </div>
-@else
+@elseif ($soglie !== [])
     <p class="small text-muted">
         Soglie di riferimento dell'associazione, da far verificare al consulente:
         @foreach ($soglie as $soglia){{ $soglia['etichetta'] }} {{ $euro($soglia['importo']) }}@if (! $loop->last) · @endif @endforeach.
@@ -55,7 +55,7 @@
     <table class="table table-hover align-middle mb-0">
         <thead>
             <tr>
-                <th>Istruttore</th>
+                <th>{{ \App\Support\ParolaDocente::in('Istruttore') }}</th>
                 <th class="text-end">Pagato</th>
                 <th class="text-end">Da pagare</th>
                 @foreach ($soglie as $soglia)
@@ -94,7 +94,7 @@
     <h2 class="h5">Compensi dell'anno</h2>
     <div class="table-responsive">
         <table class="table table-sm align-middle">
-            <thead><tr><th>Istruttore</th><th>Periodo</th><th class="text-end">Totale</th><th>Pagamento</th></tr></thead>
+            <thead><tr><th>{{ \App\Support\ParolaDocente::in('Istruttore') }}</th><th>Periodo</th><th class="text-end">Totale</th><th>Pagamento</th></tr></thead>
             <tbody>
                 @foreach ($compensi as $compenso)
                     <tr>

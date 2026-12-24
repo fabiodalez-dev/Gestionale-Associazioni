@@ -5,11 +5,12 @@ namespace App\Http\Requests\Asd;
 use App\Models\Corso;
 use App\Rules\SedeNelPerimetro;
 use App\Settings\AsdFiscoSettings;
+use App\Support\ModalitaAsdAttiva;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * Corso o centro estivo (modalità ASD/SSD, issue #83). Autorizzazione nel
+ * Corso o centro estivo (issue #83). Autorizzazione nel
  * controller (CorsoPolicy).
  */
 class CorsoRequest extends FormRequest
@@ -39,7 +40,8 @@ class CorsoRequest extends FormRequest
             'eta_min' => ['nullable', 'integer', 'min:0', 'max:120'],
             // Il confronto solo con un minimo indicato: "fino a 12 anni" basta
             'eta_max' => ['nullable', 'integer', 'min:0', 'max:120', Rule::when($this->filled('eta_min'), ['gte:eta_min'])],
-            'certificato_richiesto' => ['required', Rule::in(array_keys(Corso::CERTIFICATI))],
+            // Il certificato medico esiste solo con la modalità ASD/SSD: spenta, resta quello salvato
+            'certificato_richiesto' => [Rule::requiredIf(ModalitaAsdAttiva::per(Corso::currentAssociazioneId())), 'exclude_without:certificato_richiesto', Rule::in(array_keys(Corso::CERTIFICATI))],
             'stato' => ['required', Rule::in(array_keys(Corso::STATI))],
             // Natura fiscale (fase 6): assente nei form precedenti, resta quella salvata
             'natura' => ['sometimes', Rule::in(array_keys(AsdFiscoSettings::NATURE))],

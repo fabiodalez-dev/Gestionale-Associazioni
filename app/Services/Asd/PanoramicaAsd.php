@@ -52,14 +52,14 @@ class PanoramicaAsd
     {
         $tenantId = Socio::currentAssociazioneId();
         $associazione = $tenantId !== null ? Associazione::query()->find($tenantId) : null;
-        if ($associazione === null || ! $associazione->asd()->attiva) {
+        if ($associazione === null || $associazione->corsi() === null) {
             return null;
         }
 
         $vediCorsi = $puo('corsi.view');
 
         return [
-            'certificati' => $puo('soci.view') && $puo('documenti.view') ? $this->certificati($associazione) : null,
+            'certificati' => $associazione->asd()->attiva && $puo('soci.view') && $puo('documenti.view') ? $this->certificati($associazione) : null,
             'lezioni' => $vediCorsi ? $this->lezioniDiOggi() : null,
             'carnet' => $vediCorsi ? $this->carnetInEsaurimento($associazione->asd()) : null,
         ];
@@ -68,7 +68,7 @@ class PanoramicaAsd
     /**
      * Incassato dell'anno diviso per categoria di quota (associativa, corsi,
      * carnet, centri estivi), solo le categorie con incassi. Null con la
-     * modalità spenta o in vista globale.
+     * corsi spenti o in vista globale.
      *
      * @return array<string, float>|null
      */
@@ -76,7 +76,7 @@ class PanoramicaAsd
     {
         $tenantId = Socio::currentAssociazioneId();
         $associazione = $tenantId !== null ? Associazione::query()->find($tenantId) : null;
-        if ($associazione === null || ! $associazione->asd()->attiva) {
+        if ($associazione === null || $associazione->corsi() === null) {
             return null;
         }
 

@@ -7,7 +7,7 @@
 @php
     $dati ??= $ricevuta->datiStampa($quota ?? null, $socio ?? null);
     // Ricevuta di una prenotazione pagata (issue #61): la causale è nell'istantanea
-    $perPrenotazione = $ricevuta->prenotazione_id !== null;
+    $perPrenotazione = $ricevuta->isPerPrenotazione();
     // Piede: quello salvato all'emissione (modalità ASD/SSD), la frase di sempre per le altre ricevute
     $piede = nl2br(htmlspecialchars($dati['piede'] ?? \App\Settings\AsdFiscoSettings::PIEDE_PREDEFINITO, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8'), false);
     $euroRicevuta = fn ($valore) => '&euro; '.number_format((float) $valore, 2, ',', '.');

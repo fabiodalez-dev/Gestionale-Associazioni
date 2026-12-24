@@ -735,5 +735,20 @@
     "Le tariffe di questo evento sono cambiate: ricarica la pagina e scegli di nuovo.": "Les tarifs de cet événement ont changé : rechargez la page et choisissez à nouveau.",
     "La tariffa «:nome» è riservata ai soci.": "Le tarif « :nome » est réservé aux membres.",
     "Per «:nome» non ci sono abbastanza posti.": "Il ne reste pas assez de places pour « :nome ».",
-    "Puoi scegliere «:nome» al massimo una volta per posto.": "Vous pouvez choisir « :nome » au maximum une fois par place."
+    "Puoi scegliere «:nome» al massimo una volta per posto.": "Vous pouvez choisir « :nome » au maximum une fois par place.",
+    "Acconto": "Acompte",
+    "Saldo": "Solde",
+    "Acconto pagato": "Acompte payé",
+    "Il saldo di € :importo va pagato entro il :data.": "Le solde de € :importo est à régler avant le :data.",
+    "L'acconto non è rimborsabile se annulli tu.": "L'acompte n'est pas remboursable si vous annulez.",
+    "Andava pagato entro il :data.": "Il devait être réglé avant le :data.",
+    "Da pagare entro il :data.": "À régler avant le :data.",
+    "Acconto ricevuto: i tuoi posti sono riservati": "Acompte reçu : vos places sont réservées",
+    "Saldo da pagare:": "Solde à payer :",
+    "Il biglietto arriva dopo il saldo.": "Le billet arrive après le règlement du solde.",
+    "Paga il saldo": "Payer le solde",
+    "pagato il :data": "payé le :data",
+    "da pagare entro il :data": "à payer avant le :data",
+    "da pagare": "à payer",
+    "Acconto del :percentuale% alla prenotazione, saldo entro il :data.": "Acompte de :percentuale % à la réservation, solde avant le :data."
 }

@@ -21,7 +21,7 @@ class AnnullataNotification extends PrenotazioneNotification
             $message->line('Motivo: '.$this->prenotazione->motivo_annullamento.'.');
         }
 
-        if ((float) $this->prenotazione->importo_totale > 0 && $this->prenotazione->pagata_at !== null) {
+        if ($this->prenotazione->versato() > 0) {
             $message->line('Per l\'eventuale rimborso verrai contattato dall\'associazione.');
         }
 

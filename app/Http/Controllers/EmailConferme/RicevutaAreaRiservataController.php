@@ -82,7 +82,7 @@ class RicevutaAreaRiservataController extends Controller
 
         abort_if($record === null || $estrattoConto->socioDellaPrenotazione($record) !== $socio->id, 404);
 
-        return $this->pdfPrenotazione($record, $socio->id);
+        return $this->pdfPrenotazione($record, $socio->id, $request);
     }
 
     /**
@@ -99,7 +99,7 @@ class RicevutaAreaRiservataController extends Controller
 
         abort_if($record === null || ! Gate::forUser($account)->allows('scaricaRicevuta', $record), 404);
 
-        return $this->pdfPrenotazione($record, app(EstrattoContoService::class)->socioDellaPrenotazione($record));
+        return $this->pdfPrenotazione($record, app(EstrattoContoService::class)->socioDellaPrenotazione($record), $request);
     }
 
     public function tutela(Request $request, Associazione $associazione, string $tutela, Quota $quota): Response
@@ -141,9 +141,9 @@ class RicevutaAreaRiservataController extends Controller
      * (404). Una ricevuta emessa senza socio è intestata all'account e
      * resta scaricabile dall'account.
      */
-    protected function pdfPrenotazione(Prenotazione $prenotazione, ?string $socioCorrente): Response
+    protected function pdfPrenotazione(Prenotazione $prenotazione, ?string $socioCorrente, Request $request): Response
     {
-        $ricevuta = $this->ricevute->emettiPerPrenotazione($prenotazione);
+        $ricevuta = $this->ricevute->emettiPerPrenotazione($prenotazione, $request->filled('pagamento') ? $request->string('pagamento')->toString() : null);
 
         abort_if($ricevuta === null, 404);
         abort_if($ricevuta->socio_id !== null && $ricevuta->socio_id !== $socioCorrente, 404);

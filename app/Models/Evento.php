@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSede;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -95,6 +96,10 @@ class Evento extends Model implements HasMedia
         // Lezione di un corso (modalità ASD/SSD, issue #83) e suo istruttore (fase 4)
         'corso_id',
         'istruttore_id',
+        // Acconto alla prenotazione, saldo entro N giorni prima dell'evento
+        'acconto_percentuale',
+        'saldo_giorni_prima',
+        'acconto_rimborsabile',
     ];
 
     protected static function booted(): void
@@ -118,6 +123,9 @@ class Evento extends Model implements HasMedia
             'capienza' => 'integer',
             'prezzo' => 'decimal:2',
             'prezzo_senza_tariffe' => 'decimal:2',
+            'acconto_percentuale' => 'integer',
+            'saldo_giorni_prima' => 'integer',
+            'acconto_rimborsabile' => 'boolean',
             'budget' => 'decimal:2',
             'iscrizioni_dal' => 'datetime',
             'iscrizioni_al' => 'datetime',
@@ -285,6 +293,20 @@ class Evento extends Model implements HasMedia
         }
 
         return true;
+    }
+
+    /**
+     * Data entro cui versare il saldo per chi prenota oggi. Null se l'evento
+     * non chiede l'acconto o se la data è già arrivata: allora si paga tutto.
+     */
+    public function saldoEntro(): ?CarbonInterface
+    {
+        if ($this->acconto_percentuale === null) {
+            return null;
+        }
+        $entro = $this->data_evento->copy()->startOfDay()->subDays((int) $this->saldo_giorni_prima);
+
+        return $entro->gt(today()) ? $entro : null;
     }
 
     /** @return HasMany<TariffaEvento, $this> */

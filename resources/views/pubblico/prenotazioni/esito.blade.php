@@ -30,8 +30,14 @@
         </div>
         <div class="card-body p-4">
 
+            @php
+                // In arrivo: la prima parte, oppure il saldo appena versato e non ancora confermato
+                $inConferma = ($esitoPagamento ?? null) === 'success'
+                    && ($prenotazione->stato === \App\Models\Prenotazione::STATO_IN_ATTESA_PAGAMENTO
+                        || ($prenotazione->stato === \App\Models\Prenotazione::STATO_ACCONTO_PAGATO && request('pagamento') === $prenotazione->pagamentoDovuto()?->id));
+            @endphp
             {{-- Ritorno dal checkout: banner informativo, fa fede lo stato live --}}
-            @if (($esitoPagamento ?? null) === 'success' && $prenotazione->stato === \App\Models\Prenotazione::STATO_IN_ATTESA_PAGAMENTO)
+            @if ($inConferma)
                 <div class="alert alert-info" role="alert">
                     <i class="bi bi-arrow-repeat me-1"></i>
                     {{ __('Pagamento ricevuto dal gateway: stiamo confermando la prenotazione, questa pagina si aggiorna automaticamente.') }}
@@ -89,6 +95,18 @@
                     @else
                         <p class="text-muted small mb-0">{{ __('Riceverai via email il link per completare il pagamento.') }}</p>
                     @endif
+                </div>
+            @elseif ($prenotazione->stato === \App\Models\Prenotazione::STATO_ACCONTO_PAGATO)
+                <div class="text-center py-3">
+                    <i class="bi bi-check-circle text-success" style="font-size: 4rem;"></i>
+                    <h2 class="h5 mt-3">{{ __('Acconto ricevuto: i tuoi posti sono riservati') }}</h2>
+                    <div class="codice-prenotazione my-2">{{ $prenotazione->codice }}</div>
+                    <p class="mb-1">{{ __('Saldo da pagare:') }} <strong>&euro; {{ number_format($prenotazione->importoDovuto(), 2, ',', '.') }}</strong></p>
+                    @include('pubblico.prenotazioni._acconto')
+                    <p class="text-muted small mt-2">{{ __('Il biglietto arriva dopo il saldo.') }}</p>
+                    <a href="{{ route('pubblico.prenotazioni.paga', ['associazione' => $associazione->slug, 'prenotazione' => $prenotazione->id]) }}" class="btn btn-brand mt-2">
+                        <i class="bi bi-credit-card me-1"></i>{{ __('Paga il saldo') }}
+                    </a>
                 </div>
             @elseif ($prenotazione->stato === \App\Models\Prenotazione::STATO_IN_APPROVAZIONE)
                 <div class="text-center py-3">
@@ -169,7 +187,7 @@
     })();
 </script>
 @endif
-@if (($esitoPagamento ?? null) === 'success' && $prenotazione->stato === \App\Models\Prenotazione::STATO_IN_ATTESA_PAGAMENTO)
+@if ($inConferma)
 <script @cspNonce>
     // Il webhook di conferma può arrivare dopo il redirect del gateway:
     // ricarica (senza query string) finché lo stato non si aggiorna

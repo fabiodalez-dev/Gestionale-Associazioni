@@ -32,6 +32,7 @@ class DashboardAccountController extends Controller
             ->whereIn('stato', [
                 Prenotazione::STATO_CONFERMATA,
                 Prenotazione::STATO_IN_ATTESA_PAGAMENTO,
+                Prenotazione::STATO_ACCONTO_PAGATO,
                 Prenotazione::STATO_LISTA_ATTESA,
             ])
             ->whereHas('evento', fn ($q) => $q->where('data_evento', '>=', now()))

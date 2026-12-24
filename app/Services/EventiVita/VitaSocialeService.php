@@ -52,6 +52,7 @@ class VitaSocialeService
                 ->whereIn('stato', [
                     Prenotazione::STATO_CONFERMATA,
                     Prenotazione::STATO_IN_ATTESA_PAGAMENTO,
+                    Prenotazione::STATO_ACCONTO_PAGATO,
                     Prenotazione::STATO_IN_APPROVAZIONE,
                     Prenotazione::STATO_LISTA_ATTESA,
                 ])

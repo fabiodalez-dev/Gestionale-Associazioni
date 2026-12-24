@@ -35,4 +35,7 @@ interface GestiscePagamentoPrenotazione
         string $transactionId,
         ?string $pagataDaAccountId = null,
     ): ?Prenotazione;
+
+    /** Come sopra per un acconto o un saldo: $pagamentoId è quello di PagamentoPrenotazione. */
+    public function onPagamentoParzialeCompletato(string $pagamentoId, string $associazioneId, string $gateway, string $transactionId, ?string $pagataDaAccountId = null): ?Prenotazione;
 }

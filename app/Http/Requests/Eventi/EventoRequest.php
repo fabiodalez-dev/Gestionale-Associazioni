@@ -94,6 +94,10 @@ class EventoRequest extends FormRequest
             'richiede_approvazione' => ['required', 'boolean'],
             'annullamento_entro_ore' => ['required', 'integer', 'min:0', 'max:65535'],
             'solo_soci' => ['required', 'boolean'],
+            // Acconto vuoto = si paga tutto alla prenotazione
+            'acconto_percentuale' => ['sometimes', 'nullable', 'integer', 'between:1,99'],
+            'saldo_giorni_prima' => ['sometimes', 'required', 'integer', 'between:0,365'],
+            'acconto_rimborsabile' => ['sometimes', 'boolean'],
             'immagine_url' => ['nullable', 'string', 'url:http,https', 'max:2048'],
             // f.11 piano "Organizzazione 3": spazio dell'evento (opzionale).
             // exists scopato sul tenant (Spazio ha il global scope). Il conflitto

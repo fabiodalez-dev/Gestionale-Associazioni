@@ -168,10 +168,7 @@ class DashboardController extends Controller
                 ->confermate()
                 ->where('created_at', '>=', now()->subDays(30))
                 ->count(),
-            'incasso_mese' => (float) Prenotazione::query()
-                ->whereNotNull('pagata_at')
-                ->whereBetween('pagata_at', [now()->startOfMonth(), now()->endOfMonth()])
-                ->sum('importo_totale'),
+            'incasso_mese' => Prenotazione::incassato(Prenotazione::query(), [now()->startOfMonth(), now()->endOfMonth()]),
             'in_lista_attesa' => Prenotazione::query()
                 ->where('stato', Prenotazione::STATO_LISTA_ATTESA)
                 ->count(),

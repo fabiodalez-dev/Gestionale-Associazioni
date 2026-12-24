@@ -718,5 +718,20 @@
     "Le tariffe di questo evento sono cambiate: ricarica la pagina e scegli di nuovo.": "Las tarifas de este evento han cambiado: recarga la página y elige de nuevo.",
     "La tariffa «:nome» è riservata ai soci.": "La tarifa «:nome» es solo para socios.",
     "Per «:nome» non ci sono abbastanza posti.": "No quedan plazas suficientes para «:nome».",
-    "Puoi scegliere «:nome» al massimo una volta per posto.": "Puedes elegir «:nome» como máximo una vez por plaza."
+    "Puoi scegliere «:nome» al massimo una volta per posto.": "Puedes elegir «:nome» como máximo una vez por plaza.",
+    "Acconto": "Anticipo",
+    "Saldo": "Saldo",
+    "Acconto pagato": "Anticipo pagado",
+    "Il saldo di € :importo va pagato entro il :data.": "El saldo de € :importo debe pagarse antes del :data.",
+    "L'acconto non è rimborsabile se annulli tu.": "El anticipo no es reembolsable si cancelas tú.",
+    "Andava pagato entro il :data.": "Debía pagarse antes del :data.",
+    "Da pagare entro il :data.": "A pagar antes del :data.",
+    "Acconto ricevuto: i tuoi posti sono riservati": "Anticipo recibido: tus plazas están reservadas",
+    "Saldo da pagare:": "Saldo pendiente:",
+    "Il biglietto arriva dopo il saldo.": "La entrada llega después de pagar el saldo.",
+    "Paga il saldo": "Pagar el saldo",
+    "pagato il :data": "pagado el :data",
+    "da pagare entro il :data": "a pagar antes del :data",
+    "da pagare": "por pagar",
+    "Acconto del :percentuale% alla prenotazione, saldo entro il :data.": "Anticipo del :percentuale% al reservar, saldo antes del :data."
 }

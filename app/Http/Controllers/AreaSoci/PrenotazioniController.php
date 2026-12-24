@@ -18,7 +18,7 @@ class PrenotazioniController extends Controller
         $socio = $request->user('socio');
 
         return view('area-soci.prenotazioni', [
-            'prenotazioni' => Prenotazione::query()->delSocio($socio)->with('evento')->latest()->paginate(15),
+            'prenotazioni' => Prenotazione::query()->delSocio($socio)->with(['evento', 'pagamenti'])->latest()->paginate(15),
         ]);
     }
 

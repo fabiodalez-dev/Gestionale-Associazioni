@@ -19,13 +19,14 @@ class PrenotazioniPromemoriaEventi extends Command
 {
     protected $signature = 'prenotazioni:promemoria-eventi';
 
-    protected $description = 'Invia i promemoria per gli eventi confermati che iniziano tra 24 e 48 ore';
+    protected $description = 'Invia i promemoria degli eventi confermati che iniziano tra 24 e 48 ore e dei saldi da pagare';
 
     public function handle(PrenotazioneService $prenotazioni): int
     {
         $inviati = $prenotazioni->inviaPromemoriaEventi();
 
         $this->info("Promemoria inviati: {$inviati}");
+        $this->info('Saldi ricordati: '.$prenotazioni->inviaPromemoriaSaldi());
 
         return self::SUCCESS;
     }

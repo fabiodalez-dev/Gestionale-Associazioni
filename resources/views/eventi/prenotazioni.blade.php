@@ -8,6 +8,7 @@
     $badgeStato = [
         Prenotazione::STATO_CONFERMATA => ['bg-success', 'Confermata'],
         Prenotazione::STATO_IN_ATTESA_PAGAMENTO => ['bg-warning text-dark', 'In attesa di pagamento'],
+        Prenotazione::STATO_ACCONTO_PAGATO => ['bg-warning text-dark', 'Acconto pagato'],
         Prenotazione::STATO_IN_APPROVAZIONE => ['bg-primary', 'In approvazione'],
         Prenotazione::STATO_LISTA_ATTESA => ['bg-info text-dark', "Lista d'attesa"],
         Prenotazione::STATO_ANNULLATA => ['bg-secondary', 'Annullata'],
@@ -155,7 +156,17 @@
                                 <td>
                                     @if ((float) $prenotazione->importo_totale > 0)
                                         € {{ number_format((float) $prenotazione->importo_totale, 2, ',', '.') }}
-                                        @if ($prenotazione->pagata_at)
+                                        @foreach ($prenotazione->pagamenti as $parte)
+                                            <div class="small {{ $parte->pagato_at ? 'text-success' : ($parte->inRitardo() ? 'text-danger' : 'text-muted') }}">
+                                                {{ ucfirst($parte->tipo) }} € {{ number_format((float) $parte->importo, 2, ',', '.') }}{{ $parte->pagato_at ? ', '.$parte->gateway.' '.$parte->pagato_at->format('d/m/Y') : ($parte->entro ? ', entro il '.$parte->entro->format('d/m/Y') : '') }}{{ $parte->tipo === 'acconto' && ! $parte->rimborsabile ? ', non rimborsabile' : '' }}
+                                                @if ($parte->pagato_at && auth()->user()?->can('viewAny', \App\Models\Quota::class))
+                                                    <a href="{{ route('prenotazioni.ricevuta', [$prenotazione->id, 'pagamento' => $parte->id]) }}" class="ms-1" title="Ricevuta numerata"><i class="bi bi-receipt"></i></a>
+                                                @endif
+                                            </div>
+                                        @endforeach
+                                        @if ($prenotazione->pagamenti->isNotEmpty() && $prenotazione->stato !== Prenotazione::STATO_IN_ATTESA_PAGAMENTO)
+                                            {{-- acconto e saldo dicono già tutto --}}
+                                        @elseif ($prenotazione->pagata_at)
                                             <div class="text-success small">
                                                 <i class="bi bi-check-circle me-1"></i>{{ ucfirst($prenotazione->gateway ?? 'pagata') }}
                                                 {{ $prenotazione->pagata_at->format('d/m/Y H:i') }}
@@ -209,10 +220,11 @@
                                                 <i class="bi bi-x-lg"></i>
                                             </button>
                                         @endif
-                                        @if (in_array($prenotazione->stato, [Prenotazione::STATO_IN_ATTESA_PAGAMENTO, Prenotazione::STATO_SCADUTA], true) && $prenotazione->pagata_at === null && (float) $prenotazione->importo_totale > 0)
+                                        @if (in_array($prenotazione->stato, [Prenotazione::STATO_IN_ATTESA_PAGAMENTO, Prenotazione::STATO_ACCONTO_PAGATO, Prenotazione::STATO_SCADUTA], true) && $prenotazione->pagata_at === null && (float) $prenotazione->importo_totale > 0)
                                             <form method="POST" action="{{ route('eventi.prenotazioni.conferma-pagamento', [$evento, $prenotazione->id]) }}" class="d-inline"
-                                                  data-conferma="Registrare il pagamento offline e confermare la prenotazione {{ $prenotazione->codice }}?">
+                                                  data-conferma="{{ $prenotazione->pagamentoDovuto() ? 'Registrare '.($prenotazione->pagamentoDovuto()->tipo === 'acconto' ? "l'acconto" : 'il saldo').' di € '.number_format($prenotazione->importoDovuto(), 2, ',', '.').' per la prenotazione ' : 'Registrare il pagamento offline e confermare la prenotazione ' }}{{ $prenotazione->codice }}?">
                                                 @csrf
+                                                @if ($prenotazione->pagamentoDovuto()) <input type="hidden" name="pagamento" value="{{ $prenotazione->pagamentoDovuto()->id }}"> @endif
                                                 <button type="submit" class="btn btn-outline-success" title="Conferma pagamento offline">
                                                     <i class="bi bi-cash-coin"></i>
                                                 </button>

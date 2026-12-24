@@ -4,9 +4,11 @@ namespace App\Services\Prenotazioni;
 
 use App\Models\Account;
 use App\Models\Evento;
+use App\Models\PagamentoPrenotazione;
 use App\Models\Prenotazione;
 use App\Models\Tutela;
 use App\Models\Utente;
+use App\Notifications\Prenotazioni\AccontoPagatoNotification;
 use App\Notifications\Prenotazioni\AnnullataNotification;
 use App\Notifications\Prenotazioni\ConfermataNotification;
 use App\Notifications\Prenotazioni\DaApprovareNotification;
@@ -18,6 +20,7 @@ use App\Notifications\Prenotazioni\PagamentoScadutoNotification;
 use App\Notifications\Prenotazioni\PromemoriaEventoNotification;
 use App\Notifications\Prenotazioni\PromozioneListaAttesaNotification;
 use App\Notifications\Prenotazioni\RifiutataNotification;
+use App\Notifications\Prenotazioni\SaldoDaPagareNotification;
 use App\Policies\PrenotazionePolicy;
 use App\Services\Calendario\CalendarioAperture;
 use App\Services\Economia\PrimaNotaService;
@@ -57,6 +60,9 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
 
     /** Finestra di pagamento dedicata ai promossi dalla lista d'attesa. */
     public const ORE_FINESTRA_PROMOZIONE = 24;
+
+    /** Il saldo si ricorda da una settimana prima della sua data. */
+    private const GIORNI_PROMEMORIA_SALDO = 7;
 
     /** Promemoria evento: prenotazioni confermate con evento tra 24h e 48h. */
     public const ORE_PROMEMORIA_MIN = 24;
@@ -145,9 +151,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
                     fn ($query, $socio) => $query->delSocio($socio),
                     fn ($query) => $query->where('account_id', $account->id)->whereNull('socio_tutelato_id'))
                 ->whereIn('stato', [
-                    Prenotazione::STATO_CONFERMATA,
-                    Prenotazione::STATO_IN_ATTESA_PAGAMENTO,
-                    Prenotazione::STATO_IN_APPROVAZIONE,
+                    ...Prenotazione::STATI_ATTIVI,
                     Prenotazione::STATO_LISTA_ATTESA,
                 ])
                 ->exists();
@@ -201,6 +205,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
             foreach ($righe as $riga) {
                 $prenotazione->righe()->create($riga + ['associazione_id' => $evento->associazione_id]);
             }
+            $this->dividiPagamento($prenotazione, $evento);
 
             $this->accodaNotifica(match ($stato) {
                 Prenotazione::STATO_CONFERMATA => 'notificaConfermata',
@@ -251,7 +256,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
 
         $risultato = DB::transaction(function () use ($prenotazione, $utente): Prenotazione {
             // Ordine di lock unico: evento, poi prenotazione
-            $this->lockEvento($prenotazione->evento_id);
+            $evento = $this->lockEvento($prenotazione->evento_id);
 
             $prenotazione = Prenotazione::query()
                 ->withoutGlobalScope('associazione')
@@ -275,6 +280,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
                 'approvata_at' => now(),
                 'approvata_da' => $utente->id,
             ])->save();
+            $this->dividiPagamento($prenotazione, $evento);
 
             $this->accodaNotifica(
                 $aPagamento ? 'notificaInAttesaPagamento' : 'notificaConfermata',
@@ -492,7 +498,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
             throw PrenotazioneException::nonAnnullabile(__('Il check-in è già stato effettuato.'));
         }
 
-        if ($prenotazione->stato === Prenotazione::STATO_CONFERMATA) {
+        if (in_array($prenotazione->stato, [Prenotazione::STATO_CONFERMATA, Prenotazione::STATO_ACCONTO_PAGATO], true)) {
             $ore = (int) $evento->annullamento_entro_ore;
             $termine = $evento->data_evento->copy()->subHours($ore);
 
@@ -633,6 +639,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
                         )
                         : null,
                 ])->save();
+                $this->dividiPagamento($candidata, $evento);
             }
 
             $occupati += $candidata->posti;
@@ -710,58 +717,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
                 'pagata_da_account_id' => $pagataDaAccountId,
             ];
 
-            $confermabile = in_array($prenotazione->stato, [
-                Prenotazione::STATO_IN_ATTESA_PAGAMENTO,
-                Prenotazione::STATO_SCADUTA, // riconferma post-scadenza: overbooking accettato
-            ], true);
-
-            if ($confermabile && $evento->trashed()) {
-                // Pagamento tardivo (checkout ancora aperto) su un evento nel
-                // cestino: nessuna riconferma per una data che non esiste più.
-                // L'incasso resta registrato, la prenotazione annullata con il
-                // motivo; il rimborso è manuale (nessun rimborso automatico)
-                $dati['stato'] = Prenotazione::STATO_ANNULLATA;
-                $dati['annullata_at'] = $prenotazione->annullata_at ?? now();
-                $dati['motivo_annullamento'] = "Pagamento ricevuto dopo l'eliminazione dell'evento: rimborso da gestire manualmente";
-                $this->accodaNotifica('notificaAnnullata', $prenotazione);
-
-                Log::warning('PrenotazioneService: pagamento su prenotazione di un evento eliminato, rimborso da gestire', [
-                    'prenotazione_id' => $prenotazione->id,
-                    'evento_id' => $evento->id,
-                    'stato' => $prenotazione->stato,
-                    'gateway' => $gateway,
-                    'transaction_id' => $transactionId,
-                ]);
-            } elseif ($confermabile) {
-                $dati['stato'] = Prenotazione::STATO_CONFERMATA;
-                $this->accodaNotifica('notificaConfermata', $prenotazione);
-            } elseif ($prenotazione->stato === Prenotazione::STATO_ANNULLATA && $evento->trashed()) {
-                // Prenotazione in attesa annullata dall'eliminazione dell'evento
-                // e poi pagata dal checkout ancora aperto: stesso esito del
-                // ramo sopra (motivo esplicito e nuovo avviso, che ora cita il
-                // rimborso perché la prenotazione risulta pagata)
-                $dati['motivo_annullamento'] = "Pagamento ricevuto dopo l'eliminazione dell'evento: rimborso da gestire manualmente";
-                $this->accodaNotifica('notificaAnnullata', $prenotazione);
-
-                Log::warning('PrenotazioneService: pagamento su prenotazione di un evento eliminato, rimborso da gestire', [
-                    'prenotazione_id' => $prenotazione->id,
-                    'evento_id' => $evento->id,
-                    'stato' => $prenotazione->stato,
-                    'gateway' => $gateway,
-                    'transaction_id' => $transactionId,
-                ]);
-            } else {
-                // Stato inatteso (es. annullata): registra l'incasso senza
-                // cambiare stato, il follow-up (rimborso manuale) è in admin
-                Log::warning('PrenotazioneService: pagamento su prenotazione non confermabile', [
-                    'prenotazione_id' => $prenotazione->id,
-                    'stato' => $prenotazione->stato,
-                    'gateway' => $gateway,
-                    'transaction_id' => $transactionId,
-                ]);
-            }
-
-            $prenotazione->forceFill($dati)->save();
+            $this->applicaIncasso($prenotazione, $evento, $dati, Prenotazione::STATO_CONFERMATA, $gateway, $transactionId);
 
             return $prenotazione;
         });
@@ -777,6 +733,169 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
         }
 
         return $risultato;
+    }
+
+    /**
+     * Incasso di un acconto o di un saldo, dal gateway o registrato a mano.
+     * Idempotente sulla singola riga: chi paga due volte lo stesso acconto non
+     * salda la prenotazione, il secondo incasso resta nel log da rimborsare.
+     */
+    public function onPagamentoParzialeCompletato(string $pagamentoId, string $associazioneId, string $gateway, string $transactionId, ?string $pagataDaAccountId = null): ?Prenotazione
+    {
+        $eventoId = Prenotazione::allTenants()->where('associazione_id', $associazioneId)
+            ->whereIn('id', PagamentoPrenotazione::allTenants()->whereKey($pagamentoId)->select('prenotazione_id'))->value('evento_id');
+        if ($eventoId === null) {
+            Log::warning('PrenotazioneService: acconto o saldo inesistente', ['pagamento_id' => $pagamentoId, 'associazione_id' => $associazioneId, 'gateway' => $gateway]);
+
+            return null;
+        }
+
+        [$prenotazione, $pagamento] = DB::transaction(function () use ($eventoId, $pagamentoId, $gateway, $transactionId, $pagataDaAccountId): array {
+            // Ordine di lock unico: evento, prenotazione, pagamento
+            $evento = $this->lockEvento($eventoId);
+            $pagamento = PagamentoPrenotazione::allTenants()->findOrFail($pagamentoId);
+            $prenotazione = Prenotazione::allTenants()->lockForUpdate()->findOrFail($pagamento->prenotazione_id);
+            $pagamento = PagamentoPrenotazione::allTenants()->lockForUpdate()->findOrFail($pagamentoId);
+
+            if ($pagamento->pagato_at !== null) {
+                if ($pagamento->gateway_transaction_id !== $transactionId) {
+                    Log::warning('PrenotazioneService: secondo incasso dello stesso acconto o saldo, da rimborsare a mano', ['pagamento_id' => $pagamentoId, 'gateway' => $gateway, 'transaction_id' => $transactionId]);
+                }
+
+                return [$prenotazione, $pagamento];
+            }
+
+            $pagamento->forceFill(['gateway' => $gateway, 'gateway_transaction_id' => $transactionId, 'pagato_at' => now()])->save();
+            $saldata = $prenotazione->pagamenti()->withoutGlobalScopes()->whereNull('pagato_at')->doesntExist();
+            $dati = ['gateway' => $gateway, 'gateway_transaction_id' => $transactionId, 'pagata_da_account_id' => $pagataDaAccountId, 'scadenza_pagamento_at' => null]
+                + ($saldata ? ['pagata_at' => now()] : []);
+            $this->applicaIncasso($prenotazione, $evento, $dati, $saldata ? Prenotazione::STATO_CONFERMATA : Prenotazione::STATO_ACCONTO_PAGATO, $gateway, $transactionId);
+
+            return [$prenotazione, $pagamento];
+        });
+
+        $this->inviaNotifichePendenti();
+        app(PrimaNotaService::class)->registraPagamentoPrenotazioneBestEffort($pagamento);
+
+        return $prenotazione;
+    }
+
+    /**
+     * Stato della prenotazione dopo un incasso, sotto i lock di chi chiama.
+     *
+     * @param  array<string, mixed>  $dati
+     */
+    private function applicaIncasso(Prenotazione $prenotazione, Evento $evento, array $dati, string $statoPagato, string $gateway, string $transactionId): void
+    {
+        $confermabile = in_array($prenotazione->stato, [
+            Prenotazione::STATO_IN_ATTESA_PAGAMENTO,
+            Prenotazione::STATO_ACCONTO_PAGATO,
+            Prenotazione::STATO_SCADUTA, // riconferma post-scadenza: overbooking accettato
+        ], true);
+
+        if ($confermabile && $evento->trashed()) {
+            // Pagamento tardivo (checkout ancora aperto) su un evento nel
+            // cestino: nessuna riconferma per una data che non esiste più.
+            // L'incasso resta registrato, la prenotazione annullata con il
+            // motivo; il rimborso è manuale (nessun rimborso automatico)
+            $dati['stato'] = Prenotazione::STATO_ANNULLATA;
+            $dati['annullata_at'] = $prenotazione->annullata_at ?? now();
+            $dati['motivo_annullamento'] = "Pagamento ricevuto dopo l'eliminazione dell'evento: rimborso da gestire manualmente";
+            $this->accodaNotifica('notificaAnnullata', $prenotazione);
+
+            Log::warning('PrenotazioneService: pagamento su prenotazione di un evento eliminato, rimborso da gestire', [
+                'prenotazione_id' => $prenotazione->id,
+                'evento_id' => $evento->id,
+                'stato' => $prenotazione->stato,
+                'gateway' => $gateway,
+                'transaction_id' => $transactionId,
+            ]);
+        } elseif ($confermabile) {
+            $dati['stato'] = $statoPagato;
+            $this->accodaNotifica($statoPagato === Prenotazione::STATO_ACCONTO_PAGATO ? 'notificaAccontoPagato' : 'notificaConfermata', $prenotazione);
+        } elseif ($prenotazione->stato === Prenotazione::STATO_ANNULLATA && $evento->trashed()) {
+            // Prenotazione in attesa annullata dall'eliminazione dell'evento
+            // e poi pagata dal checkout ancora aperto: stesso esito del
+            // ramo sopra (motivo esplicito e nuovo avviso, che ora cita il
+            // rimborso perché la prenotazione risulta pagata)
+            $dati['motivo_annullamento'] = "Pagamento ricevuto dopo l'eliminazione dell'evento: rimborso da gestire manualmente";
+            $this->accodaNotifica('notificaAnnullata', $prenotazione);
+
+            Log::warning('PrenotazioneService: pagamento su prenotazione di un evento eliminato, rimborso da gestire', [
+                'prenotazione_id' => $prenotazione->id,
+                'evento_id' => $evento->id,
+                'stato' => $prenotazione->stato,
+                'gateway' => $gateway,
+                'transaction_id' => $transactionId,
+            ]);
+        } else {
+            // Stato inatteso (es. annullata): registra l'incasso senza
+            // cambiare stato, il follow-up (rimborso manuale) è in admin
+            Log::warning('PrenotazioneService: pagamento su prenotazione non confermabile', [
+                'prenotazione_id' => $prenotazione->id,
+                'stato' => $prenotazione->stato,
+                'gateway' => $gateway,
+                'transaction_id' => $transactionId,
+            ]);
+        }
+
+        $prenotazione->forceFill($dati)->save();
+    }
+
+    /**
+     * Acconto e saldo di una prenotazione appena messa in attesa di pagamento.
+     * Sotto un euro per parte non si divide: si paga tutto insieme.
+     */
+    private function dividiPagamento(Prenotazione $prenotazione, Evento $evento): void
+    {
+        $entro = $evento->saldoEntro();
+        if ($entro === null || $prenotazione->stato !== Prenotazione::STATO_IN_ATTESA_PAGAMENTO) {
+            return;
+        }
+        $acconto = round((float) $prenotazione->importo_totale * $evento->acconto_percentuale / 100, 2);
+        $saldo = round((float) $prenotazione->importo_totale - $acconto, 2);
+        if ($acconto < 1 || $saldo < 1) {
+            return;
+        }
+        foreach ([PagamentoPrenotazione::ACCONTO => [$acconto, null], PagamentoPrenotazione::SALDO => [$saldo, $entro]] as $tipo => [$importo, $data]) {
+            $prenotazione->pagamenti()->create([
+                'associazione_id' => $prenotazione->associazione_id,
+                'tipo' => $tipo,
+                'importo' => $importo,
+                'entro' => $data,
+                'rimborsabile' => $evento->acconto_rimborsabile,
+            ]);
+        }
+    }
+
+    /**
+     * Ricorda i saldi da pagare: una volta nella settimana prima della data e
+     * una volta dopo. Nessuna prenotazione si annulla da sola: con un acconto
+     * già versato decide l'associazione.
+     */
+    public function inviaPromemoriaSaldi(): int
+    {
+        $inviati = 0;
+        PagamentoPrenotazione::allTenants()->where('tipo', PagamentoPrenotazione::SALDO)->whereNull('pagato_at')
+            ->whereDate('entro', '<=', today()->addDays(self::GIORNI_PROMEMORIA_SALDO))
+            ->where(fn ($q) => $q->whereNull('sollecitato_il')
+                ->orWhere(fn ($q) => $q->whereDate('entro', '<', today())->whereColumn('sollecitato_il', '<=', 'entro')))
+            ->whereHas('prenotazione', fn ($q) => $q->withoutGlobalScopes()->where('stato', Prenotazione::STATO_ACCONTO_PAGATO)
+                ->whereHas('evento', fn ($q) => $q->withoutGlobalScopes()->whereNull('deleted_at')->where('data_evento', '>', now())))
+            ->with(['prenotazione' => fn ($q) => $q->withoutGlobalScopes()])
+            ->orderBy('id')->get()
+            ->each(function (PagamentoPrenotazione $saldo) use (&$inviati): void {
+                // Segnato prima dell'invio: due esecuzioni insieme non avvisano due volte
+                $segnato = PagamentoPrenotazione::allTenants()->whereKey($saldo->id)->whereNull('pagato_at')
+                    ->where(fn ($q) => $saldo->sollecitato_il === null ? $q->whereNull('sollecitato_il') : $q->whereDate('sollecitato_il', $saldo->sollecitato_il))
+                    ->update(['sollecitato_il' => today()->toDateString()]);
+                if ($segnato === 1 && $saldo->prenotazione !== null) {
+                    $this->notificaAccount($saldo->prenotazione, new SaldoDaPagareNotification($saldo->prenotazione, $saldo));
+                    $inviati++;
+                }
+            });
+
+        return $inviati;
     }
 
     // ------------------------------------------------------------------
@@ -952,6 +1071,14 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
     protected function notificaConfermata(Prenotazione $prenotazione): void
     {
         $this->notificaAccount($prenotazione, new ConfermataNotification($prenotazione));
+    }
+
+    protected function notificaAccontoPagato(Prenotazione $prenotazione): void
+    {
+        $saldo = $prenotazione->pagamentoDovuto();
+        if ($saldo !== null) {
+            $this->notificaAccount($prenotazione, new AccontoPagatoNotification($prenotazione, $saldo));
+        }
     }
 
     protected function notificaInAttesaPagamento(Prenotazione $prenotazione): void

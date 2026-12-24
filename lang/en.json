@@ -728,5 +728,20 @@
     "Le tariffe di questo evento sono cambiate: ricarica la pagina e scegli di nuovo.": "The ticket types for this event have changed: reload the page and choose again.",
     "La tariffa «:nome» è riservata ai soci.": "The “:nome” ticket is for members only.",
     "Per «:nome» non ci sono abbastanza posti.": "There are not enough places left for “:nome”.",
-    "Puoi scegliere «:nome» al massimo una volta per posto.": "You can choose “:nome” at most once per place."
+    "Puoi scegliere «:nome» al massimo una volta per posto.": "You can choose “:nome” at most once per place.",
+    "Acconto": "Deposit",
+    "Saldo": "Balance",
+    "Acconto pagato": "Deposit paid",
+    "Il saldo di € :importo va pagato entro il :data.": "The balance of € :importo is due by :data.",
+    "L'acconto non è rimborsabile se annulli tu.": "The deposit is not refundable if you cancel.",
+    "Andava pagato entro il :data.": "It was due by :data.",
+    "Da pagare entro il :data.": "Due by :data.",
+    "Acconto ricevuto: i tuoi posti sono riservati": "Deposit received: your places are reserved",
+    "Saldo da pagare:": "Balance due:",
+    "Il biglietto arriva dopo il saldo.": "Your ticket will be issued once the balance is paid.",
+    "Paga il saldo": "Pay the balance",
+    "pagato il :data": "paid on :data",
+    "da pagare entro il :data": "due by :data",
+    "da pagare": "to be paid",
+    "Acconto del :percentuale% alla prenotazione, saldo entro il :data.": ":percentuale% deposit when booking, balance due by :data."
 }

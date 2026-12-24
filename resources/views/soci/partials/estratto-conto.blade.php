@@ -35,6 +35,7 @@
                         $progressivo += $importoRiga;
                         $quotaRiga = $riga->origine_type === (new \App\Models\Quota)->getMorphClass() ? $riga->origine_id : null;
                         $prenotazioneRiga = $riga->origine_type === (new \App\Models\Prenotazione)->getMorphClass() ? $riga->origine_id : null;
+                        $parteRiga = $riga->origine_type === (new \App\Models\PagamentoPrenotazione)->getMorphClass() ? \App\Models\PagamentoPrenotazione::query()->find($riga->origine_id) : null;
                     @endphp
                     <tr class="{{ $riga->storno || $riga->isStorno() ? 'text-muted' : '' }}">
                         <td>{{ $riga->data?->format('d/m/Y') }}</td>
@@ -46,6 +47,9 @@
                             @endif
                             @if ($riga->tipo === \App\Models\EstrattoContoRiga::TIPO_PAGAMENTO && $prenotazioneRiga && ! $riga->storno && \Illuminate\Support\Facades\Route::has('prenotazioni.ricevuta'))
                                 <a href="{{ route('prenotazioni.ricevuta', $prenotazioneRiga) }}" class="small ms-1"><i class="bi bi-receipt"></i>Ricevuta</a>
+                            @endif
+                            @if ($parteRiga !== null && ! $riga->isStorno() && ! $riga->storno)
+                                <a href="{{ route('prenotazioni.ricevuta', [$parteRiga->prenotazione_id, 'pagamento' => $parteRiga->id]) }}" class="small ms-1"><i class="bi bi-receipt"></i>Ricevuta</a>
                             @endif
                         </td>
                         <td>{{ $riga->metodo }}</td>

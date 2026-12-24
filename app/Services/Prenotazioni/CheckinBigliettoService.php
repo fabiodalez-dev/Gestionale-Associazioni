@@ -328,6 +328,7 @@ class CheckinBigliettoService
     {
         return match ($stato) {
             Prenotazione::STATO_IN_ATTESA_PAGAMENTO => 'Pagamento non ancora completato: il biglietto non è valido.',
+            Prenotazione::STATO_ACCONTO_PAGATO => 'Manca il saldo: il biglietto vale solo dopo averlo pagato.',
             Prenotazione::STATO_LISTA_ATTESA => 'Prenotazione in lista d\'attesa: non è un biglietto valido.',
             Prenotazione::STATO_ANNULLATA => 'Prenotazione annullata.',
             Prenotazione::STATO_SCADUTA => 'Prenotazione scaduta: pagamento non effettuato nei termini.',

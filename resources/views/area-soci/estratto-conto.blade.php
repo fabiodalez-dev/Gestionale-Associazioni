@@ -58,6 +58,8 @@
                                             <a href="{{ route('area-soci.quote.ricevuta', $riga->origine_id) }}" class="small ms-1"><i class="bi bi-file-earmark-pdf"></i> Ricevuta</a>
                                         @elseif ($pagamentoValido && $riga->origine_type === $tipoPrenotazione && Route::has('area-soci.prenotazioni.ricevuta'))
                                             <a href="{{ route('area-soci.prenotazioni.ricevuta', $riga->origine_id) }}" class="small ms-1"><i class="bi bi-file-earmark-pdf"></i> Ricevuta</a>
+                                        @elseif ($pagamentoValido && $riga->origine_type === (new \App\Models\PagamentoPrenotazione)->getMorphClass() && ($parte = \App\Models\PagamentoPrenotazione::query()->find($riga->origine_id)))
+                                            <a href="{{ route('area-soci.prenotazioni.ricevuta', [$parte->prenotazione_id, 'pagamento' => $parte->id]) }}" class="small ms-1"><i class="bi bi-file-earmark-pdf"></i> Ricevuta</a>
                                         @endif
                                     </td>
                                     <td class="text-end">{{ $importo > 0 ? $euro($importo) : '' }}</td>

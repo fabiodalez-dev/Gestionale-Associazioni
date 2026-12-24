@@ -739,5 +739,20 @@
     "Le tariffe di questo evento sono cambiate: ricarica la pagina e scegli di nuovo.": "Die Tarife dieser Veranstaltung haben sich geändert: Lade die Seite neu und wähle noch einmal.",
     "La tariffa «:nome» è riservata ai soci.": "Der Tarif „:nome“ ist nur für Mitglieder.",
     "Per «:nome» non ci sono abbastanza posti.": "Für „:nome“ gibt es nicht genug freie Plätze.",
-    "Puoi scegliere «:nome» al massimo una volta per posto.": "Du kannst „:nome“ höchstens einmal pro Platz wählen."
+    "Puoi scegliere «:nome» al massimo una volta per posto.": "Du kannst „:nome“ höchstens einmal pro Platz wählen.",
+    "Acconto": "Anzahlung",
+    "Saldo": "Restzahlung",
+    "Acconto pagato": "Anzahlung geleistet",
+    "Il saldo di € :importo va pagato entro il :data.": "Der Restbetrag von € :importo ist bis zum :data zu zahlen.",
+    "L'acconto non è rimborsabile se annulli tu.": "Die Anzahlung wird nicht erstattet, wenn du stornierst.",
+    "Andava pagato entro il :data.": "Es war bis zum :data fällig.",
+    "Da pagare entro il :data.": "Zu zahlen bis zum :data.",
+    "Acconto ricevuto: i tuoi posti sono riservati": "Anzahlung erhalten: deine Plätze sind reserviert",
+    "Saldo da pagare:": "Offener Restbetrag:",
+    "Il biglietto arriva dopo il saldo.": "Das Ticket kommt nach der Restzahlung.",
+    "Paga il saldo": "Restbetrag zahlen",
+    "pagato il :data": "bezahlt am :data",
+    "da pagare entro il :data": "zu zahlen bis zum :data",
+    "da pagare": "zu zahlen",
+    "Acconto del :percentuale% alla prenotazione, saldo entro il :data.": ":percentuale % Anzahlung bei der Buchung, Restzahlung bis zum :data."
 }

@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\EstrattoContoRiga;
 use App\Models\Evento;
 use App\Models\PagamentoDaVerificare;
+use App\Models\PagamentoPrenotazione;
 use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\Socio;
@@ -33,6 +34,7 @@ class EstrattoContoService
     /** Stati in cui una prenotazione a pagamento è dovuta dal socio. */
     public const STATI_PRENOTAZIONE_DOVUTA = [
         Prenotazione::STATO_IN_ATTESA_PAGAMENTO,
+        Prenotazione::STATO_ACCONTO_PAGATO,
         Prenotazione::STATO_CONFERMATA,
     ];
 
@@ -79,7 +81,9 @@ class EstrattoContoService
         $titolo = $evento !== null ? "«{$evento->titolo}» del ".$evento->data_evento->format('d/m/Y') : 'evento';
         $dovuta = ! $eliminata && $importo > 0
             && in_array($prenotazione->stato, self::STATI_PRENOTAZIONE_DOVUTA, true);
-        $pagata = ! $eliminata && $importo > 0 && $prenotazione->pagata_at !== null;
+        // Con acconto e saldo ogni versamento ha la sua riga
+        $parziali = $prenotazione->pagamenti()->withoutGlobalScopes()->whereNotNull('pagato_at')->get();
+        $pagata = ! $eliminata && $importo > 0 && $prenotazione->pagata_at !== null && $parziali->isEmpty();
 
         $this->allinea(
             $prenotazione,
@@ -98,6 +102,37 @@ class EstrattoContoService
                 'metodo' => $prenotazione->gateway,
             ] : null,
             fn (EstrattoContoRiga $riga) => $this->motivoPrenotazione($prenotazione, $riga, $socioId, $eliminata),
+            $registratoDa,
+        );
+        foreach ($parziali as $pagamento) {
+            $this->sincronizzaPagamentoPrenotazione($pagamento, $eliminata, $registratoDa);
+        }
+    }
+
+    /** Acconto o saldo versato: una riga di pagamento a testa, sull'addebito della prenotazione. */
+    public function sincronizzaPagamentoPrenotazione(PagamentoPrenotazione $pagamento, bool $eliminata = false, ?string $registratoDa = null): void
+    {
+        $prenotazione = Prenotazione::query()->withoutGlobalScopes()->find($pagamento->prenotazione_id);
+        $eliminata = $eliminata || $prenotazione === null;
+        $evento = $prenotazione === null ? null : Evento::query()->withoutGlobalScopes()->withTrashed()->find($prenotazione->evento_id);
+        $socioId = $prenotazione === null ? null : $this->socioDellaPrenotazione($prenotazione);
+
+        $this->allinea(
+            $pagamento,
+            (string) $pagamento->associazione_id,
+            $socioId,
+            null,
+            ! $eliminata && $pagamento->pagato_at !== null ? [
+                'importo' => (float) $pagamento->importo,
+                'data' => $pagamento->pagato_at->toDateString(),
+                'descrizione' => ucfirst($pagamento->tipo)." della prenotazione {$prenotazione->codice}".($evento !== null ? " (evento «{$evento->titolo}» del ".$evento->data_evento->format('d/m/Y').')' : ''),
+                'metodo' => $pagamento->gateway,
+            ] : null,
+            fn (EstrattoContoRiga $riga) => match (true) {
+                $eliminata => 'prenotazione eliminata',
+                $riga->socio_id !== $socioId => 'prenotazione non più collegata a questo socio',
+                default => $pagamento->tipo.' della prenotazione annullato',
+            },
             $registratoDa,
         );
     }

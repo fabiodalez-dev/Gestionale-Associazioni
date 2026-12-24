@@ -9,6 +9,7 @@ use App\Models\Donazione;
 use App\Models\Esercizio;
 use App\Models\IncassoOnline;
 use App\Models\Movimento;
+use App\Models\PagamentoPrenotazione;
 use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Services\Fatture\FattureService;
@@ -208,6 +209,10 @@ class PrimaNotaService
             if ($prenotazione->pagata_at === null || (float) $prenotazione->importo_totale <= 0) {
                 return null;
             }
+            // Con acconto e saldo ogni versamento ha già il suo movimento
+            if ($prenotazione->pagamenti()->withoutGlobalScopes()->exists()) {
+                return null;
+            }
 
             $evento = $prenotazione->evento()->withoutGlobalScope('associazione')->first();
 
@@ -227,6 +232,34 @@ class PrimaNotaService
                 'prenotazione_id' => $prenotazione->id,
                 'error' => $e->getMessage(),
             ]);
+
+            return null;
+        }
+    }
+
+    /** Acconto o saldo versato → movimento di entrata, con la data in cui è stato pagato. */
+    public function registraPagamentoPrenotazioneBestEffort(PagamentoPrenotazione $pagamento): ?Movimento
+    {
+        try {
+            $prenotazione = $pagamento->prenotazione()->withoutGlobalScopes()->first();
+            if ($pagamento->pagato_at === null || $prenotazione === null) {
+                return null;
+            }
+            $evento = $prenotazione->evento()->withoutGlobalScopes()->first();
+
+            return $this->creaMovimentoPerOrigine($pagamento, [
+                'associazione_id' => $pagamento->associazione_id,
+                'tipo' => Movimento::TIPO_ENTRATA,
+                'importo' => (float) $pagamento->importo,
+                'data' => $pagamento->pagato_at->toDateString(),
+                'pagamento_tardivo' => true,
+                'categoria_id' => $this->categoria($pagamento->associazione_id, self::CATEGORIA_EVENTI, CategoriaMovimento::TIPO_ENTRATA)?->id,
+                'descrizione' => ucfirst($pagamento->tipo).' prenotazione '.$prenotazione->codice.($evento !== null ? ' — '.$evento->titolo : ''),
+                'metodo' => $pagamento->gateway,
+            ]);
+        } catch (\Throwable $e) {
+            $this->rilanciaConflitto($e);
+            Log::warning('PrimaNotaService::registraPagamentoPrenotazioneBestEffort', ['pagamento_id' => $pagamento->id, 'error' => $e->getMessage()]);
 
             return null;
         }
@@ -385,6 +418,9 @@ class PrimaNotaService
     {
         if ($origine instanceof IncassoOnline) {
             return $origine->movimento()->withoutGlobalScopes()->value('sede_id');
+        }
+        if ($origine instanceof PagamentoPrenotazione) {
+            $origine = $origine->prenotazione()->withoutGlobalScopes()->first() ?? $origine;
         }
         foreach (['socio', 'evento'] as $relazione) {
             if (method_exists($origine, $relazione)) {

@@ -60,6 +60,9 @@ class Prenotazione extends Model implements Pagabile
 
     public const STATO_CONFERMATA = 'confermata';
 
+    /** Acconto versato: posti riservati, niente biglietto finché manca il saldo. */
+    public const STATO_ACCONTO_PAGATO = 'acconto_pagato';
+
     public const STATO_LISTA_ATTESA = 'lista_attesa';
 
     public const STATO_ANNULLATA = 'annullata';
@@ -69,6 +72,7 @@ class Prenotazione extends Model implements Pagabile
     public const STATI = [
         self::STATO_IN_ATTESA_PAGAMENTO,
         self::STATO_IN_APPROVAZIONE,
+        self::STATO_ACCONTO_PAGATO,
         self::STATO_CONFERMATA,
         self::STATO_LISTA_ATTESA,
         self::STATO_ANNULLATA,
@@ -81,6 +85,7 @@ class Prenotazione extends Model implements Pagabile
      */
     public const STATI_ATTIVI = [
         self::STATO_CONFERMATA,
+        self::STATO_ACCONTO_PAGATO,
         self::STATO_IN_ATTESA_PAGAMENTO,
         self::STATO_IN_APPROVAZIONE,
     ];
@@ -379,6 +384,49 @@ class Prenotazione extends Model implements Pagabile
     public function righe(): HasMany
     {
         return $this->hasMany(PrenotazioneRiga::class, 'prenotazione_id')->orderBy('extra')->orderByDesc('prezzo')->orderBy('id');
+    }
+
+    /**
+     * Acconto e saldo, in quest'ordine; vuoto se si paga tutto insieme.
+     *
+     * @return HasMany<PagamentoPrenotazione, $this>
+     */
+    public function pagamenti(): HasMany
+    {
+        return $this->hasMany(PagamentoPrenotazione::class, 'prenotazione_id')->orderBy('tipo');
+    }
+
+    /** Acconto o saldo ancora da versare, null se si paga tutto insieme o è già tutto pagato. */
+    public function pagamentoDovuto(): ?PagamentoPrenotazione
+    {
+        return $this->pagamenti->firstWhere('pagato_at', null);
+    }
+
+    /** Quanto si paga adesso: l'acconto, il saldo o tutto. */
+    public function importoDovuto(): float
+    {
+        return (float) ($this->pagamentoDovuto()->importo ?? $this->importo_totale);
+    }
+
+    /** Quanto è già stato versato. */
+    public function versato(): float
+    {
+        return $this->pagata_at !== null ? (float) $this->importo_totale : round((float) $this->pagamenti->whereNotNull('pagato_at')->sum('importo'), 2);
+    }
+
+    /**
+     * Incassato da un gruppo di prenotazioni: quelle pagate in una volta, più
+     * acconti e saldi versati delle altre.
+     *
+     * @param  Builder<self>  $prenotazioni
+     * @param  array{0: \DateTimeInterface, 1: \DateTimeInterface}|null  $periodo
+     */
+    public static function incassato(Builder $prenotazioni, ?array $periodo = null): float
+    {
+        return round((float) (clone $prenotazioni)->whereNotNull('pagata_at')->when($periodo, fn ($q) => $q->whereBetween('pagata_at', $periodo))
+            ->whereDoesntHave('pagamenti')->sum('importo_totale')
+            + (float) PagamentoPrenotazione::query()->whereNotNull('pagato_at')->when($periodo, fn ($q) => $q->whereBetween('pagato_at', $periodo))
+                ->whereIn('prenotazione_id', (clone $prenotazioni)->select('prenotazioni.id'))->sum('importo'), 2);
     }
 
     public function getDescrizioneRiga(): string

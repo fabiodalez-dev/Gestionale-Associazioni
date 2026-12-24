@@ -298,6 +298,34 @@
                         </div>
                     </div>
                     <div class="row">
+                        <div class="col-12 col-md-4 mb-3">
+                            <label for="acconto_percentuale" class="form-label">Acconto (%)</label>
+                            <input type="number" min="1" max="99" class="form-control @error('acconto_percentuale') is-invalid @enderror"
+                                   id="acconto_percentuale" name="acconto_percentuale" placeholder="Nessuno"
+                                   value="{{ old('acconto_percentuale', $editEvento?->acconto_percentuale) }}">
+                            <div class="form-text">Vuoto = si paga tutto alla prenotazione.</div>
+                            @error('acconto_percentuale')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-12 col-md-4 mb-3">
+                            <label for="saldo_giorni_prima" class="form-label">Saldo entro (giorni prima)</label>
+                            <input type="number" min="0" max="365" required class="form-control @error('saldo_giorni_prima') is-invalid @enderror"
+                                   id="saldo_giorni_prima" name="saldo_giorni_prima"
+                                   value="{{ old('saldo_giorni_prima', $editEvento?->saldo_giorni_prima ?? 7) }}">
+                            <div class="form-text">Chi prenota dopo questa data paga tutto subito.</div>
+                            @error('saldo_giorni_prima')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-12 col-md-4 mb-3">
+                            <span class="form-label d-block">Rimborso dell'acconto</span>
+                            <div class="form-check form-switch mt-2">
+                                <input type="hidden" name="acconto_rimborsabile" value="0">
+                                <input class="form-check-input" type="checkbox" role="switch" id="acconto_rimborsabile" name="acconto_rimborsabile" value="1"
+                                       @checked(old('acconto_rimborsabile', $editEvento?->acconto_rimborsabile ?? true))>
+                                <label class="form-check-label" for="acconto_rimborsabile">Rimborsabile se chi prenota annulla</label>
+                            </div>
+                            <div class="form-text">È scritto a chi prenota prima di pagare. I rimborsi si fanno a mano.</div>
+                        </div>
+                    </div>
+                    <div class="row">
                         <div class="col-12 col-md-6 mb-3">
                             <label for="iscrizioni_dal" class="form-label">Apertura iscrizioni</label>
                             <input type="datetime-local" class="form-control @error('iscrizioni_dal') is-invalid @enderror"

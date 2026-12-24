@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Donazione;
 use App\Models\PagamentoDaVerificare;
+use App\Models\PagamentoPrenotazione;
 use App\Models\PagamentoSatispay;
 use App\Models\PaymentGatewaySetting;
 use App\Models\Prenotazione;
@@ -278,12 +279,12 @@ class PaymentService
         return $this->payPalOrderFor($quota, $returnUrl, $cancelUrl);
     }
 
-    public function createStripeCheckoutPrenotazione(Prenotazione $prenotazione, string $returnUrl, string $cancelUrl): ?string
+    public function createStripeCheckoutPrenotazione(Prenotazione|PagamentoPrenotazione $prenotazione, string $returnUrl, string $cancelUrl): ?string
     {
         return $this->stripeCheckoutFor($prenotazione, $returnUrl, $cancelUrl);
     }
 
-    public function createPayPalOrderPrenotazione(Prenotazione $prenotazione, string $returnUrl, string $cancelUrl): ?string
+    public function createPayPalOrderPrenotazione(Prenotazione|PagamentoPrenotazione $prenotazione, string $returnUrl, string $cancelUrl): ?string
     {
         return $this->payPalOrderFor($prenotazione, $returnUrl, $cancelUrl);
     }
@@ -475,6 +476,7 @@ class PaymentService
         $ok = match ($tipo) {
             Pagabile::TIPO_PRENOTAZIONE => $this->onPagamentoPrenotazioneCompletato($pagabileId, $associazioneId, 'stripe', $transactionId, $pagatore),
             Pagabile::TIPO_DONAZIONE => $this->onPagamentoDonazioneCompletato($pagabileId, $associazioneId, 'stripe', $transactionId),
+            Pagabile::TIPO_PAGAMENTO_PRENOTAZIONE => $this->onPagamentoParzialeCompletato($pagabileId, $associazioneId, 'stripe', $transactionId, $pagatore),
             default => $this->onPaymentCompleted($pagabileId, $associazioneId, 'stripe', $transactionId, is_numeric(data_get($session, 'amount_total')) ? ((int) data_get($session, 'amount_total')) / 100 : null, $pagatore),
         };
 
@@ -585,6 +587,7 @@ class PaymentService
         $ok = match ($tipo) {
             Pagabile::TIPO_PRENOTAZIONE => $this->onPagamentoPrenotazioneCompletato($pagabileId, $associazioneId, 'satispay', $pagamentoId, $pagatore),
             Pagabile::TIPO_DONAZIONE => $this->onPagamentoDonazioneCompletato($pagabileId, $associazioneId, 'satispay', $pagamentoId),
+            Pagabile::TIPO_PAGAMENTO_PRENOTAZIONE => $this->onPagamentoParzialeCompletato($pagabileId, $associazioneId, 'satispay', $pagamentoId, $pagatore),
             default => $this->onPaymentCompleted($pagabileId, $associazioneId, 'satispay', $pagamentoId, $importo / 100, $pagatore),
         };
 
@@ -688,6 +691,7 @@ class PaymentService
         $ok = match ($tipo) {
             Pagabile::TIPO_PRENOTAZIONE => $this->onPagamentoPrenotazioneCompletato($pagabileId, $associazioneId, 'paypal', $transactionId, $pagatore),
             Pagabile::TIPO_DONAZIONE => $this->onPagamentoDonazioneCompletato($pagabileId, $associazioneId, 'paypal', $transactionId),
+            Pagabile::TIPO_PAGAMENTO_PRENOTAZIONE => $this->onPagamentoParzialeCompletato($pagabileId, $associazioneId, 'paypal', $transactionId, $pagatore),
             default => $this->onPaymentCompleted($pagabileId, $associazioneId, 'paypal', $transactionId, is_numeric(data_get($capture, 'purchase_units.0.payments.captures.0.amount.value')) ? (float) data_get($capture, 'purchase_units.0.payments.captures.0.amount.value') : null, $pagatore),
         };
 
@@ -754,6 +758,7 @@ class PaymentService
         $query = match ($tipo) {
             Pagabile::TIPO_PRENOTAZIONE => Prenotazione::allTenants(),
             Pagabile::TIPO_DONAZIONE => Donazione::allTenants(),
+            Pagabile::TIPO_PAGAMENTO_PRENOTAZIONE => PagamentoPrenotazione::allTenants(),
             default => Quota::allTenants(),
         };
 
@@ -770,7 +775,7 @@ class PaymentService
      */
     protected function parseCustomId(string $customId): array
     {
-        foreach ([Pagabile::TIPO_PRENOTAZIONE, Pagabile::TIPO_DONAZIONE] as $tipo) {
+        foreach ([Pagabile::TIPO_PRENOTAZIONE, Pagabile::TIPO_DONAZIONE, Pagabile::TIPO_PAGAMENTO_PRENOTAZIONE] as $tipo) {
             $prefisso = $tipo.':';
 
             if (str_starts_with($customId, $prefisso)) {
@@ -810,6 +815,14 @@ class PaymentService
     public function onPagamentoPrenotazioneCompletato(string $prenotazioneId, string $associazioneId, string $gateway, string $transactionId, ?Account $pagatore = null): bool
     {
         $this->prenotazioni->onPagamentoCompletato($prenotazioneId, $associazioneId, $gateway, $transactionId, $pagatore?->id);
+
+        return true;
+    }
+
+    /** Acconto o saldo di una prenotazione: ack sempre, come per la prenotazione intera. */
+    private function onPagamentoParzialeCompletato(string $pagamentoId, string $associazioneId, string $gateway, string $transactionId, ?Account $pagatore = null): bool
+    {
+        $this->prenotazioni->onPagamentoParzialeCompletato($pagamentoId, $associazioneId, $gateway, $transactionId, $pagatore?->id);
 
         return true;
     }

@@ -7,6 +7,9 @@
     @case(\App\Models\Prenotazione::STATO_IN_ATTESA_PAGAMENTO)
         <span class="badge text-bg-warning">{{ __('In attesa di pagamento') }}</span>
         @break
+    @case(\App\Models\Prenotazione::STATO_ACCONTO_PAGATO)
+        <span class="badge text-bg-warning">{{ __('Acconto pagato') }}</span>
+        @break
     @case(\App\Models\Prenotazione::STATO_IN_APPROVAZIONE)
         <span class="badge text-bg-primary">{{ __('In attesa di approvazione') }}</span>
         @break

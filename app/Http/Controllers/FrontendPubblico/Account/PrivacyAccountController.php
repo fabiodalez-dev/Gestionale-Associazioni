@@ -44,7 +44,7 @@ class PrivacyAccountController extends Controller
         Gate::forUser($account)->authorize('export', $account);
 
         $prenotazioni = $account->prenotazioni()
-            ->with(['righe', 'evento' => fn ($q) => $q->withoutGlobalScope('associazione')])
+            ->with(['righe', 'pagamenti', 'evento' => fn ($q) => $q->withoutGlobalScope('associazione')])
             ->orderByDesc('created_at')
             ->get()
             ->map(fn (Prenotazione $p): array => [
@@ -54,6 +54,7 @@ class PrivacyAccountController extends Controller
                 'prezzo_unitario' => (float) $p->prezzo_unitario,
                 'importo_totale' => (float) $p->importo_totale,
                 'tariffe' => $p->righe->map->only(['nome', 'prezzo', 'quantita'])->all(),
+                'acconto_e_saldo' => $p->pagamenti->map->only(['tipo', 'importo', 'entro', 'pagato_at'])->all(),
                 'gateway' => $p->gateway,
                 'pagata_at' => $p->pagata_at?->toIso8601String(),
                 'promossa_at' => $p->promossa_at?->toIso8601String(),

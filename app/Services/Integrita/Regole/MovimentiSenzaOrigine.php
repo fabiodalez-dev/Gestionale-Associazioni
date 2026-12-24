@@ -3,6 +3,7 @@
 namespace App\Services\Integrita\Regole;
 
 use App\Models\Donazione;
+use App\Models\PagamentoPrenotazione;
 use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Services\Integrita\RegolaIntegrita;
@@ -32,6 +33,7 @@ class MovimentiSenzaOrigine implements RegolaIntegrita
         return [
             (new Quota)->getMorphClass() => 'quote',
             (new Prenotazione)->getMorphClass() => 'prenotazioni',
+            (new PagamentoPrenotazione)->getMorphClass() => 'pagamenti_prenotazione',
             (new Donazione)->getMorphClass() => 'donazioni',
         ];
     }

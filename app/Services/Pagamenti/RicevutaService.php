@@ -151,27 +151,38 @@ class RicevutaService
      * evento (issue #61): stessa numerazione delle quote, anno del
      * pagamento, intestatario il socio collegato all'account o, se manca,
      * l'account stesso. Null se la prenotazione non risulta pagata.
+     *
+     * Con acconto e saldo la ricevuta è di un singolo versamento: quello
+     * indicato, altrimenti l'ultimo.
      */
-    public function emettiPerPrenotazione(Prenotazione $prenotazione): ?Ricevuta
+    public function emettiPerPrenotazione(Prenotazione $prenotazione, ?string $pagamentoId = null): ?Ricevuta
     {
-        if ($prenotazione->pagata_at === null || (float) $prenotazione->importo_totale <= 0) {
+        $parziali = $prenotazione->pagamenti()->withoutGlobalScopes()->get();
+        $parziale = $pagamentoId !== null ? $parziali->find($pagamentoId) : $parziali->whereNotNull('pagato_at')->last();
+        if ($parziali->isNotEmpty() || $pagamentoId !== null) {
+            if ($parziale?->pagato_at === null) {
+                return null;
+            }
+        } elseif ($prenotazione->pagata_at === null || (float) $prenotazione->importo_totale <= 0) {
             return null;
         }
 
-        $esistente = Ricevuta::allTenants()->where('prenotazione_id', $prenotazione->id)->first();
+        $origine = $parziale === null ? ['prenotazione_id' => $prenotazione->id] : ['pagamento_prenotazione_id' => $parziale->id];
+        $esistente = Ricevuta::allTenants()->where($origine)->first();
 
         if ($esistente !== null) {
             return $esistente;
         }
 
         try {
-            return DB::transaction(function () use ($prenotazione): ?Ricevuta {
+            return DB::transaction(function () use ($prenotazione, $parziale, $origine): ?Ricevuta {
                 $prenotazione = Prenotazione::query()->withoutGlobalScopes()->whereKey($prenotazione->getKey())->lockForUpdate()->first();
-                if ($prenotazione === null || $prenotazione->pagata_at === null || (float) $prenotazione->importo_totale <= 0) {
+                $pagataIl = $parziale->pagato_at ?? $prenotazione?->pagata_at;
+                if ($prenotazione === null || $pagataIl === null || (float) $prenotazione->importo_totale <= 0) {
                     return null;
                 }
 
-                $anno = (int) $prenotazione->pagata_at->year;
+                $anno = (int) $pagataIl->year;
                 $numero = $this->prossimoNumero($prenotazione->associazione_id, $anno);
 
                 $socioId = app(EstrattoContoService::class)->socioDellaPrenotazione($prenotazione);
@@ -182,21 +193,21 @@ class RicevutaService
 
                 $ricevuta = Ricevuta::create([
                     'associazione_id' => $prenotazione->associazione_id,
-                    'prenotazione_id' => $prenotazione->id,
+                    ...$origine,
                     'socio_id' => $socio?->id,
                     'numero' => $numero,
                     'anno' => $anno,
-                    'importo' => $prenotazione->importo_totale,
+                    'importo' => $parziale->importo ?? $prenotazione->importo_totale,
                     'emessa_at' => now(),
                     'intestatario_nome' => $socio !== null ? (string) $socio->nome : ($account?->nome !== null ? (string) $account->nome : null),
                     'intestatario_cognome' => $socio !== null ? (string) $socio->cognome : ($account?->cognome !== null ? (string) $account->cognome : null),
                     'intestatario_codice_fiscale' => $socio?->codice_fiscale,
                     'numero_socio' => $socio?->numero_socio !== null ? (string) $socio->numero_socio : null,
-                    'tipo_quota' => mb_substr('Evento '.($evento !== null ? '«'.$evento->titolo.'» del '.$evento->data_evento->format('d/m/Y') : '')
+                    'tipo_quota' => mb_substr(($parziale !== null ? ucfirst($parziale->tipo).' ' : '').'Evento '.($evento !== null ? '«'.$evento->titolo.'» del '.$evento->data_evento->format('d/m/Y') : '')
                         ." — prenotazione {$prenotazione->codice}, {$posti} ".($posti === 1 ? 'posto' : 'posti'), 0, 100),
-                    'metodo_pagamento' => $prenotazione->gateway,
-                    'data_pagamento' => $prenotazione->pagata_at->toDateString(),
-                    'riferimento_transazione' => $prenotazione->gateway_transaction_id,
+                    'metodo_pagamento' => ($parziale ?? $prenotazione)->gateway,
+                    'data_pagamento' => $pagataIl->toDateString(),
+                    'riferimento_transazione' => ($parziale ?? $prenotazione)->gateway_transaction_id,
                 ]);
 
                 // Codice di verifica (#77) nella stessa transazione, come per le quote
@@ -205,7 +216,7 @@ class RicevutaService
                 return $ricevuta;
             }, self::TENTATIVI);
         } catch (UniqueConstraintViolationException) {
-            return Ricevuta::allTenants()->where('prenotazione_id', $prenotazione->id)->first();
+            return Ricevuta::allTenants()->where($origine)->first();
         }
     }
 

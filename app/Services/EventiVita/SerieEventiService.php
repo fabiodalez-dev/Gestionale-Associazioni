@@ -57,6 +57,9 @@ class SerieEventiService
         'richiede_approvazione',
         'solo_soci',
         'immagine_url',
+        'acconto_percentuale',
+        'saldo_giorni_prima',
+        'acconto_rimborsabile',
     ];
 
     /**

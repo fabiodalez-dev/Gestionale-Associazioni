@@ -14,6 +14,7 @@ use App\Models\StoricoAttivitaSocio;
 use App\Models\ValoreCampoPersonalizzato;
 use App\Services\Asd\AllegatiIscrizione;
 use App\Services\Moduli\RegistroConsensi;
+use App\Services\Moduli\RegoleCampo;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\NumeroProgressivoService;
@@ -26,7 +27,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Mews\Purifier\Facades\Purifier;
 
 /**
@@ -336,7 +336,7 @@ class FormIscrizioneService
 
             $rules['custom_field.'.$campo->id] = array_merge(
                 $obbligatorio ? ['required'] : ['nullable'],
-                $this->regoleCampoPersonalizzato($campo)
+                RegoleCampo::perTipo($campo->tipo_campo, RegoleCampo::opzioni($campo->opzioni))
             );
         }
 
@@ -926,26 +926,6 @@ class FormIscrizioneService
             'luogo_nascita' => ['string', 'max:100'],
             'provincia_nascita' => ['string', 'size:2', 'alpha'],
             default => ['string', 'max:255'],
-        };
-    }
-
-    /**
-     * Regole in base al tipo reale del campo (tabella campi_personalizzati),
-     * stessa mappa del form soci amministrativo.
-     *
-     * @return list<mixed>
-     */
-    private function regoleCampoPersonalizzato(CampoPersonalizzato $campo): array
-    {
-        return match ($campo->tipo_campo) {
-            'email' => ['email', 'max:255'],
-            'tel' => ['string', 'max:20'],
-            'number' => ['numeric'],
-            'date' => ['date'],
-            'url' => ['url', 'max:500'],
-            'select' => [Rule::in(array_filter(array_map('trim', explode("\n", (string) $campo->opzioni))))],
-            'checkbox' => ['in:0,1,on,true'],
-            default => ['string', 'max:1000'],
         };
     }
 

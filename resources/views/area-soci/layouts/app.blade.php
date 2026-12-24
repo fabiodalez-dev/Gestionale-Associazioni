@@ -54,6 +54,9 @@
                 $socioLayout?->cariche()->attive()->exists()
                     ? $voce('area-soci.dichiarazione-interessi', 'area-soci.dichiarazione-interessi*', 'bi-shield-check', 'Conflitti di interesse')
                     : null,
+                $socioLayout?->isAttivo() && \App\Http\Controllers\AreaSoci\ModuliController::moduli($socioLayout)->exists()
+                    ? $voce('area-soci.moduli', 'area-soci.moduli*', 'bi-ui-checks', 'Moduli')
+                    : null,
                 $voce('area-soci.sondaggi', 'area-soci.sondaggi*', 'bi-bar-chart', 'Sondaggi'),
                 $voce('area-soci.volontariato', 'area-soci.volontariato*', 'bi-person-raised-hand', 'Volontariato'),
                 $voce('area-soci.rimborsi', 'area-soci.rimborsi*', 'bi-receipt-cutoff', 'Rimborsi spese'),

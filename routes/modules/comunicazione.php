@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AreaSoci\ModuliController;
 use App\Http\Controllers\Comunicazione\AnnuncioController;
 use App\Http\Controllers\Comunicazione\BachecaSocioController;
 use App\Http\Controllers\Comunicazione\ConfigurazioniComunicazioneController;
@@ -11,6 +12,8 @@ use App\Http\Controllers\Comunicazione\NovitaPubblicheController;
 use App\Http\Controllers\Comunicazione\SondaggiAccountController;
 use App\Http\Controllers\Comunicazione\SondaggioController;
 use App\Http\Controllers\Comunicazione\SondaggiSocioController;
+use App\Http\Controllers\FrontendPubblico\ModuloPubblicoController;
+use App\Http\Controllers\Moduli\ModuloOnlineController;
 use App\Http\Middleware\AreaSoci\AutenticaSocio;
 use App\Http\Middleware\AreaSoci\EnsureSocioValido;
 use App\Http\Middleware\FrontendPubblico\AutenticaAccount;
@@ -18,6 +21,7 @@ use App\Http\Middleware\FrontendPubblico\EnsureAccountValido;
 use App\Http\Middleware\FrontendPubblico\EnsureAccountVerificato;
 use App\Http\Middleware\FrontendPubblico\RisolviTenantPubblico;
 use Illuminate\Support\Facades\Route;
+use Spatie\Honeypot\ProtectAgainstSpam;
 
 /*
 |--------------------------------------------------------------------------
@@ -69,6 +73,17 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::post('/configurazioni/comunicazione', [ConfigurazioniComunicazioneController::class, 'update'])
         ->name('configurazioni.comunicazione');
 
+    // Moduli online
+    Route::get('/moduli-online', [ModuloOnlineController::class, 'index'])->name('moduli-online.index');
+    Route::get('/moduli-online/nuovo', [ModuloOnlineController::class, 'create'])->name('moduli-online.create');
+    Route::post('/moduli-online', [ModuloOnlineController::class, 'store'])->name('moduli-online.store');
+    Route::delete('/moduli-online/risposte/{risposta}', [ModuloOnlineController::class, 'eliminaRisposta'])->name('moduli-online.risposte.destroy');
+    Route::get('/moduli-online/{modulo}', [ModuloOnlineController::class, 'show'])->name('moduli-online.show');
+    Route::get('/moduli-online/{modulo}/modifica', [ModuloOnlineController::class, 'edit'])->name('moduli-online.edit');
+    Route::put('/moduli-online/{modulo}', [ModuloOnlineController::class, 'update'])->name('moduli-online.update');
+    Route::delete('/moduli-online/{modulo}', [ModuloOnlineController::class, 'destroy'])->name('moduli-online.destroy');
+    Route::get('/moduli-online/{modulo}/export', [ModuloOnlineController::class, 'export'])->name('moduli-online.export');
+
     // f.11 — sondaggi (CRUD + risultati aggregati)
     Route::get('/sondaggi', [SondaggioController::class, 'index'])->name('sondaggi.index');
     Route::get('/sondaggi/nuovo', [SondaggioController::class, 'create'])->name('sondaggi.create');
@@ -96,6 +111,11 @@ Route::prefix('a/{associazione:slug}')
             ->middleware('throttle:60,1')
             ->name('feed');
 
+        // Compilazione dei moduli online
+        Route::get('/moduli/{modulo}', [ModuloPubblicoController::class, 'show'])->whereUuid('modulo')->name('moduli.show');
+        Route::post('/moduli/{modulo}', [ModuloPubblicoController::class, 'store'])->whereUuid('modulo')
+            ->middleware([ProtectAgainstSpam::class, 'throttle:10,1'])->name('moduli.store');
+
         // f.11 — sondaggi votabili dall'area riservata account
         Route::prefix('account')
             ->name('account.')
@@ -118,6 +138,11 @@ Route::prefix('area-soci')
     ->group(function (): void {
         // f.7 — bacheca completa (inclusi gli annunci solo_soci)
         Route::get('/bacheca', [BachecaSocioController::class, 'index'])->name('bacheca');
+
+        // Moduli online
+        Route::get('/moduli', [ModuliController::class, 'index'])->name('moduli');
+        Route::get('/moduli/{modulo}', [ModuliController::class, 'show'])->whereUuid('modulo')->name('moduli.show');
+        Route::post('/moduli/{modulo}', [ModuliController::class, 'store'])->whereUuid('modulo')->middleware('throttle:10,1')->name('moduli.store');
 
         // f.11 — sondaggi aperti + voto
         Route::get('/sondaggi', [SondaggiSocioController::class, 'index'])->name('sondaggi');

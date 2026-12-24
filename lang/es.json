@@ -814,5 +814,19 @@
     "Ci sarà": "Asistirá",
     "Non ci sarà": "No asistirá",
     "Rispondi entro il :data. Puoi cambiare idea fino all'inizio.": "Responde antes del :data. Puedes cambiar de idea hasta el inicio.",
-    "Se manca, perché (facoltativo)": "Si no asiste, por qué (opcional)"
+    "Se manca, perché (facoltativo)": "Si no asiste, por qué (opcional)",
+    "Questo modulo non è attivo.": "Este formulario no está activo.",
+    "Questo modulo apre il :quando.": "Este formulario abre el :quando.",
+    "Questo modulo è chiuso.": "Este formulario está cerrado.",
+    "Hai già risposto a questo modulo.": "Ya has respondido a este formulario.",
+    "Questo modulo ha raggiunto il numero massimo di risposte.": "Este formulario ha alcanzado el número máximo de respuestas.",
+    "Per inviare il modulo devi accettare l'informativa.": "Para enviar el formulario debes aceptar la información sobre los datos.",
+    "La foto è troppo grande: scattala con una risoluzione più bassa o caricala in PDF.": "La foto es demasiado grande: hazla con menos resolución o súbela en PDF.",
+    "Risposta inviata. Grazie!": "Respuesta enviada. ¡Gracias!",
+    "Uso dei tuoi dati": "Uso de tus datos",
+    "Le risposte sono cancellate dopo :giorni giorni.": "Las respuestas se borran después de :giorni días.",
+    "Questo modulo è riservato ai soci.": "Este formulario es solo para socios.",
+    "oppure": "o",
+    "entra in area soci": "entra en el área de socios",
+    "L'informativa è cambiata mentre compilavi: rileggila e invia di nuovo.": "La información sobre los datos ha cambiado mientras rellenabas el formulario: vuelve a leerla y envíalo de nuevo."
 }

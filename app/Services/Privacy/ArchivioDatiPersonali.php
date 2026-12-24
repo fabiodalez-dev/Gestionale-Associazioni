@@ -3,6 +3,7 @@
 namespace App\Services\Privacy;
 
 use App\Models\Account;
+use App\Models\RispostaModulo;
 use App\Models\Socio;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Storage;
@@ -41,6 +42,14 @@ class ArchivioDatiPersonali
             foreach ($titolare->documenti()->get() as $documento) {
                 if (filled($documento->percorso_file) && $disco->exists($documento->percorso_file)) {
                     $selezione->add($this->dati->percorsoDocumento($documento), (string) $disco->get($documento->percorso_file));
+                }
+            }
+
+            foreach (RispostaModulo::query()->withoutGlobalScopes()->with('media')->where('socio_id', $titolare->id)->get() as $risposta) {
+                foreach ($risposta->media as $file) {
+                    if (is_file($file->getPath())) {
+                        $selezione->add('moduli/'.$risposta->id.'/'.$file->file_name, (string) file_get_contents($file->getPath()));
+                    }
                 }
             }
         }

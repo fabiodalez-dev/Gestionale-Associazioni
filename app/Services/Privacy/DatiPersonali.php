@@ -23,6 +23,7 @@ use App\Models\PrenotazioneSpazio;
 use App\Models\Proposta;
 use App\Models\RichiestaIscrizione;
 use App\Models\RimborsoSpese;
+use App\Models\RispostaModulo;
 use App\Models\RubricaScheda;
 use App\Models\Sinistro;
 use App\Models\Socio;
@@ -98,6 +99,8 @@ class DatiPersonali
                 ->map(fn (Carnet $c) => $this->riga($c, ['movimenti' => $this->righe($c->movimenti, ['carnet_id', 'evento_id', 'presenza_sede_id', 'storno_di_id', 'registrato_da'])], ['piano_id', 'corso_id', 'quota_id']))->all(),
             'squadre' => SquadraMembro::query()->withoutGlobalScopes()->with(['squadra' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->get()
                 ->map(fn (SquadraMembro $m) => $this->riga($m, ['squadra' => $m->squadra?->nome], ['squadra_id']))->all(),
+            'risposte_ai_moduli' => RispostaModulo::query()->withoutGlobalScopes()->with(['modulo' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->orderBy('created_at')->get()
+                ->map(fn (RispostaModulo $r) => ['modulo' => $r->modulo?->titolo, 'inviata_il' => $r->created_at?->toIso8601String(), 'risposte' => array_map(fn (array $v): array => ['domanda' => $v['etichetta'], 'risposta' => $v['valore']], array_values($r->dati)), 'informativa_accettata' => $r->informativa])->all(),
             'infortuni' => $this->infortuni($socio),
             'abilitazioni' => $this->abilitazioni($socio),
             'convocazioni' => Convocato::query()->withoutGlobalScopes()->with(['convocazione' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->get()

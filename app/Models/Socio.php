@@ -233,6 +233,9 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         static::forceDeleting(function (self $socio): void {
             $socio->documenti()->withoutGlobalScopes()->get()->each->forceDelete();
 
+            // Le risposte ai moduli online con i loro file
+            RispostaModulo::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->get()->each->delete();
+
             // I file delle abilitazioni
             Abilitazione::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->get()->each->delete();
 

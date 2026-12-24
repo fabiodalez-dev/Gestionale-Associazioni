@@ -15,7 +15,8 @@ use Spatie\MediaLibrary\HasMedia;
  */
 final class CaricaAllegato
 {
-    public static function su(Model&HasMedia $modello, UploadedFile $file, ?string $utenteId = null): void
+    /** @param  array<string, string>  $extra  altre proprietà da salvare con il file */
+    public static function su(Model&HasMedia $modello, UploadedFile $file, ?string $utenteId = null, array $extra = []): void
     {
         // Solo le immagini (JPEG, PNG, WebP) vengono ridotte e ripulite
         RiduciImmagine::applica($file);
@@ -26,7 +27,7 @@ final class CaricaAllegato
             ->withCustomProperties(array_filter([
                 'caricato_da' => $utenteId,
                 'nome_originale' => self::etichetta($file->getClientOriginalName()),
-            ]))
+            ] + $extra))
             ->toMediaCollection(Verbale::COLLEZIONE_ALLEGATI);
     }
 

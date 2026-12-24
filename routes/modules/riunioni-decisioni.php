@@ -4,6 +4,7 @@ use App\Http\Controllers\Struttura\AdempimentoController;
 use App\Http\Controllers\Struttura\ConflittoController;
 use App\Http\Controllers\Struttura\DecisioneController;
 use App\Http\Controllers\Struttura\ElezioneController;
+use App\Http\Controllers\Struttura\ModelloDeliberaController;
 use App\Http\Controllers\Struttura\RiunioneController;
 use App\Http\Controllers\Struttura\VotazioneOnlineController;
 use Illuminate\Support\Facades\Route;
@@ -25,6 +26,12 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::middleware(['auth', 'tenant'])->group(function () {
+
+    // Testi di delibera per i verbali
+    Route::get('/modelli-delibera', [ModelloDeliberaController::class, 'index'])->name('modelli-delibera.index');
+    Route::post('/modelli-delibera', [ModelloDeliberaController::class, 'store'])->name('modelli-delibera.store');
+    Route::put('/modelli-delibera/{chiave}', [ModelloDeliberaController::class, 'update'])->name('modelli-delibera.update');
+    Route::delete('/modelli-delibera/{chiave}', [ModelloDeliberaController::class, 'destroy'])->name('modelli-delibera.destroy');
 
     // ----- Riunioni del direttivo (f.17-18) -----
     Route::prefix('riunioni')->name('riunioni.')->group(function () {

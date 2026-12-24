@@ -14,6 +14,7 @@
 <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
     <h1 class="h2"><i class="bi bi-people me-2"></i>Riunioni e assemblee</h1>
     <div class="btn-toolbar mb-2 mb-md-0 gap-2">
+        @can('viewAny', \App\Models\ModelloDelibera::class)<a href="{{ route('modelli-delibera.index') }}" class="btn btn-outline-secondary btn-sm">Modelli di delibera</a>@endcan
         <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#riunioneModal">
             <i class="bi bi-plus-lg me-1"></i>Nuova riunione
         </button>

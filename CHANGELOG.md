@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Modelli di delibera.** Sei testi pronti per le delibere che tornano ogni anno (ammissioni, rendiconto, preventivo, quote, cariche, decadenza), da cambiare o ripristinare, più quelli che scrivi tu. Si scelgono nel punto all'ordine del giorno: il verbale generato contiene già il testo con voti, soci ammessi, totali del rendiconto e cariche. Quello che il gestionale non sa resta da completare. Si possono anche aggiungere mentre si scrive un verbale.
+
 ## [0.9.0] - 2026-12-24
 
 Corsi per tutti, area dell'istruttore, iscrizioni online, spazi prenotabili, scheda dei minori e squadre. 5 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione.

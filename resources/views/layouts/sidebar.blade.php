@@ -392,7 +392,7 @@
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('progetti.*') ? 'active' : '' }}" href="{{ $nav('progetti.index') }}"><i class="bi bi-kanban"></i>Progetti</a></li>
                             @endif
                             @if ($can('riunioni.view'))
-                            <li class="nav-item"><a class="nav-link {{ request()->routeIs('riunioni.*', 'elezioni.*') ? 'active' : '' }}" href="{{ $nav('riunioni.index') }}"><i class="bi bi-people"></i>Riunioni e assemblee</a></li>
+                            <li class="nav-item"><a class="nav-link {{ request()->routeIs('riunioni.*', 'elezioni.*', 'modelli-delibera.*') ? 'active' : '' }}" href="{{ $nav('riunioni.index') }}"><i class="bi bi-people"></i>Riunioni e assemblee</a></li>
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('decisioni.*') ? 'active' : '' }}" href="{{ $nav('decisioni.index') }}"><i class="bi bi-check2-circle"></i>Decisioni</a></li>
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('conflitti.*') ? 'active' : '' }}" href="{{ $nav('conflitti.index') }}"><i class="bi bi-shield-exclamation"></i>Conflitti di interesse</a></li>
                             @endif

@@ -22,7 +22,7 @@
     $registroActive = request()->routeIs('libro-soci.*', 'cessazioni.*', 'morosita.*', 'organi-sociali.*');
     $economiaActive = request()->routeIs('prima-nota.*', 'report-economico.*', 'rendiconto-cassa.*', 'cinque-per-mille.*', 'fatture.*', 'fatture-ricevute.*', 'donazioni.*', 'categorie-movimento.*', 'riepilogo-iva.*', 'raccolte.*', 'sorte.*', 'rimborsi.*', 'rimborsi-sportivi.*', 'preventivo.*', 'banca.*', 'sepa.*', 'conti.*');
     // Piano "Organizzazione 3": volontari/turni, spazi, inventario, progetti, riunioni e decisioni
-    $organizzazioneActive = request()->routeIs('turni.*', 'volontari.*', 'abilitazioni.*', 'spazi.*', 'attrezzature.*', 'revisioni-inventario.*', 'prestiti.*', 'progetti.*', 'riunioni.*', 'decisioni.*', 'elezioni.*', 'proposte.*', 'conflitti.*');
+    $organizzazioneActive = request()->routeIs('turni.*', 'volontari.*', 'abilitazioni.*', 'spazi.*', 'attrezzature.*', 'revisioni-inventario.*', 'prestiti.*', 'progetti.*', 'riunioni.*', 'decisioni.*', 'modelli-delibera.*', 'elezioni.*', 'proposte.*', 'conflitti.*');
     // Piano "Organizzazione 3": mini-CRM, sponsor e referral
     $relazioniActive = request()->routeIs('contatti-esterni.*', 'sponsor.*', 'ambasciatori.*');
     $configurazioneActive = request()->routeIs('config-campi.*', 'config-tags.*', 'categorie-socio.*', 'tipi-socio.*', 'config-gruppi.*', 'chiusure.*')
@@ -765,3 +765,32 @@
         @endif
     </div>
 </nav>
+{{-- Posizione del menu tra una pagina e l'altra: subito dopo il menu, così non si vede lo scatto --}}
+<script @cspNonce>
+(function () {
+    var menu = document.getElementById('mainSidebar');
+    var chiave = 'menu-posizione';
+
+    try {
+        var salvata = parseInt(sessionStorage.getItem(chiave), 10);
+        if (salvata > 0) menu.scrollTop = salvata;
+    } catch (e) { /* memoria del browser bloccata: il menu parte dall'alto */ }
+
+    // L'ultima voce attiva è la più precisa (Tessere > Check-in). Si sposta
+    // solo il menu: scrollIntoView muoverebbe anche la pagina
+    var attive = Array.prototype.filter.call(menu.querySelectorAll('.nav-link.active'), function (voce) {
+        return voce.getClientRects().length > 0;
+    });
+    if (attive.length) {
+        var voce = attive[attive.length - 1].getBoundingClientRect();
+        var area = menu.getBoundingClientRect();
+        if (voce.top < area.top || voce.bottom > area.bottom) {
+            menu.scrollTop += voce.top - area.top - (area.height - voce.height) / 2;
+        }
+    }
+
+    window.addEventListener('pagehide', function () {
+        try { sessionStorage.setItem(chiave, String(Math.round(menu.scrollTop))); } catch (e) { /* come sopra */ }
+    });
+})();
+</script>

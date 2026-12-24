@@ -1096,6 +1096,14 @@ textarea.form-control { min-height: 80px; }
 .modal-body { padding: 20px 22px; }
 .modal-footer { border-top: 1px solid var(--ds-line); padding: 14px 22px; gap: 8px; }
 .modal-footer > * { margin: 0; }
+/* Il form tra .modal-content e .modal-body: senza questa regola il corpo non
+   scorre e i pulsanti restano fuori dallo schermo */
+.modal-dialog-scrollable .modal-content > form {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    max-height: 100%;
+}
 .modal-backdrop { background: #14161B; }
 .modal-backdrop.show { opacity: 0.45; }
 .btn-close { opacity: 0.45; }

@@ -825,6 +825,12 @@ CREATE TABLE `corsi` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
+  `sul_sito` tinyint(1) NOT NULL DEFAULT '0',
+  `iscrizioni_online` tinyint(1) NOT NULL DEFAULT '0',
+  `iscrizioni_dal` date DEFAULT NULL,
+  `iscrizioni_al` date DEFAULT NULL,
+  `iscrizioni_approvazione` tinyint(1) NOT NULL DEFAULT '1',
+  `iscrizioni_giorni_pagamento` tinyint unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `corsi_associazione_id_stato_index` (`associazione_id`,`stato`),
   KEY `corsi_associazione_id_stagione_index` (`associazione_id`,`stagione`),
@@ -1776,12 +1782,15 @@ CREATE TABLE `iscrizioni_corso` (
   `note` text COLLATE utf8mb4_unicode_ci,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `online` tinyint(1) NOT NULL DEFAULT '0',
+  `paga_entro` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `iscrizioni_corso_corso_id_socio_id_unique` (`corso_id`,`socio_id`),
   KEY `iscrizioni_corso_associazione_id_stato_index` (`associazione_id`,`stato`),
   KEY `iscrizioni_corso_socio_id_index` (`socio_id`),
   KEY `iscrizioni_corso_piano_id_index` (`piano_id`),
   KEY `iscrizioni_corso_quota_id_index` (`quota_id`),
+  KEY `iscrizioni_corso_paga_entro_index` (`paga_entro`),
   CONSTRAINT `iscrizioni_corso_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `iscrizioni_corso_corso_id_foreign` FOREIGN KEY (`corso_id`) REFERENCES `corsi` (`id`) ON DELETE CASCADE,
   CONSTRAINT `iscrizioni_corso_piano_id_foreign` FOREIGN KEY (`piano_id`) REFERENCES `piani_abbonamento` (`id`) ON DELETE SET NULL,
@@ -4496,6 +4505,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_24_220000_create_tariffe_evento_tables', 1),
 ('2026_12_24_230000_create_pagamenti_prenotazione_table', 1),
 ('2026_12_24_235000_add_quota_to_lettera_destinatari_table', 1),
-('2026_12_25_100000_create_proposte_ore_table', 1);
+('2026_12_25_100000_create_proposte_ore_table', 1),
+('2026_12_25_110000_add_iscrizioni_online_to_corsi', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

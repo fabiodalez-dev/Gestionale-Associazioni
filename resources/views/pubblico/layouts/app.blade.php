@@ -112,6 +112,12 @@
                         <a class="nav-link {{ request()->routeIs('pubblico.eventi.*') ? 'active' : '' }}"
                            href="{{ route('pubblico.eventi.index', $associazione->slug) }}">{{ __('Eventi') }}</a>
                     </li>
+                    @if (app(\App\Services\Asd\IscrizioneCorsoOnline::class)->catalogo($associazione, sito: true)->exists())
+                        <li class="nav-item">
+                            <a class="nav-link {{ request()->routeIs('pubblico.corsi.*') ? 'active' : '' }}"
+                               href="{{ route('pubblico.corsi.index', $associazione->slug) }}">{{ __('Corsi') }}</a>
+                        </li>
+                    @endif
                     @if (Route::has('pubblico.novita'))
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('pubblico.novita') ? 'active' : '' }}"

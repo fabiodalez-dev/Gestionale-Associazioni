@@ -10,6 +10,7 @@
         \App\Models\IscrizioneCorso::STATO_ATTIVA => 'bg-success',
         \App\Models\IscrizioneCorso::STATO_SOSPESA => 'bg-warning',
         \App\Models\IscrizioneCorso::STATO_LISTA_ATTESA => 'bg-info',
+        \App\Models\IscrizioneCorso::STATO_IN_APPROVAZIONE => 'bg-warning',
         \App\Models\IscrizioneCorso::STATO_RITIRATA => 'bg-secondary',
     ];
     $erroriLezioni = $errors->hasAny(['prima_lezione', 'ora_fine', 'fino_al', 'luogo', 'istruttore_id']);
@@ -183,7 +184,7 @@
 @endif
 
 <h2 class="h5">Iscritti <span class="text-muted fw-normal">({{ $iscrizioni->count() }})</span></h2>
-<p class="text-muted small">Si iscrivono dalla scheda del socio, tab {{ \App\Support\ModalitaAsdAttiva::per($corso->associazione_id) ? 'Sport' : 'Corsi' }}.</p>
+<p class="text-muted small">Si iscrivono dalla scheda del socio, tab {{ \App\Support\ModalitaAsdAttiva::per($corso->associazione_id) ? 'Sport' : 'Corsi' }}, o da soli se accendi le iscrizioni online. Una richiesta da approvare diventa attiva o ritirata.</p>
 @if ($iscrizioni->isEmpty())
     <p class="text-muted">Nessun iscritto.</p>
 @else
@@ -245,7 +246,10 @@
                         <td class="text-nowrap">
                             @include('asd.corsi._quota-iscrizione')
                         </td>
-                        <td><span class="badge {{ $badgeIscrizione[$iscrizione->stato] ?? 'bg-secondary' }}">{{ $iscrizione->etichettaStato() }}</span></td>
+                        <td>
+                            <span class="badge {{ $badgeIscrizione[$iscrizione->stato] ?? 'bg-secondary' }}">{{ $iscrizione->etichettaStato() }}</span>
+                            @if ($iscrizione->online)<div class="small text-muted">Online{{ $iscrizione->daPagareEntro() ? ', da pagare entro il '.$iscrizione->daPagareEntro()->format('d/m/Y') : '' }}</div>@endif
+                        </td>
                         <td class="text-end text-nowrap">
                             @can('update', $iscrizione)
                                 <form method="POST" action="{{ route('corsi.iscrizioni.update', [$corso, $iscrizione]) }}" class="d-inline-flex gap-1">
@@ -254,6 +258,7 @@
                                     <label class="visually-hidden" for="stato-{{ $iscrizione->id }}">Stato</label>
                                     <select class="form-select form-select-sm" id="stato-{{ $iscrizione->id }}" name="stato">
                                         @foreach (\App\Models\IscrizioneCorso::STATI as $valore => $etichetta)
+                                            @continue($valore === \App\Models\IscrizioneCorso::STATO_IN_APPROVAZIONE && $iscrizione->stato !== $valore)
                                             <option value="{{ $valore }}" @selected($iscrizione->stato === $valore)>{{ $etichetta }}</option>
                                         @endforeach
                                     </select>

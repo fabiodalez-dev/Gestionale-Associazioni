@@ -5,6 +5,7 @@ namespace App\Services\Email;
 use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Evento;
+use App\Models\IscrizioneCorso;
 use App\Models\PagamentoPrenotazione;
 use App\Models\Prenotazione;
 use App\Models\Quota;
@@ -17,6 +18,7 @@ use App\Notifications\Accounts\BenvenutoAccount;
 use App\Notifications\Accounts\ResetPasswordAccount;
 use App\Notifications\Accounts\RichiestaSocioRicevuta;
 use App\Notifications\Accounts\VerificaEmailAccount;
+use App\Notifications\Asd\IscrizioneCorsoNotification;
 use App\Notifications\Iscrizioni\ConfermaRichiestaInviataNotification;
 use App\Notifications\Iscrizioni\IscrizioneApprovataNotification;
 use App\Notifications\Iscrizioni\IscrizioneRifiutataNotification;
@@ -104,6 +106,12 @@ class EmailAnteprimaService
                 'nome' => 'Benvenuto socio (pagamento online)',
                 'categoria' => 'Quote e ricevute',
                 'descrizione' => 'Al socio attivato automaticamente dopo il pagamento online.',
+            ],
+
+            'iscrizione_corso' => [
+                'nome' => 'Iscrizione a un corso',
+                'categoria' => 'Iscrizioni',
+                'descrizione' => 'Al socio (o al tutore) che si è iscritto online a un corso, a ogni passaggio.',
             ],
 
             // --- Prenotazioni & eventi ------------------------------------
@@ -284,6 +292,10 @@ class EmailAnteprimaService
             ],
             'benvenuto_socio' => [
                 new BenvenutoSocioNotification($socio),
+                $socio,
+            ],
+            'iscrizione_corso' => [
+                new IscrizioneCorsoNotification($socio, 'Yoga per tutti', IscrizioneCorso::STATO_ATTIVA, today()->addDays(7)->format('d/m/Y')),
                 $socio,
             ],
             'prenotazione_confermata' => [

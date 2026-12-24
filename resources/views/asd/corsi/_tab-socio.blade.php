@@ -24,6 +24,7 @@
         \App\Models\IscrizioneCorso::STATO_ATTIVA => 'bg-success',
         \App\Models\IscrizioneCorso::STATO_SOSPESA => 'bg-warning',
         \App\Models\IscrizioneCorso::STATO_LISTA_ATTESA => 'bg-info',
+        \App\Models\IscrizioneCorso::STATO_IN_APPROVAZIONE => 'bg-warning',
         \App\Models\IscrizioneCorso::STATO_RITIRATA => 'bg-secondary',
     ];
 @endphp

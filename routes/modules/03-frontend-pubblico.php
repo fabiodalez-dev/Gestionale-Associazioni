@@ -12,6 +12,7 @@ use App\Http\Controllers\FrontendPubblico\Account\TesseraQuoteController;
 use App\Http\Controllers\FrontendPubblico\Account\TutelaController;
 use App\Http\Controllers\FrontendPubblico\CatalogoEventiController;
 use App\Http\Controllers\FrontendPubblico\ConvenzioniPubblicheController;
+use App\Http\Controllers\FrontendPubblico\CorsiController;
 use App\Http\Controllers\FrontendPubblico\HomeController;
 use App\Http\Controllers\FrontendPubblico\IscrizioneController;
 use App\Http\Controllers\FrontendPubblico\LlmsTxtController;
@@ -92,6 +93,9 @@ Route::prefix('a/{associazione:slug}')
         Route::get('/eventi/{evento}', [CatalogoEventiController::class, 'show'])->name('eventi.show');
         Route::get('/eventi/{evento}/immagine-social.png', [CatalogoEventiController::class, 'immagineSocial'])
             ->name('eventi.immagine-social');
+
+        Route::get('/corsi', [CorsiController::class, 'index'])->name('corsi.index');
+        Route::get('/corsi/{corso}', [CorsiController::class, 'show'])->name('corsi.show');
 
         Route::get('/convenzioni', ConvenzioniPubblicheController::class)->name('convenzioni');
 
@@ -235,6 +239,10 @@ Route::prefix('a/{associazione:slug}')
             Route::post('/eventi/{evento}/prenota', [PrenotazioneController::class, 'store'])
                 ->middleware('throttle:10,1')
                 ->name('eventi.prenota');
+
+            Route::post('/corsi/{corso}', [CorsiController::class, 'store'])
+                ->middleware('throttle:10,1')
+                ->name('corsi.iscrivi');
 
             Route::get('/prenotazioni/{prenotazione}/esito', [PrenotazioneController::class, 'esito'])
                 ->name('prenotazioni.esito');

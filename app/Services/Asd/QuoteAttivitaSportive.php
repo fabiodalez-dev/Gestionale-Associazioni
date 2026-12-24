@@ -95,9 +95,6 @@ class QuoteAttivitaSportive
         });
     }
 
-    /** Ore in cui un checkout aperto con il link può ancora concludersi dopo la scadenza del link. */
-    public const ORE_CHECKOUT_DOPO_LINK = 24;
-
     /** Si può eliminare: non pagata e senza un pagamento online in corso. */
     public static function eliminabile(Quota $quota): bool
     {
@@ -105,19 +102,14 @@ class QuoteAttivitaSportive
     }
 
     /**
-     * Il link di pagamento della quota è valido, o è scaduto da poco: il
-     * checkout Stripe/PayPal si apre solo dal link e il gateway può
-     * confermare il pagamento anche dopo (la sessione dura fino a un giorno).
-     * Eliminare la quota adesso lascerebbe un incasso senza quota.
+     * Qualcuno ha aperto la pagina del gateway nell'ultimo giorno: il
+     * pagamento può ancora arrivare. Un link mai aperto non conta. Se un
+     * incasso arriva lo stesso per una quota eliminata, finisce fra i
+     * pagamenti da verificare.
      */
     public static function pagamentoInCorso(Quota $quota): bool
     {
-        if (blank($quota->payment_token)) {
-            return false;
-        }
-
-        return $quota->payment_token_expires === null
-            || $quota->payment_token_expires->gt(now()->subHours(self::ORE_CHECKOUT_DOPO_LINK));
+        return CalcoloQuota::checkoutInCorso($quota);
     }
 
     /** Né pagata né toccata dalla contabilità (prima nota, ricevuta). */

@@ -45,6 +45,13 @@ class CorsoRequest extends FormRequest
             'stato' => ['required', Rule::in(array_keys(Corso::STATI))],
             // Natura fiscale (fase 6): assente nei form precedenti, resta quella salvata
             'natura' => ['sometimes', Rule::in(array_keys(AsdFiscoSettings::NATURE))],
+            // Sito e iscrizioni online: assenti nei form precedenti, restano quelli salvati
+            'sul_sito' => ['sometimes', 'boolean'],
+            'iscrizioni_online' => ['sometimes', 'boolean'],
+            'iscrizioni_approvazione' => ['sometimes', 'boolean'],
+            'iscrizioni_dal' => ['nullable', 'date_format:Y-m-d'],
+            'iscrizioni_al' => ['nullable', 'date_format:Y-m-d', Rule::when($this->filled('iscrizioni_dal'), ['after_or_equal:iscrizioni_dal'])],
+            'iscrizioni_giorni_pagamento' => ['nullable', 'integer', 'between:1,60'],
         ];
     }
 
@@ -68,6 +75,9 @@ class CorsoRequest extends FormRequest
             'certificato_richiesto' => 'certificato richiesto',
             'stato' => 'stato',
             'natura' => 'natura fiscale',
+            'iscrizioni_dal' => 'apertura delle iscrizioni',
+            'iscrizioni_al' => 'chiusura delle iscrizioni',
+            'iscrizioni_giorni_pagamento' => 'giorni per pagare',
         ];
     }
 

@@ -3,6 +3,7 @@
 namespace App\Services\Asd;
 
 use App\Models\Associazione;
+use App\Models\Carnet;
 use App\Models\Corso;
 use App\Models\Evento;
 use App\Models\IscrizioneCorso;
@@ -14,14 +15,17 @@ use App\Models\Quota;
 use App\Models\ServizioCorso;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Notifications\Asd\IscrizioneCorsoNotification;
 use App\Services\Calendario\CalendarioAperture;
 use App\Services\EventiVita\SerieEventiService;
+use App\Services\Pagamenti\PaymentService;
 use App\Support\ParolaDocente;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -117,7 +121,9 @@ class CorsiService
      * Un centro estivo con periodi datati chiede i periodi ($periodiScelti,
      * almeno uno, senza piano): la quota è la somma dei loro prezzi più i
      * servizi (quelli a periodo per ogni periodo scelto); se uno dei periodi
-     * è al completo l'iscrizione va in lista d'attesa.
+     * è al completo l'iscrizione va in lista d'attesa. Un'iscrizione online
+     * ($online) a un corso con approvazione resta da valutare: senza posto e
+     * senza quote finché la segreteria non decide.
      *
      * @param  iterable<ServizioCorso|string>  $servizi  servizi o loro id
      * @param  iterable<PeriodoCorso|string>  $periodiScelti  periodi o loro id
@@ -133,6 +139,7 @@ class CorsiService
         ?Utente $operatore = null,
         iterable $servizi = [],
         iterable $periodiScelti = [],
+        bool $online = false,
     ): IscrizioneCorso {
         if ($socio->associazione_id !== $corso->associazione_id) {
             throw ValidationException::withMessages(['socio_id' => 'Socio non trovato.']);
@@ -151,7 +158,7 @@ class CorsiService
         }
 
         try {
-            return DB::transaction(function () use ($corso, $socio, $piano, $dataInizio, $periodi, $generaQuota, $note, $operatore, $servizi, $periodiScelti): IscrizioneCorso {
+            return DB::transaction(function () use ($corso, $socio, $piano, $dataInizio, $periodi, $generaQuota, $note, $operatore, $servizi, $periodiScelti, $online): IscrizioneCorso {
                 // Lock sulla riga del corso: le iscrizioni concorrenti si
                 // mettono in fila e il conteggio dei posti è quello vero;
                 // capienza e stato si leggono dalla riga bloccata
@@ -186,6 +193,14 @@ class CorsiService
                     ->where('corso_id', $corso->id)
                     ->where('socio_id', $socio->id)
                     ->first();
+                if ($esistente !== null && $online && $esistente->stato === IscrizioneCorso::STATO_RITIRATA) {
+                    // Una richiesta non accettata si può rifare; chi ha già frequentato passa dalla segreteria
+                    if ($esistente->attivata_at !== null) {
+                        throw ValidationException::withMessages(['socio_id' => 'L\'iscrizione a questo corso è stata ritirata: per tornare scrivi alla segreteria.']);
+                    }
+                    $esistente->delete();
+                    $esistente = null;
+                }
                 if ($esistente !== null) {
                     throw ValidationException::withMessages([
                         'socio_id' => $socio->nome_completo.' è già iscritto al corso ('.mb_strtolower($esistente->etichettaStato()).').',
@@ -196,12 +211,19 @@ class CorsiService
                     ? $this->periodiCentro->alCompleto($periodiCorso)->isNotEmpty()
                     : $this->postiEsauriti($corso);
 
+                $daApprovare = $online && $corso->iscrizioni_approvazione;
+
                 $iscrizione = IscrizioneCorso::query()->create([
                     'associazione_id' => $corso->associazione_id,
                     'corso_id' => $corso->id,
                     'socio_id' => $socio->id,
                     'piano_id' => $piano?->id,
-                    'stato' => $inAttesa ? IscrizioneCorso::STATO_LISTA_ATTESA : IscrizioneCorso::STATO_ATTIVA,
+                    'stato' => match (true) {
+                        $daApprovare => IscrizioneCorso::STATO_IN_APPROVAZIONE,
+                        $inAttesa => IscrizioneCorso::STATO_LISTA_ATTESA,
+                        default => IscrizioneCorso::STATO_ATTIVA,
+                    },
+                    'online' => $online,
                     'data_iscrizione' => today()->toDateString(),
                     'data_inizio' => $dataInizio->toDateString(),
                     'data_fine' => ($finePeriodi ?? $this->fineCopertura($corso, $piano, $dataInizio, $periodi))?->toDateString(),
@@ -222,9 +244,10 @@ class CorsiService
                 }
                 $this->registraPeriodi($iscrizione, $periodiCorso);
 
-                if (! $inAttesa) {
+                if (! $inAttesa && ! $daApprovare) {
                     $this->attivaPiano($iscrizione, $corso, $socio, $piano, $periodi, $generaQuota, $operatore);
                 }
+                $this->avvisa($iscrizione, $corso);
 
                 return $iscrizione;
             });
@@ -258,6 +281,9 @@ class CorsiService
             if ($precedente === $stato) {
                 return null;
             }
+            if ($stato === IscrizioneCorso::STATO_IN_APPROVAZIONE) {
+                throw ValidationException::withMessages(['stato' => 'Solo una richiesta online nasce da approvare.']);
+            }
 
             $occupava = in_array($precedente, IscrizioneCorso::STATI_OCCUPANO_POSTO, true);
             $occupera = in_array($stato, IscrizioneCorso::STATI_OCCUPANO_POSTO, true);
@@ -266,6 +292,10 @@ class CorsiService
             }
 
             $bloccata->forceFill(['stato' => $stato])->save();
+            // Riattivata a termine passato: riparte il tempo per pagare
+            if ($stato === IscrizioneCorso::STATO_ATTIVA && $bloccata->paga_entro?->isPast()) {
+                $bloccata->forceFill(['paga_entro' => $this->termine($bloccata, $corso)])->save();
+            }
 
             if ($stato === IscrizioneCorso::STATO_RITIRATA) {
                 $this->togliQuoteAlRitiro($bloccata, $corso);
@@ -279,6 +309,10 @@ class CorsiService
                 $this->attivaDaListaAttesa($bloccata, $corso, $operatore);
             } elseif ($occupera && ! $occupava) {
                 $this->riaddebitaDopoRitiro($bloccata, $corso);
+            }
+            if (in_array($precedente, [IscrizioneCorso::STATO_IN_APPROVAZIONE, IscrizioneCorso::STATO_LISTA_ATTESA], true)
+                || ($precedente === IscrizioneCorso::STATO_RITIRATA && $stato === IscrizioneCorso::STATO_ATTIVA)) {
+                $this->avvisa($bloccata, $corso);
             }
             $iscrizione->setRawAttributes($bloccata->getAttributes(), true);
 
@@ -437,6 +471,91 @@ class CorsiService
                 ->where('iscrizione_id', $tolta->id)
                 ->update(['iscrizione_id' => $tenuta->id, 'servizio_id' => null]);
         }
+    }
+
+    /**
+     * Termine per pagare passato: se nessuna quota è stata pagata il posto
+     * torna libero. Si tolgono le quote (e il carnet mai usato) e
+     * l'iscrizione, così la persona può iscriversi di nuovo. Con una quota
+     * pagata il termine si toglie; con un pagamento online in corso si aspetta.
+     */
+    public function liberaNonPagata(IscrizioneCorso $iscrizione): bool
+    {
+        return DB::transaction(function () use ($iscrizione): bool {
+            /** @var Corso $corso */
+            $corso = Corso::query()->withoutGlobalScopes()->withTrashed()->whereKey($iscrizione->corso_id)->lockForUpdate()->firstOrFail();
+            $bloccata = IscrizioneCorso::query()->withoutGlobalScopes()->whereKey($iscrizione->id)->lockForUpdate()->first();
+            if ($bloccata === null || $bloccata->stato !== IscrizioneCorso::STATO_ATTIVA || $bloccata->paga_entro === null || $bloccata->paga_entro->isFuture()) {
+                return false;
+            }
+
+            $carnet = $bloccata->quota_id === null ? null
+                : Carnet::query()->withoutGlobalScopes()->where('quota_id', $bloccata->quota_id)->lockForUpdate()->first();
+            $quote = Quota::query()->withoutGlobalScopes()
+                ->where(fn ($q) => $q->where(fn ($w) => $w->where('riferimento_type', $bloccata->getMorphClass())->where('riferimento_id', $bloccata->id))
+                    ->when($bloccata->quota_id !== null, fn ($w) => $w->orWhere('id', $bloccata->quota_id)))
+                ->lockForUpdate()->get();
+            if ($quote->isEmpty() || $quote->contains(fn (Quota $q): bool => ! QuoteAttivitaSportive::nonPagata($q))
+                || ($carnet !== null && $this->carnet->ingressiUsati($carnet) > 0)) {
+                $bloccata->forceFill(['paga_entro' => null])->save();
+
+                return false;
+            }
+            if ($quote->contains(fn (Quota $q): bool => QuoteAttivitaSportive::pagamentoInCorso($q))) {
+                return false;
+            }
+
+            if ($carnet !== null) {
+                $this->carnet->annulla($carnet);
+                $carnet->forceFill(['quota_id' => null])->save();
+            }
+            foreach ($quote as $quota) {
+                $quota->delete();
+            }
+            $this->avvisa($bloccata, $corso, IscrizioneCorsoNotification::ESITO_LIBERATO);
+            $bloccata->delete();
+            $this->promuoviPrimoInAttesa($corso, null);
+
+            return true;
+        });
+    }
+
+    /**
+     * Email sull'esito di un'iscrizione fatta online, al socio o al tutore
+     * del minorenne. Parte dopo il salvataggio; un invio non riuscito non
+     * annulla l'iscrizione.
+     */
+    private function avvisa(IscrizioneCorso $iscrizione, Corso $corso, ?string $esito = null): void
+    {
+        if (! $iscrizione->online) {
+            return;
+        }
+        $iscrizione->load('quota');
+        // Link per pagare la prima quota: scade con il termine, così il posto
+        // si libera quando nessun pagamento può più arrivare
+        if ($esito === null && $iscrizione->stato === IscrizioneCorso::STATO_ATTIVA && $iscrizione->quota !== null
+            && ! $iscrizione->quota->isPagata() && blank($iscrizione->quota->payment_token)) {
+            $fino = $iscrizione->paga_entro ?? today()->addDays(30)->endOfDay();
+            app(PaymentService::class)->generatePaymentToken($iscrizione->quota, max(1, (int) ceil(now()->diffInHours($fino))));
+        }
+
+        $socio = Socio::query()->withoutGlobalScopes()->find($iscrizione->socio_id);
+        $indirizzo = trim((string) ($socio?->isMinorenne() && filled($socio->tutore_email) ? $socio->tutore_email : $socio?->email));
+        if ($socio === null || $indirizzo === '') {
+            return;
+        }
+        $notifica = new IscrizioneCorsoNotification($socio, $corso->nome, $esito ?? $iscrizione->stato,
+            $esito === null ? $iscrizione->daPagareEntro()?->format('d/m/Y') : null);
+
+        DB::afterCommit(function () use ($indirizzo, $notifica): void {
+            rescue(fn () => Notification::route('mail', $indirizzo)->notify($notifica));
+        });
+    }
+
+    private function termine(IscrizioneCorso $iscrizione, Corso $corso): ?CarbonInterface
+    {
+        return $iscrizione->online && $corso->iscrizioni_giorni_pagamento !== null
+            ? today()->addDays($corso->iscrizioni_giorni_pagamento)->endOfDay() : null;
     }
 
     /** Quote non pagate eliminate dall'ultimo ritiro fatto con cambiaStato. */
@@ -758,7 +877,7 @@ class CorsiService
             return $this->promuoviPerPeriodi($corso, $operatore);
         }
 
-        if ($this->postiEsauriti($corso)) {
+        if ($this->postiEsauriti($corso) || $corso->data_fine?->lt(today())) {
             return null;
         }
 
@@ -778,6 +897,7 @@ class CorsiService
         if ($prima->attivata_at === null) {
             $this->attivaDaListaAttesa($prima, $corso, $operatore);
         }
+        $this->avvisa($prima, $corso);
 
         return $prima;
     }
@@ -786,7 +906,8 @@ class CorsiService
      * Centro estivo a periodi: i posti liberati possono bastare a più
      * iscrizioni in attesa (in settimane diverse). Si promuovono, in ordine
      * di arrivo, tutte quelle i cui periodi hanno ancora un posto;
-     * restituisce la prima promossa.
+     * restituisce la prima promossa. Chi aspettava un periodo già finito non
+     * si promuove da solo: pagherebbe giorni che non può più usare.
      */
     private function promuoviPerPeriodi(Corso $corso, ?Utente $operatore): ?IscrizioneCorso
     {
@@ -799,8 +920,9 @@ class CorsiService
 
         $prima = null;
         foreach ($inAttesa as $candidata) {
+            $scelti = $this->periodiCentro->attualiDi($candidata);
             $haPosto = $this->periodiCentro->conPeriodi($candidata)
-                ? $this->periodiCentro->alCompleto($this->periodiCentro->attualiDi($candidata))->isEmpty()
+                ? $scelti->every(fn (PeriodoCorso $p): bool => $p->data_fine->gte(today())) && $this->periodiCentro->alCompleto($scelti)->isEmpty()
                 : ! $this->postiEsauriti($corso);
             if (! $haPosto) {
                 continue;
@@ -810,6 +932,7 @@ class CorsiService
             if ($candidata->attivata_at === null) {
                 $this->attivaDaListaAttesa($candidata, $corso, $operatore);
             }
+            $this->avvisa($candidata, $corso);
             $prima ??= $candidata;
         }
 
@@ -885,7 +1008,11 @@ class CorsiService
     {
         // Segnata prima di generare: una riattivazione successiva (anche
         // senza piano o senza quota) non genera nulla
-        $iscrizione->forceFill(['attivata_at' => now()])->save();
+        $iscrizione->forceFill([
+            'attivata_at' => now(),
+            // Iscrizione online con un termine per pagare: vale dal giorno in cui prende il posto
+            'paga_entro' => $this->termine($iscrizione, $corso),
+        ])->save();
 
         $periodi = max(1, $periodi);
         $servizi = IscrizioneCorsoServizio::query()->withoutGlobalScopes()

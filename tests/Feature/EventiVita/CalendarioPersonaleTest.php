@@ -519,6 +519,9 @@ class CalendarioPersonaleTest extends TestCase
             'password' => 'Altra-Password-Sicura-2026!',
             'password_confirmation' => 'Altra-Password-Sicura-2026!',
         ]);
+        // Il programma di calendario non ha la sessione del browser
+        auth('web')->forgetUser();
+        $this->flushSession();
         $this->feed($token)->assertNotFound();
 
         $token = CalendarioFeedToken::genera($admin->fresh(), $this->associazione->id);

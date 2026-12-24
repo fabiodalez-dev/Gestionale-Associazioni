@@ -22,6 +22,7 @@
                 @if ($piattaforma['richieste'] > 0)<span class="badge bg-danger">{{ $piattaforma['richieste'] }}</span>@endif
             </a>
         @endif
+        <a href="{{ route('associazioni.importa') }}" class="btn btn-outline-secondary">Importa</a>
         <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#modalAssociazione" id="btnNuovaAssociazione">
             <i class="bi bi-plus-lg"></i>Nuova Associazione
         </button>

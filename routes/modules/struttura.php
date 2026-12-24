@@ -6,6 +6,7 @@ use App\Http\Controllers\Struttura\AssociazioneController;
 use App\Http\Controllers\Struttura\ConfigurazioniController;
 use App\Http\Controllers\Struttura\EsportazioneController;
 use App\Http\Controllers\Struttura\GoogleCalendarController;
+use App\Http\Controllers\Struttura\ImportaAssociazioneController;
 use App\Http\Controllers\Struttura\InvitoController;
 use App\Http\Controllers\Struttura\ModuliController;
 use App\Http\Controllers\Struttura\ModuloIscrizioneController;
@@ -57,6 +58,10 @@ Route::post('/invito/{utente}', [InvitoController::class, 'store'])
 Route::middleware(['auth'])->group(function () {
     // Gestione associazioni — SOLO super_admin (policy), nessun middleware tenant
     Route::get('/associazioni', [AssociazioneController::class, 'index'])->name('associazioni.index');
+    Route::get('/associazioni/importa', [ImportaAssociazioneController::class, 'index'])->name('associazioni.importa');
+    Route::post('/associazioni/importa', [ImportaAssociazioneController::class, 'carica'])->name('associazioni.importa.carica');
+    Route::post('/associazioni/importa/avvia', [ImportaAssociazioneController::class, 'avvia'])->name('associazioni.importa.avvia');
+    Route::delete('/associazioni/importa', [ImportaAssociazioneController::class, 'annulla'])->name('associazioni.importa.annulla');
     Route::post('/associazioni', [AssociazioneController::class, 'store'])->name('associazioni.store');
     Route::put('/associazioni/{associazione}', [AssociazioneController::class, 'update'])->name('associazioni.update');
     Route::delete('/associazioni/{associazione}', [AssociazioneController::class, 'destroy'])->name('associazioni.destroy');

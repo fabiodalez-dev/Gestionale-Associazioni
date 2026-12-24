@@ -15,7 +15,7 @@ use Mews\Purifier\Facades\Purifier;
  */
 class ModuliController extends Controller
 {
-    private const INTRO_HTML_ALLOWED = 'p,b,strong,i,em,u,ul,ol,li,a[href|title|target],br';
+    public const INTRO_HTML_ALLOWED = 'p,b,strong,i,em,u,ul,ol,li,a[href|title|target],br';
 
     public function update(ModuliRequest $request): RedirectResponse
     {

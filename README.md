@@ -229,6 +229,14 @@ php artisan app:aggiorna --pacchetto=/percorso/gestionale-associazioni-vX.Y.Z.zi
 
 Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni versione sono nel [CHANGELOG](CHANGELOG.md).
 
+### Aggiornare alla 0.11.1
+
+Contiene soprattutto correzioni, senza migration né nuove variabili di configurazione.
+
+- **Assemblee con quota richiesta**: chi aveva pagato in contanti, con bonifico o con addebito SEPA restava fuori dall'elenco degli aventi diritto. Dopo l'aggiornamento, apri le assemblee non ancora tenute e aggiorna l'elenco.
+- **Ruoli personalizzati**: chi vede i soci ma non ha il permesso di vedere le quote non trova più importi e pagamenti nella scheda del socio. Se gli servono, dagli il permesso sulle quote.
+- **API**: `stato` segue la data di pagamento. I valori restano `Pagata` e `Da Pagare`, ma quote già pagate a mano che risultavano da pagare ora risultano pagate.
+
 ### Aggiornare alla 0.11.0
 
 È una versione funzionale, con 2 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:

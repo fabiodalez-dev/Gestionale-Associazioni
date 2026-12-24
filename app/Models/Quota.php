@@ -82,6 +82,7 @@ class Quota extends Model implements Pagabile
         'importo_pieno',
         'riduzione_id',
         'riduzione_motivo',
+        'riduzioni_automatiche',
     ];
 
     protected $hidden = [
@@ -104,6 +105,7 @@ class Quota extends Model implements Pagabile
             'anno' => 'integer',
             'importo' => 'decimal:2',
             'importo_pieno' => 'decimal:2',
+            'riduzioni_automatiche' => 'boolean',
             'aliquota_iva' => 'decimal:2',
             'data_scadenza' => 'date',
             'data_pagamento' => 'date',
@@ -119,7 +121,7 @@ class Quota extends Model implements Pagabile
         // Importo cambiato a mano: la riduzione non lo spiega più
         static::updating(function (self $quota): void {
             if ($quota->isDirty('importo') && ! $quota->isDirty(['importo_pieno', 'riduzione_id', 'riduzione_motivo'])) {
-                $quota->fill(['importo_pieno' => null, 'riduzione_id' => null, 'riduzione_motivo' => null]);
+                $quota->fill(['importo_pieno' => null, 'riduzione_id' => null, 'riduzione_motivo' => null, 'riduzioni_automatiche' => false]);
             }
         });
     }

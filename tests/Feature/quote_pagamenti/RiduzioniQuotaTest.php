@@ -12,6 +12,7 @@ use App\Services\Quote\CalcoloQuota;
 use App\Services\Rinnovi\AperturaAnnoService;
 use App\Services\Rinnovi\RinnovoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 /**
@@ -163,6 +164,15 @@ class RiduzioniQuotaTest extends TestCase
         $aMano = $this->creaQuota($this->socio(), ['importo' => 40]);
         $servizio->applicaCodice($aMano, 'POCO');
         $this->assertSame(['36.00', 'Promo'], [$aMano->importo, $aMano->riduzione_motivo]);
+        // Né lo stesso codice né un altro richiamano le regole
+        $this->regola(['nome' => 'Migliore', 'tipo' => 'codice', 'codice' => 'TANTO', 'percentuale' => 20, 'cumulabile' => true]);
+        foreach (['POCO' => '36.00', 'TANTO' => '32.00'] as $codice => $atteso) {
+            try {
+                $servizio->applicaCodice($aMano, $codice);
+            } catch (ValidationException) {
+            }
+            $this->assertSame($atteso, $aMano->fresh()->importo);
+        }
         // Già ridotta dalle regole: le cumulabili si sommano
         $automatica = PaymentService::createQuotaForSocio($this->socio(), 40);
         $servizio->applicaCodice($automatica, 'POCO');

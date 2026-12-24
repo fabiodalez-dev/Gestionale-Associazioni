@@ -33,6 +33,8 @@ return new class extends Migration
             $table->decimal('importo_pieno', 10, 2)->nullable();
             $table->foreignUuid('riduzione_id')->nullable()->constrained('riduzioni_quota')->nullOnDelete();
             $table->string('riduzione_motivo', 255)->nullable();
+            // Falso quando l'importo l'ha deciso una persona: un codice non richiama le regole
+            $table->boolean('riduzioni_automatiche')->default(false);
         });
     }
 
@@ -40,7 +42,7 @@ return new class extends Migration
     {
         Schema::table('quote', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('riduzione_id');
-            $table->dropColumn(['importo_pieno', 'riduzione_motivo']);
+            $table->dropColumn(['importo_pieno', 'riduzione_motivo', 'riduzioni_automatiche']);
         });
         Schema::dropIfExists('riduzioni_quota');
     }

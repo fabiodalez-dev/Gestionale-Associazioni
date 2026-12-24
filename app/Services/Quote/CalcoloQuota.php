@@ -20,7 +20,7 @@ use Illuminate\Validation\ValidationException;
  * somma di quelle cumulabili, sempre sull'importo pieno. Una quota non arriva
  * mai a zero: per non far pagare c'è il tipo di socio con costo zero.
  *
- * @phpstan-type Attributi array{importo: float, importo_pieno: float|null, riduzione_id: string|null, riduzione_motivo: string|null}
+ * @phpstan-type Attributi array{importo: float, importo_pieno: float|null, riduzione_id: string|null, riduzione_motivo: string|null, riduzioni_automatiche: bool}
  */
 class CalcoloQuota
 {
@@ -53,7 +53,7 @@ class CalcoloQuota
         $migliore = $combinazioni->filter(fn (Collection $c) => $c->isNotEmpty() && $sconto($c) > 0 && $sconto($c) < $centesimi)->sortByDesc($sconto)->first();
 
         if ($migliore === null) {
-            return ['importo' => $centesimi / 100, 'importo_pieno' => null, 'riduzione_id' => null, 'riduzione_motivo' => null];
+            return ['importo' => $centesimi / 100, 'importo_pieno' => null, 'riduzione_id' => null, 'riduzione_motivo' => null, 'riduzioni_automatiche' => $automatiche];
         }
 
         return [
@@ -62,6 +62,7 @@ class CalcoloQuota
             // Con un codice è il codice: da qui si contano gli usi
             'riduzione_id' => ($codice !== null && $migliore->contains('id', $codice->id) ? $codice : $migliore->first())->id,
             'riduzione_motivo' => mb_substr($migliore->pluck('nome')->implode(', '), 0, 255),
+            'riduzioni_automatiche' => $automatiche,
         ];
     }
 
@@ -86,10 +87,12 @@ class CalcoloQuota
                 $rifiuta('Codice non valido.');
             }
             $socio = Socio::query()->withoutGlobalScopes()->findOrFail($bloccata->socio_id);
-            // Senza importo pieno la quota è nata senza riduzioni o l'ha decisa una persona: si aggiunge solo il codice
-            $attributi = $this->attributi($socio, (float) ($bloccata->importo_pieno ?? $bloccata->importo), $bloccata->anno, $bloccata->categoria, $codice, automatiche: $bloccata->importo_pieno !== null);
+            if ($bloccata->riduzione_id === $codice->id) {
+                $rifiuta('Il codice è già applicato.');
+            }
+            $attributi = $this->attributi($socio, (float) ($bloccata->importo_pieno ?? $bloccata->importo), $bloccata->anno, $bloccata->categoria, $codice, automatiche: $bloccata->riduzioni_automatiche);
             if ($attributi['riduzione_id'] !== $codice->id || $attributi['importo'] >= (float) $bloccata->importo) {
-                $rifiuta($bloccata->riduzione_id === $codice->id ? 'Il codice è già applicato.' : 'La quota ha già una riduzione uguale o migliore.');
+                $rifiuta('La quota ha già una riduzione uguale o migliore.');
             }
             $bloccata->update($attributi);
             $quota->refresh();

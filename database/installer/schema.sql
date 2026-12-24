@@ -2727,6 +2727,7 @@ CREATE TABLE `quote` (
   `importo_pieno` decimal(10,2) DEFAULT NULL,
   `riduzione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `riduzione_motivo` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `riduzioni_automatiche` tinyint(1) NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   UNIQUE KEY `quote_codice_pagamento_unique` (`associazione_id`,`codice_pagamento`),
   KEY `quote_socio_id_index` (`socio_id`),

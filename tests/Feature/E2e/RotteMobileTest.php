@@ -152,6 +152,9 @@ class RotteMobileTest extends TestCase
         $this->assertSame('/a/e2e/eventi', $pubblico['a/{associazione}/eventi']['url']);
         $this->assertSame(RotteMobileDati::SOCIO_EMAIL, $dati['socio_email']);
 
+        // Ogni pagina con un parametro ha il suo record: senza, la prova a 390 px in CI fallisce
+        $this->assertSame([], collect($dati['aree'])->flatten(1)->whereNull('url')->pluck('uri')->values()->all());
+
         // Idempotente: un secondo giro non duplica i dati
         Artisan::call('e2e:fixture', ['azione' => 'rotte-mobile']);
         $this->assertSame(1, Socio::withoutGlobalScopes()->where('email', RotteMobileDati::SOCIO_EMAIL)->count());

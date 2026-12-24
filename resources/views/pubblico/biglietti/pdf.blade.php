@@ -60,6 +60,12 @@
                 <td class="label">Posti</td>
                 <td>{{ $prenotazione->posti }}</td>
             </tr>
+            @if ($prenotazione->righe->isNotEmpty())
+                <tr>
+                    <td class="label">Tariffe</td>
+                    <td>{{ $prenotazione->righe->map(fn ($r) => $r->quantita.' × '.$r->nome)->implode(', ') }}</td>
+                </tr>
+            @endif
             <tr>
                 <td class="label">Codice prenotazione</td>
                 <td class="codice">{{ $prenotazione->codice }}</td>

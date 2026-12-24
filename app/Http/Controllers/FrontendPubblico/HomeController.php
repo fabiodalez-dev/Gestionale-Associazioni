@@ -5,6 +5,7 @@ namespace App\Http\Controllers\FrontendPubblico;
 use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\Evento;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\View\View;
 
 /**
@@ -20,6 +21,7 @@ class HomeController extends Controller
             ->pubblicati()
             ->where('data_evento', '>=', now())
             ->orderBy('data_evento')
+            ->withExists(['tariffe' => fn (Builder $q) => $q->where('attiva', true)->where('extra', false)])
             ->limit(6)
             ->get();
 

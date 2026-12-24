@@ -22,6 +22,31 @@ class PrenotazioneException extends RuntimeException
         return new self(__('Puoi prenotare da 1 a :max posti per questo evento.', ['max' => $max]));
     }
 
+    public static function tariffaMancante(): self
+    {
+        return new self(__('Scegli almeno un posto fra le tariffe.'));
+    }
+
+    public static function tariffaNonValida(): self
+    {
+        return new self(__('Le tariffe di questo evento sono cambiate: ricarica la pagina e scegli di nuovo.'));
+    }
+
+    public static function tariffaPerSoci(string $nome): self
+    {
+        return new self(__('La tariffa «:nome» è riservata ai soci.', ['nome' => $nome]));
+    }
+
+    public static function tariffaEsaurita(string $nome): self
+    {
+        return new self(__('Per «:nome» non ci sono abbastanza posti.', ['nome' => $nome]));
+    }
+
+    public static function troppiExtra(string $nome): self
+    {
+        return new self(__('Puoi scegliere «:nome» al massimo una volta per posto.', ['nome' => $nome]));
+    }
+
     public static function doppiaPrenotazione(): self
     {
         return new self(__('Hai già una prenotazione attiva per questo evento.'));

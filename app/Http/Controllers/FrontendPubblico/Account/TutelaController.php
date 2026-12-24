@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\FrontendPubblico\Account;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\FrontendPubblico\PrenotaEventoRequest;
 use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Evento;
@@ -42,11 +43,11 @@ class TutelaController extends Controller
             'prenotazioni' => Prenotazione::query()->delSocio($socio)->with('evento')->latest()->paginate(15),
             'eventi' => Evento::forAssociazione($associazione->id)->pubblicati()
                 ->where('data_evento', '>', now())->where('iscrizioni_aperte', true)
-                ->orderBy('data_evento')->get()->filter(fn (Evento $evento) => $evento->isPrenotabile()),
+                ->with(['tariffe' => fn ($q) => $q->attive()->orderByDesc('prezzo')])->orderBy('data_evento')->get()->filter(fn (Evento $evento) => $evento->isPrenotabile()),
         ]);
     }
 
-    public function prenota(Request $request, Associazione $associazione, string $tutela, string $evento, PrenotazioneService $service): RedirectResponse
+    public function prenota(PrenotaEventoRequest $request, Associazione $associazione, string $tutela, string $evento, PrenotazioneService $service): RedirectResponse
     {
         /** @var Account $account */
         $account = $request->user('account');
@@ -55,9 +56,9 @@ class TutelaController extends Controller
         $evento = Evento::forAssociazione($associazione->id)->pubblicati()->findOrFail($evento);
 
         try {
-            $prenotazione = $service->crea($account, $evento, 1, $rapporto);
+            $prenotazione = $service->crea($account, $evento, 1, $rapporto, $request->tariffe());
         } catch (PrenotazioneException $e) {
-            return back()->withErrors(['evento' => $e->getMessage()]);
+            return back()->withErrors(['evento' => $e->getMessage()])->withInput();
         }
 
         return redirect()->route('pubblico.prenotazioni.esito', [$associazione->slug, $prenotazione->id]);

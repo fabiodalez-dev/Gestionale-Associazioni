@@ -110,6 +110,11 @@
                                         <a href="{{ route('eventi.partecipanti.index', $evento) }}" class="btn btn-outline-primary" title="Partecipanti">
                                             <i class="bi bi-people"></i>
                                         </a>
+                                        @can('update', $evento)
+                                            <a href="{{ route('eventi.tariffe.index', $evento) }}" class="btn btn-outline-primary" title="Tariffe ed extra">
+                                                <i class="bi bi-tags"></i>
+                                            </a>
+                                        @endcan
                                         <a href="{{ route('eventi.prenotazioni.index', $evento) }}" class="btn btn-outline-primary" title="Prenotazioni frontend">
                                             <i class="bi bi-ticket-perforated"></i>
                                         </a>
@@ -288,7 +293,7 @@
                             <input type="number" min="0" step="0.01" class="form-control @error('prezzo') is-invalid @enderror"
                                    id="prezzo" name="prezzo"
                                    value="{{ old('prezzo', $editEvento?->prezzo ?? '0.00') }}">
-                            <div class="form-text">0 = gratuito.</div>
+                            <div class="form-text">0 = gratuito. Con più tariffe si aggiorna da solo: è il prezzo più basso.</div>
                             @error('prezzo')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                     </div>

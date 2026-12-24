@@ -145,7 +145,7 @@
                                         <span class="text-muted">-</span>
                                     @endif
                                 </td>
-                                <td class="text-center">{{ $prenotazione->posti }}</td>
+                                <td class="text-center">{{ $prenotazione->posti }}@foreach ($prenotazione->righe as $riga)<div class="small text-muted text-nowrap">{{ $riga->quantita }} × {{ $riga->nome }}</div>@endforeach</td>
                                 <td>
                                     <span class="badge {{ $badgeClass }}">{{ $badgeLabel }}</span>
                                     @if ($prenotazione->stato === Prenotazione::STATO_ANNULLATA && $prenotazione->motivo_annullamento)

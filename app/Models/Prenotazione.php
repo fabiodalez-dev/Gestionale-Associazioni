@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 
 /**
@@ -372,6 +373,12 @@ class Prenotazione extends Model implements Pagabile
     public function getImporto(): float
     {
         return (float) $this->importo_totale;
+    }
+
+    /** @return HasMany<PrenotazioneRiga, $this> */
+    public function righe(): HasMany
+    {
+        return $this->hasMany(PrenotazioneRiga::class, 'prenotazione_id')->orderBy('extra')->orderByDesc('prezzo')->orderBy('id');
     }
 
     public function getDescrizioneRiga(): string

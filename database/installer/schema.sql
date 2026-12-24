@@ -1436,6 +1436,7 @@ CREATE TABLE `eventi` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
+  `prezzo_senza_tariffe` decimal(10,2) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `eventi_associazione_id_index` (`associazione_id`),
   KEY `eventi_assoc_stato_data_index` (`associazione_id`,`stato_pubblicazione`,`data_evento`),
@@ -2502,6 +2503,27 @@ CREATE TABLE `pratiche_registri` (
   PRIMARY KEY (`id`),
   KEY `pratiche_registri_associazione_id_tipo_index` (`associazione_id`,`tipo`),
   CONSTRAINT `pratiche_registri_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `prenotazione_righe`;
+CREATE TABLE `prenotazione_righe` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `prenotazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tariffa_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nome` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `prezzo` decimal(10,2) NOT NULL,
+  `quantita` int unsigned NOT NULL,
+  `extra` tinyint(1) NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `prenotazione_righe_associazione_id_foreign` (`associazione_id`),
+  KEY `prenotazione_righe_prenotazione_id_foreign` (`prenotazione_id`),
+  KEY `prenotazione_righe_tariffa_id_foreign` (`tariffa_id`),
+  CONSTRAINT `prenotazione_righe_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `prenotazione_righe_prenotazione_id_foreign` FOREIGN KEY (`prenotazione_id`) REFERENCES `prenotazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `prenotazione_righe_tariffa_id_foreign` FOREIGN KEY (`tariffa_id`) REFERENCES `tariffe_evento` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `prenotazioni`;
@@ -3721,6 +3743,26 @@ CREATE TABLE `tags` (
   CONSTRAINT `tags_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `tariffe_evento`;
+CREATE TABLE `tariffe_evento` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `evento_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nome` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `prezzo` decimal(10,2) NOT NULL,
+  `extra` tinyint(1) NOT NULL DEFAULT '0',
+  `riservata_soci` tinyint(1) NOT NULL DEFAULT '0',
+  `quantita_massima` int unsigned DEFAULT NULL,
+  `attiva` tinyint(1) NOT NULL DEFAULT '1',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `tariffe_evento_associazione_id_foreign` (`associazione_id`),
+  KEY `tariffe_evento_evento_id_foreign` (`evento_id`),
+  CONSTRAINT `tariffe_evento_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `tariffe_evento_evento_id_foreign` FOREIGN KEY (`evento_id`) REFERENCES `eventi` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `tessera_counters`;
 CREATE TABLE `tessera_counters` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -4395,6 +4437,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_24_180000_add_forfettari_to_rimborsi_spese', 1),
 ('2026_12_24_190000_create_riduzioni_quota_table', 1),
 ('2026_12_24_200000_add_preavviso_decadenza_to_quote', 1),
-('2026_12_24_210000_create_incassi_online_table', 1);
+('2026_12_24_210000_create_incassi_online_table', 1),
+('2026_12_24_220000_create_tariffe_evento_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

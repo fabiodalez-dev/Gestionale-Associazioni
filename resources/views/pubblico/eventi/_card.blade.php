@@ -37,7 +37,7 @@
         </p>
         <p class="mb-3">
             @if ((float) $evento->prezzo > 0)
-                <span class="fw-semibold">&euro; {{ number_format((float) $evento->prezzo, 2, ',', '.') }}</span>
+                <span class="fw-semibold">@if ($evento->tariffe_exists ?? false){{ __('da') }} @endif&euro; {{ number_format((float) $evento->prezzo, 2, ',', '.') }}</span>
             @else
                 <span class="badge text-bg-success">{{ __('Gratuito') }}</span>
             @endif

@@ -60,6 +60,18 @@
         var ultimiComuni = [];
         var timer = null;
 
+        // Una ricerca partita insieme all'invio riscriverebbe la sessione e
+        // farebbe sparire il messaggio di conferma o gli errori del modulo
+        var inviato = false;
+        var modulo = (g.citta || g.cap || g.provincia).form;
+        if (modulo) modulo.addEventListener('submit', function (e) {
+            if (e.defaultPrevented) return;
+            clearTimeout(timer);
+            inviato = true;
+        });
+        // Tornando indietro la pagina riparte com'era
+        window.addEventListener('pageshow', function () { inviato = false; });
+
         // L'utente che scrive in un campo se ne riprende il controllo
         ['cap', 'citta', 'provincia'].forEach(function (k) {
             if (g[k]) g[k].addEventListener('input', function (e) { if (e.isTrusted) delete g[k].dataset.indirizzoAuto; });
@@ -73,7 +85,7 @@
                 // I suggerimenti del CAP precedente non valgono più
                 ultimiComuni = [];
                 if (g.citta && g.citta.list) g.citta.list.textContent = '';
-                if (!/^\d{5}$/.test(cap)) return;
+                if (inviato || !/^\d{5}$/.test(cap)) return;
                 json(g.url + '/cap/' + encodeURIComponent(cap)).then(function (d) {
                     // Risposta superata da un CAP scritto dopo
                     if (richiesta !== richiestaCap || g.cap.value.trim() !== cap) return;

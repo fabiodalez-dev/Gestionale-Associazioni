@@ -12,6 +12,7 @@ use App\Models\DiscussioneMessaggio;
 use App\Models\DocumentoSocio;
 use App\Models\FirmaDocumento;
 use App\Models\FirmaModulo;
+use App\Models\Intervento;
 use App\Models\IscrizioneCorso;
 use App\Models\IscrizionePush;
 use App\Models\Istruttore;
@@ -104,6 +105,9 @@ class DatiPersonali
                 ->map(fn (RispostaModulo $r) => ['modulo' => $r->modulo?->titolo, 'inviata_il' => $r->created_at?->toIso8601String(), 'risposte' => array_map(fn (array $v): array => ['domanda' => $v['etichetta'], 'risposta' => $v['valore']], array_values($r->dati)), 'informativa_accettata' => $r->informativa])->all(),
             'richieste_sui_dati' => $this->righe(RichiestaInteressato::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('ricevuta_il')->get()),
             'infortuni' => $this->infortuni($socio),
+            // Solo il lavoro svolto: chi ha ricevuto il servizio è un'altra persona
+            'servizi_svolti' => Intervento::query()->withoutGlobalScopes()->with(['tipo' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->orderBy('data')->get()
+                ->map(fn (Intervento $i) => ['data' => $i->data->toDateString(), 'servizio' => $i->tipo?->nome, 'quantita' => $i->quantita])->all(),
             'abilitazioni' => $this->abilitazioni($socio),
             'convocazioni' => Convocato::query()->withoutGlobalScopes()->with(['convocazione' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->get()
                 ->map(fn (Convocato $c) => $this->riga($c, ['gara' => $c->convocazione?->titolo, 'inizio' => $c->convocazione?->inizio?->format('Y-m-d H:i')], ['convocazione_id', 'promemoria_il']))->all(),

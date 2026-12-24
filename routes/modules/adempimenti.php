@@ -11,6 +11,9 @@ use App\Http\Controllers\Adempimenti\RichiestaInteressatoController;
 use App\Http\Controllers\Adempimenti\SafeguardingController;
 use App\Http\Controllers\Adempimenti\SinistroController;
 use App\Http\Controllers\Adempimenti\SoglieController;
+use App\Http\Controllers\Beneficiari\BeneficiarioController;
+use App\Http\Controllers\Beneficiari\InterventoController;
+use App\Http\Middleware\EnsureBeneficiariAttivi;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -43,6 +46,24 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
         Route::delete('/{sinistro}', [SinistroController::class, 'destroy'])->name('destroy');
         Route::post('/{sinistro}/protocollo', [SinistroController::class, 'protocollo'])->name('protocollo');
         Route::get('/{sinistro}/pdf', [SinistroController::class, 'denunciaPdf'])->name('denuncia');
+    });
+
+    Route::prefix('beneficiari')->name('beneficiari.')->middleware(EnsureBeneficiariAttivi::class)->group(function (): void {
+        Route::get('/', [BeneficiarioController::class, 'index'])->name('index');
+        Route::post('/', [BeneficiarioController::class, 'store'])->name('store');
+        Route::get('/nuovo', [BeneficiarioController::class, 'create'])->name('create');
+        Route::get('/servizio', [InterventoController::class, 'consegna'])->name('consegna');
+        Route::get('/numeri', [InterventoController::class, 'numeri'])->name('numeri');
+        Route::get('/numeri/export', [InterventoController::class, 'export'])->name('export');
+        Route::post('/tipi', [InterventoController::class, 'salvaTipo'])->name('tipi.store');
+        Route::put('/tipi/{tipo}', [InterventoController::class, 'salvaTipo'])->name('tipi.update');
+        Route::delete('/interventi/{intervento}', [InterventoController::class, 'destroy'])->name('interventi.destroy');
+        Route::get('/ritiro/{token}', [InterventoController::class, 'ritiro'])->where('token', '[A-Za-z0-9]{48}')->middleware('throttle:60,1')->name('ritiro');
+        Route::get('/{beneficiario}', [BeneficiarioController::class, 'edit'])->name('edit');
+        Route::put('/{beneficiario}', [BeneficiarioController::class, 'update'])->name('update');
+        Route::delete('/{beneficiario}', [BeneficiarioController::class, 'destroy'])->name('destroy');
+        Route::post('/{beneficiario}/tessera', [BeneficiarioController::class, 'tessera'])->name('tessera');
+        Route::post('/{beneficiario}/interventi', [InterventoController::class, 'store'])->name('interventi.store');
     });
 
     Route::prefix('protocollo')->name('protocollo.')->group(function (): void {

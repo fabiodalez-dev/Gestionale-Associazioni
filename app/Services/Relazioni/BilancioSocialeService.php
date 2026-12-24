@@ -15,6 +15,7 @@ use App\Models\Sede;
 use App\Models\Socio;
 use App\Models\TurnoAssegnazione;
 use App\Models\VotazioneRiunione;
+use App\Services\Beneficiari\ServiziErogati;
 use App\Services\Economia\CalendarioEsercizi;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -35,6 +36,7 @@ class BilancioSocialeService
 
     public function __construct(
         private readonly StatisticheAnnualiService $statistiche,
+        private readonly ServiziErogati $servizi,
     ) {}
 
     public function genera(Associazione $associazione, int $anno): BilancioSociale
@@ -219,6 +221,8 @@ class BilancioSocialeService
             'eventi_in_serie' => $eventi->whereNotNull('serie_id')->count(),
             'partecipazioni' => $confronto['corrente']['partecipazioni'],
             'progetti' => $progetti,
+            // Il documento è pubblico: i servizi con pochissimi beneficiari non si contano
+            'servizi' => $this->servizi->riepilogo($inizio, $fine, minimo: ServiziErogati::SOGLIA),
         ];
     }
 

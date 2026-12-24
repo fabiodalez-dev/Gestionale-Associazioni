@@ -14,7 +14,7 @@
     <p>Uno ZIP con tutte le tabelle dell'associazione, in CSV e JSON, e i file caricati. Serve per cambiare gestore, passare a un'installazione propria o conservare una copia a fine mandato.</p>
     <p class="text-muted">Contiene i dati personali di tutti: tienilo cifrato e cancellalo quando non serve più. Password, chiavi dei servizi esterni e segnalazioni safeguarding restano fuori. Gli altri amministratori ricevono un avviso.</p>
     @if ($omesse !== [])
-        <div class="alert alert-info">Non hai il permesso di leggere alcune schede riservate (infortuni, minori o controlli), quindi non saranno nell'archivio.</div>
+        <div class="alert alert-info">Non hai il permesso di leggere alcune schede riservate (infortuni, minori, controlli o beneficiari), quindi non saranno nell'archivio.</div>
     @endif
     @if ($attiva)
         <form method="POST" action="{{ route('esportazione.store') }}">

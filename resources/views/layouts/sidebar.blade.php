@@ -454,6 +454,13 @@
                     </a>
                 </li>
                 @endif
+                @if ($associazioneCorrente?->impostazioni(\App\Settings\BeneficiariSettings::class)->attivo && auth()->user()?->can('consegnare', \App\Models\Beneficiario::class))
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('beneficiari.*') ? 'active' : '' }}" href="{{ $nav('beneficiari.consegna') }}">
+                        <i class="bi bi-box2-heart"></i>Beneficiari
+                    </a>
+                </li>
+                @endif
                 @can('viewAny', \App\Models\Sinistro::class)
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('infortuni.*') ? 'active' : '' }}" href="{{ $nav('infortuni.index') }}">

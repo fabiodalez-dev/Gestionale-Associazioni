@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Economia;
 use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\CategoriaMovimento;
+use App\Models\Esercizio;
 use App\Models\RendicontoCassa;
+use App\Models\Riunione;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Economia\RendicontoPerCassa;
 use App\Services\Struttura\LogoAssociazione;
@@ -17,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -39,7 +42,13 @@ class RendicontoCassaController extends Controller
         $modello = $this->modello($request);
         $categorie = CategoriaMovimento::query()->withCount('movimenti')->orderBy('tipo')->orderBy('nome')->get();
 
+        $esercizi = Esercizio::query()->with(['chiusoDa', 'riapertoDa', 'riunione'])->whereDate('al', $rendiconto->anno.'-12-31')->latest('chiuso_il')->get();
+
         return view('economia.rendiconto.index', [
+            'esercizio' => $esercizi->firstWhere('riaperto_il', null),
+            'riaperture' => $esercizi->whereNotNull('riaperto_il'),
+            'assemblee' => Riunione::query()->whereIn('organo', array_keys(Riunione::QUORUM_PREDEFINITI))->where('stato', Riunione::STATO_SVOLTA)
+                ->where('data_ora', '>', $rendiconto->anno.'-12-31')->orderByDesc('data_ora')->limit(20)->get(),
             'rendiconto' => $rendiconto,
             'modello' => $modello,
             'limiteSuperato' => $rendiconto->limiteSuperato($modello),
@@ -115,6 +124,20 @@ class RendicontoCassaController extends Controller
 
         $anno = (int) $dati['anno'];
         $tenant = ['associazione_id' => $this->associazione()->id];
+        foreach (['' => $anno, '_precedente' => $anno - 1] as $suffisso => $a) {
+            if (Esercizio::chiusoIl($tenant['associazione_id'], "{$a}-12-31") === null) {
+                continue;
+            }
+            $salvato = RendicontoCassa::query()->where('anno', $a)->first();
+            foreach (['saldo_cassa', 'saldo_banca'] as $campo) {
+                if ((string) ($salvato?->getAttribute($campo) ?? '') !== (($dati[$campo.$suffisso] ?? null) === null ? '' : number_format((float) $dati[$campo.$suffisso], 2, '.', ''))) {
+                    throw ValidationException::withMessages([$campo.$suffisso => 'L\'esercizio '.$a.' è chiuso: i suoi saldi non si cambiano.']);
+                }
+            }
+            if ($suffisso === '' && (string) ($salvato?->annotazioni ?? '') !== (string) ($dati['annotazioni'] ?? '')) {
+                throw ValidationException::withMessages(['annotazioni' => 'L\'esercizio '.$a.' è chiuso: le annotazioni non si cambiano.']);
+            }
+        }
 
         DB::transaction(function () use ($anno, $dati, $tenant): void {
             RendicontoCassa::query()->updateOrCreate($tenant + ['anno' => $anno], [
@@ -141,6 +164,7 @@ class RendicontoCassaController extends Controller
 
         return Pdf::loadView('economia.rendiconto.pdf', [
             'rendiconto' => new RendicontoPerCassa($anno),
+            'chiusura' => Esercizio::chiusoIl($associazione->id, "{$anno}-12-31"),
             'modello' => $modello,
             'associazione' => $associazione,
             'logoImg' => app(LogoAssociazione::class)->imgPdf($associazione, 'height:60px; width:auto;'),

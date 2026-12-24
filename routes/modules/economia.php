@@ -6,6 +6,7 @@ use App\Http\Controllers\Economia\CinquePerMilleController;
 use App\Http\Controllers\Economia\DonazioneAdminController;
 use App\Http\Controllers\Economia\DonazionePubblicaController;
 use App\Http\Controllers\Economia\EconomiaEventoController;
+use App\Http\Controllers\Economia\EsercizioController;
 use App\Http\Controllers\Economia\PreventivoController;
 use App\Http\Controllers\Economia\PrimaNotaController;
 use App\Http\Controllers\Economia\RaccoltaFondiController;
@@ -55,6 +56,8 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::get('/rendiconto-cassa/pdf', [RendicontoCassaController::class, 'pdf'])->name('rendiconto-cassa.pdf');
     Route::post('/rendiconto-cassa/categorie', [RendicontoCassaController::class, 'creaCategoria'])->name('rendiconto-cassa.categorie');
     Route::put('/rendiconto-cassa/voci', [RendicontoCassaController::class, 'classifica'])->name('rendiconto-cassa.classifica');
+    Route::post('/esercizi/chiudi', [EsercizioController::class, 'chiudi'])->name('esercizi.chiudi');
+    Route::post('/esercizi/{esercizio}/riapri', [EsercizioController::class, 'riapri'])->name('esercizi.riapri');
     Route::put('/rendiconto-cassa/dati', [RendicontoCassaController::class, 'dati'])->name('rendiconto-cassa.dati');
 
     // Cinque per mille: contributi, spese imputate e prospetto del rendiconto

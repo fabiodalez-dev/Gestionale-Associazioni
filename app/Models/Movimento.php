@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HaAllegati;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSede;
+use App\Services\Economia\ChiusuraEsercizio;
 use App\Services\Economia\IvaMovimento;
 use App\Settings\AsdFiscoSettings;
 use Illuminate\Database\Eloquent\Builder;
@@ -95,6 +96,9 @@ class Movimento extends Model implements HasMedia
      */
     protected static function booting(): void
     {
+        // Esercizio chiuso: vale per ogni percorso che scrive in prima nota
+        static::saving(ChiusuraEsercizio::controlla(...));
+        static::deleting(ChiusuraEsercizio::controlla(...));
         // Un'uscita già rendicontata non sparisce in silenzio dal rendiconto
         static::deleting(function (Movimento $movimento): void {
             if (SpesaCinquePerMille::allTenants()->where('movimento_id', $movimento->id)->exists()) {

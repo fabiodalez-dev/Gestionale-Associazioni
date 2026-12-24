@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\CategoriaMovimento;
 use App\Models\CompensoIstruttore;
 use App\Models\Donazione;
+use App\Models\Esercizio;
 use App\Models\Movimento;
 use App\Models\Prenotazione;
 use App\Models\Quota;
@@ -14,7 +15,9 @@ use App\Settings\AsdFiscoSettings;
 use App\Support\RilanciaConflitti;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * Prima nota (f.13 del piano "Gestione 2"): categorie di movimento
@@ -162,6 +165,7 @@ class PrimaNotaService
                 'tipo' => Movimento::TIPO_ENTRATA,
                 'importo' => (float) $quota->importo,
                 'data' => $quota->data_pagamento->toDateString(),
+                'pagamento_tardivo' => true,
                 'categoria_id' => $this->categoria(
                     $quota->associazione_id,
                     $quota->isAssociativa() ? self::CATEGORIA_QUOTE : self::CATEGORIA_CORSI,
@@ -208,6 +212,7 @@ class PrimaNotaService
                 'tipo' => Movimento::TIPO_ENTRATA,
                 'importo' => (float) $prenotazione->importo_totale,
                 'data' => $prenotazione->pagata_at->toDateString(),
+                'pagamento_tardivo' => true,
                 'categoria_id' => $this->categoria($prenotazione->associazione_id, self::CATEGORIA_EVENTI, CategoriaMovimento::TIPO_ENTRATA)?->id,
                 'descrizione' => 'Prenotazione '.$prenotazione->codice.($evento !== null ? ' — '.$evento->titolo : ''),
                 'metodo' => $prenotazione->gateway,
@@ -238,6 +243,7 @@ class PrimaNotaService
                 'tipo' => Movimento::TIPO_ENTRATA,
                 'importo' => (float) $donazione->importo,
                 'data' => ($donazione->pagata_at ?? now())->toDateString(),
+                'pagamento_tardivo' => true,
                 'categoria_id' => $this->categoria($donazione->associazione_id, self::CATEGORIA_DONAZIONI, CategoriaMovimento::TIPO_ENTRATA)?->id,
                 'descrizione' => 'Donazione — '.$donazione->nomePubblico(),
                 'metodo' => $donazione->gateway,
@@ -324,7 +330,7 @@ class PrimaNotaService
      * Idempotenza a doppio livello: exists-check + unique DB
      * (origine_type, origine_id) con catch della violazione.
      *
-     * @param  array{associazione_id: string, tipo: string, importo: float, data: string, categoria_id: string|null, descrizione: string, metodo: string|null, registrato_da?: string|null, natura?: string|null}  $attributi
+     * @param  array{associazione_id: string, tipo: string, importo: float, data: string, categoria_id: string|null, descrizione: string, metodo: string|null, registrato_da?: string|null, natura?: string|null, pagamento_tardivo?: bool}  $attributi
      */
     protected function creaMovimentoPerOrigine(Model $origine, array $attributi): ?Movimento
     {
@@ -336,6 +342,14 @@ class PrimaNotaService
         if ($esiste) {
             return null;
         }
+
+        // Incasso di un esercizio già chiuso: il denaro c'è, quindi si registra
+        // oggi e la descrizione dice quando è avvenuto
+        if (($attributi['pagamento_tardivo'] ?? false) && Esercizio::chiusoIl($attributi['associazione_id'], $attributi['data']) !== null) {
+            $attributi['descrizione'] = Str::limit($attributi['descrizione'], 440, '…').' (pagamento del '.Carbon::parse($attributi['data'])->format('d/m/Y').', esercizio chiuso)';
+            $attributi['data'] = now('Europe/Rome')->toDateString();
+        }
+        unset($attributi['pagamento_tardivo']);
 
         try {
             return Movimento::create([

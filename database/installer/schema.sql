@@ -1289,6 +1289,32 @@ CREATE TABLE `email_templates` (
   CONSTRAINT `email_templates_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `esercizi`;
+CREATE TABLE `esercizi` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `dal` date NOT NULL,
+  `al` date NOT NULL,
+  `chiuso_il` datetime NOT NULL,
+  `chiuso_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `riunione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `rendiconto` json NOT NULL,
+  `riaperto_il` datetime DEFAULT NULL,
+  `riaperto_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `motivo_riapertura` text COLLATE utf8mb4_unicode_ci,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `esercizi_chiuso_da_foreign` (`chiuso_da`),
+  KEY `esercizi_riunione_id_foreign` (`riunione_id`),
+  KEY `esercizi_riaperto_da_foreign` (`riaperto_da`),
+  KEY `esercizi_associazione_id_dal_al_index` (`associazione_id`,`dal`,`al`),
+  CONSTRAINT `esercizi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `esercizi_chiuso_da_foreign` FOREIGN KEY (`chiuso_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `esercizi_riaperto_da_foreign` FOREIGN KEY (`riaperto_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `esercizi_riunione_id_foreign` FOREIGN KEY (`riunione_id`) REFERENCES `riunioni` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `estratto_conto_righe`;
 CREATE TABLE `estratto_conto_righe` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -4154,6 +4180,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_22_190100_create_richieste_firma', 1),
 ('2026_12_22_200000_create_webhook_uscita', 1),
 ('2026_12_24_100000_add_ricorso_to_richieste_iscrizione', 1),
-('2026_12_24_110000_create_link_accesso_table', 1);
+('2026_12_24_110000_create_link_accesso_table', 1),
+('2026_12_24_120000_create_esercizi_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

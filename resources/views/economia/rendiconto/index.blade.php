@@ -71,6 +71,8 @@
     @include('economia.rendiconto._prospetto', ['classe' => 'table table-sm align-middle'])
 </div></div>
 
+@include('economia.rendiconto._esercizio')
+
 @if ($puoGestire)
 <div class="card mb-4">
     <div class="card-header"><h2 class="h5 mb-0">Cassa, banca e annotazioni</h2></div>

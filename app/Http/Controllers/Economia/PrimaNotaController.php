@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Economia\SalvaMovimentoRequest;
 use App\Models\Associazione;
 use App\Models\CategoriaMovimento;
+use App\Models\Esercizio;
 use App\Models\Movimento;
 use App\Models\Progetto;
 use App\Models\Utente;
@@ -82,6 +83,7 @@ class PrimaNotaController extends Controller
         return view('economia.prima-nota.index', [
             'movimenti' => $movimenti,
             'saldi' => $saldi,
+            'eserciziChiusi' => Esercizio::query()->chiusi()->get(['id', 'dal', 'al']),
             'saldoTotale' => $saldoTotale,
             'totaleEntrate' => (float) $this->applicaFiltri(Movimento::query(), $request)->entrate()->sum('importo'),
             'totaleUscite' => (float) $this->applicaFiltri(Movimento::query(), $request)->uscite()->sum('importo'),

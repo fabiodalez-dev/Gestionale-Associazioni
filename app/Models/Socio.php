@@ -189,6 +189,8 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
             'email_opt_out' => 'boolean',
             'email_errori' => 'integer',
             'email_errore_il' => 'datetime',
+            'dati_ridotti_il' => 'datetime',
+            'cessazione_da_registrare' => 'boolean',
             'disponibilita' => 'array',
             'volontario_attivo' => 'boolean',
             'password_hash' => 'hashed',
@@ -221,6 +223,15 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         // Forma canonica del telefono per la ricerca globale (issue #73)
         static::saving(function (self $socio): void {
             $socio->telefono_normalizzato = Telefono::normalizza($socio->telefono);
+            // Chi rientra ha di nuovo una scheda da conservare
+            if ($socio->dati_ridotti_il !== null && $socio->isDirty('stato') && ! $socio->isCessato()) {
+                $socio->dati_ridotti_il = null;
+            }
+            // Chi era rientrato ed esce di nuovo ha in registro solo la data vecchia: serve quella nuova
+            if ($socio->exists && $socio->isDirty('stato')) {
+                $socio->cessazione_da_registrare = $socio->isCessato()
+                    && ($socio->cessazione_da_registrare || ! in_array($socio->getOriginal('stato'), self::STATI_CESSATI, true));
+            }
             // Un indirizzo nuovo parte senza gli errori di quello vecchio
             if ($socio->exists && $socio->isDirty('email') && ! $socio->isDirty('email_errori')) {
                 $socio->azzeraErroriEmail();

@@ -21,6 +21,7 @@ use App\Models\MovimentoIngresso;
 use App\Models\Prenotazione;
 use App\Models\PrenotazioneSpazio;
 use App\Models\Proposta;
+use App\Models\RichiestaInteressato;
 use App\Models\RichiestaIscrizione;
 use App\Models\RimborsoSpese;
 use App\Models\RispostaModulo;
@@ -101,6 +102,7 @@ class DatiPersonali
                 ->map(fn (SquadraMembro $m) => $this->riga($m, ['squadra' => $m->squadra?->nome], ['squadra_id']))->all(),
             'risposte_ai_moduli' => RispostaModulo::query()->withoutGlobalScopes()->with(['modulo' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->orderBy('created_at')->get()
                 ->map(fn (RispostaModulo $r) => ['modulo' => $r->modulo?->titolo, 'inviata_il' => $r->created_at?->toIso8601String(), 'risposte' => array_map(fn (array $v): array => ['domanda' => $v['etichetta'], 'risposta' => $v['valore']], array_values($r->dati)), 'informativa_accettata' => $r->informativa])->all(),
+            'richieste_sui_dati' => $this->righe(RichiestaInteressato::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('ricevuta_il')->get()),
             'infortuni' => $this->infortuni($socio),
             'abilitazioni' => $this->abilitazioni($socio),
             'convocazioni' => Convocato::query()->withoutGlobalScopes()->with(['convocazione' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->get()

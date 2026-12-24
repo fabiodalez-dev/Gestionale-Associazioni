@@ -147,6 +147,7 @@ class CessazioniTest extends TestCase
     public function test_socio_gia_cessato_non_e_ricessabile(): void
     {
         $socio = $this->creaSocioAttivo(['stato' => Socio::STATO_RADIATO]);
+        Cessazione::query()->create(['associazione_id' => $socio->associazione_id, 'socio_id' => $socio->id, 'tipo' => Cessazione::TIPO_ESPULSIONE, 'data' => '2026-05-01']);
 
         $response = $this->actingAs($this->admin)->post(route('cessazioni.store'), [
             'socio_id' => $socio->id,
@@ -156,7 +157,7 @@ class CessazioniTest extends TestCase
 
         $response->assertRedirect(route('cessazioni.index'));
         $response->assertSessionHas('error');
-        $this->assertSame(0, Cessazione::query()->count());
+        $this->assertSame(1, Cessazione::query()->count());
     }
 
     public function test_isolamento_tenant_socio_di_altra_associazione_viene_rifiutato(): void

@@ -1,11 +1,13 @@
 <?php
 
 use App\Http\Controllers\Adempimenti\BandoController;
+use App\Http\Controllers\Adempimenti\ConservazioneController;
 use App\Http\Controllers\Adempimenti\ElencoTrasparenzaController;
 use App\Http\Controllers\Adempimenti\PraticaRegistroController;
 use App\Http\Controllers\Adempimenti\ProtocolloController;
 use App\Http\Controllers\Adempimenti\RegistriPrivacyController;
 use App\Http\Controllers\Adempimenti\RegistroVolontariController;
+use App\Http\Controllers\Adempimenti\RichiestaInteressatoController;
 use App\Http\Controllers\Adempimenti\SafeguardingController;
 use App\Http\Controllers\Adempimenti\SinistroController;
 use App\Http\Controllers\Adempimenti\SoglieController;
@@ -76,6 +78,14 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
         Route::post('/', [RegistriPrivacyController::class, 'store'])->name('store');
         Route::post('/tipici', [RegistriPrivacyController::class, 'tipici'])->name('tipici');
         Route::get('/pdf', [RegistriPrivacyController::class, 'pdf'])->name('pdf');
+        Route::get('/conservazione', [ConservazioneController::class, 'index'])->name('conservazione');
+        Route::post('/conservazione', [ConservazioneController::class, 'regole'])->name('conservazione.regole');
+        Route::post('/conservazione/applica', [ConservazioneController::class, 'applica'])->name('conservazione.applica');
+        Route::get('/richieste', [RichiestaInteressatoController::class, 'index'])->name('richieste');
+        Route::post('/richieste', [RichiestaInteressatoController::class, 'store'])->name('richieste.store');
+        Route::get('/richieste/{richiesta}', [RichiestaInteressatoController::class, 'edit'])->name('richieste.edit');
+        Route::put('/richieste/{richiesta}', [RichiestaInteressatoController::class, 'update'])->name('richieste.update');
+        Route::delete('/richieste/{richiesta}', [RichiestaInteressatoController::class, 'destroy'])->name('richieste.destroy');
         Route::post('/violazioni', [RegistriPrivacyController::class, 'violazione'])->name('violazioni.store');
         Route::get('/violazioni/{violazione}', [RegistriPrivacyController::class, 'modificaViolazione'])->name('violazioni.edit');
         Route::put('/violazioni/{violazione}', [RegistriPrivacyController::class, 'aggiornaViolazione'])->name('violazioni.update');

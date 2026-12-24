@@ -55,6 +55,7 @@ use App\Models\RaccoltaFondi;
 use App\Models\ResponsabileSafeguarding;
 use App\Models\RevisioneInventario;
 use App\Models\RichiestaFirma;
+use App\Models\RichiestaInteressato;
 use App\Models\RimborsoSpese;
 use App\Models\Riunione;
 use App\Models\RubricaContatto;
@@ -327,6 +328,7 @@ final class RotteMobileDati
         VolontarioRegistro::withoutGlobalScopes()->create(['associazione_id' => $id, 'numero' => 1, 'socio_id' => $socio->id, 'nome' => 'Mobile', 'cognome' => 'Socio', 'nato_a' => 'Bologna', 'nato_il' => '1980-01-01', 'residenza' => 'Via Emilia 1, Bologna', 'iniziato_il' => today()->subMonth()]);
         PraticaRegistro::withoutGlobalScopes()->create(['associazione_id' => $id, 'tipo' => 'sport', 'evento_il' => today()->subYear()->endOfYear()]);
         TrattamentoDati::withoutGlobalScopes()->create(['associazione_id' => $id] + TrattamentoDati::TIPICI[0]);
+        RichiestaInteressato::withoutGlobalScopes()->create(['associazione_id' => $id, 'tipo' => 'accesso', 'richiedente' => 'Persona con un nome piuttosto lungo', 'ricevuta_il' => today()->subDays(5)]);
         ViolazioneDati::withoutGlobalScopes()->create(['associazione_id' => $id, 'scoperta_il' => now()->subHour(), 'descrizione' => 'Email inviata al destinatario sbagliato', 'dati_coinvolti' => 'Nomi ed email', 'rischio' => 'probabile']);
         Bando::withoutGlobalScopes()->create(['associazione_id' => $id, 'titolo' => 'Bando per le attività di quartiere', 'ente' => 'Comune', 'stato' => 'vinto', 'importo_assegnato' => 5000, 'spese_dal' => today()->subMonths(3), 'spese_al' => today()->addMonths(3), 'voci' => [['nome' => 'Materiali', 'importo' => 1500]]]);
         ResponsabileSafeguarding::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Responsabile Mobile', 'email' => 'safeguarding@example.com', 'nominato_il' => today()->subMonth()]);

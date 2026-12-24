@@ -1,0 +1,161 @@
+<?php
+
+namespace App\Services\Privacy;
+
+use App\Models\Account;
+use App\Models\Cessazione;
+use App\Models\Istruttore;
+use App\Models\RegolaConservazione;
+use App\Models\RichiestaInteressato;
+use App\Models\RichiestaIscrizione;
+use App\Models\Socio;
+use App\Models\Tutela;
+use App\Models\VolontarioRegistro;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Dati oltre il tempo scelto dall'associazione. L'anteprima e l'esecuzione
+ * usano la stessa ricerca: si riduce solo ciò che è stato mostrato, e solo
+ * se nel frattempo nulla è cambiato (impronta).
+ */
+class Conservazione
+{
+    /** Righe per categoria a ogni conferma: di più non si controllano a occhio. */
+    public const LIMITE = 200;
+
+    public function __construct(private readonly AnonimizzaSocio $soci) {}
+
+    /**
+     * @return array<string, array{totale: int, righe: list<array{id: string, nome: string, dettaglio: string}>}>
+     */
+    public function anteprima(string $associazioneId): array
+    {
+        $anteprima = [];
+        foreach ($this->regole($associazioneId) as $categoria => $mesi) {
+            $query = $this->query($categoria, $associazioneId, $mesi);
+            $anteprima[$categoria] = [
+                'totale' => (clone $query)->count(),
+                'righe' => $query->orderBy('id')->limit(self::LIMITE)->get()->map(fn (Model $m): array => $this->riga($m))->values()->all(),
+            ];
+        }
+
+        return $anteprima;
+    }
+
+    /** @param  array<string, array{totale: int, righe: list<array{id: string, nome: string, dettaglio: string}>}>  $anteprima */
+    public function impronta(array $anteprima): string
+    {
+        return hash('sha256', (string) json_encode(array_map(fn (array $v): array => array_column($v['righe'], 'id'), $anteprima)));
+    }
+
+    /**
+     * Riduce le righe dell'anteprima, ricontrollandole una per una.
+     *
+     * @param  array<string, array{totale: int, righe: list<array{id: string, nome: string, dettaglio: string}>}>  $anteprima
+     * @return array<string, int> righe ridotte per categoria
+     */
+    public function applica(string $associazioneId, array $anteprima): array
+    {
+        $fatte = [];
+        foreach ($this->regole($associazioneId) as $categoria => $mesi) {
+            $fatte[$categoria] = 0;
+            foreach (array_column($anteprima[$categoria]['righe'] ?? [], 'id') as $id) {
+                $fatte[$categoria] += DB::transaction(function () use ($categoria, $associazioneId, $mesi, $id): int {
+                    $riga = $this->query($categoria, $associazioneId, $mesi)->whereKey($id)->lockForUpdate()->first();
+                    match (true) {
+                        $riga instanceof Socio => $this->soci->riduci($riga),
+                        $riga instanceof RichiestaIscrizione => activity()->withoutLogging(fn () => $riga->forceFill(['dati_form' => [], 'motivo_rifiuto' => null, 'ricorso_motivi' => null])->save()),
+                        $riga instanceof Account => activity()->withoutLogging(fn () => $riga->anonimizza()),
+                        default => null,
+                    };
+
+                    return $riga === null ? 0 : 1;
+                });
+            }
+        }
+
+        return $fatte;
+    }
+
+    /** Soci cessati di cui manca la data: la regola non può contarli. */
+    public function cessatiSenzaData(string $associazioneId): int
+    {
+        return Socio::query()->withoutGlobalScopes()->whereNull('deleted_at')->where('associazione_id', $associazioneId)
+            ->whereIn('stato', Socio::STATI_CESSATI)->whereNull('dati_ridotti_il')
+            ->where(fn (Builder $q) => $q->where('cessazione_da_registrare', true)
+                ->orWhereNotIn('id', Cessazione::query()->withoutGlobalScopes()->select('socio_id')->where('associazione_id', $associazioneId)))->count();
+    }
+
+    /** @return array<string, int> categoria => mesi */
+    public function regole(string $associazioneId): array
+    {
+        return RegolaConservazione::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)
+            ->whereIn('categoria', array_keys(RegolaConservazione::CATEGORIE))->orderBy('categoria')->pluck('mesi', 'categoria')->all();
+    }
+
+    /** @return Builder<Socio>|Builder<RichiestaIscrizione>|Builder<Account> */
+    private function query(string $categoria, string $associazioneId, int $mesi): Builder
+    {
+        $limite = today()->subMonthsNoOverflow($mesi);
+
+        return match ($categoria) {
+            'soci_cessati' => $this->sociCessati($associazioneId, $limite->toDateString()),
+            'domande_rifiutate' => RichiestaIscrizione::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)
+                ->where('stato', RichiestaIscrizione::STATO_RIFIUTATA)->where('gestita_at', '<', $limite)
+                // Un ricorso si chiude da quando è deciso
+                ->where(fn (Builder $q) => $q->whereNull('ricorso_chiesto_il')->orWhere('ricorso_deciso_il', '<', $limite->toDateString()))
+                ->where(fn (Builder $q) => $q->whereJsonLength('dati_form', '>', 0)->orWhereNotNull('motivo_rifiuto')->orWhereNotNull('ricorso_motivi')),
+            default => $this->accountInutilizzati($associazioneId, $limite),
+        };
+    }
+
+    /** @return Builder<Socio> */
+    private function sociCessati(string $associazioneId, string $limite): Builder
+    {
+        $altri = fn (Builder $q): Builder => $q->withoutGlobalScopes()->select('socio_id')->where('associazione_id', $associazioneId)->whereNotNull('socio_id');
+
+        return Socio::query()->withoutGlobalScopes()->whereNull('deleted_at')->where('associazione_id', $associazioneId)
+            ->whereIn('stato', Socio::STATI_CESSATI)->whereNull('dati_ridotti_il')
+            // La data in registro può essere di un'uscita precedente
+            ->where('cessazione_da_registrare', false)
+            ->whereIn('id', $altri(Cessazione::query())->groupBy('socio_id')->havingRaw('MAX(data) < ?', [$limite]))
+            // Ferma la cancellazione una richiesta aperta, o una limitazione accolta e non ancora finita (art. 18)
+            ->whereNotIn('id', $altri(RichiestaInteressato::query())->where(fn (Builder $q) => $q->whereNull('chiusa_il')
+                ->orWhere(fn (Builder $l) => $l->where('tipo', 'limitazione')->whereIn('esito', ['accolta', 'in_parte'])->whereNull('limitazione_finita_il'))))
+            // Chi è uscito ma insegna o fa ancora il volontario va contattato
+            ->whereNotIn('id', $altri(Istruttore::query())->whereNull('deleted_at')->where('attivo', true))
+            ->whereNotIn('id', VolontarioRegistro::query()->withoutGlobalScopes()->attivi()->select('socio_id')->where('associazione_id', $associazioneId)->whereNotNull('socio_id'));
+    }
+
+    /** @return Builder<Account> */
+    private function accountInutilizzati(string $associazioneId, \DateTimeInterface $limite): Builder
+    {
+        return Account::query()->withoutGlobalScopes()->whereNull('deleted_at')->where('associazione_id', $associazioneId)
+            ->where(fn (Builder $q) => $q->whereNull('socio_id')
+                ->orWhereIn('socio_id', Socio::query()->withoutGlobalScopes()->select('id')->where('associazione_id', $associazioneId)->whereNotNull('dati_ridotti_il')))
+            ->where('created_at', '<', $limite)
+            ->where(fn (Builder $q) => $q->whereNull('ultimo_accesso_at')->orWhere('ultimo_accesso_at', '<', $limite))
+            ->whereDoesntHave('prenotazioni', fn (Builder $q) => $q->withoutGlobalScopes()
+                ->where(fn (Builder $p) => $p->where('prenotazioni.created_at', '>=', $limite)
+                    ->orWhereHas('evento', fn (Builder $e) => $e->withoutGlobalScopes()->where('data_evento', '>=', today()))))
+            ->whereNotIn('id', RichiestaIscrizione::query()->withoutGlobalScopes()->select('account_id')->whereNotNull('account_id')->where('stato', RichiestaIscrizione::STATO_IN_ATTESA))
+            // Un genitore può entrare di rado: finché segue un minore l'account serve
+            ->whereNotIn('id', Tutela::query()->withoutGlobalScopes()->select('account_id')->whereNotNull('account_id')->whereNull('revocata_at')
+                ->where(fn (Builder $q) => $q->whereNull('valida_al')->orWhereDate('valida_al', '>=', today())));
+    }
+
+    /** @return array{id: string, nome: string, dettaglio: string} */
+    private function riga(Model $m): array
+    {
+        $data = fn (mixed $d): string => $d instanceof \DateTimeInterface ? $d->format('d/m/Y') : '—';
+
+        return ['id' => (string) $m->getKey()] + match (true) {
+            $m instanceof Socio => ['nome' => $m->nome_completo.' (n. '.$m->numero_socio.')', 'dettaglio' => 'cessato il '.$data($m->cessazioni()->withoutGlobalScopes()->latest('data')->first()?->data)],
+            $m instanceof RichiestaIscrizione => ['nome' => trim(($m->dati_form['nome'] ?? '').' '.($m->dati_form['cognome'] ?? '')) ?: 'Domanda senza nome', 'dettaglio' => 'rifiutata il '.$data($m->gestita_at)],
+            $m instanceof Account => ['nome' => trim($m->nome.' '.$m->cognome), 'dettaglio' => $m->ultimo_accesso_at === null ? 'mai entrato, creato il '.$data($m->created_at) : 'ultimo accesso il '.$data($m->ultimo_accesso_at)],
+            default => ['nome' => '', 'dettaglio' => ''],
+        };
+    }
+}

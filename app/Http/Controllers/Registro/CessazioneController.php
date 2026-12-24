@@ -37,8 +37,7 @@ class CessazioneController extends Controller
             ->withQueryString();
 
         // Soci per cui è registrabile una cessazione (modale "Registra cessazione")
-        $sociCessabili = Socio::query()
-            ->whereIn('stato', CessazioneService::STATI_AMMESSI)
+        $sociCessabili = CessazioneService::registrabili(Socio::query())
             ->orderBy('cognome')
             ->orderBy('nome')
             ->get(['id', 'nome', 'cognome', 'numero_socio', 'stato']);

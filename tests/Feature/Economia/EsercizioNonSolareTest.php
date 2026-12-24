@@ -91,6 +91,13 @@ class EsercizioNonSolareTest extends TestCase
         }
     }
 
+    public function test_la_pagina_ripropone_il_periodo_gia_scelto(): void
+    {
+        $this->periodo(9, 2026);
+        $this->get(route('rendiconto-cassa.index'))->assertOk()->assertSee('<option value="2026" selected>2026</option>', false)->assertSee('<option value="9" selected>', false);
+        $this->get(route('bilancio-sociale.index'))->assertOk()->assertSee('max="2027" value="2026"', false);
+    }
+
     public function test_chiusura_dell_esercizio_a_cavallo_di_due_anni(): void
     {
         $this->periodo(9);

@@ -132,14 +132,17 @@ class Prenotazione extends Model implements Pagabile
      * Prenotazioni pagate dall'account: la ricevuta resta sua anche dopo la
      * revoca, la scadenza o i 18 anni del minore. Se non si sa chi ha pagato
      * (pagamenti precedenti o registrati a mano) vale chi ha prenotato, ma
-     * solo se la tutela era valida al momento del pagamento.
+     * solo se la tutela era valida al momento del pagamento. Vale anche con il
+     * solo acconto versato.
      *
      * @param  Builder<self>  $query
      */
     public function scopePagateDa(Builder $query, Account $account): Builder
     {
+        $pagata = 'COALESCE(prenotazioni.pagata_at, (SELECT MAX(p.pagato_at) FROM pagamenti_prenotazione p WHERE p.prenotazione_id = prenotazioni.id))';
+
         return $query->where('prenotazioni.associazione_id', $account->associazione_id)
-            ->whereNotNull('prenotazioni.pagata_at')
+            ->whereRaw("{$pagata} IS NOT NULL")
             ->where('prenotazioni.importo_totale', '>', 0)
             ->where(fn (Builder $chi) => $chi->where('prenotazioni.pagata_da_account_id', $account->id)
                 ->orWhere(fn (Builder $q) => $q->whereNull('prenotazioni.pagata_da_account_id')
@@ -148,11 +151,11 @@ class Prenotazione extends Model implements Pagabile
                     ->whereExists(Tutela::forAssociazione($account->associazione_id)
                         ->where('tutele.account_id', $account->id)
                         ->whereColumn('tutele.socio_id', 'prenotazioni.socio_tutelato_id')
-                        ->whereRaw('DATE(tutele.valida_dal) <= DATE(prenotazioni.pagata_at)')
+                        ->whereRaw("DATE(tutele.valida_dal) <= DATE({$pagata})")
                         ->where(fn (Builder $t) => $t->whereNull('tutele.valida_al')
-                            ->orWhereRaw('DATE(tutele.valida_al) >= DATE(prenotazioni.pagata_at)'))
+                            ->orWhereRaw("DATE(tutele.valida_al) >= DATE({$pagata})"))
                         ->where(fn (Builder $t) => $t->whereNull('tutele.revocata_at')
-                            ->orWhereColumn('tutele.revocata_at', '>=', 'prenotazioni.pagata_at')))));
+                            ->orWhereRaw("tutele.revocata_at >= {$pagata}")))));
     }
 
     /** @return BelongsTo<Socio, $this> */

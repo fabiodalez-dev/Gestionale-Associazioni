@@ -112,6 +112,29 @@ class AccreditiOnlineTest extends TestCase
         $this->assertSame(0, IncassoOnline::query()->whereNotNull('commissione')->count());
         $this->accredita(['s1', 's2'], 44.24, ['trattenuto' => 5])->assertSessionHasNoErrors();
         $this->assertSame(['0.45', '0.31'], IncassoOnline::query()->where('gateway', 'satispay')->orderBy('transazione')->pluck('commissione')->all());
+
+        // Eliminato l'accredito sbagliato, le commissioni ricavate si rifanno con l'importo giusto
+        $this->delete(route('conti.giroconti.destroy', Giroconto::query()->sole()))->assertSessionHasNoErrors();
+        $this->assertSame(0, IncassoOnline::query()->whereNotNull('commissione')->count());
+        $this->assertSame(0, Movimento::query()->where('tipo', 'uscita')->count());
+        // I 5 € lasciati sul gateway arrivano con il versamento dopo
+        $this->accredita(['s1', 's2'], 44.5, ['trattenuto' => 5])->assertSessionHasNoErrors();
+        $this->assertSame('0.50', number_format((float) Movimento::query()->where('tipo', 'uscita')->sum('importo'), 2));
+        $this->incasso('satispay', 's3', 10);
+        $this->artisan('pagamenti:commissioni');
+        $this->accredita(['s3'], 14.9)->assertSessionHasErrors('importo');
+        $this->accredita(['s3'], 14.9, ['residuo' => 5])->assertSessionHasNoErrors();
+    }
+
+    public function test_spostando_l_incasso_la_commissione_lo_segue(): void
+    {
+        $this->mock(StripeGatewayInterface::class)->shouldReceive('commissione')->andReturn(0.63);
+        $this->accendi();
+        $this->incasso('stripe', 'pi_1', 25);
+        $this->artisan('pagamenti:commissioni');
+        $altro = Conto::query()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Altro', 'tipo' => 'online', 'saldo_iniziale' => 0, 'saldo_dal' => '2027-01-01']);
+        $this->put(route('prima-nota.conto', Movimento::query()->where('tipo', 'entrata')->sole()), ['conto_id' => $altro->id])->assertSessionHasNoErrors();
+        $this->assertSame([$altro->id], Movimento::query()->pluck('conto_id')->unique()->values()->all());
     }
 
     public function test_risposte_dei_gateway(): void

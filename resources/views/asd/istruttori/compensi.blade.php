@@ -47,7 +47,7 @@
     <p class="small text-muted">
         Soglie di riferimento dell'associazione, da far verificare al consulente:
         @foreach ($soglie as $soglia){{ $soglia['etichetta'] }} {{ $euro($soglia['importo']) }}@if (! $loop->last) · @endif @endforeach.
-        "Vicina" = pagato oltre il {{ $percentualeAvviso }}% della soglia, o soglia superata pagando anche i compensi in attesa.
+        "Vicina" = pagato oltre il {{ $percentualeAvviso }}% della soglia, o soglia superata pagando anche i compensi in attesa. Contano anche i rimborsi forfettari da volontario sportivo.
     </p>
 @endif
 
@@ -73,7 +73,7 @@
                             <a href="{{ route('istruttori.show', $riga['istruttore']) }}">{{ $riga['istruttore']->nome_completo }}</a>
                         @endif
                     </td>
-                    <td class="text-end text-nowrap">{{ $euro($riga['pagato']) }}</td>
+                    <td class="text-end text-nowrap">{{ $euro($riga['pagato']) }}@if ($riga['rimborsi'] > 0)<div class="small text-muted">più {{ $euro($riga['rimborsi']) }} di rimborsi forfettari</div>@endif</td>
                     <td class="text-end text-nowrap">{{ $riga['da_pagare'] > 0 ? $euro($riga['da_pagare']) : '—' }}</td>
                     @foreach ($riga['soglie'] as $soglia)
                         <td><span class="badge {{ $badgeSoglia[$soglia['stato']][0] }}" data-stato-soglia="{{ $soglia['stato'] }}">{{ $badgeSoglia[$soglia['stato']][1] }}</span></td>

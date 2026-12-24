@@ -140,38 +140,24 @@ class PaginaPagamentoController extends Controller
             return redirect()->route($pagina, $parametri);
         }
 
-        if (! CalcoloQuota::checkoutAperto($quota)) {
+        $segno = CalcoloQuota::checkoutAperto($quota);
+        if ($segno === null) {
             return redirect()->route($pagina, $parametri);
         }
         $returnUrl = route($pagina, $parametri + ['result' => 'success']);
         $cancelUrl = route($pagina, $parametri + ['result' => 'cancel']);
 
-        if ($validated['gateway'] === 'stripe') {
-            $url = $this->paymentService->createStripeCheckout($quota, $returnUrl, $cancelUrl);
-
-            if ($url !== null) {
-                return redirect()->away($url);
-            }
-
-            return redirect()->route($pagina, $parametri)
-                ->with('checkout_error', __('Errore nella creazione del pagamento Stripe. Riprova.'));
-        }
-
-        if ($validated['gateway'] === 'satispay') {
-            $url = $this->paymentService->createSatispay($quota, $returnUrl);
-
-            return $url !== null ? redirect()->away($url) : redirect()->route($pagina, $parametri)
-                ->with('checkout_error', __('Errore nella creazione del pagamento Satispay. Riprova.'));
-        }
-
-        $url = $this->paymentService->createPayPalOrder($quota, $returnUrl, $cancelUrl);
-
+        [$url, $errore] = match ($validated['gateway']) {
+            'stripe' => [$this->paymentService->createStripeCheckout($quota, $returnUrl, $cancelUrl), __('Errore nella creazione del pagamento Stripe. Riprova.')],
+            'satispay' => [$this->paymentService->createSatispay($quota, $returnUrl), __('Errore nella creazione del pagamento Satispay. Riprova.')],
+            default => [$this->paymentService->createPayPalOrder($quota, $returnUrl, $cancelUrl), __('Errore nella creazione del pagamento PayPal. Riprova.')],
+        };
         if ($url !== null) {
             return redirect()->away($url);
         }
+        CalcoloQuota::checkoutFallito($quota, $segno);
 
-        return redirect()->route($pagina, $parametri)
-            ->with('checkout_error', __('Errore nella creazione del pagamento PayPal. Riprova.'));
+        return redirect()->route($pagina, $parametri)->with('checkout_error', $errore);
     }
 
     /**

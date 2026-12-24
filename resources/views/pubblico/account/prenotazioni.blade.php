@@ -81,7 +81,7 @@
                 <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <div>
                         <span class="fw-semibold">{{ $passata->evento?->titolo ?? __('Evento archiviato') }}</span>
-                        <span class="text-muted small d-block">{{ __('Pagata il :data', ['data' => $passata->pagata_at?->format('d/m/Y')]) }}</span>
+                        <span class="text-muted small d-block">{{ __('Pagata il :data', ['data' => ($passata->pagata_at ?? $passata->pagamenti->max('pagato_at'))?->format('d/m/Y')]) }}</span>
                     </div>
                     <a class="btn btn-sm btn-outline-secondary"
                        href="{{ route('pubblico.account.prenotazioni.ricevuta', ['associazione' => $associazione->slug, 'prenotazione' => $passata->id]) }}">

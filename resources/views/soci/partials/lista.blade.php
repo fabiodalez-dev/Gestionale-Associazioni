@@ -9,6 +9,7 @@
         'Sospeso' => 'secondary',
         default => 'danger',
     };
+    $calcoloQuota = app(\App\Services\Quote\CalcoloQuota::class);
 @endphp
 
 @if ($soci->isEmpty())

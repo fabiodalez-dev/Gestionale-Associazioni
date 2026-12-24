@@ -19,6 +19,8 @@ return new class extends Migration
             $table->decimal('lordo', 12, 2);
             // Vuota finché il gateway non la comunica
             $table->decimal('commissione', 12, 2)->nullable();
+            // Calcolata da un accredito: se si elimina l'accredito va rifatta
+            $table->boolean('commissione_ricavata')->default(false);
             $table->foreignUuid('giroconto_id')->nullable()->constrained('giroconti')->nullOnDelete();
             $table->timestamps();
         });

@@ -9,6 +9,7 @@ use App\Models\Socio;
 use App\Services\Economia\RimborsiSportivi;
 use App\Settings\RimborsiSportiviSettings;
 use App\Support\CellaSicura;
+use App\Support\PerimetroSedi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -25,13 +26,18 @@ class RimborsiSportiviController extends Controller
         Gate::authorize('viewAny', RimborsoSpese::class);
         [$anno, $trimestre] = $this->periodo($request);
         $impostazioni = $this->impostazioni();
+        $righe = $this->rimborsi->delTrimestre($anno, $trimestre);
+        $comunicata = $impostazioni->comunicati["{$anno}-{$trimestre}"] ?? null;
 
         return view('economia.rimborsi.sportivi', [
             'anno' => $anno,
             'trimestre' => $trimestre,
-            'righe' => $this->rimborsi->delTrimestre($anno, $trimestre),
+            'righe' => $righe,
+            // L'elenco per il Registro ha tutti i nomi: serve chi vede tutte le sedi
+            'tutte' => ! PerimetroSedi::limitato(),
             'impostazioni' => $impostazioni,
-            'comunicato' => in_array("{$anno}-{$trimestre}", $impostazioni->comunicati, true),
+            'comunicato' => $comunicata === RimborsiSportivi::impronta($righe),
+            'cambiato' => $comunicata !== null && $comunicata !== RimborsiSportivi::impronta($righe),
             'entro' => RimborsiSportivi::entro($anno, $trimestre),
             'daApprovare' => RimborsoSpese::query()->where('tipo', RimborsoSpese::TIPO_FORFETTARIO)->where('stato', RimborsoSpese::STATO_RICHIESTO)->count(),
             'soci' => Gate::allows('create', RimborsoSpese::class) ? Socio::query()->whereNotIn('stato', Socio::STATI_CESSATI)->orderBy('cognome')->orderBy('nome')->get(['id', 'cognome', 'nome', 'numero_socio']) : collect(),
@@ -67,10 +73,16 @@ class RimborsiSportiviController extends Controller
     public function comunicato(Request $request): RedirectResponse
     {
         Gate::authorize('create', RimborsoSpese::class);
+        abort_if(PerimetroSedi::limitato(), 403);
         [$anno, $trimestre] = $this->periodo($request);
         $impostazioni = $this->impostazioni();
         $voce = "{$anno}-{$trimestre}";
-        $impostazioni->aggiorna(['comunicati' => $request->boolean('fatto') ? [...$impostazioni->comunicati, $voce] : array_values(array_diff($impostazioni->comunicati, [$voce]))]);
+        $comunicati = $impostazioni->comunicati;
+        unset($comunicati[$voce]);
+        if ($request->boolean('fatto')) {
+            $comunicati[$voce] = RimborsiSportivi::impronta($this->rimborsi->delTrimestre($anno, $trimestre));
+        }
+        $impostazioni->aggiorna(['comunicati' => $comunicati]);
 
         return redirect()->route('rimborsi-sportivi.index', ['anno' => $anno, 'trimestre' => $trimestre])->with('success', 'Trimestre aggiornato.');
     }
@@ -78,6 +90,7 @@ class RimborsiSportiviController extends Controller
     public function export(Request $request): StreamedResponse
     {
         Gate::authorize('viewAny', RimborsoSpese::class);
+        abort_if(PerimetroSedi::limitato(), 403);
         [$anno, $trimestre] = $this->periodo($request);
         $righe = $this->rimborsi->delTrimestre($anno, $trimestre);
 

@@ -71,4 +71,21 @@ class TariffaEvento extends Model
     {
         return $this->belongsTo(Evento::class, 'evento_id');
     }
+
+    /**
+     * Quante se ne possono ancora prenotare, null senza un massimo. Conta
+     * anche la lista d'attesa: così una promozione non supera mai il massimo.
+     */
+    public function rimaste(): ?int
+    {
+        if ($this->quantita_massima === null) {
+            return null;
+        }
+        $prenotate = (int) PrenotazioneRiga::query()->withoutGlobalScopes()->where('tariffa_id', $this->id)
+            ->whereIn('prenotazione_id', Prenotazione::query()->withoutGlobalScopes()->where('evento_id', $this->evento_id)
+                ->whereIn('stato', [...Prenotazione::STATI_ATTIVI, Prenotazione::STATO_LISTA_ATTESA])->select('id'))
+            ->sum('quantita');
+
+        return max(0, $this->quantita_massima - $prenotate);
+    }
 }

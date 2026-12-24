@@ -10,7 +10,7 @@ class RimborsiSportiviSettings extends ImpostazioniAssociazione
 
     public string $attivita;
 
-    /** @var list<string> Trimestri già comunicati al Registro, come "2026-4". */
+    /** @var array<string, string> Trimestri già comunicati al Registro ("2026-4") e impronta di quanto è stato comunicato. */
     public array $comunicati;
 
     public static function group(): string
@@ -31,7 +31,7 @@ class RimborsiSportiviSettings extends ImpostazioniAssociazione
         return [
             'delibera' => $testo('delibera', 200),
             'attivita' => $testo('attivita', 2000),
-            'comunicati' => array_values(array_unique(array_filter($comunicati, fn ($t) => is_string($t) && preg_match('/^\d{4}-[1-4]$/', $t) === 1))),
+            'comunicati' => array_filter($comunicati, fn ($impronta, $trimestre) => is_string($impronta) && preg_match('/^\d{4}-[1-4]$/', (string) $trimestre) === 1, ARRAY_FILTER_USE_BOTH),
         ];
     }
 }

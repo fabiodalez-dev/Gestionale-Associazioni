@@ -24,7 +24,7 @@
                     <td>{{ $quota->data_scadenza->format('d/m/Y') }}</td><td>{{ $solleciti[$quota->id]['conteggio'] ?? 0 }}, ultimo {{ ($solleciti[$quota->id]['ultimo'] ?? null)?->timezone('Europe/Rome')->format('d/m/Y') }}</td>
                 </tr>
             @empty
-                <tr><td colspan="6" class="text-center text-muted py-4">Nessuna quota scaduta da più di {{ $regole->giorni_ritardo }} giorni e già sollecitata.</td></tr>
+                <tr><td colspan="6" class="text-center text-muted py-4">Nessuna quota scaduta da più di {{ $regole->giorni_ritardo }} giorni e già sollecitata, per email o con una lettera di sollecito.</td></tr>
             @endforelse
         </tbody>
     </table></div>

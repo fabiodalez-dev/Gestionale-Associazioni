@@ -152,7 +152,7 @@
                 <label class="form-label" for="bonificoIntestatario">Intestatario</label>
                 <input type="text" class="form-control" id="bonificoIntestatario" name="bonifico_intestatario" maxlength="70" value="{{ old('bonifico_intestatario', $bonifico->intestatario) }}" placeholder="Nome dell'associazione">
             </div>
-            <div class="col-12 form-text">La pagina di pagamento della quota mostra IBAN, causale e QR; nei solleciti e nelle lettere compare la stessa causale. Il codice nella causale fa abbinare il bonifico quando importi l'estratto conto.</div>
+            <div class="col-12 form-text">La pagina di pagamento della quota mostra IBAN, causale e QR; la stessa causale compare nei solleciti, nei promemoria e nelle lettere con i testi già pronti; nei modelli che hai riscritto aggiungi <code>{BONIFICO}</code>. Il codice nella causale fa abbinare il bonifico quando importi l'estratto conto.</div>
         </div>
     </div>
 

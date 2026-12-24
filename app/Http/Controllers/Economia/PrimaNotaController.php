@@ -12,6 +12,7 @@ use App\Models\Movimento;
 use App\Models\Progetto;
 use App\Models\Utente;
 use App\Services\Adempimenti\ControlloSoglie;
+use App\Services\Economia\AccreditiOnline;
 use App\Services\Economia\CalendarioEsercizi;
 use App\Services\Economia\GiustificativiAnno;
 use App\Services\Economia\PrimaNotaService;
@@ -164,14 +165,17 @@ class PrimaNotaController extends Controller
     }
 
     /** Sposta il movimento su un altro conto: vale anche per quelli automatici, che per il resto non si toccano. */
-    public function conto(Request $request, Movimento $movimento): RedirectResponse
+    public function conto(Request $request, Movimento $movimento, AccreditiOnline $accrediti): RedirectResponse
     {
         $this->authorize('update', $movimento);
         $conto = Conto::query()->findOrFail($request->validate(['conto_id' => ['required', 'uuid']])['conto_id']);
         if ($movimento->conto_id !== null && $movimento->conto === null) {
             return back()->with('error', 'Il movimento è sul conto di un\'altra sede.');
         }
-        $movimento->update(['conto_id' => $conto->id]);
+        DB::transaction(function () use ($movimento, $conto, $accrediti): void {
+            $movimento->update(['conto_id' => $conto->id]);
+            $accrediti->sposta($movimento);
+        });
 
         return back()->with('success', "Movimento spostato su {$conto->nome}.");
     }

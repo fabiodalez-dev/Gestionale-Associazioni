@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Economia;
 
+use App\Models\CompensoIstruttore;
 use App\Models\Istruttore;
 use App\Models\RimborsoSpese;
 use App\Models\Socio;
+use App\Services\Asd\RiepilogoCompensi;
 use App\Settings\AsdSettings;
 use App\Settings\RimborsiSportiviSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -72,6 +74,9 @@ class RimborsiSportiviTest extends TestCase
         $this->post(route('rimborsi.paga', $rimborso), $paga)->assertSessionHasErrors('socio_id');
         $this->assertSame('approvato', $rimborso->fresh()->stato);
 
+        $this->volontaria->delete();
+        $this->post(route('rimborsi.paga', $rimborso), $paga)->assertSessionHasErrors('socio_id');
+        $this->volontaria->restore();
         $istruttrice->update(['tipo_rapporto' => 'volontario']);
         $this->post(route('rimborsi.paga', $rimborso), $paga)->assertSessionHasNoErrors();
         $this->assertDatabaseHas('movimenti', ['origine_id' => $rimborso->id, 'tipo' => 'uscita', 'importo' => 250]);
@@ -96,7 +101,15 @@ class RimborsiSportiviTest extends TestCase
         $this->get(route('scadenzario.index'))->assertOk()->assertSee('Comunicare al Registro i rimborsi');
         $this->post(route('rimborsi-sportivi.comunicato'), ['anno' => 2027, 'trimestre' => 1, 'fatto' => 1])->assertSessionHasNoErrors();
         $this->assertCount(1, $scadenze());
-        $this->assertSame(['2027-1'], $this->associazione->fresh()->impostazioni(RimborsiSportiviSettings::class)->comunicati);
+        $this->assertSame(['2027-1'], array_keys($this->associazione->fresh()->impostazioni(RimborsiSportiviSettings::class)->comunicati));
+        // Un rimborso approvato dopo riapre il trimestre
+        $this->registra(['data' => '2027-03-20', 'importo' => '30', 'manifestazione' => 'Gara tardiva']);
+        RimborsoSpese::query()->where('totale', 30)->sole()->update(['stato' => 'approvato']);
+        $this->assertCount(2, $scadenze());
+        $this->get(route('rimborsi-sportivi.index', ['anno' => 2027, 'trimestre' => 1]))->assertSee('cambiato dopo la comunicazione');
+        // Il nome resta nell'elenco anche con il socio nel cestino
+        $this->volontaria->delete();
+        $this->assertStringContainsString('BNCLCU80A41H501X', $this->get(route('rimborsi-sportivi.export', ['anno' => 2027, 'trimestre' => 1]))->streamedContent());
         $this->assertSame('Direttivo del 10/01/2027', $this->associazione->fresh()->impostazioni(RimborsiSportiviSettings::class)->delibera);
     }
 
@@ -105,5 +118,17 @@ class RimborsiSportiviTest extends TestCase
         $this->associazione->impostazioni(AsdSettings::class)->aggiorna(['attiva' => false]);
         $this->get(route('rimborsi-sportivi.index'))->assertNotFound();
         $this->assertSame([], RimborsoSpese::scadenze(today(), today()->addYear()));
+    }
+
+    public function test_i_rimborsi_contano_nelle_soglie_dei_compensi(): void
+    {
+        $this->delibera();
+        $this->registra(['importo' => '400']);
+        RimborsoSpese::query()->sole()->update(['stato' => 'pagato', 'pagato_il' => '2027-04-01']);
+        $istruttrice = Istruttore::query()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Lucia', 'cognome' => 'Bianchi', 'codice_fiscale' => 'bnclcu80a41h501x', 'tipo_rapporto' => 'collaborazione']);
+        CompensoIstruttore::query()->create(['importo_ore' => 4700, 'associazione_id' => $this->associazione->id, 'istruttore_id' => $istruttrice->id, 'importo_totale' => 4700, 'periodo_dal' => '2027-01-01', 'periodo_al' => '2027-01-31', 'data_pagamento' => '2027-02-05']);
+        $riga = app(RiepilogoCompensi::class)->anno($this->associazione->id, 2027, $this->associazione->fresh()->asd())->sole();
+        $this->assertSame([4700.0, 400.0, RiepilogoCompensi::STATO_SUPERATA], [$riga['pagato'], $riga['rimborsi'], $riga['soglie'][0]['stato']]);
+        $this->get(route('compensi-istruttori.index', ['anno' => 2027]))->assertOk()->assertSee('più € 400,00 di rimborsi forfettari');
     }
 }

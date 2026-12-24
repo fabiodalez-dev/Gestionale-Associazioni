@@ -9,6 +9,7 @@ use App\Models\Conto;
 use App\Models\Giroconto;
 use App\Models\Movimento;
 use App\Rules\Iban;
+use App\Services\Economia\AccreditiOnline;
 use App\Services\Economia\ChiusuraEsercizio;
 use App\Services\Economia\Giroconti;
 use App\Services\Economia\SaldiConti;
@@ -97,13 +98,14 @@ class ContoController extends Controller
         return redirect()->route('conti.show', $conto)->with('success', 'Giroconto registrato.');
     }
 
-    public function eliminaGiroconto(Giroconto $giroconto): RedirectResponse
+    public function eliminaGiroconto(Giroconto $giroconto, AccreditiOnline $accrediti): RedirectResponse
     {
         $conto = Conto::query()->findOrFail($giroconto->da_conto_id);
         Gate::authorize('annulla', $conto);
         Gate::authorize('annulla', Conto::query()->findOrFail($giroconto->a_conto_id));
-        DB::transaction(function () use ($giroconto): void {
+        DB::transaction(function () use ($giroconto, $accrediti): void {
             ChiusuraEsercizio::controllaGiorno($giroconto->associazione_id, $giroconto->data->toDateString());
+            $accrediti->scollega($giroconto);
             $giroconto->delete();
         });
 

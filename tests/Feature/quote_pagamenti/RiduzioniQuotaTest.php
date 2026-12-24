@@ -2,8 +2,12 @@
 
 namespace Tests\Feature\quote_pagamenti;
 
+use App\Models\AddebitoSepa;
 use App\Models\Associazione;
+use App\Models\DistintaSepa;
+use App\Models\MandatoSepa;
 use App\Models\Nucleo;
+use App\Models\PaymentGatewaySetting;
 use App\Models\Quota;
 use App\Models\RiduzioneQuota;
 use App\Models\Socio;
@@ -179,7 +183,7 @@ class RiduzioniQuotaTest extends TestCase
         $this->assertSame('16.00', $automatica->importo);
         // Quota già pagata: nessun pagamento online da aprire
         $aMano->update(['data_pagamento' => today()]);
-        $this->assertFalse(CalcoloQuota::checkoutAperto($aMano));
+        $this->assertNull(CalcoloQuota::checkoutAperto($aMano));
     }
 
     public function test_le_regole_di_un_altra_associazione_non_valgono(): void
@@ -191,5 +195,67 @@ class RiduzioniQuotaTest extends TestCase
         $this->assertSame(40.0, $this->importo($this->socio()));
         $this->post(route('pagamento.codice', $quota->payment_token), ['codice' => 'ALTRI'])->assertSessionHasErrors('codice');
         $this->put(route('quote.riduzioni.update', $regola), ['attiva' => 0])->assertNotFound();
+    }
+
+    public function test_ammissione_allo_sportello_propone_e_registra_la_riduzione(): void
+    {
+        // Ha fatto domanda a gennaio ma entra oggi, ad anno iniziato
+        $this->regola(['nome' => 'Anno iniziato', 'tipo' => 'ingresso', 'parametri' => ['dal_mese' => 2], 'percentuale' => 50]);
+        $inAttesa = fn (): Socio => $this->socio(['stato' => Socio::STATO_IN_ATTESA_DI_PAGAMENTO, 'data_iscrizione' => '2027-01-05']);
+        [$ridotto, $aMano, $online] = [$inAttesa(), $inAttesa(), $inAttesa()];
+        $this->get(route('soci.index', ['status' => 'pending']))->assertOk()->assertSee('data-importo="20.00"', false)->assertSee('Anno iniziato, invece di 40,00 €');
+
+        $this->post(route('soci.conferma-pagamento', $ridotto), ['importo' => '20.00', 'metodo' => 'contanti'])->assertSessionHasNoErrors();
+        $quota = $ridotto->quote()->sole();
+        $this->assertSame(['20.00', '40.00', 'Anno iniziato'], [$quota->importo, $quota->importo_pieno, $quota->riduzione_motivo]);
+        $this->post(route('soci.conferma-pagamento', $aMano), ['importo' => '15', 'metodo' => 'contanti'])->assertSessionHasNoErrors();
+        $this->assertSame(['15.00', null], [$aMano->quote()->sole()->importo, $aMano->quote()->sole()->riduzione_motivo]);
+        PaymentGatewaySetting::query()->updateOrCreate(['associazione_id' => $this->associazione->id], ['stripe_enabled' => true]);
+        $this->post(route('soci.conferma-pagamento', $online), ['importo' => '20', 'metodo' => 'stripe'])->assertSessionHasNoErrors();
+        $this->assertSame('Anno iniziato', $online->quote()->sole()->riduzione_motivo);
+    }
+
+    public function test_il_posto_in_famiglia_non_cambia_con_l_ammissione(): void
+    {
+        $nucleo = Nucleo::query()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Rossi']);
+        $madre = $this->socio(['nucleo_id' => $nucleo->id]);
+        $nucleo->update(['capofamiglia_id' => $madre->id]);
+        [$primo, $secondo] = [$this->socio(['nucleo_id' => $nucleo->id, 'data_iscrizione' => '2027-02-08']), $this->socio(['nucleo_id' => $nucleo->id, 'data_iscrizione' => '2027-02-09'])];
+        $this->regola(['tipo' => 'nucleo', 'parametri' => ['dal_membro' => 3], 'percentuale' => 50]);
+        foreach ([$madre, $primo, $secondo] as $i => $socio) {
+            $socio->forceFill(['created_at' => '2027-02-0'.($i + 7).' 10:00:00'])->save();
+        }
+        $this->assertSame([40.0, 20.0], [$this->importo($primo), $this->importo($secondo)]);
+        // Chi ha fatto domanda per primo viene ammesso dopo: resta il secondo familiare
+        $secondo->update(['data_iscrizione' => '2027-02-10']);
+        $primo->update(['data_iscrizione' => '2027-02-12']);
+        $this->assertSame([40.0, 20.0], [$this->importo($primo), $this->importo($secondo)]);
+    }
+
+    public function test_codice_con_regola_scaduta_addebito_in_banca_e_checkout_non_riuscito(): void
+    {
+        $regola = $this->regola(['nome' => 'Automatica', 'tipo' => 'eta', 'parametri' => ['eta_min' => 18], 'percentuale' => 50, 'cumulabile' => true]);
+        $this->regola(['nome' => 'Promo', 'tipo' => 'codice', 'codice' => 'POCO', 'percentuale' => 10, 'cumulabile' => true]);
+        $quota = PaymentService::createQuotaForSocio($this->socio(), 40);
+        $regola->update(['al' => '2027-02-09']);
+        app(CalcoloQuota::class)->applicaCodice($quota, 'POCO');
+        $this->assertSame(['16.00', 'Automatica, Promo'], [$quota->importo, $quota->riduzione_motivo]);
+
+        $seconda = PaymentService::createQuotaForSocio($this->socio(), 40);
+        $seconda->update(['payment_token' => str_repeat('ab12', 16), 'payment_token_expires' => now()->addDay()]);
+        // Gateway non configurato: la pagina di pagamento non si apre
+        $this->post(route('pagamento.checkout', $seconda->payment_token), ['gateway' => 'stripe'])->assertSessionHas('checkout_error');
+        $this->assertFalse(CalcoloQuota::checkoutInCorso($seconda));
+        // Ma un pagamento aperto da un'altra finestra resta protetto
+        $terza = PaymentService::createQuotaForSocio($this->socio(), 40);
+        CalcoloQuota::checkoutAperto($terza);
+        CalcoloQuota::checkoutFallito($terza, (string) CalcoloQuota::checkoutAperto($terza));
+        $this->assertTrue(CalcoloQuota::checkoutInCorso($terza));
+
+        $mandato = MandatoSepa::query()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $seconda->socio_id, 'riferimento' => 'M1', 'iban' => 'IT60X0542811101000000123456', 'intestatario' => 'Prova', 'firmato_il' => '2027-01-01']);
+        $distinta = DistintaSepa::query()->create(['associazione_id' => $this->associazione->id, 'messaggio' => 'D1', 'addebito_il' => '2027-02-15', 'totale' => 40]);
+        AddebitoSepa::query()->create(['associazione_id' => $this->associazione->id, 'distinta_id' => $distinta->id, 'mandato_id' => $mandato->id, 'quota_id' => $seconda->id, 'importo' => 40, 'descrizione' => 'Quota', 'esito' => AddebitoSepa::ESITO_IN_CORSO]);
+        $this->post(route('pagamento.codice', $seconda->payment_token), ['codice' => 'POCO'])->assertSessionHasErrors('codice');
+        $this->assertSame('40.00', $seconda->fresh()->importo);
     }
 }

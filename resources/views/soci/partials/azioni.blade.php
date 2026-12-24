@@ -15,11 +15,13 @@
     </form>
 @elseif ($socio->stato === \App\Models\Socio::STATO_IN_ATTESA_DI_PAGAMENTO)
     @can('iscrizioni.incasso')
+    @php $dovuta = $calcoloQuota->ingresso($socio); @endphp
     <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal"
             data-bs-target="#confermaPagamentoModal"
             data-socio-id="{{ $socio->id }}"
             data-socio-nome="{{ $socio->nome_completo }}"
-            data-importo="{{ $socio->tipoSocio?->costo_tessera ?? $socio->associazione?->costo_tessera ?? '0' }}"
+            data-importo="{{ number_format($dovuta['importo'], 2, '.', '') }}"
+            data-riduzione="{{ $dovuta['riduzione_motivo'] === null ? '' : $dovuta['riduzione_motivo'].', invece di '.number_format((float) $dovuta['importo_pieno'], 2, ',', '.').' €' }}"
             data-action="{{ route('soci.conferma-pagamento', $socio) }}">
         <i class="bi bi-cash-coin"></i> Conferma pagamento
     </button>

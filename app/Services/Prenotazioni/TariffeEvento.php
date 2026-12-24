@@ -4,7 +4,6 @@ namespace App\Services\Prenotazioni;
 
 use App\Models\Evento;
 use App\Models\Prenotazione;
-use App\Models\PrenotazioneRiga;
 use App\Models\TariffaEvento;
 
 /** Calcola posti e righe di una prenotazione dalle tariffe scelte. */
@@ -46,7 +45,7 @@ class TariffeEvento
             if ($tariffa->extra && $quantita > $posti) {
                 throw PrenotazioneException::troppiExtra($tariffa->nome);
             }
-            if ($tariffa->quantita_massima !== null && $this->prenotate($tariffa) + $quantita > $tariffa->quantita_massima) {
+            if ($tariffa->quantita_massima !== null && $quantita > $tariffa->rimaste()) {
                 throw PrenotazioneException::tariffaEsaurita($tariffa->nome);
             }
             $righe[] = ['tariffa_id' => $tariffa->id, 'nome' => $tariffa->nome, 'prezzo' => (float) $tariffa->prezzo, 'quantita' => $quantita, 'extra' => $tariffa->extra];
@@ -57,14 +56,5 @@ class TariffeEvento
         }
 
         return ['posti' => $posti, 'righe' => $righe];
-    }
-
-    /** Conta anche la lista d'attesa: così una promozione non supera mai il massimo. */
-    private function prenotate(TariffaEvento $tariffa): int
-    {
-        return (int) PrenotazioneRiga::query()->withoutGlobalScopes()->where('tariffa_id', $tariffa->id)
-            ->whereIn('prenotazione_id', Prenotazione::query()->withoutGlobalScopes()->where('evento_id', $tariffa->evento_id)
-                ->whereIn('stato', [...Prenotazione::STATI_ATTIVI, Prenotazione::STATO_LISTA_ATTESA])->select('id'))
-            ->sum('quantita');
     }
 }

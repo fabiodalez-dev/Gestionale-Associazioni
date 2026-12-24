@@ -13,6 +13,7 @@ use App\Models\Utente;
 use App\Services\AnagraficaPro\MergeSociService;
 use App\Services\Lettere\LettereService;
 use App\Services\Stampa\FoglioEtichette;
+use App\Settings\BonificoSettings;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -105,6 +106,15 @@ class LettereTest extends TestCase
         $this->get(route('lettere.index', ['solleciti' => 2026]))->assertOk()->assertSee('Quota associativa 2026');
         $lettera = $this->prepara(['chi' => null, 'solleciti' => 2026, 'solo_senza_email' => null]);
         $this->assertStringContainsString('€ 25,00', app(LettereService::class)->pagine($lettera, $this->associazione, 1)->sole()['testo']);
+
+        // La lettera vale come sollecito, e il codice del bonifico è quello della quota dell'anno
+        $this->assertDatabaseHas('promemoria_inviati', ['socio_id' => $this->senza->id, 'tipo' => 'sollecito_quota', 'step' => 2026]);
+        $this->get(route('lettere.index', ['solleciti' => 2026]))->assertDontSee('risulta ancora da versare.'."\n".'{BONIFICO}');
+        $this->associazione->impostazioni(BonificoSettings::class)->aggiorna(['attivo' => true, 'iban' => 'IT60X0542811101000000123456']);
+        $testo = $this->get(route('lettere.index', ['solleciti' => 2026]))->assertSee('risulta ancora da versare.'."\n".'{BONIFICO}')->viewData('testo');
+        Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->senza->id, 'anno' => 2027, 'importo' => 25, 'data_pagamento' => null]);
+        $pagina = app(LettereService::class)->pagine($this->prepara(['chi' => null, 'solleciti' => 2026, 'testo' => $testo]), $this->associazione, 1)->sole()['testo'];
+        $this->assertStringContainsString(Quota::query()->where('socio_id', $this->senza->id)->where('anno', 2026)->sole()->codicePagamento(), $pagina);
 
         $riunione = Riunione::factory()->create(['associazione_id' => $this->associazione->id, 'titolo' => 'Assemblea annuale', 'odg' => [['punto' => 'Rendiconto']]]);
         RiunionePartecipante::query()->create(['associazione_id' => $this->associazione->id, 'riunione_id' => $riunione->id, 'socio_id' => $this->con->id, 'stato' => RiunionePartecipante::STATO_INVITATO]);

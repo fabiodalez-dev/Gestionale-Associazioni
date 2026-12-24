@@ -68,7 +68,7 @@ class PrenotazioniAccountController extends Controller
             // Tutele finite: di quelle prenotazioni restano solo le ricevute
             'ricevutePassate' => Prenotazione::query()->pagateDa($account)
                 ->whereNotIn('id', $account->prenotazioniVisibili()->select('id'))
-                ->with(['evento' => fn ($q) => $q->withoutGlobalScope('associazione')->withTrashed()])
+                ->with(['pagamenti', 'evento' => fn ($q) => $q->withoutGlobalScope('associazione')->withTrashed()])
                 ->orderByDesc('pagata_at')
                 ->get(),
             'quotePassate' => Quota::query()->pagateInTutelaDa($account)

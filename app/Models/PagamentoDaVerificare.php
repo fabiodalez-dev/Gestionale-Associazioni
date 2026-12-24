@@ -35,6 +35,9 @@ class PagamentoDaVerificare extends Model
 
     public const STATO_RIMBORSATO = 'rimborsato';
 
+    /** Inizio della nota di un acconto o saldo pagato due volte. */
+    public const DI_PRENOTAZIONE = 'Pagato due volte:';
+
     public const STATO_CREDITO = 'credito';
 
     public const STATO_ARCHIVIATO = 'archiviato';
@@ -99,5 +102,11 @@ class PagamentoDaVerificare extends Model
     public function isDaVerificare(): bool
     {
         return $this->stato === self::STATO_DA_VERIFICARE;
+    }
+
+    /** Acconto o saldo di una prenotazione, non una quota. */
+    public function diPrenotazione(): bool
+    {
+        return $this->quota_id === null && str_starts_with((string) $this->nota, self::DI_PRENOTAZIONE);
     }
 }

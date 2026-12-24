@@ -59,6 +59,7 @@
         if (!g.url) return;
         var ultimiComuni = [];
         var timer = null;
+        var timerCap = null;
 
         // Una ricerca partita insieme all'invio riscriverebbe la sessione e
         // farebbe sparire il messaggio di conferma o gli errori del modulo
@@ -67,6 +68,7 @@
         if (modulo) modulo.addEventListener('submit', function (e) {
             if (e.defaultPrevented) return;
             clearTimeout(timer);
+            clearTimeout(timerCap);
             inviato = true;
         });
         // Tornando indietro la pagina riparte com'era
@@ -85,19 +87,23 @@
                 // I suggerimenti del CAP precedente non valgono più
                 ultimiComuni = [];
                 if (g.citta && g.citta.list) g.citta.list.textContent = '';
+                clearTimeout(timerCap);
                 if (inviato || !/^\d{5}$/.test(cap)) return;
-                json(g.url + '/cap/' + encodeURIComponent(cap)).then(function (d) {
-                    // Risposta superata da un CAP scritto dopo
-                    if (richiesta !== richiestaCap || g.cap.value.trim() !== cap) return;
-                    var comuni = d.comuni || [];
-                    if (comuni.length === 1) {
-                        scrivi(g.citta, comuni[0].nome);
-                        scrivi(g.provincia, comuni[0].sigla);
-                    } else if (comuni.length > 1 && g.citta) {
-                        ultimiComuni = comuni.map(function (c) { return { nome: c.nome, sigla: c.sigla, cap: c.cap_unico ? [cap] : [] }; });
-                        opzioni(g.citta, ultimiComuni);
-                    }
-                });
+                // Con Invio il campo cambia un attimo prima dell'invio del modulo: si aspetta anche qui
+                timerCap = setTimeout(function () {
+                    json(g.url + '/cap/' + encodeURIComponent(cap)).then(function (d) {
+                        // Risposta superata da un CAP scritto dopo
+                        if (richiesta !== richiestaCap || g.cap.value.trim() !== cap) return;
+                        var comuni = d.comuni || [];
+                        if (comuni.length === 1) {
+                            scrivi(g.citta, comuni[0].nome);
+                            scrivi(g.provincia, comuni[0].sigla);
+                        } else if (comuni.length > 1 && g.citta) {
+                            ultimiComuni = comuni.map(function (c) { return { nome: c.nome, sigla: c.sigla, cap: c.cap_unico ? [cap] : [] }; });
+                            opzioni(g.citta, ultimiComuni);
+                        }
+                    });
+                }, 250);
             });
         }
 

@@ -45,7 +45,11 @@
             <p class="small text-muted mt-2 mb-0">Riaperto il {{ $riapertura->riaperto_il->timezone('Europe/Rome')->format('d/m/Y H:i') }}@if ($riapertura->riapertoDa) da {{ $riapertura->riapertoDa->nome }} {{ $riapertura->riapertoDa->cognome }}@endif: {{ $riapertura->motivo_riapertura }}</p>
         @endforeach
         @can('manageSettings', $associazione)
-            @php $mese = $calendario->meseInizio($calendario->corrente() + 1); @endphp
+            @php
+                // Mese e primo esercizio già scelti restano quelli: salvare di nuovo non sposta nulla
+                ['anno' => $primo, 'mese' => $mese] = collect($calendario->cambi())->last() ?? ['anno' => 0, 'mese' => 1];
+                $anniPeriodo = collect(range(now()->year - 3, now()->year + 2))->push($primo)->filter()->unique()->sort();
+            @endphp
             <details class="mt-3" @if ($errors->hasAny(['mese_inizio', 'dal_esercizio'])) open @endif>
                 <summary>Quando comincia l'esercizio: {{ \Illuminate\Support\Carbon::create(2026, $mese, 1)->translatedFormat('F') }}</summary>
                 <form method="POST" action="{{ route('esercizi.periodo') }}" class="row g-2 align-items-end mt-1">
@@ -60,7 +64,7 @@
                         <label class="form-label" for="dal_esercizio">Dall'esercizio che finisce nel</label>
                         <select class="form-select" id="dal_esercizio" name="dal_esercizio">
                             <option value="0">Da sempre</option>
-                            @foreach (range(now()->year - 3, now()->year + 2) as $a)<option value="{{ $a }}" @selected((int) old('dal_esercizio') === $a)>{{ $a }}</option>@endforeach
+                            @foreach ($anniPeriodo as $a)<option value="{{ $a }}" @selected((int) old('dal_esercizio', $primo) === $a)>{{ $a }}</option>@endforeach
                         </select>
                     </div>
                     <div class="col-md-4"><button type="submit" class="btn btn-outline-primary">Salva periodo</button></div>

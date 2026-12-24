@@ -109,6 +109,9 @@ class AbbinamentoBanca
 
         // Movimenti automatici che finiscono con il nome di chi paga ("Quota 2026 — Bianchi Lucia")
         $intestati = array_map(fn (Model $m) => $m->getMorphClass(), [new Quota, new Donazione, new FatturaEmessa, new FatturaRicevuta]);
+        // Anche le quote pagate, di altre sedi o di importo diverso: chi cita un codice sta pagando quella
+        $codici = $quote->isEmpty() ? [] : Quota::query()->withoutGlobalScopes()->where('associazione_id', $quote->firstOrFail()->associazione_id)
+            ->whereNotNull('codice_pagamento')->pluck('codice_pagamento')->mapWithKeys(fn (string $c) => [strtolower($c) => true])->all();
         $proposte = [];
         foreach ($righe as $riga) {
             $importo = abs((float) $riga->importo);
@@ -144,11 +147,12 @@ class AbbinamentoBanca
             }
             $compatto = str_replace(' ', '', $testo);
             $citata = $quote->first(fn (Quota $q) => $q->codice_pagamento !== null && $uguale((float) $q->importo) && str_contains($compatto, strtolower($q->codice_pagamento)))?->id;
+            $citaAltra = $citata === null && $codici !== [] && collect(range(0, max(0, strlen($compatto) - 8)))->contains(fn (int $i) => isset($codici[substr($compatto, $i, 8)]));
             foreach ($entrata ? $quote : [] as $q) {
                 // Il codice nella causale vince sui nomi: può pagare un familiare o chiunque altro
                 $conCodice = $q->id === $citata;
                 if ($uguale((float) $q->importo) && ($conCodice || self::nomina($testo, $q->socio?->cognome))) {
-                    $trovato = $conCodice || ($citata === null && (self::nomina($testo, $q->socio?->nome) || self::nomina($testo, $q->socio?->codice_fiscale)));
+                    $trovato = $conCodice || ($citata === null && ! $citaAltra && (self::nomina($testo, $q->socio?->nome) || self::nomina($testo, $q->socio?->codice_fiscale)));
                     $voci[] = ['valore' => 'quota:'.$q->id, 'etichetta' => 'Quota '.$q->anno.' di '.$q->socio?->nome_completo, 'sicura' => $trovato, 'dubbia' => $dubbia($q->socio?->cognome), 'peso' => $conCodice ? -1 : ($trovato ? 0 : 5)];
                 }
             }

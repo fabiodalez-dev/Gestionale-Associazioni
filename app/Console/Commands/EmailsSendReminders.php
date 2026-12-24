@@ -9,6 +9,7 @@ use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Calendario\CalendarioAperture;
+use App\Services\Email\DefaultEmailTemplates;
 use App\Services\Email\EmailLayout;
 use App\Services\Email\EmailPlaceholders;
 use App\Services\Email\EmailService;
@@ -184,6 +185,7 @@ class EmailsSendReminders extends Command
         $count = 0;
         $notified = [];
         $bonifico = app(BonificoQuota::class);
+        $predefinito = DefaultEmailTemplates::intatto($template);
 
         foreach ($quote as $quota) {
             $socio = $quota->socio;
@@ -204,6 +206,11 @@ class EmailsSendReminders extends Command
 
             if ($rendered === null) {
                 continue;
+            }
+
+            // Il modello predefinito non può avere una riga che a volte resta vuota: si aggiunge qui
+            if ($predefinito && $values['BONIFICO'] !== '') {
+                $rendered['body'] .= '<p>'.$values['BONIFICO'].'</p>';
             }
 
             $emailService->queueEmail(

@@ -1744,6 +1744,7 @@ CREATE TABLE `incassi_online` (
   `data` date NOT NULL,
   `lordo` decimal(12,2) NOT NULL,
   `commissione` decimal(12,2) DEFAULT NULL,
+  `commissione_ricavata` tinyint(1) NOT NULL DEFAULT '0',
   `giroconto_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
@@ -1930,12 +1931,15 @@ CREATE TABLE `lettera_destinatari` (
   `importo` decimal(10,2) DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `quota_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `lettera_destinatari_lettera_id_socio_id_unique` (`lettera_id`,`socio_id`),
   KEY `lettera_destinatari_associazione_id_foreign` (`associazione_id`),
   KEY `lettera_destinatari_socio_id_foreign` (`socio_id`),
+  KEY `lettera_destinatari_quota_id_foreign` (`quota_id`),
   CONSTRAINT `lettera_destinatari_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `lettera_destinatari_lettera_id_foreign` FOREIGN KEY (`lettera_id`) REFERENCES `lettere` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `lettera_destinatari_quota_id_foreign` FOREIGN KEY (`quota_id`) REFERENCES `quote` (`id`) ON DELETE SET NULL,
   CONSTRAINT `lettera_destinatari_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -4467,6 +4471,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_24_200000_add_preavviso_decadenza_to_quote', 1),
 ('2026_12_24_210000_create_incassi_online_table', 1),
 ('2026_12_24_220000_create_tariffe_evento_tables', 1),
-('2026_12_24_230000_create_pagamenti_prenotazione_table', 1);
+('2026_12_24_230000_create_pagamenti_prenotazione_table', 1),
+('2026_12_24_235000_add_quota_to_lettera_destinatari_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

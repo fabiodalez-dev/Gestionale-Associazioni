@@ -2,6 +2,7 @@
 
 namespace App\Notifications\Prenotazioni;
 
+use App\Models\PagamentoPrenotazione;
 use Illuminate\Notifications\Messages\MailMessage;
 
 /**
@@ -22,7 +23,10 @@ class AnnullataNotification extends PrenotazioneNotification
         }
 
         if ($this->prenotazione->versato() > 0) {
-            $message->line('Per l\'eventuale rimborso verrai contattato dall\'associazione.');
+            $nonRimborsabile = $this->prenotazione->pagamenti->contains(fn (PagamentoPrenotazione $p) => $p->tipo === PagamentoPrenotazione::ACCONTO && $p->pagato_at !== null && ! $p->rimborsabile);
+            $message->line($nonRimborsabile
+                ? 'Se hai annullato tu, l\'acconto non è rimborsabile. Per ogni altro rimborso verrai contattato dall\'associazione.'
+                : 'Per l\'eventuale rimborso verrai contattato dall\'associazione.');
         }
 
         return $message

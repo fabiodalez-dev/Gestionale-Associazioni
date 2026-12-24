@@ -78,10 +78,20 @@ class RimborsiSportivi
     {
         $inizio = Carbon::create($anno, $trimestre * 3 - 2, 1)->startOfDay();
 
-        return RimborsoSpese::query()->with('socio')->where('tipo', RimborsoSpese::TIPO_FORFETTARIO)
+        return RimborsoSpese::query()->with(['socio' => fn ($q) => $q->withTrashed()])->where('tipo', RimborsoSpese::TIPO_FORFETTARIO)
             ->whereIn('stato', [RimborsoSpese::STATO_APPROVATO, RimborsoSpese::STATO_PAGATO])
             ->whereDate('data_manifestazione', '>=', $inizio)->whereDate('data_manifestazione', '<=', $inizio->copy()->addMonths(2)->endOfMonth())
             ->orderBy('data_manifestazione')->orderBy('created_at')->get();
+    }
+
+    /**
+     * Cosa è stato comunicato: se dopo cambia una riga la comunicazione va rifatta.
+     *
+     * @param  iterable<RimborsoSpese>  $righe
+     */
+    public static function impronta(iterable $righe): string
+    {
+        return sha1(collect($righe)->map(fn (RimborsoSpese $r) => $r->id.'|'.number_format((float) $r->totale, 2, '.', ''))->sort()->implode("\n"));
     }
 
     /** Ultimo giorno per la comunicazione al Registro. */

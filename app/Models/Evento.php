@@ -113,6 +113,18 @@ class Evento extends Model implements HasMedia
                 $evento->prezzo = $prezzo;
             }
         });
+        // Evento spostato a un altro giorno: i saldi da pagare seguono la nuova
+        // data con la regola dell'evento, mai in un giorno passato
+        static::updated(function (self $evento): void {
+            $prima = $evento->getOriginal('data_evento');
+            if (! $evento->wasChanged('data_evento') || $prima === null || $prima->isSameDay($evento->data_evento)) {
+                return;
+            }
+            $entro = $evento->giornoSaldo()->max(today());
+            PagamentoPrenotazione::allTenants()->whereNull('pagato_at')->whereNotNull('entro')
+                ->whereIn('prenotazione_id', Prenotazione::allTenants()->where('evento_id', $evento->id)->select('id'))->get()
+                ->each(fn (PagamentoPrenotazione $saldo) => $saldo->forceFill(['entro' => $entro, 'sollecitato_il' => null])->save());
+        });
     }
 
     protected function casts(): array
@@ -304,9 +316,14 @@ class Evento extends Model implements HasMedia
         if ($this->acconto_percentuale === null) {
             return null;
         }
-        $entro = $this->data_evento->copy()->startOfDay()->subDays((int) $this->saldo_giorni_prima);
+        $entro = $this->giornoSaldo();
 
         return $entro->gt(today()) ? $entro : null;
+    }
+
+    private function giornoSaldo(): CarbonInterface
+    {
+        return $this->data_evento->copy()->startOfDay()->subDays((int) $this->saldo_giorni_prima);
     }
 
     /** @return HasMany<TariffaEvento, $this> */

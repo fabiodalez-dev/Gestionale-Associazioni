@@ -3,8 +3,10 @@
     oppure il totale delle quote (rate, o carnet più servizi) con quante sono
     pagate (fase 7). Unisce la quota collegata e quelle che puntano
     all'iscrizione, senza doppioni. Richiede $iscrizione con le relazioni
-    quota e quote caricate.
+    quota e quote caricate. Importi e pagamenti solo con quote.view, nella
+    scheda del socio come nella pagina del corso.
 --}}
+@can('viewAny', \App\Models\Quota::class)
 @php
     $quoteIscrizione = $iscrizione->quote
         ->concat($iscrizione->quota ? [$iscrizione->quota] : [])
@@ -24,3 +26,6 @@
 @else
     —
 @endif
+@else
+    —
+@endcan

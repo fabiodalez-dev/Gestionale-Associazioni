@@ -28,7 +28,7 @@
         $tesseraCorrente = $socio->ultimaTessera;
         $associazioneSocio = $socio->associazione;
         $inizialiSocio = mb_strtoupper(mb_substr((string) $socio->nome, 0, 1).mb_substr((string) $socio->cognome, 0, 1));
-        $versatoTotale = (float) $socio->quote()->where('stato', 'Pagata')->sum('importo');
+        $versatoTotale = $vedeQuote ? (float) $socio->quote()->whereNotNull('data_pagamento')->sum('importo') : null;
         $anniSocio = $socio->data_iscrizione ? (int) $socio->data_iscrizione->diffInYears(now()) : null;
         $numeroTessere = $socio->tessere()->count();
     @endphp
@@ -107,7 +107,7 @@
             </div>
         </div>
     @php
-        $tabs = ['anagrafica' => 'Anagrafica', 'quote-tessere' => 'Quote e Tessere', 'tesseramento' => 'Tesseramento', 'vita-sociale' => 'Vita sociale', 'documenti' => 'Documenti'];
+        $tabs = ['anagrafica' => 'Anagrafica', 'quote-tessere' => $vedeQuote ? 'Quote e Tessere' : 'Tessere', 'tesseramento' => 'Tesseramento', 'vita-sociale' => 'Vita sociale', 'documenti' => 'Documenti'];
         // Tab Sport (modalità ASD/SSD, issue #83): tesseramenti sportivi
         // (permessi delle tessere) e corsi e carnet (modulo corsi)
         $sportTesseramenti = $associazioneSocio?->asd()->attiva && auth()->user()?->can('viewAny', \App\Models\TesseramentoSportivo::class);
@@ -189,7 +189,9 @@
 
                     <div class="row g-3">
                         <div class="col-6"><div class="mini-stat"><div class="l">Anni da socio</div><div class="v">{{ $anniSocio ?? '—' }}</div></div></div>
+                        @if ($versatoTotale !== null)
                         <div class="col-6"><div class="mini-stat"><div class="l">Versato totale</div><div class="v">€ {{ number_format($versatoTotale, $versatoTotale >= 1000 ? 0 : 2, ',', '.') }}</div></div></div>
+                        @endif
                         <div class="col-6"><div class="mini-stat"><div class="l">Tessere emesse</div><div class="v">{{ $numeroTessere }}</div></div></div>
                         <div class="col-6"><div class="mini-stat"><div class="l">Documenti</div><div class="v">{{ $socio->documenti->count() }}</div></div></div>
                     </div>
@@ -308,6 +310,7 @@
 
         {{-- Tab Quote e Tessere --}}
         <div class="tab-pane fade {{ $tab === 'quote-tessere' ? 'show active' : '' }}" id="tab-quote-tessere" role="tabpanel">
+            @if ($vedeQuote)
             <h5>Quote</h5>
             @if ($socio->quote->isEmpty())
                 <p class="text-muted">Nessuna quota registrata.</p>
@@ -320,7 +323,7 @@
                                 <tr>
                                     <td>{{ $quota->anno }}</td>
                                     <td>€ {{ number_format((float) $quota->importo, 2, ',', '.') }}</td>
-                                    <td><span class="badge bg-{{ $quota->stato === 'Pagata' ? 'success' : 'warning text-dark' }}">{{ $quota->stato }}</span></td>
+                                    <td><span class="badge bg-{{ $quota->isPagata() ? 'success' : 'warning text-dark' }}">{{ $quota->statoCalcolato() }}</span></td>
                                     <td>{{ $quota->data_pagamento?->format('d/m/Y') ?? '—' }}</td>
                                 </tr>
                             @endforeach
@@ -328,14 +331,15 @@
                     </table>
                 </div>
             @endif
+            @endif
 
-            <h5 class="mt-4">Tessere</h5>
+            <h5 class="{{ $vedeQuote ? 'mt-4' : '' }}">Tessere</h5>
             @if ($socio->tessere->isEmpty())
                 <p class="text-muted">Nessuna tessera emessa.</p>
             @else
                 <div class="table-responsive">
                     <table class="table table-sm">
-                        <thead><tr><th>Numero</th><th>Anno</th><th>Scadenza</th><th>Stato</th><th>Costo</th><th>Verifica QR</th></tr></thead>
+                        <thead><tr><th>Numero</th><th>Anno</th><th>Scadenza</th><th>Stato</th>@if ($vedeQuote)<th>Costo</th>@endif<th>Verifica QR</th></tr></thead>
                         <tbody>
                             @foreach ($socio->tessere as $tessera)
                                 <tr>
@@ -343,7 +347,9 @@
                                     <td>{{ $tessera->anno_validita }}</td>
                                     <td>{{ $tessera->data_scadenza?->format('d/m/Y') ?? '—' }}</td>
                                     <td><span class="badge bg-{{ $tessera->stato === 'Attiva' ? 'success' : 'secondary' }}">{{ $tessera->stato }}</span></td>
-                                    <td>{{ $costoTessera !== null ? '€ '.number_format((float) $costoTessera, 2, ',', '.') : '—' }}</td>
+                                    @if ($vedeQuote)
+                                        <td>{{ $costoTessera !== null ? '€ '.number_format((float) $costoTessera, 2, ',', '.') : '—' }}</td>
+                                    @endif
                                     <td>
                                         @if ($tessera->qr_code_url)
                                             <a href="{{ $tessera->qr_code_url }}" target="_blank" rel="noopener" class="small">
@@ -483,7 +489,7 @@
 
         {{-- Tab Tesseramento (f.6 piano Vita sociale — modulo rinnovi) --}}
         <div class="tab-pane fade {{ $tab === 'tesseramento' ? 'show active' : '' }}" id="tab-tesseramento" role="tabpanel">
-            @include('rinnovi.partials.tab-tesseramento', ['socio' => $socio])
+            @include('rinnovi.partials.tab-tesseramento', ['socio' => $socio, 'vedeQuote' => $vedeQuote])
         </div>
 
         {{-- Tab Vita sociale (f.12 piano Vita sociale — modulo eventi-vita) --}}

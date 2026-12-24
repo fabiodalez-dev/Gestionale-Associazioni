@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\AnagraficaPro\ImportAggiornamentoRequest;
 use App\Models\Associazione;
 use App\Models\Importazione;
+use App\Models\Quota;
 use App\Models\Socio;
 use App\Services\AnagraficaPro\ImportAggiornamentoService;
 use App\Services\Importazioni\RegistroImportazioni;
@@ -42,6 +43,7 @@ class ExportImportController extends Controller
             // Anno sociale: stagione sportiva per le ASD a stagione (issue #83)
             'anno' => AnnoSociale::delTenant()->corrente(),
             'campiAggiornabili' => ImportAggiornamentoService::CAMPI,
+            'conQuote' => auth()->user()->can('viewAny', Quota::class),
         ]);
     }
 
@@ -61,7 +63,7 @@ class ExportImportController extends Controller
         }
 
         return Excel::download(
-            new AnagraficaProExport($associazione, $anno),
+            new AnagraficaProExport($associazione, $anno, $request->user()->can('viewAny', Quota::class)),
             'anagrafica_'.Str::slug($associazione->nome).'_'.$anno.'_'.now()->format('Ymd_His').'.xlsx'
         );
     }

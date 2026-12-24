@@ -20,6 +20,7 @@ use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Models\Role;
 use Tests\Concerns\ModalitaAsd;
 use Tests\TestCase;
 
@@ -225,6 +226,23 @@ class CorsiTest extends TestCase
 
         $this->delete(route('piani-abbonamento.destroy', $settimana))->assertSessionHas('success', 'Piano eliminato.');
         $this->assertSoftDeleted('piani_abbonamento', ['id' => $settimana->id]);
+    }
+
+    public function test_importi_delle_iscrizioni_solo_con_il_permesso_sulle_quote(): void
+    {
+        $corso = $this->corso();
+        $piano = $this->piano(['prezzo' => 987.65]);
+        $this->come($this->admin)->post(route('soci.iscrizioni-corso.store', $this->socio), [
+            '_form' => 'iscrizione_corso', 'corso_id' => $corso->id, 'piano_id' => $piano->id, 'periodi' => 1, 'genera_quota' => '1',
+        ])->assertSessionHasNoErrors();
+        Role::findOrCreate('solo_corsi_test', 'web')->syncPermissions(['soci.view', 'corsi.view']);
+        $senzaQuote = $this->utente('solo_corsi_test');
+
+        // L'etichetta della quota esiste solo accanto all'importo dell'iscrizione
+        foreach ([route('corsi.show', $corso), route('soci.show', [$this->socio, 'tab' => 'sport'])] as $url) {
+            $this->come($this->admin)->get($url)->assertOk()->assertSee('Da pagare</span>', false);
+            $this->come($senzaQuote)->get($url)->assertOk()->assertSee('Velista')->assertDontSee('Da pagare</span>', false);
+        }
     }
 
     public function test_iscrizione_con_piano_a_periodo_crea_la_quota_del_corso(): void

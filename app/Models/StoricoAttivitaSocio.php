@@ -14,6 +14,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class StoricoAttivitaSocio extends Model
 {
+    /** Tipi che iniziano così riportano quote e importi: si leggono con quote.view. */
+    public const PREFISSO_PAGAMENTI = 'Pagamento';
+
     use BelongsToAssociazione;
     use HasUuids;
     use NelPerimetroSedeTramite;

@@ -11,9 +11,11 @@ use App\Models\Associazione;
 use App\Models\CampoPersonalizzato;
 use App\Models\CategoriaSocio;
 use App\Models\GruppoDinamico;
+use App\Models\Quota;
 use App\Models\SavedFilter;
 use App\Models\Sede;
 use App\Models\Socio;
+use App\Models\StoricoAttivitaSocio;
 use App\Models\Tag;
 use App\Models\Tessera;
 use App\Models\TesseramentoSportivo;
@@ -150,17 +152,22 @@ class SocioController extends Controller
     {
         $this->authorize('view', $socio);
 
+        // Quote, importi e pagamenti: stesso permesso della pagina delle quote
+        $vedeQuote = (bool) auth()->user()?->can('viewAny', Quota::class);
+
         $socio->load([
             'tipoSocio', 'categoriaSocio', 'sede', 'associazione', 'tags',
             'valoriCampiPersonalizzati.campo',
             'tessere' => fn ($q) => $q->orderByDesc('anno_validita'),
-            'quote' => fn ($q) => $q->orderByDesc('anno'),
+            ...($vedeQuote ? ['quote' => fn ($q) => $q->orderByDesc('anno')] : []),
             'documenti' => fn ($q) => $q->orderByDesc('created_at'),
-            'storicoAttivita' => fn ($q) => $q->orderByDesc('data_attivita')->with('utente'),
+            'storicoAttivita' => fn ($q) => $q->orderByDesc('data_attivita')->with('utente')
+                ->when(! $vedeQuote, fn ($s) => $s->where('tipo_attivita', 'not like', StoricoAttivitaSocio::PREFISSO_PAGAMENTI.'%')),
         ]);
 
         return view('soci.show', [
             'socio' => $socio,
+            'vedeQuote' => $vedeQuote,
             // Costo tessera mostrato: override tipo socio, fallback associazione (spec §3.4)
             'costoTessera' => $socio->tipoSocio->costo_tessera ?? $socio->associazione?->costo_tessera,
         ]);

@@ -11,6 +11,7 @@ use App\Models\Tag;
 use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Soci\EmailBenvenutoService;
+use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -264,6 +265,8 @@ class SociCrudTest extends TestCase
 
     public function test_dettaglio_socio_mostra_le_4_tab(): void
     {
+        $this->seed(RolesSeeder::class);
+        $this->admin->assignRole('admin_associazione');
         $socio = Socio::factory()->create(['associazione_id' => $this->associazione->id]);
 
         $this->actingAs($this->admin)->get("/soci/{$socio->id}")

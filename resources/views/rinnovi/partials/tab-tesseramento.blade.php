@@ -1,11 +1,12 @@
 {{--
     Tab "Tesseramento" della scheda socio (f.6 piano Vita sociale):
     timeline per anno con tessere, quote/pagamenti e presenze eventi,
-    più export Excel del singolo socio. Richiede $socio in scope.
+    più export Excel del singolo socio. Richiede $socio e $vedeQuote in scope:
+    senza quote.view niente quote né pagamenti.
 --}}
 @php
     /** @var \Illuminate\Support\Collection $timelineTesseramento */
-    $timelineTesseramento = app(\App\Services\Rinnovi\StoricoTesseramentoService::class)->timeline($socio);
+    $timelineTesseramento = app(\App\Services\Rinnovi\StoricoTesseramentoService::class)->timeline($socio, $vedeQuote);
     $annoSocialeStorico = \App\Services\Tessere\AnnoSociale::delSocio($socio);
 @endphp
 
@@ -25,8 +26,10 @@
                 <tr>
                     <th>Anno</th>
                     <th>Tessera</th>
-                    <th>Quota</th>
-                    <th>Pagamenti</th>
+                    @if ($vedeQuote)
+                        <th>Quota</th>
+                        <th>Pagamenti</th>
+                    @endif
                     <th class="text-end">Presenze eventi</th>
                 </tr>
             </thead>
@@ -45,6 +48,7 @@
                                 <span class="text-muted">—</span>
                             @endforelse
                         </td>
+                        @if ($vedeQuote)
                         <td>
                             @forelse ($riga['quote'] as $quota)
                                 <div>
@@ -75,6 +79,7 @@
                                 <span class="text-muted">—</span>
                             @endforelse
                         </td>
+                        @endif
                         <td class="text-end">{{ $riga['presenze'] }}</td>
                     </tr>
                 @endforeach

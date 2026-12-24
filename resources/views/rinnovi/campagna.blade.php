@@ -80,7 +80,7 @@
                                 <th>Socio</th>
                                 <th>Email</th>
                                 <th>Tipo socio</th>
-                                <th>Quota {{ $etichettaAnno }}</th>
+                                @can('viewAny', \App\Models\Quota::class)<th>Quota {{ $etichettaAnno }}</th>@endcan
                                 <th>Stato campagna</th>
                             </tr>
                         </thead>
@@ -113,6 +113,7 @@
                                         @endif
                                     </td>
                                     <td>{{ $socio->tipoSocio?->nome ?? '—' }}</td>
+                                    @can('viewAny', \App\Models\Quota::class)
                                     <td>
                                         @if ($quota !== null)
                                             &euro; {{ number_format((float) $quota->importo, 2, ',', '.') }}
@@ -125,6 +126,7 @@
                                             <span class="text-muted">Da creare</span>
                                         @endif
                                     </td>
+                                    @endcan
                                     <td>
                                         @if ($pagata)
                                             <span class="badge text-bg-success">Pagata</span>

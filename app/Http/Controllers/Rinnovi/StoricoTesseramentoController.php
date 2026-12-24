@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Rinnovi;
 
 use App\Exports\StoricoTesseramentoExport;
 use App\Http\Controllers\Controller;
+use App\Models\Quota;
 use App\Models\Socio;
 use App\Services\Rinnovi\StoricoTesseramentoService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -22,14 +24,14 @@ class StoricoTesseramentoController extends Controller
 
     public function __construct(private readonly StoricoTesseramentoService $storico) {}
 
-    public function export(Socio $socio): BinaryFileResponse
+    public function export(Request $request, Socio $socio): BinaryFileResponse
     {
         $this->authorize('view', $socio);
 
         $slug = Str::slug($socio->cognome.'-'.$socio->nome) ?: 'socio';
 
         return Excel::download(
-            new StoricoTesseramentoExport($socio, $this->storico),
+            new StoricoTesseramentoExport($socio, $this->storico, (bool) $request->user()?->can('viewAny', Quota::class)),
             'storico-tesseramento_'.$slug.'_'.now()->format('Ymd_His').'.xlsx'
         );
     }

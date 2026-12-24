@@ -20,7 +20,9 @@ class StoricoTesseramentoService
 {
     /**
      * Timeline per anno (decrescente). Le chiavi 'tessere' e 'quote'
-     * contengono le Collection di Tessera/Quota dell'anno.
+     * contengono le Collection di Tessera/Quota dell'anno. Senza $conQuote
+     * (chi guarda non ha quote.view) non compaiono né le quote né gli anni
+     * che hanno solo quelle.
      *
      * @return Collection<int, array{
      *     anno: int,
@@ -29,7 +31,7 @@ class StoricoTesseramentoService
      *     presenze: int
      * }>
      */
-    public function timeline(Socio $socio): Collection
+    public function timeline(Socio $socio, bool $conQuote = true): Collection
     {
         $tessere = Tessera::allTenants()
             ->where('associazione_id', $socio->associazione_id)
@@ -39,12 +41,12 @@ class StoricoTesseramentoService
             ->groupBy(fn (Tessera $t) => (int) $t->anno_validita);
 
         // Storico del tesseramento: solo le quote sociali (non corsi e carnet)
-        $quote = Quota::allTenants()
+        $quote = ($conQuote ? Quota::allTenants()
             ->associative()
             ->where('associazione_id', $socio->associazione_id)
             ->where('socio_id', $socio->id)
             ->orderByDesc('data_scadenza')
-            ->get()
+            ->get() : collect())
             ->groupBy(fn (Quota $q) => (int) $q->anno);
 
         // Estrazione anno e mese portabile: strftime su SQLite (test),

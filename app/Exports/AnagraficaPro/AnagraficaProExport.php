@@ -8,13 +8,14 @@ use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 
 /**
  * Export Excel multi-foglio (f.25 PIANO-VITA-SOCIALE):
- * Soci, Tessere {anno}, Quote {anno}, Libro soci.
+ * Soci, Tessere {anno}, Quote {anno} (solo con quote.view), Libro soci.
  */
 class AnagraficaProExport implements Export, WithMultipleSheets
 {
     public function __construct(
         private readonly Associazione $associazione,
         private readonly int $anno,
+        private readonly bool $conQuote = false,
     ) {}
 
     /**
@@ -25,7 +26,7 @@ class AnagraficaProExport implements Export, WithMultipleSheets
         return [
             new SociSheet($this->associazione),
             new TessereAnnoSheet($this->associazione, $this->anno),
-            new QuoteAnnoSheet($this->associazione, $this->anno),
+            ...($this->conQuote ? [new QuoteAnnoSheet($this->associazione, $this->anno)] : []),
             new LibroSociSheet($this->associazione),
         ];
     }

@@ -79,6 +79,17 @@
         </div>
     @endif
 
+    @if (($soglie ?? []) !== [])
+        <div class="alert alert-warning d-flex gap-3" data-soglie>
+            <i class="bi bi-speedometer2 fs-5"></i>
+            <div>
+                <strong>Soglie di legge da controllare</strong>
+                <ul class="mb-1 mt-1">@foreach ($soglie as $voce)<li>{{ $voce['nome'] }}, {{ $voce['stato'] === 'superata' ? 'superata' : 'vicina' }}: {{ $voce['dato'] }}</li>@endforeach</ul>
+                <a href="{{ route('soglie.index') }}" class="alert-link">Vedi cosa fare</a>
+            </div>
+        </div>
+    @endif
+
     {{-- Riga 1: saluto con tesseramento + due KPI --}}
     <div class="dash-grid dash-row-1 dash-kpi-{{ $kpiVisibili }} mb-4">
         <div class="card hero-card">

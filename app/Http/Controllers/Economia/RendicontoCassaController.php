@@ -11,6 +11,7 @@ use App\Models\Riunione;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Economia\RendicontoPerCassa;
 use App\Services\Struttura\LogoAssociazione;
+use App\Settings\EnteSettings;
 use App\Support\VociRendiconto;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -40,6 +41,7 @@ class RendicontoCassaController extends Controller
 
         $rendiconto = new RendicontoPerCassa($this->anno($request));
         $modello = $this->modello($request);
+        $personalita = $associazione->impostazioni(EnteSettings::class)->personalita_giuridica;
         $categorie = CategoriaMovimento::query()->withCount('movimenti')->orderBy('tipo')->orderBy('nome')->get();
 
         $esercizi = Esercizio::query()->with(['chiusoDa', 'riapertoDa', 'riunione'])->whereDate('al', $rendiconto->anno.'-12-31')->latest('chiuso_il')->get();
@@ -50,7 +52,8 @@ class RendicontoCassaController extends Controller
             'assemblee' => Riunione::query()->dopoEsercizio($rendiconto->anno)->orderByDesc('data_ora')->limit(20)->get(),
             'rendiconto' => $rendiconto,
             'modello' => $modello,
-            'limiteSuperato' => $rendiconto->limiteSuperato($modello),
+            'personalita' => $personalita,
+            'limiteSuperato' => $rendiconto->limiteSuperato($modello, $personalita),
             'categorie' => $categorie,
             // Solo per le categorie senza voce: si salvano su conferma
             'proposte' => $categorie->whereNull('voce_rendiconto')

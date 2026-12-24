@@ -51,7 +51,7 @@
 @endforeach
 
 @if ($limiteSuperato === 'D')
-    <div class="alert alert-warning" data-limite="D">Entrate del {{ $anno - 1 }}, quelle che contano per il {{ $anno }}: {{ $importo($entrate) }}. Oltre 300.000 € il rendiconto per cassa di norma non basta: serve il bilancio con rendiconto gestionale.</div>
+    <div class="alert alert-warning" data-limite="D">Entrate del {{ $anno - 1 }}, quelle che contano per il {{ $anno }}: {{ $importo($entrate) }}. Oltre {{ $personalita ? '60.000 € con la personalità giuridica' : '300.000 €' }} il rendiconto per cassa non basta: serve il bilancio con rendiconto gestionale.</div>
 @elseif ($limiteSuperato === 'E')
     <div class="alert alert-warning" data-limite="E">Entrate del {{ $anno - 1 }}, quelle che contano per il {{ $anno }}: {{ $importo($entrate) }}. Il Modello E è ammesso fino a 60.000 €: usa il Modello D. Con la personalità giuridica serve invece il bilancio con rendiconto gestionale.</div>
 @endif

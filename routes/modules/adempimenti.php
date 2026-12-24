@@ -6,6 +6,7 @@ use App\Http\Controllers\Adempimenti\ProtocolloController;
 use App\Http\Controllers\Adempimenti\RegistriPrivacyController;
 use App\Http\Controllers\Adempimenti\RegistroVolontariController;
 use App\Http\Controllers\Adempimenti\SafeguardingController;
+use App\Http\Controllers\Adempimenti\SoglieController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -66,6 +67,12 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
         Route::get('/{trattamento}/modifica', [RegistriPrivacyController::class, 'edit'])->name('edit');
         Route::put('/{trattamento}', [RegistriPrivacyController::class, 'update'])->name('update');
         Route::delete('/{trattamento}', [RegistriPrivacyController::class, 'destroy'])->name('destroy');
+    });
+
+    Route::prefix('soglie')->name('soglie.')->group(function (): void {
+        Route::get('/', [SoglieController::class, 'index'])->name('index');
+        Route::post('/ente', [SoglieController::class, 'ente'])->name('ente');
+        Route::put('/dati', [SoglieController::class, 'dati'])->name('dati');
     });
 
     Route::prefix('bandi')->name('bandi.')->group(function (): void {

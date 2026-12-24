@@ -411,6 +411,13 @@
                     </a>
                 </li>
                 @endif
+                @can('viewAny', \App\Models\RendicontoCassa::class)
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('soglie.*') ? 'active' : '' }}" href="{{ $nav('soglie.index') }}">
+                        <i class="bi bi-speedometer2"></i>Soglie di legge
+                    </a>
+                </li>
+                @endcan
                 @if ($can('progetti.view') && auth()->user()?->can('viewAny', \App\Models\Bando::class))
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('bandi.*') ? 'active' : '' }}" href="{{ $nav('bandi.index') }}">

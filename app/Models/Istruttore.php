@@ -91,6 +91,15 @@ class Istruttore extends Model
                 $istruttore->vede_schede_minori = false;
             }
         });
+        // Resta nel registro anche quando l'autorizzazione cade da sola
+        static::updated(function (self $istruttore): void {
+            if ($istruttore->wasChanged('vede_schede_minori')) {
+                /** @var Utente|null $chi */
+                $chi = auth('web')->user();
+                activity()->performedOn($istruttore)->causedBy($chi)->withProperties(['associazione_id' => $istruttore->associazione_id])
+                    ->log($istruttore->vede_schede_minori ? 'Istruttore autorizzato alle schede dei minori' : 'Autorizzazione alle schede dei minori tolta');
+            }
+        });
     }
 
     protected function casts(): array

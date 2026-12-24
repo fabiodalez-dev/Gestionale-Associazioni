@@ -293,7 +293,8 @@ class CorsiService
 
             $bloccata->forceFill(['stato' => $stato])->save();
             // Riattivata a termine passato: riparte il tempo per pagare
-            if ($stato === IscrizioneCorso::STATO_ATTIVA && $bloccata->paga_entro?->isPast()) {
+            $nuovoTermine = $stato === IscrizioneCorso::STATO_ATTIVA && $bloccata->paga_entro?->isPast();
+            if ($nuovoTermine) {
                 $bloccata->forceFill(['paga_entro' => $this->termine($bloccata, $corso)])->save();
             }
 
@@ -310,8 +311,11 @@ class CorsiService
             } elseif ($occupera && ! $occupava) {
                 $this->riaddebitaDopoRitiro($bloccata, $corso);
             }
-            if (in_array($precedente, [IscrizioneCorso::STATO_IN_APPROVAZIONE, IscrizioneCorso::STATO_LISTA_ATTESA], true)
+            if ($nuovoTermine || in_array($precedente, [IscrizioneCorso::STATO_IN_APPROVAZIONE, IscrizioneCorso::STATO_LISTA_ATTESA], true)
                 || ($precedente === IscrizioneCorso::STATO_RITIRATA && $stato === IscrizioneCorso::STATO_ATTIVA)) {
+                $this->avvisa($bloccata, $corso);
+            } elseif ($this->preparaLink($bloccata)) {
+                // La quota è nata mentre l'iscrizione era sospesa: il link non era mai partito
                 $this->avvisa($bloccata, $corso);
             }
             $iscrizione->setRawAttributes($bloccata->getAttributes(), true);
@@ -477,7 +481,7 @@ class CorsiService
      * Termine per pagare passato: se nessuna quota è stata pagata il posto
      * torna libero. Si tolgono le quote (e il carnet mai usato) e
      * l'iscrizione, così la persona può iscriversi di nuovo. Con una quota
-     * pagata il termine si toglie; con un pagamento online in corso si aspetta.
+     * pagata il termine si toglie; con un pagamento in corso si aspetta.
      */
     public function liberaNonPagata(IscrizioneCorso $iscrizione): bool
     {
@@ -530,13 +534,8 @@ class CorsiService
         if (! $iscrizione->online) {
             return;
         }
-        $iscrizione->load('quota');
-        // Link per pagare la prima quota: scade con il termine, così il posto
-        // si libera quando nessun pagamento può più arrivare
-        if ($esito === null && $iscrizione->stato === IscrizioneCorso::STATO_ATTIVA && $iscrizione->quota !== null
-            && ! $iscrizione->quota->isPagata() && blank($iscrizione->quota->payment_token)) {
-            $fino = $iscrizione->paga_entro ?? today()->addDays(30)->endOfDay();
-            app(PaymentService::class)->generatePaymentToken($iscrizione->quota, max(1, (int) ceil(now()->diffInHours($fino))));
+        if ($esito === null) {
+            $this->preparaLink($iscrizione);
         }
 
         $socio = Socio::query()->withoutGlobalScopes()->find($iscrizione->socio_id);
@@ -550,6 +549,31 @@ class CorsiService
         DB::afterCommit(function () use ($indirizzo, $notifica): void {
             rescue(fn () => Notification::route('mail', $indirizzo)->notify($notifica));
         });
+    }
+
+    /**
+     * Link per pagare online la prima quota: vale almeno fino al termine,
+     * anche quando il termine riparte o la quota si rifà. Vero se è nuovo.
+     */
+    private function preparaLink(IscrizioneCorso $iscrizione): bool
+    {
+        $iscrizione->load('quota');
+        $quota = $iscrizione->quota;
+        if (! $iscrizione->online || $iscrizione->stato !== IscrizioneCorso::STATO_ATTIVA || $quota === null || $quota->isPagata()) {
+            return false;
+        }
+        $fino = $iscrizione->paga_entro ?? today()->addDays(30)->endOfDay();
+        if (blank($quota->payment_token)) {
+            app(PaymentService::class)->generatePaymentToken($quota, max(1, (int) ceil(now()->diffInHours($fino))));
+
+            return true;
+        }
+        if ($quota->payment_token_expires === null || $quota->payment_token_expires->lt($iscrizione->paga_entro ?? now())) {
+            // Lo stesso link già mandato torna valido
+            $quota->forceFill(['payment_token_expires' => $fino])->save();
+        }
+
+        return false;
     }
 
     private function termine(IscrizioneCorso $iscrizione, Corso $corso): ?CarbonInterface
@@ -623,12 +647,12 @@ class CorsiService
                 ->where('riferimento_id', $bloccata->id)
                 ->lockForUpdate()
                 ->get();
-            // Pagata (anche in parte) o con un pagamento online in corso: le
+            // Pagata (anche in parte) o con un pagamento in corso: le
             // quote non si toccano
             $pagata = $quote->contains(fn (Quota $q): bool => ! QuoteAttivitaSportive::eliminabile($q));
             if ($pagata && $prima !== $dopo) {
                 throw ValidationException::withMessages([
-                    'periodi' => 'L\'iscrizione ha una quota pagata o con un pagamento online in corso: si possono cambiare i periodi solo a parità di totale (€ '
+                    'periodi' => 'L\'iscrizione ha una quota pagata o con un pagamento in corso: si possono cambiare i periodi solo a parità di totale (€ '
                         .number_format($prima / 100, 2, ',', '.').', con i nuovi periodi € '.number_format($dopo / 100, 2, ',', '.').').',
                 ]);
             }
@@ -652,6 +676,7 @@ class CorsiService
                 $socio = Socio::query()->withoutGlobalScopes()->find($bloccata->socio_id);
                 if ($socio !== null) {
                     $this->attivaPiano($bloccata, $corso, $socio, null, $nuovi->count(), (bool) $bloccata->genera_quota, $operatore);
+                    $this->preparaLink($bloccata);
                 }
             }
             $iscrizione->setRawAttributes($bloccata->fresh()?->getAttributes() ?? $bloccata->getAttributes(), true);

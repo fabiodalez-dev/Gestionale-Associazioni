@@ -12,6 +12,7 @@ use App\Models\PaymentGatewaySetting;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\TipoSocio;
+use App\Services\Quote\CalcoloQuota;
 use App\Services\Tessere\AnnoSociale;
 use App\Services\Verifica\DocumentoVerificaService;
 use App\Support\CellaSicura;
@@ -248,19 +249,22 @@ class QuotaController extends Controller
         // Il movimento automatico di prima nota (origine polimorfica, senza FK)
         // segue la quota eliminata: altrimenti resterebbe orfano e, essendo
         // "automatico", non più eliminabile dalla prima nota.
-        $eliminata = DB::transaction(function () use ($quota): bool {
+        $blocco = DB::transaction(function () use ($quota): ?string {
             // Riletta sotto lock: un webhook di pagamento concorrente (che
             // blocca la stessa riga) può averla appena segnata pagata online
             $quota = Quota::query()->whereKey($quota->getKey())->lockForUpdate()->first();
 
             if ($quota === null) {
                 // Già eliminata da una richiesta concorrente
-                return true;
+                return null;
             }
 
             // Blocco eliminazione per quote pagate online (tracciabilità contabile, §10.5 spec)
             if (filled($quota->gateway_transaction_id)) {
-                return false;
+                return 'Impossibile eliminare una quota pagata online (tracciabilità contabile).';
+            }
+            if (CalcoloQuota::addebitoInCorso($quota)) {
+                return 'La quota ha un addebito SEPA in corso: aspetta l\'esito della banca.';
             }
 
             Movimento::query()
@@ -278,12 +282,11 @@ class QuotaController extends Controller
 
             $quota->delete();
 
-            return true;
+            return null;
         });
 
-        if (! $eliminata) {
-            return redirect()->route('quote.index')
-                ->with('error', 'Impossibile eliminare una quota pagata online (tracciabilità contabile).');
+        if ($blocco !== null) {
+            return redirect()->route('quote.index')->with('error', $blocco);
         }
 
         return redirect()->route('quote.index')->with('success', 'Quota eliminata con successo.');

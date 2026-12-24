@@ -21,7 +21,7 @@
                         @endif
                     </div>
                     <div class="d-flex gap-2">
-                        @if ($prenotazione->stato !== \App\Models\PrenotazioneSpazio::STATO_ANNULLATA && $prenotazione->quota?->hasValidPaymentToken())
+                        @if (! in_array($prenotazione->stato, \App\Models\PrenotazioneSpazio::CHIUSI, true) && $prenotazione->quota?->hasValidPaymentToken())
                             <a class="btn btn-primary btn-sm" href="{{ route('pagamento.show', ['token' => $prenotazione->quota->payment_token]) }}">Paga ora</a>
                         @endif
                         @if (in_array($prenotazione->id, $annullabili, true))

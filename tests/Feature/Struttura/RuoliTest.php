@@ -66,6 +66,17 @@ class RuoliTest extends TestCase
         $this->assertEqualsCanonicalizing($precedenti, $attuali);
     }
 
+    public function test_le_schede_dei_minori_si_affidano_con_una_carica_dedicata(): void
+    {
+        $presidente = $this->staff(['presidente']);
+        $this->assertFalse($presidente->can('minori.salute'));
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id])
+            ->put(route('ruoli.update', $presidente), ['ruoli' => ['presidente', 'referente_minori']])->assertSessionHasNoErrors();
+        $this->assertTrue($presidente->fresh()->can('minori.salute'));
+        $this->assertTrue($presidente->fresh()->can('soci.update'));
+        $this->assertEqualsCanonicalizing(['minori.salute', 'manuale.view'], RuoliAssociazione::permessi('referente_minori'));
+    }
+
     public function test_le_cariche_hanno_i_permessi_attesi(): void
     {
         $tesoriere = $this->staff(['tesoriere']);

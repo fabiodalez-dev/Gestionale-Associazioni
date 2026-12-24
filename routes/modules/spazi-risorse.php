@@ -56,6 +56,8 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     // Richieste dei soci da approvare
     Route::put('/spazi/prenotazioni/{prenotazione}/richiesta', [PrenotazioneSpazioController::class, 'valuta'])
         ->whereUuid('prenotazione')->name('spazi.prenotazioni.valuta');
+    Route::put('/spazi/prenotazioni/{prenotazione}/rimborsata', [PrenotazioneSpazioController::class, 'rimborsata'])
+        ->whereUuid('prenotazione')->name('spazi.prenotazioni.rimborsata');
 
     // ---- f.9 Inventario attrezzature (CRUD + ricerca) ----
     Route::get('/attrezzature', [AttrezzaturaController::class, 'index'])->name('attrezzature.index');

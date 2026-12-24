@@ -3,10 +3,13 @@
 namespace Tests\Feature\Asd;
 
 use App\Models\Account;
+use App\Models\AddebitoSepa;
 use App\Models\Associazione;
 use App\Models\Carnet;
 use App\Models\Corso;
+use App\Models\DistintaSepa;
 use App\Models\IscrizioneCorso;
+use App\Models\MandatoSepa;
 use App\Models\PeriodoCorso;
 use App\Models\PianoAbbonamento;
 use App\Models\Quota;
@@ -296,5 +299,65 @@ class IscrizioneCorsiOnlineTest extends TestCase
         $this->assertSame(Carnet::STATO_ANNULLATO, Carnet::query()->withoutGlobalScopes()->where('socio_id', $this->socio->id)->sole()->stato);
         $this->assertSame([IscrizioneCorso::STATO_ATTIVA, null], [$this->unica($secondo)->stato, $this->unica($secondo)->paga_entro]);
         $this->assertSame(Carnet::STATO_ATTIVO, $usato->fresh()->stato);
+    }
+
+    public function test_il_link_per_pagare_segue_il_termine(): void
+    {
+        $corsi = app(CorsiService::class);
+        $this->iscrivi($this->socio);
+        $link = $this->unica()->quota->payment_token;
+        $corsi->cambiaStato($this->unica(), IscrizioneCorso::STATO_SOSPESA);
+        Carbon::setTestNow('2026-09-20 12:00:00');
+        $this->assertFalse($this->unica()->quota->hasValidPaymentToken());
+        Notification::fake();
+        $corsi->cambiaStato($this->unica(), IscrizioneCorso::STATO_ATTIVA);
+        $this->assertAvvisato($this->socio->email, IscrizioneCorso::STATO_ATTIVA);
+        $iscrizione = $this->unica();
+        $this->assertSame([$link, '2026-09-25', '2026-09-25'], [$iscrizione->quota->payment_token, $iscrizione->paga_entro->toDateString(), $iscrizione->quota->payment_token_expires->toDateString()]);
+        $this->actingAs($this->socio, 'socio')->get(route('pagamento.show', $link))->assertOk();
+
+        // Cambiati i periodi, la quota è nuova e si paga online
+        $settimana = fn (string $nome, string $dal, string $al): PeriodoCorso => PeriodoCorso::query()->create(['associazione_id' => $this->associazione->id, 'corso_id' => $this->corso->id, 'nome' => $nome, 'data_inizio' => $dal, 'data_fine' => $al, 'prezzo' => 50, 'posti' => 5]);
+        [$prima, $seconda] = [$settimana('Settimana 1', '2026-10-05', '2026-10-09'), $settimana('Settimana 2', '2026-10-12', '2026-10-16')];
+        $altro = $this->nuovoSocio();
+        $this->actingAs($altro, 'socio')->post("/area-soci/corsi/{$this->corso->id}", ['periodi_scelti' => [$prima->id]])->assertSessionHasNoErrors();
+        $corsi->modificaPeriodi($this->unica($altro), [$prima->id, $seconda->id]);
+        $this->assertSame('100.00', $this->unica($altro)->quota->importo);
+        $this->assertTrue($this->unica($altro)->quota->hasValidPaymentToken());
+
+        // Quota rifatta mentre l'iscrizione è sospesa: il link arriva alla riattivazione
+        $corsi->cambiaStato($this->unica($altro), IscrizioneCorso::STATO_SOSPESA);
+        $corsi->modificaPeriodi($this->unica($altro), [$prima->id]);
+        $this->assertNull($this->unica($altro)->quota->payment_token);
+        Notification::fake();
+        $corsi->cambiaStato($this->unica($altro), IscrizioneCorso::STATO_ATTIVA);
+        $this->assertTrue($this->unica($altro)->quota->hasValidPaymentToken());
+        $this->assertAvvisato($altro->email, IscrizioneCorso::STATO_ATTIVA);
+    }
+
+    public function test_con_un_addebito_in_banca_il_posto_resta(): void
+    {
+        $this->iscrivi($this->socio);
+        $quota = $this->unica()->quota;
+        $mandato = MandatoSepa::query()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id, 'riferimento' => 'M1', 'iban' => 'IT60X0542811101000000123456', 'intestatario' => 'Prova', 'firmato_il' => '2026-09-01']);
+        $distinta = DistintaSepa::query()->create(['associazione_id' => $this->associazione->id, 'messaggio' => 'D1', 'addebito_il' => '2026-09-25', 'totale' => 200]);
+        $addebito = AddebitoSepa::query()->create(['associazione_id' => $this->associazione->id, 'distinta_id' => $distinta->id, 'mandato_id' => $mandato->id, 'quota_id' => $quota->id, 'importo' => 200, 'descrizione' => 'Quota', 'esito' => AddebitoSepa::ESITO_IN_CORSO]);
+        Carbon::setTestNow('2026-09-20 12:00:00');
+        $this->artisan('corsi:libera-posti')->assertSuccessful();
+        $this->assertSame(IscrizioneCorso::STATO_ATTIVA, $this->unica()->stato);
+        app(CorsiService::class)->cambiaStato($this->unica(), IscrizioneCorso::STATO_RITIRATA);
+        $this->assertModelExists($quota);
+        $admin = Utente::factory()->adminAssociazione()->create(['associazione_id' => $this->associazione->id]);
+        $admin->assignRole('admin_associazione');
+        $this->actingAs($admin, 'web')->withSession(['associazione_id' => $this->associazione->id])->delete(route('quote.destroy', $quota))
+            ->assertSessionHas('error', 'La quota ha un addebito SEPA in corso: aspetta l\'esito della banca.');
+        $this->assertModelExists($quota);
+
+        // Addebito respinto: il posto torna libero
+        app(CorsiService::class)->cambiaStato($this->unica(), IscrizioneCorso::STATO_ATTIVA);
+        $addebito->update(['esito' => AddebitoSepa::ESITO_INSOLUTO]);
+        Carbon::setTestNow('2026-09-30 12:00:00');
+        $this->artisan('corsi:libera-posti')->assertSuccessful();
+        $this->assertSame(0, IscrizioneCorso::query()->withoutGlobalScopes()->count());
     }
 }

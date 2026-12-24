@@ -178,7 +178,7 @@ class PrenotazioneSoci
         return DB::transaction(function () use ($prenotazione, $esito): bool {
             $this->blocca($prenotazione->spazio_id);
             $bloccata = $this->riletta($prenotazione);
-            if ($bloccata === null || $bloccata->stato === PrenotazioneSpazio::STATO_ANNULLATA) {
+            if ($bloccata === null || in_array($bloccata->stato, PrenotazioneSpazio::CHIUSI, true)) {
                 return false;
             }
             $quota = Quota::query()->withoutGlobalScopes()->whereKey($bloccata->quota_id)->lockForUpdate()->first();

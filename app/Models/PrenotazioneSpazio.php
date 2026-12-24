@@ -38,11 +38,18 @@ class PrenotazioneSpazio extends Model
     /** Non occupa più l'orario; resta finché la segreteria non la elimina. */
     public const STATO_ANNULLATA = 'annullata';
 
+    /** Annullata dopo il pagamento, con il rimborso già fatto dalla segreteria. */
+    public const STATO_RIMBORSATA = 'rimborsata';
+
+    /** Stati che lasciano libero l'orario. */
+    public const CHIUSI = [self::STATO_ANNULLATA, self::STATO_RIMBORSATA];
+
     /** @api etichette per le viste */
     public const STATI = [
         self::STATO_CONFERMATA => 'Confermata',
         self::STATO_IN_APPROVAZIONE => 'Da approvare',
         self::STATO_ANNULLATA => 'Annullata',
+        self::STATO_RIMBORSATA => 'Annullata e rimborsata',
     ];
 
     protected $table = 'prenotazioni_spazi';
@@ -125,7 +132,7 @@ class PrenotazioneSpazio extends Model
      */
     public function scopeOccupanti(Builder $query): Builder
     {
-        return $query->where($query->qualifyColumn('stato'), '!=', self::STATO_ANNULLATA);
+        return $query->whereNotIn($query->qualifyColumn('stato'), self::CHIUSI);
     }
 
     /** Giorno e orario da leggere: 12/01/2027 18:00–19:00. */

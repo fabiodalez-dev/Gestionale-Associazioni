@@ -4,6 +4,7 @@ namespace Tests\Feature\Asd;
 
 use App\Models\Associazione;
 use App\Models\Carnet;
+use App\Models\CarnetMovimento;
 use App\Models\Corso;
 use App\Models\CorsoIstruttore;
 use App\Models\Evento;
@@ -171,6 +172,19 @@ class AreaIstruttoreTest extends TestCase
         }
         $this->assertSame(9, $carnet->fresh()->ingressi_residui);
         $this->assertEqualsCanonicalizing([$conCarnet->id, $abbonato->id], EventoPartecipante::query()->withoutGlobalScopes()->where('evento_id', $this->lezione->id)->pluck('socio_id')->all());
+    }
+
+    public function test_un_ingresso_restituito_non_si_toglie_di_nuovo(): void
+    {
+        $socio = $this->iscritto('Restituito', [], false);
+        $carnet = Carnet::query()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'corso_id' => $this->corso->id, 'nome' => '10 ingressi', 'ingressi_totali' => 10, 'ingressi_residui' => 10, 'data_acquisto' => '2026-11-01']);
+        $pagina = "/area-soci/lezioni/{$this->lezione->id}";
+        $this->entra()->post($pagina, ['presenti' => [$socio->id]])->assertSessionHas('success', 'Segnata 1 presenza.');
+        app(CarnetService::class)->storna(CarnetMovimento::query()->withoutGlobalScopes()->where('tipo', CarnetMovimento::TIPO_SCALO)->sole());
+
+        $this->get($pagina)->assertOk()->assertSee('Restituito')->assertDontSee('ingresso da scalare');
+        $this->post($pagina, ['presenti' => [$socio->id]])->assertSessionHas('success', 'Nessuna nuova presenza.');
+        $this->assertSame(10, $carnet->fresh()->ingressi_residui);
     }
 
     public function test_carnet_finito_scaduto_o_non_ancora_scalato(): void

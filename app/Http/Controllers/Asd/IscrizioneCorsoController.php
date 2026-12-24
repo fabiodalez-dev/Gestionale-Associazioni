@@ -87,7 +87,7 @@ class IscrizioneCorsoController extends Controller
 
         $tolte = $this->corsi->quoteTolteAlRitiro();
         $ritiro = $tolte > 0
-            ? ' '.($tolte === 1 ? 'Eliminata 1 quota non pagata' : "Eliminate {$tolte} quote non pagate").' di periodi non ancora cominciati; restano quelle pagate, quelle scadute, quelle di periodi già cominciati e quelle con un pagamento online in corso.'
+            ? ' '.($tolte === 1 ? 'Eliminata 1 quota non pagata' : "Eliminate {$tolte} quote non pagate").' di periodi non ancora cominciati; restano quelle pagate, quelle scadute, quelle di periodi già cominciati e quelle con un pagamento in corso.'
             : '';
 
         return redirect()->route('corsi.show', $corso)->with('success', 'Iscrizione aggiornata.'.$ritiro.$this->messaggioPromozione($promossa));

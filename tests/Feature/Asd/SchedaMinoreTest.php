@@ -203,11 +203,13 @@ class SchedaMinoreTest extends TestCase
         $this->comeStaff('admin_associazione');
         $this->put("/istruttori/{$istruttore->id}/schede-minori", ['vede_schede_minori' => '1'])->assertSessionHasNoErrors();
         $this->assertTrue($istruttore->fresh()->vede_schede_minori);
+        $this->assertSame(1, Activity::query()->where('description', 'Istruttore autorizzato alle schede dei minori')->whereNotNull('causer_id')->count());
         $this->actingAs($maestro, 'socio')->get($scheda)->assertOk();
 
-        // Collegato a un altro socio, l'autorizzazione va ridata
+        // Collegato a un altro socio, l'autorizzazione va ridata e nel registro si vede
         $istruttore->fresh()->update(['socio_id' => $this->socio()->id]);
         $this->assertFalse($istruttore->fresh()->vede_schede_minori);
+        $this->assertSame(1, Activity::query()->where('description', 'Autorizzazione alle schede dei minori tolta')->where('subject_id', $istruttore->id)->whereNotNull('causer_id')->count());
     }
 
     public function test_nel_gestionale_serve_il_permesso_anche_per_l_esportazione(): void

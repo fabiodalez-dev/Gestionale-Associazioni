@@ -68,7 +68,7 @@ Requisiti del server e configurazione del database: lo schema viene iniettato ne
 ![Statistiche annuali](docs/screenshots/statistiche.png)
 
 ### Organizzazione
-![Riunioni del direttivo](docs/screenshots/riunioni.png)
+![Riunioni del direttivo](docs/screenshots/riunioni.png) Inoltre: spazi prenotabili dai soci, anche a pagamento.
 ![Volontari e turni](docs/screenshots/volontari-turni.png)
 ![CRM a colonne](docs/screenshots/crm.png)
 
@@ -116,7 +116,7 @@ Libro soci ufficiale in PDF ed Excel, cessazioni formali con delibera, organi so
 Volontari con mansioni, disponibilità, turni a posti limitati, candidature dall'area soci, conferme, presenze, registro ore e attestato PDF. Spazi con prenotazioni, rilevazione dei conflitti e **calendario delle chiusure** per sede con le festività italiane, che vale anche per scadenze, promemoria e prestiti. Attrezzature con codice inventario, categorie, etichette con codice a barre e QR, prestiti con proroga e **revisione inventariale** con fotocamera, lettore USB o file. Progetti con milestone, avanzamento e report PDF. CRM a colonne (kanban), contatti esterni, sponsor con sezione pubblica, referral porta-un-amico, statistiche annuali con confronto e PDF, **bilancio sociale** annuale con le sezioni delle linee guida, dati calcolati dal gestionale, testi per sezione, approvazione con il verbale e pubblicazione in Trasparenza.
 
 ### Servizi ai soci
-Tessera in Apple Wallet e Google Wallet, notifiche sul telefono insieme alle email automatiche, convenzioni in area soci e sul sito, taglie e consegna di divise e materiale, documenti da firmare con un codice ricevuto via email o SMS.
+Tessera in Apple Wallet e Google Wallet, notifiche sul telefono insieme alle email automatiche, convenzioni in area soci e sul sito, taglie e consegna di divise e materiale, documenti da firmare con un codice ricevuto via email o SMS. Inoltre: iscrizione ai corsi online, area dell'istruttore con l'appello, scheda dei minori con ritiro, squadre e convocazioni.
 
 ### Adempimenti
 Registro dei volontari con polizze ed elenco per l'assicurazione, protocollo della corrispondenza, pratiche per RUNTS e Registro delle attività sportive con termini e dati pronti, safeguarding per ASD e SSD con segnalazioni riservate, registri dei trattamenti e delle violazioni dei dati (GDPR), bandi con preventivo e rendiconto. I termini sono nello scadenzario. L'invio ai portali pubblici si fa a mano.
@@ -228,6 +228,18 @@ php artisan app:aggiorna --pacchetto=/percorso/gestionale-associazioni-vX.Y.Z.zi
 ```
 
 Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni versione sono nel [CHANGELOG](CHANGELOG.md).
+
+### Aggiornare alla 0.9.0
+
+È una versione funzionale, con 5 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:
+
+- **tutto è spento**: corsi senza modalità sportiva, area dell'istruttore, iscrizioni online, prenotazione degli spazi e scheda dei minori si accendono uno per uno;
+- **la scheda dei minori contiene dati sulla salute**: prima di accenderla senti chi segue la privacy e ricontrolla le tutele registrate. Un istruttore la apre solo se lo autorizzi dalla sua scheda. I dati sono cifrati con la `APP_KEY`: se la perdi non si leggono più;
+- **un permesso nuovo**: «Schede riservate dei minori» all'inizio è solo dell'amministratore e si affida con la carica «Referente dei minori». Il modulo di permessi degli istruttori si chiama ora «Istruttori, docenti e compensi». I ruoli personalizzati vanno ricontrollati;
+- **per gli spazi a pagamento** la natura fiscale dell'incasso va decisa con il consulente; i rimborsi sono manuali;
+- **quattro nuovi comandi nello scheduler** (`corsi:libera-posti`, `spazi:prenotazioni`, `minori:cancella-schede`, `convocazioni:promemoria`): con il cron di `schedule:run` già attivo non c'è niente da configurare.
+
+L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
 
 ### Aggiornare alla 0.8.0
 

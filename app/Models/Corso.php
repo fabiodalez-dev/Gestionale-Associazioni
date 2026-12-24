@@ -9,6 +9,7 @@ use App\Settings\AsdFiscoSettings;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -202,5 +203,15 @@ class Corso extends Model
     public function etichettaStato(): string
     {
         return self::STATI[$this->stato] ?? (string) $this->stato;
+    }
+
+    /**
+     * Abilitazioni richieste all'istruttore.
+     *
+     * @return BelongsToMany<TipoAbilitazione, $this>
+     */
+    public function requisiti(): BelongsToMany
+    {
+        return $this->belongsToMany(TipoAbilitazione::class, 'corso_requisiti', 'corso_id', 'tipo_id');
     }
 }

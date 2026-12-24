@@ -29,6 +29,7 @@ final class RuoliAssociazione
         'eventi' => 'Eventi e prenotazioni',
         'presenze' => 'Presenze in sede (kiosk)',
         'volontari' => 'Volontari e turni',
+        'abilitazioni' => 'Formazione e abilitazioni',
         'spazi' => 'Spazi e inventario',
         'progetti' => 'Progetti',
         'riunioni' => 'Riunioni e decisioni',
@@ -61,6 +62,8 @@ final class RuoliAssociazione
         'checkin.create' => 'Registrare check-in e presenze',
         // Dati sulla salute dei minori: all'inizio solo l'amministratore
         'minori.salute' => 'Schede riservate dei minori',
+        // Dato giudiziario: all'inizio solo l'amministratore
+        'abilitazioni.riservate' => 'Controlli riservati (casellario)',
     ];
 
     /**
@@ -76,6 +79,7 @@ final class RuoliAssociazione
         'checkin.view' => ['presidente', 'vicepresidente', 'segretario', 'addetto_checkin'],
         'checkin.create' => ['presidente', 'vicepresidente', 'segretario', 'addetto_checkin'],
         'minori.salute' => ['referente_minori'],
+        'abilitazioni.riservate' => ['referente_controlli'],
     ];
 
     /** Ruoli assegnabili agli utenti staff dalla pagina "Ruoli e permessi" */
@@ -90,6 +94,7 @@ final class RuoliAssociazione
         'volontario' => ['label' => 'Volontario', 'descrizione' => 'Eventi, turni, spazi e documenti in sola lettura.'],
         'addetto_checkin' => ['label' => 'Addetto check-in', 'descrizione' => 'Solo scanner, kiosk e presenze di eventi e assemblee, e kiosk delle presenze in sede: nessun accesso ad anagrafica, quote, tessere ed export.'],
         'referente_minori' => ['label' => 'Referente dei minori', 'descrizione' => 'Apre le schede riservate dei minori e può registrare le tutele. Si aggiunge a un\'altra carica che vede i soci.'],
+        'referente_controlli' => ['label' => 'Referente dei controlli', 'descrizione' => 'Registra e vede i controlli riservati, come il casellario. Si aggiunge a un\'altra carica che gestisce le abilitazioni.'],
     ];
 
     /**
@@ -116,7 +121,7 @@ final class RuoliAssociazione
                 'soci' => 'vcud', 'tessere' => 'vcud', 'quote' => 'vcud', 'eventi' => 'vcud',
                 'verbali' => 'vcud', 'scadenze' => 'vcud', 'documenti' => 'vc', 'email' => 'v',
                 'economia' => 'vcud', 'iscrizioni' => 'vcud', 'volontari' => 'vcud', 'spazi' => 'vcud',
-                'comunicazione' => 'v', 'manuale' => 'v', 'presenze' => 'vcd', 'corsi' => 'vcud',
+                'comunicazione' => 'v', 'manuale' => 'v', 'presenze' => 'vcd', 'corsi' => 'vcud', 'abilitazioni' => 'vcud',
             ],
             'presidente' => $presidente,
             'vicepresidente' => array_map(fn (string $a) => str_replace('d', '', $a), $presidente),
@@ -125,11 +130,11 @@ final class RuoliAssociazione
                 'eventi' => 'vcu', 'volontari' => 'v', 'spazi' => 'v', 'progetti' => 'v',
                 'riunioni' => 'vcud', 'proposte' => 'vcud', 'verbali' => 'vcud', 'documenti' => 'vcud', 'manuale' => 'vcud', 'scadenze' => 'vcud',
                 'email' => 'vcu', 'comunicazione' => 'vcud', 'relazioni' => 'vcu', 'struttura' => 'v',
-                'presenze' => 'vcd', 'corsi' => 'vcud', 'istruttori' => 'v',
+                'presenze' => 'vcd', 'corsi' => 'vcud', 'istruttori' => 'v', 'abilitazioni' => 'vcud',
             ],
             'tesoriere' => [
                 'soci' => 'v', 'iscrizioni' => 'v', 'tessere' => 'vu', 'quote' => 'vcud', 'economia' => 'vcud',
-                'eventi' => 'v', 'progetti' => 'vu', 'riunioni' => 'v', 'verbali' => 'v',
+                'eventi' => 'v', 'progetti' => 'vu', 'riunioni' => 'v', 'verbali' => 'v', 'abilitazioni' => 'v',
                 'documenti' => 'vc', 'manuale' => 'v', 'scadenze' => 'vcu', 'relazioni' => 'vcu', 'corsi' => 'v',
                 // Compensi degli istruttori: dati economici, non a operatore e responsabile di sede
                 'istruttori' => 'vcud',
@@ -142,7 +147,7 @@ final class RuoliAssociazione
                 'soci' => 'vcu', 'iscrizioni' => 'v', 'tessere' => 'vcu', 'quote' => 'vcu', 'economia' => 'vc',
                 'eventi' => 'vcud', 'volontari' => 'vcud', 'spazi' => 'vcu', 'documenti' => 'vc',
                 'manuale' => 'v', 'scadenze' => 'v', 'comunicazione' => 'v', 'presenze' => 'vcd',
-                'corsi' => 'vcud',
+                'corsi' => 'vcud', 'abilitazioni' => 'vcu',
             ],
             // Il volontario all'ingresso usa il kiosk, senza riepilogo né cancellazioni
             'volontario' => ['eventi' => 'v', 'volontari' => 'v', 'spazi' => 'v', 'documenti' => 'v', 'manuale' => 'v', 'presenze' => 'c'],
@@ -154,6 +159,7 @@ final class RuoliAssociazione
             'addetto_checkin' => ['manuale' => 'v', 'presenze' => 'c'],
             // Solo il permesso speciale: si somma a una carica che vede i soci
             'referente_minori' => ['manuale' => 'v'],
+            'referente_controlli' => ['manuale' => 'v', 'abilitazioni' => 'v'],
         ];
     }
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Economia;
 
 use App\Contracts\HaScadenze;
 use App\Http\Controllers\Controller;
+use App\Models\Abilitazione;
 use App\Models\Bando;
 use App\Models\Carica;
 use App\Models\ContributoCinquePerMille;
@@ -59,6 +60,7 @@ class ScadenzarioController extends Controller
         'trasparenza' => [['journal-check', 'info', 'Trasparenza'], [ElencoTrasparenza::class]],
         'rimborsi-sportivi' => [['trophy', 'warning', 'Volontari sportivi'], [RimborsoSpese::class]],
         'saldo' => [['calendar2-check', 'primary', 'Saldo evento'], [PagamentoPrenotazione::class]],
+        'abilitazione' => [['patch-check', 'info', 'Abilitazione'], [Abilitazione::class]],
         'convenzione' => [['percent', 'primary', 'Convenzione'], [Convenzione::class]],
     ];
 

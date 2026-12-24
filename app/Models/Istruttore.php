@@ -100,6 +100,13 @@ class Istruttore extends Model
                     ->log($istruttore->vede_schede_minori ? 'Istruttore autorizzato alle schede dei minori' : 'Autorizzazione alle schede dei minori tolta');
             }
         });
+        // Chi diventa socio porta con sé le sue abilitazioni
+        static::saved(function (self $istruttore): void {
+            if ($istruttore->socio_id !== null && ($istruttore->wasChanged('socio_id') || $istruttore->wasRecentlyCreated)) {
+                Abilitazione::query()->withoutGlobalScopes()->where('istruttore_id', $istruttore->id)->toBase()
+                    ->update(['socio_id' => $istruttore->socio_id, 'istruttore_id' => null]);
+            }
+        });
     }
 
     protected function casts(): array

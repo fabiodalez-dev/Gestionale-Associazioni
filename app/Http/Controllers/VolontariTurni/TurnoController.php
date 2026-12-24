@@ -12,6 +12,7 @@ use App\Models\Socio;
 use App\Models\Spazio;
 use App\Models\Turno;
 use App\Models\TurnoAssegnazione;
+use App\Services\VolontariTurni\Abilitazioni;
 use App\Services\VolontariTurni\CandidaturaService;
 use App\Services\VolontariTurni\PostiTurnoService;
 use App\Services\VolontariTurni\RegistroOreService;
@@ -37,6 +38,7 @@ class TurnoController extends Controller
         private readonly RegistroOreService $registro,
         private readonly CandidaturaService $candidature,
         private readonly PostiTurnoService $posti,
+        private readonly Abilitazioni $abilitazioni,
     ) {}
 
     public function index(Request $request): View
@@ -97,9 +99,12 @@ class TurnoController extends Controller
             'assegnazioni.socio:id,nome,cognome,numero_socio,email',
         ]);
 
+        $suggeriti = $this->suggerimenti->perTurno($turno);
+
         return view('volontari-turni.turni.show', [
             'turno' => $turno,
-            'suggeriti' => $this->suggerimenti->perTurno($turno),
+            'suggeriti' => $suggeriti,
+            'mancano' => $this->abilitazioni->perTurno($turno, array_values(array_unique([...$suggeriti->pluck('socio.id')->all(), ...$turno->assegnazioni->pluck('socio_id')->all()]))),
             'durataOre' => $turno->durataOre(),
         ]);
     }
@@ -145,7 +150,8 @@ class TurnoController extends Controller
             'conferma' => ['nullable', 'boolean'],
         ]);
 
-        if (! Socio::query()->whereKey($validated['socio_id'])->exists()) {
+        $socio = Socio::query()->find($validated['socio_id']);
+        if ($socio === null) {
             return back()->with('error', 'Socio non valido.');
         }
 
@@ -170,7 +176,8 @@ class TurnoController extends Controller
 
         return redirect()
             ->route('turni.show', $turno)
-            ->with('success', 'Volontario assegnato.');
+            ->with('success', 'Volontario assegnato.')
+            ->with('warning', $this->abilitazioni->avviso($turno, $socio));
     }
 
     /**
@@ -189,7 +196,8 @@ class TurnoController extends Controller
             return back()->with('error', $e->validator->errors()->first('turno') ?: 'Non ci sono posti disponibili per confermare.');
         }
 
-        return back()->with('success', 'Candidatura confermata.');
+        return back()->with('success', 'Candidatura confermata.')
+            ->with('warning', $assegnazione->socio === null ? null : $this->abilitazioni->avviso($turno, $assegnazione->socio));
     }
 
     /**

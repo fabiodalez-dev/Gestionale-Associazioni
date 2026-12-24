@@ -6,6 +6,31 @@
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS `abilitazioni`;
+CREATE TABLE `abilitazioni` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tipo_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `istruttore_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `conseguita_il` date NOT NULL,
+  `scade_il` date DEFAULT NULL,
+  `ente` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `registrata_da` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `promemoria` smallint unsigned DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `abilitazioni_tipo_id_foreign` (`tipo_id`),
+  KEY `abilitazioni_socio_id_foreign` (`socio_id`),
+  KEY `abilitazioni_istruttore_id_foreign` (`istruttore_id`),
+  KEY `abilitazioni_associazione_id_scade_il_index` (`associazione_id`,`scade_il`),
+  CONSTRAINT `abilitazioni_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `abilitazioni_istruttore_id_foreign` FOREIGN KEY (`istruttore_id`) REFERENCES `istruttori` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `abilitazioni_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `abilitazioni_tipo_id_foreign` FOREIGN KEY (`tipo_id`) REFERENCES `tipi_abilitazione` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `accessi`;
 CREATE TABLE `accessi` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -901,6 +926,16 @@ CREATE TABLE `corso_istruttore` (
   CONSTRAINT `corso_istruttore_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `corso_istruttore_corso_id_foreign` FOREIGN KEY (`corso_id`) REFERENCES `corsi` (`id`) ON DELETE CASCADE,
   CONSTRAINT `corso_istruttore_istruttore_id_foreign` FOREIGN KEY (`istruttore_id`) REFERENCES `istruttori` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `corso_requisiti`;
+CREATE TABLE `corso_requisiti` (
+  `corso_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tipo_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  PRIMARY KEY (`corso_id`,`tipo_id`),
+  KEY `corso_requisiti_tipo_id_foreign` (`tipo_id`),
+  CONSTRAINT `corso_requisiti_corso_id_foreign` FOREIGN KEY (`corso_id`) REFERENCES `corsi` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `corso_requisiti_tipo_id_foreign` FOREIGN KEY (`tipo_id`) REFERENCES `tipi_abilitazione` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `crm_opportunita`;
@@ -2052,6 +2087,16 @@ CREATE TABLE `mandati_sepa` (
   KEY `mandati_sepa_socio_id_foreign` (`socio_id`),
   CONSTRAINT `mandati_sepa_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `mandati_sepa_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `mansione_requisiti`;
+CREATE TABLE `mansione_requisiti` (
+  `mansione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tipo_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  PRIMARY KEY (`mansione_id`,`tipo_id`),
+  KEY `mansione_requisiti_tipo_id_foreign` (`tipo_id`),
+  CONSTRAINT `mansione_requisiti_mansione_id_foreign` FOREIGN KEY (`mansione_id`) REFERENCES `mansioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `mansione_requisiti_tipo_id_foreign` FOREIGN KEY (`tipo_id`) REFERENCES `tipi_abilitazione` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `mansioni`;
@@ -4074,6 +4119,20 @@ CREATE TABLE `tessere` (
   CONSTRAINT `tessere_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `tipi_abilitazione`;
+CREATE TABLE `tipi_abilitazione` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `durata_mesi` smallint unsigned DEFAULT NULL,
+  `riservata` tinyint(1) NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `tipi_abilitazione_associazione_id_nome_unique` (`associazione_id`,`nome`),
+  CONSTRAINT `tipi_abilitazione_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `tipi_socio`;
 CREATE TABLE `tipi_socio` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -4671,6 +4730,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_25_120000_add_prenotazioni_soci_to_spazi', 1),
 ('2026_12_25_130000_create_schede_minore_tables', 1),
 ('2026_12_25_140000_create_squadre_tables', 1),
-('2026_12_26_100000_create_modelli_delibera_table', 1);
+('2026_12_26_100000_create_modelli_delibera_table', 1),
+('2026_12_26_110000_create_abilitazioni_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -38,4 +38,14 @@ class Mansione extends Model
         return $this->belongsToMany(Socio::class, 'socio_mansioni', 'mansione_id', 'socio_id')
             ->withTimestamps();
     }
+
+    /**
+     * Abilitazioni richieste a chi la svolge.
+     *
+     * @return BelongsToMany<TipoAbilitazione, $this>
+     */
+    public function requisiti(): BelongsToMany
+    {
+        return $this->belongsToMany(TipoAbilitazione::class, 'mansione_requisiti', 'mansione_id', 'tipo_id');
+    }
 }

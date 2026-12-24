@@ -294,6 +294,11 @@ Schedule::command('minori:cancella-schede')
     ->dailyAt('03:40')
     ->withoutOverlapping();
 
+// Abilitazioni che scadono tra 60 e tra 30 giorni
+Schedule::command('abilitazioni:promemoria')
+    ->dailyAt('07:50')
+    ->withoutOverlapping();
+
 // Convocazioni senza risposta
 Schedule::command('convocazioni:promemoria')
     ->dailyAt('09:10')

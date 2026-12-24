@@ -66,7 +66,7 @@
                         <ul class="list-group list-group-flush mb-3">
                             @foreach ($proposte as $a)
                                 <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                                    <span><i class="bi bi-hourglass-split text-warning me-1"></i>{{ $a->socio?->nome_completo }} <span class="badge bg-warning text-dark">Proposto</span></span>
+                                    <span><i class="bi bi-hourglass-split text-warning me-1"></i>{{ $a->socio?->nome_completo }} <span class="badge bg-warning text-dark">Proposto</span> @isset($mancano[$a->socio_id])<span class="badge bg-warning text-dark">Manca: {{ implode(', ', $mancano[$a->socio_id]) }}</span>@endisset</span>
                                     <span class="d-flex gap-1">
                                         <form method="POST" action="{{ route('turni.conferma', [$turno, $a]) }}">@csrf
                                             <button class="btn btn-sm btn-success" title="Conferma"><i class="bi bi-check-lg"></i></button>
@@ -81,6 +81,7 @@
                                 <li class="list-group-item d-flex justify-content-between align-items-center px-0">
                                     <span><i class="bi bi-check-circle-fill text-success me-1"></i>{{ $a->socio?->nome_completo }}
                                         @if ($a->ore_effettive !== null)<span class="badge bg-secondary">{{ $a->ore_effettive }} h</span>@endif
+                                        @isset($mancano[$a->socio_id])<span class="badge bg-warning text-dark">Manca: {{ implode(', ', $mancano[$a->socio_id]) }}</span>@endisset
                                     </span>
                                     <form method="POST" action="{{ route('turni.rimuovi', [$turno, $a]) }}" data-conferma="Rimuovere?">@csrf @method('DELETE')
                                         <button class="btn btn-sm btn-outline-danger" title="Rimuovi"><i class="bi bi-x-lg"></i></button>
@@ -143,6 +144,7 @@
                                         {{ $s['socio']->nome_completo }}
                                         @if ($s['ha_mansione'])<span class="badge bg-success" title="Ha la mansione richiesta"><i class="bi bi-tools"></i></span>@endif
                                         @if ($s['disponibile'])<span class="badge bg-info text-dark" title="Disponibile in questa fascia"><i class="bi bi-calendar-check"></i></span>@endif
+                                        @isset($mancano[$s['socio']->id])<span class="badge bg-warning text-dark">Manca: {{ implode(', ', $mancano[$s['socio']->id]) }}</span>@endisset
                                     </span>
                                     <span class="d-flex gap-1">
                                         <form method="POST" action="{{ route('turni.assegna', $turno) }}">

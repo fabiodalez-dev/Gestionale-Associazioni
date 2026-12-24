@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Controllers\VolontariTurni\AbilitazioneController;
 use App\Http\Controllers\VolontariTurni\AreaSociVolontariatoController;
 use App\Http\Controllers\VolontariTurni\MansioneController;
 use App\Http\Controllers\VolontariTurni\RegistroOreController;
+use App\Http\Controllers\VolontariTurni\TipoAbilitazioneController;
 use App\Http\Controllers\VolontariTurni\TurnoController;
 use App\Http\Controllers\VolontariTurni\VolontarioController;
 use App\Http\Middleware\AreaSoci\AutenticaSocio;
@@ -54,6 +56,19 @@ Route::middleware(['auth', 'tenant'])->group(function () {
 
     // f.5 Presenze a fine turno
     Route::post('/turni/{turno}/presenze', [TurnoController::class, 'registraPresenze'])->name('turni.presenze');
+
+    // ---- Formazione e abilitazioni ----
+    Route::get('/abilitazioni', [AbilitazioneController::class, 'index'])->name('abilitazioni.index');
+    Route::get('/abilitazioni/tipi', [TipoAbilitazioneController::class, 'index'])->name('abilitazioni.tipi');
+    Route::post('/abilitazioni/tipi', [TipoAbilitazioneController::class, 'store'])->name('abilitazioni.tipi.store');
+    Route::post('/abilitazioni/tipi/tipiche', [TipoAbilitazioneController::class, 'tipiche'])->name('abilitazioni.tipi.tipiche');
+    Route::put('/abilitazioni/tipi/{tipo}', [TipoAbilitazioneController::class, 'update'])->name('abilitazioni.tipi.update');
+    Route::delete('/abilitazioni/tipi/{tipo}', [TipoAbilitazioneController::class, 'destroy'])->name('abilitazioni.tipi.destroy');
+    Route::get('/abilitazioni/soci/{socio}', [AbilitazioneController::class, 'socio'])->name('abilitazioni.socio');
+    Route::post('/abilitazioni/soci/{socio}', [AbilitazioneController::class, 'storeSocio'])->name('abilitazioni.socio.store');
+    Route::get('/abilitazioni/istruttori/{istruttore}', [AbilitazioneController::class, 'istruttore'])->name('abilitazioni.istruttore');
+    Route::post('/abilitazioni/istruttori/{istruttore}', [AbilitazioneController::class, 'storeIstruttore'])->name('abilitazioni.istruttore.store');
+    Route::delete('/abilitazioni/{abilitazione}', [AbilitazioneController::class, 'destroy'])->name('abilitazioni.destroy');
 
     // ---- f.5 Registro ore volontariato ----
     Route::get('/registro-ore', [RegistroOreController::class, 'index'])->name('registro-ore.index');

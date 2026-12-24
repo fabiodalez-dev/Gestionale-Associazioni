@@ -22,7 +22,10 @@
     </div></div></div>
 </div>
 
-<div class="d-flex justify-content-end mb-3">
+<div class="d-flex justify-content-end gap-2 mb-3">
+    @can('viewAny', \App\Models\Abilitazione::class)
+        <a href="{{ route('abilitazioni.socio', $socio) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-patch-check me-1"></i>Abilitazioni</a>
+    @endcan
     <a href="{{ route('registro-ore.attestato', [$socio, 'anno' => now()->year]) }}" class="btn btn-sm btn-outline-primary">
         <i class="bi bi-file-earmark-pdf me-1"></i>Attestato {{ now()->year }} (PDF)
     </a>

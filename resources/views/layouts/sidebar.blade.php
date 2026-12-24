@@ -22,7 +22,7 @@
     $registroActive = request()->routeIs('libro-soci.*', 'cessazioni.*', 'morosita.*', 'organi-sociali.*');
     $economiaActive = request()->routeIs('prima-nota.*', 'report-economico.*', 'rendiconto-cassa.*', 'cinque-per-mille.*', 'fatture.*', 'fatture-ricevute.*', 'donazioni.*', 'categorie-movimento.*', 'riepilogo-iva.*', 'raccolte.*', 'rimborsi.*', 'rimborsi-sportivi.*', 'preventivo.*', 'banca.*', 'sepa.*', 'conti.*');
     // Piano "Organizzazione 3": volontari/turni, spazi, inventario, progetti, riunioni e decisioni
-    $organizzazioneActive = request()->routeIs('turni.*', 'volontari.*', 'spazi.*', 'attrezzature.*', 'revisioni-inventario.*', 'prestiti.*', 'progetti.*', 'riunioni.*', 'decisioni.*', 'elezioni.*', 'proposte.*', 'conflitti.*');
+    $organizzazioneActive = request()->routeIs('turni.*', 'volontari.*', 'abilitazioni.*', 'spazi.*', 'attrezzature.*', 'revisioni-inventario.*', 'prestiti.*', 'progetti.*', 'riunioni.*', 'decisioni.*', 'elezioni.*', 'proposte.*', 'conflitti.*');
     // Piano "Organizzazione 3": mini-CRM, sponsor e referral
     $relazioniActive = request()->routeIs('contatti-esterni.*', 'sponsor.*', 'ambasciatori.*');
     $configurazioneActive = request()->routeIs('config-campi.*', 'config-tags.*', 'categorie-socio.*', 'tipi-socio.*', 'config-gruppi.*', 'chiusure.*')
@@ -371,7 +371,7 @@
                     </div>
                 </li>
                 @endif
-                @if ($can('volontari.view') || $can('spazi.view') || $can('progetti.view') || $can('riunioni.view') || $can('proposte.view'))
+                @if ($can('volontari.view') || $can('abilitazioni.view') || $can('spazi.view') || $can('progetti.view') || $can('riunioni.view') || $can('proposte.view'))
                 <li class="nav-item">
                     <a class="nav-link {{ $organizzazioneActive ? '' : 'collapsed' }}" data-bs-toggle="collapse" href="#organizzazioneSubmenu" role="button" aria-expanded="{{ $organizzazioneActive ? 'true' : 'false' }}">
                         <i class="bi bi-diagram-3"></i>Organizzazione
@@ -381,6 +381,9 @@
                         <ul class="nav flex-column">
                             @if ($can('volontari.view'))
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('turni.*', 'volontari.*') ? 'active' : '' }}" href="{{ $nav('turni.index') }}"><i class="bi bi-person-raised-hand"></i>Volontari e turni</a></li>
+                            @endif
+                            @if ($can('abilitazioni.view'))
+                            <li class="nav-item"><a class="nav-link {{ request()->routeIs('abilitazioni.*') ? 'active' : '' }}" href="{{ $nav('abilitazioni.index') }}"><i class="bi bi-patch-check"></i>Formazione e abilitazioni</a></li>
                             @endif
                             @if ($can('spazi.view'))
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('spazi.*') ? 'active' : '' }}" href="{{ $nav('spazi.index') }}"><i class="bi bi-door-open"></i>Spazi</a></li>

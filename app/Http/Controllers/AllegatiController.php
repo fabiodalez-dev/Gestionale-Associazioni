@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Abilitazione;
 use App\Models\Bando;
 use App\Models\DocumentoSafeguarding;
 use App\Models\FatturaRicevuta;
@@ -50,6 +51,7 @@ class AllegatiController extends Controller
         'safeguarding' => [DocumentoSafeguarding::class, 'Documento safeguarding', 'safeguarding.index'],
         'responsabile-safeguarding' => [ResponsabileSafeguarding::class, 'Responsabile safeguarding', 'safeguarding.index'],
         'violazioni' => [ViolazioneDati::class, 'Violazione dei dati', 'privacy-registri.violazioni.edit'],
+        'abilitazioni' => [Abilitazione::class, 'Abilitazione', 'abilitazioni.index'],
         'bandi' => [Bando::class, 'Bando', 'bandi.show'],
     ];
 
@@ -65,7 +67,7 @@ class AllegatiController extends Controller
             'modello' => $modello,
             'etichetta' => self::TIPI[$tipo][1],
             'titolo' => $this->titolo($modello),
-            'urlScheda' => in_array(self::TIPI[$tipo][2], ['verbali.index', 'prima-nota.index'], true) ? route(self::TIPI[$tipo][2]) : route(self::TIPI[$tipo][2], $modello),
+            'urlScheda' => in_array(self::TIPI[$tipo][2], ['verbali.index', 'prima-nota.index', 'abilitazioni.index'], true) ? route(self::TIPI[$tipo][2]) : route(self::TIPI[$tipo][2], $modello),
         ]);
     }
 
@@ -73,6 +75,8 @@ class AllegatiController extends Controller
     {
         $modello = $this->modello($tipo, $id);
         Gate::authorize('update', $modello);
+        // Di un controllo riservato si tiene solo la data: niente file, per nessuno
+        abort_if($modello instanceof Abilitazione && $modello->tipo?->riservata !== false, 403);
 
         $request->validate([
             'file' => ['required', 'file', 'mimes:'.self::ESTENSIONI, 'max:20480'],
@@ -141,7 +145,7 @@ class AllegatiController extends Controller
         /** @var class-string<Model&HasMedia> $classe */
         $classe = self::TIPI[$tipo][0];
 
-        return $classe::query()->findOrFail($id);
+        return $classe === Abilitazione::class ? Abilitazione::trova($id) : $classe::query()->findOrFail($id);
     }
 
     private function allegato(Model&HasMedia $modello, int $id): Media

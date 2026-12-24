@@ -2,6 +2,7 @@
 
 namespace App\Support\E2e;
 
+use App\Models\Abilitazione;
 use App\Models\Account;
 use App\Models\AffiliazioneSportiva;
 use App\Models\Annuncio;
@@ -62,6 +63,7 @@ use App\Models\Squadra;
 use App\Models\SquadraMembro;
 use App\Models\Tessera;
 use App\Models\TesseramentoSportivo;
+use App\Models\TipoAbilitazione;
 use App\Models\TrattamentoDati;
 use App\Models\Turno;
 use App\Models\Utente;
@@ -103,6 +105,7 @@ final class RotteMobileDati
             $this->preparaSpazi($tenant, $esistente);
             $this->preparaIstruttori($tenant, $esistente);
             $this->preparaSquadre($tenant, $esistente);
+            $this->preparaAbilitazioni($tenant, $esistente);
 
             return;
         }
@@ -157,6 +160,7 @@ final class RotteMobileDati
         $this->preparaSpazi($tenant, $socio);
         $this->preparaIstruttori($tenant, $socio);
         $this->preparaSquadre($tenant, $socio);
+        $this->preparaAbilitazioni($tenant, $socio);
 
         Quota::factory()->create([
             'associazione_id' => $id,
@@ -397,6 +401,14 @@ final class RotteMobileDati
     }
 
     /** Uno spazio prenotabile dai soci, con una prenotazione del socio da pagare. */
+    private function preparaAbilitazioni(Associazione $tenant, Socio $socio): void
+    {
+        $tipo = TipoAbilitazione::withoutGlobalScopes()->firstOrCreate(['associazione_id' => $tenant->id, 'nome' => 'Uso del defibrillatore semiautomatico'], ['durata_mesi' => 24, 'riservata' => false]);
+        Abilitazione::withoutGlobalScopes()->firstOrCreate(['associazione_id' => $tenant->id, 'tipo_id' => $tipo->id, 'socio_id' => $socio->id], [
+            'conseguita_il' => today()->subMonths(23), 'scade_il' => today()->addMonth(), 'ente' => 'Ente di formazione e2e', 'registrata_da' => 'E2E',
+        ]);
+    }
+
     private function preparaSquadre(Associazione $tenant, Socio $socio): void
     {
         $squadra = Squadra::withoutGlobalScopes()->firstOrCreate(['associazione_id' => $tenant->id, 'nome' => 'Squadra e2e Under 14']);

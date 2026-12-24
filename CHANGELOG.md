@@ -7,6 +7,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 ### Novità
 
 - **Modelli di delibera.** Sei testi pronti per le delibere che tornano ogni anno (ammissioni, rendiconto, preventivo, quote, cariche, decadenza), da cambiare o ripristinare, più quelli che scrivi tu. Si scelgono nel punto all'ordine del giorno: il verbale generato contiene già il testo con voti, soci ammessi, totali del rendiconto e cariche. Quello che il gestionale non sa resta da completare. Si possono anche aggiungere mentre si scrive un verbale.
+- **Formazione e abilitazioni.** Un catalogo di abilitazioni con la durata scelta dall'associazione: primo soccorso, defibrillatore, patentini e altre. Per ogni volontario o istruttore si registrano data, scadenza, ente e file. Sessanta e trenta giorni prima della scadenza parte un promemoria alla persona e uno agli amministratori. Mansioni e corsi possono chiedere un'abilitazione: chi assegna un turno o un corso a chi non ce l'ha vede un avviso. Una tabella mostra chi può fare cosa. Del certificato del casellario si tiene solo la data del controllo e chi l'ha registrato, con un permesso a parte che all'inizio ha solo l'amministratore.
 
 ## [0.9.0] - 2026-12-24
 

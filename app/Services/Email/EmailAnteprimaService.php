@@ -44,6 +44,8 @@ use App\Notifications\Quote\BenvenutoSocioNotification;
 use App\Notifications\Quote\PagamentoQuotaNotification;
 use App\Notifications\Quote\RicevutaQuotaNotification;
 use App\Notifications\SpaziRisorse\PrenotazioneSpazioNotification;
+use App\Notifications\VolontariTurni\AbilitazioneInScadenzaNotification;
+use App\Notifications\VolontariTurni\AbilitazioniInScadenzaNotification;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Str;
@@ -119,6 +121,16 @@ class EmailAnteprimaService
             ],
 
             // --- Prenotazioni & eventi ------------------------------------
+            'abilitazione_in_scadenza' => [
+                'nome' => 'Abilitazione in scadenza',
+                'categoria' => 'Promemoria',
+                'descrizione' => 'Alla persona, 60 e 30 giorni prima che scada un\'abilitazione.',
+            ],
+            'abilitazioni_riepilogo' => [
+                'nome' => 'Abilitazioni in scadenza (amministratori)',
+                'categoria' => 'Promemoria',
+                'descrizione' => 'Agli amministratori, con tutte le abilitazioni che stanno per scadere.',
+            ],
             'convocazione_gara' => [
                 'nome' => 'Convocazione a una gara',
                 'categoria' => 'Prenotazioni',
@@ -311,6 +323,11 @@ class EmailAnteprimaService
             'iscrizione_corso' => [
                 new IscrizioneCorsoNotification($socio, 'Yoga per tutti', IscrizioneCorso::STATO_ATTIVA, today()->addDays(7)->format('d/m/Y')),
                 $socio,
+            ],
+            'abilitazione_in_scadenza' => [new AbilitazioneInScadenzaNotification($associazione, $socio->nome, 'Primo soccorso', today()->addDays(30)->format('d/m/Y'), $socio), $socio],
+            'abilitazioni_riepilogo' => [
+                new AbilitazioniInScadenzaNotification($associazione, [['persona' => $socio->nome_completo, 'tipo' => 'Primo soccorso', 'scade' => today()->addDays(30)->format('d/m/Y')]]),
+                $admin,
             ],
             'convocazione_gara' => [
                 new ConvocazioneNotification($socio, new Convocazione([

@@ -2,20 +2,25 @@
 
 namespace App\Models;
 
+use App\Contracts\HaScadenze;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HaAllegati;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Services\Economia\RimborsiSportivi;
+use App\Settings\RimborsiSportiviSettings;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use Spatie\MediaLibrary\HasMedia;
 
 /**
  * Richiesta di rimborso di un volontario (art. 17 D.Lgs. 117/2017): solo spese
  * sostenute davvero, con documento o, entro i limiti di legge, con
- * autocertificazione. Mai a forfait.
+ * autocertificazione. A forfait solo per i volontari sportivi (art. 29 D.Lgs.
+ * 36/2021), con regole proprie: vedi RimborsiSportivi.
  */
-class RimborsoSpese extends Model implements HasMedia
+class RimborsoSpese extends Model implements HaScadenze, HasMedia
 {
     use BelongsToAssociazione;
     use HaAllegati;
@@ -26,6 +31,10 @@ class RimborsoSpese extends Model implements HasMedia
     public const LIMITE_GIORNO = 10;
 
     public const LIMITE_MESE = 150;
+
+    public const TIPO_SPESE = 'spese';
+
+    public const TIPO_FORFETTARIO = 'forfettario';
 
     public const STATO_RICHIESTO = 'richiesto';
 
@@ -46,6 +55,7 @@ class RimborsoSpese extends Model implements HasMedia
 
     protected $attributes = [
         'stato' => 'richiesto',
+        'tipo' => self::TIPO_SPESE,
     ];
 
     protected $fillable = [
@@ -59,6 +69,9 @@ class RimborsoSpese extends Model implements HasMedia
         'deciso_da',
         'deciso_il',
         'pagato_il',
+        'tipo',
+        'manifestazione',
+        'data_manifestazione',
     ];
 
     protected function casts(): array
@@ -68,7 +81,36 @@ class RimborsoSpese extends Model implements HasMedia
             'totale' => 'decimal:2',
             'deciso_il' => 'datetime',
             'pagato_il' => 'date',
+            'data_manifestazione' => 'date',
         ];
+    }
+
+    /** Comunicazione trimestrale dei forfettari al Registro delle attività sportive. */
+    public static function scadenze(\DateTimeInterface $dal, \DateTimeInterface $al): array
+    {
+        $associazione = Associazione::query()->find((string) self::currentAssociazioneId());
+        if ($associazione === null || ! $associazione->asd()->attiva) {
+            return [];
+        }
+        $comunicati = $associazione->impostazioni(RimborsiSportiviSettings::class)->comunicati;
+
+        // Una scadenza cade entro quattro mesi dal primo giorno del suo trimestre
+        return array_values(self::query()->where('tipo', self::TIPO_FORFETTARIO)->whereIn('stato', [self::STATO_APPROVATO, self::STATO_PAGATO])
+            ->whereDate('data_manifestazione', '>=', Carbon::instance($dal)->subMonths(5))->whereDate('data_manifestazione', '<=', $al)
+            ->get(['id', 'data_manifestazione', 'totale'])
+            ->groupBy(fn (self $r) => $r->data_manifestazione?->year.'-'.$r->data_manifestazione?->quarter)
+            ->reject(fn ($righe, string $trimestre) => in_array($trimestre, $comunicati, true))
+            ->map(function ($righe, string $trimestre): array {
+                [$anno, $numero] = array_map('intval', explode('-', $trimestre));
+
+                return [
+                    'titolo' => 'Comunicare al Registro i rimborsi ai volontari sportivi',
+                    'dettaglio' => number_format((float) $righe->sum('totale'), 2, ',', '.')." €, trimestre {$numero} del {$anno}",
+                    'data' => RimborsiSportivi::entro($anno, $numero),
+                    'url' => route('rimborsi-sportivi.index', ['anno' => $anno, 'trimestre' => $numero]),
+                ];
+            })
+            ->filter(fn (array $s) => $s['data']->betweenIncluded($dal, $al))->all());
     }
 
     /**

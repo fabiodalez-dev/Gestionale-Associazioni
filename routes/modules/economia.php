@@ -13,6 +13,7 @@ use App\Http\Controllers\Economia\PrimaNotaController;
 use App\Http\Controllers\Economia\RaccoltaFondiController;
 use App\Http\Controllers\Economia\RendicontoCassaController;
 use App\Http\Controllers\Economia\ReportEconomicoController;
+use App\Http\Controllers\Economia\RimborsiSportiviController;
 use App\Http\Controllers\Economia\RimborsoSpeseController;
 use App\Http\Controllers\Economia\ScadenzarioController;
 use App\Http\Controllers\Economia\SollecitoQuoteController;
@@ -139,6 +140,15 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::post('/rimborsi-spese/{rimborso}/decidi', [RimborsoSpeseController::class, 'decidi'])->name('rimborsi.decidi');
     Route::post('/rimborsi-spese/{rimborso}/paga', [RimborsoSpeseController::class, 'paga'])->name('rimborsi.paga');
     Route::post('/rimborsi-spese/{rimborso}/annulla', [RimborsoSpeseController::class, 'annulla'])->name('rimborsi.annulla');
+
+    // Rimborsi forfettari dei volontari sportivi (modalità ASD/SSD)
+    Route::prefix('rimborsi-sportivi')->name('rimborsi-sportivi.')->middleware('asd')->group(function (): void {
+        Route::get('/', [RimborsiSportiviController::class, 'index'])->name('index');
+        Route::post('/', [RimborsiSportiviController::class, 'store'])->name('store');
+        Route::put('/delibera', [RimborsiSportiviController::class, 'impostazione'])->name('impostazione');
+        Route::post('/comunicato', [RimborsiSportiviController::class, 'comunicato'])->name('comunicato');
+        Route::get('/export', [RimborsiSportiviController::class, 'export'])->name('export');
+    });
 
     Route::get('/preventivo', [PreventivoController::class, 'index'])->name('preventivo.index');
     Route::put('/preventivo', [PreventivoController::class, 'update'])->name('preventivo.update');

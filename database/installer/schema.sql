@@ -3108,6 +3108,9 @@ CREATE TABLE `rimborsi_spese` (
   `pagato_il` date DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `tipo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'spese',
+  `manifestazione` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `data_manifestazione` date DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `rimborsi_spese_socio_id_foreign` (`socio_id`),
   KEY `rimborsi_spese_deciso_da_foreign` (`deciso_da`),
@@ -4335,6 +4338,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_24_150000_create_trasparenza_tables', 1),
 ('2026_12_24_160000_create_conti_tables', 1),
 ('2026_12_24_170000_add_codice_pagamento_to_quote', 1),
-('2026_12_24_170000_add_indirizzo_esterno_to_elenchi_trasparenza', 1);
+('2026_12_24_170000_add_indirizzo_esterno_to_elenchi_trasparenza', 1),
+('2026_12_24_180000_add_forfettari_to_rimborsi_spese', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

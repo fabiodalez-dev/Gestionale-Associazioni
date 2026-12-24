@@ -79,6 +79,9 @@ class Quota extends Model implements Pagabile
         'gateway_transaction_id',
         'payment_token',
         'payment_token_expires',
+        'importo_pieno',
+        'riduzione_id',
+        'riduzione_motivo',
     ];
 
     protected $hidden = [
@@ -100,6 +103,7 @@ class Quota extends Model implements Pagabile
         return [
             'anno' => 'integer',
             'importo' => 'decimal:2',
+            'importo_pieno' => 'decimal:2',
             'aliquota_iva' => 'decimal:2',
             'data_scadenza' => 'date',
             'data_pagamento' => 'date',
@@ -111,6 +115,12 @@ class Quota extends Model implements Pagabile
     {
         static::creating(function (self $quota): void {
             $quota->codice_pagamento ??= self::nuovoCodicePagamento();
+        });
+        // Importo cambiato a mano: la riduzione non lo spiega più
+        static::updating(function (self $quota): void {
+            if ($quota->isDirty('importo') && ! $quota->isDirty(['importo_pieno', 'riduzione_id', 'riduzione_motivo'])) {
+                $quota->fill(['importo_pieno' => null, 'riduzione_id' => null, 'riduzione_motivo' => null]);
+            }
         });
     }
 

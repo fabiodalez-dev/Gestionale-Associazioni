@@ -276,6 +276,7 @@ Route::prefix('a/{associazione:slug}')
                     Route::prefix('{tutela}')->middleware(RisolviTutela::class)->group(function (): void {
                         Route::get('/', [TesseraQuoteController::class, 'show'])->name('show');
                         Route::get('/quote/{quota}/pagamento', [PaginaPagamentoController::class, 'showTutela'])->name('pagamento');
+                        Route::post('/quote/{quota}/codice', [PaginaPagamentoController::class, 'codiceTutela'])->middleware('throttle:10,1')->name('codice');
                         Route::post('/quote/{quota}/pagamento', [PaginaPagamentoController::class, 'checkoutTutela'])->middleware('throttle:10,1')->name('checkout');
                         Route::get('/quote/{quota}/ricevuta', [RicevutaAreaRiservataController::class, 'tutela'])->name('ricevuta');
                         Route::post('/rinnova', [RinnovoAccountController::class, 'store'])->middleware('throttle:10,1')->name('rinnova');

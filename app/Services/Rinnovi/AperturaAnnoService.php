@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Services\Calendario\CalendarioAperture;
+use App\Services\Quote\CalcoloQuota;
 use App\Services\Tessere\AnnoSociale;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,8 @@ class AperturaAnnoService
 {
     public const TIPO_QUOTA = 'Quota Associativa';
 
+    public function __construct(private readonly CalcoloQuota $calcolo) {}
+
     /**
      * Anteprima dell'apertura: numeri e importi senza scrivere nulla.
      *
@@ -30,7 +33,7 @@ class AperturaAnnoService
      *     gia_aperte: int,
      *     da_generare: int,
      *     importo_totale: float,
-     *     per_tipo: list<array{tipo: string, soci: int, importo_unitario: float, importo_totale: float}>
+     *     per_tipo: list<array{tipo: string, soci: int, importo_unitario: float, ridotte: int, importo_totale: float}>
      * }
      */
     public function anteprima(Associazione $associazione, int $anno): array
@@ -39,9 +42,12 @@ class AperturaAnnoService
 
         $daGenerare = $this->querySociDaAprire($associazione, $anno)->with('tipoSocio')->get();
 
+        // Stesso calcolo di apri(): l'anteprima è quello che si creerà
+        $importi = $daGenerare->mapWithKeys(fn (Socio $s) => [$s->id => $this->calcolo->attributi($s, $this->importoPerSocio($s, $associazione), $anno)]);
+
         $perTipo = $daGenerare
             ->groupBy(fn (Socio $s) => $s->tipoSocio->nome ?? 'Senza tipo')
-            ->map(function ($soci, string $tipo) use ($associazione) {
+            ->map(function ($soci, string $tipo) use ($associazione, $importi) {
                 /** @var Socio $primo */
                 $primo = $soci->first();
                 $unitario = $this->importoPerSocio($primo, $associazione);
@@ -50,7 +56,8 @@ class AperturaAnnoService
                     'tipo' => $tipo,
                     'soci' => $soci->count(),
                     'importo_unitario' => $unitario,
-                    'importo_totale' => round($soci->sum(fn (Socio $s) => $this->importoPerSocio($s, $associazione)), 2),
+                    'ridotte' => $soci->filter(fn (Socio $s) => $importi[$s->id]['riduzione_id'] !== null)->count(),
+                    'importo_totale' => round($soci->sum(fn (Socio $s) => $importi[$s->id]['importo']), 2),
                 ];
             })
             ->sortBy('tipo')
@@ -61,7 +68,7 @@ class AperturaAnnoService
             'soci_attivi' => $sociAttivi,
             'gia_aperte' => $sociAttivi - $daGenerare->count(),
             'da_generare' => $daGenerare->count(),
-            'importo_totale' => round($daGenerare->sum(fn (Socio $s) => $this->importoPerSocio($s, $associazione)), 2),
+            'importo_totale' => round($importi->sum('importo'), 2),
             'per_tipo' => $perTipo,
         ];
     }
@@ -93,7 +100,7 @@ class AperturaAnnoService
                             'associazione_id' => $associazione->id,
                             'socio_id' => $socio->id,
                             'anno' => $anno,
-                            'importo' => $this->importoPerSocio($socio, $associazione),
+                            ...$this->calcolo->attributi($socio, $this->importoPerSocio($socio, $associazione), $anno),
                             'data_scadenza' => $scadenza,
                             'data_pagamento' => null,
                             'stato' => Quota::STATO_DA_PAGARE,
@@ -107,6 +114,7 @@ class AperturaAnnoService
         });
     }
 
+    /** Importo pieno, prima delle riduzioni. */
     public function importoPerSocio(Socio $socio, Associazione $associazione): float
     {
         return (float) ($socio->tipoSocio->costo_tessera ?? $associazione->costo_tessera ?? 0);

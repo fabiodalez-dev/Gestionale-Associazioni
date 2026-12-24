@@ -6,6 +6,7 @@ use App\Models\Movimento;
 use App\Models\Quota;
 use App\Models\Ricevuta;
 use App\Models\Socio;
+use App\Services\Quote\CalcoloQuota;
 use App\Services\Tessere\AnnoSociale;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
@@ -32,16 +33,19 @@ class QuoteAttivitaSportive
         ?int $anno = null,
         ?CarbonInterface $scadenza = null,
         ?string $natura = null,
+        bool $riduzioni = true,
     ): Quota {
         if ($categoria === Quota::CATEGORIA_ASSOCIATIVA || ! array_key_exists($categoria, Quota::CATEGORIE)) {
             throw new \InvalidArgumentException("Categoria non valida per una quota di attività sportiva: {$categoria}");
         }
 
+        $anno ??= AnnoSociale::delSocio($socio)->corrente();
+
         return Quota::query()->create([
             'associazione_id' => $socio->associazione_id,
             'socio_id' => $socio->id,
-            'anno' => $anno ?? AnnoSociale::delSocio($socio)->corrente(),
-            'importo' => round($importo, 2),
+            'anno' => $anno,
+            ...($riduzioni ? app(CalcoloQuota::class)->attributi($socio, round($importo, 2), $anno, $categoria) : ['importo' => round($importo, 2)]),
             'data_scadenza' => ($scadenza ?? today()->addDays(self::GIORNI_PAGAMENTO))->toDateString(),
             'stato' => Quota::STATO_DA_PAGARE,
             'tipo' => mb_substr($descrizione, 0, 100),

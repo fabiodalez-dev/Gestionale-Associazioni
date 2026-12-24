@@ -7,6 +7,7 @@ use App\Http\Controllers\Quote\PagamentoQuotaController;
 use App\Http\Controllers\Quote\PaginaPagamentoController;
 use App\Http\Controllers\Quote\QuotaController;
 use App\Http\Controllers\Quote\RicevutaController;
+use App\Http\Controllers\Quote\RiduzioneQuotaController;
 use App\Http\Controllers\Quote\Webhooks\PayPalWebhookController;
 use App\Http\Controllers\Quote\Webhooks\SatispayWebhookController;
 use App\Http\Controllers\Quote\Webhooks\StripeWebhookController;
@@ -45,6 +46,12 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::put('/quote/{quota}', [QuotaController::class, 'update'])->name('quote.update');
     Route::delete('/quote/{quota}', [QuotaController::class, 'destroy'])->name('quote.destroy');
 
+    // Riduzioni e codici sconto
+    Route::get('/quote/riduzioni', [RiduzioneQuotaController::class, 'index'])->name('quote.riduzioni.index');
+    Route::post('/quote/riduzioni', [RiduzioneQuotaController::class, 'store'])->name('quote.riduzioni.store');
+    Route::put('/quote/riduzioni/{riduzione}', [RiduzioneQuotaController::class, 'update'])->name('quote.riduzioni.update');
+    Route::delete('/quote/riduzioni/{riduzione}', [RiduzioneQuotaController::class, 'destroy'])->name('quote.riduzioni.destroy');
+
     Route::get('/quote/soci-search', [QuotaController::class, 'sociSearch'])->name('quote.soci-search');
     Route::get('/quote/export', [QuotaController::class, 'export'])->name('quote.export');
 
@@ -70,6 +77,11 @@ Route::post('/pagamento/{token}/checkout', [PaginaPagamentoController::class, 'c
     ->where('token', '[a-fA-F0-9]{64}')
     ->middleware('throttle:10,1')
     ->name('pagamento.checkout');
+
+Route::post('/pagamento/{token}/codice', [PaginaPagamentoController::class, 'codice'])
+    ->where('token', '[a-fA-F0-9]{64}')
+    ->middleware('throttle:10,1')
+    ->name('pagamento.codice');
 
 Route::get('/pagamento/{token}/ricevuta', [PaginaPagamentoController::class, 'ricevuta'])
     ->where('token', '[a-fA-F0-9]{64}')

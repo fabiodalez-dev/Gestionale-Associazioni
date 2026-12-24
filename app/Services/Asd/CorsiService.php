@@ -723,6 +723,8 @@ class CorsiService
                 $corso->stagione,
                 $this->slitta($scadenza->lt(today()) ? today() : $scadenza, $socio),
                 natura: $piano->natura ?? $corso->natura,
+                // Rimette quote tolte: l'importo è già quello ridotto
+                riduzioni: false,
             );
             $prima ??= $quota;
         }

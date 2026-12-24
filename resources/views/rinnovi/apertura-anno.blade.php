@@ -71,6 +71,7 @@
                             <th>Tipo socio</th>
                             <th class="text-end">Soci</th>
                             <th class="text-end">Quota unitaria</th>
+                            <th class="text-end">Con riduzione</th>
                             <th class="text-end">Totale</th>
                         </tr>
                     </thead>
@@ -80,6 +81,7 @@
                                 <td>{{ $riga['tipo'] }}</td>
                                 <td class="text-end">{{ $riga['soci'] }}</td>
                                 <td class="text-end">&euro; {{ number_format($riga['importo_unitario'], 2, ',', '.') }}</td>
+                                <td class="text-end">{{ $riga['ridotte'] ?: '—' }}</td>
                                 <td class="text-end">&euro; {{ number_format($riga['importo_totale'], 2, ',', '.') }}</td>
                             </tr>
                         @endforeach

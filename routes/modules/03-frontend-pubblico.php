@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccessoConLinkController;
 use App\Http\Controllers\EmailConferme\RicevutaAreaRiservataController;
 use App\Http\Controllers\FrontendPubblico\Account\DashboardAccountController;
 use App\Http\Controllers\FrontendPubblico\Account\DiventaSocioController;
@@ -154,6 +155,17 @@ Route::prefix('a/{associazione:slug}')
         Route::post('/login', [LoginController::class, 'login'])
             ->middleware('throttle:30,1')
             ->name('login.attempt');
+
+        // Accesso con link via email (monouso, spento finché l'associazione non lo attiva)
+        Route::post('/accesso-link', [AccessoConLinkController::class, 'richiedi'])
+            ->middleware('throttle:5,1')
+            ->name('accesso-link');
+        Route::get('/accesso-link/{token}', [AccessoConLinkController::class, 'mostra'])
+            ->where('token', '[a-f0-9]{64}')->middleware('throttle:20,1')
+            ->name('accesso-link.mostra');
+        Route::post('/accesso-link/{token}', [AccessoConLinkController::class, 'entra'])
+            ->where('token', '[a-f0-9]{64}')->middleware('throttle:10,1')
+            ->name('accesso-link.entra');
 
         Route::post('/logout', [LoginController::class, 'logout'])
             ->middleware(AutenticaAccount::class.':account')

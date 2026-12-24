@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Struttura;
 use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Services\Tessere\TesseraWallet;
+use App\Settings\AccessoSettings;
 use App\Settings\GoogleCalendarSettings;
 use App\Settings\SmsSettings;
 use App\Settings\WalletSettings;
@@ -75,6 +76,15 @@ class ServiziEsterniController extends Controller
         $associazione->impostazioni(SmsSettings::class)->aggiorna($nuovi);
 
         return redirect()->route('configurazioni.index', ['section' => 'sms'])->with('success', 'Impostazioni salvate.');
+    }
+
+    public function accesso(Request $request): RedirectResponse
+    {
+        $associazione = $this->associazione();
+        $this->authorize('manageSettings', $associazione);
+        $associazione->impostazioni(AccessoSettings::class)->aggiorna(['link_email' => $request->boolean('link_email')]);
+
+        return redirect()->route('configurazioni.index', ['section' => 'accesso'])->with('success', 'Impostazioni salvate.');
     }
 
     private function associazione(): Associazione

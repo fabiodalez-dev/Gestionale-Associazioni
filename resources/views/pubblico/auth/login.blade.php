@@ -44,6 +44,17 @@
 
                     <hr>
 
+                    @if (\App\Services\Accesso\AccessoConLink::attivo($associazione))
+                        <form method="POST" action="{{ route('pubblico.accesso-link', $associazione->slug) }}" class="mb-3">
+                            @csrf
+                            <label for="email_link" class="form-label">{{ __('Oppure entra con un link via email') }}</label>
+                            <div class="input-group">
+                                <input type="email" name="email" id="email_link" value="{{ old('email') }}" class="form-control" required autocomplete="email">
+                                <button type="submit" class="btn btn-outline-secondary">{{ __('Invia link') }}</button>
+                            </div>
+                        </form>
+                    @endif
+
                     <p class="small mb-1">
                         <a href="{{ route('pubblico.password.richiesta', $associazione->slug) }}">{{ __('Password dimenticata?') }}</a>
                     </p>

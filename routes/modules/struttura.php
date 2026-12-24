@@ -85,6 +85,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/configurazioni/moduli', [ModuliController::class, 'update'])->name('configurazioni.moduli');
         Route::post('/configurazioni/google-calendar', [GoogleCalendarController::class, 'update'])->name('configurazioni.google-calendar');
         // Modalità ASD/SSD (issue #83): si accende da qui, le sue pagine sono in routes/modules/asd.php
+        Route::post('/configurazioni/accesso', [ServiziEsterniController::class, 'accesso'])->name('configurazioni.accesso');
         Route::post('/configurazioni/wallet', [ServiziEsterniController::class, 'wallet'])->name('configurazioni.wallet');
         Route::post('/configurazioni/sms', [ServiziEsterniController::class, 'sms'])->name('configurazioni.sms');
         Route::post('/configurazioni/asd', [AsdController::class, 'update'])->name('configurazioni.asd');

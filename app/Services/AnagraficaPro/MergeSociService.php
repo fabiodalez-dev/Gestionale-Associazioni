@@ -15,12 +15,14 @@ use App\Models\IscrizionePush;
 use App\Models\Istruttore;
 use App\Models\LetteraDestinatario;
 use App\Models\MandatoSepa;
+use App\Models\MovimentoIngresso;
 use App\Models\PagamentoDaVerificare;
 use App\Models\PrenotazioneSpazio;
 use App\Models\PresenzaSede;
 use App\Models\Quota;
 use App\Models\Ricevuta;
 use App\Models\RimborsoSpese;
+use App\Models\SchedaMinore;
 use App\Models\Socio;
 use App\Models\StoricoAttivitaSocio;
 use App\Models\Tessera;
@@ -212,10 +214,11 @@ class MergeSociService
                 ->where('socio_id', $duplicato->id)
                 ->update(['socio_id' => $principale->id]);
 
+            // L'autorizzazione alle schede dei minori vale per la persona: dopo l'unione va ridata
             $istruttori = Istruttore::query()->withoutGlobalScopes()
                 ->where('associazione_id', $associazioneId)
                 ->where('socio_id', $duplicato->id)
-                ->update(['socio_id' => $principale->id]);
+                ->update(['socio_id' => $principale->id, 'vede_schede_minori' => false]);
 
             $storico = StoricoAttivitaSocio::allTenants()
                 ->where('associazione_id', $associazioneId)
@@ -246,7 +249,12 @@ class MergeSociService
 
             // Registro dei volontari, mandati SEPA, rimborsi spese, materiale
             // e dispositivi push: nessun vincolo sul socio, si spostano tutti
-            foreach ([VolontarioRegistro::class, MandatoSepa::class, RimborsoSpese::class, ConsegnaMateriale::class, IscrizionePush::class, PrenotazioneSpazio::class] as $modello) {
+            // Una sola scheda del minore per socio: vale quella del principale
+            if (! SchedaMinore::query()->withoutGlobalScopes()->where('socio_id', $principale->id)->exists()) {
+                SchedaMinore::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)->where('socio_id', $duplicato->id)->update(['socio_id' => $principale->id]);
+            }
+
+            foreach ([VolontarioRegistro::class, MandatoSepa::class, RimborsoSpese::class, ConsegnaMateriale::class, IscrizionePush::class, PrenotazioneSpazio::class, MovimentoIngresso::class] as $modello) {
                 $modello::query()->withoutGlobalScopes()
                     ->where('associazione_id', $associazioneId)
                     ->where('socio_id', $duplicato->id)

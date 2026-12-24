@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\Socio;
 use App\Models\Tutela;
+use App\Services\Asd\SchedeMinori;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -33,7 +34,7 @@ class TutelaAdminController extends Controller
         ]);
     }
 
-    public function store(Request $request, Account $account): RedirectResponse
+    public function store(Request $request, Account $account, SchedeMinori $schede): RedirectResponse
     {
         $this->authorize('gestisci', $account);
 
@@ -44,9 +45,14 @@ class TutelaAdminController extends Controller
             'verificata' => ['accepted'],
         ]);
 
-        DB::transaction(function () use ($request, $account, $dati): void {
+        DB::transaction(function () use ($request, $account, $dati, $schede): void {
             $account = Account::forAssociazione($account->associazione_id)->lockForUpdate()->findOrFail($account->id);
             $socio = Socio::forAssociazione($account->associazione_id)->lockForUpdate()->findOrFail($dati['socio_id']);
+
+            // Il tutore apre la scheda riservata: chi non la può leggere non deve poterci arrivare registrandone uno
+            if ($schede->attive($account->associazione) && $request->user()->cannot('leggiSchedaMinore', $socio)) {
+                throw ValidationException::withMessages(['socio_id' => 'Con le schede dei minori accese, le tutele le registra chi ha il permesso «Schede riservate dei minori».']);
+            }
 
             if (! $account->isAttivo() || ! $account->hasVerifiedEmail() || $account->socio_id === $socio->id) {
                 throw ValidationException::withMessages(['socio_id' => 'Scegli un account attivo, verificato e distinto dal minore.']);

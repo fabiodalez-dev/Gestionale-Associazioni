@@ -289,6 +289,11 @@ Schedule::command('spazi:prenotazioni')
     ->hourlyAt(50)
     ->withoutOverlapping();
 
+// Schede dei minori che non servono più
+Schedule::command('minori:cancella-schede')
+    ->dailyAt('03:40')
+    ->withoutOverlapping();
+
 // La notifica di Satispay può perdersi: i pagamenti aperti si rileggono
 Schedule::command('satispay:ricontrolla')
     ->everyTenMinutes()

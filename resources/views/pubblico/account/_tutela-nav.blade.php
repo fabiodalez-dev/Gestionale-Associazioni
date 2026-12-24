@@ -3,4 +3,7 @@
     <a href="{{ route('pubblico.account.tutele.show', [$associazione->slug, $tutela]) }}">{{ __('Tessera e quote') }}</a>
     <a href="{{ route('pubblico.account.tutele.prenotazioni', [$associazione->slug, $tutela]) }}">{{ __('Prenotazioni') }}</a>
     <a href="{{ route('pubblico.account.tutele.modifica-dati', [$associazione->slug, $tutela]) }}">{{ __('Modifica dati') }}</a>
+    @if (app(\App\Services\Asd\SchedeMinori::class)->raggiungibile($tutela->socio))
+        <a href="{{ route('pubblico.account.tutele.scheda', [$associazione->slug, $tutela]) }}">{{ __('Scheda riservata') }}</a>
+    @endif
 </nav>

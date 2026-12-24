@@ -15,6 +15,7 @@ use App\Models\IscrizionePush;
 use App\Models\Istruttore;
 use App\Models\LetteraDestinatario;
 use App\Models\MandatoSepa;
+use App\Models\MovimentoIngresso;
 use App\Models\Prenotazione;
 use App\Models\PrenotazioneSpazio;
 use App\Models\Proposta;
@@ -22,7 +23,9 @@ use App\Models\RichiestaIscrizione;
 use App\Models\RimborsoSpese;
 use App\Models\RubricaScheda;
 use App\Models\Socio;
+use App\Models\Utente;
 use App\Models\VolontarioRegistro;
+use App\Services\Asd\SchedeMinori;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
@@ -81,6 +84,7 @@ class DatiPersonali
             'lettere_su_carta' => LetteraDestinatario::query()->withoutGlobalScopes()->with(['lettera' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->get()
                 ->map(fn (LetteraDestinatario $d) => ['oggetto' => $d->lettera?->oggetto, 'preparata_il' => $d->created_at?->toIso8601String(), 'importo' => $d->importo])->all(),
             'dispositivi_notifiche' => $this->righe(IscrizionePush::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->get(), ['impronta', 'p256dh', 'auth']),
+            'scheda_minore' => $this->schedaMinore($socio),
             // Modalità ASD/SSD (issue #83)
             'tesseramenti_sportivi' => $this->righe($socio->tesseramentiSportivi()->withoutGlobalScopes()->orderBy('stagione')->get(), ['affiliazione_id']),
             'iscrizioni_corso' => $socio->iscrizioniCorso()->withoutGlobalScopes()->with(['corso' => fn ($q) => $q->withoutGlobalScopes()->withTrashed()])->orderBy('data_iscrizione')->get()
@@ -143,6 +147,32 @@ class DatiPersonali
         ];
 
         return $sezioni;
+    }
+
+    /**
+     * Dati sulla salute: entrano solo se li esporta dal gestionale chi ha il
+     * permesso. In ogni altro caso resta l'avviso che la scheda esiste.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function schedaMinore(Socio $socio): ?array
+    {
+        $schede = app(SchedeMinori::class);
+        $scheda = $schede->scheda($socio);
+        $movimenti = $schede->movimenti($socio, null);
+        if ($scheda === null && $movimenti->isEmpty()) {
+            return null;
+        }
+        $utente = auth('web')->user();
+        if (! $utente instanceof Utente || $utente->cannot('leggiSchedaMinore', $socio)) {
+            return ['avviso' => 'Esiste una scheda riservata, non inclusa: il tutore la legge dal suo account e la può chiedere alla segreteria.'];
+        }
+        $schede->annotaAccesso($socio, $utente);
+
+        return [
+            'scheda' => $scheda === null ? null : ['compilata_da' => $scheda->compilata_da, 'aggiornata_il' => $scheda->aggiornata_il?->toIso8601String(), 'firmata_il' => $scheda->firmata_il?->toIso8601String(), 'firmata_da' => $scheda->firmata_da] + $scheda->dati,
+            'entrate_uscite' => $movimenti->map(fn (MovimentoIngresso $m): array => ['quando' => $m->registrato_il?->toIso8601String(), 'tipo' => $m->tipo, 'con_chi' => $m->con_chi])->all(),
+        ];
     }
 
     /**

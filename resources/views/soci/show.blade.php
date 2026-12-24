@@ -95,6 +95,11 @@
                 {{-- Contatti rapidi (f.10) + email diretta (f.12) — modulo comunicazione --}}
                 @includeIf('comunicazione.soci._contatti-rapidi', ['socio' => $socio, 'dimensione' => 'md'])
                 @includeIf('comunicazione.soci._invia-email', ['socio' => $socio])
+                @if ($socio->isMinorenne() && app(\App\Services\Asd\SchedeMinori::class)->raggiungibile($socio))
+                    @can('leggiSchedaMinore', $socio)
+                        <a href="{{ route('soci.scheda-minore', $socio) }}" class="btn btn-outline-secondary"><i class="bi bi-shield-lock"></i>Scheda del minore</a>
+                    @endcan
+                @endif
                 @can('esportaDatiPersonali', $socio)
                     <a href="{{ route('soci.dati-personali', $socio) }}" class="btn btn-outline-secondary" title="Archivio ZIP con tutti i dati personali del socio (richiesta di accesso GDPR)"><i class="bi bi-file-earmark-zip"></i>Dati personali</a>
                 @endcan

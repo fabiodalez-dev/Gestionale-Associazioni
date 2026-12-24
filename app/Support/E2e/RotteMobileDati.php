@@ -91,7 +91,7 @@ final class RotteMobileDati
         if (! $tenant->asd()->attiva) {
             $tenant->asd()->aggiorna(['attiva' => true]);
         }
-        $tenant->impostazioni(CorsiSettings::class)->aggiorna(['area_istruttori' => true]);
+        $tenant->impostazioni(CorsiSettings::class)->aggiorna(['area_istruttori' => true, 'schede_minori' => true]);
 
         $esistente = Socio::withoutGlobalScopes()->where('email', self::SOCIO_EMAIL)->first();
         if ($esistente !== null) {
@@ -487,6 +487,7 @@ final class RotteMobileDati
             'tipo_compenso' => Istruttore::COMPENSO_ORARIO,
             'tariffa_oraria' => 18.5,
         ]);
+        $istruttore->forceFill(['vede_schede_minori' => true])->save();
         if ($corso === null) {
             return;
         }

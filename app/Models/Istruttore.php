@@ -83,12 +83,23 @@ class Istruttore extends Model
         'note',
     ];
 
+    protected static function booted(): void
+    {
+        // L'autorizzazione vale per la persona: con un altro socio collegato va ridata
+        static::updating(function (self $istruttore): void {
+            if ($istruttore->isDirty('socio_id')) {
+                $istruttore->vede_schede_minori = false;
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [
             'tariffa_oraria' => 'decimal:2',
             'percentuale' => 'decimal:2',
             'attivo' => 'boolean',
+            'vede_schede_minori' => 'boolean',
         ];
     }
 

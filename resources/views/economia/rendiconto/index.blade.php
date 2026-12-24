@@ -86,10 +86,12 @@
                 <div class="col-6 col-md-3">
                     <label class="form-label" for="saldo_cassa{{ $suffisso }}">Cassa al 31/12/{{ $anno - $i }}</label>
                     <input type="number" step="0.01" min="0" class="form-control" id="saldo_cassa{{ $suffisso }}" name="saldo_cassa{{ $suffisso }}" value="{{ old('saldo_cassa'.$suffisso, $campo($saldi['cassa'][$i])) }}">
+                    @if ($daiConti[$i]['cassa'] !== null)<div class="form-text" data-dai-conti>Dai conti: {{ $importo($daiConti[$i]['cassa']) }}</div>@endif
                 </div>
                 <div class="col-6 col-md-3">
                     <label class="form-label" for="saldo_banca{{ $suffisso }}">Banca al 31/12/{{ $anno - $i }}</label>
                     <input type="number" step="0.01" class="form-control" id="saldo_banca{{ $suffisso }}" name="saldo_banca{{ $suffisso }}" value="{{ old('saldo_banca'.$suffisso, $campo($saldi['banca'][$i])) }}">
+                    @if ($daiConti[$i]['banca'] !== null)<div class="form-text" data-dai-conti>Dai conti: {{ $importo($daiConti[$i]['banca']) }}</div>@endif
                 </div>
             @endforeach
             <div class="col-12">

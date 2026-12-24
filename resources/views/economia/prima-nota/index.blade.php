@@ -97,6 +97,16 @@
             </select>
         </div>
     @endif
+    @if ($conti->isNotEmpty())
+        <div class="col-auto">
+            <label for="filtroConto" class="form-label mb-0 small text-muted">Conto</label>
+            <select name="conto_id" id="filtroConto" class="form-select">
+                <option value="">Tutti</option>
+                @foreach ($conti as $conto)<option value="{{ $conto->id }}" @selected($filtri['conto_id'] === $conto->id)>{{ $conto->nome }}</option>@endforeach
+                <option value="nessuno" @selected($filtri['conto_id'] === 'nessuno')>Senza conto</option>
+            </select>
+        </div>
+    @endif
     <div class="col-auto">
         <label for="filtroGiustificativi" class="form-label mb-0 small text-muted">Giustificativi</label>
         <select name="giustificativi" id="filtroGiustificativi" class="form-select">
@@ -146,7 +156,7 @@
                             <span class="badge bg-info-subtle text-info-emphasis ms-1" title="Progetto"><i class="bi bi-kanban"></i> {{ $movimento->progetto->nome }}</span>
                         @endif
                     </td>
-                    <td>{{ $movimento->metodo ?: '—' }}</td>
+                    <td>{{ $movimento->metodo ?: '—' }}@if ($movimento->conto)<div class="small text-muted">{{ $movimento->conto->nome }}</div>@endif</td>
                     <td class="text-end text-success">
                         {{ $movimento->tipo === \App\Models\Movimento::TIPO_ENTRATA ? '€ '.number_format((float) $movimento->importo, 2, ',', '.') : '' }}
                     </td>
@@ -182,6 +192,7 @@
                                         data-metodo="{{ $movimento->metodo }}"
                                         data-progetto="{{ $movimento->progetto_id }}"
                                         data-sede="{{ $movimento->sede_id }}"
+                                        data-conto="{{ $movimento->conto_id }}"
                                         data-natura="{{ $movimento->natura }}">
                                     <i class="bi bi-pencil"></i>
                                 </button>
@@ -264,6 +275,15 @@
                     <input type="text" name="metodo" id="campoMetodo" class="form-control" maxlength="50"
                            placeholder="contanti, bonifico, POS, ..." value="{{ old('metodo') }}">
                 </div>
+                @if ($conti->isNotEmpty())
+                    <div class="mb-3">
+                        <label for="campoConto" class="form-label">Conto</label>
+                        <select name="conto_id" id="campoConto" class="form-select">
+                            <option value="">Secondo il metodo</option>
+                            @foreach ($conti as $conto)<option value="{{ $conto->id }}" @selected(old('conto_id') === $conto->id)>{{ $conto->nome }}{{ $conto->attivo ? '' : ' (chiuso)' }}</option>@endforeach
+                        </select>
+                    </div>
+                @endif
                 <div class="mb-3">
                     <label for="campoFile" class="form-label">Giustificativi</label>
                     <input type="file" name="file[]" id="campoFile" class="form-control" multiple>
@@ -364,6 +384,8 @@
             if (campoProgetto) campoProgetto.value = btn.dataset.progetto || '';
             var campoNatura = document.getElementById('campoNatura');
             if (campoNatura) campoNatura.value = btn.dataset.natura || '';
+            var campoConto = document.getElementById('campoConto');
+            if (campoConto) campoConto.value = btn.dataset.conto || '';
             var campoSede = document.getElementById('campoSede');
             if (campoSede && (btn.dataset.sede || campoSede.querySelector('option[value=""]'))) campoSede.value = btn.dataset.sede || '';
             if (modal) modal.show();

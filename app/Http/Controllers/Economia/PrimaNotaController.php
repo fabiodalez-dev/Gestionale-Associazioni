@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Economia\SalvaMovimentoRequest;
 use App\Models\Associazione;
 use App\Models\CategoriaMovimento;
+use App\Models\Conto;
 use App\Models\Esercizio;
 use App\Models\Movimento;
 use App\Models\Progetto;
@@ -47,7 +48,7 @@ class PrimaNotaController extends Controller
         }
 
         $query = $this->applicaFiltri(Movimento::query(), $request)
-            ->with(['categoria', 'origine', 'progetto'])
+            ->with(['categoria', 'origine', 'progetto', 'conto'])
             ->withCount('media')
             ->orderByDesc('data')
             ->orderByDesc('created_at')
@@ -91,6 +92,7 @@ class PrimaNotaController extends Controller
             'categorie' => CategoriaMovimento::query()->orderBy('tipo')->orderBy('nome')->get(),
             // f.13 piano "Organizzazione 3": progetti del tenant per select e filtro
             'progetti' => Progetto::query()->orderBy('nome')->get(['id', 'nome']),
+            'conti' => Conto::query()->orderBy('nome')->get(['id', 'nome', 'attivo']),
             'asdAttiva' => $this->asdAttiva($tenantId),
             'filtri' => [
                 'dal' => $request->query('dal'),
@@ -99,6 +101,7 @@ class PrimaNotaController extends Controller
                 'categoria_id' => $request->query('categoria_id'),
                 'progetto_id' => $request->query('progetto_id'),
                 'giustificativi' => $request->query('giustificativi'),
+                'conto_id' => $request->query('conto_id'),
             ],
         ]);
     }
@@ -114,6 +117,7 @@ class PrimaNotaController extends Controller
             'categoria_id' => $request->validated('categoria_id'),
             'descrizione' => $request->validated('descrizione'),
             'metodo' => $request->validated('metodo'),
+            'conto_id' => $request->validated('conto_id'),
             'progetto_id' => $request->validated('progetto_id'),
             'sede_id' => $request->validated('sede_id'),
             // Natura fiscale (modalità ASD/SSD): vuota = quella della categoria
@@ -135,7 +139,14 @@ class PrimaNotaController extends Controller
         }
 
         $this->conAllegati($request, function () use ($request, $movimento): Movimento {
-            $movimento->update($request->safe()->except('file'));
+            $dati = $request->safe()->except('file');
+            if ($movimento->conto_id !== null && $movimento->conto === null) {
+                // Conto di un'altra sede, che chi modifica non vede: resta quello
+                unset($dati['conto_id']);
+            } else {
+                $dati['conto_id'] ??= Conto::perMetodo($movimento->associazione_id, $dati['metodo'] ?? null, $dati['sede_id'] ?? null);
+            }
+            $movimento->update($dati);
 
             return $movimento;
         });
@@ -240,6 +251,10 @@ class PrimaNotaController extends Controller
         // f.13 piano "Organizzazione 3": filtro per progetto imputato
         if (filled($request->query('progetto_id'))) {
             $query->where('progetto_id', (string) $request->query('progetto_id'));
+        }
+
+        if (filled($request->query('conto_id'))) {
+            $request->query('conto_id') === 'nessuno' ? $query->whereNull('conto_id') : $query->where('conto_id', (string) $request->query('conto_id'));
         }
 
         if ($request->query('giustificativi') === 'senza') {

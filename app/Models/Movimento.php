@@ -76,6 +76,7 @@ class Movimento extends Model implements HasMedia
         'origine_id',
         'registrato_da',
         'raccolta_id',
+        'conto_id',
     ];
 
     protected function casts(): array
@@ -116,6 +117,10 @@ class Movimento extends Model implements HasMedia
         // (BelongsToAssociazione, evento creating registrato prima di questo)
         $iva = fn (Movimento $movimento) => app(IvaMovimento::class)->applica($movimento);
         static::creating($iva);
+        // Senza un conto scelto vale quello del metodo di pagamento
+        static::creating(function (Movimento $movimento): void {
+            $movimento->conto_id ??= Conto::perMetodo((string) $movimento->associazione_id, $movimento->metodo, $movimento->sede_id);
+        });
         // saving e non updating: anche un salvataggio senza modifiche dà
         // l'IVA a un movimento commerciale registrato con l'IVA spenta
         static::saving(function (Movimento $movimento) use ($iva): void {
@@ -262,6 +267,16 @@ class Movimento extends Model implements HasMedia
     public function progetto(): BelongsTo
     {
         return $this->belongsTo(Progetto::class, 'progetto_id');
+    }
+
+    /**
+     * Conto o cassa su cui sta il denaro.
+     *
+     * @return BelongsTo<Conto, $this>
+     */
+    public function conto(): BelongsTo
+    {
+        return $this->belongsTo(Conto::class, 'conto_id');
     }
 
     /**

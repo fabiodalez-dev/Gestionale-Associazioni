@@ -10,6 +10,7 @@ use App\Models\RendicontoCassa;
 use App\Models\Riunione;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Economia\RendicontoPerCassa;
+use App\Services\Economia\SaldiConti;
 use App\Services\Struttura\LogoAssociazione;
 use App\Settings\EnteSettings;
 use App\Support\VociRendiconto;
@@ -32,7 +33,7 @@ class RendicontoCassaController extends Controller
 {
     use AuthorizesRequests;
 
-    public function index(Request $request, PrimaNotaService $primaNota): View
+    public function index(Request $request, PrimaNotaService $primaNota, SaldiConti $saldiConti): View
     {
         $this->authorize('viewAny', RendicontoCassa::class);
 
@@ -53,6 +54,7 @@ class RendicontoCassaController extends Controller
             'rendiconto' => $rendiconto,
             'modello' => $modello,
             'personalita' => $personalita,
+            'daiConti' => array_map(fn (int $a) => $a < now()->year ? $saldiConti->perRendiconto("{$a}-12-31") : ['cassa' => null, 'banca' => null], [$rendiconto->anno, $rendiconto->anno - 1]),
             'limiteSuperato' => $rendiconto->limiteSuperato($modello, $personalita),
             'categorie' => $categorie,
             // Solo per le categorie senza voce: si salvano su conferma

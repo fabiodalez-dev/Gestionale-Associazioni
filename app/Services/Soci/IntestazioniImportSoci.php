@@ -38,7 +38,10 @@ class IntestazioniImportSoci
     ];
 
     /** Campi che la mappatura deve sempre coprire. */
-    public const CAMPI_OBBLIGATORI = ['nome', 'cognome', 'email'];
+    public const CAMPI_OBBLIGATORI = ['nome', 'cognome'];
+
+    /** Ne serve almeno uno, per riconoscere il socio alla prossima importazione. */
+    public const CAMPI_IDENTIFICATIVI = ['email', 'codice_fiscale', 'numero_socio'];
 
     /**
      * Sinonimi IT/EN per ogni campo standard, scritti in chiaro:

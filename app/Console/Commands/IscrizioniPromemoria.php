@@ -29,7 +29,7 @@ class IscrizioniPromemoria extends Command
     {
         $inviati = 0;
 
-        foreach (Associazione::query()->get() as $associazione) {
+        foreach (Associazione::query()->where('attiva', true)->get() as $associazione) {
             $giorni = $associazione->iscrizioni()->giorni_decisione;
             if ($giorni === 0) {
                 continue;

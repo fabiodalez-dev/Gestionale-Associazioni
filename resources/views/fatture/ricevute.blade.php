@@ -44,7 +44,7 @@
                     <tr class="collapse" id="f-{{ $fattura->id }}">
                         <td colspan="7" class="bg-body-tertiary">
                             @if ($fattura->pagata_il)
-                                <form method="POST" action="{{ route('fatture-ricevute.annulla', $fattura) }}" data-conferma="Annullare il pagamento? Il movimento esce dalla prima nota.">
+                                <form method="POST" action="{{ route('fatture-ricevute.annulla', $fattura) }}" data-conferma="Annullare il pagamento? Il movimento esce dalla prima nota, con i giustificativi allegati a quella riga.">
                                     @csrf
                                     <button type="submit" class="btn btn-sm btn-outline-warning">Annulla il pagamento</button>
                                 </form>

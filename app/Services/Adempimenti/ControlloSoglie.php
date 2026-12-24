@@ -45,7 +45,7 @@ class ControlloSoglie
             $dipendenti = $dati->get($anno)?->dipendenti_medi;
             $dipendenti = $dipendenti === null ? null : (float) $dipendenti;
 
-            $voci[] = $this->rendiconto($entrate[$anno], $ente->personalita_giuridica);
+            $voci[] = $this->rendiconto($anno, $rendiconto->entratePerLimiti(), $entrate[$anno], $ente->personalita_giuridica);
             $voci[] = $this->entrate('compensi', 'Compensi da pubblicare', $entrate[$anno], SoglieDiLegge::COMPENSI_PUBBLICATI, 'Pubblica ogni anno sul sito i compensi dati ad amministratori, organi di controllo, dirigenti e associati.');
             $voci[] = $this->entrate('bilancio_sociale', 'Bilancio sociale', $entrate[$anno], SoglieDiLegge::BILANCIO_SOCIALE, 'Deposita il bilancio sociale al RUNTS e pubblicalo sul sito.');
             $voci[] = $this->dueSuTre('organo_controllo', 'Organo di controllo', SoglieDiLegge::ORGANO_CONTROLLO, $anno, $entrate, $dati, 'L\'assemblea deve nominare un organo di controllo.');
@@ -62,13 +62,24 @@ class ControlloSoglie
     }
 
     /**
-     * Soglie superate o vicine, per la dashboard.
+     * Soglie da mostrare in dashboard: quelle superate nell'ultimo anno
+     * finito, che hanno già fatto scattare un obbligo, e quelle superate o
+     * vicine nell'anno in corso.
      *
-     * @return list<array{codice: string, nome: string, stato: string, dato: string, testo: string, norma: string, url: string}>
+     * @return list<array{codice: string, nome: string, stato: string, dato: string, testo: string, norma: string, url: string, anno: int|null}>
      */
-    public function daSeguire(Associazione $associazione, int $anno): array
+    public function daSeguire(Associazione $associazione): array
     {
-        return array_values(array_filter($this->calcola($associazione, $anno), fn (array $v) => in_array($v['stato'], [self::VICINA, self::SUPERATA], true)));
+        $anno = (int) now('Europe/Rome')->format('Y');
+        // Soci, volontari e contanti si guardano solo oggi
+        $diOggi = fn (array $v): bool => preg_match('/^(soci|lavoratori|contanti)/', $v['codice']) === 1;
+        $finito = array_filter($this->calcola($associazione, $anno - 1), fn (array $v) => $v['stato'] === self::SUPERATA && ! $diOggi($v));
+        $corrente = array_filter($this->calcola($associazione, $anno), fn (array $v) => in_array($v['stato'], [self::VICINA, self::SUPERATA], true));
+
+        return [
+            ...array_map(fn (array $v) => $v + ['anno' => $anno - 1], array_values($finito)),
+            ...array_map(fn (array $v) => $v + ['anno' => $diOggi($v) ? null : $anno], array_values($corrente)),
+        ];
     }
 
     /** Importo da cui un pagamento in contanti è vietato per questa associazione. */
@@ -88,8 +99,9 @@ class ControlloSoglie
     }
 
     /** @return array{codice: string, nome: string, stato: string, dato: string, testo: string, norma: string, url: string} */
-    private function rendiconto(float $entrate, bool $personalita): array
+    private function rendiconto(int $anno, float $entrate, float $dellAnno, bool $personalita): array
     {
+        // Il modello dipende dalle entrate dell'anno prima, come nella pagina del rendiconto
         $limite = $personalita ? SoglieDiLegge::RENDICONTO_AGGREGATO : SoglieDiLegge::RENDICONTO_CASSA;
         $testo = match (true) {
             $entrate > $limite => 'Il rendiconto per cassa non basta più: serve il bilancio con stato patrimoniale, rendiconto gestionale e relazione di missione.',
@@ -97,7 +109,12 @@ class ControlloSoglie
             default => 'Puoi usare il rendiconto per cassa, anche in forma aggregata (Modello E).',
         };
 
-        return $this->voce('rendiconto', 'Rendiconto per cassa', $this->stato($entrate / $limite), $this->euro($entrate).' di entrate su '.$this->euro($limite), $testo);
+        if ($entrate <= $limite && $dellAnno > $limite) {
+            $testo .= ' Con le entrate del '.$anno.' non basterà più dal rendiconto del '.($anno + 1).'.';
+        }
+
+        return $this->voce('rendiconto', "Rendiconto per cassa del {$anno}", $entrate > $limite ? self::SUPERATA : $this->stato(min(1, max($entrate, $dellAnno) / $limite)),
+            'Entrate del '.($anno - 1).': '.$this->euro($entrate).', limite '.$this->euro($limite).". Entrate del {$anno}, che contano per l'anno dopo: ".$this->euro($dellAnno), $testo);
     }
 
     /** @return array{codice: string, nome: string, stato: string, dato: string, testo: string, norma: string, url: string} */
@@ -118,15 +135,18 @@ class ControlloSoglie
     private function dueSuTre(string $codice, string $nome, array $limiti, int $anno, array $entrate, Collection $dati, string $obbligo): array
     {
         $esito = $righe = [];
+        $vicini = 0;
         foreach ([$anno - 1, $anno] as $a) {
             $valori = ['attivo' => $dati->get($a)?->totale_attivo, 'entrate' => $entrate[$a], 'dipendenti' => $dati->get($a)?->dipendenti_medi];
             $superati = count(array_filter($limiti, fn (int $limite, string $k) => $valori[$k] !== null && (float) $valori[$k] > $limite, ARRAY_FILTER_USE_BOTH));
+            $vicini = count(array_filter($limiti, fn (int $limite, string $k) => $valori[$k] !== null && (float) $valori[$k] >= round($limite * self::AVVISO, 2), ARRAY_FILTER_USE_BOTH));
             $mancanti = count(array_filter($valori, fn ($v) => $v === null));
             $esito[] = $superati >= 2 ? true : ($superati + $mancanti >= 2 ? null : false);
             $righe[] = "{$a}: {$superati} su 3 superati".($mancanti > 0 ? ' ('.($mancanti === 1 ? 'manca 1 dato' : "mancano {$mancanti} dati").')' : '');
         }
         $stato = match (true) {
-            in_array(false, $esito, true) => end($esito) === true ? self::VICINA : self::OK,
+            // Nell'ultimo anno due limiti superati, o quasi
+            in_array(false, $esito, true) => $vicini >= 2 ? self::VICINA : self::OK,
             in_array(null, $esito, true) => self::DATI_MANCANTI,
             default => self::SUPERATA,
         };
@@ -161,7 +181,7 @@ class ControlloSoglie
             ->where(fn (Builder $q) => $q->whereNull('cessato_il')->orWhereDate('cessato_il', '>', today()))->count();
         $limiti = [$volontari * SoglieDiLegge::LAVORATORI_SU_VOLONTARI / 100];
         $testo = 'I lavoratori non possono superare la metà dei volontari del registro.';
-        $dato = $volontari === 1 ? '1 volontario' : "{$volontari} volontari";
+        $dato = 'oggi '.($volontari === 1 ? '1 volontario' : "{$volontari} volontari");
         if ($tipo === 'aps') {
             $soci = Socio::query()->where('stato', Socio::STATO_ATTIVO)->count();
             $limiti[] = $soci * SoglieDiLegge::LAVORATORI_SU_SOCI / 100;
@@ -184,7 +204,7 @@ class ControlloSoglie
         $minimo = SoglieDiLegge::SOCI_MINIMI;
 
         return $this->voce('soci_'.$tipo, 'Numero minimo di soci', $soci < $minimo ? self::SUPERATA : ($soci <= $minimo + 1 ? self::VICINA : self::OK),
-            "{$soci} soci attivi, minimo {$minimo}",
+            "{$soci} soci attivi oggi, minimo {$minimo}",
             'Servono almeno 7 persone o 3 associazioni dello stesso tipo. Se scendi sotto hai un anno per tornare al minimo, poi l\'ente viene cancellato dal RUNTS salvo passaggio a un\'altra sezione.');
     }
 
@@ -198,12 +218,15 @@ class ControlloSoglie
         return $this->voce($sport ? 'contanti_sport' : 'contanti', 'Pagamenti in contanti', $numero > 0 ? self::SUPERATA : self::OK,
             $numero === 1 ? '1 movimento in contanti da '.$this->euro($limite).' in su' : "{$numero} movimenti in contanti da ".$this->euro($limite).' in su',
             $sport
-                ? 'Per le associazioni sportive incassi e pagamenti da 1.000 € in su devono passare dal conto o da altri mezzi tracciabili.'
-                : 'Da 5.000 € in su non si può pagare né incassare in contanti, nemmeno dividendo la somma.');
+                ? 'Per le associazioni sportive incassi e pagamenti da 1.000 € in su devono passare dal conto o da altri mezzi tracciabili. Un movimento che riunisce gli incassi di più persone va bene, se ognuna ha pagato meno.'
+                : 'Da 5.000 € in su non si può pagare né incassare in contanti, nemmeno dividendo la somma. Un movimento che riunisce gli incassi di più persone va bene, se ognuna ha pagato meno.');
     }
 
     private function stato(float $quota): string
     {
+        // 2,4 / 3 in virgola mobile fa 0,79999…
+        $quota = round($quota, 12);
+
         return $quota > 1 ? self::SUPERATA : ($quota >= self::AVVISO ? self::VICINA : self::OK);
     }
 

@@ -41,7 +41,7 @@
                 <div class="col-auto"><button type="submit" class="btn btn-primary">Registra pagamento</button></div>
             </form>
         @elseif ($rimborso->stato === 'pagato')
-            <form method="POST" action="{{ route('rimborsi.annulla', $rimborso) }}" data-conferma="Annullare il pagamento? Sparisce anche l'uscita in prima nota.">@csrf<button type="submit" class="btn btn-outline-danger">Annulla pagamento</button></form>
+            <form method="POST" action="{{ route('rimborsi.annulla', $rimborso) }}" data-conferma="Annullare il pagamento? Sparisce anche l'uscita in prima nota, con i giustificativi allegati a quella riga.">@csrf<button type="submit" class="btn btn-outline-danger">Annulla pagamento</button></form>
         @elseif ($rimborso->stato === 'rifiutato')
             <p class="mb-0 text-muted">La richiesta è chiusa. Il volontario può presentarne una nuova.</p>
         @endif

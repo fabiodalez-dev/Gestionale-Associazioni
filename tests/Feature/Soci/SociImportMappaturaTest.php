@@ -107,6 +107,16 @@ class SociImportMappaturaTest extends TestCase
         $this->assertSame([], Storage::disk('local')->files('soci/import'));
     }
 
+    public function test_senza_colonna_email_basta_il_codice_fiscale(): void
+    {
+        $csv = "Nome;Cognome;Codice fiscale\nMario;Rossi;RSSMRA80A01H501U";
+        $token = $this->actingAs($this->admin)->post(route('soci.import.store'), ['file' => UploadedFile::fake()->createWithContent('soci.csv', $csv)])->viewData('token');
+        $this->post(route('soci.import.anteprima'), ['token' => $token, 'mappatura' => [0 => 'nome', 1 => 'cognome', 2 => 'codice_fiscale']])
+            ->assertOk()->assertViewIs('soci.import-anteprima');
+        $this->post(route('soci.import.conferma'), ['token' => $token]);
+        $this->assertNull(Socio::query()->where('codice_fiscale', 'RSSMRA80A01H501U')->sole()->email);
+    }
+
     public function test_mappatura_non_valida_viene_rifiutata_e_ripresentata(): void
     {
         $caricamento = $this->actingAs($this->admin)->post(route('soci.import.store'), ['file' => $this->file()]);

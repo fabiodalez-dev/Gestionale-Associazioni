@@ -3,6 +3,7 @@
 namespace Tests\Feature\Comunicazione;
 
 use App\Models\Associazione;
+use App\Models\Carica;
 use App\Models\Lettera;
 use App\Models\Quota;
 use App\Models\Riunione;
@@ -140,5 +141,44 @@ class LettereTest extends TestCase
         $this->actingAs($estraneo)->withSession(['associazione_id' => $altra->id]);
         $this->get(route('lettere.show', $lettera))->assertNotFound();
         $this->get(route('lettere.pdf', $lettera))->assertNotFound();
+    }
+
+    public function test_dalla_campagna_scrive_a_tutti_quelli_da_rinnovare(): void
+    {
+        $this->associazione->update(['costo_tessera' => 30]);
+        $this->get(route('campagna-rinnovi.index'))->assertOk()->assertSee(route('lettere.index', ['rinnovi' => 1]), false);
+        $this->get(route('lettere.index', ['rinnovi' => 1]))->assertOk()->assertSee('Rinnovo tesseramento');
+
+        // Attiva, senza email e senza quota: la riceve ora, chi legge le email no
+        $lettera = $this->prepara(['chi' => null, 'rinnovi' => '1']);
+        $this->assertSame([$this->senza->id], $lettera->destinatari()->pluck('socio_id')->all());
+        $this->assertSame([$this->senza->id], Quota::query()->pluck('socio_id')->all());
+        $this->assertStringContainsString('€ 30,00', app(LettereService::class)->pagine($lettera, $this->associazione, 1)->sole()['testo']);
+        $this->prepara(['chi' => null, 'rinnovi' => '1']);
+        $this->assertSame(1, Quota::query()->count());
+    }
+
+    public function test_convocazione_su_carta_anche_senza_elenco_gia_calcolato(): void
+    {
+        $assemblea = Riunione::factory()->create(['associazione_id' => $this->associazione->id, 'organo' => (string) array_key_first(Riunione::QUORUM_PREDEFINITI), 'stato' => Riunione::STATO_PIANIFICATA, 'data_ora' => now()->addMonth()]);
+        $lettera = $this->prepara(['chi' => null, 'riunione_id' => $assemblea->id, 'solo_senza_email' => null]);
+        $this->assertSame(2, $lettera->destinatari()->count());
+        $this->assertNotNull($assemblea->fresh()->aventi_diritto_at);
+
+        $direttivo = Riunione::factory()->create(['associazione_id' => $this->associazione->id, 'organo' => Riunione::ORGANO_DIRETTIVO, 'stato' => Riunione::STATO_PIANIFICATA]);
+        Carica::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->con->id]);
+        $this->assertSame([$this->con->id], $this->prepara(['chi' => null, 'riunione_id' => $direttivo->id, 'solo_senza_email' => null])->destinatari()->pluck('socio_id')->all());
+        $this->post(route('lettere.store'), ['solleciti' => 2020, 'solo_senza_email' => '1', 'oggetto' => 'x', 'testo' => 'y'])->assertSessionHasErrors(['chi' => 'Nessun socio da questa scelta.']);
+    }
+
+    public function test_etichette_ed_elenco_si_scaricano_a_parti(): void
+    {
+        $lettera = $this->prepara(['solo_senza_email' => null]);
+        $servizio = app(LettereService::class);
+        $foglio = FoglioEtichette::formato('2x4');
+        $this->assertCount(1, $servizio->etichette($lettera, $foglio, 0, 1));
+        $this->assertSame([], $servizio->etichette($lettera, $foglio, 0, 2));
+        $this->get(route('lettere.etichette', [$lettera, 'formato' => '2x4', 'parte' => 2]))->assertSessionHas('error');
+        $this->get(route('lettere.consegna', [$lettera, 'parte' => 2]))->assertNotFound();
     }
 }

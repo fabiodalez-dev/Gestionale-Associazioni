@@ -7,21 +7,27 @@ use App\Models\Associazione;
 use App\Models\Lettera;
 use App\Models\Quota;
 use App\Models\Riunione;
+use App\Models\Tessera;
 use App\Services\Lettere\LettereService;
+use App\Services\Rinnovi\CampagnaRinnoviService;
 use App\Services\Soci\DestinatariSoci;
 use App\Services\Stampa\FoglioEtichette;
+use App\Services\Struttura\AssembleaService;
 use App\Services\Struttura\LogoAssociazione;
+use App\Services\Tessere\AnnoSociale;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
  * Lettere su carta, etichette e consegna a mano: da sole, per i solleciti di
- * un anno (?solleciti=2027) o per la convocazione di una riunione (?riunione=).
+ * un anno (?solleciti=2027), per la campagna rinnovi dell'anno in corso
+ * (?rinnovi=1) o per la convocazione di una riunione (?riunione=).
  */
 class LetteraController extends Controller
 {
@@ -32,25 +38,29 @@ class LetteraController extends Controller
         Gate::authorize('viewAny', Lettera::class);
         $riunione = $this->riunione($request->query('riunione'));
         $anno = $this->annoSolleciti($request->query('solleciti'));
+        $rinnovi = $request->boolean('rinnovi') && Gate::allows('create', Tessera::class) ? AnnoSociale::per($this->associazione()) : null;
 
         return view('comunicazione.lettere.index', [
             'elenco' => Lettera::query()->with('creataDa')->withCount('destinatari')->latest()->paginate(20),
             'riunione' => $riunione,
             'solleciti' => $anno,
+            'rinnovi' => $rinnovi?->etichetta($rinnovi->corrente()),
             'oggetto' => match (true) {
                 $riunione !== null => 'Convocazione: '.$riunione->titolo,
                 $anno !== null => "Quota associativa {$anno}",
+                $rinnovi !== null => 'Rinnovo tesseramento '.$rinnovi->etichetta($rinnovi->corrente()),
                 default => '',
             },
             'testo' => match (true) {
                 $riunione !== null => $this->testoConvocazione($riunione),
                 $anno !== null => "Gentile {NOME} {COGNOME},\n\ndai nostri registri la quota associativa {$anno} di {IMPORTO} risulta ancora da versare.\nSe hai già pagato, ignora questa lettera.\n\nCordiali saluti\n{NOME_ASSOCIAZIONE}",
+                $rinnovi !== null => "Gentile {NOME} {COGNOME},\n\nè tempo di rinnovare il tesseramento per ".$rinnovi->conArticolo($rinnovi->corrente()).".\nLa quota è di {IMPORTO}.\n\nCordiali saluti\n{NOME_ASSOCIAZIONE}",
                 default => "Gentile {NOME} {COGNOME},\n\n\n\nCordiali saluti\n{NOME_ASSOCIAZIONE}",
             },
         ]);
     }
 
-    public function store(Request $request, DestinatariSoci $destinatari): RedirectResponse
+    public function store(Request $request, DestinatariSoci $destinatari, CampagnaRinnoviService $campagna, AssembleaService $assemblee): RedirectResponse
     {
         Gate::authorize('create', Lettera::class);
         $dati = $request->validate([
@@ -58,11 +68,31 @@ class LetteraController extends Controller
             'testo' => ['required', 'string', 'max:10000'],
             'riunione_id' => ['nullable', 'uuid'],
             'solleciti' => ['nullable', 'integer', 'between:2000,2100'],
+            'rinnovi' => ['nullable', 'boolean'],
         ]);
+        $associazione = $this->associazione();
+        $soloSenzaEmail = $request->boolean('solo_senza_email');
 
         $importi = [];
         if (filled($dati['riunione_id'] ?? null)) {
-            $soci = $this->lettere->invitati($this->riunione($dati['riunione_id']) ?? abort(404));
+            $riunione = $this->riunione($dati['riunione_id']) ?? abort(404);
+            if ($riunione->isAssemblea() && $riunione->aventi_diritto_at === null) {
+                // Come la convocazione via email: l'elenco si calcola se manca
+                if ($riunione->stato !== Riunione::STATO_PIANIFICATA || Gate::denies('update', $riunione)) {
+                    throw ValidationException::withMessages(['chi' => 'L\'elenco degli aventi diritto non è ancora stato calcolato: fallo dalla pagina della riunione.']);
+                }
+                $assemblee->generaAventiDiritto($riunione);
+            }
+            $soci = $this->lettere->invitati($riunione);
+        } elseif ($request->boolean('rinnovi')) {
+            // Crea le quote dell'anno: stesso permesso della campagna via email
+            Gate::authorize('create', Tessera::class);
+            $anno = AnnoSociale::per($associazione)->corrente();
+            $daRinnovare = $campagna->sociDaRinnovare($associazione, $anno);
+            [$soci, $importi] = $this->lettere->daRinnovare($daRinnovare, $anno, $soloSenzaEmail);
+            if ($soci->isEmpty() && $daRinnovare->isNotEmpty()) {
+                throw ValidationException::withMessages(['chi' => $soloSenzaEmail ? 'I soci da rinnovare ricevono tutti le email o hanno già pagato: togli la spunta per scrivere anche agli altri.' : 'I soci da rinnovare hanno già pagato.']);
+            }
         } elseif (filled($dati['solleciti'] ?? null)) {
             Gate::authorize('viewAny', Quota::class);
             [$soci, $importi] = $this->lettere->morosi((int) $dati['solleciti']);
@@ -70,7 +100,7 @@ class LetteraController extends Controller
             $soci = $destinatari->scelti($request);
         }
 
-        $lettera = $this->lettere->crea($this->associazione(), $dati['oggetto'], $dati['testo'], $soci, $request->boolean('solo_senza_email'), $request->user()?->id, $importi);
+        $lettera = $this->lettere->crea($associazione, $dati['oggetto'], $dati['testo'], $soci, $soloSenzaEmail, $request->user()?->id, $importi);
 
         return redirect()->route('lettere.show', $lettera)->with('success', 'Lettera pronta: scarica i PDF.');
     }
@@ -86,6 +116,7 @@ class LetteraController extends Controller
             'senzaIndirizzo' => $destinatari->filter(fn ($d) => $d->socio !== null && ! LettereService::haIndirizzo($d->socio)),
             'parti' => max(1, (int) ceil($destinatari->count() / LettereService::PER_PARTE)),
             'formati' => FoglioEtichette::elenco(),
+            'partiConsegna' => max(1, (int) ceil($destinatari->count() / LettereService::RIGHE_PER_PARTE)),
         ]);
     }
 
@@ -108,26 +139,29 @@ class LetteraController extends Controller
     public function etichette(Request $request, Lettera $lettera): Response|RedirectResponse
     {
         Gate::authorize('view', $lettera);
-        $dati = $request->validate(['formato' => ['required', Rule::in(FoglioEtichette::codici())], 'salta' => ['nullable', 'integer', 'between:0,23']]);
+        $dati = $request->validate(['formato' => ['required', Rule::in(FoglioEtichette::codici())], 'salta' => ['nullable', 'integer', 'between:0,23'], 'parte' => ['nullable', 'integer', 'between:1,1000']]);
         $foglio = FoglioEtichette::formato($dati['formato']);
-        $fogli = $this->lettere->etichette($lettera, $foglio, (int) ($dati['salta'] ?? 0));
+        $fogli = $this->lettere->etichette($lettera, $foglio, (int) ($dati['salta'] ?? 0), $parte = (int) ($dati['parte'] ?? 1));
         if ($fogli === []) {
-            return back()->with('error', 'Nessun destinatario ha un indirizzo completo.');
+            return back()->with('error', $parte > 1 ? 'Le etichette finiscono prima di questa parte.' : 'Nessun destinatario ha un indirizzo completo.');
         }
 
         return Pdf::loadView('comunicazione.lettere.etichette-pdf', ['fogli' => $fogli, 'foglio' => $foglio])
-            ->setPaper('a4')->setOption('isRemoteEnabled', false)->download('etichette-indirizzi.pdf');
+            ->setPaper('a4')->setOption('isRemoteEnabled', false)->download("etichette-parte-{$parte}.pdf");
     }
 
-    public function consegna(Lettera $lettera): Response
+    public function consegna(Request $request, Lettera $lettera): Response
     {
         Gate::authorize('view', $lettera);
+        $parte = (int) ($request->validate(['parte' => ['nullable', 'integer', 'between:1,1000']])['parte'] ?? 1);
+        $destinatari = $this->lettere->destinatari($lettera)->forPage($parte, LettereService::RIGHE_PER_PARTE)->get();
+        abort_if($parte > 1 && $destinatari->isEmpty(), 404);
 
         return Pdf::loadView('comunicazione.lettere.consegna-pdf', [
             'lettera' => $lettera,
-            'destinatari' => $this->lettere->destinatari($lettera)->get(),
+            'destinatari' => $destinatari,
             'associazione' => $this->associazione(),
-        ])->setPaper('a4')->setOption('isRemoteEnabled', false)->download('elenco-consegna.pdf');
+        ])->setPaper('a4')->setOption('isRemoteEnabled', false)->download("elenco-consegna-parte-{$parte}.pdf");
     }
 
     public function destroy(Lettera $lettera): RedirectResponse

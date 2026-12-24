@@ -16,10 +16,12 @@ use App\Models\RimborsoSpese;
 use App\Models\Riunione;
 use App\Models\Verbale;
 use App\Models\ViolazioneDati;
+use App\Services\Economia\ChiusuraEsercizio;
 use App\Support\Media\CaricaAllegato;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Spatie\MediaLibrary\HasMedia;
@@ -114,7 +116,17 @@ class AllegatiController extends Controller
         $modello = $this->modello($tipo, $id);
         Gate::authorize('update', $modello);
 
-        $this->allegato($modello, $media)->delete();
+        DB::transaction(function () use ($modello, $media): void {
+            // I giustificativi di un esercizio chiuso restano: se ne possono solo
+            // aggiungere. Vale anche per la fattura o il rimborso del movimento
+            $movimenti = $modello instanceof Movimento
+                ? collect([$modello])
+                : Movimento::query()->withoutGlobalScope('sede')->whereMorphedTo('origine', $modello)->get();
+            foreach ($movimenti as $movimento) {
+                ChiusuraEsercizio::controllaGiorno($movimento->associazione_id, $movimento->data->toDateString());
+            }
+            $this->allegato($modello, $media)->delete();
+        });
 
         return back()->with('success', 'Allegato eliminato.');
     }

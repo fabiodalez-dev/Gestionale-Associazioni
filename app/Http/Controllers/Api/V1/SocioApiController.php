@@ -168,6 +168,11 @@ class SocioApiController extends Controller
             }
         }
 
+        // Come nella scheda: l'email serve a chi entra nell'area soci
+        if (array_key_exists('email', $aggiornamenti) && $aggiornamenti['email'] === null && filled($socio->password_hash)) {
+            return $this->apiError(400, 'invalid_field', "Valore non valido per il campo 'email': il socio la usa per entrare nell'area soci.");
+        }
+
         try {
             Socio::allTenants()
                 ->whereKey($socio->id)

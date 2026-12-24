@@ -489,6 +489,9 @@ class ImportSociController extends Controller
                 $errori[] = 'Manca la colonna per il campo obbligatorio «'.IntestazioniImportSoci::CAMPI[$campo].'».';
             }
         }
+        if (array_intersect(IntestazioniImportSoci::CAMPI_IDENTIFICATIVI, $usati) === []) {
+            $errori[] = 'Serve almeno una colonna tra «'.implode('», «', array_map(fn (string $campo): string => IntestazioniImportSoci::CAMPI[$campo], IntestazioniImportSoci::CAMPI_IDENTIFICATIVI)).'».';
+        }
 
         return $errori;
     }

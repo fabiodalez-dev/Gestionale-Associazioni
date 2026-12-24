@@ -227,6 +227,12 @@
                                     @if ($richiesta->account)
                                         {{ $richiesta->account->cognome }} {{ $richiesta->account->nome }}
                                         <div class="text-muted small">{{ $richiesta->account->email }}</div>
+                                    @elseif (filled($richiesta->dati_form['cognome'] ?? null) || filled($richiesta->dati_form['email'] ?? null))
+                                        {{-- Domanda inviata senza account --}}
+                                        {{ $richiesta->dati_form['cognome'] ?? '' }} {{ $richiesta->dati_form['nome'] ?? '' }}
+                                        <div class="text-muted small">{{ $richiesta->dati_form['email'] ?? '' }}</div>
+                                    @elseif ($richiesta->socio)
+                                        {{ $richiesta->socio->cognome }} {{ $richiesta->socio->nome }}
                                     @else
                                         <span class="text-muted fst-italic">Account eliminato</span>
                                     @endif

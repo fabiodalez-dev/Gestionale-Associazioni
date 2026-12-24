@@ -38,7 +38,7 @@
                 </li>
             @endforeach
         </ul>
-        <div class="card-footer small text-muted">Si assegnano solo i movimenti dalla data del saldo iniziale del conto in poi.</div>
+        <div class="card-footer small text-muted">Si assegnano solo i movimenti dalla data del saldo iniziale del conto in poi. Quelli di una sede che ha un conto suo vanno assegnati a quel conto.</div>
     </div>
 @endif
 

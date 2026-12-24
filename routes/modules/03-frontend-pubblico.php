@@ -158,7 +158,7 @@ Route::prefix('a/{associazione:slug}')
 
         // Accesso con link via email (monouso, spento finché l'associazione non lo attiva)
         Route::post('/accesso-link', [AccessoConLinkController::class, 'richiedi'])
-            ->middleware('throttle:5,1')
+            ->middleware('throttle:5,1,accesso-link')
             ->name('accesso-link');
         Route::get('/accesso-link/{token}', [AccessoConLinkController::class, 'mostra'])
             ->where('token', '[a-f0-9]{64}')->middleware('throttle:20,1')

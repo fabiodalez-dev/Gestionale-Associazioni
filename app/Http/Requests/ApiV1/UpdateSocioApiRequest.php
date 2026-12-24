@@ -72,7 +72,8 @@ class UpdateSocioApiRequest extends FormRequest
             'stato' => ['sometimes', 'string', Rule::in(self::STATI)],
             'nome' => ['sometimes', 'required', 'string', 'max:100'],
             'cognome' => ['sometimes', 'required', 'string', 'max:100'],
-            'email' => ['sometimes', 'required', 'string', 'email', 'max:255'],
+            // Si può togliere solo a chi non entra nell'area soci: lo controlla il controller
+            'email' => ['sometimes', 'nullable', 'string', 'email', 'max:255'],
             'telefono' => ['sometimes', 'nullable', 'string', 'max:20'],
             'indirizzo' => ['sometimes', 'nullable', 'string', 'max:255'],
             'citta' => ['sometimes', 'nullable', 'string', 'max:100'],

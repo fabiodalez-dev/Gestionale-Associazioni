@@ -230,6 +230,17 @@ class SociApiTest extends TestCase
             ->assertOk();
     }
 
+    public function test_update_toglie_l_email_solo_a_chi_non_entra_nell_area_soci(): void
+    {
+        $socio = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'email' => 'carta@example.test']);
+        $this->putJson('/api/v1/soci/'.$socio->id, ['email' => null], $this->auth())->assertOk();
+        $this->assertNull($socio->fresh()->email);
+
+        $socio->refresh()->forceFill(['email' => 'carta@example.test', 'password_hash' => 'x'])->save();
+        $this->putJson('/api/v1/soci/'.$socio->id, ['email' => null], $this->auth())->assertStatus(400)->assertJsonPath('code', 'invalid_field');
+        $this->assertSame('carta@example.test', $socio->fresh()->email);
+    }
+
     public function test_update_con_email_duplicata_restituisce_409(): void
     {
         Socio::factory()->create([

@@ -9,9 +9,9 @@
             <p class="text-muted mb-0">Soci attivi senza tessera per il {{ $etichettaAnno }}: invia il link di pagamento personale per il rinnovo.</p>
         </div>
         <div class="btn-toolbar gap-2">
-            @can('create', \App\Models\Lettera::class)
-                <a href="{{ route('lettere.index', ['solleciti' => $anno]) }}" class="btn btn-outline-secondary"><i class="bi bi-envelope-paper me-1"></i>Lettere su carta</a>
-            @endcan
+            @if (auth()->user()?->can('create', \App\Models\Lettera::class) && auth()->user()->can('create', \App\Models\Tessera::class))
+                <a href="{{ route('lettere.index', ['rinnovi' => 1]) }}" class="btn btn-outline-secondary"><i class="bi bi-envelope-paper me-1"></i>Lettere su carta</a>
+            @endif
             <a href="{{ route('tessere.index') }}" class="btn btn-outline-secondary"><i class="bi bi-card-heading me-1"></i>Tessere</a>
         </div>
     </div>

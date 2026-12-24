@@ -8,6 +8,7 @@ use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\LinkAccesso;
 use App\Models\Socio;
+use App\Services\Email\TenantNotificationMailer;
 use App\Settings\AccessoSettings;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -25,8 +26,11 @@ class AccessoConLink
 {
     public const MINUTI = 15;
 
-    /** Email per persona ogni ora. */
-    private const MAX_PER_ORA = 4;
+    /**
+     * Minuti tra un'email e l'altra alla stessa persona. Meno di MINUTI: chi
+     * ne chiede di continuo al posto suo non le toglie mai un link valido.
+     */
+    private const PAUSA = 10;
 
     public function mandaASoci(string $email): void
     {
@@ -95,6 +99,7 @@ class AccessoConLink
 
         if ($persona !== null) {
             Auth::guard($guard)->login($persona);
+            RateLimiter::clear($this->chiave($guard, $persona));
         }
 
         return $persona;
@@ -106,11 +111,9 @@ class AccessoConLink
         if ($associazione === null || ! self::attivo($associazione) || ! $this->puoEntrare($persona)) {
             return;
         }
-        $chiave = 'link-accesso:'.$guard.':'.$persona->id;
-        if (RateLimiter::tooManyAttempts($chiave, self::MAX_PER_ORA)) {
+        if (! RateLimiter::attempt($this->chiave($guard, $persona), 1, fn () => true, self::PAUSA * 60)) {
             return;
         }
-        RateLimiter::hit($chiave, 3600);
 
         LinkAccesso::query()->withoutGlobalScopes()->where('scade_il', '<', now()->subDay())->delete();
         $token = bin2hex(random_bytes(32));
@@ -127,9 +130,17 @@ class AccessoConLink
             ? route('area-soci.accesso-link.mostra', ['token' => $token])
             : route('pubblico.accesso-link.mostra', ['associazione' => $associazione->slug, 'token' => $token]);
         try {
-            Mail::to($persona->email)->send(new LinkAccessoMail($persona, $url));
+            $mail = new LinkAccessoMail($persona, $url);
+            // Con l'SMTP dell'associazione, come le altre email che la riguardano
+            $mailer = TenantNotificationMailer::mailer($associazione);
+            if ($mailer !== null) {
+                $mail->from($associazione->smtpSetting->from_email, $associazione->smtpSetting->from_name ?: $associazione->nome);
+            }
+            Mail::mailer($mailer)->to($persona->email)->send($mail);
         } catch (Throwable $e) {
             report($e);
+            // Non è arrivato niente: chi riprova non deve aspettare la pausa
+            RateLimiter::clear($this->chiave($guard, $persona));
         }
     }
 
@@ -142,6 +153,11 @@ class AccessoConLink
         return $persona instanceof Socio
             ? $persona->puoAccedereAreaSoci()
             : ! $persona->trashed() && $persona->attivo && $persona->email_verified_at !== null;
+    }
+
+    private function chiave(string $guard, Socio|Account $persona): string
+    {
+        return 'link-accesso:'.$guard.':'.$persona->id;
     }
 
     private function impronta(Socio|Account $persona): string

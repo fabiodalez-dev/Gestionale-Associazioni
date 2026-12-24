@@ -6,7 +6,6 @@ use App\Models\Associazione;
 use App\Models\CategoriaMovimento;
 use App\Models\CompensoIstruttore;
 use App\Models\Donazione;
-use App\Models\Esercizio;
 use App\Models\Movimento;
 use App\Models\Prenotazione;
 use App\Models\Quota;
@@ -18,6 +17,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Prima nota (f.13 del piano "Gestione 2"): categorie di movimento
@@ -343,21 +343,27 @@ class PrimaNotaService
             return null;
         }
 
-        // Incasso di un esercizio già chiuso: il denaro c'è, quindi si registra
-        // oggi e la descrizione dice quando è avvenuto
-        if (($attributi['pagamento_tardivo'] ?? false) && Esercizio::chiusoIl($attributi['associazione_id'], $attributi['data']) !== null) {
-            $attributi['descrizione'] = Str::limit($attributi['descrizione'], 440, '…').' (pagamento del '.Carbon::parse($attributi['data'])->format('d/m/Y').', esercizio chiuso)';
-            $attributi['data'] = now('Europe/Rome')->toDateString();
-        }
+        $tardivo = $attributi['pagamento_tardivo'] ?? false;
         unset($attributi['pagamento_tardivo']);
+        $attributi = [...$attributi, 'sede_id' => $this->sedeDellOrigine($origine), 'origine_type' => $origine->getMorphClass(), 'origine_id' => $origine->getKey()];
 
         try {
-            return Movimento::create([
-                ...$attributi,
-                'sede_id' => $this->sedeDellOrigine($origine),
-                'origine_type' => $origine->getMorphClass(),
-                'origine_id' => $origine->getKey(),
-            ]);
+            try {
+                return Movimento::create($attributi);
+            } catch (ValidationException $e) {
+                // Esercizio chiuso, anche un attimo fa: solo il blocco del
+                // movimento lo sa con certezza. Il denaro c'è, quindi si
+                // registra oggi e la descrizione dice quando è avvenuto
+                if (! $tardivo) {
+                    throw $e;
+                }
+
+                return Movimento::create([
+                    ...$attributi,
+                    'descrizione' => Str::limit($attributi['descrizione'], 440, '…').' (pagamento del '.Carbon::parse($attributi['data'])->format('d/m/Y').', esercizio chiuso)',
+                    'data' => now('Europe/Rome')->toDateString(),
+                ]);
+            }
         } catch (QueryException $e) {
             $this->rilanciaConflitto($e);
 

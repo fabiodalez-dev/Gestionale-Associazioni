@@ -23,7 +23,8 @@
         preselezionate; scegli «Non importare» per ignorare una colonna. Sono obbligatori:
         @foreach ($campiObbligatori as $campo)
             <strong>{{ $campi[$campo] }}</strong>@if (! $loop->last), @endif
-        @endforeach.
+        @endforeach
+        e almeno una colonna tra email, codice fiscale e numero socio.
     </p>
 
     <form method="POST" action="{{ route('soci.import.anteprima') }}">

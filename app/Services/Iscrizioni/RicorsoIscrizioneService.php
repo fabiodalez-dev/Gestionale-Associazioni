@@ -68,12 +68,13 @@ class RicorsoIscrizioneService
 
         $accolto = $esito === RichiestaIscrizione::RICORSO_ACCOLTO;
         $associazione = $aggiornata->associazione;
+        $moduloAperto = $associazione !== null && filled($associazione->slug) && $associazione->frontend_pubblico_attivo && $associazione->iscrizioni()->iscrizioni_socio_aperte;
         $avviso = new AvvisoIscrizioneNotification($aggiornata, 'ricorso_iscrizione_deciso', 'Esito del tuo ricorso — '.($associazione->nome ?? 'Associazione'), [
             'il '.$aggiornata->ricorso_deciso_il?->format('d/m/Y').' è stato '.($accolto ? 'accolto' : 'respinto').' il tuo ricorso sulla domanda di iscrizione a "'.($associazione->nome ?? 'Associazione').'".',
             $accolto
-                ? 'I dati della prima domanda sono stati cancellati con il rifiuto: per completare l\'iscrizione compila di nuovo il modulo.'
+                ? 'La scheda creata con la prima domanda è stata eliminata al rifiuto: per completare l\'iscrizione '.($moduloAperto ? 'compila di nuovo il modulo.' : 'rispondi a questa email.')
                 : 'La domanda resta non approvata. Per chiarimenti rispondi a questa email.',
-        ], $accolto && $associazione !== null && filled($associazione->slug) ? route('pubblico.iscriviti', $associazione) : null, 'Compila il modulo');
+        ], $accolto && $moduloAperto ? route('pubblico.iscriviti', $associazione) : null, 'Compila il modulo');
 
         $this->avvisa(function () use ($aggiornata, $avviso): void {
             $account = $aggiornata->account()->withoutGlobalScope('associazione')->first();

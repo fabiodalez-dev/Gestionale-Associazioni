@@ -55,6 +55,7 @@ class RendicontoCassaController extends Controller
             'modello' => $modello,
             'personalita' => $personalita,
             'daiConti' => array_map(fn (int $a) => $a < now()->year ? $saldiConti->perRendiconto("{$a}-12-31") : ['cassa' => null, 'banca' => null], [$rendiconto->anno, $rendiconto->anno - 1]),
+            'contiFuori' => array_map(fn (int $a) => $saldiConti->fuoriDalRendiconto("{$a}-12-31"), [$rendiconto->anno, $rendiconto->anno - 1]),
             'limiteSuperato' => $rendiconto->limiteSuperato($modello, $personalita),
             'categorie' => $categorie,
             // Solo per le categorie senza voce: si salvano su conferma
@@ -132,18 +133,17 @@ class RendicontoCassaController extends Controller
         DB::transaction(function () use ($anno, $dati, $tenant): void {
             // Stesso blocco della chiusura
             Associazione::query()->whereKey($tenant['associazione_id'])->lockForUpdate()->first();
-            foreach (['' => $anno, '_precedente' => $anno - 1] as $suffisso => $a) {
-                if (Esercizio::chiusoIl($tenant['associazione_id'], "{$a}-12-31") === null) {
-                    continue;
-                }
-                $salvato = RendicontoCassa::query()->where('anno', $a)->first();
+            if (Esercizio::chiusoIl($tenant['associazione_id'], "{$anno}-12-31") !== null) {
+                throw ValidationException::withMessages(['anno' => "L'esercizio {$anno} è chiuso: saldi e annotazioni restano quelli approvati."]);
+            }
+            $precedente = $anno - 1;
+            if (Esercizio::chiusoIl($tenant['associazione_id'], "{$precedente}-12-31") !== null) {
+                $salvato = RendicontoCassa::query()->where('anno', $precedente)->first();
                 foreach (['saldo_cassa', 'saldo_banca'] as $campo) {
-                    if ((string) ($salvato?->getAttribute($campo) ?? '') !== (($dati[$campo.$suffisso] ?? null) === null ? '' : number_format((float) $dati[$campo.$suffisso], 2, '.', ''))) {
-                        throw ValidationException::withMessages([$campo.$suffisso => 'L\'esercizio '.$a.' è chiuso: i suoi saldi non si cambiano.']);
+                    $nuovo = $dati[$campo.'_precedente'] ?? null;
+                    if ((string) $salvato?->getAttribute($campo) !== ($nuovo === null ? '' : number_format((float) $nuovo, 2, '.', ''))) {
+                        throw ValidationException::withMessages([$campo.'_precedente' => "L'esercizio {$precedente} è chiuso: i suoi saldi non si cambiano."]);
                     }
-                }
-                if ($suffisso === '' && (string) ($salvato->annotazioni ?? '') !== (string) ($dati['annotazioni'] ?? '')) {
-                    throw ValidationException::withMessages(['annotazioni' => 'L\'esercizio '.$a.' è chiuso: le annotazioni non si cambiano.']);
                 }
             }
             RendicontoCassa::query()->updateOrCreate($tenant + ['anno' => $anno], [

@@ -42,7 +42,19 @@ class TenantNotificationMailer
         }
 
         $message = static::brandizza($message, $associazione, $socio);
+        $nome = static::mailer($associazione);
 
+        return $nome === null ? $message : $message
+            ->mailer($nome)
+            ->from($associazione->smtpSetting->from_email, $associazione->smtpSetting->from_name !== '' ? $associazione->smtpSetting->from_name : null);
+    }
+
+    /**
+     * Nome del mailer SMTP dell'associazione, registrato al momento; null se
+     * non è configurato o non è utilizzabile e resta quello di default.
+     */
+    public static function mailer(Associazione $associazione): ?string
+    {
         $settings = $associazione->smtpSetting;
 
         if (
@@ -51,7 +63,7 @@ class TenantNotificationMailer
             || blank($settings->from_email)
         ) {
             // SMTP del tenant non configurato: mailer di default
-            return $message;
+            return null;
         }
 
         $nome = 'tenant-'.$associazione->id;
@@ -77,12 +89,10 @@ class TenantNotificationMailer
                 'motivo' => $e->getMessage(),
             ]);
 
-            return $message;
+            return null;
         }
 
-        return $message
-            ->mailer($nome)
-            ->from($settings->from_email, $settings->from_name !== '' ? $settings->from_name : null);
+        return $nome;
     }
 
     /**

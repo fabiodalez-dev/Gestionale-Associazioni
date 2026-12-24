@@ -86,4 +86,17 @@ class SaldiConti
 
         return ['cassa' => $somma(true), 'banca' => $somma(false)];
     }
+
+    /**
+     * Conti attivi che partono dopo il giorno: il totale proposto non li conta.
+     *
+     * @return array{cassa: list<string>, banca: list<string>}
+     */
+    public function fuoriDalRendiconto(string $giorno): array
+    {
+        $conti = Conto::query()->where('attivo', true)->whereDate('saldo_dal', '>', $giorno)->orderBy('nome')->get();
+        $nomi = fn (bool $cassa): array => array_values($conti->filter(fn (Conto $c) => ($c->tipo === Conto::CASSA) === $cassa)->map(fn (Conto $c) => $c->nome)->all());
+
+        return ['cassa' => $nomi(true), 'banca' => $nomi(false)];
+    }
 }

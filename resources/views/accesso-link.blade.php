@@ -3,6 +3,7 @@
 @section('title', __('Entra con il link'))
 @section('brand-icon', 'bi-envelope-check')
 @section('heading', $nomeAssociazione ?? __('Entra con il link'))
+@section('subheading', $nomeAssociazione ? __('Entra con il link') : '')
 
 @section('content')
     @if ($persona)

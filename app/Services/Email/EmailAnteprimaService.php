@@ -44,6 +44,7 @@ use App\Notifications\Quote\BenvenutoSocioNotification;
 use App\Notifications\Quote\PagamentoQuotaNotification;
 use App\Notifications\Quote\RicevutaQuotaNotification;
 use App\Notifications\SpaziRisorse\PrenotazioneSpazioNotification;
+use App\Notifications\Struttura\EsportazioneNotification;
 use App\Notifications\VolontariTurni\AbilitazioneInScadenzaNotification;
 use App\Notifications\VolontariTurni\AbilitazioniInScadenzaNotification;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -121,6 +122,21 @@ class EmailAnteprimaService
             ],
 
             // --- Prenotazioni & eventi ------------------------------------
+            'esportazione_chiesta' => [
+                'nome' => 'Archivio dei dati chiesto',
+                'categoria' => 'Account',
+                'descrizione' => 'Agli altri amministratori quando qualcuno chiede l\'archivio completo dei dati.',
+            ],
+            'esportazione_pronta' => [
+                'nome' => 'Archivio dei dati pronto',
+                'categoria' => 'Account',
+                'descrizione' => 'A chi ha chiesto l\'archivio completo, quando si può scaricare.',
+            ],
+            'esportazione_errore' => [
+                'nome' => 'Archivio dei dati non riuscito',
+                'categoria' => 'Account',
+                'descrizione' => 'A chi ha chiesto l\'archivio completo, se la preparazione si ferma.',
+            ],
             'abilitazione_in_scadenza' => [
                 'nome' => 'Abilitazione in scadenza',
                 'categoria' => 'Promemoria',
@@ -324,6 +340,9 @@ class EmailAnteprimaService
                 new IscrizioneCorsoNotification($socio, 'Yoga per tutti', IscrizioneCorso::STATO_ATTIVA, today()->addDays(7)->format('d/m/Y')),
                 $socio,
             ],
+            'esportazione_chiesta' => [new EsportazioneNotification($associazione, 'chiesta', $admin->nome_completo), $admin],
+            'esportazione_pronta' => [new EsportazioneNotification($associazione, 'pronta'), $admin],
+            'esportazione_errore' => [new EsportazioneNotification($associazione, 'errore'), $admin],
             'abilitazione_in_scadenza' => [new AbilitazioneInScadenzaNotification($associazione, $socio->nome, 'Primo soccorso', today()->addDays(30)->format('d/m/Y'), $socio), $socio],
             'abilitazioni_riepilogo' => [
                 new AbilitazioniInScadenzaNotification($associazione, [['persona' => $socio->nome_completo, 'tipo' => 'Primo soccorso', 'scade' => today()->addDays(30)->format('d/m/Y')]]),

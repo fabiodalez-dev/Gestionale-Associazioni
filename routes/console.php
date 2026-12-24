@@ -289,6 +289,11 @@ Schedule::command('spazi:prenotazioni')
     ->hourlyAt(50)
     ->withoutOverlapping();
 
+// Archivi completi dell'associazione: si scaricano per un giorno
+Schedule::command('esportazioni:pulisci')
+    ->hourlyAt(25)
+    ->withoutOverlapping();
+
 // Dati oltre il tempo di conservazione: solo un avviso, decide una persona
 Schedule::command('privacy:controlla-conservazione')
     ->monthlyOn(1, '04:20')

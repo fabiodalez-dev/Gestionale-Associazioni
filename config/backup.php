@@ -44,6 +44,7 @@ return [
                     storage_path('framework'),
                     storage_path('debugbar'),
                     storage_path('logs'),
+                    storage_path('app/private/esportazioni'),
                 ],
 
                 /*

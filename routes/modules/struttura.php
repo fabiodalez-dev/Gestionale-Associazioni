@@ -4,6 +4,7 @@ use App\Http\Controllers\Struttura\AmministratoreController;
 use App\Http\Controllers\Struttura\AsdController;
 use App\Http\Controllers\Struttura\AssociazioneController;
 use App\Http\Controllers\Struttura\ConfigurazioniController;
+use App\Http\Controllers\Struttura\EsportazioneController;
 use App\Http\Controllers\Struttura\GoogleCalendarController;
 use App\Http\Controllers\Struttura\InvitoController;
 use App\Http\Controllers\Struttura\ModuliController;
@@ -74,6 +75,9 @@ Route::middleware(['auth'])->group(function () {
     // Configurazioni tenant: richiedono il contesto associazione
     Route::middleware(['tenant'])->group(function () {
         Route::get('/configurazioni', [ConfigurazioniController::class, 'index'])->name('configurazioni.index');
+        Route::get('/configurazioni/esporta-dati', [EsportazioneController::class, 'index'])->name('esportazione.index');
+        Route::post('/configurazioni/esporta-dati', [EsportazioneController::class, 'store'])->name('esportazione.store');
+        Route::post('/configurazioni/esporta-dati/{esportazione}/scarica', [EsportazioneController::class, 'scarica'])->name('esportazione.scarica');
         Route::post('/configurazioni/info', [ConfigurazioniController::class, 'updateInfo'])->name('configurazioni.info');
         Route::post('/configurazioni/logo', [ConfigurazioniController::class, 'uploadLogo'])->name('configurazioni.logo');
         Route::post('/configurazioni/tesseramento', [ConfigurazioniController::class, 'updateTesseramento'])->name('configurazioni.tesseramento');

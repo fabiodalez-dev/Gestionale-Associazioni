@@ -53,6 +53,9 @@
             <div class="list-group list-group-flush">
                 @php $nav = fn (string $name, array $params = []) => \Illuminate\Support\Facades\Route::has($name) ? route($name, $params) : '#'; @endphp
                 <a class="list-group-item list-group-item-action" href="{{ $nav('configurazioni.modulo-iscrizione') }}">Modulo di iscrizione</a>
+                @can('esportaTutto', $associazione)
+                <a class="list-group-item list-group-item-action" href="{{ $nav('esportazione.index') }}">Esporta tutti i dati</a>
+                @endcan
                 <a class="list-group-item list-group-item-action" href="{{ $nav('tipi-socio.index') }}">Tipi Socio</a>
                 <a class="list-group-item list-group-item-action" href="{{ $nav('categorie-socio.index') }}">Categorie Socio</a>
                 @can('viewAny', \App\Models\Utente::class)

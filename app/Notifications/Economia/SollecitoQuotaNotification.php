@@ -5,6 +5,7 @@ namespace App\Notifications\Economia;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Services\Email\TenantNotificationMailer;
+use App\Services\Pagamenti\BonificoQuota;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -55,6 +56,11 @@ class SollecitoQuotaNotification extends Notification implements ShouldQueue
                 ->line('Il link di pagamento è personale e ha una validità limitata.');
         } else {
             $message->line('Puoi regolarizzare la quota contattando la segreteria o dalla tua area soci.');
+        }
+
+        $bonifico = app(BonificoQuota::class)->testo($this->quota);
+        if ($bonifico !== '') {
+            $message->line($bonifico);
         }
 
         return TenantNotificationMailer::applica(

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Quote;
 
 use App\Models\PaymentGatewaySetting;
+use App\Rules\Iban;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -36,6 +37,9 @@ class ImpostazioniPagamentiRequest extends FormRequest
             'satispay_mode' => ['sometimes', Rule::in(['live', 'sandbox'])],
             'satispay_codice' => ['nullable', 'string', 'alpha_num:ascii', 'max:20'],
             'valuta' => ['required', 'string', 'size:3', 'alpha'],
+            'bonifico_attivo' => ['sometimes', 'boolean'],
+            'bonifico_iban' => [Rule::requiredIf(fn () => $this->boolean('bonifico_attivo')), 'nullable', 'string', 'max:42', new Iban],
+            'bonifico_intestatario' => ['nullable', 'string', 'max:70'],
         ];
     }
 
@@ -45,6 +49,7 @@ class ImpostazioniPagamentiRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'bonifico_iban.required' => 'Per mostrare il bonifico serve l\'IBAN.',
             'paypal_webhook_id.required' => 'Il Webhook ID di PayPal è obbligatorio quando PayPal è abilitato: senza non è possibile verificare la firma dei webhook.',
         ];
     }

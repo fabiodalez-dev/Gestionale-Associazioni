@@ -105,10 +105,27 @@
                             </form>
                         @endif
                     </div>
-                @else
+                @elseif ($bonifico === null)
                     <div class="alert alert-warning mb-0">
                         <i class="bi bi-exclamation-triangle me-1"></i>Nessun metodo di pagamento online configurato. Contatta l'associazione.
                     </div>
+                @endif
+
+                @if ($bonifico !== null)
+                    <section class="border rounded p-3 mt-3" data-bonifico>
+                        <h2 class="h6"><i class="bi bi-bank me-1"></i>Paga con bonifico</h2>
+                        <div class="row g-3 align-items-center">
+                            <dl class="col-sm-7 mb-0 small">
+                                <dt>IBAN</dt><dd class="font-monospace">{{ \App\Services\Pagamenti\BonificoQuota::leggibile($bonifico['iban']) }}</dd>
+                                <dt>Intestatario</dt><dd>{{ $bonifico['intestatario'] }}</dd>
+                                <dt>Causale</dt><dd class="mb-0">{{ $bonifico['causale'] }}</dd>
+                            </dl>
+                            <div class="col-sm-5 text-center">
+                                <img src="{{ $qrBonifico }}" alt="QR del bonifico" class="img-fluid bg-white" style="max-width: 180px;">
+                            </div>
+                        </div>
+                        <p class="small text-muted mb-0 mt-2">Copia la causale così com'è: il codice all'inizio collega il bonifico alla quota. Il QR si legge dalle app bancarie che accettano i bonifici da QR. La quota risulta pagata quando l'associazione riceve il bonifico.</p>
+                    </section>
                 @endif
             @endif
         </div>

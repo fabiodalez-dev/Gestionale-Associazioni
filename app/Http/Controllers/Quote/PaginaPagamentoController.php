@@ -7,6 +7,7 @@ use App\Models\Associazione;
 use App\Models\PaymentGatewaySetting;
 use App\Models\Quota;
 use App\Models\Tutela;
+use App\Services\Pagamenti\BonificoQuota;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Pagamenti\RicevutaService;
 use Illuminate\Http\RedirectResponse;
@@ -22,7 +23,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class PaginaPagamentoController extends Controller
 {
-    public function __construct(protected PaymentService $paymentService) {}
+    public function __construct(protected PaymentService $paymentService, private readonly BonificoQuota $bonifico) {}
 
     public function show(Request $request, string $token): View
     {
@@ -39,6 +40,7 @@ class PaginaPagamentoController extends Controller
     {
         $config = PaymentGatewaySetting::forTenant($quota->associazione_id);
         $tokenExpired = $this->tokenScaduto($quota);
+        $coordinate = $tokenExpired ? null : $this->bonifico->coordinate($quota);
 
         return view('pagamento.show', [
             'quota' => $quota,
@@ -57,6 +59,8 @@ class PaginaPagamentoController extends Controller
             // result=success è puramente informativo: la conferma reale arriva dal webhook
             'result' => $request->query('result'),
             'link' => $link,
+            'bonifico' => $coordinate,
+            'qrBonifico' => $coordinate === null ? null : $this->bonifico->qr($coordinate),
         ]);
     }
 

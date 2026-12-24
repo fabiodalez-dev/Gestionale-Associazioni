@@ -107,6 +107,34 @@ class Quota extends Model implements Pagabile
         ];
     }
 
+    protected static function booted(): void
+    {
+        static::creating(function (self $quota): void {
+            $quota->codice_pagamento ??= self::nuovoCodicePagamento();
+        });
+    }
+
+    /** 8 caratteri senza quelli che si confondono; l'indice unico rifiuta un doppione. */
+    private static function nuovoCodicePagamento(): string
+    {
+        $alfabeto = Prenotazione::ALFABETO_CODICE;
+
+        return implode('', array_map(fn () => $alfabeto[random_int(0, strlen($alfabeto) - 1)], range(1, 8)));
+    }
+
+    /** Codice per la causale del bonifico; le quote nate prima della 0.8.0 lo ricevono qui. */
+    public function codicePagamento(): string
+    {
+        if ($this->codice_pagamento === null) {
+            // Solo se è ancora vuoto: due richieste insieme danno lo stesso codice
+            self::query()->withoutGlobalScopes()->whereKey($this->id)->whereNull('codice_pagamento')->update(['codice_pagamento' => self::nuovoCodicePagamento()]);
+            $this->codice_pagamento = self::query()->withoutGlobalScopes()->whereKey($this->id)->value('codice_pagamento');
+            $this->syncOriginalAttribute('codice_pagamento');
+        }
+
+        return (string) $this->codice_pagamento;
+    }
+
     /**
      * @return BelongsTo<Socio, $this>
      */

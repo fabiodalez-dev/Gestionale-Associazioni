@@ -12,6 +12,7 @@ use App\Services\Calendario\CalendarioAperture;
 use App\Services\Email\EmailLayout;
 use App\Services\Email\EmailPlaceholders;
 use App\Services\Email\EmailService;
+use App\Services\Pagamenti\BonificoQuota;
 use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
@@ -182,6 +183,7 @@ class EmailsSendReminders extends Command
         $batchId = (string) Str::uuid();
         $count = 0;
         $notified = [];
+        $bonifico = app(BonificoQuota::class);
 
         foreach ($quote as $quota) {
             $socio = $quota->socio;
@@ -194,6 +196,7 @@ class EmailsSendReminders extends Command
                 'IMPORTO' => number_format((float) $quota->importo, 2, ',', '.'),
                 'ANNO' => (string) $quota->anno,
                 'DATA_SCADENZA' => $quota->data_scadenza->format('d/m/Y'),
+                'BONIFICO' => $bonifico->testo($quota),
                 'LINK_PAGAMENTO' => '',
             ]);
 

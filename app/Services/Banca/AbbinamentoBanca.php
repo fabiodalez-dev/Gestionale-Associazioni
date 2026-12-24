@@ -142,10 +142,14 @@ class AbbinamentoBanca
                     $voci[] = ['valore' => 'distinta:'.$d->id, 'etichetta' => 'Addebiti SEPA del '.$d->addebito_il->format('d/m/Y').', totale incassato', 'sicura' => $trovato, 'peso' => $trovato ? 0 : 2];
                 }
             }
+            $compatto = str_replace(' ', '', $testo);
+            $citata = $quote->first(fn (Quota $q) => $q->codice_pagamento !== null && $uguale((float) $q->importo) && str_contains($compatto, strtolower($q->codice_pagamento)))?->id;
             foreach ($entrata ? $quote : [] as $q) {
-                if ($uguale((float) $q->importo) && self::nomina($testo, $q->socio?->cognome)) {
-                    $trovato = self::nomina($testo, $q->socio?->nome) || self::nomina($testo, $q->socio?->codice_fiscale);
-                    $voci[] = ['valore' => 'quota:'.$q->id, 'etichetta' => 'Quota '.$q->anno.' di '.$q->socio?->nome_completo, 'sicura' => $trovato, 'dubbia' => $dubbia($q->socio?->cognome), 'peso' => $trovato ? 0 : 5];
+                // Il codice nella causale vince sui nomi: può pagare un familiare o chiunque altro
+                $conCodice = $q->id === $citata;
+                if ($uguale((float) $q->importo) && ($conCodice || self::nomina($testo, $q->socio?->cognome))) {
+                    $trovato = $conCodice || ($citata === null && (self::nomina($testo, $q->socio?->nome) || self::nomina($testo, $q->socio?->codice_fiscale)));
+                    $voci[] = ['valore' => 'quota:'.$q->id, 'etichetta' => 'Quota '.$q->anno.' di '.$q->socio?->nome_completo, 'sicura' => $trovato, 'dubbia' => $dubbia($q->socio?->cognome), 'peso' => $conCodice ? -1 : ($trovato ? 0 : 5)];
                 }
             }
             foreach ($emesse as $f) {

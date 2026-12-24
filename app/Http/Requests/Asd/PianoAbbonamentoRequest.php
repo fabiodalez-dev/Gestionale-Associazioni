@@ -63,7 +63,10 @@ class PianoAbbonamentoRequest extends FormRequest
         $dati = $this->validated();
         $dati['attivo'] = $this->boolean('attivo', true);
         $dati['corso_id'] = filled($dati['corso_id'] ?? null) ? $dati['corso_id'] : null;
-        $dati['natura'] = filled($dati['natura'] ?? null) ? $dati['natura'] : null;
+        // Senza la modalità ASD il campo non c'è: resta la natura già salvata
+        if (array_key_exists('natura', $dati)) {
+            $dati['natura'] = filled($dati['natura']) ? $dati['natura'] : null;
+        }
         $dati['fatturazione'] = filled($dati['fatturazione'] ?? null) ? $dati['fatturazione'] : null;
         foreach (['durata_mesi', 'ingressi', 'validita_giorni', 'rate', 'rate_ogni_mesi'] as $campo) {
             $dati[$campo] = filled($dati[$campo] ?? null) ? (int) $dati[$campo] : null;

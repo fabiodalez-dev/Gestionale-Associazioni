@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Services\Tessere\TesseraWallet;
 use App\Settings\AccessoSettings;
+use App\Settings\AsdSettings;
+use App\Settings\CorsiSettings;
 use App\Settings\GoogleCalendarSettings;
 use App\Settings\SmsSettings;
 use App\Settings\WalletSettings;
@@ -13,6 +15,7 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 
 /**
@@ -85,6 +88,22 @@ class ServiziEsterniController extends Controller
         $associazione->impostazioni(AccessoSettings::class)->aggiorna(['link_email' => $request->boolean('link_email')]);
 
         return redirect()->route('configurazioni.index', ['section' => 'accesso'])->with('success', 'Impostazioni salvate.');
+    }
+
+    /** Corsi e laboratori senza modalità sportiva, con le opzioni dei carnet. */
+    public function corsi(Request $request): RedirectResponse
+    {
+        $associazione = $this->associazione();
+        $this->authorize('manageSettings', $associazione);
+        $dati = $request->validate([
+            'carnet_senza_ingressi' => ['required', Rule::in(array_keys(AsdSettings::MODALITA_CARNET))],
+            'carnet_soglia_avviso' => ['required', 'integer', 'between:0,100'],
+            'carnet_giorni_scadenza' => ['required', 'integer', 'min:0', 'max:'.AsdSettings::CARNET_GIORNI_SCADENZA_MASSIMI],
+        ]);
+        $associazione->impostazioni(CorsiSettings::class)->aggiorna(['attivi' => $request->boolean('attivi')]);
+        $associazione->asd()->aggiorna($dati + ['carnet_scala_al_kiosk' => $request->boolean('carnet_scala_al_kiosk')]);
+
+        return redirect()->route('configurazioni.index', ['section' => 'corsi'])->with('success', 'Impostazioni salvate.');
     }
 
     private function associazione(): Associazione

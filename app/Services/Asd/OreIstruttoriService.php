@@ -7,6 +7,7 @@ use App\Models\Evento;
 use App\Models\Istruttore;
 use App\Models\OraIstruttore;
 use App\Models\Utente;
+use App\Support\ParolaDocente;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -141,7 +142,7 @@ class OreIstruttoriService
         ?Utente $operatore = null,
     ): OraIstruttore {
         if ($corsoId !== null && ! in_array($corsoId, $this->corsiAssegnati($istruttore), true)) {
-            throw ValidationException::withMessages(['corso_id' => 'Il corso scelto non è assegnato all\'istruttore.']);
+            throw ValidationException::withMessages(['corso_id' => ParolaDocente::in('Il corso scelto non è assegnato all\'istruttore.')]);
         }
 
         $tariffa = $this->tariffa($istruttore, $corsoId);
@@ -193,7 +194,7 @@ class OreIstruttoriService
             // l'assegnazione è stata tolta
             if (! $daLezione && $corsoId !== null && $corsoId !== $bloccata->corso_id
                 && ! in_array($corsoId, $this->corsiAssegnati($istruttore), true)) {
-                throw ValidationException::withMessages(['corso_id' => 'Il corso scelto non è assegnato all\'istruttore.']);
+                throw ValidationException::withMessages(['corso_id' => ParolaDocente::in('Il corso scelto non è assegnato all\'istruttore.')]);
             }
 
             $ore = round($ore, 2);

@@ -15,6 +15,7 @@ use App\Models\Sede;
 use App\Services\Asd\CorsiService;
 use App\Services\Asd\PeriodiCentroEstivo;
 use App\Services\Tessere\AnnoSociale;
+use App\Support\ParolaDocente;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -218,11 +219,11 @@ class CorsoController extends Controller
                 $lezione->istruttore_id,
             ]))],
         ], [
-            'istruttore_id.in' => 'L\'istruttore scelto non è assegnato al corso.',
+            'istruttore_id.in' => ParolaDocente::in('L\'istruttore scelto non è assegnato al corso.'),
         ]);
 
         $lezione->forceFill(['istruttore_id' => $validati['istruttore_id'] ?? null])->save();
 
-        return redirect()->route('corsi.show', $corso)->with('success', 'Istruttore della lezione del '.$lezione->data_evento->format('d/m/Y').' aggiornato.');
+        return redirect()->route('corsi.show', $corso)->with('success', ParolaDocente::in('Istruttore della lezione del ').$lezione->data_evento->format('d/m/Y').' aggiornato.');
     }
 }

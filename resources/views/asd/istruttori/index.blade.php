@@ -1,19 +1,19 @@
 @extends('layouts.app')
 
-@section('title', 'Istruttori - '.session('app_name', config('app.name')))
+@section('title', \App\Support\ParolaDocente::in('Istruttori - ').session('app_name', config('app.name')))
 
 @section('content')
 <div class="d-flex justify-content-between flex-wrap align-items-center pt-3 pb-2 mb-3 border-bottom gap-2">
     <div>
-        <h1 class="h2"><i class="bi bi-person-video3 me-2"></i>Istruttori</h1>
-        <p class="text-muted mb-0">Istruttori e allenatori con i corsi assegnati, le ore e i compensi.</p>
+        <h1 class="h2"><i class="bi bi-person-video3 me-2"></i>{{ \App\Support\ParolaDocente::in('Istruttori') }}</h1>
+        <p class="text-muted mb-0">{{ \App\Support\ParolaDocente::in('Istruttori e allenatori con i corsi assegnati, le ore e i compensi.') }}</p>
     </div>
     <div class="d-flex gap-2">
         @can('viewAny', \App\Models\CompensoIstruttore::class)
             <a href="{{ route('compensi-istruttori.index') }}" class="btn btn-outline-secondary"><i class="bi bi-cash-stack me-1"></i>Compensi</a>
         @endcan
         @can('create', \App\Models\Istruttore::class)
-            <a href="{{ route('istruttori.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Nuovo istruttore</a>
+            <a href="{{ route('istruttori.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>{{ \App\Support\ParolaDocente::in('Nuovo istruttore') }}</a>
         @endcan
     </div>
 </div>
@@ -42,7 +42,7 @@
     <table class="table table-hover align-middle mb-0">
         <thead>
             <tr>
-                <th>Istruttore</th>
+                <th>{{ \App\Support\ParolaDocente::in('Istruttore') }}</th>
                 <th>Qualifica</th>
                 <th>Compenso</th>
                 <th class="text-end">Corsi</th>
@@ -65,7 +65,7 @@
             @empty
                 <tr>
                     <td colspan="6" class="text-center text-muted py-4">
-                        <i class="bi bi-inbox fs-3 d-block mb-2"></i>Nessun istruttore.
+                        <i class="bi bi-inbox fs-3 d-block mb-2"></i>{{ \App\Support\ParolaDocente::in('Nessun istruttore.') }}
                     </td>
                 </tr>
             @endforelse

@@ -49,7 +49,8 @@ class CompensoController extends Controller
             'anno' => $anno,
             'anni' => $this->anniDisponibili($anno),
             'righe' => $this->riepilogo->anno($associazione->id, $anno, $associazione->asd()),
-            'soglie' => $associazione->asd()->compensi_soglie,
+            // Soglie della riforma dello sport: non valgono per gli altri enti
+            'soglie' => $associazione->asd()->attiva ? $associazione->asd()->compensi_soglie : [],
             'percentualeAvviso' => $associazione->asd()->compensi_percentuale_avviso,
             'compensi' => $this->compensiDellAnno($anno),
             'puoConfigurare' => $request->user()?->can('manageSettings', $associazione) ?? false,

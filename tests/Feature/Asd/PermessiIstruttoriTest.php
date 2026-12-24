@@ -45,7 +45,7 @@ class PermessiIstruttoriTest extends TestCase
 
     public function test_matrice_dei_permessi(): void
     {
-        $this->assertSame('Istruttori e compensi', RuoliAssociazione::MODULI['istruttori']);
+        $this->assertSame('Istruttori, docenti e compensi', RuoliAssociazione::MODULI['istruttori']);
         $attesi = [
             'admin_associazione' => ['istruttori.view', 'istruttori.create', 'istruttori.update', 'istruttori.delete'],
             'presidente' => ['istruttori.view', 'istruttori.create', 'istruttori.update', 'istruttori.delete'],

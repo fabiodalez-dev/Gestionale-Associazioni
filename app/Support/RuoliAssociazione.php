@@ -42,7 +42,7 @@ final class RuoliAssociazione
         'relazioni' => 'Contatti esterni e sponsor',
         // Modalità ASD/SSD (issue #83): pagine visibili solo con la modalità attiva
         'corsi' => 'Corsi, abbonamenti e carnet',
-        'istruttori' => 'Istruttori e compensi',
+        'istruttori' => 'Istruttori, docenti e compensi',
         'struttura' => 'Configurazione dell\'associazione',
         'api' => 'Chiavi API e webhook',
     ];

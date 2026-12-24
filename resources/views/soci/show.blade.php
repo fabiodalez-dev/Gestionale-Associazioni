@@ -106,9 +106,9 @@
         // Tab Sport (modalità ASD/SSD, issue #83): tesseramenti sportivi
         // (permessi delle tessere) e corsi e carnet (modulo corsi)
         $sportTesseramenti = $associazioneSocio?->asd()->attiva && auth()->user()?->can('viewAny', \App\Models\TesseramentoSportivo::class);
-        $sportCorsi = $associazioneSocio?->asd()->attiva && auth()->user()?->can('viewAny', \App\Models\Corso::class);
+        $sportCorsi = $associazioneSocio?->corsi() !== null && auth()->user()?->can('viewAny', \App\Models\Corso::class);
         if ($sportTesseramenti || $sportCorsi) {
-            $tabs['sport'] = 'Sport';
+            $tabs['sport'] = $associazioneSocio->asd()->attiva ? 'Sport' : 'Corsi';
         }
         // Tab Note interne (f.3 piano "Gestione 2" — modulo operativita)
         if (\Illuminate\Support\Facades\Route::has('soci.note.store')) {

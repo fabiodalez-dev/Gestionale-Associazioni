@@ -18,6 +18,7 @@
         'wallet' => ['bi-wallet2', 'Tessera sul telefono'],
         'sms' => ['bi-chat-dots', 'SMS'],
         'moduli' => ['bi-palette', 'Moduli pubblici'],
+        'corsi' => ['bi-calendar2-week', 'Corsi e laboratori'],
         'asd' => ['bi-trophy', 'Modalità ASD/SSD'],
         'comunicazione' => ['bi-megaphone', 'Comunicazione'],
         'invito' => ['bi-qr-code', 'Invita al mini-sito'],
@@ -558,6 +559,10 @@
 
         @if ($section === 'sms')
             @include('struttura.configurazioni._sms')
+        @endif
+
+        @if ($section === 'corsi')
+            @include('struttura.configurazioni._corsi')
         @endif
 
         @if ($section === 'asd')

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AllineaSchemaDopoAggiornamento;
+use App\Http\Middleware\EnsureCorsiAttivi;
 use App\Http\Middleware\EnsureInstalled;
 use App\Http\Middleware\EnsureModalitaAsd;
 use App\Http\Middleware\EnsureSuperAdmin2fa;
@@ -29,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant' => EnsureTenantSelected::class,
             // Pagine della modalità ASD/SSD (issue #83): 404 se l'associazione non l'ha attivata
             'asd' => EnsureModalitaAsd::class,
+            'corsi' => EnsureCorsiAttivi::class,
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,

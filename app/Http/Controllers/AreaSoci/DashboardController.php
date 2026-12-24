@@ -40,8 +40,8 @@ class DashboardController extends Controller
             ->limit(5)
             ->get();
 
-        // Carnet con ingressi ancora da usare (modalità ASD/SSD, issue #83)
-        $carnet = Associazione::query()->find($socio->associazione_id)?->asd()->attiva
+        // Carnet con ingressi ancora da usare (corsi accesi)
+        $carnet = Associazione::query()->find($socio->associazione_id)?->corsi() !== null
             ? $socio->carnet()->withoutGlobalScopes()->utilizzabili()
                 ->with('corso:id,nome')
                 ->orderByRaw('CASE WHEN data_scadenza IS NULL THEN 1 ELSE 0 END')

@@ -11,6 +11,7 @@ use App\Models\Istruttore;
 use App\Models\Socio;
 use App\Services\Asd\CompensiService;
 use App\Services\Asd\OreIstruttoriService;
+use App\Support\ParolaDocente;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -90,7 +91,7 @@ class IstruttoreController extends Controller
             'associazione_id' => Istruttore::currentAssociazioneId(),
         ]);
 
-        return redirect()->route('istruttori.show', $istruttore)->with('success', 'Istruttore aggiunto. Ora puoi assegnargli i corsi.');
+        return redirect()->route('istruttori.show', $istruttore)->with('success', ParolaDocente::in('Istruttore aggiunto. Ora puoi assegnargli i corsi.'));
     }
 
     /**
@@ -155,7 +156,7 @@ class IstruttoreController extends Controller
 
         $istruttore->update($request->dati());
 
-        return redirect()->route('istruttori.show', $istruttore)->with('success', 'Istruttore aggiornato.');
+        return redirect()->route('istruttori.show', $istruttore)->with('success', ParolaDocente::in('Istruttore aggiornato.'));
     }
 
     /**
@@ -180,7 +181,7 @@ class IstruttoreController extends Controller
 
         $istruttore->delete();
 
-        return redirect()->route('istruttori.index')->with('success', "Istruttore «{$istruttore->nome_completo}» eliminato.");
+        return redirect()->route('istruttori.index')->with('success', ParolaDocente::in("Istruttore «{$istruttore->nome_completo}» eliminato."));
     }
 
     public function assegna(AssegnazioneIstruttoreRequest $request, Istruttore $istruttore): RedirectResponse
@@ -196,7 +197,7 @@ class IstruttoreController extends Controller
                 'percentuale' => $request->validated('percentuale'),
             ]);
         } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['corso_id' => 'Il corso è già assegnato all\'istruttore.']);
+            throw ValidationException::withMessages(['corso_id' => ParolaDocente::in('Il corso è già assegnato all\'istruttore.')]);
         }
 
         return redirect()->route('istruttori.show', $istruttore)->with('success', 'Corso assegnato.');
@@ -222,7 +223,7 @@ class IstruttoreController extends Controller
 
         $assegnazione->delete();
 
-        return redirect()->route('istruttori.show', $istruttore)->with('success', 'Corso tolto all\'istruttore. Le ore già registrate restano.');
+        return redirect()->route('istruttori.show', $istruttore)->with('success', ParolaDocente::in('Corso tolto all\'istruttore. Le ore già registrate restano.'));
     }
 
     /**

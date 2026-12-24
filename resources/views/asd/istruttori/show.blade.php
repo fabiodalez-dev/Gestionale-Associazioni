@@ -18,10 +18,10 @@
 @endphp
 <div class="d-flex justify-content-between flex-wrap align-items-start pt-3 pb-2 mb-3 border-bottom gap-2">
     <div>
-        <div class="small text-muted"><a href="{{ route('istruttori.index') }}">Istruttori</a></div>
+        <div class="small text-muted"><a href="{{ route('istruttori.index') }}">{{ \App\Support\ParolaDocente::in('Istruttori') }}</a></div>
         <h1 class="h2 mb-1">{{ $istruttore->cognome }} {{ $istruttore->nome }}</h1>
         <div class="text-muted">
-            {{ $istruttore->qualifica ?? 'Istruttore' }}
+            {{ $istruttore->qualifica ?? \App\Support\ParolaDocente::in('Istruttore') }}
             <span class="badge {{ $istruttore->attivo ? 'bg-success' : 'bg-secondary' }} ms-1">{{ $istruttore->attivo ? 'Attivo' : 'Non attivo' }}</span>
         </div>
     </div>
@@ -67,7 +67,7 @@
 
 {{-- Corsi assegnati --}}
 <h2 class="h5">Corsi <span class="text-muted fw-normal">({{ $assegnazioni->count() }})</span></h2>
-<p class="text-muted small">Tariffa e percentuale vuote = quelle dell'istruttore. Le modifiche valgono per le ore registrate da ora in poi.</p>
+<p class="text-muted small">{{ \App\Support\ParolaDocente::in('Tariffa e percentuale vuote = quelle dell\'istruttore. Le modifiche valgono per le ore registrate da ora in poi.') }}</p>
 @if ($assegnazioni->isNotEmpty())
     <div class="table-responsive mb-3">
         <table class="table table-sm align-middle">
@@ -146,7 +146,7 @@
 {{-- Lezioni svolte da registrare --}}
 @if ($puoRegistrareOre && $lezioniDaRegistrare->isNotEmpty())
     <h2 class="h5 mt-4">Lezioni svolte da registrare <span class="text-muted fw-normal">({{ $lezioniDaRegistrare->count() }})</span></h2>
-    <p class="text-muted small">Lezioni dei suoi corsi già finite e non ancora registrate come ore: quelle con questo istruttore e quelle senza istruttore indicato.</p>
+    <p class="text-muted small">{{ \App\Support\ParolaDocente::in('Lezioni dei suoi corsi già finite e non ancora registrate come ore: quelle con questo istruttore e quelle senza istruttore indicato.') }}</p>
     <form method="POST" action="{{ route('istruttori.ore.lezioni', $istruttore) }}" class="mb-4">
         @csrf
         <div class="table-responsive">

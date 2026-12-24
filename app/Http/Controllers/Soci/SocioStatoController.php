@@ -8,6 +8,7 @@ use App\Models\Quota;
 use App\Models\Socio;
 use App\Services\Calendario\CalendarioAperture;
 use App\Services\Pagamenti\PaymentService;
+use App\Services\Quote\CalcoloQuota;
 use App\Services\Soci\EmailBenvenutoService;
 use App\Services\Soci\SocioActivityLogger;
 use App\Services\Soci\TesseraAutomaticaService;
@@ -81,6 +82,9 @@ class SocioStatoController extends Controller
         }
 
         $importo = (float) $request->validated('importo');
+        // L'importo proposto porta con sé il motivo della riduzione, uno scritto a mano no
+        $proposta = app(CalcoloQuota::class)->ingresso($socio);
+        $dovuto = abs($proposta['importo'] - $importo) < 0.005 ? $proposta : ['importo' => $importo];
         $metodo = (string) $request->validated('metodo');
         $tipo = $request->validated('tipo') ?: 'Quota Associativa';
         $dataPagamento = $request->validated('data_pagamento') ?: now()->toDateString();
@@ -97,7 +101,7 @@ class SocioStatoController extends Controller
                 'socio_id' => $socio->id,
                 'associazione_id' => $socio->associazione_id,
                 'anno' => $anno,
-                'importo' => $importo,
+                ...$dovuto,
                 'data_scadenza' => $scadenza,
                 'stato' => Quota::STATO_DA_PAGARE,
                 'tipo' => $tipo,
@@ -115,7 +119,7 @@ class SocioStatoController extends Controller
                 ->with('payment_link', $link);
         }
 
-        $quota = DB::transaction(function () use ($socio, $importo, $metodo, $tipo, $dataPagamento, $scadenza, $anno): ?Quota {
+        $quota = DB::transaction(function () use ($socio, $importo, $dovuto, $metodo, $tipo, $dataPagamento, $scadenza, $anno): ?Quota {
             $quota = null;
 
             if ($importo > 0) {
@@ -123,7 +127,7 @@ class SocioStatoController extends Controller
                     'socio_id' => $socio->id,
                     'associazione_id' => $socio->associazione_id,
                     'anno' => $anno,
-                    'importo' => $importo,
+                    ...$dovuto,
                     'data_scadenza' => $scadenza,
                     'data_pagamento' => $dataPagamento,
                     'stato' => Quota::STATO_PAGATA,

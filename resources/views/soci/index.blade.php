@@ -366,6 +366,7 @@
                         <div class="mb-3">
                             <label class="form-label" for="cpImporto">Importo (€)</label>
                             <input type="number" step="0.01" min="0" class="form-control" id="cpImporto" name="importo" required>
+                            <div class="form-text" id="cpRiduzione"></div>
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="cpMetodo">Metodo</label>
@@ -459,6 +460,7 @@
             document.getElementById('confermaPagamentoForm').action = btn.dataset.action;
             document.getElementById('cpSocioNome').textContent = btn.dataset.socioNome || '';
             document.getElementById('cpImporto').value = btn.dataset.importo || '0';
+            document.getElementById('cpRiduzione').textContent = btn.dataset.riduzione ? 'Riduzione: ' + btn.dataset.riduzione : '';
         });
     }
 })();

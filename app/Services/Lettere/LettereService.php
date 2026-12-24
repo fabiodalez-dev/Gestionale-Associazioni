@@ -45,8 +45,9 @@ class LettereService
     /**
      * @param  Collection<int, Socio>  $soci
      * @param  array<string, string>  $importi  socio_id => quota da pagare
+     * @param  array<string, string>  $quote  socio_id => id della quota, se è una sola
      */
-    public function crea(Associazione $associazione, string $oggetto, string $testo, Collection $soci, bool $soloSenzaEmail, ?string $utenteId, array $importi = []): Lettera
+    public function crea(Associazione $associazione, string $oggetto, string $testo, Collection $soci, bool $soloSenzaEmail, ?string $utenteId, array $importi = [], array $quote = []): Lettera
     {
         if ($soci->isEmpty()) {
             throw ValidationException::withMessages(['chi' => 'Nessun socio da questa scelta.']);
@@ -56,10 +57,10 @@ class LettereService
             throw ValidationException::withMessages(['chi' => 'Tutti i soci scelti ricevono le email: togli la spunta per scrivere anche a loro.']);
         }
 
-        return DB::transaction(function () use ($associazione, $oggetto, $testo, $soci, $utenteId, $importi): Lettera {
+        return DB::transaction(function () use ($associazione, $oggetto, $testo, $soci, $utenteId, $importi, $quote): Lettera {
             $lettera = Lettera::query()->create(['associazione_id' => $associazione->id, 'oggetto' => $oggetto, 'testo' => $testo, 'creata_da' => $utenteId]);
             foreach ($soci as $socio) {
-                $lettera->destinatari()->create(['associazione_id' => $associazione->id, 'socio_id' => $socio->id, 'importo' => $importi[$socio->id] ?? null]);
+                $lettera->destinatari()->create(['associazione_id' => $associazione->id, 'socio_id' => $socio->id, 'quota_id' => $quote[$socio->id] ?? null, 'importo' => $importi[$socio->id] ?? null]);
             }
 
             return $lettera;
@@ -67,17 +68,18 @@ class LettereService
     }
 
     /**
-     * Soci con quote associative da pagare per l'anno e totale dovuto.
+     * Soci con quote associative da pagare per l'anno, totale dovuto e quota
+     * (se è una sola).
      *
-     * @return array{0: Collection<int, Socio>, 1: array<string, string>}
+     * @return array{0: Collection<int, Socio>, 1: array<string, string>, 2: array<string, string>}
      */
     public function morosi(int $anno): array
     {
-        $importi = Quota::query()->associative()->where('anno', $anno)->whereNull('data_pagamento')
-            ->groupBy('socio_id')->selectRaw('socio_id, SUM(importo) as totale')->toBase()->pluck('totale', 'socio_id')
-            ->map(fn ($totale) => number_format((float) $totale, 2, '.', ''))->all();
+        $dovute = Quota::query()->associative()->where('anno', $anno)->whereNull('data_pagamento')->get(['id', 'socio_id', 'importo'])->groupBy('socio_id');
+        $importi = $dovute->map(fn (Collection $q) => number_format((float) $q->sum('importo'), 2, '.', ''))->all();
+        $quote = $dovute->filter(fn (Collection $q) => $q->count() === 1)->map(fn (Collection $q) => (string) $q->firstOrFail()->id)->all();
 
-        return [Socio::query()->whereKey(array_keys($importi))->whereNotIn('stato', Socio::STATI_CESSATI)->get(), $importi];
+        return [Socio::query()->whereKey(array_keys($importi))->whereNotIn('stato', Socio::STATI_CESSATI)->get(), $importi, $quote];
     }
 
     /** Chi ha rifiutato le email non le riceve: la carta serve anche a lui. */
@@ -91,19 +93,21 @@ class LettereService
      * l'email, chi non ha ancora la quota dell'anno la riceve ora.
      *
      * @param  Collection<int, Socio>  $soci  da CampagnaRinnoviService::sociDaRinnovare()
-     * @return array{0: Collection<int, Socio>, 1: array<string, string>}
+     * @return array{0: Collection<int, Socio>, 1: array<string, string>, 2: array<string, string>}
      */
     public function daRinnovare(Collection $soci, int $anno, bool $soloSenzaEmail): array
     {
         $importi = [];
+        $quote = [];
         foreach ($soloSenzaEmail ? $soci->filter(self::soloCarta(...)) : $soci as $socio) {
             $quota = $this->rinnovi->quotaPerRinnovo($socio, $anno);
             if ($quota !== null) {
                 $importi[$socio->id] = number_format((float) $quota->importo, 2, '.', '');
+                $quote[$socio->id] = $quota->id;
             }
         }
 
-        return [$soci->filter(fn (Socio $s) => isset($importi[$s->id]))->values(), $importi];
+        return [$soci->filter(fn (Socio $s) => isset($importi[$s->id]))->values(), $importi, $quote];
     }
 
     /**
@@ -146,9 +150,9 @@ class LettereService
         $comuni = EmailPlaceholders::buildValues($associazione);
 
         $destinatari = $this->destinatari($lettera)->forPage($parte, self::PER_PARTE)->get();
-        // Le coordinate del bonifico valgono per una quota sola: quella da pagare con l'importo della lettera
+        // Le coordinate del bonifico valgono per una quota sola
         $quote = str_contains((string) $lettera->testo, '{BONIFICO}')
-            ? Quota::query()->associative()->whereNull('data_pagamento')->whereIn('socio_id', $destinatari->whereNotNull('importo')->pluck('socio_id'))->orderByDesc('anno')->get()->groupBy('socio_id')
+            ? Quota::query()->whereNull('data_pagamento')->whereIn('id', $destinatari->whereNotNull('quota_id')->pluck('quota_id'))->get()->keyBy('id')
             : collect();
         $bonifico = app(BonificoQuota::class);
 
@@ -156,7 +160,7 @@ class LettereService
             ->map(function (LetteraDestinatario $d) use ($lettera, $comuni, $quote, $bonifico): array {
                 /** @var Socio $socio */
                 $socio = $d->socio;
-                $quota = $quote->get($d->socio_id)?->first(fn (Quota $q) => (float) $q->importo === (float) $d->importo);
+                $quota = $quote->get($d->quota_id);
 
                 return [
                     'socio' => $socio,

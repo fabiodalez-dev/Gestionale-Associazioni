@@ -36,7 +36,8 @@ class Morosita
     ) {}
 
     /**
-     * Quote scadute da abbastanza giorni, già sollecitate, senza preavviso.
+     * Quote scadute da abbastanza giorni, già sollecitate (per email o con
+     * una lettera), senza preavviso.
      *
      * @return Collection<int, Quota>
      */
@@ -103,6 +104,9 @@ class Morosita
                 ]);
                 if (! $quota->hasValidPaymentToken()) {
                     $this->pagamenti->generatePaymentToken($quota, 24 * ($regole->giorni_termine + 1));
+                } elseif ($quota->payment_token_expires?->lt($entro->copy()->addDay())) {
+                    // Il link già mandato resta lo stesso, ma vale fino al termine
+                    $quota->forceFill(['payment_token_expires' => $entro->copy()->addDay()])->save();
                 }
                 $avviso = (new PreavvisoDecadenzaNotification($quota, $testo, $this->pagamenti->paymentUrl($quota)))->afterCommit();
                 $minore ? Notification::route('mail', $indirizzo)->notify($avviso) : $socio->notify($avviso);
@@ -183,6 +187,7 @@ class Morosita
                 false,
                 $utente->id,
                 $perSocio->map(fn ($righe) => number_format((float) $righe->sum('importo'), 2, '.', ''))->all(),
+                $perSocio->filter(fn ($righe) => $righe->count() === 1)->map(fn ($righe) => (string) $righe->firstOrFail()->id)->all(),
             );
         })->values()->all();
     }

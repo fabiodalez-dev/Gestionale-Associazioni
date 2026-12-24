@@ -2,6 +2,7 @@
 
 namespace App\Services\Quote;
 
+use App\Models\AddebitoSepa;
 use App\Models\Quota;
 use App\Models\RiduzioneQuota;
 use App\Models\Socio;
@@ -10,6 +11,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -35,15 +37,18 @@ class CalcoloQuota
 
     /**
      * Attributi della quota per un importo pieno. Con $automatiche falso conta
-     * solo il codice.
+     * solo il codice. $applicate: regole già sulla quota, che restano anche se
+     * nel frattempo sono scadute.
      *
+     * @param  Collection<int, RiduzioneQuota>|null  $applicate
      * @return Attributi
      */
-    public function attributi(Socio $socio, float $pieno, int $anno, string $categoria = Quota::CATEGORIA_ASSOCIATIVA, ?RiduzioneQuota $codice = null, bool $automatiche = true): array
+    public function attributi(Socio $socio, float $pieno, int $anno, string $categoria = Quota::CATEGORIA_ASSOCIATIVA, ?RiduzioneQuota $codice = null, bool $automatiche = true, ?Collection $applicate = null): array
     {
         $centesimi = (int) round($pieno * 100);
         $valide = ($automatiche ? $this->regole((string) $socio->associazione_id) : collect())
             ->filter(fn (RiduzioneQuota $r) => $r->valePer($categoria) && $this->spetta($r, $socio, $anno))
+            ->concat($applicate ?? [])->unique('id')
             ->when($codice !== null && $codice->valePer($categoria), fn (Collection $c) => $c->push($codice));
 
         /** @var Collection<int, Collection<int, RiduzioneQuota>> $combinazioni */
@@ -67,6 +72,20 @@ class CalcoloQuota
     }
 
     /**
+     * Quota di chi viene ammesso oggi: la data di iscrizione diventa quella
+     * di oggi, quindi le riduzioni si calcolano già su quella.
+     *
+     * @return Attributi
+     */
+    public function ingresso(Socio $socio): array
+    {
+        $ammesso = clone $socio;
+        $ammesso->data_iscrizione = now();
+
+        return $this->attributi($ammesso, (float) ($socio->tipoSocio->costo_tessera ?? $socio->associazione->costo_tessera ?? 0), AnnoSociale::delSocio($socio)->corrente());
+    }
+
+    /**
      * Applica un codice sconto a una quota da pagare. I messaggi non dicono
      * se un codice esiste ma è scaduto, esaurito o di un altro tipo di quota.
      */
@@ -78,9 +97,12 @@ class CalcoloQuota
                 ->where('tipo', RiduzioneQuota::CODICE)->where('codice', self::normalizza($testo))->lockForUpdate()->first();
             $bloccata = Quota::query()->withoutGlobalScopes()->lockForUpdate()->findOrFail($quota->id);
             $rifiuta = fn (string $motivo) => throw ValidationException::withMessages(['codice' => $motivo]);
-            if ($bloccata->isPagata() || Cache::has(self::chiaveCheckout($bloccata))) {
+            if ($bloccata->isPagata() || self::checkoutInCorso($bloccata)) {
                 // Il gateway confronta l'importo: cambiarlo adesso perderebbe il pagamento in corso
                 $rifiuta('Per questa quota è già iniziato un pagamento online: per usare il codice chiedi all\'associazione.');
+            }
+            if (AddebitoSepa::query()->withoutGlobalScopes()->where('quota_id', $bloccata->id)->where('esito', AddebitoSepa::ESITO_IN_CORSO)->exists()) {
+                $rifiuta('Per questa quota è già partito un addebito in banca: per usare il codice chiedi all\'associazione.');
             }
             if ($codice === null || ! $codice->valeOggi() || ! $codice->valePer($bloccata->categoria)
                 || ($codice->usi_massimi !== null && Quota::query()->withoutGlobalScopes()->where('riduzione_id', $codice->id)->whereKeyNot($bloccata->id)->count() >= $codice->usi_massimi)) {
@@ -90,13 +112,30 @@ class CalcoloQuota
             if ($bloccata->riduzione_id === $codice->id) {
                 $rifiuta('Il codice è già applicato.');
             }
-            $attributi = $this->attributi($socio, (float) ($bloccata->importo_pieno ?? $bloccata->importo), $bloccata->anno, $bloccata->categoria, $codice, automatiche: $bloccata->riduzioni_automatiche);
+            $attributi = $this->attributi($socio, (float) ($bloccata->importo_pieno ?? $bloccata->importo), $bloccata->anno, $bloccata->categoria, $codice, automatiche: $bloccata->riduzioni_automatiche, applicate: $this->applicate($bloccata));
             if ($attributi['riduzione_id'] !== $codice->id || $attributi['importo'] >= (float) $bloccata->importo) {
                 $rifiuta('La quota ha già una riduzione uguale o migliore.');
             }
             $bloccata->update($attributi);
             $quota->refresh();
         });
+    }
+
+    /**
+     * Regole automatiche che hanno già ridotto la quota: la prima si trova con
+     * l'id, le altre con il nome scritto nel motivo.
+     *
+     * @return Collection<int, RiduzioneQuota>
+     */
+    private function applicate(Quota $quota): Collection
+    {
+        if (! $quota->riduzioni_automatiche || $quota->riduzione_motivo === null) {
+            return collect();
+        }
+
+        return RiduzioneQuota::query()->withoutGlobalScopes()->where('associazione_id', $quota->associazione_id)->where('tipo', '!=', RiduzioneQuota::CODICE)
+            ->where(fn ($q) => $q->where('id', $quota->riduzione_id)->orWhereIn('nome', explode(', ', $quota->riduzione_motivo)))
+            ->orderBy('nome')->orderBy('id')->get()->toBase();
     }
 
     public static function normalizza(string $codice): string
@@ -107,23 +146,40 @@ class CalcoloQuota
     /**
      * Ferma l'importo prima di aprire un pagamento online, che il gateway può
      * incassare per un giorno. Stesso blocco di applicaCodice: o il codice è
-     * già dentro l'importo riletto, o trova il pagamento aperto. Falso se nel
-     * frattempo la quota è stata pagata.
+     * già dentro l'importo riletto, o trova il pagamento aperto. Restituisce il
+     * segno di questo tentativo, null se nel frattempo la quota è stata pagata.
      */
-    public static function checkoutAperto(Quota $quota): bool
+    public static function checkoutAperto(Quota $quota): ?string
     {
-        $aperto = DB::transaction(function () use ($quota): bool {
+        $segno = DB::transaction(function () use ($quota): ?string {
             $bloccata = Quota::query()->withoutGlobalScopes()->lockForUpdate()->findOrFail($quota->id);
             if ($bloccata->isPagata()) {
-                return false;
+                return null;
             }
-            Cache::put(self::chiaveCheckout($quota), true, now()->addDay());
+            $segno = Str::random(16);
+            Cache::put(self::chiaveCheckout($quota), [...Cache::get(self::chiaveCheckout($quota), []), $segno], now()->addDay());
 
-            return true;
+            return $segno;
         });
         $quota->refresh();
 
-        return $aperto;
+        return $segno;
+    }
+
+    /** Vero se un pagamento online è già stato aperto. */
+    public static function checkoutInCorso(Quota $quota): bool
+    {
+        return Cache::has(self::chiaveCheckout($quota));
+    }
+
+    /** Il gateway non ha aperto la pagina: la quota torna libera, se non c'è un altro pagamento aperto. */
+    public static function checkoutFallito(Quota $quota, string $segno): void
+    {
+        DB::transaction(function () use ($quota, $segno): void {
+            Quota::query()->withoutGlobalScopes()->lockForUpdate()->findOrFail($quota->id);
+            $altri = array_values(array_diff(Cache::get(self::chiaveCheckout($quota), []), [$segno]));
+            $altri === [] ? Cache::forget(self::chiaveCheckout($quota)) : Cache::put(self::chiaveCheckout($quota), $altri, now()->addDay());
+        });
     }
 
     private static function chiaveCheckout(Quota $quota): string
@@ -161,13 +217,19 @@ class CalcoloQuota
         return $ingresso >= $daQui->toDateString() && $ingresso <= $annoSociale->fine($anno)->toDateString();
     }
 
-    /** Posto nel nucleo: primo il capofamiglia, poi per data di iscrizione. I soci cessati non contano. */
+    /**
+     * Posto nel nucleo: primo il capofamiglia, poi per data di iscrizione. I
+     * soci cessati non contano. L'ammissione riscrive la data di iscrizione:
+     * per non cambiare i posti già dati non si va oltre il giorno della
+     * domanda.
+     */
     private function posto(Socio $socio): int
     {
         $this->posti[$socio->nucleo_id] ??= Socio::query()->withoutGlobalScopes()->whereNull('soci.deleted_at')
             ->where('soci.associazione_id', $socio->associazione_id)->where('soci.nucleo_id', $socio->nucleo_id)->whereNotIn('soci.stato', Socio::STATI_CESSATI)
             ->leftJoin('nuclei', 'nuclei.id', '=', 'soci.nucleo_id')
-            ->orderByRaw('CASE WHEN nuclei.capofamiglia_id = soci.id THEN 0 ELSE 1 END')->orderBy('soci.data_iscrizione')->orderBy('soci.id')
+            ->orderByRaw('CASE WHEN nuclei.capofamiglia_id = soci.id THEN 0 ELSE 1 END')
+            ->orderByRaw('CASE WHEN DATE(soci.data_iscrizione) < DATE(soci.created_at) THEN DATE(soci.data_iscrizione) ELSE DATE(soci.created_at) END')->orderBy('soci.created_at')->orderBy('soci.id')
             ->pluck('soci.id')->flip()->map(fn (int $indice) => $indice + 1)->all();
 
         return $this->posti[$socio->nucleo_id][$socio->id] ?? 1;

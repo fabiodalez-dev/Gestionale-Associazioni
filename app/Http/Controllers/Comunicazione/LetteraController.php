@@ -8,6 +8,7 @@ use App\Models\Lettera;
 use App\Models\Quota;
 use App\Models\Riunione;
 use App\Models\Tessera;
+use App\Services\Economia\SollecitoQuoteService;
 use App\Services\Lettere\LettereService;
 use App\Services\Rinnovi\CampagnaRinnoviService;
 use App\Services\Soci\DestinatariSoci;
@@ -15,6 +16,7 @@ use App\Services\Stampa\FoglioEtichette;
 use App\Services\Struttura\AssembleaService;
 use App\Services\Struttura\LogoAssociazione;
 use App\Services\Tessere\AnnoSociale;
+use App\Settings\BonificoSettings;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,6 +42,9 @@ class LetteraController extends Controller
         $anno = $this->annoSolleciti($request->query('solleciti'));
         $rinnovi = $request->boolean('rinnovi') && Gate::allows('create', Tessera::class) ? AnnoSociale::per($this->associazione()) : null;
 
+        // La riga del bonifico solo se le coordinate ci sono: altrimenti resterebbe vuota
+        $bonifico = $this->associazione()->impostazioni(BonificoSettings::class)->attivo ? "\n{BONIFICO}" : '';
+
         return view('comunicazione.lettere.index', [
             'elenco' => Lettera::query()->with('creataDa')->withCount('destinatari')->latest()->paginate(20),
             'riunione' => $riunione,
@@ -53,14 +58,14 @@ class LetteraController extends Controller
             },
             'testo' => match (true) {
                 $riunione !== null => $this->testoConvocazione($riunione),
-                $anno !== null => "Gentile {NOME} {COGNOME},\n\ndai nostri registri la quota associativa {$anno} di {IMPORTO} risulta ancora da versare.\nSe hai già pagato, ignora questa lettera.\n\nCordiali saluti\n{NOME_ASSOCIAZIONE}",
-                $rinnovi !== null => "Gentile {NOME} {COGNOME},\n\nè tempo di rinnovare il tesseramento per ".$rinnovi->conArticolo($rinnovi->corrente()).".\nLa quota è di {IMPORTO}.\n\nCordiali saluti\n{NOME_ASSOCIAZIONE}",
+                $anno !== null => "Gentile {NOME} {COGNOME},\n\ndai nostri registri la quota associativa {$anno} di {IMPORTO} risulta ancora da versare.{$bonifico}\nSe hai già pagato, ignora questa lettera.\n\nCordiali saluti\n{NOME_ASSOCIAZIONE}",
+                $rinnovi !== null => "Gentile {NOME} {COGNOME},\n\nè tempo di rinnovare il tesseramento per ".$rinnovi->conArticolo($rinnovi->corrente()).".\nLa quota è di {IMPORTO}.{$bonifico}\n\nCordiali saluti\n{NOME_ASSOCIAZIONE}",
                 default => "Gentile {NOME} {COGNOME},\n\n\n\nCordiali saluti\n{NOME_ASSOCIAZIONE}",
             },
         ]);
     }
 
-    public function store(Request $request, DestinatariSoci $destinatari, CampagnaRinnoviService $campagna, AssembleaService $assemblee): RedirectResponse
+    public function store(Request $request, DestinatariSoci $destinatari, CampagnaRinnoviService $campagna, AssembleaService $assemblee, SollecitoQuoteService $solleciti): RedirectResponse
     {
         Gate::authorize('create', Lettera::class);
         $dati = $request->validate([
@@ -74,6 +79,7 @@ class LetteraController extends Controller
         $soloSenzaEmail = $request->boolean('solo_senza_email');
 
         $importi = [];
+        $quote = [];
         if (filled($dati['riunione_id'] ?? null)) {
             $riunione = $this->riunione($dati['riunione_id']) ?? abort(404);
             if ($riunione->isAssemblea() && $riunione->aventi_diritto_at === null) {
@@ -89,18 +95,21 @@ class LetteraController extends Controller
             Gate::authorize('create', Tessera::class);
             $anno = AnnoSociale::per($associazione)->corrente();
             $daRinnovare = $campagna->sociDaRinnovare($associazione, $anno);
-            [$soci, $importi] = $this->lettere->daRinnovare($daRinnovare, $anno, $soloSenzaEmail);
+            [$soci, $importi, $quote] = $this->lettere->daRinnovare($daRinnovare, $anno, $soloSenzaEmail);
             if ($soci->isEmpty() && $daRinnovare->isNotEmpty()) {
                 throw ValidationException::withMessages(['chi' => $soloSenzaEmail ? 'I soci da rinnovare ricevono tutti le email o hanno già pagato: togli la spunta per scrivere anche agli altri.' : 'I soci da rinnovare hanno già pagato.']);
             }
         } elseif (filled($dati['solleciti'] ?? null)) {
             Gate::authorize('viewAny', Quota::class);
-            [$soci, $importi] = $this->lettere->morosi((int) $dati['solleciti']);
+            [$soci, $importi, $quote] = $this->lettere->morosi((int) $dati['solleciti']);
         } else {
             $soci = $destinatari->scelti($request);
         }
 
-        $lettera = $this->lettere->crea($associazione, $dati['oggetto'], $dati['testo'], $soci, $soloSenzaEmail, $request->user()?->id, $importi);
+        $lettera = $this->lettere->crea($associazione, $dati['oggetto'], $dati['testo'], $soci, $soloSenzaEmail, $request->user()?->id, $importi, $quote);
+        if (filled($dati['solleciti'] ?? null) && $importi !== [] && ! $request->boolean('rinnovi')) {
+            $solleciti->tracciaLettera($lettera, (int) $dati['solleciti']);
+        }
 
         return redirect()->route('lettere.show', $lettera)->with('success', 'Lettera pronta: scarica i PDF.');
     }

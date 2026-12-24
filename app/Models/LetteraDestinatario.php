@@ -15,7 +15,7 @@ class LetteraDestinatario extends Model
 
     protected $table = 'lettera_destinatari';
 
-    protected $fillable = ['associazione_id', 'lettera_id', 'socio_id', 'importo'];
+    protected $fillable = ['associazione_id', 'lettera_id', 'socio_id', 'quota_id', 'importo'];
 
     protected function casts(): array
     {

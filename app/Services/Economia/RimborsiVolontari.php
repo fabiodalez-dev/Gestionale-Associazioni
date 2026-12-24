@@ -78,9 +78,11 @@ class RimborsiVolontari
             if ($bloccato->stato !== RimborsoSpese::STATO_APPROVATO) {
                 throw ValidationException::withMessages(['data' => 'Si pagano solo i rimborsi approvati e non ancora pagati.']);
             }
+            // Anche se il socio è nel cestino o di un'altra sede
+            $socio = $bloccato->socio()->withoutGlobalScopes()->first();
             // Il rapporto retribuito può essere nato dopo la richiesta
-            if ($bloccato->tipo === RimborsoSpese::TIPO_FORFETTARIO && $bloccato->socio !== null) {
-                RimborsiSportivi::rifiutaRetribuiti($bloccato->socio);
+            if ($bloccato->tipo === RimborsoSpese::TIPO_FORFETTARIO && $socio !== null) {
+                RimborsiSportivi::rifiutaRetribuiti($socio);
             }
             $bloccato->update(['stato' => RimborsoSpese::STATO_PAGATO, 'pagato_il' => $data]);
             $this->primaNota->registraDocumento($bloccato, [
@@ -89,7 +91,7 @@ class RimborsiVolontari
                 'importo' => (float) $bloccato->totale,
                 'data' => $data,
                 'categoria_id' => $this->primaNota->categoria($bloccato->associazione_id, PrimaNotaService::CATEGORIA_RIMBORSI_VOLONTARI, Movimento::TIPO_USCITA)?->id,
-                'descrizione' => ($bloccato->tipo === RimborsoSpese::TIPO_FORFETTARIO ? 'Rimborso volontario sportivo — ' : 'Rimborso spese — ').$bloccato->socio?->nome_completo.', '.$bloccato->descrizione,
+                'descrizione' => ($bloccato->tipo === RimborsoSpese::TIPO_FORFETTARIO ? 'Rimborso volontario sportivo — ' : 'Rimborso spese — ').$socio?->nome_completo.', '.$bloccato->descrizione,
                 'metodo' => $metodo,
                 'registrato_da' => $utenteId,
             ]);

@@ -44,7 +44,7 @@
     <div class="col-6 col-md-2"><label class="form-label small mb-1" for="anno">Anno</label><input type="number" class="form-control form-control-sm" id="anno" name="anno" min="2023" max="{{ now()->year + 1 }}" value="{{ $anno }}"></div>
     <div class="col-6 col-md-3"><label class="form-label small mb-1" for="trimestre">Trimestre</label><select class="form-select form-select-sm" id="trimestre" name="trimestre">@foreach ([1 => 'gennaio-marzo', 2 => 'aprile-giugno', 3 => 'luglio-settembre', 4 => 'ottobre-dicembre'] as $n => $nome)<option value="{{ $n }}" @selected($trimestre === $n)>{{ $nome }}</option>@endforeach</select></div>
     <div class="col-auto"><button type="submit" class="btn btn-sm btn-outline-primary">Mostra</button></div>
-    @if ($righe->isNotEmpty())<div class="col-auto"><a class="btn btn-sm btn-outline-secondary" href="{{ route('rimborsi-sportivi.export', ['anno' => $anno, 'trimestre' => $trimestre]) }}">Scarica CSV</a></div>@endif
+    @if ($tutte && $righe->isNotEmpty())<div class="col-auto"><a class="btn btn-sm btn-outline-secondary" href="{{ route('rimborsi-sportivi.export', ['anno' => $anno, 'trimestre' => $trimestre]) }}">Scarica CSV</a></div>@endif
 </form>
 
 <div class="card mb-4">
@@ -52,7 +52,7 @@
         <thead><tr><th>Volontario</th><th>Manifestazione</th><th>Data</th><th class="text-end">Importo</th><th>Pagato</th></tr></thead>
         <tbody>
             @forelse ($righe as $r)
-                <tr><td>{{ $r->socio?->nome_completo }}</td><td><a href="{{ route('rimborsi.show', $r) }}">{{ $r->manifestazione }}</a></td><td>{{ $r->data_manifestazione?->format('d/m/Y') }}</td><td class="text-end">{{ $euro($r->totale) }}</td><td>{{ $r->pagato_il?->format('d/m/Y') ?? 'da pagare' }}</td></tr>
+                <tr><td>{{ $r->socio?->nome_completo ?? 'Socio di un\'altra sede' }}</td><td><a href="{{ route('rimborsi.show', $r) }}">{{ $r->manifestazione }}</a></td><td>{{ $r->data_manifestazione?->format('d/m/Y') }}</td><td class="text-end">{{ $euro($r->totale) }}</td><td>{{ $r->pagato_il?->format('d/m/Y') ?? 'da pagare' }}</td></tr>
             @empty
                 <tr><td colspan="5" class="text-center text-muted py-4">Nessun rimborso approvato per questo trimestre.</td></tr>
             @endforelse
@@ -61,10 +61,10 @@
     </table></div>
     @if ($righe->isNotEmpty())
         <div class="card-footer d-flex justify-content-between flex-wrap align-items-center gap-2">
-            <span>{{ $comunicato ? 'Comunicato al Registro delle attività sportive.' : 'Nomi e importi vanno comunicati al Registro delle attività sportive entro il '.$entro->format('d/m/Y').'.' }}</span>
-            @can('create', \App\Models\RimborsoSpese::class)
+            <span>{{ $cambiato ? 'L\'elenco è cambiato dopo la comunicazione al Registro: aggiornala entro il '.$entro->format('d/m/Y').'.' : ($comunicato ? 'Comunicato al Registro delle attività sportive.' : 'Nomi e importi vanno comunicati al Registro delle attività sportive entro il '.$entro->format('d/m/Y').'.') }}</span>
+            @if ($tutte)@can('create', \App\Models\RimborsoSpese::class)
                 <form method="POST" action="{{ route('rimborsi-sportivi.comunicato') }}">@csrf<input type="hidden" name="anno" value="{{ $anno }}"><input type="hidden" name="trimestre" value="{{ $trimestre }}"><input type="hidden" name="fatto" value="{{ $comunicato ? 0 : 1 }}"><button type="submit" class="btn btn-sm {{ $comunicato ? 'btn-outline-secondary' : 'btn-primary' }}">{{ $comunicato ? 'Segna da comunicare' : 'Segna comunicato' }}</button></form>
-            @endcan
+            @endcan @endif
         </div>
     @endif
 </div>

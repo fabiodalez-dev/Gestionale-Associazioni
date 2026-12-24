@@ -9,6 +9,7 @@ use App\Models\PromemoriaInviato;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Notifications\Economia\SollecitoQuotaNotification;
 use App\Notifications\Registro\PreavvisoDecadenzaNotification;
 use App\Services\Economia\SollecitoQuoteService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -129,5 +130,26 @@ class MorositaTest extends TestCase
         $this->post(route('morosita.avvisa'), ['quote' => [$quota->id]])->assertSessionHasErrors('quote');
         $this->delete(route('morosita.ritira', $quota))->assertNotFound();
         $this->assertNull($quota->fresh()->preavviso_decadenza_il);
+    }
+
+    public function test_i_solleciti_veri_portano_in_elenco_anche_chi_non_ha_email(): void
+    {
+        $this->regole();
+        $senzaEmail = $this->morosa('Neri', ['email' => null], sollecitata: false);
+        $minorenne = $this->morosa('Verdi', ['email' => null, 'data_nascita' => '2015-01-01', 'tutore_nome' => 'Anna Verdi', 'tutore_email' => 'anna@example.test'], sollecitata: false);
+        $this->get(route('morosita.index'))->assertDontSee('Neri')->assertDontSee('Verdi');
+
+        $this->post(route('solleciti-quote.invia', $minorenne))->assertSessionHas('success');
+        Notification::assertSentTo(new AnonymousNotifiable, SollecitoQuotaNotification::class, fn (SollecitoQuotaNotification $n, array $canali, AnonymousNotifiable $a) => $canali === ['mail'] && $a->routes['mail'] === 'anna@example.test'
+            && str_contains(implode(' ', $n->toMail($a)->introLines), $minorenne->socio->nome_completo));
+        $this->post(route('lettere.store'), ['solleciti' => 2027, 'solo_senza_email' => '1', 'oggetto' => 'Quota', 'testo' => 'Gentile {NOME}'])->assertSessionHasNoErrors();
+        $this->get(route('morosita.index'))->assertSee('Neri')->assertSee('Verdi');
+
+        // Il link già mandato scade prima del termine: resta lo stesso e dura di più
+        $minorenne->update(['payment_token' => str_repeat('ab12', 16), 'payment_token_expires' => now()->addDay()]);
+        $this->post(route('morosita.avvisa'), ['quote' => [$senzaEmail->id, $minorenne->id]])->assertSessionHas('success');
+        $this->assertSame(str_repeat('ab12', 16), $minorenne->fresh()->payment_token);
+        $this->assertTrue($minorenne->fresh()->payment_token_expires->gt('2027-06-09 23:00:00'));
+        $this->assertSame($senzaEmail->id, Lettera::query()->where('oggetto', 'like', '%decadenza%')->sole()->destinatari()->sole()->quota_id);
     }
 }

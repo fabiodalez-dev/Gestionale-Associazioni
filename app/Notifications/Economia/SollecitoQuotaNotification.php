@@ -30,9 +30,13 @@ class SollecitoQuotaNotification extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
+        // Al tutore del minorenne arriva solo l'email
+        if (! $notifiable instanceof Socio) {
+            return ['mail'];
+        }
         $channels = ['database'];
 
-        if ($notifiable instanceof Socio && filled($notifiable->email) && ! $notifiable->email_opt_out) {
+        if (filled($notifiable->email) && ! $notifiable->email_opt_out) {
             $channels[] = 'mail';
         }
 
@@ -48,8 +52,8 @@ class SollecitoQuotaNotification extends Notification implements ShouldQueue
 
         $message = (new MailMessage)
             ->subject("Promemoria: quota {$this->quota->anno} da pagare — {$nomeAssociazione}")
-            ->greeting('Ciao '.($notifiable instanceof Socio ? $notifiable->nome : '').',')
-            ->line("ti ricordiamo che la tua quota associativa {$this->quota->anno} di € {$importo} risulta ancora da pagare (scadenza: {$scadenza}).");
+            ->greeting($notifiable instanceof Socio ? 'Ciao '.$notifiable->nome.',' : 'Buongiorno,')
+            ->line(($notifiable instanceof Socio ? 'ti ricordiamo che la tua quota associativa' : 'ti ricordiamo che la quota associativa di '.$this->quota->socio?->nome_completo)." {$this->quota->anno} di € {$importo} risulta ancora da pagare (scadenza: {$scadenza}).");
 
         if ($this->paymentUrl !== null) {
             $message->action('Paga ora online', $this->paymentUrl)

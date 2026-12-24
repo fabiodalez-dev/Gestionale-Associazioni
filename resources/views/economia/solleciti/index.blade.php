@@ -64,7 +64,7 @@
                 @forelse ($quote as $quota)
                     @php
                         $statoSollecito = $solleciti[$quota->id] ?? ['conteggio' => 0, 'ultimo' => null];
-                        $sollecitabile = $quota->socio !== null && filled($quota->socio->email) && ! $quota->socio->email_opt_out;
+                        $sollecitabile = $quota->socio !== null && \App\Services\Economia\SollecitoQuoteService::indirizzo($quota->socio) !== null;
                     @endphp
                     <tr>
                         <td>

@@ -2,6 +2,7 @@
 
 namespace App\Services\Economia;
 
+use App\Models\Lettera;
 use App\Models\PromemoriaInviato;
 use App\Models\Quota;
 use App\Models\Socio;
@@ -9,6 +10,7 @@ use App\Notifications\Economia\SollecitoQuotaNotification;
 use App\Services\Pagamenti\PaymentService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
 
 /**
  * Solleciti quote non pagate (f.16 del piano "Gestione 2"): email
@@ -42,18 +44,39 @@ class SollecitoQuoteService
 
         // Ai soci cessati (radiati, deceduti, trasferiti) nessun sollecito:
         // la quota resta da pagare ma il rapporto associativo è chiuso
-        if ($socio === null || $socio->isCessato() || blank($socio->email) || $socio->email_opt_out) {
+        if ($socio === null || $socio->isCessato()) {
+            return false;
+        }
+        $indirizzo = self::indirizzo($socio);
+        if ($indirizzo === null) {
             return false;
         }
 
         // Link di pagamento: riusa il token valido o ne genera uno nuovo
         $paymentUrl = $this->paymentUrl($quota);
 
-        $socio->notify(new SollecitoQuotaNotification($quota->fresh() ?? $quota, $paymentUrl));
+        $avviso = new SollecitoQuotaNotification($quota->fresh() ?? $quota, $paymentUrl);
+        filled($socio->email) ? $socio->notify($avviso) : Notification::route('mail', $indirizzo)->notify($avviso);
 
         $this->traccia($quota, $socio);
 
         return true;
+    }
+
+    /** Email a cui va il sollecito: per un minorenne che non ne ha una, quella di chi ne ha la tutela. */
+    public static function indirizzo(Socio $socio): ?string
+    {
+        $email = blank($socio->email) && $socio->isMinorenne() ? $socio->tutore_email : $socio->email;
+
+        return blank($email) || $socio->email_opt_out ? null : $email;
+    }
+
+    /** Un sollecito su carta vale come quello per email. */
+    public function tracciaLettera(Lettera $lettera, int $anno): void
+    {
+        foreach ($lettera->destinatari()->pluck('socio_id') as $socioId) {
+            $this->registra($lettera->associazione_id, $socioId, $anno);
+        }
     }
 
     /**
@@ -150,12 +173,17 @@ class SollecitoQuoteService
      */
     protected function traccia(Quota $quota, Socio $socio): void
     {
+        $this->registra($quota->associazione_id, $socio->id, (int) $quota->anno);
+    }
+
+    private function registra(string $associazioneId, string $socioId, int $anno): void
+    {
         PromemoriaInviato::create([
-            'associazione_id' => $quota->associazione_id,
-            'socio_id' => $socio->id,
+            'associazione_id' => $associazioneId,
+            'socio_id' => $socioId,
             'tessera_id' => null,
             'tipo' => self::TIPO_SOLLECITO_QUOTA,
-            'step' => (int) $quota->anno,
+            'step' => $anno,
             'inviato_at' => now(),
         ]);
     }

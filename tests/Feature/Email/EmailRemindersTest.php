@@ -7,6 +7,7 @@ use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Email\DefaultEmailTemplates;
+use App\Settings\BonificoSettings;
 
 class EmailRemindersTest extends EmailTestCase
 {
@@ -103,6 +104,17 @@ class EmailRemindersTest extends EmailTestCase
 
         $this->assertNotNull($item);
         $this->assertStringContainsString('25,50', $item->body_html);
+        $this->assertStringNotContainsString('IBAN', $item->body_html);
+    }
+
+    public function test_il_promemoria_predefinito_dice_come_fare_il_bonifico(): void
+    {
+        $socio = $this->preparaTenant();
+        $this->associazione->impostazioni(BonificoSettings::class)->aggiorna(['attivo' => true, 'iban' => 'IT60X0542811101000000123456']);
+        $quota = Quota::factory()->create(['socio_id' => $socio->id, 'associazione_id' => $this->associazione->id, 'data_pagamento' => null, 'data_scadenza' => today()->addDays(5)->toDateString(), 'importo' => 25]);
+
+        $this->artisan('emails:send-reminders')->assertSuccessful();
+        $this->assertStringContainsString($quota->fresh()->codicePagamento(), EmailQueue::allTenants()->where('template_codice', 'scadenza_quota')->sole()->body_html);
     }
 
     public function test_quota_di_un_corso_non_genera_il_promemoria_della_quota(): void

@@ -116,4 +116,17 @@ class BonificoQuotaTest extends TestCase
         $this->assertSame(0, $servizio->abbinaSicure($this->admin));
         $this->assertFalse($quota->fresh()->isPagata());
     }
+
+    public function test_il_codice_di_un_altra_quota_ferma_l_abbinamento_per_nome(): void
+    {
+        $pagata = $this->quota('Marco', 'Rossi', ['anno' => 2025]);
+        $aperta = $this->creaQuota($pagata->socio, ['anno' => 2026, 'importo' => '30.00']);
+        $pagata->update(['data_pagamento' => today()]);
+        $servizio = app(AbbinamentoBanca::class);
+        // Paga due volte la quota vecchia: quella nuova si propone, ma decide una persona
+        $servizio->importa([['data' => today()->toDateString(), 'importo' => 30.0, 'descrizione' => 'BONIFICO ROSSI MARCO '.$pagata->codice_pagamento]], 'estratto.csv');
+        $proposte = collect($servizio->proposte(RigaBanca::query()->get())[RigaBanca::query()->sole()->id]);
+        $this->assertFalse($proposte->firstWhere('valore', 'quota:'.$aperta->id)['sicura']);
+        $this->assertSame(0, $servizio->abbinaSicure($this->admin));
+    }
 }

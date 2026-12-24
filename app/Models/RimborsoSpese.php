@@ -99,7 +99,7 @@ class RimborsoSpese extends Model implements HaScadenze, HasMedia
             ->whereDate('data_manifestazione', '>=', Carbon::instance($dal)->subMonths(5))->whereDate('data_manifestazione', '<=', $al)
             ->get(['id', 'data_manifestazione', 'totale'])
             ->groupBy(fn (self $r) => $r->data_manifestazione?->year.'-'.$r->data_manifestazione?->quarter)
-            ->reject(fn ($righe, string $trimestre) => in_array($trimestre, $comunicati, true))
+            ->reject(fn ($righe, string $trimestre) => ($comunicati[$trimestre] ?? null) === RimborsiSportivi::impronta($righe))
             ->map(function ($righe, string $trimestre): array {
                 [$anno, $numero] = array_map('intval', explode('-', $trimestre));
 

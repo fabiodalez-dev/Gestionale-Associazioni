@@ -813,7 +813,8 @@ class SociImport implements ToCollection, WithLimit, WithMultipleSheets, WithRea
             'nome' => ['required', 'string', 'max:100'],
             'cognome' => ['required', 'string', 'max:100'],
             'email' => [
-                'required', 'email', 'max:255',
+                // Senza email serve un altro dato per riconoscere il socio alla prossima importazione
+                'nullable', 'required_without_all:codice_fiscale,numero_socio', 'email', 'max:255',
                 Rule::unique('soci', 'email')->where('associazione_id', $assocId)->ignore($ignora),
             ],
             'codice_fiscale' => [

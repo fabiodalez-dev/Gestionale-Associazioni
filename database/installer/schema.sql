@@ -1812,6 +1812,40 @@ CREATE TABLE `jobs` (
   KEY `jobs_queue_index` (`queue`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `lettera_destinatari`;
+CREATE TABLE `lettera_destinatari` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `lettera_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `importo` decimal(10,2) DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `lettera_destinatari_lettera_id_socio_id_unique` (`lettera_id`,`socio_id`),
+  KEY `lettera_destinatari_associazione_id_foreign` (`associazione_id`),
+  KEY `lettera_destinatari_socio_id_foreign` (`socio_id`),
+  CONSTRAINT `lettera_destinatari_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `lettera_destinatari_lettera_id_foreign` FOREIGN KEY (`lettera_id`) REFERENCES `lettere` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `lettera_destinatari_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `lettere`;
+CREATE TABLE `lettere` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `oggetto` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `testo` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `creata_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `lettere_creata_da_foreign` (`creata_da`),
+  KEY `lettere_associazione_id_created_at_index` (`associazione_id`,`created_at`),
+  CONSTRAINT `lettere_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `lettere_creata_da_foreign` FOREIGN KEY (`creata_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `link_accesso`;
 CREATE TABLE `link_accesso` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -3321,7 +3355,7 @@ CREATE TABLE `soci` (
   `provincia_nascita` char(2) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `codice_catastale_nascita` char(4) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `codice_fiscale` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `email` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `telefono` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `telefono_normalizzato` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `indirizzo` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -4181,6 +4215,8 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_22_200000_create_webhook_uscita', 1),
 ('2026_12_24_100000_add_ricorso_to_richieste_iscrizione', 1),
 ('2026_12_24_110000_create_link_accesso_table', 1),
-('2026_12_24_120000_create_esercizi_table', 1);
+('2026_12_24_120000_create_esercizi_table', 1),
+('2026_12_24_125000_make_email_nullable_on_soci', 1),
+('2026_12_24_130000_create_lettere_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

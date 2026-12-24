@@ -4,6 +4,7 @@ use App\Http\Controllers\Comunicazione\AnnuncioController;
 use App\Http\Controllers\Comunicazione\BachecaSocioController;
 use App\Http\Controllers\Comunicazione\ConfigurazioniComunicazioneController;
 use App\Http\Controllers\Comunicazione\FeedRssController;
+use App\Http\Controllers\Comunicazione\LetteraController;
 use App\Http\Controllers\Comunicazione\MessaggioSocioController;
 use App\Http\Controllers\Comunicazione\NewsletterController;
 use App\Http\Controllers\Comunicazione\NovitaPubblicheController;
@@ -52,6 +53,17 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::get('/newsletter', [NewsletterController::class, 'index'])->name('newsletter.index');
     Route::post('/newsletter/anteprima', [NewsletterController::class, 'anteprima'])->name('newsletter.anteprima');
     Route::post('/newsletter', [NewsletterController::class, 'store'])->name('newsletter.store');
+
+    // Lettere su carta, etichette con gli indirizzi, consegna a mano
+    Route::prefix('lettere')->name('lettere.')->group(function (): void {
+        Route::get('/', [LetteraController::class, 'index'])->name('index');
+        Route::post('/', [LetteraController::class, 'store'])->name('store');
+        Route::get('/{lettera}', [LetteraController::class, 'show'])->name('show');
+        Route::get('/{lettera}/download/lettere', [LetteraController::class, 'pdf'])->name('pdf');
+        Route::get('/{lettera}/download/etichette', [LetteraController::class, 'etichette'])->name('etichette');
+        Route::get('/{lettera}/download/consegna', [LetteraController::class, 'consegna'])->name('consegna');
+        Route::delete('/{lettera}', [LetteraController::class, 'destroy'])->name('destroy');
+    });
 
     // f.9 — toggle auguri di compleanno automatici (configurazioni)
     Route::post('/configurazioni/comunicazione', [ConfigurazioniComunicazioneController::class, 'update'])

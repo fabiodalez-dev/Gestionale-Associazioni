@@ -96,7 +96,8 @@ abstract class SocioRequest extends FormRequest
             'nome' => ['required', 'string', 'max:100'],
             'cognome' => ['required', 'string', 'max:100'],
             'email' => [
-                'required', 'email', 'max:255',
+                // Facoltativa, salvo per chi la usa per entrare nell'area soci
+                filled($this->socioInModifica()?->password_hash) ? 'required' : 'nullable', 'email', 'max:255',
                 Rule::unique('soci', 'email')
                     ->where('associazione_id', $associazioneId)
                     ->ignore($socioId),

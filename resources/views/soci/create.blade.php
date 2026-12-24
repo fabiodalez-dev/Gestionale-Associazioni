@@ -106,10 +106,10 @@
                                 </div>
                                 @include('soci.partials.campi-nascita', ['valori' => null, 'colonna' => 'col-md-4 col-sm-6'])
                                 <div class="col-md-6">
-                                    <label class="form-label" for="email">Email *</label>
+                                    <label class="form-label" for="email">Email</label>
                                     <div class="input-group has-validation">
                                         <span class="input-group-text"><i class="bi bi-envelope"></i></span>
-                                        <input type="email" class="form-control @error('email') is-invalid @enderror" id="email" name="email" required autocomplete="off" value="{{ old('email', is_string(request('email')) ? request('email') : '') }}">
+                                        <input type="email" class="form-control @error('email') is-invalid @enderror" id="email" name="email" autocomplete="off" value="{{ old('email', is_string(request('email')) ? request('email') : '') }}">
                                         <div class="invalid-feedback" data-feedback="email">@error('email'){{ $message }}@enderror</div>
                                     </div>
                                 </div>
@@ -361,7 +361,7 @@
                         <div class="card-body">
                             <h2 class="h6 mb-3">Controlli automatici</h2>
                             <ul class="checks" id="controlliAutomatici" aria-live="polite">
-                                <li data-check="email" class="is-pending"><i class="bi"></i><span>Email da inserire</span></li>
+                                <li data-check="email" class="is-pending"><i class="bi"></i><span>Email facoltativa</span></li>
                                 <li data-check="cf" class="is-pending"><i class="bi"></i><span>Codice fiscale da inserire</span></li>
                                 <li data-check="eta" class="is-pending"><i class="bi"></i><span>Età da verificare</span></li>
                                 <li data-check="obbligatori" class="is-pending"><i class="bi"></i><span>Campi obbligatori</span></li>

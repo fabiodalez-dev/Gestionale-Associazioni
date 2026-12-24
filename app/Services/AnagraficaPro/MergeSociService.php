@@ -13,6 +13,7 @@ use App\Models\FirmaModulo;
 use App\Models\IscrizioneCorso;
 use App\Models\IscrizionePush;
 use App\Models\Istruttore;
+use App\Models\LetteraDestinatario;
 use App\Models\MandatoSepa;
 use App\Models\PagamentoDaVerificare;
 use App\Models\PresenzaSede;
@@ -250,6 +251,10 @@ class MergeSociService
                     ->where('socio_id', $duplicato->id)
                     ->update(['socio_id' => $principale->id]);
             }
+            // Una lettera a entrambi resta una sola volta (unique lettera + socio)
+            LetteraDestinatario::query()->withoutGlobalScopes()->where('socio_id', $duplicato->id)
+                ->whereNotIn('lettera_id', LetteraDestinatario::query()->withoutGlobalScopes()->where('socio_id', $principale->id)->pluck('lettera_id'))
+                ->update(['socio_id' => $principale->id]);
             $mandati = MandatoSepa::query()->withoutGlobalScopes()->where('socio_id', $principale->id)->whereNull('revocato_il')->count();
             if ($mandati > 1) {
                 $avvisi[] = "Il socio ha ora {$mandati} mandati SEPA attivi: si usa il più recente, revoca gli altri.";

@@ -34,7 +34,8 @@ class ResetUserPassword implements ResetsUserPasswords
         // Un recupero password chiude anche i token API personali
         $user->tokens()->delete();
 
-        // Sessioni attive su altri dispositivi (driver database)
+        // Sessioni attive su altri dispositivi: subito col driver database, con
+        // gli altri alla richiesta successiva (LegameSessione)
         $tabellaSessioni = (string) config('session.table', 'sessions');
         if (Schema::hasTable($tabellaSessioni)) {
             DB::table($tabellaSessioni)->where('user_id', $user->getKey())->delete();

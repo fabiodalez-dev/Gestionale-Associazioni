@@ -3,6 +3,7 @@
 namespace App\Actions\Fortify;
 
 use App\Models\Utente;
+use App\Support\LegameSessione;
 use App\Support\PasswordPolicy;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -16,7 +17,8 @@ class UpdateUserPassword implements UpdatesUserPasswords
      * Aggiorna la password dell'utente (colonna legacy `password_hash`) e,
      * come ResetUserPassword, chiude gli accessi aperti altrove: il
      * remember_token ruota (ogni cookie "Ricordami" emesso finora non vale
-     * più) e le sessioni DB sugli altri dispositivi vengono eliminate. La
+     * più) e le sessioni sugli altri dispositivi decadono: subito quelle nel
+     * database, alla richiesta successiva le altre (LegameSessione). La
      * sessione corrente, da cui l'utente ha appena cambiato la password,
      * resta aperta.
      *
@@ -42,6 +44,7 @@ class UpdateUserPassword implements UpdatesUserPasswords
         ])->save();
 
         $this->chiudiAltreSessioni($user);
+        LegameSessione::aggiorna(request(), 'web', $user);
 
         // I token API personali non sopravvivono al cambio password
         $user->tokens()->delete();

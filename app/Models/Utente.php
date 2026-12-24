@@ -155,8 +155,9 @@ class Utente extends Authenticatable
 
     /**
      * Revoca le credenziali vive dell'utente: remember-me e sessioni server
-     * (solo con SESSION_DRIVER=database). Usato alla disattivazione e quando
-     * un super admin impone una nuova password.
+     * (subito con SESSION_DRIVER=database; con gli altri driver decadono alla
+     * richiesta successiva, in EnsureUtenteAttivo). Usato alla disattivazione
+     * e quando un super admin impone una nuova password.
      */
     public function revocaSessioni(): void
     {

@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\Esercizio;
 use App\Models\Movimento;
 use App\Models\Utente;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -75,6 +76,7 @@ class ChiusuraEsercizio
     /** Rifiuta una scrittura datata in un esercizio chiuso. Da chiamare in transazione. */
     public static function controllaGiorno(string $associazioneId, string $giorno): void
     {
+        $giorno = Carbon::parse($giorno)->toDateString();
         // Si chiudono solo anni finiti: le scritture dell'anno in corso non aspettano nessuno
         if ((int) substr($giorno, 0, 4) >= (int) now('Europe/Rome')->format('Y')) {
             return;

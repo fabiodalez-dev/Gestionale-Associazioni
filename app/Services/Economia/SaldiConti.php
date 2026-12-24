@@ -5,6 +5,8 @@ namespace App\Services\Economia;
 use App\Models\Conto;
 use App\Models\Giroconto;
 use App\Models\Movimento;
+use App\Support\PerimetroSedi;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 
@@ -33,15 +35,18 @@ class SaldiConti
     /**
      * Righe del periodo, dalla più vecchia, con il saldo dopo ognuna.
      *
-     * @return array{iniziale: float, righe: list<array{data: Carbon, descrizione: string, importo: float, saldo: float, giroconto: Giroconto|null}>, finale: float}
+     * @return array{iniziale: float, righe: list<array{data: CarbonInterface, descrizione: string, importo: float, saldo: float, giroconto: Giroconto|null}>, finale: float}
      */
     public function estratto(Conto $conto, string $dal, string $al): array
     {
         $dal = max($dal, $conto->saldo_dal->toDateString());
         $iniziale = $this->al($conto, Carbon::parse($dal)->subDay()) ?? (float) $conto->saldo_iniziale;
 
+        // Il saldo è uno solo, ma di che si tratta lo legge chi vede quella sede
+        $sedi = PerimetroSedi::sedi();
+        $visibile = fn (Movimento $m): bool => $sedi === null || $m->sede_id === null || in_array($m->sede_id, $sedi, true);
         $righe = $conto->movimenti()->whereDate('data', '>=', $dal)->whereDate('data', '<=', $al)->get()->toBase()
-            ->map(fn (Movimento $m) => ['data' => $m->data, 'creato' => $m->created_at, 'descrizione' => $m->descrizione ?: 'Movimento senza descrizione', 'importo' => $m->importoConSegno(), 'giroconto' => null]);
+            ->map(fn (Movimento $m) => ['data' => $m->data, 'creato' => $m->created_at, 'descrizione' => $visibile($m) ? ($m->descrizione ?: 'Movimento senza descrizione') : 'Movimento di un\'altra sede', 'importo' => $m->importoConSegno(), 'giroconto' => null]);
         $giroconti = Giroconto::query()->with(['da' => fn ($q) => $q->withoutGlobalScope('sede'), 'a' => fn ($q) => $q->withoutGlobalScope('sede')])
             ->where(fn ($q) => $q->where('da_conto_id', $conto->id)->orWhere('a_conto_id', $conto->id))
             ->whereDate('data', '>=', $dal)->whereDate('data', '<=', $al)->get()->toBase()
@@ -56,8 +61,7 @@ class SaldiConti
         $esito = [];
         foreach ($righe->concat($giroconti)->sortBy([['data', 'asc'], ['creato', 'asc']]) as $riga) {
             $saldo = round($saldo + $riga['importo'], 2);
-            unset($riga['creato']);
-            $esito[] = $riga + ['saldo' => $saldo];
+            $esito[] = ['data' => $riga['data'], 'descrizione' => $riga['descrizione'], 'importo' => $riga['importo'], 'saldo' => $saldo, 'giroconto' => $riga['giroconto']];
         }
 
         return ['iniziale' => $iniziale, 'righe' => $esito, 'finale' => $saldo];

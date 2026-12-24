@@ -84,7 +84,7 @@ class ContoController extends Controller
         Gate::authorize('muovi', $conto);
         $dati = $request->validate([
             'a_conto_id' => ['required', 'uuid', Rule::notIn([$conto->id])],
-            'data' => ['required', 'date', 'before_or_equal:'.$this->oggi()],
+            'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.$this->oggi()],
             'importo' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999999'],
             'descrizione' => ['nullable', 'string', 'max:200'],
         ], [], ['a_conto_id' => 'conto di arrivo']);
@@ -107,8 +107,8 @@ class ContoController extends Controller
     public function eliminaGiroconto(Giroconto $giroconto): RedirectResponse
     {
         $conto = Conto::query()->findOrFail($giroconto->da_conto_id);
-        Gate::authorize('muovi', $conto);
-        Gate::authorize('muovi', Conto::query()->findOrFail($giroconto->a_conto_id));
+        Gate::authorize('annulla', $conto);
+        Gate::authorize('annulla', Conto::query()->findOrFail($giroconto->a_conto_id));
         DB::transaction(function () use ($giroconto): void {
             ChiusuraEsercizio::controllaGiorno($giroconto->associazione_id, $giroconto->data->toDateString());
             $giroconto->delete();
@@ -142,6 +142,8 @@ class ContoController extends Controller
         $conto = Conto::query()->findOrFail($dati['conto_id']);
         // Solo il collegamento: importi e date non cambiano, quindi va bene anche negli anni chiusi
         $numero = Movimento::query()->whereNull('conto_id')->whereDate('data', '>=', $conto->saldo_dal)
+            // Il conto di una sede prende solo i movimenti di quella o di tutta l'associazione, come Conto::perMetodo
+            ->when($conto->sede_id !== null, fn ($q) => $q->where(fn ($q) => $q->whereNull('sede_id')->orWhere('sede_id', $conto->sede_id)))
             ->where(fn ($q) => filled($dati['metodo'] ?? null) ? $q->where('metodo', $dati['metodo']) : $q->whereNull('metodo')->orWhere('metodo', ''))
             ->update(['conto_id' => $conto->id]);
 
@@ -173,7 +175,7 @@ class ContoController extends Controller
             'iban' => ['nullable', 'string', 'max:34', new Iban],
             'metodi' => ['nullable', 'string', 'max:255'],
             'saldo_iniziale' => ['required', 'numeric', 'decimal:0,2', 'min:-9999999999', 'max:9999999999'],
-            'saldo_dal' => ['required', 'date', 'before_or_equal:'.$this->oggi()],
+            'saldo_dal' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.$this->oggi()],
             'sede_id' => ['nullable', 'uuid', Rule::exists('sedi', 'id')->where('associazione_id', $this->associazione()->id)],
         ], [], ['saldo_dal' => 'data del saldo iniziale']);
     }

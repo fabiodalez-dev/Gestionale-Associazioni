@@ -29,6 +29,8 @@ use Spatie\MediaLibrary\HasMedia;
  * un'istantanea presa al salvataggio da IvaMovimento (eventi creating e saving), così
  * vale per ogni percorso di creazione. Vuoti per i movimenti istituzionali
  * e quando la modalità o l'IVA sono spente.
+ *
+ * @property string|null $sede_id
  */
 class Movimento extends Model implements HasMedia
 {

@@ -55,7 +55,7 @@
             <tr>
                 <td>{{ $riga['data']->format('d/m/Y') }}</td><td>{{ $riga['descrizione'] }}</td>
                 <td class="text-end {{ $riga['importo'] < 0 ? 'text-danger' : 'text-success' }}">{{ $euro($riga['importo']) }}</td><td class="text-end">{{ $euro($riga['saldo']) }}</td>
-                <td class="text-end">@if ($riga['giroconto'] && auth()->user()?->can('muovi', $conto))<form method="POST" action="{{ route('conti.giroconti.destroy', $riga['giroconto']) }}" data-conferma="Eliminare questo giroconto?">@csrf @method('DELETE')<button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Elimina giroconto"><i class="bi bi-trash"></i></button></form>@endif</td>
+                <td class="text-end">@if ($riga['giroconto'] && auth()->user()?->can('annulla', $conto))<form method="POST" action="{{ route('conti.giroconti.destroy', $riga['giroconto']) }}" data-conferma="Eliminare questo giroconto?">@csrf @method('DELETE')<button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Elimina giroconto"><i class="bi bi-trash"></i></button></form>@endif</td>
             </tr>
         @endforeach
     </tbody>

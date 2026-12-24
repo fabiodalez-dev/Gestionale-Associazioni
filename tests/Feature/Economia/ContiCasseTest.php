@@ -92,6 +92,7 @@ class ContiCasseTest extends TestCase
         $giro()->assertSessionHasNoErrors();
         $giro(['a_conto_id' => $cassa->id])->assertSessionHasErrors('a_conto_id');
         $giro(['data' => '2025-07-01'])->assertSessionHasErrors('data');
+        $giro(['data' => '01-07-2026'])->assertSessionHasErrors('data');
 
         $saldi = app(SaldiConti::class);
         $this->assertSame(200.0, $saldi->al($cassa, '2026-12-31'));
@@ -143,6 +144,14 @@ class ContiCasseTest extends TestCase
         $this->actingAs($tesoriere);
         $this->get(route('conti.index'))->assertOk()->assertSee('Cassa sede')->assertDontSee('Cassa centrale')->assertDontSee('Nuovo conto');
         $this->get(route('conti.show', $generale))->assertNotFound();
+        // Il movimento di un'altra sede conta nel saldo, ma non si legge di che si tratta
+        $altrove = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Vicenza']);
+        $this->movimento('uscita', 5, null)->forceFill(['sede_id' => $altrove->id, 'conto_id' => $locale->id, 'descrizione' => 'Riservato'])->save();
+        $this->get(route('conti.show', [$locale, 'anno' => 2026]))->assertOk()->assertDontSee('Riservato')->assertSee('45,00')->assertSee('Movimento di un');
+        // Senza economia.delete un giroconto non si elimina
+        $altraCassa = $this->conto('Fondo', 'cassa', 0, ['sede_id' => $sede->id]);
+        $this->post(route('conti.giroconti.store', $locale), ['a_conto_id' => $altraCassa->id, 'importo' => 10, 'data' => '2027-02-01'])->assertSessionHasNoErrors();
+        $this->delete(route('conti.giroconti.destroy', Giroconto::query()->sole()))->assertForbidden();
         $this->post(route('conti.giroconti.store', $locale), ['a_conto_id' => $generale->id, 'importo' => 10, 'data' => '2027-02-01'])->assertNotFound();
         $this->post(route('conti.store'), ['nome' => 'X', 'tipo' => 'cassa', 'saldo_iniziale' => 0, 'saldo_dal' => '2026-01-01'])->assertForbidden();
 

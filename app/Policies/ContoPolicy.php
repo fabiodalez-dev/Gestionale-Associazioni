@@ -40,6 +40,12 @@ class ContoPolicy
         return $this->create($utente);
     }
 
+    /** Eliminare un giroconto. */
+    public function annulla(Utente $utente, Conto $conto): bool
+    {
+        return $utente->can('economia.delete') && PerimetroSedi::puoModificare($utente, $conto);
+    }
+
     /** Giroconti e conta di cassa. */
     public function muovi(Utente $utente, Conto $conto): bool
     {

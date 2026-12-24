@@ -13,6 +13,7 @@ use App\Models\Socio;
 use App\Services\Asd\CompensiService;
 use App\Services\Asd\OreIstruttoriService;
 use App\Services\Asd\SchedeMinori;
+use App\Services\VolontariTurni\Abilitazioni;
 use App\Support\ParolaDocente;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -43,6 +44,7 @@ class IstruttoreController extends Controller
     public function __construct(
         private readonly OreIstruttoriService $ore,
         private readonly CompensiService $compensi,
+        private readonly Abilitazioni $abilitazioni,
     ) {}
 
     public function index(Request $request): View
@@ -127,6 +129,7 @@ class IstruttoreController extends Controller
         return view('asd.istruttori.show', [
             'istruttore' => $istruttore->load('socio:id,nome,cognome,numero_socio'),
             'assegnazioni' => $assegnazioni,
+            'mancano' => $this->abilitazioni->perIstruttore($istruttore, $assegnazioni->pluck('corso')->filter()),
             'corsiDisponibili' => Corso::query()
                 ->whereNotIn('id', $assegnazioni->pluck('corso_id'))
                 ->where('stato', '!=', Corso::STATO_ARCHIVIATO)
@@ -213,7 +216,10 @@ class IstruttoreController extends Controller
             throw ValidationException::withMessages(['corso_id' => ParolaDocente::in('Il corso è già assegnato all\'istruttore.')]);
         }
 
-        return redirect()->route('istruttori.show', $istruttore)->with('success', 'Corso assegnato.');
+        $corso = Corso::query()->whereKey($request->validated('corso_id'))->firstOrFail();
+
+        return redirect()->route('istruttori.show', $istruttore)->with('success', 'Corso assegnato.')
+            ->with('warning', $this->abilitazioni->frase($istruttore->nome_completo, $this->abilitazioni->perIstruttore($istruttore, collect([$corso]))[$corso->id] ?? []));
     }
 
     public function aggiornaAssegnazione(AssegnazioneIstruttoreRequest $request, Istruttore $istruttore, CorsoIstruttore $assegnazione): RedirectResponse

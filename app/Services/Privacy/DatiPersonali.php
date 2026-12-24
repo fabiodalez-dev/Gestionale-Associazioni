@@ -2,6 +2,7 @@
 
 namespace App\Services\Privacy;
 
+use App\Models\Abilitazione;
 use App\Models\Account;
 use App\Models\Carnet;
 use App\Models\ConsegnaMateriale;
@@ -95,6 +96,7 @@ class DatiPersonali
                 ->map(fn (Carnet $c) => $this->riga($c, ['movimenti' => $this->righe($c->movimenti, ['carnet_id', 'evento_id', 'presenza_sede_id', 'storno_di_id', 'registrato_da'])], ['piano_id', 'corso_id', 'quota_id']))->all(),
             'squadre' => SquadraMembro::query()->withoutGlobalScopes()->with(['squadra' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->get()
                 ->map(fn (SquadraMembro $m) => $this->riga($m, ['squadra' => $m->squadra?->nome], ['squadra_id']))->all(),
+            'abilitazioni' => $this->abilitazioni($socio),
             'convocazioni' => Convocato::query()->withoutGlobalScopes()->with(['convocazione' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->get()
                 ->map(fn (Convocato $c) => $this->riga($c, ['gara' => $c->convocazione?->titolo, 'inizio' => $c->convocazione?->inizio?->format('Y-m-d H:i')], ['convocazione_id', 'promemoria_il']))->all(),
             // Fase 4: scheda istruttore collegata al socio, con ore e compensi
@@ -179,6 +181,23 @@ class DatiPersonali
             'scheda' => $scheda === null ? null : ['compilata_da' => $scheda->compilata_da, 'aggiornata_il' => $scheda->aggiornata_il?->toIso8601String(), 'firmata_il' => $scheda->firmata_il?->toIso8601String(), 'firmata_da' => $scheda->firmata_da] + $scheda->dati,
             'entrate_uscite' => $movimenti->map(fn (MovimentoIngresso $m): array => ['quando' => $m->registrato_il?->toIso8601String(), 'tipo' => $m->tipo, 'con_chi' => $m->con_chi])->all(),
         ];
+    }
+
+    /**
+     * Dei controlli riservati (casellario) solo l'avviso, senza il permesso.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function abilitazioni(Socio $socio): array
+    {
+        $utente = auth('web')->user();
+        $vede = $utente instanceof Utente && $utente->can('riservate', Abilitazione::class);
+
+        return Abilitazione::query()->withoutGlobalScopes()->with(['tipo' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->get()
+            ->map(fn (Abilitazione $a) => $vede || $a->tipo?->riservata === false
+                ? $this->riga($a, ['abilitazione' => $a->tipo?->nome], ['tipo_id', 'istruttore_id', 'promemoria'])
+                : ['avviso' => 'Esiste un controllo riservato, non incluso: si può chiedere all\'amministratore.'])
+            ->values()->all();
     }
 
     /**

@@ -26,6 +26,9 @@
         </div>
     </div>
     <div class="d-flex gap-2">
+        @can('viewAny', \App\Models\Abilitazione::class)
+            <a href="{{ route('abilitazioni.istruttore', $istruttore) }}" class="btn btn-outline-secondary"><i class="bi bi-patch-check me-1"></i>Abilitazioni</a>
+        @endcan
         @if ($puoModificare)
             <a href="{{ route('istruttori.edit', $istruttore) }}" class="btn btn-primary"><i class="bi bi-pencil me-1"></i>Modifica</a>
         @endif
@@ -91,6 +94,7 @@
                         <td>
                             @if ($assegnazione->corso && ! $assegnazione->corso->trashed())
                                 <a href="{{ route('corsi.show', $assegnazione->corso) }}">{{ $assegnazione->corso->nome }}</a>
+                                @isset($mancano[$assegnazione->corso_id])<span class="badge bg-warning text-dark">Manca: {{ implode(', ', $mancano[$assegnazione->corso_id]) }}</span>@endisset
                             @else
                                 {{ $assegnazione->corso->nome ?? '—' }} <span class="badge bg-secondary">Eliminato</span>
                             @endif

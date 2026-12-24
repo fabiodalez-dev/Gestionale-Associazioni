@@ -187,6 +187,14 @@ class PrenotazioneSociTest extends TestCase
         $this->get('/spazi/prenotazioni')->assertOk()->assertSee('Annullata, da rimborsare');
         Carbon::setTestNow('2027-03-01 09:00:00');
         $this->get('/spazi/prenotazioni')->assertOk()->assertSee('Annullata, da rimborsare');
+        // Una prenotazione annullata non si sposta
+        $id = $this->sua($altro)->id;
+        $this->put("/spazi/prenotazioni/{$id}", ['spazio_id' => $this->spazio->id, 'titolo' => 'Prova', 'dal' => '2027-03-05T10:00', 'al' => '2027-03-05T11:00'])->assertSessionHasErrors('dal');
+        $this->assertAvvisi(PrenotazioneSpazioNotification::ESITO_SPOSTATA, 0);
+        $rimborso = "/spazi/prenotazioni/{$id}/rimborsata";
+        $this->put($rimborso)->assertSessionHas('success');
+        $this->put($rimborso)->assertSessionHas('error');
+        $this->get('/spazi/prenotazioni')->assertOk()->assertDontSee('Annullata, da rimborsare');
     }
 
     public function test_annullo_con_il_link_aperto_chiude_il_link_e_poi_toglie_la_quota(): void

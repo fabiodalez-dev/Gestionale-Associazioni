@@ -75,7 +75,7 @@ final class RuoliAssociazione
         // l'appello delle assemblee, che è governance (modulo riunioni)
         'checkin.view' => ['presidente', 'vicepresidente', 'segretario', 'addetto_checkin'],
         'checkin.create' => ['presidente', 'vicepresidente', 'segretario', 'addetto_checkin'],
-        'minori.salute' => [],
+        'minori.salute' => ['referente_minori'],
     ];
 
     /** Ruoli assegnabili agli utenti staff dalla pagina "Ruoli e permessi" */
@@ -89,6 +89,7 @@ final class RuoliAssociazione
         'responsabile_sede' => ['label' => 'Responsabile di sede', 'descrizione' => 'Soci, tessere, quote, eventi, volontari e spazi della propria sede; prima nota in inserimento. Va assegnato insieme alle sedi.'],
         'volontario' => ['label' => 'Volontario', 'descrizione' => 'Eventi, turni, spazi e documenti in sola lettura.'],
         'addetto_checkin' => ['label' => 'Addetto check-in', 'descrizione' => 'Solo scanner, kiosk e presenze di eventi e assemblee, e kiosk delle presenze in sede: nessun accesso ad anagrafica, quote, tessere ed export.'],
+        'referente_minori' => ['label' => 'Referente dei minori', 'descrizione' => 'Apre le schede riservate dei minori e può registrare le tutele. Si aggiunge a un\'altra carica che vede i soci.'],
     ];
 
     /**
@@ -151,6 +152,8 @@ final class RuoliAssociazione
             // del kiosk, senza soci.view, propone solo soci attivi e non cerca
             // per email o telefono
             'addetto_checkin' => ['manuale' => 'v', 'presenze' => 'c'],
+            // Solo il permesso speciale: si somma a una carica che vede i soci
+            'referente_minori' => ['manuale' => 'v'],
         ];
     }
 

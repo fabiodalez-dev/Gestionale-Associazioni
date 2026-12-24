@@ -30,7 +30,7 @@
             <a href="{{ route('istruttori.edit', $istruttore) }}" class="btn btn-primary"><i class="bi bi-pencil me-1"></i>Modifica</a>
         @endif
         @can('delete', $istruttore)
-            <form method="POST" action="{{ route('istruttori.destroy', $istruttore) }}" data-conferma="Eliminare l'istruttore {{ $istruttore->nome_completo }}? Ore e compensi già liquidati restano.">
+            <form method="POST" action="{{ route('istruttori.destroy', $istruttore) }}" data-conferma="{{ \App\Support\ParolaDocente::in('Eliminare l\'istruttore') }} {{ $istruttore->nome_completo }}? Ore e compensi già liquidati restano.">
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash me-1"></i>Elimina</button>
@@ -108,7 +108,7 @@
                                 </form>
                             </td>
                             <td class="text-end">
-                                <form method="POST" action="{{ route('istruttori.corsi.destroy', [$istruttore, $assegnazione]) }}" class="d-inline" data-conferma="Togliere il corso all'istruttore? Le ore registrate restano.">
+                                <form method="POST" action="{{ route('istruttori.corsi.destroy', [$istruttore, $assegnazione]) }}" class="d-inline" data-conferma="{{ \App\Support\ParolaDocente::in('Togliere il corso all\'istruttore') }}? Le ore registrate restano.">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="btn btn-sm btn-outline-danger" title="Togli il corso" aria-label="Togli il corso"><i class="bi bi-x-lg"></i></button>

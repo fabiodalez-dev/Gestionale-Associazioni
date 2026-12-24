@@ -145,6 +145,13 @@ class CarnetService
             : $this->valuta(Carnet::query()->withoutGlobalScopes()->where('associazione_id', $socio->associazione_id)->where('socio_id', $socio->id)->get(), $socio, $evento);
     }
 
+    /** La segreteria ha restituito l'ingresso usato per questa lezione. */
+    public function restituito(Socio $socio, Evento $evento): bool
+    {
+        return CarnetMovimento::query()->withoutGlobalScopes()->where('tipo', CarnetMovimento::TIPO_STORNO)->where('evento_id', $evento->id)
+            ->whereIn('carnet_id', Carnet::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->select('id'))->exists();
+    }
+
     /** @param  Collection<int, Carnet>  $carnet */
     private function valuta(Collection $carnet, Socio $socio, Evento $evento): EsitoScalo
     {

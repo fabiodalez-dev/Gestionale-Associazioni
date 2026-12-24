@@ -197,6 +197,9 @@ class PrenotazioneSpazioController extends Controller
         // corrente dal confronto (un edit non va in conflitto con sé stessa).
         DB::transaction(function () use ($prenotazione, $validated, $spazioId, $dal, $al): void {
             $this->lockSpazio($spazioId);
+            if (in_array($prenotazione->refresh()->stato, PrenotazioneSpazio::CHIUSI, true)) {
+                throw ValidationException::withMessages(['dal' => 'La prenotazione è annullata: non si può modificare.']);
+            }
             $this->assertNessunConflitto($spazioId, $dal, $al, $prenotazione->id);
 
             $prenotazione->update($validated);
@@ -280,6 +283,17 @@ class PrenotazioneSpazioController extends Controller
         return redirect()
             ->route('spazi.prenotazioni.index', ['spazio' => $spazioId])
             ->with('success', 'Prenotazione eliminata con successo.');
+    }
+
+    /** Il rimborso si fa a mano: qui si segna che è fatto, e la riga esce dall'elenco. */
+    public function rimborsata(PrenotazioneSpazio $prenotazione): RedirectResponse
+    {
+        $this->authorize('update', $prenotazione);
+        $fatto = $prenotazione->daRimborsare() && $prenotazione->update(['stato' => PrenotazioneSpazio::STATO_RIMBORSATA]);
+
+        return redirect()
+            ->route('spazi.prenotazioni.index', ['spazio' => $prenotazione->spazio_id])
+            ->with($fatto ? 'success' : 'error', $fatto ? 'Rimborso segnato come fatto.' : 'Questa prenotazione non è da rimborsare.');
     }
 
     /** Risposta alla richiesta di un socio. */

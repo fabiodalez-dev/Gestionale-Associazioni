@@ -95,21 +95,21 @@ class QuoteAttivitaSportive
         });
     }
 
-    /** Si può eliminare: non pagata e senza un pagamento online in corso. */
+    /** Si può eliminare: non pagata e senza un pagamento in corso. */
     public static function eliminabile(Quota $quota): bool
     {
         return self::nonPagata($quota) && ! self::pagamentoInCorso($quota);
     }
 
     /**
-     * Qualcuno ha aperto la pagina del gateway nell'ultimo giorno: il
-     * pagamento può ancora arrivare. Un link mai aperto non conta. Se un
+     * Qualcuno ha aperto la pagina del gateway nell'ultimo giorno, o la
+     * banca sta incassando un addebito: il pagamento può ancora arrivare. Un link mai aperto non conta. Se un
      * incasso arriva lo stesso per una quota eliminata, finisce fra i
      * pagamenti da verificare.
      */
     public static function pagamentoInCorso(Quota $quota): bool
     {
-        return CalcoloQuota::checkoutInCorso($quota);
+        return CalcoloQuota::checkoutInCorso($quota) || CalcoloQuota::addebitoInCorso($quota);
     }
 
     /** Né pagata né toccata dalla contabilità (prima nota, ricevuta). */

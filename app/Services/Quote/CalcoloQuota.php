@@ -101,7 +101,7 @@ class CalcoloQuota
                 // Il gateway confronta l'importo: cambiarlo adesso perderebbe il pagamento in corso
                 $rifiuta('Per questa quota è già iniziato un pagamento online: per usare il codice chiedi all\'associazione.');
             }
-            if (AddebitoSepa::query()->withoutGlobalScopes()->where('quota_id', $bloccata->id)->where('esito', AddebitoSepa::ESITO_IN_CORSO)->exists()) {
+            if (self::addebitoInCorso($bloccata)) {
                 $rifiuta('Per questa quota è già partito un addebito in banca: per usare il codice chiedi all\'associazione.');
             }
             if ($codice === null || ! $codice->valeOggi() || ! $codice->valePer($bloccata->categoria)
@@ -164,6 +164,12 @@ class CalcoloQuota
         $quota->refresh();
 
         return $segno;
+    }
+
+    /** La quota è in una distinta SEPA di cui non si sa ancora l'esito. */
+    public static function addebitoInCorso(Quota $quota): bool
+    {
+        return AddebitoSepa::query()->withoutGlobalScopes()->where('quota_id', $quota->id)->where('esito', AddebitoSepa::ESITO_IN_CORSO)->exists();
     }
 
     /** Vero se un pagamento online è già stato aperto. */

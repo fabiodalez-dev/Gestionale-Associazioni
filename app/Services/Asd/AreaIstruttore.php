@@ -171,7 +171,11 @@ class AreaIstruttore
 
         $nuove = 0;
         $rifiuti = [];
+        $presenti = $this->presenti($lezione)->pluck('socio_id');
         foreach ($this->elenco($lezione)->whereIn('id', $socioIds) as $socio) {
+            if ($presenti->contains($socio->id) && $this->carnet->restituito($socio, $lezione)) {
+                continue;
+            }
             try {
                 [$giaPresente, $scalo] = $this->checkin->registraSocio($lezione, $socio, controlla: true);
                 $nuove += $giaPresente && ! $scalo?->scalato() ? 0 : 1;
@@ -202,14 +206,15 @@ class AreaIstruttore
 
     /**
      * Chi risulta confermato dall'elenco partecipanti ma non ha ancora usato
-     * l'ingresso del suo carnet: si può segnare con l'appello.
+     * l'ingresso del suo carnet: si può segnare con l'appello. Un ingresso
+     * restituito dalla segreteria non si toglie di nuovo.
      *
      * @param  Collection<int, Socio>  $presenti
      * @return Collection<int, Socio>
      */
     public function daScalare(Evento $lezione, Collection $presenti): Collection
     {
-        return $presenti->filter(fn (Socio $s): bool => $this->carnet->valutaLezione($s, $lezione)->daScalare());
+        return $presenti->filter(fn (Socio $s): bool => $this->carnet->valutaLezione($s, $lezione)->daScalare() && ! $this->carnet->restituito($s, $lezione));
     }
 
     /** La proposta diventa ore da liquidare, una volta sola. */

@@ -143,6 +143,12 @@
                                         <button class="btn btn-sm btn-outline-danger" name="esito" value="rifiuta">Rifiuta</button>
                                     </form>
                                 @endif
+                                @if ($p->daRimborsare())
+                                    <form method="POST" action="{{ route('spazi.prenotazioni.rimborsata', $p) }}" class="d-inline" data-conferma="Hai già rimborsato il socio? La prenotazione esce da questo elenco.">
+                                        @csrf @method('PUT')
+                                        <button class="btn btn-sm btn-outline-success">Rimborso fatto</button>
+                                    </form>
+                                @endif
                                 @php
                                     $pJson = json_encode([
                                         'id' => $p->id,
@@ -153,11 +159,13 @@
                                         'note' => $p->note,
                                     ]);
                                 @endphp
+                                @if (! in_array($p->stato, \App\Models\PrenotazioneSpazio::CHIUSI, true))
                                 <button class="btn btn-sm btn-outline-primary btn-edit-prenotazione" type="button"
                                         data-bs-toggle="modal" data-bs-target="#prenotazioneModal"
                                         data-prenotazione="{{ $pJson }}">
                                     <i class="bi bi-pencil"></i>
                                 </button>
+                                @endif
                                 <form method="POST" action="{{ route('spazi.prenotazioni.destroy', $p) }}" class="d-inline"
                                       data-conferma="Eliminare questa prenotazione?">
                                     @csrf

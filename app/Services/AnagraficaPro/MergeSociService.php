@@ -220,7 +220,7 @@ class MergeSociService
             $istruttori = Istruttore::query()->withoutGlobalScopes()
                 ->where('associazione_id', $associazioneId)
                 ->where('socio_id', $duplicato->id)
-                ->update(['socio_id' => $principale->id, 'vede_schede_minori' => false]);
+                ->get()->each(fn (Istruttore $i) => $i->update(['socio_id' => $principale->id]))->count();
 
             $storico = StoricoAttivitaSocio::allTenants()
                 ->where('associazione_id', $associazioneId)

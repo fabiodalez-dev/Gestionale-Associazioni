@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.9.0] - 2026-12-24
+
+Corsi per tutti, area dell'istruttore, iscrizioni online, spazi prenotabili, scheda dei minori e squadre. 5 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione.
+
 ### Novità
 
 - **Corsi e laboratori senza modalità sportiva.** Dalle configurazioni un'associazione culturale, un circolo o una pro loco accende corsi, piani, carnet, docenti e compensi senza certificati medici, tesseramenti sportivi e soglie dello sport. Le pagine parlano di «docenti» al posto di «istruttori». Chi usa la modalità ASD/SSD non deve fare nulla.

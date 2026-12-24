@@ -288,6 +288,11 @@ Schedule::command('adempimenti:promemoria')
     ->monthlyOn(1, '08:00')
     ->withoutOverlapping();
 
+// Domande di iscrizione vicine al termine per decidere
+Schedule::command('iscrizioni:promemoria')
+    ->dailyAt('08:20')
+    ->withoutOverlapping();
+
 // Discussioni tra soci (issue #13): riepilogo giornaliero dei nuovi messaggi
 Schedule::command('discussioni:riepilogo')
     ->dailyAt('18:00')

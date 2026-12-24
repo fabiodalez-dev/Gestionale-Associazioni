@@ -16,6 +16,7 @@ use App\Models\PolizzaVolontari;
 use App\Models\PraticaRegistro;
 use App\Models\Quota;
 use App\Models\RaccoltaFondi;
+use App\Models\RichiestaIscrizione;
 use App\Models\Scadenza;
 use App\Models\Utente;
 use App\Models\ViolazioneDati;
@@ -51,6 +52,7 @@ class ScadenzarioController extends Controller
         'safeguarding' => [['shield-check', 'info', 'Safeguarding'], [DocumentoSafeguarding::class]],
         'privacy' => [['shield-lock', 'danger', 'Privacy'], [ViolazioneDati::class]],
         'bando' => [['award', 'success', 'Bando'], [Bando::class]],
+        'iscrizione' => [['person-plus', 'warning', 'Iscrizione'], [RichiestaIscrizione::class]],
         'convenzione' => [['percent', 'primary', 'Convenzione'], [Convenzione::class]],
     ];
 

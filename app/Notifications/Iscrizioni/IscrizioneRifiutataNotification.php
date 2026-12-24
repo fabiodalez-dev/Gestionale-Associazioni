@@ -52,6 +52,12 @@ class IscrizioneRifiutataNotification extends Notification implements ShouldQueu
             $message->line('Motivo: '.$this->richiesta->motivo_rifiuto.'.');
         }
 
+        $ricorso = $this->richiesta->linkRicorso();
+        if ($ricorso !== null) {
+            $message->line('Entro il '.$this->richiesta->ricorso_entro?->format('d/m/Y').' puoi chiedere che sulla tua domanda decida l\'assemblea dei soci.')
+                ->action('Chiedi il riesame', $ricorso);
+        }
+
         return TenantNotificationMailer::applica(
             $message
                 ->line('Puoi inviare una nuova richiesta dal sito oppure contattare direttamente l\'associazione.')

@@ -10,6 +10,7 @@ use App\Models\CampoPersonalizzato;
 use App\Models\DocumentoSocio;
 use App\Models\FirmaModulo;
 use App\Models\RichiestaIscrizione;
+use App\Models\Riunione;
 use App\Models\Utente;
 use App\Services\Iscrizioni\ApprovazioneIscrizioneService;
 use App\Services\Iscrizioni\IscrizioneException;
@@ -45,9 +46,13 @@ class RichiestaIscrizioneController extends Controller
 
         $storico = RichiestaIscrizione::query()
             ->whereIn('stato', [RichiestaIscrizione::STATO_APPROVATA, RichiestaIscrizione::STATO_RIFIUTATA])
-            ->with(['account' => fn ($q) => $q->withTrashed(), 'socio', 'gestore'])
+            ->with(['account' => fn ($q) => $q->withTrashed(), 'socio', 'gestore', 'ricorsoRiunione'])
+            // Prima i ricorsi da decidere
+            ->orderByRaw('case when ricorso_chiesto_il is not null and ricorso_esito is null then 0 else 1 end')
             ->orderByDesc('gestita_at')
             ->paginate(25, ['*'], 'storico');
+
+        $associazione = Associazione::query()->find(session('associazione_id'));
 
         return view('iscrizioni.richieste', [
             'pendenti' => $pendenti,
@@ -55,7 +60,9 @@ class RichiestaIscrizioneController extends Controller
             // Nomi dei campi personalizzati per rendere leggibile dati_form
             'nomiCampi' => CampoPersonalizzato::query()->pluck('nome_campo', 'id'),
             'allegati' => $this->allegati($pendenti->pluck('socio_id')->filter()->values()->all()),
-            'asdAttiva' => Associazione::query()->find(session('associazione_id'))?->asd()->attiva ?? false,
+            'asdAttiva' => $associazione?->asd()->attiva ?? false,
+            'iscrizioni' => $associazione?->iscrizioni(),
+            'assemblee' => Riunione::query()->where('stato', Riunione::STATO_PIANIFICATA)->whereIn('organo', array_keys(Riunione::QUORUM_PREDEFINITI))->orderBy('data_ora')->get(),
         ]);
     }
 

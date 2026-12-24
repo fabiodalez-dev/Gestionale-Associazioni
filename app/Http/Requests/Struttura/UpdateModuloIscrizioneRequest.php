@@ -30,6 +30,8 @@ class UpdateModuloIscrizioneRequest extends ConfigurazioniRequest
         return [
             'iscrizioni_socio_aperte' => ['nullable', 'boolean'],
             'modalita_iscrizione' => ['required', Rule::in(Associazione::MODALITA_ISCRIZIONE)],
+            'giorni_decisione' => ['sometimes', 'required', 'integer', 'between:0,365'],
+            'ricorso_giorni' => ['sometimes', 'required', 'integer', 'between:0,365'],
             'intro_html' => ['nullable', 'string', 'max:10000'],
 
             // Builder campi standard: SOLO le chiavi della whitelist anagrafica

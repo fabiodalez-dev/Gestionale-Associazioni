@@ -2,13 +2,17 @@
 
 namespace App\Models;
 
+use App\Contracts\HaScadenze;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\NelPerimetroSedeTramite;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\URL;
 
 /**
  * Richiesta di iscrizione socio inviata dal form pubblico /a/{slug}/iscriviti.
@@ -19,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * inviati; socio_id punta al preiscritto creato dal FormIscrizioneService
  * (null se il socio viene eliminato al rifiuto).
  */
-class RichiestaIscrizione extends Model
+class RichiestaIscrizione extends Model implements HaScadenze
 {
     use BelongsToAssociazione;
     use HasFactory;
@@ -31,6 +35,10 @@ class RichiestaIscrizione extends Model
     public const STATO_APPROVATA = 'approvata';
 
     public const STATO_RIFIUTATA = 'rifiutata';
+
+    public const RICORSO_ACCOLTO = 'accolto';
+
+    public const RICORSO_RESPINTO = 'respinto';
 
     protected $table = 'richieste_iscrizione';
 
@@ -54,6 +62,9 @@ class RichiestaIscrizione extends Model
             'dati_form' => 'array',
             'gestita_at' => 'datetime',
             'delibera_data' => 'date',
+            'ricorso_entro' => 'date',
+            'ricorso_chiesto_il' => 'datetime',
+            'ricorso_deciso_il' => 'date',
         ];
     }
 
@@ -118,5 +129,64 @@ class RichiestaIscrizione extends Model
     public function isRifiutata(): bool
     {
         return $this->stato === self::STATO_RIFIUTATA;
+    }
+
+    /** Ultimo giorno per decidere sulla domanda; null se non c'è un termine. */
+    public function decidereEntro(int $giorni): ?CarbonInterface
+    {
+        return $giorni > 0 ? $this->created_at?->copy()->timezone('Europe/Rome')->startOfDay()->addDays($giorni) : null;
+    }
+
+    /** Il richiedente può ancora presentare il ricorso. */
+    public function ricorsoAperto(): bool
+    {
+        return $this->isRifiutata() && $this->ricorso_chiesto_il === null && $this->ricorso_entro !== null
+            && now('Europe/Rome')->toDateString() <= $this->ricorso_entro->toDateString();
+    }
+
+    public function ricorsoDaDecidere(): bool
+    {
+        return $this->isRifiutata() && $this->ricorso_chiesto_il !== null && $this->ricorso_esito === null;
+    }
+
+    /** Pagina del ricorso, valida fino alla fine dell'ultimo giorno utile. */
+    public function linkRicorso(string $rotta = 'iscrizione.ricorso'): ?string
+    {
+        return $this->exists && $this->ricorso_entro !== null
+            ? URL::temporarySignedRoute($rotta, Carbon::parse($this->ricorso_entro->toDateString(), 'Europe/Rome')->endOfDay(), ['richiesta' => $this->id])
+            : null;
+    }
+
+    public function nomeRichiedente(): string
+    {
+        $persona = $this->account()->withoutGlobalScopes()->first() ?? $this->socio()->withoutGlobalScopes()->first();
+        $dati = $this->dati_form ?? [];
+        $nome = trim(($persona->nome ?? $dati['nome'] ?? '').' '.($persona->cognome ?? $dati['cognome'] ?? ''));
+
+        return $nome !== '' ? $nome : 'un richiedente';
+    }
+
+    /**
+     * Assemblea a cui è stato portato il ricorso.
+     *
+     * @return BelongsTo<Riunione, $this>
+     */
+    public function ricorsoRiunione(): BelongsTo
+    {
+        return $this->belongsTo(Riunione::class, 'ricorso_riunione_id');
+    }
+
+    public static function scadenze(\DateTimeInterface $dal, \DateTimeInterface $al): array
+    {
+        $giorni = Associazione::query()->find(session('associazione_id'))?->iscrizioni()->giorni_decisione ?? 0;
+        $voci = [];
+        foreach ($giorni > 0 ? self::query()->inAttesa()->get() : [] as $richiesta) {
+            $entro = $richiesta->decidereEntro($giorni);
+            if ($entro !== null && $entro->toDateString() >= $dal->format('Y-m-d') && $entro->toDateString() <= $al->format('Y-m-d')) {
+                $voci[] = ['titolo' => 'Domanda di iscrizione da decidere: '.$richiesta->nomeRichiedente(), 'dettaglio' => 'Ricevuta il '.$richiesta->created_at?->timezone('Europe/Rome')->format('d/m/Y'), 'data' => $entro, 'url' => route('richieste-iscrizione.index')];
+            }
+        }
+
+        return $voci;
     }
 }

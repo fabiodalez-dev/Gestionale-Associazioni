@@ -187,6 +187,19 @@ class Account extends Authenticatable implements ExportsPersonalData, MustVerify
                     ])->save();
                 });
 
+            // Domande rifiutate: restano stato e date, spariscono i dati e i
+            // motivi del ricorso; un ricorso non ancora deciso è ritirato
+            RichiestaIscrizione::withoutGlobalScopes()
+                ->where('account_id', $this->id)
+                ->where('stato', RichiestaIscrizione::STATO_RIFIUTATA)
+                ->get()
+                ->each(fn (RichiestaIscrizione $richiesta) => $richiesta->forceFill([
+                    'dati_form' => [],
+                    'ricorso_entro' => null,
+                    'ricorso_motivi' => null,
+                    'ricorso_chiesto_il' => $richiesta->ricorsoDaDecidere() ? null : $richiesta->ricorso_chiesto_il,
+                ])->save());
+
             $this->forceFill([
                 'nome' => 'Account',
                 'cognome' => 'Anonimizzato',

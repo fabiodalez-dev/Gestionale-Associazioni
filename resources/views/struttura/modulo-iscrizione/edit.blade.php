@@ -67,6 +67,17 @@
                         <option value="{{ \App\Models\Associazione::MODALITA_PREISCRIZIONE }}" @selected(old('modalita_iscrizione', $associazione->iscrizioni()->modalita_iscrizione) === \App\Models\Associazione::MODALITA_PREISCRIZIONE)>Con approvazione (socio "In attesa")</option>
                         <option value="{{ \App\Models\Associazione::MODALITA_DIRETTA }}" @selected(old('modalita_iscrizione', $associazione->iscrizioni()->modalita_iscrizione) === \App\Models\Associazione::MODALITA_DIRETTA)>Diretta (socio "Attivo" subito)</option>
                     </select>
+                    <div class="row g-2 mt-2">
+                        <div class="col-6">
+                            <label class="form-label" for="giorni_decisione">Giorni per decidere su una domanda</label>
+                            <input type="number" class="form-control" id="giorni_decisione" name="giorni_decisione" min="0" max="365" required value="{{ old('giorni_decisione', $associazione->iscrizioni()->giorni_decisione) }}">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label" for="ricorso_giorni">Giorni per il ricorso dopo un rifiuto</label>
+                            <input type="number" class="form-control" id="ricorso_giorni" name="ricorso_giorni" min="0" max="365" required value="{{ old('ricorso_giorni', $associazione->iscrizioni()->ricorso_giorni) }}">
+                        </div>
+                    </div>
+                    <div class="form-text">Con 0 il termine non c'è. Per gli enti del Terzo settore il Codice prevede 60 giorni per entrambi, se lo statuto non dispone diversamente (art. 23): chi è rifiutato può chiedere che decida l'assemblea.</div>
                     <label class="form-label mt-3" for="intro_html">Testo introduttivo</label>
                     <textarea class="form-control" id="intro_html" name="intro_html" rows="4" placeholder="<p>Benvenuto! Compila il modulo per richiedere l'iscrizione…</p>">{{ old('intro_html', $introHtml) }}</textarea>
                     <div class="form-text">Paragrafi, grassetti, elenchi e link; il resto viene rimosso.</div>

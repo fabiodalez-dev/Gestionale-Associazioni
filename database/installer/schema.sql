@@ -2820,15 +2820,23 @@ CREATE TABLE `richieste_iscrizione` (
   `referral_codice` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `ricorso_entro` date DEFAULT NULL,
+  `ricorso_chiesto_il` datetime DEFAULT NULL,
+  `ricorso_motivi` text COLLATE utf8mb4_unicode_ci,
+  `ricorso_riunione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `ricorso_esito` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `ricorso_deciso_il` date DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `richieste_iscrizione_associazione_id_stato_index` (`associazione_id`,`stato`),
   KEY `richieste_iscrizione_account_id_stato_index` (`account_id`,`stato`),
   KEY `richieste_iscrizione_socio_id_foreign` (`socio_id`),
   KEY `richieste_iscrizione_gestita_da_foreign` (`gestita_da`),
   KEY `richieste_iscrizione_referral_codice_index` (`referral_codice`),
+  KEY `richieste_iscrizione_ricorso_riunione_id_foreign` (`ricorso_riunione_id`),
   CONSTRAINT `richieste_iscrizione_account_id_foreign` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE,
   CONSTRAINT `richieste_iscrizione_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `richieste_iscrizione_gestita_da_foreign` FOREIGN KEY (`gestita_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `richieste_iscrizione_ricorso_riunione_id_foreign` FOREIGN KEY (`ricorso_riunione_id`) REFERENCES `riunioni` (`id`) ON DELETE SET NULL,
   CONSTRAINT `richieste_iscrizione_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -4124,6 +4132,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_22_180300_create_bandi', 1),
 ('2026_12_22_190000_create_convenzioni_materiale_e_push', 1),
 ('2026_12_22_190100_create_richieste_firma', 1),
-('2026_12_22_200000_create_webhook_uscita', 1);
+('2026_12_22_200000_create_webhook_uscita', 1),
+('2026_12_24_100000_add_ricorso_to_richieste_iscrizione', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

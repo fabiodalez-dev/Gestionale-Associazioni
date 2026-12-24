@@ -43,7 +43,6 @@ class QuotaController extends Controller
         $categoria = $this->categoriaFiltro($request);
 
         $oggi = now()->startOfDay();
-        $sogliaInScadenza = $oggi->copy()->addDays(30);
 
         $query = Quota::query()
             ->with(['socio' => fn ($q) => $q->withTrashed()])
@@ -58,19 +57,7 @@ class QuotaController extends Controller
             $query->where('categoria', $categoria);
         }
 
-        match ($status) {
-            Quota::STATO_PAGATA => $query->whereNotNull('data_pagamento'),
-            Quota::STATO_SCADUTA => $query->whereNull('data_pagamento')
-                ->whereDate('data_scadenza', '<', $oggi),
-            Quota::STATO_IN_SCADENZA => $query->whereNull('data_pagamento')
-                ->whereDate('data_scadenza', '>=', $oggi)
-                ->whereDate('data_scadenza', '<=', $sogliaInScadenza),
-            Quota::STATO_DA_PAGARE => $query->whereNull('data_pagamento')
-                ->whereDate('data_scadenza', '>', $sogliaInScadenza),
-            default => null,
-        };
-
-        $quote = $query->paginate(25)->withQueryString();
+        $quote = $query->conStato(is_string($status) ? $status : 'Tutti')->paginate(25)->withQueryString();
 
         $anni = Quota::query()->distinct()->orderByDesc('anno')->pluck('anno');
 
@@ -102,10 +89,10 @@ class QuotaController extends Controller
             ->when($categoria !== null, fn ($q) => $q->where('categoria', $categoria));
         $conteggiStato = [
             'Tutti' => $perAnno()->count(),
-            Quota::STATO_PAGATA => $perAnno()->whereNotNull('data_pagamento')->count(),
-            Quota::STATO_DA_PAGARE => $perAnno()->whereNull('data_pagamento')->whereDate('data_scadenza', '>', $sogliaInScadenza)->count(),
-            Quota::STATO_IN_SCADENZA => $perAnno()->whereNull('data_pagamento')->whereDate('data_scadenza', '>=', $oggi)->whereDate('data_scadenza', '<=', $sogliaInScadenza)->count(),
-            Quota::STATO_SCADUTA => $perAnno()->whereNull('data_pagamento')->whereDate('data_scadenza', '<', $oggi)->count(),
+            Quota::STATO_PAGATA => $perAnno()->conStato(Quota::STATO_PAGATA)->count(),
+            Quota::STATO_DA_PAGARE => $perAnno()->conStato(Quota::STATO_DA_PAGARE)->count(),
+            Quota::STATO_IN_SCADENZA => $perAnno()->conStato(Quota::STATO_IN_SCADENZA)->count(),
+            Quota::STATO_SCADUTA => $perAnno()->conStato(Quota::STATO_SCADUTA)->count(),
         ];
 
         $associazione = Associazione::query()->find(Quota::currentAssociazioneId());

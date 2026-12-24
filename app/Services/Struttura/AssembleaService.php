@@ -61,7 +61,7 @@ class AssembleaService
                 fn ($quote) => $quote->withoutGlobalScopes()
                     ->where('categoria', Quota::CATEGORIA_ASSOCIATIVA)
                     ->where('anno', $annoQuota)
-                    ->where('stato', Quota::STATO_PAGATA)
+                    ->whereNotNull('data_pagamento')
             ))
             ->get(['id', 'data_nascita'])
             ->mapWithKeys(fn (Socio $socio) => [

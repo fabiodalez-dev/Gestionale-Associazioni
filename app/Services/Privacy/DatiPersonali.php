@@ -22,6 +22,7 @@ use App\Models\MovimentoIngresso;
 use App\Models\Prenotazione;
 use App\Models\PrenotazioneSpazio;
 use App\Models\Proposta;
+use App\Models\Quota;
 use App\Models\RichiestaInteressato;
 use App\Models\RichiestaIscrizione;
 use App\Models\RimborsoSpese;
@@ -79,7 +80,9 @@ class DatiPersonali
             'campi_personalizzati' => $socio->valoriCampiPersonalizzati()->with('campo')->get()
                 ->map(fn (Model $v) => ['campo' => $v->campo?->nome_campo, 'valore' => $v->valore])->all(),
             'tessere' => $this->righe($socio->tessere()->orderBy('data_emissione')->get()),
-            'quote' => $this->righe($socio->quote()->orderBy('anno')->get()),
+            // Lo stato segue la data di pagamento: la colonna può essere rimasta indietro
+            'quote' => $socio->quote()->orderBy('anno')->get()
+                ->map(fn (Quota $q) => $this->riga($q, ['stato' => $q->statoCalcolato()], ['stato']))->all(),
             'mandati_sepa' => $this->righe(MandatoSepa::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('firmato_il')->get()),
             'rimborsi_spese' => $this->righe(RimborsoSpese::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('created_at')->get(), ['deciso_da']),
             'registro_volontari' => $this->righe(VolontarioRegistro::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('numero')->get()),

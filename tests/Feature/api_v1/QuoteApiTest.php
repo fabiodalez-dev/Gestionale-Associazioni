@@ -101,6 +101,25 @@ class QuoteApiTest extends TestCase
             ->assertJsonPath('quote.0.stato', 'Pagata');
     }
 
+    public function test_lo_stato_segue_la_data_di_pagamento(): void
+    {
+        $socio = Socio::factory()->create(['associazione_id' => $this->associazione->id]);
+        $dati = ['socio_id' => $socio->id, 'associazione_id' => $this->associazione->id];
+        $contanti = Quota::factory()->create($dati + ['anno' => 2024, 'data_scadenza' => now()->subYear()->toDateString()]);
+        Quota::query()->withoutGlobalScopes()->whereKey($contanti->id)->toBase()->update(['data_pagamento' => now()->toDateString(), 'stato' => 'Da Pagare']);
+        Quota::factory()->create($dati + ['anno' => 2025, 'data_scadenza' => now()->subDay()->toDateString()]);
+        Quota::factory()->create($dati + ['anno' => 2026, 'data_scadenza' => now()->addDays(90)->toDateString()]);
+
+        foreach (['stato=', 'filter[stato]='] as $filtro) {
+            $anni = fn (string $stato): array => collect($this->getJson('/api/v1/quote?'.$filtro.urlencode($stato), $this->auth())->assertOk()->json('quote'))->pluck('anno')->all();
+            $this->assertSame([2024], $anni('Pagata'), $filtro);
+            $this->assertSame([2026, 2025], $anni('Da Pagare'), $filtro);
+            $this->assertSame([2025], $anni('Scaduta'), $filtro);
+        }
+        $this->getJson('/api/v1/quote?filter[stato]=Inesistente', $this->auth())->assertOk()->assertJsonPath('total', 0);
+        $this->getJson('/api/v1/quote/'.$socio->id, $this->auth())->assertJsonPath('quote.2.stato', 'Pagata')->assertJsonPath('quote.1.stato', 'Da Pagare');
+    }
+
     public function test_quote_richiede_il_permesso_quote_read(): void
     {
         $chiaveSenzaPermesso = str_repeat('ff66', 16);

@@ -83,7 +83,9 @@ class DatiPersonaliTest extends TestCase
     public function test_il_socio_riceve_l_archivio_completo_via_email(): void
     {
         NotaSocio::create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id, 'testo' => 'Ha chiesto lo sconto famiglia']);
-        Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id, 'anno' => 2026]);
+        $quota = Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id, 'anno' => 2026, 'data_pagamento' => '2026-03-01']);
+        // Quota pagata in contanti prima della 0.11.1: la colonna dello stato era rimasta indietro
+        Quota::query()->withoutGlobalScopes()->whereKey($quota->id)->toBase()->update(['stato' => Quota::STATO_DA_PAGARE]);
         Storage::disk('local')->put('documenti_soci/carta.pdf', 'contenuto-documento');
         DocumentoSocio::create([
             'associazione_id' => $this->associazione->id,
@@ -112,6 +114,7 @@ class DatiPersonaliTest extends TestCase
         $this->assertSame('Giulia', $dati['anagrafica']['nome']);
         $this->assertSame($this->associazione->nome, $dati['associazione']);
         $this->assertSame(2026, $dati['quote'][0]['anno']);
+        $this->assertSame(Quota::STATO_PAGATA, $dati['quote'][0]['stato']);
         $this->assertSame($documenti[0], $dati['documenti'][0]['file_nell_archivio']);
 
         // Niente segreti; le note interne della segreteria ci sono (art. 15 GDPR)

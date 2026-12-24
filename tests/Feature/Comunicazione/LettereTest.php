@@ -38,7 +38,7 @@ class LettereTest extends TestCase
         parent::setUp();
         $this->seed(RolesSeeder::class);
         $this->associazione = Associazione::factory()->create(['nome' => 'Circolo Prova']);
-        $this->admin = Utente::factory()->adminAssociazione()->create(['associazione_id' => $this->associazione->id]);
+        $this->admin = Utente::factory()->adminAssociazione()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Ada', 'cognome' => 'Neri']);
         $this->admin->assignRole('admin_associazione');
         $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
         $adulto = ['associazione_id' => $this->associazione->id, 'stato' => Socio::STATO_ATTIVO, 'data_nascita' => '1950-01-01', 'indirizzo' => 'Via Roma 1', 'cap' => '35100', 'citta' => 'Padova', 'provincia' => 'PD'];

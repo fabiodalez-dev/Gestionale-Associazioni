@@ -69,7 +69,7 @@ class AccessoConLinkTest extends TestCase
         $primo = (string) $this->chiedi();
         $this->assertDatabaseMissing('link_accesso', ['token_hash' => basename($primo)]);
 
-        $this->get($primo)->assertOk()->assertSee($this->socio->cognome, false);
+        $this->get($primo)->assertOk()->assertSee($this->socio->cognome);
         $this->get($primo)->assertOk();
         $this->assertGuest('socio');
 

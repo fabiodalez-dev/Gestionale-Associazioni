@@ -1786,6 +1786,26 @@ CREATE TABLE `jobs` (
   KEY `jobs_queue_index` (`queue`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `link_accesso`;
+CREATE TABLE `link_accesso` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `guard` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `persona_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `token_hash` char(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `impronta` char(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `scade_il` datetime NOT NULL,
+  `usato_il` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `link_accesso_token_hash_unique` (`token_hash`),
+  KEY `link_accesso_associazione_id_foreign` (`associazione_id`),
+  KEY `link_accesso_guard_persona_id_index` (`guard`,`persona_id`),
+  KEY `link_accesso_scade_il_index` (`scade_il`),
+  CONSTRAINT `link_accesso_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `mandati_sepa`;
 CREATE TABLE `mandati_sepa` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -4133,6 +4153,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_22_190000_create_convenzioni_materiale_e_push', 1),
 ('2026_12_22_190100_create_richieste_firma', 1),
 ('2026_12_22_200000_create_webhook_uscita', 1),
-('2026_12_24_100000_add_ricorso_to_richieste_iscrizione', 1);
+('2026_12_24_100000_add_ricorso_to_richieste_iscrizione', 1),
+('2026_12_24_110000_create_link_accesso_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

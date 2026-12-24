@@ -8,6 +8,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 - **Giustificativi dei movimenti.** A ogni movimento di prima nota si allegano scontrini, ricevute e foto, anche dal telefono. Un filtro mostra le uscite senza giustificativo e un pulsante scarica lo ZIP dell'anno, con i file rinominati per data e numero e l'elenco in CSV. Per i movimenti nati da una fattura o da un rimborso valgono gli allegati già presenti lì.
 - **Termini e ricorso per l'ammissione dei soci.** Ogni domanda mostra i giorni che restano per decidere (60, modificabili nel modulo di iscrizione), entra nello scadenzario e genera un promemoria dieci giorni prima. Se lo statuto lo prevede si attiva il ricorso: l'email di rifiuto spiega il termine e porta alla pagina per chiederlo, la segreteria lo inserisce nell'ordine del giorno dell'assemblea e registra l'esito, che il richiedente riceve via email. Il ricorso nasce spento. Una migration aggiunge sei colonne.
+- **Accesso con un link via email.** Chi dimentica la password scrive l'email nella pagina di accesso e riceve un link che vale 15 minuti e una volta sola. Funziona nell'area soci e per gli account del sito con l'email verificata, mai per gli amministratori. Ogni associazione lo attiva in Configurazioni → Accesso dei soci: all'inizio è spento. Una migration aggiunge la tabella dei link, che conserva solo l'impronta.
 
 ## [0.6.1] - 2026-12-24
 

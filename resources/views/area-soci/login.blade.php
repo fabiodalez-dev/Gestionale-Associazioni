@@ -29,6 +29,18 @@
                 </div>
                 <button type="submit" class="btn-login">Accedi</button>
             </form>
+            @if (\App\Services\Accesso\AccessoConLink::attivoDaQualcheParte())
+                <hr>
+                <form method="POST" action="{{ route('area-soci.accesso-link') }}">
+                    @csrf
+                    <label for="email_link" class="form-label">Oppure entra con un link via email</label>
+                    <div class="input-group">
+                        <input type="email" class="form-control" id="email_link" name="email" value="{{ old('email') }}" required autocomplete="username" placeholder="nome@esempio.it">
+                        <button type="submit" class="btn btn-outline-secondary">Invia link</button>
+                    </div>
+                    <div class="form-text">Se non hai mai scelto una password, usa «Password dimenticata».</div>
+                </form>
+            @endif
         </div>
 
         <div class="tab-pane fade" id="pane-reset" role="tabpanel" aria-labelledby="tab-reset">

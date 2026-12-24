@@ -711,5 +711,16 @@
     "Ci siamo quasi! Ti abbiamo inviato un'email: apri il link per confermare l'indirizzo e inviare la richiesta di iscrizione (il link vale 48 ore).": "Fast geschafft! Wir haben Ihnen eine E-Mail gesendet: Öffnen Sie den Link, um die Adresse zu bestätigen und den Aufnahmeantrag zu senden (der Link gilt 48 Stunden).",
     "Errore nella creazione del pagamento Stripe. Riprova.": "Fehler beim Erstellen der Stripe-Zahlung. Versuchen Sie es erneut.",
     "Errore nella creazione del pagamento Satispay. Riprova.": "Fehler beim Erstellen der Satispay-Zahlung. Versuchen Sie es erneut.",
-    "Errore nella creazione del pagamento PayPal. Riprova.": "Fehler beim Erstellen der PayPal-Zahlung. Versuchen Sie es erneut."
+    "Errore nella creazione del pagamento PayPal. Riprova.": "Fehler beim Erstellen der PayPal-Zahlung. Versuchen Sie es erneut.",
+    "Il tuo link per entrare — :nome": "Dein Anmeldelink — :nome",
+    "Entra con il link": "Mit dem Link anmelden",
+    "Ciao :nome,": "Hallo :nome,",
+    "usa questo pulsante per entrare in :associazione senza password.": "mit dieser Schaltfläche meldest du dich bei :associazione ohne Passwort an.",
+    "Entra": "Anmelden",
+    "Il link vale :minuti minuti e una volta sola. Non inoltrarlo: chi lo apre entra al posto tuo. Se non l'hai chiesto tu, ignora questa email.": "Der Link gilt :minuti Minuten und nur einmal. Leite ihn nicht weiter: Wer ihn öffnet, meldet sich als du an. Wenn du ihn nicht angefordert hast, ignoriere diese E-Mail.",
+    "Se l'indirizzo email è registrato, tra poco ricevi un link per entrare. Vale :minuti minuti.": "Wenn die E-Mail-Adresse registriert ist, erhältst du gleich einen Anmeldelink. Er gilt :minuti Minuten.",
+    "Il link non è più valido: chiedine un altro.": "Der Link ist nicht mehr gültig: Fordere einen neuen an.",
+    "Stai entrando come :nome.": "Du meldest dich als :nome an.",
+    "Oppure entra con un link via email": "Oder melde dich mit einem Link per E-Mail an",
+    "Invia link": "Link senden"
 }

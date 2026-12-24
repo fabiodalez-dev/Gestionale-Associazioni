@@ -700,5 +700,16 @@
     "Ci siamo quasi! Ti abbiamo inviato un'email: apri il link per confermare l'indirizzo e inviare la richiesta di iscrizione (il link vale 48 ore).": "Almost there! We have sent you an email: open the link to confirm your address and send your membership application (the link is valid for 48 hours).",
     "Errore nella creazione del pagamento Stripe. Riprova.": "Error creating the Stripe payment. Please try again.",
     "Errore nella creazione del pagamento Satispay. Riprova.": "Error creating the Satispay payment. Please try again.",
-    "Errore nella creazione del pagamento PayPal. Riprova.": "Error creating the PayPal payment. Please try again."
+    "Errore nella creazione del pagamento PayPal. Riprova.": "Error creating the PayPal payment. Please try again.",
+    "Il tuo link per entrare — :nome": "Your sign-in link — :nome",
+    "Entra con il link": "Sign in with the link",
+    "Ciao :nome,": "Hello :nome,",
+    "usa questo pulsante per entrare in :associazione senza password.": "use this button to sign in to :associazione without a password.",
+    "Entra": "Sign in",
+    "Il link vale :minuti minuti e una volta sola. Non inoltrarlo: chi lo apre entra al posto tuo. Se non l'hai chiesto tu, ignora questa email.": "The link is valid for :minuti minutes and only once. Do not forward it: whoever opens it signs in as you. If you did not request it, ignore this email.",
+    "Se l'indirizzo email è registrato, tra poco ricevi un link per entrare. Vale :minuti minuti.": "If the email address is registered, you will soon receive a sign-in link. It is valid for :minuti minutes.",
+    "Il link non è più valido: chiedine un altro.": "The link is no longer valid: request another one.",
+    "Stai entrando come :nome.": "You are signing in as :nome.",
+    "Oppure entra con un link via email": "Or sign in with a link by email",
+    "Invia link": "Send link"
 }

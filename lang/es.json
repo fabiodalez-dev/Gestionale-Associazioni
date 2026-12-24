@@ -690,5 +690,16 @@
     "Ci siamo quasi! Ti abbiamo inviato un'email: apri il link per confermare l'indirizzo e inviare la richiesta di iscrizione (il link vale 48 ore).": "¡Ya casi está! Te hemos enviado un correo: abre el enlace para confirmar la dirección y enviar la solicitud de inscripción (el enlace vale 48 horas).",
     "Errore nella creazione del pagamento Stripe. Riprova.": "Error al crear el pago con Stripe. Vuelve a intentarlo.",
     "Errore nella creazione del pagamento Satispay. Riprova.": "Error al crear el pago con Satispay. Vuelve a intentarlo.",
-    "Errore nella creazione del pagamento PayPal. Riprova.": "Error al crear el pago con PayPal. Vuelve a intentarlo."
+    "Errore nella creazione del pagamento PayPal. Riprova.": "Error al crear el pago con PayPal. Vuelve a intentarlo.",
+    "Il tuo link per entrare — :nome": "Tu enlace para entrar — :nome",
+    "Entra con il link": "Entrar con el enlace",
+    "Ciao :nome,": "Hola :nome:",
+    "usa questo pulsante per entrare in :associazione senza password.": "usa este botón para entrar en :associazione sin contraseña.",
+    "Entra": "Entrar",
+    "Il link vale :minuti minuti e una volta sola. Non inoltrarlo: chi lo apre entra al posto tuo. Se non l'hai chiesto tu, ignora questa email.": "El enlace vale :minuti minutos y una sola vez. No lo reenvíes: quien lo abra entrará en tu lugar. Si no lo has pedido tú, ignora este correo.",
+    "Se l'indirizzo email è registrato, tra poco ricevi un link per entrare. Vale :minuti minuti.": "Si la dirección de correo está registrada, en breve recibirás un enlace para entrar. Vale :minuti minutos.",
+    "Il link non è più valido: chiedine un altro.": "El enlace ya no es válido: pide otro.",
+    "Stai entrando come :nome.": "Estás entrando como :nome.",
+    "Oppure entra con un link via email": "O entra con un enlace por correo",
+    "Invia link": "Enviar enlace"
 }

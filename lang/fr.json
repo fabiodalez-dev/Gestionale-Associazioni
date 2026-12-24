@@ -707,5 +707,16 @@
     "Ci siamo quasi! Ti abbiamo inviato un'email: apri il link per confermare l'indirizzo e inviare la richiesta di iscrizione (il link vale 48 ore).": "Vous y êtes presque ! Nous vous avons envoyé un e-mail : ouvrez le lien pour confirmer l'adresse et envoyer la demande d'adhésion (le lien est valable 48 heures).",
     "Errore nella creazione del pagamento Stripe. Riprova.": "Erreur lors de la création du paiement Stripe. Réessayez.",
     "Errore nella creazione del pagamento Satispay. Riprova.": "Erreur lors de la création du paiement Satispay. Réessayez.",
-    "Errore nella creazione del pagamento PayPal. Riprova.": "Erreur lors de la création du paiement PayPal. Réessayez."
+    "Errore nella creazione del pagamento PayPal. Riprova.": "Erreur lors de la création du paiement PayPal. Réessayez.",
+    "Il tuo link per entrare — :nome": "Votre lien de connexion — :nome",
+    "Entra con il link": "Se connecter avec le lien",
+    "Ciao :nome,": "Bonjour :nome,",
+    "usa questo pulsante per entrare in :associazione senza password.": "utilisez ce bouton pour vous connecter à :associazione sans mot de passe.",
+    "Entra": "Se connecter",
+    "Il link vale :minuti minuti e una volta sola. Non inoltrarlo: chi lo apre entra al posto tuo. Se non l'hai chiesto tu, ignora questa email.": "Le lien est valable :minuti minutes et une seule fois. Ne le transférez pas : la personne qui l'ouvre se connecte à votre place. Si vous ne l'avez pas demandé, ignorez cet e-mail.",
+    "Se l'indirizzo email è registrato, tra poco ricevi un link per entrare. Vale :minuti minuti.": "Si l'adresse e-mail est enregistrée, vous recevrez bientôt un lien de connexion. Il est valable :minuti minutes.",
+    "Il link non è più valido: chiedine un altro.": "Le lien n'est plus valable : demandez-en un autre.",
+    "Stai entrando come :nome.": "Vous vous connectez en tant que :nome.",
+    "Oppure entra con un link via email": "Ou connectez-vous avec un lien reçu par e-mail",
+    "Invia link": "Envoyer le lien"
 }

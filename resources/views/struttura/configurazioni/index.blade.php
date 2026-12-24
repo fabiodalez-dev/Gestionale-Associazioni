@@ -13,6 +13,7 @@
         'campi-obbligatori' => ['bi-ui-checks', 'Campi obbligatori'],
         'tessera-template' => ['bi-postcard', 'Template tessera'],
         'pagamenti' => ['bi-credit-card', 'Pagamenti online'],
+        'accesso' => ['bi-envelope-check', 'Accesso dei soci'],
         'google-calendar' => ['bi-calendar-week', 'Google Calendar'],
         'wallet' => ['bi-wallet2', 'Tessera sul telefono'],
         'sms' => ['bi-chat-dots', 'SMS'],
@@ -107,6 +108,24 @@
                             </div>
                         </div>
                         <button class="btn btn-primary mt-3" type="submit">Salva dati anagrafici</button>
+                    </form>
+                </div>
+            </div>
+        @endif
+
+        {{-- ============ ACCESSO DEI SOCI ============ --}}
+        @if ($section === 'accesso')
+            <div class="card">
+                <div class="card-header"><i class="bi bi-envelope-check me-2"></i>Accesso dei soci</div>
+                <div class="card-body">
+                    <form method="POST" action="{{ route('configurazioni.accesso') }}">
+                        @csrf
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" role="switch" id="link_email" name="link_email" value="1" @checked($associazione->impostazioni(\App\Settings\AccessoSettings::class)->link_email)>
+                            <label class="form-check-label" for="link_email">Permetti di entrare con un link via email</label>
+                        </div>
+                        <p class="text-muted small">Vale per l'area soci e per gli account del sito. Il link dura {{ \App\Services\Accesso\AccessoConLink::MINUTI }} minuti e si usa una volta sola; la password continua a funzionare. Se più soci usano la stessa casella, chi la legge può entrare per ognuno di loro. Gli amministratori accedono sempre con la password.</p>
+                        <button class="btn btn-primary" type="submit">Salva</button>
                     </form>
                 </div>
             </div>

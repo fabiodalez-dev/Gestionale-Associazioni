@@ -289,6 +289,11 @@ Schedule::command('spazi:prenotazioni')
     ->hourlyAt(50)
     ->withoutOverlapping();
 
+// Dati oltre il tempo di conservazione: solo un avviso, decide una persona
+Schedule::command('privacy:controlla-conservazione')
+    ->monthlyOn(1, '04:20')
+    ->withoutOverlapping();
+
 // Risposte ai moduli online oltre il tempo scelto
 Schedule::command('moduli:cancella-risposte')
     ->dailyAt('03:50')

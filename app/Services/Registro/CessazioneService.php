@@ -7,6 +7,7 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Soci\SocioActivityLogger;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -37,17 +38,31 @@ class CessazioneService
     public function __construct(private readonly SocioActivityLogger $activityLogger) {}
 
     /**
+     * Chi è già cessato, per esempio da un'importazione o dalla sua scheda, ma
+     * non è nel registro per questa uscita: la cessazione si può ancora scrivere.
+     *
+     * @param  Builder<Socio>  $query
+     * @return Builder<Socio>
+     */
+    public static function registrabili(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->whereIn('stato', self::STATI_AMMESSI)
+            ->orWhere(fn (Builder $c) => $c->whereIn('stato', [Socio::STATO_RADIATO, Socio::STATO_DECEDUTO])
+                ->where(fn (Builder $m) => $m->where('cessazione_da_registrare', true)->orWhereDoesntHave('cessazioni'))));
+    }
+
+    /**
      * @param  array{tipo: string, data: string, motivo?: string|null, delibera_numero?: string|null, delibera_data?: string|null}  $dati
      *
      * @throws CessazioneNonAmmessaException
      */
     public function registra(Socio $socio, Utente $utente, array $dati): Cessazione
     {
-        if (! in_array($socio->stato, self::STATI_AMMESSI, true)) {
+        if (! self::registrabili(Socio::query()->withoutGlobalScopes()->whereKey($socio->id))->exists()) {
             throw CessazioneNonAmmessaException::perStato($socio);
         }
 
-        $nuovoStato = Cessazione::STATO_SOCIO_PER_TIPO[$dati['tipo']];
+        $nuovoStato = $socio->stato === Socio::STATO_DECEDUTO ? Socio::STATO_DECEDUTO : Cessazione::STATO_SOCIO_PER_TIPO[$dati['tipo']];
 
         $cessazione = DB::transaction(function () use ($socio, $utente, $dati, $nuovoStato): Cessazione {
             $cessazione = Cessazione::create([
@@ -70,6 +85,7 @@ class CessazioneService
 
             // Stato socio coerente con il tipo di cessazione
             $socio->forceFill(['stato' => $nuovoStato])->save();
+            $socio->forceFill(['cessazione_da_registrare' => false])->saveQuietly();
 
             return $cessazione;
         });

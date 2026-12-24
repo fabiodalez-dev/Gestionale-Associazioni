@@ -233,6 +233,7 @@
                         <div class="card-body">
                             <div class="section-label">Dati personali</div>
                             <dl class="kv">
+                                @if ($socio->dati_ridotti_il !== null) <dt>Dati</dt><dd>Ridotti il {{ $socio->dati_ridotti_il->format('d/m/Y') }} per fine del periodo di conservazione</dd> @endif
                                 <dt>Email</dt><dd>{{ $socio->email ?: 'N/D' }} @if ($socio->emailNonFunziona())<span class="badge bg-danger">Non funziona</span> <span class="small text-muted">{{ $socio->email_errore }}</span>@endif</dd>
                                 <dt>Telefono</dt><dd>{{ $socio->telefono ?: 'N/D' }}</dd>
                                 <dt>Codice Fiscale</dt><dd>{{ $socio->codice_fiscale ?: 'N/D' }}</dd>

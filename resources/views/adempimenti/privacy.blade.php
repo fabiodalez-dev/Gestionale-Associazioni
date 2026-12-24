@@ -5,7 +5,7 @@
 @section('content')
 <div class="d-flex justify-content-between flex-wrap align-items-center gap-2 pt-3 pb-2 mb-3 border-bottom">
     <div><h1 class="h2 mb-0">Registri privacy</h1></div>
-    <div class="d-flex flex-wrap gap-2"><a href="{{ route('privacy-registri.pdf') }}" class="btn btn-outline-primary">PDF dei trattamenti</a></div>
+    <div class="d-flex flex-wrap gap-2"><a href="{{ route('privacy-registri.richieste') }}" class="btn btn-outline-primary">Richieste sui dati</a><a href="{{ route('privacy-registri.conservazione') }}" class="btn btn-outline-primary">Conservazione</a><a href="{{ route('privacy-registri.pdf') }}" class="btn btn-outline-primary">PDF dei trattamenti</a></div>
 </div>
 <div class="card mb-4"><div class="card-body">
     <h2 class="h5">Trattamenti</h2>

@@ -45,6 +45,7 @@ return [
                     storage_path('debugbar'),
                     storage_path('logs'),
                     storage_path('app/private/esportazioni'),
+                    storage_path('app/private/importa-associazione'),
                 ],
 
                 /*

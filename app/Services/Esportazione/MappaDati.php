@@ -235,4 +235,23 @@ class MappaDati
 
         return $this->modelli;
     }
+
+    /**
+     * Collegamenti senza vincolo nel database: colonna del tipo => colonna dell'id.
+     *
+     * @return array<string, string>
+     */
+    public function coppie(string $tabella): array
+    {
+        $colonne = Schema::getColumnListing($tabella);
+        $coppie = [];
+        foreach ($colonne as $colonna) {
+            $id = str_ends_with($colonna, '_type') ? substr($colonna, 0, -5).'_id' : '';
+            if (in_array($id, $colonne, true)) {
+                $coppie[$colonna] = $id;
+            }
+        }
+
+        return $coppie;
+    }
 }

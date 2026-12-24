@@ -7,6 +7,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 ### Novità
 
 - **Esportazione completa dell'associazione.** Da Configurazioni, l'amministratore o il presidente chiede un archivio ZIP con tutte le tabelle dell'associazione, in CSV e JSON, e i file caricati. Servono password e codice di verifica, sia per chiederlo sia per scaricarlo. Si prepara in coda, gli altri amministratori ricevono un avviso e dopo 24 ore si cancella. Restano fuori password, chiavi dei servizi esterni, segnalazioni safeguarding e le schede riservate che chi lo chiede non può leggere.
+- **Importazione di un'associazione.** Il super admin riporta in un'altra installazione, della stessa versione, un'associazione esportata per intero: tabelle, file e ruoli degli utenti. Prima si vede cosa contiene l'archivio e se qualcosa è già in uso. I dati entrano tutti insieme o per niente. Password e chiavi dei servizi esterni si scelgono di nuovo.
 
 ## [0.10.0] - 2026-12-24
 

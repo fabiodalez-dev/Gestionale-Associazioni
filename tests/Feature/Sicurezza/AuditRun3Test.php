@@ -33,6 +33,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Spatie\Permission\Models\Role;
 use Srmklive\PayPal\Services\PayPal as PayPalClient;
 use Tests\TestCase;
@@ -344,6 +345,64 @@ class AuditRun3Test extends TestCase
 
         $socio->forceFill(['password_hash' => 'Nuova-Password-Sicura-2026!'])->save();
         $this->get('/area-soci')->assertRedirect(route('area-soci.login'));
+    }
+
+    /** Apre una sessione staff dal login vero e la restituisce come se fosse di un altro dispositivo. */
+    private function sessioneStaff(Utente $utente, string $password): array
+    {
+        $this->nuovaRichiesta();
+        $this->flushSession();
+        $this->post('/login', ['email' => $utente->email, 'password' => $password])->assertSessionHasNoErrors();
+        $this->assertAuthenticatedAs($utente, 'web');
+
+        return ['associazione_id' => $this->associazione->id] + session()->all();
+    }
+
+    private function apri(array $sessione): TestResponse
+    {
+        $this->nuovaRichiesta();
+        $this->flushSession();
+
+        return $this->withSession($sessione)->get('/registro-modifiche');
+    }
+
+    public function test_le_sessioni_dello_staff_non_sopravvivono_al_cambio_password(): void
+    {
+        // Il driver di prova non è "database", come nelle installazioni con SESSION_DRIVER=file
+        $this->assertNotSame('database', config('session.driver'));
+        $admin = $this->admin();
+        $admin->forceFill(['password_hash' => 'Vecchia-Password-2026!'])->save();
+        $rubata = $this->sessioneStaff($admin, 'Vecchia-Password-2026!');
+        // Come le sessioni aperte prima dell'aggiornamento, senza legame
+        $vecchia = array_diff_key($rubata, ['legame_sessione_web' => 1]);
+        $this->apri($rubata)->assertOk();
+        $this->apri($vecchia)->assertOk();
+
+        // Cambio dal profilo: chi lo fa resta dentro, gli altri dispositivi no
+        $this->apri($this->sessioneStaff($admin, 'Vecchia-Password-2026!'))->assertOk();
+        $this->put('/user/password', [
+            'current_password' => 'Vecchia-Password-2026!', 'password' => 'Nuova-Password-2026!', 'password_confirmation' => 'Nuova-Password-2026!',
+        ])->assertSessionHasNoErrors();
+        $corrente = session()->all();
+        $ricordami = $admin->fresh()->remember_token;
+        $this->apri($corrente)->assertOk();
+        foreach ([$rubata, $vecchia] as $sessione) {
+            $this->apri($sessione)->assertRedirect(route('login'))->assertSessionHasErrors('email')->assertSessionMissing('associazione_id');
+            $this->assertGuest('web');
+            $this->get('/registro-modifiche')->assertRedirect(route('login'));
+        }
+        // Una vecchia sessione non annulla il "Ricordami" di chi ha la nuova password
+        $this->assertSame($ricordami, $admin->fresh()->remember_token);
+
+        // Reimpostazione dal link
+        app(ResetUserPassword::class)->reset($admin->fresh(), ['password' => 'Terza-Password-2026!', 'password_confirmation' => 'Terza-Password-2026!']);
+        $this->apri($corrente)->assertRedirect(route('login'));
+
+        // Password imposta dal super admin
+        $dopoReset = $this->sessioneStaff($admin->fresh(), 'Terza-Password-2026!');
+        $admin->fresh()->forceFill(['password_hash' => 'Quarta-Password-2026!'])->save();
+        $admin->fresh()->revocaSessioni();
+        $this->apri($dopoReset)->assertRedirect(route('login'));
     }
 
     // ── Mail e accessi ──────────────────────────────────────────────

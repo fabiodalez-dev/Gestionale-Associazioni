@@ -93,11 +93,11 @@ class AppServiceProvider extends ServiceProvider
             Cache::forever(CronDiRiserva::chiaveUltimoGiro($evento->task), now()->getTimestamp());
         });
 
-        // Sessioni di account pubblici e soci legate alla credenziale con cui nascono:
+        // Sessioni di staff, account pubblici e soci legate alla credenziale con cui nascono:
         // si legano al login, così un cambio di password o di verifica email
         // chiude anche la sessione di chi non ha mai fatto una richiesta protetta
         Event::listen(Login::class, function (Login $evento): void {
-            if (in_array($evento->guard, ['account', 'socio'], true) && app()->bound('request') && request()->hasSession()) {
+            if (in_array($evento->guard, ['web', 'account', 'socio'], true) && app()->bound('request') && request()->hasSession()) {
                 LegameSessione::aggiorna(request(), $evento->guard, $evento->user);
             }
         });

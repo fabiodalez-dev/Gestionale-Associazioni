@@ -51,8 +51,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->encryptCookies(except: ['installer_token']);
 
         // Security headers + Content-Security-Policy su tutte le risposte web (miglioramento 5)
-        // + revoca immediata per gli utenti staff disattivati (gira dopo
-        //   StartSession/AuthenticateSession del gruppo web)
+        // + revoca immediata per gli utenti staff disattivati o con la password
+        //   cambiata altrove (gira dopo StartSession del gruppo web)
         $middleware->web(append: [
             // Primo caricamento dopo un cambio di versione: aggiunge tabelle
             // e colonne mancanti rispetto a schema.sql (dopo EnsureInstalled,

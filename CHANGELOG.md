@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Sicurezza
+
+- **Sessioni dello staff dopo un cambio di password.** Con le sessioni su file, la scelta predefinita, cambiare o reimpostare la password non chiudeva gli accessi già aperti su altri dispositivi: una sessione rubata restava valida. Ora si chiudono alla prima richiesta successiva, anche quando la password la impone il super admin. Dopo l'aggiornamento decadono anche le vecchie sessioni nate con una password già cambiata. Segnalato da Ugur Celik (@ucsurf).
+
 ## [0.6.0] - 2026-12-23
 
 Fatture elettroniche, rendiconti, banca, pagamenti, adempimenti e servizi per i soci. 14 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione. Le funzioni che dipendono da servizi esterni (SEPA, Satispay, donazioni ricorrenti, wallet, SMS) si attivano dalle impostazioni con i dati dell'associazione e finora sono state provate solo con risposte simulate.

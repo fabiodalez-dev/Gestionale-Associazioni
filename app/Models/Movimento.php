@@ -89,6 +89,23 @@ class Movimento extends Model implements HasMedia
         ];
     }
 
+    /**
+     * Prima dei trait: HaAllegati cancella i file su "deleting", quindi il
+     * rifiuto di un'eliminazione deve arrivare prima.
+     */
+    protected static function booting(): void
+    {
+        // Un'uscita già rendicontata non sparisce in silenzio dal rendiconto
+        static::deleting(function (Movimento $movimento): void {
+            if (SpesaCinquePerMille::allTenants()->where('movimento_id', $movimento->id)->exists()) {
+                throw ValidationException::withMessages(['movimento' => 'Il movimento «'.$movimento->descrizione.'» è nel rendiconto del cinque per mille: toglilo prima da lì.']);
+            }
+            if (SpesaBando::allTenants()->where('movimento_id', $movimento->id)->exists()) {
+                throw ValidationException::withMessages(['movimento' => 'Il movimento «'.$movimento->descrizione.'» è nel rendiconto di un bando: toglilo prima da lì.']);
+            }
+        });
+    }
+
     protected static function booted(): void
     {
         // Campi IVA non assegnabili: li scrive solo IvaMovimento. creating e
@@ -101,15 +118,6 @@ class Movimento extends Model implements HasMedia
         static::saving(function (Movimento $movimento) use ($iva): void {
             if ($movimento->exists) {
                 $iva($movimento);
-            }
-        });
-        // Un'uscita già rendicontata non sparisce in silenzio dal rendiconto
-        static::deleting(function (Movimento $movimento): void {
-            if (SpesaCinquePerMille::allTenants()->where('movimento_id', $movimento->id)->exists()) {
-                throw ValidationException::withMessages(['movimento' => 'Il movimento «'.$movimento->descrizione.'» è nel rendiconto del cinque per mille: toglilo prima da lì.']);
-            }
-            if (SpesaBando::allTenants()->where('movimento_id', $movimento->id)->exists()) {
-                throw ValidationException::withMessages(['movimento' => 'Il movimento «'.$movimento->descrizione.'» è nel rendiconto di un bando: toglilo prima da lì.']);
             }
         });
         // La riga della banca abbinata torna fra quelle da abbinare

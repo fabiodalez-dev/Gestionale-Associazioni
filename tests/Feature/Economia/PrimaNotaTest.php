@@ -4,8 +4,10 @@ namespace Tests\Feature\Economia;
 
 use App\Models\Associazione;
 use App\Models\CategoriaMovimento;
+use App\Models\ContributoCinquePerMille;
 use App\Models\Movimento;
 use App\Models\RimborsoSpese;
+use App\Models\SpesaCinquePerMille;
 use App\Models\Utente;
 use App\Services\Economia\PrimaNotaService;
 use App\Support\Media\CaricaAllegato;
@@ -280,6 +282,13 @@ class PrimaNotaTest extends TestCase
         $this->assertStringContainsString("'=cmd()", $elenco);
         $this->assertStringNotContainsString('Anno prima', $elenco);
         $zip->close();
+
+        // Un'eliminazione rifiutata non tocca i file
+        $contributo = ContributoCinquePerMille::query()->create(['associazione_id' => $this->associazione->id, 'anno_finanziario' => 2024, 'importo' => 100, 'data_percezione' => '2026-01-10']);
+        SpesaCinquePerMille::query()->create(['associazione_id' => $this->associazione->id, 'contributo_id' => $contributo->id, 'movimento_id' => $movimento->id, 'macrovoce' => 'acquisto', 'importo' => 5]);
+        $this->delete(route('prima-nota.destroy', $movimento))->assertSessionHasErrors('movimento');
+        $this->assertCount(3, $movimento->fresh()->getMedia('allegati'));
+        Storage::disk('media_private')->assertExists($movimento->fresh()->getFirstMedia('allegati')->getPathRelativeToRoot());
 
         // Un'altra associazione non vede né scarica
         $altra = Associazione::factory()->create();

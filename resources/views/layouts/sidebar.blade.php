@@ -17,7 +17,7 @@
     $can = fn (string $permission) => $isSuperAdmin || ($utente?->can($permission) ?? false);
     $isAdmin = $isSuperAdmin || ($utente?->isAdminAssociazione() ?? false);
 
-    $emailActive = request()->routeIs('comunicazioni.*', 'email-templates.*', 'email-coda.*', 'email-log.*', 'email-recapiti.*', 'email-impostazioni.*', 'email-anteprime.*', 'annunci.*', 'newsletter.*', 'sondaggi.*', 'discussioni.*', 'rubrica-soci.*', 'lettere.*');
+    $emailActive = request()->routeIs('comunicazioni.*', 'email-templates.*', 'email-coda.*', 'email-log.*', 'email-recapiti.*', 'email-impostazioni.*', 'email-anteprime.*', 'annunci.*', 'newsletter.*', 'sondaggi.*', 'moduli-online.*', 'discussioni.*', 'rubrica-soci.*', 'lettere.*');
     $apiActive = request()->routeIs('api-keys.*', 'api-docs.*', 'webhook.*');
     $registroActive = request()->routeIs('libro-soci.*', 'cessazioni.*', 'morosita.*', 'organi-sociali.*');
     $economiaActive = request()->routeIs('prima-nota.*', 'report-economico.*', 'rendiconto-cassa.*', 'cinque-per-mille.*', 'fatture.*', 'fatture-ricevute.*', 'donazioni.*', 'categorie-movimento.*', 'riepilogo-iva.*', 'raccolte.*', 'sorte.*', 'rimborsi.*', 'rimborsi-sportivi.*', 'preventivo.*', 'banca.*', 'sepa.*', 'conti.*');
@@ -536,6 +536,9 @@
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('annunci.*') ? 'active' : '' }}" href="{{ $nav('annunci.index') }}"><i class="bi bi-megaphone"></i>Annunci</a></li>
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('newsletter.*') ? 'active' : '' }}" href="{{ $nav('newsletter.index') }}"><i class="bi bi-envelope-paper"></i>Newsletter</a></li>
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('sondaggi.*') ? 'active' : '' }}" href="{{ $nav('sondaggi.index') }}"><i class="bi bi-bar-chart"></i>Sondaggi</a></li>
+                            @can('viewAny', \App\Models\ModuloOnline::class)
+                            <li class="nav-item"><a class="nav-link {{ request()->routeIs('moduli-online.*') ? 'active' : '' }}" href="{{ $nav('moduli-online.index') }}"><i class="bi bi-ui-checks"></i>Moduli online</a></li>
+                            @endcan
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('discussioni.*') ? 'active' : '' }}" href="{{ $nav('discussioni.index') }}"><i class="bi bi-chat-square-text"></i>Discussioni</a></li>
                             @if ($isAdmin)
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('rubrica-soci.*') ? 'active' : '' }}" href="{{ $nav('rubrica-soci.index') }}"><i class="bi bi-person-lines-fill"></i>Rubrica dei soci</a></li>

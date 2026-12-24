@@ -823,5 +823,19 @@
     "Ci sarà": "Will be there",
     "Non ci sarà": "Won't be there",
     "Rispondi entro il :data. Puoi cambiare idea fino all'inizio.": "Reply by :data. You can change your mind until the start.",
-    "Se manca, perché (facoltativo)": "If not, why (optional)"
+    "Se manca, perché (facoltativo)": "If not, why (optional)",
+    "Questo modulo non è attivo.": "This form is not active.",
+    "Questo modulo apre il :quando.": "This form opens on :quando.",
+    "Questo modulo è chiuso.": "This form is closed.",
+    "Hai già risposto a questo modulo.": "You have already answered this form.",
+    "Questo modulo ha raggiunto il numero massimo di risposte.": "This form has reached the maximum number of answers.",
+    "Per inviare il modulo devi accettare l'informativa.": "To send the form you must accept the privacy notice.",
+    "La foto è troppo grande: scattala con una risoluzione più bassa o caricala in PDF.": "The photo is too large: take it at a lower resolution or upload it as a PDF.",
+    "Risposta inviata. Grazie!": "Answer sent. Thank you!",
+    "Uso dei tuoi dati": "How we use your data",
+    "Le risposte sono cancellate dopo :giorni giorni.": "Answers are deleted after :giorni days.",
+    "Questo modulo è riservato ai soci.": "This form is for members only.",
+    "oppure": "or",
+    "entra in area soci": "enter the members' area",
+    "L'informativa è cambiata mentre compilavi: rileggila e invia di nuovo.": "The privacy notice changed while you were filling in the form: read it again and resend."
 }

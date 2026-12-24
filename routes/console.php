@@ -289,6 +289,11 @@ Schedule::command('spazi:prenotazioni')
     ->hourlyAt(50)
     ->withoutOverlapping();
 
+// Risposte ai moduli online oltre il tempo scelto
+Schedule::command('moduli:cancella-risposte')
+    ->dailyAt('03:50')
+    ->withoutOverlapping();
+
 // Infortuni chiusi da più di dieci anni
 Schedule::command('infortuni:cancella-vecchi')
     ->dailyAt('03:45')

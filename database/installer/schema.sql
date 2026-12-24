@@ -2294,6 +2294,50 @@ CREATE TABLE `modelli_delibera` (
   CONSTRAINT `modelli_delibera_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `moduli`;
+CREATE TABLE `moduli` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `titolo` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `descrizione` text COLLATE utf8mb4_unicode_ci,
+  `campi` mediumtext COLLATE utf8mb4_unicode_ci NOT NULL,
+  `accesso` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `invito` char(40) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `pubblicato` tinyint(1) NOT NULL DEFAULT '0',
+  `aperto_dal` datetime DEFAULT NULL,
+  `aperto_al` datetime DEFAULT NULL,
+  `limite` int unsigned DEFAULT NULL,
+  `una_per_socio` tinyint(1) NOT NULL DEFAULT '0',
+  `crea_attivita` tinyint(1) NOT NULL DEFAULT '0',
+  `informativa` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `giorni_conservazione` smallint unsigned NOT NULL DEFAULT '365',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `moduli_associazione_id_foreign` (`associazione_id`),
+  CONSTRAINT `moduli_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `moduli_risposte`;
+CREATE TABLE `moduli_risposte` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `modulo_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `dati` mediumtext COLLATE utf8mb4_unicode_ci NOT NULL,
+  `informativa` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `elimina_il` datetime NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `moduli_risposte_associazione_id_foreign` (`associazione_id`),
+  KEY `moduli_risposte_socio_id_foreign` (`socio_id`),
+  KEY `moduli_risposte_modulo_id_created_at_index` (`modulo_id`,`created_at`),
+  CONSTRAINT `moduli_risposte_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `moduli_risposte_modulo_id_foreign` FOREIGN KEY (`modulo_id`) REFERENCES `moduli` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `moduli_risposte_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `monitored_scheduled_task_log_items`;
 CREATE TABLE `monitored_scheduled_task_log_items` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
@@ -4797,6 +4841,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_110000_create_abilitazioni_tables', 1),
 ('2026_12_26_120000_create_sinistri_table', 1),
 ('2026_12_26_130000_create_manifestazioni_sorte_table', 1),
-('2026_12_26_140000_add_email_errori_to_soci_table', 1);
+('2026_12_26_140000_add_email_errori_to_soci_table', 1),
+('2026_12_26_150000_create_moduli_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

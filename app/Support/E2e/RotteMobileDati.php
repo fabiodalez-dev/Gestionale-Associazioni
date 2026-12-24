@@ -41,6 +41,7 @@ use App\Models\MandatoSepa;
 use App\Models\ManifestazioneSorte;
 use App\Models\ManualeEsecuzione;
 use App\Models\ManualePagina;
+use App\Models\ModuloOnline;
 use App\Models\Movimento;
 use App\Models\OraIstruttore;
 use App\Models\PianoAbbonamento;
@@ -110,6 +111,7 @@ final class RotteMobileDati
             $this->preparaAbilitazioni($tenant, $esistente);
             $this->preparaInfortuni($tenant);
             $this->preparaLotteria($tenant);
+            $this->preparaModulo($tenant);
 
             return;
         }
@@ -167,6 +169,7 @@ final class RotteMobileDati
         $this->preparaAbilitazioni($tenant, $socio);
         $this->preparaInfortuni($tenant);
         $this->preparaLotteria($tenant);
+        $this->preparaModulo($tenant);
 
         Quota::factory()->create([
             'associazione_id' => $id,
@@ -407,6 +410,17 @@ final class RotteMobileDati
     }
 
     /** Uno spazio prenotabile dai soci, con una prenotazione del socio da pagare. */
+    private function preparaModulo(Associazione $tenant): void
+    {
+        $modulo = ModuloOnline::withoutGlobalScopes()->firstOrCreate(['associazione_id' => $tenant->id, 'titolo' => 'Modulo e2e di adesione alla gita con un titolo lungo'], [
+            'accesso' => ModuloOnline::PUBBLICO, 'pubblicato' => true, 'informativa' => 'I dati servono a organizzare la gita.', 'giorni_conservazione' => 365,
+            'campi' => array_map(fn (string $tipo, string $nome): array => ['id' => 'c'.substr(md5($tipo), 0, 8), 'etichetta' => $nome, 'tipo' => $tipo, 'opzioni' => $tipo === 'select' ? ['Sì', 'No'] : [], 'obbligatorio' => false, 'aiuto' => null], array_keys(ModuloOnline::TIPI), ModuloOnline::TIPI),
+        ]);
+        if (! $modulo->risposte()->withoutGlobalScopes()->exists()) {
+            $modulo->risposte()->create(['associazione_id' => $tenant->id, 'elimina_il' => now()->addYear(), 'informativa' => $modulo->informativa, 'dati' => ['c0000000a' => ['etichetta' => 'Email', 'tipo' => 'email', 'valore' => 'una.persona.con.indirizzo.lungo@example.com']]]);
+        }
+    }
+
     private function preparaLotteria(Associazione $tenant): void
     {
         ManifestazioneSorte::withoutGlobalScopes()->firstOrCreate(['associazione_id' => $tenant->id, 'nome' => 'Lotteria e2e di primavera con un nome lungo'], [

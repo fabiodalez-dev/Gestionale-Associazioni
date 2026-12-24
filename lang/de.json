@@ -834,5 +834,19 @@
     "Ci sarà": "Ist dabei",
     "Non ci sarà": "Ist nicht dabei",
     "Rispondi entro il :data. Puoi cambiare idea fino all'inizio.": "Antworte bis zum :data. Du kannst deine Antwort bis zum Beginn ändern.",
-    "Se manca, perché (facoltativo)": "Falls nicht, warum (optional)"
+    "Se manca, perché (facoltativo)": "Falls nicht, warum (optional)",
+    "Questo modulo non è attivo.": "Dieses Formular ist nicht aktiv.",
+    "Questo modulo apre il :quando.": "Dieses Formular öffnet am :quando.",
+    "Questo modulo è chiuso.": "Dieses Formular ist geschlossen.",
+    "Hai già risposto a questo modulo.": "Du hast dieses Formular bereits ausgefüllt.",
+    "Questo modulo ha raggiunto il numero massimo di risposte.": "Dieses Formular hat die maximale Anzahl an Antworten erreicht.",
+    "Per inviare il modulo devi accettare l'informativa.": "Um das Formular zu senden, musst du die Datenschutzhinweise akzeptieren.",
+    "La foto è troppo grande: scattala con una risoluzione più bassa o caricala in PDF.": "Das Foto ist zu groß: Nimm es mit niedrigerer Auflösung auf oder lade es als PDF hoch.",
+    "Risposta inviata. Grazie!": "Antwort gesendet. Danke!",
+    "Uso dei tuoi dati": "Verwendung deiner Daten",
+    "Le risposte sono cancellate dopo :giorni giorni.": "Die Antworten werden nach :giorni Tagen gelöscht.",
+    "Questo modulo è riservato ai soci.": "Dieses Formular ist nur für Mitglieder.",
+    "oppure": "oder",
+    "entra in area soci": "im Mitgliederbereich anmelden",
+    "L'informativa è cambiata mentre compilavi: rileggila e invia di nuovo.": "Die Datenschutzhinweise haben sich geändert, während du das Formular ausgefüllt hast: Lies sie noch einmal und sende es erneut."
 }

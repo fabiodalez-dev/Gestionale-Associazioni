@@ -24,6 +24,7 @@ use App\Models\PresenzaSede;
 use App\Models\Quota;
 use App\Models\Ricevuta;
 use App\Models\RimborsoSpese;
+use App\Models\RispostaModulo;
 use App\Models\SchedaMinore;
 use App\Models\Sinistro;
 use App\Models\Socio;
@@ -258,7 +259,7 @@ class MergeSociService
                 SchedaMinore::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)->where('socio_id', $duplicato->id)->update(['socio_id' => $principale->id]);
             }
 
-            foreach ([VolontarioRegistro::class, MandatoSepa::class, RimborsoSpese::class, ConsegnaMateriale::class, IscrizionePush::class, PrenotazioneSpazio::class, MovimentoIngresso::class, Abilitazione::class, Sinistro::class] as $modello) {
+            foreach ([VolontarioRegistro::class, MandatoSepa::class, RimborsoSpese::class, ConsegnaMateriale::class, IscrizionePush::class, PrenotazioneSpazio::class, MovimentoIngresso::class, Abilitazione::class, Sinistro::class, RispostaModulo::class] as $modello) {
                 $modello::query()->withoutGlobalScopes()
                     ->where('associazione_id', $associazioneId)
                     ->where('socio_id', $duplicato->id)

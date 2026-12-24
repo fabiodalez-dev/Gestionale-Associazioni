@@ -15,6 +15,7 @@ use App\Models\RaccoltaFondi;
 use App\Models\RegistrazioneProtocollo;
 use App\Models\ResponsabileSafeguarding;
 use App\Models\RimborsoSpese;
+use App\Models\RispostaModulo;
 use App\Models\Riunione;
 use App\Models\Sinistro;
 use App\Models\Verbale;
@@ -56,6 +57,7 @@ class AllegatiController extends Controller
         'abilitazioni' => [Abilitazione::class, 'Abilitazione', 'abilitazioni.index'],
         'sinistri' => [Sinistro::class, 'Infortunio', 'infortuni.edit'],
         'sorte' => [ManifestazioneSorte::class, 'Lotteria o pesca', 'sorte.show'],
+        'risposte-modulo' => [RispostaModulo::class, 'Risposta', 'moduli-online.index'],
         'bandi' => [Bando::class, 'Bando', 'bandi.show'],
     ];
 
@@ -71,7 +73,7 @@ class AllegatiController extends Controller
             'modello' => $modello,
             'etichetta' => self::TIPI[$tipo][1],
             'titolo' => $this->titolo($modello),
-            'urlScheda' => in_array(self::TIPI[$tipo][2], ['verbali.index', 'prima-nota.index', 'abilitazioni.index'], true) ? route(self::TIPI[$tipo][2]) : route(self::TIPI[$tipo][2], $modello),
+            'urlScheda' => in_array(self::TIPI[$tipo][2], ['verbali.index', 'prima-nota.index', 'abilitazioni.index', 'moduli-online.index'], true) ? route(self::TIPI[$tipo][2]) : route(self::TIPI[$tipo][2], $modello),
         ]);
     }
 

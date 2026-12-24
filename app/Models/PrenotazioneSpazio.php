@@ -30,7 +30,27 @@ class PrenotazioneSpazio extends Model
      */
     public const PERIMETRO_TRAMITE = 'spazio';
 
+    public const STATO_CONFERMATA = 'confermata';
+
+    /** Richiesta di un socio da valutare: l'orario è già occupato. */
+    public const STATO_IN_APPROVAZIONE = 'in_approvazione';
+
+    /** Non occupa più l'orario; resta finché la segreteria non la elimina. */
+    public const STATO_ANNULLATA = 'annullata';
+
+    /** @api etichette per le viste */
+    public const STATI = [
+        self::STATO_CONFERMATA => 'Confermata',
+        self::STATO_IN_APPROVAZIONE => 'Da approvare',
+        self::STATO_ANNULLATA => 'Annullata',
+    ];
+
     protected $table = 'prenotazioni_spazi';
+
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'stato' => self::STATO_CONFERMATA,
+    ];
 
     protected $fillable = [
         'associazione_id',
@@ -40,6 +60,12 @@ class PrenotazioneSpazio extends Model
         'al',
         'richiedente_id',
         'note',
+        'socio_id',
+        'stato',
+        'importo',
+        'quota_id',
+        'paga_entro',
+        'promemoria_at',
     ];
 
     protected function casts(): array
@@ -47,6 +73,9 @@ class PrenotazioneSpazio extends Model
         return [
             'dal' => 'datetime',
             'al' => 'datetime',
+            'importo' => 'decimal:2',
+            'paga_entro' => 'datetime',
+            'promemoria_at' => 'datetime',
         ];
     }
 
@@ -64,7 +93,7 @@ class PrenotazioneSpazio extends Model
         \DateTimeInterface|string $al,
         ?string $ignoraId = null
     ): Builder {
-        return $query->where('spazio_id', $spazioId)
+        return $query->occupanti()->where('spazio_id', $spazioId)
             ->where('dal', '<', $al)
             ->where('al', '>', $dal)
             ->when($ignoraId !== null, fn (Builder $q) => $q->whereKeyNot($ignoraId));
@@ -86,5 +115,50 @@ class PrenotazioneSpazio extends Model
     public function richiedente(): BelongsTo
     {
         return $this->belongsTo(Utente::class, 'richiedente_id');
+    }
+
+    /**
+     * Quelle che occupano l'orario: tutte tranne le annullate.
+     *
+     * @param  Builder<PrenotazioneSpazio>  $query
+     * @return Builder<PrenotazioneSpazio>
+     */
+    public function scopeOccupanti(Builder $query): Builder
+    {
+        return $query->where($query->qualifyColumn('stato'), '!=', self::STATO_ANNULLATA);
+    }
+
+    /** Giorno e orario da leggere: 12/01/2027 18:00–19:00. */
+    public function quando(): string
+    {
+        return $this->dal->format('d/m/Y H:i').'–'.$this->al->format($this->dal->isSameDay($this->al->copy()->subSecond()) ? 'H:i' : 'd/m/Y H:i');
+    }
+
+    /**
+     * Annullata dopo il pagamento: la segreteria deve decidere il rimborso.
+     *
+     * @api usato nelle viste
+     */
+    public function daRimborsare(): bool
+    {
+        return $this->stato === self::STATO_ANNULLATA && $this->quota?->data_pagamento !== null;
+    }
+
+    /**
+     * Socio che ha prenotato dall'area soci.
+     *
+     * @return BelongsTo<Socio, $this>
+     */
+    public function socio(): BelongsTo
+    {
+        return $this->belongsTo(Socio::class, 'socio_id');
+    }
+
+    /**
+     * @return BelongsTo<Quota, $this>
+     */
+    public function quota(): BelongsTo
+    {
+        return $this->belongsTo(Quota::class, 'quota_id');
     }
 }

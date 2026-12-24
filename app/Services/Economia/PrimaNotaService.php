@@ -60,6 +60,9 @@ class PrimaNotaService
      */
     public const CATEGORIA_CORSI = 'Corsi e attività sportive';
 
+    /** Spazi prenotati dai soci: come i corsi, nasce al primo incasso. */
+    public const CATEGORIA_SPAZI = 'Uso degli spazi';
+
     /**
      * Compensi pagati agli istruttori (modalità ASD/SSD, fase 4). Come la
      * categoria dei corsi, nasce al primo pagamento.
@@ -85,7 +88,7 @@ class PrimaNotaService
      * @var array<string, list<string>>
      */
     public const CATEGORIE_AUTOMATICHE = [
-        CategoriaMovimento::TIPO_ENTRATA => [self::CATEGORIA_QUOTE, self::CATEGORIA_CORSI, self::CATEGORIA_EVENTI, self::CATEGORIA_DONAZIONI, FattureService::CATEGORIA_ENTRATE],
+        CategoriaMovimento::TIPO_ENTRATA => [self::CATEGORIA_QUOTE, self::CATEGORIA_CORSI, self::CATEGORIA_SPAZI, self::CATEGORIA_EVENTI, self::CATEGORIA_DONAZIONI, FattureService::CATEGORIA_ENTRATE],
         CategoriaMovimento::TIPO_USCITA => [self::CATEGORIA_COMPENSI, FattureService::CATEGORIA_ENTRATE, self::CATEGORIA_SEPA_RESTITUITI, self::CATEGORIA_RIMBORSI_DONAZIONI, self::CATEGORIA_RIMBORSI_VOLONTARI, self::CATEGORIA_COMMISSIONI],
     ];
 
@@ -173,7 +176,11 @@ class PrimaNotaService
                 'pagamento_tardivo' => true,
                 'categoria_id' => $this->categoria(
                     $quota->associazione_id,
-                    $quota->isAssociativa() ? self::CATEGORIA_QUOTE : self::CATEGORIA_CORSI,
+                    match (true) {
+                        $quota->isAssociativa() => self::CATEGORIA_QUOTE,
+                        $quota->categoria === Quota::CATEGORIA_SPAZIO => self::CATEGORIA_SPAZI,
+                        default => self::CATEGORIA_CORSI,
+                    },
                     CategoriaMovimento::TIPO_ENTRATA,
                 )?->id,
                 'descrizione' => ($quota->isAssociativa() ? 'Quota '.$quota->anno : $quota->tipo)

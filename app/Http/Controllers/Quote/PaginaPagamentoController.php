@@ -62,7 +62,8 @@ class PaginaPagamentoController extends Controller
             // result=success è puramente informativo: la conferma reale arriva dal webhook
             'result' => $request->query('result'),
             'link' => $link,
-            'codiciAttivi' => RiduzioneQuota::query()->withoutGlobalScopes()->where('associazione_id', $quota->associazione_id)->where('tipo', RiduzioneQuota::CODICE)->where('attiva', true)->exists(),
+            'codiciAttivi' => RiduzioneQuota::query()->withoutGlobalScopes()->where('associazione_id', $quota->associazione_id)->where('tipo', RiduzioneQuota::CODICE)->where('attiva', true)->get()
+                ->contains(fn (RiduzioneQuota $r): bool => $r->valePer((string) $quota->categoria)),
             'bonifico' => $coordinate,
             'qrBonifico' => $coordinate === null ? null : $this->bonifico->qr($coordinate),
         ]);

@@ -38,6 +38,28 @@ class Spazio extends Model
         'capienza',
         'sede_id',
         'attivo',
+        'prenotabile_soci',
+        'soci_approvazione',
+        'soci_dalle',
+        'soci_alle',
+        'soci_giorni',
+        'soci_durata',
+        'soci_anticipo_giorni',
+        'soci_max_settimana',
+        'soci_tariffa',
+        'soci_ore_annullo',
+        'soci_ore_pagamento',
+        'soci_natura',
+    ];
+
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'prenotabile_soci' => false,
+        'soci_approvazione' => false,
+        'soci_durata' => 60,
+        'soci_anticipo_giorni' => 30,
+        'soci_tariffa' => 0,
+        'soci_ore_annullo' => 24,
     ];
 
     protected function casts(): array
@@ -45,6 +67,15 @@ class Spazio extends Model
         return [
             'capienza' => 'integer',
             'attivo' => 'boolean',
+            'prenotabile_soci' => 'boolean',
+            'soci_approvazione' => 'boolean',
+            'soci_giorni' => 'array',
+            'soci_durata' => 'integer',
+            'soci_anticipo_giorni' => 'integer',
+            'soci_max_settimana' => 'integer',
+            'soci_tariffa' => 'decimal:2',
+            'soci_ore_annullo' => 'integer',
+            'soci_ore_pagamento' => 'integer',
         ];
     }
 

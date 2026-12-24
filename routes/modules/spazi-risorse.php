@@ -1,10 +1,13 @@
 <?php
 
+use App\Http\Controllers\AreaSoci\SpaziController as SpaziAreaSociController;
 use App\Http\Controllers\SpaziRisorse\AttrezzaturaController;
 use App\Http\Controllers\SpaziRisorse\PrenotazioneSpazioController;
 use App\Http\Controllers\SpaziRisorse\PrestitoAttrezzaturaController;
 use App\Http\Controllers\SpaziRisorse\RevisioneInventarioController;
 use App\Http\Controllers\SpaziRisorse\SpazioController;
+use App\Http\Middleware\AreaSoci\AutenticaSocio;
+use App\Http\Middleware\AreaSoci\EnsureSocioValido;
 use App\Http\Middleware\ScannerSecurityHeaders;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Support\Facades\Route;
@@ -50,6 +53,9 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         ->whereUuid('prenotazione')->name('spazi.prenotazioni.update');
     Route::delete('/spazi/prenotazioni/{prenotazione}', [PrenotazioneSpazioController::class, 'destroy'])
         ->whereUuid('prenotazione')->name('spazi.prenotazioni.destroy');
+    // Richieste dei soci da approvare
+    Route::put('/spazi/prenotazioni/{prenotazione}/richiesta', [PrenotazioneSpazioController::class, 'valuta'])
+        ->whereUuid('prenotazione')->name('spazi.prenotazioni.valuta');
 
     // ---- f.9 Inventario attrezzature (CRUD + ricerca) ----
     Route::get('/attrezzature', [AttrezzaturaController::class, 'index'])->name('attrezzature.index');
@@ -99,3 +105,13 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::delete('/prestiti/{prestito}', [PrestitoAttrezzaturaController::class, 'destroy'])
         ->whereUuid('prestito')->name('prestiti.destroy');
 });
+
+// ---- Area soci: spazi prenotabili ----
+Route::prefix('area-soci')->name('area-soci.')
+    ->middleware([AutenticaSocio::class.':socio', EnsureSocioValido::class, 'tenant'])
+    ->group(function (): void {
+        Route::get('/spazi', [SpaziAreaSociController::class, 'index'])->name('spazi');
+        Route::get('/spazi/{spazio}', [SpaziAreaSociController::class, 'show'])->whereUuid('spazio')->name('spazi.show');
+        Route::post('/spazi/{spazio}', [SpaziAreaSociController::class, 'store'])->whereUuid('spazio')->middleware('throttle:10,1')->name('spazi.prenota');
+        Route::delete('/spazi/prenotazioni/{prenotazione}', [SpaziAreaSociController::class, 'annulla'])->whereUuid('prenotazione')->name('spazi.annulla');
+    });

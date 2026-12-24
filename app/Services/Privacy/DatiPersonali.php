@@ -16,6 +16,7 @@ use App\Models\Istruttore;
 use App\Models\LetteraDestinatario;
 use App\Models\MandatoSepa;
 use App\Models\Prenotazione;
+use App\Models\PrenotazioneSpazio;
 use App\Models\Proposta;
 use App\Models\RichiestaIscrizione;
 use App\Models\RimborsoSpese;
@@ -71,6 +72,8 @@ class DatiPersonali
             'mandati_sepa' => $this->righe(MandatoSepa::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('firmato_il')->get()),
             'rimborsi_spese' => $this->righe(RimborsoSpese::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('created_at')->get(), ['deciso_da']),
             'registro_volontari' => $this->righe(VolontarioRegistro::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('numero')->get()),
+            'prenotazioni_spazi' => PrenotazioneSpazio::query()->withoutGlobalScopes()->with(['spazio' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->orderBy('dal')->get()
+                ->map(fn (PrenotazioneSpazio $p) => $this->riga($p, ['spazio' => $p->spazio?->nome], ['spazio_id', 'quota_id', 'richiedente_id']))->all(),
             'materiale' => ConsegnaMateriale::query()->withoutGlobalScopes()->with(['articolo' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->get()
                 ->map(fn (ConsegnaMateriale $c) => $this->riga($c, ['articolo' => $c->articolo?->nome], ['articolo_id']))->all(),
             'documenti_firmati' => FirmaDocumento::query()->withoutGlobalScopes()->with(['richiesta' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->get()

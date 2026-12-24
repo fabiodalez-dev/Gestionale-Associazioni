@@ -82,6 +82,10 @@ class SpazioController extends Controller
     {
         $this->authorize('delete', $spazio);
 
+        // Eliminando lo spazio i soci perderebbero la prenotazione senza saperlo
+        if ($spazio->prenotazioni()->occupanti()->whereNotNull('socio_id')->where('al', '>=', now())->exists()) {
+            return redirect()->route('spazi.index')->with('error', 'Lo spazio ha prenotazioni dei soci: annullale prima di eliminarlo.');
+        }
         $spazio->delete();
 
         return redirect()

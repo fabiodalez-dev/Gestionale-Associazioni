@@ -6,7 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\SpaziRisorse\PrenotazioneSpazioRequest;
 use App\Models\PrenotazioneSpazio;
 use App\Models\Spazio;
+use App\Notifications\SpaziRisorse\PrenotazioneSpazioNotification;
 use App\Services\SpaziRisorse\DisponibilitaSpazio;
+use App\Services\SpaziRisorse\PrenotazioneSoci;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,7 +30,7 @@ class PrenotazioneSpazioController extends Controller
 {
     use AuthorizesRequests;
 
-    public function __construct(private readonly DisponibilitaSpazio $disponibilita) {}
+    public function __construct(private readonly DisponibilitaSpazio $disponibilita, private readonly PrenotazioneSoci $soci) {}
 
     /**
      * Lista prenotazioni + calendario settimanale dello spazio selezionato.
@@ -61,6 +64,7 @@ class PrenotazioneSpazioController extends Controller
                 ->where('spazio_id', $spazioSelezionato->id)
                 ->where('dal', '<', $fineSettimana)
                 ->where('al', '>', $inizioSettimana)
+                ->occupanti()
                 ->with('richiedente')
                 ->orderBy('dal')
                 ->get();
@@ -73,8 +77,11 @@ class PrenotazioneSpazioController extends Controller
         }
 
         $prossime = PrenotazioneSpazio::query()
-            ->with(['spazio', 'richiedente'])
-            ->where('al', '>=', now())
+            ->with(['spazio', 'richiedente', 'socio', 'quota'])
+            // Le annullate si vedono, anche passate, solo se c'è un incasso da rimborsare
+            ->where(fn (Builder $q) => $q->where(fn (Builder $w) => $w->occupanti()->where('al', '>=', now()))
+                ->orWhere(fn (Builder $w) => $w->where('stato', PrenotazioneSpazio::STATO_ANNULLATA)->whereHas('quota', fn (Builder $x) => $x->whereNotNull('data_pagamento'))))
+            ->orderByRaw('CASE WHEN stato = ? THEN 0 ELSE 1 END', [PrenotazioneSpazio::STATO_IN_APPROVAZIONE])
             ->orderBy('dal')
             ->paginate(25)
             ->withQueryString();
@@ -194,6 +201,10 @@ class PrenotazioneSpazioController extends Controller
 
             $prenotazione->update($validated);
         });
+        if ($prenotazione->socio_id !== null && $prenotazione->wasChanged(['dal', 'al', 'spazio_id'])) {
+            DB::transaction(fn () => $this->soci->spostata($prenotazione));
+            $this->soci->avvisa($prenotazione, PrenotazioneSpazioNotification::ESITO_SPOSTATA);
+        }
 
         return redirect()
             ->route('spazi.prenotazioni.index', ['spazio' => $prenotazione->spazio_id])
@@ -257,11 +268,36 @@ class PrenotazioneSpazioController extends Controller
         $this->authorize('delete', $prenotazione);
 
         $spazioId = $prenotazione->spazio_id;
+        // Quella futura di un socio si annulla: riceve l'email e la quota non pagata si toglie
+        if ($prenotazione->socio_id !== null && $prenotazione->dal->gt($this->soci->adesso())
+            && $this->soci->annulla($prenotazione, PrenotazioneSpazio::STATO_ANNULLATA)) {
+            return redirect()
+                ->route('spazi.prenotazioni.index', ['spazio' => $spazioId])
+                ->with('success', 'Prenotazione annullata: il socio riceve un\'email.');
+        }
         $prenotazione->delete();
 
         return redirect()
             ->route('spazi.prenotazioni.index', ['spazio' => $spazioId])
             ->with('success', 'Prenotazione eliminata con successo.');
+    }
+
+    /** Risposta alla richiesta di un socio. */
+    public function valuta(Request $request, PrenotazioneSpazio $prenotazione): RedirectResponse
+    {
+        $this->authorize('update', $prenotazione);
+        $accetta = $request->validate(['esito' => ['required', 'in:approva,rifiuta']])['esito'] === 'approva';
+
+        $fatto = $prenotazione->stato === PrenotazioneSpazio::STATO_IN_APPROVAZIONE
+            && ($accetta ? $this->soci->approva($prenotazione) : $this->soci->annulla($prenotazione, PrenotazioneSpazioNotification::ESITO_RIFIUTATA));
+
+        return redirect()
+            ->route('spazi.prenotazioni.index', ['spazio' => $prenotazione->spazio_id])
+            ->with($fatto ? 'success' : 'error', match (true) {
+                ! $fatto => 'La richiesta è già stata valutata.',
+                $accetta => 'Richiesta approvata: il socio riceve un\'email.',
+                default => 'Richiesta rifiutata: il socio riceve un\'email.',
+            });
     }
 
     /**

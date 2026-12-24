@@ -34,14 +34,15 @@ class CalcoloQuota
     private array $anni = [];
 
     /**
-     * Attributi della quota per un importo pieno.
+     * Attributi della quota per un importo pieno. Con $automatiche falso conta
+     * solo il codice.
      *
      * @return Attributi
      */
-    public function attributi(Socio $socio, float $pieno, int $anno, string $categoria = Quota::CATEGORIA_ASSOCIATIVA, ?RiduzioneQuota $codice = null): array
+    public function attributi(Socio $socio, float $pieno, int $anno, string $categoria = Quota::CATEGORIA_ASSOCIATIVA, ?RiduzioneQuota $codice = null, bool $automatiche = true): array
     {
         $centesimi = (int) round($pieno * 100);
-        $valide = $this->regole((string) $socio->associazione_id)
+        $valide = ($automatiche ? $this->regole((string) $socio->associazione_id) : collect())
             ->filter(fn (RiduzioneQuota $r) => $r->valePer($categoria) && $this->spetta($r, $socio, $anno))
             ->when($codice !== null && $codice->valePer($categoria), fn (Collection $c) => $c->push($codice));
 
@@ -85,8 +86,9 @@ class CalcoloQuota
                 $rifiuta('Codice non valido.');
             }
             $socio = Socio::query()->withoutGlobalScopes()->findOrFail($bloccata->socio_id);
-            $attributi = $this->attributi($socio, (float) ($bloccata->importo_pieno ?? $bloccata->importo), $bloccata->anno, $bloccata->categoria, $codice);
-            if ($attributi['importo'] >= (float) $bloccata->importo) {
+            // Senza importo pieno la quota è nata senza riduzioni o l'ha decisa una persona: si aggiunge solo il codice
+            $attributi = $this->attributi($socio, (float) ($bloccata->importo_pieno ?? $bloccata->importo), $bloccata->anno, $bloccata->categoria, $codice, automatiche: $bloccata->importo_pieno !== null);
+            if ($attributi['riduzione_id'] !== $codice->id || $attributi['importo'] >= (float) $bloccata->importo) {
                 $rifiuta($bloccata->riduzione_id === $codice->id ? 'Il codice è già applicato.' : 'La quota ha già una riduzione uguale o migliore.');
             }
             $bloccata->update($attributi);
@@ -99,10 +101,26 @@ class CalcoloQuota
         return mb_strtoupper((string) preg_replace('/\s+/', '', $codice));
     }
 
-    /** Da chiamare quando si apre un pagamento online: il gateway può incassare per un giorno. */
-    public static function checkoutAperto(Quota $quota): void
+    /**
+     * Ferma l'importo prima di aprire un pagamento online, che il gateway può
+     * incassare per un giorno. Stesso blocco di applicaCodice: o il codice è
+     * già dentro l'importo riletto, o trova il pagamento aperto. Falso se nel
+     * frattempo la quota è stata pagata.
+     */
+    public static function checkoutAperto(Quota $quota): bool
     {
-        Cache::put(self::chiaveCheckout($quota), true, now()->addDay());
+        $aperto = DB::transaction(function () use ($quota): bool {
+            $bloccata = Quota::query()->withoutGlobalScopes()->lockForUpdate()->findOrFail($quota->id);
+            if ($bloccata->isPagata()) {
+                return false;
+            }
+            Cache::put(self::chiaveCheckout($quota), true, now()->addDay());
+
+            return true;
+        });
+        $quota->refresh();
+
+        return $aperto;
     }
 
     private static function chiaveCheckout(Quota $quota): string

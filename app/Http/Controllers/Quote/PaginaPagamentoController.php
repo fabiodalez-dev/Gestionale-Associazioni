@@ -140,7 +140,9 @@ class PaginaPagamentoController extends Controller
             return redirect()->route($pagina, $parametri);
         }
 
-        CalcoloQuota::checkoutAperto($quota);
+        if (! CalcoloQuota::checkoutAperto($quota)) {
+            return redirect()->route($pagina, $parametri);
+        }
         $returnUrl = route($pagina, $parametri + ['result' => 'success']);
         $cancelUrl = route($pagina, $parametri + ['result' => 'cancel']);
 

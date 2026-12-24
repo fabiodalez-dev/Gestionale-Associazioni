@@ -153,6 +153,25 @@ class RiduzioniQuotaTest extends TestCase
         $this->assertSame('40.00', $terza->fresh()->importo);
     }
 
+    public function test_il_codice_non_porta_con_se_le_regole_automatiche(): void
+    {
+        $eta = ['tipo' => 'eta', 'parametri' => ['eta_min' => 18]];
+        $this->regola($eta + ['nome' => 'Automatica', 'percentuale' => 50, 'cumulabile' => true]);
+        $this->regola(['nome' => 'Promo', 'tipo' => 'codice', 'codice' => 'POCO', 'percentuale' => 10, 'cumulabile' => true]);
+        $servizio = app(CalcoloQuota::class);
+        // Importo deciso a mano: si toglie solo il 10%
+        $aMano = $this->creaQuota($this->socio(), ['importo' => 40]);
+        $servizio->applicaCodice($aMano, 'POCO');
+        $this->assertSame(['36.00', 'Promo'], [$aMano->importo, $aMano->riduzione_motivo]);
+        // Già ridotta dalle regole: le cumulabili si sommano
+        $automatica = PaymentService::createQuotaForSocio($this->socio(), 40);
+        $servizio->applicaCodice($automatica, 'POCO');
+        $this->assertSame('16.00', $automatica->importo);
+        // Quota già pagata: nessun pagamento online da aprire
+        $aMano->update(['data_pagamento' => today()]);
+        $this->assertFalse(CalcoloQuota::checkoutAperto($aMano));
+    }
+
     public function test_le_regole_di_un_altra_associazione_non_valgono(): void
     {
         $altra = Associazione::factory()->create();

@@ -2202,6 +2202,20 @@ CREATE TABLE `model_has_roles` (
   CONSTRAINT `model_has_roles_role_id_foreign` FOREIGN KEY (`role_id`) REFERENCES `roles` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `modelli_delibera`;
+CREATE TABLE `modelli_delibera` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `codice` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `testo` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `modelli_delibera_associazione_id_codice_unique` (`associazione_id`,`codice`),
+  CONSTRAINT `modelli_delibera_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `monitored_scheduled_task_log_items`;
 CREATE TABLE `monitored_scheduled_task_log_items` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
@@ -4656,6 +4670,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_25_110000_add_iscrizioni_online_to_corsi', 1),
 ('2026_12_25_120000_add_prenotazioni_soci_to_spazi', 1),
 ('2026_12_25_130000_create_schede_minore_tables', 1),
-('2026_12_25_140000_create_squadre_tables', 1);
+('2026_12_25_140000_create_squadre_tables', 1),
+('2026_12_26_100000_create_modelli_delibera_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

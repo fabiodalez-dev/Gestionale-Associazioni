@@ -5,6 +5,7 @@ namespace App\Http\Requests\Struttura;
 use App\Models\ConflittoRiunione;
 use App\Models\Riunione;
 use App\Models\VotazioneRiunione;
+use App\Services\Struttura\ModelliDelibera;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -67,6 +68,7 @@ class SalvaRiunioneRequest extends FormRequest
 
         if (is_array($odg)) {
             $puliti = [];
+            $modelli = null;
 
             foreach ($odg as $riga) {
                 if (! is_array($riga)) {
@@ -95,6 +97,12 @@ class SalvaRiunioneRequest extends FormRequest
                 // Punto nato da una proposta dei soci (issue #10)
                 if (filled($riga['proposta_id'] ?? null)) {
                     $pulito['proposta_id'] = (string) $riga['proposta_id'];
+                }
+
+                // Testo di delibera scelto per il verbale; uno eliminato intanto si lascia perdere
+                $modelli ??= app(ModelliDelibera::class)->elenco();
+                if (is_string($riga['modello'] ?? null) && isset($modelli[$riga['modello']])) {
+                    $pulito['modello'] = $riga['modello'];
                 }
 
                 $puliti[] = $pulito;
@@ -130,6 +138,7 @@ class SalvaRiunioneRequest extends FormRequest
             'odg.*.punto' => ['required', 'string', 'max:200'],
             'odg.*.descrizione' => ['nullable', 'string', 'max:1000'],
             'odg.*.maggioranza' => ['nullable', Rule::in(array_keys(Riunione::MAGGIORANZE))],
+            'odg.*.modello' => ['nullable', 'string', 'max:40'],
             'odg.*.proposta_id' => [
                 'nullable',
                 'uuid',

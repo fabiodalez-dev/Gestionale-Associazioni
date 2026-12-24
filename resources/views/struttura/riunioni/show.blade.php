@@ -116,6 +116,9 @@
                             @endif
                         </div>
                         @if ($descrizione)<div class="text-muted small mb-2">{{ $descrizione }}</div>@endif
+                        @if ($testiDelibera[$i] ?? null)
+                            <details class="small mb-2"><summary>Testo per il verbale</summary><p class="mt-1 mb-0">{{ $testiDelibera[$i] }}</p></details>
+                        @endif
 
                         @if ($votazione && $votazione->isAperta())
                             {{-- Voto online in corso (issue #8) --}}

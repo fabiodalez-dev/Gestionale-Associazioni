@@ -356,6 +356,12 @@
                         <textarea class="form-control @error('deliberazioni') is-invalid @enderror" id="deliberazioni"
                                   name="deliberazioni" rows="3">{{ old('deliberazioni', $verbaleInModifica?->deliberazioni) }}</textarea>
                         @error('deliberazioni')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        @if ($modelliDelibera !== [])
+                            <div class="input-group input-group-sm mt-2">
+                                <select class="form-select" id="modelloDelibera" aria-label="Modello di delibera">@foreach ($modelliDelibera as $modello)<option value="{{ $modello['testo'] }}">{{ $modello['nome'] }}</option>@endforeach</select>
+                                <button type="button" class="btn btn-outline-secondary" id="inserisciModello">Aggiungi il testo</button>
+                            </div>
+                        @endif
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -377,6 +383,11 @@
         @if ($verbaleInModifica || $errors->any())
             new bootstrap.Modal(document.getElementById('verbaleModal')).show();
         @endif
+        document.getElementById('inserisciModello')?.addEventListener('click', function () {
+            const campo = document.getElementById('deliberazioni');
+            campo.value = (campo.value.trimEnd() + '\n\n' + document.getElementById('modelloDelibera').value).trim();
+            campo.focus();
+        });
     });
 </script>
 @endpush

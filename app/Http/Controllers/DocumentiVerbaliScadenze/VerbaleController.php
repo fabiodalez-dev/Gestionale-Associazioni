@@ -7,10 +7,12 @@ use App\Http\Requests\DocumentiVerbaliScadenze\SalvaVerbaleRequest;
 use App\Http\Requests\DocumentiVerbaliScadenze\StoreVerbaleFirmatarioRequest;
 use App\Models\Associazione;
 use App\Models\Evento;
+use App\Models\Riunione;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Models\Verbale;
 use App\Models\VerbaleFirmatario;
+use App\Services\Struttura\ModelliDelibera;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -81,6 +83,9 @@ class VerbaleController extends Controller
         return view('documenti-verbali-scadenze.verbali.index', [
             'verbali' => $verbali,
             'verbaleInModifica' => $verbaleInModifica,
+            'modelliDelibera' => $request->user()?->can('create', Verbale::class)
+                ? app(ModelliDelibera::class)->perVerbale($this->riunioneDi($verbaleInModifica))
+                : [],
             'search' => $search,
             'type' => $type,
             'annoFiltro' => $annoFiltro,
@@ -90,6 +95,14 @@ class VerbaleController extends Controller
             'utenti' => $utenti,
             'eventi' => $eventi,
         ]);
+    }
+
+    /** Riunione da cui nasce il verbale, se chi scrive la può vedere. */
+    private function riunioneDi(?Verbale $verbale): ?Riunione
+    {
+        $riunione = $verbale === null ? null : Riunione::query()->with('votazioni')->where('verbale_id', $verbale->id)->first();
+
+        return $riunione !== null && auth()->user()?->can('view', $riunione) === true ? $riunione : null;
     }
 
     public function store(SalvaVerbaleRequest $request): RedirectResponse

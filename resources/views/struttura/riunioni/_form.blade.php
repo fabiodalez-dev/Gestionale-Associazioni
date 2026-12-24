@@ -6,6 +6,7 @@
     }
     $organoCorrente = old('organo', $riunione?->organo ?? \App\Models\Riunione::ORGANO_DIRETTIVO);
     $maggioranze = \App\Models\Riunione::MAGGIORANZE;
+    $modelliDelibera = app(\App\Services\Struttura\ModelliDelibera::class)->elenco();
 @endphp
 
 <div class="mb-3">
@@ -157,6 +158,12 @@
                                     <option value="{{ $valore }}" @selected((is_array($riga) ? ($riga['maggioranza'] ?? 'semplice') : 'semplice') === $valore)>Maggioranza {{ mb_strtolower($etichetta) }}</option>
                                 @endforeach
                             </select>
+                            <select name="odg[{{ $i }}][modello]" class="form-select form-select-sm mt-1 odg-modello" aria-label="Testo per il verbale">
+                                <option value="">Nessun testo pronto per il verbale</option>
+                                @foreach ($modelliDelibera as $chiave => $modello)
+                                    <option value="{{ $chiave }}" @selected((is_array($riga) ? ($riga['modello'] ?? '') : '') === (string) $chiave)>Testo: {{ $modello['nome'] }}</option>
+                                @endforeach
+                            </select>
                         </div>
                         <button type="button" class="btn btn-sm btn-outline-danger odg-remove" title="Rimuovi"><i class="bi bi-x-lg"></i></button>
                     </div>
@@ -177,6 +184,12 @@
                     <select class="form-select form-select-sm mt-1 odg-maggioranza" aria-label="Maggioranza richiesta">
                         @foreach ($maggioranze as $valore => $etichetta)
                             <option value="{{ $valore }}">Maggioranza {{ mb_strtolower($etichetta) }}</option>
+                        @endforeach
+                    </select>
+                    <select class="form-select form-select-sm mt-1 odg-modello" aria-label="Testo per il verbale">
+                        <option value="">Nessun testo pronto per il verbale</option>
+                        @foreach ($modelliDelibera as $chiave => $modello)
+                            <option value="{{ $chiave }}">Testo: {{ $modello['nome'] }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -212,6 +225,8 @@
             if (descr) descr.name = `odg[${idx}][descrizione]`;
             const magg = row.querySelector('.odg-maggioranza');
             if (magg) magg.name = `odg[${idx}][maggioranza]`;
+            const modello = row.querySelector('.odg-modello');
+            if (modello) modello.name = `odg[${idx}][modello]`;
             const prop = row.querySelector('.odg-proposta');
             if (prop) prop.name = `odg[${idx}][proposta_id]`;
         });

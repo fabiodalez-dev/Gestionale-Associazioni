@@ -23,6 +23,7 @@ use App\Services\Struttura\ConflittiService;
 use App\Services\Struttura\DelegaNonValidaException;
 use App\Services\Struttura\DelegheService;
 use App\Services\Struttura\ElezioniService;
+use App\Services\Struttura\ModelliDelibera;
 use App\Services\Struttura\ProposteService;
 use App\Services\Tessere\CodiceCheckin;
 use App\Services\Tessere\RicercaSociCheckinService;
@@ -131,6 +132,10 @@ class RiunioneController extends Controller
         return view('struttura.riunioni.show', [
             'riunione' => $riunione,
             'votazioniPerPunto' => $votazioniPerPunto,
+            // Il testo si vede solo a chi scrive il verbale
+            'testiDelibera' => auth()->user()?->can('update', $riunione)
+                ? array_map(fn (int $i): ?string => app(ModelliDelibera::class)->perPunto($riunione, $i), array_keys(array_values($riunione->odg ?? [])))
+                : [],
             'quorum' => $riunione->isAssemblea() ? $this->assemblea->quorum($riunione) : null,
             'stati' => Riunione::STATI,
             'esiti' => VotazioneRiunione::ESITI,
@@ -904,7 +909,14 @@ class RiunioneController extends Controller
             ->get()
             ->map(fn (Elezione $elezione) => app(ElezioniService::class)->testoVerbale($elezione));
 
-        if ($riunione->votazioni->isEmpty() && $elezioni->isEmpty()) {
+        $votati = $riunione->votazioni->pluck('punto_indice')->all();
+        $testi = [];
+        foreach (array_keys($odg) as $indice) {
+            $testi[$indice] = app(ModelliDelibera::class)->perPunto($riunione, (int) $indice);
+        }
+        $testi = array_filter($testi);
+
+        if ($riunione->votazioni->isEmpty() && $elezioni->isEmpty() && $testi === []) {
             return 'Nessuna votazione registrata.';
         }
 
@@ -914,9 +926,11 @@ class RiunioneController extends Controller
             ->get()
             ->groupBy('punto_indice');
 
-        $righe = [];
+        /** @var array<int, list<string>> $punti */
+        $punti = [];
 
         foreach ($riunione->votazioni as $votazione) {
+            $righe = [];
             $punto = $odg[$votazione->punto_indice] ?? null;
             $titolo = is_array($punto) ? (string) ($punto['punto'] ?? '') : 'Punto '.($votazione->punto_indice + 1);
 
@@ -940,6 +954,10 @@ class RiunioneController extends Controller
                 filled($votazione->note) ? ' '.$votazione->note : ''
             );
 
+            if (isset($testi[$votazione->punto_indice])) {
+                $righe[] = $testi[$votazione->punto_indice];
+            }
+
             if ($votazione->isOnline()) {
                 $righe[] = '   '.$this->dettaglioVotoOnline($votazione);
             }
@@ -948,8 +966,15 @@ class RiunioneController extends Controller
                 $righe[] = "   {$conflitto->socio?->nome_completo} dichiara un conflitto di interesse e non partecipa al voto"
                     .(filled($conflitto->motivazione) ? " ({$conflitto->motivazione})." : '.');
             }
+            $punti[$votazione->punto_indice] = [...$punti[$votazione->punto_indice] ?? [], ...$righe];
         }
 
-        return implode("\n", array_merge($righe, $elezioni->all()));
+        // Punti con un testo pronto ma senza votazione registrata
+        foreach (array_diff_key($testi, array_flip($votati)) as $indice => $testo) {
+            $punti[$indice] = [sprintf('Punto %d — %s.', $indice + 1, (string) ($odg[$indice]['punto'] ?? '')), $testo];
+        }
+        ksort($punti);
+
+        return implode("\n", array_merge(array_merge(...array_values($punti)), $elezioni->all()));
     }
 }

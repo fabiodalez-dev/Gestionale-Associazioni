@@ -83,6 +83,8 @@ class Quota extends Model implements Pagabile
         'riduzione_id',
         'riduzione_motivo',
         'riduzioni_automatiche',
+        'preavviso_decadenza_il',
+        'preavviso_decadenza_entro',
     ];
 
     protected $hidden = [
@@ -108,6 +110,8 @@ class Quota extends Model implements Pagabile
             'riduzioni_automatiche' => 'boolean',
             'aliquota_iva' => 'decimal:2',
             'data_scadenza' => 'date',
+            'preavviso_decadenza_il' => 'date',
+            'preavviso_decadenza_entro' => 'date',
             'data_pagamento' => 'date',
             'payment_token_expires' => 'datetime',
         ];

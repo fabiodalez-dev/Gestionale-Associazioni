@@ -1,0 +1,133 @@
+<?php
+
+namespace Tests\Feature\Registro;
+
+use App\Models\Associazione;
+use App\Models\Cessazione;
+use App\Models\Lettera;
+use App\Models\PromemoriaInviato;
+use App\Models\Quota;
+use App\Models\Socio;
+use App\Models\Utente;
+use App\Notifications\Registro\PreavvisoDecadenzaNotification;
+use App\Services\Economia\SollecitoQuoteService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Testing\TestResponse;
+use Tests\Feature\Economia\ConfiguraTenantEconomia;
+use Tests\TestCase;
+
+/**
+ * Decadenza per morosità: sollecito, preavviso per email o lettera, chi paga
+ * esce, delibera cumulativa, tutto o niente, minorenni e isolamento.
+ */
+class MorositaTest extends TestCase
+{
+    use ConfiguraTenantEconomia;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->travelTo('2027-05-10 09:00:00');
+        $this->configuraTenant();
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+        Notification::fake();
+    }
+
+    /** @param array<string, mixed> $dati */
+    private function regole(array $dati = []): TestResponse
+    {
+        return $this->put(route('morosita.regole'), $dati + ['attiva' => 1, 'articolo' => 'art. 7', 'giorni_ritardo' => 60, 'giorni_termine' => 30]);
+    }
+
+    /** @param array<string, mixed> $socio */
+    private function morosa(string $cognome, array $socio = [], bool $sollecitata = true, string $scadenza = '2027-01-31'): Quota
+    {
+        $persona = $this->creaSocio($socio + ['cognome' => $cognome, 'stato' => Socio::STATO_ATTIVO, 'data_nascita' => '1980-01-01', 'email' => strtolower($cognome).'@example.test']);
+        $quota = $this->creaQuota($persona, ['anno' => 2027, 'importo' => 30, 'data_scadenza' => $scadenza, 'data_pagamento' => null]);
+        if ($sollecitata) {
+            PromemoriaInviato::query()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $persona->id, 'tipo' => SollecitoQuoteService::TIPO_SOLLECITO_QUOTA, 'step' => 2027, 'inviato_at' => now()->subMonth()]);
+        }
+
+        return $quota;
+    }
+
+    public function test_e_spenta_e_per_accenderla_serve_l_articolo_dello_statuto(): void
+    {
+        $quota = $this->morosa('Bianchi');
+        $this->get(route('morosita.index'))->assertOk()->assertDontSee('Da avvisare');
+        $this->post(route('morosita.avvisa'), ['quote' => [$quota->id]])->assertNotFound();
+        $this->regole(['articolo' => ''])->assertSessionHasErrors('articolo');
+        $this->regole()->assertSessionHasNoErrors();
+        $this->morosa('Mai', sollecitata: false);
+        $this->morosa('Recente', scadenza: '2027-04-30');
+        $this->get(route('morosita.index'))->assertOk()->assertSee('Bianchi')->assertDontSee('Mai, quota')->assertDontSee('Recente');
+    }
+
+    public function test_dal_preavviso_alla_delibera(): void
+    {
+        $this->regole();
+        $conEmail = $this->morosa('Bianchi');
+        $senzaEmail = $this->morosa('Neri', ['email' => null]);
+        $minorenne = $this->morosa('Verdi', ['data_nascita' => '2015-01-01', 'tutore_nome' => 'Anna Verdi', 'tutore_email' => 'anna@example.test']);
+        $pagante = $this->morosa('Rossi');
+        $tutte = [$conEmail->id, $senzaEmail->id, $minorenne->id, $pagante->id];
+
+        $this->post(route('morosita.avvisa'), ['quote' => $tutte])->assertSessionHas('success');
+        Notification::assertSentTo($conEmail->socio, PreavvisoDecadenzaNotification::class, function (PreavvisoDecadenzaNotification $n) use ($conEmail): bool {
+            $testo = implode(' ', $n->toMail($conEmail->socio)->introLines);
+
+            return str_contains($testo, '09/06/2027') && str_contains($testo, '30,00 €') && ! str_contains($testo, '{');
+        });
+        Notification::assertNotSentTo($minorenne->socio, PreavvisoDecadenzaNotification::class);
+        Notification::assertSentTo(new AnonymousNotifiable, PreavvisoDecadenzaNotification::class, fn ($n, $c, AnonymousNotifiable $a) => $a->routes['mail'] === 'anna@example.test');
+        $lettera = Lettera::query()->sole();
+        $this->assertSame([$senzaEmail->socio_id], $lettera->destinatari()->pluck('socio_id')->all());
+        $this->assertStringContainsString('09/06/2027', $lettera->testo);
+        // Un secondo invio non trova più nessuno
+        $this->post(route('morosita.avvisa'), ['quote' => $tutte])->assertSessionHasErrors('quote');
+
+        $delibera = ['delibera_numero' => '12', 'delibera_data' => '2027-06-12', 'data' => '2027-06-12'];
+        $this->travelTo('2027-06-09 09:00:00');
+        $this->post(route('morosita.delibera'), ['quote' => [$conEmail->id], 'delibera_numero' => '12', 'delibera_data' => '2027-06-09', 'data' => '2027-06-09'])->assertSessionHasErrors('quote');
+
+        // Una persona paga prima della delibera: l'elenco vecchio non passa
+        $this->travelTo('2027-06-12 09:00:00');
+        $this->get(route('morosita.bozza'))->assertOk()->assertHeader('content-type', 'application/pdf');
+        $pagante->update(['data_pagamento' => '2027-06-11', 'stato' => Quota::STATO_PAGATA]);
+        $this->post(route('morosita.delibera'), ['quote' => $tutte] + $delibera)->assertSessionHasErrors('quote');
+        $this->assertSame(0, Cessazione::query()->count());
+
+        $this->post(route('morosita.delibera'), ['quote' => [$conEmail->id, $senzaEmail->id, $minorenne->id]] + $delibera)->assertRedirect(route('cessazioni.index'));
+        $this->assertSame(3, Cessazione::query()->where('tipo', Cessazione::TIPO_DECADENZA)->where('delibera_numero', '12')->count());
+        $this->assertSame(Socio::STATO_RADIATO, $conEmail->socio->fresh()->stato);
+        $this->assertSame(Socio::STATO_ATTIVO, $pagante->socio->fresh()->stato);
+        $this->get(route('morosita.index'))->assertOk()->assertDontSee('Bianchi');
+    }
+
+    public function test_il_preavviso_si_ritira(): void
+    {
+        $this->regole();
+        $quota = $this->morosa('Bianchi');
+        $this->post(route('morosita.avvisa'), ['quote' => [$quota->id]]);
+        $this->delete(route('morosita.ritira', $quota))->assertSessionHas('success');
+        $this->assertNull($quota->fresh()->preavviso_decadenza_il);
+    }
+
+    public function test_permessi_e_isolamento(): void
+    {
+        $this->regole();
+        $quota = $this->morosa('Bianchi');
+        $altra = Associazione::factory()->create();
+        $estraneo = Utente::factory()->adminAssociazione()->create(['associazione_id' => $altra->id]);
+        $estraneo->assignRole('admin_associazione');
+        $this->actingAs($estraneo)->withSession(['associazione_id' => $altra->id]);
+        $this->regole();
+        $this->get(route('morosita.index'))->assertOk()->assertDontSee('Bianchi');
+        $this->post(route('morosita.avvisa'), ['quote' => [$quota->id]])->assertSessionHasErrors('quote');
+        $this->delete(route('morosita.ritira', $quota))->assertNotFound();
+        $this->assertNull($quota->fresh()->preavviso_decadenza_il);
+    }
+}

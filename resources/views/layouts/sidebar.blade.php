@@ -19,7 +19,7 @@
 
     $emailActive = request()->routeIs('comunicazioni.*', 'email-templates.*', 'email-coda.*', 'email-log.*', 'email-impostazioni.*', 'email-anteprime.*', 'annunci.*', 'newsletter.*', 'sondaggi.*', 'discussioni.*', 'rubrica-soci.*', 'lettere.*');
     $apiActive = request()->routeIs('api-keys.*', 'api-docs.*', 'webhook.*');
-    $registroActive = request()->routeIs('libro-soci.*', 'cessazioni.*', 'organi-sociali.*');
+    $registroActive = request()->routeIs('libro-soci.*', 'cessazioni.*', 'morosita.*', 'organi-sociali.*');
     $economiaActive = request()->routeIs('prima-nota.*', 'report-economico.*', 'rendiconto-cassa.*', 'cinque-per-mille.*', 'fatture.*', 'fatture-ricevute.*', 'donazioni.*', 'categorie-movimento.*', 'riepilogo-iva.*', 'raccolte.*', 'rimborsi.*', 'rimborsi-sportivi.*', 'preventivo.*', 'banca.*', 'sepa.*', 'conti.*');
     // Piano "Organizzazione 3": volontari/turni, spazi, inventario, progetti, riunioni e decisioni
     $organizzazioneActive = request()->routeIs('turni.*', 'volontari.*', 'spazi.*', 'attrezzature.*', 'revisioni-inventario.*', 'prestiti.*', 'progetti.*', 'riunioni.*', 'decisioni.*', 'elezioni.*', 'proposte.*', 'conflitti.*');
@@ -230,6 +230,7 @@
                         <ul class="nav flex-column">
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('libro-soci.*') ? 'active' : '' }}" href="{{ $nav('libro-soci.index') }}"><i class="bi bi-book"></i>Libro soci</a></li>
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('cessazioni.*') ? 'active' : '' }}" href="{{ $nav('cessazioni.index') }}"><i class="bi bi-person-dash"></i>Cessazioni</a></li>
+                            @if ($can('quote.view'))<li class="nav-item"><a class="nav-link {{ request()->routeIs('morosita.*') ? 'active' : '' }}" href="{{ $nav('morosita.index') }}"><i class="bi bi-hourglass-split"></i>Morosità</a></li>@endif
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('organi-sociali.*') ? 'active' : '' }}" href="{{ $nav('organi-sociali.index') }}"><i class="bi bi-diagram-3"></i>Organi sociali</a></li>
                         </ul>
                     </div>

@@ -18,6 +18,8 @@ use App\Models\ContattoEsterno;
 use App\Models\Conto;
 use App\Models\ContributoCinquePerMille;
 use App\Models\Convenzione;
+use App\Models\Convocato;
+use App\Models\Convocazione;
 use App\Models\Corso;
 use App\Models\CorsoIstruttore;
 use App\Models\Discussione;
@@ -56,6 +58,8 @@ use App\Models\RubricaContatto;
 use App\Models\Socio;
 use App\Models\Sondaggio;
 use App\Models\Spazio;
+use App\Models\Squadra;
+use App\Models\SquadraMembro;
 use App\Models\Tessera;
 use App\Models\TesseramentoSportivo;
 use App\Models\TrattamentoDati;
@@ -98,6 +102,7 @@ final class RotteMobileDati
             $this->preparaCorsi($tenant, $esistente);
             $this->preparaSpazi($tenant, $esistente);
             $this->preparaIstruttori($tenant, $esistente);
+            $this->preparaSquadre($tenant, $esistente);
 
             return;
         }
@@ -151,6 +156,7 @@ final class RotteMobileDati
         $this->preparaCorsi($tenant, $socio);
         $this->preparaSpazi($tenant, $socio);
         $this->preparaIstruttori($tenant, $socio);
+        $this->preparaSquadre($tenant, $socio);
 
         Quota::factory()->create([
             'associazione_id' => $id,
@@ -391,6 +397,16 @@ final class RotteMobileDati
     }
 
     /** Uno spazio prenotabile dai soci, con una prenotazione del socio da pagare. */
+    private function preparaSquadre(Associazione $tenant, Socio $socio): void
+    {
+        $squadra = Squadra::withoutGlobalScopes()->firstOrCreate(['associazione_id' => $tenant->id, 'nome' => 'Squadra e2e Under 14']);
+        SquadraMembro::withoutGlobalScopes()->firstOrCreate(['associazione_id' => $tenant->id, 'squadra_id' => $squadra->id, 'socio_id' => $socio->id], ['ruolo' => SquadraMembro::ALLENATORE]);
+        $gara = Convocazione::withoutGlobalScopes()->firstOrCreate(['associazione_id' => $tenant->id, 'squadra_id' => $squadra->id, 'titolo' => 'Trofeo e2e con un titolo piuttosto lungo'], [
+            'luogo' => 'Palestra comunale', 'inizio' => now()->addDays(5)->setTime(10, 0), 'rispondi_entro' => today()->addDays(4), 'creata_da' => 'E2E',
+        ]);
+        Convocato::withoutGlobalScopes()->firstOrCreate(['associazione_id' => $tenant->id, 'convocazione_id' => $gara->id, 'socio_id' => $socio->id]);
+    }
+
     private function preparaSpazi(Associazione $tenant, Socio $socio): void
     {
         $spazio = Spazio::withoutGlobalScopes()->firstOrCreate(['associazione_id' => $tenant->id, 'nome' => 'Campo da pallavolo coperto con un nome lungo'], [

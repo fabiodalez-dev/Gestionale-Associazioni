@@ -819,5 +819,16 @@
     "Hai già chiesto troppi codici oggi: la scheda resta com'era. Riprova domani.": "Tu as demandé trop de codes aujourd'hui : la fiche reste comme avant. Réessaie demain.",
     "Codice scaduto: chiedine un altro.": "Code expiré : demandes-en un autre.",
     "Codice sbagliato.": "Code incorrect.",
-    "L'associazione non usa più le schede dei minori. Puoi cancellare quella che hai scritto.": "L'association n'utilise plus les fiches des mineurs. Tu peux supprimer celle que tu as écrite."
+    "L'associazione non usa più le schede dei minori. Puoi cancellare quella che hai scritto.": "L'association n'utilise plus les fiches des mineurs. Tu peux supprimer celle que tu as écrite.",
+    "Convocazioni": "Convocations",
+    "Convocazioni di :nome": "Convocations de :nome",
+    "Nessuna convocazione.": "Aucune convocation.",
+    "Risposta mandata.": "Réponse envoyée.",
+    "Ritrovo: :quando": "Rendez-vous : :quando",
+    "Risultato: :risultato": "Résultat : :risultato",
+    "Non ha risposto": "Pas encore de réponse",
+    "Ci sarà": "Sera présent",
+    "Non ci sarà": "Sera absent",
+    "Rispondi entro il :data. Puoi cambiare idea fino all'inizio.": "Répondez avant le :data. Vous pouvez changer d'avis jusqu'au début.",
+    "Se manca, perché (facoltativo)": "En cas d'absence, pourquoi (facultatif)"
 }

@@ -5,6 +5,7 @@ namespace App\Services\AnagraficaPro;
 use App\Models\Account;
 use App\Models\Carnet;
 use App\Models\ConsegnaMateriale;
+use App\Models\Convocato;
 use App\Models\Corso;
 use App\Models\DocumentoSocio;
 use App\Models\EventoPartecipante;
@@ -24,6 +25,7 @@ use App\Models\Ricevuta;
 use App\Models\RimborsoSpese;
 use App\Models\SchedaMinore;
 use App\Models\Socio;
+use App\Models\SquadraMembro;
 use App\Models\StoricoAttivitaSocio;
 use App\Models\Tessera;
 use App\Models\TesseramentoSportivo;
@@ -260,6 +262,23 @@ class MergeSociService
                     ->where('socio_id', $duplicato->id)
                     ->update(['socio_id' => $principale->id]);
             }
+            // Squadre e convocazioni: una riga per socio (unique), vale quella del principale
+            foreach ([[SquadraMembro::class, 'squadra_id'], [Convocato::class, 'convocazione_id']] as [$modello, $campo]) {
+                $modello::query()->withoutGlobalScopes()
+                    ->where('associazione_id', $associazioneId)
+                    ->where('socio_id', $duplicato->id)
+                    ->whereNotIn($campo, $modello::query()->withoutGlobalScopes()->where('socio_id', $principale->id)->pluck($campo))
+                    ->update(['socio_id' => $principale->id]);
+            }
+            // Una risposta data con la scheda doppia non si perde; le altre righe doppie si tolgono
+            foreach (Convocato::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)->where('socio_id', $duplicato->id)->where('stato', '!=', Convocato::IN_ATTESA)->get() as $risposta) {
+                Convocato::query()->withoutGlobalScopes()->where('convocazione_id', $risposta->convocazione_id)->where('socio_id', $principale->id)->where('stato', Convocato::IN_ATTESA)
+                    ->update($risposta->only(['stato', 'motivo', 'risposto_da', 'risposto_il']));
+            }
+            foreach ([SquadraMembro::class, Convocato::class] as $modello) {
+                $modello::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)->where('socio_id', $duplicato->id)->delete();
+            }
+
             // Una lettera a entrambi resta una sola volta (unique lettera + socio)
             LetteraDestinatario::query()->withoutGlobalScopes()->where('socio_id', $duplicato->id)
                 ->whereNotIn('lettera_id', LetteraDestinatario::query()->withoutGlobalScopes()->where('socio_id', $principale->id)->pluck('lettera_id'))

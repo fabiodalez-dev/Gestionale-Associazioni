@@ -2,6 +2,7 @@
 
 namespace App\Services\Economia;
 
+use App\Models\Esercizio;
 use App\Models\Movimento;
 use App\Models\RendicontoCassa;
 use App\Support\ScorporoIva;
@@ -151,9 +152,29 @@ class RendicontoPerCassa
         return $this->dati[$this->anno]?->annotazioni;
     }
 
+    /**
+     * Importi per voce da conservare alla chiusura dell'esercizio.
+     *
+     * @return array{importi: array<string, int>, da_classificare: array{numero: int, entrate: int, uscite: int}}
+     */
+    public function daConservare(): array
+    {
+        return ['importi' => $this->importi[$this->anno], 'da_classificare' => $this->daClassificare[$this->anno]];
+    }
+
     private function carica(int $anno): void
     {
         $this->dati[$anno] = RendicontoCassa::query()->where('anno', $anno)->first();
+
+        // Esercizio chiuso: valgono gli importi approvati
+        $chiuso = Esercizio::query()->chiusi()->whereDate('dal', $anno.'-01-01')->whereDate('al', $anno.'-12-31')->first();
+        if ($chiuso !== null) {
+            $this->importi[$anno] = $chiuso->rendiconto['importi'];
+            $this->daClassificare[$anno] = $chiuso->rendiconto['da_classificare'];
+
+            return;
+        }
+
         $this->importi[$anno] = [];
         $this->daClassificare[$anno] = ['numero' => 0, 'entrate' => 0, 'uscite' => 0];
 

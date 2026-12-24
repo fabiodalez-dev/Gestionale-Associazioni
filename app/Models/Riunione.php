@@ -123,6 +123,17 @@ class Riunione extends Model implements HasMedia
         ];
     }
 
+    /**
+     * Assemblee già svolte che possono aver approvato il rendiconto dell'anno.
+     *
+     * @param  Builder<Riunione>  $query
+     * @return Builder<Riunione>
+     */
+    public function scopeDopoEsercizio(Builder $query, int $anno): Builder
+    {
+        return $query->whereIn('organo', array_keys(self::QUORUM_PREDEFINITI))->where('stato', self::STATO_SVOLTA)->whereDate('data_ora', '>', "{$anno}-12-31");
+    }
+
     public function isAssemblea(): bool
     {
         return array_key_exists($this->organo, self::QUORUM_PREDEFINITI);

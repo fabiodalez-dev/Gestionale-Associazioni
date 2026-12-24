@@ -25,6 +25,7 @@
         @if ($associazione->codice_fiscale)C.F. {{ $associazione->codice_fiscale }} — @endif
         {{ $modello === 'E' ? 'Mod. E — Rendiconto per cassa in forma aggregata' : 'Mod. D — Rendiconto per cassa' }},
         esercizio {{ $rendiconto->anno }}. Importi in euro.
+        @if ($chiusura) Esercizio chiuso il {{ $chiusura->chiuso_il->timezone('Europe/Rome')->format('d/m/Y') }}.@endif
     </p>
     @foreach ([$rendiconto->anno, $rendiconto->anno - 1] as $anno)
         @if (($mancanti = $rendiconto->daClassificare($anno))['numero'] > 0)

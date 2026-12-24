@@ -167,7 +167,9 @@
                         <a href="{{ route('allegati.index', ['movimenti', $movimento->id]) }}" class="btn btn-sm btn-outline-secondary" title="Giustificativi">
                             <i class="bi bi-paperclip"></i>{{ $movimento->media_count ?: '' }}<span class="visually-hidden"> giustificativi</span>
                         </a>
-                        @if ($movimento->origine_id === null)
+                        @if ($eserciziChiusi->contains(fn ($e) => $movimento->data !== null && $movimento->data->betweenIncluded($e->dal, $e->al)))
+                            <span class="btn btn-sm disabled border-0" title="Esercizio chiuso"><i class="bi bi-lock"></i><span class="visually-hidden">Esercizio chiuso</span></span>
+                        @elseif ($movimento->origine_id === null)
                             @can('update', $movimento)
                                 <button type="button"
                                         class="btn btn-sm btn-outline-secondary btn-edit-movimento"

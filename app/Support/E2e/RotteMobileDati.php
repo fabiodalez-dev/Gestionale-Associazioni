@@ -38,6 +38,7 @@ use App\Models\IscrizioneCorso;
 use App\Models\Istruttore;
 use App\Models\Lettera;
 use App\Models\MandatoSepa;
+use App\Models\ManifestazioneSorte;
 use App\Models\ManualeEsecuzione;
 use App\Models\ManualePagina;
 use App\Models\Movimento;
@@ -108,6 +109,7 @@ final class RotteMobileDati
             $this->preparaSquadre($tenant, $esistente);
             $this->preparaAbilitazioni($tenant, $esistente);
             $this->preparaInfortuni($tenant);
+            $this->preparaLotteria($tenant);
 
             return;
         }
@@ -164,6 +166,7 @@ final class RotteMobileDati
         $this->preparaSquadre($tenant, $socio);
         $this->preparaAbilitazioni($tenant, $socio);
         $this->preparaInfortuni($tenant);
+        $this->preparaLotteria($tenant);
 
         Quota::factory()->create([
             'associazione_id' => $id,
@@ -404,6 +407,14 @@ final class RotteMobileDati
     }
 
     /** Uno spazio prenotabile dai soci, con una prenotazione del socio da pagare. */
+    private function preparaLotteria(Associazione $tenant): void
+    {
+        ManifestazioneSorte::withoutGlobalScopes()->firstOrCreate(['associazione_id' => $tenant->id, 'nome' => 'Lotteria e2e di primavera con un nome lungo'], [
+            'tipo' => ManifestazioneSorte::TOMBOLA, 'estrazione_il' => now()->addDays(20)->setTime(21, 0), 'luogo' => 'Piazza del mercato', 'comune' => 'Comune di prova',
+            'premi' => [['descrizione' => 'Cesto di prodotti locali', 'valore' => 80]], 'blocchetti' => [['dal' => 1, 'al' => 50, 'a_chi' => 'Banco soci', 'resi' => 5]],
+        ]);
+    }
+
     private function preparaInfortuni(Associazione $tenant): void
     {
         if (! Sinistro::withoutGlobalScopes()->where('associazione_id', $tenant->id)->exists()) {

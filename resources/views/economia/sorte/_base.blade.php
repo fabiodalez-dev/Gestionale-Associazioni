@@ -1,0 +1,6 @@
+{{-- Dati di base: $m --}}
+<div class="col-md-4"><label class="form-label" for="tipo">Tipo</label><select class="form-select" id="tipo" name="tipo" required>@foreach (\App\Models\ManifestazioneSorte::TIPI as $codice => $nome)<option value="{{ $codice }}" @selected(old('tipo', $m->tipo) === $codice)>{{ $nome }}</option>@endforeach</select></div>
+<div class="col-md-5"><label class="form-label" for="nome">Nome</label><input type="text" class="form-control" id="nome" name="nome" value="{{ old('nome', $m->nome) }}" maxlength="150" required></div>
+<div class="col-md-3"><label class="form-label" for="estrazione_il">Estrazione</label><input type="datetime-local" class="form-control" id="estrazione_il" name="estrazione_il" value="{{ old('estrazione_il', $m->estrazione_il?->format('Y-m-d\TH:i')) }}" required></div>
+<div class="col-md-7"><label class="form-label" for="luogo">Luogo</label><input type="text" class="form-control" id="luogo" name="luogo" value="{{ old('luogo', $m->luogo) }}" maxlength="200" required></div>
+<div class="col-md-5"><label class="form-label" for="comune">Comune</label><input type="text" class="form-control" id="comune" name="comune" value="{{ old('comune', $m->comune) }}" maxlength="100" required></div>

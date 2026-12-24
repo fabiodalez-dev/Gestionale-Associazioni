@@ -2089,6 +2089,39 @@ CREATE TABLE `mandati_sepa` (
   CONSTRAINT `mandati_sepa_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `manifestazioni_sorte`;
+CREATE TABLE `manifestazioni_sorte` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `raccolta_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `tipo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `estrazione_il` datetime NOT NULL,
+  `luogo` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `comune` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `finalita` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `biglietti` int unsigned DEFAULT NULL,
+  `prezzo` decimal(8,2) DEFAULT NULL,
+  `serie` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `esposizione` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `consegna` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `premi` mediumtext COLLATE utf8mb4_unicode_ci,
+  `blocchetti` mediumtext COLLATE utf8mb4_unicode_ci,
+  `cauzione_scade_il` date DEFAULT NULL,
+  `monopoli_il` date DEFAULT NULL,
+  `comunicata_il` date DEFAULT NULL,
+  `invenduti` int unsigned DEFAULT NULL,
+  `incaricato` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `premi_consegnati_il` date DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `manifestazioni_sorte_raccolta_id_foreign` (`raccolta_id`),
+  KEY `manifestazioni_sorte_associazione_id_estrazione_il_index` (`associazione_id`,`estrazione_il`),
+  CONSTRAINT `manifestazioni_sorte_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `manifestazioni_sorte_raccolta_id_foreign` FOREIGN KEY (`raccolta_id`) REFERENCES `raccolte_fondi` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `mansione_requisiti`;
 CREATE TABLE `mansione_requisiti` (
   `mansione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -4759,6 +4792,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_25_140000_create_squadre_tables', 1),
 ('2026_12_26_100000_create_modelli_delibera_table', 1),
 ('2026_12_26_110000_create_abilitazioni_tables', 1),
-('2026_12_26_120000_create_sinistri_table', 1);
+('2026_12_26_120000_create_sinistri_table', 1),
+('2026_12_26_130000_create_manifestazioni_sorte_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

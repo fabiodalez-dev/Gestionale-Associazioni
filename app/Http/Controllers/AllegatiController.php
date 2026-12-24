@@ -6,6 +6,7 @@ use App\Models\Abilitazione;
 use App\Models\Bando;
 use App\Models\DocumentoSafeguarding;
 use App\Models\FatturaRicevuta;
+use App\Models\ManifestazioneSorte;
 use App\Models\Movimento;
 use App\Models\PolizzaVolontari;
 use App\Models\PraticaRegistro;
@@ -54,6 +55,7 @@ class AllegatiController extends Controller
         'violazioni' => [ViolazioneDati::class, 'Violazione dei dati', 'privacy-registri.violazioni.edit'],
         'abilitazioni' => [Abilitazione::class, 'Abilitazione', 'abilitazioni.index'],
         'sinistri' => [Sinistro::class, 'Infortunio', 'infortuni.edit'],
+        'sorte' => [ManifestazioneSorte::class, 'Lotteria o pesca', 'sorte.show'],
         'bandi' => [Bando::class, 'Bando', 'bandi.show'],
     ];
 

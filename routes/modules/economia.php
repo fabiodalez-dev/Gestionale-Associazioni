@@ -9,6 +9,7 @@ use App\Http\Controllers\Economia\DonazioneAdminController;
 use App\Http\Controllers\Economia\DonazionePubblicaController;
 use App\Http\Controllers\Economia\EconomiaEventoController;
 use App\Http\Controllers\Economia\EsercizioController;
+use App\Http\Controllers\Economia\ManifestazioneSorteController;
 use App\Http\Controllers\Economia\PreventivoController;
 use App\Http\Controllers\Economia\PrimaNotaController;
 use App\Http\Controllers\Economia\RaccoltaFondiController;
@@ -131,6 +132,13 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::get('/donazioni/{donazione}/attestazione/pdf', [DonazioneAdminController::class, 'attestazione'])->name('donazioni.attestazione');
 
     // Raccolte pubbliche di fondi, rimborsi ai volontari, preventivo, banca
+    Route::get('/lotterie', [ManifestazioneSorteController::class, 'index'])->name('sorte.index');
+    Route::post('/lotterie', [ManifestazioneSorteController::class, 'store'])->name('sorte.store');
+    Route::get('/lotterie/{manifestazione}', [ManifestazioneSorteController::class, 'show'])->name('sorte.show');
+    Route::put('/lotterie/{manifestazione}', [ManifestazioneSorteController::class, 'update'])->name('sorte.update');
+    Route::delete('/lotterie/{manifestazione}', [ManifestazioneSorteController::class, 'destroy'])->name('sorte.destroy');
+    Route::get('/lotterie/{manifestazione}/pdf/{documento}', [ManifestazioneSorteController::class, 'pdf'])->name('sorte.pdf');
+
     Route::get('/raccolte-fondi', [RaccoltaFondiController::class, 'index'])->name('raccolte.index');
     Route::post('/raccolte-fondi', [RaccoltaFondiController::class, 'store'])->name('raccolte.store');
     Route::get('/raccolte-fondi/{raccolta}', [RaccoltaFondiController::class, 'show'])->name('raccolte.show');

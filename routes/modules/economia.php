@@ -41,6 +41,7 @@ use Spatie\Honeypot\ProtectAgainstSpam;
 Route::middleware(['auth', 'tenant'])->group(function (): void {
     // f.13 — prima nota
     Route::get('/prima-nota', [PrimaNotaController::class, 'index'])->name('prima-nota.index');
+    Route::get('/prima-nota/giustificativi/download', [PrimaNotaController::class, 'giustificativi'])->name('prima-nota.giustificativi');
     Route::post('/prima-nota', [PrimaNotaController::class, 'store'])->name('prima-nota.store');
     Route::put('/prima-nota/{movimento}', [PrimaNotaController::class, 'update'])->name('prima-nota.update');
     Route::delete('/prima-nota/{movimento}', [PrimaNotaController::class, 'destroy'])->name('prima-nota.destroy');

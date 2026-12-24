@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
+use App\Models\Concerns\HaAllegati;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSede;
 use App\Services\Economia\IvaMovimento;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Validation\ValidationException;
+use Spatie\MediaLibrary\HasMedia;
 
 /**
  * Movimento di prima nota (f.13 del piano "Gestione 2"): entrata o uscita
@@ -27,7 +29,7 @@ use Illuminate\Validation\ValidationException;
  * vale per ogni percorso di creazione. Vuoti per i movimenti istituzionali
  * e quando la modalità o l'IVA sono spente.
  */
-class Movimento extends Model
+class Movimento extends Model implements HasMedia
 {
     use NelPerimetroSede;
 
@@ -35,6 +37,7 @@ class Movimento extends Model
     public const SEDE_FACOLTATIVA = true;
 
     use BelongsToAssociazione;
+    use HaAllegati;
     use HasDefaultActivityLog;
     use HasFactory;
     use HasUuids;
@@ -46,6 +49,12 @@ class Movimento extends Model
     public const TIPI = [
         self::TIPO_ENTRATA,
         self::TIPO_USCITA,
+    ];
+
+    /** Documenti da cui nasce il movimento e che hanno allegati propri. */
+    public const ORIGINI_CON_ALLEGATI = [
+        FatturaRicevuta::class,
+        RimborsoSpese::class,
     ];
 
     protected $table = 'movimenti';
@@ -80,6 +89,23 @@ class Movimento extends Model
         ];
     }
 
+    /**
+     * Prima dei trait: HaAllegati cancella i file su "deleting", quindi il
+     * rifiuto di un'eliminazione deve arrivare prima.
+     */
+    protected static function booting(): void
+    {
+        // Un'uscita già rendicontata non sparisce in silenzio dal rendiconto
+        static::deleting(function (Movimento $movimento): void {
+            if (SpesaCinquePerMille::allTenants()->where('movimento_id', $movimento->id)->exists()) {
+                throw ValidationException::withMessages(['movimento' => 'Il movimento «'.$movimento->descrizione.'» è nel rendiconto del cinque per mille: toglilo prima da lì.']);
+            }
+            if (SpesaBando::allTenants()->where('movimento_id', $movimento->id)->exists()) {
+                throw ValidationException::withMessages(['movimento' => 'Il movimento «'.$movimento->descrizione.'» è nel rendiconto di un bando: toglilo prima da lì.']);
+            }
+        });
+    }
+
     protected static function booted(): void
     {
         // Campi IVA non assegnabili: li scrive solo IvaMovimento. creating e
@@ -92,15 +118,6 @@ class Movimento extends Model
         static::saving(function (Movimento $movimento) use ($iva): void {
             if ($movimento->exists) {
                 $iva($movimento);
-            }
-        });
-        // Un'uscita già rendicontata non sparisce in silenzio dal rendiconto
-        static::deleting(function (Movimento $movimento): void {
-            if (SpesaCinquePerMille::allTenants()->where('movimento_id', $movimento->id)->exists()) {
-                throw ValidationException::withMessages(['movimento' => 'Il movimento «'.$movimento->descrizione.'» è nel rendiconto del cinque per mille: toglilo prima da lì.']);
-            }
-            if (SpesaBando::allTenants()->where('movimento_id', $movimento->id)->exists()) {
-                throw ValidationException::withMessages(['movimento' => 'Il movimento «'.$movimento->descrizione.'» è nel rendiconto di un bando: toglilo prima da lì.']);
             }
         });
         // La riga della banca abbinata torna fra quelle da abbinare
@@ -171,6 +188,32 @@ class Movimento extends Model
     public function scopeUscite(Builder $query): Builder
     {
         return $query->where('tipo', self::TIPO_USCITA);
+    }
+
+    /**
+     * Uscite senza alcun file, né sul movimento né sul documento da cui nasce.
+     *
+     * @param  Builder<Movimento>  $query
+     * @return Builder<Movimento>
+     */
+    public function scopeSenzaGiustificativo(Builder $query): Builder
+    {
+        $tipi = array_map(fn (string $classe) => (new $classe)->getMorphClass(), self::ORIGINI_CON_ALLEGATI);
+
+        return $query->where('tipo', self::TIPO_USCITA)
+            ->whereDoesntHave('media')
+            ->where(fn (Builder $q) => $q
+                ->whereNull('origine_type')
+                ->orWhereNotIn('origine_type', $tipi)
+                ->orWhereDoesntHaveMorph('origine', self::ORIGINI_CON_ALLEGATI, fn (Builder $origine) => $origine->whereHas('media')));
+    }
+
+    /** Fattura o rimborso da cui nasce il movimento, con i suoi allegati. */
+    public function origineConAllegati(): FatturaRicevuta|RimborsoSpese|null
+    {
+        $origine = $this->origine;
+
+        return $origine instanceof FatturaRicevuta || $origine instanceof RimborsoSpese ? $origine : null;
     }
 
     /**

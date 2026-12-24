@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Economia;
 
+use App\Http\Controllers\AllegatiController;
 use App\Models\Movimento;
 use App\Rules\SedeNelPerimetro;
 use App\Settings\AsdFiscoSettings;
@@ -51,6 +52,8 @@ class SalvaMovimentoRequest extends FormRequest
                 'uuid',
                 Rule::exists('progetti', 'id')->where('associazione_id', $tenantId),
             ],
+            'file' => ['nullable', 'array', 'max:5'],
+            'file.*' => ['file', 'mimes:'.AllegatiController::ESTENSIONI, 'max:20480'],
         ];
     }
 
@@ -68,6 +71,8 @@ class SalvaMovimentoRequest extends FormRequest
             'metodo' => 'metodo',
             'sede_id' => 'sede',
             'natura' => 'natura fiscale',
+            'file' => 'giustificativi',
+            'file.*' => 'giustificativo',
         ];
     }
 
@@ -78,6 +83,9 @@ class SalvaMovimentoRequest extends FormRequest
     {
         return [
             'categoria_id.required' => 'Seleziona una categoria.',
+            'file.max' => 'Si caricano al massimo 5 file per volta.',
+            'file.*.mimes' => 'Tipo di file non ammesso.',
+            'file.*.max' => 'Ogni file può pesare al massimo 20 MB.',
             'categoria_id.exists' => 'La categoria selezionata non è valida per questo tipo di movimento.',
         ];
     }

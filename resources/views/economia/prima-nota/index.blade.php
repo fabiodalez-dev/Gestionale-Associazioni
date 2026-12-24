@@ -17,6 +17,11 @@
                 <i class="bi bi-tags me-1"></i>Categorie e IVA
             </a>
         @endif
+        <form method="GET" action="{{ route('prima-nota.giustificativi') }}" class="input-group w-auto">
+            <label for="annoGiustificativi" class="visually-hidden">Anno dei giustificativi</label>
+            <input type="number" name="anno" id="annoGiustificativi" class="form-control" min="2000" max="2100" value="{{ now()->year }}" required style="width: 6rem">
+            <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-file-earmark-zip me-1"></i>Scarica giustificativi</button>
+        </form>
         @can('create', \App\Models\Movimento::class)
             <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#movimentoModal" id="btnNuovoMovimento">
                 <i class="bi bi-plus-lg me-1"></i>Nuovo movimento
@@ -92,6 +97,13 @@
             </select>
         </div>
     @endif
+    <div class="col-auto">
+        <label for="filtroGiustificativi" class="form-label mb-0 small text-muted">Giustificativi</label>
+        <select name="giustificativi" id="filtroGiustificativi" class="form-select">
+            <option value="">Tutti</option>
+            <option value="senza" @selected($filtri['giustificativi'] === 'senza')>Uscite senza giustificativo</option>
+        </select>
+    </div>
     <div class="col-auto align-self-end">
         <button type="submit" class="btn btn-outline-primary"><i class="bi bi-funnel me-1"></i>Filtra</button>
         <a href="{{ route('prima-nota.index') }}" class="btn btn-outline-secondary">Azzera</a>
@@ -144,7 +156,17 @@
                     <td class="text-end fw-semibold {{ ($saldi[$movimento->id] ?? 0) >= 0 ? '' : 'text-danger' }}">
                         &euro; {{ number_format($saldi[$movimento->id] ?? 0, 2, ',', '.') }}
                     </td>
-                    <td class="text-end">
+                    <td class="text-end text-nowrap">
+                        @php($documento = $movimento->origineConAllegati())
+                        @if ($documento && $documento->media_count > 0 && auth()->user()?->can('view', $documento))
+                            <a href="{{ route('allegati.index', [$documento instanceof \App\Models\FatturaRicevuta ? 'fatture-ricevute' : 'rimborsi', $documento->id]) }}"
+                               class="btn btn-sm btn-outline-secondary" title="{{ $documento instanceof \App\Models\FatturaRicevuta ? 'Allegati della fattura' : 'Allegati del rimborso' }}">
+                                <i class="bi bi-receipt"></i> {{ $documento->media_count }}<span class="visually-hidden"> allegati del documento collegato</span>
+                            </a>
+                        @endif
+                        <a href="{{ route('allegati.index', ['movimenti', $movimento->id]) }}" class="btn btn-sm btn-outline-secondary" title="Giustificativi">
+                            <i class="bi bi-paperclip"></i>{{ $movimento->media_count ?: '' }}<span class="visually-hidden"> giustificativi</span>
+                        </a>
                         @if ($movimento->origine_id === null)
                             @can('update', $movimento)
                                 <button type="button"
@@ -186,7 +208,7 @@
 @can('create', \App\Models\Movimento::class)
 <div class="modal fade" id="movimentoModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
-        <form method="POST" action="{{ route('prima-nota.store') }}" class="modal-content" id="movimentoForm">
+        <form method="POST" action="{{ route('prima-nota.store') }}" class="modal-content" id="movimentoForm" enctype="multipart/form-data">
             @csrf
             <input type="hidden" name="_method" value="POST" id="movimentoMethod">
             <div class="modal-header">
@@ -239,6 +261,12 @@
                     <label for="campoMetodo" class="form-label">Metodo</label>
                     <input type="text" name="metodo" id="campoMetodo" class="form-control" maxlength="50"
                            placeholder="contanti, bonifico, POS, ..." value="{{ old('metodo') }}">
+                </div>
+                <div class="mb-3">
+                    <label for="campoFile" class="form-label">Giustificativi</label>
+                    <input type="file" name="file[]" id="campoFile" class="form-control" multiple>
+                    @include('partials.scatta-foto', ['per' => 'campoFile'])
+                    <div class="form-text">Scontrini, ricevute o fatture: fino a 5 file da 20 MB. Si aggiungono a quelli già caricati.</div>
                 </div>
                 @if ($asdAttiva)
                     {{-- Natura fiscale (modalità ASD/SSD): vuota segue la categoria --}}
@@ -322,6 +350,7 @@
             form.action = btn.dataset.updateUrl;
             methodField.value = 'PUT';
             title.textContent = 'Modifica movimento';
+            document.getElementById('campoFile').value = '';
             campoTipo.value = btn.dataset.tipo || 'entrata';
             filtraCategorie();
             campoCategoria.value = btn.dataset.categoria || '';

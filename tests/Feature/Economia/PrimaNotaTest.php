@@ -4,9 +4,16 @@ namespace Tests\Feature\Economia;
 
 use App\Models\Associazione;
 use App\Models\CategoriaMovimento;
+use App\Models\ContributoCinquePerMille;
 use App\Models\Movimento;
+use App\Models\RimborsoSpese;
+use App\Models\SpesaCinquePerMille;
+use App\Models\Utente;
 use App\Services\Economia\PrimaNotaService;
+use App\Support\Media\CaricaAllegato;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -234,5 +241,63 @@ class PrimaNotaTest extends TestCase
             ->assertNotFound();
 
         $this->assertDatabaseHas('movimenti', ['id' => $movimentoAltrui->id]);
+    }
+
+    public function test_giustificativi_filtro_e_zip_dell_anno(): void
+    {
+        Storage::fake('media_private');
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+        $categoria = CategoriaMovimento::factory()->create(['associazione_id' => $this->associazione->id, 'tipo' => 'uscita']);
+        $dati = ['tipo' => 'uscita', 'importo' => 12.5, 'data' => '2026-03-05', 'categoria_id' => $categoria->id];
+        $pdf = fn (string $nome) => UploadedFile::fake()->createWithContent($nome, "%PDF-1.4\n%{$nome}\n%%EOF");
+
+        $this->post(route('prima-nota.store'), $dati + ['descrizione' => 'Male', 'file' => [UploadedFile::fake()->createWithContent('x.php', '<?php echo 1;')]])->assertSessionHasErrors('file.0');
+        $this->assertSame(0, Movimento::query()->count());
+        $this->get(route('prima-nota.giustificativi', ['anno' => 2026]))->assertRedirect(route('prima-nota.index'))->assertSessionHas('error');
+
+        $this->post(route('prima-nota.store'), $dati + ['descrizione' => 'Carta e penne', 'file' => [$pdf('scontrino.pdf'), $pdf('retro.pdf')]])->assertSessionHasNoErrors();
+        $movimento = Movimento::query()->firstOrFail();
+        $this->assertCount(2, $movimento->getMedia('allegati'));
+        $this->put(route('prima-nota.update', $movimento), ['data' => '2026-03-06', 'descrizione' => 'Carta e penne', 'file' => [$pdf('terzo.pdf')]] + $dati)->assertSessionHasNoErrors();
+        $this->assertCount(3, $movimento->fresh()->getMedia('allegati'));
+        $this->get(route('allegati.index', ['movimenti', $movimento]))->assertOk()->assertSee('scontrino.pdf')->assertSee('Carta e penne');
+
+        // Il rimborso pagato porta i suoi giustificativi; l'uscita senza file resta nel filtro
+        $rimborso = RimborsoSpese::create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->creaSocio()->id, 'descrizione' => 'Treno', 'voci' => [], 'totale' => 9, 'stato' => RimborsoSpese::STATO_PAGATO]);
+        CaricaAllegato::su($rimborso, $pdf('biglietto.pdf'));
+        $daRimborso = Movimento::create(['descrizione' => 'Rimborso treno', 'data' => '2026-04-01', 'origine_type' => $rimborso->getMorphClass(), 'origine_id' => $rimborso->id] + $dati);
+        $senza = Movimento::create(['descrizione' => '=cmd()', 'data' => '2026-05-01'] + $dati);
+        Movimento::create(['descrizione' => 'Anno prima', 'data' => '2025-05-01'] + $dati);
+        $this->get(route('prima-nota.index', ['giustificativi' => 'senza', 'dal' => '2026-01-01']))->assertOk()
+            ->assertViewHas('movimenti', fn ($m) => $m->pluck('id')->all() === [$senza->id]);
+        $this->get(route('prima-nota.index'))->assertOk()->assertSee(route('allegati.index', ['rimborsi', $rimborso->id]), false);
+
+        $file = $this->get(route('prima-nota.giustificativi', ['anno' => 2026]))->assertOk()->assertDownload('giustificativi-2026.zip')->baseResponse->getFile()->getPathname();
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($file));
+        $nomi = array_map(fn (int $i) => $zip->getNameIndex($i), range(0, $zip->numFiles - 1));
+        $this->assertSame(['2026-03-06_0001-1_carta-e-penne.pdf', '2026-03-06_0001-2_carta-e-penne.pdf', '2026-03-06_0001-3_carta-e-penne.pdf', '2026-04-01_0002-1_rimborso-treno.pdf', 'elenco.csv'], $nomi);
+        $this->assertStringContainsString('biglietto.pdf', (string) $zip->getFromName($nomi[3]));
+        $elenco = (string) $zip->getFromName('elenco.csv');
+        $this->assertStringContainsString("'=cmd()", $elenco);
+        $this->assertStringNotContainsString('Anno prima', $elenco);
+        $zip->close();
+
+        // Un'eliminazione rifiutata non tocca i file
+        $contributo = ContributoCinquePerMille::query()->create(['associazione_id' => $this->associazione->id, 'anno_finanziario' => 2024, 'importo' => 100, 'data_percezione' => '2026-01-10']);
+        SpesaCinquePerMille::query()->create(['associazione_id' => $this->associazione->id, 'contributo_id' => $contributo->id, 'movimento_id' => $movimento->id, 'macrovoce' => 'acquisto', 'importo' => 5]);
+        $this->delete(route('prima-nota.destroy', $movimento))->assertSessionHasErrors('movimento');
+        $this->assertCount(3, $movimento->fresh()->getMedia('allegati'));
+        Storage::disk('media_private')->assertExists($movimento->fresh()->getFirstMedia('allegati')->getPathRelativeToRoot());
+
+        // Un'altra associazione non vede né scarica
+        $altra = Associazione::factory()->create();
+        $altroAdmin = Utente::factory()->adminAssociazione()->create(['associazione_id' => $altra->id]);
+        $altroAdmin->assignRole('admin_associazione');
+        $this->actingAs($altroAdmin)->withSession(['associazione_id' => $altra->id]);
+        $this->get(route('allegati.index', ['movimenti', $movimento]))->assertNotFound();
+        $this->get(route('prima-nota.giustificativi', ['anno' => 2026]))->assertRedirect(route('prima-nota.index'));
+        $this->actingAs($this->creaUtenteSenzaPermessi())->withSession(['associazione_id' => $this->associazione->id])
+            ->get(route('prima-nota.giustificativi', ['anno' => 2026]))->assertForbidden();
     }
 }

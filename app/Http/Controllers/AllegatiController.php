@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Bando;
 use App\Models\DocumentoSafeguarding;
 use App\Models\FatturaRicevuta;
+use App\Models\Movimento;
 use App\Models\PolizzaVolontari;
 use App\Models\PraticaRegistro;
 use App\Models\Progetto;
@@ -15,8 +16,7 @@ use App\Models\RimborsoSpese;
 use App\Models\Riunione;
 use App\Models\Verbale;
 use App\Models\ViolazioneDati;
-use App\Support\Media\NomeFileSicuro;
-use App\Support\Media\RiduciImmagine;
+use App\Support\Media\CaricaAllegato;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,6 +39,7 @@ class AllegatiController extends Controller
         'riunioni' => [Riunione::class, 'Riunione', 'riunioni.show'],
         'progetti' => [Progetto::class, 'Progetto', 'progetti.show'],
         'fatture-ricevute' => [FatturaRicevuta::class, 'Fattura ricevuta', 'fatture-ricevute.index'],
+        'movimenti' => [Movimento::class, 'Movimento', 'prima-nota.index'],
         'raccolte' => [RaccoltaFondi::class, 'Raccolta fondi', 'raccolte.show'],
         'rimborsi' => [RimborsoSpese::class, 'Rimborso spese', 'rimborsi.show'],
         'polizze' => [PolizzaVolontari::class, 'Polizza dei volontari', 'registro-volontari.index'],
@@ -62,7 +63,7 @@ class AllegatiController extends Controller
             'modello' => $modello,
             'etichetta' => self::TIPI[$tipo][1],
             'titolo' => $this->titolo($modello),
-            'urlScheda' => self::TIPI[$tipo][2] === 'verbali.index' ? route('verbali.index') : route(self::TIPI[$tipo][2], $modello),
+            'urlScheda' => in_array(self::TIPI[$tipo][2], ['verbali.index', 'prima-nota.index'], true) ? route(self::TIPI[$tipo][2]) : route(self::TIPI[$tipo][2], $modello),
         ]);
     }
 
@@ -78,19 +79,7 @@ class AllegatiController extends Controller
             'file.max' => 'Il file supera i 20 MB.',
         ]);
 
-        // Su disco un nome casuale con l'estensione ricavata dal contenuto; il
-        // nome scelto dal client resta solo come etichetta (elenco e download)
-        $file = $request->file('file');
-        // Solo le immagini (JPEG, PNG, WebP) vengono ridotte e ripulite
-        RiduciImmagine::applica($file);
-        $modello->addMedia($file)
-            ->usingName(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME))
-            ->usingFileName(NomeFileSicuro::per($file, '', explode(',', self::ESTENSIONI)))
-            ->withCustomProperties([
-                'caricato_da' => $request->user()?->getAuthIdentifier(),
-                'nome_originale' => self::etichetta($file->getClientOriginalName()),
-            ])
-            ->toMediaCollection(Verbale::COLLEZIONE_ALLEGATI);
+        CaricaAllegato::su($modello, $request->file('file'), $request->user()?->getAuthIdentifier());
 
         return back()->with('success', 'Allegato caricato.');
     }
@@ -117,15 +106,7 @@ class AllegatiController extends Controller
     {
         $nome = $allegato->getCustomProperty('nome_originale');
 
-        return is_string($nome) && $nome !== '' ? $nome : self::etichetta((string) $allegato->file_name);
-    }
-
-    /** Nome originale ripulito da separatori di percorso e caratteri di controllo. */
-    private static function etichetta(string $nome): string
-    {
-        $nome = trim((string) preg_replace('/[\x00-\x1F\x7F\/\\\\]+/u', '-', $nome));
-
-        return $nome !== '' ? mb_substr($nome, 0, 200) : 'allegato';
+        return is_string($nome) && $nome !== '' ? $nome : CaricaAllegato::etichetta((string) $allegato->file_name);
     }
 
     public function destroy(string $tipo, string $id, int $media): RedirectResponse
@@ -161,6 +142,6 @@ class AllegatiController extends Controller
 
     private function titolo(Model $modello): string
     {
-        return (string) ($modello->getAttribute('titolo') ?? $modello->getAttribute('nome') ?? '');
+        return (string) ($modello->getAttribute('titolo') ?? $modello->getAttribute('nome') ?? $modello->getAttribute('descrizione') ?? '');
     }
 }

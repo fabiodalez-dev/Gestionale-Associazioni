@@ -1,0 +1,40 @@
+<?php
+
+namespace App\Support\Media;
+
+use App\Http\Controllers\AllegatiController;
+use App\Models\Verbale;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\UploadedFile;
+use Spatie\MediaLibrary\HasMedia;
+
+/**
+ * Salva un file nella collezione "allegati" di un modello con HaAllegati. Su
+ * disco va un nome casuale con l'estensione ricavata dal contenuto; il nome
+ * scelto da chi carica resta solo come etichetta (elenco e download).
+ */
+final class CaricaAllegato
+{
+    public static function su(Model&HasMedia $modello, UploadedFile $file, ?string $utenteId = null): void
+    {
+        // Solo le immagini (JPEG, PNG, WebP) vengono ridotte e ripulite
+        RiduciImmagine::applica($file);
+
+        $modello->addMedia($file)
+            ->usingName(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME))
+            ->usingFileName(NomeFileSicuro::per($file, '', explode(',', AllegatiController::ESTENSIONI)))
+            ->withCustomProperties(array_filter([
+                'caricato_da' => $utenteId,
+                'nome_originale' => self::etichetta($file->getClientOriginalName()),
+            ]))
+            ->toMediaCollection(Verbale::COLLEZIONE_ALLEGATI);
+    }
+
+    /** Nome originale ripulito da separatori di percorso e caratteri di controllo. */
+    public static function etichetta(string $nome): string
+    {
+        $nome = trim((string) preg_replace('/[\x00-\x1F\x7F\/\\\\]+/u', '-', $nome));
+
+        return $nome !== '' ? mb_substr($nome, 0, 200) : 'allegato';
+    }
+}

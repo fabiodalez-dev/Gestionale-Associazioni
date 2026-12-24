@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Giustificativi dei movimenti.** A ogni movimento di prima nota si allegano scontrini, ricevute e foto, anche dal telefono. Un filtro mostra le uscite senza giustificativo e un pulsante scarica lo ZIP dell'anno, con i file rinominati per data e numero e l'elenco in CSV. Per i movimenti nati da una fattura o da un rimborso valgono gli allegati già presenti lì.
+
 ## [0.6.1] - 2026-12-24
 
 Aggiornamento di sicurezza, consigliato a tutti. Nessuna migration e nessuna nuova variabile di configurazione.

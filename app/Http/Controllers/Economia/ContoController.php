@@ -8,6 +8,7 @@ use App\Models\ContaCassa;
 use App\Models\Conto;
 use App\Models\Giroconto;
 use App\Models\Movimento;
+use App\Rules\Iban;
 use App\Services\Economia\ChiusuraEsercizio;
 use App\Services\Economia\SaldiConti;
 use Illuminate\Http\RedirectResponse;
@@ -169,7 +170,7 @@ class ContoController extends Controller
         return $request->validate([
             'nome' => ['required', 'string', 'max:100'],
             'tipo' => ['required', Rule::in(array_keys(Conto::TIPI))],
-            'iban' => ['nullable', 'regex:/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/'],
+            'iban' => ['nullable', 'string', 'max:34', new Iban],
             'metodi' => ['nullable', 'string', 'max:255'],
             'saldo_iniziale' => ['required', 'numeric', 'decimal:0,2', 'min:-9999999999', 'max:9999999999'],
             'saldo_dal' => ['required', 'date', 'before_or_equal:'.$this->oggi()],

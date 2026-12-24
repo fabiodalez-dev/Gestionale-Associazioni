@@ -2,12 +2,10 @@
 
 namespace App\Services\Economia;
 
-use App\Http\Controllers\AllegatiController;
 use App\Models\Movimento;
 use App\Models\RimborsoSpese;
 use App\Models\Socio;
-use App\Support\Media\NomeFileSicuro;
-use App\Support\Media\RiduciImmagine;
+use App\Support\Media\CaricaAllegato;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -50,12 +48,7 @@ class RimborsiVolontari
                 'totale' => array_sum(array_column($righe, 'importo')),
             ]);
             foreach ($file as $allegato) {
-                RiduciImmagine::applica($allegato);
-                $rimborso->addMedia($allegato)
-                    ->usingName(pathinfo($allegato->getClientOriginalName(), PATHINFO_FILENAME))
-                    ->usingFileName(NomeFileSicuro::per($allegato, '', explode(',', AllegatiController::ESTENSIONI)))
-                    ->withCustomProperties(['nome_originale' => mb_substr((string) preg_replace('/[\x00-\x1F\x7F\/\\\\]+/u', '-', $allegato->getClientOriginalName()), 0, 200)])
-                    ->toMediaCollection(RimborsoSpese::COLLEZIONE_ALLEGATI);
+                CaricaAllegato::su($rimborso, $allegato);
             }
 
             return $rimborso;

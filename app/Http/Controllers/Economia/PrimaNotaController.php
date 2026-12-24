@@ -8,12 +8,17 @@ use App\Models\Associazione;
 use App\Models\CategoriaMovimento;
 use App\Models\Movimento;
 use App\Models\Progetto;
+use App\Models\Utente;
+use App\Services\Economia\GiustificativiAnno;
 use App\Services\Economia\PrimaNotaService;
+use App\Support\Media\CaricaAllegato;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Prima nota (f.13 del piano "Gestione 2"): CRUD dei movimenti manuali
@@ -41,11 +46,14 @@ class PrimaNotaController extends Controller
 
         $query = $this->applicaFiltri(Movimento::query(), $request)
             ->with(['categoria', 'origine', 'progetto'])
+            ->withCount('media')
             ->orderByDesc('data')
             ->orderByDesc('created_at')
             ->orderByDesc('id');
 
         $movimenti = $query->paginate(25)->withQueryString();
+
+        $movimenti->getCollection()->loadMorphCount('origine', array_fill_keys(Movimento::ORIGINI_CON_ALLEGATI, ['media']));
 
         // Saldo progressivo (sul set filtrato): il saldo della prima riga
         // della pagina è il totale meno le righe più recenti (pagine precedenti)
@@ -87,6 +95,7 @@ class PrimaNotaController extends Controller
                 'tipo' => $request->query('tipo'),
                 'categoria_id' => $request->query('categoria_id'),
                 'progetto_id' => $request->query('progetto_id'),
+                'giustificativi' => $request->query('giustificativi'),
             ],
         ]);
     }
@@ -95,7 +104,7 @@ class PrimaNotaController extends Controller
     {
         $this->authorize('create', Movimento::class);
 
-        Movimento::create([
+        $this->conAllegati($request, fn () => Movimento::create([
             'tipo' => $request->validated('tipo'),
             'importo' => $request->validated('importo'),
             'data' => $request->validated('data'),
@@ -107,7 +116,7 @@ class PrimaNotaController extends Controller
             // Natura fiscale (modalità ASD/SSD): vuota = quella della categoria
             'natura' => $request->validated('natura'),
             'registrato_da' => $request->user()?->id,
-        ]);
+        ]));
 
         return redirect()->route('prima-nota.index')
             ->with('success', 'Movimento registrato.');
@@ -122,7 +131,11 @@ class PrimaNotaController extends Controller
                 ->with('error', 'I movimenti generati automaticamente dai pagamenti non sono modificabili.');
         }
 
-        $movimento->update($request->validated());
+        $this->conAllegati($request, function () use ($request, $movimento): Movimento {
+            $movimento->update($request->safe()->except('file'));
+
+            return $movimento;
+        });
 
         return redirect()->route('prima-nota.index')
             ->with('success', 'Movimento aggiornato.');
@@ -141,6 +154,39 @@ class PrimaNotaController extends Controller
 
         return redirect()->route('prima-nota.index')
             ->with('success', 'Movimento eliminato.');
+    }
+
+    /**
+     * ZIP dei giustificativi dell'anno, con l'elenco dei movimenti.
+     */
+    public function giustificativi(Request $request, GiustificativiAnno $giustificativi): BinaryFileResponse|RedirectResponse
+    {
+        $this->authorize('viewAny', Movimento::class);
+        $anno = (int) $request->validate(['anno' => ['required', 'integer', 'between:2000,2100']])['anno'];
+
+        /** @var Utente $utente */
+        $utente = $request->user();
+        $zip = $giustificativi->zip($anno, $utente);
+        if ($zip === null) {
+            return redirect()->route('prima-nota.index')->with('error', "Nessun giustificativo per il {$anno}.");
+        }
+
+        return response()->download($zip, "giustificativi-{$anno}.zip", ['Content-Type' => 'application/zip'])->deleteFileAfterSend();
+    }
+
+    /**
+     * Salva il movimento e i file caricati insieme: o tutti e due o nessuno.
+     *
+     * @param  callable(): Movimento  $salva
+     */
+    private function conAllegati(SalvaMovimentoRequest $request, callable $salva): void
+    {
+        DB::transaction(function () use ($request, $salva): void {
+            $movimento = $salva();
+            foreach ($request->file('file') ?? [] as $file) {
+                CaricaAllegato::su($movimento, $file, $request->user()?->id);
+            }
+        });
     }
 
     /**
@@ -178,6 +224,10 @@ class PrimaNotaController extends Controller
         // f.13 piano "Organizzazione 3": filtro per progetto imputato
         if (filled($request->query('progetto_id'))) {
             $query->where('progetto_id', (string) $request->query('progetto_id'));
+        }
+
+        if ($request->query('giustificativi') === 'senza') {
+            $query->senzaGiustificativo();
         }
 
         return $query;

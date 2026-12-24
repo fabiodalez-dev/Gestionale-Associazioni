@@ -56,7 +56,7 @@ class ElencoTrasparenzaController extends Controller
             'tipo' => ['required', Rule::in(array_keys(ElencoTrasparenza::TIPI))],
             'anno' => ['required', 'integer', 'min:2018', 'max:'.now()->year],
             'soggetto' => ['required', 'string', 'max:200'],
-            'codice_fiscale' => ['nullable', 'string', 'max:16', 'regex:/^[A-Za-z0-9]+$/'],
+            'codice_fiscale' => ['nullable', Rule::prohibitedIf(! $contributi), 'string', 'max:16', 'regex:/^[A-Za-z0-9]+$/'],
             'importo' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999999'],
             // Conta l'anno di incasso, non quello di competenza
             'incassato_il' => [$contributi ? 'required' : 'nullable', 'date', 'after_or_equal:'.$request->integer('anno').'-01-01', 'before_or_equal:'.$request->integer('anno').'-12-31'],

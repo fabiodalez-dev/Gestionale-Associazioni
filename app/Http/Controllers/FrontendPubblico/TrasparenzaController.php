@@ -81,7 +81,8 @@ class TrasparenzaController extends Controller
                     'codice_fiscale_ente' => $associazione->codice_fiscale,
                     'voci' => $e->voci->map(fn (VoceTrasparenza $v) => [
                         'soggetto' => $v->soggetto,
-                        'codice_fiscale' => $v->codice_fiscale,
+                        // Solo dell'ente che ha dato il contributo, mai di chi riceve un compenso
+                        'codice_fiscale' => $e->tipo === ElencoTrasparenza::CONTRIBUTI ? $v->codice_fiscale : null,
                         'importo' => (float) $v->importo,
                         'incassato_il' => $v->incassato_il?->toDateString(),
                         'causale' => $v->causale,

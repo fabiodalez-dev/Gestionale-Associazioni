@@ -83,6 +83,7 @@
                     <div class="col-md-3"><label class="form-label small mb-1" for="soggetto_{{ $tipo }}">{{ $contributi ? 'Ente' : 'Carica o persona' }}</label><input type="text" class="form-control form-control-sm" id="soggetto_{{ $tipo }}" name="soggetto" maxlength="200" required></div>
                     <div class="col-md-3"><label class="form-label small mb-1" for="causale_{{ $tipo }}">Causale</label><input type="text" class="form-control form-control-sm" id="causale_{{ $tipo }}" name="causale" maxlength="500" required></div>
                     @if ($contributi)
+                        <div class="col-md-2"><label class="form-label small mb-1" for="cf_{{ $tipo }}">Codice fiscale</label><input type="text" class="form-control form-control-sm" id="cf_{{ $tipo }}" name="codice_fiscale" maxlength="16"></div>
                         <div class="col-md-2"><label class="form-label small mb-1" for="incassato_{{ $tipo }}">Incassato il</label><input type="date" class="form-control form-control-sm" id="incassato_{{ $tipo }}" name="incassato_il" min="{{ $anno }}-01-01" max="{{ $anno }}-12-31" required></div>
                     @endif
                     <div class="col-md-2"><label class="form-label small mb-1" for="importo_{{ $tipo }}">Importo</label><input type="number" step="0.01" min="0.01" class="form-control form-control-sm" id="importo_{{ $tipo }}" name="importo" required></div>

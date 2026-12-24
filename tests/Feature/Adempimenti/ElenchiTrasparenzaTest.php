@@ -73,6 +73,7 @@ class ElenchiTrasparenzaTest extends TestCase
         $slug = $this->associazione->slug;
         $this->voce();
         $this->voce(['tipo' => 'compensi', 'soggetto' => 'Presidente', 'importo' => 1200, 'incassato_il' => null, 'causale' => 'Indennità'])->assertSessionHasNoErrors();
+        $this->voce(['tipo' => 'compensi', 'codice_fiscale' => 'RSSMRA80A01H501U', 'incassato_il' => null])->assertSessionHasErrors('codice_fiscale');
         $contributi = ElencoTrasparenza::query()->where('tipo', 'contributi')->sole();
         $this->get(route('pubblico.trasparenza', $slug))->assertOk()->assertDontSee('Comune di Prova')->assertDontSee('Presidente');
 

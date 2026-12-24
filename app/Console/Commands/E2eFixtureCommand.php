@@ -42,6 +42,7 @@ use App\Services\Soci\NumeroProgressivoService;
 use App\Services\Tessere\TesseraQrService;
 use App\Support\E2e\RotteMobile;
 use App\Support\E2e\RotteMobileDati;
+use App\Support\FestivitaItaliane;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
@@ -1085,10 +1086,15 @@ class E2eFixtureCommand extends Command
             return ['error' => 'spazio non trovato'];
         }
 
-        // Slot fisso: domani 10:00–12:00 (locale app), così il test può
-        // tentare un overlap 11:00–13:00.
-        $dal = now()->addDay()->setTime(10, 0);
-        $al = now()->addDay()->setTime(12, 0);
+        // Slot fisso: 10:00–12:00 del primo giorno non festivo da domani, così il
+        // test può tentare un overlap 11:00–13:00 (nei festivi la sede è chiusa
+        // e la prenotazione si rifiuta per quello).
+        $giorno = now()->addDay();
+        while (isset(FestivitaItaliane::del($giorno->year)[$giorno->toDateString()])) {
+            $giorno->addDay();
+        }
+        $dal = $giorno->copy()->setTime(10, 0);
+        $al = $giorno->copy()->setTime(12, 0);
 
         $prenotazione = PrenotazioneSpazio::withoutGlobalScopes()->create([
             'associazione_id' => $associazione->id,
@@ -1105,8 +1111,8 @@ class E2eFixtureCommand extends Command
             'dal' => $dal->format('Y-m-d\TH:i'),
             'al' => $al->format('Y-m-d\TH:i'),
             // Overlap suggerito per il test (11:00–13:00 dello stesso giorno)
-            'overlap_dal' => now()->addDay()->setTime(11, 0)->format('Y-m-d\TH:i'),
-            'overlap_al' => now()->addDay()->setTime(13, 0)->format('Y-m-d\TH:i'),
+            'overlap_dal' => $giorno->copy()->setTime(11, 0)->format('Y-m-d\TH:i'),
+            'overlap_al' => $giorno->copy()->setTime(13, 0)->format('Y-m-d\TH:i'),
         ];
     }
 

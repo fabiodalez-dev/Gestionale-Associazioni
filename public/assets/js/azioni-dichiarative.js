@@ -7,6 +7,7 @@
  *
  *   <form data-conferma="Messaggio">           conferma prima dell'invio
  *     data-conferma-salta-action="/test"        ...salvo se il pulsante che invia punta a quell'URL
+ *   <form data-altri-moduli="Messaggio">       conferma se un altro form con lo stesso attributo ha modifiche da salvare
  *   <button|a data-conferma="Messaggio">       conferma prima del click
  *   <select data-invio-automatico>             invia il form al cambio
  *   <select data-imposta-action="idForm">      imposta l'action del form da option[data-action]
@@ -20,6 +21,22 @@
 (function () {
     'use strict';
 
+    /** Vero se un campo del form non ha più il valore con cui la pagina è arrivata. */
+    function modificato(form) {
+        return Array.prototype.some.call(form.elements, function (campo) {
+            if (campo instanceof HTMLSelectElement) {
+                var iniziale = Array.prototype.findIndex.call(campo.options, function (o) {
+                    return o.defaultSelected;
+                });
+                return campo.selectedIndex !== Math.max(iniziale, 0);
+            }
+            if (campo instanceof HTMLInputElement && (campo.type === 'checkbox' || campo.type === 'radio')) {
+                return campo.checked !== campo.defaultChecked;
+            }
+            return (campo instanceof HTMLInputElement || campo instanceof HTMLTextAreaElement) && campo.value !== campo.defaultValue;
+        });
+    }
+
     document.addEventListener('submit', function (e) {
         var form = e.target;
         if (!(form instanceof HTMLFormElement)) {
@@ -29,6 +46,17 @@
         if (form.hasAttribute('data-richiede-action')) {
             var action = form.getAttribute('action') || '';
             if (action === '' || form.action === window.location.href) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                return;
+            }
+        }
+
+        if (form.hasAttribute('data-altri-moduli')) {
+            var altri = Array.prototype.some.call(document.querySelectorAll('form[data-altri-moduli]'), function (f) {
+                return f !== form && modificato(f);
+            });
+            if (altri && !window.confirm(form.getAttribute('data-altri-moduli'))) {
                 e.preventDefault();
                 e.stopImmediatePropagation();
                 return;

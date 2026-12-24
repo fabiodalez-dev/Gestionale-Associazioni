@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.11.1] - 2026-12-24
+
+Quote e pagamenti nella scheda del socio e quattro correzioni. Nessuna migration e nessuna nuova variabile di configurazione.
+
 ### Novità
 
 - **Quote e pagamenti nella scheda del socio.** Il tab «Quote e Tessere» ha lo stesso dettaglio e le stesse azioni della pagina delle quote: nuova quota con il socio già scelto, modifica, pagamento, link, ricevuta ed eliminazione. In più ci sono versato, da pagare e scaduto, i filtri e il CSV del solo socio. Dopo ogni azione si resta nella scheda (#178).
@@ -11,7 +15,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 ### Correzioni
 
 - **Quote pagate in contanti o con bonifico.** Un pagamento registrato a mano o con addebito SEPA segnava la data ma non lo stato. Per questo l'elenco degli aventi diritto di un'assemblea riservata a chi è in regola escludeva quei soci, e il calendario dello staff, il riquadro «Quote non pagate» e l'API li contavano ancora come da pagare. Ora decide sempre la data di pagamento, anche per le quote già registrate. **Se hai già preparato l'elenco di un'assemblea futura, aggiornalo.**
-- **Scheda del socio.** Le quote scadute risultavano «Da Pagare» e il «Versato totale» non contava i pagamenti registrati a mano. Chi ha un ruolo personalizzato senza il permesso sulle quote non vede più importi e pagamenti nella scheda, nell'elenco dei soci, nelle iscrizioni ai corsi, nei carnet, nella campagna rinnovi e nei file Excel dello storico e di «Export/Import» (#178).
+- **Scheda del socio.** Le quote scadute risultavano «Da Pagare» e il «Versato totale» non contava i pagamenti registrati a mano. Chi ha un ruolo personalizzato senza il permesso sulle quote non vede più importi e pagamenti nella scheda, nell'elenco dei soci, nelle iscrizioni ai corsi, nei carnet e nei file Excel dello storico e di «Export/Import». Nella campagna rinnovi non vede l'importo; resta l'indicazione di chi ha già pagato, per non sollecitarlo (#178).
 - **Finestre che non scorrevano.** Nella modifica di un'associazione e nelle finestre delle riunioni, su schermi bassi e telefoni, il contenuto ora scorre e i pulsanti restano visibili (#156).
 - **Menu laterale.** Cambiando pagina il menu resta dov'era e la voce attiva è sempre visibile (#155).
 

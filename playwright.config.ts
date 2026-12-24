@@ -23,6 +23,10 @@ export default defineConfig({
         screenshot: 'only-on-failure',
         trace: 'retain-on-failure',
         locale: 'it-IT',
+        // Chromium (headless shell 1223, Playwright 1.60) va in crash se una prova si
+        // chiude mentre la pagina installa il service worker: 10 crash su 180 prove,
+        // 0 su 180 con il blocco. Nessuna prova usa il service worker.
+        serviceWorkers: 'block',
     },
     webServer: {
         command: 'bash tests/e2e/serve.sh',

@@ -10,6 +10,7 @@ use App\Models\Giroconto;
 use App\Models\Movimento;
 use App\Rules\Iban;
 use App\Services\Economia\ChiusuraEsercizio;
+use App\Services\Economia\Giroconti;
 use App\Services\Economia\SaldiConti;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -91,15 +92,7 @@ class ContoController extends Controller
         // Con i global scope: solo conti dell'associazione e delle proprie sedi
         $arrivo = Conto::query()->findOrFail($dati['a_conto_id']);
         Gate::authorize('muovi', $arrivo);
-        foreach ([$conto, $arrivo] as $c) {
-            if ($c->saldo_dal->toDateString() > $dati['data']) {
-                throw ValidationException::withMessages(['data' => "Il conto {$c->nome} parte dal {$c->saldo_dal->format('d/m/Y')}."]);
-            }
-        }
-        DB::transaction(function () use ($conto, $dati, $request): void {
-            ChiusuraEsercizio::controllaGiorno($conto->associazione_id, $dati['data']);
-            Giroconto::query()->create($dati + ['associazione_id' => $conto->associazione_id, 'da_conto_id' => $conto->id, 'registrato_da' => $request->user()?->id]);
-        });
+        Giroconti::registra($conto, $arrivo, $dati, $request->user()?->id);
 
         return redirect()->route('conti.show', $conto)->with('success', 'Giroconto registrato.');
     }

@@ -140,6 +140,41 @@ class StripeGateway implements StripeGatewayInterface
         }
     }
 
+    public function commissione(PaymentGatewaySetting $config, string $transazione): ?float
+    {
+        try {
+            $client = new StripeClient($config->stripe_secret_key);
+            // Donazione che si ripete: dalla fattura al suo pagamento
+            $pagamento = str_starts_with($transazione, 'in_')
+                ? data_get($client->invoicePayments->all(['invoice' => $transazione, 'status' => 'paid', 'limit' => 1])->toArray(), 'data.0.payment.payment_intent')
+                : $transazione;
+            if (! is_string($pagamento) || ! str_starts_with($pagamento, 'pi_')) {
+                return null;
+            }
+
+            return self::commissioneDa($client->paymentIntents->retrieve($pagamento, ['expand' => ['latest_charge.balance_transaction']])->toArray(), (string) ($config->valuta ?: 'eur'));
+        } catch (ApiErrorException|\InvalidArgumentException $e) {
+            Log::warning('StripeGateway::commissione', ['transazione' => $transazione, 'error' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    /**
+     * La commissione arriva poco dopo il pagamento; in un'altra valuta non è
+     * confrontabile con l'incasso.
+     *
+     * @param  array<string, mixed>  $pagamento
+     */
+    public static function commissioneDa(array $pagamento, string $valuta): ?float
+    {
+        $saldo = data_get($pagamento, 'latest_charge.balance_transaction');
+
+        return is_array($saldo) && is_int($saldo['fee'] ?? null) && strtolower((string) ($saldo['currency'] ?? '')) === strtolower($valuta)
+            ? round($saldo['fee'] / 100, 2)
+            : null;
+    }
+
     public function cancelSubscription(PaymentGatewaySetting $config, string $subscriptionId): bool
     {
         try {

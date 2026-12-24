@@ -7,7 +7,7 @@
 @section('content')
 <div class="pt-3 pb-2 mb-3 border-bottom">
     <h1 class="h2"><i class="bi bi-safe me-2"></i>Conti e casse</h1>
-    <p class="text-muted mb-0">Quanto c'è oggi in ogni posto in cui l'associazione tiene il denaro.</p>
+    <p class="text-muted mb-0">Quanto c'è oggi in ogni posto in cui l'associazione tiene il denaro. <a href="{{ route('conti.accrediti.index') }}">Accrediti dei pagamenti online</a></p>
 </div>
 
 <div class="row g-3 mb-4">

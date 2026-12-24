@@ -202,6 +202,11 @@ class Flussi02_TesseramentoEconomiaFlussiTest extends TestCase
             /** @param list<string|null> $risposte */
             public function __construct(public array $risposte) {}
 
+            public function commissione(PaymentGatewaySetting $config, string $transazione): ?float
+            {
+                return null;
+            }
+
             public function createSubscriptionCheckout(PaymentGatewaySetting $config, DonazioneRicorrente $ricorrenza, string $successUrl, string $cancelUrl): ?string
             {
                 return null;
@@ -266,6 +271,11 @@ class Flussi02_TesseramentoEconomiaFlussiTest extends TestCase
              * @param  list<bool>  $firme
              * @param  array<string, mixed>|null  $rispostaCapture
              */
+            public function commissione(PaymentGatewaySetting $config, string $captureId): ?float
+            {
+                return null;
+            }
+
             public function __construct(public array $firme, public ?array $rispostaCapture) {}
 
             public function createOrder(PaymentGatewaySetting $config, Pagabile $pagabile, string $returnUrl, string $cancelUrl): ?string

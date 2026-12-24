@@ -38,6 +38,9 @@ interface StripeGatewayInterface
         string $cancelUrl
     ): ?string;
 
+    /** Commissione di un pagamento (pi_…) o di una fattura (in_…), null se non è ancora nota. */
+    public function commissione(PaymentGatewaySetting $config, string $transazione): ?float;
+
     /** Vero se l'abbonamento non farà altri addebiti. */
     public function cancelSubscription(PaymentGatewaySetting $config, string $subscriptionId): bool;
 

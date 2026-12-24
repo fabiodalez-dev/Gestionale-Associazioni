@@ -1730,6 +1730,28 @@ CREATE TABLE `importazioni_errori` (
   CONSTRAINT `importazioni_errori_importazione_id_foreign` FOREIGN KEY (`importazione_id`) REFERENCES `importazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `incassi_online`;
+CREATE TABLE `incassi_online` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `movimento_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `gateway` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `transazione` varchar(191) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `data` date NOT NULL,
+  `lordo` decimal(12,2) NOT NULL,
+  `commissione` decimal(12,2) DEFAULT NULL,
+  `giroconto_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `incassi_online_movimento_id_unique` (`movimento_id`),
+  KEY `incassi_online_associazione_id_foreign` (`associazione_id`),
+  KEY `incassi_online_giroconto_id_foreign` (`giroconto_id`),
+  CONSTRAINT `incassi_online_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `incassi_online_giroconto_id_foreign` FOREIGN KEY (`giroconto_id`) REFERENCES `giroconti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `incassi_online_movimento_id_foreign` FOREIGN KEY (`movimento_id`) REFERENCES `movimenti` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `iscrizioni_corso`;
 CREATE TABLE `iscrizioni_corso` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -4372,6 +4394,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_24_170000_add_indirizzo_esterno_to_elenchi_trasparenza', 1),
 ('2026_12_24_180000_add_forfettari_to_rimborsi_spese', 1),
 ('2026_12_24_190000_create_riduzioni_quota_table', 1),
-('2026_12_24_200000_add_preavviso_decadenza_to_quote', 1);
+('2026_12_24_200000_add_preavviso_decadenza_to_quote', 1),
+('2026_12_24_210000_create_incassi_online_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

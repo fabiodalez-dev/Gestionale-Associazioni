@@ -266,6 +266,11 @@ class Flussi03_EventiPrenotazioniFlussiTest extends TestCase
             /** @var list<array{tipo: string, id: string, importo: float}> */
             public array $checkout = [];
 
+            public function commissione(PaymentGatewaySetting $config, string $transazione): ?float
+            {
+                return null;
+            }
+
             public function createSubscriptionCheckout(PaymentGatewaySetting $config, DonazioneRicorrente $ricorrenza, string $successUrl, string $cancelUrl): ?string
             {
                 return null;

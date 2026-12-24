@@ -14,6 +14,9 @@ final class EsitoScalo
 {
     public const SCALATO = 'scalato';
 
+    /** C'è un carnet da cui scalare, non ancora fatto. */
+    public const DA_SCALARE = 'da_scalare';
+
     public const GIA_SCALATO = 'gia_scalato';
 
     public const NON_NECESSARIO = 'non_necessario';
@@ -30,6 +33,11 @@ final class EsitoScalo
     public function scalato(): bool
     {
         return $this->esito === self::SCALATO;
+    }
+
+    public function daScalare(): bool
+    {
+        return $this->esito === self::DA_SCALARE;
     }
 
     public function senzaIngressi(): bool

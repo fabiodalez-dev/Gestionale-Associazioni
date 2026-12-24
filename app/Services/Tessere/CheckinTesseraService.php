@@ -76,27 +76,7 @@ class CheckinTesseraService
         // bloccante): un check-in concorrente dello stesso socio vede lo
         // scalo di questo
         try {
-            [$giaRegistrato, $scalo] = DB::transaction(function () use ($evento, $socio, $utenteId, $associazioneId, $lezione, $asd, $operatore): array {
-                if ($lezione) {
-                    $this->carnet->bloccaCarnet($socio);
-                }
-
-                $giaRegistrato = $this->registraPartecipazione($evento, $socio, $utenteId, $associazioneId);
-
-                // Anche per chi risulta già Confermato: la conferma può venire
-                // dall'elenco partecipanti, senza check-in. Lo scalo è
-                // idempotente (un ingresso già scalato non si riscala)
-                $scalo = $lezione
-                    ? $this->carnet->scalaPerLezione($socio, $evento, $operatore)
-                    : null;
-
-                if ($scalo !== null && $scalo->senzaIngressi() && $asd->carnet_senza_ingressi === AsdSettings::CARNET_BLOCCO) {
-                    // Annulla anche la partecipazione appena registrata
-                    throw new CarnetSenzaIngressiException;
-                }
-
-                return [$giaRegistrato, $scalo];
-            });
+            [$giaRegistrato, $scalo] = $this->registraSocio($evento, $socio, $utenteId, $operatore);
         } catch (CarnetSenzaIngressiException $e) {
             return $this->errore(EsitoLettura::NON_VALIDO, $e->getMessage(), CarnetSenzaIngressiException::CODICE, 400);
         }
@@ -140,6 +120,48 @@ class CheckinTesseraService
               'nome' => $scalo->carnet->nome,
               'ingressi_residui' => $scalo->carnet->ingressi_residui,
           ]] : []));
+    }
+
+    /**
+     * Presenza di un socio già scelto, con lo scalo del carnet per le
+     * lezioni. Con $controlla vale anche l'ammissione al check-in (socio
+     * attivo, tessera, certificato), che registra() ha già fatto.
+     *
+     * @return array{bool, ?EsitoScalo} già presente, esito dello scalo
+     *
+     * @throws CarnetSenzaIngressiException
+     * @throws SocioNonAmmessoException
+     */
+    public function registraSocio(Evento $evento, Socio $socio, ?string $utenteId = null, ?Utente $operatore = null, bool $controlla = false): array
+    {
+        $associazioneId = $evento->associazione_id;
+        $asd = $this->impostazioniAsd($associazioneId);
+        $lezione = $asd !== null && $evento->isLezione();
+        if ($controlla) {
+            $this->identifica->ammesso($socio, $asd === null || $asd->certificatoPerCheckin($lezione));
+        }
+
+        return DB::transaction(function () use ($evento, $socio, $utenteId, $associazioneId, $lezione, $asd, $operatore): array {
+            if ($lezione) {
+                $this->carnet->bloccaCarnet($socio);
+            }
+
+            $giaRegistrato = $this->registraPartecipazione($evento, $socio, $utenteId, $associazioneId);
+
+            // Anche per chi risulta già Confermato: la conferma può venire
+            // dall'elenco partecipanti, senza check-in. Lo scalo è
+            // idempotente (un ingresso già scalato non si riscala)
+            $scalo = $lezione
+                ? $this->carnet->scalaPerLezione($socio, $evento, $operatore)
+                : null;
+
+            if ($scalo !== null && $scalo->senzaIngressi() && $asd->carnet_senza_ingressi === AsdSettings::CARNET_BLOCCO) {
+                // Annulla anche la partecipazione appena registrata
+                throw new CarnetSenzaIngressiException;
+            }
+
+            return [$giaRegistrato, $scalo];
+        });
     }
 
     /**

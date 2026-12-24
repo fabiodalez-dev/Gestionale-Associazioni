@@ -53,7 +53,7 @@
         <tbody>
             @forelse ($istruttori as $istruttore)
                 <tr>
-                    <td><a href="{{ route('istruttori.show', $istruttore) }}">{{ $istruttore->cognome }} {{ $istruttore->nome }}</a></td>
+                    <td><a href="{{ route('istruttori.show', $istruttore) }}">{{ $istruttore->cognome }} {{ $istruttore->nome }}</a>@if ($istruttore->proposte_in_attesa > 0) <span class="badge text-bg-warning">{{ $istruttore->proposte_in_attesa }} {{ $istruttore->proposte_in_attesa === 1 ? 'proposta' : 'proposte' }} di ore</span>@endif</td>
                     <td>{{ $istruttore->qualifica ?? '—' }}</td>
                     <td class="small">{{ $istruttore->etichettaCompenso() }}<span class="text-muted"> · {{ $istruttore->descrizioneTariffa() }}</span></td>
                     <td class="text-end">{{ $istruttore->assegnazioni_count }}</td>

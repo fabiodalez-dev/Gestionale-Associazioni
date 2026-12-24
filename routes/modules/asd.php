@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AreaSoci\IstruttoreController as LezioniIstruttoreController;
 use App\Http\Controllers\Asd\AffiliazioneController;
 use App\Http\Controllers\Asd\CarnetController;
 use App\Http\Controllers\Asd\CertificatiMediciController;
@@ -16,6 +17,8 @@ use App\Http\Controllers\Asd\TesseramentoSportivoController;
 use App\Http\Controllers\Economia\CategoriaMovimentoController;
 use App\Http\Controllers\Economia\RiepilogoIvaController;
 use App\Http\Controllers\Struttura\AsdController;
+use App\Http\Middleware\AreaSoci\AutenticaSocio;
+use App\Http\Middleware\AreaSoci\EnsureSocioValido;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -131,6 +134,7 @@ Route::middleware(['auth', 'tenant', 'corsi'])->group(function () {
     Route::post('/istruttori/{istruttore}/ore', [OreIstruttoriController::class, 'store'])->name('istruttori.ore.store');
     Route::put('/istruttori/{istruttore}/ore/{ora}', [OreIstruttoriController::class, 'update'])->name('istruttori.ore.update');
     Route::delete('/istruttori/{istruttore}/ore/{ora}', [OreIstruttoriController::class, 'destroy'])->name('istruttori.ore.destroy');
+    Route::post('/istruttori/{istruttore}/proposte/{proposta}', [OreIstruttoriController::class, 'valutaProposta'])->name('istruttori.proposte.valuta');
     Route::post('/istruttori/{istruttore}/compensi', [CompensoController::class, 'store'])->name('istruttori.compensi.store');
 
     // Compensi: riepilogo per anno solare con le soglie, export, pagamento
@@ -141,3 +145,14 @@ Route::middleware(['auth', 'tenant', 'corsi'])->group(function () {
     Route::post('/compensi-istruttori/{compenso}/pagamento', [CompensoController::class, 'paga'])->name('compensi-istruttori.pagamento');
     Route::delete('/compensi-istruttori/{compenso}/pagamento', [CompensoController::class, 'annullaPagamento'])->name('compensi-istruttori.pagamento.destroy');
 });
+
+// «I miei corsi»: area soci del socio che insegna
+Route::prefix('area-soci')->name('area-soci.')
+    ->middleware([AutenticaSocio::class.':socio', EnsureSocioValido::class, 'tenant'])
+    ->group(function (): void {
+        Route::get('/lezioni', [LezioniIstruttoreController::class, 'index'])->name('lezioni');
+        Route::get('/lezioni/{lezione}', [LezioniIstruttoreController::class, 'show'])->whereUuid('lezione')->name('lezioni.show');
+        Route::post('/lezioni/{lezione}', [LezioniIstruttoreController::class, 'appello'])->whereUuid('lezione')->middleware('throttle:30,1')->name('lezioni.appello');
+        Route::get('/lezioni/{lezione}/foto/{socio}', [LezioniIstruttoreController::class, 'foto'])->whereUuid(['lezione', 'socio'])->name('lezioni.foto');
+        Route::post('/ore', [LezioniIstruttoreController::class, 'proponi'])->middleware('throttle:20,1')->name('ore.store');
+    });

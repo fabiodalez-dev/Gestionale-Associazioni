@@ -2745,6 +2745,29 @@ CREATE TABLE `proposte` (
   CONSTRAINT `proposte_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `proposte_ore`;
+CREATE TABLE `proposte_ore` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `istruttore_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `corso_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `data` date NOT NULL,
+  `ore` decimal(5,2) NOT NULL,
+  `note` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `stato` varchar(12) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'in_attesa',
+  `motivo` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `valutata_at` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `proposte_ore_associazione_id_foreign` (`associazione_id`),
+  KEY `proposte_ore_istruttore_id_foreign` (`istruttore_id`),
+  KEY `proposte_ore_corso_id_foreign` (`corso_id`),
+  CONSTRAINT `proposte_ore_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `proposte_ore_corso_id_foreign` FOREIGN KEY (`corso_id`) REFERENCES `corsi` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `proposte_ore_istruttore_id_foreign` FOREIGN KEY (`istruttore_id`) REFERENCES `istruttori` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `protocollo`;
 CREATE TABLE `protocollo` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -4472,6 +4495,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_24_210000_create_incassi_online_table', 1),
 ('2026_12_24_220000_create_tariffe_evento_tables', 1),
 ('2026_12_24_230000_create_pagamenti_prenotazione_table', 1),
-('2026_12_24_235000_add_quota_to_lettera_destinatari_table', 1);
+('2026_12_24_235000_add_quota_to_lettera_destinatari_table', 1),
+('2026_12_25_100000_create_proposte_ore_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

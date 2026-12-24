@@ -170,6 +170,27 @@
     </form>
 @endif
 
+{{-- Ore proposte dall'area soci --}}
+@if ($puoRegistrareOre && $proposte->isNotEmpty())
+    <h2 class="h5 mt-4">Ore proposte da valutare <span class="text-muted fw-normal">({{ $proposte->count() }})</span></h2>
+    @error('proposta')<div class="text-danger small mb-2">{{ $message }}</div>@enderror
+    @error('motivo')<div class="text-danger small mb-2">{{ $message }}</div>@enderror
+    <ul class="list-group mb-4">
+        @foreach ($proposte as $proposta)
+            <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span>{{ $proposta->data->format('d/m/Y') }} · {{ $numero($proposta->ore) }} h · {{ $proposta->corso->nome ?? 'Senza corso' }}<span class="d-block small text-muted">{{ $proposta->note }}</span></span>
+                <form method="POST" action="{{ route('istruttori.proposte.valuta', [$istruttore, $proposta]) }}" class="d-flex flex-wrap gap-1">
+                    @csrf
+                    <label class="visually-hidden" for="motivo-{{ $proposta->id }}">Motivo del rifiuto</label>
+                    <input type="text" class="form-control form-control-sm" id="motivo-{{ $proposta->id }}" name="motivo" maxlength="500" placeholder="Motivo, se rifiuti" style="max-width: 14rem">
+                    <button type="submit" name="esito" value="approva" class="btn btn-sm btn-primary">Approva</button>
+                    <button type="submit" name="esito" value="rifiuta" class="btn btn-sm btn-outline-danger">Rifiuta</button>
+                </form>
+            </li>
+        @endforeach
+    </ul>
+@endif
+
 {{-- Ore --}}
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2 mt-4">
     <h2 class="h5 mb-0">Ore <span class="text-muted fw-normal">({{ $numero($oreDaLiquidare) }} da liquidare)</span></h2>

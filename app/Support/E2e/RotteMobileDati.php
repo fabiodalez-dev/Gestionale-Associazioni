@@ -64,6 +64,7 @@ use App\Models\VolontarioRegistro;
 use App\Models\WebhookUscita;
 use App\Services\Soci\NumeroProgressivoService;
 use App\Services\Tessere\AnnoSociale;
+use App\Settings\CorsiSettings;
 use Illuminate\Support\Str;
 
 /**
@@ -88,6 +89,7 @@ final class RotteMobileDati
         if (! $tenant->asd()->attiva) {
             $tenant->asd()->aggiorna(['attiva' => true]);
         }
+        $tenant->impostazioni(CorsiSettings::class)->aggiorna(['area_istruttori' => true]);
 
         $esistente = Socio::withoutGlobalScopes()->where('email', self::SOCIO_EMAIL)->first();
         if ($esistente !== null) {

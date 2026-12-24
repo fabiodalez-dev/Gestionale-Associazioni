@@ -8,6 +8,7 @@ use App\Http\Requests\Asd\IstruttoreRequest;
 use App\Models\Corso;
 use App\Models\CorsoIstruttore;
 use App\Models\Istruttore;
+use App\Models\PropostaOre;
 use App\Models\Socio;
 use App\Services\Asd\CompensiService;
 use App\Services\Asd\OreIstruttoriService;
@@ -51,7 +52,7 @@ class IstruttoreController extends Controller
         $cerca = trim((string) $request->query('cerca', ''));
 
         $istruttori = Istruttore::query()
-            ->withCount('assegnazioni')
+            ->withCount(['assegnazioni', 'proposteOre as proposte_in_attesa' => fn (Builder $q) => $q->where('stato', PropostaOre::STATO_IN_ATTESA)])
             ->withSum(['ore as ore_da_liquidare' => fn (Builder $q) => $q->whereNull('compenso_id')], 'ore')
             ->when($stato === 'attivi', fn (Builder $q) => $q->where('attivo', true))
             ->when($stato === 'non_attivi', fn (Builder $q) => $q->where('attivo', false))
@@ -130,6 +131,7 @@ class IstruttoreController extends Controller
                 ->where('stato', '!=', Corso::STATO_ARCHIVIATO)
                 ->orderBy('nome')
                 ->get(['id', 'nome']),
+            'proposte' => $istruttore->proposteOre()->with(['corso' => fn ($q) => $q->withTrashed()->select('id', 'nome')])->where('stato', PropostaOre::STATO_IN_ATTESA)->orderBy('data')->get(),
             'lezioniDaRegistrare' => $this->ore->lezioniDaRegistrare($istruttore),
             'ore' => $ore,
             'oreDaLiquidare' => (float) $istruttore->ore()->whereNull('compenso_id')->sum('ore'),

@@ -117,7 +117,7 @@ class CarnetService
      * lezione. Non scala se il socio ha un'iscrizione attiva al corso con
      * un abbonamento a periodo (o senza piano) che copre il giorno della
      * lezione. Tra i carnet utilizzabili (del corso o generici) usa quello
-     * che scade prima.
+     * che scade prima. Per una lezione passata conta chi valeva quel giorno.
      */
     public function scalaPerLezione(Socio $socio, Evento $evento, ?Utente $operatore = null): EsitoScalo
     {
@@ -126,26 +126,40 @@ class CarnetService
         }
 
         return $this->conFreno($socio, 'e', (string) $evento->id, fn (): EsitoScalo => DB::transaction(function () use ($socio, $evento, $operatore): EsitoScalo {
-            $carnet = $this->bloccaCarnet($socio);
-
-            $giaScalato = $this->giaScalato($carnet, 'evento_id', (string) $evento->id);
-            if ($giaScalato !== null) {
-                return new EsitoScalo(EsitoScalo::GIA_SCALATO, $giaScalato);
+            $esito = $this->valuta($this->bloccaCarnet($socio), $socio, $evento);
+            if (! $esito->daScalare() || $esito->carnet === null) {
+                return $esito;
             }
 
-            if ($this->copertoDaAbbonamento($socio, $evento)) {
-                return new EsitoScalo(EsitoScalo::NON_NECESSARIO);
-            }
+            $this->scala($esito->carnet, $operatore, eventoId: (string) $evento->id);
 
-            $scelto = $this->scegli($carnet, fn (Carnet $c) => $c->corso_id === null || $c->corso_id === $evento->corso_id);
-            if ($scelto === null) {
-                return new EsitoScalo(EsitoScalo::NESSUN_INGRESSO);
-            }
-
-            $this->scala($scelto, $operatore, eventoId: (string) $evento->id);
-
-            return new EsitoScalo(EsitoScalo::SCALATO, $scelto);
+            return new EsitoScalo(EsitoScalo::SCALATO, $esito->carnet);
         }));
+    }
+
+    /** Che cosa farebbe scalaPerLezione(), senza scalare. */
+    public function valutaLezione(Socio $socio, Evento $evento): EsitoScalo
+    {
+        return $evento->corso_id === null || $this->impostazioni($socio) === null
+            ? new EsitoScalo(EsitoScalo::NON_APPLICABILE)
+            : $this->valuta(Carnet::query()->withoutGlobalScopes()->where('associazione_id', $socio->associazione_id)->where('socio_id', $socio->id)->get(), $socio, $evento);
+    }
+
+    /** @param  Collection<int, Carnet>  $carnet */
+    private function valuta(Collection $carnet, Socio $socio, Evento $evento): EsitoScalo
+    {
+        $giaScalato = $this->giaScalato($carnet, 'evento_id', (string) $evento->id);
+        if ($giaScalato !== null) {
+            return new EsitoScalo(EsitoScalo::GIA_SCALATO, $giaScalato);
+        }
+        if ($this->copertoDaAbbonamento($socio, $evento)) {
+            return new EsitoScalo(EsitoScalo::NON_NECESSARIO);
+        }
+
+        $giorno = $evento->data_evento->copy()->startOfDay()->min(today());
+        $scelto = $this->scegli($carnet, fn (Carnet $c) => $c->corso_id === null || $c->corso_id === $evento->corso_id, $giorno);
+
+        return new EsitoScalo($scelto === null ? EsitoScalo::NESSUN_INGRESSO : EsitoScalo::DA_SCALARE, $scelto);
     }
 
     /**
@@ -411,7 +425,7 @@ class CarnetService
      * Iscrizione attiva al corso della lezione con un abbonamento a periodo
      * (o senza piano) che copre il giorno della lezione.
      */
-    private function copertoDaAbbonamento(Socio $socio, Evento $evento): bool
+    public function copertoDaAbbonamento(Socio $socio, Evento $evento): bool
     {
         $giorno = $evento->data_evento->toDateString();
 
@@ -445,10 +459,10 @@ class CarnetService
      * @param  Collection<int, Carnet>  $carnet
      * @param  callable(Carnet): bool  $ammesso
      */
-    private function scegli(Collection $carnet, callable $ammesso): ?Carnet
+    private function scegli(Collection $carnet, callable $ammesso, ?CarbonInterface $giorno = null): ?Carnet
     {
         return $carnet
-            ->filter(fn (Carnet $c) => $c->isUtilizzabile() && $ammesso($c))
+            ->filter(fn (Carnet $c) => $c->isUtilizzabile($giorno) && $ammesso($c))
             ->sortBy(fn (Carnet $c) => [
                 $c->data_scadenza === null ? 1 : 0,
                 $c->data_scadenza?->toDateString() ?? '',

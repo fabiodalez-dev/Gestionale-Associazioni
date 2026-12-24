@@ -127,6 +127,14 @@ class Istruttore extends Model
     }
 
     /**
+     * @return HasMany<PropostaOre, $this>
+     */
+    public function proposteOre(): HasMany
+    {
+        return $this->hasMany(PropostaOre::class, 'istruttore_id');
+    }
+
+    /**
      * @param  Builder<Istruttore>  $query
      * @return Builder<Istruttore>
      */

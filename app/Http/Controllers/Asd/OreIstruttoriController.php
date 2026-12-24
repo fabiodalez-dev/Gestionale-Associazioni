@@ -8,12 +8,15 @@ use App\Http\Requests\Asd\OraIstruttoreRequest;
 use App\Http\Requests\Asd\RegistraLezioniIstruttoreRequest;
 use App\Models\Istruttore;
 use App\Models\OraIstruttore;
+use App\Models\PropostaOre;
 use App\Models\Utente;
+use App\Services\Asd\AreaIstruttore;
 use App\Services\Asd\OreIstruttoriService;
 use App\Support\ParolaDocente;
 use Carbon\Carbon;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 
 /**
  * Ore degli istruttori (modalità ASD/SSD, issue #83, fase 4): lezioni
@@ -88,6 +91,23 @@ class OreIstruttoriController extends Controller
         $this->ore->elimina($ora);
 
         return redirect()->route('istruttori.show', $istruttore)->with('success', 'Ore eliminate.');
+    }
+
+    /** Ore proposte dall'istruttore in area soci: approvate diventano ore da liquidare. */
+    public function valutaProposta(Request $request, Istruttore $istruttore, PropostaOre $proposta, AreaIstruttore $area): RedirectResponse
+    {
+        abort_unless($proposta->istruttore_id === $istruttore->id, 404);
+        $this->authorize('create', OraIstruttore::class);
+        $this->authorize('view', $istruttore);
+        $dati = $request->validate(['esito' => ['required', 'in:approva,rifiuta'], 'motivo' => ['nullable', 'required_if:esito,rifiuta', 'string', 'max:500']], ['motivo.required_if' => 'Scrivi il motivo del rifiuto.']);
+
+        if ($dati['esito'] === 'approva') {
+            $area->approva($proposta, $this->operatore());
+        } else {
+            $area->rifiuta($proposta, (string) $dati['motivo']);
+        }
+
+        return redirect()->route('istruttori.show', $istruttore)->with('success', $dati['esito'] === 'approva' ? 'Ore approvate.' : 'Proposta rifiutata.');
     }
 
     private function operatore(): ?Utente

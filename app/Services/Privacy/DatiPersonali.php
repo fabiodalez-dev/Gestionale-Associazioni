@@ -89,11 +89,13 @@ class DatiPersonali
                 ->with([
                     'ore' => fn ($q) => $q->withoutGlobalScopes()->orderBy('data'),
                     'compensi' => fn ($q) => $q->withoutGlobalScopes()->orderBy('periodo_dal'),
+                    'proposteOre' => fn ($q) => $q->withoutGlobalScopes()->orderBy('data'),
                 ])
                 ->orderBy('created_at')->get()
                 ->map(fn (Istruttore $i) => $this->riga($i, [
                     'ore' => $this->righe($i->ore, ['istruttore_id', 'corso_id', 'evento_id', 'compenso_id', 'registrato_da']),
                     'compensi' => $this->righe($i->compensi, ['istruttore_id']),
+                    'ore_proposte' => $this->righe($i->proposteOre, ['istruttore_id', 'corso_id']),
                 ]))->all(),
             // Fase 5: firme dei moduli pubblici (prove della firma elettronica
             // semplice), con il file dell'immagine nell'archivio

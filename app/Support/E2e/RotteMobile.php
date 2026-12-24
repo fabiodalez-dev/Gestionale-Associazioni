@@ -69,6 +69,7 @@ final class RotteMobile
      */
     private const RECORD_CON = [
         'eventi/{evento}/serie' => ['evento' => 'serie_id'],
+        'area-soci/lezioni/{lezione}' => ['lezione' => 'istruttore_id'],
         // Solo un import ancora in corso ha la pagina di avanzamento (gli
         // altri rimandano al dettaglio): ha ancora il file parcheggiato
         'soci/import/{importazione}/avanzamento' => ['importazione' => 'percorso_file'],

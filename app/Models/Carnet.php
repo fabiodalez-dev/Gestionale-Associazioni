@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSedeTramite;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -126,11 +127,12 @@ class Carnet extends Model
                 ->orWhereDate($query->qualifyColumn('data_scadenza'), '>=', today()->toDateString()));
     }
 
-    public function isUtilizzabile(): bool
+    /** Vale oggi, o nel giorno indicato anche se poi è scaduto. */
+    public function isUtilizzabile(?CarbonInterface $giorno = null): bool
     {
-        return $this->stato === self::STATO_ATTIVO
+        return in_array($this->stato, [self::STATO_ATTIVO, self::STATO_SCADUTO], true)
             && $this->ingressi_residui > 0
-            && ($this->data_scadenza === null || $this->data_scadenza->gte(today()));
+            && ($this->data_scadenza === null || $this->data_scadenza->gte($giorno ?? today()));
     }
 
     public function etichettaStato(): string

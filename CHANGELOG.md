@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Esportazione completa dell'associazione.** Da Configurazioni, l'amministratore o il presidente chiede un archivio ZIP con tutte le tabelle dell'associazione, in CSV e JSON, e i file caricati. Servono password e codice di verifica, sia per chiederlo sia per scaricarlo. Si prepara in coda, gli altri amministratori ricevono un avviso e dopo 24 ore si cancella. Restano fuori password, chiavi dei servizi esterni, segnalazioni safeguarding e le schede riservate che chi lo chiede non può leggere.
+
 ## [0.10.0] - 2026-12-24
 
 Delibere, abilitazioni, infortuni, lotterie, email non recapitate, moduli online e conservazione dei dati. 7 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione.

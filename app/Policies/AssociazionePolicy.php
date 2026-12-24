@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Models\Associazione;
 use App\Models\Utente;
 use App\Policies\Concerns\AuthorizesModulePermissions;
+use App\Support\PerimetroSedi;
 
 /**
  * CRUD associazioni: esclusiva super_admin (spec struttura §1, §8).
@@ -58,6 +59,18 @@ class AssociazionePolicy
 
         return $utente->isAdminAssociazione()
             && $utente->associazione_id === $associazione->id;
+    }
+
+    /**
+     * Archivio completo dei dati: solo amministratore e presidente, con la
+     * vista su tutte le sedi.
+     */
+    public function esportaTutto(Utente $utente, Associazione $associazione): bool
+    {
+        return $utente->isSuperAdmin()
+            || ($utente->associazione_id === $associazione->id
+                && ($utente->isAdminAssociazione() || $utente->hasRole('presidente'))
+                && PerimetroSedi::sediDi($utente) === null);
     }
 
     /**

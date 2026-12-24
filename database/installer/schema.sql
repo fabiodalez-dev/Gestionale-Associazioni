@@ -1461,6 +1461,25 @@ CREATE TABLE `esercizi` (
   CONSTRAINT `esercizi_riunione_id_foreign` FOREIGN KEY (`riunione_id`) REFERENCES `riunioni` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `esportazioni`;
+CREATE TABLE `esportazioni` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `utente_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `richiesta_da` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `stato` varchar(15) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `avanzamento` mediumtext COLLATE utf8mb4_unicode_ci,
+  `parti` text COLLATE utf8mb4_unicode_ci,
+  `scade_il` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `esportazioni_associazione_id_foreign` (`associazione_id`),
+  KEY `esportazioni_utente_id_foreign` (`utente_id`),
+  CONSTRAINT `esportazioni_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `esportazioni_utente_id_foreign` FOREIGN KEY (`utente_id`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `estratto_conto_righe`;
 CREATE TABLE `estratto_conto_righe` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -4883,6 +4902,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_130000_create_manifestazioni_sorte_table', 1),
 ('2026_12_26_140000_add_email_errori_to_soci_table', 1),
 ('2026_12_26_150000_create_moduli_tables', 1),
-('2026_12_26_160000_create_conservazione_tables', 1);
+('2026_12_26_160000_create_conservazione_tables', 1),
+('2026_12_26_170000_create_esportazioni_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

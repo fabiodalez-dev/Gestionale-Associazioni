@@ -718,6 +718,48 @@ CREATE TABLE `contatti_esterni` (
   CONSTRAINT `contatti_esterni_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `conte_cassa`;
+CREATE TABLE `conte_cassa` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `conto_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `data` date NOT NULL,
+  `contato` decimal(12,2) NOT NULL,
+  `atteso` decimal(12,2) NOT NULL,
+  `nota` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `registrata_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `conte_cassa_associazione_id_foreign` (`associazione_id`),
+  KEY `conte_cassa_conto_id_foreign` (`conto_id`),
+  KEY `conte_cassa_registrata_da_foreign` (`registrata_da`),
+  CONSTRAINT `conte_cassa_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `conte_cassa_conto_id_foreign` FOREIGN KEY (`conto_id`) REFERENCES `conti` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `conte_cassa_registrata_da_foreign` FOREIGN KEY (`registrata_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `conti`;
+CREATE TABLE `conti` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `sede_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nome` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tipo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `iban` varchar(34) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `metodi` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `saldo_iniziale` decimal(12,2) NOT NULL DEFAULT '0.00',
+  `saldo_dal` date NOT NULL,
+  `attivo` tinyint(1) NOT NULL DEFAULT '1',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `conti_associazione_id_foreign` (`associazione_id`),
+  KEY `conti_sede_id_foreign` (`sede_id`),
+  CONSTRAINT `conti_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `conti_sede_id_foreign` FOREIGN KEY (`sede_id`) REFERENCES `sedi` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `contributi_cinque_per_mille`;
 CREATE TABLE `contributi_cinque_per_mille` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -1586,6 +1628,29 @@ CREATE TABLE `firme_modulo` (
   CONSTRAINT `firme_modulo_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `giroconti`;
+CREATE TABLE `giroconti` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `da_conto_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `a_conto_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `data` date NOT NULL,
+  `importo` decimal(12,2) NOT NULL,
+  `descrizione` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `registrato_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `giroconti_associazione_id_foreign` (`associazione_id`),
+  KEY `giroconti_da_conto_id_foreign` (`da_conto_id`),
+  KEY `giroconti_a_conto_id_foreign` (`a_conto_id`),
+  KEY `giroconti_registrato_da_foreign` (`registrato_da`),
+  CONSTRAINT `giroconti_a_conto_id_foreign` FOREIGN KEY (`a_conto_id`) REFERENCES `conti` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `giroconti_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `giroconti_da_conto_id_foreign` FOREIGN KEY (`da_conto_id`) REFERENCES `conti` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `giroconti_registrato_da_foreign` FOREIGN KEY (`registrato_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `gruppi_dinamici`;
 CREATE TABLE `gruppi_dinamici` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -2108,6 +2173,7 @@ CREATE TABLE `movimenti` (
   `registrato_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `conto_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_movimenti_origine` (`origine_type`,`origine_id`),
   KEY `movimenti_origine_type_origine_id_index` (`origine_type`,`origine_id`),
@@ -2119,8 +2185,10 @@ CREATE TABLE `movimenti` (
   KEY `movimenti_progetto_id_index` (`progetto_id`),
   KEY `movimenti_sede_id_index` (`sede_id`),
   KEY `movimenti_raccolta_id_foreign` (`raccolta_id`),
+  KEY `movimenti_conto_id_foreign` (`conto_id`),
   CONSTRAINT `movimenti_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `movimenti_categoria_id_foreign` FOREIGN KEY (`categoria_id`) REFERENCES `categorie_movimento` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `movimenti_conto_id_foreign` FOREIGN KEY (`conto_id`) REFERENCES `conti` (`id`) ON DELETE SET NULL,
   CONSTRAINT `movimenti_progetto_id_foreign` FOREIGN KEY (`progetto_id`) REFERENCES `progetti` (`id`) ON DELETE SET NULL,
   CONSTRAINT `movimenti_raccolta_id_foreign` FOREIGN KEY (`raccolta_id`) REFERENCES `raccolte_fondi` (`id`) ON DELETE SET NULL,
   CONSTRAINT `movimenti_registrato_da_foreign` FOREIGN KEY (`registrato_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
@@ -4260,6 +4328,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_24_125000_make_email_nullable_on_soci', 1),
 ('2026_12_24_130000_create_lettere_tables', 1),
 ('2026_12_24_140000_add_dimensioni_to_rendiconti_cassa', 1),
-('2026_12_24_150000_create_trasparenza_tables', 1);
+('2026_12_24_150000_create_trasparenza_tables', 1),
+('2026_12_24_160000_create_conti_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -3,6 +3,7 @@
 use App\Http\Controllers\AreaSoci\RimborsiController;
 use App\Http\Controllers\Banca\EstrattoBancaController;
 use App\Http\Controllers\Economia\CinquePerMilleController;
+use App\Http\Controllers\Economia\ContoController;
 use App\Http\Controllers\Economia\DonazioneAdminController;
 use App\Http\Controllers\Economia\DonazionePubblicaController;
 use App\Http\Controllers\Economia\EconomiaEventoController;
@@ -52,6 +53,19 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::get('/report-economico/export', [ReportEconomicoController::class, 'export'])->name('report-economico.export');
 
     // Rendiconto per cassa degli ETS (Modelli D ed E)
+    // Conti e casse: saldi, giroconti, conta di cassa
+    Route::prefix('conti')->name('conti.')->group(function (): void {
+        Route::get('/', [ContoController::class, 'index'])->name('index');
+        Route::post('/', [ContoController::class, 'store'])->name('store');
+        Route::post('/assegna', [ContoController::class, 'assegna'])->name('assegna');
+        Route::delete('/giroconti/{giroconto}', [ContoController::class, 'eliminaGiroconto'])->name('giroconti.destroy');
+        Route::get('/{conto}', [ContoController::class, 'show'])->name('show');
+        Route::put('/{conto}', [ContoController::class, 'update'])->name('update');
+        Route::delete('/{conto}', [ContoController::class, 'destroy'])->name('destroy');
+        Route::post('/{conto}/giroconti', [ContoController::class, 'giroconto'])->name('giroconti.store');
+        Route::post('/{conto}/conte', [ContoController::class, 'conta'])->name('conte.store');
+    });
+
     Route::get('/rendiconto-cassa', [RendicontoCassaController::class, 'index'])->name('rendiconto-cassa.index');
     Route::get('/rendiconto-cassa/pdf', [RendicontoCassaController::class, 'pdf'])->name('rendiconto-cassa.pdf');
     Route::post('/rendiconto-cassa/categorie', [RendicontoCassaController::class, 'creaCategoria'])->name('rendiconto-cassa.categorie');

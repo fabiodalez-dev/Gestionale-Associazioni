@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\Esercizio;
 use App\Models\Movimento;
 use App\Models\Utente;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -68,16 +69,23 @@ class ChiusuraEsercizio
             $movimento->data->toDateString(),
         ]));
         foreach ($associazioneId === null ? [] : $date as $giorno) {
-            // Si chiudono solo anni finiti: le scritture dell'anno in corso non aspettano nessuno
-            if ((int) substr($giorno, 0, 4) >= (int) now('Europe/Rome')->format('Y')) {
-                continue;
-            }
-            // Stesso blocco di chiudi(): una scrittura in corso finisce prima della chiusura o la vede
-            Associazione::query()->whereKey($associazioneId)->sharedLock()->value('id');
-            $chiuso = Esercizio::chiusoIl((string) $associazioneId, $giorno, blocca: true);
-            if ($chiuso !== null) {
-                throw ValidationException::withMessages(['data' => 'L\'esercizio '.$chiuso->etichetta().' è chiuso: i suoi movimenti non si cambiano più. Usa una data successiva o chiedi al presidente di riaprirlo.']);
-            }
+            self::controllaGiorno((string) $associazioneId, $giorno);
+        }
+    }
+
+    /** Rifiuta una scrittura datata in un esercizio chiuso. Da chiamare in transazione. */
+    public static function controllaGiorno(string $associazioneId, string $giorno): void
+    {
+        $giorno = Carbon::parse($giorno)->toDateString();
+        // Si chiudono solo anni finiti: le scritture dell'anno in corso non aspettano nessuno
+        if ((int) substr($giorno, 0, 4) >= (int) now('Europe/Rome')->format('Y')) {
+            return;
+        }
+        // Stesso blocco di chiudi(): una scrittura in corso finisce prima della chiusura o la vede
+        Associazione::query()->whereKey($associazioneId)->sharedLock()->value('id');
+        $chiuso = Esercizio::chiusoIl($associazioneId, $giorno, blocca: true);
+        if ($chiuso !== null) {
+            throw ValidationException::withMessages(['data' => 'L\'esercizio '.$chiuso->etichetta().' è chiuso: i suoi movimenti non si cambiano più. Usa una data successiva o chiedi al presidente di riaprirlo.']);
         }
     }
 }

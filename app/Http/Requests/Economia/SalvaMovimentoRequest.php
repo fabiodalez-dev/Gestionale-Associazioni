@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Economia;
 
 use App\Http\Controllers\AllegatiController;
+use App\Models\Conto;
 use App\Models\Movimento;
 use App\Rules\SedeNelPerimetro;
 use App\Settings\AsdFiscoSettings;
@@ -44,6 +45,8 @@ class SalvaMovimentoRequest extends FormRequest
             'sede_id' => SedeNelPerimetro::regole($tenantId),
             'descrizione' => ['nullable', 'string', 'max:500'],
             'metodo' => ['nullable', 'string', 'max:50'],
+            // Vuoto = quello del metodo di pagamento. exists con il modello: valgono tenant e sedi
+            'conto_id' => ['nullable', 'uuid', fn (string $campo, mixed $id, \Closure $rifiuta) => Conto::query()->whereKey($id)->exists() ? null : $rifiuta('Questo conto non esiste.')],
             // Natura fiscale (modalità ASD/SSD): vuota = quella della categoria
             'natura' => ['nullable', Rule::in(array_keys(AsdFiscoSettings::NATURE))],
             // f.13 piano "Organizzazione 3": imputazione opzionale a un progetto del tenant
@@ -70,6 +73,7 @@ class SalvaMovimentoRequest extends FormRequest
             'descrizione' => 'descrizione',
             'metodo' => 'metodo',
             'sede_id' => 'sede',
+            'conto_id' => 'conto',
             'natura' => 'natura fiscale',
             'file' => 'giustificativi',
             'file.*' => 'giustificativo',

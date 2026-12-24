@@ -20,7 +20,7 @@
     $emailActive = request()->routeIs('comunicazioni.*', 'email-templates.*', 'email-coda.*', 'email-log.*', 'email-impostazioni.*', 'email-anteprime.*', 'annunci.*', 'newsletter.*', 'sondaggi.*', 'discussioni.*', 'rubrica-soci.*', 'lettere.*');
     $apiActive = request()->routeIs('api-keys.*', 'api-docs.*', 'webhook.*');
     $registroActive = request()->routeIs('libro-soci.*', 'cessazioni.*', 'organi-sociali.*');
-    $economiaActive = request()->routeIs('prima-nota.*', 'report-economico.*', 'rendiconto-cassa.*', 'cinque-per-mille.*', 'fatture.*', 'fatture-ricevute.*', 'donazioni.*', 'categorie-movimento.*', 'riepilogo-iva.*', 'raccolte.*', 'rimborsi.*', 'preventivo.*', 'banca.*', 'sepa.*');
+    $economiaActive = request()->routeIs('prima-nota.*', 'report-economico.*', 'rendiconto-cassa.*', 'cinque-per-mille.*', 'fatture.*', 'fatture-ricevute.*', 'donazioni.*', 'categorie-movimento.*', 'riepilogo-iva.*', 'raccolte.*', 'rimborsi.*', 'preventivo.*', 'banca.*', 'sepa.*', 'conti.*');
     // Piano "Organizzazione 3": volontari/turni, spazi, inventario, progetti, riunioni e decisioni
     $organizzazioneActive = request()->routeIs('turni.*', 'volontari.*', 'spazi.*', 'attrezzature.*', 'revisioni-inventario.*', 'prestiti.*', 'progetti.*', 'riunioni.*', 'decisioni.*', 'elezioni.*', 'proposte.*', 'conflitti.*');
     // Piano "Organizzazione 3": mini-CRM, sponsor e referral
@@ -326,6 +326,9 @@
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('report-economico.*') ? 'active' : '' }}" href="{{ $nav('report-economico.index') }}"><i class="bi bi-graph-up"></i>Report economico</a></li>
                             @can('viewAny', \App\Models\FatturaEmessa::class)
                                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('fatture.*', 'fatture-ricevute.*') ? 'active' : '' }}" href="{{ $nav('fatture.index') }}"><i class="bi bi-receipt"></i>Fatture</a></li>
+                            @endcan
+                            @can('viewAny', \App\Models\Conto::class)
+                                <li class="nav-item"><a class="nav-link {{ request()->routeIs('conti.*') ? 'active' : '' }}" href="{{ $nav('conti.index') }}"><i class="bi bi-safe"></i>Conti e casse</a></li>
                             @endcan
                             @can('viewAny', \App\Models\RendicontoCassa::class)
                                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('rendiconto-cassa.*') ? 'active' : '' }}" href="{{ $nav('rendiconto-cassa.index') }}"><i class="bi bi-file-earmark-spreadsheet"></i>Rendiconto per cassa</a></li>

@@ -15,6 +15,7 @@ use App\Models\CarnetMovimento;
 use App\Models\CompensoIstruttore;
 use App\Models\ConsegnaMateriale;
 use App\Models\ContattoEsterno;
+use App\Models\Conto;
 use App\Models\ContributoCinquePerMille;
 use App\Models\Convenzione;
 use App\Models\Corso;
@@ -313,6 +314,8 @@ final class RotteMobileDati
         ConsegnaMateriale::withoutGlobalScopes()->create(['associazione_id' => $id, 'articolo_id' => $maglia->id, 'socio_id' => $socio->id]);
         $daFirmare = RichiestaFirma::withoutGlobalScopes()->create(['associazione_id' => $id, 'titolo' => 'Regolamento interno aggiornato', 'impronta' => hash('sha256', ''), 'scade_il' => today()->addMonth()]);
         FirmaDocumento::withoutGlobalScopes()->create(['associazione_id' => $id, 'richiesta_id' => $daFirmare->id, 'socio_id' => $socio->id]);
+
+        Conto::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Conto corrente della sede principale', 'tipo' => 'banca', 'iban' => 'IT60X0542811101000000123456', 'metodi' => 'bonifico', 'saldo_iniziale' => 1200, 'saldo_dal' => today()->startOfYear()]);
 
         // Raccolta fondi, rimborso, distinta SEPA e donazione ricorrente
         RaccoltaFondi::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Cena di beneficenza di Natale', 'dal' => today()->subDays(20), 'al' => today()->subDays(20)]);

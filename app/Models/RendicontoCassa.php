@@ -26,6 +26,8 @@ class RendicontoCassa extends Model
         'saldo_cassa',
         'saldo_banca',
         'annotazioni',
+        'totale_attivo',
+        'dipendenti_medi',
     ];
 
     protected function casts(): array
@@ -34,6 +36,8 @@ class RendicontoCassa extends Model
             'anno' => 'integer',
             'saldo_cassa' => 'decimal:2',
             'saldo_banca' => 'decimal:2',
+            'totale_attivo' => 'decimal:2',
+            'dipendenti_medi' => 'decimal:2',
         ];
     }
 }

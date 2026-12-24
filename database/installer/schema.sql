@@ -2699,6 +2699,8 @@ CREATE TABLE `rendiconti_cassa` (
   `annotazioni` text COLLATE utf8mb4_unicode_ci,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `totale_attivo` decimal(12,2) DEFAULT NULL,
+  `dipendenti_medi` decimal(6,2) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_rendiconti_cassa_anno` (`associazione_id`,`anno`),
   CONSTRAINT `rendiconti_cassa_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
@@ -4217,6 +4219,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_24_110000_create_link_accesso_table', 1),
 ('2026_12_24_120000_create_esercizi_table', 1),
 ('2026_12_24_125000_make_email_nullable_on_soci', 1),
-('2026_12_24_130000_create_lettere_tables', 1);
+('2026_12_24_130000_create_lettere_tables', 1),
+('2026_12_24_140000_add_dimensioni_to_rendiconti_cassa', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -10,6 +10,7 @@ use App\Models\Esercizio;
 use App\Models\Movimento;
 use App\Models\Progetto;
 use App\Models\Utente;
+use App\Services\Adempimenti\ControlloSoglie;
 use App\Services\Economia\GiustificativiAnno;
 use App\Services\Economia\PrimaNotaService;
 use App\Support\Media\CaricaAllegato;
@@ -120,8 +121,8 @@ class PrimaNotaController extends Controller
             'registrato_da' => $request->user()?->id,
         ]));
 
-        return redirect()->route('prima-nota.index')
-            ->with('success', 'Movimento registrato.');
+        return $this->avvisaContanti($request, redirect()->route('prima-nota.index')
+            ->with('success', 'Movimento registrato.'));
     }
 
     public function update(SalvaMovimentoRequest $request, Movimento $movimento): RedirectResponse
@@ -139,8 +140,21 @@ class PrimaNotaController extends Controller
             return $movimento;
         });
 
-        return redirect()->route('prima-nota.index')
-            ->with('success', 'Movimento aggiornato.');
+        return $this->avvisaContanti($request, redirect()->route('prima-nota.index')
+            ->with('success', 'Movimento aggiornato.'));
+    }
+
+    /** Avvisa, senza bloccare, se il movimento in contanti supera il limite di legge. */
+    private function avvisaContanti(SalvaMovimentoRequest $request, RedirectResponse $risposta): RedirectResponse
+    {
+        $associazione = Associazione::query()->find(session('associazione_id'));
+        if ($associazione === null || ! ControlloSoglie::inContanti($request->validated('metodo'))) {
+            return $risposta;
+        }
+        $limite = ControlloSoglie::limiteContanti($associazione);
+
+        return (float) $request->validated('importo') < $limite ? $risposta
+            : $risposta->with('warning', 'Da '.number_format($limite, 0, ',', '.').' € in su la legge non ammette i contanti: controlla il metodo di pagamento.');
     }
 
     public function destroy(Movimento $movimento): RedirectResponse

@@ -9,9 +9,11 @@ use App\Models\Carica;
 use App\Models\Evento;
 use App\Models\Prenotazione;
 use App\Models\Quota;
+use App\Models\RendicontoCassa;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
+use App\Services\Adempimenti\ControlloSoglie;
 use App\Services\Dashboard\PanoramicaDashboard;
 use App\Services\Sistema\StatoCron;
 use App\Services\Tessere\AnnoSociale;
@@ -73,6 +75,7 @@ class DashboardController extends Controller
             'vistaGlobale' => $utente->isSuperAdmin() && blank(session('associazione_id')),
             'kpiPrenotazioni' => $this->kpiPrenotazioni(),
             'caricheInScadenza' => $this->caricheInScadenza(),
+            'soglie' => $this->soglie($utente),
             'panoramica' => $panoramica->calcola($utente),
             'cronFermo' => $cronFermo,
             'cronUltimoBattito' => $cronFermo ? $statoCron->ultimoBattito() : null,
@@ -80,6 +83,20 @@ class DashboardController extends Controller
             'guidaCron' => StatoCron::GUIDA,
             'associazioniGlobali' => $utente->isSuperAdmin() && blank(session('associazione_id')) ? $panoramica->associazioni() : collect(),
         ]);
+    }
+
+    /**
+     * Soglie di legge vicine o superate, per chi vede il rendiconto.
+     *
+     * @return list<array{codice: string, nome: string, stato: string, dato: string, testo: string, norma: string, url: string}>
+     */
+    private function soglie(Utente $utente): array
+    {
+        $associazione = Associazione::query()->find(session('associazione_id'));
+
+        return $associazione !== null && $utente->can('viewAny', RendicontoCassa::class)
+            ? app(ControlloSoglie::class)->daSeguire($associazione, now()->year)
+            : [];
     }
 
     /**

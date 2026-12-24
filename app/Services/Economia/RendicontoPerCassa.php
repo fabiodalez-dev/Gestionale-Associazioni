@@ -6,6 +6,7 @@ use App\Models\Esercizio;
 use App\Models\Movimento;
 use App\Models\RendicontoCassa;
 use App\Support\ScorporoIva;
+use App\Support\SoglieDiLegge;
 use App\Support\VociRendiconto;
 
 /**
@@ -19,11 +20,6 @@ use App\Support\VociRendiconto;
  */
 class RendicontoPerCassa
 {
-    /** Limiti di entrate annue dell'art. 13 del Codice del Terzo settore. */
-    private const LIMITE_MODELLO_D = 300000;
-
-    private const LIMITE_MODELLO_E = 60000;
-
     /** @var array<int, array<string, int>> anno => "tipo|voce" => centesimi */
     private array $importi = [];
 
@@ -131,18 +127,25 @@ class RendicontoPerCassa
      */
     public function entratePerLimiti(): float
     {
-        return ($this->gestione($this->anno - 1, Movimento::TIPO_ENTRATA) + $this->daClassificare[$this->anno - 1]['entrate']) / 100.0;
+        return $this->entrate($this->anno - 1);
+    }
+
+    /** Entrate della gestione di uno dei due anni, con quelle da classificare. */
+    public function entrate(int $anno): float
+    {
+        return ($this->gestione($anno, Movimento::TIPO_ENTRATA) + $this->daClassificare[$anno]['entrate']) / 100.0;
     }
 
     /**
      * Modello di cui le entrate superano il limite, a partire da
-     * quello scelto: oltre 300.000 euro non basta nemmeno il D.
+     * quello scelto: oltre 300.000 euro (60.000 con la personalità giuridica)
+     * non basta nemmeno il D.
      */
-    public function limiteSuperato(string $modello): ?string
+    public function limiteSuperato(string $modello, bool $personalitaGiuridica = false): ?string
     {
         return match (true) {
-            $this->entratePerLimiti() > self::LIMITE_MODELLO_D => 'D',
-            $modello === 'E' && $this->entratePerLimiti() > self::LIMITE_MODELLO_E => 'E',
+            $this->entratePerLimiti() > ($personalitaGiuridica ? SoglieDiLegge::RENDICONTO_AGGREGATO : SoglieDiLegge::RENDICONTO_CASSA) => 'D',
+            $modello === 'E' && $this->entratePerLimiti() > SoglieDiLegge::RENDICONTO_AGGREGATO => 'E',
             default => null,
         };
     }

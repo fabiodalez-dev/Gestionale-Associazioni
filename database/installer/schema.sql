@@ -1165,6 +1165,23 @@ CREATE TABLE `donazioni_ricorrenti` (
   CONSTRAINT `donazioni_ricorrenti_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `elenchi_trasparenza`;
+CREATE TABLE `elenchi_trasparenza` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tipo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `anno` smallint unsigned NOT NULL,
+  `pubblicato_il` timestamp NULL DEFAULT NULL,
+  `pubblicato_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `elenchi_trasparenza_associazione_id_tipo_anno_unique` (`associazione_id`,`tipo`,`anno`),
+  KEY `elenchi_trasparenza_pubblicato_da_foreign` (`pubblicato_da`),
+  CONSTRAINT `elenchi_trasparenza_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `elenchi_trasparenza_pubblicato_da_foreign` FOREIGN KEY (`pubblicato_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `elezioni`;
 CREATE TABLE `elezioni` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -3941,6 +3958,28 @@ CREATE TABLE `voci_preventivo` (
   CONSTRAINT `voci_preventivo_categoria_id_foreign` FOREIGN KEY (`categoria_id`) REFERENCES `categorie_movimento` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `voci_trasparenza`;
+CREATE TABLE `voci_trasparenza` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `elenco_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `soggetto` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `codice_fiscale` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `importo` decimal(12,2) NOT NULL,
+  `incassato_il` date DEFAULT NULL,
+  `causale` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `movimento_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `voci_trasparenza_elenco_id_movimento_id_unique` (`elenco_id`,`movimento_id`),
+  KEY `voci_trasparenza_associazione_id_foreign` (`associazione_id`),
+  KEY `voci_trasparenza_movimento_id_foreign` (`movimento_id`),
+  CONSTRAINT `voci_trasparenza_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `voci_trasparenza_elenco_id_foreign` FOREIGN KEY (`elenco_id`) REFERENCES `elenchi_trasparenza` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `voci_trasparenza_movimento_id_foreign` FOREIGN KEY (`movimento_id`) REFERENCES `movimenti` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `votanti_elezione`;
 CREATE TABLE `votanti_elezione` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -4220,6 +4259,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_24_120000_create_esercizi_table', 1),
 ('2026_12_24_125000_make_email_nullable_on_soci', 1),
 ('2026_12_24_130000_create_lettere_tables', 1),
-('2026_12_24_140000_add_dimensioni_to_rendiconti_cassa', 1);
+('2026_12_24_140000_add_dimensioni_to_rendiconti_cassa', 1),
+('2026_12_24_150000_create_trasparenza_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

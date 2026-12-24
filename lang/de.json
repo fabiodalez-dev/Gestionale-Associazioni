@@ -722,5 +722,11 @@
     "Il link non è più valido: chiedine un altro.": "Der Link ist nicht mehr gültig: Fordere einen neuen an.",
     "Stai entrando come :nome.": "Du meldest dich als :nome an.",
     "Oppure entra con un link via email": "Oder melde dich mit einem Link per E-Mail an",
-    "Invia link": "Link senden"
+    "Invia link": "Link senden",
+    "Contributi pubblici ricevuti nel :anno": "Erhaltene öffentliche Zuwendungen :anno",
+    "Compensi del :anno": "Vergütungen :anno",
+    "Ente": "Stelle",
+    "Carica o persona": "Amt oder Person",
+    "Causale": "Zweck",
+    "Incassato il": "Erhalten am"
 }

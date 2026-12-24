@@ -417,6 +417,11 @@
                         <i class="bi bi-speedometer2"></i>Soglie di legge
                     </a>
                 </li>
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('elenchi-trasparenza.*') ? 'active' : '' }}" href="{{ $nav('elenchi-trasparenza.index') }}">
+                        <i class="bi bi-journal-check"></i>Contributi e compensi
+                    </a>
+                </li>
                 @endcan
                 @if ($can('progetti.view') && auth()->user()?->can('viewAny', \App\Models\Bando::class))
                 <li class="nav-item">

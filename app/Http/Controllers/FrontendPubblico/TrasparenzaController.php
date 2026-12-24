@@ -5,7 +5,10 @@ namespace App\Http\Controllers\FrontendPubblico;
 use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\Documento;
+use App\Models\ElencoTrasparenza;
+use App\Models\VoceTrasparenza;
 use App\Support\CellaSicura;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
@@ -51,6 +54,7 @@ class TrasparenzaController extends Controller
         return view('pubblico.trasparenza', [
             'associazione' => $associazione,
             'gruppi' => $gruppi->filter(fn ($righe) => $righe->isNotEmpty()),
+            'elenchi' => $this->elenchi($associazione),
         ]);
     }
 
@@ -70,6 +74,19 @@ class TrasparenzaController extends Controller
                 'generato_il' => now()->toIso8601String(),
                 'campi' => self::CAMPI,
                 'documenti' => $righe,
+                'elenchi' => $this->elenchi($associazione)->map(fn (ElencoTrasparenza $e) => [
+                    'tipo' => $e->tipo,
+                    'anno' => $e->anno,
+                    'ente' => $associazione->nome,
+                    'codice_fiscale_ente' => $associazione->codice_fiscale,
+                    'voci' => $e->voci->map(fn (VoceTrasparenza $v) => [
+                        'soggetto' => $v->soggetto,
+                        'codice_fiscale' => $v->codice_fiscale,
+                        'importo' => (float) $v->importo,
+                        'incassato_il' => $v->incassato_il?->toDateString(),
+                        'causale' => $v->causale,
+                    ])->all(),
+                ])->values()->all(),
             ], 200, ['Content-Disposition' => 'attachment; filename="'.$nome.'.json"'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         }
 
@@ -83,6 +100,18 @@ class TrasparenzaController extends Controller
             }
             fclose($out);
         }, $nome.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * Elenchi di contributi e compensi pubblicati, dal più recente.
+     *
+     * @return Collection<int, ElencoTrasparenza>
+     */
+    private function elenchi(Associazione $associazione): Collection
+    {
+        return ElencoTrasparenza::allTenants()->where('associazione_id', $associazione->id)->whereNotNull('pubblicato_il')
+            ->with(['voci' => fn ($q) => $q->withoutGlobalScopes()])
+            ->orderByDesc('anno')->orderByDesc('tipo')->get();
     }
 
     /**

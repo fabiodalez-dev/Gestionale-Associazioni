@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Adempimenti\BandoController;
+use App\Http\Controllers\Adempimenti\ElencoTrasparenzaController;
 use App\Http\Controllers\Adempimenti\PraticaRegistroController;
 use App\Http\Controllers\Adempimenti\ProtocolloController;
 use App\Http\Controllers\Adempimenti\RegistriPrivacyController;
@@ -73,6 +74,14 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
         Route::get('/', [SoglieController::class, 'index'])->name('index');
         Route::post('/ente', [SoglieController::class, 'ente'])->name('ente');
         Route::put('/dati', [SoglieController::class, 'dati'])->name('dati');
+    });
+
+    Route::prefix('contributi-compensi')->name('elenchi-trasparenza.')->group(function (): void {
+        Route::get('/', [ElencoTrasparenzaController::class, 'index'])->name('index');
+        Route::post('/voci', [ElencoTrasparenzaController::class, 'store'])->name('voci.store');
+        Route::delete('/voci/{voce}', [ElencoTrasparenzaController::class, 'destroy'])->name('voci.destroy');
+        Route::post('/{elenco}/pubblica', [ElencoTrasparenzaController::class, 'pubblica'])->name('pubblica');
+        Route::post('/{elenco}/ritira', [ElencoTrasparenzaController::class, 'ritira'])->name('ritira');
     });
 
     Route::prefix('bandi')->name('bandi.')->group(function (): void {

@@ -718,5 +718,11 @@
     "Il link non è più valido: chiedine un altro.": "Le lien n'est plus valable : demandez-en un autre.",
     "Stai entrando come :nome.": "Vous vous connectez en tant que :nome.",
     "Oppure entra con un link via email": "Ou connectez-vous avec un lien reçu par e-mail",
-    "Invia link": "Envoyer le lien"
+    "Invia link": "Envoyer le lien",
+    "Contributi pubblici ricevuti nel :anno": "Subventions publiques reçues en :anno",
+    "Compensi del :anno": "Rémunérations de :anno",
+    "Ente": "Organisme",
+    "Carica o persona": "Fonction ou personne",
+    "Causale": "Motif",
+    "Incassato il": "Reçu le"
 }

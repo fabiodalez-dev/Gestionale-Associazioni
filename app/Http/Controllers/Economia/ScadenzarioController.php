@@ -10,6 +10,7 @@ use App\Models\ContributoCinquePerMille;
 use App\Models\Convenzione;
 use App\Models\DocumentoSafeguarding;
 use App\Models\DocumentoSocio;
+use App\Models\ElencoTrasparenza;
 use App\Models\FatturaEmessa;
 use App\Models\FatturaRicevuta;
 use App\Models\PolizzaVolontari;
@@ -53,6 +54,7 @@ class ScadenzarioController extends Controller
         'privacy' => [['shield-lock', 'danger', 'Privacy'], [ViolazioneDati::class]],
         'bando' => [['award', 'success', 'Bando'], [Bando::class]],
         'iscrizione' => [['person-plus', 'warning', 'Iscrizione'], [RichiestaIscrizione::class]],
+        'trasparenza' => [['journal-check', 'info', 'Trasparenza'], [ElencoTrasparenza::class]],
         'convenzione' => [['percent', 'primary', 'Convenzione'], [Convenzione::class]],
     ];
 

@@ -711,5 +711,11 @@
     "Il link non è più valido: chiedine un altro.": "The link is no longer valid: request another one.",
     "Stai entrando come :nome.": "You are signing in as :nome.",
     "Oppure entra con un link via email": "Or sign in with a link by email",
-    "Invia link": "Send link"
+    "Invia link": "Send link",
+    "Contributi pubblici ricevuti nel :anno": "Public grants received in :anno",
+    "Compensi del :anno": "Remuneration paid in :anno",
+    "Ente": "Body",
+    "Carica o persona": "Office or person",
+    "Causale": "Purpose",
+    "Incassato il": "Received on"
 }

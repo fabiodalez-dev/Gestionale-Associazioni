@@ -11,7 +11,6 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -54,16 +53,9 @@ class ProtocolloController extends Controller
             'riferimento' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $registrazione = DB::transaction(function () use ($dati, $request): RegistrazioneProtocollo {
-            Associazione::query()->whereKey((string) session('associazione_id'))->lockForUpdate()->first();
-            $anno = Carbon::today()->year;
-
-            return RegistrazioneProtocollo::create($dati + [
-                'anno' => $anno,
-                'numero' => 1 + (int) RegistrazioneProtocollo::query()->where('anno', $anno)->max('numero'),
-                'registrata_da' => $request->user()?->getAuthIdentifier(),
-            ]);
-        });
+        $registrazione = DB::transaction(fn (): RegistrazioneProtocollo => RegistrazioneProtocollo::registra((string) session('associazione_id'), $dati + [
+            'registrata_da' => $request->user()?->getAuthIdentifier(),
+        ]));
 
         return redirect()->route('allegati.index', ['protocollo', $registrazione])->with('success', 'Protocollo '.$registrazione->numero_completo.' assegnato. Aggiungi qui il documento.');
     }

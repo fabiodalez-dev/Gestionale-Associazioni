@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Adempimenti;
 use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\PolizzaVolontari;
+use App\Models\Sinistro;
 use App\Models\Socio;
 use App\Models\VolontarioRegistro;
 use App\Services\Struttura\LogoAssociazione;
@@ -151,14 +152,27 @@ class RegistroVolontariController extends Controller
             'persone' => ['nullable', 'integer', 'min:1', 'max:60000', 'required_if:tipo,numerica'],
             'dal' => ['required', 'date_format:Y-m-d'],
             'al' => ['required', 'date_format:Y-m-d', 'after:dal'],
+            'giorni_denuncia' => ['nullable', 'integer', 'min:1', 'max:365'],
         ], ['persone.required_if' => 'Per una polizza numerica scrivi quante persone copre.']));
 
         return redirect()->route('registro-volontari.index')->with('success', 'Polizza registrata: la scadenza è nello scadenzario.');
     }
 
+    /** Giorni per denunciare un sinistro: si possono scrivere anche dopo. */
+    public function aggiornaPolizza(Request $request, PolizzaVolontari $polizza): RedirectResponse
+    {
+        $this->authorize('update', $polizza);
+        $polizza->update($request->validate(['giorni_denuncia' => ['nullable', 'integer', 'min:1', 'max:365']]));
+
+        return redirect()->route('registro-volontari.index')->with('success', 'Polizza aggiornata.');
+    }
+
     public function eliminaPolizza(PolizzaVolontari $polizza): RedirectResponse
     {
         $this->authorize('delete', $polizza);
+        if (Sinistro::query()->where('polizza_id', $polizza->id)->exists()) {
+            return back()->with('error', 'La polizza è collegata a un infortunio: serve per la denuncia e il registro, quindi resta.');
+        }
 
         $polizza->delete();
 

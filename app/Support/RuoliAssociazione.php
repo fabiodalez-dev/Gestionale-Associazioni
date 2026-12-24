@@ -62,6 +62,8 @@ final class RuoliAssociazione
         'checkin.create' => 'Registrare check-in e presenze',
         // Dati sulla salute dei minori: all'inizio solo l'amministratore
         'minori.salute' => 'Schede riservate dei minori',
+        // Dati sulla salute: all'inizio solo l'amministratore
+        'sinistri.gestire' => 'Registro degli infortuni',
         // Dato giudiziario: all'inizio solo l'amministratore
         'abilitazioni.riservate' => 'Controlli riservati (casellario)',
     ];
@@ -79,6 +81,7 @@ final class RuoliAssociazione
         'checkin.view' => ['presidente', 'vicepresidente', 'segretario', 'addetto_checkin'],
         'checkin.create' => ['presidente', 'vicepresidente', 'segretario', 'addetto_checkin'],
         'minori.salute' => ['referente_minori'],
+        'sinistri.gestire' => ['referente_infortuni'],
         'abilitazioni.riservate' => ['referente_controlli'],
     ];
 
@@ -94,6 +97,7 @@ final class RuoliAssociazione
         'volontario' => ['label' => 'Volontario', 'descrizione' => 'Eventi, turni, spazi e documenti in sola lettura.'],
         'addetto_checkin' => ['label' => 'Addetto check-in', 'descrizione' => 'Solo scanner, kiosk e presenze di eventi e assemblee, e kiosk delle presenze in sede: nessun accesso ad anagrafica, quote, tessere ed export.'],
         'referente_minori' => ['label' => 'Referente dei minori', 'descrizione' => 'Apre le schede riservate dei minori e può registrare le tutele. Si aggiunge a un\'altra carica che vede i soci.'],
+        'referente_infortuni' => ['label' => 'Referente degli infortuni', 'descrizione' => 'Tiene il registro degli infortuni, con i dati sulla salute. Serve vedere tutte le sedi; per collegare i soci si aggiunge a un\'altra carica che li vede.'],
         'referente_controlli' => ['label' => 'Referente dei controlli', 'descrizione' => 'Registra e vede i controlli riservati, come il casellario. Si aggiunge a un\'altra carica che gestisce le abilitazioni.'],
     ];
 
@@ -160,6 +164,7 @@ final class RuoliAssociazione
             // Solo il permesso speciale: si somma a una carica che vede i soci
             'referente_minori' => ['manuale' => 'v'],
             'referente_controlli' => ['manuale' => 'v', 'abilitazioni' => 'v'],
+            'referente_infortuni' => ['manuale' => 'v'],
         ];
     }
 

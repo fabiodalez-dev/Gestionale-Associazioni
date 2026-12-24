@@ -49,14 +49,25 @@
 <div class="card mb-4"><div class="card-body">
     <h2 class="h5">Polizze</h2>
 <div class="table-responsive mb-3"><table class="table table-hover align-middle">
-    <thead><tr><th>Compagnia</th><th>Tipo</th><th>Copre</th><th>Periodo</th><th></th></tr></thead>
+    <thead><tr><th>Compagnia</th><th>Tipo</th><th>Copre</th><th>Periodo</th><th>Giorni per la denuncia</th><th></th></tr></thead>
     <tbody>
         @forelse ($polizze as $polizza)
             <tr><td>{{ $polizza->compagnia }}<div class="small text-muted">n. {{ $polizza->numero }}</div></td><td>{{ \App\Models\PolizzaVolontari::TIPI[$polizza->tipo] ?? '' }}{{ $polizza->persone ? ', '.$polizza->persone.' persone' : '' }}</td><td>{{ \App\Models\PolizzaVolontari::COPERTURE[$polizza->copertura] ?? '' }}</td>
                 <td>{{ $polizza->dal->format('d/m/Y') }} – {{ $polizza->al->format('d/m/Y') }}</td>
+                <td>
+                    @can('update', $polizza)
+                        <form method="POST" action="{{ route('registro-volontari.polizze.update', $polizza) }}" class="d-flex gap-1">
+                            @csrf @method('PUT')
+                            <input type="number" class="form-control form-control-sm" style="max-width: 5.5rem" name="giorni_denuncia" min="1" max="365" value="{{ $polizza->giorni_denuncia }}" aria-label="Giorni per denunciare un sinistro, polizza {{ $polizza->numero }}">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary">Salva</button>
+                        </form>
+                    @else
+                        {{ $polizza->giorni_denuncia ?? '—' }}
+                    @endcan
+                </td>
                 <td class="text-end text-nowrap"><a href="{{ route('allegati.index', ['polizze', $polizza]) }}" class="btn btn-sm btn-outline-secondary">Allegati</a> @can('delete', $polizza)<form method="POST" action="{{ route('registro-volontari.polizze.destroy', $polizza) }}" class="d-inline" data-conferma="Eliminare la polizza?">@csrf @method('DELETE')<button type="submit" class="btn btn-sm btn-outline-danger">Elimina</button></form>@endcan</td></tr>
         @empty
-            <tr><td colspan="5" class="text-center text-muted py-4">Nessuna polizza.</td></tr>
+            <tr><td colspan="6" class="text-center text-muted py-4">Nessuna polizza.</td></tr>
         @endforelse
     </tbody>
 </table></div>
@@ -71,6 +82,7 @@
             <div class="col-md-3"><label class="form-label" for="persone">Persone</label><input type="number" class="form-control" id="persone" name="persone" value="{{ old('persone') }}" min="1"></div>
             <div class="col-6 col-md-3"><label class="form-label" for="dal">Dal *</label><input type="date" class="form-control" id="dal" name="dal" value="{{ old('dal') }}" required></div>
             <div class="col-6 col-md-3"><label class="form-label" for="al">Al *</label><input type="date" class="form-control" id="al" name="al" value="{{ old('al') }}" required></div>
+            <div class="col-md-3"><label class="form-label" for="giorni_denuncia">Giorni per la denuncia</label><input type="number" class="form-control" id="giorni_denuncia" name="giorni_denuncia" value="{{ old('giorni_denuncia') }}" min="1" max="365" aria-describedby="giorni-aiuto"><div class="form-text" id="giorni-aiuto">Li trovi nelle condizioni: servono al registro degli infortuni.</div></div>
             <div class="col-12"><button type="submit" class="btn btn-primary">Aggiungi polizza</button></div>
         </div>
     </form>

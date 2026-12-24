@@ -65,10 +65,16 @@ class ChiusuraEsercizio
         $associazioneId = $movimento->associazione_id ?? Movimento::currentAssociazioneId();
         $date = array_unique(array_filter([
             $movimento->exists ? (string) $movimento->getRawOriginal('data') : null,
-            $movimento->data?->toDateString(),
+            $movimento->data->toDateString(),
         ]));
         foreach ($associazioneId === null ? [] : $date as $giorno) {
-            $chiuso = Esercizio::chiusoIl((string) $associazioneId, $giorno);
+            // Si chiudono solo anni finiti: le scritture dell'anno in corso non aspettano nessuno
+            if ((int) substr($giorno, 0, 4) >= (int) now('Europe/Rome')->format('Y')) {
+                continue;
+            }
+            // Stesso blocco di chiudi(): una scrittura in corso finisce prima della chiusura o la vede
+            Associazione::query()->whereKey($associazioneId)->sharedLock()->value('id');
+            $chiuso = Esercizio::chiusoIl((string) $associazioneId, $giorno, blocca: true);
             if ($chiuso !== null) {
                 throw ValidationException::withMessages(['data' => 'L\'esercizio '.$chiuso->etichetta().' è chiuso: i suoi movimenti non si cambiano più. Usa una data successiva o chiedi al presidente di riaprirlo.']);
             }

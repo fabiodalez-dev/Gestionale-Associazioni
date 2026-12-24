@@ -96,8 +96,7 @@ class Movimento extends Model implements HasMedia
      */
     protected static function booting(): void
     {
-        // Esercizio chiuso: vale per ogni percorso che scrive in prima nota
-        static::saving(ChiusuraEsercizio::controlla(...));
+        // Esercizio chiuso: vale per ogni percorso che elimina dalla prima nota
         static::deleting(ChiusuraEsercizio::controlla(...));
         // Un'uscita già rendicontata non sparisce in silenzio dal rendiconto
         static::deleting(function (Movimento $movimento): void {
@@ -124,10 +123,26 @@ class Movimento extends Model implements HasMedia
                 $iva($movimento);
             }
         });
+        // Esercizio chiuso, dopo l'IVA: così conta anche ciò che l'IVA ha cambiato
+        static::saving(ChiusuraEsercizio::controlla(...));
         // La riga della banca abbinata torna fra quelle da abbinare
         static::deleting(function (Movimento $movimento): void {
             RigaBanca::allTenants()->where('movimento_id', $movimento->id)->update(['stato' => RigaBanca::STATO_NUOVA, 'movimento_id' => null]);
         });
+    }
+
+    /**
+     * In transazione, così il controllo sull'esercizio chiuso e la scrittura
+     * stanno sotto lo stesso blocco (ChiusuraEsercizio::controlla).
+     */
+    public function save(array $options = []): bool
+    {
+        return $this->getConnection()->transaction(fn (): bool => parent::save($options));
+    }
+
+    public function delete(): ?bool
+    {
+        return $this->getConnection()->transaction(fn (): ?bool => parent::delete());
     }
 
     /**

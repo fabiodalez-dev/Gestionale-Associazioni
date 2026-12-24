@@ -8,6 +8,7 @@ use App\Models\Donazione;
 use App\Models\Esercizio;
 use App\Models\Movimento;
 use App\Models\RendicontoCassa;
+use App\Models\Riunione;
 use App\Models\Utente;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Economia\RendicontoPerCassa;
@@ -107,6 +108,10 @@ class ChiusuraEsercizioTest extends TestCase
         $this->post(route('esercizi.chiudi'), ['anno' => 2026])->assertSessionHasErrors('anno');
         $this->post(route('esercizi.chiudi'), ['anno' => 2027])->assertSessionHasErrors('anno');
 
+        $riunione = fn (string $quando) => Riunione::factory()->create(['associazione_id' => $this->associazione->id, 'organo' => array_key_first(Riunione::QUORUM_PREDEFINITI), 'stato' => Riunione::STATO_SVOLTA, 'data_ora' => $quando]);
+        $this->post(route('esercizi.chiudi'), ['anno' => 2025, 'riunione_id' => $riunione('2025-06-01 18:00')->id])->assertSessionHasErrors('riunione_id');
+        $this->post(route('esercizi.chiudi'), ['anno' => 2024, 'riunione_id' => $riunione('2025-04-01 18:00')->id])->assertSessionHasNoErrors();
+
         $persona = function (string $ruolo): Utente {
             $utente = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
             $utente->assignRole($ruolo);
@@ -115,7 +120,7 @@ class ChiusuraEsercizioTest extends TestCase
         };
         $this->actingAs($persona('tesoriere'))->post(route('esercizi.riapri', $esercizio), ['motivo' => 'Manca una fattura'])->assertForbidden();
         $this->post(route('esercizi.chiudi'), ['anno' => 2025])->assertSessionHasNoErrors();
-        $this->actingAs($persona('consigliere'))->post(route('esercizi.chiudi'), ['anno' => 2024])->assertForbidden();
+        $this->actingAs($persona('consigliere'))->post(route('esercizi.chiudi'), ['anno' => 2023])->assertForbidden();
 
         $this->actingAs($persona('presidente'))->post(route('esercizi.riapri', $esercizio), ['motivo' => ''])->assertSessionHasErrors('motivo');
         $this->post(route('esercizi.riapri', $esercizio), ['motivo' => 'Manca una fattura'])->assertSessionHasNoErrors();

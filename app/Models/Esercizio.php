@@ -37,13 +37,14 @@ class Esercizio extends Model
         return $query->whereNull('riaperto_il');
     }
 
-    /** Chiusura in vigore che comprende il giorno. */
-    public static function chiusoIl(string $associazioneId, \DateTimeInterface|string $giorno): ?self
+    /** Chiusura in vigore che comprende il giorno; con $blocca legge l'ultimo stato confermato. */
+    public static function chiusoIl(string $associazioneId, \DateTimeInterface|string $giorno, bool $blocca = false): ?self
     {
         $giorno = is_string($giorno) ? substr($giorno, 0, 10) : $giorno->format('Y-m-d');
 
         return self::query()->withoutGlobalScopes()->chiusi()->where('associazione_id', $associazioneId)
-            ->whereDate('dal', '<=', $giorno)->whereDate('al', '>=', $giorno)->first();
+            ->whereDate('dal', '<=', $giorno)->whereDate('al', '>=', $giorno)
+            ->when($blocca, fn (Builder $q) => $q->sharedLock())->first();
     }
 
     public function etichetta(): string

@@ -13,7 +13,7 @@
         <a href="{{ route('pubblico.home.show', $associazione->slug) }}" class="small">{{ __('Torna alla home') }}</a>
     </div>
 
-    @if ($gruppi->isNotEmpty())
+    @if ($gruppi->isNotEmpty() || $elenchi->isNotEmpty())
         <p class="small text-muted mb-4">
             {{ __('Elenco scaricabile:') }}
             <a href="{{ route('pubblico.trasparenza.esporta', [$associazione->slug, 'csv']) }}">{{ __('CSV') }}</a> ·
@@ -21,7 +21,21 @@
         </p>
     @endif
 
-    @if ($gruppi->isEmpty())
+    @foreach ($elenchi as $elenco)
+        @php $contributi = $elenco->tipo === \App\Models\ElencoTrasparenza::CONTRIBUTI; @endphp
+        <section class="mb-4" data-elenco="{{ $elenco->tipo }}-{{ $elenco->anno }}">
+            <h2 class="h5 mb-3"><i class="bi bi-cash-coin me-2"></i>{{ $contributi ? __('Contributi pubblici ricevuti nel :anno', ['anno' => $elenco->anno]) : __('Compensi del :anno', ['anno' => $elenco->anno]) }}</h2>
+            <p class="small text-muted">{{ $associazione->nome }}@if ($associazione->codice_fiscale), {{ __('codice fiscale') }} {{ $associazione->codice_fiscale }}@endif</p>
+            <div class="card"><div class="table-responsive"><table class="table mb-0">
+                <thead><tr><th>{{ $contributi ? __('Ente') : __('Carica o persona') }}</th><th>{{ __('Causale') }}</th>@if ($contributi)<th>{{ __('Incassato il') }}</th>@endif<th class="text-end">{{ __('Importo') }}</th></tr></thead>
+                <tbody>@foreach ($elenco->voci as $voce)
+                    <tr><td>{{ $voce->soggetto }}@if ($contributi && $voce->codice_fiscale)<div class="small text-muted">{{ $voce->codice_fiscale }}</div>@endif</td><td>{{ $voce->causale }}</td>@if ($contributi)<td>{{ $voce->incassato_il?->format('d/m/Y') }}</td>@endif<td class="text-end">{{ number_format((float) $voce->importo, 2, ',', '.') }} €</td></tr>
+                @endforeach</tbody>
+            </table></div></div>
+        </section>
+    @endforeach
+
+    @if ($gruppi->isEmpty() && $elenchi->isEmpty())
         <div class="text-center text-muted py-5">
             <i class="bi bi-journal-check display-5 d-block mb-2"></i>
             {{ __('Nessun documento pubblicato al momento.') }}

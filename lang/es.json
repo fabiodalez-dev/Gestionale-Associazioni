@@ -701,5 +701,11 @@
     "Il link non è più valido: chiedine un altro.": "El enlace ya no es válido: pide otro.",
     "Stai entrando come :nome.": "Estás entrando como :nome.",
     "Oppure entra con un link via email": "O entra con un enlace por correo",
-    "Invia link": "Enviar enlace"
+    "Invia link": "Enviar enlace",
+    "Contributi pubblici ricevuti nel :anno": "Ayudas públicas recibidas en :anno",
+    "Compensi del :anno": "Retribuciones de :anno",
+    "Ente": "Entidad",
+    "Carica o persona": "Cargo o persona",
+    "Causale": "Concepto",
+    "Incassato il": "Cobrado el"
 }

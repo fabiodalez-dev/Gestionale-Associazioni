@@ -152,7 +152,7 @@ class LettereService
         $nome = trim($socio->nome.' '.$socio->cognome);
         if ($socio->isMinorenne()) {
             $nome = $socio->hasTutore()
-                ? trim($socio->tutore_nome.' '.$socio->tutore_cognome)
+                ? trim((string) $socio->tutore_nome)
                 : 'Ai genitori di '.$nome;
         }
 

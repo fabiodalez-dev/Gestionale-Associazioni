@@ -6,6 +6,9 @@
 <div class="d-flex justify-content-between flex-wrap align-items-center pt-3 pb-2 mb-3 border-bottom">
     <h1 class="h2"><i class="bi bi-bell me-2"></i>Solleciti quote</h1>
     <div class="btn-toolbar gap-2">
+        @can('create', \App\Models\Lettera::class)
+            <a href="{{ route('lettere.index', ['solleciti' => is_numeric($filtroAnno) ? $filtroAnno : now()->year]) }}" class="btn btn-outline-secondary"><i class="bi bi-envelope-paper me-1"></i>Lettere su carta</a>
+        @endcan
         <a href="{{ route('quote.index') }}" class="btn btn-outline-secondary">
             <i class="bi bi-credit-card me-1"></i>Tutte le quote
         </a>

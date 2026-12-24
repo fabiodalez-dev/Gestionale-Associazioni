@@ -8,7 +8,12 @@
             <h1 class="h2 mb-1">Campagna rinnovi {{ $etichettaAnno }}</h1>
             <p class="text-muted mb-0">Soci attivi senza tessera per il {{ $etichettaAnno }}: invia il link di pagamento personale per il rinnovo.</p>
         </div>
-        <a href="{{ route('tessere.index') }}" class="btn btn-outline-secondary"><i class="bi bi-card-heading me-1"></i>Tessere</a>
+        <div class="btn-toolbar gap-2">
+            @can('create', \App\Models\Lettera::class)
+                <a href="{{ route('lettere.index', ['solleciti' => $anno]) }}" class="btn btn-outline-secondary"><i class="bi bi-envelope-paper me-1"></i>Lettere su carta</a>
+            @endcan
+            <a href="{{ route('tessere.index') }}" class="btn btn-outline-secondary"><i class="bi bi-card-heading me-1"></i>Tessere</a>
+        </div>
     </div>
 
     {{-- Contatori --}}

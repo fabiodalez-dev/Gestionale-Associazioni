@@ -356,6 +356,7 @@
                         @if ($riunione->aventi_diritto_at)
                             <a href="{{ route('riunioni.appello', $riunione) }}" class="btn btn-sm btn-primary"><i class="bi bi-person-check me-1"></i>Appello</a>
                         @endif
+                        @can('create', \App\Models\Lettera::class)<a href="{{ route('lettere.index', ['riunione' => $riunione->id]) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-envelope-paper me-1"></i>Lettere su carta</a>@endcan
                         @unless ($riunione->stato === 'annullata')
                             <form method="POST" action="{{ route('riunioni.convoca', $riunione) }}"
                                   data-conferma="Inviare la convocazione via email a tutti gli aventi diritto?">

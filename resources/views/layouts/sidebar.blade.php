@@ -17,7 +17,7 @@
     $can = fn (string $permission) => $isSuperAdmin || ($utente?->can($permission) ?? false);
     $isAdmin = $isSuperAdmin || ($utente?->isAdminAssociazione() ?? false);
 
-    $emailActive = request()->routeIs('comunicazioni.*', 'email-templates.*', 'email-coda.*', 'email-log.*', 'email-impostazioni.*', 'email-anteprime.*', 'annunci.*', 'newsletter.*', 'sondaggi.*', 'discussioni.*', 'rubrica-soci.*');
+    $emailActive = request()->routeIs('comunicazioni.*', 'email-templates.*', 'email-coda.*', 'email-log.*', 'email-impostazioni.*', 'email-anteprime.*', 'annunci.*', 'newsletter.*', 'sondaggi.*', 'discussioni.*', 'rubrica-soci.*', 'lettere.*');
     $apiActive = request()->routeIs('api-keys.*', 'api-docs.*', 'webhook.*');
     $registroActive = request()->routeIs('libro-soci.*', 'cessazioni.*', 'organi-sociali.*');
     $economiaActive = request()->routeIs('prima-nota.*', 'report-economico.*', 'rendiconto-cassa.*', 'cinque-per-mille.*', 'fatture.*', 'fatture-ricevute.*', 'donazioni.*', 'categorie-movimento.*', 'riepilogo-iva.*', 'raccolte.*', 'rimborsi.*', 'preventivo.*', 'banca.*', 'sepa.*');
@@ -482,6 +482,9 @@
                         <ul class="nav flex-column">
                             @if ($can('email.view'))
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('comunicazioni.*') ? 'active' : '' }}" href="{{ $nav('comunicazioni.index') }}"><i class="bi bi-send"></i>Invia Comunicazione</a></li>
+                            @if ($can('soci.view'))
+                            <li class="nav-item"><a class="nav-link {{ request()->routeIs('lettere.*') ? 'active' : '' }}" href="{{ $nav('lettere.index') }}"><i class="bi bi-envelope-paper"></i>Lettere ed Etichette</a></li>
+                            @endif
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('email-templates.*') ? 'active' : '' }}" href="{{ $nav('email-templates.index') }}"><i class="bi bi-palette"></i>Template Email</a></li>
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('email-coda.*') ? 'active' : '' }}" href="{{ $nav('email-coda.index') }}"><i class="bi bi-hourglass-split"></i>Coda Invio</a></li>
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('email-log.*') ? 'active' : '' }}" href="{{ $nav('email-log.index') }}"><i class="bi bi-clock-history"></i>Storico Email</a></li>

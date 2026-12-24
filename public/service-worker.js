@@ -9,7 +9,7 @@
  */
 'use strict';
 
-var CACHE_VERSION = 'v4';
+var CACHE_VERSION = 'v5';
 var STATIC_CACHE = 'static-' + CACHE_VERSION;
 
 var PRECACHE_URLS = [

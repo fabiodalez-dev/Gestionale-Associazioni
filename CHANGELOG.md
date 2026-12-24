@@ -4,6 +4,11 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Correzioni
+
+- **Finestre che non scorrevano.** Nella modifica di un'associazione e nelle finestre delle riunioni, su schermi bassi e telefoni, il contenuto ora scorre e i pulsanti restano visibili (#156).
+- **Menu laterale.** Cambiando pagina il menu resta dov'era e la voce attiva è sempre visibile (#155).
+
 ## [0.11.0] - 2026-12-24
 
 Esportazione e importazione di un'associazione, beneficiari e servizi erogati. 2 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione.

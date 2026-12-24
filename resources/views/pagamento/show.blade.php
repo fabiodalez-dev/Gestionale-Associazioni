@@ -78,7 +78,7 @@
                     @if ($quota->importo_pieno !== null)
                         <div class="small text-muted">Invece di {{ $valuta }} {{ number_format((float) $quota->importo_pieno, 2, ',', '.') }}: {{ $quota->riduzione_motivo }}</div>
                     @endif
-                    @if ($codiciAttivi && $quota->categoria !== \App\Models\Quota::CATEGORIA_CARNET)
+                    @if ($codiciAttivi)
                         <form method="POST" action="{{ $link['codice'] }}" class="input-group input-group-sm mx-auto mt-3" style="max-width: 280px;">
                             @csrf
                             <label class="visually-hidden" for="codice">Codice sconto</label>

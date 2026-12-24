@@ -2625,12 +2625,23 @@ CREATE TABLE `prenotazioni_spazi` (
   `note` text COLLATE utf8mb4_unicode_ci,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'confermata',
+  `importo` decimal(8,2) DEFAULT NULL,
+  `quota_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `paga_entro` datetime DEFAULT NULL,
+  `promemoria_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_prenotazioni_spazi_periodo` (`spazio_id`,`dal`,`al`),
   KEY `prenotazioni_spazi_richiedente_id_foreign` (`richiedente_id`),
   KEY `prenotazioni_spazi_associazione_id_index` (`associazione_id`),
+  KEY `prenotazioni_spazi_socio_id_foreign` (`socio_id`),
+  KEY `prenotazioni_spazi_quota_id_foreign` (`quota_id`),
+  KEY `prenotazioni_spazi_paga_entro_index` (`paga_entro`),
   CONSTRAINT `prenotazioni_spazi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `prenotazioni_spazi_quota_id_foreign` FOREIGN KEY (`quota_id`) REFERENCES `quote` (`id`) ON DELETE SET NULL,
   CONSTRAINT `prenotazioni_spazi_richiedente_id_foreign` FOREIGN KEY (`richiedente_id`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `prenotazioni_spazi_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL,
   CONSTRAINT `prenotazioni_spazi_spazio_id_foreign` FOREIGN KEY (`spazio_id`) REFERENCES `spazi` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -3689,6 +3700,18 @@ CREATE TABLE `spazi` (
   `attivo` tinyint(1) NOT NULL DEFAULT '1',
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `prenotabile_soci` tinyint(1) NOT NULL DEFAULT '0',
+  `soci_approvazione` tinyint(1) NOT NULL DEFAULT '0',
+  `soci_dalle` varchar(5) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `soci_alle` varchar(5) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `soci_giorni` json DEFAULT NULL,
+  `soci_durata` smallint unsigned NOT NULL DEFAULT '60',
+  `soci_anticipo_giorni` smallint unsigned NOT NULL DEFAULT '30',
+  `soci_max_settimana` tinyint unsigned DEFAULT NULL,
+  `soci_tariffa` decimal(8,2) NOT NULL DEFAULT '0.00',
+  `soci_ore_annullo` smallint unsigned NOT NULL DEFAULT '24',
+  `soci_ore_pagamento` smallint unsigned DEFAULT NULL,
+  `soci_natura` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `spazi_sede_id_foreign` (`sede_id`),
   KEY `spazi_associazione_id_index` (`associazione_id`),
@@ -4506,6 +4529,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_24_230000_create_pagamenti_prenotazione_table', 1),
 ('2026_12_24_235000_add_quota_to_lettera_destinatari_table', 1),
 ('2026_12_25_100000_create_proposte_ore_table', 1),
-('2026_12_25_110000_add_iscrizioni_online_to_corsi', 1);
+('2026_12_25_110000_add_iscrizioni_online_to_corsi', 1),
+('2026_12_25_120000_add_prenotazioni_soci_to_spazi', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

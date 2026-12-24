@@ -67,7 +67,7 @@ class ConflittoSpazioEvento
      */
     private function prenotazioniInOverlap(Evento $evento, CarbonInterface $inizio, CarbonInterface $fine)
     {
-        return PrenotazioneSpazio::query()
+        return PrenotazioneSpazio::query()->occupanti()
             ->where('spazio_id', $evento->spazio_id)
             ->where('dal', '<', $fine)
             ->where('al', '>', $inizio)
@@ -107,7 +107,7 @@ class ConflittoSpazioEvento
     {
         $conflitti = [];
 
-        $prenotazioni = PrenotazioneSpazio::query()
+        $prenotazioni = PrenotazioneSpazio::query()->occupanti()
             ->where('spazio_id', $evento->spazio_id)
             ->where('dal', '<=', $istante)
             ->where('al', '>', $istante)

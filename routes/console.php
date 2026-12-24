@@ -284,6 +284,11 @@ Schedule::command('corsi:libera-posti')
     ->hourlyAt(35)
     ->withoutOverlapping();
 
+// Spazi: prenotazioni dei soci non pagate in tempo e promemoria
+Schedule::command('spazi:prenotazioni')
+    ->hourlyAt(50)
+    ->withoutOverlapping();
+
 // La notifica di Satispay può perdersi: i pagamenti aperti si rileggono
 Schedule::command('satispay:ricontrolla')
     ->everyTenMinutes()

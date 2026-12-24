@@ -42,6 +42,7 @@ use App\Models\OraIstruttore;
 use App\Models\PianoAbbonamento;
 use App\Models\PraticaRegistro;
 use App\Models\Prenotazione;
+use App\Models\PrenotazioneSpazio;
 use App\Models\Progetto;
 use App\Models\Proposta;
 use App\Models\Quota;
@@ -54,6 +55,7 @@ use App\Models\Riunione;
 use App\Models\RubricaContatto;
 use App\Models\Socio;
 use App\Models\Sondaggio;
+use App\Models\Spazio;
 use App\Models\Tessera;
 use App\Models\TesseramentoSportivo;
 use App\Models\TrattamentoDati;
@@ -94,6 +96,7 @@ final class RotteMobileDati
         $esistente = Socio::withoutGlobalScopes()->where('email', self::SOCIO_EMAIL)->first();
         if ($esistente !== null) {
             $this->preparaCorsi($tenant, $esistente);
+            $this->preparaSpazi($tenant, $esistente);
             $this->preparaIstruttori($tenant, $esistente);
 
             return;
@@ -146,6 +149,7 @@ final class RotteMobileDati
         ]);
 
         $this->preparaCorsi($tenant, $socio);
+        $this->preparaSpazi($tenant, $socio);
         $this->preparaIstruttori($tenant, $socio);
 
         Quota::factory()->create([
@@ -383,6 +387,17 @@ final class RotteMobileDati
             'nome' => 'Revisione mobile di fine anno del magazzino',
             'stato' => RevisioneInventario::STATO_APERTA,
             'aperta_da' => $adminE2e?->id,
+        ]);
+    }
+
+    /** Uno spazio prenotabile dai soci, con una prenotazione del socio da pagare. */
+    private function preparaSpazi(Associazione $tenant, Socio $socio): void
+    {
+        $spazio = Spazio::withoutGlobalScopes()->firstOrCreate(['associazione_id' => $tenant->id, 'nome' => 'Campo da pallavolo coperto con un nome lungo'], [
+            'attivo' => true, 'prenotabile_soci' => true, 'soci_dalle' => '09:00', 'soci_alle' => '21:00', 'soci_tariffa' => 12, 'soci_max_settimana' => 3,
+        ]);
+        PrenotazioneSpazio::withoutGlobalScopes()->firstOrCreate(['spazio_id' => $spazio->id, 'socio_id' => $socio->id], [
+            'associazione_id' => $tenant->id, 'titolo' => 'Prenotazione di un socio', 'dal' => now()->addDays(3)->setTime(18, 0), 'al' => now()->addDays(3)->setTime(19, 0), 'importo' => 12,
         ]);
     }
 

@@ -8,6 +8,7 @@ use App\Models\Evento;
 use App\Models\IscrizioneCorso;
 use App\Models\PagamentoPrenotazione;
 use App\Models\Prenotazione;
+use App\Models\PrenotazioneSpazio;
 use App\Models\Quota;
 use App\Models\Ricevuta;
 use App\Models\RichiestaIscrizione;
@@ -40,6 +41,7 @@ use App\Notifications\PromemoriaScadenzaNotification;
 use App\Notifications\Quote\BenvenutoSocioNotification;
 use App\Notifications\Quote\PagamentoQuotaNotification;
 use App\Notifications\Quote\RicevutaQuotaNotification;
+use App\Notifications\SpaziRisorse\PrenotazioneSpazioNotification;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Str;
@@ -115,6 +117,11 @@ class EmailAnteprimaService
             ],
 
             // --- Prenotazioni & eventi ------------------------------------
+            'prenotazione_spazio' => [
+                'nome' => 'Prenotazione di uno spazio',
+                'categoria' => 'Prenotazioni',
+                'descrizione' => 'Al socio che ha prenotato una sala o un campo, a ogni passaggio.',
+            ],
             'prenotazione_confermata' => [
                 'nome' => 'Prenotazione confermata',
                 'categoria' => 'Prenotazioni',
@@ -296,6 +303,10 @@ class EmailAnteprimaService
             ],
             'iscrizione_corso' => [
                 new IscrizioneCorsoNotification($socio, 'Yoga per tutti', IscrizioneCorso::STATO_ATTIVA, today()->addDays(7)->format('d/m/Y')),
+                $socio,
+            ],
+            'prenotazione_spazio' => [
+                new PrenotazioneSpazioNotification($socio, 'Sala grande', today()->addDays(7)->format('d/m/Y').' 18:00–19:00', PrenotazioneSpazio::STATO_CONFERMATA, today()->addDay()->format('d/m/Y').' 12:00'),
                 $socio,
             ],
             'prenotazione_confermata' => [

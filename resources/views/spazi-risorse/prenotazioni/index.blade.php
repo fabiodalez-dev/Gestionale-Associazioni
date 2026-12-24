@@ -117,11 +117,32 @@
                     @forelse ($prossime as $p)
                         <tr>
                             <td><strong>{{ $p->spazio?->nome ?: '-' }}</strong></td>
-                            <td>{{ $p->titolo }}</td>
+                            <td>
+                                {{ $p->titolo }}
+                                @if ($p->socio_id !== null)
+                                    <div class="small text-muted">
+                                        <span class="badge {{ $p->stato === \App\Models\PrenotazioneSpazio::STATO_CONFERMATA ? 'bg-success' : 'bg-warning' }}">{{ $p->daRimborsare() ? 'Annullata, da rimborsare' : (\App\Models\PrenotazioneSpazio::STATI[$p->stato] ?? $p->stato) }}</span>
+                                        @if ((float) $p->importo > 0) € {{ number_format((float) $p->importo, 2, ',', '.') }}{{ $p->quota?->isPagata() ? ', pagata' : ($p->quota ? ', da pagare' : '') }}@endif
+                                    </div>
+                                @endif
+                            </td>
                             <td>{{ $p->dal->format('d/m/Y H:i') }}</td>
                             <td>{{ $p->al->format('d/m/Y H:i') }}</td>
-                            <td>{{ $p->richiedente?->nome ?? '-' }}</td>
+                            <td>
+                                @if ($p->socio)
+                                    <a href="{{ route('soci.show', $p->socio) }}">{{ $p->socio->nome_completo }}</a>
+                                @else
+                                    {{ $p->richiedente?->nome ?? '-' }}
+                                @endif
+                            </td>
                             <td class="text-end">
+                                @if ($p->stato === \App\Models\PrenotazioneSpazio::STATO_IN_APPROVAZIONE)
+                                    <form method="POST" action="{{ route('spazi.prenotazioni.valuta', $p) }}" class="d-inline">
+                                        @csrf @method('PUT')
+                                        <button class="btn btn-sm btn-success" name="esito" value="approva">Approva</button>
+                                        <button class="btn btn-sm btn-outline-danger" name="esito" value="rifiuta">Rifiuta</button>
+                                    </form>
+                                @endif
                                 @php
                                     $pJson = json_encode([
                                         'id' => $p->id,

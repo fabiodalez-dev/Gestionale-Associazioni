@@ -30,6 +30,9 @@
                 $associazione !== null && app(\App\Services\Asd\IscrizioneCorsoOnline::class)->catalogo($associazione, sito: false)->exists()
                     ? $voce('area-soci.corsi', 'area-soci.corsi*', 'bi-calendar2-check', 'Corsi')
                     : null,
+                $associazione !== null && app(\App\Services\SpaziRisorse\PrenotazioneSoci::class)->spazi($associazione)->exists()
+                    ? $voce('area-soci.spazi', 'area-soci.spazi*', 'bi-door-open', 'Prenota uno spazio')
+                    : null,
                 // Solo per chi insegna, se l'associazione ha acceso l'area
                 $socioLayout && app(\App\Services\Asd\AreaIstruttore::class)->istruttore($socioLayout) !== null
                     ? $voce('area-soci.lezioni', 'area-soci.lezioni*', 'bi-calendar2-week', 'I miei corsi')

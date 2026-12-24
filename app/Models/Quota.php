@@ -48,11 +48,15 @@ class Quota extends Model implements Pagabile
     public const CATEGORIA_CENTRO_ESTIVO = 'centro_estivo';
 
     /** @var array<string, string> */
+    /** Uso di uno spazio prenotato dal socio. */
+    public const CATEGORIA_SPAZIO = 'spazio';
+
     public const CATEGORIE = [
         self::CATEGORIA_ASSOCIATIVA => 'Quota associativa',
         self::CATEGORIA_CORSO => 'Corso',
         self::CATEGORIA_CARNET => 'Carnet',
         self::CATEGORIA_CENTRO_ESTIVO => 'Centro estivo',
+        self::CATEGORIA_SPAZIO => 'Uso di uno spazio',
     ];
 
     protected $table = 'quote';

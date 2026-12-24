@@ -16,6 +16,7 @@ use App\Models\Istruttore;
 use App\Models\LetteraDestinatario;
 use App\Models\MandatoSepa;
 use App\Models\PagamentoDaVerificare;
+use App\Models\PrenotazioneSpazio;
 use App\Models\PresenzaSede;
 use App\Models\Quota;
 use App\Models\Ricevuta;
@@ -245,7 +246,7 @@ class MergeSociService
 
             // Registro dei volontari, mandati SEPA, rimborsi spese, materiale
             // e dispositivi push: nessun vincolo sul socio, si spostano tutti
-            foreach ([VolontarioRegistro::class, MandatoSepa::class, RimborsoSpese::class, ConsegnaMateriale::class, IscrizionePush::class] as $modello) {
+            foreach ([VolontarioRegistro::class, MandatoSepa::class, RimborsoSpese::class, ConsegnaMateriale::class, IscrizionePush::class, PrenotazioneSpazio::class] as $modello) {
                 $modello::query()->withoutGlobalScopes()
                     ->where('associazione_id', $associazioneId)
                     ->where('socio_id', $duplicato->id)

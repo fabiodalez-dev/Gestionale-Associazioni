@@ -31,6 +31,7 @@ class Ricevuta extends Model
         'associazione_id',
         'quota_id',
         'prenotazione_id',
+        'pagamento_prenotazione_id',
         // Socio intestatario della ricevuta di una prenotazione all'emissione:
         // le aree riservate la servono solo a lui (issue #61)
         'socio_id',
@@ -189,6 +190,6 @@ class Ricevuta extends Model
 
     public function isPerPrenotazione(): bool
     {
-        return $this->prenotazione_id !== null;
+        return $this->prenotazione_id !== null || $this->pagamento_prenotazione_id !== null;
     }
 }

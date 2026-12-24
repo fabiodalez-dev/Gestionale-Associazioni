@@ -2,6 +2,7 @@
 
 namespace App\Notifications\Prenotazioni;
 
+use App\Models\PagamentoPrenotazione;
 use Illuminate\Notifications\Messages\MailMessage;
 
 /**
@@ -12,7 +13,8 @@ class InAttesaPagamentoNotification extends PrenotazioneNotification
 {
     public function toMail(object $notifiable): MailMessage
     {
-        $importo = number_format((float) $this->prenotazione->importo_totale, 2, ',', '.');
+        $importo = number_format($this->prenotazione->importoDovuto(), 2, ',', '.');
+        $saldo = $this->prenotazione->pagamenti->last();
         $scadenza = $this->prenotazione->scadenza_pagamento_at?->format('H:i \d\e\l d/m/Y');
 
         $message = $this->baseMail($notifiable, 'Completa il pagamento — '.$this->titoloEvento())
@@ -20,7 +22,7 @@ class InAttesaPagamentoNotification extends PrenotazioneNotification
                 .((int) $this->prenotazione->posti === 1 ? 'posto' : 'posti')
                 .' per "'.$this->titoloEvento().'" del '.$this->dataEvento()
                 .' (prenotazione '.$this->prenotazione->codice.').')
-            ->line("Importo da pagare: € {$importo}.")
+            ->line('Importo da pagare: € '.$importo.($saldo?->tipo === PagamentoPrenotazione::SALDO ? ', come acconto. Il saldo di € '.number_format((float) $saldo->importo, 2, ',', '.').' va pagato entro il '.$saldo->entro?->format('d/m/Y') : '').'.')
             ->action('Paga ora', $this->urlPagamento());
 
         if ($scadenza !== null) {

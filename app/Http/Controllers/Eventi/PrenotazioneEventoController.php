@@ -54,6 +54,7 @@ class PrenotazioneEventoController extends Controller
                 'account' => fn ($q) => $q->withTrashed(),
                 'checkinUtente',
                 'righe',
+                'pagamenti',
                 'socioTutelato',
             ])
             ->when($stato !== 'all', fn ($q) => $q->where('stato', $stato))
@@ -83,7 +84,7 @@ class PrenotazioneEventoController extends Controller
         /** @var Prenotazione $record */
         $record = $evento->prenotazioni()->findOrFail($prenotazione);
 
-        if (! in_array($record->stato, [Prenotazione::STATO_IN_ATTESA_PAGAMENTO, Prenotazione::STATO_SCADUTA], true)
+        if (! in_array($record->stato, [Prenotazione::STATO_IN_ATTESA_PAGAMENTO, Prenotazione::STATO_ACCONTO_PAGATO, Prenotazione::STATO_SCADUTA], true)
             || $record->pagata_at !== null) {
             return redirect()
                 ->route('eventi.prenotazioni.index', $evento)
@@ -93,12 +94,20 @@ class PrenotazioneEventoController extends Controller
         /** @var Utente $utente */
         $utente = $request->user();
 
-        $this->prenotazioni->onPagamentoCompletato(
-            $record->id,
-            $evento->associazione_id,
-            'offline',
-            'manuale-'.$utente->id.'-'.now()->format('YmdHis'),
-        );
+        $transazione = 'manuale-'.$utente->id.'-'.now()->format('YmdHis');
+        $parziale = $record->pagamentoDovuto();
+        if ($parziale !== null) {
+            // La pagina può essere vecchia: si registra solo la parte che mostrava
+            if ($request->filled('pagamento') && $request->input('pagamento') !== $parziale->id) {
+                return redirect()->route('eventi.prenotazioni.index', $evento)->with('error', 'Questo pagamento risulta già registrato: controlla la prenotazione.');
+            }
+            $this->prenotazioni->onPagamentoParzialeCompletato($parziale->id, $evento->associazione_id, 'offline', $transazione);
+
+            return redirect()->route('eventi.prenotazioni.index', $evento)
+                ->with('success', ucfirst($parziale->tipo)." registrato per la prenotazione {$record->codice}.");
+        }
+
+        $this->prenotazioni->onPagamentoCompletato($record->id, $evento->associazione_id, 'offline', $transazione);
 
         return redirect()
             ->route('eventi.prenotazioni.index', $evento)
@@ -288,6 +297,7 @@ class PrenotazioneEventoController extends Controller
                 'account' => fn ($q) => $q->withTrashed(),
                 'checkinUtente',
                 'righe',
+                'pagamenti',
             ])
             ->when($stato !== 'all', fn ($q) => $q->where('stato', $stato))
             ->orderByDesc('created_at')
@@ -301,7 +311,7 @@ class PrenotazioneEventoController extends Controller
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, CellaSicura::riga([
                 'Codice', 'Cognome', 'Nome', 'Email', 'Posti', 'Stato',
-                'Importo', 'Gateway', 'Pagata il', 'Posti entrati', 'Check-in', 'Operatore check-in', 'Creata il', 'Tariffe',
+                'Importo', 'Gateway', 'Pagata il', 'Posti entrati', 'Check-in', 'Operatore check-in', 'Creata il', 'Tariffe', 'Versato', 'Saldo entro',
             ]), ';');
 
             foreach ($prenotazioni as $p) {
@@ -322,6 +332,8 @@ class PrenotazioneEventoController extends Controller
                     $p->checkinUtente?->nome_completo,
                     $p->created_at?->format('d/m/Y H:i'),
                     $p->righe->map(fn ($r) => $r->quantita.' × '.$r->nome)->implode(', '),
+                    number_format($p->versato(), 2, ',', ''),
+                    $p->pagamentoDovuto()?->entro?->format('d/m/Y'),
                 ]), ';');
             }
 
@@ -347,12 +359,14 @@ class PrenotazioneEventoController extends Controller
 
         return [
             'posti_confermati' => (int) ($posti[Prenotazione::STATO_CONFERMATA]->posti ?? 0),
-            // Riservati = in attesa di pagamento + in approvazione (entrambi consumano posti)
+            // Riservati = in attesa di pagamento + acconto pagato + in approvazione (entrambi consumano posti)
             'posti_riservati' => (int) ($posti[Prenotazione::STATO_IN_ATTESA_PAGAMENTO]->posti ?? 0)
+                + (int) ($posti[Prenotazione::STATO_ACCONTO_PAGATO]->posti ?? 0)
                 + (int) ($posti[Prenotazione::STATO_IN_APPROVAZIONE]->posti ?? 0),
             'posti_in_coda' => (int) ($posti[Prenotazione::STATO_LISTA_ATTESA]->posti ?? 0),
             'numero_confermate' => (int) ($posti[Prenotazione::STATO_CONFERMATA]->numero ?? 0),
             'numero_riservate' => (int) ($posti[Prenotazione::STATO_IN_ATTESA_PAGAMENTO]->numero ?? 0)
+                + (int) ($posti[Prenotazione::STATO_ACCONTO_PAGATO]->numero ?? 0)
                 + (int) ($posti[Prenotazione::STATO_IN_APPROVAZIONE]->numero ?? 0),
             'numero_in_coda' => (int) ($posti[Prenotazione::STATO_LISTA_ATTESA]->numero ?? 0),
             'numero_da_approvare' => (int) ($posti[Prenotazione::STATO_IN_APPROVAZIONE]->numero ?? 0),

@@ -21,6 +21,9 @@ interface Pagabile
 
     public const TIPO_DONAZIONE = 'donazione';
 
+    /** Acconto o saldo di una prenotazione. */
+    public const TIPO_PAGAMENTO_PRENOTAZIONE = 'pagamento_prenotazione';
+
     /**
      * Id (UUID) dell'entità da pagare.
      */

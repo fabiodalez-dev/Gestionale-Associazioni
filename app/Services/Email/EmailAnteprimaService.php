@@ -5,6 +5,7 @@ namespace App\Services\Email;
 use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Evento;
+use App\Models\PagamentoPrenotazione;
 use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\Ricevuta;
@@ -20,6 +21,7 @@ use App\Notifications\Iscrizioni\ConfermaRichiestaInviataNotification;
 use App\Notifications\Iscrizioni\IscrizioneApprovataNotification;
 use App\Notifications\Iscrizioni\IscrizioneRifiutataNotification;
 use App\Notifications\Iscrizioni\RichiestaIscrizioneRicevutaNotification;
+use App\Notifications\Prenotazioni\AccontoPagatoNotification;
 use App\Notifications\Prenotazioni\AnnullataNotification;
 use App\Notifications\Prenotazioni\ConfermataNotification;
 use App\Notifications\Prenotazioni\DaApprovareNotification;
@@ -31,6 +33,7 @@ use App\Notifications\Prenotazioni\PagamentoScadutoNotification;
 use App\Notifications\Prenotazioni\PromemoriaEventoNotification;
 use App\Notifications\Prenotazioni\PromozioneListaAttesaNotification;
 use App\Notifications\Prenotazioni\RifiutataNotification;
+use App\Notifications\Prenotazioni\SaldoDaPagareNotification;
 use App\Notifications\PromemoriaScadenzaNotification;
 use App\Notifications\Quote\BenvenutoSocioNotification;
 use App\Notifications\Quote\PagamentoQuotaNotification;
@@ -133,6 +136,16 @@ class EmailAnteprimaService
                 'nome' => 'Promemoria evento (domani)',
                 'categoria' => 'Prenotazioni',
                 'descrizione' => 'All\'account il giorno prima dell\'evento.',
+            ],
+            'prenotazione_acconto' => [
+                'nome' => 'Acconto ricevuto',
+                'categoria' => 'Prenotazioni',
+                'descrizione' => 'All\'account quando paga l\'acconto di un evento.',
+            ],
+            'prenotazione_saldo' => [
+                'nome' => 'Saldo da pagare',
+                'categoria' => 'Prenotazioni',
+                'descrizione' => 'All\'account prima della data del saldo e quando è passata.',
             ],
             'prenotazione_annullata' => [
                 'nome' => 'Prenotazione annullata',
@@ -295,6 +308,14 @@ class EmailAnteprimaService
             ],
             'prenotazione_promemoria' => [
                 new PromemoriaEventoNotification($this->prenotazioneCampione($associazione)),
+                $account,
+            ],
+            'prenotazione_acconto' => [
+                new AccontoPagatoNotification($this->prenotazioneCampione($associazione, Prenotazione::STATO_ACCONTO_PAGATO), $this->saldoCampione($associazione)),
+                $account,
+            ],
+            'prenotazione_saldo' => [
+                new SaldoDaPagareNotification($this->prenotazioneCampione($associazione, Prenotazione::STATO_ACCONTO_PAGATO), $this->saldoCampione($associazione)),
                 $account,
             ],
             'prenotazione_annullata' => [
@@ -467,6 +488,11 @@ class EmailAnteprimaService
         $prenotazione->setRelation('associazione', $associazione);
 
         return $prenotazione;
+    }
+
+    private function saldoCampione(Associazione $associazione): PagamentoPrenotazione
+    {
+        return new PagamentoPrenotazione(['associazione_id' => $associazione->id, 'tipo' => PagamentoPrenotazione::SALDO, 'importo' => 14, 'entro' => now()->addWeek()]);
     }
 
     protected function eventoCampione(Associazione $associazione): Evento

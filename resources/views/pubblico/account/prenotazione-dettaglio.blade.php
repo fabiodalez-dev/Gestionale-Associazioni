@@ -88,7 +88,20 @@
                             <dd class="col-7">&euro; {{ number_format((float) $prenotazione->importo_totale, 2, ',', '.') }}
                                 @if ($prenotazione->righe->isNotEmpty()) @include('pubblico.prenotazioni._righe') @else <span class="text-muted">({{ $prenotazione->posti }} &times; &euro; {{ number_format((float) $prenotazione->prezzo_unitario, 2, ',', '.') }})</span> @endif
                             </dd>
-                            @if ($prenotazione->pagata_at !== null)
+                            @foreach ($prenotazione->pagamenti as $parte)
+                                <dt class="col-5">{{ $parte->tipo === 'acconto' ? __('Acconto') : __('Saldo') }}</dt>
+                                <dd class="col-7">&euro; {{ number_format((float) $parte->importo, 2, ',', '.') }},
+                                    @if ($parte->pagato_at !== null)
+                                        {{ __('pagato il :data', ['data' => $parte->pagato_at->format('d/m/Y')]) }}
+                                        <a href="{{ route('pubblico.account.prenotazioni.ricevuta', ['associazione' => $associazione->slug, 'prenotazione' => $prenotazione->id, 'pagamento' => $parte->id]) }}"><i class="bi bi-file-earmark-pdf me-1"></i>{{ __('Ricevuta') }}</a>
+                                    @elseif ($parte->entro !== null)
+                                        {{ __('da pagare entro il :data', ['data' => $parte->entro->format('d/m/Y')]) }}
+                                    @else
+                                        {{ __('da pagare') }}
+                                    @endif
+                                </dd>
+                            @endforeach
+                            @if ($prenotazione->pagata_at !== null && $prenotazione->pagamenti->isEmpty())
                                 <dt class="col-5">{{ __('Pagata il') }}</dt>
                                 <dd class="col-7">{{ $prenotazione->pagata_at->format('d/m/Y H:i') }}</dd>
                                 <dt class="col-5">{{ __('Metodo') }}</dt>
@@ -104,7 +117,7 @@
                                 <dd class="col-7">{{ $prenotazione->scadenza_pagamento_at?->format('d/m/Y H:i') }}</dd>
                             @endif
                         </dl>
-                        @if ($prenotazione->stato === \App\Models\Prenotazione::STATO_IN_ATTESA_PAGAMENTO)
+                        @if (in_array($prenotazione->stato, [\App\Models\Prenotazione::STATO_IN_ATTESA_PAGAMENTO, \App\Models\Prenotazione::STATO_ACCONTO_PAGATO], true))
                             <a href="{{ route('pubblico.prenotazioni.paga', ['associazione' => $associazione->slug, 'prenotazione' => $prenotazione->id]) }}"
                                class="btn btn-primary btn-sm mt-3">
                                 <i class="bi bi-credit-card me-1"></i>{{ __('Paga ora') }}
@@ -140,7 +153,7 @@
                         <hr>
                         <form method="POST"
                               action="{{ route('pubblico.account.prenotazioni.annulla', ['associazione' => $associazione->slug, 'prenotazione' => $prenotazione->id]) }}"
-                              data-conferma="{{ __('Vuoi davvero annullare questa prenotazione? L\'operazione non è reversibile.') }}">
+                              data-conferma="{{ __('Vuoi davvero annullare questa prenotazione? L\'operazione non è reversibile.') }}{{ $prenotazione->pagamenti->contains(fn ($p) => $p->tipo === 'acconto' && $p->pagato_at !== null && ! $p->rimborsabile) ? ' '.__('L\'acconto non è rimborsabile se annulli tu.') : '' }}">
                             @csrf
                             <button type="submit" class="btn btn-outline-danger btn-sm">
                                 <i class="bi bi-x-circle me-1"></i>{{ __('Annulla prenotazione') }}

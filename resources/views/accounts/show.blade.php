@@ -8,6 +8,7 @@
     $badgeStato = [
         Prenotazione::STATO_CONFERMATA => ['bg-success', 'Confermata'],
         Prenotazione::STATO_IN_ATTESA_PAGAMENTO => ['bg-warning text-dark', 'In attesa di pagamento'],
+        Prenotazione::STATO_ACCONTO_PAGATO => ['bg-warning text-dark', 'Acconto pagato'],
         Prenotazione::STATO_LISTA_ATTESA => ['bg-info text-dark', "Lista d'attesa"],
         Prenotazione::STATO_ANNULLATA => ['bg-secondary', 'Annullata'],
         Prenotazione::STATO_SCADUTA => ['bg-dark', 'Scaduta'],

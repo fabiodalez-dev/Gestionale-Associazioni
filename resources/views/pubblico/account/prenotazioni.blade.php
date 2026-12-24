@@ -14,6 +14,7 @@
         @foreach ([
             \App\Models\Prenotazione::STATO_CONFERMATA => 'Confermate',
             \App\Models\Prenotazione::STATO_IN_APPROVAZIONE => 'In approvazione',
+            \App\Models\Prenotazione::STATO_ACCONTO_PAGATO => 'Acconto pagato',
             \App\Models\Prenotazione::STATO_IN_ATTESA_PAGAMENTO => 'In attesa di pagamento',
             \App\Models\Prenotazione::STATO_LISTA_ATTESA => 'Lista d\'attesa',
             \App\Models\Prenotazione::STATO_ANNULLATA => 'Annullate',

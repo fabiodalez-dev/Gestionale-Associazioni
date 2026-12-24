@@ -34,4 +34,9 @@ class PagamentoPrenotazioneNoOp implements GestiscePagamentoPrenotazione
 
         return null;
     }
+
+    public function onPagamentoParzialeCompletato(string $pagamentoId, string $associazioneId, string $gateway, string $transactionId, ?string $pagataDaAccountId = null): ?Prenotazione
+    {
+        return $this->onPagamentoCompletato($pagamentoId, $associazioneId, $gateway, $transactionId, $pagataDaAccountId);
+    }
 }

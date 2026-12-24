@@ -19,6 +19,7 @@ class PrenotazioniSuEventoEliminato implements RegolaIntegrita
         Prenotazione::STATO_LISTA_ATTESA,
         Prenotazione::STATO_IN_ATTESA_PAGAMENTO,
         Prenotazione::STATO_IN_APPROVAZIONE,
+        Prenotazione::STATO_ACCONTO_PAGATO,
     ];
 
     public function codice(): string

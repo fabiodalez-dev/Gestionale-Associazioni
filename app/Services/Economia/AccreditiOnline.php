@@ -7,6 +7,7 @@ use App\Models\Conto;
 use App\Models\Donazione;
 use App\Models\IncassoOnline;
 use App\Models\Movimento;
+use App\Models\PagamentoPrenotazione;
 use App\Models\PaymentGatewaySetting;
 use App\Models\Prenotazione;
 use App\Models\Quota;
@@ -42,7 +43,7 @@ class AccreditiOnline
         }
         $numero = 0;
         Movimento::query()->withoutGlobalScopes()->where('associazione_id', $associazione->id)->where('tipo', Movimento::TIPO_ENTRATA)
-            ->whereIn('origine_type', array_map(fn (string $m) => (new $m)->getMorphClass(), [Quota::class, Prenotazione::class, Donazione::class]))
+            ->whereIn('origine_type', array_map(fn (string $m) => (new $m)->getMorphClass(), [Quota::class, Prenotazione::class, PagamentoPrenotazione::class, Donazione::class]))
             ->whereIn('metodo', array_keys(IncassoOnline::GATEWAY))->whereDate('data', '>=', $regole->dal)
             ->whereNotIn('id', IncassoOnline::query()->withoutGlobalScopes()->where('associazione_id', $associazione->id)->select('movimento_id'))
             ->chunkById(200, function (Collection $movimenti) use (&$numero): void {

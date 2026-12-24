@@ -21,7 +21,7 @@ class PromozioneListaAttesaNotification extends PrenotazioneNotification
                 .$this->prenotazione->codice.' è stata promossa dalla lista d\'attesa.');
 
         if ($this->prenotazione->stato === Prenotazione::STATO_IN_ATTESA_PAGAMENTO) {
-            $importo = number_format((float) $this->prenotazione->importo_totale, 2, ',', '.');
+            $importo = number_format($this->prenotazione->importoDovuto(), 2, ',', '.');
             $scadenza = $this->prenotazione->scadenza_pagamento_at?->format('d/m/Y H:i');
 
             $message

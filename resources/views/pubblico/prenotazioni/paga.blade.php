@@ -54,9 +54,10 @@
 
             @if ($pagabile)
                 <div class="text-center mb-3">
-                    <div class="importo-big">&euro; {{ number_format((float) $prenotazione->importo_totale, 2, ',', '.') }}</div>
+                    <div class="importo-big">&euro; {{ number_format($prenotazione->importoDovuto(), 2, ',', '.') }}</div>
                     <div class="text-muted small">{{ $valuta }}</div>
-                    @if ($prenotazione->scadenza_pagamento_at !== null)
+                    @include('pubblico.prenotazioni._acconto')
+                    @if ($prenotazione->scadenza_pagamento_at !== null && $prenotazione->stato === \App\Models\Prenotazione::STATO_IN_ATTESA_PAGAMENTO)
                         <p class="text-muted mt-2 mb-0">
                             {{ __('I tuoi posti restano riservati ancora per') }}
                             <strong><span id="countdown" data-scadenza="{{ $prenotazione->scadenza_pagamento_at->toIso8601String() }}">&mdash;</span></strong>

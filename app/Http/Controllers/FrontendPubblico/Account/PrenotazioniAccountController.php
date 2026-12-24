@@ -223,7 +223,7 @@ class PrenotazioniAccountController extends Controller
             return true;
         }
 
-        if ($prenotazione->stato !== Prenotazione::STATO_CONFERMATA || $prenotazione->checkin_at !== null) {
+        if (! in_array($prenotazione->stato, [Prenotazione::STATO_CONFERMATA, Prenotazione::STATO_ACCONTO_PAGATO], true) || $prenotazione->checkin_at !== null) {
             return false;
         }
 

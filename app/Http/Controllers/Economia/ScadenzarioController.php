@@ -13,6 +13,7 @@ use App\Models\DocumentoSocio;
 use App\Models\ElencoTrasparenza;
 use App\Models\FatturaEmessa;
 use App\Models\FatturaRicevuta;
+use App\Models\PagamentoPrenotazione;
 use App\Models\PolizzaVolontari;
 use App\Models\PraticaRegistro;
 use App\Models\Quota;
@@ -57,6 +58,7 @@ class ScadenzarioController extends Controller
         'iscrizione' => [['person-plus', 'warning', 'Iscrizione'], [RichiestaIscrizione::class]],
         'trasparenza' => [['journal-check', 'info', 'Trasparenza'], [ElencoTrasparenza::class]],
         'rimborsi-sportivi' => [['trophy', 'warning', 'Volontari sportivi'], [RimborsoSpese::class]],
+        'saldo' => [['calendar2-check', 'primary', 'Saldo evento'], [PagamentoPrenotazione::class]],
         'convenzione' => [['percent', 'primary', 'Convenzione'], [Convenzione::class]],
     ];
 

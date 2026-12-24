@@ -37,7 +37,7 @@ class PagamentoPrenotazioneController extends Controller
 
         // Non in attesa di pagamento (già confermata dal webhook, scaduta,
         // annullata, in lista d'attesa): l'esito mostra lo stato corretto
-        if ($prenotazione->stato !== Prenotazione::STATO_IN_ATTESA_PAGAMENTO) {
+        if (! in_array($prenotazione->stato, [Prenotazione::STATO_IN_ATTESA_PAGAMENTO, Prenotazione::STATO_ACCONTO_PAGATO], true)) {
             return redirect()->route('pubblico.prenotazioni.esito', [
                 'associazione' => $associazione->slug,
                 'prenotazione' => $prenotazione->id,
@@ -76,14 +76,18 @@ class PagamentoPrenotazioneController extends Controller
             ]);
         }
 
+        // Con acconto e saldo si paga la sola parte dovuta adesso
+        $parziale = $prenotazione->pagamentoDovuto();
+        $daPagare = $parziale ?? $prenotazione;
+
         // Paga l'account collegato, che può non essere chi ha prenotato
-        $prenotazione->pagataDa((string) $request->user('account')->getAuthIdentifier());
+        $daPagare->pagataDa((string) $request->user('account')->getAuthIdentifier());
 
         $returnUrl = route('pubblico.prenotazioni.esito', [
             'associazione' => $associazione->slug,
             'prenotazione' => $prenotazione->id,
             'esito' => 'success',
-        ]);
+        ] + ($parziale !== null ? ['pagamento' => $parziale->id] : []));
         $cancelUrl = route('pubblico.prenotazioni.esito', [
             'associazione' => $associazione->slug,
             'prenotazione' => $prenotazione->id,
@@ -91,9 +95,9 @@ class PagamentoPrenotazioneController extends Controller
         ]);
 
         $url = match ($gateway) {
-            'stripe' => $this->paymentService->createStripeCheckoutPrenotazione($prenotazione, $returnUrl, $cancelUrl),
-            'satispay' => $this->paymentService->createSatispay($prenotazione, $returnUrl),
-            default => $this->paymentService->createPayPalOrderPrenotazione($prenotazione, $returnUrl, $cancelUrl),
+            'stripe' => $this->paymentService->createStripeCheckoutPrenotazione($daPagare, $returnUrl, $cancelUrl),
+            'satispay' => $this->paymentService->createSatispay($daPagare, $returnUrl),
+            default => $this->paymentService->createPayPalOrderPrenotazione($daPagare, $returnUrl, $cancelUrl),
         };
 
         if ($url !== null) {
@@ -128,6 +132,11 @@ class PagamentoPrenotazioneController extends Controller
      */
     protected function isPagabileOra(Prenotazione $prenotazione): bool
     {
+        // Il saldo si può versare anche in ritardo, finché l'evento non comincia
+        if ($prenotazione->stato === Prenotazione::STATO_ACCONTO_PAGATO) {
+            return $prenotazione->pagamentoDovuto() !== null && $prenotazione->evento?->data_evento->isFuture() === true;
+        }
+
         return $prenotazione->stato === Prenotazione::STATO_IN_ATTESA_PAGAMENTO
             && ($prenotazione->scadenza_pagamento_at === null || $prenotazione->scadenza_pagamento_at->isFuture());
     }

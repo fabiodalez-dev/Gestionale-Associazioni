@@ -109,6 +109,9 @@
                                 {{ __('Gratuito') }}
                             @endif
                         </li>
+                        @if ($aPagamento && $evento->saldoEntro() !== null)
+                            <li class="mb-1"><i class="bi bi-wallet2 me-2"></i>{{ __('Acconto del :percentuale% alla prenotazione, saldo entro il :data.', ['percentuale' => $evento->acconto_percentuale, 'data' => $evento->saldoEntro()->format('d/m/Y')]) }} {{ $evento->acconto_rimborsabile ? '' : __('L\'acconto non è rimborsabile se annulli tu.') }}</li>
+                        @endif
                         @if ($postiDisponibili !== null && ! $esaurito)
                             <li class="mb-1">
                                 <i class="bi bi-people me-2"></i>{{ $postiDisponibili }} {{ $postiDisponibili === 1 ? __('posto disponibile') : __('posti disponibili') }}

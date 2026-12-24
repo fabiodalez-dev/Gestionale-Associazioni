@@ -33,10 +33,7 @@ class EconomiaEventoController extends Controller
 
         $totaleSpese = (float) $spese->sum('importo');
 
-        $incassi = (float) Prenotazione::query()
-            ->where('evento_id', $evento->id)
-            ->whereNotNull('pagata_at')
-            ->sum('importo_totale');
+        $incassi = Prenotazione::incassato(Prenotazione::query()->where('evento_id', $evento->id));
 
         return view('economia.eventi.economia', [
             'evento' => $evento,

@@ -1437,6 +1437,9 @@ CREATE TABLE `eventi` (
   `updated_at` timestamp NULL DEFAULT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
   `prezzo_senza_tariffe` decimal(10,2) DEFAULT NULL,
+  `acconto_percentuale` tinyint unsigned DEFAULT NULL,
+  `saldo_giorni_prima` smallint unsigned NOT NULL DEFAULT '7',
+  `acconto_rimborsabile` tinyint(1) NOT NULL DEFAULT '1',
   PRIMARY KEY (`id`),
   KEY `eventi_associazione_id_index` (`associazione_id`),
   KEY `eventi_assoc_stato_data_index` (`associazione_id`,`stato_pubblicazione`,`data_evento`),
@@ -2345,6 +2348,28 @@ CREATE TABLE `pagamenti_da_verificare` (
   CONSTRAINT `pagamenti_da_verificare_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `pagamenti_prenotazione`;
+CREATE TABLE `pagamenti_prenotazione` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `prenotazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tipo` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `importo` decimal(10,2) NOT NULL,
+  `entro` date DEFAULT NULL,
+  `rimborsabile` tinyint(1) NOT NULL DEFAULT '1',
+  `gateway` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `gateway_transaction_id` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `pagato_at` datetime DEFAULT NULL,
+  `sollecitato_il` date DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `pagamenti_prenotazione_prenotazione_id_tipo_unique` (`prenotazione_id`,`tipo`),
+  KEY `pagamenti_prenotazione_associazione_id_foreign` (`associazione_id`),
+  CONSTRAINT `pagamenti_prenotazione_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `pagamenti_prenotazione_prenotazione_id_foreign` FOREIGN KEY (`prenotazione_id`) REFERENCES `prenotazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `pagamenti_satispay`;
 CREATE TABLE `pagamenti_satispay` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -2997,13 +3022,16 @@ CREATE TABLE `ricevute` (
   `pagante_codice_fiscale` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `pagamento_prenotazione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_ricevute_assoc_anno_numero` (`associazione_id`,`anno`,`numero`),
   UNIQUE KEY `ricevute_quota_id_unique` (`quota_id`),
   UNIQUE KEY `ricevute_prenotazione_id_unique` (`prenotazione_id`),
+  UNIQUE KEY `ricevute_pagamento_prenotazione_id_unique` (`pagamento_prenotazione_id`),
   KEY `ricevute_associazione_id_index` (`associazione_id`),
   KEY `ricevute_socio_id_index` (`socio_id`),
   CONSTRAINT `ricevute_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `ricevute_pagamento_prenotazione_id_foreign` FOREIGN KEY (`pagamento_prenotazione_id`) REFERENCES `pagamenti_prenotazione` (`id`) ON DELETE SET NULL,
   CONSTRAINT `ricevute_prenotazione_id_foreign` FOREIGN KEY (`prenotazione_id`) REFERENCES `prenotazioni` (`id`) ON DELETE SET NULL,
   CONSTRAINT `ricevute_quota_id_foreign` FOREIGN KEY (`quota_id`) REFERENCES `quote` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -4438,6 +4466,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_24_190000_create_riduzioni_quota_table', 1),
 ('2026_12_24_200000_add_preavviso_decadenza_to_quote', 1),
 ('2026_12_24_210000_create_incassi_online_table', 1),
-('2026_12_24_220000_create_tariffe_evento_tables', 1);
+('2026_12_24_220000_create_tariffe_evento_tables', 1),
+('2026_12_24_230000_create_pagamenti_prenotazione_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

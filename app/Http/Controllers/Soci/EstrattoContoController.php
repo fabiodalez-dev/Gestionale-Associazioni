@@ -57,14 +57,14 @@ class EstrattoContoController extends Controller
      * serve anche il permesso di vedere le quote, come per le ricevute delle
      * quote.
      */
-    public function ricevutaPrenotazione(string $prenotazione, RicevutaService $ricevute): Response|RedirectResponse
+    public function ricevutaPrenotazione(Request $request, string $prenotazione, RicevutaService $ricevute): Response|RedirectResponse
     {
         $record = Prenotazione::query()->findOrFail($prenotazione);
         $evento = Evento::query()->withTrashed()->findOrFail($record->evento_id);
         $this->authorize('view', $evento);
         $this->authorize('viewAny', Quota::class);
 
-        $ricevuta = $ricevute->emettiPerPrenotazione($record);
+        $ricevuta = $ricevute->emettiPerPrenotazione($record, $request->filled('pagamento') ? $request->string('pagamento')->toString() : null);
 
         if ($ricevuta === null) {
             return back()->with('error', 'La ricevuta è disponibile solo per le prenotazioni pagate.');

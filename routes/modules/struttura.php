@@ -89,6 +89,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/configurazioni/wallet', [ServiziEsterniController::class, 'wallet'])->name('configurazioni.wallet');
         Route::post('/configurazioni/sms', [ServiziEsterniController::class, 'sms'])->name('configurazioni.sms');
         Route::post('/configurazioni/corsi', [ServiziEsterniController::class, 'corsi'])->name('configurazioni.corsi');
+        Route::post('/configurazioni/area-istruttori', [ServiziEsterniController::class, 'areaIstruttori'])->name('configurazioni.area-istruttori');
         Route::post('/configurazioni/asd', [AsdController::class, 'update'])->name('configurazioni.asd');
         Route::post('/configurazioni/google-calendar/verifica', [GoogleCalendarController::class, 'verifica'])
             ->middleware('throttle:10,1')->name('configurazioni.google-calendar.verifica');

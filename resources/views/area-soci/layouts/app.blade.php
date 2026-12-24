@@ -27,6 +27,10 @@
                 $voce('area-soci.modifica-dati', 'area-soci.modifica-dati*', 'bi-pencil-square', 'Modifica i miei dati'),
             ]),
             'Vita associativa' => array_filter([
+                // Solo per chi insegna, se l'associazione ha acceso l'area
+                $socioLayout && app(\App\Services\Asd\AreaIstruttore::class)->istruttore($socioLayout) !== null
+                    ? $voce('area-soci.lezioni', 'area-soci.lezioni*', 'bi-calendar2-week', 'I miei corsi')
+                    : null,
                 $voce('area-soci.bacheca', 'area-soci.bacheca', 'bi-megaphone', 'Bacheca'),
                 $voce('area-soci.convenzioni', 'area-soci.convenzioni', 'bi-percent', 'Convenzioni'),
                 $voce('area-soci.assemblee', 'area-soci.assemblee*', 'bi-people', 'Assemblee'),

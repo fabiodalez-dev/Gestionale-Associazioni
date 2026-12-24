@@ -11,6 +11,9 @@ class CorsiSettings extends ImpostazioniAssociazione
 {
     public bool $attivi;
 
+    /** L'istruttore collegato a un socio vede in area soci le sue lezioni e fa l'appello. */
+    public bool $area_istruttori;
+
     public static function group(): string
     {
         return 'corsi';
@@ -23,6 +26,9 @@ class CorsiSettings extends ImpostazioniAssociazione
 
     protected static function normalizza(array $valori): array
     {
-        return ['attivi' => filter_var($valori['attivi'] ?? false, FILTER_VALIDATE_BOOLEAN)];
+        return [
+            'attivi' => filter_var($valori['attivi'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            'area_istruttori' => filter_var($valori['area_istruttori'] ?? false, FILTER_VALIDATE_BOOLEAN),
+        ];
     }
 }

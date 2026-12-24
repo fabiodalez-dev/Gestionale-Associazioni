@@ -106,6 +106,16 @@ class ServiziEsterniController extends Controller
         return redirect()->route('configurazioni.index', ['section' => 'corsi'])->with('success', 'Impostazioni salvate.');
     }
 
+    /** Area dell'istruttore in area soci: spenta finché non si sceglie. */
+    public function areaIstruttori(Request $request): RedirectResponse
+    {
+        $associazione = $this->associazione();
+        $this->authorize('manageSettings', $associazione);
+        $associazione->impostazioni(CorsiSettings::class)->aggiorna(['area_istruttori' => $request->boolean('area_istruttori')]);
+
+        return redirect()->route('configurazioni.index', ['section' => 'corsi'])->with('success', 'Impostazioni salvate.');
+    }
+
     private function associazione(): Associazione
     {
         return Associazione::query()->findOrFail((string) session('associazione_id'));

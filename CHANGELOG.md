@@ -7,6 +7,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 ### Novità
 
 - **Corsi e laboratori senza modalità sportiva.** Dalle configurazioni un'associazione culturale, un circolo o una pro loco accende corsi, piani, carnet, docenti e compensi senza certificati medici, tesseramenti sportivi e soglie dello sport. Le pagine parlano di «docenti» al posto di «istruttori». Chi usa la modalità ASD/SSD non deve fare nulla.
+- **Area dell'istruttore.** Il socio che insegna trova in area soci «I miei corsi»: le sue lezioni, l'appello dal telefono, le sue ore e la proposta di ore fuori calendario, che la segreteria approva o rifiuta. L'appello scala il carnet una volta sola e segue le regole del check-in. Degli iscritti si vedono nome, foto, stato del certificato, ingressi finiti e contatto del tutore. Si accende dalle configurazioni.
 
 ## [0.8.0] - 2026-12-24
 

@@ -50,3 +50,20 @@
         @endif
     </div>
 </div>
+@if ($corsiAccesi)
+    <div class="card mt-3">
+        <div class="card-header"><i class="bi bi-person-video3 me-2"></i>{{ \App\Support\ParolaDocente::in('Area dell\'istruttore') }}</div>
+        <div class="card-body">
+            <p class="text-muted">{{ \App\Support\ParolaDocente::in('Il socio collegato alla scheda di un istruttore trova in area soci «I miei corsi»: le sue lezioni, l\'appello dal telefono e le sue ore.') }} Degli iscritti vede nome, foto, stato del certificato, ingressi finiti e contatto del tutore. Fai firmare prima l'incarico al trattamento dei dati.</p>
+            <form method="POST" action="{{ route('configurazioni.area-istruttori') }}">
+                @csrf
+                <div class="form-check form-switch mb-3">
+                    <input type="hidden" name="area_istruttori" value="0">
+                    <input class="form-check-input" type="checkbox" role="switch" id="area_istruttori" name="area_istruttori" value="1" @checked($associazione->impostazioni(\App\Settings\CorsiSettings::class)->area_istruttori)>
+                    <label class="form-check-label" for="area_istruttori">Attiva «I miei corsi» in area soci</label>
+                </div>
+                <button type="submit" class="btn btn-primary">Salva</button>
+            </form>
+        </div>
+    </div>
+@endif

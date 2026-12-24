@@ -178,8 +178,8 @@ test.describe('Volontari, turni e spazi (Organizzazione 3 — A/B)', () => {
 
     test('evento con spazio: warning conflitto non bloccante al salvataggio (f.11)', async ({ page }) => {
         const spazio = fixture<FixturaSpazio>('crea-spazio', { titolo: `Auditorium ${Date.now()}` });
-        // Prenotazione esistente domani 10:00–12:00 sullo stesso spazio
-        fixture<FixturaPrenotazione>('crea-prenotazione-spazio', { spazio: spazio.spazio_id });
+        // Prenotazione esistente 10:00–12:00 sullo stesso spazio (primo giorno non festivo)
+        const prenotazione = fixture<FixturaPrenotazione>('crea-prenotazione-spazio', { spazio: spazio.spazio_id });
 
         await loginAdmin(page);
         await page.goto('/eventi');
@@ -189,8 +189,7 @@ test.describe('Volontari, turni e spazi (Organizzazione 3 — A/B)', () => {
 
         await modal.locator('#titolo').fill(`Concerto ${Date.now()}`);
         // Stesso giorno della prenotazione, orario in sovrapposizione (11:00)
-        const domani = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-        await modal.locator('#data_evento').fill(`${domani}T11:00`);
+        await modal.locator('#data_evento').fill(prenotazione.overlap_dal);
         await modal.locator('#spazio_id').selectOption(spazio.spazio_id);
         await modal.locator('#titolo').scrollIntoViewIfNeeded();
         await modal.getByRole('button', { name: /Salva|Crea/i }).first().click();

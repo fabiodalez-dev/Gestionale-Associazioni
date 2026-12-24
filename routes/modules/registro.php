@@ -3,6 +3,7 @@
 use App\Http\Controllers\Registro\CaricaController;
 use App\Http\Controllers\Registro\CessazioneController;
 use App\Http\Controllers\Registro\LibroSociController;
+use App\Http\Controllers\Registro\MorositaController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -34,6 +35,16 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::prefix('cessazioni')->name('cessazioni.')->group(function () {
         Route::get('/', [CessazioneController::class, 'index'])->name('index');
         Route::post('/', [CessazioneController::class, 'store'])->name('store');
+    });
+
+    // ----- Decadenza per morosità: preavviso, delibera, cessazioni -----
+    Route::prefix('morosita')->name('morosita.')->group(function () {
+        Route::get('/', [MorositaController::class, 'index'])->name('index');
+        Route::put('/regole', [MorositaController::class, 'regole'])->name('regole');
+        Route::post('/preavvisi', [MorositaController::class, 'avvisa'])->name('avvisa');
+        Route::delete('/preavvisi/{quota}', [MorositaController::class, 'ritira'])->name('ritira');
+        Route::get('/delibera/pdf', [MorositaController::class, 'bozza'])->name('bozza');
+        Route::post('/delibera', [MorositaController::class, 'delibera'])->name('delibera');
     });
 
     // ----- Organi sociali (f.16) -----

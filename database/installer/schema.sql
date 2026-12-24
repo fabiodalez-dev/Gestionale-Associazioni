@@ -2728,6 +2728,8 @@ CREATE TABLE `quote` (
   `riduzione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `riduzione_motivo` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `riduzioni_automatiche` tinyint(1) NOT NULL DEFAULT '0',
+  `preavviso_decadenza_il` date DEFAULT NULL,
+  `preavviso_decadenza_entro` date DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `quote_codice_pagamento_unique` (`associazione_id`,`codice_pagamento`),
   KEY `quote_socio_id_index` (`socio_id`),
@@ -4369,6 +4371,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_24_170000_add_codice_pagamento_to_quote', 1),
 ('2026_12_24_170000_add_indirizzo_esterno_to_elenchi_trasparenza', 1),
 ('2026_12_24_180000_add_forfettari_to_rimborsi_spese', 1),
-('2026_12_24_190000_create_riduzioni_quota_table', 1);
+('2026_12_24_190000_create_riduzioni_quota_table', 1),
+('2026_12_24_200000_add_preavviso_decadenza_to_quote', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Iscrizioni\RichiestaIscrizioneController;
+use App\Http\Controllers\Iscrizioni\RicorsoIscrizioneController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -23,4 +24,14 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         ->name('richieste-iscrizione.approva');
     Route::post('/richieste-iscrizione/{richiesta}/rifiuta', [RichiestaIscrizioneController::class, 'rifiuta'])
         ->name('richieste-iscrizione.rifiuta');
+    Route::post('/richieste-iscrizione/{richiesta}/ricorso/odg', [RicorsoIscrizioneController::class, 'odg'])
+        ->name('richieste-iscrizione.ricorso.odg');
+    Route::post('/richieste-iscrizione/{richiesta}/ricorso/esito', [RicorsoIscrizioneController::class, 'esito'])
+        ->name('richieste-iscrizione.ricorso.esito');
+});
+
+// Link nell'email di rifiuto: la firma dell'URL sostituisce il login
+Route::prefix('ricorso-iscrizione/{richiesta}')->middleware(['signed', 'throttle:20,1'])->whereUuid('richiesta')->group(function (): void {
+    Route::get('/', [RicorsoIscrizioneController::class, 'show'])->name('iscrizione.ricorso');
+    Route::post('/', [RicorsoIscrizioneController::class, 'store'])->name('iscrizione.ricorso.invia');
 });

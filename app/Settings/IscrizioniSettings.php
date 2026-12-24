@@ -21,9 +21,21 @@ class IscrizioniSettings extends ImpostazioniAssociazione
     /** Campi obbligatori per contesto (RequiredFieldsConfig), null = nessuno. */
     public ?array $campi_obbligatori_config;
 
+    /** Giorni per decidere su una domanda, 0 = nessun termine. */
+    public int $giorni_decisione;
+
+    /** Giorni per il ricorso contro un rifiuto, 0 = non previsto dallo statuto. */
+    public int $ricorso_giorni;
+
     public static function group(): string
     {
         return 'iscrizioni';
+    }
+
+    /** I termini non hanno mai avuto una colonna su `associazioni`. */
+    public static function colonne(): array
+    {
+        return array_values(array_diff(static::proprieta(), ['giorni_decisione', 'ricorso_giorni']));
     }
 
     public function diretta(): bool
@@ -40,6 +52,8 @@ class IscrizioniSettings extends ImpostazioniAssociazione
             'modalita_iscrizione' => in_array($modalita, Associazione::MODALITA_ISCRIZIONE, true)
                 ? $modalita
                 : Associazione::MODALITA_PREISCRIZIONE,
+            'giorni_decisione' => max(0, min(365, (int) ($valori['giorni_decisione'] ?? 60))),
+            'ricorso_giorni' => max(0, min(365, (int) ($valori['ricorso_giorni'] ?? 0))),
             'iscrizione_form_config' => is_array($valori['iscrizione_form_config'] ?? null) && $valori['iscrizione_form_config'] !== []
                 ? $valori['iscrizione_form_config']
                 : null,

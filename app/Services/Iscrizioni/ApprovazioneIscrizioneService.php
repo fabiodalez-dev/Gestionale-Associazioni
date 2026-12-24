@@ -244,6 +244,9 @@ class ApprovazioneIscrizioneService
                 'socio_id' => null,
                 'gestita_da' => $utente->id,
                 'gestita_at' => now(),
+                'ricorso_entro' => ($giorni = $richiesta->associazione?->iscrizioni()->ricorso_giorni ?? 0) > 0
+                    ? now('Europe/Rome')->addDays($giorni)->toDateString()
+                    : null,
             ])->save();
 
             // Elimina il socio preiscritto creato dal form (definitivo:

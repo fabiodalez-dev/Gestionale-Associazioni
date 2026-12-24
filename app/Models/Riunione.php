@@ -70,7 +70,7 @@ class Riunione extends Model implements HasMedia
     ];
 
     /** Quorum predefiniti per organo assembleare: [prima, seconda convocazione]. */
-    private const QUORUM_PREDEFINITI = [
+    public const QUORUM_PREDEFINITI = [
         self::ORGANO_ASSEMBLEA_ORDINARIA => ['maggioranza_assoluta', 'qualsiasi'],
         self::ORGANO_ASSEMBLEA_STRAORDINARIA => ['tre_quarti', 'maggioranza_assoluta'],
     ];

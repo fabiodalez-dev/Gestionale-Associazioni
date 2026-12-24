@@ -168,7 +168,13 @@
                                         <span class="text-muted">-</span>
                                     @endif
                                 </td>
-                                <td>{{ $richiesta->created_at?->format('d/m/Y H:i') }}</td>
+                                <td>
+                                    {{ $richiesta->created_at?->timezone('Europe/Rome')->format('d/m/Y H:i') }}
+                                    @if ($entro = $richiesta->decidereEntro($iscrizioni?->giorni_decisione ?? 0))
+                                        @php $mancano = (int) now('Europe/Rome')->startOfDay()->diffInDays($entro, false); @endphp
+                                        <div><span class="badge {{ $mancano < 0 ? 'bg-danger' : ($mancano <= 10 ? 'bg-warning text-dark' : 'bg-light text-dark border') }}" title="Termine per decidere: {{ $entro->format('d/m/Y') }}">{{ $mancano < 0 ? 'Termine passato il '.$entro->format('d/m/Y') : ($mancano === 0 ? 'Scade oggi' : ($mancano === 1 ? 'Manca 1 giorno' : "Mancano {$mancano} giorni")) }}</span></div>
+                                    @endif
+                                </td>
                                 <td class="text-end">
                                     <div class="btn-group btn-group-sm" role="group">
                                         <button type="button" class="btn btn-success btn-approva-richiesta"
@@ -241,6 +247,7 @@
                                         @if (filled($richiesta->motivo_rifiuto))
                                             <span class="text-muted small d-block">{{ $richiesta->motivo_rifiuto }}</span>
                                         @endif
+                                        @include('iscrizioni._ricorso', ['richiesta' => $richiesta, 'assemblee' => $assemblee])
                                     @endif
                                 </td>
                                 <td>
@@ -338,6 +345,9 @@
                         Il socio preiscritto creato dal form verrà eliminato; l'account resta e potrà
                         inviare una nuova richiesta.
                     </p>
+                    @if (($iscrizioni?->ricorso_giorni ?? 0) > 0)
+                        <p class="small text-muted">L'email spiega che il richiedente ha {{ $iscrizioni->ricorso_giorni }} giorni per chiedere la decisione dell'assemblea.</p>
+                    @endif
                     <div class="mb-2">
                         <label for="motivo_rifiuto" class="form-label">Motivo del rifiuto <span class="text-danger">*</span></label>
                         <textarea class="form-control @error('motivo') is-invalid @enderror" id="motivo_rifiuto"

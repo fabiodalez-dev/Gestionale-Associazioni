@@ -80,6 +80,7 @@ class ModuloIscrizioneController extends Controller
         $associazione->iscrizioni()->aggiorna([
             'iscrizioni_socio_aperte' => $request->boolean('iscrizioni_socio_aperte'),
             'modalita_iscrizione' => $dati['modalita_iscrizione'],
+            ...array_intersect_key($dati, ['giorni_decisione' => 1, 'ricorso_giorni' => 1]),
             'iscrizione_form_config' => [
                 'intro_html' => $this->introPurificata($dati),
                 'campi_standard' => $this->campiStandardOrdinati($request),

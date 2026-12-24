@@ -56,6 +56,7 @@ use App\Models\RichiestaFirma;
 use App\Models\RimborsoSpese;
 use App\Models\Riunione;
 use App\Models\RubricaContatto;
+use App\Models\Sinistro;
 use App\Models\Socio;
 use App\Models\Sondaggio;
 use App\Models\Spazio;
@@ -106,6 +107,7 @@ final class RotteMobileDati
             $this->preparaIstruttori($tenant, $esistente);
             $this->preparaSquadre($tenant, $esistente);
             $this->preparaAbilitazioni($tenant, $esistente);
+            $this->preparaInfortuni($tenant);
 
             return;
         }
@@ -161,6 +163,7 @@ final class RotteMobileDati
         $this->preparaIstruttori($tenant, $socio);
         $this->preparaSquadre($tenant, $socio);
         $this->preparaAbilitazioni($tenant, $socio);
+        $this->preparaInfortuni($tenant);
 
         Quota::factory()->create([
             'associazione_id' => $id,
@@ -401,6 +404,14 @@ final class RotteMobileDati
     }
 
     /** Uno spazio prenotabile dai soci, con una prenotazione del socio da pagare. */
+    private function preparaInfortuni(Associazione $tenant): void
+    {
+        if (! Sinistro::withoutGlobalScopes()->where('associazione_id', $tenant->id)->exists()) {
+            Sinistro::create(['associazione_id' => $tenant->id, 'accaduto_il' => now()->subDays(2)->setTime(18, 30), 'registrato_da' => 'E2E', 'denuncia_entro' => today()->addDay(),
+                'dati' => ['persona' => 'Persona di prova con un nome lungo', 'ruolo' => 'pubblico', 'luogo' => 'Palestra comunale', 'descrizione' => 'Caduta durante la prova.', 'copertura' => 'Polizza del tesseramento']]);
+        }
+    }
+
     private function preparaAbilitazioni(Associazione $tenant, Socio $socio): void
     {
         $tipo = TipoAbilitazione::withoutGlobalScopes()->firstOrCreate(['associazione_id' => $tenant->id, 'nome' => 'Uso del defibrillatore semiautomatico'], ['durata_mesi' => 24, 'riservata' => false]);

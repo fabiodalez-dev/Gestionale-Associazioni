@@ -15,6 +15,7 @@ use App\Models\RegistrazioneProtocollo;
 use App\Models\ResponsabileSafeguarding;
 use App\Models\RimborsoSpese;
 use App\Models\Riunione;
+use App\Models\Sinistro;
 use App\Models\Verbale;
 use App\Models\ViolazioneDati;
 use App\Services\Economia\ChiusuraEsercizio;
@@ -52,6 +53,7 @@ class AllegatiController extends Controller
         'responsabile-safeguarding' => [ResponsabileSafeguarding::class, 'Responsabile safeguarding', 'safeguarding.index'],
         'violazioni' => [ViolazioneDati::class, 'Violazione dei dati', 'privacy-registri.violazioni.edit'],
         'abilitazioni' => [Abilitazione::class, 'Abilitazione', 'abilitazioni.index'],
+        'sinistri' => [Sinistro::class, 'Infortunio', 'infortuni.edit'],
         'bandi' => [Bando::class, 'Bando', 'bandi.show'],
     ];
 
@@ -96,6 +98,10 @@ class AllegatiController extends Controller
         Gate::authorize('view', $modello);
 
         $allegato = $this->allegato($modello, $media);
+        if ($modello instanceof Sinistro) {
+            // Referti e dati sulla salute: resta traccia di chi li scarica
+            activity('accessi')->causedBy(auth()->user())->performedOn($modello)->event('scaricato')->log('Allegato di un infortunio scaricato');
+        }
 
         return response()->streamDownload(function () use ($allegato): void {
             $stream = $allegato->stream();

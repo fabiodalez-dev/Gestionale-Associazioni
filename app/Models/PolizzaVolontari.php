@@ -41,6 +41,7 @@ class PolizzaVolontari extends Model implements HaScadenze, HasMedia
         'persone',
         'dal',
         'al',
+        'giorni_denuncia',
     ];
 
     protected function casts(): array
@@ -49,6 +50,7 @@ class PolizzaVolontari extends Model implements HaScadenze, HasMedia
             'persone' => 'integer',
             'dal' => 'date',
             'al' => 'date',
+            'giorni_denuncia' => 'integer',
         ];
     }
 

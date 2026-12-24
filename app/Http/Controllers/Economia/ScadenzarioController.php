@@ -22,6 +22,7 @@ use App\Models\RaccoltaFondi;
 use App\Models\RichiestaIscrizione;
 use App\Models\RimborsoSpese;
 use App\Models\Scadenza;
+use App\Models\Sinistro;
 use App\Models\Utente;
 use App\Models\ViolazioneDati;
 use Illuminate\Http\Request;
@@ -61,6 +62,7 @@ class ScadenzarioController extends Controller
         'rimborsi-sportivi' => [['trophy', 'warning', 'Volontari sportivi'], [RimborsoSpese::class]],
         'saldo' => [['calendar2-check', 'primary', 'Saldo evento'], [PagamentoPrenotazione::class]],
         'abilitazione' => [['patch-check', 'info', 'Abilitazione'], [Abilitazione::class]],
+        'infortunio' => [['bandaid', 'danger', 'Infortunio'], [Sinistro::class]],
         'convenzione' => [['percent', 'primary', 'Convenzione'], [Convenzione::class]],
     ];
 

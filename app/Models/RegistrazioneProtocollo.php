@@ -8,6 +8,7 @@ use App\Models\Concerns\HasDefaultActivityLog;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use Spatie\MediaLibrary\HasMedia;
 
 /**
@@ -58,6 +59,23 @@ class RegistrazioneProtocollo extends Model implements HasMedia
     public function registrata(): BelongsTo
     {
         return $this->belongsTo(Utente::class, 'registrata_da');
+    }
+
+    /**
+     * Assegna il prossimo numero dell'anno. Va chiamato in una transazione.
+     *
+     * @param  array<string, mixed>  $dati
+     */
+    public static function registra(string $associazioneId, array $dati): self
+    {
+        Associazione::query()->whereKey($associazioneId)->lockForUpdate()->first();
+        $anno = Carbon::today()->year;
+
+        return self::query()->create($dati + [
+            'associazione_id' => $associazioneId,
+            'anno' => $anno,
+            'numero' => 1 + (int) self::query()->where('anno', $anno)->max('numero'),
+        ]);
     }
 
     public function getNumeroCompletoAttribute(): string

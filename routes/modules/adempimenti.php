@@ -7,6 +7,7 @@ use App\Http\Controllers\Adempimenti\ProtocolloController;
 use App\Http\Controllers\Adempimenti\RegistriPrivacyController;
 use App\Http\Controllers\Adempimenti\RegistroVolontariController;
 use App\Http\Controllers\Adempimenti\SafeguardingController;
+use App\Http\Controllers\Adempimenti\SinistroController;
 use App\Http\Controllers\Adempimenti\SoglieController;
 use Illuminate\Support\Facades\Route;
 
@@ -24,9 +25,22 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
         Route::get('/pdf', [RegistroVolontariController::class, 'pdf'])->name('pdf');
         Route::get('/export', [RegistroVolontariController::class, 'export'])->name('export');
         Route::post('/polizze', [RegistroVolontariController::class, 'polizza'])->name('polizze.store');
+        Route::put('/polizze/{polizza}', [RegistroVolontariController::class, 'aggiornaPolizza'])->name('polizze.update');
         Route::delete('/polizze/{polizza}', [RegistroVolontariController::class, 'eliminaPolizza'])->name('polizze.destroy');
         Route::get('/{volontario}/modifica', [RegistroVolontariController::class, 'edit'])->name('edit');
         Route::put('/{volontario}', [RegistroVolontariController::class, 'update'])->name('update');
+    });
+
+    Route::prefix('infortuni')->name('infortuni.')->group(function (): void {
+        Route::get('/', [SinistroController::class, 'index'])->name('index');
+        Route::post('/', [SinistroController::class, 'store'])->name('store');
+        Route::get('/nuovo', [SinistroController::class, 'create'])->name('create');
+        Route::get('/pdf', [SinistroController::class, 'registroPdf'])->name('registro');
+        Route::get('/{sinistro}', [SinistroController::class, 'edit'])->name('edit');
+        Route::put('/{sinistro}', [SinistroController::class, 'update'])->name('update');
+        Route::delete('/{sinistro}', [SinistroController::class, 'destroy'])->name('destroy');
+        Route::post('/{sinistro}/protocollo', [SinistroController::class, 'protocollo'])->name('protocollo');
+        Route::get('/{sinistro}/pdf', [SinistroController::class, 'denunciaPdf'])->name('denuncia');
     });
 
     Route::prefix('protocollo')->name('protocollo.')->group(function (): void {

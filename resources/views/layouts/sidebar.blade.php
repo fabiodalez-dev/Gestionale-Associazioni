@@ -453,6 +453,13 @@
                     </a>
                 </li>
                 @endif
+                @can('viewAny', \App\Models\Sinistro::class)
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('infortuni.*') ? 'active' : '' }}" href="{{ $nav('infortuni.index') }}">
+                        <i class="bi bi-bandaid"></i>Infortuni
+                    </a>
+                </li>
+                @endcan
                 @if ($asdAttiva && $can('struttura.view') && auth()->user()?->can('viewAny', \App\Models\ResponsabileSafeguarding::class))
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('safeguarding.*') ? 'active' : '' }}" href="{{ $nav('safeguarding.index') }}">

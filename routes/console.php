@@ -289,6 +289,11 @@ Schedule::command('spazi:prenotazioni')
     ->hourlyAt(50)
     ->withoutOverlapping();
 
+// Infortuni chiusi da più di dieci anni
+Schedule::command('infortuni:cancella-vecchi')
+    ->dailyAt('03:45')
+    ->withoutOverlapping();
+
 // Schede dei minori che non servono più
 Schedule::command('minori:cancella-schede')
     ->dailyAt('03:40')

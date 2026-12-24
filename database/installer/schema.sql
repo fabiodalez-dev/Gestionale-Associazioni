@@ -2647,6 +2647,7 @@ CREATE TABLE `polizze_volontari` (
   `al` date NOT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `giorni_denuncia` smallint unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `polizze_volontari_associazione_id_foreign` (`associazione_id`),
   CONSTRAINT `polizze_volontari_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
@@ -3705,6 +3706,32 @@ CREATE TABLE `settings` (
   CONSTRAINT `settings_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `sinistri`;
+CREATE TABLE `sinistri` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `polizza_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `protocollo_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `accaduto_il` datetime NOT NULL,
+  `dati` mediumtext COLLATE utf8mb4_unicode_ci NOT NULL,
+  `denuncia_entro` date DEFAULT NULL,
+  `denunciato_il` date DEFAULT NULL,
+  `chiuso_il` date DEFAULT NULL,
+  `registrato_da` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `sinistri_socio_id_foreign` (`socio_id`),
+  KEY `sinistri_polizza_id_foreign` (`polizza_id`),
+  KEY `sinistri_protocollo_id_foreign` (`protocollo_id`),
+  KEY `sinistri_associazione_id_accaduto_il_index` (`associazione_id`,`accaduto_il`),
+  CONSTRAINT `sinistri_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `sinistri_polizza_id_foreign` FOREIGN KEY (`polizza_id`) REFERENCES `polizze_volontari` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `sinistri_protocollo_id_foreign` FOREIGN KEY (`protocollo_id`) REFERENCES `protocollo` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `sinistri_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `smtp_settings`;
 CREATE TABLE `smtp_settings` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -4731,6 +4758,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_25_130000_create_schede_minore_tables', 1),
 ('2026_12_25_140000_create_squadre_tables', 1),
 ('2026_12_26_100000_create_modelli_delibera_table', 1),
-('2026_12_26_110000_create_abilitazioni_tables', 1);
+('2026_12_26_110000_create_abilitazioni_tables', 1),
+('2026_12_26_120000_create_sinistri_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -24,12 +24,14 @@ use App\Models\Proposta;
 use App\Models\RichiestaIscrizione;
 use App\Models\RimborsoSpese;
 use App\Models\RubricaScheda;
+use App\Models\Sinistro;
 use App\Models\Socio;
 use App\Models\SquadraMembro;
 use App\Models\Utente;
 use App\Models\VolontarioRegistro;
 use App\Services\Asd\SchedeMinori;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 
 /**
@@ -96,6 +98,7 @@ class DatiPersonali
                 ->map(fn (Carnet $c) => $this->riga($c, ['movimenti' => $this->righe($c->movimenti, ['carnet_id', 'evento_id', 'presenza_sede_id', 'storno_di_id', 'registrato_da'])], ['piano_id', 'corso_id', 'quota_id']))->all(),
             'squadre' => SquadraMembro::query()->withoutGlobalScopes()->with(['squadra' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->get()
                 ->map(fn (SquadraMembro $m) => $this->riga($m, ['squadra' => $m->squadra?->nome], ['squadra_id']))->all(),
+            'infortuni' => $this->infortuni($socio),
             'abilitazioni' => $this->abilitazioni($socio),
             'convocazioni' => Convocato::query()->withoutGlobalScopes()->with(['convocazione' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->get()
                 ->map(fn (Convocato $c) => $this->riga($c, ['gara' => $c->convocazione?->titolo, 'inizio' => $c->convocazione?->inizio?->format('Y-m-d H:i')], ['convocazione_id', 'promemoria_il']))->all(),
@@ -181,6 +184,27 @@ class DatiPersonali
             'scheda' => $scheda === null ? null : ['compilata_da' => $scheda->compilata_da, 'aggiornata_il' => $scheda->aggiornata_il?->toIso8601String(), 'firmata_il' => $scheda->firmata_il?->toIso8601String(), 'firmata_da' => $scheda->firmata_da] + $scheda->dati,
             'entrate_uscite' => $movimenti->map(fn (MovimentoIngresso $m): array => ['quando' => $m->registrato_il?->toIso8601String(), 'tipo' => $m->tipo, 'con_chi' => $m->con_chi])->all(),
         ];
+    }
+
+    /**
+     * Dati sulla salute: solo a chi ha il permesso, con traccia di chi li prende.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function infortuni(Socio $socio): array
+    {
+        $utente = auth('web')->user();
+
+        return Sinistro::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('accaduto_il')->get()
+            ->map(function (Sinistro $s) use ($utente): array {
+                if (! $utente instanceof Utente || $utente->cannot('view', $s)) {
+                    return ['avviso' => 'Esiste una scheda riservata su un infortunio, non inclusa: si può chiedere all\'amministratore.'];
+                }
+                activity('accessi')->causedBy($utente)->performedOn($s)->event('esportato')->log('Scheda di un infortunio esportata');
+
+                // I testimoni sono altre persone
+                return $this->riga($s, Arr::except($s->dati, ['testimoni']), ['polizza_id', 'protocollo_id', 'registrato_da']);
+            })->values()->all();
     }
 
     /**

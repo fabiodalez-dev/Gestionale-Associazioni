@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.6.1] - 2026-12-24
+
+Aggiornamento di sicurezza, consigliato a tutti. Nessuna migration e nessuna nuova variabile di configurazione.
+
 ### Sicurezza
 
 - **Sessioni dello staff dopo un cambio di password.** Con le sessioni su file, la scelta predefinita, cambiare o reimpostare la password non chiudeva gli accessi già aperti su altri dispositivi: una sessione rubata restava valida. Ora si chiudono alla prima richiesta successiva, anche quando la password la impone il super admin. Dopo l'aggiornamento decadono anche le vecchie sessioni nate con una password già cambiata. Segnalato da Ugur Celik (@ucsurf).

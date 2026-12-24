@@ -229,6 +229,10 @@ php artisan app:aggiorna --pacchetto=/percorso/gestionale-associazioni-vX.Y.Z.zi
 
 Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni versione sono nel [CHANGELOG](CHANGELOG.md).
 
+### Aggiornare alla 0.6.1
+
+Aggiornamento di sicurezza, senza migration: cambiare o reimpostare la password dello staff chiude ora tutti gli altri accessi aperti, anche con le sessioni su file. Chi ha cambiato la password dal suo ultimo accesso dovrà accedere di nuovo. Dettagli nel [CHANGELOG](CHANGELOG.md).
+
 ### Aggiornare alla 0.6.0
 
 È una versione funzionale, con 14 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:

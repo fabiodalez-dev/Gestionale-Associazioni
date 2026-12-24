@@ -59,6 +59,19 @@
             <span class="text-muted small">n. {{ $istruttore->socio->numero_socio }}</span>
         </dd>
     @endif
+    @if ($istruttore->socio && app(\App\Services\Asd\SchedeMinori::class)->attive($istruttore->associazione))
+        <dt class="col-sm-3">Schede dei minori</dt>
+        <dd class="col-sm-9">
+            {{ $istruttore->vede_schede_minori ? 'Può aprirle dall\'area soci, a ridosso delle sue lezioni' : 'Non può aprirle' }}
+            @can('autorizzaSchedeMinori', $istruttore)
+                <form method="POST" action="{{ route('istruttori.schede-minori', $istruttore) }}" class="d-inline">
+                    @csrf @method('PUT')
+                    <input type="hidden" name="vede_schede_minori" value="{{ $istruttore->vede_schede_minori ? 0 : 1 }}">
+                    <button type="submit" class="btn btn-outline-secondary btn-sm">{{ $istruttore->vede_schede_minori ? 'Togli l\'autorizzazione' : 'Autorizza' }}</button>
+                </form>
+            @endcan
+        </dd>
+    @endif
     @if ($istruttore->note)
         <dt class="col-sm-3">Note</dt>
         <dd class="col-sm-9">{{ $istruttore->note }}</dd>

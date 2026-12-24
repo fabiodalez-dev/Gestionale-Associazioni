@@ -128,6 +128,7 @@ Route::middleware(['auth', 'tenant', 'corsi'])->group(function () {
     Route::get('/istruttori/{istruttore}/edit', [IstruttoreController::class, 'edit'])->name('istruttori.edit');
     Route::put('/istruttori/{istruttore}', [IstruttoreController::class, 'update'])->name('istruttori.update');
     Route::delete('/istruttori/{istruttore}', [IstruttoreController::class, 'destroy'])->name('istruttori.destroy');
+    Route::put('/istruttori/{istruttore}/schede-minori', [IstruttoreController::class, 'schedeMinori'])->name('istruttori.schede-minori');
     Route::post('/istruttori/{istruttore}/corsi', [IstruttoreController::class, 'assegna'])->name('istruttori.corsi.store');
     Route::put('/istruttori/{istruttore}/corsi/{assegnazione}', [IstruttoreController::class, 'aggiornaAssegnazione'])->name('istruttori.corsi.update');
     Route::delete('/istruttori/{istruttore}/corsi/{assegnazione}', [IstruttoreController::class, 'rimuoviAssegnazione'])->name('istruttori.corsi.destroy');
@@ -158,5 +159,7 @@ Route::prefix('area-soci')->name('area-soci.')
         Route::get('/lezioni/{lezione}', [LezioniIstruttoreController::class, 'show'])->whereUuid('lezione')->name('lezioni.show');
         Route::post('/lezioni/{lezione}', [LezioniIstruttoreController::class, 'appello'])->whereUuid('lezione')->middleware('throttle:30,1')->name('lezioni.appello');
         Route::get('/lezioni/{lezione}/foto/{socio}', [LezioniIstruttoreController::class, 'foto'])->whereUuid(['lezione', 'socio'])->name('lezioni.foto');
+        Route::get('/lezioni/{lezione}/minori/{socio}', [LezioniIstruttoreController::class, 'minore'])->whereUuid(['lezione', 'socio'])->name('lezioni.minore');
+        Route::post('/lezioni/{lezione}/minori/{socio}', [LezioniIstruttoreController::class, 'movimento'])->whereUuid(['lezione', 'socio'])->middleware('throttle:60,1')->name('lezioni.minore.movimento');
         Route::post('/ore', [LezioniIstruttoreController::class, 'proponi'])->middleware('throttle:20,1')->name('ore.store');
     });

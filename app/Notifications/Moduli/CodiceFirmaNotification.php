@@ -3,6 +3,7 @@
 namespace App\Notifications\Moduli;
 
 use App\Models\FirmaDocumento;
+use App\Models\SchedaMinore;
 use App\Services\Email\TenantNotificationMailer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
@@ -17,7 +18,7 @@ class CodiceFirmaNotification extends Notification implements ShouldBeEncrypted,
 {
     use Queueable;
 
-    public function __construct(public FirmaDocumento $firma, public string $codice) {}
+    public function __construct(public FirmaDocumento|SchedaMinore $firma, public string $codice) {}
 
     /**
      * @return list<string>
@@ -29,11 +30,11 @@ class CodiceFirmaNotification extends Notification implements ShouldBeEncrypted,
 
     public function toMail(object $notifiable): MailMessage
     {
-        $richiesta = $this->firma->richiesta;
+        $titolo = $this->firma instanceof SchedaMinore ? 'Scheda riservata del minore' : $this->firma->richiesta?->titolo;
         $messaggio = (new MailMessage)
             ->subject('Il codice per firmare')
             ->greeting('Ciao,')
-            ->line('per firmare «'.$richiesta?->titolo.'» scrivi questo codice nella pagina di firma:')
+            ->line('per firmare «'.$titolo.'» scrivi questo codice nella pagina di firma:')
             ->line('**'.$this->codice.'**')
             ->line('Vale 10 minuti. Se non stai firmando nulla, ignora questa email.');
 

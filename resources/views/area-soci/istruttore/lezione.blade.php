@@ -36,6 +36,9 @@
                             @foreach ($avvisi[$socio->id] as $avviso)
                                 <span class="badge text-bg-warning">{{ $avviso }}</span>
                             @endforeach
+                            @if ($schedeMinori && $socio->isMinorenne())
+                                <a class="btn btn-outline-secondary btn-sm my-1" href="{{ route('area-soci.lezioni.minore', [$lezione, $socio->id]) }}">Scheda e ritiro</a>
+                            @endif
                             @if ($socio->isMinorenne() && $socio->hasTutore())
                                 <div class="small text-muted">{{ $socio->tutore_nome }}@if ($socio->tutore_telefono) · <a href="tel:{{ preg_replace('/[^0-9+]/', '', $socio->tutore_telefono) }}">{{ $socio->tutore_telefono }}</a>@endif</div>
                             @endif

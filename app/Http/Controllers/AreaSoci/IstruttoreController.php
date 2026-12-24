@@ -5,10 +5,12 @@ namespace App\Http\Controllers\AreaSoci;
 use App\Http\Controllers\Controller;
 use App\Models\Evento;
 use App\Models\Istruttore;
+use App\Models\MovimentoIngresso;
 use App\Models\PropostaOre;
 use App\Models\Socio;
 use App\Services\Asd\AreaIstruttore;
 use App\Services\Asd\OreIstruttoriService;
+use App\Services\Asd\SchedeMinori;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -21,7 +23,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  */
 class IstruttoreController extends Controller
 {
-    public function __construct(private readonly AreaIstruttore $area) {}
+    public function __construct(private readonly AreaIstruttore $area, private readonly SchedeMinori $schede) {}
 
     public function index(Request $request): View
     {
@@ -58,6 +60,7 @@ class IstruttoreController extends Controller
             'daScalare' => $daScalare->flip(),
             'avvisi' => $soci->mapWithKeys(fn (Socio $s) => [$s->id => $this->area->avvisi($s, $lezione)]),
             'aperto' => $this->area->appelloAperto($lezione),
+            'schedeMinori' => $this->schedeAperte($istruttore, $lezione),
         ]);
     }
 
@@ -83,6 +86,53 @@ class IstruttoreController extends Controller
         abort_if($percorso === null, 404);
 
         return response()->file($percorso, ['Cache-Control' => 'private, max-age=300']);
+    }
+
+    public function minore(Request $request, Evento $lezione, string $socio): View
+    {
+        $minore = $this->iscrittoMinore($request, $lezione, $socio);
+        $scheda = $this->schede->scheda($minore);
+        if ($scheda !== null) {
+            /** @var Socio $chi */
+            $chi = $request->user('socio');
+            $this->schede->annotaAccesso($minore, $chi);
+        }
+        $ultimo = $this->schede->movimenti($minore)->first();
+
+        return view('area-soci.istruttore.minore', [
+            'lezione' => $lezione,
+            'socio' => $minore,
+            'scheda' => $scheda,
+            'daRinnovare' => $scheda !== null && $this->schede->daRinnovare($scheda),
+            'ritiro' => $this->schede->ritiro($minore, $scheda),
+            'dentro' => $ultimo?->tipo === MovimentoIngresso::ENTRATA && $ultimo->registrato_il?->isToday(),
+        ]);
+    }
+
+    public function movimento(Request $request, Evento $lezione, string $socio): RedirectResponse
+    {
+        $minore = $this->iscrittoMinore($request, $lezione, $socio);
+        abort_unless($lezione->data_evento->isToday(), 404);
+        /** @var Socio $chi */
+        $chi = $request->user('socio');
+        $this->schede->registra($request, $minore, $chi->nome_completo, $lezione);
+
+        return redirect()->route('area-soci.lezioni.show', $lezione)->with('success', 'Registrato.');
+    }
+
+    /** Le schede si aprono solo a chi è autorizzato, dal giorno prima al giorno dopo la lezione. */
+    private function schedeAperte(Istruttore $istruttore, Evento $lezione): bool
+    {
+        return $istruttore->vede_schede_minori && $this->schede->attive($lezione->associazione) && $lezione->data_evento->betweenIncluded(today()->subDay(), today()->addDay()->endOfDay());
+    }
+
+    private function iscrittoMinore(Request $request, Evento $lezione, string $socio): Socio
+    {
+        $istruttore = $this->conLezione($request, $lezione);
+        $minore = $this->area->elenco($lezione)->firstWhere('id', $socio);
+        abort_unless($minore instanceof Socio && $minore->isMinorenne() && $this->schedeAperte($istruttore, $lezione), 404);
+
+        return $minore;
     }
 
     public function proponi(Request $request, OreIstruttoriService $ore): RedirectResponse

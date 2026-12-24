@@ -47,6 +47,13 @@ class SocioPolicy
             && ($utente->isSuperAdmin() || $utente->associazione_id === $socio->associazione_id);
     }
 
+    /** Scheda riservata del minore: dati sulla salute. */
+    public function leggiSchedaMinore(Utente $utente, Socio $socio): bool
+    {
+        return $this->allowed($utente, 'minori.salute', [Utente::RUOLO_ADMIN_ASSOCIAZIONE])
+            && ($utente->isSuperAdmin() || $utente->associazione_id === $socio->associazione_id);
+    }
+
     public function delete(Utente $utente, Socio $socio): bool
     {
         return $this->allowed($utente, 'soci.delete', self::RUOLI);

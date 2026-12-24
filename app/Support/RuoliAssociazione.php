@@ -59,6 +59,8 @@ final class RuoliAssociazione
         // kiosk e presenze senza dare l'accesso ad anagrafica, quote e tessere
         'checkin.view' => 'Scanner, kiosk e presenze',
         'checkin.create' => 'Registrare check-in e presenze',
+        // Dati sulla salute dei minori: all'inizio solo l'amministratore
+        'minori.salute' => 'Schede riservate dei minori',
     ];
 
     /**
@@ -73,6 +75,7 @@ final class RuoliAssociazione
         // l'appello delle assemblee, che è governance (modulo riunioni)
         'checkin.view' => ['presidente', 'vicepresidente', 'segretario', 'addetto_checkin'],
         'checkin.create' => ['presidente', 'vicepresidente', 'segretario', 'addetto_checkin'],
+        'minori.salute' => [],
     ];
 
     /** Ruoli assegnabili agli utenti staff dalla pagina "Ruoli e permessi" */

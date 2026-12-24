@@ -66,4 +66,21 @@
             </form>
         </div>
     </div>
+    <div class="card mt-3">
+        <div class="card-header"><i class="bi bi-shield-lock me-2"></i>Scheda dei minori</div>
+        <div class="card-body">
+            <p class="text-muted">Il tutore scrive e firma dal suo account allergie, contatti di emergenza e chi può ritirare il minore. {{ \App\Support\ParolaDocente::in('L\'istruttore') }} vede allergie, contatti e chi ritira, e segna entrata e uscita, solo se lo autorizzi dalla sua scheda. Nel gestionale serve il permesso «Schede riservate dei minori».</p>
+            <p class="text-muted">Prima di accendere ricontrolla le tutele già registrate: i tutori potranno aprire le schede.</p>
+            <p class="text-muted">Sono dati sulla salute: prima di accendere senti chi cura la privacy, aggiorna l'informativa e il registro dei trattamenti. I dati sono cifrati con la chiave dell'applicazione: se si perde, non si leggono più.</p>
+            <form method="POST" action="{{ route('configurazioni.schede-minori') }}">
+                @csrf
+                <div class="form-check form-switch mb-3">
+                    <input type="hidden" name="schede_minori" value="0">
+                    <input class="form-check-input" type="checkbox" role="switch" id="schede_minori" name="schede_minori" value="1" @checked($associazione->impostazioni(\App\Settings\CorsiSettings::class)->schede_minori)>
+                    <label class="form-check-label" for="schede_minori">Attiva la scheda dei minori</label>
+                </div>
+                <button type="submit" class="btn btn-primary">Salva</button>
+            </form>
+        </div>
+    </div>
 @endif

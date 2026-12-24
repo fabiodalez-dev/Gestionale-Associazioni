@@ -8,6 +8,7 @@ use App\Http\Controllers\Soci\FotoSocioController;
 use App\Http\Controllers\Soci\GruppoDinamicoController;
 use App\Http\Controllers\Soci\ImportSociController;
 use App\Http\Controllers\Soci\SavedFilterController;
+use App\Http\Controllers\Soci\SchedaMinoreController;
 use App\Http\Controllers\Soci\SocioController;
 use App\Http\Controllers\Soci\SocioStatoController;
 use App\Http\Controllers\Soci\TagController;
@@ -65,6 +66,10 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::delete('/soci/{socio}/documenti/{documento}', [DocumentoSocioController::class, 'destroy'])->name('soci.documenti.destroy');
 
     Route::get('/soci/{socio}/foto', [FotoSocioController::class, 'show'])->name('soci.foto.show');
+    // Scheda riservata del minore (permesso minori.salute)
+    Route::get('/soci/{socio}/scheda-minore', [SchedaMinoreController::class, 'show'])->name('soci.scheda-minore');
+    Route::post('/soci/{socio}/scheda-minore/movimenti', [SchedaMinoreController::class, 'movimento'])->middleware('throttle:60,1')->name('soci.scheda-minore.movimento');
+    Route::delete('/soci/{socio}/scheda-minore', [SchedaMinoreController::class, 'destroy'])->name('soci.scheda-minore.destroy');
     Route::post('/soci/{socio}/foto', [FotoSocioController::class, 'store'])->middleware('throttle:20,1')->name('soci.foto.store');
     Route::delete('/soci/{socio}/foto', [FotoSocioController::class, 'destroy'])->name('soci.foto.destroy');
     Route::get('/soci/{socio}/dati-personali', [DatiPersonaliController::class, 'esportaPerSocio'])

@@ -12,6 +12,7 @@ use App\Models\PropostaOre;
 use App\Models\Socio;
 use App\Services\Asd\CompensiService;
 use App\Services\Asd\OreIstruttoriService;
+use App\Services\Asd\SchedeMinori;
 use App\Support\ParolaDocente;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -184,6 +185,16 @@ class IstruttoreController extends Controller
         $istruttore->delete();
 
         return redirect()->route('istruttori.index')->with('success', ParolaDocente::in("Istruttore «{$istruttore->nome_completo}» eliminato."));
+    }
+
+    /** Chi può leggere le schede dei minori decide quali istruttori le aprono dall'area soci. */
+    public function schedeMinori(Request $request, Istruttore $istruttore, SchedeMinori $schede): RedirectResponse
+    {
+        $this->authorize('autorizzaSchedeMinori', $istruttore);
+        abort_unless($schede->attive($istruttore->associazione), 404);
+        $istruttore->forceFill(['vede_schede_minori' => $istruttore->socio_id !== null && $request->boolean('vede_schede_minori')])->save();
+
+        return redirect()->route('istruttori.show', $istruttore)->with('success', $istruttore->vede_schede_minori ? 'Autorizzazione data.' : 'Autorizzazione tolta.');
     }
 
     public function assegna(AssegnazioneIstruttoreRequest $request, Istruttore $istruttore): RedirectResponse

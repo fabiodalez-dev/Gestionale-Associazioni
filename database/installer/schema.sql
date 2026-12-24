@@ -1896,6 +1896,7 @@ CREATE TABLE `istruttori` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
+  `vede_schede_minori` tinyint(1) NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   KEY `istruttori_associazione_id_attivo_index` (`associazione_id`,`attivo`),
   KEY `istruttori_socio_id_index` (`socio_id`),
@@ -2233,6 +2234,28 @@ CREATE TABLE `movimenti` (
   CONSTRAINT `movimenti_raccolta_id_foreign` FOREIGN KEY (`raccolta_id`) REFERENCES `raccolte_fondi` (`id`) ON DELETE SET NULL,
   CONSTRAINT `movimenti_registrato_da_foreign` FOREIGN KEY (`registrato_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
   CONSTRAINT `movimenti_sede_id_foreign` FOREIGN KEY (`sede_id`) REFERENCES `sedi` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `movimenti_ingresso`;
+CREATE TABLE `movimenti_ingresso` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `evento_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `tipo` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `registrato_il` timestamp NULL DEFAULT NULL,
+  `con_chi` text COLLATE utf8mb4_unicode_ci,
+  `operatore` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `movimenti_ingresso_associazione_id_foreign` (`associazione_id`),
+  KEY `movimenti_ingresso_socio_id_foreign` (`socio_id`),
+  KEY `movimenti_ingresso_evento_id_foreign` (`evento_id`),
+  KEY `movimenti_ingresso_registrato_il_index` (`registrato_il`),
+  CONSTRAINT `movimenti_ingresso_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `movimenti_ingresso_evento_id_foreign` FOREIGN KEY (`evento_id`) REFERENCES `eventi` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `movimenti_ingresso_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `newsletter_inviate`;
@@ -3468,6 +3491,28 @@ CREATE TABLE `schede_elezione` (
   CONSTRAINT `schede_elezione_elezione_id_foreign` FOREIGN KEY (`elezione_id`) REFERENCES `elezioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `schede_minore`;
+CREATE TABLE `schede_minore` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `dati` mediumtext COLLATE utf8mb4_unicode_ci NOT NULL,
+  `aggiornata_il` timestamp NULL DEFAULT NULL,
+  `compilata_da` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `consenso_il` timestamp NULL DEFAULT NULL,
+  `firmata_il` timestamp NULL DEFAULT NULL,
+  `firmata_da` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `firma_ip` varchar(45) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `schede_minore_socio_id_unique` (`socio_id`),
+  KEY `schede_minore_associazione_id_foreign` (`associazione_id`),
+  KEY `schede_minore_aggiornata_il_index` (`aggiornata_il`),
+  CONSTRAINT `schede_minore_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `schede_minore_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `sedi`;
 CREATE TABLE `sedi` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -4530,6 +4575,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_24_235000_add_quota_to_lettera_destinatari_table', 1),
 ('2026_12_25_100000_create_proposte_ore_table', 1),
 ('2026_12_25_110000_add_iscrizioni_online_to_corsi', 1),
-('2026_12_25_120000_add_prenotazioni_soci_to_spazi', 1);
+('2026_12_25_120000_add_prenotazioni_soci_to_spazi', 1),
+('2026_12_25_130000_create_schede_minore_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

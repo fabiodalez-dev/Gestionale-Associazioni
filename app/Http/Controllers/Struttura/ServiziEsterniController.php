@@ -116,6 +116,15 @@ class ServiziEsterniController extends Controller
         return redirect()->route('configurazioni.index', ['section' => 'corsi'])->with('success', 'Impostazioni salvate.');
     }
 
+    public function schedeMinori(Request $request): RedirectResponse
+    {
+        $associazione = $this->associazione();
+        $this->authorize('manageSettings', $associazione);
+        $associazione->impostazioni(CorsiSettings::class)->aggiorna(['schede_minori' => $request->boolean('schede_minori')]);
+
+        return redirect()->route('configurazioni.index', ['section' => 'corsi'])->with('success', 'Impostazioni salvate.');
+    }
+
     private function associazione(): Associazione
     {
         return Associazione::query()->findOrFail((string) session('associazione_id'));

@@ -32,6 +32,7 @@ use App\Models\Importazione;
 use App\Models\ImportazioneErrore;
 use App\Models\IscrizioneCorso;
 use App\Models\Istruttore;
+use App\Models\Lettera;
 use App\Models\MandatoSepa;
 use App\Models\ManualeEsecuzione;
 use App\Models\ManualePagina;
@@ -262,6 +263,9 @@ final class RotteMobileDati
             'status' => EmailLog::STATUS_SENT,
             'sent_at' => now(),
         ]);
+
+        Lettera::withoutGlobalScopes()->create(['associazione_id' => $id, 'oggetto' => 'Sollecito della quota associativa di quest\'anno', 'testo' => 'Gentile socio, la quota risulta ancora da versare.'])
+            ->destinatari()->create(['associazione_id' => $id, 'socio_id' => $socio->id, 'importo' => 25]);
 
         BilancioSociale::withoutGlobalScopes()->create([
             'associazione_id' => $id,

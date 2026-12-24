@@ -114,7 +114,7 @@ class LettereTest extends TestCase
 
     public function test_email_facoltativa_salvo_per_chi_entra_nell_area_soci(): void
     {
-        $dati = fn (Socio $s) => ['nome' => $s->nome, 'cognome' => $s->cognome, 'email' => '', 'data_nascita' => '1950-01-01', 'data_iscrizione' => '2020-01-01', 'stato' => Socio::STATO_ATTIVO];
+        $dati = fn (Socio $s) => ['nome' => $s->nome, 'cognome' => $s->cognome, 'numero_socio' => $s->numero_socio, 'email' => '', 'data_nascita' => '1950-01-01', 'data_iscrizione' => '2020-01-01', 'stato' => Socio::STATO_ATTIVO];
         $this->con->forceFill(['password_hash' => 'Una-Password-Sicura-2026!'])->save();
         $this->put(route('soci.update', $this->con), $dati($this->con))->assertSessionHasErrors('email');
 

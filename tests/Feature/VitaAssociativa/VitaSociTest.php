@@ -2627,16 +2627,14 @@ class VitaSociTest extends TestCase
         $luca = Socio::allTenants()->where('email', 'famiglia@example.test')->sole();
         $this->assertSame(1, Tessera::allTenants()->where('socio_id', $luca->id)->where('anno_validita', 2026)->count());
 
-        // Marta non ha una sua email: la segreteria non può registrarla né
-        // senza email né con quella del marito (email obbligatoria e unica)
-        $marta = ['nome' => 'Marta', 'cognome' => 'Bianchi', 'telefono' => '3331000002', 'data_nascita' => '1972-09-09', 'data_iscrizione' => '2026-02-01', 'stato' => Socio::STATO_ATTIVO];
-        $this->from(route('soci.create'))->post(route('soci.store'), $marta)->assertSessionHasErrors('email');
+        // Marta non ha una sua email: la segreteria non può registrarla con
+        // quella del marito (è unica), ma può lasciarla vuota
+        $marta = ['nome' => 'Marta', 'cognome' => 'Bianchi', 'telefono' => '3331000002', 'data_nascita' => '1972-09-09', 'data_iscrizione' => '2026-02-01', 'stato' => Socio::STATO_ATTIVO, 'privacy_consenso' => '1'];
         $this->from(route('soci.create'))->post(route('soci.store'), $marta + ['email' => 'famiglia@example.test'])->assertSessionHasErrors('email');
         $this->assertSame(1, Socio::allTenants()->count());
-
-        // Marta arriva allora dal vecchio registro cartaceo, con l'email vuota
-        $marta = $this->creaSocio(['nome' => 'Marta', 'cognome' => 'Bianchi', 'email' => '', 'telefono' => '3331000002']);
-        $this->creaTessera($marta, 2026);
+        $this->from(route('soci.create'))->post(route('soci.store'), $marta)->assertSessionHasNoErrors();
+        $marta = Socio::allTenants()->where('nome', 'Marta')->sole();
+        $this->assertSame(1, Tessera::allTenants()->where('socio_id', $marta->id)->where('anno_validita', 2026)->count());
 
         // Dicembre: apertura 2027 e promemoria di rinnovo
         Carbon::setTestNow('2026-12-01 10:00:00');

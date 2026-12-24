@@ -144,7 +144,7 @@ class LetteraController extends Controller
             ->map(fn (array $punto, int $i) => ($i + 1).'. '.($punto['punto'] ?? ''))->implode("\n");
 
         return "Gentile {NOME} {COGNOME},\n\nsei invitato/a a: {$riunione->titolo}\n"
-            .'Data e ora: '.$riunione->data_ora?->format('d/m/Y H:i')."\n"
+            .'Data e ora: '.$riunione->data_ora->format('d/m/Y H:i')."\n"
             .($riunione->seconda_convocazione_at !== null ? 'Seconda convocazione: '.$riunione->seconda_convocazione_at->format('d/m/Y H:i')."\n" : '')
             .(filled($riunione->luogo) ? "Luogo: {$riunione->luogo}\n" : '')
             .($odg !== '' ? "\nOrdine del giorno:\n{$odg}\n" : '')

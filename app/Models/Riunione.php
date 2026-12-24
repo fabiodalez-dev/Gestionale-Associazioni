@@ -129,9 +129,9 @@ class Riunione extends Model implements HasMedia
      * @param  Builder<Riunione>  $query
      * @return Builder<Riunione>
      */
-    public function scopeDopoEsercizio(Builder $query, int $anno): Builder
+    public function scopeDopoEsercizio(Builder $query, \DateTimeInterface $fine): Builder
     {
-        return $query->whereIn('organo', array_keys(self::QUORUM_PREDEFINITI))->where('stato', self::STATO_SVOLTA)->whereDate('data_ora', '>', "{$anno}-12-31");
+        return $query->whereIn('organo', array_keys(self::QUORUM_PREDEFINITI))->where('stato', self::STATO_SVOLTA)->whereDate('data_ora', '>', $fine->format('Y-m-d'));
     }
 
     public function isAssemblea(): bool

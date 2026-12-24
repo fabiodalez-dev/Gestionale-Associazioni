@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Relazioni;
 use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\Utente;
+use App\Services\Economia\CalendarioEsercizi;
 use App\Services\Relazioni\StatisticheAnnualiService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -35,6 +36,7 @@ class StatisticheAnnualiController extends Controller
             'dati' => $dati,
             'anno' => $anno,
             'anniDisponibili' => $this->statistiche->anniDisponibili(),
+            'calendario' => CalendarioEsercizi::delTenant(),
         ]);
     }
 
@@ -58,11 +60,12 @@ class StatisticheAnnualiController extends Controller
 
     private function annoRichiesto(Request $request): int
     {
-        $anno = (int) $request->query('anno', (string) date('Y'));
+        $corrente = CalendarioEsercizi::delTenant()->corrente();
+        $anno = (int) $request->query('anno', (string) $corrente);
 
         // Limiti di sanità: nessuna proiezione assurda
-        if ($anno < 2000 || $anno > ((int) date('Y') + 1)) {
-            $anno = (int) date('Y');
+        if ($anno < 2000 || $anno > $corrente + 1) {
+            $anno = $corrente;
         }
 
         return $anno;

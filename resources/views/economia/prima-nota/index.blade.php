@@ -19,7 +19,7 @@
         @endif
         <form method="GET" action="{{ route('prima-nota.giustificativi') }}" class="input-group w-auto">
             <label for="annoGiustificativi" class="visually-hidden">Anno dei giustificativi</label>
-            <input type="number" name="anno" id="annoGiustificativi" class="form-control" min="2000" max="2100" value="{{ now()->year }}" required style="width: 6rem">
+            <input type="number" name="anno" id="annoGiustificativi" class="form-control" min="2000" max="2100" value="{{ $calendario->corrente() }}" @if (! $calendario->solare()) title="Anno in cui finisce l'esercizio" @endif required style="width: 6rem">
             <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-file-earmark-zip me-1"></i>Scarica giustificativi</button>
         </form>
         @can('create', \App\Models\Movimento::class)

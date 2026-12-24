@@ -8,6 +8,7 @@ use App\Models\CategoriaMovimento;
 use App\Models\Esercizio;
 use App\Models\RendicontoCassa;
 use App\Models\Riunione;
+use App\Services\Economia\CalendarioEsercizi;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Economia\RendicontoPerCassa;
 use App\Services\Economia\SaldiConti;
@@ -26,8 +27,8 @@ use Illuminate\View\View;
 
 /**
  * Rendiconto per cassa degli enti del Terzo settore (Modelli D ed E):
- * anteprima e PDF per anno solare, voce ministeriale di ogni categoria della
- * prima nota, saldi di cassa e banca al 31 dicembre.
+ * anteprima e PDF per esercizio, voce ministeriale di ogni categoria della
+ * prima nota, saldi di cassa e banca dell'ultimo giorno.
  */
 class RendicontoCassaController extends Controller
 {
@@ -40,22 +41,24 @@ class RendicontoCassaController extends Controller
         $associazione = $this->associazione();
         $primaNota->seedCategorie($associazione->id);
 
-        $rendiconto = new RendicontoPerCassa($this->anno($request));
+        $calendario = CalendarioEsercizi::per($associazione);
+        $rendiconto = new RendicontoPerCassa($this->anno($request), $calendario);
         $modello = $this->modello($request);
         $personalita = $associazione->impostazioni(EnteSettings::class)->personalita_giuridica;
         $categorie = CategoriaMovimento::query()->withCount('movimenti')->orderBy('tipo')->orderBy('nome')->get();
 
-        $esercizi = Esercizio::query()->with(['chiusoDa', 'riapertoDa', 'riunione'])->whereDate('al', $rendiconto->anno.'-12-31')->latest('chiuso_il')->get();
+        $esercizi = Esercizio::query()->with(['chiusoDa', 'riapertoDa', 'riunione'])->whereDate('al', $calendario->al($rendiconto->anno))->latest('chiuso_il')->get();
 
         return view('economia.rendiconto.index', [
             'esercizio' => $esercizi->firstWhere('riaperto_il', null),
             'riaperture' => $esercizi->whereNotNull('riaperto_il'),
-            'assemblee' => Riunione::query()->dopoEsercizio($rendiconto->anno)->orderByDesc('data_ora')->limit(20)->get(),
+            'assemblee' => Riunione::query()->dopoEsercizio($calendario->al($rendiconto->anno))->orderByDesc('data_ora')->limit(20)->get(),
             'rendiconto' => $rendiconto,
+            'associazione' => $associazione,
             'modello' => $modello,
             'personalita' => $personalita,
-            'daiConti' => array_map(fn (int $a) => $a < now()->year ? $saldiConti->perRendiconto("{$a}-12-31") : ['cassa' => null, 'banca' => null], [$rendiconto->anno, $rendiconto->anno - 1]),
-            'contiFuori' => array_map(fn (int $a) => $saldiConti->fuoriDalRendiconto("{$a}-12-31"), [$rendiconto->anno, $rendiconto->anno - 1]),
+            'daiConti' => array_map(fn (int $a) => $calendario->finito($a) ? $saldiConti->perRendiconto($calendario->al($a)->toDateString()) : ['cassa' => null, 'banca' => null], [$rendiconto->anno, $rendiconto->anno - 1]),
+            'contiFuori' => array_map(fn (int $a) => $saldiConti->fuoriDalRendiconto($calendario->al($a)->toDateString()), [$rendiconto->anno, $rendiconto->anno - 1]),
             'limiteSuperato' => $rendiconto->limiteSuperato($modello, $personalita),
             'categorie' => $categorie,
             // Solo per le categorie senza voce: si salvano su conferma
@@ -110,7 +113,7 @@ class RendicontoCassaController extends Controller
         return $this->ritorno($request)->with('success', 'Voci del rendiconto salvate.');
     }
 
-    /** Saldi al 31 dicembre dell'anno e del precedente, annotazioni. */
+    /** Saldi alla fine dell'esercizio e del precedente, annotazioni. */
     public function dati(Request $request): RedirectResponse
     {
         $this->authorize('gestisci', RendicontoCassa::class);
@@ -132,17 +135,17 @@ class RendicontoCassaController extends Controller
 
         DB::transaction(function () use ($anno, $dati, $tenant): void {
             // Stesso blocco della chiusura
-            Associazione::query()->whereKey($tenant['associazione_id'])->lockForUpdate()->first();
-            if (Esercizio::chiusoIl($tenant['associazione_id'], "{$anno}-12-31") !== null) {
-                throw ValidationException::withMessages(['anno' => "L'esercizio {$anno} è chiuso: saldi e annotazioni restano quelli approvati."]);
+            $calendario = CalendarioEsercizi::per(Associazione::query()->whereKey($tenant['associazione_id'])->lockForUpdate()->first());
+            if (Esercizio::chiusoIl($tenant['associazione_id'], $calendario->al($anno)) !== null) {
+                throw ValidationException::withMessages(['anno' => 'L\'esercizio '.$calendario->etichetta($anno).' è chiuso: saldi e annotazioni restano quelli approvati.']);
             }
             $precedente = $anno - 1;
-            if (Esercizio::chiusoIl($tenant['associazione_id'], "{$precedente}-12-31") !== null) {
+            if (Esercizio::chiusoIl($tenant['associazione_id'], $calendario->al($precedente)) !== null) {
                 $salvato = RendicontoCassa::query()->where('anno', $precedente)->first();
                 foreach (['saldo_cassa', 'saldo_banca'] as $campo) {
                     $nuovo = $dati[$campo.'_precedente'] ?? null;
                     if ((string) $salvato?->getAttribute($campo) !== ($nuovo === null ? '' : number_format((float) $nuovo, 2, '.', ''))) {
-                        throw ValidationException::withMessages([$campo.'_precedente' => "L'esercizio {$precedente} è chiuso: i suoi saldi non si cambiano."]);
+                        throw ValidationException::withMessages([$campo.'_precedente' => 'L\'esercizio '.$calendario->etichetta($precedente).' è chiuso: i suoi saldi non si cambiano.']);
                     }
                 }
             }
@@ -167,10 +170,11 @@ class RendicontoCassaController extends Controller
         $associazione = $this->associazione();
         $anno = $this->anno($request);
         $modello = $this->modello($request);
+        $calendario = CalendarioEsercizi::per($associazione);
 
         return Pdf::loadView('economia.rendiconto.pdf', [
-            'rendiconto' => new RendicontoPerCassa($anno),
-            'chiusura' => Esercizio::chiusoIl($associazione->id, "{$anno}-12-31"),
+            'rendiconto' => new RendicontoPerCassa($anno, $calendario),
+            'chiusura' => Esercizio::chiusoIl($associazione->id, $calendario->al($anno)),
             'modello' => $modello,
             'associazione' => $associazione,
             'logoImg' => app(LogoAssociazione::class)->imgPdf($associazione, 'height:60px; width:auto;'),
@@ -187,7 +191,7 @@ class RendicontoCassaController extends Controller
     {
         $anno = filter_var($request->query('anno'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 2000, 'max_range' => now()->year + 1]]);
 
-        return $anno === false ? now()->year - 1 : $anno;
+        return $anno === false ? CalendarioEsercizi::delTenant()->corrente() - 1 : $anno;
     }
 
     private function modello(Request $request): string
@@ -198,7 +202,7 @@ class RendicontoCassaController extends Controller
     private function ritorno(Request $request): RedirectResponse
     {
         return redirect()->route('rendiconto-cassa.index', [
-            'anno' => (int) $request->input('anno') ?: now()->year - 1,
+            'anno' => (int) $request->input('anno') ?: CalendarioEsercizi::delTenant()->corrente() - 1,
             'modello' => $request->input('modello') === 'E' ? 'E' : 'D',
         ]);
     }

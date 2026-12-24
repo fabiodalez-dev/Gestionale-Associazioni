@@ -17,7 +17,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use ZipArchive;
 
 /**
- * ZIP dei giustificativi di un anno di prima nota, con i file rinominati per
+ * ZIP dei giustificativi di un esercizio di prima nota, con i file rinominati per
  * data e numero del movimento e un elenco CSV. Comprende gli allegati della
  * fattura o del rimborso da cui nasce il movimento, se chi scarica può vederli.
  */
@@ -29,11 +29,11 @@ class GiustificativiAnno
      * Percorso dello ZIP (temporaneo: lo cancella la risposta, o la pulizia
      * schedulata se la risposta si interrompe). Null se non c'è nessun file.
      */
-    public function zip(int $anno, Utente $utente): ?string
+    public function zip(string $dal, string $al, Utente $utente): ?string
     {
         $movimenti = Movimento::query()
             ->with(['categoria', 'media', 'origine'])
-            ->whereYear('data', $anno)
+            ->delPeriodo($dal, $al)
             ->orderBy('data')->orderBy('created_at')->orderBy('id')
             ->get();
         $movimenti->loadMorph('origine', array_fill_keys(Movimento::ORIGINI_CON_ALLEGATI, ['media']));

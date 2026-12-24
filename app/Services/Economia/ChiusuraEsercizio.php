@@ -5,13 +5,15 @@ namespace App\Services\Economia;
 use App\Models\Associazione;
 use App\Models\Esercizio;
 use App\Models\Movimento;
+use App\Models\RendicontoCassa;
 use App\Models\Utente;
+use App\Settings\EnteSettings;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Chiusura e riapertura dell'esercizio (anno solare). La chiusura conserva
+ * Chiusura e riapertura dell'esercizio (CalendarioEsercizi). La chiusura conserva
  * gli importi del rendiconto: spostare poi una categoria su un'altra voce
  * non cambia i numeri approvati.
  */
@@ -19,26 +21,54 @@ class ChiusuraEsercizio
 {
     public function chiudi(Associazione $associazione, int $anno, ?string $riunioneId, Utente $utente): Esercizio
     {
-        if ($anno >= (int) now('Europe/Rome')->format('Y')) {
-            throw ValidationException::withMessages(['anno' => 'Si chiude solo un anno finito.']);
-        }
-
         return DB::transaction(function () use ($associazione, $anno, $riunioneId, $utente): Esercizio {
             // Una chiusura alla volta per associazione
-            Associazione::query()->whereKey($associazione->id)->lockForUpdate()->first();
-            if (Esercizio::chiusoIl($associazione->id, "{$anno}-12-31") !== null) {
+            $calendario = CalendarioEsercizi::per(Associazione::query()->whereKey($associazione->id)->lockForUpdate()->first());
+            if (! $calendario->finito($anno)) {
+                throw ValidationException::withMessages(['anno' => 'Si chiude solo un esercizio finito.']);
+            }
+            [$dal, $al] = $calendario->giorni($anno);
+            if (Esercizio::query()->chiusi()->whereDate('dal', '<=', $al)->whereDate('al', '>=', $dal)->exists()) {
                 throw ValidationException::withMessages(['anno' => 'L\'esercizio è già chiuso.']);
             }
 
             return Esercizio::query()->create([
                 'associazione_id' => $associazione->id,
-                'dal' => "{$anno}-01-01",
-                'al' => "{$anno}-12-31",
+                'dal' => $dal,
+                'al' => $al,
                 'chiuso_il' => now(),
                 'chiuso_da' => $utente->id,
                 'riunione_id' => $riunioneId,
-                'rendiconto' => (new RendicontoPerCassa($anno))->daConservare(),
+                'rendiconto' => (new RendicontoPerCassa($anno, $calendario))->daConservare(),
             ]);
+        });
+    }
+
+    /**
+     * Cambia il mese di inizio dall'esercizio che finisce nell'anno (0 = da
+     * sempre). Gli esercizi chiusi e quelli con i saldi già scritti non si spostano.
+     */
+    public function cambiaPeriodo(Associazione $associazione, int $anno, int $mese): CalendarioEsercizi
+    {
+        return DB::transaction(function () use ($associazione, $anno, $mese): CalendarioEsercizi {
+            // Stesso blocco della chiusura
+            $associazione = Associazione::query()->whereKey($associazione->id)->lockForUpdate()->firstOrFail();
+            $prima = CalendarioEsercizi::per($associazione);
+            $dopo = $prima->conCambio($anno, $mese);
+            foreach (Esercizio::query()->chiusi()->get() as $chiuso) {
+                if ($dopo->giorni($chiuso->al->year) !== [$chiuso->dal->toDateString(), $chiuso->al->toDateString()]) {
+                    throw ValidationException::withMessages(['dal_esercizio' => 'L\'esercizio '.$chiuso->etichetta().' è chiuso: scegli un esercizio successivo.']);
+                }
+            }
+            $conSaldi = RendicontoCassa::query()->where(fn ($q) => $q->whereNotNull('saldo_cassa')->orWhereNotNull('saldo_banca'))->orderBy('anno')->pluck('anno');
+            foreach ($conSaldi as $a) {
+                if (! $dopo->al((int) $a)->equalTo($prima->al((int) $a))) {
+                    throw ValidationException::withMessages(['dal_esercizio' => "Per l'esercizio {$prima->etichetta((int) $a)} hai già scritto cassa e banca al {$prima->al((int) $a)->format('d/m/Y')}: svuota quei saldi, poi cambia il periodo."]);
+                }
+            }
+            $associazione->impostazioni(EnteSettings::class)->aggiorna(['esercizio_cambi' => $dopo->cambi()]);
+
+            return $dopo;
         });
     }
 
@@ -77,8 +107,9 @@ class ChiusuraEsercizio
     public static function controllaGiorno(string $associazioneId, string $giorno): void
     {
         $giorno = Carbon::parse($giorno)->toDateString();
-        // Si chiudono solo anni finiti: le scritture dell'anno in corso non aspettano nessuno
-        if ((int) substr($giorno, 0, 4) >= (int) now('Europe/Rome')->format('Y')) {
+        // Si chiudono solo esercizi finiti: le scritture di quello in corso non aspettano nessuno
+        $calendario = CalendarioEsercizi::per(Associazione::query()->find($associazioneId));
+        if ($giorno >= $calendario->dal($calendario->corrente())->toDateString()) {
             return;
         }
         // Stesso blocco di chiudi(): una scrittura in corso finisce prima della chiusura o la vede

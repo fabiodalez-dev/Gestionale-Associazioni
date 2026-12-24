@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Bilancio sociale '.$bilancio->anno)
+@section('title', 'Bilancio sociale '.$bilancio->etichetta())
 
 @php $modificabile = $bilancio->stato === 'bozza'; @endphp
 
@@ -8,7 +8,7 @@
 <div class="d-flex justify-content-between flex-wrap align-items-center pt-3 pb-2 mb-3 border-bottom gap-2">
     <div>
         <a href="{{ route('bilancio-sociale.index') }}" class="text-decoration-none small text-muted"><i class="bi bi-arrow-left me-1"></i>Bilancio sociale</a>
-        <h1 class="h2 mb-0">Bilancio sociale {{ $bilancio->anno }} <span class="badge bg-secondary align-middle">{{ $bilancio->statoLabel() }}</span></h1>
+        <h1 class="h2 mb-0">Bilancio sociale {{ $bilancio->etichetta() }} <span class="badge bg-secondary align-middle">{{ $bilancio->statoLabel() }}</span></h1>
         <div class="small text-muted">Dati calcolati il {{ $bilancio->generato_at?->format('d/m/Y H:i') }}</div>
     </div>
     <div class="d-flex gap-2 flex-wrap">
@@ -50,7 +50,7 @@
                 @if ($foto->isNotEmpty())
                     @php $scelte = $bilancio->immaginiSezione($chiave); @endphp
                     <details class="mt-3" @if ($scelte !== []) open @endif>
-                        <summary class="small">Immagini dalle gallerie pubbliche degli eventi del {{ $bilancio->anno }} ({{ count($scelte) }} scelte, al massimo {{ \App\Services\Relazioni\BilancioSocialeService::MAX_IMMAGINI_SEZIONE }})</summary>
+                        <summary class="small">Immagini dalle gallerie pubbliche degli eventi del {{ $bilancio->etichetta() }} ({{ count($scelte) }} scelte, al massimo {{ \App\Services\Relazioni\BilancioSocialeService::MAX_IMMAGINI_SEZIONE }})</summary>
                         <div class="form-text">Il PDF va in Trasparenza: si scelgono solo foto di eventi pubblicati, aperti a tutti e con la galleria resa pubblica.</div>
                         <div class="d-flex flex-wrap gap-2 mt-2">
                             @foreach ($foto as $media)

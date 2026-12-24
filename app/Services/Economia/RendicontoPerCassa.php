@@ -10,7 +10,8 @@ use App\Support\SoglieDiLegge;
 use App\Support\VociRendiconto;
 
 /**
- * Rendiconto per cassa di un anno solare, a confronto con il precedente:
+ * Rendiconto per cassa di un esercizio (CalendarioEsercizi: l'anno è quello
+ * in cui finisce, di norma l'anno solare), a confronto con il precedente:
  * Modello D (per voce) ed E (per sezione). Somma i movimenti di prima nota
  * secondo la voce della loro categoria, in centesimi interi.
  *
@@ -31,8 +32,11 @@ class RendicontoPerCassa
 
     private ?string $annotazioni = null;
 
-    public function __construct(public readonly int $anno)
+    public readonly CalendarioEsercizi $calendario;
+
+    public function __construct(public readonly int $anno, ?CalendarioEsercizi $calendario = null)
     {
+        $this->calendario = $calendario ?? CalendarioEsercizi::delTenant();
         $approvato = $this->carica($anno);
 
         // Con l'esercizio chiuso anche la colonna dell'anno prima resta quella approvata
@@ -86,7 +90,7 @@ class RendicontoPerCassa
     }
 
     /**
-     * Saldi al 31 dicembre, null se non inseriti.
+     * Saldi dell'ultimo giorno dell'esercizio, null se non inseriti.
      *
      * @return array{cassa: array{float|null, float|null}, banca: array{float|null, float|null}}
      */
@@ -192,8 +196,10 @@ class RendicontoPerCassa
             $this->annotazioni = $dati?->annotazioni;
         }
 
+        [$dal, $al] = $this->calendario->giorni($anno);
+
         // Esercizio chiuso: valgono gli importi approvati
-        $chiuso = Esercizio::query()->chiusi()->whereDate('dal', $anno.'-01-01')->whereDate('al', $anno.'-12-31')->first();
+        $chiuso = Esercizio::query()->chiusi()->whereDate('dal', $dal)->whereDate('al', $al)->first();
         if ($chiuso !== null) {
             $this->importi[$anno] = $chiuso->rendiconto['importi'];
             $this->daClassificare[$anno] = $chiuso->rendiconto['da_classificare'];
@@ -206,8 +212,8 @@ class RendicontoPerCassa
 
         $righe = Movimento::query()
             ->leftJoin('categorie_movimento', 'categorie_movimento.id', '=', 'movimenti.categoria_id')
-            ->whereDate('movimenti.data', '>=', $anno.'-01-01')
-            ->whereDate('movimenti.data', '<=', $anno.'-12-31')
+            ->whereDate('movimenti.data', '>=', $dal)
+            ->whereDate('movimenti.data', '<=', $al)
             ->groupBy('movimenti.tipo', 'categorie_movimento.voce_rendiconto')
             ->selectRaw('movimenti.tipo as tipo, categorie_movimento.voce_rendiconto as voce, SUM(movimenti.importo) as totale, COUNT(*) as numero')
             ->toBase()

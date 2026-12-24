@@ -12,6 +12,7 @@ use App\Models\Movimento;
 use App\Models\Progetto;
 use App\Models\Utente;
 use App\Services\Adempimenti\ControlloSoglie;
+use App\Services\Economia\CalendarioEsercizi;
 use App\Services\Economia\GiustificativiAnno;
 use App\Services\Economia\PrimaNotaService;
 use App\Support\Media\CaricaAllegato;
@@ -85,6 +86,7 @@ class PrimaNotaController extends Controller
         return view('economia.prima-nota.index', [
             'movimenti' => $movimenti,
             'saldi' => $saldi,
+            'calendario' => CalendarioEsercizi::delTenant(),
             'eserciziChiusi' => Esercizio::query()->chiusi()->get(['id', 'dal', 'al']),
             'saldoTotale' => $saldoTotale,
             'totaleEntrate' => (float) $this->applicaFiltri(Movimento::query(), $request)->entrate()->sum('importo'),
@@ -210,14 +212,16 @@ class PrimaNotaController extends Controller
         $this->authorize('viewAny', Movimento::class);
         $anno = (int) $request->validate(['anno' => ['required', 'integer', 'between:2000,2100']])['anno'];
 
+        $calendario = CalendarioEsercizi::delTenant();
         /** @var Utente $utente */
         $utente = $request->user();
-        $zip = $giustificativi->zip($anno, $utente);
+        [$dal, $al] = $calendario->giorni($anno);
+        $zip = $giustificativi->zip($dal, $al, $utente);
         if ($zip === null) {
-            return redirect()->route('prima-nota.index')->with('error', "Nessun giustificativo per il {$anno}.");
+            return redirect()->route('prima-nota.index')->with('error', "Nessun giustificativo per il {$calendario->etichetta($anno)}.");
         }
 
-        return response()->download($zip, "giustificativi-{$anno}.zip", ['Content-Type' => 'application/zip'])->deleteFileAfterSend();
+        return response()->download($zip, 'giustificativi-'.str_replace('/', '-', $calendario->etichetta($anno)).'.zip', ['Content-Type' => 'application/zip'])->deleteFileAfterSend();
     }
 
     /**

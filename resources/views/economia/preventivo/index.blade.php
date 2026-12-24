@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Preventivo '.$anno)
+@section('title', 'Preventivo '.$calendario->etichetta($anno))
 
 @php
     $euro = fn ($v) => '€ '.number_format((float) $v, 2, ',', '.');
@@ -10,11 +10,11 @@
 
 @section('content')
 <div class="d-flex justify-content-between flex-wrap align-items-center gap-2 pt-3 pb-2 mb-3 border-bottom">
-    <h1 class="h2"><i class="bi bi-clipboard-data me-2"></i>Preventivo {{ $anno }}</h1>
+    <h1 class="h2"><i class="bi bi-clipboard-data me-2"></i>Preventivo {{ $calendario->etichetta($anno) }}</h1>
     <div class="d-flex gap-2 flex-wrap">
-        <form method="GET"><label class="visually-hidden" for="anno">Anno</label><select class="form-select" id="anno" name="anno" data-invio-automatico>@foreach (range(now()->year + 1, now()->year - 5) as $a)<option value="{{ $a }}" @selected($a === $anno)>{{ $a }}</option>@endforeach</select></form>
+        <form method="GET"><label class="visually-hidden" for="anno">Anno</label><select class="form-select" id="anno" name="anno" data-invio-automatico>@foreach (range($calendario->corrente() + 1, $calendario->corrente() - 5) as $a)<option value="{{ $a }}" @selected($a === $anno)>{{ $calendario->etichetta($a) }}</option>@endforeach</select></form>
         @if ($puo && $conPrecedente)
-            <form method="POST" action="{{ route('preventivo.copia') }}">@csrf<input type="hidden" name="anno" value="{{ $anno }}"><button type="submit" class="btn btn-outline-secondary">Copia dal {{ $anno - 1 }}</button></form>
+            <form method="POST" action="{{ route('preventivo.copia') }}">@csrf<input type="hidden" name="anno" value="{{ $anno }}"><button type="submit" class="btn btn-outline-secondary">Copia dal {{ $calendario->etichetta($anno - 1) }}</button></form>
         @endif
     </div>
 </div>

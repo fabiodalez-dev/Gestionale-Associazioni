@@ -77,6 +77,7 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::post('/rendiconto-cassa/categorie', [RendicontoCassaController::class, 'creaCategoria'])->name('rendiconto-cassa.categorie');
     Route::put('/rendiconto-cassa/voci', [RendicontoCassaController::class, 'classifica'])->name('rendiconto-cassa.classifica');
     Route::post('/esercizi/chiudi', [EsercizioController::class, 'chiudi'])->name('esercizi.chiudi');
+    Route::post('/esercizi/periodo', [EsercizioController::class, 'periodo'])->name('esercizi.periodo');
     Route::post('/esercizi/{esercizio}/riapri', [EsercizioController::class, 'riapri'])->name('esercizi.riapri');
     Route::put('/rendiconto-cassa/dati', [RendicontoCassaController::class, 'dati'])->name('rendiconto-cassa.dati');
 

@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
-    <title>Rendiconto per cassa {{ $rendiconto->anno }}</title>
+    <title>Rendiconto per cassa {{ $rendiconto->calendario->etichetta($rendiconto->anno) }}</title>
     <style>
         * { font-family: DejaVu Sans, sans-serif; }
         body { font-size: 8px; color: #222; }
@@ -24,13 +24,13 @@
     <p class="info">
         @if ($associazione->codice_fiscale)C.F. {{ $associazione->codice_fiscale }} — @endif
         {{ $modello === 'E' ? 'Mod. E — Rendiconto per cassa in forma aggregata' : 'Mod. D — Rendiconto per cassa' }},
-        esercizio {{ $rendiconto->anno }}. Importi in euro.
+        esercizio {{ $rendiconto->calendario->etichetta($rendiconto->anno) }}@if (! $rendiconto->calendario->solare()) ({{ $rendiconto->calendario->periodo($rendiconto->anno) }})@endif. Importi in euro.
         @if ($chiusura) Esercizio chiuso il {{ $chiusura->chiuso_il->timezone('Europe/Rome')->format('d/m/Y') }}.@endif
     </p>
     @foreach ([$rendiconto->anno, $rendiconto->anno - 1] as $anno)
         @if (($mancanti = $rendiconto->daClassificare($anno))['numero'] > 0)
             <p class="avviso">
-                Bozza incompleta: {{ $mancanti['numero'] === 1 ? '1 movimento del '.$anno.' senza voce non è compreso' : $mancanti['numero'].' movimenti del '.$anno.' senza voce non sono compresi' }}
+                Bozza incompleta: {{ $mancanti['numero'] === 1 ? '1 movimento del '.$rendiconto->calendario->etichetta($anno).' senza voce non è compreso' : $mancanti['numero'].' movimenti del '.$rendiconto->calendario->etichetta($anno).' senza voce non sono compresi' }}
                 (entrate € {{ number_format($mancanti['entrate'], 2, ',', '.') }}, uscite € {{ number_format($mancanti['uscite'], 2, ',', '.') }}).
             </p>
         @endif

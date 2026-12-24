@@ -88,7 +88,7 @@ class DashboardController extends Controller
     /**
      * Soglie di legge vicine o superate, per chi vede il rendiconto.
      *
-     * @return list<array{codice: string, nome: string, stato: string, dato: string, testo: string, norma: string, url: string, anno: int|null}>
+     * @return list<array{codice: string, nome: string, stato: string, dato: string, testo: string, norma: string, url: string, esercizio: string|null}>
      */
     private function soglie(Utente $utente): array
     {

@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
-    <title>Bilancio sociale {{ $bilancio->anno }}</title>
+    <title>Bilancio sociale {{ $bilancio->etichetta() }}</title>
     @php
         // Colore del brand (ModuliSettings, già validato #RRGGBB) con ripiego sul predefinito
         $colore = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($colore ?? '')) === 1 ? $colore : \App\Settings\ModuliSettings::COLORE_DEFAULT;
@@ -36,7 +36,7 @@
         @endif
         <h1>{{ $associazione->nome }}</h1>
         <div>Bilancio sociale</div>
-        <div class="anno">{{ $bilancio->anno }}</div>
+        <div class="anno">{{ $bilancio->etichetta() }}</div>
         <div class="info">
             @if ($bilancio->verbale)
                 Approvato dall'assemblea dei soci il {{ $bilancio->verbale->data_riunione?->format('d/m/Y') }}
@@ -70,6 +70,6 @@
         @endforeach
     </div>
 
-    <div class="footer">{{ $associazione->nome }} — Bilancio sociale {{ $bilancio->anno }}</div>
+    <div class="footer">{{ $associazione->nome }} — Bilancio sociale {{ $bilancio->etichetta() }}</div>
 </body>
 </html>

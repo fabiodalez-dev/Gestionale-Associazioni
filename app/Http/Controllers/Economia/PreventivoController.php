@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CategoriaMovimento;
 use App\Models\Movimento;
 use App\Models\VocePreventivo;
+use App\Services\Economia\CalendarioEsercizi;
 use App\Services\Economia\PrimaNotaService;
 use App\Support\VociRendiconto;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -16,7 +17,7 @@ use Illuminate\View\View;
 
 /**
  * Bilancio preventivo per categoria di prima nota, a confronto con quanto
- * incassato e speso davvero nell'anno.
+ * incassato e speso davvero nell'esercizio (l'anno è quello in cui finisce).
  */
 class PreventivoController extends Controller
 {
@@ -28,14 +29,16 @@ class PreventivoController extends Controller
         $primaNota->seedCategorie((string) session('associazione_id'));
 
         $anno = $this->anno($request);
+        $calendario = CalendarioEsercizi::delTenant();
         // I giroconti fra cassa e banca non sono entrate né uscite
         $giroconti = CategoriaMovimento::query()->where('voce_rendiconto', VociRendiconto::ESCLUSA)->pluck('id');
-        $consuntivo = Movimento::query()->whereYear('data', $anno)
+        $consuntivo = Movimento::query()->delPeriodo(...$calendario->giorni($anno))
             ->where(fn ($q) => $q->whereNull('categoria_id')->orWhereNotIn('categoria_id', $giroconti))
             ->selectRaw('categoria_id, tipo, sum(importo) as totale')->groupBy('categoria_id', 'tipo')->toBase()->get();
 
         return view('economia.preventivo.index', [
             'anno' => $anno,
+            'calendario' => $calendario,
             'categorie' => CategoriaMovimento::query()->whereKeyNot($giroconti)->orderBy('nome')->get()->groupBy('tipo'),
             'voci' => VocePreventivo::query()->where('anno', $anno)->get()->keyBy('categoria_id'),
             // Un movimento può avere un tipo diverso dalla categoria: conta il tipo del movimento
@@ -80,11 +83,11 @@ class PreventivoController extends Controller
             VocePreventivo::query()->firstOrCreate(['anno' => $anno, 'categoria_id' => $voce->categoria_id], ['importo' => $voce->importo]);
         }
 
-        return redirect()->route('preventivo.index', ['anno' => $anno])->with('success', 'Importi copiati dal '.($anno - 1).'.');
+        return redirect()->route('preventivo.index', ['anno' => $anno])->with('success', 'Importi copiati dal '.CalendarioEsercizi::delTenant()->etichetta($anno - 1).'.');
     }
 
     private function anno(Request $request): int
     {
-        return min(max((int) $request->input('anno', now()->year), 2000), now()->year + 5);
+        return min(max((int) $request->input('anno', CalendarioEsercizi::delTenant()->corrente()), 2000), now()->year + 5);
     }
 }

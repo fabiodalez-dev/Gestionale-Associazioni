@@ -185,7 +185,7 @@ class SoglieDiLeggeTest extends TestCase
         $this->travelTo('2027-01-02 09:00:00');
 
         $voci = app(ControlloSoglie::class)->daSeguire($this->associazione->fresh());
-        $this->assertSame([['compensi', 'superata', 2026]], array_map(fn (array $v) => [$v['codice'], $v['stato'], $v['anno']], $voci));
+        $this->assertSame([['compensi', 'superata', '2026']], array_map(fn (array $v) => [$v['codice'], $v['stato'], $v['esercizio']], $voci));
         $this->get(route('dashboard'))->assertOk()->assertSee('Compensi da pubblicare 2026, superata');
     }
 }

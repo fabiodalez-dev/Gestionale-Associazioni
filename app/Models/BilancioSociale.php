@@ -104,6 +104,12 @@ class BilancioSociale extends Model
         ];
     }
 
+    /** Esercizio del bilancio, come si chiamava quando è stato generato. */
+    public function etichetta(): string
+    {
+        return (string) ($this->dati['etichetta'] ?? $this->anno);
+    }
+
     public function statoLabel(): string
     {
         return self::STATI[$this->stato] ?? $this->stato;

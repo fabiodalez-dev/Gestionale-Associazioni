@@ -6,7 +6,7 @@
     $sezioni = $rendiconto->sezioni();
     $totali = $rendiconto->totali();
     $saldi = $rendiconto->disponibilita();
-    $anni = [$rendiconto->anno, $rendiconto->anno - 1];
+    $anni = array_map($rendiconto->calendario->etichetta(...), [$rendiconto->anno, $rendiconto->anno - 1]);
     $investimenti = \App\Support\VociRendiconto::INVESTIMENTI;
     $riga = fn (string $etichetta, array $importi, string $chiave) => compact('etichetta', 'importi', 'chiave');
     $blocchi = [
@@ -89,7 +89,7 @@
     </table>
 @endforeach
 <table class="{{ $classe }}">
-    <thead><tr><th>Cassa e banca al 31 dicembre</th><th class="num">{{ $anni[0] }}</th><th class="num">{{ $anni[1] }}</th></tr></thead>
+    <thead><tr><th>Cassa e banca {{ $rendiconto->calendario->solare() ? 'al 31 dicembre' : 'a fine esercizio' }}</th><th class="num">{{ $anni[0] }}</th><th class="num">{{ $anni[1] }}</th></tr></thead>
     <tbody>
         <tr><td>Cassa</td>@foreach ($saldi['cassa'] as $saldo)<td class="num">{{ $euro($saldo) }}</td>@endforeach</tr>
         <tr><td>Depositi bancari e postali</td>@foreach ($saldi['banca'] as $saldo)<td class="num">{{ $euro($saldo) }}</td>@endforeach</tr>

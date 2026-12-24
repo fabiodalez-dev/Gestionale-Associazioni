@@ -129,10 +129,12 @@
                                    id="capienza" name="capienza" placeholder="∞" value="{{ old('capienza', $evento->capienza) }}">
                             @error('capienza')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
+                        @php $conTariffe = $evento->tariffe()->where('attiva', true)->where('extra', false)->exists(); @endphp
                         <div class="col-3 mb-3">
                             <label for="prezzo" class="form-label">Prezzo (€)</label>
                             <input type="number" min="0" step="0.01" class="form-control @error('prezzo') is-invalid @enderror"
-                                   id="prezzo" name="prezzo" value="{{ old('prezzo', $evento->prezzo) }}">
+                                   id="prezzo" name="prezzo" value="{{ old('prezzo', $evento->prezzo) }}" @readonly($conTariffe)>
+                            @if ($conTariffe)<div class="form-text">Questa data ha tariffe: il prezzo non cambia da qui.</div>@endif
                             @error('prezzo')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                     </div>

@@ -4,6 +4,7 @@ namespace App\Services\Prenotazioni;
 
 use App\Models\Account;
 use App\Models\Evento;
+use App\Models\PagamentoDaVerificare;
 use App\Models\PagamentoPrenotazione;
 use App\Models\Prenotazione;
 use App\Models\Tutela;
@@ -738,7 +739,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
     /**
      * Incasso di un acconto o di un saldo, dal gateway o registrato a mano.
      * Idempotente sulla singola riga: chi paga due volte lo stesso acconto non
-     * salda la prenotazione, il secondo incasso resta nel log da rimborsare.
+     * salda la prenotazione, il secondo incasso va fra i pagamenti da verificare.
      */
     public function onPagamentoParzialeCompletato(string $pagamentoId, string $associazioneId, string $gateway, string $transactionId, ?string $pagataDaAccountId = null): ?Prenotazione
     {
@@ -760,6 +761,14 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
             if ($pagamento->pagato_at !== null) {
                 if ($pagamento->gateway_transaction_id !== $transactionId) {
                     Log::warning('PrenotazioneService: secondo incasso dello stesso acconto o saldo, da rimborsare a mano', ['pagamento_id' => $pagamentoId, 'gateway' => $gateway, 'transaction_id' => $transactionId]);
+                    PagamentoDaVerificare::query()->withoutGlobalScopes()->firstOrCreate(['gateway' => $gateway, 'transaction_id' => $transactionId], [
+                        'associazione_id' => $pagamento->associazione_id,
+                        'socio_id' => $prenotazione->socio_tutelato_id ?? $prenotazione->account()->withoutGlobalScopes()->value('socio_id'),
+                        'importo' => $pagamento->importo,
+                        'ricevuto_il' => now(),
+                        'stato' => PagamentoDaVerificare::STATO_DA_VERIFICARE,
+                        'nota' => PagamentoDaVerificare::DI_PRENOTAZIONE." {$pagamento->tipo} della prenotazione {$prenotazione->codice}, evento {$evento->titolo}",
+                    ]);
                 }
 
                 return [$prenotazione, $pagamento];

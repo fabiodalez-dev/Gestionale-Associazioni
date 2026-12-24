@@ -17,11 +17,11 @@ class IncassoOnline extends Model
 
     protected $table = 'incassi_online';
 
-    protected $fillable = ['associazione_id', 'movimento_id', 'gateway', 'transazione', 'data', 'lordo', 'commissione', 'giroconto_id'];
+    protected $fillable = ['associazione_id', 'movimento_id', 'gateway', 'transazione', 'data', 'lordo', 'commissione', 'commissione_ricavata', 'giroconto_id'];
 
     protected function casts(): array
     {
-        return ['data' => 'date', 'lordo' => 'decimal:2', 'commissione' => 'decimal:2'];
+        return ['data' => 'date', 'lordo' => 'decimal:2', 'commissione' => 'decimal:2', 'commissione_ricavata' => 'boolean'];
     }
 
     /** @return BelongsTo<Movimento, $this> */

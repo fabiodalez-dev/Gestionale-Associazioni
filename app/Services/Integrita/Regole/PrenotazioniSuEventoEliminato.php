@@ -59,6 +59,9 @@ class PrenotazioniSuEventoEliminato implements RegolaIntegrita
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('movimenti')
                 ->where('movimenti.origine_type', (new Prenotazione)->getMorphClass())
                 ->whereColumn('movimenti.origine_id', 'prenotazioni.id'))
+            // Acconto o saldo già incassato
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('pagamenti_prenotazione')
+                ->whereColumn('pagamenti_prenotazione.prenotazione_id', 'prenotazioni.id')->whereNotNull('pagamenti_prenotazione.pagato_at'))
             ->pluck('prenotazioni.id');
 
         // Salvataggio sul modello: l'estratto conto del socio storna l'addebito

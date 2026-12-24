@@ -151,7 +151,11 @@ class EstrattoContoService
         $importo = round((float) ($pagamento->importo ?? $quota->importo ?? 0), 2);
         $socioId = $pagamento->socio_id ?? $quota?->socio_id;
         $credito = $pagamento->stato === PagamentoDaVerificare::STATO_CREDITO && $importo > 0;
-        $riferimento = $quota !== null ? "quota {$quota->anno}" : 'quota';
+        $riferimento = match (true) {
+            $quota !== null => "quota {$quota->anno}",
+            $pagamento->diPrenotazione() => 'prenotazione',
+            default => 'quota',
+        };
 
         $this->allinea(
             $pagamento,

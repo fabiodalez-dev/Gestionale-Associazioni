@@ -39,9 +39,10 @@
                 <div class="col-md-3"><label class="form-label" for="a_{{ $n }}">Arrivato su</label><select class="form-select" id="a_{{ $n }}" name="a_conto_id" required>@foreach ($conti->where('id', '!=', $conto->id) as $arrivo)<option value="{{ $arrivo->id }}">{{ $arrivo->nome }}</option>@endforeach</select></div>
                 <div class="col-md-2"><label class="form-label" for="data_{{ $n }}">Il</label><input type="date" class="form-control" id="data_{{ $n }}" name="data" required max="{{ now('Europe/Rome')->toDateString() }}"></div>
                 <div class="col-md-2"><label class="form-label" for="importo_{{ $n }}">Importo accreditato</label><input type="number" class="form-control" id="importo_{{ $n }}" name="importo" step="0.01" min="0.01" required></div>
-                <div class="col-md-2"><label class="form-label" for="trattenuto_{{ $n }}">Rimborsi trattenuti</label><input type="number" class="form-control" id="trattenuto_{{ $n }}" name="trattenuto" step="0.01" min="0"></div>
+                <div class="col-md-2"><label class="form-label" for="trattenuto_{{ $n }}">Trattenuto o lasciato</label><input type="number" class="form-control" id="trattenuto_{{ $n }}" name="trattenuto" step="0.01" min="0"></div>
+                <div class="col-md-2"><label class="form-label" for="residuo_{{ $n }}">Residuo di prima</label><input type="number" class="form-control" id="residuo_{{ $n }}" name="residuo" step="0.01" min="0"></div>
                 <div class="col-md-3"><button type="submit" class="btn btn-primary w-100">Registra l'accredito</button></div>
-                <div class="col-12 small text-muted">Se una commissione non è nota, si ricava dalla differenza e va in prima nota.</div>
+                <div class="col-12 small text-muted">Se una commissione non è nota, si ricava dalla differenza e va in prima nota. «Trattenuto o lasciato» sono i rimborsi tolti dal gateway e i soldi che non hai ancora prelevato; quando li prelevi scrivili in «Residuo di prima».</div>
             </div>
         @endif
     </form>

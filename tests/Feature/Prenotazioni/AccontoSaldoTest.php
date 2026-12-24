@@ -6,16 +6,21 @@ use App\Models\Account;
 use App\Models\EstrattoContoRiga;
 use App\Models\Evento;
 use App\Models\Movimento;
+use App\Models\PagamentoDaVerificare;
 use App\Models\PagamentoPrenotazione;
 use App\Models\Prenotazione;
 use App\Models\Ricevuta;
+use App\Models\Tutela;
 use App\Notifications\Prenotazioni\AccontoPagatoNotification;
+use App\Notifications\Prenotazioni\AnnullataNotification;
 use App\Notifications\Prenotazioni\ConfermataNotification;
 use App\Notifications\Prenotazioni\SaldoDaPagareNotification;
+use App\Services\Integrita\IntegritaService;
 use App\Services\Pagamenti\CustomIdPayPal;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Prenotazioni\CheckinBigliettoService;
 use App\Services\Prenotazioni\PrenotazioneService;
+use App\Services\Privacy\DatiPersonali;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\Feature\Economia\ConfiguraTenantEconomia;
@@ -190,5 +195,57 @@ class AccontoSaldoTest extends TestCase
         $this->assertSame(-45.0, round((float) EstrattoContoRiga::query()->withoutGlobalScopes()->where('socio_id', $this->account->socio_id)->sum('importo'), 2));
         $inCoda = $inCoda->fresh();
         $this->assertSame([Prenotazione::STATO_IN_ATTESA_PAGAMENTO, 15.0], [$inCoda->stato, $inCoda->importoDovuto()]);
+    }
+
+    public function test_evento_spostato_sposta_anche_il_saldo(): void
+    {
+        $prenotazione = $this->service()->crea($this->account, $this->evento, 1);
+        $this->paga($prenotazione, 'pi_1');
+        $entro = fn (): string => $prenotazione->pagamenti()->where('tipo', PagamentoPrenotazione::SALDO)->sole()->entro->toDateString();
+        $this->evento->fresh()->update(['data_evento' => $this->evento->data_evento->copy()->addDays(60)]);
+        $this->assertSame(today()->addDays(80)->toDateString(), $entro());
+        // Anticipato oltre la scadenza: si paga subito, mai in una data passata
+        $this->evento->fresh()->update(['data_evento' => now()->addDays(3)]);
+        $this->assertSame(today()->toDateString(), $entro());
+        // Data sbagliata rimessa a posto: torna anche la scadenza. La sola ora non cambia nulla
+        $this->evento->fresh()->update(['data_evento' => $this->evento->data_evento]);
+        $giusta = $this->evento->data_evento->copy()->subDays($this->evento->fresh()->saldo_giorni_prima)->toDateString();
+        $this->assertSame($giusta, $entro());
+        $prenotazione->pagamenti()->where('tipo', PagamentoPrenotazione::SALDO)->sole()->forceFill(['sollecitato_il' => today()])->save();
+        $this->evento->fresh()->update(['data_evento' => $this->evento->data_evento->copy()->setTime(9, 5)]);
+        $this->assertNotNull($prenotazione->pagamenti()->where('tipo', PagamentoPrenotazione::SALDO)->sole()->sollecitato_il);
+    }
+
+    public function test_acconto_versato_in_riparazione_annullo_ricevuta_ed_esportazione(): void
+    {
+        $minore = $this->creaSocio(['data_nascita' => now()->subYears(9)]);
+        $tutela = Tutela::create(['associazione_id' => $this->associazione->id, 'account_id' => $this->account->id, 'socio_id' => $minore->id, 'valida_dal' => today()->subDay(), 'verificata_at' => now()]);
+        $this->evento->update(['acconto_rimborsabile' => false]);
+        $prenotazione = $this->service()->crea($this->account, $this->evento->fresh(), 1);
+        $prenotazione->forceFill(['socio_tutelato_id' => $minore->id])->save();
+        $acconto = $prenotazione->pagamentoDovuto();
+        $this->paga($prenotazione, 'pi_1');
+        // Pagato due volte: la segreteria lo trova fra i pagamenti da verificare, una volta sola
+        foreach (['pi_2', 'pi_2'] as $doppio) {
+            $this->service()->onPagamentoParzialeCompletato($acconto->id, $this->associazione->id, 'stripe', $doppio);
+        }
+        $this->assertSame([$minore->id, '15.00'], [PagamentoDaVerificare::allTenants()->sole()->socio_id, PagamentoDaVerificare::allTenants()->sole()->importo]);
+        $this->actingAs($this->admin, 'web')->withSession(['associazione_id' => $this->associazione->id])->get(route('quote.da-verificare'))->assertOk()->assertSee($prenotazione->codice);
+        $this->post(route('quote.da-verificare.risolvi', PagamentoDaVerificare::allTenants()->sole()), ['esito' => 'credito'])->assertSessionHas('success');
+        $this->assertTrue(EstrattoContoRiga::query()->withoutGlobalScopes()->where('descrizione', 'Pagamento doppio della prenotazione tenuto come credito')->exists());
+
+        // La ricevuta dell'acconto resta a chi l'ha pagato anche a tutela finita
+        $tutela->update(['revocata_at' => now()->addMinute()]);
+        $this->travel(5)->minutes();
+        $this->actingAs($this->account, 'account')->get("/a/{$this->associazione->slug}/account/prenotazioni/{$prenotazione->id}/ricevuta?pagamento={$acconto->id}")->assertOk();
+        $this->get("/a/{$this->associazione->slug}/account/prenotazioni")->assertOk()->assertSee($this->evento->titolo);
+        $this->assertSame('15.00', app(DatiPersonali::class)->account($this->account)['prenotazioni'][0]['acconto_e_saldo'][0]['importo']);
+
+        // La riparazione non annulla chi ha già versato
+        $this->evento->fresh()->delete();
+        app(IntegritaService::class)->ripara('prenotazioni-evento-eliminato', $this->associazione->id);
+        $this->assertSame(Prenotazione::STATO_ACCONTO_PAGATO, $prenotazione->fresh()->stato);
+        $testo = implode(' ', (new AnnullataNotification($prenotazione->fresh()))->toMail($this->account)->introLines);
+        $this->assertStringContainsString("l'acconto non è rimborsabile", $testo);
     }
 }

@@ -98,6 +98,12 @@ class DatiStrutturati
                 'validFrom' => ($evento->iscrizioni_dal ?? $evento->created_at)?->toIso8601String(),
                 'availability' => $this->disponibilita($evento, $postiDisponibili),
             ];
+            // Con più tariffe il prezzo dell'evento è solo il più basso
+            $tariffe = $evento->tariffe()->where('attiva', true)->where('extra', false)->pluck('prezzo')->map(fn ($p) => (float) $p);
+            if ($tariffe->unique()->count() > 1) {
+                unset($dati['offers']['price']);
+                $dati['offers'] = ['@type' => 'AggregateOffer', 'lowPrice' => number_format((float) $tariffe->min(), 2, '.', ''), 'highPrice' => number_format((float) $tariffe->max(), 2, '.', ''), 'offerCount' => $tariffe->count()] + $dati['offers'];
+            }
         }
 
         return $dati;

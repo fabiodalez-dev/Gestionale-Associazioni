@@ -55,6 +55,7 @@ class AccreditoController extends Controller
             'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.$this->oggi()],
             'importo' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999999'],
             'trattenuto' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999'],
+            'residuo' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999'],
         ], ['incassi.required' => 'Scegli almeno un incasso.'], ['a_conto_id' => 'conto di arrivo', 'importo' => 'importo accreditato']);
         // Con i global scope: solo conti dell'associazione e delle proprie sedi
         $da = Conto::query()->findOrFail($dati['da_conto_id']);

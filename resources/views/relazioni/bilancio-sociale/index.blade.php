@@ -8,7 +8,8 @@
     @can('create', \App\Models\BilancioSociale::class)
         <form method="POST" action="{{ route('bilancio-sociale.store') }}" class="d-flex gap-2">
             @csrf
-            <input type="number" name="anno" class="form-control form-control-sm" style="width: 6rem" min="2000" max="{{ now()->year }}" value="{{ now()->year - 1 }}" aria-label="Anno">
+            @php $esercizio = \App\Services\Economia\CalendarioEsercizi::delTenant()->corrente(); @endphp
+            <input type="number" name="anno" class="form-control form-control-sm" style="width: 6rem" min="2000" max="{{ $esercizio }}" value="{{ $esercizio - 1 }}" aria-label="Anno">
             <button type="submit" class="btn btn-primary btn-sm text-nowrap"><i class="bi bi-plus-lg me-1"></i>Nuovo bilancio</button>
         </form>
     @endcan

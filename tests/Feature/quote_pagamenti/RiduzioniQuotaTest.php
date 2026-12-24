@@ -7,6 +7,7 @@ use App\Models\Associazione;
 use App\Models\DistintaSepa;
 use App\Models\MandatoSepa;
 use App\Models\Nucleo;
+use App\Models\PaymentGatewaySetting;
 use App\Models\Quota;
 use App\Models\RiduzioneQuota;
 use App\Models\Socio;
@@ -209,6 +210,7 @@ class RiduzioniQuotaTest extends TestCase
         $this->assertSame(['20.00', '40.00', 'Anno iniziato'], [$quota->importo, $quota->importo_pieno, $quota->riduzione_motivo]);
         $this->post(route('soci.conferma-pagamento', $aMano), ['importo' => '15', 'metodo' => 'contanti'])->assertSessionHasNoErrors();
         $this->assertSame(['15.00', null], [$aMano->quote()->sole()->importo, $aMano->quote()->sole()->riduzione_motivo]);
+        PaymentGatewaySetting::query()->updateOrCreate(['associazione_id' => $this->associazione->id], ['stripe_enabled' => true]);
         $this->post(route('soci.conferma-pagamento', $online), ['importo' => '20', 'metodo' => 'stripe'])->assertSessionHasNoErrors();
         $this->assertSame('Anno iniziato', $online->quote()->sole()->riduzione_motivo);
     }

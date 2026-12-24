@@ -46,6 +46,7 @@ class MorositaTest extends TestCase
     /** @param array<string, mixed> $socio */
     private function morosa(string $cognome, array $socio = [], bool $sollecitata = true, string $scadenza = '2027-01-31'): Quota
     {
+        // Cognomi che i dati casuali non usano: nome dell'associazione e dell'operatore stanno in ogni pagina
         $persona = $this->creaSocio($socio + ['cognome' => $cognome, 'stato' => Socio::STATO_ATTIVO, 'data_nascita' => '1980-01-01', 'email' => strtolower($cognome).'@example.test']);
         $quota = $this->creaQuota($persona, ['anno' => 2027, 'importo' => 30, 'data_scadenza' => $scadenza, 'data_pagamento' => null]);
         if ($sollecitata) {
@@ -57,22 +58,22 @@ class MorositaTest extends TestCase
 
     public function test_e_spenta_e_per_accenderla_serve_l_articolo_dello_statuto(): void
     {
-        $quota = $this->morosa('Bianchi');
+        $quota = $this->morosa('Biancospino');
         $this->get(route('morosita.index'))->assertOk()->assertDontSee('Da avvisare');
         $this->post(route('morosita.avvisa'), ['quote' => [$quota->id]])->assertNotFound();
         $this->regole(['articolo' => ''])->assertSessionHasErrors('articolo');
         $this->regole()->assertSessionHasNoErrors();
         $this->morosa('Mai', sollecitata: false);
         $this->morosa('Recente', scadenza: '2027-04-30');
-        $this->get(route('morosita.index'))->assertOk()->assertSee('Bianchi')->assertDontSee('Mai, quota')->assertDontSee('Recente');
+        $this->get(route('morosita.index'))->assertOk()->assertSee('Biancospino')->assertDontSee('Mai, quota')->assertDontSee('Recente');
     }
 
     public function test_dal_preavviso_alla_delibera(): void
     {
         $this->regole();
-        $conEmail = $this->morosa('Bianchi');
-        $senzaEmail = $this->morosa('Neri', ['email' => null]);
-        $minorenne = $this->morosa('Verdi', ['data_nascita' => '2015-01-01', 'tutore_nome' => 'Anna Verdi', 'tutore_email' => 'anna@example.test']);
+        $conEmail = $this->morosa('Biancospino');
+        $senzaEmail = $this->morosa('Nerofumo', ['email' => null]);
+        $minorenne = $this->morosa('Verdemare', ['data_nascita' => '2015-01-01', 'tutore_nome' => 'Anna Verdi', 'tutore_email' => 'anna@example.test']);
         $pagante = $this->morosa('Rossi');
         $tutte = [$conEmail->id, $senzaEmail->id, $minorenne->id, $pagante->id];
 
@@ -105,13 +106,13 @@ class MorositaTest extends TestCase
         $this->assertSame(3, Cessazione::query()->where('tipo', Cessazione::TIPO_DECADENZA)->where('delibera_numero', '12')->count());
         $this->assertSame(Socio::STATO_RADIATO, $conEmail->socio->fresh()->stato);
         $this->assertSame(Socio::STATO_ATTIVO, $pagante->socio->fresh()->stato);
-        $this->get(route('morosita.index'))->assertOk()->assertDontSee('Bianchi');
+        $this->get(route('morosita.index'))->assertOk()->assertDontSee('Biancospino');
     }
 
     public function test_il_preavviso_si_ritira(): void
     {
         $this->regole();
-        $quota = $this->morosa('Bianchi');
+        $quota = $this->morosa('Biancospino');
         $this->post(route('morosita.avvisa'), ['quote' => [$quota->id]]);
         $this->delete(route('morosita.ritira', $quota))->assertSessionHas('success');
         $this->assertNull($quota->fresh()->preavviso_decadenza_il);
@@ -120,13 +121,13 @@ class MorositaTest extends TestCase
     public function test_permessi_e_isolamento(): void
     {
         $this->regole();
-        $quota = $this->morosa('Bianchi');
+        $quota = $this->morosa('Biancospino');
         $altra = Associazione::factory()->create();
         $estraneo = Utente::factory()->adminAssociazione()->create(['associazione_id' => $altra->id]);
         $estraneo->assignRole('admin_associazione');
         $this->actingAs($estraneo)->withSession(['associazione_id' => $altra->id]);
         $this->regole();
-        $this->get(route('morosita.index'))->assertOk()->assertDontSee('Bianchi');
+        $this->get(route('morosita.index'))->assertOk()->assertDontSee('Biancospino');
         $this->post(route('morosita.avvisa'), ['quote' => [$quota->id]])->assertSessionHasErrors('quote');
         $this->delete(route('morosita.ritira', $quota))->assertNotFound();
         $this->assertNull($quota->fresh()->preavviso_decadenza_il);
@@ -135,15 +136,15 @@ class MorositaTest extends TestCase
     public function test_i_solleciti_veri_portano_in_elenco_anche_chi_non_ha_email(): void
     {
         $this->regole();
-        $senzaEmail = $this->morosa('Neri', ['email' => null], sollecitata: false);
-        $minorenne = $this->morosa('Verdi', ['email' => null, 'data_nascita' => '2015-01-01', 'tutore_nome' => 'Anna Verdi', 'tutore_email' => 'anna@example.test'], sollecitata: false);
-        $this->get(route('morosita.index'))->assertDontSee('Neri')->assertDontSee('Verdi');
+        $senzaEmail = $this->morosa('Nerofumo', ['email' => null], sollecitata: false);
+        $minorenne = $this->morosa('Verdemare', ['email' => null, 'data_nascita' => '2015-01-01', 'tutore_nome' => 'Anna Verdi', 'tutore_email' => 'anna@example.test'], sollecitata: false);
+        $this->get(route('morosita.index'))->assertDontSee('Nerofumo')->assertDontSee('Verdemare');
 
         $this->post(route('solleciti-quote.invia', $minorenne))->assertSessionHas('success');
         Notification::assertSentTo(new AnonymousNotifiable, SollecitoQuotaNotification::class, fn (SollecitoQuotaNotification $n, array $canali, AnonymousNotifiable $a) => $canali === ['mail'] && $a->routes['mail'] === 'anna@example.test'
             && str_contains(implode(' ', $n->toMail($a)->introLines), $minorenne->socio->nome_completo));
         $this->post(route('lettere.store'), ['solleciti' => 2027, 'solo_senza_email' => '1', 'oggetto' => 'Quota', 'testo' => 'Gentile {NOME}'])->assertSessionHasNoErrors();
-        $this->get(route('morosita.index'))->assertSee('Neri')->assertSee('Verdi');
+        $this->get(route('morosita.index'))->assertSee('Nerofumo')->assertSee('Verdemare');
 
         // Il link già mandato scade prima del termine: resta lo stesso e dura di più
         $minorenne->update(['payment_token' => str_repeat('ab12', 16), 'payment_token_expires' => now()->addDay()]);

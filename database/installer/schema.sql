@@ -1744,6 +1744,7 @@ CREATE TABLE `incassi_online` (
   `data` date NOT NULL,
   `lordo` decimal(12,2) NOT NULL,
   `commissione` decimal(12,2) DEFAULT NULL,
+  `commissione_ricavata` tinyint(1) NOT NULL DEFAULT '0',
   `giroconto_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,

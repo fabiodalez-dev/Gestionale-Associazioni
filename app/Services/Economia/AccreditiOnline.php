@@ -5,6 +5,7 @@ namespace App\Services\Economia;
 use App\Models\Associazione;
 use App\Models\Conto;
 use App\Models\Donazione;
+use App\Models\Giroconto;
 use App\Models\IncassoOnline;
 use App\Models\Movimento;
 use App\Models\PagamentoPrenotazione;
@@ -105,7 +106,7 @@ class AccreditiOnline
      * qualcuno manca la commissione, è la differenza fra lordo e versato.
      *
      * @param  list<string>  $ids
-     * @param  array{data: string, importo: string, trattenuto?: string|null}  $dati
+     * @param  array{data: string, importo: string, trattenuto?: string|null, residuo?: string|null}  $dati
      */
     public function accredita(Conto $da, Conto $a, array $ids, array $dati, string $utenteId): void
     {
@@ -122,7 +123,7 @@ class AccreditiOnline
             $lordo = $incassi->sum(fn (IncassoOnline $i) => $centesimi($i->lordo));
             $note = $incassi->sum(fn (IncassoOnline $i) => $centesimi($i->commissione));
             $mancanti = $incassi->whereNull('commissione')->values();
-            $resto = $lordo - $note - $centesimi($dati['trattenuto'] ?? 0) - $centesimi($dati['importo']);
+            $resto = $lordo - $note - $centesimi($dati['trattenuto'] ?? 0) + $centesimi($dati['residuo'] ?? 0) - $centesimi($dati['importo']);
             $lordoMancanti = $mancanti->sum(fn (IncassoOnline $i) => $centesimi($i->lordo));
             // Oltre il 10% più 50 centesimi a pagamento non è una commissione: manca o avanza un incasso
             if ($resto < 0 || $resto > $lordoMancanti * 0.1 + $mancanti->count() * 50 || $resto > $lordoMancanti || ($mancanti->isEmpty() && $resto !== 0)) {
@@ -133,7 +134,7 @@ class AccreditiOnline
                 $parte = $indice === $mancanti->count() - 1 ? $resto : min($resto, intdiv($resto * $centesimi($incasso->lordo), max(1, $lordoMancanti)));
                 $resto -= $parte;
                 $lordoMancanti -= $centesimi($incasso->lordo);
-                $this->registra($incasso, $parte / 100);
+                $this->registra($incasso, $parte / 100, ricavata: true);
             }
             $giroconto = Giroconti::registra($da, $a, [
                 'data' => $dati['data'],
@@ -144,15 +145,39 @@ class AccreditiOnline
         });
     }
 
-    /** Scrive la commissione una volta sola, con la sua uscita sullo stesso conto dell'incasso. */
-    private function registra(IncassoOnline $incasso, float $commissione): void
+    /**
+     * Da chiamare prima di eliminare il giroconto di un accredito: le
+     * commissioni ricavate da quell'importo si tolgono, così si può rifare con
+     * l'importo giusto. Quelle comunicate dal gateway restano.
+     */
+    public function scollega(Giroconto $giroconto): void
     {
-        DB::transaction(function () use ($incasso, $commissione): void {
+        IncassoOnline::query()->withoutGlobalScopes()->where('giroconto_id', $giroconto->id)->where('commissione_ricavata', true)->lockForUpdate()->get()
+            ->each(function (IncassoOnline $incasso): void {
+                $this->primaNota->annullaDocumento($incasso);
+                $incasso->update(['commissione' => null, 'commissione_ricavata' => false]);
+            });
+    }
+
+    /** L'incasso passa su un altro conto: la sua commissione lo segue. */
+    public function sposta(Movimento $movimento): void
+    {
+        $incasso = IncassoOnline::query()->withoutGlobalScopes()->where('movimento_id', $movimento->id)->first();
+        if ($incasso !== null) {
+            Movimento::allTenants()->where('origine_type', $incasso->getMorphClass())->where('origine_id', $incasso->id)
+                ->get()->each->update(['conto_id' => $movimento->conto_id]);
+        }
+    }
+
+    /** Scrive la commissione una volta sola, con la sua uscita sullo stesso conto dell'incasso. */
+    private function registra(IncassoOnline $incasso, float $commissione, bool $ricavata = false): void
+    {
+        DB::transaction(function () use ($incasso, $commissione, $ricavata): void {
             $bloccato = IncassoOnline::query()->withoutGlobalScopes()->lockForUpdate()->findOrFail($incasso->id);
             if ($bloccato->commissione !== null) {
                 return;
             }
-            $bloccato->update(['commissione' => $commissione]);
+            $bloccato->update(['commissione' => $commissione, 'commissione_ricavata' => $ricavata]);
             if ($commissione <= 0) {
                 return;
             }

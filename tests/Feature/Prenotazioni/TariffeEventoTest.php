@@ -11,6 +11,7 @@ use App\Models\TariffaEvento;
 use App\Models\Tutela;
 use App\Models\Utente;
 use App\Services\EventiVita\SerieEventiService;
+use App\Services\FrontendPubblico\DatiStrutturati;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -113,6 +114,7 @@ class TariffeEventoTest extends TestCase
         $this->prenota([$ridotta->id => 1], $inCoda)->assertSessionHasNoErrors();
         $this->assertSame(Prenotazione::STATO_LISTA_ATTESA, Prenotazione::allTenants()->where('account_id', $inCoda->id)->sole()->stato);
         $this->prenota([$ridotta->id => 1], $this->account())->assertSessionHasErrors('posti');
+        $this->get("/a/{$this->associazione->slug}/eventi/{$this->evento->id}")->assertOk()->assertSee(', esaurito');
         // Un posto annullato torna disponibile
         Prenotazione::allTenants()->where('account_id', $inCoda->id)->update(['stato' => Prenotazione::STATO_ANNULLATA]);
         $this->prenota([$ridotta->id => 1], $this->account())->assertSessionHasNoErrors();
@@ -150,6 +152,12 @@ class TariffeEventoTest extends TestCase
         // Il prezzo scritto nel modulo dell'evento non batte le tariffe
         $this->evento->fresh()->update(['prezzo' => 99]);
         $this->assertSame('18.00', $this->evento->fresh()->prezzo);
+
+        $this->get(route('eventi.serie.show', $this->evento))->assertOk()->assertSee('il prezzo non cambia da qui');
+        $this->evento->tariffe()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Sostenitore', 'prezzo' => 40]);
+        $offerta = app(DatiStrutturati::class)->evento($this->evento->fresh(), $this->associazione)['offers'];
+        $this->assertSame(['AggregateOffer', '18.00', '40.00'], [$offerta['@type'], $offerta['lowPrice'], $offerta['highPrice']]);
+        $this->evento->tariffe()->where('nome', 'Sostenitore')->sole()->delete();
 
         // Né passa alle date senza tariffe; tolte le tariffe torna il prezzo unico
         $altraData->tariffe()->get()->each->delete();

@@ -6,6 +6,8 @@ use App\Models\Associazione;
 use App\Models\CategoriaMovimento;
 use App\Models\CompensoIstruttore;
 use App\Models\Donazione;
+use App\Models\Esercizio;
+use App\Models\IncassoOnline;
 use App\Models\Movimento;
 use App\Models\Prenotazione;
 use App\Models\Quota;
@@ -73,6 +75,8 @@ class PrimaNotaService
 
     public const CATEGORIA_RIMBORSI_VOLONTARI = 'Rimborsi ai volontari';
 
+    public const CATEGORIA_COMMISSIONI = 'Commissioni sui pagamenti online';
+
     /**
      * Categorie usate dai movimenti automatici, per tipo: non si rinominano
      * né si eliminano dalla gestione delle categorie (modalità ASD/SSD).
@@ -81,7 +85,7 @@ class PrimaNotaService
      */
     public const CATEGORIE_AUTOMATICHE = [
         CategoriaMovimento::TIPO_ENTRATA => [self::CATEGORIA_QUOTE, self::CATEGORIA_CORSI, self::CATEGORIA_EVENTI, self::CATEGORIA_DONAZIONI, FattureService::CATEGORIA_ENTRATE],
-        CategoriaMovimento::TIPO_USCITA => [self::CATEGORIA_COMPENSI, FattureService::CATEGORIA_ENTRATE, self::CATEGORIA_SEPA_RESTITUITI, self::CATEGORIA_RIMBORSI_DONAZIONI, self::CATEGORIA_RIMBORSI_VOLONTARI],
+        CategoriaMovimento::TIPO_USCITA => [self::CATEGORIA_COMPENSI, FattureService::CATEGORIA_ENTRATE, self::CATEGORIA_SEPA_RESTITUITI, self::CATEGORIA_RIMBORSI_DONAZIONI, self::CATEGORIA_RIMBORSI_VOLONTARI, self::CATEGORIA_COMMISSIONI],
     ];
 
     /**
@@ -308,7 +312,7 @@ class PrimaNotaService
      * degli incassi dei gateway non è best-effort: se il movimento non nasce
      * l'errore risale e il documento resta da pagare.
      *
-     * @param  array{associazione_id: string, tipo: string, importo: float, data: string, categoria_id: string|null, descrizione: string, metodo: string|null, registrato_da?: string|null, natura?: string|null}  $attributi
+     * @param  array{associazione_id: string, tipo: string, importo: float, data: string, categoria_id: string|null, descrizione: string, metodo: string|null, registrato_da?: string|null, natura?: string|null, pagamento_tardivo?: bool, conto_id?: string|null}  $attributi
      */
     public function registraDocumento(Model $origine, array $attributi): Movimento
     {
@@ -330,7 +334,7 @@ class PrimaNotaService
      * Idempotenza a doppio livello: exists-check + unique DB
      * (origine_type, origine_id) con catch della violazione.
      *
-     * @param  array{associazione_id: string, tipo: string, importo: float, data: string, categoria_id: string|null, descrizione: string, metodo: string|null, registrato_da?: string|null, natura?: string|null, pagamento_tardivo?: bool}  $attributi
+     * @param  array{associazione_id: string, tipo: string, importo: float, data: string, categoria_id: string|null, descrizione: string, metodo: string|null, registrato_da?: string|null, natura?: string|null, pagamento_tardivo?: bool, conto_id?: string|null}  $attributi
      */
     protected function creaMovimentoPerOrigine(Model $origine, array $attributi): ?Movimento
     {
@@ -379,6 +383,9 @@ class PrimaNotaService
      */
     protected function sedeDellOrigine(Model $origine): ?string
     {
+        if ($origine instanceof IncassoOnline) {
+            return $origine->movimento()->withoutGlobalScopes()->value('sede_id');
+        }
         foreach (['socio', 'evento'] as $relazione) {
             if (method_exists($origine, $relazione)) {
                 $sede = $origine->{$relazione}()->withoutGlobalScopes()->value('sede_id');

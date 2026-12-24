@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AreaSoci\RimborsiController;
 use App\Http\Controllers\Banca\EstrattoBancaController;
+use App\Http\Controllers\Economia\AccreditoController;
 use App\Http\Controllers\Economia\CinquePerMilleController;
 use App\Http\Controllers\Economia\ContoController;
 use App\Http\Controllers\Economia\DonazioneAdminController;
@@ -61,6 +62,9 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
         Route::post('/', [ContoController::class, 'store'])->name('store');
         Route::post('/assegna', [ContoController::class, 'assegna'])->name('assegna');
         Route::delete('/giroconti/{giroconto}', [ContoController::class, 'eliminaGiroconto'])->name('giroconti.destroy');
+        Route::get('/accrediti', [AccreditoController::class, 'index'])->name('accrediti.index');
+        Route::post('/accrediti', [AccreditoController::class, 'store'])->name('accrediti.store');
+        Route::put('/accrediti/regole', [AccreditoController::class, 'regole'])->name('accrediti.regole');
         Route::get('/{conto}', [ContoController::class, 'show'])->name('show');
         Route::put('/{conto}', [ContoController::class, 'update'])->name('update');
         Route::delete('/{conto}', [ContoController::class, 'destroy'])->name('destroy');

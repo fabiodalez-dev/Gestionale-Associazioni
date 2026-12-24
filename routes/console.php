@@ -284,6 +284,11 @@ Schedule::command('satispay:ricontrolla')
     ->everyTenMinutes()
     ->withoutOverlapping();
 
+// Commissioni dei pagamenti online: Stripe le comunica poco dopo l'incasso
+Schedule::command('pagamenti:commissioni')
+    ->hourlyAt(20)
+    ->withoutOverlapping();
+
 Schedule::command('adempimenti:promemoria')
     ->monthlyOn(1, '08:00')
     ->withoutOverlapping();

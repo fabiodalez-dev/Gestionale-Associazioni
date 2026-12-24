@@ -129,6 +129,29 @@ class PayPalGateway implements PayPalGatewayInterface
         }
     }
 
+    public function commissione(PaymentGatewaySetting $config, string $captureId): ?float
+    {
+        try {
+            $capture = $this->provider($config)->showCapturedPaymentDetails($captureId);
+
+            return is_array($capture) ? self::commissioneDa($capture, (string) ($config->valuta ?: 'EUR')) : null;
+        } catch (\Throwable $e) {
+            Log::warning('PayPalGateway::commissione', ['capture_id' => $captureId, 'error' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    /** @param array<string, mixed> $capture */
+    public static function commissioneDa(array $capture, string $valuta): ?float
+    {
+        $commissione = data_get($capture, 'seller_receivable_breakdown.paypal_fee');
+
+        return is_array($commissione) && is_numeric($commissione['value'] ?? null) && strtoupper((string) ($commissione['currency_code'] ?? '')) === strtoupper($valuta)
+            ? round((float) $commissione['value'], 2)
+            : null;
+    }
+
     public function verifyWebhookSignature(PaymentGatewaySetting $config, array $headers, array $event): bool
     {
         if (blank($config->paypal_webhook_id)) {

@@ -42,6 +42,9 @@ interface PayPalGatewayInterface
      */
     public function showOrderDetails(PaymentGatewaySetting $config, string $orderId): ?array;
 
+    /** Commissione di un pagamento catturato, null se non è ancora nota. */
+    public function commissione(PaymentGatewaySetting $config, string $captureId): ?float;
+
     /**
      * Verifica la firma del webhook via API ufficiale
      * /v1/notifications/verify-webhook-signature (fix sicurezza rispetto al legacy).

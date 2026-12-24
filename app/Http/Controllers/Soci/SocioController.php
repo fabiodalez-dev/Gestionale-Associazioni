@@ -11,6 +11,7 @@ use App\Models\Associazione;
 use App\Models\CampoPersonalizzato;
 use App\Models\CategoriaSocio;
 use App\Models\GruppoDinamico;
+use App\Models\PaymentGatewaySetting;
 use App\Models\Quota;
 use App\Models\SavedFilter;
 use App\Models\Sede;
@@ -20,6 +21,7 @@ use App\Models\Tag;
 use App\Models\Tessera;
 use App\Models\TesseramentoSportivo;
 use App\Models\TipoSocio;
+use App\Services\Quote\FiltroQuote;
 use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\RequiredFieldsConfig;
 use App\Services\Soci\SociFilter;
@@ -148,7 +150,7 @@ class SocioController extends Controller
      * Dettaglio socio con tab anagrafica / quote e tessere / documenti / storico
      * (spec soci §10) + tag e campi personalizzati.
      */
-    public function show(Socio $socio): View
+    public function show(Request $request, Socio $socio): View
     {
         $this->authorize('view', $socio);
 
@@ -168,9 +170,42 @@ class SocioController extends Controller
         return view('soci.show', [
             'socio' => $socio,
             'vedeQuote' => $vedeQuote,
+            ...($vedeQuote ? $this->datiQuote($request, $socio) : []),
             // Costo tessera mostrato: override tipo socio, fallback associazione (spec §3.4)
             'costoTessera' => $socio->tipoSocio->costo_tessera ?? $socio->associazione?->costo_tessera,
         ]);
+    }
+
+    /**
+     * Tab "Quote e Tessere": le quote del socio con i filtri e le azioni
+     * della pagina delle quote (#178).
+     *
+     * @return array<string, mixed>
+     */
+    private function datiQuote(Request $request, Socio $socio): array
+    {
+        $tutte = $socio->quote;
+        $aperte = $tutte->reject(fn (Quota $q) => $q->isPagata());
+        $filtro = FiltroQuote::daRichiesta($request);
+        $gateway = PaymentGatewaySetting::forTenant($socio->associazione_id);
+
+        return [
+            'filtroQuote' => $filtro,
+            'quoteFiltrate' => $filtro->applica(Quota::query()->where('socio_id', $socio->id))
+                ->orderByDesc('data_scadenza')->get()
+                // Già caricato: le azioni di ogni riga leggono nome e tutore
+                ->each(fn (Quota $q) => $q->setRelation('socio', $socio)),
+            'riepilogoQuote' => [
+                'versato' => (float) $tutte->filter(fn (Quota $q) => $q->isPagata())->sum(fn (Quota $q) => (float) $q->importo),
+                'da_pagare' => (float) $aperte->sum(fn (Quota $q) => (float) $q->importo),
+                'scaduto' => (float) $aperte->filter(fn (Quota $q) => $q->statoCalcolato() === Quota::STATO_SCADUTA)->sum(fn (Quota $q) => (float) $q->importo),
+            ],
+            'annoSociale' => AnnoSociale::per($socio->associazione),
+            'asdAttiva' => (bool) $socio->associazione?->asd()->attiva,
+            'hasStripe' => $gateway !== null && $gateway->isStripeOperational(),
+            'hasPayPal' => $gateway !== null && $gateway->isPayPalOperational(),
+            'hasOnlineGateway' => $gateway !== null && $gateway->hasOperationalGateway(),
+        ];
     }
 
     public function edit(Socio $socio): View

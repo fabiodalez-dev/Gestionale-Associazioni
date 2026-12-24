@@ -24,6 +24,7 @@
         </p>
         <form method="POST" action="{{ route('quote.ricevuta.pagante.update', $quota) }}" class="row g-3">
             @csrf
+            @if (request('da') === 'socio')<input type="hidden" name="da" value="socio">@endif
             @method('PUT')
             <div class="col-md-4">
                 <label class="form-label" for="pagante_codice_fiscale">Codice fiscale di {{ $ricevuta->pagante_nome }}</label>

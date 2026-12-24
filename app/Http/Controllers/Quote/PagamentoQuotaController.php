@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Quote;
 
+use App\Http\Controllers\Concerns\TornaAlleQuote;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Quote\RegistraPagamentoRequest;
 use App\Models\PaymentGatewaySetting;
@@ -18,6 +19,7 @@ use Illuminate\Http\Request;
 class PagamentoQuotaController extends Controller
 {
     use AuthorizesRequests;
+    use TornaAlleQuote;
 
     public function __construct(protected PaymentService $paymentService) {}
 
@@ -56,7 +58,7 @@ class PagamentoQuotaController extends Controller
             return $this->giaPagata($e->quota, $metodo, $data);
         }
 
-        return redirect()->route('quote.index')->with('success', 'Pagamento registrato con successo.');
+        return $this->tornaAlleQuote($quota)->with('success', 'Pagamento registrato con successo.');
     }
 
     /**
@@ -71,7 +73,7 @@ class PagamentoQuotaController extends Controller
             .' ('.($quota->metodo_pagamento ?: 'metodo non indicato').')'
             .($ricevuta !== null ? ', ricevuta n. '.$ricevuta->numero_completo : '');
 
-        return redirect()->route('quote.index')
+        return $this->tornaAlleQuote($quota)
             ->with('error', 'Questa quota risulta già pagata: '.$dettagli.'.')
             ->with('pagamento_doppio', [
                 'quota_id' => $quota->id,
@@ -89,7 +91,7 @@ class PagamentoQuotaController extends Controller
         $this->authorize('registraPagamento', $quota);
 
         if ($quota->isPagata()) {
-            return redirect()->route('quote.index')->with('error', 'Questa quota risulta già pagata.');
+            return $this->tornaAlleQuote($quota)->with('error', 'Questa quota risulta già pagata.');
         }
 
         return $this->generaLink($quota);
@@ -102,14 +104,14 @@ class PagamentoQuotaController extends Controller
         $config = PaymentGatewaySetting::forTenant($quota->associazione_id);
 
         if ($config === null || ! $config->hasOperationalGateway()) {
-            return redirect()->route('quote.index')
+            return $this->tornaAlleQuote($quota)
                 ->with('error', 'Nessun metodo di pagamento online configurato. Configura Stripe, PayPal o Satispay nelle impostazioni pagamenti.');
         }
 
         $this->paymentService->generatePaymentToken($quota);
         $link = $this->paymentService->paymentUrl($quota->refresh());
 
-        return redirect()->route('quote.index')
+        return $this->tornaAlleQuote($quota)
             ->with('success', 'Link pagamento generato: '.$link)
             ->with('payment_link', $link);
     }

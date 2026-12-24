@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Quote;
 
+use App\Http\Controllers\Concerns\TornaAlleQuote;
 use App\Http\Controllers\Controller;
 use App\Models\Quota;
 use App\Models\Socio;
@@ -28,20 +29,21 @@ use Symfony\Component\HttpFoundation\Response;
 class RicevutaController extends Controller
 {
     use AuthorizesRequests;
+    use TornaAlleQuote;
 
     public function show(Request $request, Quota $quota, RicevutaService $ricevute, NotaFiscaleRicevuta $fisco): Response|RedirectResponse
     {
         $this->authorize('view', $quota);
 
         if (! $quota->isPagata()) {
-            return redirect()->route('quote.index')
+            return $this->tornaAlleQuote($quota)
                 ->with('error', 'La ricevuta è disponibile solo per quote pagate.');
         }
 
         $ricevuta = $ricevute->emettiPerQuota($quota);
 
         if ($ricevuta === null) {
-            return redirect()->route('quote.index')
+            return $this->tornaAlleQuote($quota)
                 ->with('error', 'Impossibile generare la ricevuta per questa quota.');
         }
 
@@ -50,13 +52,15 @@ class RicevutaController extends Controller
             // Scheda del socio a cui è stata emessa la ricevuta
             $socio = Socio::query()->find($ricevuta->socio_id ?? $quota->socio_id);
 
-            return redirect()->to($socio !== null ? route('soci.show', $socio) : route('quote.index'))
+            $da = $this->dallaSchedaSocio() ? ['da' => 'socio'] : [];
+
+            return redirect()->to($socio !== null ? route('soci.show', ['socio' => $socio] + ($da !== [] ? ['tab' => 'quote-tessere'] : [])) : route('quote.index'))
                 ->with('avviso_detrazione', [
                     'testo' => "La ricevuta n. {$ricevuta->numero_completo} deve riportare la nota per la detrazione delle spese sportive, ma manca "
                         .implode('; manca ', $mancanti).'. Poi scarica di nuovo la ricevuta: la nota si aggiunge da sola. '
                         .'Una copia già inviata per email o scaricata prima non ha la nota: va mandata di nuovo.',
-                    'url_senza' => route('quote.ricevuta', ['quota' => $quota, 'senza_detrazione' => 1]),
-                    'url_pagante' => $fisco->attendeCodiceFiscalePagante($ricevuta) ? route('quote.ricevuta.pagante', $quota) : null,
+                    'url_senza' => route('quote.ricevuta', ['quota' => $quota, 'senza_detrazione' => 1] + $da),
+                    'url_pagante' => $fisco->attendeCodiceFiscalePagante($ricevuta) ? route('quote.ricevuta.pagante', ['quota' => $quota] + $da) : null,
                 ]);
         }
 

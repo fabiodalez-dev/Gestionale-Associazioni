@@ -1515,6 +1515,23 @@ CREATE TABLE `email_templates` (
   CONSTRAINT `email_templates_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `esecuzioni_backup`;
+CREATE TABLE `esecuzioni_backup` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `stato` varchar(15) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `file` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `errore` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `utente_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `iniziato_il` datetime DEFAULT NULL,
+  `finito_il` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `esecuzioni_backup_utente_id_foreign` (`utente_id`),
+  KEY `esecuzioni_backup_stato_index` (`stato`),
+  CONSTRAINT `esecuzioni_backup_utente_id_foreign` FOREIGN KEY (`utente_id`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `esercizi`;
 CREATE TABLE `esercizi` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -5085,6 +5102,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_160000_create_conservazione_tables', 1),
 ('2026_12_26_170000_create_esportazioni_table', 1),
 ('2026_12_26_180000_create_beneficiari_tables', 1),
+('2026_12_26_240001_create_esecuzioni_backup_table', 1),
 ('2026_12_26_260000_add_disegno_to_tessera_templates', 1),
 ('2026_12_26_290001_add_documento_to_consensi', 1),
 ('2026_12_26_300001_add_google_to_utenti_table', 1);

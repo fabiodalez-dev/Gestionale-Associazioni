@@ -269,10 +269,10 @@ class Associazione extends Model implements HasMedia
         // I dati figli vanno via per cascade FK, senza eventi Eloquent: le
         // immagini allegate alle discussioni del tenant si tolgono qui
         static::deleted(function (self $associazione): void {
-            Storage::disk(DiscussioneMessaggio::DISCO_ALLEGATI)->deleteDirectory(DiscussioneMessaggio::cartellaTenant($associazione->id));
-            // Firme e certificati parcheggiati dai moduli pubblici: le righe
-            // spariscono col cascade della FK, senza il callback del modello.
             // Solo dopo il commit: con un rollback i file devono restare
+            DB::afterCommit(fn () => Storage::disk(DiscussioneMessaggio::DISCO_ALLEGATI)->deleteDirectory(DiscussioneMessaggio::cartellaTenant($associazione->id)));
+            // Firme e certificati parcheggiati dai moduli pubblici: le righe
+            // spariscono col cascade della FK, senza il callback del modello
             DB::afterCommit(fn () => Storage::disk('local')->deleteDirectory(IscrizioneDaConfermare::CARTELLA_ALLEGATI.'/'.$associazione->id));
         });
     }

@@ -15,6 +15,7 @@ use App\Models\RichiestaRegistrazione;
 use App\Models\Sede;
 use App\Models\Utente;
 use App\Services\Struttura\CloneAssociazioneConfigService;
+use App\Services\Struttura\FileAssociazione;
 use App\Services\Struttura\LogoAssociazione;
 use App\Services\Verifica\DocumentoVerificaService;
 use App\Support\RuoliAssociazione;
@@ -321,7 +322,7 @@ class AssociazioneController extends Controller
      * (voluto per la cancellazione GDPR del singolo account) e su InnoDB
      * bloccherebbe la cascade associazione → accounts.
      */
-    public function destroy(Request $request, Associazione $associazione): RedirectResponse
+    public function destroy(Request $request, Associazione $associazione, FileAssociazione $file): RedirectResponse
     {
         Gate::authorize('delete', $associazione);
 
@@ -332,7 +333,10 @@ class AssociazioneController extends Controller
 
         $nome = $associazione->nome;
 
-        DB::transaction(function () use ($associazione): void {
+        DB::transaction(function () use ($associazione, $file): void {
+            // Prima delle righe che dicono di chi sono; dal disco spariscono solo a transazione riuscita
+            $file->elimina($associazione);
+
             // Gli utenti collegati vengono scollegati (il cascade DB li
             // eliminerebbe) e disattivati: senza associazione non hanno un
             // contesto in cui operare. I loro token Sanctum vengono revocati.

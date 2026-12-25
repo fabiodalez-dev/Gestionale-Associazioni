@@ -6,6 +6,7 @@ use App\Http\Controllers\VolontariTurni\MansioneController;
 use App\Http\Controllers\VolontariTurni\RegistroOreController;
 use App\Http\Controllers\VolontariTurni\TipoAbilitazioneController;
 use App\Http\Controllers\VolontariTurni\TurnoController;
+use App\Http\Controllers\VolontariTurni\ValoreOreController;
 use App\Http\Controllers\VolontariTurni\VolontarioController;
 use App\Http\Middleware\AreaSoci\AutenticaSocio;
 use App\Http\Middleware\AreaSoci\EnsureSocioValido;
@@ -75,6 +76,12 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::post('/registro-ore/manuali', [RegistroOreController::class, 'storeManuali'])->name('registro-ore.manuali');
     Route::delete('/registro-ore/{assegnazione}', [RegistroOreController::class, 'destroy'])->name('registro-ore.destroy');
     Route::get('/soci/{socio}/attestato-volontariato', [RegistroOreController::class, 'attestato'])->name('registro-ore.attestato');
+
+    // ---- Valore delle ore (costi figurativi) ----
+    Route::get('/valore-ore', [ValoreOreController::class, 'index'])->name('valore-ore.index');
+    Route::get('/valore-ore/export', [ValoreOreController::class, 'export'])->name('valore-ore.export');
+    Route::put('/valore-ore/tariffe', [ValoreOreController::class, 'tariffe'])->name('valore-ore.tariffe');
+    Route::post('/valore-ore/completa', [ValoreOreController::class, 'completa'])->name('valore-ore.completa');
 });
 
 /*

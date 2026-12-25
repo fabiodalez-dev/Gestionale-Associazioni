@@ -9,6 +9,7 @@ use App\Models\Socio;
 use App\Models\VolontarioRegistro;
 use App\Services\Economia\CalendarioEsercizi;
 use App\Services\Economia\RendicontoPerCassa;
+use App\Services\VolontariTurni\ValoreVolontariato;
 use App\Settings\EnteSettings;
 use App\Support\ModalitaAsdAttiva;
 use App\Support\SoglieDiLegge;
@@ -32,6 +33,8 @@ class ControlloSoglie
     /** Da qui in su la soglia è vicina. */
     private const AVVISO = 0.8;
 
+    public function __construct(private readonly ValoreVolontariato $volontariato) {}
+
     /**
      * @return list<array{codice: string, nome: string, stato: string, dato: string, testo: string, norma: string, url: string}>
      */
@@ -52,7 +55,7 @@ class ControlloSoglie
             $voci[] = $this->entrate('bilancio_sociale', 'Bilancio sociale', $entrate[$anno], SoglieDiLegge::BILANCIO_SOCIALE, 'Deposita il bilancio sociale al RUNTS e pubblicalo sul sito.');
             $voci[] = $this->dueSuTre('organo_controllo', 'Organo di controllo', SoglieDiLegge::ORGANO_CONTROLLO, $anno, $entrate, $dati, $calendario, 'L\'assemblea deve nominare un organo di controllo.');
             $voci[] = $this->dueSuTre('revisione', 'Revisione legale dei conti', SoglieDiLegge::REVISIONE_LEGALE, $anno, $entrate, $dati, $calendario, 'Serve un revisore legale dei conti o una società di revisione.');
-            $voci[] = $this->diverse($rendiconto, $entrate[$anno]);
+            $voci[] = $this->diverse($rendiconto, $entrate[$anno], $this->volontariato->totali(...$calendario->giorni($anno)));
             if ($ente->tipo !== 'ets') {
                 $voci[] = $this->lavoratori($ente->tipo, $dipendenti);
                 $voci[] = $this->soci($ente->tipo);
@@ -161,23 +164,34 @@ class ControlloSoglie
         return $this->voce($codice, $nome, $stato, implode('; ', $righe), $stato === self::SUPERATA ? $obbligo : $regola.'In quel caso: '.lcfirst($obbligo));
     }
 
-    /** @return array{codice: string, nome: string, stato: string, dato: string, testo: string, norma: string, url: string} */
-    private function diverse(RendicontoPerCassa $rendiconto, float $entrate): array
+    /**
+     * @param  array{ore: float, valore: float, senza_tariffa: float, fuori_registro: float}  $volontari
+     * @return array{codice: string, nome: string, stato: string, dato: string, testo: string, norma: string, url: string}
+     */
+    private function diverse(RendicontoPerCassa $rendiconto, float $entrate, array $volontari): array
     {
         $ricavi = $rendiconto->sezioni()['B']['entrate']['totale'][0];
-        $uscite = $rendiconto->totali()['uscite'][0] + $rendiconto->daClassificare()['uscite'];
+        // Nei costi la legge conta anche il lavoro dei volontari iscritti nel registro
+        $costi = $rendiconto->totali()['uscite'][0] + $rendiconto->daClassificare()['uscite'] + $volontari['valore'];
         // Basta una delle due: conta la più favorevole
         $quota = $ricavi <= 0 ? 0.0 : min(
             $entrate > 0 ? $ricavi * 100 / $entrate / SoglieDiLegge::DIVERSE_SU_ENTRATE : INF,
-            $uscite > 0 ? $ricavi * 100 / $uscite / SoglieDiLegge::DIVERSE_SU_COSTI : INF,
+            $costi > 0 ? $ricavi * 100 / $costi / SoglieDiLegge::DIVERSE_SU_COSTI : INF,
         );
         $percento = fn (float $su): string => $su > 0 ? number_format($ricavi * 100 / $su, 1, ',', '.').'%' : 'non calcolabile';
+        $ore = rtrim(rtrim(number_format($volontari['senza_tariffa'], 2, ',', '.'), '0'), ',');
+        $lavoro = match (true) {
+            $volontari['valore'] <= 0 && $volontari['senza_tariffa'] > 0 => "Nei costi la legge conta anche il lavoro dei volontari, che qui non c'è: {$ore} ore non hanno una tariffa. In «Valore delle ore» scrivi le tariffe, se mancano, e assegnale a queste ore.",
+            $volontari['valore'] <= 0 => 'Nei costi la legge conta anche il lavoro dei volontari, che qui non c\'è: scrivi le tariffe in «Valore delle ore».',
+            $volontari['senza_tariffa'] > 0 => 'Nei costi c\'è anche il lavoro dei volontari iscritti nel registro, '.$this->euro($volontari['valore']).", ma {$ore} ore non hanno ancora una tariffa.",
+            default => 'Nei costi c\'è anche il lavoro dei volontari iscritti nel registro, '.$this->euro($volontari['valore']).'.',
+        };
 
         return $this->voce('diverse', 'Attività diverse', $this->stato($quota),
-            $this->euro($ricavi).': '.$percento($entrate).' delle entrate (limite 30%), '.$percento($uscite).' dei costi (limite 66%)',
-            $quota > 1
-                ? 'Entro 30 giorni dall\'approvazione del bilancio va segnalato all\'ufficio del RUNTS, e l\'anno dopo si deve rientrare. Prima controlla i costi: la legge conta anche il lavoro dei volontari, che qui non c\'è.'
-                : 'Basta rispettare una delle due percentuali. Nei costi la legge conta anche il lavoro dei volontari, che qui non c\'è.');
+            $this->euro($ricavi).': '.$percento($entrate).' delle entrate (limite 30%), '.$percento($costi).' dei costi (limite 66%)',
+            ($quota > 1
+                ? 'Entro 30 giorni dall\'approvazione del bilancio va segnalato all\'ufficio del RUNTS, e l\'anno dopo si deve rientrare. Prima controlla i costi. '
+                : 'Basta rispettare una delle due percentuali. ').$lavoro);
     }
 
     /** @return array{codice: string, nome: string, stato: string, dato: string, testo: string, norma: string, url: string} */

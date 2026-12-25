@@ -39,6 +39,7 @@ class TurnoAssegnazione extends Model
         'socio_id',
         'stato',
         'ore_effettive',
+        'valore_orario',
         'motivo_rinuncia',
     ];
 
@@ -46,6 +47,7 @@ class TurnoAssegnazione extends Model
     {
         return [
             'ore_effettive' => 'decimal:2',
+            'valore_orario' => 'decimal:2',
         ];
     }
 

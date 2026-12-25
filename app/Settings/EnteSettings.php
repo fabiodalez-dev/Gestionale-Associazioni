@@ -19,6 +19,9 @@ class EnteSettings extends ImpostazioniAssociazione
 
     public bool $personalita_giuridica;
 
+    /** Valore di un'ora di volontariato per le mansioni senza una tariffa loro. */
+    public ?string $valore_ora_volontario;
+
     /**
      * Esercizio non solare: mese di inizio e primo esercizio (anno di fine) in
      * cui vale; vuoto = anno solare. Si legge con CalendarioEsercizi.
@@ -55,6 +58,7 @@ class EnteSettings extends ImpostazioniAssociazione
         return [
             'tipo' => array_key_exists((string) ($valori['tipo'] ?? ''), self::TIPI) ? (string) $valori['tipo'] : '',
             'personalita_giuridica' => filter_var($valori['personalita_giuridica'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            'valore_ora_volontario' => (float) ($valori['valore_ora_volontario'] ?? 0) > 0 ? number_format((float) $valori['valore_ora_volontario'], 2, '.', '') : null,
             'esercizio_cambi' => array_values($cambi),
         ];
     }

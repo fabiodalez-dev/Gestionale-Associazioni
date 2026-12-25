@@ -17,6 +17,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Diventa volontario.** Da Mansioni scegli quali posizioni mostrare sul sito, con impegno, sede e che cosa serve. Chi è interessato lascia pochi dati, e per un minorenne quelli di un genitore o tutore; il sito non dice mai se una persona è già socia o già candidata. Le candidature si seguono nella pagina «Candidature volontari»: colloquio, rifiuto o accoglienza, che crea o collega la scheda socio e, se vuoi, iscrive nel registro dei volontari. Quando metti sul sito la prima posizione, il tempo per le candidature chiuse diventa sei mesi: lo cambi in «Conservazione dei dati», dove confermi tu ogni cancellazione. Finché non pubblichi una posizione la pagina non esiste. Alla persona non parte nessuna email: la contatti tu. I testi delle posizioni non si traducono da soli.
 - **Cerco un sostituto.** Dalla sua area un volontario chiede agli altri di prendere un suo turno confermato, oppure due volontari si scambiano i turni. L'avviso va solo a chi ha la stessa mansione, le abilitazioni richieste e quel giorno è disponibile; gli altri vedono il turno e il nome di chi lo lascia. Il primo che accetta lo prende, e fino ad allora il turno resta di chi lo aveva. Tu ricevi un avviso; se preferisci, ogni passaggio aspetta il tuo ok, che per le mansioni con abilitazione serve sempre. È spento: si accende in Configurazioni, «Sostituzioni dei turni».
 
+### Correzioni
+
+- **Ricerca nell'elenco soci.** Scrivendo nella ricerca o cambiando un filtro la pagina si ricaricava ogni volta e il cursore usciva dal campo. Ora si aggiorna solo l'elenco, e chi usa un lettore di schermo sente quanti soci sono stati trovati.
+
 ## [0.12.0] - 2026-12-25
 
 Tessere da disegnare e da inviare per email, ammissione dei soci in seduta, iscrizioni online più chiare, invii programmati, controlli fiscali e accesso con Google. 10 migration che aggiungono solo tabelle e colonne; tre variabili di configurazione nuove, tutte facoltative.

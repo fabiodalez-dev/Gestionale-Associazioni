@@ -12,6 +12,9 @@ final class SoglieDiLegge
     /** @api mostrata nella vista */
     public const VERIFICATE_IL = '2026-12-24';
 
+    /** @api norme fiscali, rilette in un altro giorno */
+    public const FISCALI_VERIFICATE_IL = '2026-12-25';
+
     /** Rendiconto per cassa: enti senza personalità giuridica (art. 13, c. 2). */
     public const RENDICONTO_CASSA = 300000;
 
@@ -43,6 +46,18 @@ final class SoglieDiLegge
 
     public const CONTANTI_SPORT = 1000;
 
+    /**
+     * Regole fiscali del Codice del Terzo settore: valgono dal periodo
+     * d'imposta che comincia dopo questo giorno (art. 104, c. 2).
+     */
+    public const FISCO_TERZO_SETTORE_DOPO = '2025-12-31';
+
+    /** Forfettario di ODV e APS: ricavi del periodo precedente (art. 86, c. 1). */
+    public const FORFETTARIO = 85000;
+
+    /** Legge 398/1991: proventi commerciali del periodo. L'importo vale dal 2017. */
+    public const REGIME_398 = 400000;
+
     /** @var array<string, array{0: string, 1: string}> codice => [norma, indirizzo su Normattiva] */
     private const NORME = [
         'rendiconto' => ['art. 13 Codice del Terzo settore', 'decreto.legislativo:2017-07-03;117~art13'],
@@ -55,6 +70,10 @@ final class SoglieDiLegge
         'soci_odv' => ['art. 32 Codice del Terzo settore', 'decreto.legislativo:2017-07-03;117~art32'],
         'soci_aps' => ['art. 35 Codice del Terzo settore', 'decreto.legislativo:2017-07-03;117~art35'],
         'contanti' => ['art. 49 D.Lgs. 231/2007', 'decreto.legislativo:2007-11-21;231~art49'],
+        'ente_commerciale' => ['art. 79, commi 5 e 5-bis, Codice del Terzo settore', 'decreto.legislativo:2017-07-03;117~art79'],
+        'forfettario' => ['art. 86 Codice del Terzo settore', 'decreto.legislativo:2017-07-03;117~art86'],
+        'legge_398' => ['art. 1 legge 398/1991', 'legge:1991-12-16;398~art1'],
+        'legge_398_runts' => ['art. 89, comma 1, lettera c), Codice del Terzo settore', 'decreto.legislativo:2017-07-03;117~art89'],
         'contanti_sport' => ['art. 25, comma 5, legge 133/1999', 'legge:1999-05-13;133~art25'],
     ];
 

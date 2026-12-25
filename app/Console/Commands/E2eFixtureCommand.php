@@ -25,6 +25,7 @@ use App\Models\RichiestaIscrizione;
 use App\Models\RichiestaRegistrazione;
 use App\Models\Riunione;
 use App\Models\RiunionePartecipante;
+use App\Models\SmtpSetting;
 use App\Models\Socio;
 use App\Models\Spazio;
 use App\Models\Sponsor;
@@ -97,6 +98,7 @@ class E2eFixtureCommand extends Command
             'link-biglietto' => $this->linkBiglietto(),
             'sposta-evento-passato' => $this->spostaEventoPassato(),
             'configura-gateway' => $this->configuraGateway(),
+            'configura-posta' => $this->configuraPosta(),
             'azzera-throttle' => $this->azzeraThrottle(),
             'crea-socio-con-tessera' => $this->creaSocioConTessera(),
             'link-verifica-tessera' => $this->linkVerificaTessera(),
@@ -468,6 +470,31 @@ class E2eFixtureCommand extends Command
                 'valuta' => 'EUR',
             ]
         );
+
+        return ['ok' => true];
+    }
+
+    /**
+     * Impostazioni SMTP finte: la coda si riempie, ma nessuno la elabora.
+     * Con --tipo=spenta si tolgono, così le altre prove tornano senza posta.
+     *
+     * @return array<string, mixed>
+     */
+    private function configuraPosta(): array
+    {
+        $associazione = Associazione::where('slug', 'e2e')->firstOrFail();
+        $posta = SmtpSetting::withoutGlobalScopes()->where('associazione_id', $associazione->id);
+
+        if ($this->option('tipo') === 'spenta') {
+            $posta->delete();
+        } elseif (! $posta->exists()) {
+            SmtpSetting::withoutGlobalScopes()->create([
+                'associazione_id' => $associazione->id,
+                'smtp_host' => 'smtp.example.com', 'smtp_port' => 587, 'smtp_user' => 'e2e', 'smtp_pass_encrypted' => 'finta',
+                'smtp_encryption' => 'tls', 'from_email' => $this->option('email') ?: 'segreteria@associazione.invalid', 'from_name' => 'E2E',
+                'auto_benvenuto' => false, 'auto_scadenza_tessera' => false, 'auto_scadenza_quota' => false,
+            ]);
+        }
 
         return ['ok' => true];
     }

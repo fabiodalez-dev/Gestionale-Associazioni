@@ -14,10 +14,24 @@ class EnteSettings extends ImpostazioniAssociazione
         'altro' => 'Non iscritta al RUNTS',
     ];
 
+    /** Regime fiscale delle attività commerciali: lo si sceglie con il consulente. */
+    public const REGIMI = [
+        'nessuna' => 'Nessuna attività commerciale',
+        'forfettario' => 'Forfettario per ODV e APS (art. 86 del Codice del Terzo settore)',
+        'legge_398' => 'Legge 398/1991, per associazioni e società sportive',
+        'altro' => 'Altro regime',
+    ];
+
     /** Sezione del RUNTS, vuoto finché nessuno la indica. */
     public string $tipo;
 
     public bool $personalita_giuridica;
+
+    /** Chiave di REGIMI, vuoto finché nessuno lo indica. */
+    public string $regime_fiscale;
+
+    /** Valore di un'ora di volontariato per le mansioni senza una tariffa loro. */
+    public ?string $valore_ora_volontario;
 
     /**
      * Esercizio non solare: mese di inizio e primo esercizio (anno di fine) in
@@ -55,6 +69,8 @@ class EnteSettings extends ImpostazioniAssociazione
         return [
             'tipo' => array_key_exists((string) ($valori['tipo'] ?? ''), self::TIPI) ? (string) $valori['tipo'] : '',
             'personalita_giuridica' => filter_var($valori['personalita_giuridica'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            'regime_fiscale' => array_key_exists((string) ($valori['regime_fiscale'] ?? ''), self::REGIMI) ? (string) $valori['regime_fiscale'] : '',
+            'valore_ora_volontario' => (float) ($valori['valore_ora_volontario'] ?? 0) > 0 ? number_format((float) $valori['valore_ora_volontario'], 2, '.', '') : null,
             'esercizio_cambi' => array_values($cambi),
         ];
     }

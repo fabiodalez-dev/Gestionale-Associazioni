@@ -38,6 +38,12 @@ class TesseraPolicy
         return $utente->can('tessere.update') && $this->sameTenant($utente, $tessera);
     }
 
+    /** Per i pulsanti che agiscono su più tessere insieme. */
+    public function inviare(Utente $utente): bool
+    {
+        return $utente->can('tessere.update');
+    }
+
     public function delete(Utente $utente, Tessera $tessera): bool
     {
         return $utente->can('tessere.delete') && $this->sameTenant($utente, $tessera);

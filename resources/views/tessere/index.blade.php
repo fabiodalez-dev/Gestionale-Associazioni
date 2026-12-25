@@ -136,6 +136,14 @@
         <span>Tessere {{ $anno }}</span>
         <span class="badge bg-primary" id="countBadge">{{ $tessere->count() }}</span>
     </div>
+    @can('inviare', \App\Models\Tessera::class)
+        <form method="POST" action="{{ route('tessere.invia-scelte') }}" id="inviaTessereForm" class="card-body py-2 border-bottom d-none"
+              data-conferma="Inviare per email le tessere scelte?" aria-live="polite">
+            @csrf
+            <span class="fw-semibold me-2"><i class="bi bi-check2-square me-1"></i><span id="tessereScelte">0</span> selezionate</span>
+            <button type="submit" class="btn btn-primary"><i class="bi bi-envelope me-1"></i>Invia per email</button>
+        </form>
+    @endcan
     <div class="card-body" id="risultatiContainer">
         @include('tessere.partials.risultati', ['tessere' => $tessere, 'sogliaInScadenza' => $sogliaInScadenza])
     </div>
@@ -304,6 +312,7 @@
                 container.innerHTML = data.html; // markup renderizzato (ed escapato) server-side
                 if (countBadge) countBadge.textContent = data.count;
                 bindEditButtons();
+                contaScelte();
                 history.replaceState(null, '', indexUrl + '?' + params.toString());
             })
             .catch(function() { /* fallback: submit classico del form */ });
@@ -315,6 +324,25 @@
     });
     annoSelect.addEventListener('change', refreshList);
     statoSelect.addEventListener('change', refreshList);
+
+    // ---- Tessere scelte da inviare (l'elenco viene rimpiazzato dai filtri) ----
+    var formInvio = document.getElementById('inviaTessereForm');
+
+    function contaScelte() {
+        if (!formInvio) return;
+        var scelte = container.querySelectorAll('.tessera-check:checked').length;
+        document.getElementById('tessereScelte').textContent = String(scelte);
+        formInvio.classList.toggle('d-none', scelte === 0);
+    }
+
+    container.addEventListener('change', function(e) {
+        if (e.target.id === 'tutteTessere') {
+            container.querySelectorAll('.tessera-check').forEach(function(c) { c.checked = e.target.checked; });
+        }
+        if (e.target.id === 'tutteTessere' || e.target.classList.contains('tessera-check')) contaScelte();
+    });
+    // Tornando indietro il browser può ripristinare le caselle
+    contaScelte();
 
     // ---- Modal crea/modifica ----
     var modalEl = document.getElementById('tesseraModal');

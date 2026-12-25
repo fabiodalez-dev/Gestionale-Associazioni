@@ -43,13 +43,16 @@ class CandidaturaVolontarioController extends Controller
         $this->authorize('update', $candidatura);
         $scheda = $candidatura->aperta() ? $this->candidature->schedaEsistente($candidatura) : $candidatura->socio;
 
+        $iscrizione = $candidatura->aperta() ? $this->candidature->iscrizioneAttiva($candidatura, $scheda) : null;
+
         return view('volontari-turni.candidature.show', [
             'candidatura' => $candidatura,
             'scheda' => $scheda,
             // Nome e numero solo se la scheda si può aprire da qui
             'schedaVisibile' => $scheda !== null && Socio::query()->whereKey($scheda->id)->exists(),
             'puoScheda' => $request->user()?->can($scheda === null ? 'create' : 'update', $scheda ?? Socio::class),
-            'giaRegistro' => $scheda !== null && VolontarioRegistro::query()->where('socio_id', $scheda->id)->attivi()->exists(),
+            // Che cosa c'è nel registro lo sa solo chi può leggerlo
+            'iscrizione' => $iscrizione !== null && $request->user()?->can('view', $iscrizione) ? $iscrizione : null,
             'puoRegistro' => $request->user()?->can('create', VolontarioRegistro::class),
         ]);
     }

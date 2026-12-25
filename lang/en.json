@@ -1002,6 +1002,8 @@
     "Non c'è nessuna richiesta da ritirare.": "There is no request to withdraw.",
     "Questa richiesta non si può più confermare.": "This request can no longer be confirmed.",
     "Lascio l'associazione": "Leave the association",
+    "La richiesta per :nome è chiusa: è stata ritirata o l'uscita è già registrata.": "The request for :nome is closed: it was withdrawn or the departure is already on record.",
+    "Per confermare serve un indirizzo email che funziona: scrivi alla segreteria.": "To confirm you need a working email address: write to the office.",
     "La richiesta per :nome è alla segreteria.": "The request for :nome is with the office.",
     "Confermi la richiesta di lasciare l'associazione per :nome? Arriva alla segreteria, che registra l'uscita.": "Do you confirm the request to leave the association for :nome? It goes to the office, which records the exit.",
     "Conferma la richiesta": "Confirm the request",

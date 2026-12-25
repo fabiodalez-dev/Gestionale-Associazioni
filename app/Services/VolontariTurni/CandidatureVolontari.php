@@ -10,7 +10,9 @@ use App\Models\Socio;
 use App\Models\Utente;
 use App\Models\VolontarioRegistro;
 use App\Notifications\VolontariTurni\CandidaturaVolontarioNotification;
+use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\SocioService;
+use App\Settings\PartecipazioneSettings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
@@ -23,7 +25,7 @@ class CandidatureVolontari
     /** Mesi dopo cui si può cancellare una candidatura chiusa, se l'associazione non ha scelto altro. */
     private const MESI_CONSERVAZIONE = 6;
 
-    public function __construct(private readonly SocioService $soci, private readonly RegistroVolontari $registro) {}
+    public function __construct(private readonly SocioService $soci, private readonly RegistroVolontari $registro, private readonly CodiceFiscaleDecoder $codici) {}
 
     /**
      * Alla prima posizione messa sul sito nasce la regola di conservazione;
@@ -31,10 +33,15 @@ class CandidatureVolontari
      *
      * @return int|null mesi della regola appena creata
      */
-    public function preparaConservazione(string $associazioneId): ?int
+    public function preparaConservazione(Associazione $associazione): ?int
     {
-        $regola = ['associazione_id' => $associazioneId, 'categoria' => 'candidature_volontari'];
-        if (RegolaConservazione::allTenants()->where($regola)->exists() || CandidaturaVolontario::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)->exists()) {
+        $impostazioni = $associazione->impostazioni(PartecipazioneSettings::class);
+        if ($impostazioni->posizioni_pubblicate) {
+            return null;
+        }
+        $impostazioni->aggiorna(['posizioni_pubblicate' => true]);
+        $regola = ['associazione_id' => $associazione->id, 'categoria' => 'candidature_volontari'];
+        if (RegolaConservazione::allTenants()->where($regola)->exists()) {
             return null;
         }
         RegolaConservazione::create($regola + ['mesi' => self::MESI_CONSERVAZIONE]);
@@ -75,6 +82,24 @@ class CandidatureVolontari
     }
 
     /**
+     * L'iscrizione attiva nel registro della stessa persona: quella della sua
+     * scheda, o una senza scheda con lo stesso codice fiscale oppure con lo
+     * stesso nome e la stessa data di nascita (scritta o nel codice fiscale).
+     * Nome e data arrivano da un modulo pubblico: bastano per non iscrivere due
+     * volte, non per legare la riga a una scheda. Quello lo fa l'ufficio.
+     */
+    public function iscrizioneAttiva(CandidaturaVolontario $candidatura, ?Socio $scheda, ?string $codiceFiscale = null): ?VolontarioRegistro
+    {
+        $nascita = $candidatura->data_nascita->toDateString();
+        $attive = VolontarioRegistro::query()->where('associazione_id', $candidatura->associazione_id)->attivi()->orderBy('numero');
+
+        return ($scheda === null ? null : (clone $attive)->where('socio_id', $scheda->id)->first())
+            ?? $attive->whereNull('socio_id')->get()->first(fn (VolontarioRegistro $v): bool => ($codiceFiscale !== null && $v->codice_fiscale === $codiceFiscale)
+                || ($candidatura->stessoNome($v->nome, $v->cognome)
+                    && ($v->nato_il?->toDateString() ?? $this->codici->decodifica($v->codice_fiscale)['data_nascita'] ?? null) === $nascita));
+    }
+
+    /**
      * Fa della persona un volontario: con una scheda socio (trovata o nuova),
      * con l'iscrizione nel registro dei volontari, o con tutte e due.
      *
@@ -89,13 +114,17 @@ class CandidatureVolontari
             if (! $candidatura->aperta()) {
                 throw ValidationException::withMessages(['candidatura' => 'Questa candidatura è già stata chiusa.']);
             }
-            if (! $conScheda && $registro === null) {
+            // Prima di guardare nel registro: la risposta non deve dire chi c'è
+            if ($registro !== null) {
+                Gate::authorize('create', VolontarioRegistro::class);
+            }
+            $iscrizione = $this->iscrizioneAttiva($candidatura, $this->schedaEsistente($candidatura), $registro['codice_fiscale'] ?? null);
+            if (! $conScheda && $registro === null && ($iscrizione === null || Gate::denies('view', $iscrizione))) {
                 throw ValidationException::withMessages(['candidatura' => 'Scegli almeno una cosa tra scheda e registro.']);
             }
 
             $socio = $conScheda ? $this->scheda($candidatura) : null;
-            if ($registro !== null && ($socio === null || ! VolontarioRegistro::query()->where('socio_id', $socio->id)->attivi()->exists())) {
-                Gate::authorize('create', VolontarioRegistro::class);
+            if ($registro !== null && $iscrizione === null) {
                 $this->registro->iscrivi($candidatura->associazione_id, $registro, $socio);
             }
             $candidatura->update(['stato' => CandidaturaVolontario::ACCOLTA, 'decisa_il' => now(), 'socio_id' => $socio?->id]);

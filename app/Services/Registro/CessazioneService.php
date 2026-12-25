@@ -67,6 +67,7 @@ class CessazioneService
 
         $richieste = [];
         $cessazione = DB::transaction(function () use ($socio, $utente, $dati, $nuovoStato, &$richieste): Cessazione {
+            $this->recesso->blocca($socio->id);
             $cessazione = Cessazione::create([
                 'associazione_id' => $socio->associazione_id,
                 'socio_id' => $socio->id,

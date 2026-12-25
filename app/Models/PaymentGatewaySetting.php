@@ -37,6 +37,7 @@ class PaymentGatewaySetting extends Model
         'satispay_mode',
         'satispay_key_id',
         'satispay_private_key_encrypted',
+        'rimborsi_online',
     ];
 
     protected $hidden = [
@@ -58,6 +59,7 @@ class PaymentGatewaySetting extends Model
     {
         return [
             'satispay_enabled' => 'boolean',
+            'rimborsi_online' => 'boolean',
             'stripe_enabled' => 'boolean',
             'stripe_ricorrenti' => 'boolean',
             // Cifratura applicativa gestita da Laravel (sostituisce l'AES-256-CBC custom del legacy)
@@ -167,6 +169,22 @@ class PaymentGatewaySetting extends Model
         }
 
         return null;
+    }
+
+    /** Si rimborsa anche un pagamento preso con un gateway poi spento, finché ci sono le chiavi. */
+    public function puoRimborsare(?string $gateway): bool
+    {
+        return $this->rimborsi_online && $this->haChiavi($gateway);
+    }
+
+    public function haChiavi(?string $gateway): bool
+    {
+        return match ($gateway) {
+            'stripe' => $this->stripe_secret_key !== '',
+            'paypal' => filled($this->paypal_client_id) && $this->paypal_client_secret !== '',
+            'satispay' => $this->haChiaviSatispay(),
+            default => false,
+        };
     }
 
     public function hasOperationalGateway(): bool

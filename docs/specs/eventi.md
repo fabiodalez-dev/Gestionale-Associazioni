@@ -145,6 +145,14 @@ Diversi dall'eliminazione: l'evento resta pubblicato con l'avviso (`Prenotazione
   eventi eliminati. «Fatto» vale una volta sola: uscita in prima nota alla data indicata (oggi se l'esercizio è chiuso),
   storno del pagamento nell'estratto conto, ricevuta annullata alla verifica. L'incasso originale non si tocca. «Non
   dovuto» chiede il motivo e non scrive movimenti. L'annullo di una singola prenotazione dal pannello non crea rimborsi.
+- **Rimborsi online** (`RimborsiOnline`, spenti finché `payment_gateway_settings.rimborsi_online` è falso). Sempre per
+  l'intero versamento, dal gateway con cui era stato pagato. `online_stato` diventa `verifica` prima della chiamata:
+  un timeout, un errore 5xx o un 409 lo lasciano così, senza ripetizioni automatiche. `in_corso` = accettato e non
+  concluso; `restituito` = denaro tornato, si riprova solo la scrittura in prima nota; `rifiutato` = si può richiedere o
+  chiudere a mano. Dopo sette giorni di seguito senza una risposta certa (`online_illeggibile_dal`) torna `verifica`. L'uscita si scrive solo a rimborso confermato, alla data
+  del gateway. `rimborsi:controlla` (ogni ora) legge soltanto. «Non è partito» lo dice una persona, dopo dieci minuti;
+  entro un giorno la nuova richiesta usa la stessa chiave di idempotenza. Un rimborso confermato che la banca respinge
+  settimane dopo non viene rilevato: lo segnala il gateway.
 - **Serie e corsi.** Si agisce su una data sola; la modifica di tutta la serie non tocca annullo e rinvio.
 - **Calendari.** `eventi.revisione` è il SEQUENCE del file .ics; l'annullato esce con `STATUS:CANCELLED`. Da Google
   Calendar viene tolto.

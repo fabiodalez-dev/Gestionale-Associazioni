@@ -18,9 +18,9 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Rimborsi degli eventi annullati o rinviati. Il gestionale tiene l'elenco e
- * le scritture; il denaro lo restituisce l'associazione. L'incasso non si
- * tocca: il rimborso è un'uscita con la sua data, così un esercizio già
- * chiuso resta com'è.
+ * le scritture; il denaro lo restituisce l'associazione, a mano o chiedendolo
+ * al gateway (RimborsiOnline). L'incasso non si tocca: il rimborso è un'uscita
+ * con la sua data, così un esercizio già chiuso resta com'è.
  */
 class RimborsiPrenotazioni
 {
@@ -74,6 +74,9 @@ class RimborsiPrenotazioni
             if ($bloccato->stato === RimborsoPrenotazione::FATTO) {
                 throw ValidationException::withMessages(['rimborso' => 'Questo rimborso è già stato segnato come fatto.']);
             }
+            if ($bloccato->inMano()) {
+                throw ValidationException::withMessages(['rimborso' => 'Il rimborso online è in corso: aspetta di sapere com\'è finito.']);
+            }
             $prenotazione = $bloccato->prenotazione()->withoutGlobalScopes()->firstOrFail();
             $evento = $bloccato->evento()->withoutGlobalScopes()->first();
             $this->chiudi($bloccato, RimborsoPrenotazione::FATTO, $nota, $utente, ['metodo' => $metodo, 'rimborsato_il' => $data]);
@@ -109,6 +112,9 @@ class RimborsiPrenotazioni
             $bloccato = $this->blocca($rimborso);
             if ($bloccato->stato !== RimborsoPrenotazione::DA_FARE) {
                 throw ValidationException::withMessages(['rimborso' => 'Questo rimborso è già stato chiuso.']);
+            }
+            if (in_array($bloccato->online_stato, RimborsoPrenotazione::ONLINE_APERTI, true)) {
+                throw ValidationException::withMessages(['rimborso' => 'Il rimborso è stato chiesto online: prima controlla com\'è finito.']);
             }
             $this->chiudi($bloccato, RimborsoPrenotazione::NON_DOVUTO, $nota, $utente);
         });

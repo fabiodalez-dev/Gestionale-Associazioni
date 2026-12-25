@@ -277,7 +277,7 @@ class PrenotazioneSoci
 
     private function oreFinoA(PrenotazioneSpazio $prenotazione): int
     {
-        return max(24, (int) ceil(now()->diffInHours($prenotazione->dal)));
+        return max(24, (int) ceil(OraItaliana::adesso()->diffInHours($prenotazione->dal)));
     }
 
     private function togliQuota(PrenotazioneSpazio $prenotazione, ?Quota $quota): void

@@ -3992,6 +3992,7 @@ CREATE TABLE `rimborsi_prenotazioni` (
   `online_id` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `online_chiave` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `online_avviato_at` datetime DEFAULT NULL,
+  `online_illeggibile_dal` datetime DEFAULT NULL,
   `online_messaggio` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `rimborsi_prenotazioni_versamento_id_unique` (`versamento_id`),

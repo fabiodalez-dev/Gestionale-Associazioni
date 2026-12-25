@@ -138,6 +138,15 @@ class AttestatiPartecipazioneTest extends TestCase
         $this->assertSame([$mattina->id], AttestatoPartecipazione::pluck('evento_id')->all());
     }
 
+    public function test_un_evento_annullato_non_da_attestati(): void
+    {
+        $annullato = $this->crea('2027-03-10 18:00:00', ['attestato' => self::MODELLO, 'annullato_at' => '2027-03-09 10:00:00']);
+        $this->presente($annullato, $this->creaSocio());
+        $this->get("/eventi/{$annullato->id}/attestati")->assertOk()->assertSee('L\'evento è annullato')->assertDontSee('non è ancora finito');
+        $this->post("/eventi/{$annullato->id}/attestati")->assertSessionHasErrors('attestati');
+        $this->assertSame(0, AttestatoPartecipazione::count());
+    }
+
     public function test_corso_con_il_minimo_di_lezioni(): void
     {
         $corso = Corso::create(['associazione_id' => $this->associazione->id, 'nome' => 'Inglese base', 'stato' => Corso::STATO_ATTIVO]);
@@ -150,8 +159,10 @@ class AttestatiPartecipazioneTest extends TestCase
         [$assidua, $rara] = [$this->creaSocio(['cognome' => 'Assidua']), $this->creaSocio(['cognome' => 'Rara'])];
         $this->presente($lezioni[0], $assidua);
         $this->presente($lezioni[2], $assidua);
-        // Una lezione svolta, una futura e una in bozza: conta solo la prima
-        foreach ([$lezioni[1], $lezioni[3], $bozza] as $lezione) {
+        // Annullata dopo l'ultima svolta: non conta e non allunga il periodo scritto sull'attestato
+        $annullata = $this->crea('2027-02-22 18:00:00', ['corso_id' => $corso->id, 'annullato_at' => '2027-02-21 10:00:00']);
+        // Una lezione svolta, una futura, una in bozza e una annullata: conta solo la prima
+        foreach ([$lezioni[1], $lezioni[3], $bozza, $annullata] as $lezione) {
             $this->presente($lezione, $rara);
         }
 

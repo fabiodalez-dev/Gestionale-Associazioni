@@ -139,11 +139,10 @@ class SedutaAmmissioni
                 $suo = isset($riga['favorevoli']) ? ['favorevoli' => (int) $riga['favorevoli'], 'contrari' => (int) $riga['contrari'], 'astenuti' => (int) $riga['astenuti']] : null;
                 $errore = $suo === null ? null : $this->erroreVoti($suo, $votanti);
                 $voto = $suo ?? $comune;
-                // Il voto è sull'ammissione di questa persona: la parità non ammette
-                $approvata = $voto['favorevoli'] > $voto['contrari'];
-                if ($errore === null && $riga['esito'] === CandidatoSeduta::AMMESSO && ! $approvata) {
-                    $errore = 'i voti non bastano per l\'ammissione, servono più favorevoli che contrari.';
-                } elseif ($errore === null && $riga['esito'] === CandidatoSeduta::RESPINTO && $approvata) {
+                // Il voto è sull'ammissione di questa persona. In parità decide lo statuto, che può dare voto doppio a chi presiede
+                if ($errore === null && $riga['esito'] === CandidatoSeduta::AMMESSO && ($voto['favorevoli'] === 0 || $voto['favorevoli'] < $voto['contrari'])) {
+                    $errore = 'i voti non bastano per l\'ammissione.';
+                } elseif ($errore === null && $riga['esito'] === CandidatoSeduta::RESPINTO && $voto['favorevoli'] > $voto['contrari']) {
                     $errore = ($suo === null ? 'il voto comune è a favore dell\'ammissione.' : 'i voti sono a favore dell\'ammissione.')
                         .' Per respingere la domanda scrivi in «Voto diverso per questo candidato» i voti su questa persona.';
                 }

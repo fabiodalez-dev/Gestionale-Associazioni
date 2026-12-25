@@ -177,7 +177,7 @@
                 <div class="card-header"><i class="bi bi-check2-square me-2"></i>Voto e delibera</div>
                 <div class="card-body">
                     <p class="small text-muted">
-                        Il voto vale per tutti i candidati, tranne quelli con un voto diverso. Chi è ammesso ha più favorevoli che contrari; con la parità la domanda è respinta.
+                        Il voto vale per tutti i candidati, tranne quelli con un voto diverso. Con più favorevoli la domanda è ammessa, con più contrari è respinta; in parità segui lo statuto.
                         {{ $votanti === null ? 'Le presenze non sono segnate: il numero dei voti non viene controllato.' : "Presenti che possono votare sul punto: {$votanti}." }}
                     </p>
                     <div class="row g-3">

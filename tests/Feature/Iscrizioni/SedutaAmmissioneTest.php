@@ -325,20 +325,23 @@ class SedutaAmmissioneTest extends TestCase
 
     public function test_l_esito_segue_il_voto_sulla_persona(): void
     {
-        [$a, $b] = [$this->domanda('Alfa'), $this->domanda('Beta')];
-        $this->porta([$a, $b]);
+        [$a, $b, $c] = [$this->domanda('Alfa'), $this->domanda('Beta'), $this->domanda('Gamma')];
+        $this->porta([$a, $b, $c]);
         $rotta = route('riunioni.ammissioni.delibera', $this->riunione);
         $voto = fn (int $favorevoli, int $contrari): array => ['favorevoli' => $favorevoli, 'contrari' => $contrari, 'astenuti' => 0];
         $motivo = ['motivo' => 'Requisito mancante'];
         $riga = "candidati.{$this->candidato($b)->id}.esito";
         // Respinto con il voto comune a favore, o con un voto suo a favore
-        $this->post($rotta, $this->delibera([[$a, 'ammesso'], [$b, 'respinto', $motivo]]))->assertSessionHasErrors([$riga => 'Ada Beta: il voto comune è a favore dell\'ammissione. Per respingere la domanda scrivi in «Voto diverso per questo candidato» i voti su questa persona.']);
+        $this->post($rotta, $this->delibera([[$a, 'ammesso'], [$c, 'rinviato'], [$b, 'respinto', $motivo]]))->assertSessionHasErrors([$riga => 'Ada Beta: il voto comune è a favore dell\'ammissione. Per respingere la domanda scrivi in «Voto diverso per questo candidato» i voti su questa persona.']);
         $this->assertMatchesRegularExpression('/<details class="mt-2 small"[^>]*\sopen\b/', (string) $this->get(route('riunioni.ammissioni', $this->riunione))->assertSee('Ada Beta: il voto comune è a favore')->getContent());
-        $this->post($rotta, $this->delibera([[$a, 'ammesso'], [$b, 'respinto', $motivo + $voto(3, 2)]]))->assertSessionHasErrors($riga);
-        // La parità non ammette
-        $this->post($rotta, $this->delibera([[$a, 'ammesso'], [$b, 'ammesso', $voto(3, 3)]]))->assertSessionHasErrors($riga);
+        $this->post($rotta, $this->delibera([[$a, 'ammesso'], [$c, 'rinviato'], [$b, 'respinto', $motivo + $voto(3, 2)]]))->assertSessionHasErrors($riga);
+        // Con più contrari, o senza favorevoli, non si ammette
+        $this->post($rotta, $this->delibera([[$a, 'ammesso'], [$c, 'rinviato'], [$b, 'ammesso', $voto(2, 3)]]))->assertSessionHasErrors($riga);
+        $this->post($rotta, $this->delibera([[$a, 'ammesso'], [$c, 'rinviato'], [$b, 'ammesso', $voto(0, 0)]]))->assertSessionHasErrors($riga);
         $this->assertFalse($this->riunione->sedutaAmmissione()->sole()->registrata());
-        $this->post($rotta, $this->delibera([[$a, 'ammesso'], [$b, 'respinto', $motivo + $voto(3, 3)]]))->assertSessionHasNoErrors();
+        // In parità decide lo statuto: si può respingere, e ammettere
+        $this->post($rotta, $this->delibera([[$a, 'ammesso'], [$c, 'ammesso', $voto(3, 3)], [$b, 'respinto', $motivo + $voto(3, 3)]]))->assertSessionHasNoErrors();
+        $this->assertTrue($c->fresh()->isApprovata());
         $this->assertTrue($b->fresh()->isRifiutata());
         $votazione = VotazioneRiunione::query()->sole();
         $this->assertSame(['approvato', 5, 0], [$votazione->esito, $votazione->favorevoli, $votazione->contrari]);

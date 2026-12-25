@@ -34,7 +34,7 @@
                                     <tr class="{{ $occorrenza->id === $evento->id ? 'table-active' : '' }}">
                                         <td>
                                             {{ $occorrenza->data_evento->format('d/m/Y H:i') }}
-                                            @if ($occorrenza->data_evento->isPast())
+                                            @if ($occorrenza->data_evento->lt(\App\Support\OraItaliana::adesso()))
                                                 <span class="badge bg-light text-muted">passato</span>
                                             @endif
                                         </td>

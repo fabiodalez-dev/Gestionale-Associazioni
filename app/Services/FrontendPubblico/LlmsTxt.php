@@ -4,6 +4,7 @@ namespace App\Services\FrontendPubblico;
 
 use App\Models\Associazione;
 use App\Models\Evento;
+use App\Support\OraItaliana;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 
@@ -54,7 +55,7 @@ class LlmsTxt
             ->withoutGlobalScope('sede')
             ->forAssociazione($associazione->id)
             ->pubblici()
-            ->where('data_evento', '>=', now())
+            ->where('data_evento', '>=', OraItaliana::adesso())
             ->orderBy('data_evento')
             ->limit(self::MAX_EVENTI)
             ->get();

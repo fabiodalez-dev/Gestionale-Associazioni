@@ -42,13 +42,13 @@
         // Motivo specifico per la CTA disabilitata (evento non prenotabile)
         $motivoChiusura = null;
         if (! $evento->isPrenotabile()) {
-            if ($evento->data_evento->isPast()) {
+            if ($evento->data_evento->lt(\App\Support\OraItaliana::adesso())) {
                 $motivoChiusura = __('L\'evento si è già svolto.');
             } elseif (! $evento->iscrizioni_aperte) {
                 $motivoChiusura = __('Le iscrizioni a questo evento sono chiuse.');
-            } elseif ($evento->iscrizioni_dal !== null && $evento->iscrizioni_dal->isFuture()) {
+            } elseif ($evento->iscrizioni_dal !== null && $evento->iscrizioni_dal->gt(\App\Support\OraItaliana::adesso())) {
                 $motivoChiusura = __('Le iscrizioni aprono il ').$evento->iscrizioni_dal->format('d/m/Y').' alle '.$evento->iscrizioni_dal->format('H:i').'.';
-            } elseif ($evento->iscrizioni_al !== null && $evento->iscrizioni_al->isPast()) {
+            } elseif ($evento->iscrizioni_al !== null && $evento->iscrizioni_al->lt(\App\Support\OraItaliana::adesso())) {
                 $motivoChiusura = __('Le iscrizioni si sono chiuse il ').$evento->iscrizioni_al->format('d/m/Y').' alle '.$evento->iscrizioni_al->format('H:i').'.';
             } else {
                 $motivoChiusura = __('Le prenotazioni per questo evento non sono aperte.');

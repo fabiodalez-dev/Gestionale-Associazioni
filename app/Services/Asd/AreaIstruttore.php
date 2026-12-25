@@ -15,6 +15,7 @@ use App\Models\Utente;
 use App\Services\Tessere\CheckinTesseraService;
 use App\Services\Tessere\SocioNonAmmessoException;
 use App\Settings\CorsiSettings;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -73,7 +74,7 @@ class AreaIstruttore
             ->where('stato_pubblicazione', '!=', Evento::STATO_BOZZA)
             ->where(fn (Builder $q) => $q->where('istruttore_id', $istruttore->id)
                 ->orWhere(fn (Builder $w) => $w->whereNull('istruttore_id')->whereIn('corso_id', $this->ore->corsiAssegnati($istruttore))))
-            ->whereBetween('data_evento', [today()->subDays(self::GIORNI_PRIMA), today()->addDays(self::GIORNI_DOPO)->endOfDay()]);
+            ->whereBetween('data_evento', [OraItaliana::adesso()->subDays(self::GIORNI_PRIMA)->startOfDay(), OraItaliana::adesso()->addDays(self::GIORNI_DOPO)->endOfDay()]);
     }
 
     /**
@@ -83,7 +84,7 @@ class AreaIstruttore
     {
         return $this->lezioni($istruttore)
             ->with(['corso' => fn ($q) => $q->withoutGlobalScopes()->withTrashed()->select('id', 'nome')])
-            ->where('data_evento', '>=', today()->subDays(self::GIORNI_APPELLO))
+            ->where('data_evento', '>=', OraItaliana::adesso()->subDays(self::GIORNI_APPELLO)->startOfDay())
             ->orderBy('data_evento')->get();
     }
 
@@ -94,7 +95,7 @@ class AreaIstruttore
 
     public function appelloAperto(Evento $lezione): bool
     {
-        return $lezione->data_evento->betweenIncluded(today()->subDays(self::GIORNI_APPELLO), today()->endOfDay());
+        return $lezione->data_evento->betweenIncluded(OraItaliana::adesso()->subDays(self::GIORNI_APPELLO)->startOfDay(), OraItaliana::adesso()->endOfDay());
     }
 
     /**

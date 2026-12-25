@@ -24,13 +24,13 @@ Route::middleware(['auth', 'tenant'])->group(function () {
 
     // Ammissione in una riunione del direttivo: candidati, voti, delibera, PDF per il verbale
     Route::post('/richieste-iscrizione/porta-in-seduta', [SedutaAmmissioneController::class, 'porta'])->name('richieste-iscrizione.seduta');
-    Route::prefix('/riunioni/{riunione}/ammissioni')->controller(SedutaAmmissioneController::class)->group(function (): void {
-        Route::get('/', 'show')->name('riunioni.ammissioni');
-        Route::delete('candidati/{candidato}', 'togli')->whereUuid('candidato')->name('riunioni.ammissioni.togli');
-        Route::post('delibera', 'delibera')->name('riunioni.ammissioni.delibera');
-        Route::post('prosegui', 'prosegui')->name('riunioni.ammissioni.prosegui');
-        Route::get('pdf', 'pdf')->name('riunioni.ammissioni.pdf');
-        Route::post('verbale', 'allega')->name('riunioni.ammissioni.verbale');
+    Route::prefix('/riunioni/{riunione}/ammissioni')->group(function (): void {
+        Route::get('/', [SedutaAmmissioneController::class, 'show'])->name('riunioni.ammissioni');
+        Route::delete('candidati/{candidato}', [SedutaAmmissioneController::class, 'togli'])->whereUuid('candidato')->name('riunioni.ammissioni.togli');
+        Route::post('delibera', [SedutaAmmissioneController::class, 'delibera'])->name('riunioni.ammissioni.delibera');
+        Route::post('prosegui', [SedutaAmmissioneController::class, 'prosegui'])->name('riunioni.ammissioni.prosegui');
+        Route::get('pdf', [SedutaAmmissioneController::class, 'pdf'])->name('riunioni.ammissioni.pdf');
+        Route::post('verbale', [SedutaAmmissioneController::class, 'allega'])->name('riunioni.ammissioni.verbale');
     });
 
     Route::post('/richieste-iscrizione/{richiesta}/approva', [RichiestaIscrizioneController::class, 'approva'])

@@ -59,7 +59,7 @@ class DocumentiSociController extends Controller
                     // Degli altri che seguono lo stesso socio si vede solo a che punto è la richiesta
                     $mia = $pagina->scrittaDaMe($r->account_id, $r->da_tutore);
 
-                    return ['richiesta' => $r, 'mia' => $mia, 'copia' => $mia && $r->copiaAperta() ? self::linkCopia($r) : null];
+                    return ['richiesta' => $r, 'mia' => $mia, 'copia' => $mia && $r->copiaAperta($pagina->account === null) ? self::linkCopia($r, $pagina->account === null) : null];
                 }),
         ]);
     }
@@ -118,11 +118,11 @@ class DocumentiSociController extends Controller
     }
 
     /** Copia a tempo di un verbale: il link vale solo per questo file e si ricontrolla a ogni apertura. */
-    public function copia(string $id, PdfVerbale $pdf): Response
+    public function copia(Request $request, string $id, PdfVerbale $pdf): Response
     {
         $richiesta = RichiestaConsultazione::allTenants()->findOrFail($id);
         $verbale = $richiesta->verbale()->withoutGlobalScope('associazione')->first();
-        abort_unless($verbale !== null && $richiesta->copiaAperta(), 404);
+        abort_unless($verbale !== null && $richiesta->copiaAperta($request->query('da') === 'area-soci'), 404);
 
         return $pdf->scarica($verbale, sprintf(
             'Copia per %s, valida fino al %s. Uso personale: non si può diffondere.',
@@ -131,8 +131,8 @@ class DocumentiSociController extends Controller
         ))->header('Cache-Control', 'private, no-store');
     }
 
-    public static function linkCopia(RichiestaConsultazione $richiesta): string
+    public static function linkCopia(RichiestaConsultazione $richiesta, bool $nellAreaSoci = false): string
     {
-        return URL::temporarySignedRoute('consultazioni.copia', $richiesta->copia_scade_il ?? now(), ['id' => $richiesta->id]);
+        return URL::temporarySignedRoute('consultazioni.copia', $richiesta->copia_scade_il ?? now(), ['id' => $richiesta->id] + ($nellAreaSoci ? ['da' => 'area-soci'] : []));
     }
 }

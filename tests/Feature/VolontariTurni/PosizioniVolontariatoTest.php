@@ -49,7 +49,9 @@ class PosizioniVolontariatoTest extends TestCase
         config(['honeypot.enabled' => false]);
         Notification::fake();
         $this->configuraTenant();
-        $this->associazione->update(['frontend_pubblico_attivo' => true]);
+        // Nomi fissi: quelli casuali possono contenere il cognome che si cerca
+        $this->associazione->update(['nome' => 'Circolo di prova', 'frontend_pubblico_attivo' => true]);
+        $this->admin->update(['nome' => 'Ivo', 'cognome' => 'Bianchi']);
         $this->posizione = Mansione::factory()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Doposcuola', 'pubblica' => true, 'impegno' => 'Due ore a settimana', 'cosa_serve' => 'Pazienza']);
         $this->sito = "/a/{$this->associazione->slug}/volontariato";
     }
@@ -196,7 +198,6 @@ class PosizioniVolontariatoTest extends TestCase
         // Modificare il nome non tocca la posizione, e una regola tolta non torna da sola
         $this->put("/mansioni/{$mansione->id}", ['nome' => 'Autista del pulmino']);
         $this->assertTrue($mansione->refresh()->pubblica);
-        $this->candidatura();
         RegolaConservazione::query()->delete();
         $this->put("/mansioni/{$mansione->id}/sito", ['pubblica' => '1']);
         $this->assertSame(0, RegolaConservazione::count());
@@ -241,7 +242,7 @@ class PosizioniVolontariatoTest extends TestCase
         // La stessa persona per un'altra posizione: stessa scheda, stessa iscrizione
         $cucina = Mansione::factory()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Cucina']);
         $seconda = $this->candidatura(['mansione_id' => $cucina->id, 'posizione' => 'Cucina', 'email' => 'altra@example.com']);
-        $this->get("/volontari/candidature/{$seconda->id}")->assertSee('Collega alla scheda che esiste già')->assertSee('È già nel registro dei volontari.');
+        $this->get("/volontari/candidature/{$seconda->id}")->assertSee('Collega alla scheda che esiste già')->assertSee('È già nel registro dei volontari, n. 1');
         $this->accogli($seconda, ['scheda' => '1'] + self::REGISTRO)->assertSessionHasNoErrors();
         $this->assertSame([1, 1, 2], [Socio::count(), VolontarioRegistro::count(), $socio->mansioni()->count()]);
         $this->assertSame('anna.rossi@example.com', $socio->refresh()->email);
@@ -253,6 +254,33 @@ class PosizioniVolontariatoTest extends TestCase
         $this->accogli($this->candidatura(), ['scheda' => '0'] + self::REGISTRO)->assertSessionHasNoErrors();
         $this->assertSame(0, Socio::count());
         $this->assertSame([null, 'Anna'], [VolontarioRegistro::sole()->socio_id, VolontarioRegistro::sole()->nome]);
+    }
+
+    public function test_un_volontario_gia_iscritto_senza_scheda_non_finisce_due_volte_nel_registro(): void
+    {
+        $this->come($this->admin);
+        $this->accogli($this->candidatura(), ['scheda' => '0'] + self::REGISTRO)->assertSessionHasNoErrors();
+        $iscrizione = VolontarioRegistro::sole();
+
+        $seconda = $this->candidatura(['posizione' => 'Cucina', 'email' => 'altra@example.com']);
+        $this->get("/volontari/candidature/{$seconda->id}")->assertOk()->assertSee('È già nel registro dei volontari, n. 1')->assertDontSee('Iscrivi nel registro dei volontari');
+        // Si accoglie senza scegliere altro, e una pagina rimasta aperta non aggiunge una riga
+        $this->accogli($seconda, ['scheda' => '0'])->assertSessionHasNoErrors();
+        $this->accogli($this->candidatura(['email' => 'terza@example.com']), ['scheda' => '0'] + self::REGISTRO)->assertSessionHasNoErrors();
+        $this->assertSame([1, 0, 'accolta'], [VolontarioRegistro::count(), Socio::count(), $seconda->refresh()->stato]);
+
+        // Nel registro c'è solo il codice fiscale: la data di nascita è lì dentro
+        $iscrizione->update(['nato_il' => null, 'nato_a' => null, 'codice_fiscale' => 'RSSNNA90E44H501E']);
+        $this->accogli($this->candidatura(['email' => 'quarta@example.com']), ['scheda' => '1'])->assertSessionHasNoErrors();
+        // Nome e data li ha scritti chi si candida: la riga del registro non si lega da sola alla scheda nuova
+        $this->assertSame([1, 1, null], [Socio::count(), VolontarioRegistro::count(), $iscrizione->refresh()->socio_id]);
+
+        // Un'altra persona con lo stesso nome, e chi ha smesso, si iscrivono
+        $this->accogli($this->candidatura(['email' => 'omonima@example.com', 'data_nascita' => '1970-01-01']), ['scheda' => '0'] + self::REGISTRO)->assertSessionHasNoErrors();
+        $this->assertSame(2, VolontarioRegistro::count());
+        VolontarioRegistro::query()->update(['cessato_il' => '2027-01-31']);
+        $this->accogli($this->candidatura(['email' => 'torna@example.com']), ['scheda' => '0'] + self::REGISTRO)->assertSessionHasNoErrors();
+        $this->assertSame(3, VolontarioRegistro::count());
     }
 
     public function test_l_email_del_genitore_non_collega_il_figlio_alla_sua_scheda(): void
@@ -310,12 +338,24 @@ class PosizioniVolontariatoTest extends TestCase
         $this->get("/volontari/candidature/{$altraSede->id}")->assertNotFound();
         $this->accogli($generale)->assertNotFound();
         $this->put("/mansioni/{$this->posizione->id}/sito", ['pubblica' => '0', 'sede_id' => $nord->id])->assertForbidden();
+        // Nome e descrizione sono sul sito: neanche quelli, e non la elimina
+        $this->put("/mansioni/{$this->posizione->id}", ['nome' => 'Altro'])->assertForbidden();
+        $this->delete("/mansioni/{$this->posizione->id}")->assertForbidden();
+        $this->get('/mansioni')->assertOk()->assertSee('Doposcuola')->assertDontSee("/mansioni/{$this->posizione->id}");
+        $dellaSede = Mansione::factory()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Cucina', 'pubblica' => true, 'sede_id' => $nord->id]);
+        $this->put("/mansioni/{$dellaSede->id}", ['nome' => 'Cucina del Nord'])->assertSessionHasNoErrors();
+        $this->assertSame(['Cucina del Nord', 'Doposcuola'], [$dellaSede->refresh()->nome, $this->posizione->refresh()->nome]);
         $this->accogli($mia)->assertSessionHasNoErrors();
         $this->assertSame($nord->id, Socio::sole()->sede_id);
         // Il registro è di tutta l'associazione
         $altraMia = $this->candidatura(['sede_id' => $nord->id, 'nome' => 'Carla', 'email' => 'carla@example.com', 'data_nascita' => '1991-01-01']);
         $this->accogli($altraMia, ['scheda' => '0'] + self::REGISTRO)->assertForbidden();
         $this->assertSame('nuova', $altraMia->refresh()->stato);
+        // Chi non legge il registro non scopre da qui che cosa c'è
+        VolontarioRegistro::create(['associazione_id' => $this->associazione->id, 'numero' => 7, 'nome' => 'Carla', 'cognome' => 'Rossi', 'nato_il' => '1991-01-01', 'residenza' => 'Roma', 'iniziato_il' => '2027-01-01']);
+        $this->get("/volontari/candidature/{$altraMia->id}")->assertOk()->assertDontSee('nel registro dei volontari');
+        $this->accogli($altraMia, ['scheda' => '0'] + self::REGISTRO)->assertForbidden();
+        $this->accogli($altraMia, ['scheda' => '0'])->assertSessionHasErrors('candidatura');
 
         $altra = Associazione::factory()->create();
         $this->come(tap(Utente::factory()->adminAssociazione()->create(['associazione_id' => $altra->id]), fn (Utente $u) => $u->syncRoles(['admin_associazione'])));

@@ -3,10 +3,13 @@
 namespace Tests\Feature\quote_pagamenti;
 
 use App\Models\Account;
+use App\Models\AddebitoSepa;
 use App\Models\Associazione;
 use App\Models\Conto;
+use App\Models\DistintaSepa;
 use App\Models\Esercizio;
 use App\Models\IncassoOnline;
+use App\Models\MandatoSepa;
 use App\Models\Movimento;
 use App\Models\Nucleo;
 use App\Models\PagamentoCumulativo;
@@ -235,6 +238,25 @@ class PagamentoUnicoTest extends TestCase
         $this->actingAs(Account::factory()->create(['associazione_id' => $this->associazione->id]), 'account')->get($this->sito('/'.$pagamento->id))->assertNotFound();
         $altra = Associazione::factory()->create(['frontend_pubblico_attivo' => true]);
         $this->actingAs(Account::factory()->create(['associazione_id' => $altra->id]), 'account')->get('/a/'.$altra->slug.'/account/da-pagare/'.$pagamento->id)->assertNotFound();
+    }
+
+    public function test_un_addebito_sepa_toglie_solo_la_sua_quota_anche_quando_viene_eliminata(): void
+    {
+        [$una, $due, $tre] = $this->tre();
+        $base = ['associazione_id' => $this->associazione->id];
+        $mandato = MandatoSepa::query()->create($base + ['socio_id' => $una->socio_id, 'riferimento' => 'M1', 'iban' => 'IT60X0542811101000000123456', 'intestatario' => 'X', 'firmato_il' => today()]);
+        $distinta = DistintaSepa::query()->create($base + ['addebito_il' => today()->addWeek(), 'messaggio' => 'D1', 'totale' => 10.01]);
+        $addebito = AddebitoSepa::query()->create($base + ['distinta_id' => $distinta->id, 'mandato_id' => $mandato->id, 'quota_id' => $una->id, 'importo' => 10.01, 'descrizione' => 'Quota'])->refresh();
+        $pagabili = fn (): array => app(PagamentiCumulativi::class)->pagabili($this->tutore)->pluck('id')->sort()->values()->all();
+        $altre = collect([$due->id, $tre->id])->sort()->values()->all();
+        $this->assertSame(AddebitoSepa::ESITO_IN_CORSO, $addebito->esito);
+        $this->assertSame($altre, $pagabili());
+
+        // L'addebito resta in corso senza quota: le altre si pagano ancora
+        $una->forceDelete();
+        $this->assertNull($addebito->fresh()->quota_id);
+        $this->assertSame($altre, $pagabili());
+        $this->actingAs($this->tutore, 'account')->get($this->sito())->assertOk()->assertSee('20,02')->assertSee('33,30');
     }
 
     public function test_con_la_tutela_revocata_o_un_importo_cambiato_non_si_avvia(): void

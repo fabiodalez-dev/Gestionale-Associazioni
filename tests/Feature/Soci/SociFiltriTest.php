@@ -134,7 +134,9 @@ class SociFiltriTest extends TestCase
 
         // Con i filtri la pagina allinea le schede per stato e «Salva filtri»
         $response->assertOk()->assertJsonStructure(['count', 'html', 'filtri' => array_keys(SociFilter::DEFAULTS)])
-            ->assertJsonPath('filtri.tessera_stato', 'all')->assertJsonPath('filtri.status', 'Attivo');
+            ->assertJsonPath('filtri.tessera_stato', 'all')->assertJsonPath('filtri.status', 'Attivo')
+            // Nei link delle schede aprirebbe i dati grezzi al posto della pagina
+            ->assertJsonMissingPath('filtri.ajax');
         $this->assertSame(1, $response->json('count'));
         $this->assertStringContainsString('Ajaxone', $response->json('html'));
     }
@@ -172,6 +174,14 @@ class SociFiltriTest extends TestCase
             ->assertOk()
             ->assertSee('Attivetti')
             ->assertDontSee('Sospesini');
+
+        // Una scheda parte dai filtri del preset ma ne esce: altrimenti il preset coprirebbe lo stato scelto
+        $pagina = $this->get('/soci?preset_id='.$preset->id.'&page=1')->assertOk()->getContent();
+        preg_match('/<a href="([^"]+)"[^>]*data-stato="all"/', $pagina, $scheda);
+        $indirizzo = html_entity_decode($scheda[1]);
+        $this->assertStringNotContainsString('preset_id', $indirizzo);
+        $this->assertStringNotContainsString('page=', $indirizzo);
+        $this->get($indirizzo)->assertOk()->assertSee('Attivetti')->assertSee('Sospesini');
 
         // Eliminazione
         $this->actingAs($this->admin)

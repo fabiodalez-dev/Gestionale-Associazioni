@@ -11,6 +11,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Controllo del dominio di posta.** Nelle impostazioni email il pulsante «Controlla il dominio» legge i record SPF, DKIM e DMARC del mittente e dice cosa manca. Per ogni problema c'è la frase da mandare a chi gestisce il dominio. Avvisa se il mittente è Gmail o Libero ma la posta parte da un altro server. Dopo il primo controllo il gestionale lo ripete ogni mese e, se qualcosa cambia, lo scrive nella dashboard. Se l'hosting non permette di leggere il DNS, c'è la guida per farlo a mano.
 - **Valore delle ore di volontariato.** In «Organizzazione → Valore delle ore» l'amministratore scrive una tariffa oraria per mansione, o una per tutte, e si vedono ore e valore per periodo, mansione, progetto e sede. Contano solo le ore di chi era iscritto nel registro dei volontari quel giorno. Una tariffa nuova vale per le ore registrate da quel momento; quelle rimaste senza si completano con un pulsante. Il numero entra nel limite del 66% delle attività diverse, nel bilancio sociale e nei bandi collegati a un progetto, e il rendiconto propone la frase per le annotazioni. Nessuna tariffa è già scritta: finché manca, le soglie restano come prima.
 
+### Correzioni
+
+- **Notifiche di Stripe e PayPal rifiutate.** Il gestionale rispondeva «419» alle notifiche dei due servizi: con Stripe il cliente pagava ma la quota, la prenotazione o la donazione restava da pagare; con PayPal l'incasso non partiva. Ora le notifiche arrivano al gestionale, che ne verifica la firma. Chi usa Stripe controlli nel suo pannello le notifiche fallite: da lì si possono rimandare.
+
 ## [0.11.1] - 2026-12-24
 
 Quote e pagamenti nella scheda del socio e quattro correzioni. Nessuna migration e nessuna nuova variabile di configurazione.

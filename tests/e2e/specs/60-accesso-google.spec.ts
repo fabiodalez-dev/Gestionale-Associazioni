@@ -9,6 +9,14 @@ import { ADMIN, azzeraThrottle, loginAdmin } from '../helpers';
  */
 async function googleFinto(page: Page): Promise<URL[]> {
     const visite: URL[] = [];
+    // Playwright non intercetta la destinazione di un reindirizzamento: senza
+    // questo passaggio il browser andrebbe davvero su Google
+    await page.route(/\/accesso\/google$/, async (rotta) => {
+        const risposta = await rotta.fetch({ maxRedirects: 0 });
+        const verso = risposta.headers()['location'] ?? '';
+        expect(verso).toContain('https://accounts.google.com/');
+        await rotta.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(verso)})</script>` });
+    });
     await page.route('https://accounts.google.com/**', async (rotta) => {
         const url = new URL(rotta.request().url());
         visite.push(url);

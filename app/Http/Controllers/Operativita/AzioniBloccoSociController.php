@@ -12,6 +12,7 @@ use App\Models\Socio;
 use App\Models\Tag;
 use App\Models\Tessera;
 use App\Models\TipoSocio;
+use App\Services\Soci\ColonneElencoSoci;
 use App\Services\Soci\SocioActivityLogger;
 use App\Services\Tessere\AnnoSociale;
 use App\Services\Tessere\InvioTessere;
@@ -134,7 +135,7 @@ class AzioniBloccoSociController extends Controller
         ]);
 
         return Excel::download(
-            new SociSelezioneExport($validated['soci_ids'], Associazione::query()->find(Socio::currentAssociazioneId())),
+            new SociSelezioneExport($validated['soci_ids'], Associazione::query()->find(Socio::currentAssociazioneId()), ColonneElencoSoci::ordineValido($request->input('ordina'))),
             'soci-selezione-'.now()->format('Ymd-His').'.xlsx'
         );
     }

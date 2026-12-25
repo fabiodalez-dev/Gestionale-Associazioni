@@ -5,6 +5,7 @@ namespace Tests\Feature\Auth;
 use App\Models\Accesso;
 use App\Models\Associazione;
 use App\Models\Utente;
+use App\Notifications\Auth\GoogleCollegatoUtente;
 use App\Services\Accesso\AccessoGoogle;
 use App\Services\Accesso\ClienteGoogle;
 use Dotenv\Dotenv;
@@ -12,6 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Testing\TestResponse;
 use PragmaRX\Google2FA\Google2FA;
@@ -39,6 +41,7 @@ class AccessoGoogleTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Notification::fake();
         config(['services.google' => ['client_id' => 'prova.apps', 'client_secret' => Crypt::encryptString('segreto'), 'domini' => 'Faro.it, altra.org']]);
 
         $this->app->instance(ClienteGoogle::class, new class(fn (): array => $this->google) extends ClienteGoogle
@@ -84,10 +87,30 @@ class AccessoGoogleTest extends TestCase
      */
     private function passaDaGoogle(string $partenza = '/accesso/google', array $sopra = []): TestResponse
     {
-        $verso = (string) $this->get($partenza)->assertRedirectContains('https://accounts.google.com/')->headers->get('Location');
-        parse_str((string) parse_url($verso, PHP_URL_QUERY), $query);
+        $query = $this->versoGoogle($partenza);
 
         return $this->get('/accesso/google/completa?'.http_build_query($sopra + ['code' => 'codice-buono', 'state' => $query['state']]));
+    }
+
+    /**
+     * Dal login un reindirizzamento; dal profilo una pagina nostra, perché la
+     * CSP fermerebbe quello che segue il modulo della password.
+     *
+     * @return array<string, string> parametri dell'indirizzo di Google
+     */
+    private function versoGoogle(string $partenza): array
+    {
+        $risposta = $this->get($partenza);
+        if ($partenza === '/profilo/google/collega') {
+            $this->assertSame(1, preg_match('/<a href="([^"]+)" id="prosegui"/', (string) $risposta->assertOk()->getContent(), $trovato));
+            $verso = html_entity_decode($trovato[1]);
+        } else {
+            $verso = (string) $risposta->assertRedirect()->headers->get('Location');
+        }
+        $this->assertStringStartsWith('https://accounts.google.com/', $verso);
+        parse_str((string) parse_url($verso, PHP_URL_QUERY), $query);
+
+        return $query;
     }
 
     private function assertRifiutato(TestResponse $risposta, string $messaggio): void
@@ -106,6 +129,10 @@ class AccessoGoogleTest extends TestCase
         $this->post(route('password.confirm.store'), ['password' => 'password'])->assertRedirect('/profilo/google/collega');
         $this->passaDaGoogle('/profilo/google/collega')->assertRedirect('/profilo')->assertSessionHas('success');
         $this->assertSame(self::SUB, $this->utente->fresh()->google_sub);
+        Notification::assertSentToTimes($this->utente, GoogleCollegatoUtente::class, 1);
+        $avviso = (new GoogleCollegatoUtente('ada@faro.it'))->toMail($this->utente);
+        $this->assertStringContainsString('ada@faro.it', implode(' ', $avviso->introLines));
+        $this->assertStringEndsWith('/profilo', (string) $avviso->actionUrl);
         $this->get('/profilo')->assertSee('ada@faro.it')->assertSee('Scollega');
         $this->post('/logout');
 
@@ -251,8 +278,7 @@ class AccessoGoogleTest extends TestCase
     {
         $altro = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
         $this->actingAs($this->utente)->withSession(['auth.password_confirmed_at' => time()]);
-        $verso = (string) $this->get('/profilo/google/collega')->headers->get('Location');
-        parse_str((string) parse_url($verso, PHP_URL_QUERY), $query);
+        $query = $this->versoGoogle('/profilo/google/collega');
 
         $this->actingAs($altro)->get('/accesso/google/completa?'.http_build_query(['code' => 'codice-buono', 'state' => $query['state']]))
             ->assertRedirect('/profilo')->assertSessionHas('error');

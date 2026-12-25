@@ -7,6 +7,7 @@ use App\Models\Evento;
 use App\Models\EventoPartecipante;
 use App\Models\Prenotazione;
 use App\Models\Socio;
+use App\Support\OraItaliana;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -63,7 +64,7 @@ class VitaSocialeService
         // Solo gli eventi già svolti concorrono al tasso di partecipazione
         $confermateSvolte = $prenotazioni->filter(
             fn (Prenotazione $p) => $p->stato === Prenotazione::STATO_CONFERMATA
-                && $p->evento?->data_evento?->isPast()
+                && $p->evento?->data_evento?->lt(OraItaliana::adesso())
         );
         $conCheckin = $prenotazioni->filter(fn (Prenotazione $p) => $p->checkin_at !== null);
 
@@ -80,7 +81,7 @@ class VitaSocialeService
             $conCheckin->max('checkin_at'),
             $partecipazioniAdmin
                 ->map(fn (EventoPartecipante $p) => $p->evento?->data_evento)
-                ->filter(fn ($data) => $data !== null && $data->isPast())
+                ->filter(fn ($data) => $data !== null && $data->lt(OraItaliana::adesso()))
                 ->max(),
         ])->filter()->max();
 

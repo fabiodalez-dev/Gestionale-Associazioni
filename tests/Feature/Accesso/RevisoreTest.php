@@ -151,6 +151,17 @@ class RevisoreTest extends TestCase
         $this->get(route('ruoli.index'))->assertOk()->assertSee('valgono i permessi di tutte')->assertSee('Accesso fino al');
     }
 
+    public function test_un_token_non_apre_quello_che_il_revisore_non_vede(): void
+    {
+        $this->post(route('api-tokens.store'), ['nome' => 'Tutto', 'abilities' => ['*']])->assertSessionHasNoErrors();
+        $token = session('nuovo_token');
+        $this->assertNotEmpty($token);
+        $this->app['auth']->forgetGuards();
+        foreach (['soci', 'quote', 'tessere'] as $modulo) {
+            $this->getJson('/api/v1/'.$modulo, ['Authorization' => 'Bearer '.$token])->assertForbidden()->assertJsonPath('code', 'permission_denied');
+        }
+    }
+
     public function test_la_data_di_fine_chiude_sessioni_login_token_e_calendario(): void
     {
         $this->revisore->update(['accesso_fino_al' => '2027-04-10']);

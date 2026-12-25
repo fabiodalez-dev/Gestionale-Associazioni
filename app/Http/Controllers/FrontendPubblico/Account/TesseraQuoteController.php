@@ -9,6 +9,7 @@ use App\Models\Quota;
 use App\Models\Tessera;
 use App\Models\Tutela;
 use App\Services\AreaSoci\TesseraQrService;
+use App\Services\Attestati\AttestatiPartecipazione;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
@@ -59,6 +60,7 @@ class TesseraQuoteController extends Controller
             'tesseraQr' => $tessera !== null ? TesseraQrService::svgDataUri($tessera) : null,
             'quote' => $quote,
             'giorniPreavviso' => $giorniPreavviso,
+            'attestati' => app(AttestatiPartecipazione::class)->delSocio($socio)->get(),
             // Link di pagamento pubblico per le quote con token valido
             'linkPagamento' => $quote
                 ->filter(fn (Quota $q) => $q->hasValidPaymentToken())

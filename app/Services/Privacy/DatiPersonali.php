@@ -4,6 +4,7 @@ namespace App\Services\Privacy;
 
 use App\Models\Abilitazione;
 use App\Models\Account;
+use App\Models\AttestatoPartecipazione;
 use App\Models\Carnet;
 use App\Models\ConsegnaMateriale;
 use App\Models\Convocato;
@@ -139,6 +140,7 @@ class DatiPersonali
                 ->map(fn (DocumentoSocio $d) => $this->riga($d, ['file_nell_archivio' => $this->percorsoDocumento($d)]))->all(),
             'eventi' => $socio->partecipazioni()->with(['evento' => fn ($q) => $q->withoutGlobalScopes()])->get()
                 ->map(fn (Model $p) => $this->riga($p, ['evento' => $p->evento?->titolo, 'data_evento' => $p->evento?->data_evento?->toIso8601String()]))->all(),
+            'attestati_partecipazione' => $this->righe(AttestatoPartecipazione::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('created_at')->get()),
             'cariche' => $this->righe($socio->cariche()->orderBy('inizio')->get()),
             'mansioni' => $socio->mansioni()->pluck('nome')->all(),
             'turni_volontariato' => $this->righe($socio->turniAssegnazioni()->get()),

@@ -4,6 +4,7 @@ namespace App\Services\AnagraficaPro;
 
 use App\Models\Abilitazione;
 use App\Models\Account;
+use App\Models\AttestatoPartecipazione;
 use App\Models\Carnet;
 use App\Models\ConsegnaMateriale;
 use App\Models\Convocato;
@@ -37,6 +38,7 @@ use App\Models\TesseramentoSportivo;
 use App\Models\Utente;
 use App\Models\VolontarioRegistro;
 use App\Services\Asd\CorsiService;
+use App\Services\Attestati\AttestatiPartecipazione;
 use App\Services\Economia\EstrattoContoService;
 use App\Services\Soci\SocioActivityLogger;
 use Illuminate\Support\Facades\DB;
@@ -267,6 +269,15 @@ class MergeSociService
                     ->where('socio_id', $duplicato->id)
                     ->update(['socio_id' => $principale->id]);
             }
+            // Attestati: se entrambi hanno quello della stessa attività, quello della scheda doppia si annulla
+            foreach (['evento_id', 'corso_id'] as $campo) {
+                AttestatoPartecipazione::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)
+                    ->where('socio_id', $duplicato->id)->where('valido', true)
+                    ->whereIn($campo, AttestatoPartecipazione::query()->withoutGlobalScopes()->where('socio_id', $principale->id)->where('valido', true)->whereNotNull($campo)->pluck($campo))
+                    ->get()->each(fn (AttestatoPartecipazione $a) => app(AttestatiPartecipazione::class)->annulla($a));
+            }
+            AttestatoPartecipazione::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)
+                ->where('socio_id', $duplicato->id)->update(['socio_id' => $principale->id]);
             // Squadre e convocazioni: una riga per socio (unique), vale quella del principale
             foreach ([[SquadraMembro::class, 'squadra_id'], [Convocato::class, 'convocazione_id']] as [$modello, $campo]) {
                 $modello::query()->withoutGlobalScopes()

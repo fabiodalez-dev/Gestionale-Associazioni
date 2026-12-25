@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Attestati di partecipazione.** Dalla pagina di un evento o di un corso si prepara il modello (titolo, ore, testo, chi firma) e si rilascia l'attestato ai soci presenti, uno alla volta o a tutti insieme. Per un corso scrivi tu a quante lezioni bisogna essere stati. Ogni PDF ha un codice e un QR: chi li controlla vede titolo, nome abbreviato, ore e data, e se l'attestato è stato annullato. Il socio lo scarica dalla sua area, il tutore anche per il minore; la scheda del socio mostra le ore dell'anno. L'email con il link parte solo se premi il pulsante. Gli attestati sono solo per i soci, non per chi partecipa da ospite.
+
 ## [0.11.1] - 2026-12-24
 
 Quote e pagamenti nella scheda del socio e quattro correzioni. Nessuna migration e nessuna nuova variabile di configurazione.

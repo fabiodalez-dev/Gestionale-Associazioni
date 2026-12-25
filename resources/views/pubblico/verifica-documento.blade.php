@@ -56,6 +56,12 @@
                                     <p><strong>{{ __('Importo:') }}</strong> &euro; {{ number_format((float) $documento->importo, 2, ',', '.') }}</p>
                                 @endif
                                 <p><strong>{{ __('Emessa il:') }}</strong> {{ $documento->data_documento?->format('d/m/Y') }}</p>
+                            @elseif ($documento->tipo === 'attestato_partecipazione')
+                                <p><strong>{{ __('Titolo:') }}</strong> {{ $documento->riferimento }}</p>
+                                @if ($documento->ore !== null)
+                                    <p><strong>{{ __('Ore:') }}</strong> {{ rtrim(rtrim(number_format((float) $documento->ore, 2, ',', '.'), '0'), ',') }}</p>
+                                @endif
+                                <p><strong>{{ __('Data:') }}</strong> {{ $documento->data_documento?->format('d/m/Y') }}</p>
                             @else
                                 <p><strong>{{ __('Anno:') }}</strong> {{ $documento->riferimento }}</p>
                                 @if ($documento->ore !== null)

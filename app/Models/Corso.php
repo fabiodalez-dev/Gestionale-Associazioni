@@ -99,6 +99,8 @@ class Corso extends Model
         'iscrizioni_al',
         'iscrizioni_approvazione',
         'iscrizioni_giorni_pagamento',
+        // Modello dell'attestato di partecipazione
+        'attestato',
     ];
 
     protected function casts(): array
@@ -116,6 +118,7 @@ class Corso extends Model
             'iscrizioni_al' => 'date',
             'iscrizioni_approvazione' => 'boolean',
             'iscrizioni_giorni_pagamento' => 'integer',
+            'attestato' => 'array',
         ];
     }
 

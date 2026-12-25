@@ -114,6 +114,9 @@
                                             <a href="{{ route('eventi.tariffe.index', $evento) }}" class="btn btn-outline-primary" title="Tariffe ed extra">
                                                 <i class="bi bi-tags"></i>
                                             </a>
+                                            <a href="{{ route('eventi.attestati.index', $evento) }}" class="btn btn-outline-primary" title="Attestati di partecipazione">
+                                                <i class="bi bi-award"></i>
+                                            </a>
                                         @endcan
                                         <a href="{{ route('eventi.prenotazioni.index', $evento) }}" class="btn btn-outline-primary" title="Prenotazioni frontend">
                                             <i class="bi bi-ticket-perforated"></i>

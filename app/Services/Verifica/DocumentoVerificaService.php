@@ -3,6 +3,7 @@
 namespace App\Services\Verifica;
 
 use App\Models\Associazione;
+use App\Models\AttestatoPartecipazione;
 use App\Models\DocumentoVerificabile;
 use App\Models\Quota;
 use App\Models\Ricevuta;
@@ -15,16 +16,15 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Codici di verifica pubblica dei documenti PDF (#77): ricevute delle
- * quote e attestati annuali di volontariato.
+ * quote, attestati annuali di volontariato e attestati di partecipazione.
  *
  * Il codice è di 12 caratteri Crockford base32 (60 bit da random_bytes),
  * stampato come XXXX-XXXX-XXXX con un QR che punta alla pagina di
  * verifica. La rotta NON è firmata: il codice stesso fa da capability e
  * deve poter essere digitato a mano.
  *
- * Fuori scope per scelta: attestati di partecipazione agli eventi (non
- * esistono) e ricevute delle donazioni (solo email, nessun PDF). La
- * tabella li accoglierebbe con un nuovo `tipo`.
+ * Fuori scope per scelta: ricevute delle donazioni (solo email, nessun
+ * PDF). La tabella le accoglierebbe con un nuovo `tipo`.
  */
 class DocumentoVerificaService
 {
@@ -120,13 +120,39 @@ class DocumentoVerificaService
         }
     }
 
+    /**
+     * Codice dell'attestato di partecipazione: uno per attestato, creato
+     * quando si rilascia. Se il nome del socio è stato corretto, la verifica
+     * segue il nome che si legge sul PDF.
+     */
+    public function perAttestatoPartecipazione(AttestatoPartecipazione $attestato, Socio $socio): DocumentoVerificabile
+    {
+        $nominativo = self::nominativoAbbreviato($socio->nome, $socio->cognome);
+        $esistente = $this->perOrigine($attestato)->oldest()->first();
+
+        if ($esistente !== null) {
+            $esistente->update(['nominativo_abbreviato' => $nominativo]);
+
+            return $esistente;
+        }
+
+        return $this->crea($attestato, DocumentoVerificabile::TIPO_ATTESTATO_PARTECIPAZIONE, [
+            'chiave_valida' => DocumentoVerificabile::TIPO_ATTESTATO_PARTECIPAZIONE.':'.$attestato->getKey(),
+            'associazione_id' => $attestato->associazione_id,
+            'nominativo_abbreviato' => $nominativo,
+            'riferimento' => $attestato->titolo,
+            'data_documento' => $attestato->data_al->toDateString(),
+            'ore' => $attestato->ore,
+        ]);
+    }
+
     private static function stesseOre(DocumentoVerificabile $documento, float $totale): bool
     {
         return round((float) $documento->ore, 2) === round($totale, 2);
     }
 
     /**
-     * Annulla i codici ancora validi di un'origine (ricevuta o socio).
+     * Annulla i codici ancora validi di un'origine (ricevuta, socio o attestato).
      * Va chiamato in modo esplicito PRIMA di cancellare l'origine: il
      * cascade del database non fa scattare gli eventi Eloquent.
      */
@@ -149,16 +175,17 @@ class DocumentoVerificaService
     }
 
     /**
-     * Ricevute delle quote del socio: vanno lette PRIMA dell'eliminazione
-     * definitiva, perché quote e ricevute se ne vanno per cascade.
+     * Ricevute delle quote e attestati di partecipazione del socio: vanno
+     * letti PRIMA dell'eliminazione definitiva, perché se ne vanno per cascade.
      *
      * @return list<string>
      */
-    public function ricevuteDelSocio(Socio $socio): array
+    public function documentiDelSocio(Socio $socio): array
     {
         return Ricevuta::allTenants()
             ->whereIn('quota_id', Quota::allTenants()->where('socio_id', $socio->getKey())->select('id'))
             ->pluck('id')
+            ->merge(AttestatoPartecipazione::query()->withoutGlobalScopes()->where('socio_id', $socio->getKey())->pluck('id'))
             ->map(fn ($id): string => (string) $id)
             ->values()
             ->all();
@@ -166,20 +193,20 @@ class DocumentoVerificaService
 
     /**
      * Eliminazione definitiva del socio: annulla i codici delle sue
-     * ricevute (raccolte con ricevuteDelSocio prima del DELETE) e dei suoi
-     * attestati. Va chiamato DOPO che il DELETE è riuscito, così un
-     * fallimento non lascia annullati i documenti di un socio che esiste
-     * ancora.
+     * ricevute e degli attestati di partecipazione (raccolti con
+     * documentiDelSocio prima del DELETE) e di quelli di volontariato. Va
+     * chiamato DOPO che il DELETE è riuscito, così un fallimento non lascia
+     * annullati i documenti di un socio che esiste ancora.
      *
-     * @param  list<string>|null  $ricevute  null = le legge ora
+     * @param  list<string>|null  $documenti  null = li legge ora
      */
-    public function annullaPerSocio(Socio $socio, ?array $ricevute = null): int
+    public function annullaPerSocio(Socio $socio, ?array $documenti = null): int
     {
-        $ricevute ??= $this->ricevuteDelSocio($socio);
+        $documenti ??= $this->documentiDelSocio($socio);
 
-        $annullati = $ricevute === [] ? 0 : DocumentoVerificabile::allTenants()
-            ->where('origine_type', (new Ricevuta)->getMorphClass())
-            ->whereIn('origine_id', $ricevute)
+        $annullati = $documenti === [] ? 0 : DocumentoVerificabile::allTenants()
+            ->whereIn('origine_type', [(new Ricevuta)->getMorphClass(), (new AttestatoPartecipazione)->getMorphClass()])
+            ->whereIn('origine_id', $documenti)
             ->whereNull('annullato_at')
             ->update(['annullato_at' => now(), 'chiave_valida' => null]);
 

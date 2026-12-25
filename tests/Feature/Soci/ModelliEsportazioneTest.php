@@ -276,10 +276,12 @@ class ModelliEsportazioneTest extends TestCase
             TesseramentoSportivo::query()->withoutGlobalScopes()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'ente_nome' => $ente, 'numero_tessera' => $numero, 'stagione' => 2026, 'qualifica_sportiva' => 'atleta']);
         }
         $modello = $this->modello(['cognome' => 'Cognome', 'tessera_numero' => 'Tessera', 'sport_ente' => 'Ente', 'sport_numero' => 'Numero']);
+        TesseramentoSportivo::query()->withoutGlobalScopes()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'ente_nome' => 'UISP', 'numero_tessera' => '99', 'stagione' => $vecchia->anno_validita, 'qualifica_sportiva' => 'atleta']);
 
         $this->actingAs($this->admin);
         $tessere = $this->righe($this->get(route('tessere.export', ['modello' => $modello->id, 'anno' => $vecchia->anno_validita])));
-        $this->assertSame('0001', $tessere[1][1]);
+        // Le colonne sportive sono quelle della stagione delle tessere
+        $this->assertSame(['Rossi', '0001', 'UISP', '99'], $tessere[1]);
         $this->assertCount(2, $tessere);
         $sport = $this->righe($this->get(route('tesseramenti-sportivi.export', ['modello' => $modello->id, 'stagione' => 2026])));
         $this->assertEqualsCanonicalizing([['Rossi', '0002', 'UISP', '11'], ['Rossi', '0002', 'FIPAV', '22']], array_slice($sport, 1));

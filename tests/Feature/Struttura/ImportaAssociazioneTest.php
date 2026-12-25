@@ -10,8 +10,10 @@ use App\Models\DiscussioneSpazio;
 use App\Models\DocumentoSocio;
 use App\Models\Esportazione;
 use App\Models\MandatoSepa;
+use App\Models\ModelloEsportazione;
 use App\Models\Movimento;
 use App\Models\Quota;
+use App\Models\SavedFilter;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\TesseraTemplate;
@@ -187,6 +189,22 @@ class ImportaAssociazioneTest extends TestCase
         $tessera = Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id]);
         $card = app(TesseraPdfRenderer::class)->datiCard($tessera, Associazione::query()->findOrFail($this->associazione->id));
         $this->assertSame('immagine', $card['disegno']['fronte']['pezzi'][0]['tipo'] ?? null);
+    }
+
+    public function test_i_modelli_e_i_filtri_personali_di_chi_non_c_e_non_diventano_di_tutti(): void
+    {
+        $super = Utente::factory()->superAdmin()->create();
+        foreach (['Di chi non c\'è' => $super->id, 'Mio' => $this->admin->id, 'Di tutti' => null] as $nome => $utente) {
+            ModelloEsportazione::query()->create(['associazione_id' => $this->associazione->id, 'user_id' => $utente, 'nome' => $nome, 'colonne' => []]);
+            SavedFilter::query()->create(['associazione_id' => $this->associazione->id, 'user_id' => $utente, 'scope' => 'soci', 'name' => $nome, 'params_json' => []]);
+        }
+        $this->archivio();
+        $this->superAdmin();
+        $this->post(route('associazioni.importa.avvia'), self::CONFERMA)->assertSessionHasNoErrors();
+
+        $attesi = ['Di tutti' => null, 'Mio' => $this->admin->id];
+        $this->assertSame($attesi, ModelloEsportazione::query()->withoutGlobalScopes()->orderBy('nome')->pluck('user_id', 'nome')->all());
+        $this->assertSame($attesi, SavedFilter::query()->withoutGlobalScopes()->orderBy('name')->pluck('user_id', 'name')->all());
     }
 
     public function test_un_archivio_manomesso_non_tocca_le_altre_associazioni(): void

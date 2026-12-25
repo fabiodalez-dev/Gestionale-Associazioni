@@ -198,7 +198,8 @@ class ControlliAttrezzaturaTest extends TestCase
         $controllo = $this->controllo(['prossima_data' => '2026-12-31']);
         $this->post($this->urlInterventi(), ['descrizione' => 'Tagliando', 'data' => '2026-11-20', 'costo' => '200', 'metodo' => 'bonifico', 'file' => UploadedFile::fake()->create('fattura.pdf', 20, 'application/pdf')])->assertSessionHasNoErrors();
         $tagliando = InterventoAttrezzatura::query()->sole();
-        Esercizio::query()->create(['associazione_id' => $this->associazione->id, 'dal' => '2026-01-01', 'al' => '2026-12-31', 'chiuso_il' => now(), 'chiuso_da' => $this->admin->id]);
+        $this->post(route('esercizi.chiudi'), ['anno' => 2026])->assertSessionHasNoErrors();
+        $this->assertSame(1, Esercizio::query()->count());
 
         // O tutto o niente: senza l'uscita non nasce l'intervento e la data non si sposta
         $dati = ['controllo_id' => $controllo->id, 'data' => '2026-12-20', 'costo' => '80', 'metodo' => 'bonifico'];

@@ -71,14 +71,45 @@ class VersioneTesto extends Model
      */
     public function scopeCorrenti(Builder $query): void
     {
+        $this->senzaSuccessive($query);
+    }
+
+    /**
+     * Quelle che un socio può leggere oggi: l'ultima e, finché la nuova non
+     * entra in vigore, anche quella che vale ancora.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeLeggibili(Builder $query): void
+    {
+        $this->senzaSuccessive($query, now('Europe/Rome')->toDateString());
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     * @param  string|null  $inVigoreIl  conta solo le successive già in vigore quel giorno
+     */
+    private function senzaSuccessive(Builder $query, ?string $inVigoreIl = null): void
+    {
         $query->whereNotNull('versioni_testo.pubblicata_at')->whereNotExists(fn ($q) => $q->selectRaw('1')->from('versioni_testo as dopo')
             ->whereColumn('dopo.associazione_id', 'versioni_testo.associazione_id')
             ->whereColumn('dopo.tipo', 'versioni_testo.tipo')
-            ->whereColumn('dopo.numero', '>', 'versioni_testo.numero'));
+            ->whereColumn('dopo.numero', '>', 'versioni_testo.numero')
+            ->when($inVigoreIl !== null, fn ($q) => $q->whereDate('dopo.valida_dal', '<=', $inVigoreIl)));
     }
 
     public function corrente(): bool
     {
         return self::allTenants()->correnti()->whereKey($this->id)->exists();
+    }
+
+    public function nonAncoraInVigore(): bool
+    {
+        return $this->valida_dal !== null && $this->valida_dal->toDateString() > now('Europe/Rome')->toDateString();
+    }
+
+    public function leggibile(): bool
+    {
+        return self::allTenants()->leggibili()->whereKey($this->id)->exists();
     }
 }

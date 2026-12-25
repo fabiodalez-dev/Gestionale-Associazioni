@@ -27,7 +27,7 @@ use WeakMap;
  * @phpstan-import-type Disegno from DisegnoTessera
  *
  * @phpstan-type Lato array{colore: string, pezzi: list<array<string, string|float|bool>>}
- * @phpstan-type Card array{tessera: Tessera, socio: Socio, qrSvg: string, qrUri: string, costoStr: string, testoTessera: string, testoRidotto: string, fotoUri: string, validoFinoAl: string, disegno: array{fronte: Lato, retro: Lato|null}|null}
+ * @phpstan-type Card array{tessera: Tessera, socio: Socio, qrUri: string, costoStr: string, testoTessera: string, testoRidotto: string, fotoUri: string, validoFinoAl: string, disegno: array{fronte: Lato, retro: Lato|null}|null}
  */
 class TesseraPdfRenderer
 {
@@ -75,7 +75,7 @@ class TesseraPdfRenderer
             'tessera' => $tessera,
             'socio' => $socio,
             'associazione' => $associazione,
-            'qrSvg' => $card['qrSvg'],
+            'qrUri' => $card['qrUri'],
             'costoStr' => $card['costoStr'],
             'testoTessera' => $card['testoTessera'],
             'logoImg' => $this->logoImg($associazione),
@@ -217,19 +217,16 @@ class TesseraPdfRenderer
         }
 
         $qrUrl = $this->qr->urlPerStampa($tessera);
-        $qrSvg = $this->qr->generateSvg($qrUrl, 3);
+        $qrUri = $this->qr->perPdf($qrUrl);
 
         $costo = $socio->tipoSocio->costo_tessera ?? $associazione->costo_tessera;
-        $testo = $this->testoTessera($tessera, $socio, $associazione, $qrSvg, $qrUrl);
+        $testo = $this->testoTessera($tessera, $socio, $associazione, $qrUri, $qrUrl);
 
-        // dompdf non disegna l'<svg> inline: sulle card il QR va come immagine PNG
-        $qrUri = $conImmaginiCard ? $this->qr->generateDataUri($qrUrl, 4) : '';
         $disegno = $conImmaginiCard ? $this->disegnoPer($socio, $associazione) : null;
 
         return [
             'tessera' => $tessera,
             'socio' => $socio,
-            'qrSvg' => $qrSvg,
             'qrUri' => $qrUri,
             'costoStr' => $costo !== null ? '€ '.number_format((float) $costo, 2, ',', '.') : '',
             'testoTessera' => $testo,
@@ -247,7 +244,7 @@ class TesseraPdfRenderer
 
     /**
      * Versione ridotta del testo del template per le card piccole: testo
-     * semplice su una riga, senza markup (né l'eventuale SVG del {QR_CODE}),
+     * semplice su una riga, senza markup (né l'immagine del {QR_CODE}),
      * troncato. Va escapato in vista.
      */
     public function testoRidotto(string $testoHtml, int $limite = 140): string
@@ -256,9 +253,7 @@ class TesseraPdfRenderer
             return '';
         }
 
-        $testo = html_entity_decode(strip_tags(str_ireplace(['<br />', '<br>'], ' ', $testoHtml)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        // Lo SVG del {QR_CODE} arriva escapato: dopo il decode va tolto come markup
-        $testo = strip_tags((string) preg_replace('/<svg\b.*?<\/svg>/is', ' ', $testo));
+        $testo = strip_tags(html_entity_decode(strip_tags(str_ireplace(['<br />', '<br>'], ' ', $testoHtml)), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
         $testo = trim((string) preg_replace('/\s+/u', ' ', $testo));
 
         return Str::limit($testo, $limite);
@@ -268,9 +263,9 @@ class TesseraPdfRenderer
      * Testo del corpo tessera con placeholder risolti (spec §6.4).
      * Precedenza: template per tipo socio → template generico (entrambi attivi,
      * fix del legacy che ignorava il flag) → testo_tessera della categoria.
-     * Restituisce HTML già escapato (newline → <br>).
+     * Restituisce HTML già escapato (newline → <br>); {QR_CODE} diventa l'immagine.
      */
-    public function testoTessera(Tessera $tessera, Socio $socio, Associazione $associazione, string $qrSvg, string $qrUrl): string
+    public function testoTessera(Tessera $tessera, Socio $socio, Associazione $associazione, string $qrUri, string $qrUrl): string
     {
         $template = TesseraTemplate::allTenants()
             ->where('associazione_id', $associazione->id)
@@ -292,15 +287,16 @@ class TesseraPdfRenderer
             return '';
         }
 
-        $rendered = strtr($contenuto, $this->placeholders($tessera, $socio, $associazione, $qrSvg, $qrUrl));
+        $valori = array_map(fn (string $valore): string => e($valore), $this->placeholders($tessera, $socio, $associazione, $qrUrl));
+        $valori['{QR_CODE}'] = $qrUri === '' ? '' : '<img src="'.e($qrUri).'" style="width: 90px; height: 90px;" alt="">';
 
-        return nl2br(e($rendered));
+        return nl2br(strtr(e($contenuto), $valori));
     }
 
     /**
      * @return array<string, string>
      */
-    private function placeholders(Tessera $tessera, Socio $socio, Associazione $associazione, string $qrSvg, string $qrUrl): array
+    private function placeholders(Tessera $tessera, Socio $socio, Associazione $associazione, string $qrUrl): array
     {
         return [
             '{ASSOCIAZIONE_NOME}' => (string) $associazione->nome,
@@ -328,7 +324,6 @@ class TesseraPdfRenderer
             '{ANNO_VALIDITA}' => AnnoSociale::per($associazione)->etichetta((int) $tessera->anno_validita),
             '{DATA_EMISSIONE}' => now()->format('d/m/Y'),
             '{DATA_SCADENZA}' => $tessera->data_scadenza->format('d/m/Y'),
-            '{QR_CODE}' => $qrSvg,
             '{QR_URL}' => $qrUrl,
         ];
     }

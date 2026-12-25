@@ -109,7 +109,7 @@ class RecessoOnlineTest extends TestCase
     /** @param  array<string, mixed>  $dati */
     private function registra(array $dati = []): TestResponse
     {
-        return $this->come($this->admin)->post(route('cessazioni.store'), $dati + ['socio_id' => $this->socio->id, 'tipo' => 'dimissioni', 'data' => '2026-11-30']);
+        return $this->come($this->admin)->post(route('cessazioni.store'), $dati + ['socio_id' => $this->socio->id, 'tipo' => 'dimissioni', 'data' => '2026-11-10']);
     }
 
     private function scritteA(string $indirizzo, string $passo): int
@@ -159,7 +159,13 @@ class RecessoOnlineTest extends TestCase
         $this->come($this->admin)->get(route('cessazioni.index'))->assertOk()->assertSee('Dimissioni chieste online')->assertSee('Cambio città');
         $this->get(route('cessazioni.index', ['recesso' => $richiesta->id]))->assertOk()
             ->assertSee('value="'.$richiesta->id.'"', false)->assertSee('Dimissioni chieste online il 10/11/2026')->assertSee('La regola che hai scritto');
-        $this->registra(['recesso_id' => $richiesta->id])->assertSessionHas('success');
+        // Le dimissioni valgono da fine mese: si registrano quel giorno, e intanto non cambia niente
+        foreach ([['recesso_id' => $richiesta->id], []] as $da) {
+            $this->registra($da + ['data' => '2026-11-30'])->assertSessionHasErrors('data');
+        }
+        $this->assertSame([Socio::STATO_ATTIVO, 0], [$this->socio->fresh()->stato, Cessazione::allTenants()->count()]);
+        Carbon::setTestNow('2026-11-30 10:00:00');
+        $this->registra(['recesso_id' => $richiesta->id, 'data' => '2026-11-30'])->assertSessionHas('success');
         $cessazione = Cessazione::allTenants()->sole();
         $this->assertSame('2026-11-30', $cessazione->data->toDateString());
         $this->assertSame($cessazione->id, $richiesta->fresh()->cessazione_id);
@@ -234,8 +240,31 @@ class RecessoOnlineTest extends TestCase
         $this->post($link)->assertSessionHas('warning');
         $this->assertNotNull($richiesta->fresh()->confermata_at);
         Notification::assertSentToTimes($this->admin, RecessoNotification::class, 1);
+        $this->get($link)->assertSee('è alla segreteria');
+        $this->come($this->socio->fresh())->delete(route('area-soci.recesso.ritira'))->assertSessionHas('success');
+        $this->esci();
+        $this->get($link)->assertOk()->assertSee('è chiusa')->assertDontSee('è alla segreteria');
         Carbon::setTestNow('2026-11-10 11:01:00');
         $this->get($link)->assertForbidden();
+    }
+
+    public function test_senza_un_indirizzo_che_funziona_non_si_promette_un_link(): void
+    {
+        $this->accendi();
+        $this->socio->forceFill(['email_errori' => Socio::EMAIL_ERRORI_MASSIMI])->save();
+        $this->come($this->socio->fresh())->get(route('area-soci.recesso'))->assertOk()->assertSee('La tua password')->assertDontSee('Conferma con un link via email');
+        $this->chiedi(['conferma' => 'link', 'password' => null])->assertSessionHasErrors('password');
+        $this->assertSame(0, RichiestaRecesso::allTenants()->count());
+    }
+
+    public function test_un_socio_nel_cestino_non_resta_in_elenco(): void
+    {
+        $this->accendi();
+        $this->chiedi();
+        $this->socio->delete();
+        $this->come($this->admin)->get(route('cessazioni.index'))->assertOk()->assertDontSee('Cambio città');
+        $this->socio->restore();
+        $this->get(route('cessazioni.index'))->assertSee('Cambio città');
     }
 
     public function test_una_richiesta_mai_confermata_si_cancella_dopo_un_giorno(): void

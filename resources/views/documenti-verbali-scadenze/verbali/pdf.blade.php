@@ -12,6 +12,12 @@
         @include('documenti-verbali-scadenze.verbali._stili-pdf')
         .copia { position: fixed; bottom: 16px; left: 0; right: 0; font-size: 10px; color: #b02a37; text-align: center; }
         .footer { position: fixed; bottom: 0; left: 0; right: 0; font-size: 9px; color: #999; text-align: center; }
+        @if ($copiaPer !== null)
+            {{-- La scritta sta nel margine, sotto il testo: c'è posto per tre righe. Il piè di pagina resta dov'era --}}
+            @page { margin-bottom: 110px; }
+            .copia { bottom: -49px; }
+            .footer { bottom: -65px; }
+        @endif
     </style>
 </head>
 <body>

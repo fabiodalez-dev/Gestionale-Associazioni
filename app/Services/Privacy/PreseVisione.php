@@ -5,6 +5,7 @@ namespace App\Services\Privacy;
 use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Consenso;
+use App\Models\EmailQueue;
 use App\Models\PresaVisione;
 use App\Models\Socio;
 use App\Models\Tutela;
@@ -34,15 +35,15 @@ class PreseVisione
     public function __construct(private readonly EmailService $email, private readonly EmailLayout $layout) {}
 
     /** @return Collection<int, VersioneTesto> */
-    public function correnti(string $associazioneId): Collection
+    public function leggibili(string $associazioneId): Collection
     {
-        return VersioneTesto::forAssociazione($associazioneId)->correnti()->orderBy('tipo')->get();
+        return VersioneTesto::forAssociazione($associazioneId)->leggibili()->orderBy('tipo')->orderBy('numero')->get();
     }
 
-    /** Testi e consensi che aspettano una risposta per questo socio. */
-    public function daGuardare(Socio $socio): int
+    /** Testi e consensi che aspettano una risposta di chi guarda: per un minorenne risponde solo chi ne ha la tutela. */
+    public function daGuardare(Socio $socio, bool $comeTutore = false): int
     {
-        if (! $socio->partecipaAllaVitaSociale()) {
+        if (! $socio->partecipaAllaVitaSociale() || ($socio->isMinorenne() && ! $comeTutore)) {
             return 0;
         }
 
@@ -122,28 +123,32 @@ class PreseVisione
     }
 
     /**
-     * Accoda l'avviso a chi non ha confermato; una volta sola per versione, e
-     * una sola volta il promemoria. Il limite orario è quello della coda.
+     * Accoda l'avviso a chi non ha confermato: una volta sola per persona e
+     * indirizzo, così si può ripetere per chi è arrivato dopo. Il promemoria
+     * parte una volta sola. Il limite orario è quello della coda.
      *
-     * @return int|null email accodate, null se era già partito
+     * @return int|null email accodate, null se non c'è nessuno a cui scrivere
      */
     public function accoda(VersioneTesto $versione, bool $promemoria = false, bool $ricorda = false): ?int
     {
         return DB::transaction(function () use ($versione, $promemoria, $ricorda): ?int {
             $versione = VersioneTesto::allTenants()->lockForUpdate()->findOrFail($versione->id);
             $campo = $promemoria ? 'promemoria_inviato_at' : 'avviso_inviato_at';
-            if ($versione->getAttribute($campo) !== null || ! $versione->chiedi_presa_visione || ! $versione->corrente()) {
+            if (($promemoria && $versione->promemoria_inviato_at !== null) || ! $versione->chiedi_presa_visione || ! $versione->corrente()) {
                 return null;
             }
             $associazione = Associazione::query()->findOrFail($versione->associazione_id);
             if (! $this->email->isConfigured($associazione)) {
                 return null;
             }
-            $lotto = (string) Str::uuid();
+            // Gli avvisi di una versione stanno tutti nello stesso lotto: dice chi l'ha già ricevuto
+            $lotto = $promemoria ? (string) Str::uuid() : $versione->id;
+            $avvisati = EmailQueue::allTenants()->where('associazione_id', $associazione->id)->where('batch_id', $lotto)->where('status', '!=', EmailQueue::STATUS_CANCELLED)
+                ->get(['socio_id', 'to_email'])->mapWithKeys(fn (EmailQueue $e): array => [$e->socio_id.self::impronta($e->to_email) => true]);
             $accodate = 0;
             foreach ($this->mancanti($versione)->get() as $socio) {
                 $a = $this->recapitoAttivo($socio);
-                if ($a === null) {
+                if ($a === null || $avvisati->has($socio->id.self::impronta($a['email']))) {
                     continue;
                 }
                 $corpo = view('email.presa-visione', ['versione' => $versione, 'socio' => $socio, 'nome' => $a['nome'], 'minorenne' => $socio->isMinorenne(), 'promemoria' => $promemoria, 'link' => $this->link($versione, $socio, $a['email'])])->render();
@@ -155,9 +160,13 @@ class PreseVisione
                 );
                 $accodate++;
             }
-            $versione->update([$campo => now()] + ($promemoria ? [] : ['promemoria' => $ricorda]));
+            if ($versione->getAttribute($campo) === null) {
+                $versione->update([$campo => now()] + ($promemoria ? [] : ['promemoria' => $ricorda]));
 
-            return $accodate;
+                return $accodate;
+            }
+
+            return $accodate === 0 ? null : $accodate;
         });
     }
 

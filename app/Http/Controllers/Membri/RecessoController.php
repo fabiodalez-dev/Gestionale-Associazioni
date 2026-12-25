@@ -39,7 +39,7 @@ class RecessoController extends Controller
             'puoRitirare' => $aperta !== null && $this->recesso->puoRitirare($pagina, $aperta),
             'puoConfermare' => $pagina->puoConfermare(),
             'conPassword' => filled($this->impronta($pagina)),
-            'conEmail' => filled($pagina->account->email ?? $pagina->socio->email),
+            'conEmail' => $this->riceve($pagina),
         ]);
     }
 
@@ -59,6 +59,9 @@ class RecessoController extends Controller
             throw ValidationException::withMessages(['password' => __('Troppi tentativi: riprova tra qualche minuto.')]);
         }
         RateLimiter::hit($chiave, 900);
+        if ($conLink && ! $this->riceve($pagina)) {
+            throw ValidationException::withMessages(['password' => __('Per confermare serve un indirizzo email che funziona: scrivi alla segreteria.')]);
+        }
         if (! $conLink && ! Hash::check($dati['password'], (string) $this->impronta($pagina))) {
             throw ValidationException::withMessages(['password' => __('La password non è corretta.')]);
         }
@@ -102,6 +105,12 @@ class RecessoController extends Controller
         $fatto = $this->recesso->conferma(RichiestaRecesso::query()->withoutGlobalScopes()->findOrFail($richiesta));
 
         return redirect($request->fullUrl())->with($fatto ? 'success' : 'warning', $fatto ? __('Richiesta inviata alla segreteria.') : __('Questa richiesta non si può più confermare.'));
+    }
+
+    /** Il link parte solo verso un indirizzo che funziona, come in RichiestaRecesso::indirizzo(). */
+    private function riceve(SocioInPagina $pagina): bool
+    {
+        return $pagina->account !== null ? filled($pagina->account->email) : filled($pagina->socio->email) && ! $pagina->socio->emailNonFunziona();
     }
 
     private function impronta(SocioInPagina $pagina): ?string

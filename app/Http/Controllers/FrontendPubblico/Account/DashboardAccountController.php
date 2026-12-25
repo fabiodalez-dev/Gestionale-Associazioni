@@ -81,7 +81,7 @@ class DashboardAccountController extends Controller
             $avvisi[] = ['nome' => null, 'url' => route('pubblico.account.documenti', $associazione->slug)];
         }
         foreach (Tutela::attivePer($account)->with('socio')->get() as $tutela) {
-            if ($tutela->socio !== null && $this->prese->daGuardare($tutela->socio) > 0) {
+            if ($tutela->socio !== null && $this->prese->daGuardare($tutela->socio, comeTutore: true) > 0) {
                 $avvisi[] = ['nome' => $tutela->socio->nome_completo, 'url' => route('pubblico.account.tutele.documenti', [$associazione->slug, $tutela])];
             }
         }

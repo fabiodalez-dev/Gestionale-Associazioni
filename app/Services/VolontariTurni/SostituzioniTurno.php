@@ -82,11 +82,29 @@ class SostituzioniTurno
      */
     public function perSocio(Socio $socio): Collection
     {
+        $cedibili = $this->cedibili($socio);
+
         return $this->inCorso($socio->associazione_id)
             ->whereHas('assegnazione', fn (Builder $q) => $q->where('socio_id', '!=', $socio->id))->get()
             ->filter(fn (ScambioTurno $s): bool => $this->valido($s) && ($s->sostituto_id === $socio->id
-                || ($s->stato !== ScambioTurno::DA_APPROVARE && $this->adatti($s->assegnazione->turno, $socio)->isNotEmpty())))
+                || ($s->stato !== ScambioTurno::DA_APPROVARE && $this->adatti($s->assegnazione->turno, $socio)->isNotEmpty())
+                || $this->alloStessoOrario($s, $socio, $cedibili)->isNotEmpty()))
             ->sortBy(fn (ScambioTurno $s): string => $s->assegnazione->turno->inizio()->toDateTimeString())->values();
+    }
+
+    /**
+     * Turni del socio alla stessa ora di quello cercato: non può prenderlo e basta,
+     * ma può scambiarlo con quello che lo tiene occupato.
+     *
+     * @param  Collection<int, TurnoAssegnazione>  $cedibili
+     * @return Collection<int, TurnoAssegnazione>
+     */
+    public function alloStessoOrario(ScambioTurno $scambio, Socio $socio, Collection $cedibili): Collection
+    {
+        $turno = $scambio->assegnazione->turno;
+
+        return $cedibili->filter(fn (TurnoAssegnazione $a): bool => $scambio->stato === ScambioTurno::CERCA && $a->turno_id !== $turno->id
+            && $a->turno->siSovrappone($turno) && $this->adatti($turno, $socio, [$a->id])->isNotEmpty())->values();
     }
 
     /**
@@ -117,7 +135,7 @@ class SostituzioniTurno
 
         return TurnoAssegnazione::query()->where('socio_id', $socio->id)->confermate()->whereNull('ore_effettive')
             ->whereNotIn('id', $presi->pluck('assegnazione_id')->merge($presi->pluck('con_assegnazione_id'))->filter()->all())
-            ->with('turno')->get()->filter(fn (TurnoAssegnazione $a): bool => $a->turno?->iniziato() === false)
+            ->with('turno')->get()->filter(fn (TurnoAssegnazione $a): bool => $this->daFare($a->turno))
             ->sortBy(fn (TurnoAssegnazione $a): string => $a->turno->inizio()->toDateTimeString())->values();
     }
 
@@ -133,7 +151,7 @@ class SostituzioniTurno
         [$scambio, $daAvvisare] = DB::transaction(function () use ($assegnazione, $socio): array {
             Turno::query()->whereKey($assegnazione->turno_id)->lockForUpdate()->first();
             if (! $this->cedibili($socio)->contains('id', $assegnazione->id)) {
-                $this->errore('Per questo turno non puoi cercare un sostituto: è già iniziato, non è confermato o la richiesta c\'è già.');
+                $this->errore('Per questo turno non puoi cercare un sostituto: è già iniziato, l\'evento è annullato, non è confermato o la richiesta c\'è già.');
             }
             $daPoco = ScambioTurno::query()->where('assegnazione_id', $assegnazione->id)->where('created_at', '>', now()->subHours(self::ORE_TRA_AVVISI))->exists();
 
@@ -251,9 +269,41 @@ class SostituzioniTurno
 
             return $s;
         });
-        foreach ([$scambio->assegnazione->socio, $scambio->sostituto] as $socio) {
+        foreach ([$scambio->assegnazione->socio, $this->sostituto($scambio)] as $socio) {
             $this->avvisa($socio, $scambio, $approva ? 'Turno passato' : 'Il passaggio del turno non si fa', $approva ? $this->esito($scambio) : 'L\'organizzazione ha detto di no. I turni restano come prima.');
         }
+    }
+
+    /**
+     * L'assegnazione non c'è più: la sua richiesta si chiude, chi la aspettava in
+     * cambio torna a cercare. Chi contava sul passaggio viene avvisato.
+     *
+     * @return Socio|null chi era pronto a prendere il turno
+     */
+    public function ferma(TurnoAssegnazione $assegnazione, string $motivo): ?Socio
+    {
+        $pronto = null;
+        $aperti = ScambioTurno::query()->withoutGlobalScopes()->where('associazione_id', $assegnazione->associazione_id)->where('aperto', true)
+            ->where(fn (Builder $q) => $q->where('assegnazione_id', $assegnazione->id)->orWhere('con_assegnazione_id', $assegnazione->id))->get();
+        foreach ($aperti as $scambio) {
+            if ($scambio->assegnazione_id === $assegnazione->id) {
+                $pronto = $this->sostituto($scambio);
+                $scambio->chiudi(ScambioTurno::ANNULLATO);
+                $this->avvisa($pronto, $scambio, 'Il passaggio del turno non si fa', $motivo.' Se avevi offerto un tuo turno in cambio, resta tuo.');
+            } else {
+                $scambio->riapri();
+                $chiede = TurnoAssegnazione::query()->withoutGlobalScopes()->find($scambio->assegnazione_id)?->socio()->withoutGlobalScope('sede')->first();
+                $this->avvisa($chiede, $scambio, 'Lo scambio non si fa', 'Il turno che ti avevano offerto in cambio non è più disponibile. Il tuo turno resta tuo e la ricerca di un sostituto continua.');
+            }
+        }
+
+        return $pronto;
+    }
+
+    /** Anche se chi agisce segue un'altra sede: serve solo per avvisarlo. */
+    private function sostituto(ScambioTurno $scambio): ?Socio
+    {
+        return Socio::query()->withoutGlobalScope('sede')->where('associazione_id', $scambio->associazione_id)->find($scambio->sostituto_id);
     }
 
     /**
@@ -295,7 +345,13 @@ class SostituzioniTurno
     /** Il turno è ancora di chi lo cede e deve ancora iniziare. */
     private function ancoraSuo(?TurnoAssegnazione $a): bool
     {
-        return $a !== null && $a->isConfermata() && $a->ore_effettive === null && $a->socio !== null && $a->turno?->iniziato() === false;
+        return $a !== null && $a->isConfermata() && $a->ore_effettive === null && $a->socio !== null && $this->daFare($a->turno);
+    }
+
+    /** Deve ancora iniziare e il suo evento non è annullato. */
+    private function daFare(?Turno $turno): bool
+    {
+        return $turno !== null && ! $turno->iniziato() && ! $turno->evento()->withoutGlobalScopes()->whereNotNull('annullato_at')->exists();
     }
 
     private function passaOppureAspetta(ScambioTurno $scambio): ScambioTurno
@@ -325,6 +381,9 @@ class SostituzioniTurno
         }
         if ($scambio->con_assegnazione_id !== null && ! $this->ancoraSuo($scambio->inCambio)) {
             $this->errore('Il turno offerto in cambio è già iniziato o non è più disponibile.');
+        }
+        if ($scambio->inCambio?->turno_id === $scambio->assegnazione->turno_id) {
+            $this->errore('Siete già nello stesso turno: non c\'è nulla da scambiare.');
         }
         $tranne = array_values(array_filter([$scambio->assegnazione_id, $scambio->con_assegnazione_id]));
         if ($this->adatti($scambio->assegnazione->turno, $scambio->sostituto, $tranne)->isEmpty()

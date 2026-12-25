@@ -17,6 +17,11 @@
             <i class="bi bi-trash3 me-1"></i>Cestino
         </a>
         @endif
+        @if ($organi !== [] && $anni !== [])
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#libroModal">
+            <i class="bi bi-book me-1"></i>Libro dei verbali
+        </button>
+        @endif
         @can('create', \App\Models\Verbale::class)
         <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#verbaleModal">
             <i class="bi bi-plus-lg me-1"></i>Nuovo Verbale
@@ -125,12 +130,14 @@
                             <a href="{{ route('allegati.index', ['verbali', $verbale->id]) }}" class="btn btn-sm btn-outline-secondary" title="Allegati">
                                 <i class="bi bi-paperclip"></i><span class="visually-hidden">Allegati</span>
                             </a>
+                            @if ($firmati === 0)
                             @can('update', $verbale)
                             <a href="{{ route('verbali.index', array_merge(request()->query(), ['edit' => $verbale->id])) }}"
                                class="btn btn-sm btn-outline-warning" title="Modifica">
                                 <i class="bi bi-pencil"></i>
                             </a>
                             @endcan
+                            @endif
                             @if (! $verbale->approvato)
                                 @can('approve', $verbale)
                                 <form method="POST" action="{{ route('verbali.approva', $verbale) }}" class="d-inline"
@@ -146,6 +153,7 @@
                                     @include('documenti-verbali-scadenze._visibilita-soci', ['azione' => route('verbali.visibilita', $verbale), 'visibile' => $verbale->visibile_ai_soci, 'conferma' => 'Mostrare questo verbale a tutti i soci? Leggeranno anche i nomi scritti tra i presenti e nel testo. Gli allegati restano riservati.'])
                                 @endcan
                             @endif
+                            @if ($firmati === 0)
                             @can('delete', $verbale)
                             <form method="POST" action="{{ route('verbali.destroy', $verbale) }}" class="d-inline"
                                   data-conferma="Sei sicuro di voler eliminare questo verbale?">
@@ -156,6 +164,7 @@
                                 </button>
                             </form>
                             @endcan
+                            @endif
                         </td>
                     </tr>
                 @empty
@@ -214,37 +223,53 @@
                 @if ($verbale->firmatari->isEmpty())
                     <p class="text-muted small mb-2">Nessun firmatario registrato.</p>
                 @else
+                    @if ($verbale->firmatari->whereNotNull('firmato_at')->isNotEmpty())
+                        <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <span><i class="bi bi-lock me-1"></i>Il verbale è firmato: testo e allegati non si cambiano.</span>
+                            @can('update', $verbale)
+                            <form method="POST" action="{{ route('verbali.riapri', $verbale) }}" data-conferma="Riaprire il verbale? Tutte le firme si annullano e vanno raccolte di nuovo.">
+                                @csrf
+                                <button type="submit" class="btn btn-outline-danger">Riapri</button>
+                            </form>
+                            @endcan
+                        </div>
+                    @endif
                     <ul class="list-group mb-3">
                         @foreach ($verbale->firmatari as $firmatario)
-                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
                                 <span>
                                     {{ $firmatario->nominativo }}
                                     @if ($firmatario->ruolo)<span class="badge bg-light text-dark border ms-1">{{ $firmatario->ruolo }}</span>@endif
                                     @if ($firmatario->firmato_at)
-                                        <span class="badge bg-success ms-1">Firmato il {{ $firmatario->firmato_at->format('d/m/Y H:i') }}</span>
+                                        <span class="badge bg-success ms-1 text-wrap">{{ $firmatario->descrizioneFirma() }}</span>
                                     @else
                                         <span class="badge bg-warning text-dark ms-1">Da firmare</span>
+                                        @if ($firmatario->invitato_il)<span class="small text-muted ms-1">link inviato il {{ $firmatario->invitato_il->timezone('Europe/Rome')->format('d/m/Y H:i') }}</span>@endif
                                     @endif
                                 </span>
                                 @can('update', $verbale)
-                                <span>
-                                    @if (! $firmatario->firmato_at)
-                                    <form method="POST" action="{{ route('verbali.firmatari.firma', [$verbale, $firmatario]) }}" class="d-inline">
+                                @if (! $firmatario->firmato_at)
+                                <span class="d-flex flex-wrap gap-2">
+                                    @if ($firmatario->indirizzo())
+                                    <form method="POST" action="{{ route('verbali.firmatari.invita', [$verbale, $firmatario]) }}">
                                         @csrf
-                                        <button type="submit" class="btn btn-sm btn-outline-success" title="Registra firma">
-                                            <i class="bi bi-pen"></i>
-                                        </button>
+                                        <button type="submit" class="btn btn-outline-primary">{{ $firmatario->invitato_il ? 'Rimanda il link' : 'Manda il link per firmare' }}</button>
                                     </form>
                                     @endif
-                                    <form method="POST" action="{{ route('verbali.firmatari.destroy', [$verbale, $firmatario]) }}" class="d-inline"
+                                    <form method="POST" action="{{ route('verbali.firmatari.firma', [$verbale, $firmatario]) }}" data-conferma="Segnare che ha firmato la copia su carta? Da quel momento il testo non si cambia.">
+                                        @csrf
+                                        <button type="submit" class="btn btn-outline-success">Ha firmato su carta</button>
+                                    </form>
+                                    <form method="POST" action="{{ route('verbali.firmatari.destroy', [$verbale, $firmatario]) }}"
                                           data-conferma="Rimuovere questo firmatario?">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Rimuovi">
-                                            <i class="bi bi-x-lg"></i>
+                                        <button type="submit" class="btn btn-outline-danger" title="Rimuovi">
+                                            <i class="bi bi-x-lg"></i><span class="visually-hidden">Rimuovi {{ $firmatario->nominativo }}</span>
                                         </button>
                                     </form>
                                 </span>
+                                @endif
                                 @endcan
                             </li>
                         @endforeach
@@ -287,6 +312,37 @@
     </div>
 </div>
 @endforeach
+
+@if ($organi !== [] && $anni !== [])
+<div class="modal fade" id="libroModal" tabindex="-1" aria-labelledby="libroModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST" action="{{ route('verbali.libro.store') }}">
+                @csrf
+                <div class="modal-header">
+                    <h5 class="modal-title" id="libroModalLabel">Libro dei verbali</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Un PDF con tutti i verbali di un organo per un anno, l'indice e le pagine numerate.</p>
+                    <div class="mb-3">
+                        <label for="libro-organo" class="form-label">Organo</label>
+                        <select class="form-select" id="libro-organo" name="organo">@foreach ($organi as $organo)<option value="{{ $organo }}">{{ $organo }}</option>@endforeach</select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="libro-anno" class="form-label">Anno</label>
+                        <select class="form-select" id="libro-anno" name="anno">@foreach ($anni as $a)<option value="{{ $a }}">{{ $a }}</option>@endforeach</select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>
+                    <button type="submit" class="btn btn-primary">Prepara il PDF</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endif
 
 {{-- Modal create/edit (pattern legacy: ?edit=<uuid> precompila e auto-apre) --}}
 @can('create', \App\Models\Verbale::class)

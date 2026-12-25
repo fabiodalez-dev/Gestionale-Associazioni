@@ -15,6 +15,7 @@ use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\RichiestaIscrizione;
 use App\Models\Socio;
+use App\Models\Verbale;
 use App\Observers\AccountObserver;
 use App\Observers\EventoGoogleCalendarObserver;
 use App\Observers\PrenotazioneObserver;
@@ -43,6 +44,7 @@ use Spatie\Health\Checks\Checks\QueueCheck;
 use Spatie\Health\Checks\Checks\ScheduleCheck;
 use Spatie\Health\Checks\Checks\UsedDiskSpaceCheck;
 use Spatie\Health\Facades\Health;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -117,6 +119,15 @@ class AppServiceProvider extends ServiceProvider
         Quota::observe(QuotaObserver::class);
         Prenotazione::observe(PrenotazioneObserver::class);
         Account::observe(AccountObserver::class);
+
+        // Gli allegati di un verbale fanno parte di ciò che si firma: dopo la prima firma non cambiano
+        $verbaleAperto = function (Media $media): void {
+            if ($media->model_type === (new Verbale)->getMorphClass()) {
+                Verbale::allTenants()->lockForUpdate()->find($media->model_id)?->controllaNonFirmato();
+            }
+        };
+        Media::saving($verbaleAperto);
+        Media::deleting($verbaleAperto);
     }
 
     /**

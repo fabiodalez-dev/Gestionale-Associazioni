@@ -1,5 +1,9 @@
 {{-- Allegati di un modello con HaAllegati: $tipo (chiave di AllegatiController::TIPI), $modello --}}
-@php($allegati = $modello->getMedia(\App\Models\Verbale::COLLEZIONE_ALLEGATI))
+@php
+    $allegati = $modello->getMedia(\App\Models\Verbale::COLLEZIONE_ALLEGATI);
+    // Gli allegati di un verbale firmato fanno parte di ciò che è stato firmato
+    $bloccati = $modello instanceof \App\Models\Verbale && $modello->firmato();
+@endphp
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
         <span class="fw-semibold"><i class="bi bi-paperclip me-1"></i>Allegati</span>
@@ -16,19 +20,21 @@
                     </a>
                     <span class="d-flex align-items-center gap-2 text-nowrap">
                         <span class="small text-muted">{{ $allegato->human_readable_size }} · {{ $allegato->created_at?->format('d/m/Y') }}</span>
-                        @can('update', $modello)
+                        @if (! $bloccati && auth()->user()?->can('update', $modello))
                             <form method="POST" action="{{ route('allegati.destroy', [$tipo, $modello->getKey(), $allegato->id]) }}" data-conferma="Eliminare questo allegato?">
                                 @csrf
                                 @method('DELETE')
                                 <button class="btn btn-sm btn-outline-danger" title="Elimina"><i class="bi bi-trash"></i><span class="visually-hidden">Elimina {{ \App\Http\Controllers\AllegatiController::nomeAllegato($allegato) }}</span></button>
                             </form>
-                        @endcan
+                        @endif
                     </span>
                 </li>
             @endforeach
         </ul>
     @endif
-    @can('update', $modello)
+    @if ($bloccati)
+        <div class="card-footer small"><i class="bi bi-lock me-1"></i>Il verbale è firmato: gli allegati non si cambiano. Per farlo, riapri il verbale.</div>
+    @elseif (auth()->user()?->can('update', $modello))
         <div class="card-footer">
             <form method="POST" action="{{ route('allegati.store', [$tipo, $modello->getKey()]) }}" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-start">
                 @csrf
@@ -42,5 +48,5 @@
                 <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-upload me-1"></i>Carica</button>
             </form>
         </div>
-    @endcan
+    @endif
 </div>

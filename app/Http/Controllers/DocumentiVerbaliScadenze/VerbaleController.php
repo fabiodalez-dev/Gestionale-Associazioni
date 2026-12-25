@@ -12,12 +12,15 @@ use App\Models\Utente;
 use App\Models\Verbale;
 use App\Models\VerbaleFirmatario;
 use App\Services\Struttura\ModelliDelibera;
+use App\Services\Verbali\FirmaVerbale;
 use App\Services\Verbali\PdfVerbale;
+use Closure;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -28,11 +31,14 @@ use Illuminate\View\View;
  * Irrigidimenti rispetto al legacy:
  * - la modifica di un verbale approvato è riservata agli admin e azzera l'approvazione;
  * - l'approvazione è riservata agli admin;
- * - delete/update verificano l'esistenza del record (404 se assente).
+ * - delete/update verificano l'esistenza del record (404 se assente);
+ * - dalla prima firma testo e allegati sono bloccati: si riapre, e le firme cadono.
  */
 class VerbaleController extends Controller
 {
     use AuthorizesRequests;
+
+    public function __construct(private readonly FirmaVerbale $firme) {}
 
     public function index(Request $request): View
     {
@@ -65,7 +71,7 @@ class VerbaleController extends Controller
         $verbaleInModifica = null;
         if ($request->filled('edit')) {
             $verbaleInModifica = Verbale::query()->find($request->query('edit'));
-            $verbaleInModifica = $request->user()?->can('update', $verbaleInModifica) === true ? $verbaleInModifica : null;
+            $verbaleInModifica = $verbaleInModifica?->firmato() === false && $request->user()?->can('update', $verbaleInModifica) === true ? $verbaleInModifica : null;
         }
 
         // Gli elenchi servono solo ai moduli: chi legge e basta non li riceve
@@ -92,6 +98,7 @@ class VerbaleController extends Controller
             'type' => $type,
             'annoFiltro' => $annoFiltro,
             'anni' => $this->anniDisponibili(),
+            'organi' => Verbale::query()->distinct()->orderBy('tipo_riunione')->pluck('tipo_riunione')->all(),
             'tipiRiunione' => Verbale::TIPI_RIUNIONE,
             'assemblee' => Verbale::ASSEMBLEE,
             'soci' => $soci,
@@ -131,29 +138,32 @@ class VerbaleController extends Controller
 
     public function update(SalvaVerbaleRequest $request, Verbale $verbale): RedirectResponse
     {
-        $eraApprovato = (bool) $verbale->approvato;
+        return $this->esito(fn (): string => DB::transaction(function () use ($request, $verbale): string {
+            // Riletto sotto blocco: qualcuno può averlo appena firmato
+            $verbale = Verbale::query()->lockForUpdate()->findOrFail($verbale->id);
+            $verbale->controllaNonFirmato();
+            $eraApprovato = (bool) $verbale->approvato;
 
-        $verbale->fill($request->validated());
+            $verbale->fill($request->validated());
 
-        // Se la data cambia anno, il verbale viene rinumerato nel nuovo anno (f.17)
-        $nuovoAnno = (int) $verbale->data_riunione->year;
-        if ($verbale->anno !== $nuovoAnno) {
-            $verbale->anno = $nuovoAnno;
-            $verbale->numero = Verbale::prossimoNumero($nuovoAnno);
-        }
+            // Se la data cambia anno, il verbale viene rinumerato nel nuovo anno (f.17)
+            $nuovoAnno = (int) $verbale->data_riunione->year;
+            if ($verbale->anno !== $nuovoAnno) {
+                $verbale->anno = $nuovoAnno;
+                $verbale->numero = Verbale::prossimoNumero($nuovoAnno);
+            }
 
-        // Irrigidimento spec §6: la modifica azzera l'approvazione
-        if ($eraApprovato) {
-            $verbale->azzeraApprovazione();
-        }
+            // Irrigidimento spec §6: la modifica azzera l'approvazione
+            if ($eraApprovato) {
+                $verbale->azzeraApprovazione();
+            }
 
-        $verbale->save();
+            $verbale->save();
 
-        $messaggio = $eraApprovato
-            ? 'Verbale aggiornato con successo! L\'approvazione è stata azzerata: il verbale va riapprovato.'
-            : 'Verbale aggiornato con successo!';
-
-        return redirect()->route('verbali.index')->with('success', $messaggio);
+            return $eraApprovato
+                ? 'Verbale aggiornato con successo! L\'approvazione è stata azzerata: il verbale va riapprovato.'
+                : 'Verbale aggiornato con successo!';
+        }));
     }
 
     /**
@@ -217,9 +227,26 @@ class VerbaleController extends Controller
     {
         $this->authorize('delete', $verbale);
 
-        $verbale->delete();
+        return $this->esito(fn (): string => DB::transaction(function () use ($verbale): string {
+            Verbale::query()->lockForUpdate()->findOrFail($verbale->id)->delete();
 
-        return redirect()->route('verbali.index')->with('success', 'Verbale spostato nel cestino.');
+            return 'Verbale spostato nel cestino.';
+        }));
+    }
+
+    /**
+     * Esegue l'azione e torna all'elenco. Un rifiuto diventa un avviso: fra
+     * gli errori del modulo aprirebbe la finestra del nuovo verbale.
+     *
+     * @param  Closure(): string  $azione  restituisce il messaggio di conferma
+     */
+    private function esito(Closure $azione): RedirectResponse
+    {
+        try {
+            return redirect()->route('verbali.index')->with('success', $azione());
+        } catch (ValidationException $e) {
+            return redirect()->route('verbali.index')->with('error', $e->getMessage());
+        }
     }
 
     public function cestino(): View
@@ -267,7 +294,7 @@ class VerbaleController extends Controller
     {
         $this->authorize('view', $verbale);
 
-        return $pdf->scarica($verbale);
+        return $pdf->scarica($verbale, conAllegati: true);
     }
 
     // ----- Firmatari strutturati (estensione §6.2) -----
@@ -285,19 +312,44 @@ class VerbaleController extends Controller
         return redirect()->route('verbali.index')->with('success', 'Firmatario aggiunto con successo!');
     }
 
-    /**
-     * Registra la firma del firmatario (firmato_at = adesso).
-     */
-    public function firmaFirmatario(Request $request, Verbale $verbale, VerbaleFirmatario $firmatario): RedirectResponse
+    /** Manda al firmatario il link personale per leggere e firmare. */
+    public function invitaFirmatario(Verbale $verbale, VerbaleFirmatario $firmatario): RedirectResponse
     {
         $this->authorize('update', $verbale);
         abort_if($firmatario->verbale_id !== $verbale->id, 404);
 
-        if ($firmatario->firmato_at === null) {
-            $firmatario->update(['firmato_at' => now()]);
-        }
+        return $this->esito(function () use ($firmatario): string {
+            $this->firme->invita($firmatario);
 
-        return redirect()->route('verbali.index')->with('success', 'Firma registrata con successo!');
+            return 'Link per la firma inviato a '.$firmatario->nominativo.'.';
+        });
+    }
+
+    /** Annulla le firme per poter correggere il testo. */
+    public function riapri(Verbale $verbale): RedirectResponse
+    {
+        $this->authorize('update', $verbale);
+
+        return $this->esito(function () use ($verbale): string {
+            $this->firme->riapri($verbale);
+
+            return 'Verbale riaperto: le firme sono annullate e vanno raccolte di nuovo.';
+        });
+    }
+
+    /**
+     * Segna una firma raccolta su carta. Con il codice firma solo la persona, dal suo link.
+     */
+    public function firmaFirmatario(Verbale $verbale, VerbaleFirmatario $firmatario): RedirectResponse
+    {
+        $this->authorize('update', $verbale);
+        abort_if($firmatario->verbale_id !== $verbale->id, 404);
+
+        return $this->esito(function () use ($firmatario): string {
+            $this->firme->segnaSuCarta($firmatario);
+
+            return 'Firma su carta registrata.';
+        });
     }
 
     public function destroyFirmatario(Verbale $verbale, VerbaleFirmatario $firmatario): RedirectResponse
@@ -305,8 +357,11 @@ class VerbaleController extends Controller
         $this->authorize('update', $verbale);
         abort_if($firmatario->verbale_id !== $verbale->id, 404);
 
-        $firmatario->delete();
+        return $this->esito(fn (): string => DB::transaction(function () use ($verbale, $firmatario): string {
+            Verbale::query()->lockForUpdate()->findOrFail($verbale->id);
+            VerbaleFirmatario::query()->findOrFail($firmatario->id)->delete();
 
-        return redirect()->route('verbali.index')->with('success', 'Firmatario rimosso con successo!');
+            return 'Firmatario rimosso con successo!';
+        }));
     }
 }

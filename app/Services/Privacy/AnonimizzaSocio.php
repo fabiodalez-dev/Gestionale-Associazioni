@@ -4,6 +4,7 @@ namespace App\Services\Privacy;
 
 use App\Models\Abilitazione;
 use App\Models\CalendarioFeedToken;
+use App\Models\CandidatoSeduta;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Consenso;
 use App\Models\DiscussioneIscrizione;
@@ -73,6 +74,7 @@ class AnonimizzaSocio
         activity()->withoutLogging(function () use ($socio): void {
             DB::transaction(function () use ($socio): void {
                 $this->pulisciRegistro($socio);
+                CandidatoSeduta::svuota(RichiestaIscrizione::query()->withoutGlobalScopes()->where('socio_id', $socio->id));
                 // La domanda approvata ripete i dati della scheda
                 RichiestaIscrizione::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->toBase()->update(['dati_form' => '[]', 'motivo_rifiuto' => null, 'ricorso_motivi' => null]);
                 foreach (self::DA_CANCELLARE as $modello) {

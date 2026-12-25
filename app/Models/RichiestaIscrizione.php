@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\URL;
 
@@ -164,6 +165,22 @@ class RichiestaIscrizione extends Model implements HaScadenze
         $nome = trim(($persona->nome ?? $dati['nome'] ?? '').' '.($persona->cognome ?? $dati['cognome'] ?? ''));
 
         return $nome !== '' ? $nome : 'un richiedente';
+    }
+
+    /** Chi entra, non chi ha compilato: la domanda di un minore la manda il genitore. */
+    public function nomeCandidato(): string
+    {
+        return $this->socio->nome_completo ?? (trim(($this->dati_form['nome'] ?? '').' '.($this->dati_form['cognome'] ?? '')) ?: $this->nomeRichiedente());
+    }
+
+    /**
+     * Sedute del direttivo in cui è stata portata la domanda.
+     *
+     * @return HasMany<CandidatoSeduta, $this>
+     */
+    public function sedute(): HasMany
+    {
+        return $this->hasMany(CandidatoSeduta::class, 'richiesta_id');
     }
 
     /**

@@ -469,6 +469,31 @@ CREATE TABLE `campi_personalizzati` (
   CONSTRAINT `campi_personalizzati_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `candidati_seduta`;
+CREATE TABLE `candidati_seduta` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `seduta_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `richiesta_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `esito` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `motivo` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `tipo_socio` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `favorevoli` smallint unsigned DEFAULT NULL,
+  `contrari` smallint unsigned DEFAULT NULL,
+  `astenuti` smallint unsigned DEFAULT NULL,
+  `conclusa_at` datetime DEFAULT NULL,
+  `errore` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_candidati_seduta` (`seduta_id`,`richiesta_id`),
+  KEY `candidati_seduta_associazione_id_foreign` (`associazione_id`),
+  KEY `candidati_seduta_richiesta_id_foreign` (`richiesta_id`),
+  CONSTRAINT `candidati_seduta_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `candidati_seduta_richiesta_id_foreign` FOREIGN KEY (`richiesta_id`) REFERENCES `richieste_iscrizione` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `candidati_seduta_seduta_id_foreign` FOREIGN KEY (`seduta_id`) REFERENCES `sedute_ammissione` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `candidature`;
 CREATE TABLE `candidature` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -3869,6 +3894,32 @@ CREATE TABLE `sedi` (
   CONSTRAINT `sedi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `sedute_ammissione`;
+CREATE TABLE `sedute_ammissione` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `riunione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `punto_indice` smallint unsigned DEFAULT NULL,
+  `delibera_numero` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `delibera_data` date DEFAULT NULL,
+  `favorevoli` smallint unsigned DEFAULT NULL,
+  `contrari` smallint unsigned DEFAULT NULL,
+  `astenuti` smallint unsigned DEFAULT NULL,
+  `genera_tessera` tinyint(1) NOT NULL DEFAULT '0',
+  `genera_quota` tinyint(1) NOT NULL DEFAULT '0',
+  `registrata_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `registrata_at` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `sedute_ammissione_riunione_id_unique` (`riunione_id`),
+  KEY `sedute_ammissione_associazione_id_foreign` (`associazione_id`),
+  KEY `sedute_ammissione_registrata_da_foreign` (`registrata_da`),
+  CONSTRAINT `sedute_ammissione_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `sedute_ammissione_registrata_da_foreign` FOREIGN KEY (`registrata_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `sedute_ammissione_riunione_id_foreign` FOREIGN KEY (`riunione_id`) REFERENCES `riunioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `segnalazioni_safeguarding`;
 CREATE TABLE `segnalazioni_safeguarding` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -5020,6 +5071,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_25_130000_create_schede_minore_tables', 1),
 ('2026_12_25_140000_create_squadre_tables', 1),
 ('2026_12_26_010001_add_invio_email_to_tessere', 1),
+('2026_12_26_020001_create_sedute_ammissione_tables', 1),
 ('2026_12_26_030000_add_natura_scelta_to_categorie_movimento', 1),
 ('2026_12_26_040000_add_valore_orario_volontari', 1),
 ('2026_12_26_050001_create_comunicazioni_programmate_table', 1),

@@ -147,7 +147,7 @@
                                     @if ($votazione->note)<div class="small mt-1">{{ $votazione->note }}</div>@endif
                                     @if ($votazione->isOnline())<div class="small mt-1">Voto online {{ $votazione->segreta ? 'segreto' : 'palese' }}, chiuso alle {{ $votazione->chiusa_at?->format('H:i') }}.</div>@endif
                                 </span>
-                                @if ($riunione->isSvolta() && ! $votazione->isOnline())
+                                @if ($riunione->isSvolta() && ! $votazione->isOnline() && $puntoAmmissioni !== $i)
                                     <button type="button" class="btn btn-sm btn-outline-dark"
                                             data-bs-toggle="modal" data-bs-target="#votazioneModal"
                                             data-punto="{{ $i }}" data-titolo="{{ $titolo }}"
@@ -167,6 +167,8 @@
                                 </div>
                                 <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-phone me-1"></i>Apri il voto online</button>
                             </form>
+                        @elseif ($riunione->isSvolta() && $puntoAmmissioni === $i)
+                            <span class="small text-muted">I voti si registrano in «Ammissione di nuovi soci», qui sotto.</span>
                         @elseif ($riunione->isSvolta())
                             <button type="button" class="btn btn-sm btn-outline-primary"
                                     data-bs-toggle="modal" data-bs-target="#votazioneModal"
@@ -308,6 +310,27 @@
                     </form>
                 </div>
             @endif
+        </div>
+        @endif
+
+        {{-- Ammissione di nuovi soci --}}
+        @if ($vedeAmmissioni)
+        <div class="card mb-4">
+            <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <h6 class="mb-1"><i class="bi bi-person-check me-2"></i>Ammissione di nuovi soci</h6>
+                    <span class="text-muted small">
+                        @if ($riunione->sedutaAmmissione?->registrata())
+                            Delibera n. {{ $riunione->sedutaAmmissione->delibera_numero }}: {{ $riunione->sedutaAmmissione->candidati_count }} {{ $riunione->sedutaAmmissione->candidati_count === 1 ? 'domanda' : 'domande' }}.
+                        @elseif ($riunione->sedutaAmmissione?->candidati_count)
+                            {{ $riunione->sedutaAmmissione->candidati_count }} {{ $riunione->sedutaAmmissione->candidati_count === 1 ? 'domanda da decidere' : 'domande da decidere' }}.
+                        @else
+                            Scegli le domande da decidere, registra i voti e stampa l'allegato per le firme.
+                        @endif
+                    </span>
+                </div>
+                <a href="{{ route('riunioni.ammissioni', $riunione) }}" class="btn btn-outline-primary">Candidati e voti</a>
+            </div>
         </div>
         @endif
 

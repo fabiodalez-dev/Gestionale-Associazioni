@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Spatie\MediaLibrary\HasMedia;
 
 /**
@@ -232,6 +233,16 @@ class Riunione extends Model implements HasMedia
     public function conflitti(): HasMany
     {
         return $this->hasMany(ConflittoRiunione::class, 'riunione_id');
+    }
+
+    /**
+     * Domande di iscrizione portate in questa riunione.
+     *
+     * @return HasOne<SedutaAmmissione, $this>
+     */
+    public function sedutaAmmissione(): HasOne
+    {
+        return $this->hasOne(SedutaAmmissione::class, 'riunione_id');
     }
 
     /**

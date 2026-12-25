@@ -4,6 +4,7 @@ namespace App\Services\Privacy;
 
 use App\Models\Abilitazione;
 use App\Models\Account;
+use App\Models\CandidatoSeduta;
 use App\Models\Carnet;
 use App\Models\ConsegnaMateriale;
 use App\Models\Convocato;
@@ -256,10 +257,11 @@ class DatiPersonali
                     'acconto_e_saldo' => $p->pagamenti()->withoutGlobalScopes()->get()->map->only(['tipo', 'importo', 'entro', 'pagato_at'])->all(),
                 ], ['qr_token', 'gateway_transaction_id', 'checkin_utente_id', 'approvata_da']))
                 ->all(),
-            'richieste_iscrizione' => $this->righe(
-                RichiestaIscrizione::query()->withoutGlobalScopes()->where('account_id', $account->id)->get(),
-                ['gestita_da'],
-            ),
+            'richieste_iscrizione' => RichiestaIscrizione::query()->withoutGlobalScopes()->where('account_id', $account->id)
+                ->with(['sedute' => fn ($q) => $q->withoutGlobalScopes(), 'sedute.seduta' => fn ($q) => $q->withoutGlobalScopes()])->get()
+                ->map(fn (RichiestaIscrizione $r) => $this->riga($r, [
+                    'sedute' => $r->sedute->map(fn (CandidatoSeduta $c): array => ['delibera' => $c->seduta?->delibera_numero, 'esito' => $c->esito, 'motivo' => $c->motivo, 'voti' => $c->seduta === null ? null : $c->voti($c->seduta)])->all(),
+                ], ['gestita_da']))->all(),
         ];
 
         if (! $conIntestazione) {

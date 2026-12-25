@@ -27,15 +27,18 @@ class IscrizioniSettings extends ImpostazioniAssociazione
     /** Giorni per il ricorso contro un rifiuto, 0 = non previsto dallo statuto. */
     public int $ricorso_giorni;
 
+    /** Data di nascita dei candidati nell'allegato al verbale con le ammissioni. */
+    public bool $seduta_data_nascita;
+
     public static function group(): string
     {
         return 'iscrizioni';
     }
 
-    /** I termini non hanno mai avuto una colonna su `associazioni`. */
+    /** Queste non hanno mai avuto una colonna su `associazioni`. */
     public static function colonne(): array
     {
-        return array_values(array_diff(static::proprieta(), ['giorni_decisione', 'ricorso_giorni']));
+        return array_values(array_diff(static::proprieta(), ['giorni_decisione', 'ricorso_giorni', 'seduta_data_nascita']));
     }
 
     public function diretta(): bool
@@ -54,6 +57,7 @@ class IscrizioniSettings extends ImpostazioniAssociazione
                 : Associazione::MODALITA_PREISCRIZIONE,
             'giorni_decisione' => max(0, min(365, (int) ($valori['giorni_decisione'] ?? 60))),
             'ricorso_giorni' => max(0, min(365, (int) ($valori['ricorso_giorni'] ?? 0))),
+            'seduta_data_nascita' => filter_var($valori['seduta_data_nascita'] ?? false, FILTER_VALIDATE_BOOLEAN),
             'iscrizione_form_config' => is_array($valori['iscrizione_form_config'] ?? null) && $valori['iscrizione_form_config'] !== []
                 ? $valori['iscrizione_form_config']
                 : null,

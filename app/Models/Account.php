@@ -187,6 +187,8 @@ class Account extends Authenticatable implements ExportsPersonalData, MustVerify
                     ])->save();
                 });
 
+            CandidatoSeduta::svuota(RichiestaIscrizione::withoutGlobalScopes()->where('account_id', $this->id));
+
             // Domande rifiutate: restano stato e date, spariscono i dati e i
             // motivi del ricorso; un ricorso non ancora deciso è ritirato
             RichiestaIscrizione::withoutGlobalScopes()

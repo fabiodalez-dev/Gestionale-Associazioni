@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Iscrizioni\RichiestaIscrizioneController;
 use App\Http\Controllers\Iscrizioni\RicorsoIscrizioneController;
+use App\Http\Controllers\Iscrizioni\SedutaAmmissioneController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -20,6 +21,18 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth', 'tenant'])->group(function () {
     Route::get('/richieste-iscrizione', [RichiestaIscrizioneController::class, 'index'])
         ->name('richieste-iscrizione.index');
+
+    // Ammissione in una riunione del direttivo: candidati, voti, delibera, PDF per il verbale
+    Route::post('/richieste-iscrizione/porta-in-seduta', [SedutaAmmissioneController::class, 'porta'])->name('richieste-iscrizione.seduta');
+    Route::prefix('/riunioni/{riunione}/ammissioni')->group(function (): void {
+        Route::get('/', [SedutaAmmissioneController::class, 'show'])->name('riunioni.ammissioni');
+        Route::delete('candidati/{candidato}', [SedutaAmmissioneController::class, 'togli'])->whereUuid('candidato')->name('riunioni.ammissioni.togli');
+        Route::post('delibera', [SedutaAmmissioneController::class, 'delibera'])->name('riunioni.ammissioni.delibera');
+        Route::post('prosegui', [SedutaAmmissioneController::class, 'prosegui'])->name('riunioni.ammissioni.prosegui');
+        Route::get('pdf', [SedutaAmmissioneController::class, 'pdf'])->name('riunioni.ammissioni.pdf');
+        Route::post('verbale', [SedutaAmmissioneController::class, 'allega'])->name('riunioni.ammissioni.verbale');
+    });
+
     Route::post('/richieste-iscrizione/{richiesta}/approva', [RichiestaIscrizioneController::class, 'approva'])
         ->name('richieste-iscrizione.approva');
     Route::post('/richieste-iscrizione/{richiesta}/rifiuta', [RichiestaIscrizioneController::class, 'rifiuta'])

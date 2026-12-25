@@ -66,7 +66,7 @@ class AddettoCheckinTest extends TestCase
         $this->assertArrayHasKey('addetto_checkin', RuoliAssociazione::RUOLI_STAFF);
         $this->assertSame('Addetto check-in', RuoliAssociazione::label('addetto_checkin'));
         $this->assertEqualsCanonicalizing(
-            ['checkin.view', 'checkin.create', 'manuale.view', 'presenze.create'],
+            ['checkin.view', 'checkin.create', 'manuale.view', 'presenze.create', 'attivita.gestire'],
             RuoliAssociazione::permessi('addetto_checkin'),
         );
 

@@ -5,6 +5,8 @@ namespace App\Services\Pagamenti;
 use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Donazione;
+use App\Models\PagamentoCumulativo;
+use App\Models\PagamentoCumulativoRiga;
 use App\Models\PagamentoDaVerificare;
 use App\Models\PagamentoPrenotazione;
 use App\Models\PagamentoSatispay;
@@ -18,6 +20,7 @@ use App\Models\Utente;
 use App\Notifications\Quote\BenvenutoSocioNotification;
 use App\Notifications\Quote\PagamentoQuotaNotification;
 use App\Notifications\Quote\RicevutaQuotaNotification;
+use App\Notifications\Quote\RiepilogoPagamentoUnicoNotification;
 use App\Services\Calendario\CalendarioAperture;
 use App\Services\Economia\DonazioneService;
 use App\Services\Economia\DonazioniRicorrenti;
@@ -299,6 +302,17 @@ class PaymentService
         return $this->payPalOrderFor($donazione, $returnUrl, $cancelUrl);
     }
 
+    /** Pagina del gateway scelto (stripe, paypal o satispay), null se non si apre. */
+    public function checkout(Pagabile $pagabile, string $gateway, string $returnUrl, string $cancelUrl): ?string
+    {
+        return match ($gateway) {
+            'stripe' => $this->stripeCheckoutFor($pagabile, $returnUrl, $cancelUrl),
+            'paypal' => $this->payPalOrderFor($pagabile, $returnUrl, $cancelUrl),
+            'satispay' => $this->createSatispay($pagabile, $returnUrl),
+            default => null,
+        };
+    }
+
     protected function stripeCheckoutFor(Pagabile $pagabile, string $returnUrl, string $cancelUrl): ?string
     {
         $config = PaymentGatewaySetting::forTenant($pagabile->getAssociazioneId());
@@ -477,6 +491,7 @@ class PaymentService
             Pagabile::TIPO_PRENOTAZIONE => $this->onPagamentoPrenotazioneCompletato($pagabileId, $associazioneId, 'stripe', $transactionId, $pagatore),
             Pagabile::TIPO_DONAZIONE => $this->onPagamentoDonazioneCompletato($pagabileId, $associazioneId, 'stripe', $transactionId),
             Pagabile::TIPO_PAGAMENTO_PRENOTAZIONE => $this->onPagamentoParzialeCompletato($pagabileId, $associazioneId, 'stripe', $transactionId, $pagatore),
+            Pagabile::TIPO_CUMULATIVO => $this->onPagamentoCumulativoCompletato($pagabileId, $associazioneId, 'stripe', $transactionId, is_numeric(data_get($session, 'amount_total')) ? ((int) data_get($session, 'amount_total')) / 100 : null, $pagatore),
             default => $this->onPaymentCompleted($pagabileId, $associazioneId, 'stripe', $transactionId, is_numeric(data_get($session, 'amount_total')) ? ((int) data_get($session, 'amount_total')) / 100 : null, $pagatore),
         };
 
@@ -588,6 +603,7 @@ class PaymentService
             Pagabile::TIPO_PRENOTAZIONE => $this->onPagamentoPrenotazioneCompletato($pagabileId, $associazioneId, 'satispay', $pagamentoId, $pagatore),
             Pagabile::TIPO_DONAZIONE => $this->onPagamentoDonazioneCompletato($pagabileId, $associazioneId, 'satispay', $pagamentoId),
             Pagabile::TIPO_PAGAMENTO_PRENOTAZIONE => $this->onPagamentoParzialeCompletato($pagabileId, $associazioneId, 'satispay', $pagamentoId, $pagatore),
+            Pagabile::TIPO_CUMULATIVO => $this->onPagamentoCumulativoCompletato($pagabileId, $associazioneId, 'satispay', $pagamentoId, $importo / 100, $pagatore),
             default => $this->onPaymentCompleted($pagabileId, $associazioneId, 'satispay', $pagamentoId, $importo / 100, $pagatore),
         };
 
@@ -646,6 +662,12 @@ class PaymentService
         // È il webhook a completare l'incasso (capture server-side)
         $capture = $this->paypal->captureOrder($config, $orderId);
 
+        if (! isset($capture['status'])) {
+            // Un ordine già incassato non si incassa di nuovo: se la notifica
+            // precedente si è interrotta a metà, lo stato è nei suoi dettagli
+            $capture = $this->paypal->showOrderDetails($config, $orderId);
+        }
+
         if ($capture === null || ($capture['status'] ?? null) !== 'COMPLETED') {
             Log::warning('PaymentService: capture PayPal non completato', ['order_id' => $orderId]);
 
@@ -687,12 +709,15 @@ class PaymentService
         }
 
         $pagatore = $pagatoreId !== null ? $this->accountPagatore($pagatoreId, $associazioneId) : null;
+        $catturato = data_get($capture, 'purchase_units.0.payments.captures.0.amount.value');
+        $catturato = is_numeric($catturato) ? (float) $catturato : null;
 
         $ok = match ($tipo) {
             Pagabile::TIPO_PRENOTAZIONE => $this->onPagamentoPrenotazioneCompletato($pagabileId, $associazioneId, 'paypal', $transactionId, $pagatore),
             Pagabile::TIPO_DONAZIONE => $this->onPagamentoDonazioneCompletato($pagabileId, $associazioneId, 'paypal', $transactionId),
             Pagabile::TIPO_PAGAMENTO_PRENOTAZIONE => $this->onPagamentoParzialeCompletato($pagabileId, $associazioneId, 'paypal', $transactionId, $pagatore),
-            default => $this->onPaymentCompleted($pagabileId, $associazioneId, 'paypal', $transactionId, is_numeric(data_get($capture, 'purchase_units.0.payments.captures.0.amount.value')) ? (float) data_get($capture, 'purchase_units.0.payments.captures.0.amount.value') : null, $pagatore),
+            Pagabile::TIPO_CUMULATIVO => $this->onPagamentoCumulativoCompletato($pagabileId, $associazioneId, 'paypal', $transactionId, $catturato, $pagatore),
+            default => $this->onPaymentCompleted($pagabileId, $associazioneId, 'paypal', $transactionId, $catturato, $pagatore),
         };
 
         return $ok ? EsitoWebhook::OK : EsitoWebhook::FALLITO;
@@ -759,6 +784,7 @@ class PaymentService
             Pagabile::TIPO_PRENOTAZIONE => Prenotazione::allTenants(),
             Pagabile::TIPO_DONAZIONE => Donazione::allTenants(),
             Pagabile::TIPO_PAGAMENTO_PRENOTAZIONE => PagamentoPrenotazione::allTenants(),
+            Pagabile::TIPO_CUMULATIVO => PagamentoCumulativo::allTenants(),
             default => Quota::allTenants(),
         };
 
@@ -775,7 +801,7 @@ class PaymentService
      */
     protected function parseCustomId(string $customId): array
     {
-        foreach ([Pagabile::TIPO_PRENOTAZIONE, Pagabile::TIPO_DONAZIONE, Pagabile::TIPO_PAGAMENTO_PRENOTAZIONE] as $tipo) {
+        foreach ([Pagabile::TIPO_PRENOTAZIONE, Pagabile::TIPO_DONAZIONE, Pagabile::TIPO_PAGAMENTO_PRENOTAZIONE, Pagabile::TIPO_CUMULATIVO] as $tipo) {
             $prefisso = $tipo.':';
 
             if (str_starts_with($customId, $prefisso)) {
@@ -840,6 +866,116 @@ class PaymentService
     {
         return app(DonazioneService::class)
             ->onPagamentoCompletato($donazioneId, $associazioneId, $gateway, $transactionId);
+    }
+
+    // ------------------------------------------------------------------
+    // Post-pagamento unico di più quote
+    // ------------------------------------------------------------------
+
+    /**
+     * Il denaro di un pagamento unico è arrivato. Prima si segna la
+     * transazione, poi ogni riga paga la sua quota in una transazione propria:
+     * se una si interrompe il webhook torna e riprende da quella, perché le
+     * righe già trattate hanno il loro esito.
+     */
+    public function onPagamentoCumulativoCompletato(string $id, string $associazioneId, string $gateway, string $transactionId, ?float $importo = null, ?Account $pagatore = null): bool
+    {
+        $pagamento = DB::transaction(function () use ($id, $associazioneId, $gateway, $transactionId, $importo): ?PagamentoCumulativo {
+            $pagamento = PagamentoCumulativo::allTenants()->where('associazione_id', $associazioneId)->lockForUpdate()->find($id);
+            if ($pagamento === null || ($pagamento->incassato_il !== null && $pagamento->gateway_transaction_id !== $transactionId)) {
+                $this->pagamentoUnicoDaVerificare($pagamento, $associazioneId, $gateway, $transactionId, $importo);
+
+                return null;
+            }
+            if ($pagamento->incassato_il === null) {
+                $pagamento->update(['gateway' => $gateway, 'gateway_transaction_id' => $transactionId, 'incassato_il' => now()]);
+            }
+
+            return $pagamento;
+        }, self::TENTATIVI_PAGAMENTO);
+
+        if ($pagamento === null) {
+            return true;
+        }
+        foreach ($pagamento->righe as $riga) {
+            $this->onPaymentCompleted((string) $riga->quota_id, $associazioneId, $gateway, $transactionId, (float) $riga->importo, $pagatore, $riga);
+        }
+        $this->riepilogoPagamentoUnico($pagamento);
+
+        return true;
+    }
+
+    /** Pagamento unico già incassato con un'altra transazione, o che non c'è più: tutto da rimborsare. */
+    private function pagamentoUnicoDaVerificare(?PagamentoCumulativo $pagamento, string $associazioneId, string $gateway, string $transactionId, ?float $importo): void
+    {
+        if (! Associazione::query()->whereKey($associazioneId)->exists()) {
+            return;
+        }
+        Log::warning('PaymentService: pagamento unico incassato due volte o non più presente, transazione da rimborsare', [
+            'pagamento_id' => $pagamento?->id, 'associazione_id' => $associazioneId, 'gateway' => $gateway, 'transaction_id' => $transactionId,
+        ]);
+        PagamentoDaVerificare::query()->withoutGlobalScopes()->firstOrCreate(['gateway' => $gateway, 'transaction_id' => $transactionId], [
+            'associazione_id' => $associazioneId,
+            'socio_id' => $pagamento->socio_id ?? $pagamento?->account?->socio_id,
+            'importo' => $importo ?? $pagamento?->importo,
+            'ricevuto_il' => now(),
+            'stato' => PagamentoDaVerificare::STATO_DA_VERIFICARE,
+            'nota' => PagamentoDaVerificare::DI_PAGAMENTO_UNICO.($pagamento !== null
+                ? " {$pagamento->codice} arrivato due volte: questo è il secondo incasso, da rimborsare per intero."
+                : ' che nel gestionale non c\'è più: da verificare per il rimborso.'),
+        ]);
+    }
+
+    /**
+     * Perché questa parte di un pagamento unico non può pagare la sua quota,
+     * null se può. Da chiamare con la quota bloccata.
+     */
+    public static function parteNonAccreditabile(?Quota $quota, PagamentoCumulativoRiga $riga): ?string
+    {
+        return match (true) {
+            $quota === null => 'la quota è stata eliminata dopo l\'avvio del pagamento',
+            $quota->isPagata() || filled($quota->gateway_transaction_id) => 'la quota risulta già pagata',
+            (int) round((float) $quota->importo * 100) !== $riga->centesimi() => 'l\'importo della quota è cambiato dopo l\'avvio del pagamento, la quota resta da pagare',
+            default => null,
+        };
+    }
+
+    /**
+     * Parte di un pagamento unico che non ha pagato la sua quota. Una
+     * transazione può avere più parti così: il numero della riga in fondo le
+     * distingue, perché transazione e gateway sono unici.
+     */
+    public function parteDaVerificare(PagamentoCumulativoRiga $riga, string $gateway, ?string $transactionId, string $motivo, ?string $ricevutoIl = null, ?string $utenteId = null): void
+    {
+        $codice = PagamentoCumulativo::allTenants()->whereKey($riga->pagamento_cumulativo_id)->value('codice');
+        PagamentoDaVerificare::query()->withoutGlobalScopes()->create([
+            'associazione_id' => $riga->associazione_id,
+            'quota_id' => $riga->quota_id,
+            'socio_id' => $riga->socio_id,
+            'gateway' => $gateway,
+            'transaction_id' => $transactionId === null ? null : "{$transactionId}#{$riga->posizione}",
+            'importo' => $riga->importo,
+            'ricevuto_il' => $ricevutoIl !== null ? Carbon::parse($ricevutoIl)->startOfDay() : now(),
+            'stato' => PagamentoDaVerificare::STATO_DA_VERIFICARE,
+            'nota' => PagamentoDaVerificare::DI_PAGAMENTO_UNICO." {$codice}, parte per «{$riga->descrizione}»: {$motivo}.",
+            'registrato_da' => $utenteId,
+        ]);
+        $riga->update(['esito' => PagamentoCumulativoRiga::DA_VERIFICARE]);
+
+        $socio = Socio::allTenants()->withTrashed()->find($riga->socio_id);
+        if ($socio !== null) {
+            $this->logSocioActivity($socio, 'Pagamento doppio da verificare', "Pagamento unico {$codice}, «{$riga->descrizione}»: {$motivo}.");
+        }
+    }
+
+    /** Un solo riepilogo a chi ha pagato, oltre alle conferme di ogni quota. */
+    public function riepilogoPagamentoUnico(PagamentoCumulativo $pagamento): void
+    {
+        $primo = PagamentoCumulativo::allTenants()->whereKey($pagamento->id)->whereNull('riepilogo_il')->update(['riepilogo_il' => now()]);
+        $chi = $pagamento->account ?? $pagamento->socio;
+        if ($primo === 1 && $chi !== null) {
+            $this->notifyBestEffort($chi, new RiepilogoPagamentoUnicoNotification($pagamento));
+        }
     }
 
     // ------------------------------------------------------------------
@@ -925,8 +1061,12 @@ class PaymentService
      * dello snapshot, quindi il 1020 resta una rete di sicurezza; se anche
      * l'ultimo tentativo fallisce il webhook risponde errore e il gateway lo
      * rimanda.
+     *
+     * Con $riga il denaro è una parte di un pagamento unico: la quota si paga
+     * solo se l'importo è ancora quello fermato all'avvio, e una riga già
+     * trattata non si tratta di nuovo.
      */
-    public function onPaymentCompleted(string $quotaId, string $associazioneId, string $gateway, string $transactionId, ?float $importoIncassato = null, ?Account $pagatore = null): bool
+    public function onPaymentCompleted(string $quotaId, string $associazioneId, string $gateway, string $transactionId, ?float $importoIncassato = null, ?Account $pagatore = null, ?PagamentoCumulativoRiga $riga = null): bool
     {
         $notifiche = [];
 
@@ -941,7 +1081,7 @@ class PaymentService
             ? PaganteOnline::per($pagatore, $socioId !== null ? Socio::allTenants()->withTrashed()->find($socioId) : null)
             : null;
 
-        $ok = DB::transaction(function () use ($quotaId, $associazioneId, $gateway, $transactionId, $importoIncassato, $annoAttivazione, $pagatore, $pagante, &$notifiche): bool {
+        $ok = DB::transaction(function () use ($quotaId, $associazioneId, $gateway, $transactionId, $importoIncassato, $annoAttivazione, $pagatore, $pagante, $riga, &$notifiche): bool {
             // Nuovo tentativo dopo un deadlock: si riparte senza le notifiche
             // raccolte da quello annullato
             $notifiche = [];
@@ -952,6 +1092,20 @@ class PaymentService
                 ->where('associazione_id', $associazioneId)
                 ->lockForUpdate()
                 ->first();
+
+            if ($riga !== null) {
+                $riga = PagamentoCumulativoRiga::allTenants()->lockForUpdate()->findOrFail($riga->id);
+                if ($riga->esito !== null) {
+                    return true;
+                }
+                $motivo = self::parteNonAccreditabile($quota, $riga);
+                if ($motivo !== null) {
+                    $this->parteDaVerificare($riga, $gateway, $transactionId, $motivo);
+
+                    return true;
+                }
+                $riga->update(['esito' => PagamentoCumulativoRiga::PAGATA]);
+            }
 
             if ($quota === null) {
                 // Quota sparita (eliminata, per esempio al ritiro da un corso,
@@ -1259,16 +1413,16 @@ class PaymentService
      * Notifica best-effort: ogni errore è solo loggato,
      * il flusso pagamenti non fallisce mai per colpa delle notifiche.
      */
-    protected function notifyBestEffort(Socio $socio, object $notification): void
+    protected function notifyBestEffort(Socio|Account $destinatario, object $notification): void
     {
         // Se chi chiama ha una transazione aperta si aspetta il commit: niente
         // conferme per un pagamento annullato, né invii con le righe bloccate
-        DB::afterCommit(function () use ($socio, $notification): void {
+        DB::afterCommit(function () use ($destinatario, $notification): void {
             try {
-                $socio->notify($notification);
+                $destinatario->notify($notification);
             } catch (\Throwable $e) {
                 Log::warning('PaymentService::notifyBestEffort', [
-                    'socio_id' => $socio->id,
+                    'destinatario_id' => $destinatario->id,
                     'notification' => $notification::class,
                     'error' => $e->getMessage(),
                 ]);

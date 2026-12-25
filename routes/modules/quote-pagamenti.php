@@ -60,6 +60,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::post('/quote/da-verificare/{pagamento}/risolvi', [PagamentiDaVerificareController::class, 'risolvi'])->name('quote.da-verificare.risolvi');
 
     Route::post('/quote/{quota}/pagamento', [PagamentoQuotaController::class, 'store'])->name('quote.pagamento');
+    Route::post('/soci/{socio}/quote/incassa', [PagamentoQuotaController::class, 'insieme'])->name('soci.quote.incassa');
     Route::post('/quote/{quota}/payment-link', [PagamentoQuotaController::class, 'paymentLink'])->name('quote.payment-link');
 
     Route::get('/quote/{quota}/ricevuta', [RicevutaController::class, 'show'])->name('quote.ricevuta');

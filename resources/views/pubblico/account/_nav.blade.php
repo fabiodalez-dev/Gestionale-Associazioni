@@ -43,6 +43,14 @@
             </a>
         </li>
     @endif
+    @if (request()->routeIs('pubblico.account.da-pagare.*') || ($account instanceof \App\Models\Account && app(\App\Services\Pagamenti\PagamentiCumulativi::class)->pagabili($account)->exists()))
+        <li class="nav-item">
+            <a class="nav-link {{ request()->routeIs('pubblico.account.da-pagare.*') ? 'active' : '' }}"
+               href="{{ route('pubblico.account.da-pagare.index', $associazione->slug) }}">
+                <i class="bi bi-wallet2 me-1"></i>{{ __('Da pagare') }}
+            </a>
+        </li>
+    @endif
     @if (Route::has('pubblico.account.sondaggi'))
         <li class="nav-item">
             <a class="nav-link {{ request()->routeIs('pubblico.account.sondaggi*') ? 'active' : '' }}"

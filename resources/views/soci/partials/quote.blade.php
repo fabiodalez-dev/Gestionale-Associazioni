@@ -70,3 +70,4 @@
         @include('quote.partials.elenco', ['quote' => $quoteFiltrate, 'daSocio' => true])
     @endif
 @endif
+@include('soci.partials.incassa-insieme')

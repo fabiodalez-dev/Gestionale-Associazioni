@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Quote\Webhooks;
 
 use App\Http\Controllers\Controller;
 use App\Models\Donazione;
+use App\Models\PagamentoCumulativo;
 use App\Models\PagamentoPrenotazione;
 use App\Models\Prenotazione;
 use App\Models\Quota;
@@ -87,6 +88,7 @@ class PayPalWebhookController extends Controller
             Pagabile::TIPO_PRENOTAZIONE => Prenotazione::class,
             Pagabile::TIPO_DONAZIONE => Donazione::class,
             Pagabile::TIPO_PAGAMENTO_PRENOTAZIONE => PagamentoPrenotazione::class,
+            Pagabile::TIPO_CUMULATIVO => PagamentoCumulativo::class,
         ];
 
         foreach ($modelli as $tipo => $modello) {

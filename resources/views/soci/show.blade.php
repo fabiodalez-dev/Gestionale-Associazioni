@@ -5,7 +5,7 @@
 @section('content')
     @php
         // Errori delle finestre delle quote: il loro tab vince anche su ?tab=
-        $erroreQuote = in_array(old('_form'), ['quota', 'pagamento_quota'], true) && $errors->any();
+        $erroreQuote = in_array(old('_form'), ['quota', 'pagamento_quota', 'incassa_insieme'], true) && $errors->any();
         // Errori del caricamento documenti: si riapre il tab Documenti
         $tab = $erroreQuote ? 'quote-tessere' : request('tab', match (true) {
             // Errori del form del tesseramento sportivo: si riapre il tab Sport

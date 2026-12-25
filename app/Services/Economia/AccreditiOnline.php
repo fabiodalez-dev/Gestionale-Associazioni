@@ -8,6 +8,7 @@ use App\Models\Donazione;
 use App\Models\Giroconto;
 use App\Models\IncassoOnline;
 use App\Models\Movimento;
+use App\Models\PagamentoCumulativo;
 use App\Models\PagamentoPrenotazione;
 use App\Models\PaymentGatewaySetting;
 use App\Models\Prenotazione;
@@ -78,10 +79,15 @@ class AccreditiOnline
         $lette = 0;
         $mancanti = IncassoOnline::query()->withoutGlobalScopes()->where('associazione_id', $associazione->id)->whereNull('commissione')
             ->whereIn('gateway', ['stripe', 'paypal'])->where('created_at', '>=', now()->subDays(self::GIORNI_LETTURA))->orderBy('created_at')->limit(200)->get();
+        $delleTransazioni = [];
         foreach ($mancanti as $incasso) {
-            $commissione = $incasso->gateway === 'stripe'
-                ? $this->stripe->commissione($config, $incasso->transazione)
-                : $this->paypal->commissione($config, $incasso->transazione);
+            $chiave = $incasso->gateway.'|'.$incasso->transazione;
+            if (! array_key_exists($chiave, $delleTransazioni)) {
+                $delleTransazioni[$chiave] = $incasso->gateway === 'stripe'
+                    ? $this->stripe->commissione($config, $incasso->transazione)
+                    : $this->paypal->commissione($config, $incasso->transazione);
+            }
+            $commissione = $this->parte($incasso, $delleTransazioni[$chiave]);
             if ($commissione !== null && $commissione >= 0 && $commissione <= (float) $incasso->lordo) {
                 $this->registra($incasso, $commissione);
                 $lette++;
@@ -89,6 +95,24 @@ class AccreditiOnline
         }
 
         return $lette;
+    }
+
+    /**
+     * La commissione è della transazione: se con quella si sono pagate più
+     * quote, ogni incasso ne prende la parte in proporzione al suo importo.
+     * Le parti finite fra i pagamenti da verificare non sono in prima nota, e
+     * nemmeno la loro commissione.
+     */
+    private function parte(IncassoOnline $incasso, ?float $commissione): ?float
+    {
+        $unico = $commissione === null ? null : PagamentoCumulativo::allTenants()->with('righe')->where('associazione_id', $incasso->associazione_id)
+            ->where('gateway', $incasso->gateway)->where('gateway_transaction_id', $incasso->transazione)->first();
+        if ($unico === null || $commissione > (float) $unico->importo) {
+            return $commissione;
+        }
+        $centesimi = $unico->ripartisci((int) round($commissione * 100))[(string) $incasso->movimento()->withoutGlobalScopes()->value('origine_id')] ?? null;
+
+        return $centesimi === null ? null : $centesimi / 100;
     }
 
     /**

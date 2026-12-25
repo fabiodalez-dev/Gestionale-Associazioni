@@ -3,6 +3,7 @@
 namespace App\Services\Pagamenti;
 
 use App\Models\Associazione;
+use App\Models\PagamentoCumulativo;
 use App\Models\PaymentGatewaySetting;
 use App\Models\Quota;
 use App\Rules\Iban;
@@ -11,6 +12,7 @@ use chillerlan\QRCode\Common\EccLevel;
 use chillerlan\QRCode\Output\QRMarkupSVG;
 use chillerlan\QRCode\QRCode;
 use chillerlan\QRCode\QROptions;
+use Closure;
 use Illuminate\Support\Str;
 
 /**
@@ -30,24 +32,50 @@ class BonificoQuota
      */
     public function coordinate(Quota $quota): ?array
     {
-        $associazione = Associazione::query()->find($quota->associazione_id);
-        if ($associazione === null) {
-            return null;
-        }
-        $bonifico = $associazione->impostazioni(BonificoSettings::class);
-        if (! $bonifico->attivo || ! Iban::valido($bonifico->iban)
-            || $quota->isPagata() || (float) $quota->importo <= 0
-            || strtoupper((string) (PaymentGatewaySetting::forTenant($associazione->id)->valuta ?? 'EUR')) !== 'EUR') {
+        if ($quota->isPagata()) {
             return null;
         }
         $socio = $quota->socio()->withoutGlobalScopes()->first();
 
+        return $this->verso($quota->associazione_id, (float) $quota->importo, fn (): string => trim($quota->codicePagamento().' '.($quota->isAssociativa() ? 'Quota '.$quota->anno : $quota->tipo).' '.$socio?->cognome.' '.$socio?->nome));
+    }
+
+    /**
+     * Un solo bonifico per tutte le quote di un pagamento unico.
+     *
+     * @return Coordinate|null
+     */
+    public function coordinateCumulativo(PagamentoCumulativo $pagamento): ?array
+    {
+        if ($pagamento->incassato_il !== null) {
+            return null;
+        }
+        $chi = $pagamento->account ?? $pagamento->socio;
+
+        return $this->verso($pagamento->associazione_id, (float) $pagamento->importo, fn (): string => trim("{$pagamento->codice} {$pagamento->righe->count()} quote {$chi?->cognome} {$chi?->nome}"));
+    }
+
+    /**
+     * @param  Closure(): string  $causale  con il codice per primo: le banche possono troncarla
+     * @return Coordinate|null
+     */
+    private function verso(string $associazioneId, float $importo, Closure $causale): ?array
+    {
+        $associazione = Associazione::query()->find($associazioneId);
+        if ($associazione === null) {
+            return null;
+        }
+        $bonifico = $associazione->impostazioni(BonificoSettings::class);
+        if (! $bonifico->attivo || ! Iban::valido($bonifico->iban) || $importo <= 0
+            || strtoupper((string) (PaymentGatewaySetting::forTenant($associazione->id)->valuta ?? 'EUR')) !== 'EUR') {
+            return null;
+        }
+
         return [
             'iban' => $bonifico->iban,
             'intestatario' => mb_substr($bonifico->intestatario !== '' ? $bonifico->intestatario : (string) $associazione->nome, 0, 70),
-            'importo' => (float) $quota->importo,
-            // Il codice per primo: le banche possono troncare la causale
-            'causale' => Str::limit(trim($quota->codicePagamento().' '.($quota->isAssociativa() ? 'Quota '.$quota->anno : $quota->tipo).' '.$socio?->cognome.' '.$socio?->nome), 135, ''),
+            'importo' => $importo,
+            'causale' => Str::limit($causale(), 135, ''),
         ];
     }
 

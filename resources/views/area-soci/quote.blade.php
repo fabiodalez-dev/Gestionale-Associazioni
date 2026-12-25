@@ -18,6 +18,10 @@
         <h1 class="h2">Le Mie Quote</h1>
     </div>
 
+    @if ($quote->filter->hasValidPaymentToken()->count() > 1)
+    <a href="{{ route('area-soci.da-pagare.index') }}" class="btn btn-outline-primary mb-4"><i class="bi bi-wallet2 me-1"></i>Paga più quote insieme</a>
+    @endif
+
     <div class="card mb-4">
         <div class="card-header"><i class="bi bi-cash-coin me-2"></i>Storico quote</div>
         <div class="card-body p-0">

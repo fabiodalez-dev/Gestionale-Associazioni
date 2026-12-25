@@ -92,6 +92,23 @@ class ConfermaIscrizioneRitornoTest extends TestCase
         $this->assertSame(1, RichiestaIscrizione::withoutGlobalScopes()->count());
     }
 
+    public function test_il_secondo_link_spiega_che_la_richiesta_c_e_gia(): void
+    {
+        // Modulo inviato due volte: due email, due link
+        $this->post('/a/circolo/iscriviti', self::DATI);
+        $this->post('/a/circolo/iscriviti', self::DATI);
+        $servizio = app(FormIscrizioneService::class);
+        $link = IscrizioneDaConfermare::query()->withoutGlobalScopes()->get()->map(fn (IscrizioneDaConfermare $i): string => $servizio->linkConferma($i, $this->associazione));
+        $this->assertCount(2, $link);
+
+        $this->get($link[0])->assertRedirect('/a/circolo/iscriviti/ricevuta');
+        $this->flushSession();
+        $this->get($link[1])->assertRedirect('/a/circolo/iscriviti/gia-presente');
+        $this->flushSession();
+        $this->get('/a/circolo/iscriviti/gia-presente')->assertOk()->assertSee('hai già una richiesta in attesa')->assertDontSee(self::DATI['email']);
+        $this->assertSame(1, RichiestaIscrizione::withoutGlobalScopes()->count());
+    }
+
     public function test_iscrizione_diretta_ha_la_pagina_di_benvenuto(): void
     {
         $this->associazione->update(['modalita_iscrizione' => 'diretta']);

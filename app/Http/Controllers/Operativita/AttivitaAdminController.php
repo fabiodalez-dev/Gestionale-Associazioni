@@ -7,7 +7,6 @@ use App\Http\Requests\Operativita\StoreAttivitaAdminRequest;
 use App\Models\AttivitaAdmin;
 use App\Models\Evento;
 use App\Models\Socio;
-use App\Models\Utente;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -44,18 +43,11 @@ class AttivitaAdminController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        $tenantId = AttivitaAdmin::currentAssociazioneId();
-
         return view('operativita.attivita.index', [
             'attivita' => $attivita,
             'stato' => $stato,
             'assegnatario' => $assegnatario,
-            'utenti' => Utente::query()
-                ->where('attivo', true)
-                ->when($tenantId !== null, fn ($q) => $q->where('associazione_id', $tenantId))
-                ->orderBy('nome')
-                ->orderBy('cognome')
-                ->get(['id', 'nome', 'cognome', 'email']),
+            'utenti' => AttivitaAdmin::assegnatari(),
             'sociAttivi' => Socio::query()
                 ->where('stato', Socio::STATO_ATTIVO)
                 ->orderBy('cognome')

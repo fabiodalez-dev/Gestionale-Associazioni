@@ -76,7 +76,9 @@ class SocioController extends Controller
         $ordine = ColonneElencoSoci::ordineValido($request->query('ordina'));
         $params['ordina'] = $ordine ?? $params['ordina'] ?? $colonne->ordine;
 
-        if ($ordine !== null && $presetCorrente === null && $ordine !== $colonne->ordine) {
+        // Si ricorda solo l'ordine chiesto con un clic: filtri e pagine portano
+        // con sé quello in corso, che può venire da un preset
+        if ($ordine !== null && $request->boolean('ricorda') && $presetCorrente === null && $ordine !== $colonne->ordine) {
             $colonne->conOrdine($ordine)->ricorda();
         }
 

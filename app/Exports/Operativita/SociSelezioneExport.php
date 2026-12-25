@@ -28,9 +28,9 @@ class SociSelezioneExport implements FromQuery, ShouldAutoSize, WithHeadings, Wi
     /**
      * @param  list<string>  $sociIds
      */
-    public function __construct(private readonly array $sociIds, ?Associazione $associazione = null)
+    public function __construct(private readonly array $sociIds, ?Associazione $associazione = null, ?string $ordine = null)
     {
-        $this->filtro = new SociFilter([], $associazione);
+        $this->filtro = new SociFilter(array_filter(['ordina' => $ordine]), $associazione);
         $this->base = new SociExport($this->filtro);
     }
 
@@ -39,11 +39,12 @@ class SociSelezioneExport implements FromQuery, ShouldAutoSize, WithHeadings, Wi
      */
     public function query(): Builder
     {
-        return SociExport::conTesseramenti(Socio::query(), $this->filtro)
+        $query = SociExport::conTesseramenti(Socio::query(), $this->filtro)
             ->with(['tipoSocio', 'categoriaSocio', 'sede', 'tags', 'ultimaTessera', 'nucleo'])
-            ->whereIn('id', $this->sociIds)
-            ->orderBy('cognome')
-            ->orderBy('nome');
+            ->whereIn('id', $this->sociIds);
+        $this->filtro->ordina($query);
+
+        return $query;
     }
 
     /**

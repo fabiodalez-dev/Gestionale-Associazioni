@@ -21,11 +21,15 @@ class RiepilogoController extends Controller
 
         $preferenza = PreferenzaRiepilogo::query()->firstOrNew(['associazione_id' => $associazioneId, 'utente_id' => $utente->id]);
         $oggi = now('Europe/Rome');
-        // Se il giorno di questa settimana è già passato si comincia dalla prossima
-        $passato = $giorno !== null && (int) $giorno !== $preferenza->giorno && (int) $giorno <= $oggi->isoWeekday();
+        $settimana = PreferenzaRiepilogo::settimana($oggi);
+        // Con un giorno nuovo: se è già passato si comincia dalla prossima settimana, altrimenti
+        // la scorsa conta come fatta, o il recupero di un invio saltato arriverebbe prima del giorno scelto
+        if ($giorno !== null && (int) $giorno !== $preferenza->giorno && $preferenza->settimana !== $settimana) {
+            $preferenza->settimana = (int) $giorno <= $oggi->isoWeekday() ? $settimana : PreferenzaRiepilogo::settimana($oggi->copy()->subWeek());
+        }
         PreferenzaRiepilogo::query()->updateOrCreate(
             ['associazione_id' => $associazioneId, 'utente_id' => $utente->id],
-            ['giorno' => $giorno] + ($passato ? ['settimana' => PreferenzaRiepilogo::settimana($oggi)] : []),
+            ['giorno' => $giorno, 'settimana' => $preferenza->settimana],
         );
 
         return back()->with('success', $giorno === null ? 'Il riepilogo settimanale è spento. Lo trovi nel tuo profilo.' : 'Riepilogo settimanale acceso: arriva ogni '.mb_strtolower(PreferenzaRiepilogo::GIORNI[(int) $giorno]).'.');

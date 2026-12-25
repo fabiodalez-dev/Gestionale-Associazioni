@@ -167,7 +167,7 @@ class TestoGrandeTest extends TestCase
         $this->assertSame($conCorsi, str_contains(substr($menu, $altro), route('area-soci.corsi')));
 
         $this->assertSame(1, substr_count($menu, 'href="'.route('area-soci.quote').'"'));
-        $this->get(route('area-soci.profilo'))->assertOk()->assertSee('<details class="semplice-altro" open>', false);
+        $this->assertMatchesRegularExpression('/<details class="semplice-altro"\s+open\s*>/', (string) $this->get(route('area-soci.profilo'))->assertOk()->getContent());
 
         // Senza sito pubblico gli eventi portano alle prenotazioni
         $this->associazione->update(['frontend_pubblico_attivo' => false]);

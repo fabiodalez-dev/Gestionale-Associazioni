@@ -7,6 +7,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 ### Novità
 
 - **Tessere per email.** Dalla riga della tessera, dalla scheda del socio, su più tessere scelte o su più soci si manda la tessera per email. Dopo «Genera Tessere» compare «Invia a quelle emesse ora». L'email porta un link al PDF che vale 30 giorni e i pulsanti per Apple Wallet e Google Wallet, se accesi; se la tessera viene annullata il link smette di funzionare. Per un minorenne si scrive al tutore. Il riepilogo dice quante sono in coda, chi resta fuori e perché. Niente parte da solo: si inviano al massimo 500 tessere per volta (#206).
+- **Invii programmati.** Nelle comunicazioni e nella newsletter si può scegliere da quale data e ora italiana far partire l'invio. La nuova pagina «Invii programmati» elenca i messaggi in attesa: si modificano, si annullano o si inviano subito. I destinatari si calcolano al momento dell'invio, quindi contano i nuovi soci, le cessazioni e chi ha rifiutato le email. L'invio parte entro pochi minuti dall'ora scelta e rispetta il limite orario. Se la posta non è configurata, se non c'è nessuno da raggiungere o se l'ora è passata da più di un giorno, il messaggio non parte e l'elenco dice perché. Convocazioni, campagna rinnovi e invii che si ripetono restano fuori (#208).
 
 ### Correzioni
 

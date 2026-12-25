@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Email\ComunicazioniController;
+use App\Http\Controllers\Email\ComunicazioniProgrammateController;
 use App\Http\Controllers\Email\EmailCodaController;
 use App\Http\Controllers\Email\EmailImpostazioniController;
 use App\Http\Controllers\Email\EmailLogController;
@@ -25,6 +26,13 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::get('/comunicazioni', [ComunicazioniController::class, 'index'])->name('comunicazioni.index');
     Route::post('/comunicazioni', [ComunicazioniController::class, 'store'])->name('comunicazioni.store');
     Route::get('/comunicazioni/conteggio-destinatari', [ComunicazioniController::class, 'count'])->name('comunicazioni.count');
+
+    // Comunicazioni e newsletter programmate
+    Route::get('/comunicazioni/programmate', [ComunicazioniProgrammateController::class, 'index'])->name('programmate.index');
+    Route::get('/comunicazioni/programmate/{programmata}/modifica', [ComunicazioniProgrammateController::class, 'edit'])->name('programmate.edit');
+    Route::put('/comunicazioni/programmate/{programmata}', [ComunicazioniProgrammateController::class, 'update'])->name('programmate.update');
+    Route::post('/comunicazioni/programmate/{programmata}/annulla', [ComunicazioniProgrammateController::class, 'annulla'])->name('programmate.annulla');
+    Route::post('/comunicazioni/programmate/{programmata}/invia', [ComunicazioniProgrammateController::class, 'invia'])->name('programmate.invia');
 
     // Template email (solo i predefiniti: niente create/delete)
     Route::get('/email/templates', [EmailTemplateController::class, 'index'])->name('email-templates.index');

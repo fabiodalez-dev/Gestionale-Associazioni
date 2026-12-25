@@ -675,6 +675,34 @@ CREATE TABLE `compensi_istruttori` (
   CONSTRAINT `compensi_istruttori_istruttore_id_foreign` FOREIGN KEY (`istruttore_id`) REFERENCES `istruttori` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `comunicazioni_programmate`;
+CREATE TABLE `comunicazioni_programmate` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tipo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `oggetto` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `corpo_html` text COLLATE utf8mb4_unicode_ci,
+  `annunci_ids` json DEFAULT NULL,
+  `recipient_type` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'all',
+  `recipient_filter_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `sedi_ids` json DEFAULT NULL,
+  `invia_dal` datetime NOT NULL,
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'programmata',
+  `motivo` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `batch_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `destinatari` int unsigned DEFAULT NULL,
+  `accodata_il` datetime DEFAULT NULL,
+  `creata_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `comunicazioni_programmate_associazione_id_foreign` (`associazione_id`),
+  KEY `comunicazioni_programmate_creata_da_foreign` (`creata_da`),
+  KEY `idx_programmate_stato_data` (`stato`,`invia_dal`),
+  CONSTRAINT `comunicazioni_programmate_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `comunicazioni_programmate_creata_da_foreign` FOREIGN KEY (`creata_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `conflitti_riunione`;
 CREATE TABLE `conflitti_riunione` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -4962,6 +4990,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_25_130000_create_schede_minore_tables', 1),
 ('2026_12_25_140000_create_squadre_tables', 1),
 ('2026_12_26_010001_add_invio_email_to_tessere', 1),
+('2026_12_26_050001_create_comunicazioni_programmate_table', 1),
 ('2026_12_26_100000_create_modelli_delibera_table', 1),
 ('2026_12_26_110000_create_abilitazioni_tables', 1),
 ('2026_12_26_120000_create_sinistri_table', 1),

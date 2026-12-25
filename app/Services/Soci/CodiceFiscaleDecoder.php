@@ -18,7 +18,8 @@ use robertogallea\LaravelCodiceFiscale\CodiceFiscale;
  * Il dataset è ricavato dall'elenco dei codici catastali della libreria (MIT)
  * incrociato con l'elenco ISTAT dei comuni per la sigla della provincia: per
  * i comuni soppressi e per i pochi omonimi in province diverse la sigla non è
- * nota e resta vuota. Gli Stati esteri hanno provincia "EE".
+ * nota e resta vuota. Gli Stati esteri hanno provincia "EE". Il verso opposto,
+ * dal luogo al codice, sta in LuoghiNascita.
  *
  * Regola generale: il codice fiscale compila solo i campi vuoti e, se un dato
  * scritto a mano non coincide, produce un avviso non bloccante.
@@ -116,6 +117,41 @@ class CodiceFiscaleDecoder
     }
 
     /**
+     * Campi scritti a mano che non coincidono con il codice fiscale; quelli
+     * vuoti o non passati non contano. Nessuno se il codice non è valido.
+     *
+     * @param  array<string, mixed>  $dati
+     * @return list<string>
+     */
+    public function campiDiversi(array $dati, ?string $codiceFiscale = null): array
+    {
+        $d = $this->decodifica($codiceFiscale ?? (is_string($dati['codice_fiscale'] ?? null) ? $dati['codice_fiscale'] : null));
+
+        if ($d === null) {
+            return [];
+        }
+
+        $luoghi = new LuoghiNascita;
+        $testo = fn (string $campo): string => is_scalar($dati[$campo] ?? null) ? trim((string) $dati[$campo]) : '';
+        $data = $this->data($dati['data_nascita'] ?? null);
+        $cognome = CalcoloCodiceFiscale::lettereCognome($testo('cognome'));
+        $nome = CalcoloCodiceFiscale::lettereNome($testo('nome'));
+
+        return array_keys(array_filter([
+            'cognome' => $cognome !== '' && $cognome !== substr($d['codice_fiscale'], 0, 3),
+            'nome' => $nome !== '' && $nome !== substr($d['codice_fiscale'], 3, 3),
+            // Il codice ha solo due cifre dell'anno: chi ha più di cent'anni non è un errore
+            'data_nascita' => $data !== null && substr($data, 2) !== substr($d['data_nascita'], 2),
+            'sesso' => $testo('sesso') !== '' && strtoupper($testo('sesso')) !== $d['sesso'],
+            'codice_catastale_nascita' => $testo('codice_catastale_nascita') !== '' && strtoupper($testo('codice_catastale_nascita')) !== $d['codice_catastale_nascita'],
+            'luogo_nascita' => $testo('luogo_nascita') !== '' && $d['luogo_nascita'] !== null && ! $luoghi->siChiama($d['codice_catastale_nascita'], $testo('luogo_nascita')),
+            // Vale anche la provincia di allora: Prato era in provincia di Firenze
+            'provincia_nascita' => $testo('provincia_nascita') !== '' && $d['provincia_nascita'] !== null
+                && ! in_array(strtoupper($testo('provincia_nascita')), $luoghi->province($d['codice_catastale_nascita']), true),
+        ]));
+    }
+
+    /**
      * Avvisi non bloccanti sui dati scritti a mano che non coincidono con il
      * codice fiscale. Nessun avviso se il codice non è valido (lo segnala già
      * la validazione) o se i campi sono vuoti.
@@ -131,38 +167,21 @@ class CodiceFiscaleDecoder
             return [];
         }
 
-        $avvisi = [];
+        $testo = fn (string $campo): string => is_scalar($dati[$campo] ?? null) ? trim((string) $dati[$campo]) : '';
 
-        $data = $this->data($dati['data_nascita'] ?? null);
-        if ($data !== null && $data !== $d['data_nascita']) {
-            $avvisi[] = sprintf(
+        return array_map(fn (string $campo): string => match ($campo) {
+            'cognome' => sprintf('Il cognome (%s) non coincide con le lettere del codice fiscale (%s).', $testo($campo), substr($d['codice_fiscale'], 0, 3)),
+            'nome' => sprintf('Il nome (%s) non coincide con le lettere del codice fiscale (%s).', $testo($campo), substr($d['codice_fiscale'], 3, 3)),
+            'data_nascita' => sprintf(
                 'La data di nascita (%s) non coincide con quella del codice fiscale (%s).',
-                Carbon::parse($data)->format('d/m/Y'),
+                Carbon::parse($this->data($dati[$campo]))->format('d/m/Y'),
                 Carbon::parse($d['data_nascita'])->format('d/m/Y'),
-            );
-        }
-
-        $sesso = strtoupper(trim((string) ($dati['sesso'] ?? '')));
-        if ($sesso !== '' && $sesso !== $d['sesso']) {
-            $avvisi[] = sprintf('Il sesso (%s) non coincide con quello del codice fiscale (%s).', $sesso, $d['sesso']);
-        }
-
-        $codice = strtoupper(trim((string) ($dati['codice_catastale_nascita'] ?? '')));
-        if ($codice !== '' && $codice !== $d['codice_catastale_nascita']) {
-            $avvisi[] = sprintf('Il codice catastale di nascita (%s) non coincide con quello del codice fiscale (%s).', $codice, $d['codice_catastale_nascita']);
-        }
-
-        $luogo = trim((string) ($dati['luogo_nascita'] ?? ''));
-        if ($luogo !== '' && $d['luogo_nascita'] !== null && self::normalizza($luogo) !== self::normalizza($d['luogo_nascita'])) {
-            $avvisi[] = sprintf('Il luogo di nascita (%s) non coincide con quello del codice fiscale (%s).', $luogo, $d['luogo_nascita']);
-        }
-
-        $provincia = strtoupper(trim((string) ($dati['provincia_nascita'] ?? '')));
-        if ($provincia !== '' && $d['provincia_nascita'] !== null && $provincia !== $d['provincia_nascita']) {
-            $avvisi[] = sprintf('La provincia di nascita (%s) non coincide con quella del codice fiscale (%s).', $provincia, $d['provincia_nascita']);
-        }
-
-        return $avvisi;
+            ),
+            'sesso' => sprintf('Il sesso (%s) non coincide con quello del codice fiscale (%s).', strtoupper($testo($campo)), $d['sesso']),
+            'codice_catastale_nascita' => sprintf('Il codice catastale di nascita (%s) non coincide con quello del codice fiscale (%s).', strtoupper($testo($campo)), $d[$campo]),
+            'luogo_nascita' => sprintf('Il luogo di nascita (%s) non coincide con quello del codice fiscale (%s).', $testo($campo), $d[$campo]),
+            default => sprintf('La provincia di nascita (%s) non coincide con quella del codice fiscale (%s).', strtoupper($testo($campo)), $d['provincia_nascita']),
+        }, $this->campiDiversi($dati, $d['codice_fiscale']));
     }
 
     /** Nome confrontabile: minuscole, senza accenti, apostrofi, trattini e spazi doppi. */
@@ -192,9 +211,11 @@ class CodiceFiscaleDecoder
     }
 
     /**
+     * Elenco dei luoghi per codice catastale.
+     *
      * @return array<string, array{nome: string, provincia: ?string, stato: string}>
      */
-    private static function catastali(): array
+    public static function catastali(): array
     {
         if (self::$catastali !== null) {
             return self::$catastali;

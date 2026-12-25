@@ -29,7 +29,8 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('soci.update', $socio) }}" data-cf-compila data-socio-id="{{ $socio->id }}" data-verifica-url="{{ route('soci.verifica-dati') }}">
+    <form method="POST" action="{{ route('soci.update', $socio) }}" data-cf-compila data-socio-id="{{ $socio->id }}" data-verifica-url="{{ route('soci.verifica-dati') }}"
+          data-calcolo-cf="{{ route('soci.calcolo-codice-fiscale') }}" data-calcolo-cf-auto>
         @csrf
         @method('PUT')
         @include('soci.partials.form')
@@ -41,4 +42,5 @@
 
 @push('scripts')
 <script src="{{ asset('assets/js/nuova-iscrizione.js') }}"></script>
+<script src="{{ asset('assets/js/calcolo-codice-fiscale.js') }}"></script>
 @endpush

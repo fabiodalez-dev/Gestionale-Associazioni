@@ -31,6 +31,7 @@ use App\Http\Controllers\Membri\ModificaDatiAccountController;
 use App\Http\Controllers\Privacy\DatiPersonaliController;
 use App\Http\Controllers\Quote\PaginaPagamentoController;
 use App\Http\Controllers\Rinnovi\RinnovoAccountController;
+use App\Http\Controllers\Soci\CalcoloCodiceFiscaleController;
 use App\Http\Middleware\FrontendPubblico\AutenticaAccount;
 use App\Http\Middleware\FrontendPubblico\EnsureAccountValido;
 use App\Http\Middleware\FrontendPubblico\EnsureAccountVerificato;
@@ -225,6 +226,12 @@ Route::prefix('a/{associazione:slug}')
         Route::post('/iscriviti', [IscrizioneController::class, 'store'])
             ->middleware([ProtectAgainstSpam::class, 'throttle:5,1'])
             ->name('iscriviti.store');
+
+        // Codice fiscale dai dati del modulo (#211): contatore suo, per non
+        // consumare i tentativi di invio
+        Route::post('/iscriviti/codice-fiscale', [CalcoloCodiceFiscaleController::class, 'pubblico'])
+            ->middleware('throttle:30,1,calcolo-cf')
+            ->name('iscriviti.codice-fiscale');
 
         // Comuni per CAP e per nome (issue #60) per il modulo di iscrizione
         Route::middleware('throttle:30,1')->group(function (): void {

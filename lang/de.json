@@ -848,5 +848,19 @@
     "Questo modulo è riservato ai soci.": "Dieses Formular ist nur für Mitglieder.",
     "oppure": "oder",
     "entra in area soci": "im Mitgliederbereich anmelden",
-    "L'informativa è cambiata mentre compilavi: rileggila e invia di nuovo.": "Die Datenschutzhinweise haben sich geändert, während du das Formular ausgefüllt hast: Lies sie noch einmal und sende es erneut."
+    "L'informativa è cambiata mentre compilavi: rileggila e invia di nuovo.": "Die Datenschutzhinweise haben sich geändert, während du das Formular ausgefüllt hast: Lies sie noch einmal und sende es erneut.",
+    "Calcola dai dati": "Aus den Daten berechnen",
+    "Calcolo non riuscito: riprova tra poco o scrivi il codice a mano.": "Berechnung fehlgeschlagen: Versuchen Sie es gleich noch einmal oder geben Sie den Code selbst ein.",
+    "Per calcolarlo servono ancora: :campi.": "Für die Berechnung fehlen noch: :campi.",
+    "Ci sono più luoghi con questo nome: scrivi anche la provincia, per esempio «Castro (BG)». Per l'estero è EE.": "Es gibt mehrere Orte mit diesem Namen: Geben Sie auch die Provinz an, zum Beispiel „Castro (BG)“. Für das Ausland gilt EE.",
+    "Alla data di nascita questo luogo non esisteva o si chiamava in un altro modo: scrivi quello che c'è sui documenti o, per l'estero, lo Stato di oggi.": "Zum Geburtsdatum gab es diesen Ort nicht oder er hieß anders: Geben Sie den Ort aus den Ausweisdokumenten an oder, für das Ausland, den heutigen Staat.",
+    "La provincia non corrisponde al luogo di nascita.": "Die Provinz passt nicht zum Geburtsort.",
+    "Luogo di nascita non riconosciuto: scrivi il nome intero del comune o, per chi è nato all'estero, lo Stato di oggi.": "Geburtsort nicht erkannt: Geben Sie den vollständigen Namen der italienischen Gemeinde an oder, bei Geburt im Ausland, den heutigen Staat auf Italienisch.",
+    "Codice proposto dai dati: confrontalo con la tessera sanitaria, è quella che vale.": "Aus den Daten vorgeschlagener Code: Vergleichen Sie ihn mit der italienischen Gesundheitskarte, maßgeblich ist diese.",
+    "Il codice fiscale non è valido: ricontrollalo.": "Die italienische Steuernummer ist ungültig: Bitte überprüfen Sie sie.",
+    "Codice fiscale valido e coerente con i dati scritti.": "Die italienische Steuernummer ist gültig und passt zu den eingegebenen Daten.",
+    "Il codice fiscale non coincide con: :campi. Se è giusto puoi continuare.": "Die italienische Steuernummer passt nicht zu: :campi. Wenn sie stimmt, können Sie fortfahren.",
+    "Per un minorenne scrivi il codice dalla tessera sanitaria: il nome del tuo account potrebbe essere quello del genitore.": "Übernehmen Sie bei Minderjährigen den Code von der italienischen Gesundheitskarte: Der Name Ihres Kontos könnte der eines Elternteils sein.",
+    "Calcolato per :nome.": "Berechnet für :nome.",
+    "Il codice calcolato dai dati è :codice. Quello che hai scritto resta com'è.": "Der aus den Daten berechnete Code ist :codice. Ihre Eingabe bleibt unverändert."
 }

@@ -844,5 +844,19 @@
     "Questo modulo è riservato ai soci.": "Ce formulaire est réservé aux membres.",
     "oppure": "ou",
     "entra in area soci": "entrez dans l'espace membres",
-    "L'informativa è cambiata mentre compilavi: rileggila e invia di nuovo.": "La notice d'information a changé pendant que vous remplissiez le formulaire : relisez-la et envoyez de nouveau."
+    "L'informativa è cambiata mentre compilavi: rileggila e invia di nuovo.": "La notice d'information a changé pendant que vous remplissiez le formulaire : relisez-la et envoyez de nouveau.",
+    "Calcola dai dati": "Calculer à partir des données",
+    "Calcolo non riuscito: riprova tra poco o scrivi il codice a mano.": "Le calcul a échoué : réessayez dans un instant ou saisissez le code à la main.",
+    "Per calcolarlo servono ancora: :campi.": "Pour le calculer, il manque encore : :campi.",
+    "Ci sono più luoghi con questo nome: scrivi anche la provincia, per esempio «Castro (BG)». Per l'estero è EE.": "Plusieurs lieux portent ce nom : indiquez aussi la province, par exemple « Castro (BG) ». Pour l'étranger, c'est EE.",
+    "Alla data di nascita questo luogo non esisteva o si chiamava in un altro modo: scrivi quello che c'è sui documenti o, per l'estero, lo Stato di oggi.": "À la date de naissance, ce lieu n'existait pas ou portait un autre nom : indiquez celui qui figure sur les documents ou, pour l'étranger, l'État actuel.",
+    "La provincia non corrisponde al luogo di nascita.": "La province ne correspond pas au lieu de naissance.",
+    "Luogo di nascita non riconosciuto: scrivi il nome intero del comune o, per chi è nato all'estero, lo Stato di oggi.": "Lieu de naissance non reconnu : indiquez le nom complet de la commune italienne ou, pour une naissance à l'étranger, l'État actuel en italien.",
+    "Codice proposto dai dati: confrontalo con la tessera sanitaria, è quella che vale.": "Code proposé à partir des données : comparez-le avec la carte de santé italienne, c'est elle qui fait foi.",
+    "Il codice fiscale non è valido: ricontrollalo.": "Le code fiscal n'est pas valide : vérifiez-le.",
+    "Codice fiscale valido e coerente con i dati scritti.": "Le code fiscal est valide et correspond aux données saisies.",
+    "Il codice fiscale non coincide con: :campi. Se è giusto puoi continuare.": "Le code fiscal ne correspond pas à : :campi. S'il est correct, vous pouvez continuer.",
+    "Per un minorenne scrivi il codice dalla tessera sanitaria: il nome del tuo account potrebbe essere quello del genitore.": "Pour un mineur, recopiez le code de la carte de santé italienne : le nom de votre compte pourrait être celui du parent.",
+    "Calcolato per :nome.": "Calculé pour :nome.",
+    "Il codice calcolato dai dati è :codice. Quello che hai scritto resta com'è.": "Le code calculé à partir des données est :codice. Ce que vous avez saisi reste inchangé."
 }

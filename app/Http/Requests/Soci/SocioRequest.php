@@ -59,8 +59,8 @@ abstract class SocioRequest extends FormRequest
 
     /**
      * Issue #59: data, sesso e luogo di nascita ricavati dal codice fiscale,
-     * solo nei campi lasciati vuoti; se quelli scritti a mano non coincidono
-     * il salvataggio prosegue con un avviso.
+     * solo nei campi lasciati vuoti; se quelli scritti a mano, nome e cognome
+     * compresi, non coincidono il salvataggio prosegue con un avviso.
      */
     private function compilaDalCodiceFiscale(): void
     {
@@ -74,13 +74,13 @@ abstract class SocioRequest extends FormRequest
             $dati['codice_catastale_nascita'] = null;
         }
 
-        $avvisi = $decoder->incoerenze($dati);
+        $avvisi = $decoder->incoerenze($dati + $this->only(['nome', 'cognome']));
         $compilati = $decoder->compila($dati);
 
         $this->merge(array_intersect_key($compilati, array_flip(CodiceFiscaleDecoder::CAMPI)));
 
         if ($avvisi !== [] && $this->hasSession()) {
-            $this->session()->flash('warning', 'Controlla i dati di nascita: '.implode(' ', $avvisi));
+            $this->session()->flash('warning', 'Controlla i dati anagrafici: '.implode(' ', $avvisi));
         }
     }
 

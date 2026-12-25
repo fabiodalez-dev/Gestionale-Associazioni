@@ -6,6 +6,8 @@
 window.compilaDaCodiceFiscale = function (root, c) {
     var etichette = { data_nascita: 'data di nascita', sesso: 'sesso', luogo_nascita: 'luogo di nascita', provincia_nascita: 'provincia di nascita' };
     var norm = function (v) { return String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); };
+    // Vanno bene anche gli altri nomi del luogo e la provincia di allora
+    var ammessi = { luogo_nascita: c.nomi_luogo, provincia_nascita: c.province_luogo };
     var diversi = [];
     Object.keys(etichette).concat(['codice_catastale_nascita']).forEach(function (campo) {
         var el = root.querySelector('[name="' + campo + '"]');
@@ -19,8 +21,9 @@ window.compilaDaCodiceFiscale = function (root, c) {
         }
         if (!el.value) {
             el.value = valore;
+            el.dataset.daCf = valore;
             el.dispatchEvent(new Event('change', { bubbles: true }));
-        } else if (etichette[campo] && norm(el.value) !== norm(valore)) {
+        } else if (etichette[campo] && (ammessi[campo] || [valore]).map(norm).indexOf(norm(el.value.replace(/\(\s*[a-z]{2}\s*\)\s*$/i, ''))) === -1) {
             diversi.push(etichette[campo]);
         }
     });

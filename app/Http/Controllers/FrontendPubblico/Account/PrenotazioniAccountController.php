@@ -12,6 +12,7 @@ use App\Models\Tutela;
 use App\Services\Prenotazioni\BigliettoService;
 use App\Services\Prenotazioni\PrenotazioneException;
 use App\Services\Prenotazioni\PrenotazioneService;
+use App\Support\OraItaliana;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -162,7 +163,7 @@ class PrenotazioniAccountController extends Controller
         $account = $request->user('account');
 
         $storico = $account->prenotazioniVisibili()
-            ->whereHas('evento', fn ($q) => $q->where('data_evento', '<', now()))
+            ->whereHas('evento', fn ($q) => $q->where('data_evento', '<', OraItaliana::adesso()))
             ->with(['evento' => fn ($q) => $q->withoutGlobalScope('associazione')])
             ->get()
             ->sortByDesc(fn (Prenotazione $p) => $p->evento?->data_evento)
@@ -236,6 +237,6 @@ class PrenotazioniAccountController extends Controller
 
         $termine = $evento->data_evento->copy()->subHours((int) $evento->annullamento_entro_ore);
 
-        return now()->lessThanOrEqualTo($termine);
+        return OraItaliana::adesso()->lessThanOrEqualTo($termine);
     }
 }

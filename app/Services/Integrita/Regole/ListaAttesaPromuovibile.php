@@ -5,6 +5,7 @@ namespace App\Services\Integrita\Regole;
 use App\Models\Prenotazione;
 use App\Services\Integrita\RegolaIntegrita;
 use App\Services\Prenotazioni\PrenotazioneService;
+use App\Support\OraItaliana;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -46,7 +47,7 @@ class ListaAttesaPromuovibile implements RegolaIntegrita
 
         $eventi = DB::table('eventi')
             ->whereNull('eventi.deleted_at')
-            ->where('eventi.data_evento', '>=', now())
+            ->where('eventi.data_evento', '>=', OraItaliana::adesso())
             ->whereExists(fn ($q) => $q->selectRaw('1')->from('prenotazioni as attesa')
                 ->whereColumn('attesa.evento_id', 'eventi.id')
                 ->where('attesa.stato', Prenotazione::STATO_LISTA_ATTESA))

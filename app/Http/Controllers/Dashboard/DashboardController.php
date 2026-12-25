@@ -22,6 +22,7 @@ use App\Services\Email\ControlloDominioPosta;
 use App\Services\Sistema\StatoCron;
 use App\Services\Tessere\AnnoSociale;
 use App\Support\AccessoCheckin;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -40,13 +41,13 @@ class DashboardController extends Controller
         /** @var Utente $utente */
         $utente = $request->user();
 
-        $oggi = now()->startOfDay();
+        $oggi = OraItaliana::adesso()->startOfDay();
 
         $stats = [
             'total_soci' => Socio::query()->count(),
             'soci_attivi' => Socio::query()->where('stato', 'Attivo')->count(),
             'eventi_mese' => Evento::query()->nonAnnullati()
-                ->whereBetween('data_evento', [now()->startOfMonth(), now()->endOfMonth()])
+                ->whereBetween('data_evento', [$oggi->startOfMonth(), $oggi->endOfMonth()])
                 ->count(),
             'quote_pagate' => Quota::query()
                 ->whereNotNull('data_pagamento')
@@ -54,7 +55,7 @@ class DashboardController extends Controller
                 ->count(),
             'scadenze_imminenti' => Tessera::query()
                 ->where('stato', 'Attiva')
-                ->whereBetween('data_scadenza', [$oggi, $oggi->copy()->addDays(30)->endOfDay()])
+                ->whereBetween('data_scadenza', [$oggi, $oggi->addDays(30)->endOfDay()])
                 ->count(),
         ];
 
@@ -170,7 +171,7 @@ class DashboardController extends Controller
         // Riempimento dei prossimi 5 eventi pubblicati (posti confermati / capienza)
         $riempimento = Evento::query()->nonAnnullati()
             ->pubblicati()
-            ->where('data_evento', '>=', now())
+            ->where('data_evento', '>=', OraItaliana::adesso())
             ->orderBy('data_evento')
             ->limit(5)
             ->get(['id', 'titolo', 'data_evento', 'capienza'])

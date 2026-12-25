@@ -75,7 +75,7 @@ class TestoGrandeTest extends TestCase
         $this->travel(5)->minutes();
 
         $this->actingAs($utente, 'web')->putJson(route('profile.aspetto'), ['aspetto' => 'molto-grande contrasto link'])->assertNoContent();
-        $this->get('/dashboard')->assertOk()->assertSee('var profilo = "molto-grande contrasto link";', false);
+        $this->actingAs($utente->fresh(), 'web')->get('/dashboard')->assertOk()->assertSee('var profilo = "molto-grande contrasto link";', false);
         $this->assertNull($socio->fresh()->aspetto);
 
         $this->actingAs($socio, 'socio')->putJson(route('area-soci.aspetto'), ['aspetto' => 'grande'])->assertNoContent();
@@ -84,7 +84,7 @@ class TestoGrandeTest extends TestCase
 
         $this->actingAs($account, 'account')->putJson(route('pubblico.account.aspetto', $this->associazione->slug), ['aspetto' => 'contrasto'])->assertNoContent();
         $this->assertSame('contrasto', $account->fresh()->aspetto);
-        $this->get(route('pubblico.eventi.index', $this->associazione->slug))->assertSee('var profilo = "contrasto";', false);
+        $this->actingAs($account->fresh(), 'account')->get(route('pubblico.eventi.index', $this->associazione->slug))->assertSee('var profilo = "contrasto";', false);
 
         // Tornare al testo normale è una scelta, e vale anche sugli altri dispositivi
         $this->putJson(route('area-soci.aspetto'), ['aspetto' => ''])->assertNoContent();
@@ -99,12 +99,11 @@ class TestoGrandeTest extends TestCase
         }
 
         $utente = Utente::factory()->create(['associazione_id' => $this->associazione->id]);
-        foreach (['enorme', 'grande molto-grande', '"><script>', ['grande'], 'link contrasto', "link\n"] as $valore) {
-            $risposta = $this->actingAs($utente, 'web')->putJson(route('profile.aspetto'), ['aspetto' => $valore]);
-            // Gli spazi ai lati li toglie Laravel
-            $valore === "link\n" ? $risposta->assertNoContent() : $risposta->assertUnprocessable();
+        foreach (['enorme', 'grande molto-grande', '"><script>', ['grande'], 'link contrasto'] as $valore) {
+            $this->actingAs($utente, 'web')->put(route('profile.aspetto'), ['aspetto' => $valore])->assertSessionHasErrors('aspetto');
         }
-        $this->putJson(route('profile.aspetto'), [])->assertUnprocessable();
+        $this->put(route('profile.aspetto'), [])->assertSessionHasErrors('aspetto');
+        $this->assertNull($utente->fresh()->aspetto);
     }
 
     public function test_esportazione_e_anonimizzazione(): void

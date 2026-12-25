@@ -44,6 +44,7 @@ class RegolaConservazione extends Model
             'nome' => 'Fogli di viaggio dei mezzi',
             'da' => 'dal rientro',
             'cosa' => 'Restano mezzo, date, chilometri e progetto. Si cancellano chi guidava e il motivo, che può contenere nomi.',
+            'minimo' => self::ANNO,
         ],
         'account_inutilizzati' => [
             'nome' => 'Account mai più usati',

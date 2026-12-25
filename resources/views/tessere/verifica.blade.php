@@ -35,6 +35,11 @@
                         <h4 class="mt-3">Tessera Non Trovata</h4>
                         <p class="text-muted">Il codice scansionato non corrisponde a nessuna tessera registrata. Inquadra il QR stampato sulla tessera: il link di verifica vale solo completo della sua firma.</p>
 
+                    @elseif ($stato === 'link_non_valido')
+                        <i class="bi bi-link-45deg status-icon text-warning"></i>
+                        <h4 class="mt-3">Link non più valido</h4>
+                        <p class="text-muted">Il link è scaduto oppure la tessera è cambiata. Chiedi alla tua associazione di inviartela di nuovo.</p>
+
                     @elseif ($stato === 'valida')
                         <i class="bi bi-check-circle-fill status-icon text-success"></i>
                         <h4 class="mt-3 text-success">Tessera Valida</h4>

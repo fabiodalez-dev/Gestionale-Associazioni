@@ -10,8 +10,12 @@ use App\Models\CategoriaSocio;
 use App\Models\Sede;
 use App\Models\Socio;
 use App\Models\Tag;
+use App\Models\Tessera;
 use App\Models\TipoSocio;
 use App\Services\Soci\SocioActivityLogger;
+use App\Services\Tessere\AnnoSociale;
+use App\Services\Tessere\InvioTessere;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,7 +25,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Azioni in blocco sulla lista soci (f.2 del piano "Gestione 2"):
- * cambio stato/tipo/categoria/sede, assegnazione/rimozione tag ed export
+ * cambio stato/tipo/categoria/sede, assegnazione/rimozione tag, invio della
+ * tessera per email ed export
  * della selezione. Ogni modifica è tracciata nello storico attività del
  * singolo socio (audit, come da spec). I soci di altri tenant o per cui
  * l'utente non ha il permesso di aggiornamento vengono ignorati.
@@ -32,7 +37,10 @@ class AzioniBloccoSociController extends Controller
 
     public const TIPO_ATTIVITA_AUDIT = 'Azione in blocco';
 
-    public function __construct(private readonly SocioActivityLogger $activityLogger) {}
+    public function __construct(
+        private readonly SocioActivityLogger $activityLogger,
+        private readonly InvioTessere $invio,
+    ) {}
 
     public function applica(AzioniBloccoSociRequest $request): RedirectResponse
     {
@@ -45,6 +53,10 @@ class AzioniBloccoSociController extends Controller
         $soci = Socio::query()
             ->whereIn('id', $request->validated('soci_ids'))
             ->get();
+
+        if ($azione === 'invia_tessera') {
+            return $this->inviaTessere($soci);
+        }
 
         $descrizione = $this->descrizioneAzione($azione, $valore);
         $aggiornati = 0;
@@ -74,6 +86,39 @@ class AzioniBloccoSociController extends Controller
             'success',
             "{$descrizione} applicata a {$aggiornati} ".($aggiornati === 1 ? 'socio' : 'soci').'.'
         );
+    }
+
+    /**
+     * Manda a ognuno la sua tessera valida dell'anno in corso. Chi non ce
+     * l'ha finisce tra gli esclusi, con chi non ha un'email.
+     *
+     * @param  Collection<int, Socio>  $soci
+     */
+    private function inviaTessere(Collection $soci): RedirectResponse
+    {
+        $tessere = Tessera::query()
+            ->whereIn('socio_id', $soci->modelKeys())
+            ->valide()
+            // Con la scadenza a un anno dall'emissione può valere ancora quella dell'anno prima
+            ->where('anno_validita', '<=', AnnoSociale::delTenant()->corrente())
+            ->with('socio')
+            ->orderBy('anno_validita')
+            ->get()
+            ->keyBy('socio_id');
+        $tessere->each(fn (Tessera $tessera) => $this->authorize('update', $tessera));
+
+        $associazione = Associazione::query()->findOrFail(Socio::currentAssociazioneId());
+        $impedimento = $this->invio->impedimento($associazione);
+        if ($impedimento !== null) {
+            return back()->with('danger', $impedimento);
+        }
+
+        $esito = $this->invio->invia($associazione, $tessere->values());
+        foreach ($soci->whereNotIn('id', $tessere->keys()->all()) as $socio) {
+            $esito['esclusi'][] = ['tessera' => null, 'nome' => $socio->nome_completo, 'motivo' => 'nessuna tessera valida per l\'anno in corso'];
+        }
+
+        return back()->with('esito_tessere', $esito);
     }
 
     /**

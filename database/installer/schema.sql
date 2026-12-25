@@ -1414,6 +1414,7 @@ CREATE TABLE `email_queue` (
   `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `batch_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `socio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `tessera_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `to_email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `to_name` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT '',
   `subject` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -1433,8 +1434,10 @@ CREATE TABLE `email_queue` (
   KEY `email_queue_associazione_id_index` (`associazione_id`),
   KEY `email_queue_batch_id_index` (`batch_id`),
   KEY `email_queue_socio_id_index` (`socio_id`),
+  KEY `email_queue_tessera_id_foreign` (`tessera_id`),
   CONSTRAINT `email_queue_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `email_queue_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
+  CONSTRAINT `email_queue_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `email_queue_tessera_id_foreign` FOREIGN KEY (`tessera_id`) REFERENCES `tessere` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `email_templates`;
@@ -4317,6 +4320,7 @@ CREATE TABLE `tessere` (
   `qr_code_url` text COLLATE utf8mb4_unicode_ci,
   `template_tessera` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `evento_creazione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `inviata_il` datetime DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -4957,6 +4961,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_25_120000_add_prenotazioni_soci_to_spazi', 1),
 ('2026_12_25_130000_create_schede_minore_tables', 1),
 ('2026_12_25_140000_create_squadre_tables', 1),
+('2026_12_26_010001_add_invio_email_to_tessere', 1),
 ('2026_12_26_100000_create_modelli_delibera_table', 1),
 ('2026_12_26_110000_create_abilitazioni_tables', 1),
 ('2026_12_26_120000_create_sinistri_table', 1),

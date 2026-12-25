@@ -194,6 +194,7 @@ Edge case noti del legacy (da correggere in Laravel, vedi §11):
 | `assemblea` | Convocazione assemblea | `Convocazione: {TITOLO_EVENTO}` | Manuale |
 | `comunicazione` | Comunicazione generica | `{NOME_ASSOCIAZIONE} — Comunicazione` | Comunicazioni massive |
 | `rinnovo_tessera` | Conferma rinnovo tessera | `Tessera rinnovata — {NOME_ASSOCIAZIONE}` | Auto (toggle `auto_rinnovo_tessera`) |
+| `invio_tessera` | Invio della tessera | `La tessera {ANNO_VALIDITA} di {NOME} {COGNOME} — {NOME_ASSOCIAZIONE}` | Su richiesta, da tessere e soci (vedi specs tessere §4.3) |
 | `pagamento_quota` | Conferma pagamento quota | `Pagamento registrato — {NOME_ASSOCIAZIONE}` | Auto (toggle `auto_pagamento_quota`) |
 | `nuova_preiscrizione` | Notifica nuova pre-iscrizione | `Nuova pre-iscrizione: {NOME} {COGNOME}` | Notifica admin su pre-iscrizione pubblica |
 

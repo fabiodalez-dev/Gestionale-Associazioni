@@ -264,9 +264,10 @@ class TesseraIssuer
      * Un errore a metà lascia le tessere già emesse: rilanciare la
      * generazione completa le mancanti.
      *
+     * @param  (callable(Tessera): void)|null  $perOgnuna  chiamata dopo ogni emissione
      * @return int numero di tessere generate
      */
-    public function generaMassivo(Associazione $associazione, int $anno, ?string $eventoId = null): int
+    public function generaMassivo(Associazione $associazione, int $anno, ?string $eventoId = null, ?callable $perOgnuna = null): int
     {
         $generate = 0;
 
@@ -281,7 +282,7 @@ class TesseraIssuer
                     ->where('tessere.anno_validita', $anno);
             })
             ->with('tipoSocio')
-            ->chunkById(200, function ($soci) use ($anno, $eventoId, &$generate): void {
+            ->chunkById(200, function ($soci) use ($anno, $eventoId, $perOgnuna, &$generate): void {
                 foreach ($soci as $socio) {
                     $tessera = $this->emettiSottoLock(
                         $socio,
@@ -292,6 +293,9 @@ class TesseraIssuer
 
                     if ($tessera !== null) {
                         $generate++;
+                        if ($perOgnuna !== null) {
+                            $perOgnuna($tessera);
+                        }
                     }
                 }
             });

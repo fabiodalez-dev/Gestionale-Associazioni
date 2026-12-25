@@ -150,7 +150,9 @@ Logica (in **transazione**, rollback su errore con messaggio generico e log):
    - `tipo_scadenza` = default associazione; `stato` = default DB ('Attiva'); `evento_creazione_id` = quello scelto.
 3. Messaggio finale: "Generate N nuove tessere per l'anno X".
 
-Nessuna email viene inviata nel flusso massivo (solo nel singolo).
+Nessuna email parte da sola nel flusso massivo (solo nel singolo). Dopo l'emissione compare «Invia a quelle emesse ora».
+
+**Invio per email** (`InvioTessere`): su richiesta, da una tessera, dalle tessere scelte, dalla scheda del socio o dalle azioni in blocco sui soci; al massimo 500 per volta. L'email (modello `invio_tessera`) porta un link firmato, valido 30 giorni, al PDF di quella tessera e ai Wallet accesi. Il link e l'email in coda valgono solo finché la tessera è valida, il socio è attivo e l'intestatario è lo stesso. Per un minorenne si scrive a chi ne ha la tutela. Parte anche a chi ha rifiutato le comunicazioni, non agli indirizzi che non funzionano. `tessere.inviata_il` si scrive quando l'email è partita davvero. Nel registro email il link resta senza firma: chi legge il registro non apre la tessera.
 
 ### 4.4 Eliminazione
 

@@ -179,6 +179,12 @@
                                 <span class="mc-qr"><img src="{{ $qrTessera }}" alt="QR di verifica della tessera {{ $tesseraCorrente->numero_tessera }}"></span>
                             @endif
                         </div>
+                        @if ($tesseraCorrente->motivoNonInviabile() === null)
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                @include('tessere.partials.bottone-invia', ['tessera' => $tesseraCorrente, 'esteso' => true])
+                                @include('tessere.partials.stato-invio', ['tessera' => $tesseraCorrente])
+                            </div>
+                        @endif
                     @else
                         <div class="member-card is-empty">
                             <div class="fw-semibold text-body">Nessuna tessera</div>
@@ -322,7 +328,7 @@
             @else
                 <div class="table-responsive">
                     <table class="table table-sm">
-                        <thead><tr><th>Numero</th><th>Anno</th><th>Scadenza</th><th>Stato</th>@if ($vedeQuote)<th>Costo</th>@endif<th>Verifica QR</th></tr></thead>
+                        <thead><tr><th>Numero</th><th>Anno</th><th>Scadenza</th><th>Stato</th>@if ($vedeQuote)<th>Costo</th>@endif<th>Verifica QR</th><th class="text-end">Email</th></tr></thead>
                         <tbody>
                             @foreach ($socio->tessere as $tessera)
                                 <tr>
@@ -341,6 +347,10 @@
                                         @else
                                             —
                                         @endif
+                                    </td>
+                                    <td class="text-end">
+                                        @include('tessere.partials.bottone-invia')
+                                        @include('tessere.partials.stato-invio')
                                     </td>
                                 </tr>
                             @endforeach

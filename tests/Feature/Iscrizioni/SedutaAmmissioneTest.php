@@ -332,8 +332,11 @@ class SedutaAmmissioneTest extends TestCase
         $motivo = ['motivo' => 'Requisito mancante'];
         $riga = "candidati.{$this->candidato($b)->id}.esito";
         // Respinto con il voto comune a favore, o con un voto suo a favore
-        $this->post($rotta, $this->delibera([[$a, 'ammesso'], [$c, 'rinviato'], [$b, 'respinto', $motivo]]))->assertSessionHasErrors([$riga => 'Ada Beta: il voto comune è a favore dell\'ammissione. Per respingere la domanda scrivi in «Voto diverso per questo candidato» i voti su questa persona.']);
-        $this->assertMatchesRegularExpression('/<details class="mt-2 small"[^>]*\sopen\b/', (string) $this->get(route('riunioni.ammissioni', $this->riunione))->assertSee('Ada Beta: il voto comune è a favore')->getContent());
+        // La pagina si legge seguendo l'invio: controllare prima la sessione le toglie gli errori
+        $pagina = $this->from(route('riunioni.ammissioni', $this->riunione))->followingRedirects()
+            ->post($rotta, $this->delibera([[$a, 'ammesso'], [$c, 'rinviato'], [$b, 'respinto', $motivo]]))->assertOk()
+            ->assertSee('Ada Beta: il voto comune è a favore dell\'ammissione. Per respingere la domanda scrivi in «Voto diverso per questo candidato» i voti su questa persona.');
+        $this->assertMatchesRegularExpression('/<details class="mt-2 small"[^>]*\sopen\b/', (string) $pagina->getContent());
         $this->post($rotta, $this->delibera([[$a, 'ammesso'], [$c, 'rinviato'], [$b, 'respinto', $motivo + $voto(3, 2)]]))->assertSessionHasErrors($riga);
         // Con più contrari, o senza favorevoli, non si ammette
         $this->post($rotta, $this->delibera([[$a, 'ammesso'], [$c, 'rinviato'], [$b, 'ammesso', $voto(2, 3)]]))->assertSessionHasErrors($riga);

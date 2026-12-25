@@ -4637,8 +4637,8 @@ CREATE TABLE `utenti` (
   `google_email` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `utenti_email_unique` (`email`),
-  KEY `utenti_associazione_id_index` (`associazione_id`),
   UNIQUE KEY `utenti_google_sub_unique` (`google_sub`),
+  KEY `utenti_associazione_id_index` (`associazione_id`),
   CONSTRAINT `utenti_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

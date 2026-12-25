@@ -7,6 +7,7 @@ use App\Models\Associazione;
 use App\Models\CalendarioFeedToken;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Services\Accesso\ObbligoDoppioFattore;
 use App\Services\EventiVita\CalendarioPersonaleService;
 use App\Services\EventiVita\IcsService;
 use Illuminate\Http\RedirectResponse;
@@ -123,7 +124,7 @@ class CalendarioPersonaleController extends Controller
         if ($token->proprietario_type === (new Utente)->getMorphClass()) {
             $utente = Utente::query()->find($token->proprietario_id);
 
-            if (! $utente instanceof Utente || ! $utente->puoEntrare()) {
+            if (! $utente instanceof Utente || ! $utente->puoEntrare() || app(ObbligoDoppioFattore::class)->bloccato($utente)) {
                 return null;
             }
 

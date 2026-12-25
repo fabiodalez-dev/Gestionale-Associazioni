@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccessoConLinkController;
+use App\Http\Controllers\AspettoController;
 use App\Http\Controllers\Attestati\AttestatiSocioController;
 use App\Http\Controllers\EmailConferme\RicevutaAreaRiservataController;
 use App\Http\Controllers\FrontendPubblico\Account\ConvocazioniController;
@@ -302,6 +303,7 @@ Route::prefix('a/{associazione:slug}')
             ])->group(function (): void {
 
                 Route::get('/', [DashboardAccountController::class, 'show'])->name('dashboard');
+                Route::put('/aspetto', AspettoController::class)->defaults('guardia', 'account')->name('aspetto');
 
                 // Più quote, proprie e dei minori tutelati, in un pagamento solo
                 Route::prefix('da-pagare')->name('da-pagare.')->group(function (): void {

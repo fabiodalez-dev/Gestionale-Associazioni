@@ -5,6 +5,7 @@
     @include('partials.robots-meta')
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pagamento Quota — {{ $associazione?->nome ?? 'Associazione' }}</title>
+    @include('partials.aspetto-testa', ['tema' => false])
     <link href="{{ asset('assets/vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ asset('assets/vendor/bootstrap-icons/font/bootstrap-icons.min.css') }}" rel="stylesheet">
     <meta name="theme-color" content="#0D9488">

@@ -1018,5 +1018,18 @@
     "Motivo (facoltativo)": "Motif (facultatif)",
     "La tua password": "Votre mot de passe",
     "Chiedi di lasciare l'associazione": "Demander à quitter l'association",
-    "Conferma con un link via email": "Confirmer avec un lien par e-mail"
+    "Conferma con un link via email": "Confirmer avec un lien par e-mail",
+    "Testo e contrasto": "Texte et contraste",
+    "Misura del testo": "Taille du texte",
+    "Normale": "Normale",
+    "Grande": "Grande",
+    "Molto grande": "Très grande",
+    "Per leggere meglio": "Pour mieux lire",
+    "Contrasto alto": "Contraste élevé",
+    "Link sottolineati": "Liens soulignés",
+    "Chiedi aiuto": "Demander de l'aide",
+    "Le cose principali": "L'essentiel",
+    "Sei in regola": "Vous êtes à jour",
+    "Per qualsiasi dubbio chiama o scrivi alla segreteria.": "Pour toute question, appelez le secrétariat ou écrivez-lui.",
+    "Scrivi una email": "Écrire un e-mail"
 }

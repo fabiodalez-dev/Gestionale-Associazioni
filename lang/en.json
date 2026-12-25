@@ -1011,5 +1011,18 @@
     "Motivo (facoltativo)": "Reason (optional)",
     "La tua password": "Your password",
     "Chiedi di lasciare l'associazione": "Ask to leave the association",
-    "Conferma con un link via email": "Confirm with a link by email"
+    "Conferma con un link via email": "Confirm with a link by email",
+    "Testo e contrasto": "Text and contrast",
+    "Misura del testo": "Text size",
+    "Normale": "Normal",
+    "Grande": "Large",
+    "Molto grande": "Very large",
+    "Per leggere meglio": "For easier reading",
+    "Contrasto alto": "High contrast",
+    "Link sottolineati": "Underlined links",
+    "Chiedi aiuto": "Ask for help",
+    "Le cose principali": "Main actions",
+    "Sei in regola": "You are up to date",
+    "Per qualsiasi dubbio chiama o scrivi alla segreteria.": "If you have any questions, call or write to the office.",
+    "Scrivi una email": "Write an email"
 }

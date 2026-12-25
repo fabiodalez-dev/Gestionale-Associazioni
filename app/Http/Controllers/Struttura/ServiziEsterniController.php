@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Services\Tessere\TesseraWallet;
 use App\Settings\AccessoSettings;
+use App\Settings\AreaSociSettings;
 use App\Settings\AsdSettings;
 use App\Settings\BeneficiariSettings;
 use App\Settings\CorsiSettings;
@@ -88,6 +89,7 @@ class ServiziEsterniController extends Controller
         $associazione = $this->associazione();
         $this->authorize('manageSettings', $associazione);
         $associazione->impostazioni(AccessoSettings::class)->aggiorna(['link_email' => $request->boolean('link_email')]);
+        $associazione->impostazioni(AreaSociSettings::class)->aggiorna(['vista_semplice' => $request->boolean('vista_semplice')]);
 
         return redirect()->route('configurazioni.index', ['section' => 'accesso'])->with('success', 'Impostazioni salvate.');
     }

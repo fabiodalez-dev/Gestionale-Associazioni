@@ -2,7 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Http\Middleware\EnsureSuperAdmin2fa;
 use App\Models\Utente;
+use App\Services\Accesso\ObbligoDoppioFattore;
 use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
@@ -13,8 +15,9 @@ use Illuminate\Support\Facades\Password;
  * reset_credentials.php della vecchia app): senza email elenca gli
  * amministratori, con l'email genera un link di reimpostazione della password.
  * Con --azzera-2fa toglie invece l'autenticazione a due fattori (telefono
- * perso, codici di recupero finiti): al login successivo un super admin
- * viene riportato alla pagina profilo per riattivarla.
+ * perso, codici di recupero finiti): al login successivo un super admin, o
+ * chi deve usarla per scelta dell'associazione, viene riportato alla pagina
+ * profilo per riattivarla.
  * Con --riattiva riattiva un super admin disattivato (per esempio dopo
  * l'eliminazione della sua associazione nelle versioni fino alla 0.5.2).
  */
@@ -131,7 +134,7 @@ class AdminRecuperaAccesso extends Command
         Log::warning('admin:recupera-accesso: 2FA azzerata da riga di comando', ['utente_id' => $utente->id]);
 
         $this->info('Autenticazione a due fattori azzerata per '.$utente->email.'.');
-        if ($utente->isSuperAdmin() && (bool) config('sicurezza.super_admin_2fa_obbligatoria', true)) {
+        if (EnsureSuperAdmin2fa::richiesta($utente) || app(ObbligoDoppioFattore::class)->bloccato($utente)) {
             $this->line('Al prossimo accesso dovrà riattivarla dalla pagina profilo prima di usare il gestionale.');
         }
         if (! $utente->attivo) {

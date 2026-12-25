@@ -17,6 +17,7 @@ use App\Http\Controllers\AreaSoci\ProfiloController;
 use App\Http\Controllers\AreaSoci\QuoteController;
 use App\Http\Controllers\AreaSoci\SetPasswordController;
 use App\Http\Controllers\AreaSoci\TessereController;
+use App\Http\Controllers\AspettoController;
 use App\Http\Controllers\IndirizziController;
 use App\Http\Controllers\Privacy\DatiPersonaliController;
 use App\Http\Controllers\Quote\PagamentoUnicoController;
@@ -99,6 +100,7 @@ Route::prefix('area-soci')->name('area-soci.')->group(function () {
 
         Route::get('/profilo', [ProfiloController::class, 'show'])->name('profilo');
         Route::patch('/profilo', [ProfiloController::class, 'update'])->name('profilo.update');
+        Route::put('/aspetto', AspettoController::class)->defaults('guardia', 'socio')->name('aspetto');
 
         // Calendario personale .ics (issue #38): genera/rigenera e disattiva l'URL segreto
         Route::post('/profilo/calendario', [ProfiloController::class, 'generaCalendario'])

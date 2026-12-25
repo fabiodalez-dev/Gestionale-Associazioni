@@ -8,6 +8,7 @@ use App\Models\Carnet;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\AreaSoci\TesseraQrService;
+use App\Services\AreaSoci\VistaSemplice;
 use App\Services\Privacy\PreseVisione;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -18,7 +19,7 @@ class DashboardController extends Controller
      * Dashboard del socio: prossima quota da pagare, tessera attiva con QR,
      * prossimi eventi a cui è iscritto (miglioramento rispetto al placeholder legacy).
      */
-    public function index(Request $request, PreseVisione $prese): View
+    public function index(Request $request, PreseVisione $prese, VistaSemplice $vista): View
     {
         /** @var Socio $socio */
         $socio = $request->user('socio');
@@ -58,6 +59,8 @@ class DashboardController extends Controller
             'prossimiEventi' => $prossimiEventi,
             'carnet' => $carnet,
             'daLeggere' => $prese->daGuardare($socio) > 0 ? [['nome' => null, 'url' => route('area-soci.documenti')]] : [],
+            'pulsanti' => $vista->pulsanti($socio),
+            'daPagare' => (float) $socio->quote()->whereNull('data_pagamento')->sum('importo'),
         ]);
     }
 }

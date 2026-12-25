@@ -25,6 +25,7 @@ use App\Services\Struttura\VotoAssembleaService;
 use App\Services\Struttura\VotoNonValidoException;
 use App\Settings\GoogleCalendarSettings;
 use Carbon\CarbonImmutable;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
@@ -196,6 +197,7 @@ class OraEventiTest extends TestCase
         $this->alle("{$giorno}T18:00:00{$fuso}");
         app(VotoAssembleaService::class)->partecipaDaRemoto($riunione, $socio);
         $this->assertTrue($partecipante->fresh()->isPresente());
+        $this->assertSame('18:00', $partecipante->fresh()->oraPresenza());
         $this->assertFalse(app(AssembleaService::class)->quorum($riunione)['seconda']['iniziata']);
 
         $this->alle("{$giorno}T19:00:00{$fuso}");
@@ -214,6 +216,13 @@ class OraEventiTest extends TestCase
         $contenuto = json_decode((string) WebhookConsegna::allTenants()->sole()->contenuto, true);
         $this->assertSame("{$giorno}T21:00:00{$fuso}", $contenuto['dati']['data_evento']);
         $this->assertSame("{$giorno}T10:15:00+00:00", $contenuto['creato_il']);
+    }
+
+    public function test_i_promemoria_restano_attaccati_al_cambio_dell_ora(): void
+    {
+        $comando = collect(app(Schedule::class)->events())->first(fn ($e) => str_contains((string) $e->command, 'prenotazioni:promemoria-eventi'));
+
+        $this->assertSame(['30 8 * * *', 'Europe/Rome'], [$comando->expression, (string) $comando->timezone]);
     }
 
     #[DataProvider('stagioni')]

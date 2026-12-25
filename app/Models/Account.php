@@ -200,6 +200,8 @@ class Account extends Authenticatable implements ExportsPersonalData, MustVerify
                     'ricorso_chiesto_il' => $richiesta->ricorsoDaDecidere() ? null : $richiesta->ricorso_chiesto_il,
                 ])->save());
 
+            RichiestaConsultazione::allTenants()->where('account_id', $this->id)->where('da_tutore', true)->update(['richiedente' => 'Tutore']);
+
             $this->forceFill([
                 'nome' => 'Account',
                 'cognome' => 'Anonimizzato',

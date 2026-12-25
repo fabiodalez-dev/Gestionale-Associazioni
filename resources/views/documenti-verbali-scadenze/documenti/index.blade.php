@@ -85,6 +85,10 @@
                                 <span class="badge bg-success-subtle text-success-emphasis border ms-1">
                                     <i class="bi bi-globe2 me-1"></i>Pubblico · {{ ucfirst($documento->categoria_pubblica ?? 'altro') }}
                                 </span>
+                            @elseif ($documento->visibile_ai_soci)
+                                <span class="badge bg-info-subtle text-info-emphasis border ms-1">
+                                    <i class="bi bi-people me-1"></i>Per i soci
+                                </span>
                             @endif
                             @if ($documento->descrizione)
                                 <br><small class="text-muted">{{ $documento->descrizione }}</small>
@@ -97,13 +101,18 @@
                             <a href="{{ route('documenti.download', $documento) }}" class="btn btn-sm btn-outline-primary" title="Scarica">
                                 <i class="bi bi-download"></i>
                             </a>
+                            @unless ($documento->visibile_ai_soci)
                             <form method="POST" action="{{ route('documenti.link-temporaneo', $documento) }}" class="d-inline">
                                 @csrf
                                 <button type="submit" class="btn btn-sm btn-outline-info" title="Genera link temporaneo">
                                     <i class="bi bi-link-45deg"></i>
                                 </button>
                             </form>
+                            @endunless
                             @can('update', $documento)
+                                @unless ($documento->pubblico)
+                                    @include('documenti-verbali-scadenze._visibilita-soci', ['azione' => route('documenti.visibilita', $documento), 'visibile' => $documento->visibile_ai_soci, 'conferma' => 'Mostrare questo documento a tutti i soci nella loro area?'])
+                                @endunless
                                 @if ($documento->pubblico)
                                     <form method="POST" action="{{ route('documenti.trasparenza', $documento) }}" class="d-inline"
                                           data-conferma="Rimuovere questo documento dalla pagina Trasparenza pubblica?">

@@ -49,6 +49,9 @@
                     ? $voce('area-soci.rubrica', 'area-soci.rubrica*', 'bi-person-lines-fill', 'Rubrica dei soci')
                     : null,
                 $voce('area-soci.proposte', 'area-soci.proposte*', 'bi-lightbulb', 'Proposte'),
+                $socioLayout?->partecipaAllaVitaSociale()
+                    ? $voce('area-soci.documenti', 'area-soci.documenti', 'bi-folder2-open', 'Documenti')
+                    : null,
                 $voce('area-soci.manuale', 'area-soci.manuale*', 'bi-book', 'Guide'),
                 // Solo per chi ricopre una carica (issue #11)
                 $socioLayout?->cariche()->attive()->exists()

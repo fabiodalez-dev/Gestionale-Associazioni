@@ -20,6 +20,7 @@ use App\Models\PolizzaVolontari;
 use App\Models\PraticaRegistro;
 use App\Models\Quota;
 use App\Models\RaccoltaFondi;
+use App\Models\RichiestaConsultazione;
 use App\Models\RichiestaInteressato;
 use App\Models\RichiestaIscrizione;
 use App\Models\RimborsoSpese;
@@ -66,6 +67,7 @@ class ScadenzarioController extends Controller
         'abilitazione' => [['patch-check', 'info', 'Abilitazione'], [Abilitazione::class]],
         'infortunio' => [['bandaid', 'danger', 'Infortunio'], [Sinistro::class]],
         'lotteria' => [['ticket-perforated', 'warning', 'Lotteria o pesca'], [ManifestazioneSorte::class]],
+        'consultazione' => [['journal-bookmark', 'info', 'Consultazione libri'], [RichiestaConsultazione::class]],
         'convenzione' => [['percent', 'primary', 'Convenzione'], [Convenzione::class]],
     ];
 

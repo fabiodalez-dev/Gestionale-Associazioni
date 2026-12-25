@@ -21,10 +21,15 @@
         table.firme th { background: #f2f2f2; }
         .riga-firma { margin-top: 36px; }
         .riga-firma .linea { display: inline-block; width: 220px; border-top: 1px solid #333; margin-right: 30px; padding-top: 3px; font-size: 10px; text-align: center; }
+        .copia { position: fixed; bottom: 16px; left: 0; right: 0; font-size: 10px; color: #b02a37; text-align: center; }
         .footer { position: fixed; bottom: 0; left: 0; right: 0; font-size: 9px; color: #999; text-align: center; }
     </style>
 </head>
 <body>
+    {{-- Primo nel testo: DomPDF ripete su ogni pagina solo ciò che incontra dalla prima --}}
+    @if ($copiaPer !== null)
+        <div class="copia">{{ $copiaPer }}</div>
+    @endif
     <div class="header">
         <h1>{{ $associazione?->nome ?? 'Associazione' }}</h1>
         <div class="assoc-info">

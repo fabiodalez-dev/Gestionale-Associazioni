@@ -64,6 +64,14 @@
                 <i class="bi bi-card-heading me-1"></i>{{ __('Tessera & quote') }}
             </a>
         </li>
+        @if ($account->socio?->partecipaAllaVitaSociale())
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('pubblico.account.documenti') ? 'active' : '' }}"
+                   href="{{ route('pubblico.account.documenti', $associazione->slug) }}">
+                    <i class="bi bi-folder2-open me-1"></i>{{ __('Documenti') }}
+                </a>
+            </li>
+        @endif
         @if (\Illuminate\Support\Facades\Route::has('pubblico.account.modifica-dati'))
             <li class="nav-item">
                 <a class="nav-link {{ request()->routeIs('pubblico.account.modifica-dati') ? 'active' : '' }}"

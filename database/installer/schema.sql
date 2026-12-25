@@ -1188,6 +1188,7 @@ CREATE TABLE `documenti` (
   `caricato_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `deleted_at` timestamp NULL DEFAULT NULL,
+  `visibile_ai_soci` tinyint(1) NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   KEY `documenti_associazione_id_index` (`associazione_id`),
   KEY `documenti_caricato_da_index` (`caricato_da`),
@@ -3367,6 +3368,39 @@ CREATE TABLE `ricevute` (
   CONSTRAINT `ricevute_quota_id_foreign` FOREIGN KEY (`quota_id`) REFERENCES `quote` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `richieste_consultazione`;
+CREATE TABLE `richieste_consultazione` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `account_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `da_tutore` tinyint(1) NOT NULL DEFAULT '0',
+  `richiedente` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `libro` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `dettagli` text COLLATE utf8mb4_unicode_ci,
+  `entro_il` date DEFAULT NULL,
+  `esito` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `risposta` text COLLATE utf8mb4_unicode_ci,
+  `appuntamento_il` datetime DEFAULT NULL,
+  `verbale_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `copia_scade_il` datetime DEFAULT NULL,
+  `chiusa_il` datetime DEFAULT NULL,
+  `gestita_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `richieste_consultazione_associazione_id_foreign` (`associazione_id`),
+  KEY `richieste_consultazione_socio_id_foreign` (`socio_id`),
+  KEY `richieste_consultazione_account_id_foreign` (`account_id`),
+  KEY `richieste_consultazione_verbale_id_foreign` (`verbale_id`),
+  KEY `richieste_consultazione_gestita_da_foreign` (`gestita_da`),
+  CONSTRAINT `richieste_consultazione_account_id_foreign` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `richieste_consultazione_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `richieste_consultazione_gestita_da_foreign` FOREIGN KEY (`gestita_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `richieste_consultazione_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `richieste_consultazione_verbale_id_foreign` FOREIGN KEY (`verbale_id`) REFERENCES `verbali` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `richieste_firma`;
 CREATE TABLE `richieste_firma` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -4589,6 +4623,7 @@ CREATE TABLE `verbali` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
+  `visibile_ai_soci` tinyint(1) NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_verbali_assoc_anno_numero` (`associazione_id`,`anno`,`numero`),
   KEY `verbali_associazione_id_index` (`associazione_id`),
@@ -4962,6 +4997,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_120000_create_sinistri_table', 1),
 ('2026_12_26_130000_create_manifestazioni_sorte_table', 1),
 ('2026_12_26_140000_add_email_errori_to_soci_table', 1),
+('2026_12_26_140001_add_documenti_per_i_soci', 1),
 ('2026_12_26_150000_create_moduli_tables', 1),
 ('2026_12_26_160000_create_conservazione_tables', 1),
 ('2026_12_26_170000_create_esportazioni_table', 1),

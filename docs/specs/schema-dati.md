@@ -261,6 +261,7 @@ id (PK), associazione_id (NOT NULL), titolo VARCHAR(255) NOT NULL, descrizione T
 ### 2.13 `documenti` — documenti dell'associazione
 
 id (PK), associazione_id (NOT NULL), nome_file VARCHAR(255) NOT NULL, percorso_file TEXT NOT NULL, descrizione TEXT, categoria VARCHAR(100), dimensione_kb INT, caricato_da CHAR(36) NULL, created_at DATETIME (**no updated_at**: append-only).
+**Chi lo vede:** `pubblico` = tutti (Trasparenza); altrimenti `visibile_ai_soci` = i soci nella loro area; altrimenti solo lo staff. Le due colonne non sono mai vere insieme (hook `saving`).
 **Indici/vincoli:** IDX caricato_da, idx_documenti_associazione_id; FK associazione_id → associazioni **CASCADE**; caricato_da → utenti **SET NULL**.
 
 ### 2.14 `documenti_socio` — documenti del singolo socio

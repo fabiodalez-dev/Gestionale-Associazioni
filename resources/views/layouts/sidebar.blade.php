@@ -414,6 +414,13 @@
                     </a>
                 </li>
                 @endif
+                @can('viewAny', \App\Models\RichiestaConsultazione::class)
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('consultazioni.*') ? 'active' : '' }}" href="{{ $nav('consultazioni.index') }}">
+                        <i class="bi bi-journal-bookmark"></i>Consultazione libri
+                    </a>
+                </li>
+                @endcan
                 @if ($can('verbali.view') && auth()->user()?->can('viewAny', \App\Models\RegistrazioneProtocollo::class))
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('protocollo.*') ? 'active' : '' }}" href="{{ $nav('protocollo.index') }}">

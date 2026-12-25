@@ -11,6 +11,7 @@ use App\Models\RichiestaInteressato;
 use App\Models\RichiestaIscrizione;
 use App\Models\Socio;
 use App\Models\Tutela;
+use App\Models\ViaggioMezzo;
 use App\Models\VolontarioRegistro;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -68,7 +69,7 @@ class Conservazione
                     match (true) {
                         $riga instanceof Socio => $this->soci->riduci($riga),
                         $riga instanceof RichiestaIscrizione => activity()->withoutLogging(fn () => $riga->forceFill(['dati_form' => [], 'motivo_rifiuto' => null, 'ricorso_motivi' => null])->save()),
-                        $riga instanceof Beneficiario => $riga->riduci(),
+                        $riga instanceof Beneficiario, $riga instanceof ViaggioMezzo => $riga->riduci(),
                         $riga instanceof Account => activity()->withoutLogging(fn () => $riga->anonimizza()),
                         default => null,
                     };
@@ -97,7 +98,7 @@ class Conservazione
             ->whereIn('categoria', array_keys(RegolaConservazione::CATEGORIE))->orderBy('categoria')->pluck('mesi', 'categoria')->all();
     }
 
-    /** @return Builder<Socio>|Builder<RichiestaIscrizione>|Builder<Beneficiario>|Builder<Account> */
+    /** @return Builder<Socio>|Builder<RichiestaIscrizione>|Builder<Beneficiario>|Builder<ViaggioMezzo>|Builder<Account> */
     private function query(string $categoria, string $associazioneId, int $mesi): Builder
     {
         $limite = today()->subMonthsNoOverflow($mesi);
@@ -112,6 +113,10 @@ class Conservazione
             'beneficiari' => Beneficiario::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)
                 ->whereNull('ridotto_il')->whereNotNull('dati')->where('created_at', '<', $limite)
                 ->whereDoesntHave('interventi', fn (Builder $q) => $q->withoutGlobalScopes()->whereDate('data', '>=', $limite->toDateString())),
+            'fogli_viaggio' => ViaggioMezzo::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)
+                ->where('rientrato_il', '<', $limite)
+                ->where(fn (Builder $q) => $q->whereNotNull('socio_id')->orWhereNotNull('autista')->orWhereNotNull('motivo'))
+                ->with(['attrezzatura' => fn ($q) => $q->withoutGlobalScopes(), 'socio' => fn ($q) => $q->withoutGlobalScopes()]),
             default => $this->accountInutilizzati($associazioneId, $limite),
         };
     }
@@ -161,6 +166,7 @@ class Conservazione
             $m instanceof RichiestaIscrizione => ['nome' => trim(($m->dati_form['nome'] ?? '').' '.($m->dati_form['cognome'] ?? '')) ?: 'Domanda senza nome', 'dettaglio' => 'rifiutata il '.$data($m->gestita_at)],
             // Chi cura la conservazione può non avere il permesso sulle schede: solo il codice
             $m instanceof Beneficiario => ['nome' => $m->codice, 'dettaglio' => 'registrato il '.$data($m->created_at)],
+            $m instanceof ViaggioMezzo => ['nome' => $m->nomeAutista(), 'dettaglio' => $m->attrezzatura?->nome.', viaggio del '.$data($m->partito_il)],
             $m instanceof Account => ['nome' => trim($m->nome.' '.$m->cognome), 'dettaglio' => $m->ultimo_accesso_at === null ? 'mai entrato, creato il '.$data($m->created_at) : 'ultimo accesso il '.$data($m->ultimo_accesso_at)],
             default => ['nome' => '', 'dettaglio' => ''],
         };

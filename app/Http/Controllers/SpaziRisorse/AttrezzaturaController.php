@@ -212,6 +212,12 @@ class AttrezzaturaController extends Controller
                 ->with('error', 'Impossibile eliminare: ha interventi registrati in prima nota. Puoi segnarla fuori uso.');
         }
 
+        if ($attrezzatura->viaggi()->exists()) {
+            return redirect()
+                ->route('attrezzature.index')
+                ->with('error', 'Impossibile eliminare: ha fogli di viaggio. Puoi segnarla fuori uso.');
+        }
+
         DB::transaction(function () use ($attrezzatura): void {
             // Uno per uno, così si eliminano anche i file
             $attrezzatura->interventi()->get()->each->delete();

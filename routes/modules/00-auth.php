@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\ProfileController;
+use App\Http\Controllers\Auth\RiepilogoController;
 use App\Http\Controllers\Auth\TenantSwitchController;
 use Illuminate\Support\Facades\Route;
 
@@ -19,6 +20,9 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth'])->group(function () {
     // Pagina profilo: cambio password + attivazione/gestione 2FA
     Route::get('/profilo', [ProfileController::class, 'show'])->name('profile.show');
+
+    // Riepilogo settimanale via email, acceso o spento da ognuno
+    Route::put('/profilo/riepilogo', RiepilogoController::class)->middleware('tenant')->name('profile.riepilogo');
 
     // Selettore associazione del super_admin (sidebar)
     Route::post('/tenant/switch', TenantSwitchController::class)->name('tenant.switch');

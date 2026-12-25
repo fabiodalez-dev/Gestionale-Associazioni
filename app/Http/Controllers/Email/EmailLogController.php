@@ -75,10 +75,10 @@ class EmailLogController extends Controller
         $bodyHtml = $log->body_html;
 
         if ($bodyHtml === null && $log->batch_id !== null) {
-            $bodyHtml = EmailQueue::query()
+            $bodyHtml = EmailLog::senzaFirmaTessera(EmailQueue::query()
                 ->where('batch_id', $log->batch_id)
                 ->where('to_email', $log->to_email)
-                ->value('body_html');
+                ->value('body_html'));
         }
 
         return response()->json([

@@ -7,6 +7,7 @@
 
     Variabili dal MailMessage (SimpleMessage::toArray): $greeting, $salutation,
     $introLines, $outroLines, $actionText, $actionUrl, $subject, $level.
+    Facoltativo: $righe, elenco di titolo, testo e url.
     Variabili brand (viewData): $brandNome, $brandLogo, $brandColore,
     $unsubscribeUrl, $annoCorrente.
 --}}
@@ -59,6 +60,9 @@ body { margin: 0; padding: 0; width: 100% !important; background-color: #f4f4f4;
 
             @foreach ($introLines ?? [] as $line)
                 <p style="margin:0 0 12px 0;">{{ $line }}</p>
+            @endforeach
+            @foreach ($righe ?? [] as $riga)
+                <p style="margin:0 0 12px 0;"><strong>{{ $riga['titolo'] }}</strong><br>{{ $riga['testo'] }}<br><a href="{{ $riga['url'] }}" style="color:{{ $brandColore }};">Apri la pagina</a></p>
             @endforeach
 
             @if (!empty($actionText) && !empty($actionUrl))

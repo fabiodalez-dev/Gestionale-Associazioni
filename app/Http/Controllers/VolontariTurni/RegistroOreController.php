@@ -5,6 +5,7 @@ namespace App\Http\Controllers\VolontariTurni;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\VolontariTurni\StoreOreManualiRequest;
 use App\Models\Associazione;
+use App\Models\Mansione;
 use App\Models\Socio;
 use App\Models\Turno;
 use App\Models\TurnoAssegnazione;
@@ -53,6 +54,7 @@ class RegistroOreController extends Controller
                 ->where('volontario_attivo', true)
                 ->orderBy('cognome')->orderBy('nome')
                 ->get(['id', 'nome', 'cognome', 'numero_socio']),
+            'mansioni' => Mansione::query()->orderBy('nome')->get(['id', 'nome']),
         ]);
     }
 
@@ -73,6 +75,7 @@ class RegistroOreController extends Controller
             (float) $request->validated('ore'),
             Carbon::parse($request->validated('data')),
             $request->validated('descrizione'),
+            $request->validated('mansione_id'),
         );
 
         return redirect()

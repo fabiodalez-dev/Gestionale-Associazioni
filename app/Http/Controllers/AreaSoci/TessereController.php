@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\AreaSoci\TesseraQrService;
+use App\Services\Tessere\FormatoStampaTessera;
+use App\Services\Tessere\TesseraPdfRenderer;
 use App\Services\Tessere\TesseraWallet;
 use App\Settings\WalletSettings;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -44,9 +46,10 @@ class TessereController extends Controller
      * Download PDF della tessera. Miglioramento rispetto al legacy (file
      * statico in uploads/ senza access-control): il file viene servito dallo
      * storage privato SOLO al socio proprietario; se non esiste viene
-     * generato al volo con dompdf (QR incluso).
+     * generato al volo con dompdf (QR incluso). Con una tessera disegnata il
+     * socio scarica quella, in formato CR80.
      */
-    public function pdf(Request $request, string $tesseraId): Response
+    public function pdf(Request $request, string $tesseraId, TesseraPdfRenderer $renderer): Response
     {
         /** @var Socio $socio */
         $socio = $request->user('socio');
@@ -55,6 +58,10 @@ class TessereController extends Controller
         $tessera = $socio->tessere()->findOrFail($tesseraId);
 
         $filename = $this->nomeFilePdf($socio, $tessera);
+
+        if ($socio->associazione !== null && $renderer->haDisegno($socio, $socio->associazione)) {
+            return $renderer->render($tessera, FormatoStampaTessera::CR80, scarica: true);
+        }
 
         // Il file pre-generato è cercato con un nome che include il tenant:
         // lo stesso numero_socio esiste in più associazioni e il nome legacy

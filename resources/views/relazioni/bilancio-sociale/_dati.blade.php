@@ -30,6 +30,9 @@
                 <li>Per sede: {{ collect($d['persone']['soci_per_sede'])->map(fn ($n, $s) => "{$s} {$n}")->join(', ') }}.</li>
             @endif
             <li>Volontari impegnati nei turni: {{ $d['persone']['volontari'] ?? 0 }}, per {{ number_format((float) ($d['persone']['ore_volontariato'] ?? 0), 1, ',', '.') }} ore{{ $var('ore_volontariato') }}.</li>
+            @if (($d['persone']['valore_volontariato'] ?? 0) > 0)
+                <li>Valore delle ore dei volontari iscritti nel registro: {{ number_format((float) $d['persone']['valore_volontariato'], 2, ',', '.') }} €.</li>
+            @endif
             @if (! empty($d['persone']['mansioni_volontari']))
                 <li>Mansioni svolte: {{ collect($d['persone']['mansioni_volontari'])->map(fn ($m, $nome) => $nome.' ('.$m['volontari'].' volontari, '.number_format((float) $m['ore'], 1, ',', '.').' ore)')->join('; ') }}.</li>
             @endif

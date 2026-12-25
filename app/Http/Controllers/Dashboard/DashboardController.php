@@ -7,14 +7,17 @@ use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Carica;
 use App\Models\Evento;
+use App\Models\PreferenzaRiepilogo;
 use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\RendicontoCassa;
+use App\Models\SmtpSetting;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Adempimenti\ControlloSoglie;
 use App\Services\Dashboard\PanoramicaDashboard;
+use App\Services\Email\ControlloDominioPosta;
 use App\Services\Sistema\StatoCron;
 use App\Services\Tessere\AnnoSociale;
 use Illuminate\Database\Eloquent\Collection;
@@ -76,13 +79,30 @@ class DashboardController extends Controller
             'kpiPrenotazioni' => $this->kpiPrenotazioni(),
             'caricheInScadenza' => $this->caricheInScadenza(),
             'soglie' => $this->soglie($utente),
+            'proponiRiepilogo' => PreferenzaRiepilogo::currentAssociazioneId() !== null && PreferenzaRiepilogo::query()->where('utente_id', $utente->id)->doesntExist(),
             'panoramica' => $panoramica->calcola($utente),
             'cronFermo' => $cronFermo,
+            'dominioPostaCambiato' => $this->dominioPostaCambiato($utente),
             'cronUltimoBattito' => $cronFermo ? $statoCron->ultimoBattito() : null,
             'comandoCron' => $cronFermo ? $statoCron->comando() : null,
             'guidaCron' => StatoCron::GUIDA,
             'associazioniGlobali' => $utente->isSuperAdmin() && blank(session('associazione_id')) ? $panoramica->associazioni() : collect(),
         ]);
+    }
+
+    /**
+     * Che cosa è cambiato nei record del dominio di posta all'ultimo controllo mensile.
+     *
+     * @return list<string>
+     */
+    private function dominioPostaCambiato(Utente $utente): array
+    {
+        if (blank(session('associazione_id')) || $utente->cannot('viewAny', SmtpSetting::class)) {
+            return [];
+        }
+        $posta = SmtpSetting::query()->whereNotNull('controllo_dominio_il')->first();
+
+        return $posta === null ? [] : (app(ControlloDominioPosta::class)->esito($posta)['cambiati'] ?? []);
     }
 
     /**

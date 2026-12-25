@@ -40,9 +40,7 @@ class EntratePerNatura
             ->leftJoin('categorie_movimento', 'categorie_movimento.id', '=', 'movimenti.categoria_id')
             ->leftJoin('fatture_emesse', fn (JoinClause $j) => $j->on('fatture_emesse.id', '=', 'movimenti.origine_id')
                 ->where('movimenti.origine_type', (new FatturaEmessa)->getMorphClass()))
-            ->where(fn (Builder $q) => $q->whereNull('categorie_movimento.voce_rendiconto')
-                ->orWhere(fn (Builder $v) => $v->where('categorie_movimento.voce_rendiconto', '!=', VociRendiconto::ESCLUSA)
-                    ->where('categorie_movimento.voce_rendiconto', 'not like', VociRendiconto::INVESTIMENTI.'.%')))
+            ->where(self::contate(...))
             ->selectRaw('movimenti.data as giorno, movimenti.natura as sua, categorie_movimento.natura as di_categoria, categorie_movimento.natura_scelta as scelta')
             // Con la scissione dei pagamenti l'incasso della fattura è già senza IVA
             ->selectRaw("SUM(COALESCE(movimenti.imponibile, CASE WHEN fatture_emesse.totale > 0 AND fatture_emesse.esigibilita <> 'S'
@@ -84,7 +82,8 @@ class EntratePerNatura
     {
         $somme = [];
         foreach (Movimento::query()->where('movimenti.tipo', Movimento::TIPO_ENTRATA)->delPeriodo($dal, $al)
-            ->whereNotNull('movimenti.natura')->whereNotNull('movimenti.categoria_id')
+            ->join('categorie_movimento', 'categorie_movimento.id', '=', 'movimenti.categoria_id')
+            ->where(self::contate(...))->whereNotNull('movimenti.natura')
             ->selectRaw('movimenti.categoria_id as categoria, movimenti.natura as sua, SUM(movimenti.importo) as totale')
             ->groupBy('movimenti.categoria_id', 'movimenti.natura')->toBase()->get() as $riga) {
             $somme[(string) $riga->categoria][(string) $riga->sua] = (float) $riga->totale;
@@ -96,5 +95,17 @@ class EntratePerNatura
         }
 
         return array_filter($somme);
+    }
+
+    /**
+     * Giroconti e investimenti restano fuori da tutti i controlli.
+     *
+     * @param  Builder<Movimento>  $q
+     */
+    private static function contate(Builder $q): void
+    {
+        $q->whereNull('categorie_movimento.voce_rendiconto')
+            ->orWhere(fn (Builder $v) => $v->where('categorie_movimento.voce_rendiconto', '!=', VociRendiconto::ESCLUSA)
+                ->where('categorie_movimento.voce_rendiconto', 'not like', VociRendiconto::INVESTIMENTI.'.%'));
     }
 }

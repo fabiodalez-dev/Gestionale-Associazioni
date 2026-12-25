@@ -43,7 +43,8 @@
                         <div class="fw-semibold mb-1"><i class="bi bi-database me-1"></i>Dati dal gestionale</div>
                         @include('relazioni.bilancio-sociale._dati', ['bilancio' => $bilancio, 'sezione' => $chiave])
                         @if ($chiave === 'persone')
-                            @include('volontari-turni.valore._mancanti', ['mancanti' => $bilancio->dati['persone']['ore_senza_tariffa'] ?? 0, 'dal' => null, 'al' => null])
+                            @php [$dal, $al] = \App\Services\Economia\CalendarioEsercizi::delTenant()->giorni($bilancio->anno); @endphp
+                            @include('volontari-turni.valore._mancanti', ['mancanti' => $bilancio->dati['persone']['ore_senza_tariffa'] ?? 0, 'dal' => $dal, 'al' => $al])
                         @endif
                     </div>
                 @endif

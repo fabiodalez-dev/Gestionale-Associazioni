@@ -12,7 +12,39 @@
         <a href="{{ route('libro-soci.excel', array_filter(['anno' => $anno])) }}" class="btn btn-outline-success btn-sm">
             <i class="bi bi-file-earmark-excel me-1"></i>Esporta Excel
         </a>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#campiLibro" aria-expanded="false" aria-controls="campiLibro">
+            <i class="bi bi-ui-checks me-1"></i>Scegli i campi
+        </button>
     </div>
+</div>
+
+{{-- Export con meno campi (#207): si riparte sempre da tutti, la scelta non si ricorda --}}
+<div class="collapse" id="campiLibro">
+    <form method="GET" action="{{ route('libro-soci.pdf') }}" class="card card-body mb-3" autocomplete="off">
+        <input type="hidden" name="scelta" value="1">
+        @if ($anno !== null)<input type="hidden" name="anno" value="{{ $anno }}">@endif
+        <fieldset>
+            <legend class="h6">Campi da esportare{{ $anno !== null ? ' per il '.$anno : '' }}</legend>
+            <p class="text-muted small mb-2">Numero progressivo con l'anno, cognome, nome e data di ammissione ci sono sempre. Se togli un campo, il file porta la scritta «Estratto».</p>
+            <div class="row g-1">
+                @foreach (\App\Services\Registro\CampiLibroSoci::CAMPI as $campo => $etichetta)
+                    <div class="col-12 col-sm-6 col-lg-4">
+                        <label class="dropdown-item">
+                            <input class="form-check-input mt-0" type="checkbox" name="campi[]" value="{{ $campo }}" checked>
+                            {{ $etichetta }}
+                        </label>
+                    </div>
+                @endforeach
+            </div>
+        </fieldset>
+        <div class="alert alert-warning mt-2 mb-0" id="avvisoCessati" role="status" hidden>
+            Il libro comprende anche chi non è più socio: senza stato e cessazione sembrerebbe un socio di oggi. Il file lo segnala in alto.
+        </div>
+        <div class="d-flex gap-2 flex-wrap mt-3">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-file-pdf me-1"></i>PDF con questi campi</button>
+            <button type="submit" formaction="{{ route('libro-soci.excel') }}" class="btn btn-outline-primary"><i class="bi bi-file-earmark-excel me-1"></i>Excel con questi campi</button>
+        </div>
+    </form>
 </div>
 
 <p class="text-muted">
@@ -105,3 +137,15 @@
     </div>
 @endforelse
 @endsection
+
+@push('scripts')
+<script @cspNonce>
+(function () {
+    const modulo = document.querySelector('#campiLibro form');
+    const casella = (campo) => modulo.querySelector('[value="' + campo + '"]');
+    modulo.addEventListener('change', function () {
+        document.getElementById('avvisoCessati').hidden = casella('stato').checked || casella('cessazione').checked;
+    });
+})();
+</script>
+@endpush

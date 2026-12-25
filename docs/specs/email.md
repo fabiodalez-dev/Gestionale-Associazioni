@@ -50,6 +50,9 @@ Componente centrale: classe `EmailService` (un'istanza per associazione), wrappe
 | `auto_rinnovo_tessera` | BOOLEAN | FALSE | Toggle conferma rinnovo tessera |
 | `auto_pagamento_quota` | BOOLEAN | FALSE | Toggle conferma pagamento quota |
 | `last_test_at` | DATETIME NULL | NULL | Timestamp ultimo test riuscito |
+| `dkim_selettore` | VARCHAR(63) NULL | NULL | Nome della chiave DKIM, facoltativo |
+| `controllo_dominio` | JSON NULL | NULL | Ultimo esito di SPF, DKIM e DMARC (§3.9) |
+| `controllo_dominio_il` | DATETIME NULL | NULL | Quando è stato fatto |
 | `created_at` / `updated_at` | DATETIME | CURRENT_TIMESTAMP | `updated_at` ON UPDATE |
 
 ### 2.2 `email_templates` — template per tenant
@@ -175,6 +178,16 @@ Edge case noti del legacy (da correggere in Laravel, vedi §11):
 - `renderTemplate(codice, placeholders)`: NULL se il template non esiste **o non è attivo**; altrimenti `{subject, body}` con i placeholder sostituiti in oggetto e corpo.
 - `seedDefaultTemplates()`: `INSERT IGNORE` (idempotente; non sovrascrive personalizzazioni) degli 8 template di default (§4.2). Eseguito automaticamente: (a) alla prima apertura della pagina Template se il tenant non ha template; (b) al primo salvataggio della configurazione SMTP (solo su INSERT, non su UPDATE).
 
+### 3.9 Controllo del dominio del mittente (`ControlloDominioPosta`)
+
+Il pulsante «Controlla il dominio» nelle impostazioni legge dal DNS SPF, DKIM e DMARC del dominio di `from_email` (permesso `email.update`). Nessun altro servizio esterno.
+
+- **Limiti dichiarati:** dal DNS non si sa se il server SMTP è autorizzato né se firma davvero. Il testo lo dice sempre, anche quando il record è a posto. Senza selettore DKIM si provano i nomi più comuni; se non c'è niente l'esito è «Non verificabile», non un errore.
+- **Tempi:** dopo 8 secondi non si fanno altre domande; una domanda già partita può durare al massimo quanto il timeout del server. La pagina non aspetta: il pulsante lavora in AJAX.
+- **`dns_get_record` disattivata:** messaggio e guida per controllare a mano con «Mostra originale» di Gmail.
+- **Ogni mese:** `email:controlla-domini` ripete il controllo solo per chi l'ha già fatto. Se cambia uno stato o un record lo scrive nella dashboard, finché qualcuno non ripete il controllo. Un DNS che non risponde non conta come cambiamento.
+- L'esito vale per il mittente e il server con cui è stato fatto: se cambiano, la pagina chiede di ripeterlo.
+
 ---
 
 ## 4. Sistema di placeholder e template
@@ -194,6 +207,7 @@ Edge case noti del legacy (da correggere in Laravel, vedi §11):
 | `assemblea` | Convocazione assemblea | `Convocazione: {TITOLO_EVENTO}` | Manuale |
 | `comunicazione` | Comunicazione generica | `{NOME_ASSOCIAZIONE} — Comunicazione` | Comunicazioni massive |
 | `rinnovo_tessera` | Conferma rinnovo tessera | `Tessera rinnovata — {NOME_ASSOCIAZIONE}` | Auto (toggle `auto_rinnovo_tessera`) |
+| `invio_tessera` | Invio della tessera | `La tessera {ANNO_VALIDITA} di {NOME} {COGNOME} — {NOME_ASSOCIAZIONE}` | Su richiesta, da tessere e soci (vedi specs tessere §4.3) |
 | `pagamento_quota` | Conferma pagamento quota | `Pagamento registrato — {NOME_ASSOCIAZIONE}` | Auto (toggle `auto_pagamento_quota`) |
 | `nuova_preiscrizione` | Notifica nuova pre-iscrizione | `Nuova pre-iscrizione: {NOME} {COGNOME}` | Notifica admin su pre-iscrizione pubblica |
 
@@ -280,6 +294,17 @@ Extra per codice:
 6. Messaggio di successo: "N email accodate con successo!" con link alla coda. **L'invio effettivo è demandato alla coda** (bottone "Elabora Coda" o cron).
 
 **Sezione "Invii Recenti":** ultime 10 aggregazioni per `batch_id` da `email_log` (`batch_id IS NOT NULL`): data minima, oggetto (MIN), totale, conteggio sent, conteggio failed.
+
+### 6.1 Invii programmati
+
+Comunicazioni e newsletter possono partire da una data scelta (tabella `comunicazioni_programmate`, pagina `/comunicazioni/programmate`). Oggetto e corpo restano con i segnaposto; destinatari, annunci e segnaposto si risolvono quando l'invio passa in coda.
+
+- **Orario:** ora italiana (`Europe/Rome`), salvata in UTC. È un «a partire dalle»: il comando `comunicazioni:invia-programmate` gira ogni 5 minuti, prima della coda, che rispetta il limite orario. Senza cron ci pensa `CronDiRiserva`.
+- **Stati:** `programmata`, `accodata`, `non_inviata` (con il motivo), `annullata`. Il passaggio ad `accodata` è un UPDATE condizionato nella stessa transazione che crea le email.
+- **Non parte** senza SMTP, senza destinatari, se il filtro o gli annunci scelti non esistono più, o se l'ora è passata da più di 24 ore. Si può modificare o inviare a mano.
+- **Permessi:** gli stessi dell'invio immediato. Chi vede solo alcune sedi raggiunge i soci di quelle sedi e gestisce solo i propri invii. Se il limite arriva dopo, vale da quando modifica o invia subito; non si allarga più, nemmeno se modifica chi vede tutto.
+- **Lunghezza:** il testo scritto può occupare 55.000 byte. L'email finita, con layout e segnaposto, deve stare in `email_queue.body_html` (65.535 byte): altrimenti non parte per nessuno e lo stato è `non_inviata`.
+- Convocazioni e campagna rinnovi partono solo subito.
 
 ---
 

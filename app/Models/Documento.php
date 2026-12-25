@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
@@ -38,6 +40,8 @@ class Documento extends Model implements HasMedia
      */
     public const CATEGORIE_PUBBLICHE = ['bilancio', 'statuto', 'regolamento', 'verbale', 'altro'];
 
+    private const TIPI_APRIBILI = ['application/pdf', 'image/jpeg', 'image/png'];
+
     protected $table = 'documenti';
 
     public const UPDATED_AT = null;
@@ -60,6 +64,27 @@ class Documento extends Model implements HasMedia
             'pubblico' => 'boolean',
             'dimensione_kb' => 'integer',
         ];
+    }
+
+    /** Percorso del file sul disco privato, null se non c'è più. */
+    public function percorsoAssoluto(): ?string
+    {
+        $percorso = $this->getFirstMedia(self::COLLEZIONE_FILE)?->getPath()
+            ?? ($this->percorso_file !== '' ? Storage::disk('local')->path($this->percorso_file) : null);
+
+        return $percorso !== null && is_file($percorso) ? $percorso : null;
+    }
+
+    /**
+     * Tipo letto dal contenuto, se il browser può mostrare il file senza
+     * rischi: PDF e immagini. Il resto si scarica.
+     */
+    public function tipoApribile(): ?string
+    {
+        $percorso = $this->percorsoAssoluto();
+        $tipo = $percorso === null ? null : File::mimeType($percorso);
+
+        return in_array($tipo, self::TIPI_APRIBILI, true) ? $tipo : null;
     }
 
     /**

@@ -104,14 +104,27 @@ class CloneAssociazioneConfigService
 
         if (! empty($flags['templates'])) {
             TesseraTemplate::query()->forAssociazione($sorgente->id)->get()
-                ->each(fn (TesseraTemplate $template) => TesseraTemplate::create([
-                    'associazione_id' => $destinazione->id,
-                    // Rimappa il tipo clonato; tipo non clonato o template default → NULL
-                    'tipo_socio_id' => $tipoMap[$template->tipo_socio_id] ?? null,
-                    'titolo' => $template->titolo,
-                    'contenuto' => $template->contenuto,
-                    'attivo' => $template->attivo,
-                ]));
+                ->each(function (TesseraTemplate $template) use ($destinazione, $tipoMap): void {
+                    $tipo = $tipoMap[$template->tipo_socio_id] ?? null;
+                    // Se il tipo non è stato copiato il disegno resta una bozza:
+                    // da generico finirebbe sulla tessera di tutti
+                    $stessoTipo = $template->tipo_socio_id === null || $tipo !== null;
+                    $copia = TesseraTemplate::create([
+                        'associazione_id' => $destinazione->id,
+                        // Rimappa il tipo clonato; tipo non clonato o template default → NULL
+                        'tipo_socio_id' => $tipo,
+                        'titolo' => $template->titolo,
+                        'contenuto' => $template->contenuto,
+                        'attivo' => $template->attivo,
+                        'disegno' => $stessoTipo ? $template->disegno : null,
+                        'disegno_bozza' => $template->disegno_bozza ?? $template->disegno,
+                    ]);
+                    foreach ($template->getMedia(TesseraTemplate::COLLEZIONE_SFONDI) as $sfondo) {
+                        if (is_file($sfondo->getPath())) {
+                            $sfondo->copy($copia, TesseraTemplate::COLLEZIONE_SFONDI, $sfondo->disk);
+                        }
+                    }
+                });
         }
     }
 }

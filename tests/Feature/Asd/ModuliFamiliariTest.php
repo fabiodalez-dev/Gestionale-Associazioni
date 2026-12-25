@@ -554,7 +554,7 @@ class ModuliFamiliariTest extends TestCase
         // Con un minorenne serve la spunta
         $this->post('/a/polisportiva/iscriviti', array_merge($senza, [
             'familiari' => [$this->familiare('Luca', 'luca@example.com', '2016-05-01')],
-        ]))->assertSessionHasErrors(['privacy_familiari' => 'Per iscrivere un familiare minorenne accetta l\'informativa sulla privacy anche per lui, come genitore o tutore.']);
+        ]))->assertSessionHasErrors(['privacy_familiari' => 'Per iscrivere un familiare minorenne dichiara di aver letto l\'informativa sulla privacy anche per lui, come genitore o tutore.']);
         $this->assertSame(0, IscrizioneDaConfermare::withoutGlobalScopes()->count());
 
         // Solo maggiorenni: non serve

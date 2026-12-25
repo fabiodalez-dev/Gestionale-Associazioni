@@ -22,29 +22,33 @@ class RecipientSelector
     public const TYPES = ['all', 'category', 'section', 'tag', 'gruppo'];
 
     /**
+     * @param  list<string>|null  $sedi  solo i soci di queste sedi (invii programmati: il comando non ha un utente collegato)
      * @return Collection<int, Socio>
      */
-    public function recipients(string $associazioneId, string $type, ?string $filterId = null): Collection
+    public function recipients(string $associazioneId, string $type, ?string $filterId = null, ?array $sedi = null): Collection
     {
-        return $this->query($associazioneId, $type, $filterId)
+        return $this->query($associazioneId, $type, $filterId, $sedi)
             ->get(['id', 'associazione_id', 'email', 'nome', 'cognome', 'numero_socio', 'data_iscrizione', 'email_opt_out_token']);
     }
 
-    public function count(string $associazioneId, string $type, ?string $filterId = null): int
+    /** @param  list<string>|null  $sedi */
+    public function count(string $associazioneId, string $type, ?string $filterId = null, ?array $sedi = null): int
     {
-        return $this->query($associazioneId, $type, $filterId)->count();
+        return $this->query($associazioneId, $type, $filterId, $sedi)->count();
     }
 
     /**
+     * @param  list<string>|null  $sedi
      * @return Builder<Socio>
      */
-    public function query(string $associazioneId, string $type, ?string $filterId = null): Builder
+    public function query(string $associazioneId, string $type, ?string $filterId = null, ?array $sedi = null): Builder
     {
         $query = Socio::forAssociazione($associazioneId)
             ->whereNotNull('email')
             ->where('email', '!=', '')
             ->where('stato', 'Attivo')
             ->emailFunzionante()
+            ->when($sedi !== null, fn (Builder $q) => $q->whereIn('sede_id', $sedi))
             ->where(function (Builder $q) {
                 $q->where('email_opt_out', false)->orWhereNull('email_opt_out');
             });

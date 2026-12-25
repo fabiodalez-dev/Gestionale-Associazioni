@@ -40,9 +40,17 @@ class SalvaTesseraTemplateRequest extends FormRequest
                 Rule::exists('tipi_socio', 'id')->where('associazione_id', $associazioneId),
             ],
             'titolo' => ['nullable', 'string', 'max:255'],
-            'contenuto' => ['required', 'string'],
+            // Un modello creato per il disegno della tessera può restare senza testo
+            'contenuto' => [$this->haDisegno() ? 'nullable' : 'required', 'string'],
             'attivo' => ['nullable', 'boolean'],
         ];
+    }
+
+    private function haDisegno(): bool
+    {
+        $template = $this->route('template');
+
+        return $template instanceof TesseraTemplate && ($template->disegno ?? $template->disegno_bozza) !== null;
     }
 
     public function withValidator(Validator $validator): void

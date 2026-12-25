@@ -59,6 +59,8 @@ Flusso in **transazione DB**:
 
 Nota UI: nel form di creazione il campo numero socio è disabilitato con placeholder "Verrà assegnato automaticamente"; esiste anche un checkbox `genera_tessera` (checked di default) ma **nel codice il valore non viene mai letto**: la tessera+PDF viene generata sempre alla creazione (bug/incoerenza nota — in Laravel decidere se onorare il flag).
 
+**Calcolo del codice fiscale (#211).** `CalcoloCodiceFiscale` ricava il codice da nome, cognome, data, sesso e luogo; `LuoghiNascita` sceglie il codice catastale in uso alla data di nascita (`database/data/validita-catastali.csv`, dall'archivio ANPR) e, se restano più luoghi, chiede la provincia. Il pannello lo propone finché il campo è vuoto o contiene ancora la proposta, il modulo pubblico solo al clic. Le rotte non salvano e non guardano i soci. Dati che non coincidono, nome e cognome compresi, danno un avviso e non bloccano.
+
 ### 1.4 Modifica socio (POST con `id`)
 - Stesse validazioni di cui sopra (stato, campi obbligatori, FK cross-tenant, CF unico escludendo se stesso).
 - UPDATE su tutti i campi anagrafici con `WHERE id=? AND associazione_id=?`.
@@ -102,6 +104,8 @@ Colonne tabella UI: Socio (cognome nome + numero socio, link al dettaglio), [Ass
 Badge scadenza tessera: "Scaduta" (rosso) se `data_scadenza < oggi`; "In scadenza" (giallo) se entro `giorni_notifica_scadenza` dell'associazione (default 30).
 
 Badge stato socio: Attivo→success, In Attesa→warning, In Attesa di Pagamento→info, Sospeso→secondary, tutti gli altri (Radiato/Deceduto/Trasferito)→danger.
+
+**Colonne e ordinamento (#207).** Le colonne si scelgono dal pulsante «Colonne» (`ColonneElencoSoci`), il nome c'è sempre. L'ordine è il parametro `ordina`: il nome della colonna, con `-` davanti se decrescente, solo fra quelle previste. Vince quello dell'indirizzo, poi quello del preset, poi l'ultimo usato (cookie `elenco_soci`). I valori mancanti stanno in fondo in entrambi i versi e ogni ordine si chiude con `id`. L'export usa lo stesso ordine.
 
 ### 1.9 Filtri di ricerca
 Filtri via GET (form `filtersForm`):

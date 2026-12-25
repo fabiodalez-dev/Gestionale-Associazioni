@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Tessere\CheckinController;
+use App\Http\Controllers\Tessere\DisegnoTesseraController;
+use App\Http\Controllers\Tessere\InvioTesseraController;
 use App\Http\Controllers\Tessere\ScannerTesseraController;
 use App\Http\Controllers\Tessere\TesseraController;
 use App\Http\Controllers\Tessere\TesseraTemplateController;
@@ -32,6 +34,11 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::post('/tessere', [TesseraController::class, 'store'])->name('tessere.store');
     Route::post('/tessere/genera-massivo', [TesseraController::class, 'generaMassivo'])->name('tessere.genera-massivo');
 
+    // Invio per email: una tessera, quelle scelte o quelle appena emesse
+    Route::post('/tessere/invia', [InvioTesseraController::class, 'piu'])->name('tessere.invia-scelte');
+    Route::post('/tessere/{tessera}/invia', [InvioTesseraController::class, 'una'])
+        ->whereUuid('tessera')->name('tessere.invia');
+
     // Template testo tessera per tipo socio
     Route::get('/tessere/templates', [TesseraTemplateController::class, 'index'])->name('tessere.templates.index');
     Route::post('/tessere/templates', [TesseraTemplateController::class, 'store'])->name('tessere.templates.store');
@@ -39,6 +46,18 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         ->whereUuid('template')->name('tessere.templates.update');
     Route::delete('/tessere/templates/{template}', [TesseraTemplateController::class, 'destroy'])
         ->whereUuid('template')->name('tessere.templates.destroy');
+
+    // Disegno della tessera formato carta (issue #209)
+    Route::post('/tessere/disegno', [DisegnoTesseraController::class, 'nuovo'])->name('tessere.disegno.nuovo');
+    Route::get('/tessere/disegno/font/{peso}', [DisegnoTesseraController::class, 'font'])->name('tessere.disegno.font');
+    Route::prefix('/tessere/templates/{template}/disegno')->whereUuid('template')->name('tessere.disegno.')->group(function () {
+        Route::get('/', [DisegnoTesseraController::class, 'modifica'])->name('modifica');
+        Route::put('/', [DisegnoTesseraController::class, 'salva'])->name('salva');
+        Route::delete('/', [DisegnoTesseraController::class, 'classica'])->name('classica');
+        Route::post('/anteprima', [DisegnoTesseraController::class, 'anteprima'])->middleware('throttle:30,1')->name('anteprima');
+        Route::post('/immagine', [DisegnoTesseraController::class, 'caricaImmagine'])->middleware('throttle:20,1')->name('immagine');
+        Route::get('/file/{nome}', [DisegnoTesseraController::class, 'immagine'])->name('file');
+    });
 
     // Check-in eventi via scansione tessera (pagina con fotocamera)
     Route::get('/tessere/checkin', [CheckinController::class, 'index'])
@@ -84,6 +103,10 @@ Route::middleware(['throttle:30,1'])->group(function () {
         ->name('tessere.verifica');
     Route::get('/api/verifica-tessera/{tessera}', [VerificaTesseraController::class, 'json'])
         ->name('tessere.verifica.json');
+    // Link ricevuto per email: la firma la controlla l'azione, per rispondere con una pagina leggibile
+    Route::get('/tessera-socio/{tessera}/{socio}/{formato}', [InvioTesseraController::class, 'scarica'])
+        ->whereUuid(['tessera', 'socio'])->whereIn('formato', ['pdf', 'apple', 'google'])
+        ->name('tessere.scarica');
 });
 
 Route::get('/scanner-tessera', ScannerTesseraController::class)

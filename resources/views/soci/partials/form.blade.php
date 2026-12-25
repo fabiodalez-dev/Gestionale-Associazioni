@@ -39,6 +39,7 @@
                 <input type="text" class="form-control text-uppercase" id="codice_fiscale" name="codice_fiscale"
                        maxlength="16" @required($req('codice_fiscale'))
                        value="{{ old('codice_fiscale', $socio->codice_fiscale ?? '') }}">
+                <div class="form-text" data-calcolo-cf-messaggio aria-live="polite"></div>
             </div>
             <div class="col-md-3">
                 <label class="form-label" for="data_nascita">Data di Nascita{{ $star('data_nascita') }}</label>

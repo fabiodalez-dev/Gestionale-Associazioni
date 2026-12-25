@@ -10,6 +10,8 @@
         default => 'danger',
     };
     $calcoloQuota = app(\App\Services\Quote\CalcoloQuota::class);
+    $ordine = $filtri['ordina'];
+    $ordinabili = \App\Services\Soci\ColonneElencoSoci::ORDINABILI;
 @endphp
 
 @if ($soci->isEmpty())
@@ -19,6 +21,9 @@
         <p class="mb-0">Prova a cambiare o azzerare i filtri.</p>
     </div>
 @else
+    <form method="GET" action="{{ route('soci.index') }}" id="ordinaForm">
+        @include('soci.partials.filtri-nascosti')
+    </form>
     <div class="table-responsive d-none d-md-block">
         <table class="table table-hover align-middle">
             <thead>
@@ -29,14 +34,21 @@
                             <input type="checkbox" class="form-check-input" id="selectAllSoci" aria-label="Seleziona tutti i soci">
                         </th>
                     @endif
-                    <th>Socio</th>
+                    @if ($colonne->vede('numero_socio'))
+                        @include('soci.partials.intestazione', ['colonna' => 'numero_socio'])
+                    @endif
+                    @include('soci.partials.intestazione', ['colonna' => 'nome'])
                     @if ($isSuperAdmin)
                         <th>Associazione</th>
                     @endif
-                    <th>Tessera</th>
-                    <th>Categoria</th>
-                    <th>Stato</th>
-                    <th>Contatti</th>
+                    @foreach (\Illuminate\Support\Arr::except($ordinabili, ['nome', 'numero_socio']) as $colonna => $etichetta)
+                        @if ($colonne->vede($colonna))
+                            @include('soci.partials.intestazione', ['colonna' => $colonna])
+                        @endif
+                    @endforeach
+                    @if ($colonne->vede('contatti'))
+                        <th>Contatti</th>
+                    @endif
                     <th class="text-end"><span class="visually-hidden">Azioni</span></th>
                 </tr>
             </thead>
@@ -54,6 +66,9 @@
                                 <input type="checkbox" class="form-check-input socio-check" value="{{ $socio->id }}"
                                        aria-label="Seleziona {{ $socio->cognome }} {{ $socio->nome }}">
                             </td>
+                        @endif
+                        @if ($colonne->vede('numero_socio'))
+                            <td class="mono">{{ $socio->numero_socio }}</td>
                         @endif
                         <td>
                             <div class="who-cell">
@@ -82,6 +97,22 @@
                         @if ($isSuperAdmin)
                             <td>{{ $socio->associazione?->nome }}</td>
                         @endif
+                        @if ($colonne->vede('codice_fiscale'))
+                            <td class="mono">{{ $socio->codice_fiscale ?: '—' }}</td>
+                        @endif
+                        @if ($colonne->vede('telefono'))
+                            <td class="text-nowrap">{{ $socio->telefono ?: '—' }}</td>
+                        @endif
+                        @if ($colonne->vede('citta'))
+                            <td>{{ $socio->citta ?: '—' }}</td>
+                        @endif
+                        @if ($colonne->vede('data_nascita'))
+                            <td class="text-nowrap">{{ $socio->data_nascita?->format('d/m/Y') ?? '—' }}</td>
+                        @endif
+                        @if ($colonne->vede('data_iscrizione'))
+                            <td class="text-nowrap">{{ $socio->data_iscrizione->format('d/m/Y') }}</td>
+                        @endif
+                        @if ($colonne->vede('tessera'))
                         <td>
                             @if ($tessera)
                                 <div class="mono text-body">{{ $tessera->numero_tessera }}</div>
@@ -101,6 +132,8 @@
                                 <span class="text-muted">—</span>
                             @endif
                         </td>
+                        @endif
+                        @if ($colonne->vede('categoria'))
                         <td>
                             @if ($socio->categoriaSocio)
                                 <div class="text-body">{{ $socio->categoriaSocio->nome }}</div>
@@ -110,11 +143,16 @@
                             @endif
                             <div class="who-sub">N. {{ $socio->numero_socio }}</div>
                         </td>
+                        @endif
+                        @if ($colonne->vede('stato'))
                         <td><span class="badge bg-{{ $badgeStato($socio->stato) }}">{{ $socio->stato }}</span></td>
+                        @endif
+                        @if ($colonne->vede('contatti'))
                         <td class="text-nowrap">
                             {{-- Contatti rapidi (f.10 piano Gestione 2 — modulo comunicazione) --}}
                             @includeIf('comunicazione.soci._contatti-rapidi', ['socio' => $socio])
                         </td>
+                        @endif
                         <td class="text-end text-nowrap row-actions">
                             @include('soci.partials.azioni', ['socio' => $socio])
                         </td>
@@ -126,6 +164,18 @@
 
     {{-- Vista card per mobile (stesso contenuto della tabella) --}}
     <div class="d-md-none p-3">
+        <form method="GET" action="{{ route('soci.index') }}" class="mb-3">
+            @include('soci.partials.filtri-nascosti')
+            <label class="form-label small mb-1" for="ordinaTelefono">Ordina per</label>
+            <select class="form-select" id="ordinaTelefono" name="ordina" data-invio-automatico>
+                @foreach ($ordinabili as $colonna => $etichetta)
+                    @if (in_array($colonna, ['nome', 'numero_socio', ltrim($ordine, '-')], true) || $colonne->vede($colonna))
+                        <option value="{{ $colonna }}" @selected($ordine === $colonna)>{{ $etichetta }}, crescente</option>
+                        <option value="-{{ $colonna }}" @selected($ordine === '-'.$colonna)>{{ $etichetta }}, decrescente</option>
+                    @endif
+                @endforeach
+            </select>
+        </form>
         @foreach ($soci as $socio)
             @php
                 $tessera = $socio->ultimaTessera;
@@ -146,8 +196,11 @@
                                 <span class="text-muted small">· <i class="bi bi-house-heart"></i> {{ $socio->nucleo->nome }}</span>
                             @endif
                         </div>
-                        <span class="badge bg-{{ $badgeStato($socio->stato) }}">{{ $socio->stato }}</span>
+                        @if ($colonne->vede('stato'))
+                            <span class="badge bg-{{ $badgeStato($socio->stato) }}">{{ $socio->stato }}</span>
+                        @endif
                     </div>
+                    @if ($colonne->vede('contatti'))
                     <div class="small mt-1">
                         <i class="bi bi-envelope me-1"></i>{{ $socio->email }}
                         @if ($socio->telefono)
@@ -156,7 +209,20 @@
                         {{-- Contatti rapidi (f.10 piano Gestione 2 — modulo comunicazione) --}}
                         <span class="ms-1">@includeIf('comunicazione.soci._contatti-rapidi', ['socio' => $socio])</span>
                     </div>
-                    @if ($tessera)
+                    @elseif ($colonne->vede('telefono') && $socio->telefono)
+                        <div class="small mt-1"><i class="bi bi-telephone me-1"></i>{{ $socio->telefono }}</div>
+                    @endif
+                    @foreach ([
+                        'codice_fiscale' => $socio->codice_fiscale,
+                        'citta' => $socio->citta,
+                        'data_nascita' => $socio->data_nascita?->format('d/m/Y'),
+                        'data_iscrizione' => $socio->data_iscrizione->format('d/m/Y'),
+                    ] as $colonna => $valore)
+                        @if ($colonne->vede($colonna) && filled($valore))
+                            <div class="small mt-1"><span class="text-muted">{{ $ordinabili[$colonna] }}:</span> {{ $valore }}</div>
+                        @endif
+                    @endforeach
+                    @if ($tessera && $colonne->vede('tessera'))
                         <div class="small text-muted mt-1">
                             Tessera n. {{ $tessera->numero_tessera }}
                             @if ($scadenza)

@@ -37,11 +37,17 @@
                         <div class="mb-3">{!! $schema['intro_html'] !!}</div>
                     @endif
 
-                    <form method="POST" action="{{ route('pubblico.iscriviti.store', $associazione->slug) }}" novalidate @if ($conAllegati) enctype="multipart/form-data" @endif>
+                    @php
+                        // Il pulsante «Calcola» (#211) ha senso solo se il modulo chiede tutti i dati che servono
+                        $campiVisibili = array_column(array_filter($schema['campi_standard'], fn (array $riga) => $riga['visibile']), 'campo');
+                        $calcoloCf = array_diff(['data_nascita', 'sesso', 'luogo_nascita'], $campiVisibili) === [];
+                    @endphp
+                    <form method="POST" action="{{ route('pubblico.iscriviti.store', $associazione->slug) }}" data-calcolo-cf="{{ route('pubblico.iscriviti.codice-fiscale', $associazione->slug) }}" novalidate @if ($conAllegati) enctype="multipart/form-data" @endif>
                         @csrf
                         <x-honeypot />
                         {{-- Referral "porta un amico" (f.23 piano "Organizzazione 3" — modulo relazioni) --}}
                         @includeIf('relazioni._referral-hidden')
+                        @if ($ritorno !== null)<input type="hidden" name="ritorno" value="{{ $ritorno }}">@endif
 
                         <div class="row g-3">
                             {{-- Ospite senza account: anagrafica dal form --}}
@@ -98,8 +104,17 @@
                                            @if ($campo === 'cap') inputmode="numeric" maxlength="5" @endif
                                            @if (in_array($campo, ['cap', 'citta', 'provincia'], true)) data-indirizzo="{{ $campo }}" data-indirizzi-url="{{ url('a/'.$associazione->slug.'/indirizzi') }}" @endif
                                            @if ($campo === 'provincia') maxlength="2" @endif
-                                           @if ($campo === 'codice_fiscale') maxlength="16" style="text-transform: uppercase;" @endif
+                                           @if ($campo === 'codice_fiscale') maxlength="16" style="text-transform: uppercase;" aria-describedby="messaggio-codice_fiscale" @endif
                                            @if ($campo === 'provincia_nascita') maxlength="2" style="text-transform: uppercase;" @endif>
+                                    @endif
+                                    @if ($campo === 'codice_fiscale')
+                                        @if ($calcoloCf)
+                                        <button type="button" class="btn btn-outline-secondary mt-2" style="min-height: 40px;" hidden data-calcolo-cf-pulsante aria-describedby="messaggio-codice_fiscale"
+                                                data-errore="{{ __('Calcolo non riuscito: riprova tra poco o scrivi il codice a mano.') }}">
+                                            <i class="bi bi-calculator me-1" aria-hidden="true"></i>{{ __('Calcola dai dati') }}
+                                        </button>
+                                        @endif
+                                        <div class="form-text" id="messaggio-codice_fiscale" data-calcolo-cf-messaggio aria-live="polite"></div>
                                     @endif
                                     @error($campo)
                                         <div class="invalid-feedback">{{ $message }}</div>
@@ -228,7 +243,7 @@
                                                class="form-check-input @error('privacy') is-invalid @enderror"
                                                @checked(old('privacy')) required>
                                         <label for="campo-privacy" class="form-check-label">
-                                            {{ __('Ho letto e accetto l\'') }}<a href="{{ route('privacy-policy.show', $associazione->id) }}" target="_blank">{{ __('informativa sulla privacy') }}</a>
+                                            {{ __('Ho letto l\'') }}<a href="{{ app(\App\Services\Moduli\DocumentiModulo::class)->linkInformativa($associazione) }}" target="_blank" rel="noopener">{{ __('informativa sulla privacy') }}</a>
                                             <span class="text-danger">*</span>
                                         </label>
                                         @error('privacy')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
@@ -236,11 +251,9 @@
                                 </div>
                             @endif
 
-                            @if ($associazione->moduli()->elencoConsensi() !== [])
-                                <div class="col-12">
-                                    @include('partials.consensi-modulo', ['associazione' => $associazione])
-                                </div>
-                            @endif
+                            <div class="col-12">
+                                @include('partials.consensi-modulo', ['associazione' => $associazione])
+                            </div>
 
                             <div class="col-12">
                                 <button type="submit" class="btn btn-primary w-100">
@@ -297,6 +310,7 @@
 
 @push('scripts')
 <script src="{{ asset('assets/js/indirizzo-comuni.js') }}" defer></script>
+<script src="{{ asset('assets/js/calcolo-codice-fiscale.js') }}" defer></script>
 @if ($modalitaAllegati['firma'] !== 'no')
 <script src="{{ asset('assets/js/firma-canvas.js') }}" defer></script>
 @endif

@@ -46,6 +46,28 @@
             <h1>Soci</h1>
         </div>
         <div class="actions">
+            {{-- Colonne dell'elenco (#207) --}}
+            <div class="dropdown">
+                <button type="button" class="btn btn-outline-secondary dropdown-toggle" id="colonneElenco" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                    <i class="bi bi-layout-three-columns"></i>Colonne
+                </button>
+                <form method="POST" action="{{ route('soci.colonne') }}" class="dropdown-menu p-3" aria-labelledby="colonneElenco">
+                    @csrf
+                    <fieldset>
+                        <legend class="small text-muted mb-2">Oltre al nome, mostra:</legend>
+                        @foreach (\App\Services\Soci\ColonneElencoSoci::COLONNE as $colonna => $etichetta)
+                            <label class="dropdown-item">
+                                <input class="form-check-input mt-0" type="checkbox" name="colonne[]" value="{{ $colonna }}" @checked($colonne->vede($colonna))>
+                                {{ $etichetta }}
+                            </label>
+                        @endforeach
+                    </fieldset>
+                    <div class="d-flex gap-2 mt-2">
+                        <button type="submit" class="btn btn-primary flex-fill">Applica</button>
+                        <button type="submit" name="ripristina" value="1" class="btn btn-outline-secondary flex-fill">Ripristina</button>
+                    </div>
+                </form>
+            </div>
             <a href="{{ route('soci.import') }}" class="btn btn-outline-secondary">
                 <i class="bi bi-upload"></i>Importa
             </a>
@@ -153,6 +175,7 @@
 
         <div class="filters-wrap">
             <form id="filtersForm" method="GET" action="{{ route('soci.index') }}">
+                <input type="hidden" name="ordina" value="{{ $filtri['ordina'] }}">
                 <div class="row g-2 align-items-end">
                     <div class="col-12 col-lg-4">
                         <label class="form-label small mb-1" for="search">Ricerca</label>
@@ -350,7 +373,7 @@
     @includeIf('operativita._azioni-blocco')
 
     <div id="sociResults">
-        @include('soci.partials.lista', ['soci' => $soci, 'associazione' => $associazione, 'isSuperAdmin' => $isSuperAdmin])
+        @include('soci.partials.lista')
     </div>
     </div>
 

@@ -23,6 +23,8 @@ use App\Models\TesseramentoSportivo;
 use App\Models\TipoSocio;
 use App\Services\Quote\FiltroQuote;
 use App\Services\Soci\CodiceFiscaleDecoder;
+use App\Services\Soci\ColonneElencoSoci;
+use App\Services\Soci\LuoghiNascita;
 use App\Services\Soci\RequiredFieldsConfig;
 use App\Services\Soci\SociFilter;
 use App\Services\Soci\SocioService;
@@ -70,6 +72,15 @@ class SocioController extends Controller
             }
         }
 
+        // Ordine: quello dell'indirizzo, poi quello del preset, poi l'ultimo scelto nel browser (#207)
+        $colonne = ColonneElencoSoci::daRichiesta($request);
+        $ordine = ColonneElencoSoci::ordineValido($request->query('ordina'));
+        $params['ordina'] = $ordine ?? $params['ordina'] ?? $colonne->ordine;
+
+        if ($ordine !== null && $presetCorrente === null && $ordine !== $colonne->ordine) {
+            $colonne->conOrdine($ordine)->ricorda();
+        }
+
         $filter = new SociFilter($params, $associazione);
 
         $soci = $filter->build()
@@ -85,6 +96,9 @@ class SocioController extends Controller
                     'soci' => $soci,
                     'associazione' => $associazione,
                     'isSuperAdmin' => $isSuperAdmin,
+                    'colonne' => $colonne,
+                    'filtri' => $filter->params(),
+                    'presetCorrente' => $presetCorrente,
                 ])->render(),
             ]);
         }
@@ -104,6 +118,7 @@ class SocioController extends Controller
                     ->mapWithKeys(fn ($stagione) => [(int) $stagione => $annoSociale->etichetta((int) $stagione)])
                 : collect(),
             'filtri' => $filter->params(),
+            'colonne' => $colonne,
             'associazione' => $associazione,
             'isSuperAdmin' => $isSuperAdmin,
             'sedi' => Sede::query()->orderBy('nome')->get(['id', 'nome']),
@@ -121,6 +136,18 @@ class SocioController extends Controller
                 ->count(),
             'cestinoCount' => Socio::onlyTrashed()->count(),
         ]);
+    }
+
+    /** Colonne dell'elenco da mostrare (#207): la scelta resta nel browser. */
+    public function colonne(Request $request): RedirectResponse
+    {
+        $this->authorize('viewAny', Socio::class);
+
+        ColonneElencoSoci::daRichiesta($request)
+            ->conColonne($request->boolean('ripristina') ? ColonneElencoSoci::INIZIALI : (array) $request->input('colonne', []))
+            ->ricorda();
+
+        return redirect()->back(fallback: route('soci.index'));
     }
 
     public function create(): View
@@ -160,7 +187,7 @@ class SocioController extends Controller
         $socio->load([
             'tipoSocio', 'categoriaSocio', 'sede', 'associazione', 'tags',
             'valoriCampiPersonalizzati.campo',
-            'tessere' => fn ($q) => $q->orderByDesc('anno_validita'),
+            'tessere' => fn ($q) => $q->chaperone('socio')->withExists('emailInCoda')->orderByDesc('anno_validita'),
             ...($vedeQuote ? ['quote' => fn ($q) => $q->orderByDesc('anno')] : []),
             'documenti' => fn ($q) => $q->orderByDesc('created_at'),
             'storicoAttivita' => fn ($q) => $q->orderByDesc('data_attivita')->with('utente')
@@ -319,10 +346,9 @@ class SocioController extends Controller
     private function exportCsv(SociFilter $filter, string $nomeFile): StreamedResponse
     {
         // Scope di tenant e perimetro fissati ora, non quando parte lo stream;
-        // ordine stabile (cognome, nome, id) per la paginazione a blocchi
+        // l'ordine del filtro si chiude con l'id, quindi i blocchi sono stabili
         $query = SociExport::conTesseramenti($filter->build(), $filter)
-            ->applyScopes()
-            ->orderBy((new Socio)->qualifyColumn('id'));
+            ->applyScopes();
         // Colonne ASD (qualifica e tesseramenti sportivi) solo con la modalità accesa
         $annoSociale = SociExport::annoSocialeAsd($filter);
 
@@ -345,7 +371,7 @@ class SocioController extends Controller
      * ricavano (data di nascita, sesso). Usata anche dal form di modifica,
      * che passa il socio in "escludi": lì basta poter modificare quel socio.
      */
-    public function verificaDati(Request $request, CodiceFiscaleDecoder $decoder): JsonResponse
+    public function verificaDati(Request $request, CodiceFiscaleDecoder $decoder, LuoghiNascita $luoghi): JsonResponse
     {
         if ($request->filled('escludi')) {
             $this->authorize('update', Socio::query()->findOrFail((string) $request->query('escludi')));
@@ -367,6 +393,7 @@ class SocioController extends Controller
 
         if ($cf !== '') {
             $dati = $decoder->decodifica($cf);
+            $luogo = $dati['codice_catastale_nascita'] ?? '';
             $risposta['codice_fiscale'] = [
                 'valido' => $dati !== null,
                 'duplicato' => Socio::query()->withTrashed()->where('codice_fiscale', $cf)
@@ -379,6 +406,9 @@ class SocioController extends Controller
                 'codice_catastale_nascita' => $dati['codice_catastale_nascita'] ?? null,
                 'estero' => $dati['estero'] ?? false,
                 'soppresso' => $dati['soppresso'] ?? false,
+                // Altri nomi e province di allora: scritti così non sono un errore
+                'nomi_luogo' => $luoghi->nomi($luogo),
+                'province_luogo' => $luoghi->province($luogo),
             ];
         }
 

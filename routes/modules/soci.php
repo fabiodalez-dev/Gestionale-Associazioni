@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Privacy\DatiPersonaliController;
+use App\Http\Controllers\Soci\CalcoloCodiceFiscaleController;
 use App\Http\Controllers\Soci\CampoPersonalizzatoController;
 use App\Http\Controllers\Soci\CategoriaSocioController;
 use App\Http\Controllers\Soci\DocumentoSocioController;
@@ -46,6 +47,10 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::post('/soci/import/{importazione}/interrompi', [ImportSociController::class, 'interrompi'])->name('soci.import.interrompi');
     Route::get('/soci/search', [SocioController::class, 'search'])->name('soci.search');
     Route::get('/soci/verifica-dati', [SocioController::class, 'verificaDati'])->middleware('throttle:60,1')->name('soci.verifica-dati');
+    Route::post('/soci/calcolo-codice-fiscale', [CalcoloCodiceFiscaleController::class, 'pannello'])->middleware('throttle:60,1,calcolo-cf-pannello')->name('soci.calcolo-codice-fiscale');
+
+    // Colonne dell'elenco (#207)
+    Route::post('/soci/colonne', [SocioController::class, 'colonne'])->name('soci.colonne');
 
     // Preset filtri salvati (spec §11)
     Route::post('/soci/filtri', [SavedFilterController::class, 'store'])->name('soci.filtri.store');

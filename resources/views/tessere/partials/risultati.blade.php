@@ -9,6 +9,9 @@
         <table class="table table-hover align-middle">
             <thead>
                 <tr>
+                    @can('inviare', \App\Models\Tessera::class)
+                        <th style="width: 40px"><input type="checkbox" class="form-check-input" id="tutteTessere" aria-label="Seleziona tutte le tessere"></th>
+                    @endcan
                     <th>Socio</th>
                     <th>N. Tessera</th>
                     <th>Anno</th>
@@ -35,6 +38,9 @@
                             : null;
                     @endphp
                     <tr>
+                        @can('inviare', \App\Models\Tessera::class)
+                            <td><input type="checkbox" class="form-check-input tessera-check" form="inviaTessereForm" name="tessere[]" value="{{ $tessera->id }}" aria-label="Seleziona la tessera {{ $tessera->numero_tessera }}"></td>
+                        @endcan
                         <td>
                             <strong>{{ $tessera->socio?->cognome }} {{ $tessera->socio?->nome }}</strong>
                             <div class="small text-muted">N. socio: {{ $tessera->socio?->numero_socio }}</div>
@@ -51,9 +57,12 @@
                             @endif
                         </td>
                         <td>{{ $tessera->socio?->tipoSocio?->nome ?? $tessera->template_tessera ?? 'Default' }}</td>
-                        <td><span class="badge {{ $badgeClass }}">{{ $statoVis }}</span></td>
+                        <td><span class="badge {{ $badgeClass }}">{{ $statoVis }}</span>
+                            @include('tessere.partials.stato-invio')
+                        </td>
                         <td>{{ $tessera->eventoCreazione?->titolo ?? '—' }}</td>
                         <td class="text-end text-nowrap">
+                            @include('tessere.partials.bottone-invia')
                             <div class="btn-group">
                                 <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="PDF tessera" aria-label="PDF tessera">
                                     <i class="bi bi-file-earmark-pdf"></i>

@@ -59,7 +59,7 @@ class SoglieDiLeggeTest extends TestCase
         $this->ente('altro');
         $this->assertSame(['contanti' => 'ok'], $this->stati());
         $this->ente('ets');
-        $this->assertSame(['rendiconto', 'compensi', 'bilancio_sociale', 'organo_controllo', 'revisione', 'diverse', 'contanti'], array_keys($this->stati()));
+        $this->assertSame(['rendiconto', 'compensi', 'bilancio_sociale', 'organo_controllo', 'revisione', 'diverse', 'ente_commerciale', 'contanti'], array_keys($this->stati()));
     }
 
     public function test_soglie_sulle_entrate_appena_sotto_e_appena_sopra(): void

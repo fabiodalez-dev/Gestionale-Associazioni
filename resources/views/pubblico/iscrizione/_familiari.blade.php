@@ -110,9 +110,9 @@
                    class="form-check-input @error('privacy_familiari') is-invalid @enderror" @checked(old('privacy_familiari'))
                    aria-describedby="aiuto-privacy-familiari">
             <label for="campo-privacy-familiari" class="form-check-label">
-                {{ __('Come genitore o tutore, accetto l\'') }}<a href="{{ route('privacy-policy.show', $associazione->id) }}" target="_blank">{{ __('informativa sulla privacy') }}</a> {{ __('anche per i familiari minorenni che iscrivo') }}
+                {{ __('Come genitore o tutore, ho letto l\'') }}<a href="{{ app(\App\Services\Moduli\DocumentiModulo::class)->linkInformativa($associazione) }}" target="_blank" rel="noopener">{{ __('informativa sulla privacy') }}</a> {{ __('anche per i familiari minorenni che iscrivo') }}
             </label>
-            <div id="aiuto-privacy-familiari" class="form-text">{{ __('Serve solo se iscrivi un familiare minorenne; i maggiorenni la accettano per conto loro.') }}</div>
+            <div id="aiuto-privacy-familiari" class="form-text">{{ __('Serve solo se iscrivi un familiare minorenne; i maggiorenni la leggono per conto loro.') }}</div>
             @error('privacy_familiari')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
         </div>
     </fieldset>

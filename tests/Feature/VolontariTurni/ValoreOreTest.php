@@ -218,7 +218,8 @@ class ValoreOreTest extends TestCase
         $this->get(route('bandi.show', $bando))->assertOk()->assertSee($avviso)->assertSee('2,5 ore di iscritti nel registro, per un valore di € 25,00');
 
         $bilancio = app(BilancioSocialeService::class)->genera($this->associazione->fresh(), 2026);
-        $this->get(route('bilancio-sociale.show', $bilancio))->assertOk()->assertSee($avviso);
+        $this->get(route('bilancio-sociale.show', $bilancio))->assertOk()->assertSee($avviso)
+            ->assertSee(route('valore-ore.index', ['dal' => $bilancio->anno.'-01-01', 'al' => $bilancio->anno.'-12-31']));
 
         $this->post(route('valore-ore.completa'), ['dal' => '2026-01-01', 'al' => '2026-12-31']);
         $this->get(route('bandi.show', $bando))->assertOk()->assertDontSee('non hanno una tariffa')->assertSee('€ 50,00');

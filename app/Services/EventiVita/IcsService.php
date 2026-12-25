@@ -4,6 +4,7 @@ namespace App\Services\EventiVita;
 
 use App\Models\Associazione;
 use App\Models\Evento;
+use App\Support\OraItaliana;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
@@ -146,10 +147,10 @@ class IcsService
             $righe[] = 'DTSTART;VALUE=DATE:'.$inizio->format('Ymd');
             $righe[] = 'DTEND;VALUE=DATE:'.$fine->addDay()->format('Ymd');
         } else {
-            $righe[] = 'DTSTART:'.$this->utc($voce->inizio);
+            $righe[] = 'DTSTART:'.$this->utc(OraItaliana::istante($voce->inizio));
 
             if ($voce->fine !== null) {
-                $righe[] = 'DTEND:'.$this->utc($voce->fine);
+                $righe[] = 'DTEND:'.$this->utc(OraItaliana::istante($voce->fine));
             }
         }
 

@@ -16,8 +16,8 @@ use App\Services\AnagraficaPro\MergeSociService;
 use App\Services\Esportazione\MappaDati;
 use App\Services\Privacy\AnonimizzaSocio;
 use App\Services\Privacy\DatiPersonali;
-use App\Services\Verbali\FirmaVerbale;
 use App\Services\Sistema\CronDiRiserva;
+use App\Services\Verbali\FirmaVerbale;
 use App\Services\Verbali\LibroVerbali;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -28,8 +28,8 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
-use Spatie\Activitylog\Models\Activity;
 use Mockery\MockInterface;
+use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
 
 /** Firma dei verbali con codice, blocco del testo e libro dei verbali. */

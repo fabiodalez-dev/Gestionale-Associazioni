@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Utente;
 use App\Models\Verbale;
 use App\Services\Pdf\PdfABlocchi;
+use App\Services\Sistema\CronDiRiserva;
 use App\Services\Verbali\LibroVerbali;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,7 +19,7 @@ class LibroVerbaliController extends Controller
 {
     public function __construct(private readonly LibroVerbali $libro) {}
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, CronDiRiserva $cron): RedirectResponse
     {
         Gate::authorize('viewAny', Verbale::class);
         $organo = $request->string('organo')->limit(50, '')->toString();
@@ -27,6 +28,10 @@ class LibroVerbaliController extends Controller
         $torna = redirect()->route('verbali.index');
         if ($associazioneId === null || ! $this->libro->verbali($associazioneId, $organo, $anno)->exists()) {
             return $torna->with('error', 'Nessun verbale per l\'organo e l\'anno scelti.');
+        }
+        // La coda della stampa la elabora solo il cron vero: senza, il libro non arriverebbe mai
+        if ($cron->necessario()) {
+            return $torna->with('error', 'Per preparare il libro serve il cron, che non risulta attivo. Chiedi all\'amministratore di configurarlo.');
         }
         /** @var Utente $utente */
         $utente = $request->user();

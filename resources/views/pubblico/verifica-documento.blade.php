@@ -66,7 +66,7 @@
                                 @if ($documento->riferimento)<p><strong>{{ __('Verbale n.:') }}</strong> {{ $documento->riferimento }}</p>@endif
                                 <p><strong>{{ __('Data della riunione:') }}</strong> {{ $documento->data_documento?->format('d/m/Y') }}</p>
                                 <p class="text-break"><strong>{{ __('Impronta del testo firmato:') }}</strong> <span class="codice">{{ $documento->impronta }}</span></p>
-                                <p class="small text-muted">{{ __('Confronta l\'impronta con quella stampata sul verbale: se è diversa, il testo non è quello firmato.') }}</p>
+                                <p class="small text-muted">{{ __('Confronta l\'impronta con quella stampata sul verbale: se è diversa, il testo non è quello firmato. Se è uguale non basta a provarlo, perché il testo di un PDF si può cambiare: per averne certezza chiedi il verbale all\'associazione.') }}</p>
                             @else
                                 <p><strong>{{ __('Anno:') }}</strong> {{ $documento->riferimento }}</p>
                                 @if ($documento->ore !== null)

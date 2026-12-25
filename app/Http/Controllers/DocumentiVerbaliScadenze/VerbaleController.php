@@ -19,6 +19,7 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -61,7 +62,7 @@ class VerbaleController extends Controller
                 });
             })
             ->when($type !== '' && $type !== 'all', fn ($q) => $q->where('tipo_riunione', $type))
-            ->when($annoFiltro !== null, fn ($q) => $q->where('anno', $annoFiltro))
+            ->when($annoFiltro !== null, fn ($q) => $q->dellAnno((int) $annoFiltro))
             ->orderByDesc('data_riunione')
             ->orderByDesc('numero')
             ->paginate(25)
@@ -208,19 +209,16 @@ class VerbaleController extends Controller
     }
 
     /**
-     * Anni con verbali numerati (per il filtro della lista, f.17).
+     * Anni con verbali, per il filtro della lista (f.17) e per il libro.
      *
      * @return list<int>
      */
     private function anniDisponibili(): array
     {
-        return Verbale::query()
-            ->whereNotNull('anno')
-            ->distinct()
-            ->orderByDesc('anno')
-            ->pluck('anno')
-            ->map(fn ($anno): int => (int) $anno)
-            ->all();
+        $senzaNumero = Verbale::query()->whereNull('anno')->distinct()->pluck('data_riunione')->map(fn ($data): int => (int) Carbon::parse($data)->year);
+
+        return array_values(Verbale::query()->whereNotNull('anno')->distinct()->pluck('anno')
+            ->map(fn ($anno): int => (int) $anno)->merge($senzaNumero)->unique()->sortDesc()->all());
     }
 
     public function destroy(Verbale $verbale): RedirectResponse
@@ -331,9 +329,10 @@ class VerbaleController extends Controller
         $this->authorize('update', $verbale);
 
         return $this->esito(function () use ($verbale): string {
+            $cade = $verbale->approvato ? ' Va anche approvato di nuovo'.($verbale->visibile_ai_soci ? ' e i soci non lo leggono più' : '').'.' : '';
             $this->firme->riapri($verbale);
 
-            return 'Verbale riaperto: le firme sono annullate e vanno raccolte di nuovo.';
+            return 'Verbale riaperto: le firme sono annullate e vanno raccolte di nuovo.'.$cade;
         });
     }
 

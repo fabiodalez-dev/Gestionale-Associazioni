@@ -42,6 +42,7 @@ class AttestatiPartecipazione
 
     /**
      * Lezioni già svolte di un corso; per un evento, l'evento stesso se è finito.
+     * Ciò che è stato annullato non si è svolto, anche se la data è passata.
      *
      * @return Builder<Evento>
      */
@@ -50,7 +51,7 @@ class AttestatiPartecipazione
         // Gli orari degli eventi sono scritti in ora italiana, senza fuso
         $adesso = now('Europe/Rome')->toDateTimeString();
 
-        return Evento::query()->withoutGlobalScope('sede')
+        return Evento::query()->withoutGlobalScope('sede')->nonAnnullati()
             ->where('associazione_id', $attivita->associazione_id)
             ->where($attivita instanceof Corso ? 'corso_id' : 'id', $attivita->id)
             ->when($attivita instanceof Corso, fn (Builder $q) => $q->where('stato_pubblicazione', '!=', Evento::STATO_BOZZA))

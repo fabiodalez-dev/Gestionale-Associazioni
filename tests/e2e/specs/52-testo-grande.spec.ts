@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ACCOUNT_PASSWORD, SLUG, azzeraThrottle, creaSocioConTessera, emailUnica, fixture, loginAccount, loginAdmin, loginSocio } from '../helpers';
+import { ACCOUNT_PASSWORD, SLUG, SOCIO_PASSWORD, azzeraThrottle, creaSocioConTessera, emailUnica, fixture, loginAccount, loginAdmin, loginSocio } from '../helpers';
 
 /** Testo grande, contrasto alto e vista semplice; a 390 px nessuna pagina scorre di lato. */
 
@@ -99,7 +99,7 @@ test('vista semplice dell\'area soci a 390 px', async ({ browser }) => {
     await imposta(true);
     try {
         const email = emailUnica('semplice');
-        creaSocioConTessera(email);
+        creaSocioConTessera(email, { password: SOCIO_PASSWORD });
         const page = await browser.newPage({ viewport: TELEFONO });
         await loginSocio(page, email);
         await page.goto('/area-soci');

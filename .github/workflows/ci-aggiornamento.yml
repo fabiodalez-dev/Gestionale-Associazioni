@@ -66,7 +66,7 @@ jobs:
           package-manager-cache: false
 
       - name: Dipendenze bloccate
-        run: composer install --no-interaction --prefer-dist --no-progress
+        run: bash .github/composer-install.sh
 
       - name: Pacchetto di questo commit
         run: bash bin/build-release.sh

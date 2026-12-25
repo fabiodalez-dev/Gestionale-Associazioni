@@ -11,6 +11,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Previsione di cassa.** Una pagina nuova in Economia dice quanto denaro ci sarà nei prossimi 3, 6 o 12 mesi. Parte dal saldo dei conti e aggiunge quote, rate, saldi degli eventi, fatture, contributi, donazioni e movimenti ricorrenti attesi, poi toglie quello che è da pagare. Le quote contano per la parte che di solito viene pagata, calcolata sull'esercizio prima. Quello che è scaduto o non ha una data sta a parte e non entra nei conti. Si sceglie una soglia e la pagina segnala i mesi in cui il saldo scende sotto. La tabella si scarica in Excel; i nomi li legge solo chi può vedere le quote.
 - **Revisore e fascicolo dell'esercizio.** La carica nuova «Revisore o consulente» legge prima nota, conti, fatture, rendiconti, giustificativi, compensi e verbali, senza scrivere e senza entrare nell'anagrafica. Nelle pagine economiche vede i nomi, non codici fiscali, email e indirizzi. In Ruoli e permessi si può dare a ogni operatore una data di fine: da quel momento non entra più, nemmeno se è già collegato, e gli amministratori ricevono un avviso una settimana prima. «Fascicolo dell'esercizio» prepara uno ZIP con prima nota, rendiconto, conti, fatture, compensi e tutti i giustificativi. Si chiede e si scarica con password e codice di verifica, e si cancella dopo un giorno. Il protocollo, le attività interne e gli elenchi con i codici fiscali restano chiusi a chi ha solo questa carica.
 
+### Correzioni
+
+- **Ricerca nell'elenco soci.** Scrivendo nella ricerca o cambiando un filtro la pagina si ricaricava ogni volta e il cursore usciva dal campo. Ora si aggiorna solo l'elenco, e chi usa un lettore di schermo sente quanti soci sono stati trovati.
+
 ## [0.12.0] - 2026-12-25
 
 Tessere da disegnare e da inviare per email, ammissione dei soci in seduta, iscrizioni online più chiare, invii programmati, controlli fiscali e accesso con Google. 10 migration che aggiungono solo tabelle e colonne; tre variabili di configurazione nuove, tutte facoltative.

@@ -9,6 +9,7 @@ use App\Models\SavedFilter;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
+use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -111,7 +112,7 @@ class ColonneElencoSociTest extends TestCase
 
     public function test_ogni_colonna_ordina_nei_due_versi_con_i_vuoti_in_fondo(): void
     {
-        $categorie = collect(['Alfa', 'Zeta'])->map(fn ($nome) => CategoriaSocio::factory()->create([
+        $categorie = collect(['Alfa', 'Zeta'])->map(fn ($nome) => CategoriaSocio::create([
             'associazione_id' => $this->associazione->id, 'nome' => $nome,
         ])->id);
         $primo = $this->socio('Primo', [
@@ -173,14 +174,14 @@ class ColonneElencoSociTest extends TestCase
         $url = '/soci?tessera_stato=all&status=Attivo';
 
         $crescente = (string) $this->actingAs($this->admin)->get($url.'&ordina=stato')->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('/<th aria-sort="ascending">\s*<button type="submit" form="ordinaForm" name="ordina" value="-stato"/', $crescente);
+        $this->assertMatchesRegularExpression('/<th\s+aria-sort="ascending"\s*>\s*<button type="submit" form="ordinaForm" name="ordina" value="-stato"/', $crescente);
         $this->assertSame(1, substr_count($crescente, 'aria-sort='));
         // Il modulo dell'ordine porta con sé i filtri, quello dei filtri porta l'ordine
         $this->assertMatchesRegularExpression('/id="ordinaForm">.*?name="status" value="Attivo".*?<\/form>/s', $crescente);
         $this->assertStringContainsString('<input type="hidden" name="ordina" value="stato">', $crescente);
 
         $decrescente = (string) $this->get($url.'&ordina=-stato')->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('/<th aria-sort="descending">\s*<button[^>]*value="stato"/', $decrescente);
+        $this->assertMatchesRegularExpression('/<th\s+aria-sort="descending"\s*>\s*<button[^>]*value="stato"/', $decrescente);
         $this->assertStringContainsString('<option value="-stato" selected>', $decrescente);
     }
 
@@ -238,9 +239,19 @@ class ColonneElencoSociTest extends TestCase
         $this->socio('Verdi');
         $this->assertSame(['Verdi'], $this->elenco(['ordina' => 'tessera']));
 
+        // Senza i permessi nel database la regola guarda il vecchio ruolo, che per la factory è admin
+        $this->seed(RolesSeeder::class);
         Role::findOrCreate('senza_soci', 'web')->syncPermissions([]);
         $utente = Utente::factory()->create(['associazione_id' => $this->associazione->id]);
         $utente->syncRoles(['senza_soci']);
-        $this->actingAs($utente)->post(route('soci.colonne'), ['colonne' => ['codice_fiscale']])->assertForbidden();
+        $this->actingAs($utente);
+        $this->post(route('soci.colonne'), ['colonne' => ['codice_fiscale']])->assertForbidden()->assertCookieMissing('elenco_soci');
+        $this->get(route('soci.index', ['ordina' => 'codice_fiscale']))->assertForbidden()->assertDontSee('Verdi');
+        $this->get(route('soci.index', ['ajax' => 1, 'ordina' => 'codice_fiscale']))->assertForbidden()->assertDontSee('Verdi');
+        $this->get(route('soci.export', ['format' => 'csv', 'ordina' => 'codice_fiscale']))->assertForbidden();
+
+        // È proprio quel permesso a decidere
+        $utente->givePermissionTo('soci.view');
+        $this->post(route('soci.colonne'), ['colonne' => ['codice_fiscale']])->assertRedirect()->assertCookie('elenco_soci');
     }
 }

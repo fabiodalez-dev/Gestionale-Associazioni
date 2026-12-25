@@ -214,11 +214,10 @@ class RecessoOnlineTest extends TestCase
         $this->assertNull($richiesta->fresh()->ritirata_at);
     }
 
-    public function test_conferma_con_link_per_chi_non_ha_la_password(): void
+    public function test_conferma_con_link_per_chi_non_ricorda_la_password(): void
     {
         $this->accendi();
-        $this->socio->forceFill(['password_hash' => null])->save();
-        $this->come($this->socio->fresh())->get(route('area-soci.recesso'))->assertSee('Conferma con un link via email')->assertDontSee('La tua password');
+        $this->come($this->socio)->get(route('area-soci.recesso'))->assertSee('La tua password')->assertSee('Conferma con un link via email');
         $this->chiedi(['conferma' => 'link', 'password' => null])->assertSessionHas('success');
         $richiesta = RichiestaRecesso::allTenants()->sole();
         $this->assertNull($richiesta->confermata_at);

@@ -11,8 +11,6 @@
     <a href="{{ route('modelli-esportazione.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Nuovo modello</a>
 </div>
 
-@include('partials.flash')
-
 @forelse ($modelli as $modello)
     <div class="card mb-3"><div class="card-body d-flex flex-wrap justify-content-between gap-3">
         <div class="min-w-0">

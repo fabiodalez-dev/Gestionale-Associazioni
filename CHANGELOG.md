@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.13.0] - 2026-12-25
+
+Economia: movimenti ricorrenti, previsione di cassa, revisore e fascicolo, un pagamento per più quote, eventi annullati o rinviati, rimborsi e modelli di esportazione. 8 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione.
+
 ### Novità
 
 - **Modelli di esportazione.** Si scelgono una volta le colonne, l'ordine, le intestazioni, il formato delle date e i valori fissi che chiedono l'ente, l'assicurazione o il Comune. Poi «Con modello» negli elenchi di soci, tessere e tesseramenti sportivi, o sulla selezione di soci, produce il file Excel o CSV con i filtri attivi. I modelli si duplicano e si condividono fra operatori. Codici, telefoni e date restano testo in Excel. Importi delle quote e dettagli di tessere e tesseramenti li esporta solo chi può vederli, anche con un modello condiviso; i dati delle schede riservate non ci sono. Nessun tracciato di federazioni è già pronto.

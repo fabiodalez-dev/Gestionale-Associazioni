@@ -82,6 +82,7 @@ class SollecitoQuoteController extends Controller
      */
     public function inviaBulk(Request $request): RedirectResponse
     {
+        $this->authorize('viewAny', Quota::class);
         $validated = $request->validate([
             'quota_ids' => ['required', 'array', 'min:1'],
             'quota_ids.*' => ['uuid'],

@@ -12,6 +12,7 @@ use App\Services\Prenotazioni\AvvisiCambioEvento;
 use App\Services\Prenotazioni\PrenotazioneException;
 use App\Services\Prenotazioni\PrenotazioneService;
 use App\Services\SpaziRisorse\ConflittoSpazioEvento;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -73,12 +74,12 @@ class CambioEventoController extends Controller
     {
         $this->authorize('update', $evento);
         $dati = $request->validate([
-            'nuova_data' => ['required', 'date', 'after:now'],
+            'nuova_data' => ['required', 'date', 'after:'.OraItaliana::adesso()->toDateTimeString()],
             'nuova_fine' => ['nullable', 'date', 'after:nuova_data'],
             'entro' => ['required', 'date', 'after_or_equal:today', 'before:nuova_data'],
             'messaggio' => ['nullable', 'string', 'max:500'],
             'avvisa' => ['boolean'],
-        ], ['entro.before' => 'Il termine per rispondere deve essere prima della nuova data.'], ['nuova_fine' => 'nuova fine', 'entro' => 'termine per rispondere']);
+        ], ['nuova_data.after' => 'La nuova data deve essere nel futuro.', 'entro.before' => 'Il termine per rispondere deve essere prima della nuova data.'], ['nuova_fine' => 'nuova fine', 'entro' => 'termine per rispondere']);
         $inizio = Carbon::parse($dati['nuova_data']);
         if ($inizio->equalTo($evento->data_evento)) {
             return redirect()->route('eventi.cambio.show', $evento)->withInput()->withErrors(['nuova_data' => 'La nuova data è uguale a quella di prima.']);

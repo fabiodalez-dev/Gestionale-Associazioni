@@ -24,7 +24,7 @@
                 <span class="text-success"><i class="bi bi-check-circle me-1"></i>Risulti presente{{ $partecipante->presente_at ? ' dalle '.$partecipante->presente_at->format('H:i') : '' }}.</span>
             @else
                 <span class="text-muted">Non risulti ancora presente: la presenza si registra all'ingresso{{ $riunione->partecipazione_remota ? ' oppure qui, se partecipi a distanza' : '' }}.</span>
-                @if ($riunione->partecipazione_remota && $riunione->stato === 'pianificata' && ! $riunione->data_ora->isFuture())
+                @if ($riunione->partecipazione_remota && $riunione->stato === 'pianificata' && $riunione->data_ora->lte(\App\Support\OraItaliana::adesso()))
                     <form method="POST" action="{{ route('area-soci.assemblee.presenza', $riunione) }}">
                         @csrf
                         <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-person-check me-1"></i>Partecipo a distanza</button>

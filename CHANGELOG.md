@@ -12,6 +12,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Revisore e fascicolo dell'esercizio.** La carica nuova «Revisore o consulente» legge prima nota, conti, fatture, rendiconti, giustificativi, compensi e verbali, senza scrivere e senza entrare nell'anagrafica. Nelle pagine economiche vede i nomi, non codici fiscali, email e indirizzi. In Ruoli e permessi si può dare a ogni operatore una data di fine: da quel momento non entra più, nemmeno se è già collegato, e gli amministratori ricevono un avviso una settimana prima. «Fascicolo dell'esercizio» prepara uno ZIP con prima nota, rendiconto, conti, fatture, compensi e tutti i giustificativi. Si chiede e si scarica con password e codice di verifica, e si cancella dopo un giorno. Il protocollo, le attività interne e gli elenchi con i codici fiscali restano chiusi a chi ha solo questa carica.
 - **Un pagamento solo per più quote.** Dalla nuova pagina «Da pagare» il socio, o il tutore dal suo account del sito, sceglie le quote da saldare insieme e paga una volta con carta, PayPal, Satispay o un bonifico con un codice unico. Ogni quota conserva la sua ricevuta e il suo movimento, e la commissione si divide fra tutte. Se nel frattempo una quota è stata pagata, eliminata o cambiata, la sua parte finisce fra i pagamenti da verificare. Allo sportello, nella scheda del socio, si incassano insieme le quote del nucleo familiare. Valgono solo le quote associative e delle attività (corsi, carnet, centri estivi) con un link di pagamento ancora valido.
 
+### Correzioni
+
+- **Ricerca nell'elenco soci.** Scrivendo nella ricerca o cambiando un filtro la pagina si ricaricava ogni volta e il cursore usciva dal campo. Ora si aggiorna solo l'elenco, e chi usa un lettore di schermo sente quanti soci sono stati trovati.
+
 ## [0.12.0] - 2026-12-25
 
 Tessere da disegnare e da inviare per email, ammissione dei soci in seduta, iscrizioni online più chiare, invii programmati, controlli fiscali e accesso con Google. 10 migration che aggiungono solo tabelle e colonne; tre variabili di configurazione nuove, tutte facoltative.

@@ -31,6 +31,7 @@ use App\Models\Quota;
 use App\Models\RichiestaConsultazione;
 use App\Models\RichiestaInteressato;
 use App\Models\RichiestaIscrizione;
+use App\Models\RichiestaRecesso;
 use App\Models\RimborsoSpese;
 use App\Models\RispostaModulo;
 use App\Models\RubricaScheda;
@@ -122,6 +123,7 @@ class DatiPersonali
                 ...array_map(fn (array $r): array => array_diff_key($r, array_flip(['richiedente', 'dettagli', 'risposta'])), $this->consultazioni('socio_id', $socio->id, true)),
             ],
             'prese_visione' => $this->preseVisione('socio_id', $socio->id),
+            'richieste_di_recesso' => $this->recessi('socio_id', $socio->id),
             'infortuni' => $this->infortuni($socio),
             // Solo il lavoro svolto: chi ha ricevuto il servizio è un'altra persona
             'servizi_svolti' => Intervento::query()->withoutGlobalScopes()->with(['tipo' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->orderBy('data')->get()
@@ -285,6 +287,7 @@ class DatiPersonali
                 ], ['gestita_da']))->all(),
             'richieste_di_consultazione' => $this->consultazioni('account_id', $account->id),
             'prese_visione' => $this->preseVisione('account_id', $account->id),
+            'richieste_di_recesso' => $this->recessi('account_id', $account->id),
         ];
 
         if (! $conIntestazione) {
@@ -306,6 +309,17 @@ class DatiPersonali
     {
         return PagamentoCumulativo::query()->withoutGlobalScopes()->with(['righe' => fn ($q) => $q->withoutGlobalScopes()])->where($colonna, $id)->whereNotNull('incassato_il')->orderBy('incassato_il')->get()
             ->map(fn (PagamentoCumulativo $p): array => ['codice' => $p->codice, 'importo' => $p->importo, 'metodo' => $p->gateway, 'data' => $p->incassato_il?->toIso8601String(), 'voci' => $p->righe->map->only(['descrizione', 'importo'])->all()])->values()->all();
+    }
+
+    /**
+     * Il motivo scritto da chi ha la tutela esce solo con i suoi dati.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function recessi(string $colonna, string $id): array
+    {
+        return RichiestaRecesso::query()->withoutGlobalScopes()->where($colonna, $id)->orderBy('created_at')->get()
+            ->map(fn (RichiestaRecesso $r): array => $this->riga($r, [], $r->da_tutore && $colonna === 'socio_id' ? ['cessazione_id', 'ritirata_da', 'richiedente', 'motivo'] : ['cessazione_id', 'ritirata_da']))->values()->all();
     }
 
     /** @return list<array<string, mixed>> */

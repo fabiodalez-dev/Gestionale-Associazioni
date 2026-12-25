@@ -7,13 +7,14 @@ use App\Http\Requests\AreaSoci\AggiornaProfiloRequest;
 use App\Models\CalendarioFeedToken;
 use App\Models\IscrizionePush;
 use App\Models\Socio;
+use App\Services\Registro\RecessoOnline;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class ProfiloController extends Controller
 {
-    public function show(Request $request): View
+    public function show(Request $request, RecessoOnline $recesso): View
     {
         /** @var Socio $socio */
         $socio = $request->user('socio');
@@ -23,6 +24,7 @@ class ProfiloController extends Controller
         return view('area-soci.profilo', [
             'dispositiviPush' => IscrizionePush::query()->where('socio_id', $request->user('socio')?->getAuthIdentifier())->count(),
             'socio' => $socio,
+            'urlRecesso' => $recesso->visibile($socio) ? route('area-soci.recesso') : null,
             'valoriCampi' => $socio->valoriCampiPersonalizzati()->with('campo')->get(),
             'tags' => $socio->tags()->get(),
             'calendarioToken' => CalendarioFeedToken::attivoDi($socio, $socio->associazione_id),

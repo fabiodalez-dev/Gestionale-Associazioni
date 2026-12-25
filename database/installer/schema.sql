@@ -3808,6 +3808,35 @@ CREATE TABLE `richieste_modifica_dati` (
   CONSTRAINT `richieste_modifica_dati_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `richieste_recesso`;
+CREATE TABLE `richieste_recesso` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `account_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `da_tutore` tinyint(1) NOT NULL DEFAULT '0',
+  `richiedente` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `motivo` text COLLATE utf8mb4_unicode_ci,
+  `confermata_at` datetime DEFAULT NULL,
+  `ritirata_at` datetime DEFAULT NULL,
+  `ritirata_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `registrata_at` datetime DEFAULT NULL,
+  `cessazione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `richieste_recesso_associazione_id_foreign` (`associazione_id`),
+  KEY `richieste_recesso_socio_id_foreign` (`socio_id`),
+  KEY `richieste_recesso_account_id_foreign` (`account_id`),
+  KEY `richieste_recesso_ritirata_da_foreign` (`ritirata_da`),
+  KEY `richieste_recesso_cessazione_id_foreign` (`cessazione_id`),
+  CONSTRAINT `richieste_recesso_account_id_foreign` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `richieste_recesso_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `richieste_recesso_cessazione_id_foreign` FOREIGN KEY (`cessazione_id`) REFERENCES `cessazioni` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `richieste_recesso_ritirata_da_foreign` FOREIGN KEY (`ritirata_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `richieste_recesso_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `richieste_registrazione`;
 CREATE TABLE `richieste_registrazione` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -5445,6 +5474,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_140001_add_documenti_per_i_soci', 1),
 ('2026_12_26_150000_create_moduli_tables', 1),
 ('2026_12_26_160000_create_conservazione_tables', 1),
+('2026_12_26_160001_create_richieste_recesso_table', 1),
 ('2026_12_26_170000_create_esportazioni_table', 1),
 ('2026_12_26_170001_create_versioni_testo_tables', 1),
 ('2026_12_26_170012_add_tipo_to_esportazioni_table', 1),

@@ -519,3 +519,10 @@ Il super_admin non ha query speciali in questi file: lavora sempre sull'associaz
 
 ### API
 - Endpoint autocomplete: route API autenticata, `q` required|min:1, scope tenant, solo stato Attivo, limit 20, risposta `[{id, nome_completo}]`.
+
+## Dimissioni online
+
+- Spente finché l'associazione non le accende in Cessazioni, con il suo testo e la sua regola sulla data (`RecessoSettings`).
+- `richieste_recesso` non cambia lo stato del socio. Si conferma con la password o con un link che vale un'ora; le richieste mai confermate si cancellano dopo un giorno.
+- `CessazioneService::registra()` chiude le richieste aperte del socio. Se si parte da una richiesta (`recesso_id`) e nel frattempo è stata ritirata, la cessazione non si registra: richiesta, ritiro e registrazione bloccano la stessa riga del socio.
+- Per un minorenne chiede solo chi ne ha la tutela. Ritira chi ha chiesto; se la sua tutela è finita, chi oggi può agire per il socio.

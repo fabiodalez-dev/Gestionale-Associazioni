@@ -5,7 +5,8 @@ namespace App\Services\Email;
 use App\Models\EmailTemplate;
 
 /**
- * Gli 8 template di default del legacy (getDefaultTemplates), replicati 1:1.
+ * Gli 8 template di default del legacy (getDefaultTemplates), replicati 1:1,
+ * più quelli aggiunti dopo (invio_tessera).
  * Il seeding è idempotente e non sovrascrive le personalizzazioni del tenant.
  *
  * Aggiornamento dei predefiniti: ogni riga ricorda in default_hash l'hash
@@ -34,6 +35,7 @@ class DefaultEmailTemplates
         'assemblea' => [],
         'comunicazione' => [],
         'rinnovo_tessera' => [],
+        'invio_tessera' => [],
         'pagamento_quota' => [],
         'nuova_preiscrizione' => [],
     ];
@@ -51,6 +53,7 @@ class DefaultEmailTemplates
         'assemblea',
         'comunicazione',
         'rinnovo_tessera',
+        'invio_tessera',
         'pagamento_quota',
         'nuova_preiscrizione',
     ];
@@ -90,6 +93,11 @@ class DefaultEmailTemplates
                 'nome' => 'Conferma rinnovo tessera',
                 'oggetto' => 'Tessera rinnovata — {NOME_ASSOCIAZIONE}',
                 'corpo_html' => '<h2>Tessera rinnovata!</h2><p>Ciao {NOME},</p><p>La tua tessera n. <strong>{NUMERO_TESSERA}</strong> è stata rinnovata con successo.</p><p>Nuova scadenza: <strong>{DATA_SCADENZA}</strong></p><p>Grazie per il rinnovo!</p>',
+            ],
+            'invio_tessera' => [
+                'nome' => 'Invio della tessera',
+                'oggetto' => 'La tessera {ANNO_VALIDITA} di {NOME} {COGNOME} — {NOME_ASSOCIAZIONE}',
+                'corpo_html' => '<h2>La tessera è pronta</h2><p>Ciao,</p><p>qui trovi la tessera n. <strong>{NUMERO_TESSERA}</strong> di {NOME} {COGNOME} per {NOME_ASSOCIAZIONE}. È valida fino al <strong>{DATA_SCADENZA}</strong>.</p><p>{PULSANTI_TESSERA}</p><p>I link valgono 30 giorni: scarica la tessera e conservala. Per informazioni scrivi a {EMAIL_ASSOCIAZIONE}.</p>',
             ],
             'pagamento_quota' => [
                 'nome' => 'Conferma pagamento quota',
@@ -199,15 +207,17 @@ class DefaultEmailTemplates
 
     /**
      * Seed idempotente dei template di default per il tenant (non sovrascrive gli esistenti).
+     *
+     * @param  list<string>|null  $codici  solo questi codici; null = tutti
      */
-    public static function seedFor(string $associazioneId): void
+    public static function seedFor(string $associazioneId, ?array $codici = null): void
     {
         $esistenti = EmailTemplate::forAssociazione($associazioneId)
             ->pluck('codice')
             ->all();
 
         foreach (self::all() as $codice => $tpl) {
-            if (in_array($codice, $esistenti, true)) {
+            if (in_array($codice, $esistenti, true) || ($codici !== null && ! in_array($codice, $codici, true))) {
                 continue;
             }
 

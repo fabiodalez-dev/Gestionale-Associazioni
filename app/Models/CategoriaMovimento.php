@@ -44,6 +44,7 @@ class CategoriaMovimento extends Model
     protected $attributes = [
         'natura' => AsdFiscoSettings::NATURA_ISTITUZIONALE,
         'detraibilita_iva' => 100,
+        'natura_scelta' => false,
     ];
 
     protected $fillable = [
@@ -52,6 +53,8 @@ class CategoriaMovimento extends Model
         'tipo',
         // Natura fiscale (modalità ASD, fase 6): istituzionale di default
         'natura',
+        // Falso finché la natura è solo quella di partenza
+        'natura_scelta',
         // IVA delle categorie commerciali (modalità ASD)
         'aliquota_iva',
         'natura_iva',
@@ -65,6 +68,7 @@ class CategoriaMovimento extends Model
         return [
             'aliquota_iva' => 'decimal:2',
             'detraibilita_iva' => 'integer',
+            'natura_scelta' => 'boolean',
         ];
     }
 
@@ -81,6 +85,12 @@ class CategoriaMovimento extends Model
     public function isCommerciale(): bool
     {
         return $this->natura === AsdFiscoSettings::NATURA_COMMERCIALE;
+    }
+
+    /** @api usato nella vista. Una commerciale l'ha scelta qualcuno: di partenza sono istituzionali. */
+    public function naturaAssegnata(): bool
+    {
+        return $this->natura_scelta || $this->isCommerciale();
     }
 
     /**

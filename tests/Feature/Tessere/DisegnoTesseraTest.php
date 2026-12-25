@@ -14,6 +14,7 @@ use App\Services\Tessere\Disegno\DisegnoTessera;
 use App\Services\Tessere\Disegno\DisposizioniTessera;
 use App\Services\Tessere\Disegno\ImpaginaTessera;
 use App\Services\Tessere\FormatoStampaTessera;
+use App\Services\Tessere\InvioTessere;
 use App\Services\Tessere\TesseraPdfRenderer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -583,6 +584,21 @@ class DisegnoTesseraTest extends TessereTestCase
         $modello->update(['disegno' => null]);
         $this->stampate = [];
         $scarica();
+        $this->assertSame([], $this->stampate);
+    }
+
+    public function test_dal_link_dell_email_si_scarica_la_tessera_disegnata(): void
+    {
+        $tessera = $this->tessera(['nome' => 'Anna', 'cognome' => 'Rossi']);
+        $modello = $this->modello(dati: ['disegno' => $this->disegno([$this->campo()])]);
+        auth()->logout();
+
+        $this->get(InvioTessere::link($tessera))->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertSame(['Anna Rossi'], $this->righe());
+
+        $modello->update(['disegno' => null]);
+        $this->stampate = [];
+        $this->get(InvioTessere::link($tessera))->assertOk();
         $this->assertSame([], $this->stampate);
     }
 

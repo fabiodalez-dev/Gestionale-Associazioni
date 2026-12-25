@@ -8,7 +8,10 @@
             <h1 class="h2"><i class="bi bi-clock-history me-2"></i>Registro ore volontariato</h1>
             <p class="text-muted mb-0">Ore registrate a fine turno e inserimenti manuali.</p>
         </div>
-        <a href="{{ route('turni.index') }}" class="btn btn-outline-secondary"><i class="bi bi-person-raised-hand me-1"></i>Turni</a>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('valore-ore.index') }}" class="btn btn-outline-secondary"><i class="bi bi-cash-coin me-1"></i>Valore delle ore</a>
+            <a href="{{ route('turni.index') }}" class="btn btn-outline-secondary"><i class="bi bi-person-raised-hand me-1"></i>Turni</a>
+        </div>
     </div>
 
     <div class="row g-3 mb-3">
@@ -42,6 +45,18 @@
                                 @error('data')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
                         </div>
+                        @if ($mansioni->isNotEmpty())
+                        <div class="mb-2">
+                            <label class="form-label small mb-1" for="m_mansione">Mansione</label>
+                            <select class="form-select form-select-sm @error('mansione_id') is-invalid @enderror" id="m_mansione" name="mansione_id">
+                                <option value="">Nessuna</option>
+                                @foreach ($mansioni as $mansione)
+                                    <option value="{{ $mansione->id }}" @selected(old('mansione_id') === $mansione->id)>{{ $mansione->nome }}</option>
+                                @endforeach
+                            </select>
+                            @error('mansione_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        @endif
                         <div class="mb-2">
                             <label class="form-label small mb-1" for="m_desc">Descrizione</label>
                             <input type="text" class="form-control form-control-sm" id="m_desc" name="descrizione" value="{{ old('descrizione') }}" maxlength="500">

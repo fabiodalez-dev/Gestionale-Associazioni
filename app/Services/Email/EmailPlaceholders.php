@@ -27,6 +27,7 @@ class EmailPlaceholders
     public const EXTRA = [
         'scadenza_tessera' => ['DATA_SCADENZA', 'NUMERO_TESSERA', 'LINK_RINNOVO', 'LINK_PAGAMENTO'],
         'rinnovo_tessera' => ['DATA_SCADENZA', 'NUMERO_TESSERA', 'LINK_RINNOVO', 'LINK_PAGAMENTO'],
+        'invio_tessera' => ['NUMERO_TESSERA', 'ANNO_VALIDITA', 'DATA_SCADENZA', 'PULSANTI_TESSERA', 'LINK_TESSERA'],
         'nuova_preiscrizione' => ['TELEFONO', 'CODICE_FISCALE', 'LINK_ADMIN'],
         'scadenza_quota' => ['DATA_SCADENZA', 'IMPORTO', 'BONIFICO', 'LINK_PAGAMENTO'],
         'pagamento_quota' => ['IMPORTO', 'DATA_PAGAMENTO'],

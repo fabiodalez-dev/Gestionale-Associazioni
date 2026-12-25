@@ -50,7 +50,10 @@ class MappaDati
         'activity_log' => 'registro delle modifiche, legato a questa installazione',
         'accessi' => 'registro degli accessi, legato a questa installazione',
         'notifications' => 'avvisi già mostrati agli utenti',
+        'preferenze_riepilogo' => 'scelta personale di ogni utente, si riaccende dal profilo',
         'email_queue' => 'email ancora da inviare',
+        // Importata altrove, l'associazione rispedirebbe gli stessi messaggi
+        'comunicazioni_programmate' => 'invii programmati, da programmare di nuovo',
         'iscrizioni_da_confermare' => 'domande di iscrizione non ancora confermate, si cancellano dopo 48 ore',
         'importazioni' => self::TECNICA,
         'importazioni_errori' => self::TECNICA,

@@ -15,6 +15,7 @@ use App\Models\BilancioSociale;
 use App\Models\Carnet;
 use App\Models\CarnetMovimento;
 use App\Models\CompensoIstruttore;
+use App\Models\ComunicazioneProgrammata;
 use App\Models\ConsegnaMateriale;
 use App\Models\ContattoEsterno;
 use App\Models\Conto;
@@ -299,6 +300,14 @@ final class RotteMobileDati
             'body_html' => '<p>Corpo della email di prova.</p>',
             'status' => EmailLog::STATUS_SENT,
             'sent_at' => now(),
+        ]);
+
+        ComunicazioneProgrammata::withoutGlobalScopes()->create([
+            'associazione_id' => $id,
+            'tipo' => ComunicazioneProgrammata::TIPO_COMUNICAZIONE,
+            'oggetto' => 'Avviso programmato per tutti i soci dell\'associazione',
+            'corpo_html' => '<p>Ciao {NOME}</p>',
+            'invia_dal' => now()->addMonth(),
         ]);
 
         Lettera::withoutGlobalScopes()->create(['associazione_id' => $id, 'oggetto' => 'Sollecito della quota associativa di quest\'anno', 'testo' => 'Gentile socio, la quota risulta ancora da versare.'])

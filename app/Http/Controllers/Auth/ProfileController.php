@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureSuperAdmin2fa;
+use App\Models\Associazione;
+use App\Models\PreferenzaRiepilogo;
 use App\Models\Utente;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -21,7 +23,12 @@ class ProfileController extends Controller
         $twoFactorPending = $utente->two_factor_secret !== null && $utente->two_factor_confirmed_at === null;
         $twoFactorEnabled = $utente->two_factor_secret !== null && $utente->two_factor_confirmed_at !== null;
 
+        // Vista globale del super admin: prima si sceglie un'associazione
+        $associazioneId = PreferenzaRiepilogo::currentAssociazioneId();
+
         return view('profile.show', [
+            'riepilogoAssociazione' => $associazioneId === null ? null : Associazione::query()->find($associazioneId),
+            'riepilogoGiorno' => $associazioneId === null ? null : PreferenzaRiepilogo::query()->where('utente_id', $utente->id)->value('giorno'),
             'utente' => $utente,
             'twoFactorPending' => $twoFactorPending,
             'twoFactorEnabled' => $twoFactorEnabled,

@@ -6,11 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Comunicazione\NewsletterRequest;
 use App\Models\Annuncio;
 use App\Models\Associazione;
+use App\Models\ComunicazioneProgrammata;
 use App\Models\NewsletterInviata;
 use App\Services\Comunicazione\NewsletterService;
 use App\Services\Email\EmailLayout;
 use App\Services\Email\EmailService;
+use App\Services\Email\InvioComunicazioni;
 use App\Services\Email\RecipientSelector;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
@@ -29,17 +32,22 @@ class NewsletterController extends Controller
         private readonly RecipientSelector $recipients,
     ) {}
 
-    public function index(): View
+    /** Con $programmata la pagina modifica quell'invio invece di prepararne uno nuovo. */
+    public function index(?ComunicazioneProgrammata $programmata = null): View
     {
         Gate::authorize('viewAny', NewsletterInviata::class);
 
         $associazione = $this->associazione();
 
         return view('comunicazione.newsletter.index', [
+            'programmata' => $programmata,
             'associazione' => $associazione,
             'isConfigured' => $this->emailService->isConfigured($associazione),
-            'annunciPubblicati' => Annuncio::query()
-                ->pubblicati()
+            // Quelli già scelti si vedono anche se ora non sono pubblicati: al salvataggio non devono sparire
+            'annunci' => Annuncio::query()
+                ->where(fn (Builder $q) => $q
+                    ->where(fn (Builder $p) => $p->pubblicati())
+                    ->orWhereIn('id', $programmata->annunci_ids ?? []))
                 ->orderByDesc('in_evidenza')
                 ->orderByDesc('pubblicato_dal')
                 ->get(),
@@ -78,7 +86,7 @@ class NewsletterController extends Controller
         return response($html);
     }
 
-    public function store(NewsletterRequest $request): RedirectResponse
+    public function store(NewsletterRequest $request, InvioComunicazioni $invio): RedirectResponse
     {
         Gate::authorize('send', NewsletterInviata::class);
 
@@ -97,6 +105,12 @@ class NewsletterController extends Controller
             return back()
                 ->withInput()
                 ->with('warning', 'Nessuno degli annunci selezionati risulta pubblicato.');
+        }
+
+        if ($request->filled('invia_dal')) {
+            $invio->programma($associazione->id, $request->perProgrammare(), $request->user()->id);
+
+            return redirect()->route('programmate.index')->with('success', 'Newsletter programmata.');
         }
 
         $inviata = $this->newsletter->invia($associazione, $annunci, $data['titolo'], $request->user());

@@ -1628,7 +1628,7 @@ class Flussi04_GovernanceComunicazioneFlussiTest extends TestCase
         $this->assertStringNotContainsString('Password-Smtp-1', $cifrata);
 
         // Seed dei template di default
-        $this->assertSame(8, EmailTemplate::query()->count());
+        $this->assertSame(9, EmailTemplate::query()->count());
         $this->assertEqualsCanonicalizing(DefaultEmailTemplates::ORDER, EmailTemplate::query()->pluck('codice')->all());
 
         // Secondo salvataggio senza password, host cambiato e due flag spenti
@@ -1651,9 +1651,9 @@ class Flussi04_GovernanceComunicazioneFlussiTest extends TestCase
         $this->assertTrue((bool) $settings->auto_pagamento_quota);
 
         // Seed idempotente e SMTP dell'altro tenant intatto
-        $this->assertSame(8, EmailTemplate::query()->count());
+        $this->assertSame(9, EmailTemplate::query()->count());
         $this->comeAdmin()->get(route('email-templates.index'))->assertOk();
-        $this->assertSame(8, EmailTemplate::query()->count());
+        $this->assertSame(9, EmailTemplate::query()->count());
         $this->assertSame('smtp.vicina.test', SmtpSetting::allTenants()->where('associazione_id', $this->altraAssociazione->id)->value('smtp_host'));
 
         $this->assertTrue(app(EmailService::class)->isConfigured($this->associazione->fresh()));
@@ -1671,7 +1671,7 @@ class Flussi04_GovernanceComunicazioneFlussiTest extends TestCase
     {
         $this->configuraSmtp(['auto_benvenuto' => true]);
         $this->comeAdmin()->get(route('email-templates.index'))->assertOk();
-        $this->assertSame(8, EmailTemplate::query()->count());
+        $this->assertSame(9, EmailTemplate::query()->count());
 
         // L'admin personalizza il template di benvenuto con i placeholder dell'editor
         $this->comeAdmin()->put(route('email-templates.update', 'benvenuto'), [

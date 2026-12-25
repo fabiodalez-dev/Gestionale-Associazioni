@@ -23,6 +23,8 @@ class RegistroOreService
     /** Titolo dei turni-contenitore per le ore inserite manualmente. */
     public const PREFISSO_MANUALE = 'Ore manuali';
 
+    public function __construct(private readonly ValoreVolontariato $valore) {}
+
     /**
      * Registra le presenze a fine turno (ore effettive per i confermati).
      * Riapre il turno solo se richiesto; di norma lo chiude.
@@ -32,6 +34,7 @@ class RegistroOreService
     public function registraPresenze(Turno $turno, array $orePerAssegnazione): int
     {
         $registrate = 0;
+        $tariffa = $this->valore->tariffa($turno->associazione_id, $turno->mansione_id);
 
         $assegnazioni = $turno->assegnazioni()
             ->where('stato', TurnoAssegnazione::STATO_CONFERMATO)
@@ -46,6 +49,12 @@ class RegistroOreService
 
             $assegnazione->update([
                 'ore_effettive' => $ore === null ? null : round((float) $ore, 2),
+                // Correggere ore già registrate non cambia la loro tariffa
+                'valore_orario' => match (true) {
+                    $ore === null => null,
+                    $assegnazione->ore_effettive === null => $tariffa,
+                    default => $assegnazione->valore_orario ?? $tariffa,
+                },
             ]);
 
             if ($ore !== null) {
@@ -66,7 +75,8 @@ class RegistroOreService
         Socio $socio,
         float $ore,
         Carbon $data,
-        ?string $descrizione = null
+        ?string $descrizione = null,
+        ?string $mansioneId = null,
     ): TurnoAssegnazione {
         $titolo = self::PREFISSO_MANUALE.($descrizione !== null && $descrizione !== ''
             ? ' — '.mb_substr($descrizione, 0, 150)
@@ -79,6 +89,7 @@ class RegistroOreService
             'ora_inizio' => '00:00',
             'ora_fine' => '00:00',
             'posti' => 1,
+            'mansione_id' => $mansioneId,
             'note' => $descrizione,
             'stato' => Turno::STATO_CHIUSO,
             'auto_conferma' => false,
@@ -90,6 +101,7 @@ class RegistroOreService
             'socio_id' => $socio->id,
             'stato' => TurnoAssegnazione::STATO_CONFERMATO,
             'ore_effettive' => round($ore, 2),
+            'valore_orario' => $this->valore->tariffa($socio->associazione_id, $mansioneId),
         ]);
     }
 

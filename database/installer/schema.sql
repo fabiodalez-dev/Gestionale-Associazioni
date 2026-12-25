@@ -589,6 +589,7 @@ CREATE TABLE `categorie_movimento` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `voce_rendiconto` varchar(10) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `natura_scelta` tinyint(1) NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_categorie_movimento_nome_tipo` (`associazione_id`,`nome`,`tipo`),
   KEY `categorie_movimento_associazione_id_index` (`associazione_id`),
@@ -673,6 +674,34 @@ CREATE TABLE `compensi_istruttori` (
   KEY `compensi_istruttori_istruttore_id_periodo_al_index` (`istruttore_id`,`periodo_al`),
   CONSTRAINT `compensi_istruttori_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `compensi_istruttori_istruttore_id_foreign` FOREIGN KEY (`istruttore_id`) REFERENCES `istruttori` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `comunicazioni_programmate`;
+CREATE TABLE `comunicazioni_programmate` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tipo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `oggetto` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `corpo_html` text COLLATE utf8mb4_unicode_ci,
+  `annunci_ids` json DEFAULT NULL,
+  `recipient_type` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'all',
+  `recipient_filter_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `sedi_ids` json DEFAULT NULL,
+  `invia_dal` datetime NOT NULL,
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'programmata',
+  `motivo` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `batch_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `destinatari` int unsigned DEFAULT NULL,
+  `accodata_il` datetime DEFAULT NULL,
+  `creata_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `comunicazioni_programmate_associazione_id_foreign` (`associazione_id`),
+  KEY `comunicazioni_programmate_creata_da_foreign` (`creata_da`),
+  KEY `idx_programmate_stato_data` (`stato`,`invia_dal`),
+  CONSTRAINT `comunicazioni_programmate_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `comunicazioni_programmate_creata_da_foreign` FOREIGN KEY (`creata_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `conflitti_riunione`;
@@ -1414,6 +1443,7 @@ CREATE TABLE `email_queue` (
   `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `batch_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `socio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `tessera_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `to_email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `to_name` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT '',
   `subject` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -1433,8 +1463,10 @@ CREATE TABLE `email_queue` (
   KEY `email_queue_associazione_id_index` (`associazione_id`),
   KEY `email_queue_batch_id_index` (`batch_id`),
   KEY `email_queue_socio_id_index` (`socio_id`),
+  KEY `email_queue_tessera_id_foreign` (`tessera_id`),
   CONSTRAINT `email_queue_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `email_queue_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
+  CONSTRAINT `email_queue_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `email_queue_tessera_id_foreign` FOREIGN KEY (`tessera_id`) REFERENCES `tessere` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `email_templates`;
@@ -2206,6 +2238,7 @@ CREATE TABLE `mansioni` (
   `descrizione` text COLLATE utf8mb4_unicode_ci,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `valore_orario` decimal(6,2) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_mansioni_assoc_nome` (`associazione_id`,`nome`),
   KEY `mansioni_associazione_id_index` (`associazione_id`),
@@ -2812,6 +2845,22 @@ CREATE TABLE `pratiche_registri` (
   PRIMARY KEY (`id`),
   KEY `pratiche_registri_associazione_id_tipo_index` (`associazione_id`,`tipo`),
   CONSTRAINT `pratiche_registri_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `preferenze_riepilogo`;
+CREATE TABLE `preferenze_riepilogo` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `utente_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `giorno` tinyint unsigned DEFAULT NULL,
+  `settimana` int unsigned DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `preferenze_riepilogo_associazione_id_utente_id_unique` (`associazione_id`,`utente_id`),
+  KEY `preferenze_riepilogo_utente_id_foreign` (`utente_id`),
+  CONSTRAINT `preferenze_riepilogo_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `preferenze_riepilogo_utente_id_foreign` FOREIGN KEY (`utente_id`) REFERENCES `utenti` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `prenotazione_righe`;
@@ -3934,6 +3983,9 @@ CREATE TABLE `smtp_settings` (
   `auto_rinnovo_tessera` tinyint(1) NOT NULL DEFAULT '0',
   `auto_pagamento_quota` tinyint(1) NOT NULL DEFAULT '0',
   `last_test_at` datetime DEFAULT NULL,
+  `dkim_selettore` varchar(63) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `controllo_dominio` json DEFAULT NULL,
+  `controllo_dominio_il` datetime DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -4320,6 +4372,7 @@ CREATE TABLE `tessere` (
   `qr_code_url` text COLLATE utf8mb4_unicode_ci,
   `template_tessera` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `evento_creazione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `inviata_il` datetime DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -4442,6 +4495,7 @@ CREATE TABLE `turni_assegnazioni` (
   `motivo_rinuncia` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `valore_orario` decimal(6,2) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_turni_assegnazioni_turno_socio` (`turno_id`,`socio_id`),
   KEY `idx_turni_assegnazioni_socio_stato` (`socio_id`,`stato`),
@@ -4960,6 +5014,12 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_25_120000_add_prenotazioni_soci_to_spazi', 1),
 ('2026_12_25_130000_create_schede_minore_tables', 1),
 ('2026_12_25_140000_create_squadre_tables', 1),
+('2026_12_26_010001_add_invio_email_to_tessere', 1),
+('2026_12_26_030000_add_natura_scelta_to_categorie_movimento', 1),
+('2026_12_26_040000_add_valore_orario_volontari', 1),
+('2026_12_26_050001_create_comunicazioni_programmate_table', 1),
+('2026_12_26_060000_create_preferenze_riepilogo', 1),
+('2026_12_26_070001_add_controllo_dominio_to_smtp_settings', 1),
 ('2026_12_26_100000_create_modelli_delibera_table', 1),
 ('2026_12_26_110000_create_abilitazioni_tables', 1),
 ('2026_12_26_120000_create_sinistri_table', 1),

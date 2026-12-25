@@ -58,6 +58,18 @@
         </div>
     @endif
 
+    @if ($dominioPostaCambiato !== [])
+        <div class="alert alert-warning" role="alert" data-testid="avviso-dominio-posta">
+            <strong>Il dominio di posta è cambiato: le email potrebbero finire nello spam.</strong>
+            <ul class="mb-1 mt-1">
+                @foreach ($dominioPostaCambiato as $cambiato)
+                    <li>{{ $cambiato }}</li>
+                @endforeach
+            </ul>
+            <a href="{{ route('email-impostazioni.index') }}#controlloDominio" class="alert-link">Ripeti il controllo</a> per vedere i dettagli e togliere l'avviso.
+        </div>
+    @endif
+
     {{-- Card onboarding admin: checklist configurazione tenant (piano Gestione 2, f.23) --}}
     @includeIf('piattaforma._onboarding-card')
 
@@ -84,9 +96,21 @@
             <i class="bi bi-speedometer2 fs-5"></i>
             <div>
                 <strong>Soglie di legge da controllare</strong>
-                <ul class="mb-1 mt-1">@foreach ($soglie as $voce)<li>{{ $voce['nome'] }}{{ $voce['esercizio'] !== null && $voce['codice'] !== 'rendiconto' ? ' '.$voce['esercizio'] : '' }}, {{ $voce['stato'] === 'superata' ? 'superata' : 'vicina' }}: {{ $voce['dato'] }}</li>@endforeach</ul>
+                <ul class="mb-1 mt-1">@foreach ($soglie as $voce)<li>{{ $voce['nome'] }}{{ $voce['esercizio'] !== null && $voce['codice'] !== 'rendiconto' ? ' '.$voce['esercizio'] : '' }}, {{ ['superata' => 'superata', 'da_verificare' => 'da verificare'][$voce['stato']] ?? 'vicina' }}: {{ $voce['dato'] }}</li>@endforeach</ul>
                 <a href="{{ route('soglie.index') }}" class="alert-link">Vedi cosa fare</a>
             </div>
+        </div>
+    @endif
+
+    {{-- Ogni scelta, anche «Ogni lunedì» o «No, grazie», lo fa sparire per sempre --}}
+    @if ($proponiRiepilogo ?? false)
+        <div class="alert alert-info d-flex flex-wrap align-items-center gap-3" data-proponi-riepilogo>
+            <div class="flex-fill"><strong>Vuoi i numeri della settimana per email?</strong> Domande, quote, scadenze e turni in un solo messaggio. Il giorno si cambia dal <a href="{{ route('profile.show') }}#riepilogo" class="alert-link">profilo</a>.</div>
+            <form method="POST" action="{{ route('profile.riepilogo') }}" class="d-flex flex-wrap gap-2">
+                @csrf @method('PUT')
+                <button type="submit" name="giorno" value="1" class="btn btn-primary">Sì, ogni lunedì</button>
+                <button type="submit" name="giorno" value="" class="btn btn-outline-secondary">No, grazie</button>
+            </form>
         </div>
     @endif
 

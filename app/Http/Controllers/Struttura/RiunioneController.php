@@ -322,7 +322,7 @@ class RiunioneController extends Controller
             'esito' => $esito,
             'nome' => $partecipante?->nomeCompleto(),
             'socio_id' => $partecipante?->socio_id,
-            'presente_dalle' => $partecipante?->presente_at?->format('H:i'),
+            'presente_dalle' => $partecipante?->oraPresenza(),
             'messaggio' => $messaggio,
             'quorum' => view('struttura.riunioni._quorum', [
                 'riunione' => $riunione,

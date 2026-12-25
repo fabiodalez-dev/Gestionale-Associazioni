@@ -7,6 +7,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 ### Novità
 
 - **Movimenti ricorrenti.** In Economia si scrivono una volta sola affitto, utenze, canoni e contributi che tornano: importo, categoria, conto, ogni quanti mesi e fino a quando. Quando arriva la data il movimento compare «Da registrare» in prima nota: un clic lo conferma, anche con un altro importo o un altro giorno, oppure si salta. Chi vuole lo fa registrare da solo, voce per voce; se l'esercizio è chiuso resta da registrare. Le date future sono nello scadenzario. Nell'estratto conto della banca una riga può confermare la data, senza scrivere il movimento due volte. Se le operazioni pianificate restano ferme si recuperano le date perse dell'ultimo anno.
+- **Previsione di cassa.** Una pagina nuova in Economia dice quanto denaro ci sarà nei prossimi 3, 6 o 12 mesi. Parte dal saldo dei conti e aggiunge quote, rate, saldi degli eventi, fatture, contributi, donazioni e movimenti ricorrenti attesi, poi toglie quello che è da pagare. Le quote contano per la parte che di solito viene pagata, calcolata sull'esercizio prima. Quello che è scaduto o non ha una data sta a parte e non entra nei conti. Si sceglie una soglia e la pagina segnala i mesi in cui il saldo scende sotto. La tabella si scarica in Excel; i nomi li legge solo chi può vedere le quote.
 
 ## [0.11.1] - 2026-12-24
 

@@ -126,4 +126,12 @@ class CategoriaMovimento extends Model
     {
         return $this->hasMany(Movimento::class, 'categoria_id');
     }
+
+    /**
+     * @return HasMany<MovimentoRicorrente, $this>
+     */
+    public function ricorrenti(): HasMany
+    {
+        return $this->hasMany(MovimentoRicorrente::class, 'categoria_id');
+    }
 }

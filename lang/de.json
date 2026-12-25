@@ -1009,6 +1009,8 @@
     "Non c'è nessuna richiesta da ritirare.": "Es gibt keine Anfrage zum Zurückziehen.",
     "Questa richiesta non si può più confermare.": "Diese Anfrage kann nicht mehr bestätigt werden.",
     "Lascio l'associazione": "Den Verein verlassen",
+    "La richiesta per :nome è chiusa: è stata ritirata o l'uscita è già registrata.": "Die Anfrage für :nome ist abgeschlossen: Sie wurde zurückgezogen oder der Austritt ist bereits eingetragen.",
+    "Per confermare serve un indirizzo email che funziona: scrivi alla segreteria.": "Zum Bestätigen wird eine funktionierende E-Mail-Adresse benötigt: Schreib dem Büro.",
     "La richiesta per :nome è alla segreteria.": "Die Anfrage für :nome liegt beim Büro.",
     "Confermi la richiesta di lasciare l'associazione per :nome? Arriva alla segreteria, che registra l'uscita.": "Bestätigst du die Anfrage, dass :nome den Verein verlässt? Sie geht an das Büro, das den Austritt einträgt.",
     "Conferma la richiesta": "Anfrage bestätigen",

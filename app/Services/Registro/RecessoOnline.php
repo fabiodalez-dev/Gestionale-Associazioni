@@ -146,7 +146,8 @@ class RecessoOnline
         );
     }
 
-    private function blocca(string $socioId): Socio
+    /** Primo passo di ogni scrittura, anche della cessazione: chi arriva dopo aspetta. */
+    public function blocca(string $socioId): Socio
     {
         return Socio::allTenants()->withoutGlobalScope('sede')->withTrashed()->lockForUpdate()->findOrFail($socioId);
     }

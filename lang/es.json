@@ -989,6 +989,8 @@
     "Non c'è nessuna richiesta da ritirare.": "No hay ninguna solicitud que retirar.",
     "Questa richiesta non si può più confermare.": "Esta solicitud ya no se puede confirmar.",
     "Lascio l'associazione": "Dejar la asociación",
+    "La richiesta per :nome è chiusa: è stata ritirata o l'uscita è già registrata.": "La solicitud de :nome está cerrada: se ha retirado o la baja ya está registrada.",
+    "Per confermare serve un indirizzo email che funziona: scrivi alla segreteria.": "Para confirmar hace falta una dirección de correo que funcione: escribe a la secretaría.",
     "La richiesta per :nome è alla segreteria.": "La solicitud de :nome está en la secretaría.",
     "Confermi la richiesta di lasciare l'associazione per :nome? Arriva alla segreteria, che registra l'uscita.": "¿Confirmas la solicitud de dejar la asociación para :nome? Llega a la secretaría, que registra la salida.",
     "Conferma la richiesta": "Confirmar la solicitud",

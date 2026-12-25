@@ -7,6 +7,7 @@ use App\Models\Concerns\HasDefaultActivityLog;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
@@ -26,7 +27,26 @@ class Mansione extends Model
         'associazione_id',
         'nome',
         'descrizione',
+        'pubblica',
+        'impegno',
+        'cosa_serve',
+        'sede_id',
     ];
+
+    protected function casts(): array
+    {
+        return ['pubblica' => 'boolean'];
+    }
+
+    /**
+     * Dove si svolge, per le posizioni mostrate sul sito.
+     *
+     * @return BelongsTo<Sede, $this>
+     */
+    public function sede(): BelongsTo
+    {
+        return $this->belongsTo(Sede::class, 'sede_id');
+    }
 
     /**
      * Soci che possiedono questa mansione.

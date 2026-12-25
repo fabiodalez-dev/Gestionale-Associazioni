@@ -381,7 +381,10 @@
                     <div class="collapse {{ $organizzazioneActive ? 'show' : '' }}" id="organizzazioneSubmenu">
                         <ul class="nav flex-column">
                             @if ($can('volontari.view'))
-                            <li class="nav-item"><a class="nav-link {{ request()->routeIs('turni.*', 'volontari.*') ? 'active' : '' }}" href="{{ $nav('turni.index') }}"><i class="bi bi-person-raised-hand"></i>Volontari e turni</a></li>
+                            <li class="nav-item"><a class="nav-link {{ request()->routeIs('turni.*', 'volontari.index') ? 'active' : '' }}" href="{{ $nav('turni.index') }}"><i class="bi bi-person-raised-hand"></i>Volontari e turni</a></li>
+                            @endif
+                            @if ($can('volontari.update'))
+                            <li class="nav-item"><a class="nav-link {{ request()->routeIs('volontari.candidature.*') ? 'active' : '' }}" href="{{ $nav('volontari.candidature.index') }}"><i class="bi bi-person-plus"></i>Candidature volontari</a></li>
                             @endif
                             @if ($can('abilitazioni.view'))
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('abilitazioni.*') ? 'active' : '' }}" href="{{ $nav('abilitazioni.index') }}"><i class="bi bi-patch-check"></i>Formazione e abilitazioni</a></li>

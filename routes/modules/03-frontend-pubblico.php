@@ -22,6 +22,7 @@ use App\Http\Controllers\FrontendPubblico\LlmsTxtController;
 use App\Http\Controllers\FrontendPubblico\LoginController;
 use App\Http\Controllers\FrontendPubblico\PagamentoPrenotazioneController;
 use App\Http\Controllers\FrontendPubblico\PasswordResetController;
+use App\Http\Controllers\FrontendPubblico\PosizioniVolontariatoController;
 use App\Http\Controllers\FrontendPubblico\PrenotazioneController;
 use App\Http\Controllers\FrontendPubblico\RegistrazioneController;
 use App\Http\Controllers\FrontendPubblico\SafeguardingPubblicoController;
@@ -101,6 +102,12 @@ Route::prefix('a/{associazione:slug}')
         Route::get('/corsi/{corso}', [CorsiController::class, 'show'])->name('corsi.show');
 
         Route::get('/convenzioni', ConvenzioniPubblicheController::class)->name('convenzioni');
+
+        // Posizioni aperte per i volontari e candidatura
+        Route::get('/volontariato', [PosizioniVolontariatoController::class, 'index'])->name('volontariato.index');
+        Route::get('/volontariato/{mansione}', [PosizioniVolontariatoController::class, 'show'])->whereUuid('mansione')->name('volontariato.show');
+        Route::post('/volontariato/{mansione}', [PosizioniVolontariatoController::class, 'store'])->whereUuid('mansione')
+            ->middleware([ProtectAgainstSpam::class, 'throttle:5,1'])->name('volontariato.store');
 
         // Safeguarding delle ASD: responsabile, documenti e segnalazioni riservate
         Route::get('/safeguarding', [SafeguardingPubblicoController::class, 'show'])->name('safeguarding.show');

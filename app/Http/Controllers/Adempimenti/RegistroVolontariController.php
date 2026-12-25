@@ -9,13 +9,13 @@ use App\Models\Sinistro;
 use App\Models\Socio;
 use App\Models\VolontarioRegistro;
 use App\Services\Struttura\LogoAssociazione;
+use App\Services\VolontariTurni\RegistroVolontari;
 use App\Support\CellaSicura;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -26,6 +26,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class RegistroVolontariController extends Controller
 {
     use AuthorizesRequests;
+
+    public function __construct(private readonly RegistroVolontari $registro) {}
 
     public function index(Request $request): View
     {
@@ -72,22 +74,9 @@ class RegistroVolontariController extends Controller
             if ($socio === null) {
                 return back()->withErrors(['numero_socio' => 'Nessun socio con questo numero.'])->withInput();
             }
-            // Dall'anagrafica solo i campi lasciati vuoti
-            $request->merge([
-                'nome' => $request->input('nome') ?: $socio->nome,
-                'cognome' => $request->input('cognome') ?: $socio->cognome,
-                'codice_fiscale' => $request->input('codice_fiscale') ?: $socio->codice_fiscale,
-                'nato_a' => $request->input('nato_a') ?: $socio->luogo_nascita,
-                'nato_il' => $request->input('nato_il') ?: $socio->data_nascita?->toDateString(),
-                'residenza' => $request->input('residenza') ?: trim(implode(' ', array_filter([$socio->indirizzo, $socio->cap, $socio->citta, $socio->provincia]))),
-            ]);
+            $this->registro->completa($request, $socio);
         }
-        $dati = $this->valida($request);
-
-        DB::transaction(function () use ($dati, $socio): void {
-            Associazione::query()->whereKey((string) session('associazione_id'))->lockForUpdate()->first();
-            VolontarioRegistro::create($dati + ['socio_id' => $socio?->id, 'numero' => 1 + (int) VolontarioRegistro::query()->max('numero')]);
-        });
+        $this->registro->iscrivi((string) session('associazione_id'), $this->registro->valida($request), $socio);
 
         return redirect()->route('registro-volontari.index')->with('success', 'Volontario iscritto. Comunicalo alla compagnia di assicurazione.');
     }
@@ -103,7 +92,7 @@ class RegistroVolontariController extends Controller
     {
         $this->authorize('update', $volontario);
 
-        $volontario->update($this->valida($request));
+        $volontario->update($this->registro->valida($request));
 
         return redirect()->route('registro-volontari.index')->with('success', 'Iscrizione aggiornata.');
     }
@@ -177,26 +166,6 @@ class RegistroVolontariController extends Controller
         $polizza->delete();
 
         return redirect()->route('registro-volontari.index')->with('success', 'Polizza eliminata.');
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function valida(Request $request): array
-    {
-        $request->merge(['codice_fiscale' => strtoupper((string) preg_replace('/\s+/', '', (string) $request->input('codice_fiscale'))) ?: null]);
-
-        return $request->validate([
-            'sezione' => ['required', Rule::in(array_keys(VolontarioRegistro::SEZIONI))],
-            'nome' => ['required', 'string', 'max:100'],
-            'cognome' => ['required', 'string', 'max:100'],
-            'codice_fiscale' => ['nullable', 'string', 'max:16', 'codice_fiscale', 'required_without_all:nato_a,nato_il'],
-            'nato_a' => ['nullable', 'string', 'max:150', 'required_without:codice_fiscale'],
-            'nato_il' => ['nullable', 'date_format:Y-m-d', 'before:today', 'required_without:codice_fiscale'],
-            'residenza' => ['required', 'string', 'max:255'],
-            'iniziato_il' => ['required', 'date_format:Y-m-d'],
-            'cessato_il' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:iniziato_il'],
-        ], ['codice_fiscale.required_without_all' => 'Serve il codice fiscale, o luogo e data di nascita.'], ['iniziato_il' => 'inizio', 'cessato_il' => 'fine']);
     }
 
     private function associazione(): Associazione

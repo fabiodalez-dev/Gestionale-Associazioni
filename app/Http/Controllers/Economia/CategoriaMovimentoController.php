@@ -49,7 +49,7 @@ class CategoriaMovimentoController extends Controller
     {
         $this->authorize('create', CategoriaMovimento::class);
 
-        CategoriaMovimento::create($request->validated());
+        CategoriaMovimento::create($request->validated() + ['natura_scelta' => true]);
 
         return redirect()->route('categorie-movimento.index')
             ->with('success', 'Categoria creata.');
@@ -59,7 +59,7 @@ class CategoriaMovimentoController extends Controller
     {
         $this->authorize('update', $categoria);
 
-        $categoria->update($request->validated());
+        $categoria->update($request->validated() + ['natura_scelta' => true]);
 
         return redirect()->route('categorie-movimento.index')
             ->with('success', 'Categoria aggiornata. I movimenti già registrati mantengono l\'IVA con cui sono stati salvati.');

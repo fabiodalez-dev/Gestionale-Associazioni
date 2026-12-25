@@ -4,12 +4,16 @@ namespace App\Http\Controllers\Adempimenti;
 
 use App\Http\Controllers\Controller;
 use App\Models\Associazione;
+use App\Models\CategoriaMovimento;
 use App\Models\RendicontoCassa;
 use App\Services\Adempimenti\ControlloSoglie;
 use App\Services\Economia\CalendarioEsercizi;
+use App\Services\Economia\EntratePerNatura;
+use App\Settings\AsdFiscoSettings;
 use App\Settings\EnteSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -30,6 +34,9 @@ class SoglieController extends Controller
             'associazione' => $associazione,
             'ente' => $associazione->impostazioni(EnteSettings::class),
             'voci' => $soglie->calcola($associazione, $anno),
+            // I controlli fiscali guardano solo le entrate
+            'categorie' => CategoriaMovimento::query()->where('tipo', CategoriaMovimento::TIPO_ENTRATA)->orderBy('nome')->get(),
+            'proprie' => EntratePerNatura::conNaturaPropria(...$calendario->giorni($anno)),
             'dati' => RendicontoCassa::query()->whereIn('anno', [$anno, $anno - 1])->get()->keyBy('anno'),
         ]);
     }
@@ -38,10 +45,38 @@ class SoglieController extends Controller
     {
         $associazione = $this->associazione();
         Gate::authorize('manageSettings', $associazione);
-        $dati = $request->validate(['tipo' => ['required', Rule::in(array_keys(EnteSettings::TIPI))]]);
-        $associazione->impostazioni(EnteSettings::class)->aggiorna(['tipo' => $dati['tipo'], 'personalita_giuridica' => $request->boolean('personalita_giuridica')]);
+        $dati = $request->validate([
+            'tipo' => ['required', Rule::in(array_keys(EnteSettings::TIPI))],
+            'regime_fiscale' => ['nullable', Rule::in(array_keys(EnteSettings::REGIMI)), function (string $campo, mixed $valore, \Closure $errore) use ($request): void {
+                if ($valore === 'forfettario' && ! in_array($request->input('tipo'), ['odv', 'aps'], true)) {
+                    $errore('Il forfettario dell\'art. 86 è solo per ODV e APS.');
+                }
+            }],
+        ], [], ['regime_fiscale' => 'regime fiscale']);
+        $associazione->impostazioni(EnteSettings::class)->aggiorna(['tipo' => $dati['tipo'], 'personalita_giuridica' => $request->boolean('personalita_giuridica')]
+            + ($request->has('regime_fiscale') ? ['regime_fiscale' => $dati['regime_fiscale'] ?? ''] : []));
 
         return back()->with('success', 'Tipo di ente salvato.');
+    }
+
+    /** Natura delle categorie di entrata, per ogni ente: qui niente IVA, che resta alla modalità sportiva. */
+    public function nature(Request $request): RedirectResponse
+    {
+        Gate::authorize('gestisci', RendicontoCassa::class);
+        Gate::authorize('manageSettings', $this->associazione());
+        $nature = $request->validate([
+            'nature' => ['required', 'array'],
+            'nature.*' => ['nullable', Rule::in(array_keys(AsdFiscoSettings::NATURE))],
+        ])['nature'];
+
+        DB::transaction(function () use ($nature): void {
+            foreach (CategoriaMovimento::query()->where('tipo', CategoriaMovimento::TIPO_ENTRATA)->whereKey(array_keys($nature))->get() as $categoria) {
+                $scelta = $nature[$categoria->id];
+                $categoria->update(['natura' => $scelta ?? AsdFiscoSettings::NATURA_ISTITUZIONALE, 'natura_scelta' => $scelta !== null]);
+            }
+        });
+
+        return back()->with('success', 'Natura delle categorie salvata.');
     }
 
     public function dati(Request $request): RedirectResponse

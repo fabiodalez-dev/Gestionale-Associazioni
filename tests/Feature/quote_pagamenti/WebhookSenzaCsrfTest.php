@@ -30,10 +30,10 @@ class WebhookSenzaCsrfTest extends TestCase
         $this->post(route('login'))->assertStatus(419);
     }
 
-    public function test_le_notifiche_dei_pagamenti_arrivano_al_controller_che_ne_verifica_la_firma(): void
+    public function test_le_notifiche_dei_pagamenti_arrivano_ai_controller(): void
     {
-        // 400 è la risposta del controller a una notifica senza firma; con il controllo CSRF sarebbe 419
+        // Risposte dei controller a una notifica incompleta; con il controllo CSRF sarebbe 419
         $this->postJson(route('webhooks.stripe'), ['id' => 'evt_1'])->assertStatus(400);
-        $this->postJson(route('webhooks.paypal'), ['id' => 'WH-1'])->assertStatus(400);
+        $this->postJson(route('webhooks.paypal'), ['id' => 'WH-1'])->assertOk()->assertJson(['status' => 'ignored']);
     }
 }

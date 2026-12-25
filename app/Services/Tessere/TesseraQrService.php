@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\URL;
 class TesseraQrService
 {
     /**
-     * SVG raw (non base64) del QR, ideale per l'embed in Dompdf.
+     * SVG raw (non base64) del QR, per le pagine. Nei PDF serve perPdf().
      */
     public function generateSvg(string $data, int $scale = 3): string
     {
@@ -37,6 +37,17 @@ class TesseraQrService
         ]);
 
         return (new QRCode($options))->render($data);
+    }
+
+    /**
+     * Indirizzo dell'immagine del QR per un <img> nei PDF: Dompdf non disegna
+     * un <svg> scritto nella pagina. PNG, che pesa molto meno; SVG senza GD.
+     */
+    public function perPdf(string $data, int $scale = 4): string
+    {
+        return extension_loaded('gd')
+            ? $this->generateDataUri($data, $scale)
+            : 'data:image/svg+xml;base64,'.base64_encode($this->generateSvg($data, $scale));
     }
 
     /**

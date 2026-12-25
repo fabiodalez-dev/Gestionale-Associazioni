@@ -65,7 +65,7 @@ class EstrattoBancaController extends Controller
     {
         $this->authorize('update', $riga);
 
-        $dati = $request->validate(['proposta' => ['required', 'string', 'regex:/^(movimento|distinta|quota|emessa|ricevuta):[a-f0-9\-]{36}$/']]);
+        $dati = $request->validate(['proposta' => ['required', 'string', 'regex:/^(movimento|ricorrente|distinta|quota|emessa|ricevuta):[a-f0-9\-]{36}$/']]);
         try {
             $this->abbinamento->abbina($riga, $dati['proposta'], $this->utente($request));
         } catch (QuotaGiaPagataException) {

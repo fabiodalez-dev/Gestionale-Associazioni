@@ -10,11 +10,13 @@ use App\Models\Conto;
 use App\Models\Esercizio;
 use App\Models\Movimento;
 use App\Models\Progetto;
+use App\Models\PropostaMovimento;
 use App\Models\Utente;
 use App\Services\Adempimenti\ControlloSoglie;
 use App\Services\Economia\AccreditiOnline;
 use App\Services\Economia\CalendarioEsercizi;
 use App\Services\Economia\GiustificativiAnno;
+use App\Services\Economia\MovimentiRicorrenti;
 use App\Services\Economia\PrimaNotaService;
 use App\Support\Media\CaricaAllegato;
 use Illuminate\Database\Eloquent\Builder;
@@ -22,6 +24,7 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -35,6 +38,9 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 class PrimaNotaController extends Controller
 {
     use AuthorizesRequests;
+
+    /** Date ricorrenti mostrate insieme: registrate le prime, compaiono le altre. */
+    private const PROPOSTE = 30;
 
     public function __construct(protected PrimaNotaService $primaNota) {}
 
@@ -87,6 +93,7 @@ class PrimaNotaController extends Controller
         return view('economia.prima-nota.index', [
             'movimenti' => $movimenti,
             'saldi' => $saldi,
+            'proposte' => PropostaMovimento::query()->daRegistrare()->with('ricorrente.categoria')->orderBy('data')->orderBy('id')->limit(self::PROPOSTE)->get(),
             'calendario' => CalendarioEsercizi::delTenant(),
             'eserciziChiusi' => Esercizio::query()->chiusi()->get(['id', 'dal', 'al']),
             'saldoTotale' => $saldoTotale,
@@ -128,8 +135,39 @@ class PrimaNotaController extends Controller
             'registrato_da' => $request->user()?->id,
         ]));
 
-        return $this->avvisaContanti($request, redirect()->route('prima-nota.index')
+        return $this->avvisaContanti($request->validated('metodo'), (float) $request->validated('importo'), redirect()->route('prima-nota.index')
             ->with('success', 'Movimento registrato.'));
+    }
+
+    /** Registra una data di un movimento ricorrente, con l'importo e il giorno veri. */
+    public function registraProposta(Request $request, PropostaMovimento $proposta, MovimentiRicorrenti $ricorrenti): RedirectResponse
+    {
+        $ricorrente = $proposta->ricorrente()->firstOrFail();
+        $this->authorize('registra', $ricorrente);
+        $dati = $request->validateWithBag('proposta', [
+            'data' => ['required', 'date_format:Y-m-d'],
+            'importo' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:99999999.99'],
+        ]);
+        try {
+            $movimento = $ricorrenti->registra($proposta, $dati['data'], (string) $dati['importo'], $request->user()?->id);
+        } catch (ValidationException $e) {
+            throw $e->errorBag('proposta');
+        }
+
+        return $this->avvisaContanti($movimento->metodo, (float) $movimento->importo, back()->with('success', 'Movimento registrato: '.$movimento->descrizione.'.'));
+    }
+
+    /** La data non si registra: quel mese non c'è stato niente da pagare o da incassare. */
+    public function saltaProposta(PropostaMovimento $proposta, MovimentiRicorrenti $ricorrenti): RedirectResponse
+    {
+        $this->authorize('registra', $proposta->ricorrente()->firstOrFail());
+        try {
+            $ricorrenti->salta($proposta);
+        } catch (ValidationException $e) {
+            throw $e->errorBag('proposta');
+        }
+
+        return back()->with('success', 'Data saltata.');
     }
 
     public function update(SalvaMovimentoRequest $request, Movimento $movimento): RedirectResponse
@@ -160,7 +198,7 @@ class PrimaNotaController extends Controller
             return $movimento;
         });
 
-        return $this->avvisaContanti($request, redirect()->route('prima-nota.index')
+        return $this->avvisaContanti($request->validated('metodo'), (float) $request->validated('importo'), redirect()->route('prima-nota.index')
             ->with('success', 'Movimento aggiornato.'));
     }
 
@@ -181,15 +219,15 @@ class PrimaNotaController extends Controller
     }
 
     /** Avvisa, senza bloccare, se il movimento in contanti supera il limite di legge. */
-    private function avvisaContanti(SalvaMovimentoRequest $request, RedirectResponse $risposta): RedirectResponse
+    private function avvisaContanti(?string $metodo, float $importo, RedirectResponse $risposta): RedirectResponse
     {
         $associazione = Associazione::query()->find(session('associazione_id'));
-        if ($associazione === null || ! ControlloSoglie::inContanti($request->validated('metodo'))) {
+        if ($associazione === null || ! ControlloSoglie::inContanti($metodo)) {
             return $risposta;
         }
         $limite = ControlloSoglie::limiteContanti($associazione);
 
-        return (float) $request->validated('importo') < $limite ? $risposta
+        return $importo < $limite ? $risposta
             : $risposta->with('warning', 'Da '.number_format($limite, 0, ',', '.').' € in su la legge non ammette i contanti: controlla il metodo di pagamento.');
     }
 

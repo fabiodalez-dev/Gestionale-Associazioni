@@ -279,6 +279,11 @@ Schedule::command('prestiti:promemoria')
     ->dailyAt('09:00')
     ->withoutOverlapping();
 
+// Movimenti ricorrenti: prepara le date di oggi e quelle perse
+Schedule::command('movimenti:ricorrenti')
+    ->dailyAt('05:30')
+    ->withoutOverlapping();
+
 // Corsi: posti presi online e non pagati entro il termine
 Schedule::command('corsi:libera-posti')
     ->hourlyAt(35)

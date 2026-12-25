@@ -15,6 +15,7 @@ use App\Models\ElencoTrasparenza;
 use App\Models\FatturaEmessa;
 use App\Models\FatturaRicevuta;
 use App\Models\ManifestazioneSorte;
+use App\Models\MovimentoRicorrente;
 use App\Models\PagamentoPrenotazione;
 use App\Models\PolizzaVolontari;
 use App\Models\PraticaRegistro;
@@ -52,6 +53,7 @@ class ScadenzarioController extends Controller
      */
     public const FONTI = [
         'fattura' => [['receipt', 'primary', 'Fattura'], [FatturaEmessa::class, FatturaRicevuta::class]],
+        'ricorrente' => [['arrow-repeat', 'secondary', 'Movimento ricorrente'], [MovimentoRicorrente::class]],
         'cinque-per-mille' => [['piggy-bank', 'info', 'Cinque per mille'], [ContributoCinquePerMille::class]],
         'raccolta' => [['basket', 'secondary', 'Raccolta fondi'], [RaccoltaFondi::class]],
         'volontari' => [['person-raised-hand', 'primary', 'Volontari'], [PolizzaVolontari::class]],

@@ -9,6 +9,7 @@ use App\Models\Donazione;
 use App\Models\Esercizio;
 use App\Models\IncassoOnline;
 use App\Models\Movimento;
+use App\Models\MovimentoRicorrente;
 use App\Models\PagamentoPrenotazione;
 use App\Models\Prenotazione;
 use App\Models\Quota;
@@ -358,6 +359,29 @@ class PrimaNotaService
     {
         return $this->creaMovimentoPerOrigine($origine, $attributi)
             ?? throw new UscitaNonRegistrata('Movimento di '.$origine->getMorphClass().' '.$origine->getKey().' non registrato in prima nota.');
+    }
+
+    /**
+     * Movimento di una data ricorrente. Nasce come uno scritto a mano, quindi
+     * poi si modifica e si elimina: conto, IVA ed esercizio chiuso li decide
+     * il salvataggio.
+     */
+    public function registraRicorrente(MovimentoRicorrente $ricorrente, string $data, string $importo, ?string $metodo, ?string $registratoDa): Movimento
+    {
+        return Movimento::create([
+            'associazione_id' => $ricorrente->associazione_id,
+            'sede_id' => $ricorrente->sede_id,
+            'tipo' => $ricorrente->tipo,
+            'importo' => $importo,
+            'data' => $data,
+            'categoria_id' => $ricorrente->categoria_id,
+            'natura' => $ricorrente->natura,
+            'progetto_id' => $ricorrente->progetto_id,
+            'descrizione' => $ricorrente->descrizione,
+            'metodo' => $metodo,
+            'conto_id' => $ricorrente->conto_id,
+            'registrato_da' => $registratoDa,
+        ]);
     }
 
     /** Toglie il movimento di un documento di cui si annulla il pagamento. */

@@ -45,6 +45,7 @@ use App\Models\ManualeEsecuzione;
 use App\Models\ManualePagina;
 use App\Models\ModuloOnline;
 use App\Models\Movimento;
+use App\Models\MovimentoRicorrente;
 use App\Models\OraIstruttore;
 use App\Models\PianoAbbonamento;
 use App\Models\PraticaRegistro;
@@ -349,6 +350,7 @@ final class RotteMobileDati
         FirmaDocumento::withoutGlobalScopes()->create(['associazione_id' => $id, 'richiesta_id' => $daFirmare->id, 'socio_id' => $socio->id]);
 
         Conto::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Conto corrente della sede principale', 'tipo' => 'banca', 'iban' => 'IT60X0542811101000000123456', 'metodi' => 'bonifico', 'saldo_iniziale' => 1200, 'saldo_dal' => today()->startOfYear()]);
+        MovimentoRicorrente::withoutGlobalScopes()->create(['associazione_id' => $id, 'tipo' => 'uscita', 'descrizione' => 'Affitto della sala prove in via dei Mille', 'importo' => 350, 'metodo' => 'bonifico', 'ogni_mesi' => 1, 'giorno' => 31, 'prossima' => today()->addMonthNoOverflow()->endOfMonth()->toDateString()]);
 
         // Raccolta fondi, rimborso, distinta SEPA e donazione ricorrente
         RaccoltaFondi::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Cena di beneficenza di Natale', 'dal' => today()->subDays(20), 'al' => today()->subDays(20)]);

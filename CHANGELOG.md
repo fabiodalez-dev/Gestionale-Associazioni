@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Movimenti ricorrenti.** In Economia si scrivono una volta sola affitto, utenze, canoni e contributi che tornano: importo, categoria, conto, ogni quanti mesi e fino a quando. Quando arriva la data il movimento compare «Da registrare» in prima nota: un clic lo conferma, anche con un altro importo o un altro giorno, oppure si salta. Chi vuole lo fa registrare da solo, voce per voce; se l'esercizio è chiuso resta da registrare. Le date future sono nello scadenzario. Nell'estratto conto della banca una riga può confermare la data, senza scrivere il movimento due volte. Se le operazioni pianificate restano ferme si recuperano le date perse dell'ultimo anno.
+
 ## [0.11.1] - 2026-12-24
 
 Quote e pagamenti nella scheda del socio e quattro correzioni. Nessuna migration e nessuna nuova variabile di configurazione.

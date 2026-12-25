@@ -80,6 +80,11 @@ class CategoriaMovimentoController extends Controller
                 ->with('error', 'La categoria ha movimenti registrati e non si può eliminare.');
         }
 
+        if ($categoria->ricorrenti()->withoutGlobalScopes()->exists()) {
+            return redirect()->route('categorie-movimento.index')
+                ->with('error', 'La categoria è usata da un movimento ricorrente e non si può eliminare.');
+        }
+
         $categoria->delete();
 
         return redirect()->route('categorie-movimento.index')

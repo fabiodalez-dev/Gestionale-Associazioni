@@ -264,7 +264,7 @@ class ModuliFamiliariTest extends TestCase
                 $this->familiare('Luca', 'luca@example.com', '2016-05-01'),
                 $this->familiare('Marco', 'marco@example.com', '2018-05-01'),
             ],
-        ]))->assertSessionHasNoErrors()->assertSessionHas('success');
+        ]))->assertSessionHasNoErrors()->assertRedirect('/a/polisportiva/iscriviti/ricevuta');
 
         $this->assertSame(1, Socio::withoutGlobalScopes()->where('email', 'luca@example.com')->count());
         $this->assertSame(Socio::STATO_IN_ATTESA, $this->socioPerEmail('marco@example.com')->stato);

@@ -8,6 +8,8 @@ use App\Models\Utente;
 use App\Models\Verbale;
 use App\Services\Pdf\PdfABlocchi;
 use App\Support\CellaSicura;
+use Generator;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -31,13 +33,6 @@ class GiustificativiAnno
      */
     public function zip(string $dal, string $al, Utente $utente): ?string
     {
-        $movimenti = Movimento::query()
-            ->with(['categoria', 'media', 'origine'])
-            ->delPeriodo($dal, $al)
-            ->orderBy('data')->orderBy('created_at')->orderBy('id')
-            ->get();
-        $movimenti->loadMorph('origine', array_fill_keys(Movimento::ORIGINI_CON_ALLEGATI, ['media']));
-
         $percorso = $this->temporanei->nuovaCartella().'/giustificativi.zip';
         $zip = new ZipArchive;
         if ($zip->open($percorso, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
@@ -46,27 +41,19 @@ class GiustificativiAnno
 
         $righe = [['Numero', 'Data', 'Tipo', 'Categoria', 'Descrizione', 'Importo', 'File']];
         $trovati = 0;
-        foreach ($movimenti->values() as $indice => $movimento) {
-            $numero = $indice + 1;
-            $nomi = [];
-            foreach ($this->allegati($movimento, $utente) as $media) {
-                $disco = Storage::disk($media->disk);
-                $file = $media->getPathRelativeToRoot();
-                if (! $disco->exists($file)) {
-                    $nomi[] = 'file mancante: '.AllegatiController::nomeAllegato($media);
-
+        foreach ($this->movimenti($dal, $al, $utente) as $numero => ['movimento' => $movimento, 'file' => $file]) {
+            foreach ($file as $uno) {
+                if ($uno['percorso'] === null) {
                     continue;
                 }
-                $nome = $this->nomeFile($movimento, $numero, count($nomi) + 1, $media);
-                $zip->addFile($disco->path($file), $nome);
+                $zip->addFile(Storage::disk($uno['disco'])->path($uno['percorso']), $uno['nome']);
                 // Foto e PDF sono già compressi: ricomprimerli costa solo tempo
-                $zip->setCompressionName($nome, ZipArchive::CM_STORE);
-                $nomi[] = $nome;
+                $zip->setCompressionName($uno['nome'], ZipArchive::CM_STORE);
                 $trovati++;
             }
             $righe[] = [
                 (string) $numero, $movimento->data->format('d/m/Y'), $movimento->tipo, $movimento->categoria->nome ?? '',
-                (string) $movimento->descrizione, number_format((float) $movimento->importo, 2, ',', ''), implode(' | ', $nomi),
+                (string) $movimento->descrizione, number_format((float) $movimento->importo, 2, ',', ''), implode(' | ', array_column($file, 'nome')),
             ];
         }
 
@@ -82,6 +69,38 @@ class GiustificativiAnno
         }
 
         return $percorso;
+    }
+
+    /**
+     * I movimenti del periodo numerati da 1, ognuno con i suoi file: percorso
+     * nullo se il file non c'è più. Un blocco alla volta, per non tenerli
+     * tutti in memoria.
+     *
+     * @return Generator<int, array{movimento: Movimento, file: list<array{nome: string, disco: string, percorso: string|null}>}>
+     */
+    public function movimenti(string $dal, string $al, Utente $utente): Generator
+    {
+        $movimenti = Movimento::query()
+            ->with(['categoria', 'conto', 'media', 'origine' => fn (MorphTo $origine) => $origine->morphWith(array_fill_keys(Movimento::ORIGINI_CON_ALLEGATI, ['media']))])
+            ->delPeriodo($dal, $al)
+            ->orderBy('data')->orderBy('created_at')->orderBy('id')
+            ->lazy(500);
+
+        $numero = 0;
+        foreach ($movimenti as $movimento) {
+            $numero++;
+            $file = [];
+            foreach ($this->allegati($movimento, $utente) as $media) {
+                $percorso = $media->getPathRelativeToRoot();
+                $esiste = Storage::disk($media->disk)->exists($percorso);
+                $file[] = [
+                    'nome' => $esiste ? $this->nomeFile($movimento, $numero, count($file) + 1, $media) : 'file mancante: '.AllegatiController::nomeAllegato($media),
+                    'disco' => $media->disk,
+                    'percorso' => $esiste ? $percorso : null,
+                ];
+            }
+            yield $numero => ['movimento' => $movimento, 'file' => $file];
+        }
     }
 
     /**

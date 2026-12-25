@@ -100,6 +100,12 @@ class FortifyServiceProvider extends ServiceProvider
                 ]);
             }
 
+            if ($utente->accessoScaduto()) {
+                throw ValidationException::withMessages([
+                    Fortify::username() => 'Il tuo accesso è terminato. Se ti serve ancora, contatta l\'associazione.',
+                ]);
+            }
+
             return $utente;
         });
 

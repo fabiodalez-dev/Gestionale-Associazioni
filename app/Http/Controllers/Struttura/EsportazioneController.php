@@ -31,7 +31,7 @@ class EsportazioneController extends Controller
         $utente = $this->utente($request);
 
         return view('struttura.esportazione.index', [
-            'esportazioni' => Esportazione::query()->latest()->limit(20)->get(),
+            'esportazioni' => Esportazione::query()->where('tipo', Esportazione::COMPLETA)->latest()->limit(20)->get(),
             'utente' => $utente,
             'omesse' => $mappa->omesse($utente),
         ]);
@@ -61,7 +61,7 @@ class EsportazioneController extends Controller
         $this->authorize('esportaTutto', $associazione);
         $utente = $this->utente($request);
         // Solo chi l'ha chiesto: il contenuto dipende dai suoi permessi
-        abort_unless($esportazione->utente_id === $utente->id && $esportazione->scaricabile(), 404);
+        abort_unless($esportazione->tipo === Esportazione::COMPLETA && $esportazione->utente_id === $utente->id && $esportazione->scaricabile(), 404);
         // I permessi possono essere cambiati da quando l'ha chiesto
         abort_if(array_diff($mappa->omesse($utente), $esportazione->avanzamento['omesse'] ?? []) !== [], 403);
         $this->confermaIdentita($request, $utente);

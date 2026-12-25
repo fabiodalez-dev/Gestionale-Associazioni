@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Valore delle ore di volontariato.** In «Organizzazione → Valore delle ore» l'amministratore scrive una tariffa oraria per mansione, o una per tutte, e si vedono ore e valore per periodo, mansione, progetto e sede. Contano solo le ore di chi era iscritto nel registro dei volontari quel giorno. Una tariffa nuova vale per le ore registrate da quel momento; quelle rimaste senza si completano con un pulsante. Il numero entra nel limite del 66% delle attività diverse, nel bilancio sociale e nei bandi collegati a un progetto, e il rendiconto propone la frase per le annotazioni. Nessuna tariffa è già scritta: finché manca, le soglie restano come prima.
+
 ## [0.11.1] - 2026-12-24
 
 Quote e pagamenti nella scheda del socio e quattro correzioni. Nessuna migration e nessuna nuova variabile di configurazione.

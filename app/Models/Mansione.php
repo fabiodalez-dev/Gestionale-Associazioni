@@ -26,7 +26,13 @@ class Mansione extends Model
         'associazione_id',
         'nome',
         'descrizione',
+        'valore_orario',
     ];
+
+    protected function casts(): array
+    {
+        return ['valore_orario' => 'decimal:2'];
+    }
 
     /**
      * Soci che possiedono questa mansione.

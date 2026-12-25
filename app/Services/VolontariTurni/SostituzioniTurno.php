@@ -358,7 +358,7 @@ class SostituzioniTurno
         }
         $this->candidature->avvisaAdmin($scambio->assegnazione, new ScambioTurnoNotification(
             $this->associazione($scambio->associazione_id), ($fatto ? 'Turno passato: ' : 'Sostituto da approvare: ').$scambio->assegnazione->turno->titolo, $testo, route('turni.show', $scambio->assegnazione->turno_id),
-        ));
+        ), $scambio);
 
         return $fatto;
     }

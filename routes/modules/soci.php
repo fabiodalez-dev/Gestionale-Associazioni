@@ -47,6 +47,9 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::get('/soci/search', [SocioController::class, 'search'])->name('soci.search');
     Route::get('/soci/verifica-dati', [SocioController::class, 'verificaDati'])->middleware('throttle:60,1')->name('soci.verifica-dati');
 
+    // Colonne dell'elenco (#207)
+    Route::post('/soci/colonne', [SocioController::class, 'colonne'])->name('soci.colonne');
+
     // Preset filtri salvati (spec §11)
     Route::post('/soci/filtri', [SavedFilterController::class, 'store'])->name('soci.filtri.store');
     Route::delete('/soci/filtri/{filtro}', [SavedFilterController::class, 'destroy'])->name('soci.filtri.destroy');

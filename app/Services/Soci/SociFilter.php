@@ -3,8 +3,10 @@
 namespace App\Services\Soci;
 
 use App\Models\Associazione;
+use App\Models\CategoriaSocio;
 use App\Models\GruppoDinamico;
 use App\Models\Socio;
+use App\Models\Tessera;
 use App\Settings\TesseramentoSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -18,7 +20,8 @@ use Illuminate\Support\Str;
  * - filtri sull'ultima tessera (relazione ultimaTessera);
  * - modalità ASD/SSD (issue #83): qualifica, affiliazione e stagione del
  *   tesseramento sportivo, solo con la modalità accesa. Affiliazione e
- *   stagione valgono sullo stesso tesseramento.
+ *   stagione valgono sullo stesso tesseramento;
+ * - ordinamento (#207): solo le colonne di ColonneElencoSoci::ORDINABILI.
  */
 class SociFilter
 {
@@ -47,6 +50,8 @@ class SociFilter
         'affiliazione' => 'all',
         // Modalità ASD/SSD: 'all' | anno di inizio della stagione del tesseramento sportivo
         'stagione_sportiva' => 'all',
+        // Ordinamento (#207): colonna di ColonneElencoSoci::ORDINABILI, con «-» davanti se decrescente
+        'ordina' => 'nome',
     ];
 
     /** Filtri che esistono solo con la modalità ASD accesa. */
@@ -73,6 +78,8 @@ class SociFilter
                 $this->params[$chiave] = $default;
             }
         }
+
+        $this->params['ordina'] = ColonneElencoSoci::ordineValido($this->params['ordina']) ?? self::DEFAULTS['ordina'];
 
         // Con la modalità ASD spenta, o senza associazione (vista globale del
         // super admin), i selettori ASD non ci sono: un filtro arrivato da un
@@ -144,9 +151,8 @@ class SociFilter
     public function build(): Builder
     {
         $query = Socio::query()
-            ->with(['tipoSocio', 'categoriaSocio', 'sede', 'tags', 'ultimaTessera', 'associazione', 'nucleo'])
-            ->orderBy('cognome')
-            ->orderBy('nome');
+            ->with(['tipoSocio', 'categoriaSocio', 'sede', 'tags', 'ultimaTessera', 'associazione', 'nucleo']);
+        $this->ordina($query);
 
         // Gruppo dinamico esclusivo: applica SOLO i filtri del gruppo (spec §1.9)
         if ($this->isGruppoAttivo()) {
@@ -256,6 +262,84 @@ class SociFilter
         }
 
         return $query;
+    }
+
+    /**
+     * Ordinamento scelto. Chi non ha il dato va in fondo in entrambi i versi e
+     * ogni ordine si chiude con cognome, nome e id: senza una chiave unica la
+     * paginazione potrebbe ripetere o saltare un socio.
+     *
+     * @param  Builder<Socio>  $query
+     */
+    public function ordina(Builder $query): void
+    {
+        $ordina = (string) $this->params['ordina'];
+        $verso = str_starts_with($ordina, '-') ? 'desc' : 'asc';
+        $colonna = ltrim($ordina, '-');
+
+        switch ($colonna) {
+            case 'nome':
+                $query->orderBy('soci.cognome', $verso)->orderBy('soci.nome', $verso)->orderBy('soci.id', $verso);
+
+                return;
+
+            case 'numero_socio':
+                $query->orderByRaw(self::soloCifre('soci.numero_socio').' desc')
+                    ->orderByRaw(self::comeNumero('soci.numero_socio').' '.$verso)
+                    ->orderBy('soci.numero_socio', $verso);
+                break;
+
+            case 'tessera':
+                // La stessa tessera della relazione ultimaTessera. Senza tessera il
+                // primo valore è NULL, che in ordine decrescente sta in fondo
+                $ultima = fn (string $valore) => Tessera::query()->selectRaw($valore)
+                    ->whereColumn('tessere.socio_id', 'soci.id')
+                    ->orderByDesc('tessere.data_emissione')->orderByDesc('tessere.id')->limit(1);
+                $query->orderByDesc($ultima(self::soloCifre('tessere.numero_tessera')))
+                    ->orderBy($ultima(self::comeNumero('tessere.numero_tessera')), $verso)
+                    ->orderBy($ultima('tessere.numero_tessera'), $verso);
+                break;
+
+            case 'categoria':
+                $query->orderByRaw('case when soci.categoria_socio_id is null then 1 else 0 end')
+                    ->orderBy(CategoriaSocio::query()->select('categorie_socio.nome')
+                        ->whereColumn('categorie_socio.id', 'soci.categoria_socio_id')->limit(1), $verso);
+                break;
+
+            case 'data_nascita':
+            case 'data_iscrizione':
+                // Una data non si confronta con il testo vuoto: MySQL dà errore
+                $query->orderByRaw("case when soci.{$colonna} is null then 1 else 0 end")
+                    ->orderBy('soci.'.$colonna, $verso);
+                break;
+
+            default:
+                $query->orderByRaw("case when coalesce(soci.{$colonna}, '') = '' then 1 else 0 end")
+                    ->orderBy('soci.'.$colonna, $verso);
+        }
+
+        $query->orderBy('soci.cognome')->orderBy('soci.nome')->orderBy('soci.id');
+    }
+
+    /**
+     * SQL: 1 se il testo è fatto solo di cifre, altrimenti 0. Si tolgono le
+     * cifre e si guarda se resta qualcosa: REGEXP non c'è su sqlite.
+     */
+    private static function soloCifre(string $colonna): string
+    {
+        $resto = $colonna;
+
+        foreach (range(0, 9) as $cifra) {
+            $resto = "replace({$resto}, '{$cifra}', '')";
+        }
+
+        return "case when length({$colonna}) > 0 and length({$resto}) = 0 then 1 else 0 end";
+    }
+
+    /** SQL: il valore numerico di un testo di sole cifre, altrimenti NULL. */
+    private static function comeNumero(string $colonna): string
+    {
+        return 'case when '.self::soloCifre($colonna)." = 1 then cast({$colonna} as decimal(50, 0)) else null end";
     }
 
     /**

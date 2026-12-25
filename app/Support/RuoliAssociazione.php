@@ -45,7 +45,7 @@ final class RuoliAssociazione
         'corsi' => 'Corsi, abbonamenti e carnet',
         'istruttori' => 'Istruttori, docenti e compensi',
         'struttura' => 'Configurazione dell\'associazione',
-        'api' => 'Chiavi API e webhook',
+        'api' => 'Chiavi API, webhook e azioni esterne',
     ];
 
     /**

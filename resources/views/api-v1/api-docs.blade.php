@@ -66,9 +66,9 @@
             <table class="table table-sm mb-0" data-no-schede>
                 <thead><tr><th>HTTP</th><th>Codici</th></tr></thead>
                 <tbody>
-                    <tr><td>400</td><td><code>invalid_tessera_id</code>, <code>missing_query</code>, <code>invalid_id</code>, <code>missing_socio</code>, <code>socio_not_active</code>, <code>certificato_non_valido</code>, <code>checkin_non_consentito</code>, <code>carnet_senza_ingressi</code>, <code>invalid_stato</code>, <code>empty_body</code>, <code>no_valid_fields</code>, <code>invalid_json</code>, <code>invalid_filter</code></td></tr>
+                    <tr><td>400</td><td><code>invalid_tessera_id</code>, <code>missing_query</code>, <code>invalid_id</code>, <code>missing_socio</code>, <code>socio_not_active</code>, <code>certificato_non_valido</code>, <code>checkin_non_consentito</code>, <code>carnet_senza_ingressi</code>, <code>invalid_stato</code>, <code>empty_body</code>, <code>no_valid_fields</code>, <code>invalid_json</code>, <code>invalid_filter</code>, <code>missing_gettone</code></td></tr>
                     <tr><td>401</td><td><code>auth_missing</code>, <code>auth_invalid</code></td></tr>
-                    <tr><td>403</td><td><code>key_disabled</code>, <code>association_disabled</code>, <code>key_expired</code>, <code>permission_denied</code>, <code>global_only</code></td></tr>
+                    <tr><td>403</td><td><code>key_disabled</code>, <code>association_disabled</code>, <code>key_expired</code>, <code>permission_denied</code>, <code>global_only</code>, <code>gettone_non_valido</code>, <code>gettone_usato</code>, <code>gettone_scaduto</code></td></tr>
                     <tr><td>404</td><td><code>not_found</code>, <code>tessera_not_found</code>, <code>socio_not_found</code></td></tr>
                     <tr><td>405</td><td><code>method_not_allowed</code></td></tr>
                     <tr><td>409</td><td><code>duplicate_email</code></td></tr>
@@ -99,6 +99,7 @@
                     <tr><td><code>POST /eventi/{id}/checkin</code></td><td>Check-in socio</td><td>Body: <code>socio_id</code> | <code>tessera_id</code> | <code>numero_tessera</code> | <code>numero_socio</code> (idempotente)</td></tr>
                     <tr><td><code>GET /quote</code></td><td>Lista paginata</td><td><code>anno</code>, <code>stato</code></td></tr>
                     <tr><td><code>GET /quote/{socio_id}</code></td><td>Quote di un socio</td><td>Senza paginazione</td></tr>
+                    <tr><td><code>POST /azioni-esterne/verifica</code></td><td>Verifica il gettone di un'azione esterna</td><td>Body: <code>gettone</code>, <code>azione_id</code>. Vale una volta sola; basta una credenziale valida</td></tr>
                     <tr><td><code>GET /associazioni</code></td><td>Elenco associazioni attive</td><td><span class="badge bg-warning text-dark">Solo chiavi globali</span></td></tr>
                 </tbody>
             </table>

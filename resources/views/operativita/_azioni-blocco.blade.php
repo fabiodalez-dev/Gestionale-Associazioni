@@ -87,6 +87,17 @@
                         </button>
                     </div>
                 </div>
+                @if ($azioniEsterne->isNotEmpty())
+                    <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                        <span class="small text-muted">Programmi esterni:</span>
+                        @foreach ($azioniEsterne as $azione)
+                            <button type="submit" class="btn btn-sm btn-outline-secondary" formaction="{{ route('azioni-esterne.avvia', ['azione' => $azione, 'da' => 'elenco']) }}"
+                                    data-conferma="Avviare «{{ $azione->nome }}» per i soci scelti? La richiesta va a {{ parse_url($azione->url, PHP_URL_HOST) }}.">
+                                <i class="bi {{ $azione->icona }} me-1"></i>{{ $azione->nome }}
+                            </button>
+                        @endforeach
+                    </div>
+                @endif
                 <div id="bulkIdsContainer"></div>
             </form>
         </div>

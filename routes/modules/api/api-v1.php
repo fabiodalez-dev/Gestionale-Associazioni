@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AssociazioneApiController;
+use App\Http\Controllers\Api\V1\AzioneEsternaApiController;
 use App\Http\Controllers\Api\V1\HealthApiController;
 use App\Http\Controllers\Api\V1\QuotaApiController;
 use App\Http\Controllers\Api\V1\SocioApiController;
@@ -81,6 +82,11 @@ Route::get('/associazioni', [AssociazioneApiController::class, 'index'])
     ->middleware(['throttle:api-v1', AuthenticateApiV1::class])
     ->name('api.v1.associazioni.index');
 
+// Gettone delle azioni esterne: basta una credenziale valida dell'associazione
+Route::post('/azioni-esterne/verifica', [AzioneEsternaApiController::class, 'verifica'])
+    ->middleware(['throttle:api-v1', AuthenticateApiV1::class])
+    ->name('api.v1.azioni-esterne.verifica');
+
 // Catch-all 405 per i soli prefissi di QUESTO modulo (gli eventi e la
 // root sono del modulo eventi e non vanno intercettati).
 Route::any('/{path}', function () {
@@ -90,5 +96,5 @@ Route::any('/{path}', function () {
         'code' => 'method_not_allowed',
     ], 405);
 })
-    ->where('path', '(tessere|soci|quote|associazioni)(/.*)?')
+    ->where('path', '(tessere|soci|quote|associazioni|azioni-esterne)(/.*)?')
     ->name('api.v1.method-not-allowed');

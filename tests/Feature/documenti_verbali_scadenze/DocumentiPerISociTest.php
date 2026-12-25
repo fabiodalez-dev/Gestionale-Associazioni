@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\DocumentiVerbaliScadenze;
 
+use App\Http\Controllers\Membri\DocumentiSociController;
 use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Documento;
@@ -361,6 +362,53 @@ class DocumentiPerISociTest extends TestCase
 
         $this->get("$sito/documenti")->assertSee('Chiesto dall area soci')->assertSee('Chiesto dal sito');
         $this->come($this->socio)->get(route('area-soci.documenti'))->assertSee('Chiesto dall area soci')->assertSee('Chiesto dal sito');
+
+        // Chiuso l'account del sito, risposta e copia restano nell'area soci
+        $richiesta = RichiestaConsultazione::allTenants()->where('libro', 'direttivo')->sole();
+        $direttivo = $this->verbale(['titolo' => 'Direttivo', 'tipo_riunione' => 'Consiglio Direttivo']);
+        $this->rispondi($richiesta, ['esito' => 'copia', 'verbale_id' => $direttivo->id, 'giorni' => 5, 'risposta' => 'Ecco il verbale.'])->assertSessionHasNoErrors();
+        $spedito = DocumentiSociController::linkCopia($richiesta->fresh());
+        $this->esci();
+        $this->get($spedito)->assertOk();
+        $account->fresh()->anonimizza();
+        // Il link spedito a quell'account non vale più, nemmeno ritoccato
+        $this->get($spedito)->assertNotFound();
+        $this->get($spedito.'&da=area-soci')->assertForbidden();
+        $pagina = $this->come($this->socio)->get(route('area-soci.documenti'))->assertSee('Chiesto dal sito')->assertSee('Ecco il verbale.')
+            ->assertSee('Apri la copia')->assertDontSee('Inviata da un\'altra persona');
+        $this->assertSame(1, preg_match('#href="([^"]*da=area-soci[^"]*)"#', (string) $pagina->getContent(), $trovato));
+        $this->get(html_entity_decode($trovato[1]))->assertOk();
+    }
+
+    public function test_la_copia_e_completa_anche_da_un_browser_entrato_altrove(): void
+    {
+        $this->accendi();
+        $verbale = $this->verbale();
+        $verbale->firmatari()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id, 'ruolo' => 'Presidente', 'firmato_at' => now()]);
+        $figlio = $this->socio(['nome' => 'Leo', 'cognome' => 'Blu', 'data_nascita' => '2015-05-05']);
+        $tutore = Account::factory()->verificato()->create(['associazione_id' => $this->associazione->id]);
+        Tutela::query()->create(['associazione_id' => $this->associazione->id, 'account_id' => $tutore->id, 'socio_id' => $figlio->id, 'valida_dal' => '2026-01-01', 'verificata_at' => now()]);
+        $copia = ['associazione_id' => $this->associazione->id, 'libro' => 'assemblee', 'esito' => RichiestaConsultazione::ESITO_COPIA, 'verbale_id' => $verbale->id, 'copia_scade_il' => now()->addDay(), 'chiusa_il' => now()];
+        $delSocio = RichiestaConsultazione::allTenants()->create($copia + ['socio_id' => $this->socio->id, 'richiedente' => 'Anna Neri', 'da_tutore' => false]);
+        $delTutore = RichiestaConsultazione::allTenants()->create($copia + ['socio_id' => $figlio->id, 'account_id' => $tutore->id, 'richiedente' => 'Ugo Blu', 'da_tutore' => true]);
+
+        $firme = [];
+        View::composer('documenti-verbali-scadenze.verbali.pdf', function ($vista) use (&$firme): void {
+            $firme[] = $vista->getData()['verbale']->firmatari->map->nominativo->all();
+        });
+        $this->come($this->admin(Associazione::factory()->create()->id));
+        foreach ([$delSocio, $delTutore] as $richiesta) {
+            $this->get(URL::temporarySignedRoute('consultazioni.copia', now()->addDay(), ['id' => $richiesta->id]))->assertOk();
+        }
+        $this->assertSame([['Anna Neri'], ['Anna Neri']], $firme);
+    }
+
+    public function test_la_scritta_della_copia_sta_sotto_il_testo(): void
+    {
+        $verbale = $this->verbale(['deliberazioni' => implode("\n", array_fill(0, 120, 'Riga della deliberazione.'))]);
+        $dati = ['verbale' => $verbale->load('firmatari'), 'associazione' => $this->associazione, 'verifica' => null, 'cambiato' => false, 'allegati' => []];
+        $margine = fn (?string $per): bool => str_contains(view('documenti-verbali-scadenze.verbali.pdf', $dati + ['copiaPer' => $per])->render(), '@page { margin-bottom');
+        $this->assertSame([true, false], [$margine('Copia per Anna Neri'), $margine(null)]);
     }
 
     public function test_permessi_e_altra_associazione(): void

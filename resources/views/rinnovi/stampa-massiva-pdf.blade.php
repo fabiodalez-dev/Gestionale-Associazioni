@@ -25,7 +25,6 @@
         .caption { text-align: center; font-size: 10pt; color: #555; margin-top: 6px; }
         .note { font-size: 10pt; color: #666; margin-top: 14px; }
         .qr-block { text-align: center; }
-        .qr-block svg { width: 90px; height: 90px; }
         .qr-caption { font-size: 8pt; color: #666; margin-top: 4px; }
     </style>
 </head>
@@ -64,7 +63,7 @@
                     </td>
                     <td style="width:120px; vertical-align:top; text-align:center; padding-top:6px;">
                         <div class="qr-block">
-                            {!! $pagina['qrSvg'] !!}
+                            <img src="{{ $pagina['qrUri'] }}" style="width: 90px; height: 90px;" alt="">
                             <div class="qr-caption">Scansiona per verificare</div>
                         </div>
                     </td>

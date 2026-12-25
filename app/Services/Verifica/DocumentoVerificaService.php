@@ -254,11 +254,11 @@ class DocumentoVerificaService
     }
 
     /**
-     * QR del link di verifica in SVG, per l'embed nei PDF Dompdf.
+     * QR del link di verifica, per un <img> nei PDF.
      */
-    public function qrSvg(DocumentoVerificabile $documento): string
+    public function qrPdf(DocumentoVerificabile $documento): string
     {
-        return $this->qr->generateSvg($this->url($documento), 3);
+        return $this->qr->perPdf($this->url($documento));
     }
 
     /**

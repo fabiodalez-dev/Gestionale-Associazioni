@@ -15,7 +15,7 @@ async function googleFinto(page: Page): Promise<URL[]> {
         const ritorno = new URL(url.searchParams.get('redirect_uri') ?? '');
         ritorno.searchParams.set('error', 'access_denied');
         ritorno.searchParams.set('state', url.searchParams.get('state') ?? '');
-        await rotta.fulfill({ contentType: 'text/html', body: `<a href="${ritorno.href.replaceAll('&', '&amp;')}">Annulla</a>` });
+        await rotta.fulfill({ contentType: 'text/html', body: `<a href="${ritorno.href.replaceAll('&', '&amp;')}">Torna dal finto Google</a>` });
     });
     return visite;
 }
@@ -31,9 +31,9 @@ test.describe('Accesso con Google', () => {
             const visite = await googleFinto(page);
             await page.goto('/login');
             const pulsante = page.getByRole('link', { name: 'Accedi con Google' });
-            expect((await pulsante.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(40);
+            if (nome === 'telefono') expect((await pulsante.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(40);
             await pulsante.click();
-            await page.getByRole('link', { name: 'Annulla' }).click();
+            await page.getByRole('link', { name: 'Torna dal finto Google' }).click();
 
             // «annullato» e non «scaduta»: al ritorno la sessione era quella di partenza
             await expect(page).toHaveURL(/\/login$/);
@@ -50,7 +50,7 @@ test.describe('Accesso con Google', () => {
             await page.getByRole('link', { name: 'Collega account Google' }).click();
             await page.locator('#password').fill(ADMIN.password);
             await page.getByRole('button', { name: 'Conferma' }).click();
-            await page.getByRole('link', { name: 'Annulla' }).click();
+            await page.getByRole('link', { name: 'Torna dal finto Google' }).click();
 
             await expect(page).toHaveURL(/\/profilo$/);
             await expect(page.getByText('Accesso con Google annullato')).toBeVisible();

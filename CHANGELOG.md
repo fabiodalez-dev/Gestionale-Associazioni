@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Correzioni
+
+- **Notifiche di Stripe e PayPal rifiutate.** Il gestionale rispondeva «419» alle notifiche dei due servizi: con Stripe il cliente pagava ma la quota, la prenotazione o la donazione restava da pagare; con PayPal l'incasso non partiva. Ora le notifiche arrivano al gestionale, che ne verifica la firma. Chi usa Stripe controlli nel suo pannello le notifiche fallite: da lì si possono rimandare.
+
 ## [0.11.1] - 2026-12-24
 
 Quote e pagamenti nella scheda del socio e quattro correzioni. Nessuna migration e nessuna nuova variabile di configurazione.

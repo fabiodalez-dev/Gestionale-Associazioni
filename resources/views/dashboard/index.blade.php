@@ -58,6 +58,18 @@
         </div>
     @endif
 
+    @if ($dominioPostaCambiato !== [])
+        <div class="alert alert-warning" role="alert" data-testid="avviso-dominio-posta">
+            <strong>Il dominio di posta è cambiato: le email potrebbero finire nello spam.</strong>
+            <ul class="mb-1 mt-1">
+                @foreach ($dominioPostaCambiato as $cambiato)
+                    <li>{{ $cambiato }}</li>
+                @endforeach
+            </ul>
+            <a href="{{ route('email-impostazioni.index') }}#controlloDominio" class="alert-link">Ripeti il controllo</a> per vedere i dettagli e togliere l'avviso.
+        </div>
+    @endif
+
     {{-- Card onboarding admin: checklist configurazione tenant (piano Gestione 2, f.23) --}}
     @includeIf('piattaforma._onboarding-card')
 

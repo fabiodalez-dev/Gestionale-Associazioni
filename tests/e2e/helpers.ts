@@ -108,8 +108,8 @@ export function azzeraThrottle(): void {
 }
 
 /** Impostazioni SMTP finte del tenant e2e. Da spegnere in afterAll: le altre prove girano senza posta. */
-export function configuraPosta(accesa: boolean): void {
-    fixture('configura-posta', { tipo: accesa ? 'accesa' : 'spenta' });
+export function configuraPosta(accesa: boolean, mittente?: string): void {
+    fixture('configura-posta', { tipo: accesa ? 'accesa' : 'spenta', ...(mittente ? { email: mittente } : {}) });
 }
 
 /** Nuova sessione ospite: azzera i cookie (cambio account o guard). */

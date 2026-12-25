@@ -18,6 +18,8 @@ return new class extends Migration
             // Chiave di idempotenza: la stessa finché non si sa com'è finita
             $table->uuid('online_chiave')->nullable();
             $table->dateTime('online_avviato_at')->nullable();
+            // Da quando il gateway non dà una risposta certa
+            $table->dateTime('online_illeggibile_dal')->nullable();
             $table->string('online_messaggio', 255)->nullable();
             $table->index('online_stato');
         });
@@ -29,7 +31,7 @@ return new class extends Migration
             $table->dropIndex(['online_stato']);
         });
         Schema::table('rimborsi_prenotazioni', function (Blueprint $table): void {
-            $table->dropColumn(['online_stato', 'online_id', 'online_chiave', 'online_avviato_at', 'online_messaggio']);
+            $table->dropColumn(['online_stato', 'online_id', 'online_chiave', 'online_avviato_at', 'online_illeggibile_dal', 'online_messaggio']);
         });
         Schema::table('payment_gateway_settings', function (Blueprint $table): void {
             $table->dropColumn('rimborsi_online');

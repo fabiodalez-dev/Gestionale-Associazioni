@@ -366,13 +366,13 @@ class RimborsiOnlineTest extends TestCase
         $this->get('/rimborsi-eventi')->assertSee('Non è partito')->assertSee('Segna come fatto');
         $this->aMano($senzaChiavi)->assertSessionHasNoErrors();
 
-        // Chiavi di un altro conto: dopo una settimana senza risposte
+        // Chiavi di un altro conto: dopo una settimana di seguito senza risposte
         $this->config->update(['stripe_secret_key_encrypted' => 'sk_test_altro']);
         $altroConto = $inCorso();
         $nonTrovato = [404, ['error' => ['type' => 'invalid_request_error', 'code' => 'resource_missing', 'message' => 'x']]];
-        foreach ([6 => RimborsoPrenotazione::ONLINE_IN_CORSO, 2 => RimborsoPrenotazione::ONLINE_VERIFICA] as $giorni => $atteso) {
+        foreach ([[8, $nonTrovato, RimborsoPrenotazione::ONLINE_IN_CORSO], [1, [200, $this->stripe('pending')], RimborsoPrenotazione::ONLINE_IN_CORSO], [9, $nonTrovato, RimborsoPrenotazione::ONLINE_IN_CORSO], [6, $nonTrovato, RimborsoPrenotazione::ONLINE_IN_CORSO], [2, $nonTrovato, RimborsoPrenotazione::ONLINE_VERIFICA]] as [$giorni, $risposta, $atteso]) {
             $this->travel($giorni)->days();
-            $this->risposte = [$nonTrovato];
+            $this->risposte = [$risposta];
             $this->artisan('rimborsi:controlla')->assertSuccessful();
             $this->assertSame($atteso, $altroConto->refresh()->online_stato);
         }
@@ -397,17 +397,26 @@ class RimborsiOnlineTest extends TestCase
         });
         $fatto = [200, ['id' => 'rimborso-1', 'status' => 'ACCEPTED', 'insert_date' => '2026-05-10T10:00:01.000Z']];
         $this->risposte = [$fatto];
-        $this->chiedi($rimborso)->assertRedirect()->assertSessionHas('success');
+        $this->chiedi($rimborso)->assertRedirect()->assertSessionHas('warning');
         $rimborso->refresh();
-        $this->assertSame([RimborsoPrenotazione::DA_FARE, RimborsoPrenotazione::ONLINE_IN_CORSO, 'rimborso-1', 0], [$rimborso->stato, $rimborso->online_stato, $rimborso->online_id, $this->uscite()]);
-        $this->get('/rimborsi-eventi')->assertSee('manca la scrittura in prima nota')->assertDontSee('Rimborsa con');
+        $this->assertSame([RimborsoPrenotazione::DA_FARE, RimborsoPrenotazione::ONLINE_RESTITUITO, 'rimborso-1', 0], [$rimborso->stato, $rimborso->online_stato, $rimborso->online_id, $this->uscite()]);
+        $this->get('/rimborsi-eventi')->assertSee('Restituito con Satispay')->assertSee('Manca la scrittura in prima nota')->assertDontSee('Rimborsa con')->assertDontSee('Segna come fatto')->assertDontSee('Non è partito');
 
-        $rotta = false;
-        $this->travel(1)->hours();
-        $this->risposte = [$fatto];
+        // Il denaro è tornato: chiavi tolte o tempo passato non lo rimettono in dubbio
+        $this->config->update(['satispay_key_id' => null]);
+        $this->travel(70)->days();
         $this->artisan('rimborsi:controlla')->assertSuccessful();
+        $this->assertSame(RimborsoPrenotazione::ONLINE_RESTITUITO, $rimborso->refresh()->online_stato);
+        $this->aMano($rimborso)->assertSessionHasErrors('rimborso');
+        $this->chiedi($rimborso, 'non-partito')->assertSessionHasErrors('rimborso');
+        $this->post(route('rimborsi-eventi.non-dovuto', $rimborso), ['nota' => 'No'])->assertSessionHasErrors('rimborso');
+
+        // Si riprova solo la scrittura, alla data in cui il denaro è partito
+        $rotta = false;
+        $this->artisan('rimborsi:controlla')->assertSuccessful();
+        $this->assertSame('2026-05-10', Movimento::allTenants()->where('tipo', Movimento::TIPO_USCITA)->sole()->data->toDateString());
         $this->assertSame([RimborsoPrenotazione::FATTO, null, null, 1], [$rimborso->refresh()->stato, $rimborso->online_stato, $rimborso->online_messaggio, $this->uscite()]);
-        $this->assertSame(1, collect($this->richieste)->where('metodo', 'POST')->count());
+        $this->assertCount(1, $this->richieste);
     }
 
     public function test_rifiuto_certo_e_pagamento_gia_rimborsato(): void

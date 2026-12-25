@@ -54,6 +54,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 
 /**
  * Fixture per la suite E2E Playwright (tests/e2e). Attivo SOLO con
@@ -135,6 +136,7 @@ class E2eFixtureCommand extends Command
             // ---- Iscrizione delle associazioni alla piattaforma ----
             'link-verifica-registrazione' => $this->linkVerificaRegistrazione(),
             'stato-registrazione' => $this->statoRegistrazione(),
+            'crea-super-con-codice' => $this->creaSuperConCodice(),
             // ---- Prova a 390 px (spec 21-mobile-390) ----
             'rotte-mobile' => $this->rotteMobile(),
             default => ['error' => 'azione sconosciuta'],
@@ -170,6 +172,30 @@ class E2eFixtureCommand extends Command
             'associazione_id' => $richiesta->associazione_id,
             'slug' => $richiesta->associazione?->slug,
         ];
+    }
+
+    /**
+     * Super admin con la verifica in due passaggi e un archivio di backup finto da scaricare (spec 54).
+     *
+     * @return array<string, mixed>
+     */
+    private function creaSuperConCodice(): array
+    {
+        $segreto = app(TwoFactorAuthenticationProvider::class)->generateSecretKey();
+        $utente = Utente::create([
+            'nome' => 'Super',
+            'cognome' => 'Backup',
+            'email' => 'super-'.Str::uuid().'@example.com',
+            'password_hash' => Hash::make('SuperE2e!2026'),
+            'ruolo' => 'super_admin',
+            'attivo' => true,
+        ]);
+        $utente->forceFill(['two_factor_secret' => encrypt($segreto), 'two_factor_confirmed_at' => now()])->save();
+        $utente->assignRole('super_admin');
+        $file = now()->format('Y-m-d-H-i-s').'.zip';
+        Storage::disk('local')->put(config('backup.backup.name').'/'.$file, 'archivio finto della suite E2E');
+
+        return ['email' => $utente->email, 'segreto' => $segreto, 'file' => $file];
     }
 
     /**

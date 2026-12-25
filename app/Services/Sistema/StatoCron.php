@@ -88,7 +88,7 @@ class StatoCron
         return (string) config('queue.connections.'.config('queue.default').'.queue', 'default');
     }
 
-    private function installataIl(): ?CarbonImmutable
+    public function installataIl(): ?CarbonImmutable
     {
         $lock = (string) config('installer.lock_file');
         $mtime = is_file($lock) ? @filemtime($lock) : false;

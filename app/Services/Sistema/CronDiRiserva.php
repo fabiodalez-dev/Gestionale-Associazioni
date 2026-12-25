@@ -80,6 +80,7 @@ class CronDiRiserva
         'health:queue-check-heartbeat',
         // Troppo lungo per una richiesta web: resta al cron
         'backup:run',
+        'backup:richiesto',
         // La coda si smaltisce a parte, con il tempo che resta
         'queue:work',
     ];

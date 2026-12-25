@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Mockery;
 use Tests\TestCase;
 
@@ -242,22 +243,16 @@ class UpdatePageTest extends TestCase
             ->assertSessionHasErrors('token');
     }
 
-    public function test_download_backup_solo_tra_quelli_elencati(): void
+    public function test_i_backup_si_scaricano_solo_dalla_loro_pagina(): void
     {
+        Http::fake(['api.github.com/*' => Http::response([], 404)]);
+        Storage::fake('local');
+        Storage::disk('local')->put(config('backup.backup.name').'/2027-01-01-02-00-00.zip', 'x');
         $super = Utente::factory()->superAdmin()->create();
-        $file = sys_get_temp_dir().'/backup_prova_'.uniqid().'.sql.gz';
-        File::put($file, 'x');
 
-        $mock = Mockery::mock(UpdateService::class);
-        $mock->shouldReceive('elencoBackup')->andReturn([['nome' => basename($file), 'percorso' => $file, 'byte' => 1, 'data' => time()]]);
-        $this->app->instance(UpdateService::class, $mock);
-
-        try {
-            $this->actingAs($super)->get('/aggiornamenti/backup/'.basename($file))->assertOk();
-            $this->actingAs($super)->get('/aggiornamenti/backup/altro.zip')->assertNotFound();
-        } finally {
-            @unlink($file);
-        }
+        $this->actingAs($super)->get('/aggiornamenti')->assertOk()->assertSee('2027-01-01-02-00-00.zip')->assertSee(route('backup.index'));
+        // Senza password e codice non si scarica più niente da qui
+        $this->actingAs($super)->get('/aggiornamenti/backup/2027-01-01-02-00-00.zip')->assertNotFound();
     }
 
     public function test_lock_impedisce_update_concorrenti(): void

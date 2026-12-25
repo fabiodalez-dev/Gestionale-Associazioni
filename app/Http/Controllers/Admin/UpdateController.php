@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\PerformUpdateRequest;
 use App\Models\UpdateLog;
 use App\Models\Utente;
+use App\Services\Backup\ArchiviBackup;
 use App\Services\Sistema\EnvEditor;
 use App\Services\Tessere\VincoloTessereAnnoService;
 use App\Services\Update\UpdateService;
@@ -14,7 +15,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Pagina "Aggiornamenti" (/aggiornamenti) — SOLO super_admin.
@@ -26,7 +26,7 @@ class UpdateController extends Controller
 {
     public function __construct(private readonly UpdateService $updater) {}
 
-    public function index(Request $request): View
+    public function index(Request $request, ArchiviBackup $archivi): View
     {
         $this->soloSuperAdmin($request);
 
@@ -39,7 +39,7 @@ class UpdateController extends Controller
             'requisiti' => $this->updater->requisiti(),
             'inCorso' => $inCorso,
             'manutenzioneScaduta' => $this->updater->manutenzioneScaduta(),
-            'backup' => array_slice($this->updater->elencoBackup(), 0, 10),
+            'backup' => array_slice($archivi->elenco(), 0, 10),
             'tokenPresente' => filled(config('update.github.token')),
             'canale' => (string) config('update.channel', 'stable'),
             'storico' => UpdateLog::query()
@@ -137,19 +137,6 @@ class UpdateController extends Controller
         return $this->updater->sbloccaManutenzione()
             ? redirect()->route('aggiornamenti.index')->with('success', 'Modalità manutenzione rimossa.')
             : redirect()->route('aggiornamenti.index')->withErrors(['update' => 'Nessuna manutenzione scaduta da sbloccare.']);
-    }
-
-    /** Download di un backup (database) creato dall'updater o da spatie/laravel-backup. */
-    public function scaricaBackup(Request $request, string $nome): BinaryFileResponse
-    {
-        $this->soloSuperAdmin($request);
-
-        foreach ($this->updater->elencoBackup() as $b) {
-            if ($b['nome'] === $nome) {
-                return response()->download($b['percorso'], $b['nome']);
-            }
-        }
-        abort(404);
     }
 
     /** Salva (o rimuove) il token GitHub nel .env, con il backup del file. */

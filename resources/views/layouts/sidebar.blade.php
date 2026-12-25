@@ -621,6 +621,11 @@
                 </a>
             </li>
             <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('backup.*') ? 'active' : '' }}" href="{{ $nav('backup.index') }}">
+                    <i class="bi bi-safe"></i>Backup
+                </a>
+            </li>
+            <li class="nav-item">
                 <a class="nav-link {{ request()->routeIs('job-falliti.*') ? 'active' : '' }}" href="{{ $nav('job-falliti.index') }}">
                     <i class="bi bi-exclamation-octagon"></i>Job falliti
                 </a>

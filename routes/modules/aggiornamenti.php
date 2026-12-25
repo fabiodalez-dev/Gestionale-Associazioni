@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 | Pagina /aggiornamenti per controllare e applicare gli update in-app
 | (dalla release GitHub o da un pacchetto caricato), seguire lo stato,
-| scaricare i backup e sbloccare una manutenzione rimasta accesa.
+| sbloccare una manutenzione rimasta accesa. I backup si scaricano da /backup.
 | L'accesso è ristretto al super_admin dal controller (isSuperAdmin),
 | niente middleware 'tenant': l'update riguarda l'intera installazione.
 */
@@ -25,7 +25,4 @@ Route::middleware(['auth'])->prefix('aggiornamenti')->name('aggiornamenti.')->gr
         ->name('carica');
     Route::post('/sblocca-manutenzione', [UpdateController::class, 'sbloccaManutenzione'])->name('sblocca');
     Route::post('/token', [UpdateController::class, 'salvaToken'])->name('token');
-    Route::get('/backup/{nome}', [UpdateController::class, 'scaricaBackup'])
-        ->where('nome', '[A-Za-z0-9._-]+')
-        ->name('backup');
 });

@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\LogPulisci;
+use App\Models\EsecuzioneBackup;
 use App\Models\Importazione;
 use App\Models\IscrizioneDaConfermare;
 use App\Models\RichiestaRegistrazione;
@@ -60,9 +61,17 @@ Schedule::command('backup:clean')
     ->dailyAt('01:30')
     ->withoutOverlapping();
 
-Schedule::command('backup:run')
+// --isolated: mai due backup insieme, usano la stessa cartella temporanea
+Schedule::command('backup:run --isolated')
     ->dailyAt('02:00')
     ->withoutOverlapping();
+
+// Backup chiesto dalla pagina: il comando parte solo se ce n'è uno in attesa.
+// rescue: prima della migration la tabella non c'è, e il cron non deve fermarsi
+Schedule::command('backup:richiesto')
+    ->everyMinute()
+    ->when(fn (): bool => rescue(fn (): bool => EsecuzioneBackup::query()->where('stato', EsecuzioneBackup::IN_CODA)->exists(), false, false))
+    ->withoutOverlapping(360);
 
 Schedule::command('backup:monitor')
     ->dailyAt('03:00')
@@ -97,7 +106,7 @@ Schedule::command('queue:prune-batches', ['--hours' => 168])
 // Richieste di iscrizione delle associazioni mai confermate via email (7 giorni)
 // e iscrizioni da ospite non confermate (48 ore); storico importazioni
 // con le righe scartate dei file (dati personali) dopo 12 mesi
-Schedule::command('model:prune', ['--model' => [RichiestaRegistrazione::class, IscrizioneDaConfermare::class, Importazione::class, WebhookConsegna::class]])
+Schedule::command('model:prune', ['--model' => [RichiestaRegistrazione::class, IscrizioneDaConfermare::class, Importazione::class, WebhookConsegna::class, EsecuzioneBackup::class]])
     ->daily()
     ->withoutOverlapping();
 

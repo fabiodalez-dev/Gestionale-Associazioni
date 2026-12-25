@@ -49,6 +49,16 @@
     </div>
 
     <div class="card mb-4">
+        <div class="card-header"><i class="bi bi-globe me-2"></i>Sito dell'associazione</div>
+        <div class="card-body">
+            <label class="form-label" for="mod_sito">Indirizzo del sito</label>
+            <input type="url" class="form-control @error('sito_web') is-invalid @enderror" id="mod_sito" name="sito_web" maxlength="255" value="{{ old('sito_web', $mod->sito_web) }}" placeholder="https://www.esempio.it">
+            @error('sito_web')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            <div class="form-text">Chi si iscrive online senza account trova alla fine il pulsante per tornarci. Per riportarlo a una pagina precisa dello stesso sito aggiungi <code class="text-break">?ritorno=https://www.esempio.it/pagina</code> al link del modulo. Gli altri siti vengono ignorati, anche con o senza «www».</div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
         <div class="card-header"><i class="bi bi-card-text me-2"></i>Testi della pre-iscrizione</div>
         <div class="card-body">
             <div class="mb-3">

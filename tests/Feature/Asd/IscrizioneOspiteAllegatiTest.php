@@ -96,7 +96,7 @@ class IscrizioneOspiteAllegatiTest extends TestCase
         $this->withHeader('User-Agent', 'Telefono di Giulia')
             ->post('/a/polisportiva/iscriviti', $this->datiOspite($email) + $this->campiFirma() + $this->campiCertificato())
             ->assertSessionHasNoErrors()
-            ->assertSessionHas('success');
+            ->assertRedirect('/a/polisportiva/iscriviti/inviata');
 
         return IscrizioneDaConfermare::withoutGlobalScopes()->where('email', $email)->sole();
     }
@@ -184,7 +184,7 @@ class IscrizioneOspiteAllegatiTest extends TestCase
 
         $this->post('/a/polisportiva/iscriviti', $this->datiOspite() + $this->campiFirma() + $this->campiCertificato())
             ->assertSessionHasNoErrors()
-            ->assertSessionHas('success');
+            ->assertRedirect('/a/polisportiva/iscriviti/inviata');
 
         $this->assertSame(0, IscrizioneDaConfermare::withoutGlobalScopes()->count());
         $this->assertSame([], Storage::disk('local')->allFiles());

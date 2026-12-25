@@ -12,6 +12,7 @@ use App\Models\ContattoEsterno;
 use App\Models\Documento;
 use App\Models\Evento;
 use App\Models\FeedbackEvento;
+use App\Models\IscrizioneDaConfermare;
 use App\Models\Mansione;
 use App\Models\Movimento;
 use App\Models\PaymentGatewaySetting;
@@ -35,6 +36,7 @@ use App\Models\Utente;
 use App\Models\VotazioneRiunione;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Iscrizioni\ApprovazioneIscrizioneService;
+use App\Services\Iscrizioni\FormIscrizioneService;
 use App\Services\Piattaforma\RegistrazioneAssociazioni;
 use App\Services\Prenotazioni\BigliettoService;
 use App\Services\Prenotazioni\PrenotazioneService;
@@ -103,6 +105,7 @@ class E2eFixtureCommand extends Command
             'set-password-socio' => $this->setPasswordSocio(),
             'configura-form-iscrizione' => $this->configuraFormIscrizione(),
             'stato-richiesta' => $this->statoRichiesta(),
+            'link-conferma-iscrizione' => $this->linkConfermaIscrizione(),
             'approva-richiesta' => $this->approvaRichiesta(),
             'rifiuta-richiesta' => $this->rifiutaRichiesta(),
             'collega-account-socio' => $this->collegaAccountSocio(),
@@ -673,6 +676,20 @@ class E2eFixtureCommand extends Command
         ]);
 
         return ['ok' => true, 'associazione_id' => $associazione->id];
+    }
+
+    /**
+     * Link di conferma dell'ultima iscrizione da ospite in sospeso per --email.
+     *
+     * @return array<string, mixed>
+     */
+    private function linkConfermaIscrizione(): array
+    {
+        $pendente = IscrizioneDaConfermare::allTenants()->with('associazione')->where('email', (string) $this->option('email'))->latest()->first();
+
+        return $pendente?->associazione === null
+            ? ['error' => 'iscrizione in sospeso non trovata']
+            : ['url' => app(FormIscrizioneService::class)->linkConferma($pendente, $pendente->associazione)];
     }
 
     /**

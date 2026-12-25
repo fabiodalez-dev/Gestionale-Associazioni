@@ -42,6 +42,7 @@
                         <x-honeypot />
                         {{-- Referral "porta un amico" (f.23 piano "Organizzazione 3" — modulo relazioni) --}}
                         @includeIf('relazioni._referral-hidden')
+                        @if ($ritorno !== null)<input type="hidden" name="ritorno" value="{{ $ritorno }}">@endif
 
                         <div class="row g-3">
                             {{-- Ospite senza account: anagrafica dal form --}}

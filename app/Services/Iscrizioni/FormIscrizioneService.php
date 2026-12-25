@@ -199,14 +199,17 @@ class FormIscrizioneService
 
     /**
      * Link firmato e temporaneo per confermare l'email dell'ospite: punta al
-     * modulo /a/{slug}/iscriviti con il parametro "conferma".
+     * modulo /a/{slug}/iscriviti con il parametro "conferma". Pagina di ritorno
+     * e lingua viaggiano nel link: può essere aperto da un altro dispositivo.
      */
-    public function linkConferma(IscrizioneDaConfermare $pendente, Associazione $associazione): string
+    public function linkConferma(IscrizioneDaConfermare $pendente, Associazione $associazione, ?string $ritorno = null): string
     {
-        return URL::temporarySignedRoute('pubblico.iscriviti', $pendente->scade_at, [
+        return URL::temporarySignedRoute('pubblico.iscriviti', $pendente->scade_at, array_filter([
             'associazione' => $associazione->slug,
             'conferma' => $pendente->id,
-        ]);
+            'ritorno' => $ritorno,
+            'lang' => app()->isLocale('it') ? null : app()->getLocale(),
+        ]));
     }
 
     /**

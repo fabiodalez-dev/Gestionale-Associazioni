@@ -59,6 +59,7 @@ final class RotteMobile
      */
     private const PARAMETRI_FISSI = [
         'tipo' => 'progetti',
+        'esito' => 'inviata',
     ];
 
     /**

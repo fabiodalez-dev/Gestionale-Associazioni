@@ -157,7 +157,7 @@ class QuotaAmmissioneTest extends TestCase
         $this->post('/a/quote-coerenti/iscriviti', [
             'nome' => 'Paolo', 'cognome' => 'Riva', 'email' => 'paolo.riva@example.com',
             'telefono' => '+39 333 0000003', 'data_nascita' => '1985-06-01', 'privacy' => '1',
-        ])->assertSessionHas('success');
+        ])->assertRedirect('/a/quote-coerenti/iscriviti/inviata');
 
         // Da ospite il socio nasce al clic sul link di conferma dell'email
         $link = null;
@@ -166,7 +166,7 @@ class QuotaAmmissioneTest extends TestCase
 
             return true;
         });
-        $this->get((string) $link)->assertSessionHas('success');
+        $this->get((string) $link)->assertRedirect('/a/quote-coerenti/iscriviti/attiva');
 
         $socio = Socio::withoutGlobalScopes()->where('email', 'paolo.riva@example.com')->firstOrFail();
         $quota = Quota::allTenants()->where('socio_id', $socio->id)->first();

@@ -12,6 +12,12 @@ use RuntimeException;
  */
 class IscrizioneException extends RuntimeException
 {
+    /** Codice di confermaNonValida(): il link ha una pagina sua. */
+    public const LINK_NON_VALIDO = 1;
+
+    /** Chi conferma ha già una domanda in attesa o è già socio: anche qui una pagina sua. */
+    public const GIA_PRESENTE = 2;
+
     public static function iscrizioniChiuse(): self
     {
         return new self(__('Le iscrizioni a questa associazione non sono aperte.'));
@@ -24,12 +30,12 @@ class IscrizioneException extends RuntimeException
 
     public static function emailGiaSocio(): self
     {
-        return new self(__('Risulta già un socio con questa email: se sei tu, contatta l\'associazione oppure accedi al tuo account.'));
+        return new self(__('Risulta già un socio con questa email: se sei tu, contatta l\'associazione oppure accedi al tuo account.'), self::GIA_PRESENTE);
     }
 
     public static function richiestaGiaInAttesa(): self
     {
-        return new self(__('Hai già una richiesta di iscrizione in attesa di approvazione.'));
+        return new self(__('Hai già una richiesta di iscrizione in attesa di approvazione.'), self::GIA_PRESENTE);
     }
 
     /**
@@ -37,7 +43,7 @@ class IscrizioneException extends RuntimeException
      */
     public static function confermaNonValida(): self
     {
-        return new self(__('Il link di conferma non è più valido (scaduto o già usato): se la richiesta non è arrivata, compila di nuovo il modulo.'));
+        return new self(__('Il link di conferma non è più valido (scaduto o già usato): se la richiesta non è arrivata, compila di nuovo il modulo.'), self::LINK_NON_VALIDO);
     }
 
     public static function richiestaGiaGestita(): self

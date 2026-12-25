@@ -226,6 +226,11 @@ Route::prefix('a/{associazione:slug}')
             ->middleware([ProtectAgainstSpam::class, 'throttle:5,1'])
             ->name('iscriviti.store');
 
+        // Dopo l'invio e dopo il clic sul link (issue #212)
+        Route::get('/iscriviti/{esito}', [IscrizioneController::class, 'esito'])
+            ->whereIn('esito', IscrizioneController::ESITI)
+            ->name('iscriviti.esito');
+
         // Comuni per CAP e per nome (issue #60) per il modulo di iscrizione
         Route::middleware('throttle:30,1')->group(function (): void {
             Route::get('/indirizzi/cap/{cap}', [IndirizziController::class, 'cap'])->where('cap', '[0-9]{1,5}')->name('indirizzi.cap');

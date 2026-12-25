@@ -15,9 +15,11 @@ use App\Services\Asd\AllegatiIscrizione;
 use App\Services\Iscrizioni\FormIscrizioneService;
 use App\Services\Iscrizioni\IscrizioneException;
 use App\Support\Relazioni\RelazioniReferral;
+use App\Support\RitornoSito;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -46,8 +48,11 @@ class IscrizioneController extends Controller
         private readonly AllegatiIscrizione $allegati,
     ) {}
 
-    /** Risposta a un ospite dopo l'invio del modulo, qualunque sia l'esito (niente oracolo). */
-    public const MESSAGGIO_CONFERMA_OSPITE = 'Ci siamo quasi! Ti abbiamo inviato un\'email: apri il link per confermare l\'indirizzo e inviare la richiesta di iscrizione (il link vale '.FormIscrizioneService::ORE_VALIDITA_CONFERMA.' ore).';
+    /** Pagine dopo l'invio e dopo il clic sul link, uguali per chiunque le apra. */
+    public const ESITI = ['inviata', 'ricevuta', 'attiva', 'gia-presente', 'non-valido'];
+
+    /** Indirizzo scritto nel modulo, in sessione solo per la pagina che segue l'invio. */
+    public const SESSIONE_EMAIL = 'iscrizione_email';
 
     public function show(Request $request, Associazione $associazione): View|RedirectResponse
     {
@@ -94,7 +99,37 @@ class IscrizioneController extends Controller
             // Modalità ASD/SSD (fase 8): familiari iscritti con lo stesso modulo
             'familiariAmmessi' => $this->form->familiariAmmessi($associazione),
             'cfTutore' => $this->form->codiceFiscaleTutore($associazione),
+            'ritorno' => RitornoSito::richiesto($associazione, old('ritorno', $request->query('ritorno'))),
         ]);
+    }
+
+    /**
+     * Pagina di esito per gli ospiti. L'indirizzo non dice niente della persona
+     * né se la richiesta esiste: si può ricaricare e condividere.
+     */
+    public function esito(Request $request, Associazione $associazione, string $esito): Response
+    {
+        $email = $esito === 'inviata' ? $request->session()->get(self::SESSIONE_EMAIL) : null;
+
+        return response()->view('pubblico.iscrizione.esito', [
+            'associazione' => $associazione,
+            'esito' => $esito,
+            'email' => is_string($email) ? $email : null,
+            'sito' => RitornoSito::per($associazione, $request->query('ritorno')),
+            'ritorno' => RitornoSito::richiesto($associazione, $request->query('ritorno')),
+        ])->header('Cache-Control', 'no-store, private');
+    }
+
+    private function versoEsito(Associazione $associazione, string $esito, mixed $ritorno): RedirectResponse
+    {
+        // Pagina e lingua stanno nell'indirizzo: chi apre il link dalla webmail
+        // arriva senza il cookie di sessione (SameSite strict)
+        return redirect()->route('pubblico.iscriviti.esito', array_filter([
+            'associazione' => $associazione->slug,
+            'esito' => $esito,
+            'ritorno' => RitornoSito::richiesto($associazione, $ritorno),
+            'lang' => app()->isLocale('it') ? null : app()->getLocale(),
+        ]));
     }
 
     public function store(IscrizioneSocioRequest $request, Associazione $associazione): RedirectResponse
@@ -162,7 +197,7 @@ class IscrizioneController extends Controller
             try {
                 Notification::route('mail', $pendente->email)->notify(new ConfermaEmailIscrizioneNotification(
                     $associazione,
-                    $this->form->linkConferma($pendente, $associazione),
+                    $this->form->linkConferma($pendente, $associazione, RitornoSito::richiesto($associazione, $request->input('ritorno'))),
                     Str::limit(trim((string) ($dati['nome'] ?? '')), 50, ''),
                 ));
             } catch (\Throwable $e) {
@@ -173,9 +208,8 @@ class IscrizioneController extends Controller
             }
         }
 
-        return redirect()
-            ->route('pubblico.home.show', ['associazione' => $associazione->slug])
-            ->with('success', __(self::MESSAGGIO_CONFERMA_OSPITE));
+        return $this->versoEsito($associazione, 'inviata', $request->input('ritorno'))
+            ->with(self::SESSIONE_EMAIL, (string) $dati['email']);
     }
 
     /**
@@ -195,6 +229,16 @@ class IscrizioneController extends Controller
 
             $richiesta = $this->form->confermaOspite($conferma, $associazione);
         } catch (IscrizioneException $e) {
+            // Dalla webmail non c'è la sessione: un errore scritto lì si perderebbe
+            $esito = match ($e->getCode()) {
+                IscrizioneException::LINK_NON_VALIDO => 'non-valido',
+                IscrizioneException::GIA_PRESENTE => 'gia-presente',
+                default => null,
+            };
+            if ($esito !== null) {
+                return $this->versoEsito($associazione, $esito, $request->query('ritorno'));
+            }
+
             return redirect()
                 ->route('pubblico.iscriviti', ['associazione' => $associazione->slug])
                 ->withErrors(['iscrizione' => $e->getMessage()]);
@@ -203,11 +247,7 @@ class IscrizioneController extends Controller
         $this->notificaAdmin($richiesta);
         $this->confermaRichiedente($richiesta, null);
 
-        return redirect()
-            ->route('pubblico.home.show', ['associazione' => $associazione->slug])
-            ->with('success', $richiesta->isApprovata()
-                ? __('Email confermata. Benvenuto/a! La tua iscrizione a :nome è stata registrata: riceverai le comunicazioni via email.', ['nome' => $associazione->nome])
-                : __('Email confermata: la tua richiesta di iscrizione è stata inviata. L\'associazione la valuterà e riceverai una risposta via email.'));
+        return $this->versoEsito($associazione, $richiesta->isApprovata() ? 'attiva' : 'ricevuta', $request->query('ritorno'));
     }
 
     /**

@@ -6,7 +6,7 @@
     $etichetteStato = [
         \App\Models\Attrezzatura::STATO_BUONO => ['Buono', 'success'],
         \App\Models\Attrezzatura::STATO_DA_RIPARARE => ['Da riparare', 'warning'],
-        \App\Models\Attrezzatura::STATO_FUORI_USO => ['Fuori uso', 'danger'],
+        \App\Models\Attrezzatura::STATO_FUORI_USO => ['Fuori uso (fermo)', 'danger'],
         \App\Models\Attrezzatura::STATO_PERSO => ['Perso', 'dark'],
     ];
 @endphp
@@ -106,7 +106,7 @@
                     @forelse ($attrezzature as $a)
                         @php
                             $inPrestito = (int) ($a->quantita_in_prestito ?? 0);
-                            $disponibili = max(0, (int) $a->quantita - $inPrestito);
+                            $disponibili = $a->fermo() ? 0 : max(0, (int) $a->quantita - $inPrestito);
                             [$statoLabel, $statoColor] = $etichetteStato[$a->stato] ?? [$a->stato, 'secondary'];
                         @endphp
                         <tr>
@@ -119,6 +119,14 @@
                                 <a href="{{ route('attrezzature.show', $a) }}"><strong>{{ $a->nome }}</strong></a>
                                 @if ($a->descrizione)
                                     <div class="text-muted small">{{ \Illuminate\Support\Str::limit($a->descrizione, 60) }}</div>
+                                @endif
+                                @if ($a->prossimo_controllo !== null && $a->stato !== \App\Models\Attrezzatura::STATO_PERSO)
+                                    @php $prossimo = \Illuminate\Support\Carbon::parse($a->prossimo_controllo); @endphp
+                                    @if ($prossimo->lt(today()))
+                                        <div><span class="badge bg-danger">Controllo scaduto il {{ $prossimo->format('d/m/Y') }}</span></div>
+                                    @else
+                                        <div class="text-muted small">Prossimo controllo: {{ $prossimo->format('d/m/Y') }}</div>
+                                    @endif
                                 @endif
                             </td>
                             <td>{{ $a->categoria ?: '-' }}</td>
@@ -241,6 +249,7 @@
                                     @endforeach
                                 </select>
                                 @error('stato')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                <div class="form-text">Fuori uso: tutti i pezzi sono fermi e non si prestano.</div>
                             </div>
                         </div>
                         <div class="row">

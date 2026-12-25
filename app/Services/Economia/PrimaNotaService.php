@@ -8,6 +8,7 @@ use App\Models\CompensoIstruttore;
 use App\Models\Donazione;
 use App\Models\Esercizio;
 use App\Models\IncassoOnline;
+use App\Models\InterventoAttrezzatura;
 use App\Models\Movimento;
 use App\Models\MovimentoRicorrente;
 use App\Models\PagamentoPrenotazione;
@@ -84,6 +85,9 @@ class PrimaNotaService
 
     public const CATEGORIA_COMMISSIONI = 'Commissioni sui pagamenti online';
 
+    /** Controlli e interventi: nasce alla prima uscita registrata. */
+    public const CATEGORIA_ATTREZZATURE = 'Mezzi e attrezzature';
+
     /**
      * Categorie usate dai movimenti automatici, per tipo: non si rinominano
      * né si eliminano dalla gestione delle categorie (modalità ASD/SSD).
@@ -92,7 +96,7 @@ class PrimaNotaService
      */
     public const CATEGORIE_AUTOMATICHE = [
         CategoriaMovimento::TIPO_ENTRATA => [self::CATEGORIA_QUOTE, self::CATEGORIA_CORSI, self::CATEGORIA_SPAZI, self::CATEGORIA_EVENTI, self::CATEGORIA_DONAZIONI, FattureService::CATEGORIA_ENTRATE],
-        CategoriaMovimento::TIPO_USCITA => [self::CATEGORIA_COMPENSI, FattureService::CATEGORIA_ENTRATE, self::CATEGORIA_SEPA_RESTITUITI, self::CATEGORIA_RIMBORSI_DONAZIONI, self::CATEGORIA_RIMBORSI_VOLONTARI, self::CATEGORIA_RIMBORSI_EVENTI, self::CATEGORIA_COMMISSIONI],
+        CategoriaMovimento::TIPO_USCITA => [self::CATEGORIA_COMPENSI, FattureService::CATEGORIA_ENTRATE, self::CATEGORIA_SEPA_RESTITUITI, self::CATEGORIA_RIMBORSI_DONAZIONI, self::CATEGORIA_RIMBORSI_VOLONTARI, self::CATEGORIA_RIMBORSI_EVENTI, self::CATEGORIA_COMMISSIONI, self::CATEGORIA_ATTREZZATURE],
     ];
 
     /**
@@ -443,14 +447,17 @@ class PrimaNotaService
     }
 
     /**
-     * Sede del movimento automatico: quella del socio (quote) o dell'evento
-     * (prenotazioni), letta senza scope perché il pagamento può arrivare da
+     * Sede del movimento automatico: quella del socio (quote), dell'evento
+     * (prenotazioni) o dello spazio dell'attrezzatura, letta senza scope perché il pagamento può arrivare da
      * webhook o coda.
      */
     protected function sedeDellOrigine(Model $origine): ?string
     {
         if ($origine instanceof IncassoOnline) {
             return $origine->movimento()->withoutGlobalScopes()->value('sede_id');
+        }
+        if ($origine instanceof InterventoAttrezzatura) {
+            return $origine->attrezzatura()->withoutGlobalScopes()->first()?->sedeId();
         }
         if ($origine instanceof PagamentoPrenotazione) {
             $origine = $origine->prenotazione()->withoutGlobalScopes()->first() ?? $origine;

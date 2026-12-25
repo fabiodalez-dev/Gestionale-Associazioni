@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\SpaziRisorse;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Quote\RegistraPagamentoRequest;
 use App\Http\Requests\SpaziRisorse\AttrezzaturaRequest;
 use App\Models\Attrezzatura;
 use App\Models\Spazio;
@@ -41,6 +42,7 @@ class AttrezzaturaController extends Controller
 
         $attrezzature = Attrezzatura::query()
             ->with('spazio')
+            ->withMin('controlli as prossimo_controllo', 'prossima_data')
             ->withSum(['prestiti as quantita_in_prestito' => fn ($q) => $q->whereNull('restituito_at')], 'quantita')
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
@@ -87,6 +89,10 @@ class AttrezzaturaController extends Controller
         return view('spazi-risorse.attrezzature.show', [
             'attrezzatura' => $attrezzatura->load('spazio'),
             'inPrestito' => $attrezzatura->quantitaInPrestito(),
+            'disponibili' => $attrezzatura->quantitaDisponibile(),
+            'controlli' => $attrezzatura->controlli()->orderByRaw('prossima_data IS NULL')->orderBy('prossima_data')->orderBy('tipo')->get(),
+            'interventi' => $attrezzatura->interventi()->with(['media', 'movimento'])->orderByDesc('data')->orderByDesc('created_at')->get(),
+            'metodi' => RegistraPagamentoRequest::METODI_OFFLINE,
             'barcodeSvg' => $codice !== '' && preg_match('/^[\x20-\x7E]+$/', $codice) === 1 ? Code128::svg($codice) : null,
             'qrSvg' => $qr->generateSvg($codici->urlQr($attrezzatura), 4),
             'formati' => FoglioEtichette::elenco(),
@@ -179,9 +185,13 @@ class AttrezzaturaController extends Controller
                 ]);
         }
 
-        return redirect()
+        $risposta = redirect()
             ->route('attrezzature.index')
             ->with('success', 'Attrezzatura aggiornata con successo.');
+        $fuori = $attrezzatura->wasChanged('stato') && $attrezzatura->fermo() ? $attrezzatura->quantitaInPrestito() : 0;
+
+        return $fuori === 0 ? $risposta
+            : $risposta->with('warning', "Il bene è fermo, ma {$fuori} pezzi sono ancora in prestito: il rientro si registra come sempre.");
     }
 
     public function destroy(Attrezzatura $attrezzatura): RedirectResponse
@@ -195,7 +205,18 @@ class AttrezzaturaController extends Controller
                 ->with('error', 'Impossibile eliminare: ci sono prestiti ancora attivi per questa attrezzatura.');
         }
 
-        $attrezzatura->delete();
+        // L'uscita resterebbe in prima nota senza il suo intervento
+        if ($attrezzatura->interventi()->has('movimento')->exists()) {
+            return redirect()
+                ->route('attrezzature.index')
+                ->with('error', 'Impossibile eliminare: ha interventi registrati in prima nota. Puoi segnarla fuori uso.');
+        }
+
+        DB::transaction(function () use ($attrezzatura): void {
+            // Uno per uno, così si eliminano anche i file
+            $attrezzatura->interventi()->get()->each->delete();
+            $attrezzatura->delete();
+        });
 
         return redirect()
             ->route('attrezzature.index')

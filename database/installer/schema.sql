@@ -951,6 +951,27 @@ CREATE TABLE `contributi_cinque_per_mille` (
   CONSTRAINT `contributi_cinque_per_mille_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `controlli_attrezzatura`;
+CREATE TABLE `controlli_attrezzatura` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `attrezzatura_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tipo` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `ogni_mesi` smallint unsigned DEFAULT NULL,
+  `prossima_data` date DEFAULT NULL,
+  `fornitore` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `costo_previsto` decimal(10,2) DEFAULT NULL,
+  `promemoria_giorni` smallint unsigned DEFAULT NULL,
+  `promemoria_inviato_at` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `controlli_attrezzatura_attrezzatura_id_foreign` (`attrezzatura_id`),
+  KEY `controlli_attrezzatura_associazione_id_prossima_data_index` (`associazione_id`,`prossima_data`),
+  CONSTRAINT `controlli_attrezzatura_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `controlli_attrezzatura_attrezzatura_id_foreign` FOREIGN KEY (`attrezzatura_id`) REFERENCES `attrezzature` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `convenzioni`;
 CREATE TABLE `convenzioni` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -2043,6 +2064,30 @@ CREATE TABLE `interventi` (
   CONSTRAINT `interventi_progetto_id_foreign` FOREIGN KEY (`progetto_id`) REFERENCES `progetti` (`id`) ON DELETE SET NULL,
   CONSTRAINT `interventi_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL,
   CONSTRAINT `interventi_tipo_servizio_id_foreign` FOREIGN KEY (`tipo_servizio_id`) REFERENCES `tipi_servizio` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `interventi_attrezzatura`;
+CREATE TABLE `interventi_attrezzatura` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `attrezzatura_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `controllo_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `descrizione` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `data` date NOT NULL,
+  `costo` decimal(10,2) DEFAULT NULL,
+  `nota` text COLLATE utf8mb4_unicode_ci,
+  `scadenza_precedente` date DEFAULT NULL,
+  `prossima_data` date DEFAULT NULL,
+  `registrato_da` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `interventi_attrezzatura_associazione_id_foreign` (`associazione_id`),
+  KEY `interventi_attrezzatura_controllo_id_foreign` (`controllo_id`),
+  KEY `interventi_attrezzatura_attrezzatura_id_data_index` (`attrezzatura_id`,`data`),
+  CONSTRAINT `interventi_attrezzatura_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `interventi_attrezzatura_attrezzatura_id_foreign` FOREIGN KEY (`attrezzatura_id`) REFERENCES `attrezzature` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `interventi_attrezzatura_controllo_id_foreign` FOREIGN KEY (`controllo_id`) REFERENCES `controlli_attrezzatura` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `iscrizioni_corso`;
@@ -5516,6 +5561,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_180001_create_attestati_partecipazione_table', 1),
 ('2026_12_26_190001_create_candidature_volontari_table', 1),
 ('2026_12_26_200001_create_scambi_turno_table', 1),
+('2026_12_26_210001_create_controlli_attrezzatura_tables', 1),
 ('2026_12_26_220001_add_aspetto_to_utenti_soci_accounts', 1),
 ('2026_12_26_230001_create_sessioni_staff_table', 1),
 ('2026_12_26_260000_add_disegno_to_tessera_templates', 1),

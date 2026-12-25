@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\SpaziRisorse;
 
+use App\Http\Controllers\SpaziRisorse\PrestitoAttrezzaturaController;
 use App\Models\Attrezzatura;
 use App\Models\PrestitoAttrezzatura;
 use App\Models\Socio;
@@ -78,6 +79,12 @@ class PrestitoAttrezzaturaRequest extends FormRequest
 
         if ($attrezzatura === null) {
             return; // già segnalato da exists
+        }
+
+        if ($attrezzatura->fermo()) {
+            $validator->errors()->add('attrezzatura_id', PrestitoAttrezzaturaController::BENE_FERMO);
+
+            return;
         }
 
         $disponibile = $attrezzatura->quantitaDisponibile();

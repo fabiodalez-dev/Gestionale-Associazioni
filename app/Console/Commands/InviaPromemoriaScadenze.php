@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Scadenza;
 use App\Models\Utente;
 use App\Notifications\PromemoriaScadenzaNotification;
+use App\Services\SpaziRisorse\ControlliAttrezzatura;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\Notification;
  * (data_scadenza - oggi <= promemoria_giorni) non ancora notificate e invia
  * la notifica all'assegnatario, o agli admin del tenant se non assegnata.
  * L'invio è tracciato in promemoria_inviato_at per evitare duplicati.
+ * Con lo stesso giro partono i promemoria dei controlli delle attrezzature.
  *
  * Schedulato giornalmente (routes/console.php).
  */
@@ -22,9 +24,9 @@ class InviaPromemoriaScadenze extends Command
 {
     protected $signature = 'scadenze:invia-promemoria';
 
-    protected $description = 'Invia i promemoria email per le scadenze attive in finestra promemoria';
+    protected $description = 'Invia i promemoria email per le scadenze e i controlli delle attrezzature in finestra promemoria';
 
-    public function handle(): int
+    public function handle(ControlliAttrezzatura $controlli): int
     {
         $oggi = Carbon::today();
         $inviate = 0;
@@ -57,6 +59,8 @@ class InviaPromemoriaScadenze extends Command
 
                 $inviate++;
             });
+
+        $inviate += $controlli->promemoria();
 
         $this->info("Promemoria inviati: {$inviate}");
 

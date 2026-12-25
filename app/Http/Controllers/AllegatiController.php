@@ -6,6 +6,7 @@ use App\Models\Abilitazione;
 use App\Models\Bando;
 use App\Models\DocumentoSafeguarding;
 use App\Models\FatturaRicevuta;
+use App\Models\InterventoAttrezzatura;
 use App\Models\ManifestazioneSorte;
 use App\Models\Movimento;
 use App\Models\PolizzaVolontari;
@@ -59,6 +60,7 @@ class AllegatiController extends Controller
         'sorte' => [ManifestazioneSorte::class, 'Lotteria o pesca', 'sorte.show'],
         'risposte-modulo' => [RispostaModulo::class, 'Risposta', 'moduli-online.index'],
         'bandi' => [Bando::class, 'Bando', 'bandi.show'],
+        'interventi-attrezzatura' => [InterventoAttrezzatura::class, 'Intervento', 'attrezzature.show'],
     ];
 
     public const ESTENSIONI = 'pdf,doc,docx,odt,xls,xlsx,ods,ppt,pptx,odp,txt,csv,jpg,jpeg,png,webp,zip';
@@ -73,7 +75,7 @@ class AllegatiController extends Controller
             'modello' => $modello,
             'etichetta' => self::TIPI[$tipo][1],
             'titolo' => $this->titolo($modello),
-            'urlScheda' => in_array(self::TIPI[$tipo][2], ['verbali.index', 'prima-nota.index', 'abilitazioni.index', 'moduli-online.index'], true) ? route(self::TIPI[$tipo][2]) : route(self::TIPI[$tipo][2], $modello),
+            'urlScheda' => in_array(self::TIPI[$tipo][2], ['verbali.index', 'prima-nota.index', 'abilitazioni.index', 'moduli-online.index'], true) ? route(self::TIPI[$tipo][2]) : route(self::TIPI[$tipo][2], $modello instanceof InterventoAttrezzatura ? $modello->attrezzatura_id : $modello),
         ]);
     }
 

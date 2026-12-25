@@ -116,9 +116,9 @@
                             <select class="form-select @error('attrezzatura_id') is-invalid @enderror" id="prestito_attrezzatura_id" name="attrezzatura_id" required>
                                 <option value="">— Seleziona —</option>
                                 @foreach ($attrezzature as $a)
-                                    @php $disp = max(0, (int) $a->quantita - (int) ($a->quantita_in_prestito ?? 0)); @endphp
+                                    @php $disp = $a->fermo() ? 0 : max(0, (int) $a->quantita - (int) ($a->quantita_in_prestito ?? 0)); @endphp
                                     <option value="{{ $a->id }}" @selected(old('attrezzatura_id') === $a->id) @disabled($disp <= 0)>
-                                        {{ $a->nome }} ({{ $disp }} disponibili)
+                                        {{ $a->nome }} ({{ $a->fermo() ? 'fuori uso' : $disp.' disponibili' }})
                                     </option>
                                 @endforeach
                             </select>

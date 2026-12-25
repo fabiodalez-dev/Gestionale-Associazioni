@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSede;
+use App\Support\OraItaliana;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -341,7 +342,7 @@ class Evento extends Model implements HasMedia
             return false;
         }
 
-        if ($this->data_evento->isPast()) {
+        if ($this->data_evento->lt(OraItaliana::adesso())) {
             return false;
         }
 
@@ -349,11 +350,11 @@ class Evento extends Model implements HasMedia
             return false;
         }
 
-        if ($this->iscrizioni_dal !== null && $this->iscrizioni_dal->isFuture()) {
+        if ($this->iscrizioni_dal !== null && $this->iscrizioni_dal->gt(OraItaliana::adesso())) {
             return false;
         }
 
-        if ($this->iscrizioni_al !== null && $this->iscrizioni_al->isPast()) {
+        if ($this->iscrizioni_al !== null && $this->iscrizioni_al->lt(OraItaliana::adesso())) {
             return false;
         }
 

@@ -13,6 +13,7 @@ use App\Models\Socio;
 use App\Models\WebhookConsegna;
 use App\Models\WebhookUscita;
 use App\Rules\HostSmtpPubblico;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 
@@ -132,6 +133,9 @@ class WebhookInUscita
         }
         foreach ($campi as $campo) {
             $valore = $modello->getAttribute($campo);
+            if ($campo === 'data_evento' && $valore instanceof \DateTimeInterface) {
+                $valore = OraItaliana::istante($valore);
+            }
             $dati[$campo] = $valore instanceof \DateTimeInterface ? $valore->format($campo === 'data_pagamento' ? 'Y-m-d' : 'c') : $valore;
         }
 

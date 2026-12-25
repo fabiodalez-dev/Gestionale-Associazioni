@@ -7,6 +7,7 @@ use App\Models\Annuncio;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Services\Asd\IscrizioneCorsoOnline;
+use App\Support\OraItaliana;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Response;
@@ -102,8 +103,8 @@ class SitemapController extends Controller
                 $xml,
                 route('pubblico.eventi.show', ['associazione' => $slug, 'evento' => $evento->id]),
                 $evento->updated_at ?? $lastmod,
-                $evento->data_evento->isFuture() ? 'weekly' : 'monthly',
-                $evento->data_evento->isFuture() ? '0.8' : '0.3',
+                $evento->data_evento->gt(OraItaliana::adesso()) ? 'weekly' : 'monthly',
+                $evento->data_evento->gt(OraItaliana::adesso()) ? '0.8' : '0.3',
             );
         }
 

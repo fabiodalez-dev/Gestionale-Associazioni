@@ -12,6 +12,7 @@ use App\Models\Utente;
 use App\Support\E2e\RotteMobile;
 use App\Support\E2e\RotteMobileDati;
 use Database\Seeders\RolesSeeder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Routing\Route;
@@ -38,6 +39,10 @@ class RevisoreRassegnaTest extends TestCase
         'two-factor.enable', 'two-factor.confirm', 'two-factor.disable', 'two-factor.regenerate-recovery-codes',
         'calendario-personale.genera', 'calendario-personale.revoca',
         'fascicolo.store',
+        // Il token può solo ciò che può chi lo crea: lo prova RevisoreTest
+        'api-tokens.store',
+        // Rifiuta con un messaggio al posto del 403: qui sotto si contano gli utenti
+        'amministratori.destroy',
     ];
 
     private Associazione $tenant;
@@ -123,8 +128,8 @@ class RevisoreRassegnaTest extends TestCase
 
         $viste = $errori = [];
         $this->rassegna(['GET'], function (string $rotta, string $nome, TestResponse $risposta) use ($vietati, &$viste, &$errori): void {
-            if ($risposta->status() >= 500) {
-                $errori[] = $rotta.' '.$risposta->status().' '.$risposta->exception?->getMessage();
+            if ($risposta->getStatusCode() >= 500) {
+                $errori[] = $rotta.' '.$risposta->getStatusCode().' '.$risposta->exception?->getMessage();
             }
             if (! $risposta->isSuccessful()) {
                 return;
@@ -167,15 +172,17 @@ class RevisoreRassegnaTest extends TestCase
             }
         });
 
+        $utenti = Utente::query()->count();
         $passate = [];
         $provate = 0;
         $this->rassegna(['POST', 'PUT', 'PATCH', 'DELETE'], function (string $rotta, string $nome, TestResponse $risposta) use (&$passate, &$provate): void {
             $provate++;
-            if (! in_array($risposta->status(), [403, 404], true) && ! in_array($nome, self::PERMESSE, true)) {
-                $passate[] = $rotta.' ['.$nome.'] '.$risposta->status().' '.$risposta->exception?->getMessage();
+            if (! in_array($risposta->getStatusCode(), [403, 404], true) && ! in_array($nome, self::PERMESSE, true)) {
+                $passate[] = $rotta.' ['.$nome.'] '.$risposta->getStatusCode().' '.$risposta->exception?->getMessage();
             }
         });
         $this->assertSame([], $passate, implode("\n", $passate));
+        $this->assertSame($utenti, Utente::query()->count());
         $this->assertGreaterThan(300, $provate);
     }
 
@@ -199,8 +206,10 @@ class RevisoreRassegnaTest extends TestCase
                 }
                 $argomenti = [$revisore];
                 foreach (array_slice((new \ReflectionMethod($policy, $azione))->getParameters(), 1) as $parametro) {
-                    $classe = 'App\\Models\\'.$nome;
-                    if ($parametro->isOptional() || ! class_exists($classe)) {
+                    $tipo = $parametro->getType();
+                    // Un tipo generico (Model) prende il modello della policy
+                    $classe = $tipo instanceof \ReflectionNamedType && $tipo->getName() !== Model::class ? $tipo->getName() : 'App\\Models\\'.$nome;
+                    if ($parametro->isOptional() || ! is_subclass_of($classe, Model::class)) {
                         break;
                     }
                     $argomenti[] = (new $classe)->forceFill(['associazione_id' => $this->tenant->id]);

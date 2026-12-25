@@ -30,6 +30,7 @@ use App\Services\Calendario\CalendarioAperture;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\EventiVita\VitaSocialeService;
 use App\Services\Prenotazioni\Contracts\GestiscePagamentoPrenotazione;
+use App\Support\OraItaliana;
 use Carbon\CarbonInterface;
 use Illuminate\Notifications\Notification as NotificationMessage;
 use Illuminate\Support\Collection;
@@ -460,7 +461,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
         $annullate = DB::transaction(function () use ($evento, $motivo): int {
             $bloccato = $this->lockEvento($evento->id);
             $fine = $bloccato->data_fine ?? $bloccato->data_evento;
-            $annullate = $fine->isPast() ? 0 : $this->annullaAperte($bloccato, $motivo, 'Evento eliminato')->count();
+            $annullate = $fine->lt(OraItaliana::adesso()) ? 0 : $this->annullaAperte($bloccato, $motivo, 'Evento eliminato')->count();
 
             $evento->delete();
 
@@ -661,7 +662,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
             $ore = (int) $evento->annullamento_entro_ore;
             $termine = $evento->data_evento->copy()->subHours($ore);
 
-            if (now()->greaterThan($termine)) {
+            if (OraItaliana::adesso()->greaterThan($termine)) {
                 throw PrenotazioneException::annullamentoOltreTermine($ore);
             }
         }
@@ -1056,7 +1057,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
             ->where(fn ($q) => $q->whereNull('sollecitato_il')
                 ->orWhere(fn ($q) => $q->whereDate('entro', '<', today())->whereColumn('sollecitato_il', '<=', 'entro')))
             ->whereHas('prenotazione', fn ($q) => $q->withoutGlobalScopes()->where('stato', Prenotazione::STATO_ACCONTO_PAGATO)
-                ->whereHas('evento', fn ($q) => $q->withoutGlobalScopes()->whereNull('deleted_at')->whereNull('annullato_at')->where('data_evento', '>', now())))
+                ->whereHas('evento', fn ($q) => $q->withoutGlobalScopes()->whereNull('deleted_at')->whereNull('annullato_at')->where('data_evento', '>', OraItaliana::adesso())))
             ->with(['prenotazione' => fn ($q) => $q->withoutGlobalScopes()])
             ->orderBy('id')->get()
             ->each(function (PagamentoPrenotazione $saldo) use (&$inviati): void {
@@ -1089,8 +1090,8 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
     {
         $eventoIds = Evento::allTenants()->nonAnnullati()
             ->whereBetween('data_evento', [
-                now()->addHours(self::ORE_PROMEMORIA_MIN),
-                now()->addHours(self::ORE_PROMEMORIA_MAX),
+                OraItaliana::adesso()->addHours(self::ORE_PROMEMORIA_MIN),
+                OraItaliana::adesso()->addHours(self::ORE_PROMEMORIA_MAX),
             ])
             ->pluck('id');
 

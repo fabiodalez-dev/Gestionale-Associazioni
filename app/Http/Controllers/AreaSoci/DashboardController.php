@@ -8,6 +8,7 @@ use App\Models\Carnet;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\AreaSoci\TesseraQrService;
+use App\Support\OraItaliana;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -35,7 +36,7 @@ class DashboardController extends Controller
             ->first();
 
         $prossimiEventi = $socio->eventi()
-            ->where('data_evento', '>=', now())
+            ->where('data_evento', '>=', OraItaliana::adesso())
             ->orderBy('data_evento')
             ->limit(5)
             ->get();

@@ -846,9 +846,12 @@
     "La tua iscrizione a :nome è attiva. Riceverai le comunicazioni via email.": "Your membership of :nome is active. You will receive updates by email.",
     "Email confermata: la richiesta è arrivata": "Email confirmed: your application has arrived",
     "L'associazione la valuterà e riceverai una risposta via email.": "The association will review it and you will receive a reply by email.",
+    "Sei già tra i soci o hai già una richiesta in attesa": "You are already a member or already have a pending application",
+    "Non devi fare altro: non abbiamo registrato una seconda richiesta. Per qualsiasi dubbio contatta l'associazione.": "There is nothing else to do: we have not recorded a second application. If in doubt, contact the association.",
     "Torna al modulo": "Back to the form",
     "Torna al sito dell'associazione": "Back to the association's website",
     "Ho letto e accetto lo Statuto dell'associazione.": "I have read and accept the association's Statute.",
+    "Vale anche per i familiari minorenni che iscrivi con questo modulo, come genitore o tutore.": "It also applies to the under-age family members you enrol with this form, as their parent or guardian.",
     "Leggi lo Statuto dell'associazione": "Read the association's Statute",
     "Un documento è cambiato mentre compilavi: rileggilo e invia di nuovo.": "A document changed while you were filling in the form: read it again and resend.",
     "Apri": "Open"

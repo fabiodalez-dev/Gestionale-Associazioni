@@ -4,6 +4,7 @@ namespace Tests\Feature\Asd;
 
 use App\Models\Associazione;
 use App\Models\Consenso;
+use App\Models\Documento;
 use App\Models\DocumentoSocio;
 use App\Models\FirmaModulo;
 use App\Models\IscrizioneDaConfermare;
@@ -13,7 +14,9 @@ use App\Models\RichiestaIscrizione;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\Asd\AllegatiIscrizione;
+use App\Services\Moduli\RegistroConsensi;
 use App\Settings\AsdSettings;
+use App\Settings\ModuliSettings;
 use App\Support\Media\RiduciImmagine;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -264,7 +267,7 @@ class ModuliFamiliariTest extends TestCase
                 $this->familiare('Luca', 'luca@example.com', '2016-05-01'),
                 $this->familiare('Marco', 'marco@example.com', '2018-05-01'),
             ],
-        ]))->assertSessionHasNoErrors()->assertSessionHas('success');
+        ]))->assertSessionHasNoErrors()->assertRedirect('/a/polisportiva/iscriviti/ricevuta');
 
         $this->assertSame(1, Socio::withoutGlobalScopes()->where('email', 'luca@example.com')->count());
         $this->assertSame(Socio::STATO_IN_ATTESA, $this->socioPerEmail('marco@example.com')->stato);
@@ -578,6 +581,29 @@ class ModuliFamiliariTest extends TestCase
         $paolo = $this->socioPerEmail('paolo@example.com');
         $this->assertFalse($paolo->privacy_consenso);
         $this->assertSame(0, Consenso::withoutGlobalScopes()->where('socio_id', $paolo->id)->count());
+    }
+
+    public function test_lo_statuto_accettato_vale_per_i_familiari_minorenni_e_non_per_i_maggiorenni(): void
+    {
+        $this->attivaAsd($this->associazione, ['familiari_modulo' => 2]);
+        Storage::disk('local')->put('prova/statuto.pdf', "%PDF-1.4\n");
+        $statuto = Documento::query()->create(['associazione_id' => $this->associazione->id, 'nome_file' => 'statuto.pdf', 'percorso_file' => 'prova/statuto.pdf', 'pubblico' => true, 'categoria_pubblica' => 'statuto']);
+        ModuliSettings::per($this->associazione)->aggiorna(['documento_statuto' => $statuto->id, 'accetta_statuto' => true]);
+
+        $this->get('/a/polisportiva/iscriviti')->assertOk()->assertSee('Vale anche per i familiari minorenni');
+        $this->inviaEConfermaIscrizioneOspite('/a/polisportiva/iscriviti', $this->datiOspite([
+            'consensi' => [RegistroConsensi::CHIAVE_STATUTO => '1'],
+            'familiari' => [
+                $this->familiare('Luca', 'luca@example.com', '2016-05-01'),
+                $this->familiare('Paolo', 'paolo@example.com', '1979-01-20'),
+            ],
+        ]))->assertSessionHasNoErrors();
+
+        $statuti = Consenso::withoutGlobalScopes()->where('chiave', RegistroConsensi::CHIAVE_STATUTO)->where('accettato', true)->get();
+        $this->assertCount(2, $statuti);
+        $this->assertTrue($statuti->contains('socio_id', $this->socioPerEmail('luca@example.com')->id));
+        $this->assertFalse($statuti->contains('socio_id', $this->socioPerEmail('paolo@example.com')->id));
+        $this->assertSame(['statuto.pdf'], $statuti->pluck('documento_nome')->unique()->all());
     }
 
     public function test_codice_fiscale_del_tutore_anche_per_i_familiari_minorenni(): void

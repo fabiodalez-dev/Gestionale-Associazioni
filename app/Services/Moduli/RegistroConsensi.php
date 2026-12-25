@@ -37,7 +37,7 @@ class RegistroConsensi
 
         return $statuto === null ? $consensi : [[
             'chiave' => self::CHIAVE_STATUTO,
-            'testo' => __('Ho letto e accetto lo Statuto dell\'associazione.'),
+            'testo' => $this->documenti->testoStatuto(),
             'obbligatorio' => true,
             'link_url' => $this->documenti->link($associazione, $statuto),
         ], ...$consensi];
@@ -90,14 +90,7 @@ class RegistroConsensi
 
         $this->registraInformativa($associazione, $socio, $origine, $ip, $documenti['informativa'] ?? null);
 
-        if (isset($documenti['statuto'])) {
-            Consenso::query()->withoutGlobalScopes()->create($base + [
-                'chiave' => self::CHIAVE_STATUTO,
-                'testo' => __('Ho letto e accetto lo Statuto dell\'associazione.'),
-                'accettato' => filter_var($risposte[self::CHIAVE_STATUTO] ?? false, FILTER_VALIDATE_BOOLEAN),
-                ...$this->documento($documenti['statuto']),
-            ]);
-        }
+        $this->registraStatuto($associazione, $socio, $risposte, $origine, $ip, $documenti['statuto'] ?? null);
 
         foreach ($associazione->impostazioni(ModuliSettings::class)->elencoConsensi() as $consenso) {
             Consenso::query()->withoutGlobalScopes()->create($base + [
@@ -106,6 +99,30 @@ class RegistroConsensi
                 'accettato' => filter_var($risposte[$consenso['chiave']] ?? false, FILTER_VALIDATE_BOOLEAN),
             ]);
         }
+    }
+
+    /**
+     * Lo Statuto accettato: da chi compila per sé e, come genitore o tutore,
+     * per i familiari minorenni.
+     *
+     * @param  array<string, mixed>  $risposte
+     * @param  ?array{nome: string, impronta: ?string, testo: string}  $documento
+     */
+    public function registraStatuto(Associazione $associazione, Socio $socio, array $risposte, string $origine, ?string $ip, ?array $documento): void
+    {
+        if ($documento === null) {
+            return;
+        }
+        Consenso::query()->withoutGlobalScopes()->create([
+            'associazione_id' => $associazione->id,
+            'socio_id' => $socio->id,
+            'origine' => $origine,
+            'ip' => $ip,
+            'chiave' => self::CHIAVE_STATUTO,
+            'testo' => $documento['testo'],
+            'accettato' => filter_var($risposte[self::CHIAVE_STATUTO] ?? false, FILTER_VALIDATE_BOOLEAN),
+            ...$this->documento($documento),
+        ]);
     }
 
     /**

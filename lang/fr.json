@@ -853,9 +853,12 @@
     "La tua iscrizione a :nome è attiva. Riceverai le comunicazioni via email.": "Votre adhésion à :nome est active. Vous recevrez les communications par e-mail.",
     "Email confermata: la richiesta è arrivata": "E-mail confirmé : la demande est arrivée",
     "L'associazione la valuterà e riceverai una risposta via email.": "L'association l'examinera et vous recevrez une réponse par e-mail.",
+    "Sei già tra i soci o hai già una richiesta in attesa": "Vous êtes déjà membre ou vous avez déjà une demande en attente",
+    "Non devi fare altro: non abbiamo registrato una seconda richiesta. Per qualsiasi dubbio contatta l'associazione.": "Vous n'avez rien d'autre à faire : nous n'avons pas enregistré de deuxième demande. En cas de doute, contactez l'association.",
     "Torna al modulo": "Retour au formulaire",
     "Torna al sito dell'associazione": "Retour au site de l'association",
     "Ho letto e accetto lo Statuto dell'associazione.": "J'ai lu et j'accepte les Statuts de l'association.",
+    "Vale anche per i familiari minorenni che iscrivi con questo modulo, come genitore o tutore.": "Cela vaut aussi pour les membres mineurs de la famille que vous inscrivez avec ce formulaire, en tant que parent ou tuteur.",
     "Leggi lo Statuto dell'associazione": "Lire les Statuts de l'association",
     "Un documento è cambiato mentre compilavi: rileggilo e invia di nuovo.": "Un document a changé pendant que vous remplissiez le formulaire : relisez-le et envoyez de nouveau.",
     "Apri": "Ouvrir"

@@ -6,6 +6,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ### Novità
 
+- **Diventa volontario.** Da Mansioni scegli quali posizioni mostrare sul sito, con impegno, sede e che cosa serve. Chi è interessato lascia pochi dati, e per un minorenne quelli di un genitore o tutore; il sito non dice mai se una persona è già socia o già candidata. Le candidature si seguono nella pagina «Candidature volontari»: colloquio, rifiuto o accoglienza, che crea o collega la scheda socio e, se vuoi, iscrive nel registro dei volontari. Quando metti sul sito la prima posizione, il tempo per le candidature chiuse diventa sei mesi: lo cambi in «Conservazione dei dati», dove confermi tu ogni cancellazione. Finché non pubblichi una posizione la pagina non esiste. Alla persona non parte nessuna email: la contatti tu. I testi delle posizioni non si traducono da soli.
 - **Attestati di partecipazione.** Dalla pagina di un evento o di un corso si prepara il modello (titolo, ore, testo, chi firma) e si rilascia l'attestato ai soci presenti, uno alla volta o a tutti insieme. Per un corso scrivi tu a quante lezioni bisogna essere stati. Ogni PDF ha un codice e un QR: chi li controlla vede titolo, nome abbreviato, ore e data, e se l'attestato è stato annullato. Il socio lo scarica dalla sua area, il tutore anche per il minore; la scheda del socio mostra le ore dell'anno. L'email con il link parte solo se premi il pulsante. Gli attestati sono solo per i soci, non per chi partecipa da ospite.
 
 ## [0.11.1] - 2026-12-24

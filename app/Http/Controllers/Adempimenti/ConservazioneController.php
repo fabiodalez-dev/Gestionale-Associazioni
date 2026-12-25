@@ -42,7 +42,7 @@ class ConservazioneController extends Controller
         $regole = [];
         $nomi = [];
         foreach (RegolaConservazione::CATEGORIE as $categoria => $voce) {
-            $regole['mesi.'.$categoria] = ['nullable', 'integer', 'min:'.RegolaConservazione::MESI_MINIMI, 'max:'.RegolaConservazione::MESI_MASSIMI];
+            $regole['mesi.'.$categoria] = ['nullable', 'integer', 'min:'.$voce['minimo'], 'max:'.RegolaConservazione::MESI_MASSIMI];
             $nomi['mesi.'.$categoria] = 'mesi per «'.$voce['nome'].'»';
         }
         $dati = $request->validate($regole, [], $nomi);

@@ -20,6 +20,7 @@ return [
         'importo' => 'amount',
         'frequenza' => 'frequency',
         'posti' => 'places',
+        'messaggio' => 'message',
         'privacy' => 'privacy policy',
         'tutore_nome' => 'guardian\'s name',
         'tutore_telefono' => 'guardian\'s phone',

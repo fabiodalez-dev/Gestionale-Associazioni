@@ -4,6 +4,7 @@ namespace App\Services\Privacy;
 
 use App\Models\Account;
 use App\Models\Beneficiario;
+use App\Models\CandidaturaVolontario;
 use App\Models\Cessazione;
 use App\Models\Istruttore;
 use App\Models\RegolaConservazione;
@@ -69,6 +70,7 @@ class Conservazione
                         $riga instanceof Socio => $this->soci->riduci($riga),
                         $riga instanceof RichiestaIscrizione => activity()->withoutLogging(fn () => $riga->forceFill(['dati_form' => [], 'motivo_rifiuto' => null, 'ricorso_motivi' => null])->save()),
                         $riga instanceof Beneficiario => $riga->riduci(),
+                        $riga instanceof CandidaturaVolontario => $riga->delete(),
                         $riga instanceof Account => activity()->withoutLogging(fn () => $riga->anonimizza()),
                         default => null,
                     };
@@ -97,7 +99,7 @@ class Conservazione
             ->whereIn('categoria', array_keys(RegolaConservazione::CATEGORIE))->orderBy('categoria')->pluck('mesi', 'categoria')->all();
     }
 
-    /** @return Builder<Socio>|Builder<RichiestaIscrizione>|Builder<Beneficiario>|Builder<Account> */
+    /** @return Builder<Socio>|Builder<RichiestaIscrizione>|Builder<Beneficiario>|Builder<Account>|Builder<CandidaturaVolontario> */
     private function query(string $categoria, string $associazioneId, int $mesi): Builder
     {
         $limite = today()->subMonthsNoOverflow($mesi);
@@ -112,6 +114,8 @@ class Conservazione
             'beneficiari' => Beneficiario::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)
                 ->whereNull('ridotto_il')->whereNotNull('dati')->where('created_at', '<', $limite)
                 ->whereDoesntHave('interventi', fn (Builder $q) => $q->withoutGlobalScopes()->whereDate('data', '>=', $limite->toDateString())),
+            'candidature_volontari' => CandidaturaVolontario::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)
+                ->whereNotIn('stato', CandidaturaVolontario::APERTE)->where('decisa_il', '<', $limite),
             default => $this->accountInutilizzati($associazioneId, $limite),
         };
     }
@@ -161,6 +165,7 @@ class Conservazione
             $m instanceof RichiestaIscrizione => ['nome' => trim(($m->dati_form['nome'] ?? '').' '.($m->dati_form['cognome'] ?? '')) ?: 'Domanda senza nome', 'dettaglio' => 'rifiutata il '.$data($m->gestita_at)],
             // Chi cura la conservazione può non avere il permesso sulle schede: solo il codice
             $m instanceof Beneficiario => ['nome' => $m->codice, 'dettaglio' => 'registrato il '.$data($m->created_at)],
+            $m instanceof CandidaturaVolontario => ['nome' => $m->nome_completo, 'dettaglio' => mb_strtolower(CandidaturaVolontario::STATI[$m->stato]).' il '.$data($m->decisa_il)],
             $m instanceof Account => ['nome' => trim($m->nome.' '.$m->cognome), 'dettaglio' => $m->ultimo_accesso_at === null ? 'mai entrato, creato il '.$data($m->created_at) : 'ultimo accesso il '.$data($m->ultimo_accesso_at)],
             default => ['nome' => '', 'dettaglio' => ''],
         };

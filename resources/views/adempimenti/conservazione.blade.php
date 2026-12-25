@@ -15,7 +15,7 @@
         @foreach (\App\Models\RegolaConservazione::CATEGORIE as $codice => $voce)
             <div class="row g-2 mb-3">
                 <div class="col-md-8"><strong>{{ $voce['nome'] }}</strong><div class="small text-muted" id="aiuto-{{ $codice }}">{{ $voce['cosa'] }}</div></div>
-                <div class="col-md-4"><label class="form-label" for="mesi-{{ $codice }}">Mesi {{ $voce['da'] }}</label><input type="number" class="form-control" id="mesi-{{ $codice }}" name="mesi[{{ $codice }}]" value="{{ old('mesi.'.$codice, $regole[$codice] ?? '') }}" min="{{ \App\Models\RegolaConservazione::MESI_MINIMI }}" max="{{ \App\Models\RegolaConservazione::MESI_MASSIMI }}" aria-describedby="aiuto-{{ $codice }}" @cannot('create', \App\Models\RegolaConservazione::class) disabled @endcannot></div>
+                <div class="col-md-4"><label class="form-label" for="mesi-{{ $codice }}">Mesi {{ $voce['da'] }}</label><input type="number" class="form-control" id="mesi-{{ $codice }}" name="mesi[{{ $codice }}]" value="{{ old('mesi.'.$codice, $regole[$codice] ?? '') }}" min="{{ $voce['minimo'] }}" max="{{ \App\Models\RegolaConservazione::MESI_MASSIMI }}" aria-describedby="aiuto-{{ $codice }}" @cannot('create', \App\Models\RegolaConservazione::class) disabled @endcannot></div>
             </div>
         @endforeach
         @can('create', \App\Models\RegolaConservazione::class)

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Annuncio;
 use App\Models\Associazione;
 use App\Models\Evento;
+use App\Models\Mansione;
 use App\Services\Asd\IscrizioneCorsoOnline;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -74,6 +75,10 @@ class SitemapController extends Controller
 
         if ($associazione->iscrizioni()->iscrizioni_socio_aperte) {
             $pagine['pubblico.iscriviti'] = ['monthly', '0.6'];
+        }
+
+        if (Mansione::allTenants()->where('associazione_id', $associazione->id)->where('pubblica', true)->exists()) {
+            $pagine['pubblico.volontariato.index'] = ['weekly', '0.6'];
         }
 
         $xml = $this->apri('urlset');

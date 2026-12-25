@@ -2721,6 +2721,29 @@ CREATE TABLE `ore_istruttori` (
   CONSTRAINT `ore_istruttori_registrato_da_foreign` FOREIGN KEY (`registrato_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `pagamenti_cumulativi`;
+CREATE TABLE `pagamenti_cumulativi` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `account_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `codice` varchar(8) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `importo` decimal(10,2) NOT NULL,
+  `gateway` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `gateway_transaction_id` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `incassato_il` datetime DEFAULT NULL,
+  `riepilogo_il` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `pagamenti_cumulativi_associazione_id_codice_unique` (`associazione_id`,`codice`),
+  KEY `pagamenti_cumulativi_account_id_foreign` (`account_id`),
+  KEY `pagamenti_cumulativi_socio_id_foreign` (`socio_id`),
+  CONSTRAINT `pagamenti_cumulativi_account_id_foreign` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `pagamenti_cumulativi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `pagamenti_cumulativi_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `pagamenti_da_verificare`;
 CREATE TABLE `pagamenti_da_verificare` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -2782,6 +2805,30 @@ CREATE TABLE `pagamenti_satispay` (
   UNIQUE KEY `pagamenti_satispay_associazione_id_pagamento_id_unique` (`associazione_id`,`pagamento_id`),
   KEY `pagamenti_satispay_chiuso_il_created_at_index` (`chiuso_il`,`created_at`),
   CONSTRAINT `pagamenti_satispay_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `pagamento_cumulativo_righe`;
+CREATE TABLE `pagamento_cumulativo_righe` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `pagamento_cumulativo_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `quota_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `posizione` smallint unsigned NOT NULL,
+  `descrizione` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `importo` decimal(10,2) NOT NULL,
+  `esito` varchar(15) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `pagamento_cumulativo_righe_associazione_id_foreign` (`associazione_id`),
+  KEY `pagamento_cumulativo_righe_pagamento_cumulativo_id_foreign` (`pagamento_cumulativo_id`),
+  KEY `pagamento_cumulativo_righe_quota_id_foreign` (`quota_id`),
+  KEY `pagamento_cumulativo_righe_socio_id_foreign` (`socio_id`),
+  CONSTRAINT `pagamento_cumulativo_righe_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `pagamento_cumulativo_righe_pagamento_cumulativo_id_foreign` FOREIGN KEY (`pagamento_cumulativo_id`) REFERENCES `pagamenti_cumulativi` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `pagamento_cumulativo_righe_quota_id_foreign` FOREIGN KEY (`quota_id`) REFERENCES `quote` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `pagamento_cumulativo_righe_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `password_reset_tokens`;
@@ -3694,14 +3741,17 @@ CREATE TABLE `righe_banca` (
   `nome_file` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `pagamento_cumulativo_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `righe_banca_associazione_id_impronta_unique` (`associazione_id`,`impronta`),
   KEY `righe_banca_movimento_id_foreign` (`movimento_id`),
   KEY `righe_banca_distinta_id_foreign` (`distinta_id`),
   KEY `righe_banca_associazione_id_stato_data_index` (`associazione_id`,`stato`,`data`),
+  KEY `righe_banca_pagamento_cumulativo_id_foreign` (`pagamento_cumulativo_id`),
   CONSTRAINT `righe_banca_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `righe_banca_distinta_id_foreign` FOREIGN KEY (`distinta_id`) REFERENCES `distinte_sepa` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `righe_banca_movimento_id_foreign` FOREIGN KEY (`movimento_id`) REFERENCES `movimenti` (`id`) ON DELETE SET NULL
+  CONSTRAINT `righe_banca_movimento_id_foreign` FOREIGN KEY (`movimento_id`) REFERENCES `movimenti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `righe_banca_pagamento_cumulativo_id_foreign` FOREIGN KEY (`pagamento_cumulativo_id`) REFERENCES `pagamenti_cumulativi` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `rimborsi_spese`;
@@ -5157,6 +5207,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_070001_add_controllo_dominio_to_smtp_settings', 1),
 ('2026_12_26_080001_create_movimenti_ricorrenti_tables', 1),
 ('2026_12_26_100000_create_modelli_delibera_table', 1),
+('2026_12_26_100001_create_pagamenti_cumulativi_tables', 1),
 ('2026_12_26_110000_create_abilitazioni_tables', 1),
 ('2026_12_26_120000_create_sinistri_table', 1),
 ('2026_12_26_120001_add_accesso_fino_al_to_utenti_table', 1),

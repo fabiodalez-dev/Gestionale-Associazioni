@@ -7,11 +7,16 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Quote\RegistraPagamentoRequest;
 use App\Models\PaymentGatewaySetting;
 use App\Models\Quota;
+use App\Models\Socio;
+use App\Services\Pagamenti\PagamentiCumulativi;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Pagamenti\QuotaGiaPagataException;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Registrazione pagamento manuale e generazione link di pagamento pubblico.
@@ -59,6 +64,40 @@ class PagamentoQuotaController extends Controller
         }
 
         return $this->tornaAlleQuote($quota)->with('success', 'Pagamento registrato con successo.');
+    }
+
+    /**
+     * POST /soci/{socio}/quote/incassa — più quote del socio e del suo nucleo
+     * con un incasso solo: tutte o nessuna, ognuna con ricevuta e movimento.
+     */
+    public function insieme(RegistraPagamentoRequest $request, Socio $socio): RedirectResponse
+    {
+        $this->authorize('view', $socio);
+        $dati = $request->validate([
+            'payment_method' => ['required', Rule::in(RegistraPagamentoRequest::METODI_OFFLINE)],
+            'quote' => ['required', 'array', 'min:2', 'max:'.PagamentiCumulativi::MASSIMO],
+            'quote.*' => ['string', 'uuid', 'distinct'],
+        ], ['quote.required' => 'Scegli almeno due quote.', 'quote.min' => 'Scegli almeno due quote.']);
+
+        try {
+            $totale = DB::transaction(function () use ($request, $dati, $socio): float {
+                $quote = PagamentiCumulativi::daIncassare($socio)->whereIn('id', $dati['quote'])->orderBy('id')->lockForUpdate()->get();
+                if ($quote->count() !== count($dati['quote'])) {
+                    throw ValidationException::withMessages(['quote' => 'Una delle quote risulta già pagata o non è più disponibile: non è stato registrato nulla.']);
+                }
+                foreach ($quote as $quota) {
+                    $this->authorize('registraPagamento', $quota);
+                    $this->paymentService->registerOfflinePayment($quota, $dati['payment_method'], (string) $request->input('payment_date'), $request->user(), $request->pagante());
+                }
+
+                return (float) $quote->sum(fn (Quota $q): float => (float) $q->importo);
+            }, 3);
+        } catch (QuotaGiaPagataException) {
+            throw ValidationException::withMessages(['quote' => 'Una delle quote risulta già pagata: non è stato registrato nulla.']);
+        }
+
+        return redirect()->route('soci.show', ['socio' => $socio, 'tab' => 'quote-tessere'])
+            ->with('success', count($dati['quote']).' quote pagate, in tutto € '.number_format($totale, 2, ',', '.').'.');
     }
 
     /**

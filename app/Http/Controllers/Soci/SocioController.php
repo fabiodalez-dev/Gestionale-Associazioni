@@ -21,6 +21,7 @@ use App\Models\Tag;
 use App\Models\Tessera;
 use App\Models\TesseramentoSportivo;
 use App\Models\TipoSocio;
+use App\Services\Pagamenti\PagamentiCumulativi;
 use App\Services\Quote\FiltroQuote;
 use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\ColonneElencoSoci;
@@ -225,6 +226,8 @@ class SocioController extends Controller
                 ->orderByDesc('data_scadenza')->get()
                 // Già caricato: le azioni di ogni riga leggono nome e tutore
                 ->each(fn (Quota $q) => $q->setRelation('socio', $socio)),
+            // Con le quote del nucleo: allo sportello spesso paga uno per tutti
+            'quoteInsieme' => PagamentiCumulativi::daIncassare($socio)->with('socio')->orderBy('data_scadenza')->orderBy('id')->limit(PagamentiCumulativi::MASSIMO)->get(),
             'riepilogoQuote' => [
                 'versato' => (float) $tutte->filter(fn (Quota $q) => $q->isPagata())->sum(fn (Quota $q) => (float) $q->importo),
                 'da_pagare' => (float) $aperte->sum(fn (Quota $q) => (float) $q->importo),

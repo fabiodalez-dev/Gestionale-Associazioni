@@ -176,6 +176,8 @@ class BilancioSocialeService
             ->sortByDesc('ore')
             ->all();
 
+        $ore = $this->volontariato->totali($inizio, $fine);
+
         return [
             'soci_fine_anno' => (clone $soci)->count(),
             'soci_per_tipo' => $perTipo,
@@ -185,7 +187,8 @@ class BilancioSocialeService
             'volontari' => $volontari,
             'ore_volontariato' => $confronto['corrente']['ore_volontariato'],
             'mansioni_volontari' => $mansioni,
-            'valore_volontariato' => $this->volontariato->totali($inizio, $fine)['valore'],
+            'valore_volontariato' => $ore['valore'],
+            'ore_senza_tariffa' => $ore['senza_tariffa'],
         ];
     }
 

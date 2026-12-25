@@ -181,6 +181,7 @@ class ControlloSoglie
         $percento = fn (float $su): string => $su > 0 ? number_format($ricavi * 100 / $su, 1, ',', '.').'%' : 'non calcolabile';
         $ore = rtrim(rtrim(number_format($volontari['senza_tariffa'], 2, ',', '.'), '0'), ',');
         $lavoro = match (true) {
+            $volontari['valore'] <= 0 && $volontari['senza_tariffa'] > 0 => "Nei costi la legge conta anche il lavoro dei volontari, che qui non c'è: {$ore} ore non hanno una tariffa. In «Valore delle ore» scrivi le tariffe, se mancano, e assegnale a queste ore.",
             $volontari['valore'] <= 0 => 'Nei costi la legge conta anche il lavoro dei volontari, che qui non c\'è: scrivi le tariffe in «Valore delle ore».',
             $volontari['senza_tariffa'] > 0 => 'Nei costi c\'è anche il lavoro dei volontari iscritti nel registro, '.$this->euro($volontari['valore']).", ma {$ore} ore non hanno ancora una tariffa.",
             default => 'Nei costi c\'è anche il lavoro dei volontari iscritti nel registro, '.$this->euro($volontari['valore']).'.',

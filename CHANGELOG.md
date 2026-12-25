@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.14.0] - 2026-12-26
+
+Soci e volontari: attestati, posizioni aperte sul sito, scambio dei turni, documenti per i soci, prese visione, dimissioni online e verbali firmati. 7 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione.
+
 ### Novità
 
 - **Attestati di partecipazione.** Dalla pagina di un evento o di un corso si prepara il modello (titolo, ore, testo, chi firma) e si rilascia l'attestato ai soci presenti, uno alla volta o a tutti insieme. Per un corso scrivi tu a quante lezioni bisogna essere stati. Ogni PDF ha un codice e un QR: chi li controlla vede titolo, nome abbreviato, ore e data, e se l'attestato è stato annullato. Il socio lo scarica dalla sua area, il tutore anche per il minore; la scheda del socio mostra le ore dell'anno. L'email con il link parte solo se premi il pulsante. Gli attestati sono solo per i soci, non per chi partecipa da ospite.

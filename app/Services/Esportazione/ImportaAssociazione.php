@@ -44,6 +44,9 @@ class ImportaAssociazione
 
     private const DISCHI = ['local', 'public', 'media_private'];
 
+    /** Di una persona: senza di lei la riga si toglie, con il campo vuoto diventerebbe di tutti. */
+    private const PERSONALI = ['modelli_esportazione.user_id', 'saved_filters.user_id'];
+
     private const IMMAGINI = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
     /** @var array<string, ZipArchive> */
@@ -342,7 +345,7 @@ class ImportaAssociazione
                         ->distinct()->pluck($colonna);
                     foreach ($orfani->chunk(500) as $valori) {
                         $query = $this->mappa->query($tabella, $associazioneId)->whereIn($colonna, $valori->all());
-                        if ($obbligatorie->has($colonna)) {
+                        if ($obbligatorie->has($colonna) || in_array($tabella.'.'.$colonna, self::PERSONALI, true)) {
                             $eliminate += $n = $query->delete();
                         } else {
                             $n = $query->update([$colonna => null]);

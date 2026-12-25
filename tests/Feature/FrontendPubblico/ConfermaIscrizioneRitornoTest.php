@@ -35,7 +35,8 @@ class ConfermaIscrizioneRitornoTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->associazione = Associazione::factory()->create(['slug' => 'circolo', 'frontend_pubblico_attivo' => true, 'iscrizioni_socio_aperte' => true]);
+        // Nome fisso: a caso può uscire «Giuliani e figli», che contiene il nome di chi si iscrive
+        $this->associazione = Associazione::factory()->create(['slug' => 'circolo', 'nome' => 'Circolo di prova', 'frontend_pubblico_attivo' => true, 'iscrizioni_socio_aperte' => true]);
         $this->withoutMiddleware(ProtectAgainstSpam::class);
         Notification::fake();
     }

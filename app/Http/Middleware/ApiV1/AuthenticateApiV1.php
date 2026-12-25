@@ -4,6 +4,7 @@ namespace App\Http\Middleware\ApiV1;
 
 use App\Models\ApiKey;
 use App\Models\Utente;
+use App\Services\Accesso\ObbligoDoppioFattore;
 use App\Services\ApiV1\ApiClientContext;
 use Closure;
 use Illuminate\Http\JsonResponse;
@@ -27,7 +28,9 @@ use Symfony\Component\HttpFoundation\Response;
  *    Il separatore `|` del formato Sanctum distingue i due meccanismi.
  *
  * Codici errore con parità legacy: auth_missing, auth_invalid, key_disabled,
- * association_disabled, key_expired, permission_denied.
+ * association_disabled, key_expired, permission_denied. In più
+ * two_factor_required, se l'associazione chiede il doppio fattore al
+ * proprietario del token e il tempo per attivarlo è finito.
  *
  * Uso: ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':soci:read'])
  * (il throttle va PRIMA, così anche i tentativi falliti sono limitati).
@@ -192,6 +195,11 @@ class AuthenticateApiV1
 
         if ($utente->associazione_id && ! $associazione?->attiva) {
             return $this->error(403, 'association_disabled', 'L\'associazione collegata a questo token non è attiva.');
+        }
+
+        // Il token non aggira il doppio fattore chiesto dall'associazione
+        if (app(ObbligoDoppioFattore::class)->bloccato($utente)) {
+            return $this->error(403, 'two_factor_required', 'Il proprietario del token deve prima attivare il doppio fattore dal suo profilo.');
         }
 
         $context = new ApiClientContext(

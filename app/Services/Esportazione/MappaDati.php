@@ -49,6 +49,7 @@ class MappaDati
         'segnalazioni_safeguarding' => 'segnalazioni riservate, le legge solo il responsabile safeguarding',
         'activity_log' => 'registro delle modifiche, legato a questa installazione',
         'accessi' => 'registro degli accessi, legato a questa installazione',
+        'sessioni_staff' => 'dispositivi da cui entra lo staff, legati a questa installazione',
         'notifications' => 'avvisi già mostrati agli utenti',
         'email_queue' => 'email ancora da inviare',
         'iscrizioni_da_confermare' => 'domande di iscrizione non ancora confermate, si cancellano dopo 48 ore',
@@ -86,7 +87,7 @@ class MappaDati
         'feedback_eventi' => ['token'],
         'quote' => ['payment_token', 'payment_token_expires'],
         'soci' => ['email_opt_out_token', 'password_hash', 'password_reset_token', 'password_reset_expires', 'rinnovo_token', 'rinnovo_token_expires'],
-        'utenti' => ['password_hash', 'invito_token', 'invito_scade_at', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at'],
+        'utenti' => ['password_hash', 'invito_token', 'invito_scade_at', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at', 'obbligo_2fa_dal'],
     ];
 
     /** Gruppi di impostazioni con credenziali di servizi esterni. */

@@ -29,6 +29,11 @@
                             <strong>{{ $utente->nome_completo }}</strong>
                             <div class="small text-muted">{{ $utente->email }}</div>
                             @unless ($utente->attivo)<span class="badge bg-secondary-subtle text-secondary-emphasis">Disattivato</span>@endunless
+                            @if ($utente->hasEnabledTwoFactorAuthentication())
+                                <span class="badge bg-success-subtle text-success-emphasis">Doppio fattore attivo</span>
+                            @elseif ($scadenza = $scadenze2fa[$utente->id])
+                                <span class="badge {{ $scadenza->isPast() ? 'bg-danger-subtle text-danger-emphasis' : 'bg-warning-subtle text-warning-emphasis' }}">Doppio fattore da attivare {{ $scadenza->isPast() ? '(tempo finito il ' : '(entro il ' }}{{ $scadenza->format('d/m/Y') }})</span>
+                            @endif
                         </td>
                         <td>
                             @if ($utente->isAdminAssociazione())
@@ -110,6 +115,8 @@
         Nuovi utenti e cambi tra amministratore e operatore si gestiscono dalla pagina Utenti del super admin.
     </div>
 </div>
+
+@include('struttura.ruoli._sicurezza')
 
 <div class="card">
     <div class="card-header"><h5 class="card-title mb-0"><i class="bi bi-grid-3x3 me-1"></i>Cosa può fare ogni ruolo</h5></div>

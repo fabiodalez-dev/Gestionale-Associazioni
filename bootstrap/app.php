@@ -4,6 +4,7 @@ use App\Http\Middleware\AllineaSchemaDopoAggiornamento;
 use App\Http\Middleware\EnsureCorsiAttivi;
 use App\Http\Middleware\EnsureInstalled;
 use App\Http\Middleware\EnsureModalitaAsd;
+use App\Http\Middleware\EnsureStaff2fa;
 use App\Http\Middleware\EnsureSuperAdmin2fa;
 use App\Http\Middleware\EnsureTenantSelected;
 use App\Http\Middleware\EnsureUtenteAttivo;
@@ -63,6 +64,8 @@ return Application::configure(basePath: dirname(__DIR__))
             EnsureUtenteAttivo::class,
             // 2FA obbligatoria per il super admin (SUPER_ADMIN_2FA_OBBLIGATORIA)
             EnsureSuperAdmin2fa::class,
+            // 2FA chiesta dall'associazione al suo staff (Ruoli e permessi)
+            EnsureStaff2fa::class,
             SecurityHeaders::class,
             AddCspHeaders::class,
         ]);

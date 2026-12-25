@@ -3859,6 +3859,24 @@ CREATE TABLE `servizi_corso` (
   CONSTRAINT `servizi_corso_corso_id_foreign` FOREIGN KEY (`corso_id`) REFERENCES `corsi` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `sessioni_staff`;
+CREATE TABLE `sessioni_staff` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `utente_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `dispositivo` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `descrizione` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `ip` varchar(45) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `ricordami` tinyint(1) NOT NULL DEFAULT '0',
+  `ultimo_uso_at` datetime NOT NULL,
+  `chiusa_il` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_sessioni_staff_dispositivo` (`utente_id`,`dispositivo`),
+  KEY `idx_sessioni_staff_uso` (`ultimo_uso_at`),
+  CONSTRAINT `sessioni_staff_utente_id_foreign` FOREIGN KEY (`utente_id`) REFERENCES `utenti` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `sessions`;
 CREATE TABLE `sessions` (
   `id` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -4524,6 +4542,7 @@ CREATE TABLE `utenti` (
   `two_factor_confirmed_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `obbligo_2fa_dal` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `utenti_email_unique` (`email`),
   KEY `utenti_associazione_id_index` (`associazione_id`),
@@ -4965,6 +4984,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_150000_create_moduli_tables', 1),
 ('2026_12_26_160000_create_conservazione_tables', 1),
 ('2026_12_26_170000_create_esportazioni_table', 1),
-('2026_12_26_180000_create_beneficiari_tables', 1);
+('2026_12_26_180000_create_beneficiari_tables', 1),
+('2026_12_26_230001_create_sessioni_staff_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

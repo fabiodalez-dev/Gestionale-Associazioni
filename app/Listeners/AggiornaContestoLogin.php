@@ -3,6 +3,7 @@
 namespace App\Listeners;
 
 use App\Models\Utente;
+use App\Services\Accesso\ObbligoDoppioFattore;
 use App\Support\RuoliAssociazione;
 use Illuminate\Auth\Events\Login;
 use Spatie\Permission\Models\Role;
@@ -11,7 +12,8 @@ use Spatie\Permission\Models\Role;
  * Al login di un utente backend (guard web):
  * - aggiorna `last_login` (comportamento legacy);
  * - imposta in sessione il contesto tenant (`associazione_id`, `associazione_nome`);
- * - allinea i ruoli spatie/permission alla colonna legacy `utenti.ruolo`, preservando le cariche.
+ * - allinea i ruoli spatie/permission alla colonna legacy `utenti.ruolo`, preservando le cariche;
+ * - fa partire il conto del doppio fattore, se l'associazione lo chiede.
  */
 class AggiornaContestoLogin
 {
@@ -34,6 +36,7 @@ class AggiornaContestoLogin
         ]);
 
         $this->allineaRuoli($utente);
+        app(ObbligoDoppioFattore::class)->allinea($utente);
     }
 
     /**

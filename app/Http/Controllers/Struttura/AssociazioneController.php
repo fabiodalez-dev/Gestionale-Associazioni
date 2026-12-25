@@ -14,6 +14,7 @@ use App\Models\Quota;
 use App\Models\RichiestaRegistrazione;
 use App\Models\Sede;
 use App\Models\Utente;
+use App\Services\Accesso\CambioCariche;
 use App\Services\Struttura\CloneAssociazioneConfigService;
 use App\Services\Struttura\LogoAssociazione;
 use App\Services\Verifica\DocumentoVerificaService;
@@ -419,6 +420,7 @@ class AssociazioneController extends Controller
             $utente->syncRoles([Role::findOrCreate(Utente::RUOLO_ADMIN_ASSOCIAZIONE, 'web')]);
         }
         $utente->save();
+        app(CambioCariche::class)->fatto($utente, [], auth('web')->user());
 
         // Lo scollegamento disattiva l'utente, ma un utente disattivato per
         // altri motivi (es. sospeso dal super admin) non è distinguibile:
@@ -451,6 +453,7 @@ class AssociazioneController extends Controller
         ]);
 
         $utente->assignRole(Role::findOrCreate(Utente::RUOLO_ADMIN_ASSOCIAZIONE, 'web'));
+        app(CambioCariche::class)->fatto($utente, [], auth('web')->user());
     }
 
     /**

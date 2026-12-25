@@ -32,7 +32,15 @@
         </div>
     @endif
 
+    @if ($staffBloccato)
+        <div class="alert alert-warning d-flex align-items-start" role="alert">
+            <i class="bi bi-shield-lock me-2 fs-5"></i>
+            <div>{{ $messaggioBlocco }}</div>
+        </div>
+    @endif
+
     <div class="row g-4">
+        @unless ($staffBloccato)
         {{-- Cambio password --}}
         <div class="col-12 col-lg-6">
             <div class="card h-100">
@@ -64,6 +72,8 @@
                 </div>
             </div>
         </div>
+
+        @endunless
 
         {{-- Autenticazione a due fattori --}}
         <div class="col-12 col-lg-6">
@@ -131,7 +141,7 @@
                                     <i class="bi bi-arrow-repeat me-1"></i>Rigenera codici di recupero
                                 </button>
                             </form>
-                            <form method="POST" action="{{ route('two-factor.disable') }}" data-conferma="Disattivare l'autenticazione a due fattori?">
+                            <form method="POST" action="{{ route('two-factor.disable') }}" data-conferma="{{ $twoFactorChiesta ? 'La tua associazione chiede il doppio fattore: se lo disattivi e il tempo è finito, potrai solo riattivarlo. Disattivarlo?' : 'Disattivare l\'autenticazione a due fattori?' }}">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="btn btn-outline-danger btn-sm">
@@ -143,5 +153,9 @@
                 </div>
             </div>
         </div>
+
+        @unless ($staffBloccato || ($twoFactorObbligatoria ?? false))
+            @include('profile._dispositivi')
+        @endunless
     </div>
 @endsection

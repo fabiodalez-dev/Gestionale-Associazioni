@@ -41,6 +41,12 @@
             <main class="main-content" id="mainContent">
                 <div class="page-container" data-page="{{ \Illuminate\Support\Str::slug(request()->route()?->getName() ?? 'dashboard') }}">
                     @include('partials.flash')
+                    @if ($entro = request()->attributes->get(\App\Http\Middleware\EnsureStaff2fa::ENTRO))
+                        <div class="alert alert-warning mt-3" role="alert" data-avviso-doppio-fattore>
+                            <i class="bi bi-shield-lock me-1"></i>La tua associazione chiede il doppio fattore: attivalo entro il <strong>{{ $entro }}</strong>. Dopo quel giorno potrai usare il gestionale solo dopo averlo attivato.
+                            @unless (request()->routeIs('profile.show'))<a href="{{ route('profile.show') }}" class="alert-link">Attivalo ora</a>@endunless
+                        </div>
+                    @endif
                     @yield('content')
                 </div>
             </main>

@@ -3,7 +3,10 @@
 namespace App\Listeners;
 
 use App\Models\Accesso;
+use App\Models\Utente;
+use App\Services\Accesso\SessioniStaff;
 use App\Support\AccountTentativoAccesso;
+use Closure;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
@@ -24,6 +27,8 @@ class RegistraAccesso
 {
     public function registraLogin(Login $event): void
     {
+        // Prima di scrivere la riga: il dispositivo si cerca negli accessi già fatti
+        $this->dispositivo(fn (SessioniStaff $sessioni, Utente $utente) => $sessioni->apri(request(), $utente, $event->remember), $event);
         $this->registra($event->guard, $event->user, Accesso::ESITO_LOGIN);
     }
 
@@ -39,6 +44,7 @@ class RegistraAccesso
 
     public function registraLogout(Logout $event): void
     {
+        $this->dispositivo(fn (SessioniStaff $sessioni, Utente $utente) => $sessioni->esci(request(), $utente), $event);
         $this->registra($event->guard, $event->user, Accesso::ESITO_LOGOUT);
     }
 
@@ -52,6 +58,20 @@ class RegistraAccesso
             Failed::class => 'registraFallito',
             Logout::class => 'registraLogout',
         ];
+    }
+
+    /** @param  Closure(SessioniStaff, Utente): void  $azione */
+    private function dispositivo(Closure $azione, Login|Logout $event): void
+    {
+        if ($event->guard !== 'web' || ! $event->user instanceof Utente) {
+            return;
+        }
+
+        try {
+            $azione(app(SessioniStaff::class), $event->user);
+        } catch (\Throwable $e) {
+            Log::warning('RegistraAccesso: dispositivo non registrato', ['errore' => $e->getMessage()]);
+        }
     }
 
     protected function registra(string $guard, ?Authenticatable $user, string $esito, ?string $emailTentata = null): void

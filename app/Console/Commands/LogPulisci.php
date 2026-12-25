@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Accesso;
 use App\Models\Importazione;
+use App\Services\Accesso\SessioniStaff;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\Storage;
  *   pulizia le trova);
  * - accessi: solo i tentativi falliti oltre 90 giorni (login e logout
  *   restano: sono la traccia degli accessi riusciti dell'audit);
+ * - dispositivi dello staff (sessioni_staff) non usati da oltre 12 mesi;
  * - file temporanei oltre 7 giorni: import di anagrafica-pro rimasti in
  *   anteprima senza essere applicati, file dell'import soci caricati e mai
  *   confermati (tranne quelli delle importazioni a blocchi ancora in corso)
@@ -55,6 +57,7 @@ class LogPulisci extends Command
     {
         $this->info('email_log: '.$this->pulisciEmailLog().' righe archiviate nei conteggi mensili e cancellate (oltre '.self::MESI_EMAIL_LOG.' mesi)');
         $this->info('accessi: '.$this->pulisciAccessiFalliti().' tentativi falliti cancellati (oltre '.self::GIORNI_ACCESSI_FALLITI.' giorni)');
+        $this->info('sessioni_staff: '.DB::table('sessioni_staff')->where('ultimo_uso_at', '<', now()->subMonths(SessioniStaff::MESI))->delete().' accessi da dispositivi cancellati (oltre '.SessioniStaff::MESI.' mesi)');
         $this->info('file temporanei: '.$this->pulisciFileTemporanei().' file cancellati (oltre '.self::GIORNI_FILE_TEMPORANEI.' giorni)');
 
         return self::SUCCESS;

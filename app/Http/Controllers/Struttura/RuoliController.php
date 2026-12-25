@@ -3,8 +3,12 @@
 namespace App\Http\Controllers\Struttura;
 
 use App\Http\Controllers\Controller;
+use App\Models\Associazione;
 use App\Models\Sede;
 use App\Models\Utente;
+use App\Services\Accesso\CambioCariche;
+use App\Services\Accesso\ObbligoDoppioFattore;
+use App\Settings\SicurezzaStaffSettings;
 use App\Support\RuoliAssociazione;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -22,7 +26,7 @@ use Spatie\Permission\PermissionRegistrar;
  */
 class RuoliController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, ObbligoDoppioFattore $obbligo): View
     {
         Gate::authorize('gestisciRuoli', Utente::class);
 
@@ -35,10 +39,17 @@ class RuoliController extends Controller
             ->orderBy('nome')
             ->get();
 
+        $associazione = Associazione::query()->findOrFail(session('associazione_id'));
+        $staff->each(fn (Utente $u) => $u->setRelation('associazione', $associazione));
+
         $ruoliMatrice = array_merge(['admin_associazione'], array_keys(RuoliAssociazione::RUOLI_STAFF));
 
         return view('struttura.ruoli.index', [
             'staff' => $staff,
+            'sicurezza' => $associazione->impostazioni(SicurezzaStaffSettings::class),
+            'ruoliSicurezza' => SicurezzaStaffSettings::ruoliPossibili(),
+            'giorniTolleranza' => ObbligoDoppioFattore::GIORNI,
+            'scadenze2fa' => $staff->mapWithKeys(fn (Utente $u): array => [$u->id => $obbligo->scadenza($u)])->all(),
             // L'admin non è limitato a sedi: elenco completo dell'associazione
             'sedi' => Sede::query()->withoutGlobalScopes()->where('associazione_id', session('associazione_id'))->orderBy('nome')->get(['id', 'nome']),
             'ruoliStaff' => RuoliAssociazione::RUOLI_STAFF,
@@ -49,7 +60,7 @@ class RuoliController extends Controller
         ]);
     }
 
-    public function update(Request $request, Utente $utente): RedirectResponse
+    public function update(Request $request, Utente $utente, CambioCariche $cambio): RedirectResponse
     {
         Gate::authorize('assegnaRuoli', $utente);
 
@@ -63,9 +74,11 @@ class RuoliController extends Controller
             'ruoli.min' => 'Seleziona almeno un ruolo.',
         ]);
 
+        $prima = $cambio->ruoli($utente);
         $utente->syncRoles(array_values(array_unique($dati['ruoli'])));
         $utente->assegnaSedi(array_values($dati['sedi'] ?? []));
         app(PermissionRegistrar::class)->forgetCachedPermissions();
+        $cambio->fatto($utente, $prima, $request->user());
 
         $etichette = collect($dati['ruoli'])->map(fn (string $r) => RuoliAssociazione::label($r))->join(', ');
         $sedi = $utente->sedi()->withoutGlobalScopes()->orderBy('nome')->pluck('nome');

@@ -2,7 +2,9 @@
     /** @var \App\Models\Utente $utente */
     $utente = auth()->user();
     $ruoli = ['super_admin' => 'Super admin', 'admin_associazione' => 'Amministratore', 'operatore' => 'Operatore'];
-    $tenantAttivo = filled(session('associazione_id')) || (! $utente->isSuperAdmin() && filled($utente->associazione_id));
+    // Senza il doppio fattore richiesto niente numeri: qui si arriva solo per attivarlo
+    $tenantAttivo = ! request()->attributes->getBoolean(\App\Http\Middleware\EnsureStaff2fa::BLOCCATO)
+        && (filled(session('associazione_id')) || (! $utente->isSuperAdmin() && filled($utente->associazione_id)));
 
     // Cose da gestire: richieste dal sito pubblico in attesa
     $daGestire = collect();

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\ProfileController;
+use App\Http\Controllers\Auth\SessioniStaffController;
 use App\Http\Controllers\Auth\TenantSwitchController;
 use Illuminate\Support\Facades\Route;
 
@@ -19,6 +20,11 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth'])->group(function () {
     // Pagina profilo: cambio password + attivazione/gestione 2FA
     Route::get('/profilo', [ProfileController::class, 'show'])->name('profile.show');
+
+    // «Dove sei connesso»: chiude gli altri accessi della persona
+    Route::delete('/profilo/dispositivi', [SessioniStaffController::class, 'chiudiTutte'])->name('profile.dispositivi.chiudi-tutti');
+    Route::delete('/profilo/dispositivi/{sessione}', [SessioniStaffController::class, 'chiudi'])->whereUuid('sessione')->name('profile.dispositivi.chiudi');
+    Route::get('/profilo/dati-personali', [ProfileController::class, 'dati'])->name('profile.dati');
 
     // Selettore associazione del super_admin (sidebar)
     Route::post('/tenant/switch', TenantSwitchController::class)->name('tenant.switch');

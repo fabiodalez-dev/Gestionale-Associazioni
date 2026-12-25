@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Accessi dello staff più sicuri.** L'associazione può chiedere il doppio fattore agli amministratori o ad alcune cariche, dalla pagina «Ruoli e permessi»: è spento in partenza e propone presidente e tesoriere. Ognuno ha 14 giorni da quando l'obbligo lo riguarda, con un'email e la data in ogni pagina; dopo può solo entrare e attivarlo, e nel frattempo si fermano anche i suoi token API e il calendario personale. Nel profilo «Dove sei connesso» elenca i dispositivi e chiude quelli che non servono, anche con «Ricordami». Chi entra da un dispositivo mai visto riceve un'email. A scelta, il presidente è avvisato quando nasce un amministratore o cambia una carica.
+
 ## [0.11.1] - 2026-12-24
 
 Quote e pagamenti nella scheda del socio e quattro correzioni. Nessuna migration e nessuna nuova variabile di configurazione.

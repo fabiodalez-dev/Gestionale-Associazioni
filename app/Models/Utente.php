@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Notifications\Auth\ResetPasswordUtente;
+use App\Services\Accesso\SessioniStaff;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -83,6 +84,7 @@ class Utente extends Authenticatable
             'last_login' => 'datetime',
             'password_hash' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
+            'obbligo_2fa_dal' => 'datetime',
             'invito_scade_at' => 'datetime',
         ];
     }
@@ -93,9 +95,17 @@ class Utente extends Authenticatable
      */
     protected static function booted(): void
     {
+        // L'obbligo del doppio fattore è di un'associazione: in un'altra il conto riparte
+        static::updating(function (self $utente): void {
+            if ($utente->isDirty('associazione_id')) {
+                $utente->obbligo_2fa_dal = null;
+            }
+        });
+
         static::updated(function (self $utente): void {
             if ($utente->wasChanged('password_hash') || ($utente->wasChanged('attivo') && ! $utente->attivo)) {
                 CalendarioFeedToken::revocaTutti($utente);
+                app(SessioniStaff::class)->chiudiDopoRevoca(request(), $utente);
             }
         });
     }

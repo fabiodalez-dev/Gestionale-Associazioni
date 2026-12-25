@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Utente;
+use App\Services\Accesso\SessioniStaff;
 use App\Support\LegameSessione;
 use Closure;
 use Illuminate\Http\Request;
@@ -18,9 +19,12 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * Lo stesso vale per la password: quando cambia, le sessioni aperte altrove
  * si chiudono alla richiesta successiva, con qualsiasi driver di sessione.
+ * E per le sessioni che la persona ha chiuso dal profilo («Dove sei connesso»).
  */
 class EnsureUtenteAttivo
 {
+    public function __construct(private readonly SessioniStaff $sessioni) {}
+
     public function handle(Request $request, Closure $next): Response
     {
         $utente = $request->user('web');
@@ -37,13 +41,19 @@ class EnsureUtenteAttivo
             return $this->tornaAlLogin($request, 'La password è stata cambiata: accedi di nuovo.');
         }
 
+        if ($utente instanceof Utente && ! $this->sessioni->valida($request, $utente)) {
+            LegameSessione::chiudiSoloQuesta($request, 'web');
+
+            return $this->tornaAlLogin($request, 'Questo accesso è stato chiuso da un altro dispositivo: accedi di nuovo.');
+        }
+
         return $next($request);
     }
 
     private function tornaAlLogin(Request $request, string $messaggio): Response
     {
         // Il tenant selezionato e la conferma della password non sopravvivono al logout forzato
-        $request->session()->forget(['associazione_id', 'associazione_nome', 'auth.password_confirmed_at']);
+        $request->session()->forget(['associazione_id', 'associazione_nome', 'auth.password_confirmed_at', SessioniStaff::SESSIONE]);
         // regenerate (non invalidate): le altre guard nello stesso browser sopravvivono
         $request->session()->regenerate(true);
         $request->session()->regenerateToken();

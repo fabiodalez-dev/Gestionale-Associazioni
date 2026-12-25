@@ -65,9 +65,10 @@ class CandidaturaService
             'motivo_rinuncia' => $motivo !== null ? mb_substr($motivo, 0, 500) : null,
             'ore_effettive' => null,
         ]);
-        ScambioTurno::interrompi($assegnazione);
+        $turno = Turno::query()->withoutGlobalScopes()->find($assegnazione->turno_id);
+        $pronto = app(SostituzioniTurno::class)->ferma($assegnazione, 'Chi cercava un sostituto per il turno «'.$turno?->titolo.'» non lo fa più: se vuoi farlo tu, guarda i turni aperti nella tua area.');
 
-        $this->avvisaAdmin($assegnazione, new RinunciaTurnoNotification($assegnazione));
+        $this->avvisaAdmin($assegnazione, new RinunciaTurnoNotification($assegnazione, $pronto));
 
         return $assegnazione;
     }

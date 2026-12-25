@@ -326,7 +326,7 @@ class RicevutaService
             'dati' => $ricevuta->datiStampa($quota, $socio),
             'verifica' => $verifica,
             'verificaUrl' => $verifica !== null ? $this->verifiche->url($verifica) : null,
-            'qrSvg' => $verifica !== null ? $this->verifiche->qrSvg($verifica) : null,
+            'qr' => $verifica !== null ? $this->verifiche->qrPdf($verifica) : null,
         ]);
 
         return (string) $pdf->output();

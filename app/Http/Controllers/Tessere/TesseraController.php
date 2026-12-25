@@ -67,7 +67,8 @@ class TesseraController extends Controller
 
             return $esporta->scarica(
                 $modello,
-                $query->with('socio.tesseramentiSportivi')->orderBy('soci.nome')->orderBy('tessere.id'),
+                // Solo la stagione delle tessere scelte: l'ente non riceve numeri vecchi
+                $query->with(['socio.tesseramentiSportivi' => fn ($q) => $q->where('stagione', $anno)->orderBy('ente_nome')->orderBy('id')])->orderBy('soci.nome')->orderBy('tessere.id'),
                 fn (Tessera $tessera): ?Socio => $tessera->socio?->setRelation('ultimaTessera', $tessera),
                 'socio.',
             );

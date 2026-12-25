@@ -10,12 +10,14 @@
     <ul class="list-group list-group-flush">
         @foreach ($proposte as $proposta)
             @php($voce = $proposta->ricorrente)
+            @php($simile = $voce->automatico ? app(\App\Services\Economia\MovimentiRicorrenti::class)->simile($proposta) : null)
             <li class="list-group-item">
                 <form method="POST" action="{{ route('prima-nota.proposte.registra', $proposta) }}" class="row g-2 align-items-end">
                     @csrf
                     <div class="col-12 col-lg">
                         <div class="fw-semibold text-break">{{ $voce->descrizione }}</div>
                         <div class="small text-muted">{{ ucfirst($voce->tipo) }} del {{ $proposta->data->format('d/m/Y') }}{{ $voce->categoria ? ', '.$voce->categoria->nome : '' }}</div>
+                        @if ($simile)<div class="small text-body">Non registrata da sola: c'è già un movimento uguale del {{ $simile->data->format('d/m/Y') }}. Se è questo, premi «Salta».</div>@endif
                     </div>
                     @can('registra', $voce)
                         <div class="col-6 col-lg-2">

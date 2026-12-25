@@ -14,8 +14,11 @@ async function programma(page: Page, oggetto: string): Promise<void> {
     await page.locator('#template_select').selectOption('comunicazione');
     await page.locator('#subject').fill(oggetto);
     await expect(testoEditor(page)).not.toBeEmpty();
+    // Con una data il pulsante non parla più di invio immediato
+    await expect(page.getByRole('button', { name: 'Accoda invio' })).toBeVisible();
     await page.locator('#invia_dal').fill(traGiorni(10, '09:00'));
-    await page.getByRole('button', { name: 'Accoda invio' }).click();
+    await expect(page.getByRole('button', { name: 'Accoda invio' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Programma invio' }).click();
     await expect(page).toHaveURL(/\/comunicazioni\/programmate$/);
 }
 

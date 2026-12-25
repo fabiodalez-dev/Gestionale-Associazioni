@@ -260,6 +260,103 @@ class ComunicazioniProgrammateTest extends EmailTestCase
         $this->assertSame(['nord@example.com'], EmailQueue::allTenants()->pluck('to_email')->all());
     }
 
+    public function test_chi_viene_limitato_dopo_non_scrive_piu_a_tutti(): void
+    {
+        [$nord, $sud] = array_map(fn (string $n) => Sede::create(['associazione_id' => $this->associazione->id, 'nome' => $n]), ['Nord', 'Sud']);
+        $this->socio(['sede_id' => $nord->id, 'email' => 'nord@example.com']);
+        $this->socio(['sede_id' => $sud->id, 'email' => 'sud@example.com']);
+        $autore = $this->creaOperatore();
+        $autore->givePermissionTo(['email.view', 'email.create']);
+        $dati = ['subject' => 'Avviso', 'corpo_html' => '<p>x</p>', 'recipient_type' => 'all'];
+        $this->actingAs($autore);
+        foreach (['2027-03-10T09:00', '2027-03-11T09:00'] as $quando) {
+            $this->post(route('comunicazioni.store'), [...$dati, 'invia_dal' => $quando])->assertSessionHasNoErrors();
+        }
+        [$modificata, $subito] = ComunicazioneProgrammata::query()->orderBy('invia_dal')->get()->all();
+        $this->assertNull($modificata->sedi_ids);
+
+        $limita = function (Sede $sede) use ($autore): void {
+            $autore->forceFill(['limitato_sedi' => true])->save();
+            $autore->sedi()->sync([$sede->id]);
+            $this->actingAs($autore->fresh());
+        };
+        $limita($nord);
+        $this->post(route('programmate.invia', $subito))->assertSessionHas('success', '1 email in coda di invio.');
+        $this->assertSame(['nord@example.com'], EmailQueue::allTenants()->pluck('to_email')->all());
+        $this->put(route('programmate.update', $modificata), [...$dati, 'invia_dal' => '2027-03-12T09:00'])->assertSessionHas('success');
+        $this->assertSame([$nord->id], $modificata->fresh()->sedi_ids);
+
+        // Chi vede tutto non toglie il limite dell'autore
+        $this->actingAs($this->admin)->put(route('programmate.update', $modificata), [...$dati, 'invia_dal' => '2027-03-13T09:00'])->assertSessionHas('success');
+        $this->assertSame([$nord->id], $modificata->fresh()->sedi_ids);
+
+        // Passato a un'altra sede: l'intersezione è vuota, non si allarga a Sud
+        $limita($sud);
+        $this->post(route('programmate.invia', $modificata))->assertSessionHas('danger');
+        $this->assertSame([], $modificata->fresh()->sedi_ids);
+        $this->assertSame(1, EmailQueue::allTenants()->count());
+    }
+
+    public function test_un_annuncio_scelto_resta_anche_se_non_e_piu_pubblicato(): void
+    {
+        $annuncio = Annuncio::factory()->create(['associazione_id' => $this->associazione->id, 'titolo' => 'Festa']);
+        $dati = ['titolo' => 'Novità', 'annunci' => [$annuncio->id]];
+        $this->actingAs($this->admin)->post(route('newsletter.store'), [...$dati, 'invia_dal' => '2027-03-10T09:00'])->assertSessionHasNoErrors();
+        $riga = ComunicazioneProgrammata::query()->sole();
+        $annuncio->update(['pubblicato_dal' => null]);
+        Annuncio::factory()->bozza()->create(['associazione_id' => $this->associazione->id, 'titolo' => 'Mai scelto']);
+
+        // È l'unico annuncio: il modulo c'è lo stesso, con la casella scelta e l'avviso
+        $pagina = $this->get(route('programmate.edit', $riga))->assertOk()->assertSee('Festa')->assertSee('Ora non è pubblicato')->assertDontSee('Mai scelto');
+        $this->assertMatchesRegularExpression('/value="'.$annuncio->id.'"\s+checked/', $pagina->getContent());
+        $this->put(route('programmate.update', $riga), [...$dati, 'invia_dal' => '2027-03-12T09:00'])->assertSessionHas('success');
+        $this->assertSame([[$annuncio->id], '2027-03-12 08:00:00'], [$riga->fresh()->annunci_ids, $riga->fresh()->getRawOriginal('invia_dal')]);
+
+        // In una newsletter nuova non si propone
+        $this->get(route('newsletter.index'))->assertOk()->assertSee('Nessun annuncio attualmente pubblicato')->assertDontSee('Festa');
+    }
+
+    public function test_il_limite_del_testo_e_in_byte(): void
+    {
+        $this->socio();
+        // 30.000 lettere, 60.000 byte
+        $dati = ['subject' => 'Lungo', 'corpo_html' => '<p>'.str_repeat('à', 30000).'</p>', 'recipient_type' => 'all', 'invia_dal' => '2027-03-10T09:00'];
+        $this->actingAs($this->admin)->post(route('comunicazioni.store'), $dati)->assertSessionHasErrors('corpo_html');
+        $this->assertSame(0, ComunicazioneProgrammata::query()->count());
+        $riga = $this->programma('2027-03-10T09:00', ['corpo_html' => '<p>'.str_repeat('à', 27000).'</p>']);
+        $this->put(route('programmate.update', $riga), $dati)->assertSessionHasErrors('corpo_html');
+
+        // La newsletter cresce con gli annunci: si scopre solo quando parte
+        $annunci = Annuncio::factory()->count(2)->create(['associazione_id' => $this->associazione->id, 'corpo_html' => '<p>'.str_repeat('è', 17000).'</p>']);
+        $lunga = ['titolo' => 'Troppi annunci', 'annunci' => $annunci->pluck('id')->all()];
+        $this->post(route('newsletter.store'), [...$lunga, 'invia_dal' => '2027-03-10T09:00'])->assertSessionHasNoErrors();
+        $this->travelTo('2027-03-10 08:00:00');
+        $this->giro();
+
+        $this->assertSame(ComunicazioneProgrammata::STATO_ACCODATA, $riga->fresh()->stato);
+        $newsletter = ComunicazioneProgrammata::allTenants()->where('tipo', ComunicazioneProgrammata::TIPO_NEWSLETTER)->sole();
+        $this->assertSame(ComunicazioneProgrammata::STATO_NON_INVIATA, $newsletter->stato);
+        $this->assertStringContainsString('troppo lungo', $newsletter->motivo);
+        $this->assertSame(['Ciao '.Socio::allTenants()->sole()->nome], EmailQueue::allTenants()->pluck('subject')->all());
+
+        // Subito: lo stesso motivo, e nello storico non resta niente
+        $this->actingAs($this->admin)->post(route('newsletter.store'), $lunga)->assertSessionHas('danger', fn (string $m): bool => str_contains($m, 'troppo lungo'));
+        $this->assertSame(0, NewsletterInviata::query()->count());
+    }
+
+    public function test_con_una_data_i_pulsanti_parlano_di_programmare(): void
+    {
+        Annuncio::factory()->create(['associazione_id' => $this->associazione->id]);
+        $this->actingAs($this->admin);
+        $this->get(route('newsletter.index'))->assertOk()
+            ->assertSee('data-testo-programmato="Programma invio"', false)
+            ->assertSee('data-conferma-programmato="Programmare la newsletter per la data scelta?"', false)
+            ->assertSee("getElementById('invia_dal')", false);
+        $this->get(route('comunicazioni.index'))->assertOk()
+            ->assertSee('data-testo-programmato="Programma invio"', false)
+            ->assertSee("getElementById('invia_dal')", false);
+    }
+
     public function test_permessi_e_isolamento(): void
     {
         $this->socio();

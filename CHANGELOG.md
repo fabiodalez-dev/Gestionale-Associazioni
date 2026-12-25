@@ -14,6 +14,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Eventi annullati e rinviati.** Un evento, o una lezione, si annulla o si sposta senza cancellarlo: resta sul sito con l'avviso e i calendari già scaricati si aggiornano. Con l'annullo le prenotazioni e i biglietti non valgono più, gli ingressi dei carnet già scalati tornano ai soci e chi frequenta viene avvisato. Con il rinvio chi ha prenotato riceve un link personale per confermare o rinunciare entro una data; chi non risponde tiene il posto. Quello che era già pagato finisce in «Rimborsi degli eventi»: segnato come fatto, scrive l'uscita in prima nota, storna il pagamento nell'estratto conto e annulla la ricevuta. In una serie o in un corso cambia solo la data scelta.
 - **Rimborsi online.** In «Rimborsi degli eventi» si può restituire il denaro direttamente a Stripe, PayPal o Satispay, a chi aveva pagato così. Quando il gateway conferma, il rimborso si chiude da solo con l'uscita in prima nota. Se la risposta non arriva resta «da verificare»: il gestionale controlla com'è finito ma non ripete mai la richiesta. È spento in partenza, si accende in Impostazioni pagamenti e non è ancora stato provato con conti veri: prima di usarlo conviene una prova con pochi euro.
 
+### Correzioni
+
+- **Ricerca nell'elenco soci.** Scrivendo nella ricerca o cambiando un filtro la pagina si ricaricava ogni volta e il cursore usciva dal campo. Ora si aggiorna solo l'elenco, e chi usa un lettore di schermo sente quanti soci sono stati trovati.
+
 ## [0.12.0] - 2026-12-25
 
 Tessere da disegnare e da inviare per email, ammissione dei soci in seduta, iscrizioni online più chiare, invii programmati, controlli fiscali e accesso con Google. 10 migration che aggiungono solo tabelle e colonne; tre variabili di configurazione nuove, tutte facoltative.

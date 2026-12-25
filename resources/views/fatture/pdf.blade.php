@@ -25,9 +25,9 @@
         </td>
         <td>
             Spett.le<br><strong>{{ $cliente['nome'] ?? '' }}</strong><br>
-            {{ $cliente['indirizzo'] ?? '' }}<br>{{ $cliente['cap'] ?? '' }} {{ $cliente['comune'] ?? '' }} {{ $cliente['provincia'] ?? '' }}
+            @if ($recapiti){{ $cliente['indirizzo'] ?? '' }}<br>{{ $cliente['cap'] ?? '' }} {{ $cliente['comune'] ?? '' }} {{ $cliente['provincia'] ?? '' }}@endif
             @if (filled($cliente['partita_iva'] ?? null))<br>P. IVA {{ $cliente['partita_iva'] }}@endif
-            @if (filled($cliente['codice_fiscale'] ?? null))<br>C.F. {{ $cliente['codice_fiscale'] }}@endif
+            @if ($recapiti && filled($cliente['codice_fiscale'] ?? null))<br>C.F. {{ $cliente['codice_fiscale'] }}@endif
         </td>
     </tr></table>
     <h1>{{ ucfirst($fattura->etichetta()) }} del {{ $fattura->data->format('d/m/Y') }}</h1>

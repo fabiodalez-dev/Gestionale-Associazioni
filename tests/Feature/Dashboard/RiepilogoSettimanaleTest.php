@@ -18,6 +18,7 @@ use App\Models\Utente;
 use App\Notifications\Operativita\RiepilogoSettimanaleNotification;
 use App\Services\Dashboard\RiepilogoSettimanale;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Tests\Feature\Economia\ConfiguraTenantEconomia;
 use Tests\TestCase;
@@ -211,13 +212,16 @@ class RiepilogoSettimanaleTest extends TestCase
         $disattivato = $this->staff('presidente');
         $spostato = $this->staff('presidente');
         $mai = $this->staff('presidente');
+        $scaduto = $this->staff('presidente');
         PreferenzaRiepilogo::query()->create(['associazione_id' => $this->associazione->id, 'utente_id' => $spento->id, 'giorno' => null]);
         $this->accendi($disattivato);
         $this->accendi($spostato);
         $disattivato->update(['attivo' => false]);
+        $this->accendi($scaduto);
+        DB::table('utenti')->where('id', $scaduto->id)->update(['ruolo' => Utente::RUOLO_OPERATORE, 'accesso_fino_al' => now('Europe/Rome')->subDay()->toDateString()]);
         $spostato->update(['associazione_id' => $altra->id]);
         $this->gira();
-        Notification::assertNothingSentTo([$spento, $disattivato, $spostato, $mai]);
+        Notification::assertNothingSentTo([$spento, $disattivato, $spostato, $mai, $scaduto]);
 
         $this->accendi($this->admin);
         $this->associazione->update(['attiva' => false]);

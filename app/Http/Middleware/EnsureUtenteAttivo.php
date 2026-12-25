@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\Response;
  * login con password: un utente disattivato dal super admin perde subito
  * la sessione aperta e il remember-me, invece di restare dentro fino alla
  * scadenza (come accade per soci e account con EnsureSocioValido /
- * EnsureAccountValido).
+ * EnsureAccountValido). Così anche la data di fine dell'accesso.
  *
  * Lo stesso vale per la password: quando cambia, le sessioni aperte altrove
  * si chiudono alla richiesta successiva, con qualsiasi driver di sessione.
@@ -29,6 +29,12 @@ class EnsureUtenteAttivo
             Auth::guard('web')->logout();
 
             return $this->tornaAlLogin($request, 'Il tuo account è stato disattivato. Contatta l\'amministratore.');
+        }
+
+        if ($utente instanceof Utente && $utente->accessoScaduto()) {
+            Auth::guard('web')->logout();
+
+            return $this->tornaAlLogin($request, (string) $utente->accessoNegato());
         }
 
         if ($utente instanceof Utente && ! LegameSessione::valida($request, 'web')) {

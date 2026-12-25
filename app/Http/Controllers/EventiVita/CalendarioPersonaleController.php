@@ -123,7 +123,7 @@ class CalendarioPersonaleController extends Controller
         if ($token->proprietario_type === (new Utente)->getMorphClass()) {
             $utente = Utente::query()->find($token->proprietario_id);
 
-            if (! $utente instanceof Utente || ! $utente->attivo) {
+            if (! $utente instanceof Utente || ! $utente->puoEntrare()) {
                 return null;
             }
 

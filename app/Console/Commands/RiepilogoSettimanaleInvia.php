@@ -40,7 +40,7 @@ class RiepilogoSettimanaleInvia extends Command
         foreach ($daFare()->with('utente')->orderBy('id')->get() as $preferenza) {
             $utente = $preferenza->utente;
             $associazione = $associazioni->get($preferenza->associazione_id);
-            if ($associazione === null || $utente === null || ! $utente->attivo || blank($utente->email)
+            if ($associazione === null || $utente === null || ! $utente->puoEntrare() || blank($utente->email)
                 || (! $utente->isSuperAdmin() && $utente->associazione_id !== $associazione->id)) {
                 continue;
             }

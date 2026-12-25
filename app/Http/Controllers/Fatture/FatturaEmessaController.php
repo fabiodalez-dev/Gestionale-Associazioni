@@ -8,11 +8,10 @@ use App\Models\Associazione;
 use App\Models\ContattoEsterno;
 use App\Models\FatturaEmessa;
 use App\Rules\Iban;
+use App\Services\Economia\PdfContabili;
 use App\Services\Fatture\FatturaXml;
 use App\Services\Fatture\FattureService;
-use App\Services\Struttura\LogoAssociazione;
 use App\Settings\FatturazioneSettings;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -70,7 +69,7 @@ class FatturaEmessaController extends Controller
         return redirect()->route('fatture.show', $fattura)->with('success', 'Bozza salvata: controllala ed emettila.');
     }
 
-    public function show(FatturaEmessa $fattura): View
+    public function show(Request $request, FatturaEmessa $fattura): View
     {
         $this->authorize('view', $fattura);
 
@@ -82,6 +81,7 @@ class FatturaEmessaController extends Controller
             'cliente' => $fattura->cliente ?? $fattura->contattoEsterno?->toArray() ?? [],
             'manca' => $fattura->isBozza() ? app(FatturaXml::class)->mancanti($associazione, $fattura->contattoEsterno) : [],
             'nomeFile' => $fattura->isBozza() ? null : FatturaXml::nomeFile($associazione, $fattura),
+            'recapiti' => $request->user()?->vedeRecapiti() === true,
         ]);
     }
 
@@ -154,9 +154,11 @@ class FatturaEmessaController extends Controller
         return redirect()->route('fatture.show', $fattura)->with('success', 'Incasso annullato e movimento tolto dalla prima nota.');
     }
 
-    public function xml(FatturaEmessa $fattura): Response
+    public function xml(Request $request, FatturaEmessa $fattura): Response
     {
         $this->authorize('view', $fattura);
+        // Il file ha indirizzo e codice fiscale del cliente
+        abort_unless($request->user()?->vedeRecapiti() === true, 403);
         abort_if($fattura->xml === null, 404);
 
         return response($fattura->xml, 200, [
@@ -165,18 +167,11 @@ class FatturaEmessaController extends Controller
         ]);
     }
 
-    public function pdf(FatturaEmessa $fattura): Response
+    public function pdf(Request $request, PdfContabili $pdf, FatturaEmessa $fattura): Response
     {
         $this->authorize('view', $fattura);
 
-        $associazione = $this->associazione();
-
-        return Pdf::loadView('fatture.pdf', [
-            'fattura' => $fattura,
-            'associazione' => $associazione,
-            'cliente' => $fattura->cliente ?? $fattura->contattoEsterno?->toArray() ?? [],
-            'logoImg' => app(LogoAssociazione::class)->imgPdf($associazione, 'height:60px; width:auto;'),
-        ])->setOption('isRemoteEnabled', false)->download('fattura-'.str_replace('/', '-', $fattura->numeroCompleto()).'.pdf');
+        return $pdf->fattura($this->associazione(), $fattura, $request->user()?->vedeRecapiti() === true)->download('fattura-'.str_replace('/', '-', $fattura->numeroCompleto()).'.pdf');
     }
 
     public function impostazioni(Request $request): RedirectResponse

@@ -63,20 +63,21 @@ class CompensoController extends Controller
 
         $anno = $this->anno($request);
         $compensi = $this->compensiDellAnno($anno);
+        $recapiti = $request->user()?->vedeRecapiti() === true;
 
-        return response()->streamDownload(function () use ($compensi): void {
+        return response()->streamDownload(function () use ($compensi, $recapiti): void {
             $out = fopen('php://output', 'w');
             // BOM UTF-8 per Excel. Escape vuoto: le virgolette si raddoppiano
             // sempre (RFC 4180), anche dopo un backslash nel valore
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, CellaSicura::riga(['Cognome', 'Nome', 'Codice fiscale', 'Rapporto', 'Periodo dal', 'Periodo al', 'Ore', 'Importo ore', 'Base percentuale', 'Importo percentuale', 'Totale', 'Pagato il', 'Metodo']), ';', escape: '');
+            fputcsv($out, CellaSicura::riga(['Cognome', 'Nome', ...($recapiti ? ['Codice fiscale'] : []), 'Rapporto', 'Periodo dal', 'Periodo al', 'Ore', 'Importo ore', 'Base percentuale', 'Importo percentuale', 'Totale', 'Pagato il', 'Metodo']), ';', escape: '');
 
             foreach ($compensi as $compenso) {
                 $istruttore = $compenso->istruttore;
                 fputcsv($out, CellaSicura::riga([
                     $istruttore?->cognome,
                     $istruttore?->nome,
-                    $istruttore?->codice_fiscale,
+                    ...($recapiti ? [$istruttore?->codice_fiscale] : []),
                     $istruttore?->etichettaRapporto(),
                     $compenso->periodo_dal->format('d/m/Y'),
                     $compenso->periodo_al->format('d/m/Y'),

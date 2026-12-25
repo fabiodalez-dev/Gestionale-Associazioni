@@ -17,9 +17,11 @@
             <i class="bi bi-trash3 me-1"></i>Cestino
         </a>
         @endif
+        @can('create', \App\Models\Verbale::class)
         <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#verbaleModal">
             <i class="bi bi-plus-lg me-1"></i>Nuovo Verbale
         </button>
+        @endcan
     </div>
 </div>
 
@@ -280,6 +282,7 @@
 @endforeach
 
 {{-- Modal create/edit (pattern legacy: ?edit=<uuid> precompila e auto-apre) --}}
+@can('create', \App\Models\Verbale::class)
 <div class="modal fade" id="verbaleModal" tabindex="-1" aria-labelledby="verbaleModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
@@ -374,8 +377,10 @@
         </div>
     </div>
 </div>
+@endcan
 @endsection
 
+@can('create', \App\Models\Verbale::class)
 @push('scripts')
 <script @cspNonce>
     document.addEventListener('DOMContentLoaded', function () {
@@ -391,3 +396,4 @@
     });
 </script>
 @endpush
+@endcan

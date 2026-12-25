@@ -365,7 +365,7 @@
                     @endforelse
                 </div>
             </div>
-        @else
+        @elseif ($prossimiEventi !== null)
             <div class="card">
                 <div class="card-head pb-3">
                     <h2>Prossimi eventi</h2>
@@ -479,7 +479,9 @@
     <div class="row g-4">
         <div class="col-12 col-xl-4">
             {{-- Le mie attività (f.4 piano "Gestione 2" — modulo operativita) --}}
-            @includeIf('operativita._widget-attivita')
+            @can('viewAny', \App\Models\AttivitaAdmin::class)
+                @includeIf('operativita._widget-attivita')
+            @endcan
         </div>
         {{-- Widget con i nomi dei soci: solo per chi può vedere l'anagrafica --}}
         @if ($p['vedi_soci'])

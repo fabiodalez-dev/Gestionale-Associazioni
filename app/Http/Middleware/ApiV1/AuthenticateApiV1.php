@@ -178,7 +178,7 @@ class AuthenticateApiV1
 
         $utente = $accessToken->tokenable;
 
-        if (! $utente instanceof Utente || ! $utente->attivo) {
+        if (! $utente instanceof Utente || ! $utente->puoEntrare()) {
             return $this->error(403, 'key_disabled', 'Token disattivato.');
         }
 

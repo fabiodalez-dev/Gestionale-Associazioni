@@ -38,7 +38,7 @@ class InviaPromemoriaScadenze extends Command
             ->filter(fn (Scadenza $s) => $s->data_scadenza->startOfDay()->lte($oggi->copy()->addDays($s->promemoria_giorni)))
             ->each(function (Scadenza $scadenza) use (&$inviate) {
                 $destinatari = $scadenza->assegnato_a !== null
-                    ? Utente::query()->whereKey($scadenza->assegnato_a)->where('attivo', true)->get()
+                    ? Utente::query()->whereKey($scadenza->assegnato_a)->conAccesso()->get()
                     : Utente::query()
                         ->where('associazione_id', $scadenza->associazione_id)
                         ->where('ruolo', Utente::RUOLO_ADMIN_ASSOCIAZIONE)

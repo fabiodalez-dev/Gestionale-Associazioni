@@ -393,6 +393,7 @@
     "del :data (": "am :data (",
     "Riceverai via email il link per completare il pagamento.": "Sie erhalten den Link zum Abschluss der Zahlung per E-Mail.",
     "Questo evento è già annullato.": "Diese Veranstaltung ist bereits abgesagt.",
+    "Ci sono già presenze registrate: una lezione cominciata non si rinvia, si annulla.": "Es sind bereits Anwesenheiten erfasst: Eine begonnene Stunde kann nicht verschoben, nur abgesagt werden.",
     "Qualcuno è già entrato con il biglietto: un evento cominciato non si rinvia, si annulla.": "Jemand ist mit seinem Ticket bereits eingetreten: Eine begonnene Veranstaltung kann nicht verschoben, nur abgesagt werden.",
     "Questo evento richiede l'approvazione dell'associazione: i tuoi posti sono riservati e riceverai un'email con l'esito.": "Diese Veranstaltung erfordert die Genehmigung des Vereins: Ihre Plätze sind reserviert und Sie erhalten das Ergebnis per E-Mail.",
     "Se la richiesta verrà approvata ti invieremo il link per completare il pagamento.": "Wird die Anfrage genehmigt, senden wir Ihnen den Link zum Abschluss der Zahlung.",

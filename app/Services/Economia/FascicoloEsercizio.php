@@ -2,6 +2,7 @@
 
 namespace App\Services\Economia;
 
+use App\Http\Controllers\AllegatiController;
 use App\Jobs\PreparaEsportazione;
 use App\Models\Associazione;
 use App\Models\CompensoIstruttore;
@@ -269,6 +270,8 @@ class FascicoloEsercizio
                 $nomi = [];
                 foreach ($giaMessi->has($f->id) ? [] : $f->getMedia(Verbale::COLLEZIONE_ALLEGATI) as $media) {
                     if (! Storage::disk($media->disk)->exists($media->getPathRelativeToRoot())) {
+                        $nomi[] = 'file mancante: '.AllegatiController::nomeAllegato($media);
+
                         continue;
                     }
                     $estensione = Str::lower(pathinfo((string) $media->file_name, PATHINFO_EXTENSION));
@@ -279,7 +282,7 @@ class FascicoloEsercizio
                 yield [
                     $f->numero, $f->data->format('d/m/Y'), $f->isNotaCredito() ? 'Nota di credito' : 'Fattura', $f->fornitore, $f->descrizione,
                     $this->importo($f->imposta), $this->importo($f->totale), $this->importo($f->ritenuta), $f->scadenza?->format('d/m/Y'), $f->pagata_il?->format('d/m/Y'),
-                    $giaMessi->has($f->id) ? 'con il movimento, in giustificativi' : implode(' | ', $nomi),
+                    $giaMessi->has($f->id) && $f->getMedia(Verbale::COLLEZIONE_ALLEGATI)->isNotEmpty() ? 'con il movimento, in giustificativi' : implode(' | ', $nomi),
                 ];
             }
         };

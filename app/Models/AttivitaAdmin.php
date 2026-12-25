@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -95,6 +96,22 @@ class AttivitaAdmin extends Model
     public function assegnatario(): BelongsTo
     {
         return $this->belongsTo(Utente::class, 'assegnatario_id');
+    }
+
+    /**
+     * A chi si può assegnare: utenti che entrano ancora e vedono le attività
+     * (non il revisore). Utente non ha lo scope dell'associazione.
+     *
+     * @return Collection<int, Utente>
+     */
+    public static function assegnatari(): Collection
+    {
+        $associazione = static::currentAssociazioneId();
+
+        return Utente::query()->conAccesso()->with(['permissions', 'roles.permissions'])
+            ->when($associazione !== null, fn ($q) => $q->where('associazione_id', $associazione))
+            ->orderBy('nome')->orderBy('cognome')->get()
+            ->filter(fn (Utente $utente): bool => $utente->can('viewAny', self::class))->values();
     }
 
     /**

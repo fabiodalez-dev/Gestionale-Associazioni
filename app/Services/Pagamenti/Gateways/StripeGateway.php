@@ -4,12 +4,16 @@ namespace App\Services\Pagamenti\Gateways;
 
 use App\Models\DonazioneRicorrente;
 use App\Models\PaymentGatewaySetting;
+use App\Models\RimborsoPrenotazione;
 use App\Services\Economia\DonazioniRicorrenti;
+use App\Services\Pagamenti\EsitoRimborso;
 use App\Services\Pagamenti\Pagabile;
 use Illuminate\Support\Facades\Log;
 use Stripe\Exception\ApiErrorException;
+use Stripe\Exception\IdempotencyException;
 use Stripe\Exception\InvalidRequestException;
 use Stripe\Exception\SignatureVerificationException;
+use Stripe\Refund;
 use Stripe\StripeClient;
 use Stripe\Webhook;
 
@@ -17,7 +21,7 @@ use Stripe\Webhook;
  * Implementazione Stripe (stripe-php, Checkout Session) sull'astrazione
  * Pagabile (Quota e Prenotazione): stessa sessione, metadata diversi.
  */
-class StripeGateway implements StripeGatewayInterface
+class StripeGateway implements RimborsaOnline, StripeGatewayInterface
 {
     public function createCheckoutSession(
         PaymentGatewaySetting $config,
@@ -189,6 +193,73 @@ class StripeGateway implements StripeGatewayInterface
 
             return false;
         }
+    }
+
+    public function rimborsa(PaymentGatewaySetting $config, RimborsoPrenotazione $rimborso, string $transazione): EsitoRimborso
+    {
+        if (! str_starts_with($transazione, 'pi_')) {
+            return EsitoRimborso::rifiutato('Di questo pagamento manca l\'identificativo che serve a Stripe: rimborsalo dalla sua dashboard.');
+        }
+
+        try {
+            return $this->esitoDi((new StripeClient($config->stripe_secret_key))->refunds->create([
+                'payment_intent' => $transazione,
+                'amount' => (int) round((float) $rimborso->importo * 100),
+                // Serve a ritrovarlo se la risposta si perde
+                'metadata' => ['rimborso_id' => $rimborso->id],
+            ], ['idempotency_key' => $rimborso->online_chiave]));
+        } catch (ApiErrorException $e) {
+            Log::warning('StripeGateway::rimborsa', ['rimborso_id' => $rimborso->id, 'status' => $e->getHttpStatus(), 'codice' => $e->getStripeCode()]);
+            $status = (int) $e->getHttpStatus();
+
+            // Senza risposta, con un errore di Stripe o una richiesta uguale
+            // ancora aperta il rimborso può essere partito
+            return match (true) {
+                $e->getStripeCode() === 'charge_already_refunded' => EsitoRimborso::incerto('Per Stripe questo pagamento è già stato rimborsato: controlla quando nella sua dashboard.'),
+                $e instanceof IdempotencyException, $status < 400, $status === 409, $status >= 500 => EsitoRimborso::incerto('Stripe non ha dato una risposta certa.'),
+                default => EsitoRimborso::rifiutato(match ($e->getStripeCode()) {
+                    'charge_disputed', 'refund_disputed_payment' => 'Il pagamento è contestato: Stripe non lo rimborsa.',
+                    'balance_insufficient' => 'Il saldo Stripe non basta per questo rimborso.',
+                    default => 'Stripe ha rifiutato il rimborso ('.($e->getStripeCode() ?? 'errore '.$status).').',
+                }),
+            };
+        } catch (\Throwable $e) {
+            Log::warning('StripeGateway::rimborsa', ['rimborso_id' => $rimborso->id, 'error' => $e->getMessage()]);
+
+            return EsitoRimborso::incerto('Stripe non ha dato una risposta certa.');
+        }
+    }
+
+    public function statoRimborso(PaymentGatewaySetting $config, RimborsoPrenotazione $rimborso, string $transazione): EsitoRimborso
+    {
+        try {
+            $rimborsi = (new StripeClient($config->stripe_secret_key))->refunds;
+            if ($rimborso->online_id !== null) {
+                return $this->esitoDi($rimborsi->retrieve($rimborso->online_id));
+            }
+            foreach ($rimborsi->all(['payment_intent' => $transazione, 'limit' => 100])->data as $trovato) {
+                if (($trovato->metadata['rimborso_id'] ?? null) === $rimborso->id) {
+                    return $this->esitoDi($trovato);
+                }
+            }
+
+            return EsitoRimborso::incerto('Su Stripe non risulta un rimborso partito da qui per questo pagamento.');
+        } catch (\Throwable $e) {
+            Log::warning('StripeGateway::statoRimborso', ['rimborso_id' => $rimborso->id, 'error' => $e->getMessage()]);
+
+            return EsitoRimborso::incerto('Stripe non risponde: riprova più tardi.');
+        }
+    }
+
+    private function esitoDi(Refund $rimborso): EsitoRimborso
+    {
+        return match ($rimborso->status) {
+            Refund::STATUS_SUCCEEDED => EsitoRimborso::fatto($rimborso->id, $rimborso->created),
+            Refund::STATUS_PENDING => EsitoRimborso::inCorso($rimborso->id, 'Stripe lo completa quando il saldo disponibile basta.'),
+            Refund::STATUS_REQUIRES_ACTION => EsitoRimborso::inCorso($rimborso->id, 'Stripe aspetta una risposta da chi aveva pagato.'),
+            Refund::STATUS_FAILED, Refund::STATUS_CANCELED => EsitoRimborso::rifiutato('Il rimborso su Stripe non è riuscito'.($rimborso->failure_reason !== null ? ' ('.$rimborso->failure_reason.')' : '').'.', $rimborso->id),
+            default => EsitoRimborso::incerto('Stripe non ha dato una risposta certa.'),
+        };
     }
 
     public function constructWebhookEvent(string $payload, string $signatureHeader, string $webhookSecret): ?array

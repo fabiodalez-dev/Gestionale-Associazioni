@@ -329,6 +329,11 @@ Schedule::command('satispay:ricontrolla')
     ->everyTenMinutes()
     ->withoutOverlapping();
 
+// Rimborsi online accettati dal gateway ma non conclusi, o senza risposta
+Schedule::command('rimborsi:controlla')
+    ->hourlyAt(35)
+    ->withoutOverlapping();
+
 // Commissioni dei pagamenti online: Stripe le comunica poco dopo l'incasso
 Schedule::command('pagamenti:commissioni')
     ->hourlyAt(20)

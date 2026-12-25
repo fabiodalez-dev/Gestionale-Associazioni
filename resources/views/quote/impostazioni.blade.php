@@ -157,6 +157,20 @@
     </div>
 
     <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <strong>Rimborsi online</strong>
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" name="rimborsi_online" value="1" id="rimborsiOnline" @checked(old('rimborsi_online', $settings?->rimborsi_online)) aria-describedby="rimborsiOnlineAiuto">
+                <label class="form-check-label" for="rimborsiOnline">Attivi</label>
+            </div>
+        </div>
+        <div class="card-body" id="rimborsiOnlineAiuto">
+            <p>In «Rimborsi degli eventi» compare il pulsante per restituire il denaro con Stripe, PayPal o Satispay, a chi aveva pagato così. Lo può usare chi registra i movimenti in prima nota, e il denaro parte subito.</p>
+            <p class="mb-0"><strong>Non è ancora stato provato con conti veri.</strong> Prima di usarlo sul serio fai una prova con un pagamento di pochi euro e controlla che il rimborso compaia nella dashboard del gateway. Le commissioni del pagamento di solito non vengono restituite.</p>
+        </div>
+    </div>
+
+    <div class="card mb-4">
         <div class="card-header"><strong>Opzioni generali</strong></div>
         <div class="card-body">
             <div class="row align-items-end">

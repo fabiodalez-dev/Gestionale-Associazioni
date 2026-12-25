@@ -34,6 +34,17 @@ class RimborsoPrenotazione extends Model
 
     public const STATI = [self::DA_FARE => 'Da fare', self::FATTO => 'Fatto', self::NON_DOVUTO => 'Non dovuto'];
 
+    /** Accettato dal gateway, non ancora concluso. */
+    public const ONLINE_IN_CORSO = 'in_corso';
+
+    /** Chiesto al gateway, ma non si sa com'è finito: non si ripete da solo. */
+    public const ONLINE_VERIFICA = 'verifica';
+
+    public const ONLINE_RIFIUTATO = 'rifiutato';
+
+    /** Una richiesta appena partita può ancora concludersi. */
+    private const MINUTI_ATTESA = 10;
+
     /** Come si restituisce il denaro. */
     public const METODI = [
         'bonifico' => 'Bonifico',
@@ -51,11 +62,12 @@ class RimborsoPrenotazione extends Model
     protected $fillable = [
         'associazione_id', 'sede_id', 'evento_id', 'prenotazione_id', 'pagamento_prenotazione_id', 'versamento_id',
         'importo', 'motivo', 'stato', 'metodo', 'rimborsato_il', 'nota', 'chiuso_da', 'chiuso_at',
+        'online_stato', 'online_id', 'online_chiave', 'online_avviato_at', 'online_messaggio',
     ];
 
     protected function casts(): array
     {
-        return ['importo' => 'decimal:2', 'rimborsato_il' => 'date', 'chiuso_at' => 'datetime'];
+        return ['importo' => 'decimal:2', 'rimborsato_il' => 'date', 'chiuso_at' => 'datetime', 'online_avviato_at' => 'datetime'];
     }
 
     /** @return BelongsTo<Evento, $this> */
@@ -99,6 +111,27 @@ class RimborsoPrenotazione extends Model
         $versamento = $this->versamento();
 
         return $versamento instanceof PagamentoPrenotazione ? $versamento->pagato_at : $versamento?->pagata_at;
+    }
+
+    /** Il gateway con cui era stato pagato, se si può restituire da lì. */
+    public function gatewayOnline(): ?string
+    {
+        $versamento = $this->versamento();
+
+        return in_array($versamento?->gateway, ['stripe', 'paypal', 'satispay'], true) && filled($versamento->gateway_transaction_id) ? $versamento->gateway : null;
+    }
+
+    /** Mai chiesto online, o rifiutato: si può chiedere. */
+    public function rimborsabileOnline(): bool
+    {
+        return $this->stato === self::DA_FARE && in_array($this->online_stato, [null, self::ONLINE_RIFIUTATO], true) && $this->gatewayOnline() !== null;
+    }
+
+    /** Il gateway ci sta lavorando: chiuderlo a mano adesso rischia di restituire due volte. */
+    public function inMano(): bool
+    {
+        return $this->online_stato === self::ONLINE_IN_CORSO
+            || ($this->online_stato === self::ONLINE_VERIFICA && $this->online_avviato_at?->gt(now()->subMinutes(self::MINUTI_ATTESA)) === true);
     }
 
     /** Restituito davvero: la somma non conta più fra gli incassi. */

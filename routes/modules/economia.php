@@ -144,6 +144,9 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::get('/rimborsi-eventi', [RimborsoPrenotazioneController::class, 'index'])->name('rimborsi-eventi.index');
     Route::post('/rimborsi-eventi/{rimborso}/fatto', [RimborsoPrenotazioneController::class, 'fatto'])->name('rimborsi-eventi.fatto');
     Route::post('/rimborsi-eventi/{rimborso}/non-dovuto', [RimborsoPrenotazioneController::class, 'nonDovuto'])->name('rimborsi-eventi.non-dovuto');
+    Route::post('/rimborsi-eventi/{rimborso}/online', [RimborsoPrenotazioneController::class, 'online'])->middleware('throttle:30,1')->name('rimborsi-eventi.online');
+    Route::post('/rimborsi-eventi/{rimborso}/controlla', [RimborsoPrenotazioneController::class, 'controlla'])->middleware('throttle:30,1')->name('rimborsi-eventi.controlla');
+    Route::post('/rimborsi-eventi/{rimborso}/non-partito', [RimborsoPrenotazioneController::class, 'nonPartito'])->name('rimborsi-eventi.non-partito');
 
     Route::get('/raccolte-fondi', [RaccoltaFondiController::class, 'index'])->name('raccolte.index');
     Route::post('/raccolte-fondi', [RaccoltaFondiController::class, 'store'])->name('raccolte.store');

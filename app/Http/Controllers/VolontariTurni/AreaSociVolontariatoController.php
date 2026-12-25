@@ -10,6 +10,7 @@ use App\Models\TurnoAssegnazione;
 use App\Services\VolontariTurni\CandidaturaService;
 use App\Services\VolontariTurni\Disponibilita;
 use App\Services\VolontariTurni\RegistroOreService;
+use App\Services\VolontariTurni\SostituzioniTurno;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -25,6 +26,7 @@ class AreaSociVolontariatoController extends Controller
     public function __construct(
         private readonly CandidaturaService $candidature,
         private readonly RegistroOreService $registro,
+        private readonly SostituzioniTurno $sostituzioni,
     ) {}
 
     public function index(Request $request): View
@@ -84,6 +86,11 @@ class AreaSociVolontariatoController extends Controller
 
         abort_unless($assegnazione->socio_id === $socio->id, 403);
 
+        // Pagina rimasta aperta: il turno è già passato a un altro
+        if ($assegnazione->stato === TurnoAssegnazione::STATO_RINUNCIATO) {
+            return redirect()->route('area-soci.volontariato')->with('error', 'Questo turno non è più tuo.');
+        }
+
         $request->validate(['motivo' => ['nullable', 'string', 'max:500']]);
 
         $this->candidature->rinuncia($assegnazione, $request->input('motivo'));
@@ -123,8 +130,13 @@ class AreaSociVolontariatoController extends Controller
             ->filter(fn (Turno $t) => $t->postiDisponibili() > 0)
             ->values();
 
+        $sostituti = $this->sostituzioni->attive($socio->associazione_id);
+
         return [
             'socio' => $socio,
+            'scambi' => $sostituti ? $this->sostituzioni->delSocio($socio) : collect(),
+            'cedibili' => $sostituti ? $this->sostituzioni->cedibili($socio) : collect(),
+            'richieste' => $sostituti ? $this->sostituzioni->perSocio($socio) : collect(),
             'turniAperti' => $turniAperti,
             'mieAssegnazioni' => $mieAssegnazioni,
             'oreTotali' => $this->registro->totaleOreSocio($socio),

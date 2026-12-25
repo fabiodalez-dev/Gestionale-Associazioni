@@ -8,6 +8,7 @@ use App\Http\Requests\VolontariTurni\StoreTurnoRequest;
 use App\Models\Evento;
 use App\Models\Mansione;
 use App\Models\Progetto;
+use App\Models\ScambioTurno;
 use App\Models\Socio;
 use App\Models\Spazio;
 use App\Models\Turno;
@@ -16,6 +17,7 @@ use App\Services\VolontariTurni\Abilitazioni;
 use App\Services\VolontariTurni\CandidaturaService;
 use App\Services\VolontariTurni\PostiTurnoService;
 use App\Services\VolontariTurni\RegistroOreService;
+use App\Services\VolontariTurni\SostituzioniTurno;
 use App\Services\VolontariTurni\SuggerimentiVolontari;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -39,6 +41,7 @@ class TurnoController extends Controller
         private readonly CandidaturaService $candidature,
         private readonly PostiTurnoService $posti,
         private readonly Abilitazioni $abilitazioni,
+        private readonly SostituzioniTurno $sostituzioni,
     ) {}
 
     public function index(Request $request): View
@@ -106,6 +109,7 @@ class TurnoController extends Controller
             'suggeriti' => $suggeriti,
             'mancano' => $this->abilitazioni->perTurno($turno, array_values(array_unique([...$suggeriti->pluck('socio.id')->all(), ...$turno->assegnazioni->pluck('socio_id')->all()]))),
             'durataOre' => $turno->durataOre(),
+            'scambi' => $this->sostituzioni->delTurno($turno),
         ]);
     }
 
@@ -211,6 +215,17 @@ class TurnoController extends Controller
         $this->candidature->rinuncia($assegnazione, 'Rimosso dall\'organizzazione');
 
         return back()->with('success', 'Volontario rimosso dal turno.');
+    }
+
+    /** L'organizzazione approva o rifiuta il passaggio di un turno. */
+    public function scambio(Request $request, Turno $turno, ScambioTurno $scambio): RedirectResponse
+    {
+        $this->authorize('update', $turno);
+        abort_unless($scambio->assegnazione?->turno_id === $turno->id, 404);
+        ['approva' => $approva, 'sostituto' => $sostituto] = $request->validate(['approva' => ['required', 'boolean'], 'sostituto' => ['required', 'uuid']]);
+        $this->sostituzioni->decidi($scambio, (bool) $approva, $sostituto);
+
+        return redirect()->route('turni.show', $turno)->with('success', $approva ? 'Turno passato.' : 'Passaggio rifiutato: i turni restano come prima.');
     }
 
     /**

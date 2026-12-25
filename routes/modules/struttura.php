@@ -98,6 +98,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/configurazioni/wallet', [ServiziEsterniController::class, 'wallet'])->name('configurazioni.wallet');
         Route::post('/configurazioni/sms', [ServiziEsterniController::class, 'sms'])->name('configurazioni.sms');
         Route::post('/configurazioni/beneficiari', [ServiziEsterniController::class, 'beneficiari'])->name('configurazioni.beneficiari');
+        Route::post('/configurazioni/volontariato', [ServiziEsterniController::class, 'volontariato'])->name('configurazioni.volontariato');
         Route::post('/configurazioni/corsi', [ServiziEsterniController::class, 'corsi'])->name('configurazioni.corsi');
         Route::post('/configurazioni/area-istruttori', [ServiziEsterniController::class, 'areaIstruttori'])->name('configurazioni.area-istruttori');
         Route::post('/configurazioni/schede-minori', [ServiziEsterniController::class, 'schedeMinori'])->name('configurazioni.schede-minori');

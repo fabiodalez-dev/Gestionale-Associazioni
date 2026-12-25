@@ -6,6 +6,7 @@ use App\Services\Economia\PrevisioneCassa;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithHeadings;
+use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
 
 /**
  * Previsione di cassa: le voci di ogni mese con il saldo a fine mese, poi
@@ -14,7 +15,7 @@ use Maatwebsite\Excel\Concerns\WithHeadings;
  * @phpstan-import-type Voce from PrevisioneCassa
  * @phpstan-import-type Mese from PrevisioneCassa
  */
-class PrevisioneCassaExport implements FromArray, ShouldAutoSize, WithHeadings
+class PrevisioneCassaExport implements FromArray, ShouldAutoSize, WithHeadings, WithStrictNullComparison
 {
     /** @param array{saldo: int, mesi: list<Mese>, scadute: list<Voce>, senza_data: list<Voce>, ...} $previsione */
     public function __construct(private readonly array $previsione) {}

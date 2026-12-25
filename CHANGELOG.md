@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.12.0] - 2026-12-25
+
+Tessere da disegnare e da inviare per email, ammissione dei soci in seduta, iscrizioni online più chiare, invii programmati, controlli fiscali e accesso con Google. 10 migration che aggiungono solo tabelle e colonne; tre variabili di configurazione nuove, tutte facoltative.
+
 ### Novità
 
 - **Tessere per email.** Dalla riga della tessera, dalla scheda del socio, su più tessere scelte o su più soci si manda la tessera per email. Dopo «Genera Tessere» compare «Invia a quelle emesse ora». L'email porta un link al PDF che vale 30 giorni e i pulsanti per Apple Wallet e Google Wallet, se accesi; se la tessera viene annullata il link smette di funzionare. Per un minorenne si scrive al tutore. Il riepilogo dice quante sono in coda, chi resta fuori e perché. Niente parte da solo: si inviano al massimo 500 tessere per volta (#206).

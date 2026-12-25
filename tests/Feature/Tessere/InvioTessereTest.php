@@ -9,9 +9,11 @@ use App\Models\EmailTemplate;
 use App\Models\Sede;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Models\TipoSocio;
 use App\Services\Email\EmailService;
 use App\Services\Email\TenantMailer;
 use App\Services\Tessere\InvioTessere;
+use App\Services\Tessere\TesseraPdfRenderer;
 use Illuminate\Support\Str;
 use Tests\Feature\Email\EmailTestCase;
 
@@ -100,6 +102,16 @@ class InvioTessereTest extends EmailTestCase
         $tessera->delete();
         $this->get($url)->assertForbidden();
         $this->get(InvioTessere::link($this->tessera(), 'apple'))->assertNotFound();
+    }
+
+    public function test_dal_link_la_tessera_e_uguale_anche_per_chi_e_di_un_altra_associazione(): void
+    {
+        $tipo = TipoSocio::factory()->create(['associazione_id' => $this->associazione->id, 'costo_tessera' => 77]);
+        $tessera = $this->tessera(['tipo_socio_id' => $tipo->id]);
+        $this->actingAs($this->creaAdminPer(Associazione::factory()->create()));
+
+        $daLink = Tessera::senzaPerimetro($tessera->id);
+        $this->assertSame('€ 77,00', app(TesseraPdfRenderer::class)->datiCard($daLink, $daLink->associazione)['costoStr']);
     }
 
     public function test_piu_tessere_con_minorenne_ed_esclusi(): void
@@ -232,7 +244,6 @@ class InvioTessereTest extends EmailTestCase
 
     public function test_dopo_l_emissione_di_massa_si_inviano_quelle_emesse_ora(): void
     {
-        $this->configuraSmtp();
         $vecchia = $this->tessera();
         Socio::factory()->count(2)->create(['associazione_id' => $this->associazione->id]);
 
@@ -241,6 +252,10 @@ class InvioTessereTest extends EmailTestCase
         $this->assertSame([0, 2], [$emesse['da'], $emesse['quante']]);
         $this->assertSame(0, EmailQueue::query()->count());
         $this->get('/tessere')->assertSee('Invia a quelle emesse ora');
+
+        // Senza posta non parte niente, ma il pulsante resta per dopo averla configurata
+        $this->post(route('tessere.invia-scelte'), ['lotto' => $emesse['lotto'], 'da' => 0])->assertSessionHas('danger')->assertSessionHas('tessere_emesse', $emesse);
+        $this->configuraSmtp();
 
         $this->post(route('tessere.invia-scelte'), ['lotto' => $emesse['lotto'], 'da' => 0])->assertSessionHas('esito_tessere', fn (array $e): bool => $e['in_coda'] === 2);
         $this->assertFalse(EmailQueue::query()->where('tessera_id', $vecchia->id)->exists());

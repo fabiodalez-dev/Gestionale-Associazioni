@@ -174,7 +174,13 @@ class Tessera extends Model
     public static function senzaPerimetro(string $id): ?self
     {
         return self::query()->withoutGlobalScopes()
-            ->with(['socio' => fn ($q) => $q->withoutGlobalScopes(['associazione', 'sede']), 'associazione'])
+            ->with([
+                'socio' => fn ($q) => $q->withoutGlobalScopes(['associazione', 'sede']),
+                // Costo e categoria della tessera, anche se chi apre il link è collegato a un'altra associazione
+                'socio.tipoSocio' => fn ($q) => $q->withoutGlobalScopes(),
+                'socio.categoriaSocio' => fn ($q) => $q->withoutGlobalScopes(),
+                'associazione',
+            ])
             ->find($id);
     }
 

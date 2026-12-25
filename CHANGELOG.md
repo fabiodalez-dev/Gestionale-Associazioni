@@ -18,6 +18,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Cerco un sostituto.** Dalla sua area un volontario chiede agli altri di prendere un suo turno confermato, oppure due volontari si scambiano i turni. L'avviso va solo a chi ha la stessa mansione, le abilitazioni richieste e quel giorno è disponibile; gli altri vedono il turno e il nome di chi lo lascia. Il primo che accetta lo prende, e fino ad allora il turno resta di chi lo aveva. Tu ricevi un avviso; se preferisci, ogni passaggio aspetta il tuo ok, che per le mansioni con abilitazione serve sempre. È spento: si accende in Configurazioni, «Sostituzioni dei turni».
 - **Documenti per i soci e consultazione dei libri sociali.** Un documento ora può essere interno, per i soci o pubblico: i soci trovano quelli per loro nella pagina «Documenti» dell'area soci o del loro account, anche come tutori di un minorenne. Allo stesso modo si mostra un verbale di assemblea approvato; se lo si modifica torna nascosto. I soci possono chiedere di vedere un libro sociale: la segreteria risponde da «Consultazione libri» con un appuntamento o, per i verbali, con una copia a tempo con il nome di chi l'ha chiesta. Il libro dei soci si guarda solo in sede. Le richieste sono spente finché non si accendono, e il termine per rispondere lo scrive l'associazione. Un documento per i soci non esce mai dal sito, né con i link temporanei.
 
+### Correzioni
+
+- **Ricerca nell'elenco soci.** Scrivendo nella ricerca o cambiando un filtro la pagina si ricaricava ogni volta e il cursore usciva dal campo. Ora si aggiorna solo l'elenco, e chi usa un lettore di schermo sente quanti soci sono stati trovati.
+
 ## [0.12.0] - 2026-12-25
 
 Tessere da disegnare e da inviare per email, ammissione dei soci in seduta, iscrizioni online più chiare, invii programmati, controlli fiscali e accesso con Google. 10 migration che aggiungono solo tabelle e colonne; tre variabili di configurazione nuove, tutte facoltative.

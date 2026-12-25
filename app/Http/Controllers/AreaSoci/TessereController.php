@@ -60,7 +60,7 @@ class TessereController extends Controller
         $filename = $this->nomeFilePdf($socio, $tessera);
 
         if ($socio->associazione !== null && $renderer->haDisegno($socio, $socio->associazione)) {
-            return $renderer->render($tessera, FormatoStampaTessera::CR80, scarica: true);
+            return $renderer->render($tessera, FormatoStampaTessera::CR80, scarica: true, nome: $filename);
         }
 
         // Il file pre-generato è cercato con un nome che include il tenant:

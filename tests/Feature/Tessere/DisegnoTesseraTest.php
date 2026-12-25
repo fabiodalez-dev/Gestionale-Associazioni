@@ -602,6 +602,62 @@ class DisegnoTesseraTest extends TessereTestCase
         $this->assertSame([], $this->stampate);
     }
 
+    public function test_un_numero_socio_con_le_barre_non_rompe_il_nome_del_file(): void
+    {
+        $socio = Socio::factory()->conAccessoAreaSoci()->create(['associazione_id' => $this->assoc->id, 'numero_socio' => 'A/12\\3']);
+        $tessera = Tessera::factory()->create(['socio_id' => $socio->id, 'associazione_id' => $this->assoc->id, 'anno_validita' => 2026]);
+        $this->modello(dati: ['disegno' => $this->disegno([$this->campo('numero_socio')])]);
+        $nome = fn (TestResponse $risposta): string => (string) $risposta->assertOk()->assertHeader('content-type', 'application/pdf')->headers->get('content-disposition');
+
+        $this->assertStringContainsString('tessera_A123.pdf', $nome($this->get(InvioTessere::link($tessera))));
+        $this->assertSame(['A/12\\3'], $this->righe(), 'sulla tessera il numero resta intero');
+        $this->actingAs($this->admin);
+        $this->assertStringContainsString('tessera_A123.pdf', $nome($this->get(route('tessere.stampa', $tessera))));
+        // Anche sull'A4; l'area soci tiene il suo nome, con l'anno
+        $this->assertStringContainsString('tessera_A123.pdf', $nome($this->get(route('tessere.pdf', $tessera))));
+        $this->assertStringContainsString('tessera_A123_2026.pdf', $nome($this->actingAs($socio, 'socio')->get(route('area-soci.tessere.pdf', ['tessera' => $tessera->id]))));
+    }
+
+    public function test_uno_sfondo_appena_tolto_resta_almeno_un_giorno(): void
+    {
+        $modello = $this->modello();
+        $nome = $this->carica($modello)->json('nome');
+        $con = $this->disegno([], $nome);
+        $this->salva($modello, $con, 0, true)->assertOk();
+
+        // Caricato da tempo, tolto adesso: «Annulla» lo riporta e si salva ancora
+        $this->travel(10)->days();
+        $this->salva($modello, $this->disegno(), 1, true)->assertOk();
+        $this->travel(20)->hours();
+        $this->salva($modello, $con, 2, true)->assertOk();
+        // Tornato in uso, il conto riparte
+        $this->travel(20)->hours();
+        $this->salva($modello, $this->disegno(), 3, true)->assertOk();
+        $this->travel(20)->hours();
+        $this->salva($modello, $this->disegno(), 4, true)->assertOk();
+        $this->assertCount(1, Storage::disk('media_private')->allFiles());
+
+        $this->travel(5)->hours();
+        $this->salva($modello, $this->disegno(), 5, true)->assertOk();
+        $this->assertSame([], Storage::disk('media_private')->allFiles());
+    }
+
+    public function test_generico_apre_il_modello_in_uso_e_non_quello_di_un_tipo_eliminato(): void
+    {
+        $tipo = $this->tipo();
+        $delTipo = $this->modello($tipo, ['disegno' => $this->disegno([$this->testo('Del tipo')])]);
+        $this->travel(1)->hours();
+        $generico = $this->modello(dati: ['disegno' => $this->disegno([$this->testo('Di tutti')])]);
+        $this->actingAs($this->admin)->delete(route('tipi-socio.destroy', $tipo))->assertRedirect();
+        $this->assertNull($delTipo->refresh()->tipo_socio_id);
+
+        $this->post(route('tessere.disegno.nuovo'))->assertRedirect(route('tessere.disegno.modifica', $generico));
+        // Un modello spento non si stampa: non ha la precedenza
+        $generico->update(['attivo' => false]);
+        $this->post(route('tessere.disegno.nuovo'))->assertRedirect(route('tessere.disegno.modifica', $delTipo));
+        $this->assertSame(2, TesseraTemplate::query()->count());
+    }
+
     public function test_la_copia_della_configurazione_porta_disegno_e_immagini(): void
     {
         $tipo = $this->tipo();

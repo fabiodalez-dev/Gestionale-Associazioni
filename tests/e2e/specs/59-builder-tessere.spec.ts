@@ -77,6 +77,19 @@ test.describe('Builder delle tessere', () => {
         await expect(page.getByLabel('Larghezza (mm)')).toHaveValue('16');
     });
 
+    test('da computer: due Ctrl+Z di fila annullano due aggiunte', async ({ page }) => {
+        await apriEditor(page);
+        const elementi = await page.locator('.dt-elemento').count();
+        await page.locator('[data-aggiungi="linea"]').click();
+        await page.locator('[data-aggiungi="rettangolo"]').click();
+        await expect(page.locator('.dt-elemento')).toHaveCount(elementi + 2);
+        // Il primo toglie l'elemento con il fuoco: la tastiera deve restare nell'editor
+        await page.keyboard.press('Control+z');
+        await expect(page.locator('#carta')).toBeFocused();
+        await page.keyboard.press('Control+z');
+        await expect(page.locator('.dt-elemento')).toHaveCount(elementi);
+    });
+
     test('da computer: QR tolto, blocco, retro e nome lungo', async ({ page }) => {
         await apriEditor(page);
         const qr = elemento(page, 'QR di verifica');
@@ -179,6 +192,25 @@ test.describe('Builder delle tessere', () => {
 
     test.describe('da telefono', () => {
         test.use({ viewport: { width: 390, height: 780 }, hasTouch: true });
+
+        test('toccando un altro elemento il campo con il fuoco mostra i suoi valori', async ({ page }) => {
+            await apriEditor(page);
+            const cognome = elemento(page, 'Cognome');
+            const qr = elemento(page, 'QR di verifica');
+            const daSinistra = page.getByLabel('Da sinistra (mm)');
+            await qr.tap();
+            const delQr = await daSinistra.inputValue();
+            await cognome.tap();
+            await daSinistra.tap();
+            await daSinistra.fill('20');
+            await qr.tap();
+            await expect(daSinistra).toHaveValue(delQr);
+            // La modifica fatta prima del tocco resta al suo elemento e si può annullare
+            await expect(cognome).toHaveAttribute('aria-label', /, 20 mm da sinistra/);
+            await page.locator('#annulla').tap();
+            await expect(cognome).not.toHaveAttribute('aria-label', /, 20 mm da sinistra/);
+            await expect(daSinistra).toHaveValue(delQr);
+        });
 
         test('si vede tutta, si modifica con i campi e con il dito, si salva', async ({ page }) => {
             await apriEditor(page);

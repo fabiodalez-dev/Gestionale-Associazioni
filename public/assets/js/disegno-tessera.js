@@ -187,7 +187,11 @@
 
     // ---- Pannello ----
     var campi = radice.querySelectorAll('[data-prop]');
+    var mostrato = null; // lato ed elemento a cui si riferiscono i valori nei campi
     function pannello() {
+        // Il campo in cui si scrive non si tocca, ma solo finché parla dello stesso elemento
+        var chiave = faccia + ':' + scelto, scrive = mostrato === chiave ? document.activeElement : null;
+        mostrato = chiave;
         var e = scelto === null ? null : trova(scelto);
         $('nessunoScelto').hidden = !!e;
         $('proprieta').hidden = !e;
@@ -197,7 +201,7 @@
             campi.forEach(function (c) {
                 var p = c.dataset.prop, limiti = limitiDi(e, p);
                 if (limiti) { c.min = limiti[0]; c.max = limiti[1]; c.disabled = e.bloccato && p !== 'dimensione'; }
-                if (c === document.activeElement) return;
+                if (c === scrive) return;
                 if (c.type === 'checkbox') c.checked = !!e[p];
                 else if (e[p] !== undefined) c.value = e[p];
             });
@@ -209,7 +213,7 @@
             $('indietro').disabled = i === 0;
         }
         elenco();
-        if ($('coloreSfondo') !== document.activeElement) $('coloreSfondo').value = lato().colore;
+        if ($('coloreSfondo') !== scrive) $('coloreSfondo').value = lato().colore;
         $('togliSfondo').hidden = !lato().immagine;
         ['fronte', 'retro'].forEach(function (f) {
             var b = radice.querySelector('[data-faccia="' + f + '"]');
@@ -287,7 +291,11 @@
         if (!disegno[faccia]) faccia = 'fronte';
         if (scelto !== null && !trova(scelto)) scelto = null;
         statoSalvataggio();
+        var fuocoQui = radice.contains(document.activeElement);
+        mostrato = null;
         mostra();
+        // Se l'elemento con il fuoco è sparito, la tastiera resta nell'editor
+        if (fuocoQui && !radice.contains(document.activeElement)) carta.focus();
     }
     function statoSalvataggio(testo) {
         var sporco = senzaId() !== salvato;
@@ -297,7 +305,8 @@
 
     // ---- Azioni ----
     function scegli(id, fuoco) {
-        if (scelto !== id) { scelto = id; mostra(); }
+        // Prima si chiude la modifica in corso nei campi: è dell'elemento di prima
+        if (scelto !== id) { registra(); scelto = id; mostra(); }
         if (fuoco && nodi[id]) nodi[id].focus();
     }
     function limitiDi(e, p) {
@@ -433,7 +442,7 @@
     }
     livello.addEventListener('pointerup', lascia);
     livello.addEventListener('pointercancel', lascia);
-    carta.addEventListener('pointerdown', function (ev) { if (!ev.target.closest('.dt-elemento') && scelto !== null) { scelto = null; mostra(); } });
+    carta.addEventListener('pointerdown', function (ev) { if (!ev.target.closest('.dt-elemento') && scelto !== null) scegli(null); });
     livello.addEventListener('focusin', function (ev) { var n = ev.target.closest('.dt-elemento'); if (n && !presa) scegli(+n.dataset.id); });
 
     // ---- Tastiera ----

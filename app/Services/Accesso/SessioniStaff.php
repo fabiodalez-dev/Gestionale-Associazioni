@@ -150,6 +150,10 @@ class SessioniStaff
             // Laravel cambia il cookie «Ricordami» di tutti a ogni uscita
             $this->senzaRicordami($utente);
         });
+        // Se la persona rientra nella stessa sessione, la riga appena chiusa non la rimanda fuori
+        if ($request->hasSession()) {
+            $request->session()->forget(self::SESSIONE);
+        }
     }
 
     /** Password cambiata o utente disattivato: resta aperta solo la sessione di chi lo sta facendo per sé. */

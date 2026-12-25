@@ -31,6 +31,7 @@
         <a href="{{ route('tessere.export', ['anno' => $anno, 'search' => $search, 'stato' => $stato]) }}" class="btn btn-outline-secondary">
             <i class="bi bi-download me-1"></i>CSV
         </a>
+        @include('soci.modelli-esportazione._menu', ['rotta' => 'tessere.export', 'parametri' => ['anno' => $anno, 'search' => $search, 'stato' => $stato]])
         <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#generaMassivoModal">
             <i class="bi bi-stack me-1"></i>Genera Tessere {{ $annoSociale->etichetta($annoCorrente) }}
         </button>

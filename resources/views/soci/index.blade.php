@@ -57,6 +57,7 @@
                     CSV
                 </a>
             </div>
+            @include('soci.modelli-esportazione._menu', ['rotta' => 'soci.export', 'parametri' => $filtri])
             @if (\Illuminate\Support\Facades\Route::has('nuclei.index'))
                 <a href="{{ route('nuclei.index') }}" class="btn btn-outline-secondary" title="Vista raggruppata per nucleo familiare">
                     <i class="bi bi-house-heart"></i>Per nucleo
@@ -430,6 +431,10 @@
                 const csv = new URLSearchParams(params); csv.set('format', 'csv');
                 document.getElementById('exportXlsx').href = '{{ route('soci.export') }}?' + xlsx.toString();
                 document.getElementById('exportCsv').href = '{{ route('soci.export') }}?' + csv.toString();
+                document.querySelectorAll('[data-modello-esportazione]').forEach(function (link) {
+                    const conModello = new URLSearchParams(params); conModello.set('modello', link.dataset.modelloEsportazione);
+                    link.href = '{{ route('soci.export') }}?' + conModello.toString();
+                });
             })
             .catch(() => form.submit());
     }

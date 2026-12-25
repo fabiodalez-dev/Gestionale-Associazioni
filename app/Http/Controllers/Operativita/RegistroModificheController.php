@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AttivitaAdmin;
 use App\Models\Documento;
 use App\Models\Evento;
+use App\Models\ModelloEsportazione;
 use App\Models\NotaSocio;
 use App\Models\Prenotazione;
 use App\Models\Quota;
@@ -53,6 +54,7 @@ class RegistroModificheController extends Controller
         'Scadenza' => Scadenza::class,
         'Nota socio' => NotaSocio::class,
         'Attività admin' => AttivitaAdmin::class,
+        'Modello di esportazione' => ModelloEsportazione::class,
     ];
 
     public const AZIONI = ['created', 'updated', 'deleted', 'restored'];

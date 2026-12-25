@@ -2360,6 +2360,26 @@ CREATE TABLE `modelli_delibera` (
   CONSTRAINT `modelli_delibera_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `modelli_esportazione`;
+CREATE TABLE `modelli_esportazione` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `user_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nome` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `formato` varchar(4) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'xlsx',
+  `separatore` varchar(3) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT ';',
+  `formato_data` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'd/m/Y',
+  `con_intestazioni` tinyint(1) NOT NULL DEFAULT '1',
+  `colonne` json NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `modelli_esportazione_associazione_id_foreign` (`associazione_id`),
+  KEY `modelli_esportazione_user_id_foreign` (`user_id`),
+  CONSTRAINT `modelli_esportazione_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `modelli_esportazione_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `utenti` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `moduli`;
 CREATE TABLE `moduli` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -4961,6 +4981,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_110000_create_abilitazioni_tables', 1),
 ('2026_12_26_120000_create_sinistri_table', 1),
 ('2026_12_26_130000_create_manifestazioni_sorte_table', 1),
+('2026_12_26_130001_create_modelli_esportazione_table', 1),
 ('2026_12_26_140000_add_email_errori_to_soci_table', 1),
 ('2026_12_26_150000_create_moduli_tables', 1),
 ('2026_12_26_160000_create_conservazione_tables', 1),

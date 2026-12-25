@@ -11,6 +11,7 @@ use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Services\Soci\EsportaConModello;
 use App\Services\Tessere\AnnoSociale;
 use App\Services\Tessere\FormatoStampaTessera;
 use App\Services\Tessere\TesseraGiaPresenteException;
@@ -31,7 +32,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class TesseraController extends Controller
 {
@@ -50,7 +50,7 @@ class TesseraController extends Controller
     /**
      * Export CSV delle tessere con gli stessi filtri dell'elenco (anno, ricerca, stato).
      */
-    public function export(Request $request): StreamedResponse
+    public function export(Request $request, EsportaConModello $esporta): Response
     {
         $this->authorize('viewAny', Tessera::class);
 
@@ -60,14 +60,22 @@ class TesseraController extends Controller
             ->select('tessere.*')
             ->orderBy('soci.cognome');
 
+        if (($modello = $esporta->scelto($request)) !== null) {
+            $this->authorize('viewAny', Socio::class);
+
+            return $esporta->scarica(
+                $modello,
+                $query->with('socio.tesseramentiSportivi')->orderBy('soci.nome')->orderBy('tessere.id'),
+                fn (Tessera $tessera): ?Socio => $tessera->socio?->setRelation('ultimaTessera', $tessera),
+                'socio.',
+            );
+        }
+
         return response()->streamDownload(function () use ($query): void {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, CellaSicura::riga(['Numero tessera', 'Numero socio', 'Cognome', 'Nome', 'Email', 'Tipo socio', 'Anno', 'Emessa il', 'Scade il', 'Stato', 'Template']), ';');
             foreach ($query->cursor() as $tessera) {
-                if (! $tessera instanceof Tessera) {
-                    continue;
-                }
                 fputcsv($out, CellaSicura::riga([
                     $tessera->numero_tessera,
                     $tessera->socio?->numero_socio,
@@ -368,6 +376,8 @@ class TesseraController extends Controller
 
     /**
      * Query base filtrata (lista + grafici condividono le stesse condizioni).
+     *
+     * @return Builder<Tessera>
      */
     private function queryFiltrata(int $anno, string $search, string $stato): Builder
     {

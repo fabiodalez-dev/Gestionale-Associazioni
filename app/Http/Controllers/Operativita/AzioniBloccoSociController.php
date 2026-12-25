@@ -11,13 +11,14 @@ use App\Models\Sede;
 use App\Models\Socio;
 use App\Models\Tag;
 use App\Models\TipoSocio;
+use App\Services\Soci\EsportaConModello;
 use App\Services\Soci\SocioActivityLogger;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Maatwebsite\Excel\Facades\Excel;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Azioni in blocco sulla lista soci (f.2 del piano "Gestione 2"):
@@ -79,7 +80,7 @@ class AzioniBloccoSociController extends Controller
     /**
      * Export Excel della selezione corrente (stesse colonne dell'export soci).
      */
-    public function export(Request $request): BinaryFileResponse
+    public function export(Request $request, EsportaConModello $esporta): Response
     {
         $this->authorize('viewAny', Socio::class);
 
@@ -88,8 +89,14 @@ class AzioniBloccoSociController extends Controller
             'soci_ids.*' => ['required', 'uuid'],
         ]);
 
+        $selezione = new SociSelezioneExport($validated['soci_ids'], Associazione::query()->find(Socio::currentAssociazioneId()));
+
+        if (($modello = $esporta->scelto($request)) !== null) {
+            return $esporta->scarica($modello, $selezione->query()->orderBy('id'), fn (Socio $socio): Socio => $socio);
+        }
+
         return Excel::download(
-            new SociSelezioneExport($validated['soci_ids'], Associazione::query()->find(Socio::currentAssociazioneId())),
+            $selezione,
             'soci-selezione-'.now()->format('Ymd-His').'.xlsx'
         );
     }

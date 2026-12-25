@@ -245,6 +245,8 @@ class ColonneElencoSociTest extends TestCase
         $utente = Utente::factory()->create(['associazione_id' => $this->associazione->id]);
         $utente->syncRoles(['senza_soci']);
         $this->actingAs($utente);
+        // Nella stessa prova la coda dei cookie resta piena dalle richieste precedenti
+        app('cookie')->flushQueuedCookies();
         $this->post(route('soci.colonne'), ['colonne' => ['codice_fiscale']])->assertForbidden()->assertCookieMissing('elenco_soci');
         $this->get(route('soci.index', ['ordina' => 'codice_fiscale']))->assertForbidden()->assertDontSee('Verdi');
         $this->get(route('soci.index', ['ajax' => 1, 'ordina' => 'codice_fiscale']))->assertForbidden()->assertDontSee('Verdi');

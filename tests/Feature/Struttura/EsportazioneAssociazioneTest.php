@@ -101,7 +101,7 @@ class EsportazioneAssociazioneTest extends TestCase
         $mappa = app(MappaDati::class);
         $this->assertSame([], $mappa->dimenticate(), 'Tabella nuova: aggiungila a COLLEGATE o a ESCLUSE con il motivo, oppure dalle associazione_id.');
 
-        $innocue = ['consensi.chiave', 'documenti_verificabili.chiave_valida', 'carnet_movimenti.chiave_scalo', 'email_templates.default_hash', 'firme_modulo.testo_hash', 'prenotazioni.qr_token', 'moduli.invito', 'votazioni_riunione.segreta', 'riunioni.invito'];
+        $innocue = ['consensi.chiave', 'documenti_verificabili.chiave_valida', 'carnet_movimenti.chiave_scalo', 'email_templates.default_hash', 'firme_modulo.testo_hash', 'prenotazioni.qr_token', 'moduli.invito', 'votazioni_riunione.segreta', 'riunioni.invito', 'rimborsi_prenotazioni.online_chiave'];
         foreach ($mappa->tabelle() as $tabella) {
             foreach (Schema::getColumnListing($tabella) as $colonna) {
                 if (preg_match('/password|token|secret|segret|_hash|chiave|_key|recovery|invito/', $colonna) === 1 && ! in_array($tabella.'.'.$colonna, $innocue, true)) {

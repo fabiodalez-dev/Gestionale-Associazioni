@@ -7,10 +7,12 @@ use App\Models\Donazione;
 use App\Models\FatturaEmessa;
 use App\Models\FatturaRicevuta;
 use App\Models\Movimento;
+use App\Models\PropostaMovimento;
 use App\Models\Quota;
 use App\Models\RigaBanca;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Services\Economia\MovimentiRicorrenti;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Fatture\FattureService;
 use App\Services\Pagamenti\PaymentService;
@@ -27,7 +29,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Abbina le righe dell'estratto conto a ciò che il gestionale conosce già:
- * movimenti di prima nota, quote da incassare, fatture emesse e ricevute.
+ * movimenti di prima nota, movimenti ricorrenti da registrare, quote da incassare, fatture emesse e ricevute.
  * Abbinare una quota o una fattura ne registra anche il pagamento.
  *
  * @phpstan-type Proposta array{valore: string, etichetta: string, sicura: bool}
@@ -55,6 +57,7 @@ class AbbinamentoBanca
         private readonly PaymentService $pagamenti,
         private readonly FattureService $fatture,
         private readonly PrimaNotaService $primaNota,
+        private readonly MovimentiRicorrenti $ricorrenti,
     ) {}
 
     /**
@@ -107,6 +110,9 @@ class AbbinamentoBanca
         $emesse = FatturaEmessa::query()->with('noteCredito')->where('stato', FatturaEmessa::STATO_EMESSA)->whereNull('incassata_il')->get();
         $ricevute = FatturaRicevuta::query()->whereNull('pagata_il')->get();
 
+        $ricorrenti = PropostaMovimento::query()->daRegistrare()->with('ricorrente')->whereBetween('data', [$dal, $al])->get()
+            ->filter(fn (PropostaMovimento $p) => $p->ricorrente !== null && mb_strtolower((string) $p->ricorrente->metodo) !== 'contanti');
+
         // Movimenti automatici che finiscono con il nome di chi paga ("Quota 2026 — Bianchi Lucia")
         $intestati = array_map(fn (Model $m) => $m->getMorphClass(), [new Quota, new Donazione, new FatturaEmessa, new FatturaRicevuta]);
         // Anche le quote pagate, di altre sedi o di importo diverso: chi cita un codice sta pagando quella
@@ -138,6 +144,15 @@ class AbbinamentoBanca
             // senza dire di chi è (scritto a mano, prenotazione, donazione anonima):
             // pagarci un'altra quota o fattura lo conterebbe due volte
             $dubbia = fn (?string $nome): bool => collect($registrati)->contains(fn (array $r) => ! $r[1] || self::nomina(self::parole($r[0]->descrizione), $nome));
+            foreach ($ricorrenti as $p) {
+                $giorni = (int) abs($p->data->diffInDays($riga->data));
+                $nominato = self::nomina($testo, $p->ricorrente->descrizione);
+                // Una bolletta cambia importo ogni volta: allora conta il nome, ma decide una persona
+                if (($p->ricorrente->tipo === Movimento::TIPO_ENTRATA) === $entrata && $giorni <= self::GIORNI && ($nominato || $uguale((float) $p->ricorrente->importo))) {
+                    $trovato = $nominato && $giorni <= 3 && $uguale((float) $p->ricorrente->importo);
+                    $voci[] = ['valore' => 'ricorrente:'.$p->id, 'etichetta' => 'Da registrare: '.Str::limit($p->ricorrente->descrizione, 70).', '.$p->data->format('d/m/Y'), 'sicura' => $trovato, 'dubbia' => $dubbia($p->ricorrente->descrizione), 'peso' => $trovato ? 0 : 2 + $giorni];
+                }
+            }
             foreach ($entrata ? $distinte : [] as $d) {
                 $giorni = (int) abs($d->addebito_il->diffInDays($riga->data));
                 if ($uguale($d->incassato()) && $giorni <= self::GIORNI) {
@@ -236,7 +251,7 @@ class AbbinamentoBanca
         return strlen($numero) > 2 && preg_match('#(?<![\w/.\-])'.preg_quote($numero, '#').'(?![\w/])#i', $testo) === 1;
     }
 
-    /** @param  string  $valore  "movimento:{id}", "distinta:{id}", "quota:{id}", "emessa:{id}" o "ricevuta:{id}" */
+    /** @param  string  $valore  "movimento:{id}", "ricorrente:{id}", "distinta:{id}", "quota:{id}", "emessa:{id}" o "ricevuta:{id}" */
     public function abbina(RigaBanca $riga, string $valore, Utente $utente): void
     {
         [$tipo, $id] = array_pad(explode(':', $valore, 2), 2, '');
@@ -259,6 +274,15 @@ class AbbinamentoBanca
                 $this->pretendi(RigaBanca::query()->where('movimento_id', $id)->doesntExist(), 'Il movimento è già abbinato a un\'altra riga.');
 
                 return $movimento->id;
+            }
+            if ($tipo === 'ricorrente') {
+                $proposta = PropostaMovimento::query()->findOrFail($id);
+                $ricorrente = $proposta->ricorrente()->firstOrFail();
+                Gate::forUser($utente)->authorize('registra', $ricorrente);
+                $this->pretendi(($ricorrente->tipo === Movimento::TIPO_ENTRATA) === $entrata, 'Il movimento ricorrente ha il segno opposto.');
+
+                // Giorno e importo veri sono quelli della banca
+                return $this->ricorrenti->registra($proposta, $data, number_format($importo, 2, '.', ''), $utente->id, 'bonifico')->id;
             }
             if ($tipo === 'quota') {
                 // Quota e socio bloccati prima di ogni altra lettura: i pagamenti

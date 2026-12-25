@@ -30,6 +30,10 @@
     </div>
 </div>
 
+@if ($proposte->isNotEmpty() || $errors->proposta->any())
+    @include('economia.prima-nota._proposte')
+@endif
+
 {{-- Riepilogo --}}
 <div class="row g-3 mb-3">
     <div class="col-6 col-lg-4">

@@ -10,6 +10,7 @@ use App\Http\Controllers\Economia\DonazionePubblicaController;
 use App\Http\Controllers\Economia\EconomiaEventoController;
 use App\Http\Controllers\Economia\EsercizioController;
 use App\Http\Controllers\Economia\ManifestazioneSorteController;
+use App\Http\Controllers\Economia\MovimentoRicorrenteController;
 use App\Http\Controllers\Economia\PreventivoController;
 use App\Http\Controllers\Economia\PrimaNotaController;
 use App\Http\Controllers\Economia\RaccoltaFondiController;
@@ -51,6 +52,17 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::put('/prima-nota/{movimento}', [PrimaNotaController::class, 'update'])->name('prima-nota.update');
     Route::put('/prima-nota/{movimento}/conto', [PrimaNotaController::class, 'conto'])->name('prima-nota.conto');
     Route::delete('/prima-nota/{movimento}', [PrimaNotaController::class, 'destroy'])->name('prima-nota.destroy');
+
+    // Movimenti che si ripetono, da registrare quando arriva la data
+    Route::post('/prima-nota/proposte/{proposta}/registra', [PrimaNotaController::class, 'registraProposta'])->name('prima-nota.proposte.registra');
+    Route::post('/prima-nota/proposte/{proposta}/salta', [PrimaNotaController::class, 'saltaProposta'])->name('prima-nota.proposte.salta');
+    Route::prefix('movimenti-ricorrenti')->name('movimenti-ricorrenti.')->group(function (): void {
+        Route::get('/', [MovimentoRicorrenteController::class, 'index'])->name('index');
+        Route::post('/', [MovimentoRicorrenteController::class, 'store'])->name('store');
+        Route::get('/{ricorrente}/modifica', [MovimentoRicorrenteController::class, 'edit'])->name('edit');
+        Route::put('/{ricorrente}', [MovimentoRicorrenteController::class, 'update'])->name('update');
+        Route::delete('/{ricorrente}', [MovimentoRicorrenteController::class, 'destroy'])->name('destroy');
+    });
 
     // f.14 — report economico
     Route::get('/report-economico', [ReportEconomicoController::class, 'index'])->name('report-economico.index');

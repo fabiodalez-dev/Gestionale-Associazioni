@@ -2585,6 +2585,41 @@ CREATE TABLE `movimenti_ingresso` (
   CONSTRAINT `movimenti_ingresso_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `movimenti_ricorrenti`;
+CREATE TABLE `movimenti_ricorrenti` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `sede_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `tipo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `descrizione` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `importo` decimal(10,2) NOT NULL,
+  `categoria_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `natura` varchar(15) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `progetto_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `metodo` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `conto_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `ogni_mesi` tinyint unsigned NOT NULL,
+  `giorno` tinyint unsigned NOT NULL,
+  `prossima` date NOT NULL,
+  `fino_al` date DEFAULT NULL,
+  `attivo` tinyint(1) NOT NULL DEFAULT '1',
+  `automatico` tinyint(1) NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `movimenti_ricorrenti_associazione_id_foreign` (`associazione_id`),
+  KEY `movimenti_ricorrenti_sede_id_foreign` (`sede_id`),
+  KEY `movimenti_ricorrenti_categoria_id_foreign` (`categoria_id`),
+  KEY `movimenti_ricorrenti_progetto_id_foreign` (`progetto_id`),
+  KEY `movimenti_ricorrenti_conto_id_foreign` (`conto_id`),
+  KEY `idx_mov_ricorrenti_prossima` (`attivo`,`prossima`),
+  CONSTRAINT `movimenti_ricorrenti_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `movimenti_ricorrenti_categoria_id_foreign` FOREIGN KEY (`categoria_id`) REFERENCES `categorie_movimento` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `movimenti_ricorrenti_conto_id_foreign` FOREIGN KEY (`conto_id`) REFERENCES `conti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `movimenti_ricorrenti_progetto_id_foreign` FOREIGN KEY (`progetto_id`) REFERENCES `progetti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `movimenti_ricorrenti_sede_id_foreign` FOREIGN KEY (`sede_id`) REFERENCES `sedi` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `newsletter_inviate`;
 CREATE TABLE `newsletter_inviate` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -3130,6 +3165,25 @@ CREATE TABLE `proposte` (
   CONSTRAINT `proposte_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `proposte_riunione_id_foreign` FOREIGN KEY (`riunione_id`) REFERENCES `riunioni` (`id`) ON DELETE SET NULL,
   CONSTRAINT `proposte_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `proposte_movimento`;
+CREATE TABLE `proposte_movimento` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `ricorrente_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `data` date NOT NULL,
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'da_registrare',
+  `movimento_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_proposte_movimento_data` (`ricorrente_id`,`data`),
+  KEY `proposte_movimento_movimento_id_foreign` (`movimento_id`),
+  KEY `idx_proposte_movimento_stato` (`associazione_id`,`stato`,`data`),
+  CONSTRAINT `proposte_movimento_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `proposte_movimento_movimento_id_foreign` FOREIGN KEY (`movimento_id`) REFERENCES `movimenti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `proposte_movimento_ricorrente_id_foreign` FOREIGN KEY (`ricorrente_id`) REFERENCES `movimenti_ricorrenti` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `proposte_ore`;
@@ -5097,6 +5151,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_050001_create_comunicazioni_programmate_table', 1),
 ('2026_12_26_060000_create_preferenze_riepilogo', 1),
 ('2026_12_26_070001_add_controllo_dominio_to_smtp_settings', 1),
+('2026_12_26_080001_create_movimenti_ricorrenti_tables', 1),
 ('2026_12_26_100000_create_modelli_delibera_table', 1),
 ('2026_12_26_110000_create_abilitazioni_tables', 1),
 ('2026_12_26_120000_create_sinistri_table', 1),

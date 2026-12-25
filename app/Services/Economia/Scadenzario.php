@@ -14,6 +14,7 @@ use App\Models\ElencoTrasparenza;
 use App\Models\FatturaEmessa;
 use App\Models\FatturaRicevuta;
 use App\Models\ManifestazioneSorte;
+use App\Models\MovimentoRicorrente;
 use App\Models\PagamentoPrenotazione;
 use App\Models\PolizzaVolontari;
 use App\Models\PraticaRegistro;
@@ -60,6 +61,7 @@ class Scadenzario
         'infortunio' => [['bandaid', 'danger', 'Infortunio'], [Sinistro::class]],
         'lotteria' => [['ticket-perforated', 'warning', 'Lotteria o pesca'], [ManifestazioneSorte::class]],
         'convenzione' => [['percent', 'primary', 'Convenzione'], [Convenzione::class]],
+        'ricorrente' => [['arrow-repeat', 'secondary', 'Movimento ricorrente'], [MovimentoRicorrente::class]],
     ];
 
     /**

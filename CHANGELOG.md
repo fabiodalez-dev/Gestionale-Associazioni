@@ -7,6 +7,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 ### Novità
 
 - **Modelli di esportazione.** Si scelgono una volta le colonne, l'ordine, le intestazioni, il formato delle date e i valori fissi che chiedono l'ente, l'assicurazione o il Comune. Poi «Con modello» negli elenchi di soci, tessere e tesseramenti sportivi, o sulla selezione di soci, produce il file Excel o CSV con i filtri attivi. I modelli si duplicano e si condividono fra operatori. Codici, telefoni e date restano testo in Excel. Importi delle quote e dettagli di tessere e tesseramenti li esporta solo chi può vederli, anche con un modello condiviso; i dati delle schede riservate non ci sono. Nessun tracciato di federazioni è già pronto.
+- **Movimenti ricorrenti.** In Economia si scrivono una volta sola affitto, utenze, canoni e contributi che tornano: importo, categoria, conto, ogni quanti mesi e fino a quando. Quando arriva la data il movimento compare «Da registrare» in prima nota: un clic lo conferma, anche con un altro importo o un altro giorno, oppure si salta. Chi vuole lo fa registrare da solo, voce per voce; se l'esercizio è chiuso resta da registrare. Le date future sono nello scadenzario. Nell'estratto conto della banca una riga può confermare la data, senza scrivere il movimento due volte. Se le operazioni pianificate restano ferme si recuperano le date perse dell'ultimo anno.
 
 ### Correzioni
 

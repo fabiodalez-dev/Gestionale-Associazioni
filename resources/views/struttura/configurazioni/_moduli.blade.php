@@ -1,6 +1,7 @@
 @php
     $mod = $associazione->moduli();
     $campiPers = \App\Models\CampoPersonalizzato::query()->forAssociazione($associazione->id)->orderBy('ordine')->orderBy('nome_campo')->get(['id', 'nome_campo']);
+    $documentiPubblici = \App\Models\Documento::allTenants()->where('associazione_id', $associazione->id)->pubblici()->orderBy('nome_file')->get(['id', 'nome_file']);
     $etichetteCampi = \App\Services\Struttura\RequiredFieldsService::LABELS;
     $righeConsensi = array_merge($mod->elencoConsensi(), array_fill(0, 3, ['chiave' => '', 'testo' => '', 'obbligatorio' => false, 'link_url' => null]));
 @endphp
@@ -112,6 +113,39 @@
                 </div>
             @endif
             <div class="form-text mt-2">Per aggiungere nuovi campi: <a href="{{ route('configurazioni.index', ['section' => 'campi-obbligatori']) }}">campi personalizzati</a>.</div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header"><i class="bi bi-file-earmark-text me-2"></i>Statuto e informativa</div>
+        <div class="card-body">
+            <p class="text-muted small">Si scelgono tra i documenti pubblicati in <a href="{{ route('documenti.index') }}">Documenti</a> con «Trasparenza». I moduli li collegano; nell'iscrizione online arrivano i link nell'email di conferma e i PDF, fino a {{ intdiv(\App\Services\Moduli\DocumentiModulo::PESO_ALLEGATI, 1024 * 1024) }} MB in tutto, nel riepilogo della richiesta.</p>
+            @unless ($associazione->isVisibilePubblicamente())
+                <div class="alert alert-warning py-2 small">Il mini-sito è spento: finché resta così i documenti non si aprono e i moduli non li mostrano.</div>
+            @endunless
+            <div class="row g-3">
+                @foreach (['documento_statuto' => 'Statuto', 'documento_informativa' => 'Informativa sulla privacy'] as $campo => $etichetta)
+                    @php $sceltoDoc = old($campo, $mod->{$campo}); @endphp
+                    <div class="col-md-6">
+                        <label class="form-label" for="mod_{{ $campo }}">{{ $etichetta }}</label>
+                        <select class="form-select @error($campo) is-invalid @enderror" id="mod_{{ $campo }}" name="{{ $campo }}">
+                            <option value="">{{ $campo === 'documento_statuto' ? 'Nessuno' : 'Pagina dell\'informativa' }}</option>
+                            @foreach ($documentiPubblici as $documentoPubblico)
+                                <option value="{{ $documentoPubblico->id }}" @selected($sceltoDoc === $documentoPubblico->id)>{{ $documentoPubblico->nome_file }}</option>
+                            @endforeach
+                        </select>
+                        @error($campo)<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        @if ($mod->{$campo} !== null && ! $documentiPubblici->contains('id', $mod->{$campo}))
+                            <div class="form-text text-danger">Il documento scelto non è più pubblico: i moduli non lo mostrano. Scegline un altro.</div>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+            <div class="form-check form-switch mt-3">
+                <input class="form-check-input" type="checkbox" role="switch" id="mod_accetta_statuto" name="accetta_statuto" value="1" @checked(old('accetta_statuto', $mod->accetta_statuto))>
+                <label class="form-check-label" for="mod_accetta_statuto">Chiedi di accettare lo Statuto</label>
+            </div>
+            <div class="form-text">Aggiunge una casella obbligatoria. Con la risposta restano registrati il nome del documento e l'impronta del file. L'informativa si dichiara letta, non accettata.</div>
         </div>
     </div>
 

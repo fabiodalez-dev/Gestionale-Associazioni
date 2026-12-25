@@ -293,6 +293,7 @@
                                             <div>
                                                 <div class="text-body">{{ $consenso->testo }}</div>
                                                 <div class="who-sub">{{ $consenso->created_at->format('d/m/Y H:i') }} · {{ str_replace('_', ' ', $consenso->origine) }}</div>
+                                                @if ($consenso->documento_nome)<div class="who-sub text-break" @if ($consenso->documento_impronta) title="SHA-256 {{ $consenso->documento_impronta }}" @endif>Documento: {{ $consenso->documento_nome }}@if ($consenso->documento_impronta) · impronta {{ substr($consenso->documento_impronta, 0, 12) }}@endif</div>@endif
                                             </div>
                                             <span class="badge {{ $consenso->accettato ? 'bg-success' : 'bg-secondary' }}">
                                                 <span class="visually-hidden">{{ $consenso->accettato ? 'Dato' : 'Non dato' }}:</span>{{ $consenso->accettato ? 'Dato' : 'Negato' }}

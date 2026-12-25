@@ -43,6 +43,15 @@ class ModuliSettings extends ImpostazioniAssociazione
     /** Sito dell'associazione: l'unico a cui il modulo di iscrizione può rimandare. */
     public ?string $sito_web;
 
+    /** Id del documento pubblico mostrato come statuto nei moduli (DocumentiModulo). */
+    public ?string $documento_statuto;
+
+    /** Chi compila deve accettare lo statuto? */
+    public bool $accetta_statuto;
+
+    /** Id del documento pubblico che nei moduli sostituisce la pagina dell'informativa. */
+    public ?string $documento_informativa;
+
     public static function group(): string
     {
         return 'moduli';
@@ -127,6 +136,9 @@ class ModuliSettings extends ImpostazioniAssociazione
             'campi_personalizzati_preiscrizione' => is_array($personalizzati) ? array_values(array_map('strval', $personalizzati)) : null,
             'lingue' => $lingue === [] ? null : $lingue,
             'sito_web' => preg_match('~^https?://[^\s\\\\@]+$~i', (string) $testo('sito_web')) === 1 ? $testo('sito_web') : null,
+            'documento_statuto' => $testo('documento_statuto'),
+            'accetta_statuto' => filter_var($valori['accetta_statuto'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            'documento_informativa' => $testo('documento_informativa'),
         ];
     }
 }

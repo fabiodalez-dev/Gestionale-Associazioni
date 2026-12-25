@@ -305,7 +305,7 @@ URL: `/preiscrizione.php?assoc=<UUID>` (nuova pre-iscrizione) oppure `/preiscriz
 ### 6.5 Validazione POST (in ordine, primo errore vince)
 1. nome, cognome, email obbligatori sempre
 2. email formalmente valida
-3. `privacy_consenso` checkbox obbligatorio sempre ("Devi accettare l'informativa sulla privacy")
+3. `privacy_consenso` checkbox obbligatorio sempre ("Dichiara di aver letto l'informativa sulla privacy"): l'informativa si legge, non si accetta. Se in Moduli pubblici è scelto uno Statuto da accettare, si aggiunge la sua casella; nome e impronta dei documenti restano in `consensi` (#212)
 4. data di nascita: obbligatoria solo se configurata required; se presente deve essere `YYYY-MM-DD` (altrimenti errore; se non matcha il formato viene comunque salvata NULL)
 5. provincia: se presente, esattamente 2 lettere
 6. cap: se presente, esattamente 5 cifre

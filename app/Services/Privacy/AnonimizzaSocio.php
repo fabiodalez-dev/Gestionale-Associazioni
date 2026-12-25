@@ -24,6 +24,7 @@ use App\Models\PromemoriaInviato;
 use App\Models\RichiestaConsultazione;
 use App\Models\RichiestaIscrizione;
 use App\Models\RichiestaModificaDati;
+use App\Models\RichiestaRecesso;
 use App\Models\RispostaModulo;
 use App\Models\RubricaContatto;
 use App\Models\RubricaScheda;
@@ -60,6 +61,7 @@ class AnonimizzaSocio
         FirmaDocumento::class => ['ip', 'user_agent'],
         Consenso::class => ['ip'],
         PresaVisione::class => ['confermata_da', 'account_id'],
+        RichiestaRecesso::class => ['richiedente', 'motivo', 'account_id'],
     ];
 
     private const CAMPI_VUOTI = [

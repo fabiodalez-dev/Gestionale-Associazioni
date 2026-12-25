@@ -38,4 +38,5 @@
     @endif
 
     @include('membri.partials.storico-richieste-modifica', ['richieste' => $richieste, 'service' => $service])
+    @include('membri._link-recesso')
 @endsection

@@ -10,6 +10,7 @@ use App\Models\RichiestaModificaDati;
 use App\Models\Socio;
 use App\Models\Tutela;
 use App\Services\Membri\ModificaDatiService;
+use App\Services\Registro\RecessoOnline;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ class ModificaDatiAccountController extends Controller
 {
     public function __construct(private readonly ModificaDatiService $modifiche) {}
 
-    public function show(Request $request, Associazione $associazione): View
+    public function show(Request $request, Associazione $associazione, RecessoOnline $recesso): View
     {
         $account = $request->user('account');
         $tutela = $request->attributes->get(Tutela::class);
@@ -37,6 +38,7 @@ class ModificaDatiAccountController extends Controller
             'account' => $account,
             'socio' => $socio,
             'tutela' => $tutela,
+            'urlRecesso' => $tutela instanceof Tutela && $recesso->visibile($socio) ? route('pubblico.account.tutele.recesso', [$associazione->slug, $tutela]) : null,
             'service' => $this->modifiche,
             'richiestaPendente' => $this->richiestePerSocio($socio)->inAttesa()->first(),
             'richieste' => $this->richiestePerSocio($socio)->orderByDesc('created_at')->limit(10)->get(),

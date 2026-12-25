@@ -6,6 +6,7 @@ use App\Models\Cessazione;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
+use App\Notifications\Registro\RecessoNotification;
 use App\Services\Soci\SocioActivityLogger;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -35,7 +36,7 @@ class CessazioneService
         Socio::STATO_TRASFERITO,
     ];
 
-    public function __construct(private readonly SocioActivityLogger $activityLogger) {}
+    public function __construct(private readonly SocioActivityLogger $activityLogger, private readonly RecessoOnline $recesso) {}
 
     /**
      * Chi è già cessato, per esempio da un'importazione o dalla sua scheda, ma
@@ -52,7 +53,7 @@ class CessazioneService
     }
 
     /**
-     * @param  array{tipo: string, data: string, motivo?: string|null, delibera_numero?: string|null, delibera_data?: string|null}  $dati
+     * @param  array{tipo: string, data: string, motivo?: string|null, delibera_numero?: string|null, delibera_data?: string|null, recesso_id?: string|null}  $dati
      *
      * @throws CessazioneNonAmmessaException
      */
@@ -64,7 +65,8 @@ class CessazioneService
 
         $nuovoStato = $socio->stato === Socio::STATO_DECEDUTO ? Socio::STATO_DECEDUTO : Cessazione::STATO_SOCIO_PER_TIPO[$dati['tipo']];
 
-        $cessazione = DB::transaction(function () use ($socio, $utente, $dati, $nuovoStato): Cessazione {
+        $richieste = [];
+        $cessazione = DB::transaction(function () use ($socio, $utente, $dati, $nuovoStato, &$richieste): Cessazione {
             $cessazione = Cessazione::create([
                 'associazione_id' => $socio->associazione_id,
                 'socio_id' => $socio->id,
@@ -75,6 +77,9 @@ class CessazioneService
                 'delibera_data' => $dati['delibera_data'] ?? null,
                 'registrata_da' => $utente->id,
             ]);
+
+            // Le dimissioni chieste online si chiudono con questa cessazione
+            $richieste = $this->recesso->chiudi($cessazione, $dati['recesso_id'] ?? null);
 
             // Tessere attive → annullate (f.15). UPDATE massiva, fuori
             // dall'hook del modello: anno_non_annullata va azzerata qui, così
@@ -108,6 +113,12 @@ class CessazioneService
                 'motivo' => $dati['motivo'] ?? null,
             ]
         );
+
+        if ($cessazione->tipo === Cessazione::TIPO_DIMISSIONI) {
+            foreach ($richieste as $richiesta) {
+                $this->recesso->avvisa($richiesta, RecessoNotification::REGISTRATA);
+            }
+        }
 
         return $cessazione;
     }

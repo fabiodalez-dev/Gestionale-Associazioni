@@ -4,13 +4,17 @@ namespace App\Http\Controllers\Registro;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Registro\StoreCessazioneRequest;
+use App\Models\Associazione;
 use App\Models\Cessazione;
+use App\Models\RichiestaRecesso;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\Registro\CessazioneNonAmmessaException;
 use App\Services\Registro\CessazioneService;
+use App\Settings\RecessoSettings;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
@@ -25,7 +29,7 @@ class CessazioneController extends Controller
 
     public function __construct(private readonly CessazioneService $cessazioni) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
         $this->authorize('viewAny', Cessazione::class);
 
@@ -42,10 +46,16 @@ class CessazioneController extends Controller
             ->orderBy('nome')
             ->get(['id', 'nome', 'cognome', 'numero_socio', 'stato']);
 
+        $richieste = RichiestaRecesso::query()->aperte()->with('socio')->orderBy('confermata_at')->get();
+
         return view('registro.cessazioni.index', [
             'cessazioni' => $cessazioni,
             'sociCessabili' => $sociCessabili,
             'tipi' => Cessazione::TIPI,
+            'richieste' => $richieste,
+            'autoriNonValidi' => $richieste->reject(fn (RichiestaRecesso $r): bool => $r->autoreValido())->modelKeys(),
+            'recesso' => $richieste->firstWhere('id', $request->query('recesso')),
+            'recessoOnline' => Associazione::query()->findOrFail(session('associazione_id') ?? $request->user()?->associazione_id)->impostazioni(RecessoSettings::class),
         ]);
     }
 
@@ -66,6 +76,7 @@ class CessazioneController extends Controller
                 'motivo' => $request->validated('motivo'),
                 'delibera_numero' => $request->validated('delibera_numero'),
                 'delibera_data' => $request->validated('delibera_data'),
+                'recesso_id' => $request->validated('recesso_id'),
             ]);
         } catch (CessazioneNonAmmessaException $e) {
             return redirect()->route('cessazioni.index')->with('error', $e->getMessage());

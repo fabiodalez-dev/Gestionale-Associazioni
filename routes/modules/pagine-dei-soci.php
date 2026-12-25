@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Membri\DocumentiSociController;
+use App\Http\Controllers\Membri\RecessoController;
 use App\Http\Controllers\Membri\TestiSociController;
 use App\Http\Middleware\AreaSoci\AutenticaSocio;
 use App\Http\Middleware\AreaSoci\EnsureSocioValido;
@@ -34,6 +35,9 @@ $pagineDeiSoci = function (): void {
         ->whereUuid('versione')->middleware('throttle:20,1')->name('testi.conferma');
     Route::post('/consensi', [TestiSociController::class, 'consenso'])
         ->middleware('throttle:20,1')->name('consensi.rispondi');
+    Route::get('/recesso', [RecessoController::class, 'show'])->name('recesso');
+    Route::post('/recesso', [RecessoController::class, 'store'])->middleware('throttle:10,1')->name('recesso.store');
+    Route::delete('/recesso', [RecessoController::class, 'ritira'])->middleware('throttle:10,1')->name('recesso.ritira');
 };
 
 Route::prefix('area-soci')->name('area-soci.')
@@ -52,3 +56,8 @@ Route::get('condivisi/testi/{versione}/{socio}', [TestiSociController::class, 'l
     ->whereUuid(['versione', 'socio'])->middleware(['signed', 'throttle:30,1'])->name('testi.link');
 Route::post('condivisi/testi/{versione}/{socio}', [TestiSociController::class, 'confermaLink'])
     ->whereUuid(['versione', 'socio'])->middleware(['signed', 'throttle:30,1'])->name('testi.link.conferma');
+
+Route::get('condivisi/recesso/{richiesta}', [RecessoController::class, 'link'])
+    ->whereUuid('richiesta')->middleware(['signed', 'throttle:30,1'])->name('recesso.link');
+Route::post('condivisi/recesso/{richiesta}', [RecessoController::class, 'confermaLink'])
+    ->whereUuid('richiesta')->middleware(['signed', 'throttle:30,1'])->name('recesso.link.conferma');

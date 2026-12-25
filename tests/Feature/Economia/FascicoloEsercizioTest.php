@@ -322,4 +322,25 @@ class FascicoloEsercizioTest extends TestCase
         $zip = $this->apri($this->chiedi());
         $this->assertStringContainsString('file mancante: documento.pdf', (string) $zip->getFromName('prima-nota.csv'));
     }
+
+    public function test_l_elenco_delle_fatture_ricevute_dice_se_il_file_manca(): void
+    {
+        $sparita = $this->fatturaRicevuta(['numero' => 'S1']);
+        CaricaAllegato::su($sparita, $this->pdf('sparita'));
+        Storage::disk('media_private')->delete($sparita->fresh()->getFirstMedia(Verbale::COLLEZIONE_ALLEGATI)->getPathRelativeToRoot());
+        foreach (['CON', 'SENZA'] as $numero) {
+            $fattura = $this->fatturaRicevuta(['numero' => $numero, 'pagata_il' => '2026-06-01']);
+            if ($numero === 'CON') {
+                CaricaAllegato::su($fattura, $this->pdf('pagata'));
+            }
+            $this->movimento(['data' => '2026-06-01', 'origine_type' => $fattura->getMorphClass(), 'origine_id' => $fattura->id]);
+        }
+
+        $righe = collect(explode("\n", (string) $this->apri($this->chiedi())->getFromName('fatture-ricevute.csv')));
+        $riga = fn (string $numero): string => (string) $righe->first(fn (string $r): bool => preg_match('/^"?'.$numero.'"?;/', $r) === 1);
+        $this->assertStringContainsString('file mancante: documento.pdf', $riga('S1'));
+        $this->assertStringContainsString('in giustificativi', $riga('CON'));
+        $this->assertStringContainsString('01/06/2026', $riga('SENZA'));
+        $this->assertStringNotContainsString('in giustificativi', $riga('SENZA'));
+    }
 }

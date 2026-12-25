@@ -11,7 +11,7 @@ interface HaScadenze
     /**
      * Scadenze ancora da fare tra due giorni, estremi inclusi.
      *
-     * @api chiamato da ScadenzarioController sulle classi di FONTI
+     * @api chiamato da Scadenzario sulle classi di FONTI
      *
      * @return list<array{titolo: string, dettaglio: string, data: \DateTimeInterface|null, url: string}>
      */

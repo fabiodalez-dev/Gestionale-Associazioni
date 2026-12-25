@@ -26,6 +26,7 @@ use App\Notifications\Iscrizioni\ConfermaRichiestaInviataNotification;
 use App\Notifications\Iscrizioni\IscrizioneApprovataNotification;
 use App\Notifications\Iscrizioni\IscrizioneRifiutataNotification;
 use App\Notifications\Iscrizioni\RichiestaIscrizioneRicevutaNotification;
+use App\Notifications\Operativita\RiepilogoSettimanaleNotification;
 use App\Notifications\Prenotazioni\AccontoPagatoNotification;
 use App\Notifications\Prenotazioni\AnnullataNotification;
 use App\Notifications\Prenotazioni\ConfermataNotification;
@@ -246,6 +247,11 @@ class EmailAnteprimaService
                 'categoria' => 'Promemoria',
                 'descrizione' => 'All\'assegnatario (o agli admin) per le scadenze in finestra promemoria.',
             ],
+            'riepilogo_settimanale' => [
+                'nome' => 'Riepilogo settimanale',
+                'categoria' => 'Promemoria',
+                'descrizione' => 'A chi lo accende dal profilo, con i numeri che può vedere.',
+            ],
         ];
     }
 
@@ -429,6 +435,13 @@ class EmailAnteprimaService
             ],
             'promemoria_scadenza' => [
                 new PromemoriaScadenzaNotification($this->scadenzaCampione($associazione)),
+                $admin,
+            ],
+            'riepilogo_settimanale' => [
+                new RiepilogoSettimanaleNotification($associazione, [
+                    ['titolo' => 'Domande di iscrizione', 'testo' => '3 in attesa. Per decidere sulla prima restano 12 giorni', 'url' => route('richieste-iscrizione.index')],
+                    ['titolo' => 'Quote scadute e non pagate', 'testo' => '8, per € 240,00', 'url' => route('quote.index')],
+                ]),
                 $admin,
             ],
             default => throw new InvalidArgumentException("Notifica sconosciuta: {$codice}"),

@@ -10,6 +10,7 @@ use App\Models\Movimento;
 use App\Models\RimborsoSpese;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Models\Verbale;
 use App\Support\E2e\RotteMobile;
 use App\Support\E2e\RotteMobileDati;
 use Database\Seeders\RolesSeeder;
@@ -121,9 +122,9 @@ class RevisoreRassegnaTest extends TestCase
             ->forceFill(['stato' => FatturaEmessa::STATO_EMESSA, 'anno' => now()->year, 'numero' => 999, 'xml' => '<x>SGRTSS80A41H501X</x>'])->saveQuietly();
         RimborsoSpese::query()->create(['associazione_id' => $this->tenant->id, 'socio_id' => $socio->id, 'descrizione' => 'Treno', 'voci' => [], 'totale' => 9, 'stato' => RimborsoSpese::STATO_APPROVATO]);
 
-        Storage::fake('local');
+        Storage::fake('media_private');
         Movimento::factory()->create(['associazione_id' => $this->tenant->id, 'data' => now()->toDateString()])
-            ->addMediaFromString('ricevuta')->usingFileName('ricevuta.txt')->toMediaCollection('giustificativi');
+            ->addMediaFromString('ricevuta')->usingFileName('ricevuta.txt')->toMediaCollection(Verbale::COLLEZIONE_ALLEGATI);
 
         $vietati = ['segreta@donatrice.example', 'Via Segretissima 7', 'SGRTSS80A41H501X'];
         foreach (Socio::withoutGlobalScopes()->where('associazione_id', $this->tenant->id)->get() as $uno) {

@@ -125,7 +125,7 @@ class IscrizioneApprovataNotification extends Notification implements ShouldQueu
                 return;
             }
 
-            $pdf = app(TesseraPdfRenderer::class)->render($tessera)->getContent();
+            $pdf = app(TesseraPdfRenderer::class)->perIlSocio($tessera)->getContent();
 
             if (! is_string($pdf) || $pdf === '') {
                 return;

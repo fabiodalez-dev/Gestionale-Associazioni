@@ -11,7 +11,7 @@
                 <span class="badge bg-success">Aperto</span>
             @elseif ($sondaggio->aperto_dal === null)
                 <span class="badge bg-secondary">Bozza</span>
-            @elseif ($sondaggio->aperto_dal->isFuture())
+            @elseif ($sondaggio->aperto_dal->gt(\App\Support\OraItaliana::adesso()))
                 <span class="badge bg-info text-dark">Programmato</span>
             @else
                 <span class="badge bg-dark">Chiuso</span>

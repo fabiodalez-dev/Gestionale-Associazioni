@@ -64,6 +64,17 @@ class EmailLog extends Model
         ];
     }
 
+    /** Il registro lo legge anche chi non vede le tessere: ci resta il link, ma senza la firma che lo apre. */
+    public function setBodyHtmlAttribute(?string $corpo): void
+    {
+        $this->attributes['body_html'] = self::senzaFirmaTessera($corpo);
+    }
+
+    public static function senzaFirmaTessera(?string $corpo): ?string
+    {
+        return $corpo === null ? null : preg_replace('#(/tessera-socio/[^\s"\'<>?]+)\?[^\s"\'<>]*#', '$1', $corpo);
+    }
+
     /**
      * @return BelongsTo<Socio, $this>
      */

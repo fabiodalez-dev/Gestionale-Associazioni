@@ -16,7 +16,7 @@ class EmailTemplatesTest extends EmailTestCase
         $this->get(route('email-templates.index'))->assertRedirect('/login');
     }
 
-    public function test_prima_apertura_seedda_gli_8_template_di_default(): void
+    public function test_prima_apertura_seedda_i_9_template_di_default(): void
     {
         $this->actingAs($this->admin)
             ->get(route('email-templates.index'))
@@ -24,7 +24,7 @@ class EmailTemplatesTest extends EmailTestCase
             ->assertViewIs('email.templates');
 
         $this->assertSame(
-            8,
+            9,
             EmailTemplate::allTenants()->where('associazione_id', $this->associazione->id)->count()
         );
         $this->assertNotNull(
@@ -265,7 +265,7 @@ class EmailTemplatesTest extends EmailTestCase
         DefaultEmailTemplates::sincronizza();
 
         $this->assertNull($this->template($this->associazione->id, 'comunicazione'));
-        $this->assertSame(7, EmailTemplate::allTenants()->where('associazione_id', $this->associazione->id)->count());
+        $this->assertSame(8, EmailTemplate::allTenants()->where('associazione_id', $this->associazione->id)->count());
     }
 
     public function test_sincronizzazione_isolata_tra_associazioni_e_idempotente(): void

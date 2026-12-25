@@ -14,6 +14,7 @@ use App\Models\Sede;
 use App\Models\Utente;
 use App\Settings\AsdFiscoSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\ModalitaAsd;
 use Tests\TestCase;
 
 /**
@@ -23,6 +24,7 @@ use Tests\TestCase;
 class MovimentiRicorrentiTest extends TestCase
 {
     use ConfiguraTenantEconomia;
+    use ModalitaAsd;
     use RefreshDatabase;
 
     private CategoriaMovimento $affitti;
@@ -232,6 +234,8 @@ class MovimentiRicorrentiTest extends TestCase
 
     public function test_la_categoria_di_una_voce_non_si_elimina_e_non_cambia_tipo(): void
     {
+        // La pagina delle categorie c'è solo nella modalità ASD
+        $this->attivaAsd($this->associazione);
         $this->voce();
         $this->delete(route('categorie-movimento.destroy', $this->affitti))->assertSessionHas('error', 'La categoria è usata da un movimento ricorrente e non si può eliminare.');
         $this->put(route('categorie-movimento.update', $this->affitti), ['nome' => 'Affitti', 'tipo' => 'entrata', 'natura' => AsdFiscoSettings::NATURA_ISTITUZIONALE])->assertSessionHasErrors('tipo');

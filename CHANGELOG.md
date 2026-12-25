@@ -21,6 +21,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Calcolo del codice fiscale.** Con nome, cognome, data, sesso e luogo di nascita il gestionale propone il codice fiscale nella nuova iscrizione e nella modifica del socio. Nel modulo di iscrizione dal sito c'è il pulsante «Calcola dai dati», che compare solo se il modulo chiede tutti quei dati. Conta il comune com'era alla data di nascita, compresi quelli soppressi o fusi; se il nome non basta, un messaggio chiede la provincia. Un codice scritto a mano non viene mai sostituito, e se non coincide con i dati, nome e cognome compresi, c'è solo un avviso, anche nell'import. È una proposta da confrontare con la tessera sanitaria, perché per omocodia quello vero può essere diverso. Per i minorenni iscritti da un account il calcolo non parte: il nome potrebbe essere quello del genitore (#211).
 - **Ammissione dei soci in una seduta del direttivo.** Da «Richieste iscrizione» si scelgono le domande e si portano in una riunione del direttivo; nella pagina «Ammissione di nuovi soci» della riunione si registra una sola delibera. Il voto vale per tutti, con un voto diverso per il singolo candidato se serve, e ogni domanda è ammessa, respinta con il motivo o rinviata. Chi è rinviato resta in attesa. Il PDF «Allegato al verbale» ha l'elenco, i voti e le righe per le firme: prima della delibera è una bozza da portare in riunione, dopo si aggiunge da solo agli allegati del verbale. La data di nascita nel PDF è spenta e si accende nelle impostazioni del modulo di iscrizione. La pagina non è disponibile a chi vede solo alcune sedi (#206).
 
+### Correzioni
+
+- **Richieste di iscrizione.** Togliendo la spunta «Genera la quota associativa» la quota non viene più creata. Un motivo del rifiuto oltre 255 caratteri dà un avviso nel modulo invece di un errore.
+
 ## [0.11.1] - 2026-12-24
 
 Quote e pagamenti nella scheda del socio e quattro correzioni. Nessuna migration e nessuna nuova variabile di configurazione.

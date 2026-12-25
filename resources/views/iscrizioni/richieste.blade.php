@@ -333,6 +333,7 @@
                         </label>
                     </div>
                     <div class="form-check">
+                        <input type="hidden" name="genera_quota" value="0">
                         <input class="form-check-input" type="checkbox" id="genera_quota" name="genera_quota" value="1" checked>
                         <label class="form-check-label" for="genera_quota">
                             @php
@@ -385,7 +386,7 @@
                     <div class="mb-2">
                         <label for="motivo_rifiuto" class="form-label">Motivo del rifiuto <span class="text-danger">*</span></label>
                         <textarea class="form-control @error('motivo') is-invalid @enderror" id="motivo_rifiuto"
-                                  name="motivo" rows="3" maxlength="500" required
+                                  name="motivo" rows="3" maxlength="255" required
                                   placeholder="Il motivo viene comunicato al richiedente via email.">{{ old('motivo') }}</textarea>
                         @error('motivo')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>

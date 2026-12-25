@@ -107,6 +107,32 @@ class QuotaAmmissioneTest extends TestCase
         $this->assertSame(0, Quota::allTenants()->where('socio_id', $richiesta->socio_id)->count());
     }
 
+    public function test_senza_la_spunta_nel_modulo_la_quota_non_nasce(): void
+    {
+        $richiesta = $this->richiestaPendente();
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+
+        // Il campo nascosto manda 0 quando la spunta manca
+        $this->get(route('richieste-iscrizione.index'))->assertOk()
+            ->assertSeeInOrder(['type="hidden" name="genera_quota" value="0"', 'type="checkbox" id="genera_quota"'], false);
+        $this->post(route('richieste-iscrizione.approva', $richiesta), ['genera_quota' => '0'])->assertSessionHas('success');
+
+        $this->assertTrue($richiesta->fresh()->isApprovata());
+        $this->assertSame(0, Quota::allTenants()->where('socio_id', $richiesta->socio_id)->count());
+    }
+
+    public function test_motivo_del_rifiuto_troppo_lungo_torna_come_errore_del_modulo(): void
+    {
+        $richiesta = $this->richiestaPendente();
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+
+        $this->post(route('richieste-iscrizione.rifiuta', $richiesta), ['motivo' => str_repeat('a', 256)])->assertSessionHasErrors('motivo');
+        $this->assertFalse($richiesta->fresh()->isRifiutata());
+
+        $this->post(route('richieste-iscrizione.rifiuta', $richiesta), ['motivo' => str_repeat('a', 255)])->assertSessionHas('success');
+        $this->assertSame(255, mb_strlen((string) $richiesta->fresh()->motivo_rifiuto));
+    }
+
     public function test_importo_non_configurato_salta_la_quota_senza_errori(): void
     {
         $this->associazione->update(['costo_tessera' => null]);

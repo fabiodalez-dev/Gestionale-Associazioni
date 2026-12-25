@@ -72,6 +72,22 @@ final class SocioInPagina
             ->where('associazione_id', $this->socio->associazione_id)->where('socio_id', $this->socio->id)->value('id'));
     }
 
+    /** Per un minorenne conferma solo chi ne ha la tutela. */
+    public function puoConfermare(): bool
+    {
+        return $this->tutela !== null || ! $this->socio->isMinorenne();
+    }
+
+    /** Da dove si è entrati, per i registri. */
+    public function porta(): string
+    {
+        return match (true) {
+            $this->tutela !== null => 'tutore',
+            $this->account !== null => 'account',
+            default => 'area_soci',
+        };
+    }
+
     /** La stessa pagina nella stessa area. */
     public function rotta(string $nome, mixed $parametro = null): string
     {

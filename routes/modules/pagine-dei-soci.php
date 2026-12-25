@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Membri\DocumentiSociController;
+use App\Http\Controllers\Membri\TestiSociController;
 use App\Http\Middleware\AreaSoci\AutenticaSocio;
 use App\Http\Middleware\AreaSoci\EnsureSocioValido;
 use App\Http\Middleware\FrontendPubblico\AutenticaAccount;
@@ -28,6 +29,11 @@ $pagineDeiSoci = function (): void {
         ->whereUuid('verbale')->name('verbali.pdf');
     Route::post('/consultazioni', [DocumentiSociController::class, 'richiedi'])
         ->middleware('throttle:10,1')->name('consultazioni.store');
+    Route::get('/testi/{versione}', [TestiSociController::class, 'show'])->whereUuid('versione')->name('testi.show');
+    Route::post('/testi/{versione}', [TestiSociController::class, 'conferma'])
+        ->whereUuid('versione')->middleware('throttle:20,1')->name('testi.conferma');
+    Route::post('/consensi', [TestiSociController::class, 'consenso'])
+        ->middleware('throttle:20,1')->name('consensi.rispondi');
 };
 
 Route::prefix('area-soci')->name('area-soci.')
@@ -40,3 +46,9 @@ Route::prefix('a/{associazione:slug}/account')->name('pubblico.account.')
         $pagineDeiSoci();
         Route::prefix('tutele/{tutela}')->name('tutele.')->middleware(RisolviTutela::class)->group($pagineDeiSoci);
     });
+
+// Link ricevuto per email, per chi non entra: si conferma con il pulsante, non aprendolo
+Route::get('condivisi/testi/{versione}/{socio}', [TestiSociController::class, 'link'])
+    ->whereUuid(['versione', 'socio'])->middleware(['signed', 'throttle:30,1'])->name('testi.link');
+Route::post('condivisi/testi/{versione}/{socio}', [TestiSociController::class, 'confermaLink'])
+    ->whereUuid(['versione', 'socio'])->middleware(['signed', 'throttle:30,1'])->name('testi.link.conferma');

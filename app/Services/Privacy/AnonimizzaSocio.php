@@ -19,6 +19,7 @@ use App\Models\LinkAccesso;
 use App\Models\MovimentoIngresso;
 use App\Models\NotaSocio;
 use App\Models\OpportunitaCrm;
+use App\Models\PresaVisione;
 use App\Models\PromemoriaInviato;
 use App\Models\RichiestaConsultazione;
 use App\Models\RichiestaIscrizione;
@@ -58,6 +59,7 @@ class AnonimizzaSocio
         Istruttore::class => ['email', 'telefono', 'note'],
         FirmaDocumento::class => ['ip', 'user_agent'],
         Consenso::class => ['ip'],
+        PresaVisione::class => ['confermata_da', 'account_id'],
     ];
 
     private const CAMPI_VUOTI = [

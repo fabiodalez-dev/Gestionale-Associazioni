@@ -7,6 +7,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 ### Novità
 
 - **Documenti per i soci e consultazione dei libri sociali.** Un documento ora può essere interno, per i soci o pubblico: i soci trovano quelli per loro nella pagina «Documenti» dell'area soci o del loro account, anche come tutori di un minorenne. Allo stesso modo si mostra un verbale di assemblea approvato; se lo si modifica torna nascosto. I soci possono chiedere di vedere un libro sociale: la segreteria risponde da «Consultazione libri» con un appuntamento o, per i verbali, con una copia a tempo con il nome di chi l'ha chiesta. Il libro dei soci si guarda solo in sede. Le richieste sono spente finché non si accendono, e il termine per rispondere lo scrive l'associazione. Un documento per i soci non esce mai dal sito, né con i link temporanei.
+- **Presa visione di informativa, regolamento e codice di condotta.** In «Registri privacy → Testi e prese visione» ogni testo ha versioni datate: una versione pubblicata non si modifica più, se ne fa una nuova. Se lo chiedi, i soci vedono un avviso nella loro area e confermano di averlo letto; per un minorenne conferma chi ne ha la tutela. Chi non entra riceve un'email con il link, con un promemoria dopo 30 giorni se lo scegli, e per chi non ha un'email si prepara la lettera. Il registro dice chi ha confermato quale versione, chi manca, e si esporta. La presa visione non è un consenso e non blocca niente. A parte, si può chiedere di nuovo un consenso facoltativo quando cambia il suo testo.
 
 ## [0.11.1] - 2026-12-24
 

@@ -13,3 +13,7 @@ Il minore accede con le proprie credenziali e ritrova quote, tessere, richieste 
 - `quote.pagata_da_account_id` e `prenotazioni.pagata_da_account_id` indicano l’account che ha completato il pagamento online. L’account viaggia nei dati del checkout (metadata Stripe, `custom_id` PayPal) e si salva alla conferma del webhook. Resta vuoto per i pagamenti allo sportello e dal link pubblico.
 - `accounts.socio_id` continua a identificare il proprio socio. I campi `tutore_*` già presenti mantengono il significato anagrafico. L’aggiornamento aggiunge la tabella e una colonna facoltativa, senza abilitare accessi a partire dalle email esistenti.
 - I test funzionali coprono registrazione e revoca da segreteria, isolamento fra associazioni e account, scadenza, maggiore età, prenotazioni condivise con il minore e protezione delle ricevute.
+
+## Documenti, testi e consensi dei soci
+
+Le pagine dei soci (`routes/modules/pagine-dei-soci.php`) sono le stesse nell'area soci, nell'account collegato e in quello del tutore: il socio lo risolve `App\Support\SocioInPagina`. Per un minorenne la presa visione di un testo e la risposta a un consenso con testo nuovo le dà solo chi ne ha la tutela. Una versione pubblicata (`versioni_testo`) non si modifica più; `prese_visione` ha una sola conferma per socio e versione. L'avviso per email va a chi ha la tutela anche se il minorenne ha un suo indirizzo, e il link si chiude se cambia l'indirizzo o finisce la tutela.

@@ -16,6 +16,8 @@
         </div>
     </div>
 
+    @include('membri._avviso-testi')
+
     <div class="socio-hero mb-4">
         {{-- Tessera digitale --}}
         @if ($tessera !== null)

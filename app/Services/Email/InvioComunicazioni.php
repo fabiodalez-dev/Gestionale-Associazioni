@@ -140,9 +140,7 @@ class InvioComunicazioni
 
             // Riletta ora: testo e destinatari possono essere cambiati da quando il comando l'ha trovata
             $riga = ComunicazioneProgrammata::forAssociazione($programmata->associazione_id)->findOrFail($programmata->id);
-            if ($subito) {
-                $riga->sedi_ids = $this->sediConsentite($riga);
-            }
+            $riga->sedi_ids = $this->sediConsentite($riga);
             $esito = ! $subito && $riga->invia_dal->lt(now()->subHours(self::ORE_RITARDO_MASSIMO))
                 ? 'L\'ora è passata da più di un giorno senza che il gestionale potesse inviare. Controlla il testo e invia di nuovo.'
                 : $this->accodaRiga($riga, $batch);
@@ -194,15 +192,21 @@ class InvioComunicazioni
 
     /**
      * Chi vede solo alcune sedi non raggiunge le altre, anche se il limite gli
-     * è stato dato dopo. Il limite già scritto si può solo stringere.
+     * è stato dato dopo: vale per chi agisce e per l'autore, che all'ora
+     * prevista non è collegato. Il limite già scritto si può solo stringere.
      *
      * @return list<string>|null
      */
     private function sediConsentite(ComunicazioneProgrammata $riga): ?array
     {
-        $sedi = PerimetroSedi::sedi();
+        $sedi = $riga->sedi_ids;
+        foreach ([PerimetroSedi::sedi(), $riga->autore ? PerimetroSedi::sediDi($riga->autore) : null] as $limite) {
+            if ($limite !== null) {
+                $sedi = $sedi === null ? $limite : array_values(array_intersect($sedi, $limite));
+            }
+        }
 
-        return $sedi === null || $riga->sedi_ids === null ? $sedi ?? $riga->sedi_ids : array_values(array_intersect($riga->sedi_ids, $sedi));
+        return $sedi;
     }
 
     /**

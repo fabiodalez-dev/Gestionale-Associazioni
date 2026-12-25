@@ -109,16 +109,18 @@ class RiepilogoSettimanale
     /** @return array{titolo: string, testo: string, url: string}|null */
     private function scadenze(Utente $utente, Carbon $oggi): ?array
     {
-        $al = $oggi->copy()->addDays(self::GIORNI);
+        // Giorni interi e nello stesso fuso delle date salvate, come nella pagina dello scadenzario
+        $dal = Carbon::parse($oggi->toDateString());
+        $al = $dal->copy()->addDays(self::GIORNI)->endOfDay();
         // Le domande di iscrizione hanno già la loro riga. I titoli contengono nomi: bastano i tipi
-        $tipi = $this->scadenzario->voci($utente, $oggi, $al)->where('tipo', '!=', 'iscrizione')->countBy('tipo');
+        $tipi = $this->scadenzario->voci($utente, $dal, $al)->where('tipo', '!=', 'iscrizione')->countBy('tipo');
         if ($tipi->isEmpty()) {
             return null;
         }
 
         return $this->riga('Scadenze dei prossimi '.self::GIORNI.' giorni', $tipi->sum().' in tutto: '
             .$tipi->map(fn (int $numero, string $tipo) => mb_strtolower(Scadenzario::FONTI[$tipo][0][2] ?? $tipo)." {$numero}")->implode(', '),
-            route('scadenzario.index', ['dal' => $oggi->toDateString(), 'al' => $al->toDateString()]));
+            route('scadenzario.index', ['dal' => $dal->toDateString(), 'al' => $al->toDateString()]));
     }
 
     /** @return array{titolo: string, testo: string, url: string}|null */

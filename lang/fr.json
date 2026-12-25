@@ -392,6 +392,8 @@
     "I tuoi posti restano riservati fino alle": "Vos places restent réservées jusqu'à",
     "del :data (": "le :data (",
     "Riceverai via email il link per completare il pagamento.": "Vous recevrez par e-mail le lien pour effectuer le paiement.",
+    "Questo evento è già annullato.": "Cet événement est déjà annulé.",
+    "Qualcuno è già entrato con il biglietto: un evento cominciato non si rinvia, si annulla.": "Quelqu'un est déjà entré avec son billet : un événement commencé ne se reporte pas, il s'annule.",
     "Questo evento richiede l'approvazione dell'associazione: i tuoi posti sono riservati e riceverai un'email con l'esito.": "Cet événement nécessite l'approbation de l'association : vos places sont réservées et vous recevrez le résultat par e-mail.",
     "Se la richiesta verrà approvata ti invieremo il link per completare il pagamento.": "Si la demande est approuvée, nous vous enverrons le lien pour effectuer le paiement.",
     "Sei in lista d'attesa": "Vous êtes sur liste d'attente",

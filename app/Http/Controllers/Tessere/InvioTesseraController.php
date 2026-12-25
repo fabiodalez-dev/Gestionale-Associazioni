@@ -30,6 +30,7 @@ class InvioTesseraController extends Controller
     /** Le tessere scelte nell'elenco, oppure un blocco di quelle appena emesse. */
     public function piu(Request $request): RedirectResponse
     {
+        $this->authorize('tessere.update');
         $dati = $request->validate([
             'tessere' => ['required_without:lotto', 'array', 'min:1', 'max:'.InvioTessere::MASSIMO],
             'tessere.*' => ['uuid'],

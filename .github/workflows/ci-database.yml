@@ -88,7 +88,7 @@ jobs:
           coverage: none
 
       - name: Dipendenze bloccate
-        run: composer install --no-interaction --prefer-dist --no-progress
+        run: bash .github/composer-install.sh
 
       - name: Attendi il database via TCP
         run: |

@@ -43,6 +43,9 @@
                     <div class="small bg-body-tertiary border rounded p-3 mb-3">
                         <div class="fw-semibold mb-1"><i class="bi bi-database me-1"></i>Dati dal gestionale</div>
                         @include('relazioni.bilancio-sociale._dati', ['bilancio' => $bilancio, 'sezione' => $chiave])
+                        @if ($chiave === 'persone')
+                            @include('volontari-turni.valore._mancanti', ['mancanti' => $bilancio->dati['persone']['ore_senza_tariffa'] ?? 0, 'dal' => null, 'al' => null])
+                        @endif
                     </div>
                 @endif
                 <label class="form-label small text-muted" for="testo-{{ $chiave }}">{{ $sezione['guida'] }}</label>

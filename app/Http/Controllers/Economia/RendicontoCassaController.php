@@ -8,6 +8,7 @@ use App\Models\CategoriaMovimento;
 use App\Models\Esercizio;
 use App\Models\RendicontoCassa;
 use App\Models\Riunione;
+use App\Services\Adempimenti\ControlloSoglie;
 use App\Services\Economia\CalendarioEsercizi;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Economia\RendicontoPerCassa;
@@ -35,7 +36,7 @@ class RendicontoCassaController extends Controller
 {
     use AuthorizesRequests;
 
-    public function index(Request $request, PrimaNotaService $primaNota, SaldiConti $saldiConti, ValoreVolontariato $volontariato): View
+    public function index(Request $request, PrimaNotaService $primaNota, SaldiConti $saldiConti, ValoreVolontariato $volontariato, ControlloSoglie $soglie): View
     {
         $this->authorize('viewAny', RendicontoCassa::class);
 
@@ -54,6 +55,9 @@ class RendicontoCassaController extends Controller
             'esercizio' => $esercizi->firstWhere('riaperto_il', null),
             'riaperture' => $esercizi->whereNotNull('riaperto_il'),
             'assemblee' => Riunione::query()->dopoEsercizio($calendario->al($rendiconto->anno))->orderByDesc('data_ora')->limit(20)->get(),
+            'fiscali' => $calendario->finito($rendiconto->anno)
+                ? array_filter($soglie->fiscali($associazione, $rendiconto->anno), fn (array $v) => $v['stato'] !== ControlloSoglie::OK)
+                : [],
             'rendiconto' => $rendiconto,
             'associazione' => $associazione,
             'modello' => $modello,

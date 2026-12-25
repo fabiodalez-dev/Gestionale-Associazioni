@@ -84,7 +84,7 @@
             <i class="bi bi-speedometer2 fs-5"></i>
             <div>
                 <strong>Soglie di legge da controllare</strong>
-                <ul class="mb-1 mt-1">@foreach ($soglie as $voce)<li>{{ $voce['nome'] }}{{ $voce['esercizio'] !== null && $voce['codice'] !== 'rendiconto' ? ' '.$voce['esercizio'] : '' }}, {{ $voce['stato'] === 'superata' ? 'superata' : 'vicina' }}: {{ $voce['dato'] }}</li>@endforeach</ul>
+                <ul class="mb-1 mt-1">@foreach ($soglie as $voce)<li>{{ $voce['nome'] }}{{ $voce['esercizio'] !== null && $voce['codice'] !== 'rendiconto' ? ' '.$voce['esercizio'] : '' }}, {{ ['superata' => 'superata', 'da_verificare' => 'da verificare'][$voce['stato']] ?? 'vicina' }}: {{ $voce['dato'] }}</li>@endforeach</ul>
                 <a href="{{ route('soglie.index') }}" class="alert-link">Vedi cosa fare</a>
             </div>
         </div>

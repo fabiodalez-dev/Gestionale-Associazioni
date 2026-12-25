@@ -8,12 +8,14 @@ use App\Models\RendicontoCassa;
 use App\Models\Socio;
 use App\Models\VolontarioRegistro;
 use App\Services\Economia\CalendarioEsercizi;
+use App\Services\Economia\EntratePerNatura;
 use App\Services\Economia\RendicontoPerCassa;
 use App\Services\VolontariTurni\ValoreVolontariato;
 use App\Settings\EnteSettings;
 use App\Support\ModalitaAsdAttiva;
 use App\Support\SoglieDiLegge;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -30,8 +32,13 @@ class ControlloSoglie
 
     public const DATI_MANCANTI = 'dati_mancanti';
 
+    /** Non è un limite ma una scelta da rivedere con il consulente. */
+    public const DA_VERIFICARE = 'da_verificare';
+
     /** Da qui in su la soglia è vicina. */
     private const AVVISO = 0.8;
+
+    private const SEGNALE = 'È un segnale da portare al consulente, non un verdetto.';
 
     public function __construct(private readonly ValoreVolontariato $volontariato) {}
 
@@ -61,7 +68,45 @@ class ControlloSoglie
                 $voci[] = $this->soci($ente->tipo);
             }
         }
+        $voci = [...$voci, ...$this->fiscali($associazione, $anno)];
         $voci[] = $this->contanti($calendario->giorni($anno), self::sportiva($associazione));
+
+        return $voci;
+    }
+
+    /**
+     * Segnali fiscali da portare al consulente, secondo il tipo di ente e il
+     * regime indicato.
+     *
+     * @return list<array{codice: string, nome: string, stato: string, dato: string, testo: string, norma: string, url: string}>
+     */
+    public function fiscali(Associazione $associazione, int $anno): array
+    {
+        $ente = $associazione->impostazioni(EnteSettings::class);
+        $calendario = CalendarioEsercizi::per($associazione);
+        // Prima le regole fiscali del Terzo settore non c'erano, e la 398 si poteva usare
+        $terzoSettore = $ente->terzoSettore() && $calendario->dal($anno)->toDateString() > SoglieDiLegge::FISCO_TERZO_SETTORE_DOPO;
+        $forfettario = $terzoSettore && $ente->tipo !== 'ets' && $ente->regime_fiscale === 'forfettario';
+        $legge398 = $ente->regime_fiscale === 'legge_398';
+        if (! $terzoSettore && ! $legge398) {
+            return [];
+        }
+
+        $entrate = new EntratePerNatura(...$calendario->giorni($anno));
+        $prima = fn (): EntratePerNatura => new EntratePerNatura(...$calendario->giorni($anno - 1));
+        $voci = [];
+        if ($terzoSettore) {
+            $voci[] = $this->enteCommerciale($entrate, $ente->regime_fiscale, $calendario->finito($anno));
+        }
+        if ($forfettario) {
+            $voci[] = $this->forfettario($entrate, $prima(), $calendario, $anno);
+        }
+        if ($legge398) {
+            $voci[] = $terzoSettore
+                ? $this->voce('legge_398_runts', 'Regime della legge 398', self::DA_VERIFICARE, 'L\'ente è iscritto al RUNTS e ha scelto la legge 398',
+                    'I due regimi non stanno insieme: la legge 398 non si applica agli enti del Terzo settore, imprese sociali a parte. Per questo qui non c\'è il conto dei 400.000 €. '.self::SEGNALE)
+                : $this->legge398($entrate, $prima(), $calendario, $anno);
+        }
 
         return $voci;
     }
@@ -78,9 +123,11 @@ class ControlloSoglie
         $calendario = CalendarioEsercizi::per($associazione);
         $anno = $calendario->corrente();
         // Soci, volontari e contanti si guardano solo oggi
-        $diOggi = fn (array $v): bool => preg_match('/^(soci|lavoratori|contanti)/', $v['codice']) === 1;
-        $finito = array_filter($this->calcola($associazione, $anno - 1), fn (array $v) => $v['stato'] === self::SUPERATA && ! $diOggi($v));
-        $corrente = array_filter($this->calcola($associazione, $anno), fn (array $v) => in_array($v['stato'], [self::VICINA, self::SUPERATA], true));
+        $diOggi = fn (array $v): bool => preg_match('/^(soci|lavoratori|contanti|legge_398_runts)/', $v['codice']) === 1;
+        $finito = array_filter($this->calcola($associazione, $anno - 1), fn (array $v) => $v['stato'] === self::SUPERATA && ! $diOggi($v)
+            // Queste guardano già anche l'anno prima
+            && ! in_array($v['codice'], ['forfettario', 'legge_398'], true));
+        $corrente = array_filter($this->calcola($associazione, $anno), fn (array $v) => in_array($v['stato'], [self::VICINA, self::SUPERATA, self::DA_VERIFICARE], true));
 
         return [
             ...array_map(fn (array $v) => $v + ['esercizio' => $calendario->etichetta($anno - 1)], array_values($finito)),
@@ -242,6 +289,94 @@ class ControlloSoglie
             $sport
                 ? 'Per le associazioni sportive incassi e pagamenti da 1.000 € in su devono passare dal conto o da altri mezzi tracciabili. Un movimento che riunisce gli incassi di più persone va bene, se ognuna ha pagato meno.'
                 : 'Da 5.000 € in su non si può pagare né incassare in contanti, nemmeno dividendo la somma. Un movimento che riunisce gli incassi di più persone va bene, se ognuna ha pagato meno.');
+    }
+
+    /** @return array{codice: string, nome: string, stato: string, dato: string, testo: string, norma: string, url: string} */
+    private function enteCommerciale(EntratePerNatura $entrate, string $regime, bool $finito): array
+    {
+        $quota = fn (float $commerciali, float $altre): float => $commerciali <= 0 ? 0.0 : ($altre > 0 ? $commerciali / $altre : INF);
+        $testo = 'Se in un periodo d\'imposta le entrate commerciali superano le altre, l\'ente può diventare «commerciale» per il fisco, qualunque cosa dica lo statuto. '
+            .'La legge lascia fuori le sponsorizzazioni fatte secondo le regole delle attività diverse, e conta fra le non commerciali anche il valore dei servizi dati gratis: qui non succede. '
+            .'Se cambia la qualifica ci sono tre mesi per l\'inventario dei beni (art. 87, comma 7); da quando vale il cambio lo dice il consulente (art. 79, comma 5-ter). '
+            .($regime === 'nessuna' && $entrate->commerciali > 0 ? 'Avete indicato «nessuna attività commerciale», ma ci sono entrate segnate come commerciali. ' : '')
+            .($finito ? '' : 'L\'esercizio è in corso: il confronto può ancora cambiare. ');
+
+        return $this->voce('ente_commerciale', 'Entrate commerciali e non commerciali',
+            $this->statoCon($quota($entrate->commerciali, $entrate->istituzionali + $entrate->daAssegnare), $quota($entrate->commerciali + $entrate->daAssegnare, $entrate->istituzionali)),
+            $this->euro($entrate->commerciali).' commerciali, '.$this->euro($entrate->istituzionali).' non commerciali',
+            $testo.$this->daAssegnare($entrate).self::SEGNALE);
+    }
+
+    /** @return array{codice: string, nome: string, stato: string, dato: string, testo: string, norma: string, url: string} */
+    private function forfettario(EntratePerNatura $entrate, EntratePerNatura $prima, CalendarioEsercizi $calendario, int $anno): array
+    {
+        $limite = SoglieDiLegge::FORFETTARIO;
+        // Un esercizio più corto o più lungo si riporta a dodici mesi; quello in corso non si stima
+        $annuo = fn (float $ricavi, int $a): float => $this->mesi($calendario, $a) === 12 ? $ricavi : round($ricavi * 12 / $this->mesi($calendario, $a), 2);
+        [$precedente, $corrente] = [$annuo($prima->commerciali, $anno - 1), $annuo($entrate->commerciali, $anno)];
+        $ragguagliati = $this->mesi($calendario, $anno - 1) !== 12 || $this->mesi($calendario, $anno) !== 12 ? ' Gli importi degli esercizi di durata diversa sono riportati a dodici mesi.' : '';
+
+        return $this->voce('forfettario', 'Regime forfettario di ODV e APS',
+            $this->statoCon(max($precedente, $corrente) / $limite, max($annuo($prima->commerciali + $prima->daAssegnare, $anno - 1), $annuo($entrate->commerciali + $entrate->daAssegnare, $anno)) / $limite),
+            "Ricavi commerciali del {$calendario->etichetta($anno - 1)}, che contano per il {$calendario->etichetta($anno)}: ".$this->euro($precedente).', limite '.$this->euro($limite).". Ricavi del {$calendario->etichetta($anno)}, che contano per l'anno dopo: ".$this->euro($corrente),
+            match (true) {
+                $precedente > $limite => "Con i ricavi del {$calendario->etichetta($anno - 1)} il forfettario potrebbe non valere per il {$calendario->etichetta($anno)}. ",
+                $corrente > $limite => 'Il limite dell\'anno è superato: il forfettario potrebbe non valere più dall\'anno prossimo. ',
+                default => 'Il forfettario vale se i ricavi commerciali del periodo precedente non superano il limite. Chi lo supera esce dall\'anno dopo. ',
+            }.'Chi ha cominciato durante l\'anno deve riportare i ricavi all\'anno intero.'.$ragguagliati.' '.$this->daAssegnare($entrate, $prima).self::SEGNALE);
+    }
+
+    /** @return array{codice: string, nome: string, stato: string, dato: string, testo: string, norma: string, url: string} */
+    private function legge398(EntratePerNatura $entrate, EntratePerNatura $prima, CalendarioEsercizi $calendario, int $anno): array
+    {
+        $limite = SoglieDiLegge::REGIME_398;
+        $nome = fn (string $mese): string => Carbon::parse($mese.'-01')->locale('it')->translatedFormat('F Y');
+        $progressivo = 0.0;
+        $superato = null;
+        $mesi = [];
+        foreach ($entrate->mesi as $mese => $importo) {
+            $progressivo = round($progressivo + $importo, 2);
+            $mesi[] = $nome($mese).' '.$this->euro($progressivo);
+            $superato ??= $progressivo > $limite ? $mese : null;
+        }
+
+        return $this->voce('legge_398', 'Regime della legge 398',
+            $this->statoCon(max($prima->commerciali, $entrate->commerciali) / $limite, max($prima->commerciali + $prima->daAssegnare, $entrate->commerciali + $entrate->daAssegnare) / $limite),
+            'Proventi commerciali del '.$calendario->etichetta($anno).': '.$this->euro($entrate->commerciali).', limite '.$this->euro($limite).". Nel {$calendario->etichetta($anno - 1)}: ".$this->euro($prima->commerciali),
+            match (true) {
+                $superato !== null => 'Il limite risulta superato in '.$nome($superato).': da '.$nome(Carbon::parse($superato.'-01')->addMonth()->format('Y-m')).' il regime potrebbe non valere più. ',
+                $prima->commerciali > $limite => "Nel {$calendario->etichetta($anno - 1)} il limite risulta superato: per il {$calendario->etichetta($anno)} il regime potrebbe non valere. ",
+                default => 'Chi supera il limite durante l\'anno esce dal regime dal mese dopo. ',
+            }.($mesi === [] ? '' : 'Totale mese per mese: '.implode(', ', $mesi).'. ').$this->daAssegnare($entrate, $prima).self::SEGNALE);
+    }
+
+    /** Mesi dell'esercizio: dodici, tranne quando cambia il mese di inizio. */
+    private function mesi(CalendarioEsercizi $calendario, int $anno): int
+    {
+        $dopo = $calendario->al($anno)->addDay();
+
+        return ($dopo->year - $calendario->dal($anno)->year) * 12 + $dopo->month - $calendario->dal($anno)->month;
+    }
+
+    /** Le entrate senza natura non si contano da nessuna parte: lo si dice. */
+    private function daAssegnare(EntratePerNatura ...$periodi): string
+    {
+        $numero = array_sum(array_map(fn (EntratePerNatura $e) => $e->numeroDaAssegnare, $periodi));
+        if ($numero === 0) {
+            return '';
+        }
+
+        return ($numero === 1 ? '1 movimento' : "{$numero} movimenti").' per '.$this->euro(array_sum(array_map(fn (EntratePerNatura $e) => $e->daAssegnare, $periodi)))
+            .' senza una natura scelta: qui non '.($numero === 1 ? 'conta' : 'contano').' da nessuna parte. ';
+    }
+
+    /**
+     * Stato con ciò che è certo; se le entrate senza natura possono cambiarlo
+     * mancano dei dati.
+     */
+    private function statoCon(float $certa, float $possibile): string
+    {
+        return $this->stato($certa) === self::OK && $this->stato($possibile) !== self::OK ? self::DATI_MANCANTI : $this->stato($certa);
     }
 
     private function stato(float $quota): string

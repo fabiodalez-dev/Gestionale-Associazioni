@@ -227,7 +227,7 @@
                         <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2">
                             <span><i class="bi bi-lock me-1"></i>Il verbale è firmato: testo e allegati non si cambiano.</span>
                             @can('update', $verbale)
-                            <form method="POST" action="{{ route('verbali.riapri', $verbale) }}" data-conferma="Riaprire il verbale? Tutte le firme si annullano e vanno raccolte di nuovo.">
+                            <form method="POST" action="{{ route('verbali.riapri', $verbale) }}" data-conferma="Riaprire il verbale? Tutte le firme si annullano e vanno raccolte di nuovo.{{ $verbale->approvato ? ' Si annulla anche l\'approvazione'.($verbale->visibile_ai_soci ? ' e i soci non lo leggono più' : '').'.' : '' }}">
                                 @csrf
                                 <button type="submit" class="btn btn-outline-danger">Riapri</button>
                             </form>

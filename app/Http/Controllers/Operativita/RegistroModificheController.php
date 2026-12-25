@@ -57,7 +57,7 @@ class RegistroModificheController extends Controller
         'Modello di esportazione' => ModelloEsportazione::class,
     ];
 
-    public const AZIONI = ['created', 'updated', 'deleted', 'restored'];
+    public const AZIONI = ['created', 'updated', 'deleted', 'restored', 'riaperto'];
 
     public function __invoke(Request $request): View
     {

@@ -167,7 +167,7 @@ class PrevisioneCassa
         $aperte = Quota::query()->with('socio')->whereNull('data_pagamento')->where('importo', '>', 0)
             ->whereDate('data_scadenza', '<=', $this->fine)
             ->whereHas('socio', fn ($q) => $q->whereNotIn('stato', Socio::STATI_CESSATI))->get();
-        $chiave = fn (Quota $q): string => ($q->isAssociativa() ? 'associative' : 'altre').$q->data_scadenza?->format('Y-m');
+        $chiave = fn (Quota $q): string => ($q->isAssociativa() ? 'associative' : 'altre').$q->data_scadenza->format('Y-m');
         // Chi ha pagato prima della scadenza è già nel saldo: la percentuale vale
         // sul totale del mese, e dalle altre ci si aspetta solo ciò che manca
         $pagate = Quota::query()->whereNotNull('data_pagamento')->where('importo', '>', 0)

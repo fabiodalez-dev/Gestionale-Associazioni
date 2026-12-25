@@ -22,10 +22,15 @@ use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
  */
 class LibroSociExport implements FromArray, ShouldAutoSize, WithEvents, WithHeadings, WithMapping
 {
+    private readonly CampiLibroSoci $campi;
+
     /**
      * @param  list<RigaLibroSoci>  $righe
      */
-    public function __construct(private readonly array $righe, private readonly CampiLibroSoci $campi) {}
+    public function __construct(private readonly array $righe, ?CampiLibroSoci $campi = null)
+    {
+        $this->campi = $campi ?? CampiLibroSoci::tutti();
+    }
 
     /**
      * @return list<RigaLibroSoci>

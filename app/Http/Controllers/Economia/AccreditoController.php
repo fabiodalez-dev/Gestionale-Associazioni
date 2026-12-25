@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\Conto;
 use App\Models\IncassoOnline;
+use App\Models\Movimento;
 use App\Services\Economia\AccreditiOnline;
 use App\Settings\CommissioniSettings;
 use Illuminate\Http\RedirectResponse;
@@ -47,6 +48,7 @@ class AccreditoController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        Gate::authorize('create', Movimento::class);
         $dati = $request->validate([
             'da_conto_id' => ['required', 'uuid'],
             'a_conto_id' => ['required', 'uuid', 'different:da_conto_id'],

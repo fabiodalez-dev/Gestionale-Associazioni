@@ -7,6 +7,7 @@ use App\Http\Requests\FrontendPubblico\Account\CancellaAccountRequest;
 use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Prenotazione;
+use App\Support\OraItaliana;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -64,7 +65,7 @@ class PrivacyAccountController extends Controller
                 'creata_at' => $p->created_at?->toIso8601String(),
                 'evento' => $p->evento === null ? null : [
                     'titolo' => $p->evento->titolo,
-                    'data_evento' => $p->evento->data_evento->toIso8601String(),
+                    'data_evento' => OraItaliana::istante($p->evento->data_evento)->toIso8601String(),
                     'luogo' => $p->evento->luogo,
                 ],
             ]);

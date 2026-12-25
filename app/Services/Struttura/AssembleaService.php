@@ -13,6 +13,7 @@ use App\Models\Tessera;
 use App\Models\VotazioneRiunione;
 use App\Services\Tessere\AnnoSociale;
 use App\Support\EsitoLettura;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -193,7 +194,7 @@ class AssembleaService
                 // Il quorum ridotto vale solo dall'ora della seconda convocazione:
                 // prima di allora una prima convocazione andata deserta non
                 // costituisce l'assemblea
-                + ['iniziata' => now()->greaterThanOrEqualTo($riunione->seconda_convocazione_at)]
+                + ['iniziata' => OraItaliana::adesso()->greaterThanOrEqualTo($riunione->seconda_convocazione_at)]
             : null;
 
         return [

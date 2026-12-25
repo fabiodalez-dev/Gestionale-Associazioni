@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Support\OraItaliana;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -76,7 +77,7 @@ class ModuloOnline extends Model
     /** L'ora italiana scritta, come aperto_dal e aperto_al. */
     public static function adesso(): CarbonImmutable
     {
-        return CarbonImmutable::parse(now('Europe/Rome')->toDateTimeString());
+        return OraItaliana::adesso();
     }
 
     /**

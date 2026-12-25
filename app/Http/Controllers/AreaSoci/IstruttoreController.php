@@ -11,6 +11,7 @@ use App\Models\Socio;
 use App\Services\Asd\AreaIstruttore;
 use App\Services\Asd\OreIstruttoriService;
 use App\Services\Asd\SchedeMinori;
+use App\Support\OraItaliana;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -31,8 +32,8 @@ class IstruttoreController extends Controller
 
         return view('area-soci.istruttore.index', [
             'lezioni' => $this->area->calendario($istruttore)->groupBy(fn (Evento $l) => match (true) {
-                $l->data_evento->isToday() => 'oggi',
-                $l->data_evento->isPast() => 'passate',
+                $l->data_evento->isSameDay(OraItaliana::adesso()) => 'oggi',
+                $l->data_evento->lt(OraItaliana::adesso()) => 'passate',
                 default => 'prossime',
             }),
             'corsi' => $istruttore->assegnazioni()->with('corso:id,nome')->get()->pluck('corso')->filter(),
@@ -112,7 +113,7 @@ class IstruttoreController extends Controller
     public function movimento(Request $request, Evento $lezione, string $socio): RedirectResponse
     {
         $minore = $this->iscrittoMinore($request, $lezione, $socio);
-        abort_unless($lezione->data_evento->isToday(), 404);
+        abort_unless($lezione->data_evento->isSameDay(OraItaliana::adesso()), 404);
         /** @var Socio $chi */
         $chi = $request->user('socio');
         $this->schede->registra($request, $minore, $chi->nome_completo, $lezione);
@@ -123,7 +124,7 @@ class IstruttoreController extends Controller
     /** Le schede si aprono solo a chi è autorizzato, dal giorno prima al giorno dopo la lezione. */
     private function schedeAperte(Istruttore $istruttore, Evento $lezione): bool
     {
-        return $istruttore->vede_schede_minori && $this->schede->attive($lezione->associazione) && $lezione->data_evento->betweenIncluded(today()->subDay(), today()->addDay()->endOfDay());
+        return $istruttore->vede_schede_minori && $this->schede->attive($lezione->associazione) && $lezione->data_evento->betweenIncluded(OraItaliana::adesso()->subDay()->startOfDay(), OraItaliana::adesso()->addDay()->endOfDay());
     }
 
     private function iscrittoMinore(Request $request, Evento $lezione, string $socio): Socio

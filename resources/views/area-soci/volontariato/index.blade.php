@@ -61,7 +61,8 @@
                     @else
                         <ul class="list-group list-group-flush">
                             @foreach ($mieAssegnazioni as $a)
-                                <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                                <li class="list-group-item px-0">
+                                    <div class="d-flex justify-content-between align-items-center">
                                     <span>
                                         <strong>{{ $a->turno?->titolo }}</strong><br>
                                         <span class="small text-muted">{{ $a->turno?->data?->format('d/m/Y') }} · {{ substr((string) $a->turno?->ora_inizio, 0, 5) }}–{{ substr((string) $a->turno?->ora_fine, 0, 5) }}</span>
@@ -77,12 +78,18 @@
                                         <input type="text" name="motivo" class="form-control form-control-sm d-inline-block mb-1" style="max-width:9rem" placeholder="Motivo (facolt.)" maxlength="500">
                                         <button class="btn btn-sm btn-outline-danger" title="Rinuncia"><i class="bi bi-x-circle"></i></button>
                                     </form>
+                                    </div>
+                                    @include('area-soci.volontariato._sostituzione', ['scambio' => $scambi->get($a->id), 'cedibile' => $cedibili->contains('id', $a->id)])
                                 </li>
                             @endforeach
                         </ul>
                     @endif
                 </div>
             </div>
+
+            @if ($richieste->isNotEmpty())
+                @include('area-soci.volontariato._richieste')
+            @endif
 
             <div class="card">
                 <div class="card-header"><i class="bi bi-megaphone me-2"></i>Turni aperti</div>

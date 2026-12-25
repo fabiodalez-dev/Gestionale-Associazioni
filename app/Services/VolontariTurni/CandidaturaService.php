@@ -2,6 +2,7 @@
 
 namespace App\Services\VolontariTurni;
 
+use App\Models\ScambioTurno;
 use App\Models\Socio;
 use App\Models\Turno;
 use App\Models\TurnoAssegnazione;
@@ -62,6 +63,7 @@ class CandidaturaService
             'motivo_rinuncia' => $motivo !== null ? mb_substr($motivo, 0, 500) : null,
             'ore_effettive' => null,
         ]);
+        ScambioTurno::interrompi($assegnazione);
 
         $this->avvisaAdmin($assegnazione, new RinunciaTurnoNotification($assegnazione));
 
@@ -75,7 +77,7 @@ class CandidaturaService
      * operatore o responsabile di sede). Le cariche in sola lettura (es.
      * volontario) non vengono avvisate.
      */
-    private function avvisaAdmin(TurnoAssegnazione $assegnazione, object $notification): void
+    public function avvisaAdmin(TurnoAssegnazione $assegnazione, object $notification): void
     {
         $turno = Turno::query()->withoutGlobalScopes()->find($assegnazione->turno_id);
 

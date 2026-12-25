@@ -19,6 +19,7 @@
         'sms' => ['bi-chat-dots', 'SMS'],
         'moduli' => ['bi-palette', 'Moduli pubblici'],
         'corsi' => ['bi-calendar2-week', 'Corsi e laboratori'],
+        'volontariato' => ['bi-arrow-left-right', 'Sostituzioni dei turni'],
         'beneficiari' => ['bi-box2-heart', 'Beneficiari e servizi'],
         'asd' => ['bi-trophy', 'Modalità ASD/SSD'],
         'comunicazione' => ['bi-megaphone', 'Comunicazione'],
@@ -567,6 +568,10 @@
 
         @if ($section === 'corsi')
             @include('struttura.configurazioni._corsi')
+        @endif
+
+        @if ($section === 'volontariato')
+            @include('struttura.configurazioni._volontariato')
         @endif
 
         @if ($section === 'beneficiari')

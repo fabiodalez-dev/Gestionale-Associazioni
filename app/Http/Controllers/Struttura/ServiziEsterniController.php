@@ -11,6 +11,7 @@ use App\Settings\BeneficiariSettings;
 use App\Settings\CorsiSettings;
 use App\Settings\GoogleCalendarSettings;
 use App\Settings\SmsSettings;
+use App\Settings\VolontariatoSettings;
 use App\Settings\WalletSettings;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -114,6 +115,16 @@ class ServiziEsterniController extends Controller
         $associazione->impostazioni(BeneficiariSettings::class)->aggiorna(['attivo' => $request->boolean('attivo'), 'solo_codice' => $request->boolean('solo_codice')]);
 
         return redirect()->route('configurazioni.index', ['section' => 'beneficiari'])->with('success', 'Impostazioni salvate.');
+    }
+
+    /** Sostituzioni dei turni tra volontari: spente finché non si scelgono. */
+    public function volontariato(Request $request): RedirectResponse
+    {
+        $associazione = $this->associazione();
+        $this->authorize('manageSettings', $associazione);
+        $associazione->impostazioni(VolontariatoSettings::class)->aggiorna(['sostituti' => $request->boolean('sostituti'), 'approva_sostituti' => $request->boolean('approva_sostituti')]);
+
+        return redirect()->route('configurazioni.index', ['section' => 'volontariato'])->with('success', 'Impostazioni salvate.');
     }
 
     /** Area dell'istruttore in area soci: spenta finché non si sceglie. */

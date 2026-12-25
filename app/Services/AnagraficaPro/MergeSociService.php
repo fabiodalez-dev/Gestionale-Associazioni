@@ -29,6 +29,7 @@ use App\Models\Ricevuta;
 use App\Models\RichiestaInteressato;
 use App\Models\RimborsoSpese;
 use App\Models\RispostaModulo;
+use App\Models\ScambioTurno;
 use App\Models\SchedaMinore;
 use App\Models\Sinistro;
 use App\Models\Socio;
@@ -270,6 +271,7 @@ class MergeSociService
                     ->where('socio_id', $duplicato->id)
                     ->update(['socio_id' => $principale->id]);
             }
+            ScambioTurno::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)->where('sostituto_id', $duplicato->id)->update(['sostituto_id' => $principale->id]);
             // Attestati: se entrambi hanno quello della stessa attività, quello della scheda doppia si annulla
             foreach (['evento_id', 'corso_id'] as $campo) {
                 AttestatoPartecipazione::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)

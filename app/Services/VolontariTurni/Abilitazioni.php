@@ -52,6 +52,24 @@ class Abilitazioni
         return array_filter($mancano);
     }
 
+    /**
+     * Tra questi soci, chi ha tutto quello che la mansione chiede nel giorno del
+     * turno. Per le scelte automatiche: non dice a nessuno che cosa manca.
+     *
+     * @param  list<string>  $soci
+     * @return list<string>
+     */
+    public function idonei(Turno $turno, array $soci): array
+    {
+        $requisiti = $turno->mansione?->requisiti()->get()->modelKeys() ?? [];
+        if ($requisiti === []) {
+            return $soci;
+        }
+        $valide = $this->valide('socio_id', $soci, $turno->data->toDateString());
+
+        return array_values(array_filter($soci, fn (string $socio): bool => array_diff($requisiti, $valide[$socio] ?? []) === []));
+    }
+
     /** Avviso dopo un'assegnazione, null se non manca niente. */
     public function avviso(Turno $turno, Socio $socio): ?string
     {

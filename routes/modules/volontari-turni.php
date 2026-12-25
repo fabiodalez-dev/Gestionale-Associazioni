@@ -5,6 +5,7 @@ use App\Http\Controllers\VolontariTurni\AreaSociVolontariatoController;
 use App\Http\Controllers\VolontariTurni\CandidaturaVolontarioController;
 use App\Http\Controllers\VolontariTurni\MansioneController;
 use App\Http\Controllers\VolontariTurni\RegistroOreController;
+use App\Http\Controllers\VolontariTurni\ScambioTurnoController;
 use App\Http\Controllers\VolontariTurni\TipoAbilitazioneController;
 use App\Http\Controllers\VolontariTurni\TurnoController;
 use App\Http\Controllers\VolontariTurni\VolontarioController;
@@ -63,6 +64,9 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::post('/turni/{turno}/assegnazioni/{assegnazione}/conferma', [TurnoController::class, 'conferma'])->name('turni.conferma');
     Route::delete('/turni/{turno}/assegnazioni/{assegnazione}', [TurnoController::class, 'rimuovi'])->name('turni.rimuovi');
 
+    // Passaggio di un turno a un altro volontario
+    Route::post('/turni/{turno}/scambi/{scambio}', [TurnoController::class, 'scambio'])->name('turni.scambio');
+
     // f.5 Presenze a fine turno
     Route::post('/turni/{turno}/presenze', [TurnoController::class, 'registraPresenze'])->name('turni.presenze');
 
@@ -99,4 +103,14 @@ Route::prefix('area-soci')->name('area-soci.')
         Route::patch('/volontariato/disponibilita', [AreaSociVolontariatoController::class, 'aggiornaDisponibilita'])->name('volontariato.disponibilita');
         Route::post('/volontariato/turni/{turno}/candidati', [AreaSociVolontariatoController::class, 'candidati'])->name('volontariato.candidati');
         Route::post('/volontariato/assegnazioni/{assegnazione}/rinuncia', [AreaSociVolontariatoController::class, 'rinuncia'])->name('volontariato.rinuncia');
+
+        // Sostituzioni e scambi di turno (spenti finché l'associazione non li accende)
+        Route::post('/volontariato/assegnazioni/{assegnazione}/sostituto', [ScambioTurnoController::class, 'cerca'])->name('volontariato.sostituto');
+        Route::prefix('volontariato/scambi/{scambio}')->name('volontariato.scambi.')->group(function (): void {
+            Route::post('/annulla', [ScambioTurnoController::class, 'annulla'])->name('annulla');
+            Route::post('/accetta', [ScambioTurnoController::class, 'accetta'])->name('accetta');
+            Route::post('/proponi', [ScambioTurnoController::class, 'proponi'])->name('proponi');
+            Route::post('/accetta-scambio', [ScambioTurnoController::class, 'accettaScambio'])->name('accetta-scambio');
+            Route::post('/lascia', [ScambioTurnoController::class, 'lascia'])->name('lascia');
+        });
     });

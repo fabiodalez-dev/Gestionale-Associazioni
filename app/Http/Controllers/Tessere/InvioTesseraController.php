@@ -49,7 +49,11 @@ class InvioTesseraController extends Controller
         }
         $restano = count($emesse) - $da - count($blocco);
 
-        return $this->invia($blocco, $restano > 0 ? ['lotto' => $dati['lotto'], 'da' => $da + count($blocco), 'quante' => $restano] : null);
+        return $this->invia(
+            $blocco,
+            $restano > 0 ? ['lotto' => $dati['lotto'], 'da' => $da + count($blocco), 'quante' => $restano] : null,
+            ['lotto' => $dati['lotto'], 'da' => $da, 'quante' => count($emesse) - $da],
+        );
     }
 
     /**
@@ -75,9 +79,10 @@ class InvioTesseraController extends Controller
 
     /**
      * @param  list<string>  $ids
-     * @param  array{lotto: string, da: int, quante: int}|null  $continua
+     * @param  array{lotto: string, da: int, quante: int}|null  $continua  le tessere appena emesse ancora da inviare
+     * @param  array{lotto: string, da: int, quante: int}|null  $riprova  le stesse, se questo invio non può partire
      */
-    private function invia(array $ids, ?array $continua = null): RedirectResponse
+    private function invia(array $ids, ?array $continua = null, ?array $riprova = null): RedirectResponse
     {
         $tessere = Tessera::query()->whereIn('id', $ids)->with('socio')->get();
         if ($tessere->isEmpty()) {
@@ -88,7 +93,7 @@ class InvioTesseraController extends Controller
         $associazione = $this->associazione();
         $impedimento = $this->invio->impedimento($associazione);
         if ($impedimento !== null) {
-            return back()->with('danger', $impedimento);
+            return back()->with('danger', $impedimento)->with('tessere_emesse', $riprova);
         }
 
         return back()->with('esito_tessere', $this->invio->invia($associazione, $tessere))->with('tessere_emesse', $continua);

@@ -334,6 +334,16 @@ la **tessera** (o entrambi) e il flusso "emetti se manca" va separato dal flusso
 - Bottone "Stampa" flottante (nascosto in `@media print`); stili print dedicati (sfondo bianco, bordo sottile).
 - Nessun PDF: si affida alla stampa del browser. Non scrive nulla a DB (non aggiorna `qr_code_url`).
 
+### 7.1 Tessera disegnata (#209)
+
+- L'editor (`/tessere/templates/{template}/disegno`) salva sul template un JSON in millimetri sulla CR80:
+  `disegno_bozza` è il lavoro in corso, `disegno` quello in uso. `DisegnoTessera` è l'elenco chiuso di elementi e limiti.
+- Vale il disegno del template attivo del tipo di socio, poi quello generico, poi la tessera classica.
+- CR80, A4 da 10, stampa massiva, «Stampa card» e area soci usano lo stesso disegno; l'A4 storico resta con il testo del template.
+- Codice fiscale, indirizzo e contatti non sono ammessi: la tessera si mostra e si perde facilmente.
+- `ImpaginaTessera` (PDF) e `disegno-tessera.js` (editor) fanno gli stessi conti con lo stesso font: si cambiano insieme.
+- Gli sfondi stanno su `media_private`, ricodificati in JPEG; se il file manca si stampa senza.
+
 ---
 
 ## 8. Verifica pubblica e scanner

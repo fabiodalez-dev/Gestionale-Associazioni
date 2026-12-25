@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Editor per disegnare la tessera.** Da Tessere → Template il pulsante «Disegna la tessera» apre un editor della tessera formato carta: sfondo caricato o a colore pieno e, sopra, i dati del socio, testi, logo, foto, QR e forme, da trascinare o spostare con tastiera e campi in millimetri. Si parte da quattro disposizioni e si controlla con un nome molto lungo e con l'anteprima in PDF. Il disegno, anche con il retro, può valere per tutti o per un tipo di socio e si usa per card CR80, fogli A4 da 10, stampa massiva e area soci. Finché non si preme «Usa questo disegno» resta la tessera classica, e ci si torna con un clic. Codice fiscale, indirizzo e contatti non si possono mettere, e sull'A4 da 10 lo sfondo perde circa un millimetro ai lati (#209).
+
 ## [0.11.1] - 2026-12-24
 
 Quote e pagamenti nella scheda del socio e quattro correzioni. Nessuna migration e nessuna nuova variabile di configurazione.

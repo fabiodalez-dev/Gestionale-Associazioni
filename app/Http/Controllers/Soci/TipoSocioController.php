@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Soci;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Soci\TipoSocioRequest;
+use App\Models\TesseraTemplate;
 use App\Models\TipoSocio;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
@@ -47,8 +49,13 @@ class TipoSocioController extends Controller
     {
         $this->authorize('delete', $tipoSocio);
 
-        // FK soci.tipo_socio_id è nullOnDelete: i soci restano senza tipo
-        $tipoSocio->delete();
+        // FK soci.tipo_socio_id è nullOnDelete: i soci restano senza tipo.
+        // Anche il template diventa generico: il suo disegno torna bozza, o
+        // finirebbe sulla tessera di tutti
+        DB::transaction(function () use ($tipoSocio): void {
+            $tipoSocio->tesseraTemplates()->lockForUpdate()->get()->each(fn (TesseraTemplate $template) => $template->togliDisegno());
+            $tipoSocio->delete();
+        });
 
         return redirect()->route('tipi-socio.index')->with('success', 'Tipo socio eliminato.');
     }

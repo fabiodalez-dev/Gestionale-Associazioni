@@ -7,58 +7,178 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\TesseraTemplate;
 use App\Services\Struttura\LogoAssociazione;
+use App\Services\Tessere\Disegno\DisegnoTessera;
+use App\Services\Tessere\Disegno\ImpaginaTessera;
+use App\Services\Tessere\Disegno\SfondoTessera;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
+use WeakMap;
 
 /**
  * Generazione del PDF tessera (riusa il layout A4 del legacy
  * pages/genera-tessera-pdf.php: header con logo, tabella dati + QR,
  * box testo template, firme, nota di validità).
+ *
+ * Le card (CR80 e A4 da 10) seguono il disegno del modello, se ce n'è uno in
+ * uso (issue #209); altrimenti restano quelle classiche.
+ *
+ * @phpstan-import-type Disegno from DisegnoTessera
+ *
+ * @phpstan-type Lato array{colore: string, pezzi: list<array<string, string|float|bool>>}
+ * @phpstan-type Card array{tessera: Tessera, socio: Socio, qrSvg: string, qrUri: string, costoStr: string, testoTessera: string, testoRidotto: string, fotoUri: string, validoFinoAl: string, disegno: array{fronte: Lato, retro: Lato|null}|null}
  */
 class TesseraPdfRenderer
 {
-    public function __construct(private readonly TesseraQrService $qr) {}
+    /**
+     * Disegni in uso per tipo di socio ('' = generico). Valgono finché vive
+     * l'oggetto dell'associazione: un lotto li legge una volta sola, la
+     * richiesta dopo li rilegge.
+     *
+     * @var WeakMap<Associazione, array<string, array{disegno: Disegno, sfondi: array<string, string>}>>
+     */
+    private WeakMap $disegni;
+
+    /** @var WeakMap<Associazione, array{0: string|null}> */
+    private WeakMap $loghi;
+
+    public function __construct(
+        private readonly TesseraQrService $qr,
+        private readonly ImpaginaTessera $impagina,
+        private readonly SfondoTessera $sfondo,
+    ) {
+        $this->disegni = new WeakMap;
+        $this->loghi = new WeakMap;
+    }
 
     /**
      * Risposta HTTP con il PDF inline (filename tessera_{numero_socio}.pdf).
      * Il formato sceglie vista e carta (issue #47); senza formato resta l'A4 storico.
      */
-    public function render(Tessera $tessera, FormatoStampaTessera $formato = FormatoStampaTessera::A4): Response
+    public function render(Tessera $tessera, FormatoStampaTessera $formato = FormatoStampaTessera::A4, bool $scarica = false): Response
     {
         /** @var Associazione $associazione */
         $associazione = $tessera->associazione()->firstOrFail();
 
-        $card = $this->datiCard($tessera, $associazione, $formato !== FormatoStampaTessera::A4);
+        $card = $this->datiCard($tessera, $associazione, $formato !== FormatoStampaTessera::A4, $formato);
         $socio = $card['socio'];
 
-        $dati = $formato === FormatoStampaTessera::A4
-            ? [
-                'tessera' => $tessera,
-                'socio' => $socio,
-                'associazione' => $associazione,
-                'qrSvg' => $card['qrSvg'],
-                'costoStr' => $card['costoStr'],
-                'testoTessera' => $card['testoTessera'],
-                'logoImg' => $this->logoImg($associazione),
-                'fotoImg' => $this->fotoImg($socio),
-                'dataOggi' => now()->format('d/m/Y'),
-                'validoFinoAl' => $card['validoFinoAl'],
-            ]
-            : [
-                'associazione' => $associazione,
-                'pagine' => collect([$card]),
-                'layout' => $formato->layout(),
-                'logoImg' => $this->logoImg($associazione, $formato),
-                'dataOggi' => now()->format('d/m/Y'),
-            ];
+        $nome = 'tessera_'.($socio->numero_socio ?: 'socio').'.pdf';
+        if ($formato !== FormatoStampaTessera::A4) {
+            return $this->pdfCard($associazione, collect([$card]), $formato, $nome, $scarica);
+        }
 
+        $dati = [
+            'tessera' => $tessera,
+            'socio' => $socio,
+            'associazione' => $associazione,
+            'qrSvg' => $card['qrSvg'],
+            'costoStr' => $card['costoStr'],
+            'testoTessera' => $card['testoTessera'],
+            'logoImg' => $this->logoImg($associazione),
+            'fotoImg' => $this->fotoImg($socio),
+            'dataOggi' => now()->format('d/m/Y'),
+            'validoFinoAl' => $card['validoFinoAl'],
+        ];
+
+        return $this->pdf($dati, $formato, $nome, $scarica);
+    }
+
+    /**
+     * PDF delle card CR80 o A4 da 10, anche per l'anteprima dell'editor.
+     *
+     * @param  Collection<int, covariant array<string, mixed>>  $pagine
+     */
+    public function pdfCard(Associazione $associazione, Collection $pagine, FormatoStampaTessera $formato, string $nome, bool $scarica = false): Response
+    {
+        return $this->pdf([
+            'associazione' => $associazione,
+            'pagine' => $pagine,
+            'layout' => $formato->layout(),
+            'logoImg' => $this->logoImg($associazione, $formato),
+            'dataOggi' => now()->format('d/m/Y'),
+        ], $formato, $nome, $scarica);
+    }
+
+    /** @param  array<string, mixed>  $dati */
+    private function pdf(array $dati, FormatoStampaTessera $formato, string $nome, bool $scarica): Response
+    {
         $pdf = Pdf::loadView($formato->vistaSingola(), $dati)
             ->setPaper($formato->carta(), $formato->orientamento())
             ->setOption('isRemoteEnabled', false)
             ->setOption('defaultFont', 'DejaVu Sans');
 
-        return $pdf->stream('tessera_'.($socio->numero_socio ?: 'socio').'.pdf');
+        return $scarica ? $pdf->download($nome) : $pdf->stream($nome);
+    }
+
+    /** C'è un disegno in uso per la tessera di questo socio? */
+    public function haDisegno(Socio $socio, Associazione $associazione): bool
+    {
+        return $this->disegnoPer($socio, $associazione) !== null;
+    }
+
+    /**
+     * Disegno in uso: quello del tipo di socio, altrimenti quello generico.
+     * Si leggono una volta sola per associazione, non a ogni tessera.
+     *
+     * @return array{disegno: Disegno, sfondi: array<string, string>}|null
+     */
+    private function disegnoPer(Socio $socio, Associazione $associazione): ?array
+    {
+        if (! isset($this->disegni[$associazione])) {
+            $disegni = [];
+            $modelli = TesseraTemplate::allTenants()->with('media')
+                ->where('associazione_id', $associazione->id)
+                ->where('attivo', true)
+                ->whereNotNull('disegno')
+                ->orderBy('created_at')->orderBy('id')
+                ->get();
+            foreach ($modelli as $modello) {
+                $disegno = DisegnoTessera::leggi($modello->disegno);
+                if ($disegno !== null) {
+                    $disegni[(string) $modello->tipo_socio_id] ??= ['disegno' => $disegno, 'sfondi' => $this->sfondo->file($modello)];
+                }
+            }
+            $this->disegni[$associazione] = $disegni;
+        }
+
+        $disegni = $this->disegni[$associazione];
+
+        return $disegni[(string) $socio->tipo_socio_id] ?? $disegni[''] ?? null;
+    }
+
+    /** File del logo, null se non c'è o sta su un altro sito. */
+    public function logoPercorso(Associazione $associazione): ?string
+    {
+        if (! isset($this->loghi[$associazione])) {
+            $logo = app(LogoAssociazione::class);
+            $this->loghi[$associazione] = [$logo->percorso($associazione) ?? $logo->fileDaUrlLocale((string) $associazione->logo_url)];
+        }
+
+        return $this->loghi[$associazione][0];
+    }
+
+    /**
+     * Valori dei dati ammessi nel disegno (DisegnoTessera::CAMPI).
+     *
+     * @return array<string, string>
+     */
+    private function valori(Tessera $tessera, Socio $socio, Associazione $associazione): array
+    {
+        return [
+            'nome_completo' => $socio->nome_completo,
+            'nome' => (string) $socio->nome,
+            'cognome' => (string) $socio->cognome,
+            'numero_socio' => (string) $socio->numero_socio,
+            'numero_tessera' => (string) $tessera->numero_tessera,
+            'anno' => AnnoSociale::per($associazione)->etichetta((int) $tessera->anno_validita),
+            'data_scadenza' => $tessera->data_scadenza->format('d/m/Y'),
+            'data_emissione' => $tessera->data_emissione->format('d/m/Y'),
+            'tipo_socio' => (string) $socio->tipoSocio?->nome,
+            'categoria' => (string) $socio->categoriaSocio?->nome,
+            'associazione' => (string) $associazione->nome,
+        ];
     }
 
     /**
@@ -73,9 +193,9 @@ class TesseraPdfRenderer
      * Se il socio è già precaricato sulla tessera (stampa massiva a blocchi,
      * #58) si usa quello, senza una query per tessera.
      *
-     * @return array{tessera: Tessera, socio: Socio, qrSvg: string, qrUri: string, costoStr: string, testoTessera: string, testoRidotto: string, fotoUri: string, validoFinoAl: string}
+     * @return Card
      */
-    public function datiCard(Tessera $tessera, Associazione $associazione, bool $conImmaginiCard = true): array
+    public function datiCard(Tessera $tessera, Associazione $associazione, bool $conImmaginiCard = true, FormatoStampaTessera $formato = FormatoStampaTessera::CR80): array
     {
         if ($tessera->relationLoaded('socio') && $tessera->socio !== null) {
             /** @var Socio $socio */
@@ -92,17 +212,26 @@ class TesseraPdfRenderer
         $costo = $socio->tipoSocio->costo_tessera ?? $associazione->costo_tessera;
         $testo = $this->testoTessera($tessera, $socio, $associazione, $qrSvg, $qrUrl);
 
+        // dompdf non disegna l'<svg> inline: sulle card il QR va come immagine PNG
+        $qrUri = $conImmaginiCard ? $this->qr->generateDataUri($qrUrl, 4) : '';
+        $disegno = $conImmaginiCard ? $this->disegnoPer($socio, $associazione) : null;
+
         return [
             'tessera' => $tessera,
             'socio' => $socio,
             'qrSvg' => $qrSvg,
-            // dompdf non disegna l'<svg> inline: sulle card il QR va come immagine PNG
-            'qrUri' => $conImmaginiCard ? $this->qr->generateDataUri($qrUrl, 4) : '',
+            'qrUri' => $qrUri,
             'costoStr' => $costo !== null ? '€ '.number_format((float) $costo, 2, ',', '.') : '',
             'testoTessera' => $testo,
             'testoRidotto' => $this->testoRidotto($testo),
-            'fotoUri' => $conImmaginiCard ? $this->fotoDataUri($socio) : '',
+            'fotoUri' => $conImmaginiCard && $disegno === null ? $this->fotoDataUri($socio) : '',
             'validoFinoAl' => $tessera->data_scadenza->format('d/m/Y'),
+            'disegno' => $disegno === null ? null : $this->impagina->impagina($disegno['disegno'], $disegno['sfondi'], [
+                'valori' => $this->valori($tessera, $socio, $associazione),
+                'qr' => $qrUri,
+                'logo' => $this->logoPercorso($associazione),
+                'foto' => $socio->fotoPercorso(),
+            ], ...$formato->misureCard()),
         ];
     }
 
@@ -136,6 +265,8 @@ class TesseraPdfRenderer
         $template = TesseraTemplate::allTenants()
             ->where('associazione_id', $associazione->id)
             ->where('attivo', true)
+            // Un modello creato solo per il disegno non ha testo
+            ->where('contenuto', '<>', '')
             ->where(function ($q) use ($socio) {
                 $q->whereNull('tipo_socio_id');
                 if ($socio->tipo_socio_id) {

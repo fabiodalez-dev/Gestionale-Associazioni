@@ -69,6 +69,7 @@ use App\Models\Squadra;
 use App\Models\SquadraMembro;
 use App\Models\Tessera;
 use App\Models\TesseramentoSportivo;
+use App\Models\TesseraTemplate;
 use App\Models\TipoAbilitazione;
 use App\Models\TipoServizio;
 use App\Models\TrattamentoDati;
@@ -79,6 +80,7 @@ use App\Models\VolontarioRegistro;
 use App\Models\WebhookUscita;
 use App\Services\Soci\NumeroProgressivoService;
 use App\Services\Tessere\AnnoSociale;
+use App\Services\Tessere\Disegno\DisposizioniTessera;
 use App\Settings\BeneficiariSettings;
 use App\Settings\CorsiSettings;
 use Illuminate\Support\Str;
@@ -118,6 +120,7 @@ final class RotteMobileDati
             $this->preparaBeneficiari($tenant);
             $this->preparaLotteria($tenant);
             $this->preparaModulo($tenant);
+            $this->preparaDisegnoTessera($tenant);
 
             return;
         }
@@ -177,6 +180,7 @@ final class RotteMobileDati
         $this->preparaBeneficiari($tenant);
         $this->preparaLotteria($tenant);
         $this->preparaModulo($tenant);
+        $this->preparaDisegnoTessera($tenant);
 
         Quota::factory()->create([
             'associazione_id' => $id,
@@ -427,6 +431,15 @@ final class RotteMobileDati
         if (! $modulo->risposte()->withoutGlobalScopes()->exists()) {
             $modulo->risposte()->create(['associazione_id' => $tenant->id, 'elimina_il' => now()->addYear(), 'informativa' => $modulo->informativa, 'dati' => ['c0000000a' => ['etichetta' => 'Email', 'tipo' => 'email', 'valore' => 'una.persona.con.indirizzo.lungo@example.com']]]);
         }
+    }
+
+    /** Modello con una bozza, per aprire l'editor della tessera: le tessere restano classiche. */
+    private function preparaDisegnoTessera(Associazione $tenant): void
+    {
+        TesseraTemplate::withoutGlobalScopes()->firstOrCreate(['associazione_id' => $tenant->id, 'tipo_socio_id' => null], [
+            'titolo' => 'Tessera e2e con un titolo piuttosto lungo', 'contenuto' => 'Tessera {NUMERO_TESSERA}', 'attivo' => true,
+            'disegno_bozza' => ['fronte' => DisposizioniTessera::tutte()['classica']['fronte'], 'retro' => null],
+        ]);
     }
 
     private function preparaLotteria(Associazione $tenant): void

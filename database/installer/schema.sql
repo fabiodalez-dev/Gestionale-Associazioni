@@ -4269,6 +4269,9 @@ CREATE TABLE `tessera_templates` (
   `attivo` tinyint(1) NOT NULL DEFAULT '1',
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `disegno` json DEFAULT NULL,
+  `disegno_bozza` json DEFAULT NULL,
+  `disegno_versione` int unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   UNIQUE KEY `tessera_templates_associazione_id_tipo_socio_id_unique` (`associazione_id`,`tipo_socio_id`),
   KEY `tessera_templates_tipo_socio_id_index` (`tipo_socio_id`),
@@ -4965,6 +4968,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_150000_create_moduli_tables', 1),
 ('2026_12_26_160000_create_conservazione_tables', 1),
 ('2026_12_26_170000_create_esportazioni_table', 1),
-('2026_12_26_180000_create_beneficiari_tables', 1);
+('2026_12_26_180000_create_beneficiari_tables', 1),
+('2026_12_26_260000_add_disegno_to_tessera_templates', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

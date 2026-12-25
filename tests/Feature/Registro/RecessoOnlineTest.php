@@ -77,6 +77,9 @@ class RecessoOnlineTest extends TestCase
             default => 'account',
         };
 
+        // Come in una richiesta vera: niente impostazioni lette prima
+        $chi->unsetRelations();
+
         return $this->actingAs($chi, $guardia)->withSession(['associazione_id' => $chi->associazione_id]);
     }
 

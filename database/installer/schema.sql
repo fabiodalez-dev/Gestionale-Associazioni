@@ -3835,6 +3835,28 @@ CREATE TABLE `scadenze` (
   CONSTRAINT `scadenze_completata_da_foreign` FOREIGN KEY (`completata_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `scambi_turno`;
+CREATE TABLE `scambi_turno` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `assegnazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `sostituto_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `con_assegnazione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'cerca',
+  `aperto` tinyint(1) DEFAULT '1',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_scambi_turno_aperto` (`assegnazione_id`,`aperto`),
+  KEY `scambi_turno_associazione_id_foreign` (`associazione_id`),
+  KEY `scambi_turno_sostituto_id_foreign` (`sostituto_id`),
+  KEY `scambi_turno_con_assegnazione_id_foreign` (`con_assegnazione_id`),
+  CONSTRAINT `scambi_turno_assegnazione_id_foreign` FOREIGN KEY (`assegnazione_id`) REFERENCES `turni_assegnazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `scambi_turno_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `scambi_turno_con_assegnazione_id_foreign` FOREIGN KEY (`con_assegnazione_id`) REFERENCES `turni_assegnazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `scambi_turno_sostituto_id_foreign` FOREIGN KEY (`sostituto_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `schede_elezione`;
 CREATE TABLE `schede_elezione` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -5039,6 +5061,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_170000_create_esportazioni_table', 1),
 ('2026_12_26_180000_create_beneficiari_tables', 1),
 ('2026_12_26_180001_create_attestati_partecipazione_table', 1),
-('2026_12_26_190001_create_candidature_volontari_table', 1);
+('2026_12_26_190001_create_candidature_volontari_table', 1),
+('2026_12_26_200001_create_scambi_turno_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

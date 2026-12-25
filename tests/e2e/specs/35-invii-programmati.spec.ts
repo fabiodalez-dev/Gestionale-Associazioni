@@ -43,7 +43,7 @@ async function percorso(page: Page, nome: string): Promise<void> {
     await expect(testoEditor(page)).toBeVisible();
     await page.locator('#subject').fill(`${oggetto} bis`);
     await page.locator('#invia_dal').fill(traGiorni(12, '18:30'));
-    await page.getByRole('button', { name: 'Salva', exact: true }).click();
+    await page.locator('button[type="submit"]', { hasText: 'Salva' }).click();
     await expect(scheda).toContainText(`${oggetto} bis`);
     await expect(scheda).toContainText('A partire dalle 18:30');
 

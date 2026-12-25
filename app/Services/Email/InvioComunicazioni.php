@@ -1,0 +1,205 @@
+<?php
+
+namespace App\Services\Email;
+
+use App\Models\Associazione;
+use App\Models\ComunicazioneProgrammata;
+use App\Services\Comunicazione\NewsletterService;
+use App\Support\PerimetroSedi;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Invio di comunicazioni e newsletter a un gruppo di soci, subito o da una
+ * data scelta. «Invia ora» e il comando comunicazioni:invia-programmate
+ * passano di qui: i destinatari si calcolano sempre quando si accoda.
+ */
+class InvioComunicazioni
+{
+    /** Oltre questo ritardo (cron fermo) un messaggio può non avere più senso: decide una persona. */
+    public const ORE_RITARDO_MASSIMO = 24;
+
+    public function __construct(
+        private readonly EmailService $emailService,
+        private readonly RecipientSelector $recipients,
+        private readonly EmailLayout $layout,
+        private readonly NewsletterService $newsletter,
+    ) {}
+
+    /**
+     * Accoda una comunicazione, un'email per socio con i segnaposto risolti.
+     *
+     * @param  string  $corpo  HTML già ripulito
+     * @param  list<string>|null  $sedi
+     * @return int quante email sono in coda
+     */
+    public function accoda(Associazione $associazione, string $oggetto, string $corpo, string $tipo, ?string $filtro, ?array $sedi = null, ?string $batch = null): int
+    {
+        $destinatari = $this->recipients->recipients($associazione->id, $tipo, $filtro, $sedi);
+        $batch ??= (string) Str::uuid();
+        // L'app lavora in UTC: dopo mezzanotte la data italiana è già quella del giorno dopo
+        $adesso = now(ComunicazioneProgrammata::FUSO);
+        $date = ['ANNO' => $adesso->format('Y'), 'DATA_CORRENTE' => $adesso->format('d/m/Y')];
+
+        DB::transaction(function () use ($destinatari, $associazione, $oggetto, $corpo, $batch, $date): void {
+            foreach ($destinatari as $socio) {
+                $valori = EmailPlaceholders::buildValues($associazione, $socio, $date);
+
+                $this->emailService->queueEmail(
+                    $associazione->id,
+                    $socio->email,
+                    trim($socio->nome.' '.$socio->cognome),
+                    EmailPlaceholders::render($oggetto, $valori),
+                    $this->layout->wrap(EmailPlaceholders::render($corpo, $valori), $associazione, $socio),
+                    $socio->id,
+                    $batch,
+                    'comunicazione' // fisso, anche per comunicazioni libere (come il legacy)
+                );
+            }
+        });
+
+        return $destinatari->count();
+    }
+
+    /**
+     * @param  array<string, mixed>  $dati  attributi di ComunicazioneProgrammata, con invia_dal in ora italiana
+     */
+    public function programma(string $associazioneId, array $dati, ?string $autore): ComunicazioneProgrammata
+    {
+        $nuova = new ComunicazioneProgrammata([...$this->attributi($dati), 'associazione_id' => $associazioneId, 'creata_da' => $autore, 'sedi_ids' => PerimetroSedi::sedi()]);
+        $this->controllaDestinazione($nuova);
+
+        return DB::transaction(function () use ($nuova): ComunicazioneProgrammata {
+            // Il lock mette in fila due clic ravvicinati: il secondo trova già l'invio uguale
+            Associazione::query()->whereKey($nuova->associazione_id)->lockForUpdate()->first();
+            $uguale = ComunicazioneProgrammata::forAssociazione($nuova->associazione_id)
+                ->where('stato', ComunicazioneProgrammata::STATO_PROGRAMMATA)
+                ->where('invia_dal', $nuova->invia_dal)
+                ->get()
+                ->contains(fn (ComunicazioneProgrammata $c): bool => $c->only(['tipo', 'oggetto', 'corpo_html', 'annunci_ids', 'recipient_type', 'recipient_filter_id'])
+                    === $nuova->only(['tipo', 'oggetto', 'corpo_html', 'annunci_ids', 'recipient_type', 'recipient_filter_id']));
+            if ($uguale) {
+                throw ValidationException::withMessages(['invia_dal' => 'Un invio uguale è già programmato per quest\'ora.']);
+            }
+            $nuova->save();
+
+            return $nuova;
+        });
+    }
+
+    /**
+     * Cambia un invio non ancora partito; se era rimasto fermo per un problema torna programmato.
+     *
+     * @param  array<string, mixed>  $dati
+     */
+    public function modifica(ComunicazioneProgrammata $programmata, array $dati): bool
+    {
+        $nuovi = $this->attributi($dati);
+        $this->controllaDestinazione((clone $programmata)->fill($nuovi));
+
+        return $this->seAperta($programmata, [...$nuovi, 'stato' => ComunicazioneProgrammata::STATO_PROGRAMMATA, 'motivo' => null]);
+    }
+
+    public function annulla(ComunicazioneProgrammata $programmata): bool
+    {
+        return $this->seAperta($programmata, ['stato' => ComunicazioneProgrammata::STATO_ANNULLATA]);
+    }
+
+    /**
+     * Passa l'invio in coda. L'UPDATE condizionato e le email stanno nella
+     * stessa transazione: due esecuzioni insieme non accodano due volte e un
+     * errore a metà rimette tutto com'era.
+     *
+     * @param  bool  $subito  chiesto da una persona, senza aspettare l'ora
+     * @return ComunicazioneProgrammata|null null se non c'era più niente da inviare
+     */
+    public function invia(ComunicazioneProgrammata $programmata, bool $subito = false): ?ComunicazioneProgrammata
+    {
+        return DB::transaction(function () use ($programmata, $subito): ?ComunicazioneProgrammata {
+            $batch = (string) Str::uuid();
+            $presa = ComunicazioneProgrammata::forAssociazione($programmata->associazione_id)
+                ->whereKey($programmata->id)
+                ->when(
+                    $subito,
+                    fn ($q) => $q->whereIn('stato', ComunicazioneProgrammata::APERTI),
+                    fn ($q) => $q->where('stato', ComunicazioneProgrammata::STATO_PROGRAMMATA)->where('invia_dal', '<=', now()),
+                )
+                ->update(['stato' => ComunicazioneProgrammata::STATO_ACCODATA, 'batch_id' => $batch, 'accodata_il' => now(), 'motivo' => null]);
+            if ($presa === 0) {
+                return null;
+            }
+
+            // Riletta ora: testo e destinatari possono essere cambiati da quando il comando l'ha trovata
+            $riga = ComunicazioneProgrammata::forAssociazione($programmata->associazione_id)->findOrFail($programmata->id);
+            $esito = ! $subito && $riga->invia_dal->lt(now()->subHours(self::ORE_RITARDO_MASSIMO))
+                ? 'L\'ora è passata da più di un giorno senza che il gestionale potesse inviare. Controlla il testo e invia di nuovo.'
+                : $this->accodaRiga($riga, $batch);
+
+            $riga->update(is_int($esito)
+                ? ['destinatari' => $esito]
+                : ['stato' => ComunicazioneProgrammata::STATO_NON_INVIATA, 'motivo' => $esito, 'batch_id' => null, 'accodata_il' => null]);
+
+            return $riga;
+        });
+    }
+
+    /** @return int|string quante email, o perché non è partita */
+    private function accodaRiga(ComunicazioneProgrammata $riga, string $batch): int|string
+    {
+        $associazione = Associazione::query()->findOrFail($riga->associazione_id);
+        if (! $this->emailService->isConfigured($associazione)) {
+            return 'La posta (SMTP) non è configurata.';
+        }
+        if ($riga->destinazione() === null) {
+            return 'La categoria, la sede, il tag o il gruppo scelto non esiste più.';
+        }
+
+        if ($riga->isNewsletter()) {
+            $annunci = $this->newsletter->annunciPubblicati($associazione->id, $riga->annunci_ids ?? []);
+            if ($annunci->isEmpty()) {
+                return 'Nessuno degli annunci scelti è ancora pubblicato.';
+            }
+            $quante = $this->recipients->count($associazione->id, 'all', null, $riga->sedi_ids) === 0 ? 0
+                : $this->newsletter->invia($associazione, $annunci, $riga->oggetto, $riga->autore, $riga->sedi_ids, $batch)->inviata_a;
+        } else {
+            $quante = $this->accoda($associazione, $riga->oggetto, (string) $riga->corpo_html, $riga->recipient_type, $riga->recipient_filter_id, $riga->sedi_ids, $batch);
+        }
+
+        return $quante > 0 ? $quante : 'Nessun socio attivo da raggiungere: servono un\'email che funziona e il consenso alle comunicazioni.';
+    }
+
+    /**
+     * @param  array<string, mixed>  $dati
+     * @return array<string, mixed>
+     */
+    private function attributi(array $dati): array
+    {
+        if (blank($dati['invia_dal'] ?? null)) {
+            throw ValidationException::withMessages(['invia_dal' => 'Scegli la data e l\'ora.']);
+        }
+
+        return [...$dati, 'invia_dal' => ComunicazioneProgrammata::daOraItaliana($dati['invia_dal'])];
+    }
+
+    private function controllaDestinazione(ComunicazioneProgrammata $programmata): void
+    {
+        if ($programmata->destinazione() === null) {
+            throw ValidationException::withMessages(['recipient_filter_id' => 'Seleziona il filtro destinatari.']);
+        }
+    }
+
+    /** @param  array<string, mixed>  $valori */
+    private function seAperta(ComunicazioneProgrammata $programmata, array $valori): bool
+    {
+        return DB::transaction(function () use ($programmata, $valori): bool {
+            $riga = ComunicazioneProgrammata::forAssociazione($programmata->associazione_id)
+                ->whereKey($programmata->id)
+                ->whereIn('stato', ComunicazioneProgrammata::APERTI)
+                ->lockForUpdate()
+                ->first();
+
+            return $riga !== null && $riga->update($valori);
+        });
+    }
+}

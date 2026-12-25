@@ -6,10 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Comunicazione\NewsletterRequest;
 use App\Models\Annuncio;
 use App\Models\Associazione;
+use App\Models\ComunicazioneProgrammata;
 use App\Models\NewsletterInviata;
 use App\Services\Comunicazione\NewsletterService;
 use App\Services\Email\EmailLayout;
 use App\Services\Email\EmailService;
+use App\Services\Email\InvioComunicazioni;
 use App\Services\Email\RecipientSelector;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
@@ -29,13 +31,15 @@ class NewsletterController extends Controller
         private readonly RecipientSelector $recipients,
     ) {}
 
-    public function index(): View
+    /** Con $programmata la pagina modifica quell'invio invece di prepararne uno nuovo. */
+    public function index(?ComunicazioneProgrammata $programmata = null): View
     {
         Gate::authorize('viewAny', NewsletterInviata::class);
 
         $associazione = $this->associazione();
 
         return view('comunicazione.newsletter.index', [
+            'programmata' => $programmata,
             'associazione' => $associazione,
             'isConfigured' => $this->emailService->isConfigured($associazione),
             'annunciPubblicati' => Annuncio::query()
@@ -78,7 +82,7 @@ class NewsletterController extends Controller
         return response($html);
     }
 
-    public function store(NewsletterRequest $request): RedirectResponse
+    public function store(NewsletterRequest $request, InvioComunicazioni $invio): RedirectResponse
     {
         Gate::authorize('send', NewsletterInviata::class);
 
@@ -97,6 +101,12 @@ class NewsletterController extends Controller
             return back()
                 ->withInput()
                 ->with('warning', 'Nessuno degli annunci selezionati risulta pubblicato.');
+        }
+
+        if ($request->filled('invia_dal')) {
+            $invio->programma($associazione->id, $request->perProgrammare(), $request->user()->id);
+
+            return redirect()->route('programmate.index')->with('success', 'Newsletter programmata.');
         }
 
         $inviata = $this->newsletter->invia($associazione, $annunci, $data['titolo'], $request->user());

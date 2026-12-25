@@ -11,7 +11,8 @@
 
 @section('content')
 <div class="d-flex justify-content-between flex-wrap align-items-center pt-3 pb-2 mb-3 border-bottom">
-    <h1 class="h2"><i class="bi bi-send me-2"></i>Invia Comunicazione</h1>
+    <h1 class="h2"><i class="bi bi-send me-2"></i>{{ $programmata !== null ? 'Modifica comunicazione programmata' : 'Invia Comunicazione' }}</h1>
+    <a href="{{ route('programmate.index') }}" class="btn btn-outline-secondary"><i class="bi bi-calendar-check me-1"></i>Invii programmati</a>
 </div>
 
 @unless ($isConfigured)
@@ -21,8 +22,15 @@
     </div>
 @endunless
 
-<form method="POST" action="{{ route('comunicazioni.store') }}" id="comunicazioneForm">
+@if ($programmata?->sedi_ids !== null)
+    <div class="alert alert-info">Questo invio raggiunge solo i soci delle sedi di chi l'ha programmato.</div>
+@endif
+
+<form method="POST" action="{{ $programmata !== null ? route('programmate.update', $programmata) : route('comunicazioni.store') }}" id="comunicazioneForm">
     @csrf
+    @if ($programmata !== null)
+        @method('PUT')
+    @endif
     <input type="hidden" name="corpo_html" id="corpo_html">
 
     <div class="card mb-3">
@@ -42,20 +50,21 @@
                 </div>
                 <div class="col-md-8">
                     <label class="form-label" for="subject">Oggetto *</label>
-                    <input type="text" class="form-control @error('subject') is-invalid @enderror" id="subject" name="subject" value="{{ old('subject') }}" required maxlength="500">
+                    <input type="text" class="form-control @error('subject') is-invalid @enderror" id="subject" name="subject" value="{{ old('subject', $programmata?->oggetto) }}" required maxlength="500">
                     @error('subject')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
             </div>
 
             <div class="row g-3 mt-1 align-items-end">
+                @php($tipoScelto = old('recipient_type', $programmata->recipient_type ?? 'all'))
                 <div class="col-md-4">
                     <label class="form-label" for="recipient_type">Destinatari</label>
                     <select class="form-select" id="recipient_type" name="recipient_type">
-                        <option value="all" @selected(old('recipient_type', 'all') === 'all')>Tutti i soci attivi</option>
-                        <option value="category" @selected(old('recipient_type') === 'category')>Per categoria socio</option>
-                        <option value="section" @selected(old('recipient_type') === 'section')>Per sede</option>
-                        <option value="tag" @selected(old('recipient_type') === 'tag')>Per tag</option>
-                        <option value="gruppo" @selected(old('recipient_type') === 'gruppo')>Per gruppo dinamico</option>
+                        <option value="all" @selected($tipoScelto === 'all')>Tutti i soci attivi</option>
+                        <option value="category" @selected($tipoScelto === 'category')>Per categoria socio</option>
+                        <option value="section" @selected($tipoScelto === 'section')>Per sede</option>
+                        <option value="tag" @selected($tipoScelto === 'tag')>Per tag</option>
+                        <option value="gruppo" @selected($tipoScelto === 'gruppo')>Per gruppo dinamico</option>
                     </select>
                 </div>
                 <div class="col-md-4" id="filterWrap" style="display:none;">
@@ -86,11 +95,19 @@
         </div>
     </div>
 
-    <div id="gjs-editor">{!! old('corpo_html') !!}</div>
+    <div id="gjs-editor"></div>
+
+    <div class="mt-3">
+        @include('email.partials.invia-dal')
+    </div>
 
     <div class="my-3">
         <button type="submit" class="btn btn-primary" @disabled(! $isConfigured)>
-            <i class="bi bi-send me-1"></i>Accoda invio
+            @if ($programmata !== null)
+                <i class="bi bi-check-lg me-1"></i>Salva
+            @else
+                <i class="bi bi-send me-1"></i>Accoda invio
+            @endif
         </button>
         <a href="{{ route('email-coda.index') }}" class="btn btn-outline-secondary"><i class="bi bi-hourglass-split me-1"></i>Vai alla coda</a>
     </div>
@@ -164,6 +181,10 @@ const editor = grapesjs.init({
     assetManager: { upload: false }
 });
 
+// Testo già scritto: invio programmato da modificare, o modulo tornato indietro con un errore
+const corpoIniziale = @json(old('corpo_html', $programmata?->corpo_html));
+if (corpoIniziale) { editor.setComponents(corpoIniziale); }
+
 document.getElementById('comunicazioneForm').addEventListener('submit', function () {
     document.getElementById('corpo_html').value = editor.getHtml() + '<style>' + editor.getCss() + '</style>';
 });
@@ -193,6 +214,7 @@ document.querySelectorAll('.placeholder-item').forEach(function (item) {
 const typeSelect = document.getElementById('recipient_type');
 const filterWrap = document.getElementById('filterWrap');
 const filterSelect = document.getElementById('recipient_filter_id');
+let filtroScelto = @json(old('recipient_filter_id', $programmata?->recipient_filter_id));
 
 function refreshFilterOptions() {
     const type = typeSelect.value;
@@ -209,6 +231,11 @@ function refreshFilterOptions() {
         el.textContent = o.label;
         filterSelect.appendChild(el);
     });
+    if (filtroScelto) {
+        // Se il gruppo scelto non c'è più resta vuoto: non si passa a un altro in silenzio
+        filterSelect.value = filtroScelto;
+        filtroScelto = null;
+    }
     filterWrap.style.display = '';
     updateCount();
 }

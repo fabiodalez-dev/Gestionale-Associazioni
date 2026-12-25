@@ -282,6 +282,16 @@ Extra per codice:
 
 **Sezione "Invii Recenti":** ultime 10 aggregazioni per `batch_id` da `email_log` (`batch_id IS NOT NULL`): data minima, oggetto (MIN), totale, conteggio sent, conteggio failed.
 
+### 6.1 Invii programmati
+
+Comunicazioni e newsletter possono partire da una data scelta (tabella `comunicazioni_programmate`, pagina `/comunicazioni/programmate`). Oggetto e corpo restano con i segnaposto; destinatari, annunci e segnaposto si risolvono quando l'invio passa in coda.
+
+- **Orario:** ora italiana (`Europe/Rome`), salvata in UTC. È un «a partire dalle»: il comando `comunicazioni:invia-programmate` gira ogni 5 minuti, prima della coda, che rispetta il limite orario. Senza cron ci pensa `CronDiRiserva`.
+- **Stati:** `programmata`, `accodata`, `non_inviata` (con il motivo), `annullata`. Il passaggio ad `accodata` è un UPDATE condizionato nella stessa transazione che crea le email.
+- **Non parte** senza SMTP, senza destinatari, se il filtro o gli annunci scelti non esistono più, o se l'ora è passata da più di 24 ore. Si può modificare o inviare a mano.
+- **Permessi:** gli stessi dell'invio immediato. Chi vede solo alcune sedi raggiunge i soci di quelle sedi e gestisce solo i propri invii.
+- Convocazioni e campagna rinnovi partono solo subito.
+
 ---
 
 ## 7. Coda e storico

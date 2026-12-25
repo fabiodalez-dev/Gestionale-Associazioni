@@ -73,12 +73,13 @@ class NewsletterService
      * se nessun destinatario eleggibile: nessuna riga accodata).
      *
      * @param  Collection<int, Annuncio>  $annunci
+     * @param  list<string>|null  $sedi
      */
-    public function invia(Associazione $associazione, Collection $annunci, string $titolo, ?Utente $inviataDa = null): NewsletterInviata
+    public function invia(Associazione $associazione, Collection $annunci, string $titolo, ?Utente $inviataDa = null, ?array $sedi = null, ?string $batchId = null): NewsletterInviata
     {
         $body = $this->componiHtml($annunci, $titolo);
-        $destinatari = $this->recipients->recipients($associazione->id, 'all');
-        $batchId = (string) Str::uuid();
+        $destinatari = $this->recipients->recipients($associazione->id, 'all', null, $sedi);
+        $batchId ??= (string) Str::uuid();
 
         return DB::transaction(function () use ($associazione, $annunci, $titolo, $body, $destinatari, $batchId, $inviataDa): NewsletterInviata {
             foreach ($destinatari as $socio) {

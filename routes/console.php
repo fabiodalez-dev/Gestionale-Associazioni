@@ -24,6 +24,11 @@ Artisan::command('inspire', function () {
 | Modulo email — schedulazione (ex cron legacy)
 |--------------------------------------------------------------------------
 */
+// Prima della coda: quello che accoda parte nello stesso giro
+Schedule::command('comunicazioni:invia-programmate')
+    ->everyFiveMinutes()
+    ->withoutOverlapping();
+
 Schedule::command('emails:process-queue')
     ->everyFiveMinutes()
     ->withoutOverlapping();

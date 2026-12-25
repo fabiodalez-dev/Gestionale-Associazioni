@@ -23,6 +23,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ### Correzioni
 
+- **Richieste di iscrizione.** Togliendo la spunta «Genera la quota associativa» la quota non viene più creata. Un motivo del rifiuto oltre 255 caratteri dà un avviso nel modulo invece di un errore.
 - **Ora di pubblicazione degli annunci.** Le ore «Pubblicato dal» e «Pubblicato fino al» sono ore italiane, ma il gestionale le confrontava con l'ora UTC. Un annuncio usciva e spariva un'ora dopo quella scritta, due con l'ora legale. Ora vale l'ora scritta, sul sito, nell'area soci, nel feed RSS e nelle newsletter. Le date già salvate non cambiano.
 
 ## [0.11.1] - 2026-12-24

@@ -104,6 +104,7 @@
                 @if ($volontari['valore'] > 0 && ! $esercizio)
                     <div class="border rounded p-3 mt-2" data-costi-figurativi>
                         <p class="mb-2" id="costi-figurativi">Costi figurativi dei volontari iscritti nel registro: {{ rtrim(rtrim(number_format($volontari['ore'] - $volontari['senza_tariffa'], 2, ',', '.'), '0'), ',') }} ore effettivamente prestate, per un valore di {{ $importo($volontari['valore']) }}, calcolato con la retribuzione oraria lorda dei contratti collettivi (art. 3, comma 3, lettera a, DM 107/2021).</p>
+                        @include('volontari-turni.valore._mancanti', ['mancanti' => $volontari['senza_tariffa'], 'dal' => $cal->giorni($anno)[0], 'al' => $cal->giorni($anno)[1]])
                         <button type="button" class="btn btn-outline-secondary" data-copia-da="costi-figurativi" data-copia-feedback="Copiato">Copia la frase</button>
                         <span class="form-text">Proposta da incollare nelle annotazioni. Prima controlla le <a href="{{ route('valore-ore.index', array_combine(['dal', 'al'], $cal->giorni($anno))) }}">tariffe e le ore</a>.</span>
                     </div>

@@ -22,7 +22,8 @@ class RifiutaRichiestaIscrizioneRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'motivo' => ['required', 'string', 'max:500'],
+            // 255 è quanto tiene la colonna
+            'motivo' => ['required', 'string', 'max:255'],
         ];
     }
 

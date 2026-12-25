@@ -174,7 +174,7 @@
         </nav>
 
         <div class="filters-wrap">
-            <form id="filtersForm" method="GET" action="{{ route('soci.index') }}">
+            <form id="filtersForm" data-ajax-filter method="GET" action="{{ route('soci.index') }}">
                 <input type="hidden" name="ordina" value="{{ $filtri['ordina'] }}">
                 <div class="row g-2 align-items-end">
                     <div class="col-12 col-lg-4">

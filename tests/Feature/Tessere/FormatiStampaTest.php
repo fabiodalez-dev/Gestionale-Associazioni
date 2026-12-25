@@ -188,9 +188,8 @@ class FormatiStampaTest extends TessereTestCase
         $renderer = app(TesseraPdfRenderer::class);
 
         $a4 = $renderer->datiCard($tessera, $this->assoc, false);
-        $this->assertSame('', $a4['qrUri']);
         $this->assertSame('', $a4['fotoUri']);
-        $this->assertNotSame('', $a4['qrSvg']);
+        $this->assertNull($a4['disegno']);
 
         $card = $renderer->datiCard($tessera, $this->assoc);
         $this->assertStringStartsWith('data:image/png;base64,', $card['qrUri']);

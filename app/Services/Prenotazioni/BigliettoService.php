@@ -36,7 +36,7 @@ class BigliettoService
     }
 
     /**
-     * SVG raw del QR del biglietto (ideale per embed in Dompdf e inline HTML).
+     * SVG raw del QR del biglietto per le pagine (nei PDF serve perPdf).
      */
     public function qrSvg(Prenotazione $prenotazione, int $scale = 3): string
     {
@@ -95,7 +95,7 @@ class BigliettoService
             'intestatario' => $socioTutelato !== null ? $socioTutelato->nome_completo
                 : ($prenotazione->socio_tutelato_id === null ? $account->nome_completo : 'Socio archiviato'),
             'associazione' => $associazione,
-            'qrSvg' => $this->qrSvg($prenotazione, 4),
+            'qr' => $this->qr->perPdf($this->signedUrl($prenotazione), 6),
             'logoImg' => $this->logoImg($associazione),
         ])
             ->setPaper('a4', 'portrait')

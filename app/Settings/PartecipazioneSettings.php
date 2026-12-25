@@ -36,6 +36,9 @@ class PartecipazioneSettings extends ImpostazioniAssociazione
     /** Campi che i soci possono scegliere di mostrare (sottoinsieme di RubricaScheda::CAMPI). */
     public array $rubrica_campi;
 
+    /** Una posizione da volontario è già stata sul sito: la regola di conservazione proposta allora non torna da sola. */
+    public bool $posizioni_pubblicate;
+
     public const REGOLAMENTO_PREDEFINITO = "Le discussioni sono uno spazio dei soci per confrontarsi sulla vita dell'associazione.\n\n"
         ."- Scrivi con rispetto: niente insulti, attacchi personali o linguaggio offensivo.\n"
         ."- Resta in tema con lo spazio in cui scrivi.\n"
@@ -67,6 +70,7 @@ class PartecipazioneSettings extends ImpostazioniAssociazione
             'rubrica_campi' => is_array($valori['rubrica_campi'] ?? null)
                 ? array_values(array_intersect(array_keys(RubricaScheda::CAMPI), $valori['rubrica_campi']))
                 : array_keys(RubricaScheda::CAMPI),
+            'posizioni_pubblicate' => filter_var($valori['posizioni_pubblicate'] ?? false, FILTER_VALIDATE_BOOLEAN),
         ];
     }
 }

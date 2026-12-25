@@ -72,10 +72,10 @@ class MansioneController extends Controller
     /** Mostra la mansione tra le posizioni aperte del sito, o la toglie. */
     public function sito(PosizioneSitoRequest $request, Mansione $mansione, CandidatureVolontari $candidature): RedirectResponse
     {
-        $this->authorize('pubblica', $mansione);
+        $this->authorize('update', $mansione);
         $pubblica = $request->boolean('pubblica');
         $mansione->update(['pubblica' => $pubblica] + $request->safe()->only(['impegno', 'cosa_serve', 'sede_id']));
-        $mesi = $pubblica ? $candidature->preparaConservazione($mansione->associazione_id) : null;
+        $mesi = $pubblica ? $candidature->preparaConservazione(Associazione::query()->findOrFail($mansione->associazione_id)) : null;
 
         return redirect()->route('mansioni.index')->with('success', ($pubblica ? 'La posizione è sul sito.' : 'La posizione non è sul sito.')
             .($mesi === null ? '' : " Le candidature chiuse si potranno cancellare dopo {$mesi} mesi: cambi il tempo in Conservazione dei dati."));

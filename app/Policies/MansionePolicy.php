@@ -41,23 +41,17 @@ class MansionePolicy
         return $this->allowed($utente, 'volontari.update', self::FALLBACK);
     }
 
+    /** Nome, descrizione e posizione sul sito: chi è limitato a delle sedi non tocca le posizioni pubbliche delle altre. */
     public function update(Utente $utente, Mansione $mansione): bool
     {
         return $this->allowed($utente, 'volontari.update', self::FALLBACK)
-            && $this->stessoTenant($utente, $mansione);
-    }
-
-    /** Mostrarla sul sito o toglierla: chi è limitato a delle sedi non tocca quelle delle altre. */
-    public function pubblica(Utente $utente, Mansione $mansione): bool
-    {
-        return $this->update($utente, $mansione)
+            && $this->stessoTenant($utente, $mansione)
             && (! $mansione->pubblica || PerimetroSedi::puoModificare($utente, $mansione));
     }
 
     public function delete(Utente $utente, Mansione $mansione): bool
     {
-        return $this->allowed($utente, 'volontari.update', self::FALLBACK)
-            && $this->stessoTenant($utente, $mansione);
+        return $this->update($utente, $mansione);
     }
 
     private function stessoTenant(Utente $utente, Mansione $mansione): bool

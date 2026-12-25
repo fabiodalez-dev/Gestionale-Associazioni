@@ -42,7 +42,7 @@
         <button type="submit" class="btn btn-primary">Salva</button>
     </form>
 </div></div>
-@if ($puoScheda || $puoRegistro)
+@if ($puoScheda || $puoRegistro || $iscrizione !== null)
 <div class="card mb-4"><div class="card-body">
     <h2 class="h5">Accogli</h2>
     <form method="POST" action="{{ route('volontari.candidature.accogli', $candidatura) }}">
@@ -50,13 +50,13 @@
         @if ($puoScheda)
             <div class="form-check mb-3">
                 <input type="hidden" name="scheda" value="0">
-                <input type="checkbox" class="form-check-input" id="scheda" name="scheda" value="1" @checked(old('scheda', '1') === '1') aria-describedby="aiuto-scheda">
+                <input type="checkbox" class="form-check-input" id="scheda" name="scheda" value="1" @checked(old('scheda', $iscrizione !== null && $scheda === null ? '0' : '1') === '1') aria-describedby="aiuto-scheda">
                 <label class="form-check-label" for="scheda">{{ $scheda === null ? 'Crea la scheda socio' : 'Collega alla scheda che esiste già' }}</label>
                 <div class="form-text" id="aiuto-scheda">{{ $scheda === null ? 'Nasce «In Attesa» e senza tessera, con i dati di questa pagina, la mansione e il segno di volontario. Serve per i turni. Se hai acceso l\'email di benvenuto, parte.' : 'I suoi dati non cambiano: si aggiungono la mansione e il segno di volontario.' }}</div>
             </div>
         @endif
-        @if ($giaRegistro)
-            <p>È già nel registro dei volontari.</p>
+        @if ($iscrizione !== null)
+            <p>È già nel registro dei volontari, n. {{ $iscrizione->numero }}: non serve iscriverla di nuovo.{{ $iscrizione->socio_id === null ? ' La scheda socio si può non creare.' : '' }}</p>
         @elseif ($puoRegistro)
             <div class="form-check mb-3">
                 <input type="hidden" name="registro" value="0">

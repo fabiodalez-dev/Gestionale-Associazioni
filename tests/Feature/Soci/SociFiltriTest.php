@@ -127,6 +127,8 @@ class SociFiltriTest extends TestCase
         $socio = $this->socio(['cognome' => 'Ajaxone']);
         Tessera::factory()->create(['socio_id' => $socio->id]);
 
+        // Lo script scrive qui il numero: senza, ogni filtro ricaricava la pagina
+        $this->actingAs($this->admin)->get('/soci')->assertOk()->assertSee('id="sociCount"', false);
         $response = $this->actingAs($this->admin)->get('/soci?ajax=1&tessera_stato=all');
 
         $response->assertOk()->assertJsonStructure(['count', 'html']);

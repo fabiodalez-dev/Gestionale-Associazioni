@@ -372,6 +372,7 @@
     {{-- Barra azioni in blocco (f.2 piano "Gestione 2" — modulo operativita) --}}
     @includeIf('operativita._azioni-blocco')
 
+    <p id="sociCount" class="visually-hidden" role="status"></p>
     <div id="sociResults">
         @include('soci.partials.lista')
     </div>
@@ -436,16 +437,23 @@
     const search = document.getElementById('search');
     const gruppo = document.getElementById('gruppo_id');
     let debounceTimer = null;
+    let richiesta = null;
 
     function fetchResults() {
+        // Vale solo l'ultima ricerca: una risposta lenta non copre quella nuova
+        clearTimeout(debounceTimer);
+        if (richiesta) richiesta.abort();
+        const mia = richiesta = new AbortController();
         const params = new URLSearchParams(new FormData(form));
         params.set('ajax', '1');
 
-        fetch('{{ route('soci.index') }}?' + params.toString(), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+        fetch('{{ route('soci.index') }}?' + params.toString(), { headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: mia.signal })
             .then(r => r.json())
             .then(data => {
                 results.innerHTML = data.html;
-                counter.textContent = data.count;
+                counter.textContent = data.count === 1 ? '1 socio trovato' : data.count + ' soci trovati';
+                if (window.tabelleSchede) window.tabelleSchede(results);
+                results.dispatchEvent(new Event('soci:aggiornati'));
                 params.delete('ajax');
                 history.replaceState(null, '', '{{ route('soci.index') }}?' + params.toString());
                 // Aggiorna i link di export con i filtri correnti (spec §1.11)
@@ -454,7 +462,7 @@
                 document.getElementById('exportXlsx').href = '{{ route('soci.export') }}?' + xlsx.toString();
                 document.getElementById('exportCsv').href = '{{ route('soci.export') }}?' + csv.toString();
             })
-            .catch(() => form.submit());
+            .catch(() => { if (!mia.signal.aborted) form.submit(); });
     }
 
     function toggleGruppoEsclusivo() {

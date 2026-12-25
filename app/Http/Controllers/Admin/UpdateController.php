@@ -94,9 +94,8 @@ class UpdateController extends Controller
             return $this->rispondi($request, false, 'Aggiornamento dalla pagina web disattivato (UPDATE_SELF_ENABLED): usa php artisan app:aggiorna.');
         }
 
-        // Validazione a mano: le eccezioni di validazione sulle rotte web
-        // redirigono sempre (bootstrap/app.php rende JSON solo per api/*),
-        // mentre la pagina chiama questo endpoint via fetch
+        // Validazione a mano: la pagina chiama questo endpoint via fetch e
+        // legge «success» nella risposta
         $validatore = Validator::make($request->all(), [
             'pacchetto' => ['required', 'file', 'mimes:zip', 'max:204800'],
         ], [], ['pacchetto' => 'pacchetto']);

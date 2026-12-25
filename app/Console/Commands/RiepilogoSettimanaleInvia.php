@@ -11,10 +11,14 @@ use Throwable;
 
 /**
  * Manda il riepilogo della settimana a chi l'ha acceso dal profilo, nel suo
- * giorno. Se quel giorno il cron non gira, parte il giorno dopo.
+ * giorno. Se quel giorno il cron non gira, parte il giorno dopo, anche se nel
+ * frattempo è cominciata un'altra settimana.
  */
 class RiepilogoSettimanaleInvia extends Command
 {
+    /** Giorni che devono mancare al prossimo invio per recuperare quello della settimana scorsa. */
+    private const STACCO = 3;
+
     protected $signature = 'riepilogo:settimanale';
 
     protected $description = 'Manda il riepilogo settimanale a chi l\'ha acceso dal profilo';
@@ -23,8 +27,13 @@ class RiepilogoSettimanaleInvia extends Command
     {
         $oggi = now('Europe/Rome');
         $settimana = PreferenzaRiepilogo::settimana($oggi);
-        $daFare = fn () => PreferenzaRiepilogo::allTenants()->where('giorno', '<=', $oggi->isoWeekday())
-            ->where(fn ($q) => $q->whereNull('settimana')->orWhere('settimana', '!=', $settimana));
+        $scorsa = PreferenzaRiepilogo::settimana($oggi->copy()->subWeek());
+        // Per chi l'ha ricevuto due settimane fa e non la scorsa: chi l'ha appena acceso aspetta il suo giorno
+        $daFare = fn () => PreferenzaRiepilogo::allTenants()->where(fn ($q) => $q
+            ->where(fn ($ora) => $ora->where('giorno', '<=', $oggi->isoWeekday())
+                ->where(fn ($s) => $s->whereNull('settimana')->orWhere('settimana', '!=', $settimana)))
+            ->orWhere(fn ($persa) => $persa->where('giorno', '>=', $oggi->isoWeekday() + self::STACCO)
+                ->where('settimana', PreferenzaRiepilogo::settimana($oggi->copy()->subWeeks(2)))));
         $associazioni = Associazione::query()->where('attiva', true)->get()->keyBy('id');
         $inviati = 0;
 
@@ -36,7 +45,7 @@ class RiepilogoSettimanaleInvia extends Command
                 continue;
             }
             // Prima si segna la settimana, poi si manda: due giri insieme non ne mandano due
-            if ($daFare()->whereKey($preferenza->id)->update(['settimana' => $settimana]) === 0) {
+            if ($daFare()->whereKey($preferenza->id)->update(['settimana' => $preferenza->giorno <= $oggi->isoWeekday() ? $settimana : $scorsa]) === 0) {
                 continue;
             }
 

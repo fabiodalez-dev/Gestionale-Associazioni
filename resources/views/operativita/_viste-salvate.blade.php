@@ -47,7 +47,7 @@
             </form>
         @endif
 
-        <form method="POST" action="{{ route('viste-salvate.store', $scope) }}" class="d-flex gap-2 align-items-center ms-auto">
+        <form method="POST" action="{{ route('viste-salvate.store', $scope) }}" class="d-flex flex-wrap gap-2 align-items-center ms-auto">
             @csrf
             @foreach ($vsConfig['params'] as $vsChiave)
                 @if (request()->filled($vsChiave))

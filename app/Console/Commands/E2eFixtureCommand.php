@@ -974,7 +974,7 @@ class E2eFixtureCommand extends Command
             'luogo_assemblea' => 'Sede E2E, Via dei Test 1',
             'ordine_del_giorno' => "1. Bilancio\n2. Varie ed eventuali",
             'evento_id' => $evento->id,
-            'pubblicato_dal' => now()->subDay(),
+            'pubblicato_dal' => Annuncio::adesso()->subDay(),
         ]);
 
         return [

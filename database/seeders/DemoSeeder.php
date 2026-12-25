@@ -482,7 +482,7 @@ class DemoSeeder extends Seeder
             'corpo_html' => '<p>Da oggi è possibile rinnovare la tessera e iscriversi '
                 .'ai nuovi corsi della stagione. Passa in segreteria o usa il '
                 .'modulo online: ti aspettiamo!</p>',
-            'pubblicato_dal' => now()->subDays(7),
+            'pubblicato_dal' => Annuncio::adesso()->subDays(7),
             'pubblicato_al' => null,
             'in_evidenza' => true,
             'solo_soci' => false,

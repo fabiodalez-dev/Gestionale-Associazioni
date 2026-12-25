@@ -70,7 +70,7 @@ class FeedRssController extends Controller
         $xml->writeAttribute('type', 'application/rss+xml');
         $xml->endElement();
 
-        $date = $eventi->pluck('created_at')->merge($annunci->pluck('pubblicato_dal'))->filter();
+        $date = $eventi->pluck('created_at')->merge($annunci->map(fn (Annuncio $annuncio) => $annuncio->pubblicatoDalConFuso()))->filter();
         if ($date->isNotEmpty()) {
             $xml->writeElement('lastBuildDate', $date->max()->toRssString());
         }
@@ -106,8 +106,9 @@ class FeedRssController extends Controller
             $xml->endElement();
             $xml->writeElement('description', $annuncio->corpoHtmlPerPagina());
             $xml->writeElement('category', 'Novità');
-            if ($annuncio->pubblicato_dal !== null) {
-                $xml->writeElement('pubDate', $annuncio->pubblicato_dal->toRssString());
+            $pubblicato = $annuncio->pubblicatoDalConFuso();
+            if ($pubblicato !== null) {
+                $xml->writeElement('pubDate', $pubblicato->toRssString());
             }
             $xml->endElement();
         }

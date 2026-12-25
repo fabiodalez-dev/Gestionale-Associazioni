@@ -92,7 +92,7 @@
                     <input type="datetime-local" class="form-control @error('pubblicato_dal') is-invalid @enderror"
                            id="pubblicato_dal" name="pubblicato_dal"
                            value="{{ old('pubblicato_dal', $annuncio->pubblicato_dal?->format('Y-m-d\TH:i')) }}">
-                    <div class="form-text">Lascia vuoto per salvare come bozza.</div>
+                    <div class="form-text">Ora italiana. Lascia vuoto per salvare come bozza.</div>
                     @error('pubblicato_dal')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
                 <div class="col-md-6">

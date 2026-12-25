@@ -19,7 +19,7 @@ class AnnuncioFactory extends Factory
             'associazione_id' => Associazione::factory(),
             'titolo' => fake()->sentence(5),
             'corpo_html' => '<p>'.fake()->paragraph().'</p>',
-            'pubblicato_dal' => now()->subDay(),
+            'pubblicato_dal' => Annuncio::adesso()->subDay(),
             'pubblicato_al' => null,
             'in_evidenza' => false,
             'solo_soci' => false,
@@ -35,8 +35,8 @@ class AnnuncioFactory extends Factory
     public function scaduto(): static
     {
         return $this->state([
-            'pubblicato_dal' => now()->subDays(10),
-            'pubblicato_al' => now()->subDay(),
+            'pubblicato_dal' => Annuncio::adesso()->subDays(10),
+            'pubblicato_al' => Annuncio::adesso()->subDay(),
         ]);
     }
 

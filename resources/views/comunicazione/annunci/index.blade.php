@@ -55,7 +55,7 @@
                                 <span class="badge bg-success">Pubblicato</span>
                             @elseif ($annuncio->pubblicato_dal === null)
                                 <span class="badge bg-secondary">Bozza</span>
-                            @elseif ($annuncio->pubblicato_dal->isFuture())
+                            @elseif ($annuncio->pubblicato_dal->gt(\App\Models\Annuncio::adesso()))
                                 <span class="badge bg-info text-dark">Programmato</span>
                             @else
                                 <span class="badge bg-dark">Scaduto</span>

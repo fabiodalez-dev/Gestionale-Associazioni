@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -89,14 +90,29 @@ class Annuncio extends Model
     }
 
     /**
+     * L'ora italiana scritta, come pubblicato_dal e pubblicato_al: quei campi
+     * si confrontano con questa e non con now(), che è in UTC.
+     */
+    public static function adesso(): CarbonImmutable
+    {
+        return CarbonImmutable::parse(now('Europe/Rome')->toDateTimeString());
+    }
+
+    /** L'istante vero di pubblicazione, con il fuso: serve fuori dal gestionale (feed RSS). */
+    public function pubblicatoDalConFuso(): ?CarbonImmutable
+    {
+        return $this->pubblicato_dal?->toImmutable()->shiftTimezone('Europe/Rome');
+    }
+
+    /**
      * L'annuncio è visibile ora? (pubblicato_dal valorizzato e nel passato,
      * pubblicato_al assente o nel futuro)
      */
     public function isPubblicato(): bool
     {
         return $this->pubblicato_dal !== null
-            && $this->pubblicato_dal->lte(now())
-            && ($this->pubblicato_al === null || $this->pubblicato_al->gte(now()));
+            && $this->pubblicato_dal->lte(self::adesso())
+            && ($this->pubblicato_al === null || $this->pubblicato_al->gte(self::adesso()));
     }
 
     /**
@@ -109,9 +125,9 @@ class Annuncio extends Model
     {
         return $query
             ->whereNotNull('pubblicato_dal')
-            ->where('pubblicato_dal', '<=', now())
+            ->where('pubblicato_dal', '<=', self::adesso())
             ->where(function (Builder $q) {
-                $q->whereNull('pubblicato_al')->orWhere('pubblicato_al', '>=', now());
+                $q->whereNull('pubblicato_al')->orWhere('pubblicato_al', '>=', self::adesso());
             });
     }
 

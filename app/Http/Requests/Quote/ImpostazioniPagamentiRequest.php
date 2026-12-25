@@ -36,6 +36,7 @@ class ImpostazioniPagamentiRequest extends FormRequest
             'satispay_enabled' => ['sometimes', 'boolean'],
             'satispay_mode' => ['sometimes', Rule::in(['live', 'sandbox'])],
             'satispay_codice' => ['nullable', 'string', 'alpha_num:ascii', 'max:20'],
+            'rimborsi_online' => ['sometimes', 'boolean'],
             'valuta' => ['required', 'string', 'size:3', 'alpha'],
             'bonifico_attivo' => ['sometimes', 'boolean'],
             'bonifico_iban' => [Rule::requiredIf(fn () => $this->boolean('bonifico_attivo')), 'nullable', 'string', 'max:42', new Iban],

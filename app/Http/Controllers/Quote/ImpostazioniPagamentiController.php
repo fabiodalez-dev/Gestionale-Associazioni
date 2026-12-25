@@ -58,6 +58,7 @@ class ImpostazioniPagamentiController extends Controller
             'satispay_mode' => (string) $request->input('satispay_mode', 'live'),
             'auto_attivazione_pagamento' => $request->boolean('auto_attivazione_pagamento'),
             'valuta' => (string) $request->input('valuta', 'EUR'),
+            'rimborsi_online' => $request->boolean('rimborsi_online'),
         ]);
 
         // Le secret vengono aggiornate solo se valorizzate (mai ri-mostrate, mai azzerate per sbaglio)

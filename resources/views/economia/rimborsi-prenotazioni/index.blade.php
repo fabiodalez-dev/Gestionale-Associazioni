@@ -7,7 +7,7 @@
 @section('content')
 <div class="pt-3 pb-2 mb-3 border-bottom">
     <h1 class="h2"><i class="bi bi-calendar-x me-2"></i>Rimborsi degli eventi</h1>
-    <p class="text-muted mb-0">Quanto resta da restituire a chi aveva pagato un evento annullato, o ha rinunciato alla nuova data. Il denaro lo restituisci tu; qui segni che è stato fatto e il gestionale scrive l'uscita in prima nota.</p>
+    <p class="text-muted mb-0">Quanto resta da restituire a chi aveva pagato un evento annullato, o ha rinunciato alla nuova data. Il denaro lo restituisci tu{{ $gateway?->rimborsi_online ? ', oppure lo chiedi da qui al gateway con cui era stato pagato' : '' }}; qui segni che è stato fatto e il gestionale scrive l'uscita in prima nota.</p>
 </div>
 
 <ul class="nav nav-tabs mb-3">
@@ -25,7 +25,10 @@
         $prenotazione = $rimborso->prenotazione;
         $versamento = $rimborso->versamento();
         $persona = $prenotazione?->account;
-        $gateway = $versamento?->gateway;
+        $pagatoCon = $versamento?->gateway;
+        $online = $rimborso->stato === RimborsoPrenotazione::DA_FARE ? $rimborso->online_stato : null;
+        $nomeOnline = RimborsoPrenotazione::METODI[$rimborso->gatewayOnline()] ?? null;
+        $importo = number_format((float) $rimborso->importo, 2, ',', '.');
     @endphp
     <article class="card mb-3" data-rimborso="{{ $prenotazione?->codice }}">
         <div class="card-body">
@@ -35,29 +38,58 @@
                     @if ($prenotazione?->socioTutelato)<div>Per {{ $prenotazione->socioTutelato->nome_completo }}</div>@endif
                     <div class="text-muted">{{ $rimborso->evento?->titolo }}{{ $rimborso->evento ? ', '.$rimborso->evento->data_evento->format('d/m/Y') : '' }}</div>
                     <div class="text-muted">{{ $rimborso->motivo }}{{ $rimborso->pagamento ? ' · '.$rimborso->pagamento->tipo : '' }}</div>
-                    <div class="text-muted">Pagato {{ $rimborso->pagatoIl() ? 'il '.$rimborso->pagatoIl()->format('d/m/Y') : '' }}{{ $gateway ? ' con '.(RimborsoPrenotazione::METODI[$gateway] ?? ucfirst($gateway)) : '' }}@if ($versamento?->gateway_transaction_id && $gateway !== 'offline')<span class="text-break"> ({{ $versamento->gateway_transaction_id }})</span>@endif</div>
+                    <div class="text-muted">Pagato {{ $rimborso->pagatoIl() ? 'il '.$rimborso->pagatoIl()->format('d/m/Y') : '' }}{{ $pagatoCon ? ' con '.(RimborsoPrenotazione::METODI[$pagatoCon] ?? ucfirst($pagatoCon)) : '' }}@if ($versamento?->gateway_transaction_id && $pagatoCon !== 'offline')<span class="text-break"> ({{ $versamento->gateway_transaction_id }})</span>@endif</div>
                     @if ($rimborso->stato === RimborsoPrenotazione::FATTO)
-                        <div>Restituito il {{ $rimborso->rimborsato_il?->format('d/m/Y') }} con {{ RimborsoPrenotazione::METODI[$rimborso->metodo] ?? $rimborso->metodo }}</div>
+                        <div>Restituito il {{ $rimborso->rimborsato_il?->format('d/m/Y') }} con {{ RimborsoPrenotazione::METODI[$rimborso->metodo] ?? $rimborso->metodo }}@if ($rimborso->online_id)<span class="text-break"> ({{ $rimborso->online_id }})</span>@endif</div>
                     @endif
                     @if (filled($rimborso->nota))<div>{{ $rimborso->nota }}</div>@endif
                     @if ($rimborso->chiuso_at)<div class="text-muted">Chiuso da {{ $rimborso->chiusoDa?->nome_completo ?? 'utente eliminato' }} il {{ $rimborso->chiuso_at->format('d/m/Y H:i') }}</div>@endif
                 </div>
-                <div class="fs-5 fw-semibold text-nowrap">€ {{ number_format((float) $rimborso->importo, 2, ',', '.') }}</div>
+                <div class="fs-5 fw-semibold text-nowrap">€ {{ $importo }}</div>
             </div>
+
+            @if ($online)
+                <div class="alert {{ $online === RimborsoPrenotazione::ONLINE_IN_CORSO ? 'alert-info' : 'alert-warning' }} mt-3 mb-0" role="status">
+                    @if ($online === RimborsoPrenotazione::ONLINE_IN_CORSO)
+                        <strong>Rimborso in corso su {{ $nomeOnline }}</strong>, chiesto il {{ $rimborso->online_avviato_at?->timezone('Europe/Rome')->format('d/m/Y H:i') }}. Lo controlliamo ogni ora.
+                    @elseif ($online === RimborsoPrenotazione::ONLINE_VERIFICA)
+                        <strong>Da verificare.</strong> Il rimborso è stato chiesto a {{ $nomeOnline }} il {{ $rimborso->online_avviato_at?->timezone('Europe/Rome')->format('d/m/Y H:i') }}, ma non sappiamo se è partito. Cercalo nella dashboard di {{ $nomeOnline }}: se c'è, segnalo come fatto; se non c'è, segnalo come non partito.
+                    @else
+                        <strong>Rimborso online non riuscito.</strong>
+                    @endif
+                    {{ $rimborso->online_messaggio }}
+                </div>
+            @endif
 
             @if ($rimborso->stato !== RimborsoPrenotazione::FATTO)
                 @can('update', $rimborso)
+                    @if ($gateway?->puoRimborsare($rimborso->gatewayOnline()) && $rimborso->rimborsabileOnline())
+                        <form method="POST" action="{{ route('rimborsi-eventi.online', $rimborso) }}" class="mt-3" data-conferma="Restituire € {{ $importo }} con {{ $nomeOnline }}? Il denaro parte subito e da qui non si può fermare.">
+                            @csrf
+                            <button type="submit" class="btn btn-primary">Rimborsa con {{ $nomeOnline }}</button>
+                        </form>
+                    @endif
+                    @if (in_array($online, [RimborsoPrenotazione::ONLINE_IN_CORSO, RimborsoPrenotazione::ONLINE_VERIFICA], true))
+                        <div class="d-flex flex-wrap gap-2 mt-3">
+                            <form method="POST" action="{{ route('rimborsi-eventi.controlla', $rimborso) }}">@csrf<button type="submit" class="btn btn-outline-primary">Controlla adesso</button></form>
+                            @if (! $rimborso->inMano())
+                                <form method="POST" action="{{ route('rimborsi-eventi.non-partito', $rimborso) }}" data-conferma="Hai cercato il rimborso nella dashboard di {{ $nomeOnline }} e non c'è? Se invece è partito, rischi di restituire il denaro due volte.">@csrf<button type="submit" class="btn btn-outline-secondary">Non è partito</button></form>
+                            @endif
+                        </div>
+                    @endif
+                    @if (! $rimborso->inMano())
                     <details class="mt-3">
                         <summary class="btn btn-outline-success">Segna come fatto</summary>
-                        <form method="POST" action="{{ route('rimborsi-eventi.fatto', $rimborso) }}" class="row g-2 mt-1" data-conferma="Confermi di aver già restituito € {{ number_format((float) $rimborso->importo, 2, ',', '.') }}? Si scrive l'uscita in prima nota.">
+                        <form method="POST" action="{{ route('rimborsi-eventi.fatto', $rimborso) }}" class="row g-2 mt-1" data-conferma="Confermi di aver già restituito € {{ $importo }}? Si scrive l'uscita in prima nota.">
                             @csrf
                             <div class="col-sm-4"><label class="form-label" for="data-{{ $rimborso->id }}">Data *</label><input type="date" class="form-control" id="data-{{ $rimborso->id }}" name="rimborsato_il" required value="{{ today()->toDateString() }}" max="{{ today()->toDateString() }}"></div>
-                            <div class="col-sm-4"><label class="form-label" for="metodo-{{ $rimborso->id }}">Come *</label><select class="form-select" id="metodo-{{ $rimborso->id }}" name="metodo" required>@foreach (RimborsoPrenotazione::METODI as $codice => $nome)<option value="{{ $codice }}" @selected($gateway === $codice)>{{ $nome }}</option>@endforeach</select></div>
+                            <div class="col-sm-4"><label class="form-label" for="metodo-{{ $rimborso->id }}">Come *</label><select class="form-select" id="metodo-{{ $rimborso->id }}" name="metodo" required>@foreach (RimborsoPrenotazione::METODI as $codice => $nome)<option value="{{ $codice }}" @selected($pagatoCon === $codice)>{{ $nome }}</option>@endforeach</select></div>
                             <div class="col-sm-4"><label class="form-label" for="nota-{{ $rimborso->id }}">Nota</label><input type="text" class="form-control" id="nota-{{ $rimborso->id }}" name="nota" maxlength="255"></div>
                             <div class="col-12"><button type="submit" class="btn btn-success">Registra il rimborso</button></div>
                         </form>
                     </details>
-                    @if ($rimborso->stato === RimborsoPrenotazione::DA_FARE)
+                    @endif
+                    @if ($rimborso->stato === RimborsoPrenotazione::DA_FARE && in_array($online, [null, RimborsoPrenotazione::ONLINE_RIFIUTATO], true))
                         <details class="mt-2">
                             <summary class="btn btn-outline-secondary">Non è dovuto</summary>
                             <form method="POST" action="{{ route('rimborsi-eventi.non-dovuto', $rimborso) }}" class="mt-2">

@@ -3,9 +3,12 @@
 namespace App\Services\Pagamenti\Gateways;
 
 use App\Models\PaymentGatewaySetting;
+use App\Models\RimborsoPrenotazione;
 use App\Services\Pagamenti\CustomIdPayPal;
+use App\Services\Pagamenti\EsitoRimborso;
 use App\Services\Pagamenti\Pagabile;
 use Illuminate\Support\Facades\Log;
+use Srmklive\PayPal\Exceptions\PayPalApiException;
 use Srmklive\PayPal\Services\PayPal as PayPalClient;
 
 /**
@@ -13,7 +16,7 @@ use Srmklive\PayPal\Services\PayPal as PayPalClient;
  * Pagabile (Quota, Prenotazione e Donazione), con verifica firma webhook
  * obbligatoria (fix sicurezza §8.4 della spec).
  */
-class PayPalGateway implements PayPalGatewayInterface
+class PayPalGateway implements PayPalGatewayInterface, RimborsaOnline
 {
     /** Header di firma che PayPal invia con ogni webhook (chiavi in minuscolo). */
     private const HEADER_FIRMA = [
@@ -202,7 +205,74 @@ class PayPalGateway implements PayPalGatewayInterface
         }
     }
 
-    protected function provider(PaymentGatewaySetting $config): PayPalClient
+    public function rimborsa(PaymentGatewaySetting $config, RimborsoPrenotazione $rimborso, string $transazione): EsitoRimborso
+    {
+        try {
+            // Un tentativo solo: se la risposta si perde decide una persona
+            $provider = $this->provider($config, 0)->withExceptions();
+        } catch (\Throwable $e) {
+            Log::warning('PayPalGateway::rimborsa', ['rimborso_id' => $rimborso->id, 'error' => $e->getMessage()]);
+
+            return EsitoRimborso::rifiutato('Collegamento con PayPal non riuscito: il rimborso non è partito.');
+        }
+
+        try {
+            $provider->setRequestHeader('PayPal-Request-Id', (string) $rimborso->online_chiave);
+
+            return $this->esitoDi($provider->refundCapturedPayment($transazione, '', (float) $rimborso->importo, 'Rimborso della prenotazione'));
+        } catch (PayPalApiException $e) {
+            $status = $e->getHttpStatus();
+            $motivo = data_get($e->getPayPalError(), 'details.0.issue') ?? data_get($e->getPayPalError(), 'name');
+            Log::warning('PayPalGateway::rimborsa', ['rimborso_id' => $rimborso->id, 'status' => $status, 'motivo' => $motivo]);
+
+            return match (true) {
+                in_array($motivo, ['REFUND_AMOUNT_EXCEEDED', 'CAPTURE_FULLY_REFUNDED'], true) => EsitoRimborso::incerto('Per PayPal questo pagamento è già stato rimborsato, tutto o in parte: controlla sul suo sito.'),
+                $status < 400, $status === 409, $status >= 500 => EsitoRimborso::incerto('PayPal non ha dato una risposta certa.'),
+                $motivo === 'TRANSACTION_DISPUTED' => EsitoRimborso::rifiutato('Il pagamento è contestato: PayPal non lo rimborsa.'),
+                default => EsitoRimborso::rifiutato('PayPal ha rifiutato il rimborso ('.(is_string($motivo) ? $motivo : 'errore '.$status).').'),
+            };
+        } catch (\Throwable $e) {
+            Log::warning('PayPalGateway::rimborsa', ['rimborso_id' => $rimborso->id, 'error' => $e->getMessage()]);
+
+            return EsitoRimborso::incerto('PayPal non ha dato una risposta certa.');
+        }
+    }
+
+    public function statoRimborso(PaymentGatewaySetting $config, RimborsoPrenotazione $rimborso, string $transazione): EsitoRimborso
+    {
+        try {
+            $provider = $this->provider($config)->withExceptions();
+            if ($rimborso->online_id !== null) {
+                return $this->esitoDi($provider->showRefundDetails($rimborso->online_id));
+            }
+
+            return data_get($provider->showCapturedPaymentDetails($transazione), 'status') === 'REFUNDED'
+                ? EsitoRimborso::fatto(null)
+                : EsitoRimborso::incerto('Su PayPal il pagamento non risulta rimborsato per intero.');
+        } catch (\Throwable $e) {
+            Log::warning('PayPalGateway::statoRimborso', ['rimborso_id' => $rimborso->id, 'error' => $e->getMessage()]);
+
+            return EsitoRimborso::incerto('PayPal non risponde: riprova più tardi.');
+        }
+    }
+
+    private function esitoDi(mixed $risposta): EsitoRimborso
+    {
+        $id = data_get($risposta, 'id');
+        if (! is_string($id) || $id === '') {
+            return EsitoRimborso::incerto('PayPal non ha dato una risposta certa.');
+        }
+        $quando = data_get($risposta, 'create_time');
+
+        return match (data_get($risposta, 'status')) {
+            'COMPLETED' => EsitoRimborso::fatto($id, is_string($quando) ? $quando : null),
+            'PENDING' => EsitoRimborso::inCorso($id),
+            'FAILED', 'CANCELLED' => EsitoRimborso::rifiutato('Il rimborso su PayPal non è riuscito.', $id),
+            default => EsitoRimborso::incerto('PayPal non ha dato una risposta certa.'),
+        };
+    }
+
+    protected function provider(PaymentGatewaySetting $config, int $tentativi = 2): PayPalClient
     {
         $mode = $config->paypal_mode === 'live' ? 'live' : 'sandbox';
 
@@ -218,10 +288,16 @@ class PayPalGateway implements PayPalGatewayInterface
             'notify_url' => '',
             'locale' => 'it_IT',
             'validate_ssl' => true,
+            // Quante volte la libreria riprova da sola
+            'max_retries' => $tentativi,
         ]);
+        $this->prepara($provider);
 
         $provider->getAccessToken();
 
         return $provider;
     }
+
+    /** Le prove mettono qui risposte simulate. */
+    protected function prepara(PayPalClient $provider): void {}
 }

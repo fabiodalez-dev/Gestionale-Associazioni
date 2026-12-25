@@ -56,13 +56,21 @@ class Tutela extends Model
             ->exists();
     }
 
-    /** L'indirizzo è di chi ha avuto la tutela di questo socio e oggi non l'ha più. */
-    public static function finita(Socio $socio, string $email): bool
+    /**
+     * Si può scrivere al tutore all'indirizzo della scheda? Se per questo socio
+     * una tutela è finita, solo quando è di chi ce l'ha oggi: l'indirizzo può
+     * essere di chi l'ha persa, anche se nel suo account l'ha cambiato.
+     */
+    public static function indirizzoAffidabile(Socio $socio, string $email): bool
     {
-        $account = Account::forAssociazione($socio->associazione_id)->whereRaw('LOWER(email) = ?', [mb_strtolower(trim($email))])->select('id');
+        $sue = fn (): Builder => self::forAssociazione($socio->associazione_id)->where('socio_id', $socio->id);
+        if (! $sue()->where(fn (Builder $q) => $q->whereNotNull('revocata_at')->orWhereDate('valida_al', '<', today()->toDateString()))->exists()) {
+            return true;
+        }
 
-        return self::forAssociazione($socio->associazione_id)->where('socio_id', $socio->id)->whereIn('account_id', $account)->exists()
-            && ! self::attive($socio->associazione_id)->where('socio_id', $socio->id)->whereIn('account_id', $account)->exists();
+        return self::attive($socio->associazione_id)->where('socio_id', $socio->id)
+            ->whereIn('account_id', Account::forAssociazione($socio->associazione_id)->whereRaw('LOWER(email) = ?', [mb_strtolower(trim($email))])->select('id'))
+            ->exists();
     }
 
     /** @return Builder<Account> */

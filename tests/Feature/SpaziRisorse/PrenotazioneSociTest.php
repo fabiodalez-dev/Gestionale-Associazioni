@@ -237,7 +237,7 @@ class PrenotazioneSociTest extends TestCase
         $this->assertAvvisi(PrenotazioneSpazioNotification::ESITO_SPOSTATA, 1);
         $this->put("/spazi/prenotazioni/{$this->sua()->id}", ['spazio_id' => $this->spazio->id, 'titolo' => 'Prenotazione di un socio', 'dal' => '2027-02-12T10:00', 'al' => '2027-02-12T11:00'])->assertSessionHasNoErrors();
         $quota = $this->sua()->quota()->withoutGlobalScopes()->sole();
-        $this->assertSame(['2027-02-12', true, '2027-02-12'], [$quota->data_scadenza->toDateString(), str_contains($quota->tipo, '12/02/2027 10:00–11:00'), $quota->payment_token_expires->toDateString()]);
+        $this->assertSame(['2027-02-12', true, '2027-02-12 09:00:00'], [$quota->data_scadenza->toDateString(), str_contains($quota->tipo, '12/02/2027 10:00–11:00'), $quota->payment_token_expires->toDateTimeString()]);
         $this->delete("/spazi/prenotazioni/{$this->sua()->id}")->assertSessionHas('success');
         $this->assertSame(PrenotazioneSpazio::STATO_ANNULLATA, $this->sua()->stato);
         $this->assertAvvisi(PrenotazioneSpazio::STATO_ANNULLATA, 1);

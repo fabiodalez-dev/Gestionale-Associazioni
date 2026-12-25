@@ -79,7 +79,7 @@ class PrenotazioneException extends RuntimeException
 
     public static function eventoGiaAnnullato(): self
     {
-        return new self('Questo evento è già annullato.');
+        return new self(__('Questo evento è già annullato.'));
     }
 
     public static function eventoTroppoVecchio(int $giorni): self
@@ -89,7 +89,7 @@ class PrenotazioneException extends RuntimeException
 
     public static function rinvioConIngressi(): self
     {
-        return new self('Qualcuno è già entrato con il biglietto: un evento cominciato non si rinvia, si annulla.');
+        return new self(__('Qualcuno è già entrato con il biglietto: un evento cominciato non si rinvia, si annulla.'));
     }
 
     public static function rinvioChiuso(): self

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\DocumentiVerbaliScadenze;
 
+use App\Http\Controllers\Membri\DocumentiSociController;
 use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Documento;
@@ -366,9 +367,17 @@ class DocumentiPerISociTest extends TestCase
         $richiesta = RichiestaConsultazione::allTenants()->where('libro', 'direttivo')->sole();
         $direttivo = $this->verbale(['titolo' => 'Direttivo', 'tipo_riunione' => 'Consiglio Direttivo']);
         $this->rispondi($richiesta, ['esito' => 'copia', 'verbale_id' => $direttivo->id, 'giorni' => 5, 'risposta' => 'Ecco il verbale.'])->assertSessionHasNoErrors();
+        $spedito = DocumentiSociController::linkCopia($richiesta->fresh());
+        $this->esci();
+        $this->get($spedito)->assertOk();
         $account->fresh()->anonimizza();
-        $this->come($this->socio)->get(route('area-soci.documenti'))->assertSee('Chiesto dal sito')->assertSee('Ecco il verbale.')
+        // Il link spedito a quell'account non vale più, nemmeno ritoccato
+        $this->get($spedito)->assertNotFound();
+        $this->get($spedito.'&da=area-soci')->assertForbidden();
+        $pagina = $this->come($this->socio)->get(route('area-soci.documenti'))->assertSee('Chiesto dal sito')->assertSee('Ecco il verbale.')
             ->assertSee('Apri la copia')->assertDontSee('Inviata da un\'altra persona');
+        $this->assertSame(1, preg_match('#href="([^"]*da=area-soci[^"]*)"#', (string) $pagina->getContent(), $trovato));
+        $this->get(html_entity_decode($trovato[1]))->assertOk();
     }
 
     public function test_la_copia_e_completa_anche_da_un_browser_entrato_altrove(): void

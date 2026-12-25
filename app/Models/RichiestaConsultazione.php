@@ -98,24 +98,27 @@ class RichiestaConsultazione extends Model implements HaScadenze
 
     /**
      * La copia si apre finché non scade e solo se chi l'ha chiesta è ancora
-     * socio: per un minorenne, se la tutela vale ancora.
+     * socio: per un minorenne, se la tutela vale ancora. Il link spedito a un
+     * account si chiude con l'account; il socio la ritrova nell'area soci.
      */
-    public function copiaAperta(): bool
+    public function copiaAperta(bool $nellAreaSoci = false): bool
     {
         $socio = $this->socio()->withoutGlobalScopes()->first();
 
         return $this->esito === self::ESITO_COPIA
             && $this->copia_scade_il?->isFuture() === true
             && $socio !== null && $socio->partecipaAllaVitaSociale()
-            && (! $this->da_tutore || $this->tutoreAncoraValido($socio))
+            && (($nellAreaSoci && ! $this->da_tutore)
+                || ($this->account_id === null ? ! $this->da_tutore : $this->accountAncoraValido($socio)))
             && $this->verbaliPossibili()->whereKey($this->verbale_id)->exists();
     }
 
-    private function tutoreAncoraValido(Socio $socio): bool
+    private function accountAncoraValido(Socio $socio): bool
     {
         $account = $this->account()->withoutGlobalScope('associazione')->first();
 
-        return $account !== null && $account->isAttivo() && Tutela::attivePer($account)->where('socio_id', $socio->id)->exists();
+        return $account !== null && $account->isAttivo()
+            && ($account->socio_id === $socio->id || Tutela::attivePer($account)->where('socio_id', $socio->id)->exists());
     }
 
     public static function scadenze(\DateTimeInterface $dal, \DateTimeInterface $al): array

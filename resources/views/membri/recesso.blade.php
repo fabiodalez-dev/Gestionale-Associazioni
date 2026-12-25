@@ -45,6 +45,7 @@
             @elseif ($errors->has('password'))
                 <div class="alert alert-danger">{{ $errors->first('password') }}</div>
             @endif
+            @if (! $conPassword && ! $conEmail) <p class="mb-0">{{ __('Per confermare serve un indirizzo email che funziona: scrivi alla segreteria.') }}</p> @endif
             <div class="d-flex flex-wrap gap-2">
                 @if ($conPassword) <button type="submit" name="conferma" value="password" class="btn btn-danger">{{ __('Chiedi di lasciare l\'associazione') }}</button> @endif
                 @if ($conEmail) <button type="submit" name="conferma" value="link" class="btn btn-outline-danger" formnovalidate>{{ __('Conferma con un link via email') }}</button> @endif

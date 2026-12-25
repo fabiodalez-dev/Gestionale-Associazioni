@@ -6,7 +6,7 @@
 <div class="d-flex justify-content-between flex-wrap align-items-center gap-2 pt-3 pb-2 mb-3 border-bottom">
     <div>
         <h1 class="h2 mb-0 text-break">{{ $versione->titolo }}</h1>
-        <div class="text-muted">{{ $tipo }} · @if ($versione->numero === null) bozza @else versione {{ $versione->numero }}, in vigore dal {{ $versione->valida_dal?->format('d/m/Y') }}{{ $corrente ? '' : ' (superata)' }} @endif</div>
+        <div class="text-muted">{{ $tipo }} · @if ($versione->numero === null) bozza @else versione {{ $versione->numero }}, in vigore dal {{ $versione->valida_dal?->format('d/m/Y') }}{{ $corrente ? '' : ($leggibile ? ' (ancora in vigore, ce n\'è una più nuova)' : ' (superata)') }} @endif</div>
     </div>
     <div class="d-flex flex-wrap gap-2">
         @if ($versione->numero !== null) <a href="{{ route('privacy-registri.testi.esporta', $versione) }}" class="btn btn-outline-primary">Esporta il registro</a> @endif
@@ -35,8 +35,13 @@
         <form method="POST" action="{{ route('privacy-registri.testi.pubblica', $versione) }}" data-conferma="Pubblicare questa versione? Il testo non si potrà più modificare.">
             @csrf
             <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="chiedi_presa_visione" name="chiedi_presa_visione" value="1"><label class="form-check-label" for="chiedi_presa_visione">Chiedi la presa visione ai soci</label></div>
-            @if ($puoSulSito)
-                <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="sul_sito" name="sul_sito" value="1" checked><label class="form-check-label" for="sul_sito">Usa questo testo anche come informativa del sito e dei moduli</label></div>
+            @if ($puoSulSito && $versione->nonAncoraInVigore())
+                <p class="text-muted">Vale da un giorno futuro: l'informativa del sito e dei moduli resta quella di oggi. Aggiornala quel giorno da Configurazioni.</p>
+            @elseif ($puoSulSito)
+                @if ($sitoDiverso)
+                    <div class="alert alert-warning">L'informativa del sito è stata cambiata e non coincide con l'ultima versione pubblicata qui. Se la sostituisci, quelle modifiche si perdono: prima <a href="{{ route('privacy-policy.show', $versione->associazione_id) }}" target="_blank" rel="noopener">confrontala</a> con questa bozza.</div>
+                @endif
+                <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="sul_sito" name="sul_sito" value="1" @checked(! $sitoDiverso)><label class="form-check-label" for="sul_sito">Usa questo testo anche come informativa del sito e dei moduli</label></div>
             @endif
             <button type="submit" class="btn btn-primary mt-2">Pubblica</button>
         </form>
@@ -57,6 +62,9 @@
                         <p class="mb-0">Avviso accodato il {{ $versione->avviso_inviato_at->timezone('Europe/Rome')->format('d/m/Y') }}.
                             @if ($versione->promemoria_inviato_at) Promemoria accodato il {{ $versione->promemoria_inviato_at->timezone('Europe/Rome')->format('d/m/Y') }}.
                             @elseif ($versione->promemoria) Dopo 30 giorni parte un promemoria. @endif</p>
+                        @can('avvisa', $versione)
+                            <form method="POST" action="{{ route('privacy-registri.testi.avvisa', $versione) }}" data-conferma="Inviare l'email a chi non l'ha ancora ricevuta?">@csrf<button type="submit" class="btn btn-outline-primary">Avvisa chi è arrivato dopo</button></form>
+                        @endcan
                     @else
                         @can('avvisa', $versione)
                             <form method="POST" action="{{ route('privacy-registri.testi.avvisa', $versione) }}" data-conferma="Inviare l'email a chi non ha ancora confermato?">

@@ -98,16 +98,18 @@ class RichiestaConsultazione extends Model implements HaScadenze
 
     /**
      * La copia si apre finché non scade e solo se chi l'ha chiesta è ancora
-     * socio: per un minorenne, se la tutela vale ancora.
+     * socio: per un minorenne, se la tutela vale ancora. Il link spedito a un
+     * account si chiude con l'account; il socio la ritrova nell'area soci.
      */
-    public function copiaAperta(): bool
+    public function copiaAperta(bool $nellAreaSoci = false): bool
     {
         $socio = $this->socio()->withoutGlobalScopes()->first();
 
         return $this->esito === self::ESITO_COPIA
             && $this->copia_scade_il?->isFuture() === true
             && $socio !== null && $socio->partecipaAllaVitaSociale()
-            && ($this->account_id === null ? ! $this->da_tutore : $this->accountAncoraValido($socio))
+            && (($nellAreaSoci && ! $this->da_tutore)
+                || ($this->account_id === null ? ! $this->da_tutore : $this->accountAncoraValido($socio)))
             && $this->verbaliPossibili()->whereKey($this->verbale_id)->exists();
     }
 

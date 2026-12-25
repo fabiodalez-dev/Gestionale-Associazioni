@@ -23,6 +23,7 @@ use App\Models\TesseramentoSportivo;
 use App\Models\TipoSocio;
 use App\Services\Quote\FiltroQuote;
 use App\Services\Soci\CodiceFiscaleDecoder;
+use App\Services\Soci\ColonneElencoSoci;
 use App\Services\Soci\RequiredFieldsConfig;
 use App\Services\Soci\SociFilter;
 use App\Services\Soci\SocioService;
@@ -70,6 +71,15 @@ class SocioController extends Controller
             }
         }
 
+        // Ordine: quello dell'indirizzo, poi quello del preset, poi l'ultimo scelto nel browser (#207)
+        $colonne = ColonneElencoSoci::daRichiesta($request);
+        $ordine = ColonneElencoSoci::ordineValido($request->query('ordina'));
+        $params['ordina'] = $ordine ?? $params['ordina'] ?? $colonne->ordine;
+
+        if ($ordine !== null && $presetCorrente === null && $ordine !== $colonne->ordine) {
+            $colonne->conOrdine($ordine)->ricorda();
+        }
+
         $filter = new SociFilter($params, $associazione);
 
         $soci = $filter->build()
@@ -85,6 +95,9 @@ class SocioController extends Controller
                     'soci' => $soci,
                     'associazione' => $associazione,
                     'isSuperAdmin' => $isSuperAdmin,
+                    'colonne' => $colonne,
+                    'filtri' => $filter->params(),
+                    'presetCorrente' => $presetCorrente,
                 ])->render(),
             ]);
         }
@@ -104,6 +117,7 @@ class SocioController extends Controller
                     ->mapWithKeys(fn ($stagione) => [(int) $stagione => $annoSociale->etichetta((int) $stagione)])
                 : collect(),
             'filtri' => $filter->params(),
+            'colonne' => $colonne,
             'associazione' => $associazione,
             'isSuperAdmin' => $isSuperAdmin,
             'sedi' => Sede::query()->orderBy('nome')->get(['id', 'nome']),
@@ -121,6 +135,18 @@ class SocioController extends Controller
                 ->count(),
             'cestinoCount' => Socio::onlyTrashed()->count(),
         ]);
+    }
+
+    /** Colonne dell'elenco da mostrare (#207): la scelta resta nel browser. */
+    public function colonne(Request $request): RedirectResponse
+    {
+        $this->authorize('viewAny', Socio::class);
+
+        ColonneElencoSoci::daRichiesta($request)
+            ->conColonne($request->boolean('ripristina') ? ColonneElencoSoci::INIZIALI : (array) $request->input('colonne', []))
+            ->ricorda();
+
+        return redirect()->back(fallback: route('soci.index'));
     }
 
     public function create(): View
@@ -319,10 +345,9 @@ class SocioController extends Controller
     private function exportCsv(SociFilter $filter, string $nomeFile): StreamedResponse
     {
         // Scope di tenant e perimetro fissati ora, non quando parte lo stream;
-        // ordine stabile (cognome, nome, id) per la paginazione a blocchi
+        // l'ordine del filtro si chiude con l'id, quindi i blocchi sono stabili
         $query = SociExport::conTesseramenti($filter->build(), $filter)
-            ->applyScopes()
-            ->orderBy((new Socio)->qualifyColumn('id'));
+            ->applyScopes();
         // Colonne ASD (qualifica e tesseramenti sportivi) solo con la modalità accesa
         $annoSociale = SociExport::annoSocialeAsd($filter);
 

@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Colonne e ordine dell'elenco soci.** Nella pagina Soci il pulsante «Colonne» mostra o nasconde numero socio, codice fiscale, telefono, città, date di nascita e di iscrizione, tessera, categoria, stato e contatti; «Ripristina» riporta quelle iniziali. Un clic sull'intestazione ordina l'elenco, un secondo clic inverte. I numeri socio seguono l'ordine numerico e quelli con lettere vanno in fondo, come chi non ha il dato. Dal telefono l'ordine si sceglie da un menu sopra le schede. L'ordine vale anche per l'export Excel e CSV e si salva nei preset. Le scelte restano nel browser; senza scelte l'elenco è quello di prima (#207).
+
 ## [0.11.1] - 2026-12-24
 
 Quote e pagamenti nella scheda del socio e quattro correzioni. Nessuna migration e nessuna nuova variabile di configurazione.

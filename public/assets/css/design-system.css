@@ -981,6 +981,9 @@ textarea.form-control { min-height: 80px; }
     white-space: nowrap;
 }
 .table thead.table-light th, .table thead.table-dark th { color: var(--ds-text-muted); }
+.ordina-colonna { min-height: 40px; margin: -12px 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; }
+.ordina-colonna:hover, [aria-sort] .ordina-colonna { color: var(--ds-text); }
+.table > thead [aria-sort] .bi { color: var(--ds-accent); }
 .table td { font-size: 0.875rem; vertical-align: middle; }
 .table tbody tr:last-child > * { border-bottom: 0; }
 .table tbody td:first-child { color: var(--ds-text); font-weight: 500; }

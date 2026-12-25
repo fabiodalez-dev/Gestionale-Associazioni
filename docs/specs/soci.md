@@ -103,6 +103,8 @@ Badge scadenza tessera: "Scaduta" (rosso) se `data_scadenza < oggi`; "In scadenz
 
 Badge stato socio: Attivo→success, In Attesa→warning, In Attesa di Pagamento→info, Sospeso→secondary, tutti gli altri (Radiato/Deceduto/Trasferito)→danger.
 
+**Colonne e ordinamento (#207).** Le colonne si scelgono dal pulsante «Colonne» (`ColonneElencoSoci`), il nome c'è sempre. L'ordine è il parametro `ordina`: il nome della colonna, con `-` davanti se decrescente, solo fra quelle previste. Vince quello dell'indirizzo, poi quello del preset, poi l'ultimo usato (cookie `elenco_soci`). I valori mancanti stanno in fondo in entrambi i versi e ogni ordine si chiude con `id`. L'export usa lo stesso ordine.
+
 ### 1.9 Filtri di ricerca
 Filtri via GET (form `filtersForm`):
 

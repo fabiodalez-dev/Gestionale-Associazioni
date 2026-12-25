@@ -35,7 +35,7 @@
         <form method="POST" action="{{ route('privacy-registri.testi.pubblica', $versione) }}" data-conferma="Pubblicare questa versione? Il testo non si potrà più modificare.">
             @csrf
             <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="chiedi_presa_visione" name="chiedi_presa_visione" value="1"><label class="form-check-label" for="chiedi_presa_visione">Chiedi la presa visione ai soci</label></div>
-            @if ($informativa)
+            @if ($puoSulSito)
                 <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="sul_sito" name="sul_sito" value="1" checked><label class="form-check-label" for="sul_sito">Usa questo testo anche come informativa del sito e dei moduli</label></div>
             @endif
             <button type="submit" class="btn btn-primary mt-2">Pubblica</button>

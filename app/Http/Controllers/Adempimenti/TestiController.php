@@ -78,7 +78,7 @@ class TestiController extends Controller
         return redirect()->route('privacy-registri.testi.show', $bozza);
     }
 
-    public function show(VersioneTesto $versione): View
+    public function show(Request $request, VersioneTesto $versione): View
     {
         $this->authorize('view', $versione);
         $corrente = $versione->corrente();
@@ -87,7 +87,7 @@ class TestiController extends Controller
         return view('adempimenti.testi.show', [
             'versione' => $versione,
             'tipo' => VersioneTesto::TIPI[$versione->tipo] ?? $versione->tipo,
-            'informativa' => $versione->tipo === VersioneTesto::TIPO_INFORMATIVA,
+            'puoSulSito' => $versione->tipo === VersioneTesto::TIPO_INFORMATIVA && $request->user()?->can('manageSettings', $this->associazione($request)),
             'corrente' => $corrente,
             'modi' => PresaVisione::MODI,
             'prese' => $versione->prese()->with(['socio' => fn ($q) => $q->withoutGlobalScopes()])->orderByDesc('confermata_at')->orderBy('id')->paginate(50, pageName: 'confermate')->withQueryString(),
@@ -115,10 +115,15 @@ class TestiController extends Controller
     {
         $this->authorize('update', $versione);
         $associazione = $this->associazione($request);
-        DB::transaction(function () use ($request, $versione, $associazione): void {
+        // L'informativa del sito si cambia con lo stesso permesso della pagina Configurazioni
+        $sulSito = $versione->tipo === VersioneTesto::TIPO_INFORMATIVA && $request->boolean('sul_sito');
+        if ($sulSito) {
+            $this->authorize('manageSettings', $associazione);
+        }
+        DB::transaction(function () use ($request, $versione, $associazione, $sulSito): void {
             // Il blocco mette in fila due pubblicazioni: i numeri non si ripetono
             Associazione::query()->lockForUpdate()->findOrFail($associazione->id);
-            $this->suBozza($versione, function (VersioneTesto $v) use ($request, $associazione): void {
+            $this->suBozza($versione, function (VersioneTesto $v) use ($request, $associazione, $sulSito): void {
                 if (blank(strip_tags((string) $v->testo))) {
                     throw ValidationException::withMessages(['testo' => 'Scrivi e salva il testo prima di pubblicarlo.']);
                 }
@@ -128,7 +133,7 @@ class TestiController extends Controller
                     'valida_dal' => $v->valida_dal ?? now('Europe/Rome')->toDateString(),
                     'chiedi_presa_visione' => $request->boolean('chiedi_presa_visione'),
                 ]);
-                if ($v->tipo === VersioneTesto::TIPO_INFORMATIVA && $request->boolean('sul_sito')) {
+                if ($sulSito) {
                     $associazione->update(['privacy_policy_html' => $v->testo]);
                 }
             });

@@ -56,6 +56,15 @@ class Tutela extends Model
             ->exists();
     }
 
+    /** L'indirizzo è di chi ha avuto la tutela di questo socio e oggi non l'ha più. */
+    public static function finita(Socio $socio, string $email): bool
+    {
+        $account = Account::forAssociazione($socio->associazione_id)->whereRaw('LOWER(email) = ?', [mb_strtolower(trim($email))])->select('id');
+
+        return self::forAssociazione($socio->associazione_id)->where('socio_id', $socio->id)->whereIn('account_id', $account)->exists()
+            && ! self::attive($socio->associazione_id)->where('socio_id', $socio->id)->whereIn('account_id', $account)->exists();
+    }
+
     /** @return Builder<Account> */
     private static function accountValidi(string $associazioneId): Builder
     {

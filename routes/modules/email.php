@@ -63,6 +63,8 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::get('/email/impostazioni', [EmailImpostazioniController::class, 'index'])->name('email-impostazioni.index');
     Route::post('/email/impostazioni', [EmailImpostazioniController::class, 'store'])->name('email-impostazioni.store');
     Route::post('/email/impostazioni/test', [EmailImpostazioniController::class, 'test'])->name('email-impostazioni.test');
+    Route::post('/email/impostazioni/controlla-dominio', [EmailImpostazioniController::class, 'controllaDominio'])
+        ->middleware('throttle:10,1')->name('email-impostazioni.controlla-dominio');
 });
 
 // Disiscrizione pubblica (token per socio, double opt-out GET+POST)

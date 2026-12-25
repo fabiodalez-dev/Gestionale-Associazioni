@@ -488,7 +488,7 @@ class E2eFixtureCommand extends Command
             SmtpSetting::withoutGlobalScopes()->create([
                 'associazione_id' => $associazione->id,
                 'smtp_host' => 'smtp.example.com', 'smtp_port' => 587, 'smtp_user' => 'e2e', 'smtp_pass_encrypted' => 'finta',
-                'smtp_encryption' => 'tls', 'from_email' => 'segreteria@associazione.invalid', 'from_name' => 'E2E',
+                'smtp_encryption' => 'tls', 'from_email' => $this->option('email') ?: 'segreteria@associazione.invalid', 'from_name' => 'E2E',
                 'auto_benvenuto' => false, 'auto_scadenza_tessera' => false, 'auto_scadenza_quota' => false,
             ]);
         }

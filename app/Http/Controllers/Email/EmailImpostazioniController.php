@@ -9,16 +9,22 @@ use App\Models\Associazione;
 use App\Models\EmailLog;
 use App\Models\EmailLogConteggio;
 use App\Models\SmtpSetting;
+use App\Services\Email\ControlloDominioPosta;
 use App\Services\Email\DefaultEmailTemplates;
 use App\Services\Email\EmailService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class EmailImpostazioniController extends Controller
 {
-    public function __construct(private readonly EmailService $emailService) {}
+    public function __construct(
+        private readonly EmailService $emailService,
+        private readonly ControlloDominioPosta $dominio,
+    ) {}
 
     public function index(): View
     {
@@ -50,6 +56,8 @@ class EmailImpostazioniController extends Controller
             'settings' => $settings,
             'stats' => $stats,
             'isConfigured' => $this->emailService->isConfigured($associazione),
+            'dnsDisponibile' => $this->dominio->disponibile(),
+            'esitoDominio' => $settings === null ? null : $this->dominio->esito($settings),
         ]);
     }
 
@@ -117,6 +125,34 @@ class EmailImpostazioniController extends Controller
             'error' => $result['error'],
             'message' => $result['success'] ? 'Email di test inviata con successo!' : null,
         ]);
+    }
+
+    /** Legge SPF, DKIM e DMARC del dominio del mittente. */
+    public function controllaDominio(Request $request): JsonResponse|RedirectResponse
+    {
+        Gate::authorize('update', SmtpSetting::class);
+
+        $dati = $request->validate(
+            ['dkim_selettore' => ['nullable', 'string', 'max:63', 'regex:/^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$/i']],
+            ['dkim_selettore.regex' => 'Il selettore può contenere solo lettere, numeri, punti e trattini.'],
+        );
+        $settings = SmtpSetting::query()->first();
+        if ($settings === null || ! $this->emailService->isConfigured($this->associazione())) {
+            throw ValidationException::withMessages(['dkim_selettore' => 'SMTP non configurato.']);
+        }
+
+        $settings->update(['dkim_selettore' => $dati['dkim_selettore'] ?? null]);
+        if ($this->dominio->disponibile()) {
+            $this->dominio->controlla($settings);
+        }
+
+        return $request->expectsJson()
+            ? response()->json(['html' => view('email.partials.esito-dominio', [
+                'settings' => $settings,
+                'dnsDisponibile' => $this->dominio->disponibile(),
+                'esitoDominio' => $this->dominio->esito($settings),
+            ])->render()])
+            : redirect()->route('email-impostazioni.index');
     }
 
     private function associazione(): Associazione

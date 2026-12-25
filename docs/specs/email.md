@@ -50,6 +50,9 @@ Componente centrale: classe `EmailService` (un'istanza per associazione), wrappe
 | `auto_rinnovo_tessera` | BOOLEAN | FALSE | Toggle conferma rinnovo tessera |
 | `auto_pagamento_quota` | BOOLEAN | FALSE | Toggle conferma pagamento quota |
 | `last_test_at` | DATETIME NULL | NULL | Timestamp ultimo test riuscito |
+| `dkim_selettore` | VARCHAR(63) NULL | NULL | Nome della chiave DKIM, facoltativo |
+| `controllo_dominio` | JSON NULL | NULL | Ultimo esito di SPF, DKIM e DMARC (§3.9) |
+| `controllo_dominio_il` | DATETIME NULL | NULL | Quando è stato fatto |
 | `created_at` / `updated_at` | DATETIME | CURRENT_TIMESTAMP | `updated_at` ON UPDATE |
 
 ### 2.2 `email_templates` — template per tenant
@@ -174,6 +177,16 @@ Edge case noti del legacy (da correggere in Laravel, vedi §11):
 - `getTemplate(codice)`: lookup per (associazione_id, codice).
 - `renderTemplate(codice, placeholders)`: NULL se il template non esiste **o non è attivo**; altrimenti `{subject, body}` con i placeholder sostituiti in oggetto e corpo.
 - `seedDefaultTemplates()`: `INSERT IGNORE` (idempotente; non sovrascrive personalizzazioni) degli 8 template di default (§4.2). Eseguito automaticamente: (a) alla prima apertura della pagina Template se il tenant non ha template; (b) al primo salvataggio della configurazione SMTP (solo su INSERT, non su UPDATE).
+
+### 3.9 Controllo del dominio del mittente (`ControlloDominioPosta`)
+
+Il pulsante «Controlla il dominio» nelle impostazioni legge dal DNS SPF, DKIM e DMARC del dominio di `from_email` (permesso `email.update`). Nessun altro servizio esterno.
+
+- **Limiti dichiarati:** dal DNS non si sa se il server SMTP è autorizzato né se firma davvero. Il testo lo dice sempre, anche quando il record è a posto. Senza selettore DKIM si provano i nomi più comuni; se non c'è niente l'esito è «Non verificabile», non un errore.
+- **Tempi:** dopo 8 secondi non si fanno altre domande; una domanda già partita può durare al massimo quanto il timeout del server. La pagina non aspetta: il pulsante lavora in AJAX.
+- **`dns_get_record` disattivata:** messaggio e guida per controllare a mano con «Mostra originale» di Gmail.
+- **Ogni mese:** `email:controlla-domini` ripete il controllo solo per chi l'ha già fatto. Se cambia uno stato o un record lo scrive nella dashboard, finché qualcuno non ripete il controllo. Un DNS che non risponde non conta come cambiamento.
+- L'esito vale per il mittente e il server con cui è stato fatto: se cambiano, la pagina chiede di ripeterlo.
 
 ---
 

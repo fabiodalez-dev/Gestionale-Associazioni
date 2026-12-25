@@ -1586,7 +1586,7 @@ class Flussi03_EventiPrenotazioniFlussiTest extends TestCase
 
     public function test_promemoria_eventi_rispetta_la_preferenza_dell_account_e_l_account_disattivato(): void
     {
-        // Evento domani alle 16: tra 30 ore
+        // Evento domani alle 16: tra 28 ore, in Italia è mezzogiorno
         $evento = $this->adminCreaEvento([
             'titolo' => 'Torneo di scacchi',
             'data_evento' => '2026-05-05T16:00',

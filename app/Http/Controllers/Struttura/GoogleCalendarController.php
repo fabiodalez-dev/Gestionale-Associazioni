@@ -8,6 +8,7 @@ use App\Jobs\SincronizzaEventoGoogleCalendar;
 use App\Models\Evento;
 use App\Services\Calendario\CalendarioEsterno;
 use App\Settings\GoogleCalendarSettings;
+use App\Support\OraItaliana;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -86,7 +87,7 @@ class GoogleCalendarController extends Controller
             ->where('associazione_id', $associazione->id)
             ->where('stato_pubblicazione', Evento::STATO_PUBBLICATO)
             ->nonAnnullati()
-            ->where('data_evento', '>=', now()->startOfDay())
+            ->where('data_evento', '>=', OraItaliana::adesso()->startOfDay())
             ->select('id')
             ->lazyById()
             ->each(function (Evento $evento) use (&$numero): void {

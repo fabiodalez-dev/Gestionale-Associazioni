@@ -5,6 +5,7 @@ namespace App\Services\FrontendPubblico;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\Spazio;
+use App\Support\OraItaliana;
 use Illuminate\Support\Str;
 
 /**
@@ -72,14 +73,14 @@ class DatiStrutturati
             'url' => $url,
             'description' => $this->testo($evento->descrizione),
             'image' => $this->urlAssoluto($evento->immagine_url),
-            'startDate' => $evento->data_evento->toIso8601String(),
-            'endDate' => $evento->data_fine?->toIso8601String(),
+            'startDate' => OraItaliana::istante($evento->data_evento)->toIso8601String(),
+            'endDate' => $evento->data_fine === null ? null : OraItaliana::istante($evento->data_fine)->toIso8601String(),
             'eventStatus' => 'https://schema.org/'.match (true) {
                 $evento->isAnnullato() => 'EventCancelled',
                 $evento->isRinviato() => 'EventRescheduled',
                 default => 'EventScheduled',
             },
-            'previousStartDate' => $evento->isRinviato() ? $evento->rinviato_dal?->toIso8601String() : null,
+            'previousStartDate' => $evento->isRinviato() && $evento->rinviato_dal !== null ? OraItaliana::istante($evento->rinviato_dal)->toIso8601String() : null,
             'eventAttendanceMode' => ($luogo['@type'] ?? null) === 'VirtualLocation'
                 ? 'https://schema.org/OnlineEventAttendanceMode'
                 : 'https://schema.org/OfflineEventAttendanceMode',
@@ -100,7 +101,7 @@ class DatiStrutturati
                 'url' => $url,
                 'price' => number_format($prezzo, 2, '.', ''),
                 'priceCurrency' => 'EUR',
-                'validFrom' => ($evento->iscrizioni_dal ?? $evento->created_at)?->toIso8601String(),
+                'validFrom' => ($evento->iscrizioni_dal === null ? $evento->created_at : OraItaliana::istante($evento->iscrizioni_dal))?->toIso8601String(),
                 'availability' => $this->disponibilita($evento, $postiDisponibili),
             ];
             // Con più tariffe il prezzo dell'evento è solo il più basso

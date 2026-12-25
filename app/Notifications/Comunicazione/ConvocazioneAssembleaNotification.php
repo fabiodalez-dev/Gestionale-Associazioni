@@ -6,6 +6,7 @@ use App\Models\Annuncio;
 use App\Models\Evento;
 use App\Models\Socio;
 use App\Services\Email\TenantNotificationMailer;
+use App\Support\OraItaliana;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -95,7 +96,7 @@ class ConvocazioneAssembleaNotification extends Notification implements ShouldQu
             'tipo' => 'convocazione_assemblea',
             'annuncio_id' => $this->annuncio->id,
             'titolo' => $this->annuncio->titolo,
-            'data_assemblea' => $this->annuncio->data_assemblea?->toIso8601String(),
+            'data_assemblea' => $this->annuncio->data_assemblea === null ? null : OraItaliana::istante($this->annuncio->data_assemblea)->toIso8601String(),
             'luogo_assemblea' => $this->annuncio->luogo_assemblea,
             'evento_id' => $this->annuncio->evento_id,
         ];

@@ -79,7 +79,7 @@ class PrenotazioneSpazioController extends Controller
         $prossime = PrenotazioneSpazio::query()
             ->with(['spazio', 'richiedente', 'socio', 'quota'])
             // Le annullate si vedono, anche passate, solo se c'è un incasso da rimborsare
-            ->where(fn (Builder $q) => $q->where(fn (Builder $w) => $w->occupanti()->where('al', '>=', now()))
+            ->where(fn (Builder $q) => $q->where(fn (Builder $w) => $w->occupanti()->where('al', '>=', $this->soci->adesso()))
                 ->orWhere(fn (Builder $w) => $w->where('stato', PrenotazioneSpazio::STATO_ANNULLATA)->whereHas('quota', fn (Builder $x) => $x->whereNotNull('data_pagamento'))))
             ->orderByRaw('CASE WHEN stato = ? THEN 0 ELSE 1 END', [PrenotazioneSpazio::STATO_IN_APPROVAZIONE])
             ->orderBy('dal')

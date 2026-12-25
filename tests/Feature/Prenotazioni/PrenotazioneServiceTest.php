@@ -8,6 +8,7 @@ use App\Models\Evento;
 use App\Models\Prenotazione;
 use App\Models\Utente;
 use App\Services\Prenotazioni\PrenotazioneException;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -370,7 +371,7 @@ class PrenotazioneServiceTest extends TestCase
     public function test_utente_annulla_in_attesa_pagamento_in_ogni_momento(): void
     {
         $evento = Evento::factory()->pubblicato()->conCapienza(10)->aPagamento()->create([
-            'data_evento' => now()->addHours(2),
+            'data_evento' => OraItaliana::adesso()->addHours(2),
             'annullamento_entro_ore' => 24, // termine confermate superato: non si applica
         ]);
         $account = $this->creaAccount($evento);

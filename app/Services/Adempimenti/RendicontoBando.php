@@ -24,9 +24,10 @@ class RendicontoBando
 
     /**
      * Ore dei volontari sul progetto del bando nel periodo ammesso, per i
-     * bandi che accettano il cofinanziamento in natura. Null se manca un dato.
+     * bandi che accettano il cofinanziamento in natura. 'senza_tariffa' sono
+     * ore in più, ancora senza valore. Null se manca un dato o non ci sono ore.
      *
-     * @return array{ore: float, valore: float}|null
+     * @return array{ore: float, valore: float, senza_tariffa: float}|null
      */
     public function volontariato(Bando $bando): ?array
     {
@@ -35,7 +36,7 @@ class RendicontoBando
         }
         $totali = $this->volontariato->totali($bando->spese_dal->toDateString(), $bando->spese_al->toDateString(), $bando->progetto_id);
 
-        return $totali['valore'] > 0 ? ['ore' => $totali['ore'] - $totali['senza_tariffa'], 'valore' => $totali['valore']] : null;
+        return $totali['ore'] > 0 ? ['ore' => round($totali['ore'] - $totali['senza_tariffa'], 2), 'valore' => $totali['valore'], 'senza_tariffa' => $totali['senza_tariffa']] : null;
     }
 
     /**

@@ -12,6 +12,7 @@ use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Events\AfterSheet;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
 
 /**
  * Export Excel del libro soci ufficiale (f.13): le righe arrivano già
@@ -62,15 +63,21 @@ class LibroSociExport implements FromArray, ShouldAutoSize, WithEvents, WithHead
     }
 
     /**
-     * La dicitura «Estratto» sta su tutta la riga: così non allarga la prima colonna.
+     * La dicitura «Estratto» sta su tutta la riga, e va a capo: così non
+     * allarga la prima colonna e con poche colonne non esce tagliata.
      *
      * @return array<class-string, Closure>
      */
     public function registerEvents(): array
     {
         return $this->campi->estratto()
-            ? [AfterSheet::class => fn (AfterSheet $evento) => $evento->sheet->getDelegate()
-                ->mergeCells('A1:'.Coordinate::stringFromColumnIndex(count($this->colonne())).'1')]
+            ? [AfterSheet::class => function (AfterSheet $evento): void {
+                $foglio = $evento->sheet->getDelegate();
+                $foglio->mergeCells('A1:'.Coordinate::stringFromColumnIndex(count($this->colonne())).'1');
+                $foglio->getStyle('A1')->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_TOP);
+                // Le celle unite non si allungano da sole
+                $foglio->getRowDimension(1)->setRowHeight(32);
+            }]
             : [];
     }
 

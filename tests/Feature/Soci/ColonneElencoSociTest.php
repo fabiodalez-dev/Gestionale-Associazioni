@@ -11,6 +11,7 @@ use App\Models\Tessera;
 use App\Models\Utente;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -190,7 +191,7 @@ class ColonneElencoSociTest extends TestCase
         $this->socio('Bianchi', ['citta' => 'Zara']);
         $this->socio('Verdi', ['citta' => 'Asti']);
 
-        $this->actingAs($this->admin)->get('/soci?ordina=citta')
+        $this->actingAs($this->admin)->get('/soci?ordina=citta&ricorda=1')
             ->assertCookie('elenco_soci', '{"colonne":["tessera","categoria","stato","contatti"],"ordina":"citta"}');
 
         $this->withCookie('elenco_soci', '{"colonne":["citta"],"ordina":"citta"}');
@@ -214,9 +215,41 @@ class ColonneElencoSociTest extends TestCase
         $this->withCookie('elenco_soci', '{"colonne":[],"ordina":"-nome"}');
         $this->assertSame(['Verdi', 'Bianchi'], $this->elenco(['preset_id' => $preset->id]));
         $this->assertSame(['Bianchi', 'Verdi'], $this->elenco(['preset_id' => $preset->id, 'ordina' => '-citta']));
-        $this->get(route('soci.index', ['preset_id' => $preset->id, 'ordina' => '-citta']))
+        $this->get(route('soci.index', ['preset_id' => $preset->id, 'ordina' => '-citta', 'ricorda' => 1]))
             ->assertOk()->assertCookieMissing('elenco_soci')
             ->assertSee('<input type="hidden" name="preset_id" value="'.$preset->id.'">', false);
+
+        // Un filtro o un'altra pagina portano con sé l'ordine del preset, ma non è una scelta da ricordare
+        $this->get(route('soci.index', ['ajax' => 1, 'citta' => 'Asti', 'ordina' => 'citta']))->assertOk()->assertCookieMissing('elenco_soci');
+        $this->get(route('soci.index', ['page' => 1, 'ordina' => 'citta']))->assertOk()->assertCookieMissing('elenco_soci');
+    }
+
+    public function test_i_soci_selezionati_si_esportano_nell_ordine_dell_elenco(): void
+    {
+        $soci = collect(['10' => 'Bianchi', '2' => 'Verdi'])->map(fn (string $cognome, string|int $numero) => $this->socio($cognome, ['numero_socio' => (string) $numero]));
+        $this->assertStringContainsString('name="ordina" value="numero_socio" form="bulkForm"', (string) $this->actingAs($this->admin)
+            ->get(route('soci.index', ['ajax' => 1, 'tessera_stato' => 'all', 'ordina' => 'numero_socio']))->json('html'));
+
+        $ordine = function (array $parametri) use ($soci): array {
+            $file = $this->actingAs($this->admin)->post(route('soci.azioni-blocco.export'), ['soci_ids' => $soci->pluck('id')->values()->all()] + $parametri)->assertOk();
+            $righe = IOFactory::load($file->baseResponse->getFile()->getPathname())->getActiveSheet()->toArray();
+
+            return array_values(array_intersect(array_merge(...array_slice($righe, 1)), ['Bianchi', 'Verdi']));
+        };
+        $this->assertSame(['Bianchi', 'Verdi'], $ordine([]));
+        $this->assertSame(['Verdi', 'Bianchi'], $ordine(['ordina' => 'numero_socio']));
+        $this->assertSame(['Bianchi', 'Verdi'], $ordine(['ordina' => 'inventato']));
+    }
+
+    public function test_da_telefono_si_vede_anche_la_categoria_scelta(): void
+    {
+        $categoria = CategoriaSocio::create(['associazione_id' => $this->associazione->id, 'nome' => 'Ordinari']);
+        $this->socio('Verdi', ['categoria_socio_id' => $categoria->id]);
+        $scheda = fn (): string => explode('d-md-none', (string) $this->actingAs($this->admin)->get('/soci?tessera_stato=all&ajax=1')->json('html'))[1];
+
+        $this->assertStringContainsString('Ordinari', $scheda());
+        $this->withCookie('elenco_soci', '{"colonne":["stato"],"ordina":"nome"}');
+        $this->assertStringNotContainsString('Ordinari', $scheda());
     }
 
     public function test_l_ordine_vale_anche_con_un_gruppo_dinamico_e_nell_export(): void
@@ -245,6 +278,8 @@ class ColonneElencoSociTest extends TestCase
         $utente = Utente::factory()->create(['associazione_id' => $this->associazione->id]);
         $utente->syncRoles(['senza_soci']);
         $this->actingAs($utente);
+        // Nella stessa prova la coda dei cookie resta piena dalle richieste precedenti
+        app('cookie')->flushQueuedCookies();
         $this->post(route('soci.colonne'), ['colonne' => ['codice_fiscale']])->assertForbidden()->assertCookieMissing('elenco_soci');
         $this->get(route('soci.index', ['ordina' => 'codice_fiscale']))->assertForbidden()->assertDontSee('Verdi');
         $this->get(route('soci.index', ['ajax' => 1, 'ordina' => 'codice_fiscale']))->assertForbidden()->assertDontSee('Verdi');

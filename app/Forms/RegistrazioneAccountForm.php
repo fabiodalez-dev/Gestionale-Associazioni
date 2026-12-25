@@ -3,6 +3,7 @@
 namespace App\Forms;
 
 use App\Models\Associazione;
+use App\Services\Moduli\DocumentiModulo;
 use App\Support\PasswordPolicy;
 use Metalogico\Formello\FormelloField;
 
@@ -34,7 +35,7 @@ class RegistrazioneAccountForm extends ModuloFormello
             FormelloField::make('password_confirmation')->label(__('Conferma password'))->widget('password')->columns(6)->required()
                 ->extra('misuratore', false),
             FormelloField::make('privacy')->label(__('Ho letto e accetto'))->widget('consenso')->required()
-                ->extra('link_url', route('privacy-policy.show', $associazione->id))
+                ->extra('link_url', app(DocumentiModulo::class)->linkInformativa($associazione))
                 ->extra('link_testo', __('l\'informativa sulla privacy')),
         ];
     }

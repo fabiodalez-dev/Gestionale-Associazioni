@@ -29,6 +29,9 @@
             @endif
             @if ($consenso['obbligatorio'])<span class="text-danger ms-1" aria-hidden="true">*</span>@else<span class="text-muted small ms-1">({{ __('facoltativo') }})</span>@endif
         </label>
+        @if ($consenso['chiave'] === \App\Services\Moduli\RegistroConsensi::CHIAVE_STATUTO && ($familiariAmmessi ?? 0) > 0)
+            <div class="form-text">{{ __('Vale anche per i familiari minorenni che iscrivi con questo modulo, come genitore o tutore.') }}</div>
+        @endif
         @if ($erroreConsenso)<div class="invalid-feedback d-block">{{ $erroreConsenso }}</div>@endif
     </div>
 @endforeach

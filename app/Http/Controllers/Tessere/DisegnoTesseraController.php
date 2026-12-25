@@ -50,7 +50,13 @@ class DisegnoTesseraController extends Controller
             // Due clic insieme non fanno due modelli
             Associazione::query()->whereKey($associazioneId)->lockForUpdate()->firstOrFail();
 
-            return TesseraTemplate::query()->where('associazione_id', $associazioneId)->where('tipo_socio_id', $tipo?->id)->orderBy('created_at')->first()
+            // Eliminando un tipo di socio il suo modello diventa generico: tra
+            // più generici si apre quello che si stampa
+            $modelli = TesseraTemplate::query()->where('associazione_id', $associazioneId)->where('tipo_socio_id', $tipo?->id)
+                ->orderBy('created_at')->orderBy('id')->get();
+
+            return $modelli->first(fn (TesseraTemplate $modello): bool => $modello->attivo && $modello->disegno !== null)
+                ?? $modelli->first()
                 ?? TesseraTemplate::create([
                     'associazione_id' => $associazioneId,
                     'tipo_socio_id' => $tipo?->id,

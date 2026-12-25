@@ -32,6 +32,7 @@ use App\Models\SocioTag;
 use App\Models\StoricoAttivitaSocio;
 use App\Models\Tutela;
 use App\Models\ValoreCampoPersonalizzato;
+use App\Models\VerbaleFirmatario;
 use App\Services\PresenzeSede\AnonimizzaPresenzeService;
 use Illuminate\Support\Facades\DB;
 
@@ -57,6 +58,7 @@ class AnonimizzaSocio
         OpportunitaCrm::class => ['email', 'telefono', 'descrizione'],
         Istruttore::class => ['email', 'telefono', 'note'],
         FirmaDocumento::class => ['ip', 'user_agent'],
+        VerbaleFirmatario::class => ['ip', 'user_agent', 'codice'],
         Consenso::class => ['ip'],
     ];
 

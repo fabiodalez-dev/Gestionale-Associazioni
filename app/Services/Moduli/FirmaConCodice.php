@@ -5,6 +5,7 @@ namespace App\Services\Moduli;
 use App\Models\FirmaDocumento;
 use App\Models\RichiestaFirma;
 use App\Models\Socio;
+use App\Models\VerbaleFirmatario;
 use App\Notifications\Moduli\CodiceFirmaNotification;
 use App\Notifications\Moduli\DocumentoDaFirmareNotification;
 use App\Notifications\Moduli\DocumentoFirmatoNotification;
@@ -73,21 +74,11 @@ class FirmaConCodice
             throw ValidationException::withMessages(['canale' => 'Questo canale non è disponibile.']);
         }
 
-        $codice = sprintf('%06d', random_int(0, 999999));
-        DB::transaction(function () use ($firma, $canale, $codice): void {
+        $codice = DB::transaction(function () use ($firma, $canale): string {
             $bloccata = FirmaDocumento::query()->withoutGlobalScopes()->lockForUpdate()->findOrFail($firma->id);
-            $oggi = $bloccata->codici_il?->isToday() ? $bloccata->codici_oggi : 0;
-            if ($oggi >= self::CODICI_AL_GIORNO) {
-                throw ValidationException::withMessages(['canale' => 'Hai già chiesto '.self::CODICI_AL_GIORNO.' codici oggi. Riprova domani.']);
-            }
-            $bloccata->update([
-                'canale' => $canale,
-                'codice' => Hash::make($codice),
-                'codice_scade_il' => now()->addMinutes(self::MINUTI),
-                'tentativi' => 0,
-                'codici_oggi' => $oggi + 1,
-                'codici_il' => today(),
-            ]);
+            $bloccata->fill(['canale' => $canale]);
+
+            return $this->nuovoCodice($bloccata);
         });
 
         if ($numero !== null && $firma->associazione !== null) {
@@ -96,6 +87,45 @@ class FirmaConCodice
             // Non al socio come destinatario: il codice finirebbe anche nelle notifiche push
             Notification::route('mail', (string) $email)->notify(new CodiceFirmaNotification($firma, $codice));
         }
+    }
+
+    /**
+     * Salva l'hash di un codice nuovo e lo restituisce in chiaro. La riga
+     * dev'essere già bloccata nella transazione.
+     *
+     * @throws ValidationException
+     */
+    public function nuovoCodice(FirmaDocumento|VerbaleFirmatario $bloccata): string
+    {
+        $oggi = $bloccata->codici_il?->isToday() ? $bloccata->codici_oggi : 0;
+        if ($oggi >= self::CODICI_AL_GIORNO) {
+            throw ValidationException::withMessages(['canale' => 'Hai già chiesto '.self::CODICI_AL_GIORNO.' codici oggi. Riprova domani.']);
+        }
+        $codice = sprintf('%06d', random_int(0, 999999));
+        $bloccata->update([
+            'codice' => Hash::make($codice),
+            'codice_scade_il' => now()->addMinutes(self::MINUTI),
+            'tentativi' => 0,
+            'codici_oggi' => $oggi + 1,
+            'codici_il' => today(),
+        ]);
+
+        return $codice;
+    }
+
+    /** Null se il codice è giusto; un codice sbagliato conta come tentativo. Riga già bloccata. */
+    public function erroreCodice(FirmaDocumento|VerbaleFirmatario $bloccata, string $codice): ?string
+    {
+        if ($bloccata->codice === null || $bloccata->codice_scade_il?->isPast() || $bloccata->tentativi >= self::TENTATIVI) {
+            return 'Codice scaduto: chiedine un altro.';
+        }
+        if (! Hash::check($codice, $bloccata->codice)) {
+            $bloccata->increment('tentativi');
+
+            return 'Codice sbagliato.';
+        }
+
+        return null;
     }
 
     /**
@@ -117,13 +147,9 @@ class FirmaConCodice
             if (! $bloccata->aperta()) {
                 return 'Il documento non è più da firmare.';
             }
-            if ($bloccata->codice === null || $bloccata->codice_scade_il?->isPast() || $bloccata->tentativi >= self::TENTATIVI) {
-                return 'Codice scaduto: chiedine un altro.';
-            }
-            if (! Hash::check($dati['codice'], $bloccata->codice)) {
-                $bloccata->increment('tentativi');
-
-                return 'Codice sbagliato.';
+            $errore = $this->erroreCodice($bloccata, $dati['codice']);
+            if ($errore !== null) {
+                return $errore;
             }
             $bloccata->update([
                 'codice' => null,

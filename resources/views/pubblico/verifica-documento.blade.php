@@ -1,5 +1,5 @@
 {{--
-    Verifica pubblica di ricevute e attestati (#77).
+    Verifica pubblica di ricevute, attestati (#77) e verbali firmati con codice.
     Variabili: $stato (null = modulo vuoto | valido | annullato | non_trovato),
     $documento (?DocumentoVerificabile), $associazione (?Associazione), $inserito (codice digitato).
     Solo l'istantanea salvata all'emissione: nominativo abbreviato, niente codice fiscale.
@@ -56,6 +56,11 @@
                                     <p><strong>{{ __('Importo:') }}</strong> &euro; {{ number_format((float) $documento->importo, 2, ',', '.') }}</p>
                                 @endif
                                 <p><strong>{{ __('Emessa il:') }}</strong> {{ $documento->data_documento?->format('d/m/Y') }}</p>
+                            @elseif ($documento->tipo === 'verbale')
+                                @if ($documento->riferimento)<p><strong>{{ __('Verbale n.:') }}</strong> {{ $documento->riferimento }}</p>@endif
+                                <p><strong>{{ __('Data della riunione:') }}</strong> {{ $documento->data_documento?->format('d/m/Y') }}</p>
+                                <p class="text-break"><strong>{{ __('Impronta del testo firmato:') }}</strong> <span class="codice">{{ $documento->impronta }}</span></p>
+                                <p class="small text-muted">{{ __('Confronta l\'impronta con quella stampata sul verbale: se è diversa, il testo non è quello firmato.') }}</p>
                             @else
                                 <p><strong>{{ __('Anno:') }}</strong> {{ $documento->riferimento }}</p>
                                 @if ($documento->ore !== null)

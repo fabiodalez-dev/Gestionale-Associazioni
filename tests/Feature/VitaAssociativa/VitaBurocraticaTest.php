@@ -1021,6 +1021,10 @@ class VitaBurocraticaTest extends TestCase
         // 21 aprile: il rendiconto va in Trasparenza e il verbale lo cita
         $this->vai('2026-04-21 09:00:00');
         $this->come($this->segretario)->post(route('documenti.trasparenza', $rendiconto), ['categoria_pubblica' => 'bilancio'])->assertSessionHas('success');
+        // Il verbale è firmato: il testo non si tocca finché non si riapre, e le firme cadono
+        $this->put(route('verbali.update', $verbale), $this->datiVerbale($verbale, ['deliberazioni' => 'Altro']))->assertSessionHas('error');
+        $this->post(route('verbali.riapri', $verbale))->assertSessionHas('success');
+        $this->assertSame(0, VerbaleFirmatario::query()->where('verbale_id', $verbale->id)->whereNotNull('firmato_at')->count());
         $this->put(route('verbali.update', $verbale), $this->datiVerbale($verbale, [
             'deliberazioni' => $verbale->deliberazioni."\nIl rendiconto è pubblicato in Trasparenza (rendiconto-2025.pdf).",
         ]))->assertRedirect(route('verbali.index'));

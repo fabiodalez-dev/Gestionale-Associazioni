@@ -7,6 +7,7 @@ use App\Models\DocumentoVerificabile;
 use App\Models\Quota;
 use App\Models\Ricevuta;
 use App\Models\Socio;
+use App\Models\Verbale;
 use App\Services\Tessere\TesseraQrService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -118,6 +119,26 @@ class DocumentoVerificaService
                 return $documento;
             }
         }
+    }
+
+    /**
+     * Codice del verbale, creato alla prima firma con codice e annullato se si
+     * riapre. Niente titolo: la verifica è pubblica.
+     */
+    public function perVerbale(Verbale $verbale, string $impronta): DocumentoVerificabile
+    {
+        return $this->diVerbale($verbale) ?? $this->crea($verbale, DocumentoVerificabile::TIPO_VERBALE, [
+            'chiave_valida' => DocumentoVerificabile::TIPO_VERBALE.':'.$verbale->getKey(),
+            'associazione_id' => $verbale->associazione_id,
+            'riferimento' => $verbale->numero_completo,
+            'data_documento' => $verbale->data_riunione->toDateString(),
+            'impronta' => $impronta,
+        ]);
+    }
+
+    public function diVerbale(Verbale $verbale): ?DocumentoVerificabile
+    {
+        return $this->perOrigine($verbale)->whereNull('annullato_at')->first();
     }
 
     private static function stesseOre(DocumentoVerificabile $documento, float $totale): bool

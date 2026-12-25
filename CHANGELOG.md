@@ -7,6 +7,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 ### Novità
 
 - **Ammissione dei soci in una seduta del direttivo.** Da «Richieste iscrizione» si scelgono le domande e si portano in una riunione del direttivo; nella pagina «Ammissione di nuovi soci» della riunione si registra una sola delibera. Il voto vale per tutti, con un voto diverso per il singolo candidato se serve, e ogni domanda è ammessa, respinta con il motivo o rinviata. Chi è rinviato resta in attesa. Il PDF «Allegato al verbale» ha l'elenco, i voti e le righe per le firme: prima della delibera è una bozza da portare in riunione, dopo si aggiunge da solo agli allegati del verbale. La data di nascita nel PDF è spenta e si accende nelle impostazioni del modulo di iscrizione. La pagina non è disponibile a chi vede solo alcune sedi (#206).
+- **Verbali firmati con un codice.** Dalla finestra di un verbale si manda a ogni firmatario un link personale: legge testo e allegati e firma con un codice ricevuto via email. Restano data, ora, indirizzo IP e impronta di ciò che ha letto, e il PDF ha un codice di verifica pubblico. Dalla prima firma testo e allegati non si cambiano; «Riapri» annulla tutte le firme e lo scrive nel registro delle modifiche. Chi non riceve email firma su carta: la segreteria lo segna e si legge «Firmato su carta», come per le firme già registrate, che restano valide. Il pulsante «Libro dei verbali» prepara un PDF unico per organo e anno, con indice e pagine numerate; gli allegati sono elencati, non riportati.
 
 ## [0.11.1] - 2026-12-24
 

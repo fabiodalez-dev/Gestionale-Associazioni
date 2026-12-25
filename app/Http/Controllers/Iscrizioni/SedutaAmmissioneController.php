@@ -126,6 +126,9 @@ class SedutaAmmissioneController extends Controller
             return $this->allaSeduta($riunione);
         }
         $verbale = $riunione->verbale()->first();
+        if ($verbale?->firmato()) {
+            return $this->allaSeduta($riunione)->with('warning', 'Delibera registrata. Il verbale è già firmato, quindi l\'allegato non è stato aggiunto: riapri il verbale per metterlo.');
+        }
         if ($verbale !== null && Gate::allows('update', $verbale)) {
             try {
                 $this->allegato->allega($seduta, $verbale, $this->utente($request)->id);

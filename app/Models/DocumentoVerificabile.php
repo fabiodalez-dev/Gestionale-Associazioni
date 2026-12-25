@@ -9,7 +9,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * Documento verificabile pubblicamente con un codice breve (#77): ricevuta
- * di una quota o attestato annuale di volontariato.
+ * di una quota, attestato annuale di volontariato o verbale firmato.
  *
  * Il codice (12 caratteri Crockford base32, stampato come XXXX-XXXX-XXXX
  * insieme al QR) è la capability della verifica: si può digitare a mano e
@@ -31,6 +31,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $data_documento
  * @property string|null $importo
  * @property string|null $ore
+ * @property string|null $impronta
  * @property Carbon|null $annullato_at
  * @property string|null $chiave_valida
  */
@@ -42,6 +43,8 @@ class DocumentoVerificabile extends Model
     public const TIPO_RICEVUTA = 'ricevuta';
 
     public const TIPO_ATTESTATO_VOLONTARIATO = 'attestato_volontariato';
+
+    public const TIPO_VERBALE = 'verbale';
 
     public const STATO_VALIDO = 'valido';
 
@@ -62,6 +65,7 @@ class DocumentoVerificabile extends Model
         'data_documento',
         'importo',
         'ore',
+        'impronta',
         'annullato_at',
         'chiave_valida',
     ];
@@ -106,6 +110,7 @@ class DocumentoVerificabile extends Model
         return match ($this->tipo) {
             self::TIPO_RICEVUTA => 'Ricevuta di pagamento quota',
             self::TIPO_ATTESTATO_VOLONTARIATO => 'Attestato di volontariato',
+            self::TIPO_VERBALE => 'Verbale firmato con codice',
             default => 'Documento',
         };
     }

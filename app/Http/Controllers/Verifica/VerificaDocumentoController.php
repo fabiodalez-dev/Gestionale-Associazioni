@@ -76,6 +76,7 @@ class VerificaDocumentoController extends Controller
                 'data_documento' => $documento->data_documento?->toDateString(),
                 'importo' => $documento->importo,
                 'ore' => $documento->ore,
+                'impronta' => $documento->impronta,
                 'annullato_il' => $documento->annullato_at?->toDateString(),
             ],
         ], 200, self::NOINDEX, JSON_UNESCAPED_UNICODE);

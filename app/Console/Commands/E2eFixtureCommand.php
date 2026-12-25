@@ -31,6 +31,7 @@ use App\Models\Tessera;
 use App\Models\Turno;
 use App\Models\TurnoAssegnazione;
 use App\Models\Utente;
+use App\Models\VerbaleFirmatario;
 use App\Models\VotazioneRiunione;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Iscrizioni\ApprovazioneIscrizioneService;
@@ -122,6 +123,7 @@ class E2eFixtureCommand extends Command
             'crea-movimento-progetto' => $this->creaMovimentoProgetto(),
             'crea-riunione' => $this->creaRiunione(),
             'stato-riunione' => $this->statoRiunione(),
+            'firma-verbale' => $this->firmaVerbale(),
             'seed-adempimenti' => $this->seedAdempimenti(),
             'crea-contatto-esterno' => $this->creaContattoEsterno(),
             'crea-sponsor' => $this->creaSponsor(),
@@ -1281,6 +1283,26 @@ class E2eFixtureCommand extends Command
             'stato' => $riunione->stato,
             'carica_socio_id' => $caricaSocioId,
         ];
+    }
+
+    /**
+     * Link personale di firma dell'ultimo verbale di --socio. Il codice nel
+     * database è cifrato: se è già stato chiesto, al suo posto ne mette uno noto.
+     *
+     * @return array<string, mixed>
+     */
+    private function firmaVerbale(): array
+    {
+        $firmatario = VerbaleFirmatario::withoutGlobalScopes()->where('socio_id', (string) $this->option('socio'))->latest()->first();
+        if ($firmatario === null) {
+            return ['error' => 'firmatario non trovato'];
+        }
+        $codice = $firmatario->codice === null ? null : '246810';
+        if ($codice !== null) {
+            $firmatario->update(['codice' => Hash::make($codice)]);
+        }
+
+        return ['url' => $firmatario->invitato_il === null ? null : $firmatario->link(), 'codice' => $codice];
     }
 
     /**

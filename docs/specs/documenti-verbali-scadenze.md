@@ -416,6 +416,10 @@ Implementare con Policies; il vincolo *hard* irrinunciabile è lo scoping tenant
    (`verbale_id`, `socio_id`/`utente_id`, `ruolo` es. Presidente/Segretario, `firmato_at`)
    in sostituzione/affiancamento del campo testo `presenti`. In migrazione dati,
    `presenti` resta come testo libero legacy.
+   Si firma con un codice via email dal proprio link (`metodo` = `codice`, con impronta di testo e
+   allegati) oppure su carta (`metodo` = `carta`, o vuoto per le firme precedenti). Dalla prima firma
+   testo e allegati sono bloccati; `verbali.riapri` annulla firme, approvazione e codice di verifica.
+   «Libro dei verbali»: un PDF per organo e anno, preparato in coda.
 3. **Promemoria reali per scadenze**: command schedulato giornaliero che seleziona le
    scadenze `Attiva` con `data_scadenza - oggi <= promemoria_giorni` e invia Notification
    (mail/database) all'assegnatario o agli admin del tenant; tracciare l'invio

@@ -49,9 +49,11 @@
             </div>
 
             @if ($online)
-                <div class="alert {{ $online === RimborsoPrenotazione::ONLINE_IN_CORSO ? 'alert-info' : 'alert-warning' }} mt-3 mb-0" role="status">
+                <div class="alert {{ in_array($online, [RimborsoPrenotazione::ONLINE_IN_CORSO, RimborsoPrenotazione::ONLINE_RESTITUITO], true) ? 'alert-info' : 'alert-warning' }} mt-3 mb-0" role="status">
                     @if ($online === RimborsoPrenotazione::ONLINE_IN_CORSO)
                         <strong>Rimborso in corso su {{ $nomeOnline }}</strong>, chiesto il {{ $rimborso->online_avviato_at?->timezone('Europe/Rome')->format('d/m/Y H:i') }}. Lo controlliamo ogni ora.
+                    @elseif ($online === RimborsoPrenotazione::ONLINE_RESTITUITO)
+                        <strong>Restituito con {{ $nomeOnline }}.</strong>
                     @elseif ($online === RimborsoPrenotazione::ONLINE_VERIFICA)
                         <strong>Da verificare.</strong> Il rimborso è stato chiesto a {{ $nomeOnline }} il {{ $rimborso->online_avviato_at?->timezone('Europe/Rome')->format('d/m/Y H:i') }}, ma non sappiamo se è partito. Cercalo nella dashboard di {{ $nomeOnline }}: se c'è, segnalo come fatto; se non c'è, segnalo come non partito.
                     @else
@@ -69,7 +71,7 @@
                             <button type="submit" class="btn btn-primary">Rimborsa con {{ $nomeOnline }}</button>
                         </form>
                     @endif
-                    @if (in_array($online, [RimborsoPrenotazione::ONLINE_IN_CORSO, RimborsoPrenotazione::ONLINE_VERIFICA], true))
+                    @if (in_array($online, RimborsoPrenotazione::ONLINE_APERTI, true))
                         <div class="d-flex flex-wrap gap-2 mt-3">
                             <form method="POST" action="{{ route('rimborsi-eventi.controlla', $rimborso) }}">@csrf<button type="submit" class="btn btn-outline-primary">Controlla adesso</button></form>
                             @if (! $rimborso->inMano())

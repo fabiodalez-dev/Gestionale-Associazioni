@@ -16,6 +16,7 @@ use App\Http\Controllers\Economia\RaccoltaFondiController;
 use App\Http\Controllers\Economia\RendicontoCassaController;
 use App\Http\Controllers\Economia\ReportEconomicoController;
 use App\Http\Controllers\Economia\RimborsiSportiviController;
+use App\Http\Controllers\Economia\RimborsoPrenotazioneController;
 use App\Http\Controllers\Economia\RimborsoSpeseController;
 use App\Http\Controllers\Economia\ScadenzarioController;
 use App\Http\Controllers\Economia\SollecitoQuoteController;
@@ -138,6 +139,11 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::put('/lotterie/{manifestazione}', [ManifestazioneSorteController::class, 'update'])->name('sorte.update');
     Route::delete('/lotterie/{manifestazione}', [ManifestazioneSorteController::class, 'destroy'])->name('sorte.destroy');
     Route::get('/lotterie/{manifestazione}/pdf/{documento}', [ManifestazioneSorteController::class, 'pdf'])->name('sorte.pdf');
+
+    // Rimborsi degli eventi annullati o rinviati
+    Route::get('/rimborsi-eventi', [RimborsoPrenotazioneController::class, 'index'])->name('rimborsi-eventi.index');
+    Route::post('/rimborsi-eventi/{rimborso}/fatto', [RimborsoPrenotazioneController::class, 'fatto'])->name('rimborsi-eventi.fatto');
+    Route::post('/rimborsi-eventi/{rimborso}/non-dovuto', [RimborsoPrenotazioneController::class, 'nonDovuto'])->name('rimborsi-eventi.non-dovuto');
 
     Route::get('/raccolte-fondi', [RaccoltaFondiController::class, 'index'])->name('raccolte.index');
     Route::post('/raccolte-fondi', [RaccoltaFondiController::class, 'store'])->name('raccolte.store');

@@ -17,7 +17,7 @@
                 @foreach ($chiave === 'passate' ? $lezioni[$chiave]->reverse() : $lezioni[$chiave] as $lezione)
                     <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2" href="{{ route('area-soci.lezioni.show', $lezione) }}">
                         <span>
-                            <span class="fw-semibold">{{ $lezione->corso->nome ?? $lezione->titolo }}</span>
+                            <span class="fw-semibold">{{ $lezione->corso->nome ?? $lezione->titolo }}</span> @include('eventi._badge-cambio', ['evento' => $lezione])
                             <span class="d-block small text-muted">{{ $lezione->data_evento->translatedFormat('D d/m, H:i') }}{{ $lezione->data_fine ? '–'.$lezione->data_fine->format('H:i') : '' }}{{ $lezione->luogo ? ' · '.$lezione->luogo : '' }}</span>
                         </span>
                         <i class="bi bi-chevron-right" aria-hidden="true"></i>

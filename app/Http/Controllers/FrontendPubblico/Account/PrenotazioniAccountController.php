@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\FrontendPubblico\Account;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\FrontendPubblico\RinvioPubblicoController;
 use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Evento;
@@ -96,6 +97,10 @@ class PrenotazioniAccountController extends Controller
             'associazione' => $associazione,
             'prenotazione' => $prenotazione,
             'evento' => $prenotazione->evento,
+            // Rinvio ancora aperto: stessa pagina del link nell'email
+            'urlRinvio' => $puoAnnullare && $prenotazione->evento !== null && app(PrenotazioneService::class)->rispondeAlRinvio($prenotazione, $prenotazione->evento)
+                ? RinvioPubblicoController::url($prenotazione, $prenotazione->evento)
+                : null,
             'qrSvg' => $prenotazione->stato === Prenotazione::STATO_CONFERMATA
                 ? $this->biglietti->qrSvg($prenotazione)
                 : null,
@@ -232,6 +237,10 @@ class PrenotazioniAccountController extends Controller
 
         if ($evento === null) {
             return false;
+        }
+
+        if (app(PrenotazioneService::class)->rispondeAlRinvio($prenotazione, $evento)) {
+            return true;
         }
 
         $termine = $evento->data_evento->copy()->subHours((int) $evento->annullamento_entro_ore);

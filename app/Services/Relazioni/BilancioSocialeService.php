@@ -202,7 +202,7 @@ class BilancioSocialeService
             ->values()
             ->all();
 
-        $eventi = Evento::query()
+        $eventi = Evento::query()->nonAnnullati()
             ->tap($this->tra('data_evento', $inizio, $fine))
             ->where('stato_pubblicazione', '!=', Evento::STATO_BOZZA)
             ->get(['id', 'solo_soci', 'prezzo', 'serie_id']);

@@ -20,7 +20,7 @@
     $emailActive = request()->routeIs('comunicazioni.*', 'email-templates.*', 'email-coda.*', 'email-log.*', 'email-recapiti.*', 'email-impostazioni.*', 'email-anteprime.*', 'annunci.*', 'newsletter.*', 'sondaggi.*', 'moduli-online.*', 'discussioni.*', 'rubrica-soci.*', 'lettere.*');
     $apiActive = request()->routeIs('api-keys.*', 'api-docs.*', 'webhook.*');
     $registroActive = request()->routeIs('libro-soci.*', 'cessazioni.*', 'morosita.*', 'organi-sociali.*');
-    $economiaActive = request()->routeIs('prima-nota.*', 'report-economico.*', 'rendiconto-cassa.*', 'cinque-per-mille.*', 'fatture.*', 'fatture-ricevute.*', 'donazioni.*', 'categorie-movimento.*', 'riepilogo-iva.*', 'raccolte.*', 'sorte.*', 'rimborsi.*', 'rimborsi-sportivi.*', 'preventivo.*', 'banca.*', 'sepa.*', 'conti.*');
+    $economiaActive = request()->routeIs('prima-nota.*', 'report-economico.*', 'rendiconto-cassa.*', 'cinque-per-mille.*', 'fatture.*', 'fatture-ricevute.*', 'donazioni.*', 'categorie-movimento.*', 'riepilogo-iva.*', 'raccolte.*', 'sorte.*', 'rimborsi.*', 'rimborsi-sportivi.*', 'rimborsi-eventi.*', 'preventivo.*', 'banca.*', 'sepa.*', 'conti.*');
     // Piano "Organizzazione 3": volontari/turni, spazi, inventario, progetti, riunioni e decisioni
     $organizzazioneActive = request()->routeIs('turni.*', 'volontari.*', 'abilitazioni.*', 'spazi.*', 'attrezzature.*', 'revisioni-inventario.*', 'prestiti.*', 'progetti.*', 'riunioni.*', 'decisioni.*', 'modelli-delibera.*', 'elezioni.*', 'proposte.*', 'conflitti.*');
     // Piano "Organizzazione 3": mini-CRM, sponsor e referral
@@ -364,6 +364,9 @@
                             @can('viewAny', \App\Models\RimborsoSpese::class)
                                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('rimborsi.*') ? 'active' : '' }}" href="{{ $nav('rimborsi.index') }}"><i class="bi bi-receipt-cutoff"></i>Rimborsi volontari</a></li>
                                 @if ($asdAttiva)<li class="nav-item"><a class="nav-link {{ request()->routeIs('rimborsi-sportivi.*') ? 'active' : '' }}" href="{{ $nav('rimborsi-sportivi.index') }}"><i class="bi bi-trophy"></i>Rimborsi sportivi</a></li>@endif
+                            @endcan
+                            @can('viewAny', \App\Models\RimborsoPrenotazione::class)
+                                <li class="nav-item"><a class="nav-link {{ request()->routeIs('rimborsi-eventi.*') ? 'active' : '' }}" href="{{ $nav('rimborsi-eventi.index') }}"><i class="bi bi-calendar-x"></i>Rimborsi degli eventi</a></li>
                             @endcan
                             @can('viewAny', \App\Models\VocePreventivo::class)
                                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('preventivo.*') ? 'active' : '' }}" href="{{ $nav('preventivo.index') }}"><i class="bi bi-clipboard-data"></i>Preventivo</a></li>

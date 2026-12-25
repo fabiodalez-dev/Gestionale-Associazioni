@@ -46,6 +46,7 @@ class ListaAttesaPromuovibile implements RegolaIntegrita
 
         $eventi = DB::table('eventi')
             ->whereNull('eventi.deleted_at')
+            ->whereNull('eventi.annullato_at')
             ->where('eventi.data_evento', '>=', now())
             ->whereExists(fn ($q) => $q->selectRaw('1')->from('prenotazioni as attesa')
                 ->whereColumn('attesa.evento_id', 'eventi.id')

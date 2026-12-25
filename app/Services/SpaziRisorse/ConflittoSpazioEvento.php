@@ -25,7 +25,7 @@ class ConflittoSpazioEvento
      */
     public function perEvento(Evento $evento): array
     {
-        if ($evento->spazio_id === null) {
+        if ($evento->spazio_id === null || $evento->isAnnullato()) {
             return [];
         }
 
@@ -82,7 +82,7 @@ class ConflittoSpazioEvento
      */
     private function eventiInOverlap(Evento $evento, CarbonInterface $inizio, CarbonInterface $fine)
     {
-        return Evento::query()
+        return Evento::query()->nonAnnullati()
             ->where('spazio_id', $evento->spazio_id)
             ->whereKeyNot($evento->getKey())
             ->where('data_evento', '<', $fine)

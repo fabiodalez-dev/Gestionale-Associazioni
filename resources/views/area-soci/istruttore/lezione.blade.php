@@ -5,7 +5,7 @@
 @section('content')
     <div class="pt-3 pb-2 mb-3 border-bottom">
         <a class="small" href="{{ route('area-soci.lezioni') }}"><i class="bi bi-arrow-left me-1"></i>I miei corsi</a>
-        <h1 class="h2">{{ $lezione->corso->nome ?? $lezione->titolo }}</h1>
+        <h1 class="h2">{{ $lezione->corso->nome ?? $lezione->titolo }} @include('eventi._badge-cambio', ['evento' => $lezione])</h1>
         <p class="text-muted mb-0">{{ $lezione->data_evento->translatedFormat('l d F, H:i') }}{{ $lezione->luogo ? ' · '.$lezione->luogo : '' }}</p>
     </div>
 

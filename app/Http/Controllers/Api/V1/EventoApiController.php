@@ -92,6 +92,7 @@ class EventoApiController extends Controller
                     'descrizione' => $evento->descrizione,
                     'data_evento' => $evento->data_evento->format('Y-m-d H:i:s'),
                     'luogo' => $evento->luogo,
+                    'annullato' => $evento->isAnnullato(),
                 ];
 
                 if ($client->isGlobale()) {
@@ -141,6 +142,7 @@ class EventoApiController extends Controller
                 'descrizione' => $evento->descrizione,
                 'data_evento' => $evento->data_evento->format('Y-m-d H:i:s'),
                 'luogo' => $evento->luogo,
+                'annullato' => $evento->isAnnullato(),
             ],
             'partecipanti' => $partecipanti->map(fn (EventoPartecipante $p) => [
                 'stato_partecipazione' => $p->stato_partecipazione,
@@ -173,6 +175,10 @@ class EventoApiController extends Controller
 
         if (! $evento) {
             return $this->error(404, 'not_found', 'Evento non trovato.');
+        }
+
+        if ($evento->isAnnullato()) {
+            return $this->error(400, 'evento_annullato', 'Evento annullato: nessun check-in.');
         }
 
         // Da qui in poi il tenant è SEMPRE quello dell'evento

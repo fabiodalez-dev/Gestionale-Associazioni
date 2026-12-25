@@ -85,6 +85,7 @@ class GoogleCalendarController extends Controller
         Evento::query()->withoutGlobalScopes()
             ->where('associazione_id', $associazione->id)
             ->where('stato_pubblicazione', Evento::STATO_PUBBLICATO)
+            ->nonAnnullati()
             ->where('data_evento', '>=', now()->startOfDay())
             ->select('id')
             ->lazyById()

@@ -40,7 +40,7 @@ class DashboardController extends Controller
         $stats = [
             'total_soci' => Socio::query()->count(),
             'soci_attivi' => Socio::query()->where('stato', 'Attivo')->count(),
-            'eventi_mese' => Evento::query()
+            'eventi_mese' => Evento::query()->nonAnnullati()
                 ->whereBetween('data_evento', [now()->startOfMonth(), now()->endOfMonth()])
                 ->count(),
             'quote_pagate' => Quota::query()
@@ -53,7 +53,7 @@ class DashboardController extends Controller
                 ->count(),
         ];
 
-        $prossimiEventi = Evento::query()
+        $prossimiEventi = Evento::query()->nonAnnullati()
             ->where('data_evento', '>=', $oggi)
             ->orderBy('data_evento')
             ->limit(5)
@@ -141,7 +141,7 @@ class DashboardController extends Controller
         }
 
         // Riempimento dei prossimi 5 eventi pubblicati (posti confermati / capienza)
-        $riempimento = Evento::query()
+        $riempimento = Evento::query()->nonAnnullati()
             ->pubblicati()
             ->where('data_evento', '>=', now())
             ->orderBy('data_evento')

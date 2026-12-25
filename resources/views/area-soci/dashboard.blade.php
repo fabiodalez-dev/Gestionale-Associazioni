@@ -91,7 +91,7 @@
                                 <div class="who-cell">
                                     <span class="event-date"><b>{{ $evento->data_evento?->format('d') }}</b><small>{{ $evento->data_evento?->locale('it')->translatedFormat('M') }}</small></span>
                                     <div class="min-w-0">
-                                        <div class="who-name">{{ $evento->titolo }}</div>
+                                        <div class="who-name">{{ $evento->titolo }} @include('eventi._badge-cambio')</div>
                                         <div class="who-sub">
                                             {{ $evento->data_evento?->format('H:i') !== '00:00' ? 'ore '.$evento->data_evento?->format('H:i') : '' }}
                                             @if ($evento->luogo)

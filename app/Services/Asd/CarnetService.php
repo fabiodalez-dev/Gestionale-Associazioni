@@ -121,7 +121,7 @@ class CarnetService
      */
     public function scalaPerLezione(Socio $socio, Evento $evento, ?Utente $operatore = null): EsitoScalo
     {
-        if ($evento->corso_id === null || $this->impostazioni($socio) === null) {
+        if ($evento->corso_id === null || $evento->isAnnullato() || $this->impostazioni($socio) === null) {
             return new EsitoScalo(EsitoScalo::NON_APPLICABILE);
         }
 
@@ -140,7 +140,7 @@ class CarnetService
     /** Che cosa farebbe scalaPerLezione(), senza scalare. */
     public function valutaLezione(Socio $socio, Evento $evento): EsitoScalo
     {
-        return $evento->corso_id === null || $this->impostazioni($socio) === null
+        return $evento->corso_id === null || $evento->isAnnullato() || $this->impostazioni($socio) === null
             ? new EsitoScalo(EsitoScalo::NON_APPLICABILE)
             : $this->valuta(Carnet::query()->withoutGlobalScopes()->where('associazione_id', $socio->associazione_id)->where('socio_id', $socio->id)->get(), $socio, $evento);
     }
@@ -287,6 +287,30 @@ class CarnetService
             // Storno concorrente arrivato prima: vale il suo
             return CarnetMovimento::query()->withoutGlobalScopes()->where('storno_di_id', $scalo->id)->firstOrFail();
         }
+    }
+
+    /**
+     * Restituisce gli ingressi già scalati per una lezione annullata.
+     *
+     * @return int ingressi restituiti
+     */
+    public function restituisciPerLezione(Evento $lezione, ?Utente $operatore = null): int
+    {
+        $restituiti = 0;
+        $scali = CarnetMovimento::query()->withoutGlobalScopes()->where('associazione_id', $lezione->associazione_id)
+            ->where('evento_id', $lezione->id)->where('tipo', CarnetMovimento::TIPO_SCALO)
+            ->whereNotIn('id', CarnetMovimento::query()->withoutGlobalScopes()->whereNotNull('storno_di_id')->select('storno_di_id'))
+            ->orderBy('id')->get();
+        foreach ($scali as $scalo) {
+            try {
+                $this->storna($scalo, $operatore, 'Lezione annullata');
+                $restituiti++;
+            } catch (ValidationException) {
+                // Carnet annullato o già pieno: non c'è niente da restituire
+            }
+        }
+
+        return $restituiti;
     }
 
     /**

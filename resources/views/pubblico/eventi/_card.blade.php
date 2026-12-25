@@ -21,7 +21,8 @@
                     <i class="bi bi-person-badge me-1"></i>{{ __('Riservato ai soci') }}
                 </span>
             @endif
-            @if ($esaurito)
+            @include('eventi._badge-cambio')
+            @if ($esaurito && ! $evento->isAnnullato())
                 @if ($evento->lista_attesa_attiva)
                     <span class="badge text-bg-warning text-nowrap">{{ __('Lista d\'attesa') }}</span>
                 @else
@@ -41,7 +42,7 @@
             @else
                 <span class="badge text-bg-success">{{ __('Gratuito') }}</span>
             @endif
-            @if ($posti !== null && ! $esaurito)
+            @if ($posti !== null && ! $esaurito && ! $evento->isAnnullato())
                 <span class="text-muted small ms-2">{{ $posti }} {{ $posti === 1 ? __('posto rimasto') : __('posti rimasti') }}</span>
             @endif
         </p>

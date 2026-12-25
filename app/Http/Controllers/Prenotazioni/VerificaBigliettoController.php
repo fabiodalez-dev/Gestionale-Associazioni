@@ -66,9 +66,9 @@ class VerificaBigliettoController extends Controller
             return ['non_valida', null, 'Biglietto non trovato.'];
         }
 
-        // Evento eliminato (nel cestino, la relazione non lo carica): la
-        // data non esiste più, il biglietto non vale qualunque sia lo stato
-        if ($prenotazione->evento === null) {
+        // Evento annullato o eliminato (nel cestino la relazione non lo carica):
+        // il biglietto non vale qualunque sia lo stato
+        if ($prenotazione->evento === null || $prenotazione->evento->isAnnullato()) {
             return ['non_valida', $prenotazione, 'Evento annullato: il biglietto non è più valido.'];
         }
 

@@ -54,6 +54,7 @@ class LlmsTxt
             ->withoutGlobalScope('sede')
             ->forAssociazione($associazione->id)
             ->pubblici()
+            ->nonAnnullati()
             ->where('data_evento', '>=', now())
             ->orderBy('data_evento')
             ->limit(self::MAX_EVENTI)

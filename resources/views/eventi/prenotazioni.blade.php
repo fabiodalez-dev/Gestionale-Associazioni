@@ -23,6 +23,7 @@
             <p class="text-muted mb-0">
                 {{ $evento->titolo }} &middot; {{ $evento->data_evento?->format('d/m/Y H:i') }}
                 @if ($evento->luogo) &middot; {{ $evento->luogo }} @endif
+                @include('eventi._badge-cambio')
             </p>
         </div>
         <div class="d-flex gap-2 flex-wrap">
@@ -33,6 +34,9 @@
                class="btn btn-outline-primary">
                 <i class="bi bi-download me-1"></i>Esporta CSV
             </a>
+            @can('update', $evento)
+                <a href="{{ route('eventi.cambio.show', $evento) }}" class="btn btn-outline-secondary"><i class="bi bi-calendar-x me-1"></i>Annulla o rinvia</a>
+            @endcan
             <form method="POST" action="{{ route('eventi.prenotazioni.promuovi', $evento) }}" class="m-0"
                   data-conferma="Promuovere la lista d'attesa (FIFO, nei limiti della capienza)?">
                 @csrf
@@ -151,7 +155,14 @@
                                     <span class="badge {{ $badgeClass }}">{{ $badgeLabel }}</span>
                                     @if ($prenotazione->stato === Prenotazione::STATO_ANNULLATA && $prenotazione->motivo_annullamento)
                                         <div class="text-muted small">{{ $prenotazione->motivo_annullamento }}</div>
+                                    @elseif ($prenotazione->rinvio_risposta === Prenotazione::RINVIO_CONFERMA)
+                                        <div class="text-success small">Ha confermato la nuova data</div>
+                                    @elseif ($prenotazione->rinvio_risposta === Prenotazione::RINVIO_ATTESA && $evento->rinviato_at)
+                                        <div class="text-muted small">Non ha risposto al rinvio</div>
                                     @endif
+                                    @foreach ($prenotazione->rimborsi as $rimborso)
+                                        <div class="small {{ $rimborso->stato === \App\Models\RimborsoPrenotazione::DA_FARE ? 'text-danger' : 'text-muted' }}">Rimborso € {{ number_format((float) $rimborso->importo, 2, ',', '.') }}: {{ mb_strtolower(\App\Models\RimborsoPrenotazione::STATI[$rimborso->stato] ?? $rimborso->stato) }}</div>
+                                    @endforeach
                                 </td>
                                 <td>
                                     @if ((float) $prenotazione->importo_totale > 0)

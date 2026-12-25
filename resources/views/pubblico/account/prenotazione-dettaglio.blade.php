@@ -20,6 +20,16 @@
         <div class="alert alert-danger" role="alert">{{ $errors->first('annulla') }}</div>
     @endif
 
+    @if ($evento?->isAnnullato())
+        <div class="alert alert-danger" role="alert"><strong>{{ __('L\'evento è stato annullato.') }}</strong> {{ $evento->avviso_cambio }}</div>
+    @elseif ($urlRinvio !== null)
+        <div class="alert alert-warning" role="alert">
+            <strong>{{ __('L\'evento ha una nuova data.') }}</strong>
+            {{ __('Prima era il :data.', ['data' => $evento->rinviato_dal?->format('d/m/Y H:i')]) }} {{ $evento->avviso_cambio }}
+            <a href="{{ $urlRinvio }}" class="btn btn-primary d-block d-sm-inline-block mt-2">{{ __('Conferma o rinuncia') }}</a>
+        </div>
+    @endif
+
     @if ($prenotazione->stato === \App\Models\Prenotazione::STATO_IN_APPROVAZIONE)
         <div class="alert alert-info" role="alert">
             <i class="bi bi-person-check me-1"></i>
@@ -161,7 +171,7 @@
                                 <i class="bi bi-x-circle me-1"></i>{{ __('Annulla prenotazione') }}
                             </button>
                         </form>
-                        @if ($prenotazione->stato === \App\Models\Prenotazione::STATO_CONFERMATA && $evento?->data_evento !== null)
+                        @if ($prenotazione->stato === \App\Models\Prenotazione::STATO_CONFERMATA && $evento?->data_evento !== null && $urlRinvio === null)
                             <p class="text-muted small mt-2 mb-0">
                                 {{ __('Annullabile fino a :annullamento_entro_ore ore prima dell\'evento.', ['annullamento_entro_ore' => (int) $evento->annullamento_entro_ore]) }}
                             </p>

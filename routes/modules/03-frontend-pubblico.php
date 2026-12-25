@@ -23,6 +23,7 @@ use App\Http\Controllers\FrontendPubblico\PagamentoPrenotazioneController;
 use App\Http\Controllers\FrontendPubblico\PasswordResetController;
 use App\Http\Controllers\FrontendPubblico\PrenotazioneController;
 use App\Http\Controllers\FrontendPubblico\RegistrazioneController;
+use App\Http\Controllers\FrontendPubblico\RinvioPubblicoController;
 use App\Http\Controllers\FrontendPubblico\SafeguardingPubblicoController;
 use App\Http\Controllers\FrontendPubblico\SitemapController;
 use App\Http\Controllers\FrontendPubblico\VerificaEmailController;
@@ -368,4 +369,16 @@ Route::prefix('a/{associazione:slug}')
                 // Tessera + quote: SOLO se l'account è collegato a un socio
                 Route::get('/tessera', [TesseraQuoteController::class, 'show'])->name('tessera');
             });
+    });
+
+// Risposta al rinvio di un evento: link personale firmato, valido fino al
+// termine. Funziona anche a sito spento, perché l'email è già partita.
+Route::prefix('a/{associazione:slug}')
+    ->middleware([RisolviTenantPubblico::class.':'.RisolviTenantPubblico::ANCHE_SPENTO, 'signed'])
+    ->whereUuid('prenotazione')->whereNumber('rinvio')
+    ->group(function (): void {
+        Route::get('/rinvio/{prenotazione}/{rinvio}', [RinvioPubblicoController::class, 'show'])
+            ->middleware('throttle:30,1')->name('pubblico.rinvio.show');
+        Route::post('/rinvio/{prenotazione}/{rinvio}', [RinvioPubblicoController::class, 'store'])
+            ->middleware('throttle:10,1')->name('pubblico.rinvio.store');
     });

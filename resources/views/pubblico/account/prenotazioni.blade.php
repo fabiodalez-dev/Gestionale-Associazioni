@@ -47,7 +47,7 @@
                     <tbody>
                         @foreach ($prenotazioni as $prenotazione)
                             <tr>
-                                <td class="fw-semibold">{{ $prenotazione->evento?->titolo }}</td>
+                                <td class="fw-semibold">{{ $prenotazione->evento?->titolo }} @include('eventi._badge-cambio', ['evento' => $prenotazione->evento])</td>
                                 <td class="text-nowrap">{{ $prenotazione->evento?->data_evento?->format('d/m/Y H:i') }}</td>
                                 <td>{{ $prenotazione->posti }}</td>
                                 <td class="font-monospace">{{ $prenotazione->codice }}</td>

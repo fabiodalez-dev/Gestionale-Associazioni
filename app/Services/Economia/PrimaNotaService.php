@@ -79,6 +79,8 @@ class PrimaNotaService
 
     public const CATEGORIA_RIMBORSI_VOLONTARI = 'Rimborsi ai volontari';
 
+    public const CATEGORIA_RIMBORSI_EVENTI = 'Rimborsi degli eventi';
+
     public const CATEGORIA_COMMISSIONI = 'Commissioni sui pagamenti online';
 
     /**
@@ -89,7 +91,7 @@ class PrimaNotaService
      */
     public const CATEGORIE_AUTOMATICHE = [
         CategoriaMovimento::TIPO_ENTRATA => [self::CATEGORIA_QUOTE, self::CATEGORIA_CORSI, self::CATEGORIA_SPAZI, self::CATEGORIA_EVENTI, self::CATEGORIA_DONAZIONI, FattureService::CATEGORIA_ENTRATE],
-        CategoriaMovimento::TIPO_USCITA => [self::CATEGORIA_COMPENSI, FattureService::CATEGORIA_ENTRATE, self::CATEGORIA_SEPA_RESTITUITI, self::CATEGORIA_RIMBORSI_DONAZIONI, self::CATEGORIA_RIMBORSI_VOLONTARI, self::CATEGORIA_COMMISSIONI],
+        CategoriaMovimento::TIPO_USCITA => [self::CATEGORIA_COMPENSI, FattureService::CATEGORIA_ENTRATE, self::CATEGORIA_SEPA_RESTITUITI, self::CATEGORIA_RIMBORSI_DONAZIONI, self::CATEGORIA_RIMBORSI_VOLONTARI, self::CATEGORIA_RIMBORSI_EVENTI, self::CATEGORIA_COMMISSIONI],
     ];
 
     /**

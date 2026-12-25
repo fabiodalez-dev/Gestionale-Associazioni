@@ -6,7 +6,7 @@
 <div class="d-flex justify-content-between align-items-end pb-3 mb-4 border-bottom">
     <div>
         <h1 class="h2 mb-1"><i class="bi bi-shield-check me-2"></i>Ruoli e permessi</h1>
-        <p class="text-muted mb-0">Assegna le cariche allo staff dell'associazione: i permessi dei ruoli assegnati si sommano.</p>
+        <p class="text-muted mb-0">Assegna le cariche allo staff dell'associazione: se una persona ne ha più di una valgono i permessi di tutte.</p>
     </div>
 </div>
 
@@ -29,6 +29,11 @@
                             <strong>{{ $utente->nome_completo }}</strong>
                             <div class="small text-muted">{{ $utente->email }}</div>
                             @unless ($utente->attivo)<span class="badge bg-secondary-subtle text-secondary-emphasis">Disattivato</span>@endunless
+                            @if ($utente->accessoScaduto())
+                                <span class="badge bg-danger-subtle text-danger-emphasis">Accesso finito il {{ $utente->accesso_fino_al->format('d/m/Y') }}</span>
+                            @elseif ($utente->accesso_fino_al)
+                                <span class="badge bg-warning-subtle text-warning-emphasis">Accesso fino al {{ $utente->accesso_fino_al->format('d/m/Y') }}</span>
+                            @endif
                         </td>
                         <td>
                             @if ($utente->isAdminAssociazione())
@@ -95,6 +100,11 @@
                                             </div>
                                         </fieldset>
                                     @endif
+                                    <div class="mt-3">
+                                        <label class="form-label fw-medium mb-1" for="fine-{{ $utente->id }}">Accesso fino al (facoltativo)</label>
+                                        <input type="date" class="form-control w-auto" id="fine-{{ $utente->id }}" name="accesso_fino_al" value="{{ $utente->accesso_fino_al?->toDateString() }}">
+                                        <div class="form-text">Per un incarico a termine, come un revisore. Dopo quel giorno non entra più, neppure se è già collegato. Ti avvisiamo una settimana prima. Vuoto: nessuna scadenza.</div>
+                                    </div>
                                     <button type="submit" class="btn btn-primary btn-sm mt-3"><i class="bi bi-check-lg me-1"></i>Salva ruoli e sedi</button>
                                 </form>
                             </td>

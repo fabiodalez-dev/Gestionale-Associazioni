@@ -42,7 +42,7 @@
     <div class="table-responsive mb-3"><table class="table align-middle">
         <thead><tr><th>Donatore</th><th>Frequenza</th><th>Ricevute</th><th class="text-end">Importo</th><th></th></tr></thead>
         <tbody>@foreach ($ricorrenti as $ricorrenza)
-            <tr><td>{{ $ricorrenza->donatore_nome ?: $ricorrenza->donatore_email }}</td><td>{{ \App\Models\DonazioneRicorrente::FREQUENZE[$ricorrenza->frequenza] ?? '' }}</td><td>{{ $ricorrenza->donazioni_count }}</td><td class="text-end text-nowrap">&euro; {{ number_format((float) $ricorrenza->importo, 2, ',', '.') }}</td>
+            <tr><td>{{ $ricorrenza->donatore_nome ?: ($recapiti ? $ricorrenza->donatore_email : 'Senza nome') }}</td><td>{{ \App\Models\DonazioneRicorrente::FREQUENZE[$ricorrenza->frequenza] ?? '' }}</td><td>{{ $ricorrenza->donazioni_count }}</td><td class="text-end text-nowrap">&euro; {{ number_format((float) $ricorrenza->importo, 2, ',', '.') }}</td>
                 <td class="text-end">@can('update', $ricorrenza)<form method="POST" action="{{ route('donazioni.ricorrenti.ferma', $ricorrenza) }}" data-conferma="Fermare gli addebiti futuri?">@csrf<button type="submit" class="btn btn-sm btn-outline-danger">Ferma</button></form>@endcan</td></tr>
         @endforeach</tbody>
     </table></div>
@@ -81,7 +81,7 @@
             <tr>
                 <th>Data</th>
                 <th>Donatore</th>
-                <th>Email</th>
+                @if ($recapiti)<th>Email</th>@endif
                 <th class="text-end">Importo</th>
                 <th>Stato</th>
                 <th>Gateway</th>
@@ -99,7 +99,7 @@
                             <span class="badge bg-secondary ms-1" title="Il nome non è mostrato pubblicamente">anonima</span>
                         @endif
                     </td>
-                    <td>{{ $donazione->donatore_email ?: '—' }}</td>
+                    @if ($recapiti)<td>{{ $donazione->donatore_email ?: '—' }}</td>@endif
                     <td class="text-end fw-semibold">&euro; {{ number_format((float) $donazione->importo, 2, ',', '.') }}</td>
                     <td><span class="badge bg-{{ $badgeStato[$donazione->stato] ?? 'secondary' }}">{{ ucfirst(str_replace('_', ' ', $donazione->stato)) }}</span></td>
                     <td>{{ $donazione->gateway ? ucfirst($donazione->gateway) : '—' }}</td>
@@ -119,7 +119,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="8" class="text-center text-muted py-4">Nessuna donazione ricevuta.</td></tr>
+                <tr><td colspan="{{ $recapiti ? 8 : 7 }}" class="text-center text-muted py-4">Nessuna donazione ricevuta.</td></tr>
             @endforelse
         </tbody>
     </table>

@@ -44,7 +44,7 @@
     <div class="col-6 col-md-2"><label class="form-label small mb-1" for="anno">Anno</label><input type="number" class="form-control form-control-sm" id="anno" name="anno" min="2023" max="{{ now()->year + 1 }}" value="{{ $anno }}"></div>
     <div class="col-6 col-md-3"><label class="form-label small mb-1" for="trimestre">Trimestre</label><select class="form-select form-select-sm" id="trimestre" name="trimestre">@foreach ([1 => 'gennaio-marzo', 2 => 'aprile-giugno', 3 => 'luglio-settembre', 4 => 'ottobre-dicembre'] as $n => $nome)<option value="{{ $n }}" @selected($trimestre === $n)>{{ $nome }}</option>@endforeach</select></div>
     <div class="col-auto"><button type="submit" class="btn btn-sm btn-outline-primary">Mostra</button></div>
-    @if ($tutte && $righe->isNotEmpty())<div class="col-auto"><a class="btn btn-sm btn-outline-secondary" href="{{ route('rimborsi-sportivi.export', ['anno' => $anno, 'trimestre' => $trimestre]) }}">Scarica CSV</a></div>@endif
+    @if ($tutte && $righe->isNotEmpty() && auth()->user()->vedeRecapiti())<div class="col-auto"><a class="btn btn-sm btn-outline-secondary" href="{{ route('rimborsi-sportivi.export', ['anno' => $anno, 'trimestre' => $trimestre]) }}">Scarica CSV</a></div>@endif
 </form>
 
 <div class="card mb-4">

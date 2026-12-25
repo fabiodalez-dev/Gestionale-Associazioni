@@ -13,7 +13,7 @@
 @endphp
 <div class="d-flex justify-content-between flex-wrap align-items-center pt-3 pb-2 mb-3 border-bottom gap-2">
     <div>
-        <div class="small text-muted"><a href="{{ route('istruttori.index') }}">{{ \App\Support\ParolaDocente::in('Istruttori') }}</a></div>
+        @can('viewAny', \App\Models\Istruttore::class)<div class="small text-muted"><a href="{{ route('istruttori.index') }}">{{ \App\Support\ParolaDocente::in('Istruttori') }}</a></div>@endcan
         <h1 class="h2"><i class="bi bi-cash-stack me-2"></i>Compensi {{ $anno }}</h1>
         <p class="text-muted mb-0">Per anno solare: pagato = compensi con data di pagamento nell'anno; da pagare = liquidati e non ancora pagati.</p>
     </div>
@@ -69,8 +69,10 @@
                     <td>
                         @if ($riga['istruttore']->trashed())
                             {{ $riga['istruttore']->nome_completo }} <span class="badge bg-secondary">Eliminato</span>
-                        @else
+                        @elseif (auth()->user()->can('view', $riga['istruttore']))
                             <a href="{{ route('istruttori.show', $riga['istruttore']) }}">{{ $riga['istruttore']->nome_completo }}</a>
+                        @else
+                            {{ $riga['istruttore']->nome_completo }}
                         @endif
                     </td>
                     <td class="text-end text-nowrap">{{ $euro($riga['pagato']) }}@if ($riga['rimborsi'] > 0)<div class="small text-muted">più {{ $euro($riga['rimborsi']) }} di rimborsi forfettari</div>@endif</td>

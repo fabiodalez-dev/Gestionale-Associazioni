@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Notifications\Auth\ResetPasswordUtente;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -58,6 +59,7 @@ class Utente extends Authenticatable
         'password_hash',
         'ruolo',
         'attivo',
+        'accesso_fino_al',
         'last_login',
     ];
 
@@ -80,6 +82,8 @@ class Utente extends Authenticatable
         return [
             'limitato_sedi' => 'boolean',
             'attivo' => 'boolean',
+            'accesso_fino_al' => 'date',
+            'accesso_avvisato_per' => 'date',
             'last_login' => 'datetime',
             'password_hash' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
@@ -93,6 +97,13 @@ class Utente extends Authenticatable
      */
     protected static function booted(): void
     {
+        // La data di fine riguarda un operatore in quella associazione: un
+        // amministratore non ne ha mai una, così nessuno resta chiuso fuori
+        static::saving(function (self $utente): void {
+            if ($utente->accesso_fino_al !== null && (! $utente->isOperatore() || ($utente->exists && $utente->isDirty('associazione_id')))) {
+                $utente->accesso_fino_al = null;
+            }
+        });
         static::updated(function (self $utente): void {
             if ($utente->wasChanged('password_hash') || ($utente->wasChanged('attivo') && ! $utente->attivo)) {
                 CalendarioFeedToken::revocaTutti($utente);
@@ -118,7 +129,7 @@ class Utente extends Authenticatable
      */
     public function invitoValido(?string $nonce): bool
     {
-        if (! $this->attivo) {
+        if (! $this->puoEntrare()) {
             return false;
         }
 
@@ -180,6 +191,42 @@ class Utente extends Authenticatable
     public function sendPasswordResetNotification($token): void
     {
         $this->notify(new ResetPasswordUtente($token));
+    }
+
+    /** Account attivo e non oltre la data di fine, compresa. */
+    public function puoEntrare(): bool
+    {
+        return $this->attivo && ! $this->accessoScaduto();
+    }
+
+    public function accessoScaduto(): bool
+    {
+        return $this->isOperatore() && $this->accesso_fino_al !== null
+            && $this->accesso_fino_al->toDateString() < now('Europe/Rome')->toDateString();
+    }
+
+    /**
+     * Come puoEntrare(), per gli elenchi e gli avvisi.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeConAccesso(Builder $query): Builder
+    {
+        return $query->where('attivo', true)->where(fn (Builder $q) => $q
+            ->where('ruolo', '!=', self::RUOLO_OPERATORE)
+            ->orWhereNull('accesso_fino_al')
+            ->orWhereDate('accesso_fino_al', '>=', now('Europe/Rome')->toDateString()));
+    }
+
+    /**
+     * Codice fiscale, email e indirizzo di soci, donatori e clienti dentro le
+     * pagine economiche: a chi vede i soci e a chi prepara quei documenti.
+     * Agli altri (il revisore) restano nomi e importi.
+     */
+    public function vedeRecapiti(): bool
+    {
+        return $this->can('viewAny', Socio::class) || $this->can('create', Movimento::class);
     }
 
     public function isSuperAdmin(): bool

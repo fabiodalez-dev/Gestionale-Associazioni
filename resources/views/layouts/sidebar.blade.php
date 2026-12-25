@@ -20,7 +20,7 @@
     $emailActive = request()->routeIs('comunicazioni.*', 'email-templates.*', 'email-coda.*', 'email-log.*', 'email-recapiti.*', 'email-impostazioni.*', 'email-anteprime.*', 'annunci.*', 'newsletter.*', 'sondaggi.*', 'moduli-online.*', 'discussioni.*', 'rubrica-soci.*', 'lettere.*');
     $apiActive = request()->routeIs('api-keys.*', 'api-docs.*', 'webhook.*');
     $registroActive = request()->routeIs('libro-soci.*', 'cessazioni.*', 'morosita.*', 'organi-sociali.*');
-    $economiaActive = request()->routeIs('prima-nota.*', 'movimenti-ricorrenti.*', 'report-economico.*', 'rendiconto-cassa.*', 'cinque-per-mille.*', 'fatture.*', 'fatture-ricevute.*', 'donazioni.*', 'categorie-movimento.*', 'riepilogo-iva.*', 'raccolte.*', 'sorte.*', 'rimborsi.*', 'rimborsi-sportivi.*', 'preventivo.*', 'previsione-cassa.*', 'banca.*', 'sepa.*', 'conti.*');
+    $economiaActive = request()->routeIs('prima-nota.*', 'movimenti-ricorrenti.*', 'report-economico.*', 'rendiconto-cassa.*', 'cinque-per-mille.*', 'fatture.*', 'fatture-ricevute.*', 'donazioni.*', 'categorie-movimento.*', 'riepilogo-iva.*', 'raccolte.*', 'sorte.*', 'rimborsi.*', 'rimborsi-sportivi.*', 'preventivo.*', 'previsione-cassa.*', 'banca.*', 'sepa.*', 'conti.*', 'fascicolo.*');
     // Piano "Organizzazione 3": volontari/turni, spazi, inventario, progetti, riunioni e decisioni
     $organizzazioneActive = request()->routeIs('turni.*', 'volontari.*', 'abilitazioni.*', 'spazi.*', 'attrezzature.*', 'revisioni-inventario.*', 'prestiti.*', 'progetti.*', 'riunioni.*', 'decisioni.*', 'modelli-delibera.*', 'elezioni.*', 'proposte.*', 'conflitti.*');
     // Piano "Organizzazione 3": mini-CRM, sponsor e referral
@@ -124,11 +124,13 @@
                         <i class="bi bi-grid-1x2"></i>Dashboard
                     </a>
                 </li>
+                @can('viewAny', \App\Models\AttivitaAdmin::class)
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('attivita-admin.*') ? 'active' : '' }}" href="{{ $nav('attivita-admin.index') }}">
                         <i class="bi bi-check2-square"></i>Attività
                     </a>
                 </li>
+                @endcan
                 @if ($can('scadenze.view'))
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('scadenzario.*') ? 'active' : '' }}" href="{{ $nav('scadenzario.index') }}">
@@ -136,11 +138,13 @@
                     </a>
                 </li>
                 @endif
+                @if ($can('struttura.view'))
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('statistiche-annuali.*') ? 'active' : '' }}" href="{{ $nav('statistiche-annuali.index') }}">
                         <i class="bi bi-graph-up-arrow"></i>Statistiche annuali
                     </a>
                 </li>
+                @endif
                 @if ($can('documenti.view'))
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('bilancio-sociale.*') ? 'active' : '' }}" href="{{ $nav('bilancio-sociale.index') }}">
@@ -245,8 +249,9 @@
                 $asdTesseramenti = $asdAttiva && $can('tessere.view');
                 $asdCorsi = $corsiAttivi && $can('corsi.view');
                 $asdIstruttori = $corsiAttivi && $can('istruttori.view');
+                $asdCompensi = $corsiAttivi && auth()->user()?->can('viewAny', \App\Models\CompensoIstruttore::class);
             @endphp
-            @if ($asdCertificati || $asdTesseramenti || $asdCorsi || $asdIstruttori)
+            @if ($asdCertificati || $asdTesseramenti || $asdCorsi || $asdIstruttori || $asdCompensi)
             <p class="sidebar-heading">{{ $asdAttiva ? 'Sport' : 'Corsi e laboratori' }}</p>
             <ul class="nav flex-column" data-gruppo="{{ $asdAttiva ? 'sport' : 'corsi' }}">
                 @if ($asdCertificati)
@@ -293,6 +298,8 @@
                         <i class="bi bi-person-video3"></i>{{ \App\Support\ParolaDocente::in('Istruttori') }}
                     </a>
                 </li>
+                @endif
+                @if ($asdCompensi)
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('compensi-istruttori.*') ? 'active' : '' }}" href="{{ $nav('compensi-istruttori.index') }}">
                         <i class="bi bi-cash-stack"></i>{{ \App\Support\ParolaDocente::in('Compensi istruttori') }}
@@ -369,6 +376,9 @@
                             @can('viewAny', \App\Models\VocePreventivo::class)
                                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('preventivo.*') ? 'active' : '' }}" href="{{ $nav('preventivo.index') }}"><i class="bi bi-clipboard-data"></i>Preventivo</a></li>
                                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('previsione-cassa.*') ? 'active' : '' }}" href="{{ $nav('previsione-cassa.index') }}"><i class="bi bi-calendar-range"></i>Previsione di cassa</a></li>
+                            @endcan
+                            @can('viewAny', \App\Models\RendicontoCassa::class)
+                                <li class="nav-item"><a class="nav-link {{ request()->routeIs('fascicolo.*') ? 'active' : '' }}" href="{{ $nav('fascicolo.index') }}"><i class="bi bi-archive"></i>Fascicolo dell'esercizio</a></li>
                             @endcan
                         </ul>
                     </div>

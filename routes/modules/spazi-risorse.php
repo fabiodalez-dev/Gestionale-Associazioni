@@ -3,6 +3,7 @@
 use App\Http\Controllers\AreaSoci\SpaziController as SpaziAreaSociController;
 use App\Http\Controllers\SpaziRisorse\AttrezzaturaController;
 use App\Http\Controllers\SpaziRisorse\ControlloAttrezzaturaController;
+use App\Http\Controllers\SpaziRisorse\MezzoController;
 use App\Http\Controllers\SpaziRisorse\PrenotazioneSpazioController;
 use App\Http\Controllers\SpaziRisorse\PrestitoAttrezzaturaController;
 use App\Http\Controllers\SpaziRisorse\RevisioneInventarioController;
@@ -86,6 +87,19 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         ->whereUuid('intervento')->name('attrezzature.interventi.uscita');
     Route::delete('/attrezzature/interventi/{intervento}', [ControlloAttrezzaturaController::class, 'elimina'])
         ->whereUuid('intervento')->name('attrezzature.interventi.destroy');
+
+    // ---- Mezzi e fogli di viaggio ----
+    Route::get('/mezzi', [MezzoController::class, 'index'])->name('mezzi.index');
+    Route::get('/mezzi/{attrezzatura}', [MezzoController::class, 'show'])
+        ->whereUuid('attrezzatura')->name('mezzi.show');
+    Route::put('/mezzi/{attrezzatura}', [MezzoController::class, 'update'])
+        ->whereUuid('attrezzatura')->name('mezzi.update');
+    Route::post('/mezzi/{attrezzatura}/viaggi', [MezzoController::class, 'parte'])
+        ->whereUuid('attrezzatura')->name('mezzi.parte');
+    Route::put('/mezzi/viaggi/{viaggio}/rientro', [MezzoController::class, 'rientra'])
+        ->whereUuid('viaggio')->name('mezzi.rientra');
+    Route::delete('/mezzi/viaggi/{viaggio}', [MezzoController::class, 'elimina'])
+        ->whereUuid('viaggio')->name('mezzi.viaggi.destroy');
 
     // ---- #64 Revisione inventariale ----
     Route::get('/inventario/revisioni', [RevisioneInventarioController::class, 'index'])

@@ -55,7 +55,8 @@ class AttrezzaturaRequest extends FormRequest
             ],
             'categoria' => ['nullable', 'string', 'max:100'],
             'descrizione' => ['nullable', 'string', 'max:5000'],
-            'quantita' => ['required', 'integer', 'min:1', 'max:4294967295'],
+            // Targa e chilometri sono di un pezzo solo
+            'quantita' => ['required', 'integer', 'min:1', $attrezzatura instanceof Attrezzatura && $attrezzatura->mezzo ? 'max:1' : 'max:4294967295'],
             'valore_unitario' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
             'stato' => ['required', Rule::in(Attrezzatura::STATI)],
             'spazio_id' => [
@@ -75,6 +76,7 @@ class AttrezzaturaRequest extends FormRequest
     {
         return [
             'codice_inventario.regex' => 'Il codice inventario può contenere solo lettere, numeri e i simboli . _ / -',
+            'quantita.max' => 'La quantità massima è :max. Per un mezzo è sempre 1.',
         ];
     }
 

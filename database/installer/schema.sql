@@ -333,6 +333,9 @@ CREATE TABLE `attrezzature` (
   `ubicazione` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `mezzo` tinyint(1) NOT NULL DEFAULT '0',
+  `targa` varchar(15) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `chilometri` int unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_attrezzature_codice_inventario` (`associazione_id`,`codice_inventario`),
   KEY `attrezzature_spazio_id_foreign` (`spazio_id`),
@@ -4645,6 +4648,32 @@ CREATE TABLE `verbali` (
   CONSTRAINT `verbali_evento_id_foreign` FOREIGN KEY (`evento_id`) REFERENCES `eventi` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `viaggi_mezzo`;
+CREATE TABLE `viaggi_mezzo` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `attrezzatura_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `autista` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `progetto_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `motivo` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `partito_il` datetime NOT NULL,
+  `km_partenza` int unsigned NOT NULL,
+  `rientrato_il` datetime DEFAULT NULL,
+  `km_rientro` int unsigned DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `viaggi_mezzo_associazione_id_foreign` (`associazione_id`),
+  KEY `viaggi_mezzo_socio_id_foreign` (`socio_id`),
+  KEY `viaggi_mezzo_progetto_id_foreign` (`progetto_id`),
+  KEY `viaggi_mezzo_attrezzatura_id_partito_il_index` (`attrezzatura_id`,`partito_il`),
+  CONSTRAINT `viaggi_mezzo_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `viaggi_mezzo_attrezzatura_id_foreign` FOREIGN KEY (`attrezzatura_id`) REFERENCES `attrezzature` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `viaggi_mezzo_progetto_id_foreign` FOREIGN KEY (`progetto_id`) REFERENCES `progetti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `viaggi_mezzo_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `violazioni_dati`;
 CREATE TABLE `violazioni_dati` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -5011,6 +5040,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_160000_create_conservazione_tables', 1),
 ('2026_12_26_170000_create_esportazioni_table', 1),
 ('2026_12_26_180000_create_beneficiari_tables', 1),
-('2026_12_26_210001_create_controlli_attrezzatura_tables', 1);
+('2026_12_26_210001_create_controlli_attrezzatura_tables', 1),
+('2026_12_26_211001_create_viaggi_mezzo_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

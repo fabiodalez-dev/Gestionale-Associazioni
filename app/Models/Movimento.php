@@ -135,6 +135,8 @@ class Movimento extends Model implements HasMedia
         // La riga della banca abbinata torna fra quelle da abbinare
         static::deleting(function (Movimento $movimento): void {
             RigaBanca::allTenants()->where('movimento_id', $movimento->id)->update(['stato' => RigaBanca::STATO_NUOVA, 'movimento_id' => null]);
+            // E la data di un movimento ricorrente torna da registrare
+            PropostaMovimento::allTenants()->where('movimento_id', $movimento->id)->update(['stato' => PropostaMovimento::DA_REGISTRARE, 'movimento_id' => null]);
         });
     }
 

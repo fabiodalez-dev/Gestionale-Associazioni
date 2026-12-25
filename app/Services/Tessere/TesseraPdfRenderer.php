@@ -53,10 +53,11 @@ class TesseraPdfRenderer
     }
 
     /**
-     * Risposta HTTP con il PDF inline (filename tessera_{numero_socio}.pdf).
+     * Risposta HTTP con il PDF inline (filename tessera_{numero_socio}.pdf,
+     * se chi chiama non ne passa un altro).
      * Il formato sceglie vista e carta (issue #47); senza formato resta l'A4 storico.
      */
-    public function render(Tessera $tessera, FormatoStampaTessera $formato = FormatoStampaTessera::A4, bool $scarica = false): Response
+    public function render(Tessera $tessera, FormatoStampaTessera $formato = FormatoStampaTessera::A4, bool $scarica = false, ?string $nome = null): Response
     {
         /** @var Associazione $associazione */
         $associazione = $tessera->associazione()->firstOrFail();
@@ -64,7 +65,8 @@ class TesseraPdfRenderer
         $card = $this->datiCard($tessera, $associazione, $formato !== FormatoStampaTessera::A4, $formato);
         $socio = $card['socio'];
 
-        $nome = 'tessera_'.($socio->numero_socio ?: 'socio').'.pdf';
+        // Con una barra nel numero il nome del file darebbe errore 500
+        $nome ??= 'tessera_'.(preg_replace('/[^A-Za-z0-9_-]/', '', (string) $socio->numero_socio) ?: 'socio').'.pdf';
         if ($formato !== FormatoStampaTessera::A4) {
             return $this->pdfCard($associazione, collect([$card]), $formato, $nome, $scarica);
         }

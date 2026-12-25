@@ -25,6 +25,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Controlli e interventi di mezzi e attrezzature.** Nella scheda di ogni bene dell'inventario si scrivono i controlli da ricordare, per esempio revisione, assicurazione o batteria: ogni quanti mesi o una volta sola, prossima data, fornitore e costo previsto. Le date sono nello scadenzario e, se per quel controllo si scrivono i giorni di anticipo, parte un'email agli amministratori. Ogni intervento si registra con data, costo, nota e file, e la prossima data si calcola da sola. Il costo può diventare un'uscita in prima nota: si sceglie ogni volta. **Un bene «fuori uso» ora è fermo e non si presta**, con tutti i suoi pezzi; quelli già in prestito rientrano come sempre. Quali controlli servono e ogni quanto lo decide l'associazione.
 - **Mezzi e fogli di viaggio.** Nella scheda di un bene si può dire che è un mezzo, con targa e chilometri. La nuova pagina Organizzazione, Mezzi mostra chi è in viaggio. Dal telefono si registrano partenza e rientro: chi guida, chilometri, motivo e, se serve, il progetto. I chilometri non tornano indietro, si fa un viaggio per volta e un mezzo fuori uso non parte. Chi guida trova i viaggi nell'esportazione dei suoi dati, e in Registri privacy, Conservazione si può scegliere dopo quanto tempo togliere il nome. I fogli si compilano dal pannello, non dall'area soci.
 
+### Correzioni
+
+- **Ricerca nell'elenco soci.** Scrivendo nella ricerca o cambiando un filtro la pagina si ricaricava ogni volta e il cursore usciva dal campo. Ora si aggiorna solo l'elenco, e chi usa un lettore di schermo sente quanti soci sono stati trovati.
+
 ## [0.12.0] - 2026-12-25
 
 Tessere da disegnare e da inviare per email, ammissione dei soci in seduta, iscrizioni online più chiare, invii programmati, controlli fiscali e accesso con Google. 10 migration che aggiungono solo tabelle e colonne; tre variabili di configurazione nuove, tutte facoltative.

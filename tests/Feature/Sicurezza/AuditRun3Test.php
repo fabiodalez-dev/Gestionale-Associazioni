@@ -552,7 +552,7 @@ class AuditRun3Test extends TestCase
         {
             public int $chiamate = 0;
 
-            protected function provider(PaymentGatewaySetting $config): PayPalClient
+            protected function provider(PaymentGatewaySetting $config, int $tentativi = 2): PayPalClient
             {
                 $this->chiamate++;
 

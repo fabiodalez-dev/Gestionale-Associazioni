@@ -1181,7 +1181,7 @@ B181,"Brindisi Montagna",PZ,attivo
 B182,Brinzio,VA,attivo
 B183,Briona,NO,attivo
 B184,Brione,BS,attivo
-B185,Brione,BS,attivo
+B185,Brione,TN,attivo
 B186,"Brioni Maggiore",,soppresso
 B187,Briosco,MB,attivo
 B188,Brisighella,RA,attivo
@@ -10386,6 +10386,41 @@ M401,"Barbarano Mossano",,attivo
 M402,"Borgo Veneto",,attivo
 M403,Corigliano-Rossano,,attivo
 M427,"Lusiana Conco",,attivo
+M404,"Valle Cannobina",VB,attivo
+M405,"Val di Chy",TO,attivo
+M406,"Borgocarbonara",MN,attivo
+M407,"Terre d'Adige",TN,attivo
+M408,"Barberino Tavarnelle",FI,attivo
+M409,"Tresignana",FE,attivo
+M410,"Riva del Po",FE,attivo
+M411,"Sorbolo Mezzani",PR,attivo
+M412,"Solbiate con Cagno",CO,attivo
+M413,"Sassocorvaro Auditore",PU,attivo
+M414,"Quaregna Cerreto",BI,attivo
+M415,"Valchiusa",TO,attivo
+M416,"Gattico-Veruno",NO,attivo
+M417,"Valdilana",BI,attivo
+M418,"Piadena Drizzona",CR,attivo
+M419,"Colli Verdi",PV,attivo
+M420,"Lu e Cuccaro Monferrato",AL,attivo
+M421,"Borgo Valbelluna",BL,attivo
+M422,"Pieve del Grappa",TV,attivo
+M423,"Valbrenta",VI,attivo
+M424,"Vermezzo con Zelo",MI,attivo
+M425,"Cadrezzate con Osmate",VA,attivo
+M426,"Colceresa",VI,attivo
+M428,"Presicce-Acquarica",LE,attivo
+M429,"Borgo d'Anaunia",TN,attivo
+M430,"Novella",TN,attivo
+M431,"Ville di Fiemme",TN,attivo
+M432,"Misiliscemi",TP,attivo
+M433,"Bardello con Malgesso e Bregano",VA,attivo
+M434,"Moransengo-Tonengo",AT,attivo
+M435,"Uggiate con Ronago",CO,attivo
+M436,"Sovizzo",VI,attivo
+M437,"Setteville",BL,attivo
+M438,"Santa Caterina d'Este",PD,attivo
+M439,"Castegnero Nanto",VI,attivo
 Z100,Albania,EE,estero
 Z101,Andorra,EE,estero
 Z102,Austria,EE,estero

@@ -245,8 +245,9 @@ class CodiceFiscaleDecoderTest extends TestCase
         // codice catastale del codice vecchio
         $this->put(route('soci.update', $socio), [
             'numero_socio' => $socio->numero_socio,
-            'nome' => $socio->nome,
-            'cognome' => $socio->cognome,
+            // Nome giusto per il codice nuovo: gli avvisi guardano anche quello
+            'nome' => 'Anna',
+            'cognome' => 'Bianchi',
             'email' => $socio->email,
             'codice_fiscale' => self::CF_FEMMINA_MILANO,
             'codice_catastale_nascita' => 'H501',

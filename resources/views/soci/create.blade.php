@@ -49,7 +49,7 @@
     </div>
 
     <form method="POST" action="{{ route('soci.store') }}" id="wizardIscrizione" data-passo-iniziale="{{ $passoErrore }}" novalidate
-          data-verifica-url="{{ route('soci.verifica-dati') }}">
+          data-verifica-url="{{ route('soci.verifica-dati') }}" data-calcolo-cf="{{ route('soci.calcolo-codice-fiscale') }}" data-calcolo-cf-auto>
         @csrf
 
         <ol class="stepper card" aria-label="Passi dell'iscrizione">
@@ -97,7 +97,8 @@
                                     <label class="form-label" for="codice_fiscale">Codice fiscale{{ $star('codice_fiscale') }}</label>
                                     <input type="text" class="form-control mono text-uppercase @error('codice_fiscale') is-invalid @enderror" id="codice_fiscale" name="codice_fiscale" maxlength="16" @required($req('codice_fiscale')) autocomplete="off" value="{{ old('codice_fiscale') }}">
                                     <div class="invalid-feedback" data-feedback="codice_fiscale">@error('codice_fiscale'){{ $message }}@enderror</div>
-                                    <div class="form-text" data-hint="codice_fiscale">Se valido, compila da solo data, sesso e luogo di nascita.</div>
+                                    <div class="form-text" data-hint="codice_fiscale">Se valido, compila da solo data, sesso e luogo di nascita. Se è vuoto, viene proposto da nome, cognome, data, sesso e luogo.</div>
+                                    <div class="form-text" data-calcolo-cf-messaggio aria-live="polite"></div>
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label" for="data_nascita">Data di nascita{{ $star('data_nascita') }}</label>
@@ -376,6 +377,7 @@
 
 @push('scripts')
 <script src="{{ asset('assets/js/nuova-iscrizione.js') }}"></script>
+<script src="{{ asset('assets/js/calcolo-codice-fiscale.js') }}"></script>
 @endpush
 
 @push('scripts')

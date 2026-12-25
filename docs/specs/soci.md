@@ -59,6 +59,8 @@ Flusso in **transazione DB**:
 
 Nota UI: nel form di creazione il campo numero socio è disabilitato con placeholder "Verrà assegnato automaticamente"; esiste anche un checkbox `genera_tessera` (checked di default) ma **nel codice il valore non viene mai letto**: la tessera+PDF viene generata sempre alla creazione (bug/incoerenza nota — in Laravel decidere se onorare il flag).
 
+**Calcolo del codice fiscale (#211).** `CalcoloCodiceFiscale` ricava il codice da nome, cognome, data, sesso e luogo; `LuoghiNascita` sceglie il codice catastale in uso alla data di nascita (`database/data/validita-catastali.csv`, dall'archivio ANPR) e, se restano più luoghi, chiede la provincia. Il pannello lo propone finché il campo è vuoto o contiene ancora la proposta, il modulo pubblico solo al clic. Le rotte non salvano e non guardano i soci. Dati che non coincidono, nome e cognome compresi, danno un avviso e non bloccano.
+
 ### 1.4 Modifica socio (POST con `id`)
 - Stesse validazioni di cui sopra (stato, campi obbligatori, FK cross-tenant, CF unico escludendo se stesso).
 - UPDATE su tutti i campi anagrafici con `WHERE id=? AND associazione_id=?`.

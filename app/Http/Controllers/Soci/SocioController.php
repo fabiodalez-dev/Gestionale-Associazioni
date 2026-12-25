@@ -24,6 +24,7 @@ use App\Models\TipoSocio;
 use App\Services\Quote\FiltroQuote;
 use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\ColonneElencoSoci;
+use App\Services\Soci\LuoghiNascita;
 use App\Services\Soci\RequiredFieldsConfig;
 use App\Services\Soci\SociFilter;
 use App\Services\Soci\SocioService;
@@ -372,7 +373,7 @@ class SocioController extends Controller
      * ricavano (data di nascita, sesso). Usata anche dal form di modifica,
      * che passa il socio in "escludi": lì basta poter modificare quel socio.
      */
-    public function verificaDati(Request $request, CodiceFiscaleDecoder $decoder): JsonResponse
+    public function verificaDati(Request $request, CodiceFiscaleDecoder $decoder, LuoghiNascita $luoghi): JsonResponse
     {
         if ($request->filled('escludi')) {
             $this->authorize('update', Socio::query()->findOrFail((string) $request->query('escludi')));
@@ -394,6 +395,7 @@ class SocioController extends Controller
 
         if ($cf !== '') {
             $dati = $decoder->decodifica($cf);
+            $luogo = $dati['codice_catastale_nascita'] ?? '';
             $risposta['codice_fiscale'] = [
                 'valido' => $dati !== null,
                 'duplicato' => Socio::query()->withTrashed()->where('codice_fiscale', $cf)
@@ -406,6 +408,9 @@ class SocioController extends Controller
                 'codice_catastale_nascita' => $dati['codice_catastale_nascita'] ?? null,
                 'estero' => $dati['estero'] ?? false,
                 'soppresso' => $dati['soppresso'] ?? false,
+                // Altri nomi e province di allora: scritti così non sono un errore
+                'nomi_luogo' => $luoghi->nomi($luogo),
+                'province_luogo' => $luoghi->province($luogo),
             ];
         }
 

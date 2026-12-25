@@ -7,7 +7,7 @@
     var radice = document.getElementById('editorTessera');
     if (!radice) return;
     var $ = function (id) { return document.getElementById(id); };
-    var dati = JSON.parse($('datiEditor').textContent);
+    var dati = window.datiEditorTessera;
     var L = dati.larghezza, A = dati.altezza;
     var MM_PUNTO = 25.4 / 72;
     var SICUREZZA = 3; // mm dal bordo in cui è meglio non mettere niente

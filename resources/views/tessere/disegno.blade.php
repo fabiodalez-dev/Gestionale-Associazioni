@@ -268,6 +268,6 @@
 @endsection
 
 @push('scripts')
-<script type="application/json" id="datiEditor" @cspNonce>@json($dati)</script>
+<script @cspNonce>window.datiEditorTessera = @json($dati);</script>
 <script src="{{ asset('assets/js/disegno-tessera.js') }}?v={{ filemtime(public_path('assets/js/disegno-tessera.js')) }}"></script>
 @endpush

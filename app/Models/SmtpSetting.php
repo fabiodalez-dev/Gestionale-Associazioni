@@ -36,6 +36,7 @@ class SmtpSetting extends Model
         'auto_rinnovo_tessera',
         'auto_pagamento_quota',
         'last_test_at',
+        'dkim_selettore',
     ];
 
     protected $hidden = [
@@ -61,6 +62,8 @@ class SmtpSetting extends Model
             'auto_rinnovo_tessera' => 'boolean',
             'auto_pagamento_quota' => 'boolean',
             'last_test_at' => 'datetime',
+            'controllo_dominio' => 'array',
+            'controllo_dominio_il' => 'datetime',
         ];
     }
 }

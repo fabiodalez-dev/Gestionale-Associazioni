@@ -12,6 +12,7 @@ use App\Models\ContattoEsterno;
 use App\Models\Documento;
 use App\Models\Evento;
 use App\Models\FeedbackEvento;
+use App\Models\IscrizioneDaConfermare;
 use App\Models\Mansione;
 use App\Models\Movimento;
 use App\Models\PaymentGatewaySetting;
@@ -24,6 +25,7 @@ use App\Models\RichiestaIscrizione;
 use App\Models\RichiestaRegistrazione;
 use App\Models\Riunione;
 use App\Models\RiunionePartecipante;
+use App\Models\SmtpSetting;
 use App\Models\Socio;
 use App\Models\Spazio;
 use App\Models\Sponsor;
@@ -34,6 +36,7 @@ use App\Models\Utente;
 use App\Models\VotazioneRiunione;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Iscrizioni\ApprovazioneIscrizioneService;
+use App\Services\Iscrizioni\FormIscrizioneService;
 use App\Services\Piattaforma\RegistrazioneAssociazioni;
 use App\Services\Prenotazioni\BigliettoService;
 use App\Services\Prenotazioni\PrenotazioneService;
@@ -95,12 +98,14 @@ class E2eFixtureCommand extends Command
             'link-biglietto' => $this->linkBiglietto(),
             'sposta-evento-passato' => $this->spostaEventoPassato(),
             'configura-gateway' => $this->configuraGateway(),
+            'configura-posta' => $this->configuraPosta(),
             'azzera-throttle' => $this->azzeraThrottle(),
             'crea-socio-con-tessera' => $this->creaSocioConTessera(),
             'link-verifica-tessera' => $this->linkVerificaTessera(),
             'set-password-socio' => $this->setPasswordSocio(),
             'configura-form-iscrizione' => $this->configuraFormIscrizione(),
             'stato-richiesta' => $this->statoRichiesta(),
+            'link-conferma-iscrizione' => $this->linkConfermaIscrizione(),
             'approva-richiesta' => $this->approvaRichiesta(),
             'rifiuta-richiesta' => $this->rifiutaRichiesta(),
             'collega-account-socio' => $this->collegaAccountSocio(),
@@ -470,6 +475,31 @@ class E2eFixtureCommand extends Command
     }
 
     /**
+     * Impostazioni SMTP finte: la coda si riempie, ma nessuno la elabora.
+     * Con --tipo=spenta si tolgono, così le altre prove tornano senza posta.
+     *
+     * @return array<string, mixed>
+     */
+    private function configuraPosta(): array
+    {
+        $associazione = Associazione::where('slug', 'e2e')->firstOrFail();
+        $posta = SmtpSetting::withoutGlobalScopes()->where('associazione_id', $associazione->id);
+
+        if ($this->option('tipo') === 'spenta') {
+            $posta->delete();
+        } elseif (! $posta->exists()) {
+            SmtpSetting::withoutGlobalScopes()->create([
+                'associazione_id' => $associazione->id,
+                'smtp_host' => 'smtp.example.com', 'smtp_port' => 587, 'smtp_user' => 'e2e', 'smtp_pass_encrypted' => 'finta',
+                'smtp_encryption' => 'tls', 'from_email' => $this->option('email') ?: 'segreteria@associazione.invalid', 'from_name' => 'E2E',
+                'auto_benvenuto' => false, 'auto_scadenza_tessera' => false, 'auto_scadenza_quota' => false,
+            ]);
+        }
+
+        return ['ok' => true];
+    }
+
+    /**
      * Azzera i contatori del rate limiter (cache file condivisa col server):
      * la suite fa molte POST per minuto dallo stesso IP e i throttle di
      * produzione (5-10/min) scatterebbero tra un test e l'altro.
@@ -646,6 +676,20 @@ class E2eFixtureCommand extends Command
         ]);
 
         return ['ok' => true, 'associazione_id' => $associazione->id];
+    }
+
+    /**
+     * Link di conferma dell'ultima iscrizione da ospite in sospeso per --email.
+     *
+     * @return array<string, mixed>
+     */
+    private function linkConfermaIscrizione(): array
+    {
+        $pendente = IscrizioneDaConfermare::allTenants()->with('associazione')->where('email', (string) $this->option('email'))->latest()->first();
+
+        return $pendente?->associazione === null
+            ? ['error' => 'iscrizione in sospeso non trovata']
+            : ['url' => app(FormIscrizioneService::class)->linkConferma($pendente, $pendente->associazione)];
     }
 
     /**

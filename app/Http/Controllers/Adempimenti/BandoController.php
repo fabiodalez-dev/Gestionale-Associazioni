@@ -53,6 +53,7 @@ class BandoController extends Controller
         return view('adempimenti.bando', [
             'bando' => $bando,
             'voci' => $this->rendiconto->voci($bando),
+            'volontari' => $this->rendiconto->volontariato($bando),
             'economia' => $economia,
             'avvisi' => $economia ? $this->rendiconto->avvisi($bando) : [],
             'spese' => $economia ? $bando->spese()->with('movimento')->get()->sortBy(fn (SpesaBando $s) => $s->movimento?->data?->toDateString())->values() : collect(),
@@ -115,6 +116,7 @@ class BandoController extends Controller
         return Pdf::loadView('adempimenti.pdf.bando', [
             'bando' => $bando,
             'voci' => $this->rendiconto->voci($bando),
+            'volontari' => $this->rendiconto->volontariato($bando),
             'avvisi' => $this->rendiconto->avvisi($bando),
             'spese' => $bando->spese()->with('movimento')->get()->sortBy(fn (SpesaBando $s) => [$s->voce, $s->movimento?->data?->toDateString()])->values(),
             'associazione' => $associazione,

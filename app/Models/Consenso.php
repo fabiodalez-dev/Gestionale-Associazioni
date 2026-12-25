@@ -21,7 +21,7 @@ class Consenso extends Model
 
     protected $table = 'consensi';
 
-    protected $fillable = ['associazione_id', 'socio_id', 'chiave', 'testo', 'accettato', 'origine', 'ip'];
+    protected $fillable = ['associazione_id', 'socio_id', 'chiave', 'testo', 'accettato', 'origine', 'ip', 'documento_nome', 'documento_impronta'];
 
     protected function casts(): array
     {

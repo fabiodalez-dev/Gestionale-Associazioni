@@ -2,6 +2,8 @@
 
 namespace App\Services\Tessere;
 
+use App\Services\Tessere\Disegno\DisegnoTessera;
+
 /**
  * Formato di stampa del PDF tessere (issue #47).
  *
@@ -100,6 +102,19 @@ enum FormatoStampaTessera: string
             'tagli_x' => [$sx, $sx + $w, $sx + $w + $gap, $sx + 2 * $w + $gap],
             'tagli_y' => array_map(fn (int $r) => $sy + $r * $h, range(0, intdiv(self::A4_10_CARD_PER_PAGINA, 2))),
         ];
+    }
+
+    /**
+     * Larghezza e altezza di una card in mm: il biglietto dell'A4 ha misure
+     * un po' diverse dalla CR80, su cui si disegna la tessera (issue #209).
+     *
+     * @return array{0: float, 1: float}
+     */
+    public function misureCard(): array
+    {
+        return $this === self::A4_10
+            ? [self::A4_10_CARD_LARGHEZZA_MM, self::A4_10_CARD_ALTEZZA_MM]
+            : [DisegnoTessera::LARGHEZZA, DisegnoTessera::ALTEZZA];
     }
 
     /**

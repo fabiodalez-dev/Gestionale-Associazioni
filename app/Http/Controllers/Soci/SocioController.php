@@ -187,7 +187,7 @@ class SocioController extends Controller
         $socio->load([
             'tipoSocio', 'categoriaSocio', 'sede', 'associazione', 'tags',
             'valoriCampiPersonalizzati.campo',
-            'tessere' => fn ($q) => $q->orderByDesc('anno_validita'),
+            'tessere' => fn ($q) => $q->chaperone('socio')->withExists('emailInCoda')->orderByDesc('anno_validita'),
             ...($vedeQuote ? ['quote' => fn ($q) => $q->orderByDesc('anno')] : []),
             'documenti' => fn ($q) => $q->orderByDesc('created_at'),
             'storicoAttivita' => fn ($q) => $q->orderByDesc('data_attivita')->with('utente')

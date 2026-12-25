@@ -47,6 +47,7 @@
                         <x-honeypot />
                         {{-- Referral "porta un amico" (f.23 piano "Organizzazione 3" — modulo relazioni) --}}
                         @includeIf('relazioni._referral-hidden')
+                        @if ($ritorno !== null)<input type="hidden" name="ritorno" value="{{ $ritorno }}">@endif
 
                         <div class="row g-3">
                             {{-- Ospite senza account: anagrafica dal form --}}
@@ -242,7 +243,7 @@
                                                class="form-check-input @error('privacy') is-invalid @enderror"
                                                @checked(old('privacy')) required>
                                         <label for="campo-privacy" class="form-check-label">
-                                            {{ __('Ho letto e accetto l\'') }}<a href="{{ route('privacy-policy.show', $associazione->id) }}" target="_blank">{{ __('informativa sulla privacy') }}</a>
+                                            {{ __('Ho letto l\'') }}<a href="{{ app(\App\Services\Moduli\DocumentiModulo::class)->linkInformativa($associazione) }}" target="_blank" rel="noopener">{{ __('informativa sulla privacy') }}</a>
                                             <span class="text-danger">*</span>
                                         </label>
                                         @error('privacy')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
@@ -250,11 +251,9 @@
                                 </div>
                             @endif
 
-                            @if ($associazione->moduli()->elencoConsensi() !== [])
-                                <div class="col-12">
-                                    @include('partials.consensi-modulo', ['associazione' => $associazione])
-                                </div>
-                            @endif
+                            <div class="col-12">
+                                @include('partials.consensi-modulo', ['associazione' => $associazione])
+                            </div>
 
                             <div class="col-12">
                                 <button type="submit" class="btn btn-primary w-100">

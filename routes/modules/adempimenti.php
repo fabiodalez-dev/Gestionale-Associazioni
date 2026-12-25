@@ -118,6 +118,7 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::prefix('soglie')->name('soglie.')->group(function (): void {
         Route::get('/', [SoglieController::class, 'index'])->name('index');
         Route::post('/ente', [SoglieController::class, 'ente'])->name('ente');
+        Route::put('/nature', [SoglieController::class, 'nature'])->name('nature');
         Route::put('/dati', [SoglieController::class, 'dati'])->name('dati');
     });
 

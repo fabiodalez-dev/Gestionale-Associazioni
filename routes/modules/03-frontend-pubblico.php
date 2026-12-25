@@ -227,6 +227,11 @@ Route::prefix('a/{associazione:slug}')
             ->middleware([ProtectAgainstSpam::class, 'throttle:5,1'])
             ->name('iscriviti.store');
 
+        // Dopo l'invio e dopo il clic sul link (issue #212)
+        Route::get('/iscriviti/{esito}', [IscrizioneController::class, 'esito'])
+            ->whereIn('esito', IscrizioneController::ESITI)
+            ->name('iscriviti.esito');
+
         // Codice fiscale dai dati del modulo (#211): contatore suo, per non
         // consumare i tentativi di invio
         Route::post('/iscriviti/codice-fiscale', [CalcoloCodiceFiscaleController::class, 'pubblico'])

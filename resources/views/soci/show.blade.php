@@ -179,6 +179,12 @@
                                 <span class="mc-qr"><img src="{{ $qrTessera }}" alt="QR di verifica della tessera {{ $tesseraCorrente->numero_tessera }}"></span>
                             @endif
                         </div>
+                        @if ($tesseraCorrente->motivoNonInviabile() === null)
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                @include('tessere.partials.bottone-invia', ['tessera' => $tesseraCorrente, 'esteso' => true])
+                                @include('tessere.partials.stato-invio', ['tessera' => $tesseraCorrente])
+                            </div>
+                        @endif
                     @else
                         <div class="member-card is-empty">
                             <div class="fw-semibold text-body">Nessuna tessera</div>
@@ -287,6 +293,7 @@
                                             <div>
                                                 <div class="text-body">{{ $consenso->testo }}</div>
                                                 <div class="who-sub">{{ $consenso->created_at->format('d/m/Y H:i') }} · {{ str_replace('_', ' ', $consenso->origine) }}</div>
+                                                @if ($consenso->documento_nome)<div class="who-sub text-break" @if ($consenso->documento_impronta) title="SHA-256 {{ $consenso->documento_impronta }}" @endif>Documento: {{ $consenso->documento_nome }}@if ($consenso->documento_impronta) · impronta {{ substr($consenso->documento_impronta, 0, 12) }}@endif</div>@endif
                                             </div>
                                             <span class="badge {{ $consenso->accettato ? 'bg-success' : 'bg-secondary' }}">
                                                 <span class="visually-hidden">{{ $consenso->accettato ? 'Dato' : 'Non dato' }}:</span>{{ $consenso->accettato ? 'Dato' : 'Negato' }}
@@ -322,7 +329,7 @@
             @else
                 <div class="table-responsive">
                     <table class="table table-sm">
-                        <thead><tr><th>Numero</th><th>Anno</th><th>Scadenza</th><th>Stato</th>@if ($vedeQuote)<th>Costo</th>@endif<th>Verifica QR</th></tr></thead>
+                        <thead><tr><th>Numero</th><th>Anno</th><th>Scadenza</th><th>Stato</th>@if ($vedeQuote)<th>Costo</th>@endif<th>Verifica QR</th><th class="text-end">Email</th></tr></thead>
                         <tbody>
                             @foreach ($socio->tessere as $tessera)
                                 <tr>
@@ -341,6 +348,10 @@
                                         @else
                                             —
                                         @endif
+                                    </td>
+                                    <td class="text-end">
+                                        @include('tessere.partials.bottone-invia')
+                                        @include('tessere.partials.stato-invio')
                                     </td>
                                 </tr>
                             @endforeach

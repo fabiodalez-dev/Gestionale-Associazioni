@@ -13,6 +13,7 @@ use App\Models\Socio;
 use App\Models\StoricoAttivitaSocio;
 use App\Models\ValoreCampoPersonalizzato;
 use App\Services\Asd\AllegatiIscrizione;
+use App\Services\Moduli\DocumentiModulo;
 use App\Services\Moduli\RegistroConsensi;
 use App\Services\Moduli\RegoleCampo;
 use App\Services\Pagamenti\PaymentService;
@@ -147,6 +148,7 @@ class FormIscrizioneService
         // Firma e certificato non vanno in dati_form; sul percorso neutro
         // (null) non vengono salvati da nessuna parte
         [$dati, $campiAllegati] = AllegatiIscrizione::separa($dati);
+        $dati['documenti'] = app(DocumentiModulo::class)->istantanea($associazione);
 
         $email = (string) ($dati['email'] ?? '');
 
@@ -199,14 +201,17 @@ class FormIscrizioneService
 
     /**
      * Link firmato e temporaneo per confermare l'email dell'ospite: punta al
-     * modulo /a/{slug}/iscriviti con il parametro "conferma".
+     * modulo /a/{slug}/iscriviti con il parametro "conferma". Pagina di ritorno
+     * e lingua viaggiano nel link: può essere aperto da un altro dispositivo.
      */
-    public function linkConferma(IscrizioneDaConfermare $pendente, Associazione $associazione): string
+    public function linkConferma(IscrizioneDaConfermare $pendente, Associazione $associazione, ?string $ritorno = null): string
     {
-        return URL::temporarySignedRoute('pubblico.iscriviti', $pendente->scade_at, [
+        return URL::temporarySignedRoute('pubblico.iscriviti', $pendente->scade_at, array_filter([
             'associazione' => $associazione->slug,
             'conferma' => $pendente->id,
-        ]);
+            'ritorno' => $ritorno,
+            'lang' => app()->isLocale('it') ? null : app()->getLocale(),
+        ]));
     }
 
     /**
@@ -400,7 +405,7 @@ class FormIscrizioneService
 
     /**
      * Controlli dei familiari che dipendono da più campi insieme: con un
-     * familiare minorenne chi compila (o il suo tutore) accetta l'informativa
+     * familiare minorenne chi compila (o il suo tutore) legge l'informativa
      * per lui e, se l'associazione chiede il codice fiscale del tutore, serve
      * quello di chi fa da tutore. Chiave del campo => messaggio.
      *
@@ -421,7 +426,7 @@ class FormIscrizioneService
 
         $errori = [];
         if (! filter_var($input['privacy_familiari'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
-            $errori['privacy_familiari'] = __('Per iscrivere un familiare minorenne accetta l\'informativa sulla privacy anche per lui, come genitore o tutore.');
+            $errori['privacy_familiari'] = __('Per iscrivere un familiare minorenne dichiara di aver letto l\'informativa sulla privacy anche per lui, come genitore o tutore.');
         }
 
         // Chi compila minorenne: il tutore è il suo, già chiesto in rules()
@@ -532,6 +537,10 @@ class FormIscrizioneService
         return DB::transaction(function () use ($account, $associazione, $dati, $schema, $nome, $cognome, $email, $ip, $allegati, $domandaFamiliare): RichiestaIscrizione {
             $diretta = $associazione->isIscrizioneDiretta();
 
+            // L'ospite ha letto i documenti all'invio, non al clic sul link
+            $documenti = $account === null ? (array) ($dati['documenti'] ?? []) : app(DocumentiModulo::class)->istantanea($associazione);
+            unset($dati['documenti'], $dati[RegistroConsensi::CAMPO_DOCUMENTI]);
+
             if ($domandaFamiliare !== null) {
                 $this->sostituisciDomandaFamiliare($domandaFamiliare);
             }
@@ -582,7 +591,9 @@ class FormIscrizioneService
             ]);
 
             app(RegistroConsensi::class)->registra(
-                $associazione, $socio, (array) ($dati['consensi'] ?? []), 'iscrizione_online', $ip ?? request()->ip()
+                $associazione, $socio, (array) ($dati['consensi'] ?? []), 'iscrizione_online', $ip ?? request()->ip(),
+                // Chi ha un account ha letto l'informativa registrandosi, non qui
+                $account === null ? $documenti : array_diff_key($documenti, ['informativa' => true])
             );
 
             $account?->forceFill(array_merge(
@@ -599,7 +610,7 @@ class FormIscrizioneService
             }
 
             // Modalità ASD/SSD (fase 8): familiari iscritti con lo stesso modulo
-            $this->iscriviFamiliari($associazione, $socio, $dati, $allegati, $ip ?? request()->ip());
+            $this->iscriviFamiliari($associazione, $socio, $dati, $allegati, $ip ?? request()->ip(), $documenti['informativa'] ?? null);
 
             return $richiesta;
         });
@@ -633,7 +644,7 @@ class FormIscrizioneService
      * diretta: l'email di un familiare non l'ha confermata nessuno, quindi
      * la segreteria la controlla prima di attivarlo. Per i familiari
      * minorenni il tutore è chi compila (o il suo tutore, se è minorenne
-     * anche lui), che accetta l'informativa e firma per loro come genitore o
+     * anche lui), che legge l'informativa e firma per loro come genitore o
      * tutore; per un maggiorenne chi compila non dà consensi. Un familiare
      * già socio (email o codice fiscale) o con una richiesta in attesa si
      * salta senza dirlo, come il modulo fa per chi compila.
@@ -641,7 +652,7 @@ class FormIscrizioneService
      * @param  array<string, mixed>  $dati
      * @param  ?array<string, mixed>  $allegati
      */
-    private function iscriviFamiliari(Associazione $associazione, Socio $principale, array $dati, ?array $allegati, ?string $ip): int
+    private function iscriviFamiliari(Associazione $associazione, Socio $principale, array $dati, ?array $allegati, ?string $ip, ?array $informativa = null): int
     {
         // Familiari già validati all'invio con il limite di allora: si
         // registrano tutti anche se nel frattempo l'associazione l'ha ridotto
@@ -725,7 +736,7 @@ class FormIscrizioneService
             ]));
 
             if ($minore) {
-                app(RegistroConsensi::class)->registraInformativa($associazione, $socio, 'iscrizione_online', $ip);
+                app(RegistroConsensi::class)->registraInformativa($associazione, $socio, 'iscrizione_online', $ip, $informativa);
             }
 
             if ($allegati !== null) {

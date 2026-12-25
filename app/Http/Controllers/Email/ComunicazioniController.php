@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Email\StoreComunicazioneRequest;
 use App\Models\Associazione;
 use App\Models\CategoriaSocio;
+use App\Models\ComunicazioneProgrammata;
 use App\Models\EmailLog;
 use App\Models\EmailQueue;
 use App\Models\EmailTemplate;
@@ -13,17 +14,15 @@ use App\Models\GruppoDinamico;
 use App\Models\Sede;
 use App\Models\Tag;
 use App\Services\Email\EmailHtmlSanitizer;
-use App\Services\Email\EmailLayout;
 use App\Services\Email\EmailPlaceholders;
 use App\Services\Email\EmailService;
+use App\Services\Email\InvioComunicazioni;
 use App\Services\Email\RecipientSelector;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class ComunicazioniController extends Controller
@@ -33,13 +32,15 @@ class ComunicazioniController extends Controller
         private readonly RecipientSelector $recipients,
     ) {}
 
-    public function index(): View
+    /** Senza $programmata si scrive un messaggio nuovo; con $programmata si modifica quello. */
+    public function index(?ComunicazioneProgrammata $programmata = null): View
     {
         Gate::authorize('viewAny', EmailQueue::class);
 
         $associazione = $this->associazione();
 
         return view('email.comunicazioni', [
+            'programmata' => $programmata,
             'associazione' => $associazione,
             'isConfigured' => $this->emailService->isConfigured($associazione),
             'templates' => EmailTemplate::query()->where('attivo', true)->orderBy('nome')->get(),
@@ -76,10 +77,9 @@ class ComunicazioniController extends Controller
     }
 
     /**
-     * Invio massivo: rendering per-socio (placeholder personalizzati, incluso
-     * il link disiscrizione) e accodamento in email_queue con batch unico.
+     * Invio massivo: subito in coda, oppure programmato se c'è una data.
      */
-    public function store(StoreComunicazioneRequest $request, EmailHtmlSanitizer $sanitizer, EmailLayout $layout): RedirectResponse
+    public function store(StoreComunicazioneRequest $request, EmailHtmlSanitizer $sanitizer, InvioComunicazioni $invio): RedirectResponse
     {
         $associazione = $this->associazione();
 
@@ -89,45 +89,31 @@ class ComunicazioniController extends Controller
                 ->with('danger', 'SMTP non configurato. Configura le impostazioni email prima di inviare.');
         }
 
-        $data = $request->validated();
+        if ($request->filled('invia_dal')) {
+            $invio->programma($associazione->id, $request->perProgrammare($sanitizer), $request->user()->id);
 
-        $recipients = $this->recipients->recipients(
-            $associazione->id,
+            return redirect()->route('programmate.index')->with('success', 'Comunicazione programmata.');
+        }
+
+        $data = $request->validated();
+        // Miglioramento 7: corpo sanitizzato una sola volta, prima del rendering per-socio
+        $accodate = $invio->accoda(
+            $associazione,
+            $data['subject'],
+            $sanitizer->clean($data['corpo_html']),
             $data['recipient_type'],
             $data['recipient_filter_id'] ?? null
         );
 
-        if ($recipients->isEmpty()) {
+        if ($accodate === 0) {
             return back()
                 ->withInput()
                 ->with('warning', 'Nessun destinatario trovato per i criteri selezionati.');
         }
 
-        // Miglioramento 7: corpo sanitizzato una sola volta, prima del rendering per-socio
-        $bodyTemplate = $sanitizer->clean($data['corpo_html']);
-        $subjectTemplate = $data['subject'];
-        $batchId = (string) Str::uuid();
-
-        DB::transaction(function () use ($recipients, $associazione, $subjectTemplate, $bodyTemplate, $batchId, $layout): void {
-            foreach ($recipients as $socio) {
-                $values = EmailPlaceholders::buildValues($associazione, $socio);
-
-                $this->emailService->queueEmail(
-                    $associazione->id,
-                    $socio->email,
-                    trim($socio->nome.' '.$socio->cognome),
-                    EmailPlaceholders::render($subjectTemplate, $values),
-                    $layout->wrap(EmailPlaceholders::render($bodyTemplate, $values), $associazione, $socio),
-                    $socio->id,
-                    $batchId,
-                    'comunicazione' // fisso, anche per comunicazioni libere (come il legacy)
-                );
-            }
-        });
-
         return redirect()
             ->route('comunicazioni.index')
-            ->with('success', $recipients->count().' email accodate con successo! Verranno inviate dalla coda di invio.');
+            ->with('success', $accodate.' email accodate con successo! Verranno inviate dalla coda di invio.');
     }
 
     /**

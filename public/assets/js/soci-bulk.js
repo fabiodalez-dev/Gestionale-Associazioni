@@ -61,6 +61,12 @@
 
         // Cambio azione → opzioni valore corrispondenti (dai <template>)
         azioneSel.addEventListener('change', function () {
+            // L'invio della tessera non ha un valore da scegliere
+            var senzaValore = azioneSel.value === 'invia_tessera';
+            document.getElementById('bulkValoreBox').classList.toggle('d-none', senzaValore);
+            document.getElementById('bulkRiepilogoValoreRiga').classList.toggle('d-none', senzaValore);
+            valoreSel.disabled = senzaValore;
+
             var tpl = document.getElementById('bulkOpzioni-' + azioneSel.value);
             if (!tpl) return;
             while (valoreSel.firstChild) valoreSel.removeChild(valoreSel.firstChild);

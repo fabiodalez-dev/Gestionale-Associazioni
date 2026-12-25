@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\FrontendPubblico;
 
-use App\Http\Controllers\FrontendPubblico\IscrizioneController;
 use App\Http\Controllers\FrontendPubblico\RegistrazioneController;
 use App\Models\DocumentoSocio;
 use App\Models\Evento;
@@ -171,7 +170,7 @@ class LingueSitoTest extends TestCase
     public function test_dizionari_completi(): void
     {
         $uguali = ['breadcrumb', 'Privacy', 'Newsletter', 'Check-in', 'Email', 'Password', 'Safeguarding', 'CSV', 'JSON', 'XXXX-XXXX-XXXX', ':riga KB', 'Dashboard', 'Home', 'Logo :nome', 'Safeguarding — ', 'Privacy — ', 'Motivo: :motivo_rifiuto'];
-        $testi = [RegistrazioneController::MESSAGGIO_INVIATA, IscrizioneController::MESSAGGIO_CONFERMA_OSPITE, ...array_values(DocumentoSocio::SOTTOTIPI_CERTIFICATO), ...array_values(FirmaModulo::IN_QUALITA_DI)];
+        $testi = [RegistrazioneController::MESSAGGIO_INVIATA, ...array_values(DocumentoSocio::SOTTOTIPI_CERTIFICATO), ...array_values(FirmaModulo::IN_QUALITA_DI)];
         foreach (self::sorgenti() as $vista) {
             preg_match_all("/__\('((?:[^'\\\\]|\\\\.)*)'/", (string) file_get_contents($vista), $trovati);
             array_push($testi, ...array_map(fn (string $t) => str_replace(["\\'", '\\\\'], ["'", '\\'], $t), $trovati[1]));

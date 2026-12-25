@@ -28,6 +28,8 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * Riusa TesseraPdfRenderer::datiCard (testo template con placeholder
  * risolti, QR di verifica, foto).
+ *
+ * @phpstan-import-type Card from TesseraPdfRenderer
  */
 class StampaMassivaTessereService
 {
@@ -103,14 +105,14 @@ class StampaMassivaTessereService
      * usa foto e QR in PNG, quindi non li carica.
      *
      * @param  Collection<int, Tessera>  $tessere
-     * @return Collection<int, array{tessera: Tessera, socio: Socio, qrSvg: string, qrUri: string, costoStr: string, testoTessera: string, testoRidotto: string, fotoUri: string, validoFinoAl: string}>
+     * @return Collection<int, Card>
      */
     private function pagine(Associazione $associazione, Collection $tessere, FormatoStampaTessera $formato): Collection
     {
         $conImmaginiCard = $formato !== FormatoStampaTessera::A4;
 
         return $tessere->values()
-            ->map(fn (Tessera $tessera) => $this->renderer->datiCard($tessera, $associazione, $conImmaginiCard));
+            ->map(fn (Tessera $tessera) => $this->renderer->datiCard($tessera, $associazione, $conImmaginiCard, $formato));
     }
 
     /**

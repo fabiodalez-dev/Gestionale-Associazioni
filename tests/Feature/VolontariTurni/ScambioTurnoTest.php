@@ -271,6 +271,23 @@ class ScambioTurnoTest extends TestCase
         $this->assertSame([$this->ada->id], $this->coprono($this->turno));
     }
 
+    public function test_chi_segue_un_altra_sede_non_riceve_i_nomi(): void
+    {
+        [$milano, $padova] = [Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Milano']), Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Padova'])];
+        $operatori = array_map(function (Sede $sede): Utente {
+            $utente = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+            $utente->assignRole('operatore');
+            $utente->assegnaSedi([$sede->id]);
+
+            return $utente;
+        }, [$milano, $padova]);
+        $this->turno->update(['evento_id' => Evento::factory()->create(['associazione_id' => $this->associazione->id, 'sede_id' => $milano->id])->id]);
+
+        $this->fa($this->bruno, $this->aperta(), 'accetta');
+        Notification::assertSentTo($operatori[0], ScambioTurnoNotification::class);
+        Notification::assertNotSentTo($operatori[1], ScambioTurnoNotification::class);
+    }
+
     public function test_senza_abilitazione_niente_avviso_e_niente_turno_e_serve_sempre_l_ok(): void
     {
         $tipo = $this->abilitazione();

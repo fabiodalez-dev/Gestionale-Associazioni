@@ -2,6 +2,7 @@
 
 namespace App\Services\VolontariTurni;
 
+use App\Models\Evento;
 use App\Models\ScambioTurno;
 use App\Models\Socio;
 use App\Models\Turno;
@@ -9,6 +10,7 @@ use App\Models\TurnoAssegnazione;
 use App\Models\Utente;
 use App\Notifications\VolontariTurni\CandidaturaTurnoNotification;
 use App\Notifications\VolontariTurni\RinunciaTurnoNotification;
+use App\Support\PerimetroSedi;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
@@ -75,11 +77,16 @@ class CandidaturaService
      * candidature: amministratori (admin_associazione + super_admin del
      * tenant) e chi può confermare il turno (permesso volontari.update, es.
      * operatore o responsabile di sede). Le cariche in sola lettura (es.
-     * volontario) non vengono avvisate.
+     * volontario) non vengono avvisate, e chi segue solo alcune sedi riceve
+     * solo gli avvisi sui turni che può aprire: contengono nomi di persone.
+     *
+     * @param  Turno|null  $altro  secondo turno di cui parla l'avviso (scambio)
      */
-    public function avvisaAdmin(TurnoAssegnazione $assegnazione, object $notification): void
+    public function avvisaAdmin(TurnoAssegnazione $assegnazione, object $notification, ?Turno $altro = null): void
     {
         $turno = Turno::query()->withoutGlobalScopes()->find($assegnazione->turno_id);
+        $sediTurni = Evento::query()->withoutGlobalScopes()->whereIn('id', array_filter([$turno?->evento_id, $altro?->evento_id]))
+            ->whereNotNull('sede_id')->pluck('sede_id')->all();
 
         $admins = Utente::query()
             ->where('associazione_id', $assegnazione->associazione_id)
@@ -88,7 +95,8 @@ class CandidaturaService
             ->get()
             ->filter(fn (Utente $u) => filled($u->email)
                 && (in_array($u->ruolo, [Utente::RUOLO_ADMIN_ASSOCIAZIONE, Utente::RUOLO_SUPER_ADMIN], true)
-                    || ($turno !== null && $u->can('update', $turno))));
+                    || ($turno !== null && $u->can('update', $turno)))
+                && array_diff($sediTurni, PerimetroSedi::sediDi($u) ?? $sediTurni) === []);
 
         if ($admins->isNotEmpty()) {
             Notification::send($admins, $notification);

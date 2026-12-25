@@ -271,7 +271,7 @@ class SociFilter
      *
      * @param  Builder<Socio>  $query
      */
-    private function ordina(Builder $query): void
+    public function ordina(Builder $query): void
     {
         $ordina = (string) $this->params['ordina'];
         $verso = str_starts_with($ordina, '-') ? 'desc' : 'asc';

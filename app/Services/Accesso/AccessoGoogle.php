@@ -3,6 +3,7 @@
 namespace App\Services\Accesso;
 
 use App\Models\Utente;
+use App\Notifications\Auth\GoogleCollegatoUtente;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
@@ -113,6 +114,8 @@ class AccessoGoogle
             throw new AccessoGoogleNegato('Questo account Google è già collegato a un altro utente.');
         }
 
+        // L'avviso non deve far fallire il collegamento, già salvato
+        rescue(fn () => $utente->notify(new GoogleCollegatoUtente($email)));
         activity('sicurezza')->causedBy($utente)->performedOn($utente)->log('Collegato un account Google per l\'accesso');
     }
 

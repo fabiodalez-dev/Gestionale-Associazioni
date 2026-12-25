@@ -610,7 +610,7 @@ class FormIscrizioneService
             }
 
             // Modalità ASD/SSD (fase 8): familiari iscritti con lo stesso modulo
-            $this->iscriviFamiliari($associazione, $socio, $dati, $allegati, $ip ?? request()->ip(), $documenti['informativa'] ?? null);
+            $this->iscriviFamiliari($associazione, $socio, $dati, $allegati, $ip ?? request()->ip(), $documenti);
 
             return $richiesta;
         });
@@ -651,8 +651,9 @@ class FormIscrizioneService
      *
      * @param  array<string, mixed>  $dati
      * @param  ?array<string, mixed>  $allegati
+     * @param  array<string, mixed>  $documenti  DocumentiModulo::istantanea()
      */
-    private function iscriviFamiliari(Associazione $associazione, Socio $principale, array $dati, ?array $allegati, ?string $ip, ?array $informativa = null): int
+    private function iscriviFamiliari(Associazione $associazione, Socio $principale, array $dati, ?array $allegati, ?string $ip, array $documenti = []): int
     {
         // Familiari già validati all'invio con il limite di allora: si
         // registrano tutti anche se nel frattempo l'associazione l'ha ridotto
@@ -736,7 +737,9 @@ class FormIscrizioneService
             ]));
 
             if ($minore) {
-                app(RegistroConsensi::class)->registraInformativa($associazione, $socio, 'iscrizione_online', $ip, $informativa);
+                $registro = app(RegistroConsensi::class);
+                $registro->registraInformativa($associazione, $socio, 'iscrizione_online', $ip, $documenti['informativa'] ?? null);
+                $registro->registraStatuto($associazione, $socio, (array) ($dati['consensi'] ?? []), 'iscrizione_online', $ip, $documenti['statuto'] ?? null);
             }
 
             if ($allegati !== null) {

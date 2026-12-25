@@ -28,14 +28,18 @@ class AccessoGoogleController extends Controller
         return redirect()->away($this->google->avvia($request));
     }
 
-    /** Dal profilo, dopo la conferma della password. */
-    public function collega(Request $request): RedirectResponse
+    /**
+     * Dal profilo, dopo la conferma della password. Una pagina e non un
+     * reindirizzamento: la CSP (form-action) vale anche per i passaggi dopo
+     * l'invio del modulo, e Chrome si fermerebbe sulla pagina della password.
+     */
+    public function collega(Request $request): Response
     {
         abort_unless($this->google->attivo(), 404);
         /** @var Utente $utente */
         $utente = $request->user();
 
-        return redirect()->away($this->google->avvia($request, $utente));
+        return $this->prosegui($this->google->avvia($request, $utente));
     }
 
     /**
@@ -47,9 +51,12 @@ class AccessoGoogleController extends Controller
     {
         $dati = array_filter(Arr::only($request->query(), ['code', 'state', 'error']), is_string(...));
 
-        return response()->view('auth.google-ritorno', ['prosegui' => route('google.completa', $dati)], 200, [
-            'Cache-Control' => 'no-store',
-        ]);
+        return $this->prosegui(route('google.completa', $dati));
+    }
+
+    private function prosegui(string $indirizzo): Response
+    {
+        return response()->view('auth.google-prosegui', ['prosegui' => $indirizzo], 200, ['Cache-Control' => 'no-store']);
     }
 
     public function completa(Request $request): RedirectResponse

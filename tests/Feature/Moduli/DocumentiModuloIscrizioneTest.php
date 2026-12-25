@@ -113,12 +113,36 @@ class DocumentiModuloIscrizioneTest extends TestCase
         $mail = $this->riepilogo();
         $this->assertSame(['statuto-2027.pdf', 'informativa.pdf'], array_column($mail->rawAttachments, 'name'));
         $this->assertSame("%PDF-1.4\ninformativa\n", $mail->rawAttachments[1]['data']);
-        $this->assertStringContainsString('(anche in allegato)', implode("\n", $mail->introLines));
+        $righe = implode("\n", $mail->introLines);
+        $this->assertStringContainsString('(anche in allegato)', $righe);
+        $this->assertStringContainsString('hai accettato la versione precedente (statuto-2026.pdf)', $righe);
+        $this->impostazioni(['documento_statuto' => $statuto->id]);
+        $this->assertStringNotContainsString('versione precedente', implode("\n", $this->riepilogo()->introLines));
 
         // La segreteria vede quale documento è stato accettato
         $admin = Utente::factory()->adminAssociazione()->create(['associazione_id' => $this->associazione->id]);
         $this->actingAs($admin)->withSession(['associazione_id' => $this->associazione->id])
             ->get(route('soci.show', $accettato->socio_id))->assertOk()->assertSee('Documento: statuto-2026.pdf');
+    }
+
+    public function test_resta_registrato_il_testo_nella_lingua_letta_anche_se_il_link_si_apre_in_un_altra(): void
+    {
+        $this->impostazioni(['documento_statuto' => $this->documento('statuto.pdf')->id, 'accetta_statuto' => true, 'lingue' => ['de']]);
+        $tedesco = 'Ich habe die Satzung des Vereins gelesen und akzeptiere sie.';
+        $this->get('/a/faro/iscriviti?lang=de')->assertOk()->assertSee($tedesco);
+        $this->post('/a/faro/iscriviti', self::DATI + ['consensi' => [RegistroConsensi::CHIAVE_STATUTO => '1']])->assertSessionHasNoErrors();
+
+        $this->flushSession();
+        app()->setLocale('it');
+        $this->confermaIscrizioneOspite(self::DATI['email']);
+        $this->assertSame($tedesco, Consenso::query()->withoutGlobalScopes()->where('chiave', RegistroConsensi::CHIAVE_STATUTO)->sole()->testo);
+    }
+
+    public function test_chi_crea_un_account_legge_l_informativa_scelta(): void
+    {
+        $informativa = $this->documento('informativa.pdf');
+        $this->impostazioni(['documento_informativa' => $informativa->id]);
+        $this->get('/a/faro/registrati')->assertOk()->assertSee(route('pubblico.trasparenza.apri', ['faro', $informativa->id]));
     }
 
     public function test_documento_cambiato_mentre_si_compila_va_riletto(): void

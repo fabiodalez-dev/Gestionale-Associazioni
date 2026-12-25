@@ -66,19 +66,22 @@ class VerbaleController extends Controller
         $verbaleInModifica = null;
         if ($request->filled('edit')) {
             $verbaleInModifica = Verbale::query()->find($request->query('edit'));
+            $verbaleInModifica = $request->user()?->can('update', $verbaleInModifica) === true ? $verbaleInModifica : null;
         }
 
-        $soci = Socio::query()->orderBy('cognome')->orderBy('nome')->get(['id', 'nome', 'cognome']);
-        $utenti = Utente::query()
+        // Gli elenchi servono solo ai moduli: chi legge e basta non li riceve
+        $scrive = $request->user()?->can('create', Verbale::class) === true;
+        $soci = $scrive ? Socio::query()->orderBy('cognome')->orderBy('nome')->get(['id', 'nome', 'cognome']) : collect();
+        $utenti = $scrive ? Utente::query()
             ->where('associazione_id', session('associazione_id'))
             ->orderBy('nome')
-            ->get(['id', 'nome', 'cognome']);
+            ->get(['id', 'nome', 'cognome']) : collect();
 
         // Eventi del tenant per il collegamento opzionale verbale↔evento (f.17)
-        $eventi = Evento::query()
+        $eventi = $scrive ? Evento::query()
             ->orderByDesc('data_evento')
             ->limit(200)
-            ->get(['id', 'titolo', 'data_evento']);
+            ->get(['id', 'titolo', 'data_evento']) : collect();
 
         return view('documenti-verbali-scadenze.verbali.index', [
             'verbali' => $verbali,

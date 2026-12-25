@@ -9,7 +9,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Archivio completo dei dati dell'associazione, preparato in coda. La riga
+ * Archivio preparato in coda: tutti i dati dell'associazione, oppure il
+ * fascicolo contabile di un esercizio (campo tipo). La riga
  * resta come traccia di chi l'ha chiesto, i file si cancellano dopo un giorno.
  */
 class Esportazione extends Model
@@ -23,13 +24,19 @@ class Esportazione extends Model
     /** Ore in cui si può scaricare. */
     public const ORE = 24;
 
+    public const COMPLETA = 'completa';
+
+    public const FASCICOLO = 'fascicolo';
+
     protected $table = 'esportazioni';
 
-    protected $fillable = ['associazione_id', 'utente_id', 'richiesta_da', 'stato', 'avanzamento', 'parti', 'scade_il'];
+    protected $attributes = ['tipo' => self::COMPLETA];
+
+    protected $fillable = ['associazione_id', 'utente_id', 'tipo', 'anno', 'richiesta_da', 'stato', 'avanzamento', 'parti', 'scade_il'];
 
     protected function casts(): array
     {
-        return ['avanzamento' => 'array', 'parti' => 'array', 'scade_il' => 'datetime'];
+        return ['avanzamento' => 'array', 'parti' => 'array', 'scade_il' => 'datetime', 'anno' => 'integer'];
     }
 
     /** @return BelongsTo<Utente, $this> */

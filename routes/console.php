@@ -279,6 +279,11 @@ Schedule::command('prestiti:promemoria')
     ->dailyAt('09:00')
     ->withoutOverlapping();
 
+// Accessi con una data di fine: avviso agli amministratori una settimana prima
+Schedule::command('accessi:avvisa-scadenza')
+    ->dailyAt('07:05')
+    ->withoutOverlapping();
+
 // Movimenti ricorrenti: prepara le date di oggi e quelle perse
 Schedule::command('movimenti:ricorrenti')
     ->dailyAt('05:30')

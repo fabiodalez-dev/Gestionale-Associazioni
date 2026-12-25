@@ -7,7 +7,9 @@ use App\Models\Associazione;
 use App\Models\DiscussioneMessaggio;
 use App\Models\Esportazione;
 use App\Models\Utente;
+use App\Notifications\Economia\FascicoloNotification;
 use App\Notifications\Struttura\EsportazioneNotification;
+use App\Services\Economia\CalendarioEsercizi;
 use App\Services\Rinnovi\StampaMassivaInCoda;
 use App\Services\Struttura\LogoAssociazione;
 use App\Services\Update\UpdateService;
@@ -33,18 +35,15 @@ class EsportaAssociazione
 
     private const SECONDI_PER_GIRO = 40;
 
-    /** Byte di file in ogni ZIP. */
-    private const BYTE_PER_PARTE = 300 * 1024 * 1024;
-
     private const ELENCO_FILE = 'dati/file.jsonl';
 
-    public function __construct(private readonly MappaDati $mappa, private readonly UpdateService $versione) {}
+    public function __construct(private readonly MappaDati $mappa, private readonly UpdateService $versione, private readonly ParteZip $zip) {}
 
     public function avvia(Associazione $associazione, Utente $utente): Esportazione
     {
         $esportazione = DB::transaction(function () use ($associazione, $utente): Esportazione {
             Associazione::query()->whereKey($associazione->id)->lockForUpdate()->first();
-            if (Esportazione::query()->where('associazione_id', $associazione->id)->inPreparazione()->exists()) {
+            if (Esportazione::query()->where('associazione_id', $associazione->id)->where('tipo', Esportazione::COMPLETA)->inPreparazione()->exists()) {
                 throw ValidationException::withMessages(['esportazione' => 'C\'è già un archivio in preparazione.']);
             }
 
@@ -64,7 +63,7 @@ class EsportaAssociazione
         $inizio = microtime(true);
         // Chi l'ha chiesto deve poterlo ancora fare, con gli stessi permessi
         $utente = $esportazione->utente;
-        if ($utente === null || ! $utente->attivo || $utente->cannot('esportaTutto', $esportazione->associazione()->firstOrFail())
+        if ($utente === null || ! $utente->puoEntrare() || $utente->cannot('esportaTutto', $esportazione->associazione()->firstOrFail())
             || array_diff($this->mappa->omesse($utente), $esportazione->avanzamento['omesse'] ?? []) !== []) {
             $this->fallita($esportazione);
 
@@ -77,21 +76,39 @@ class EsportaAssociazione
             }
         }
 
-        $this->disco()->deleteDirectory($esportazione->cartella().'/dati');
-        $this->disco()->deleteDirectory($esportazione->cartella().'/csv');
-        $esportazione->update(['stato' => 'pronta', 'scade_il' => now()->addHours(Esportazione::ORE)]);
-        $this->manda($utente, new EsportazioneNotification($esportazione->associazione()->firstOrFail(), 'pronta'));
+        $this->pronta($esportazione);
 
         return true;
+    }
+
+    /** Restano solo gli ZIP, scaricabili per un giorno. */
+    public function pronta(Esportazione $esportazione): void
+    {
+        foreach ($this->disco()->directories($esportazione->cartella()) as $lavoro) {
+            $this->disco()->deleteDirectory($lavoro);
+        }
+        $esportazione->update(['stato' => 'pronta', 'scade_il' => now()->addHours(Esportazione::ORE)]);
+        $this->avvisaChi($esportazione, 'pronta');
     }
 
     public function fallita(Esportazione $esportazione): void
     {
         $this->disco()->deleteDirectory($esportazione->cartella());
         $esportazione->update(['stato' => 'errore', 'parti' => null]);
-        if ($esportazione->utente !== null) {
-            $this->manda($esportazione->utente, new EsportazioneNotification($esportazione->associazione()->firstOrFail(), 'errore'));
+        $this->avvisaChi($esportazione, 'errore');
+    }
+
+    /** @param  'pronta'|'errore'  $esito */
+    private function avvisaChi(Esportazione $esportazione, string $esito): void
+    {
+        $utente = $esportazione->utente;
+        if ($utente === null) {
+            return;
         }
+        $associazione = $esportazione->associazione()->firstOrFail();
+        $this->manda($utente, $esportazione->tipo === Esportazione::FASCICOLO
+            ? new FascicoloNotification($associazione, $esito, CalendarioEsercizi::per($associazione)->etichetta((int) $esportazione->anno))
+            : new EsportazioneNotification($associazione, $esito));
     }
 
     /** Cancella gli archivi scaduti o fermi e le cartelle rimaste senza riga. */
@@ -240,49 +257,17 @@ class EsportaAssociazione
     /** @return array{nome: string, byte: int, file: int} */
     private function parte(Esportazione $esportazione, int $numero, int $da): array
     {
-        $nome = "parte-{$numero}.zip";
-        $percorso = $this->disco()->path($esportazione->cartella().'/'.$nome);
-        $zip = new ZipArchive;
-        if ($zip->open($percorso, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
-            throw new RuntimeException('Impossibile creare lo ZIP dell\'archivio.');
-        }
-        if ($numero === 1) {
+        $cartella = $esportazione->cartella();
+
+        return $this->zip->crea($this->disco()->path($cartella), $this->disco()->path($cartella.'/'.self::ELENCO_FILE), $numero, $da, function (ZipArchive $zip) use ($esportazione, $cartella): void {
             $zip->addFromString('LEGGIMI.txt', $this->leggimi($esportazione));
             $zip->addFromString('manifesto.json', $this->manifesto($esportazione));
-            foreach (['dati', 'csv'] as $cartella) {
-                foreach ($this->disco()->files($esportazione->cartella().'/'.$cartella) as $file) {
-                    $zip->addFile($this->disco()->path($file), $cartella.'/'.basename($file));
+            foreach (['dati', 'csv'] as $sotto) {
+                foreach ($this->disco()->files($cartella.'/'.$sotto) as $file) {
+                    $zip->addFile($this->disco()->path($file), $sotto.'/'.basename($file));
                 }
             }
-        }
-
-        $elenco = fopen($this->disco()->path($esportazione->cartella().'/'.self::ELENCO_FILE), 'r');
-        if ($elenco === false) {
-            throw new RuntimeException('Elenco dei file dell\'archivio non trovato.');
-        }
-        $byte = $messi = 0;
-        for ($i = 0; ($riga = fgets($elenco)) !== false && $byte < self::BYTE_PER_PARTE; $i++) {
-            if ($i < $da) {
-                continue;
-            }
-            $file = json_decode($riga, true, flags: JSON_THROW_ON_ERROR);
-            $disco = Storage::disk($file['disco']);
-            // Eliminato mentre l'archivio si preparava
-            if ($disco->exists($file['percorso'])) {
-                $dentro = 'file/'.$file['disco'].'/'.$file['percorso'];
-                $zip->addFile($disco->path($file['percorso']), $dentro);
-                // Foto e PDF sono già compressi
-                $zip->setCompressionName($dentro, ZipArchive::CM_STORE);
-                $byte += $disco->size($file['percorso']);
-            }
-            $messi++;
-        }
-        fclose($elenco);
-        if (! $zip->close()) {
-            throw new RuntimeException('Impossibile chiudere lo ZIP dell\'archivio: controlla lo spazio su disco.');
-        }
-
-        return ['nome' => $nome, 'byte' => (int) filesize($percorso), 'file' => $messi];
+        });
     }
 
     private function manifesto(Esportazione $esportazione): string
@@ -347,7 +332,7 @@ class EsportaAssociazione
     }
 
     /** Se la posta non funziona l'avviso resta nel gestionale, e il lavoro e gli altri avvisi vanno avanti. */
-    private function manda(Utente $utente, EsportazioneNotification $avviso): void
+    private function manda(Utente $utente, EsportazioneNotification|FascicoloNotification $avviso): void
     {
         rescue(fn () => $utente->notify($avviso));
     }

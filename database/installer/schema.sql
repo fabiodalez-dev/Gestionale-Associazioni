@@ -1494,6 +1494,8 @@ CREATE TABLE `esportazioni` (
   `scade_il` datetime DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `tipo` varchar(15) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'completa',
+  `anno` smallint unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `esportazioni_associazione_id_foreign` (`associazione_id`),
   KEY `esportazioni_utente_id_foreign` (`utente_id`),
@@ -4578,6 +4580,8 @@ CREATE TABLE `utenti` (
   `two_factor_confirmed_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `accesso_fino_al` date DEFAULT NULL,
+  `accesso_avvisato_per` date DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `utenti_email_unique` (`email`),
   KEY `utenti_associazione_id_index` (`associazione_id`),
@@ -5015,11 +5019,13 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_100000_create_modelli_delibera_table', 1),
 ('2026_12_26_110000_create_abilitazioni_tables', 1),
 ('2026_12_26_120000_create_sinistri_table', 1),
+('2026_12_26_120001_add_accesso_fino_al_to_utenti_table', 1),
 ('2026_12_26_130000_create_manifestazioni_sorte_table', 1),
 ('2026_12_26_140000_add_email_errori_to_soci_table', 1),
 ('2026_12_26_150000_create_moduli_tables', 1),
 ('2026_12_26_160000_create_conservazione_tables', 1),
 ('2026_12_26_170000_create_esportazioni_table', 1),
+('2026_12_26_170012_add_tipo_to_esportazioni_table', 1),
 ('2026_12_26_180000_create_beneficiari_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

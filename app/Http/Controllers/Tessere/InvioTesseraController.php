@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Tessere;
 use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\Tessera;
-use App\Services\Tessere\FormatoStampaTessera;
 use App\Services\Tessere\InvioTessere;
 use App\Services\Tessere\TesseraPdfRenderer;
 use App\Services\Tessere\TesseraWallet;
@@ -71,8 +70,7 @@ class InvioTesseraController extends Controller
         $risposta = match ($formato) {
             'apple' => response($wallet->passApple($trovata) ?? abort(404), 200, ['Content-Type' => 'application/vnd.apple.pkpass', 'Content-Disposition' => 'attachment; filename="tessera.pkpass"']),
             'google' => redirect()->away($wallet->linkGoogle($trovata) ?? abort(404)),
-            // Con un disegno in uso si manda quello, formato carta, come nell'area soci
-            default => $pdf->render($trovata, $pdf->haDisegno($trovata->socio, $trovata->associazione) ? FormatoStampaTessera::CR80 : FormatoStampaTessera::A4),
+            default => $pdf->perIlSocio($trovata),
         };
         $risposta->headers->set('Cache-Control', 'private, no-store');
 

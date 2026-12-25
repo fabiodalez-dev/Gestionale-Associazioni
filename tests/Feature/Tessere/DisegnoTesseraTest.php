@@ -4,11 +4,13 @@ namespace Tests\Feature\Tessere;
 
 use App\Models\Associazione;
 use App\Models\CategoriaSocio;
+use App\Models\RichiestaIscrizione;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\TesseraTemplate;
 use App\Models\TipoSocio;
 use App\Models\Utente;
+use App\Notifications\Iscrizioni\IscrizioneApprovataNotification;
 use App\Services\Struttura\CloneAssociazioneConfigService;
 use App\Services\Tessere\Disegno\DisegnoTessera;
 use App\Services\Tessere\Disegno\DisposizioniTessera;
@@ -18,6 +20,8 @@ use App\Services\Tessere\InvioTessere;
 use App\Services\Tessere\TesseraPdfRenderer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\View;
 use Illuminate\Testing\TestResponse;
@@ -599,6 +603,23 @@ class DisegnoTesseraTest extends TessereTestCase
         $modello->update(['disegno' => null]);
         $this->stampate = [];
         $this->get(InvioTessere::link($tessera))->assertOk();
+        $this->assertSame([], $this->stampate);
+    }
+
+    public function test_l_email_di_benvenuto_allega_la_tessera_disegnata(): void
+    {
+        $tessera = $this->tessera(['nome' => 'Anna', 'cognome' => 'Rossi']);
+        $modello = $this->modello(dati: ['disegno' => $this->disegno([$this->campo()])]);
+        $richiesta = RichiestaIscrizione::query()->create(['associazione_id' => $this->assoc->id, 'socio_id' => $tessera->socio_id, 'stato' => RichiestaIscrizione::STATO_APPROVATA, 'dati_form' => ['nome' => 'Anna']]);
+        $email = fn (): MailMessage => (new IscrizioneApprovataNotification($richiesta, '1', $tessera->id))->toMail(new AnonymousNotifiable);
+
+        $this->assertCount(1, $email()->rawAttachments);
+        $this->assertSame(['Anna Rossi'], $this->righe());
+
+        // Senza disegno resta l'A4 di sempre
+        $modello->update(['disegno' => null]);
+        $this->stampate = [];
+        $this->assertCount(1, $email()->rawAttachments);
         $this->assertSame([], $this->stampate);
     }
 

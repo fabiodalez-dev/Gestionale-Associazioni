@@ -24,7 +24,7 @@ use Throwable;
  */
 class SedutaAmmissioni
 {
-    /** Modello di delibera che riconosce il punto, anche se l'ordine del giorno cambia. */
+    /** Testo per il verbale del punto. Il punto si riconosce da SedutaAmmissione::punto_indice: il testo si può togliere. */
     public const MODELLO = 'ammissione_soci';
 
     public const PUNTO_ODG = 'Ammissione di nuovi soci';
@@ -66,7 +66,7 @@ class SedutaAmmissioni
             foreach ($ids as $id) {
                 CandidatoSeduta::query()->firstOrCreate(['seduta_id' => $seduta->id, 'richiesta_id' => $id], ['associazione_id' => $riunione->associazione_id]);
             }
-            $this->assicuraPunto($riunione);
+            $this->assicuraPunto($seduta, $riunione);
 
             return $ids->count();
         });
@@ -83,7 +83,7 @@ class SedutaAmmissioni
             if ($seduta->candidati()->doesntExist()) {
                 if ($seduta->registrata()) {
                     // Una delibera senza domande non ha deciso nulla
-                    VotazioneRiunione::query()->where('riunione_id', $seduta->riunione_id)->where('punto_indice', $this->punto($seduta->riunione()->firstOrFail()))->delete();
+                    VotazioneRiunione::query()->where('riunione_id', $seduta->riunione_id)->where('punto_indice', $seduta->punto_indice)->delete();
                 }
                 $seduta->delete();
             } elseif ($seduta->registrata()) {
@@ -122,7 +122,7 @@ class SedutaAmmissioni
                 throw ValidationException::withMessages(['delibera' => 'In questa seduta non c\'è nessuna domanda da decidere.']);
             }
 
-            $punto = $this->assicuraPunto($riunione);
+            $punto = $this->assicuraPunto($seduta, $riunione);
             $votanti = $this->votanti($riunione, $punto);
             $comune = ['favorevoli' => (int) $dati['favorevoli'], 'contrari' => (int) $dati['contrari'], 'astenuti' => (int) $dati['astenuti']];
             $errori = $this->erroreVoti($comune, $votanti);
@@ -139,8 +139,13 @@ class SedutaAmmissioni
                 $suo = isset($riga['favorevoli']) ? ['favorevoli' => (int) $riga['favorevoli'], 'contrari' => (int) $riga['contrari'], 'astenuti' => (int) $riga['astenuti']] : null;
                 $errore = $suo === null ? null : $this->erroreVoti($suo, $votanti);
                 $voto = $suo ?? $comune;
-                if ($errore === null && $riga['esito'] === CandidatoSeduta::AMMESSO && ($voto['favorevoli'] === 0 || $voto['favorevoli'] < $voto['contrari'])) {
-                    $errore = 'i voti non bastano per l\'ammissione.';
+                // Il voto è sull'ammissione di questa persona: la parità non ammette
+                $approvata = $voto['favorevoli'] > $voto['contrari'];
+                if ($errore === null && $riga['esito'] === CandidatoSeduta::AMMESSO && ! $approvata) {
+                    $errore = 'i voti non bastano per l\'ammissione, servono più favorevoli che contrari.';
+                } elseif ($errore === null && $riga['esito'] === CandidatoSeduta::RESPINTO && $approvata) {
+                    $errore = ($suo === null ? 'il voto comune è a favore dell\'ammissione.' : 'i voti sono a favore dell\'ammissione.')
+                        .' Per respingere la domanda scrivi in «Voto diverso per questo candidato» i voti su questa persona.';
                 }
                 if ($errore === null && $riga['esito'] !== CandidatoSeduta::RINVIATO && $candidato->richiesta?->created_at?->timezone('Europe/Rome')->toDateString() > $dati['delibera_data']) {
                     $errore = 'la domanda è arrivata dopo la data della delibera.';
@@ -173,6 +178,11 @@ class SedutaAmmissioni
                 'registrata_da' => $utente->id,
                 'registrata_at' => now(),
             ]);
+            $votati = $daDecidere->where('esito', '!=', CandidatoSeduta::RINVIATO);
+            if ($votati->isNotEmpty() && $votati->every(fn (CandidatoSeduta $c): bool => $c->favorevoli !== null)) {
+                // Il voto comune non vale per nessuno: nel PDF e nel verbale sarebbe falso
+                $seduta->update($this->votoPrevalente($seduta, $votati));
+            }
             $this->scriviVotazione($seduta);
 
             return $fuori;
@@ -215,16 +225,22 @@ class SedutaAmmissioni
         return $presenti === 0 ? null : max(0, $presenti - ($punto === null ? 0 : $this->conflitti->presentiInConflitto($riunione, $punto)));
     }
 
-    /** Indice del punto sull'ammissione nell'ordine del giorno. */
-    public function punto(Riunione $riunione): ?int
+    /**
+     * Dove finisce il punto della seduta se cambia l'ordine del giorno. Null
+     * se il suo titolo non c'è più.
+     *
+     * @param  array<int, mixed>  $prima
+     * @param  array<int, mixed>  $dopo
+     */
+    public function nuovoIndice(SedutaAmmissione $seduta, array $prima, array $dopo): ?int
     {
-        foreach (array_values($riunione->odg ?? []) as $indice => $punto) {
-            if (is_array($punto) && ($punto['modello'] ?? null) === self::MODELLO) {
-                return $indice;
-            }
+        $titolo = $prima[$seduta->punto_indice]['punto'] ?? null;
+        if ($titolo === null || ($dopo[$seduta->punto_indice]['punto'] ?? null) === $titolo) {
+            return $seduta->punto_indice;
         }
+        $indice = array_search($titolo, array_map(fn (mixed $riga): mixed => $riga['punto'] ?? null, $dopo), true);
 
-        return null;
+        return $indice === false ? null : (int) $indice;
     }
 
     /** @return Collection<int, CandidatoSeduta> in ordine di arrivo delle domande */
@@ -291,27 +307,33 @@ class SedutaAmmissioni
             : null;
     }
 
-    private function assicuraPunto(Riunione $riunione): int
+    /** Il punto della seduta; la prima volta usa quello già scritto con il testo sull'ammissione, o ne aggiunge uno. */
+    private function assicuraPunto(SedutaAmmissione $seduta, Riunione $riunione): int
     {
-        $punto = $this->punto($riunione);
-        if ($punto !== null) {
-            return $punto;
-        }
         $odg = array_values($riunione->odg ?? []);
-        // Senza nomi: l'ordine del giorno parte con la convocazione
-        $odg[] = ['punto' => self::PUNTO_ODG, 'descrizione' => null, 'modello' => self::MODELLO];
-        $riunione->update(['odg' => $odg]);
+        if ($seduta->punto_indice !== null && isset($odg[$seduta->punto_indice])) {
+            return $seduta->punto_indice;
+        }
+        $punto = array_search(self::MODELLO, array_map(fn (mixed $riga): mixed => $riga['modello'] ?? null, $odg), true);
+        if ($punto === false) {
+            // Senza nomi: l'ordine del giorno parte con la convocazione
+            $punto = count($odg);
+            $riunione->update(['odg' => [...$odg, ['punto' => self::PUNTO_ODG, 'descrizione' => null, 'modello' => self::MODELLO]]]);
+        }
+        $seduta->update(['punto_indice' => $punto]);
 
-        return count($odg) - 1;
+        return (int) $punto;
     }
 
     /** La votazione del punto riassume la seduta: da lì la leggono il verbale e l'archivio delle decisioni. */
     private function scriviVotazione(SedutaAmmissione $seduta): void
     {
         $riunione = $seduta->riunione()->firstOrFail();
-        $punto = $this->assicuraPunto($riunione);
-        $candidati = $seduta->candidati()->get();
+        $punto = $this->assicuraPunto($seduta, $riunione);
+        $candidati = $this->candidati($seduta);
         $conta = $candidati->countBy('esito');
+        $voto = $this->votoPrevalente($seduta, $candidati);
+        $diversi = $candidati->contains(fn (CandidatoSeduta $c): bool => ! in_array($c->voti($seduta), [null, $voto], true));
         VotazioneRiunione::query()->updateOrCreate(
             ['riunione_id' => $riunione->id, 'punto_indice' => $punto],
             [
@@ -321,14 +343,27 @@ class SedutaAmmissioni
                     CandidatoSeduta::RESPINTO => VotazioneRiunione::ESITO_RESPINTO,
                     default => VotazioneRiunione::ESITO_RINVIATO,
                 },
-                'favorevoli' => (int) $seduta->favorevoli,
-                'contrari' => (int) $seduta->contrari,
-                'astenuti' => (int) $seduta->astenuti,
+                ...$voto,
                 'note' => sprintf('Delibera n. %s. Domande: ammesse %d, respinte %d, rinviate %d.%s L\'elenco è nell\'allegato.',
                     $seduta->delibera_numero, $conta[CandidatoSeduta::AMMESSO] ?? 0, $conta[CandidatoSeduta::RESPINTO] ?? 0, $conta[CandidatoSeduta::RINVIATO] ?? 0,
-                    $candidati->whereNotNull('favorevoli')->isEmpty() ? '' : ' Su alcune il voto è stato diverso.'),
+                    $diversi ? ' Su alcune il voto è stato diverso.' : ''),
             ],
         );
+    }
+
+    /**
+     * Voto da scrivere accanto all'esito prevalente: quello comune se vale per
+     * qualcuno con quell'esito, altrimenti quello del primo.
+     *
+     * @param  Collection<int, CandidatoSeduta>  $candidati
+     * @return array{favorevoli: int, contrari: int, astenuti: int}
+     */
+    private function votoPrevalente(SedutaAmmissione $seduta, Collection $candidati): array
+    {
+        $prevalenti = $candidati->where('esito', $this->esitoPrevalente($candidati));
+        $candidato = $prevalenti->first(fn (CandidatoSeduta $c): bool => $c->favorevoli === null) ?? $prevalenti->first();
+
+        return $candidato?->voti($seduta) ?? ['favorevoli' => (int) $seduta->favorevoli, 'contrari' => (int) $seduta->contrari, 'astenuti' => (int) $seduta->astenuti];
     }
 
     /** @param  Collection<int, CandidatoSeduta>  $candidati */

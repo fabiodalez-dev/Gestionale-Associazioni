@@ -148,8 +148,10 @@
                                                    placeholder="Motivo, se respinto" aria-label="Motivo del rifiuto di {{ $nome }}">
                                         </div>
                                     </div>
-                                    <details class="mt-2 small" @if (old($chiave.'.favorevoli') !== null) open @endif>
+                                    @error($chiave.'.esito')<div class="small text-danger mt-1">{{ $message }}</div>@enderror
+                                    <details class="mt-2 small" @if (old($chiave.'.favorevoli') !== null || old($chiave.'.esito') === CandidatoSeduta::RESPINTO) open @endif>
                                         <summary class="py-2">Voto diverso per questo candidato</summary>
+                                        <p class="mb-1 nota-respinto" @if (old($chiave.'.esito') !== CandidatoSeduta::RESPINTO) hidden @endif>Per respingere, i contrari devono essere almeno quanti i favorevoli. Se il voto comune è a favore, scrivi qui i voti su questa persona.</p>
                                         <div class="row g-2 mt-1">
                                             @foreach (['favorevoli' => 'Favorevoli', 'contrari' => 'Contrari', 'astenuti' => 'Astenuti'] as $voce => $etichetta)
                                                 <div class="col-4">
@@ -175,7 +177,7 @@
                 <div class="card-header"><i class="bi bi-check2-square me-2"></i>Voto e delibera</div>
                 <div class="card-body">
                     <p class="small text-muted">
-                        Il voto vale per tutti i candidati, tranne quelli con un voto diverso.
+                        Il voto vale per tutti i candidati, tranne quelli con un voto diverso. Chi è ammesso ha più favorevoli che contrari; con la parità la domanda è respinta.
                         {{ $votanti === null ? 'Le presenze non sono segnate: il numero dei voti non viene controllato.' : "Presenti che possono votare sul punto: {$votanti}." }}
                     </p>
                     <div class="row g-3">
@@ -242,8 +244,17 @@
 
 @push('scripts')
 <script @cspNonce>
+    // Chi è respinto di solito ha voti suoi: i campi si aprono da soli
+    function mostraVoto(esito) {
+        var voto = esito.closest('li').querySelector('details');
+        var respinto = esito.value === 'respinto';
+        voto.querySelector('.nota-respinto').hidden = !respinto;
+        if (respinto) voto.open = true;
+    }
+    var esiti = document.querySelectorAll('.esito-candidato');
+    esiti.forEach(function (esito) { esito.addEventListener('change', function () { mostraVoto(esito); }); });
     document.getElementById('tuttiAmmessi')?.addEventListener('click', function () {
-        document.querySelectorAll('.esito-candidato').forEach(function (esito) { esito.value = 'ammesso'; });
+        esiti.forEach(function (esito) { esito.value = 'ammesso'; mostraVoto(esito); });
     });
     // I campi vuoti non partono: con molti candidati supererebbero il limite di campi di PHP
     document.getElementById('moduloDelibera')?.addEventListener('formdata', function (evento) {

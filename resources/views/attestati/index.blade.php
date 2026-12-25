@@ -71,7 +71,7 @@
             @endif
         </div>
         @if ($daRilasciare->isEmpty())
-            <div class="card-body text-muted">{{ $svolti === 0 ? ($corso ? 'Non ci sono ancora lezioni svolte.' : 'L\'evento non è ancora finito.') : 'Nessuno: chi risulta presente ha già il suo attestato.' }}</div>
+            <div class="card-body text-muted">{{ $svolti === 0 ? ($corso ? 'Non ci sono ancora lezioni svolte.' : ($attivita->isAnnullato() ? 'L\'evento è annullato: non ci sono attestati da rilasciare.' : 'L\'evento non è ancora finito.')) : 'Nessuno: chi risulta presente ha già il suo attestato.' }}</div>
         @else
             <ul class="list-group list-group-flush">
                 @foreach ($daRilasciare as $socio)

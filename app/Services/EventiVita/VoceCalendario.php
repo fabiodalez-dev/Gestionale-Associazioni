@@ -8,6 +8,9 @@ use DateTimeInterface;
  * Voce neutra di un calendario iCalendar (VEVENT), indipendente dal modello
  * di origine: eventi, turni, riunioni, scadenze… (issue #38).
  *
+ * $inizio e $fine sono l'ora italiana scritta a mano, senza fuso;
+ * $aggiornatoIl è un istante UTC.
+ *
  * Con $giornaliero = true l'evento è "tutto il giorno": DTSTART/DTEND
  * diventano VALUE=DATE e $fine, se assente, vale il giorno stesso.
  */

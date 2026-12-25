@@ -62,7 +62,8 @@ class OreIstruttoriTest extends TestCase
         $sua = $this->lezione($corso, Carbon::parse('2026-11-12 18:00'), 60, $istruttore);
         $delCollega = $this->lezione($corso, Carbon::parse('2026-11-13 18:00'), 60, $collega);
         $futura = $this->lezione($corso, Carbon::parse('2026-11-25 18:00'));
-        $inCorso = $this->lezione($corso, Carbon::parse('2026-11-20 09:30'), 90);
+        // In Italia sono le 11
+        $inCorso = $this->lezione($corso, Carbon::parse('2026-11-20 10:30'), 90);
         $bozza = $this->lezione($corso, Carbon::parse('2026-11-11 18:00'), 60, null, Evento::STATO_BOZZA);
         $altroCorsoLezione = $this->lezione($altroCorso, Carbon::parse('2026-11-10 18:00'));
         $troppoVecchia = $this->lezione($corso, Carbon::parse('2025-10-01 18:00'));

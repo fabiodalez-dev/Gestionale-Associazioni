@@ -2,6 +2,7 @@
 
 namespace App\Notifications\Prenotazioni;
 
+use App\Support\OraItaliana;
 use Illuminate\Notifications\Messages\MailMessage;
 
 /**
@@ -35,8 +36,10 @@ class PromemoriaEventoNotification extends PrenotazioneNotification
      */
     public function toArray(object $notifiable): array
     {
+        $evento = $this->evento();
+
         return ['tipo' => 'prenotazione_promemoria_evento'] + $this->datiBase() + [
-            'data_evento' => $this->evento()?->data_evento?->toIso8601String(),
+            'data_evento' => $evento === null ? null : OraItaliana::istante($evento->data_evento)->toIso8601String(),
         ];
     }
 }

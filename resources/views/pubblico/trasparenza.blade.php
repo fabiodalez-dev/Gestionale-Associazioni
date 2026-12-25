@@ -63,9 +63,16 @@
                                         {{ $riga['pubblicato_il'] ? \Illuminate\Support\Carbon::parse($riga['pubblicato_il'])->format('d/m/Y') : '' }}
                                     </div>
                                 </div>
-                                <a href="{{ $riga['url'] }}" class="btn btn-sm btn-outline-primary">
-                                    <i class="bi bi-download me-1"></i>{{ __('Scarica') }}
-                                </a>
+                                <div class="d-flex gap-2">
+                                    @if ($riga['apri'] !== null)
+                                        <a href="{{ $riga['apri'] }}" class="btn btn-sm btn-primary" target="_blank" rel="noopener" aria-label="{{ __('Apri') }} {{ $riga['titolo'] }}">
+                                            <i class="bi bi-eye me-1" aria-hidden="true"></i>{{ __('Apri') }}
+                                        </a>
+                                    @endif
+                                    <a href="{{ $riga['url'] }}" class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-download me-1"></i>{{ __('Scarica') }}
+                                    </a>
+                                </div>
                             </li>
                         @endforeach
                     </ul>

@@ -1,5 +1,20 @@
-{{-- Consensi aggiuntivi configurati dall'associazione (ModuliSettings), campi consensi[chiave]. --}}
-@foreach ($associazione->moduli()->elencoConsensi() as $consenso)
+{{-- Statuto e consensi aggiuntivi configurati dall'associazione (RegistroConsensi), campi consensi[chiave]. --}}
+@php
+    $documentiModulo = app(\App\Services\Moduli\DocumentiModulo::class);
+    $statutoModulo = $documentiModulo->statuto($associazione);
+    $campoDocumenti = \App\Services\Moduli\RegistroConsensi::CAMPO_DOCUMENTI;
+@endphp
+{{-- Se i documenti cambiano mentre si compila, l'invio chiede di rileggerli --}}
+@foreach (array_filter(['statuto' => $documentiModulo->statutoDaAccettare($associazione), 'informativa' => $documentiModulo->informativa($associazione)]) as $nomeDocumento => $documentoMostrato)
+    <input type="hidden" name="{{ $campoDocumenti }}[{{ $nomeDocumento }}]" value="{{ $documentoMostrato->id }}">
+@endforeach
+@if ($errors->has($campoDocumenti.'.*'))
+    <div class="alert alert-warning py-2 small" role="alert">{{ $errors->first($campoDocumenti.'.*') }}</div>
+@endif
+@if ($statutoModulo !== null && ! $associazione->moduli()->accetta_statuto)
+    <p class="mb-2"><a href="{{ $documentiModulo->link($associazione, $statutoModulo) }}" target="_blank" rel="noopener">{{ __('Leggi lo Statuto dell\'associazione') }}</a></p>
+@endif
+@foreach (app(\App\Services\Moduli\RegistroConsensi::class)->elenco($associazione) as $consenso)
     @php
         $idConsenso = 'consenso_'.$consenso['chiave'];
         $erroreConsenso = $errors->first('consensi.'.$consenso['chiave']);

@@ -5,6 +5,7 @@ namespace App\Notifications\Iscrizioni;
 use App\Models\Associazione;
 use App\Services\Email\TenantNotificationMailer;
 use App\Services\Iscrizioni\FormIscrizioneService;
+use App\Services\Moduli\DocumentiModulo;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -46,6 +47,9 @@ class ConfermaEmailIscrizioneNotification extends Notification implements Should
             ->line('Il link vale '.FormIscrizioneService::ORE_VALIDITA_CONFERMA.' ore: senza conferma la richiesta non viene inviata.')
             ->line('Se non hai chiesto tu l\'iscrizione, ignora questa email: non succede nulla.')
             ->salutation('A presto!');
+
+        // Solo i link: l'indirizzo non è ancora confermato, i PDF arrivano dopo il clic
+        app(DocumentiModulo::class)->nellEmail($message, $this->associazione, allega: false);
 
         return TenantNotificationMailer::applica($message, $this->associazione);
     }

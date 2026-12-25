@@ -205,6 +205,9 @@ id (PK), associazione_id (NOT NULL), nome (NOT NULL), descrizione, created_at, u
 | titolo | VARCHAR(255) | SÌ | 'Template Tessera' |
 | contenuto | TEXT | NO | — (HTML/JSON del layout con placeholder) |
 | attivo | TINYINT(1) | SÌ | 1 |
+| disegno | JSON | SÌ | NULL = tessera classica (disegno in uso, #209) |
+| disegno_bozza | JSON | SÌ | NULL (disegno su cui si lavora) |
+| disegno_versione | INT UNSIGNED | NO | 0 (cresce a ogni salvataggio: chi salva per secondo viene avvisato) |
 | created_at / updated_at | DATETIME | SÌ | CURRENT_TIMESTAMP |
 
 **Indici/vincoli:** PK(id); **UQ(associazione_id, tipo_socio_id)** → un solo template per coppia associazione+tipo; con `tipo_socio_id = NULL` (template generico) MySQL ammette più righe NULL: l'unicità del template generico è applicativa. FK associazione_id → associazioni **CASCADE**; tipo_socio_id → tipi_socio **SET NULL**.

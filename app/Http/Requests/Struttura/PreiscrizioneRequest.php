@@ -90,7 +90,7 @@ class PreiscrizioneRequest extends FormRequest
             'cognome.required' => 'Il cognome è obbligatorio.',
             'email.required' => 'L\'email è obbligatoria.',
             'email.email' => 'Inserisci un indirizzo email valido.',
-            'privacy_consenso.accepted' => 'Devi accettare l\'informativa sulla privacy.',
+            'privacy_consenso.accepted' => 'Dichiara di aver letto l\'informativa sulla privacy.',
             'data_nascita.date_format' => 'La data di nascita deve essere nel formato AAAA-MM-GG.',
             'provincia.size' => 'La provincia deve essere di 2 lettere.',
             'provincia.alpha' => 'La provincia deve essere di 2 lettere.',

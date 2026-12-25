@@ -6,6 +6,7 @@ use App\Models\Bando;
 use App\Models\Movimento;
 use App\Models\SpesaBando;
 use App\Models\SpesaCinquePerMille;
+use App\Services\VolontariTurni\ValoreVolontariato;
 use App\Support\ScorporoIva;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -19,6 +20,24 @@ use Illuminate\Validation\ValidationException;
  */
 class RendicontoBando
 {
+    public function __construct(private readonly ValoreVolontariato $volontariato) {}
+
+    /**
+     * Ore dei volontari sul progetto del bando nel periodo ammesso, per i
+     * bandi che accettano il cofinanziamento in natura. Null se manca un dato.
+     *
+     * @return array{ore: float, valore: float}|null
+     */
+    public function volontariato(Bando $bando): ?array
+    {
+        if ($bando->progetto_id === null || $bando->spese_dal === null || $bando->spese_al === null) {
+            return null;
+        }
+        $totali = $this->volontariato->totali($bando->spese_dal->toDateString(), $bando->spese_al->toDateString(), $bando->progetto_id);
+
+        return $totali['valore'] > 0 ? ['ore' => $totali['ore'] - $totali['senza_tariffa'], 'valore' => $totali['valore']] : null;
+    }
+
     /**
      * @return list<array{voce: string, previsto: float, speso: float}>
      */

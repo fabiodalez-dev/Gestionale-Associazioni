@@ -108,7 +108,9 @@ class AsdController extends Controller
                 CategoriaMovimento::query()
                     ->where('associazione_id', $associazione->id)
                     ->whereKey((string) $id)
-                    ->update(['natura' => $natura]);
+                    // Il modulo manda tutte le categorie: è una scelta solo se la natura cambia
+                    ->where('natura', '!=', $natura)
+                    ->update(['natura' => $natura, 'natura_scelta' => true]);
             }
         });
 

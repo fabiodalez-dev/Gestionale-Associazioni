@@ -325,8 +325,7 @@ class Flussi01_AdesioneAccountFlussiTest extends TestCase
         // Invio e clic sul link di conferma ricevuto via email
         $this->inviaEConfermaIscrizioneOspite($this->url('iscriviti'), $inviati + ['referral_codice' => $ambasciatore->codice_referral])
             ->assertSessionHasNoErrors()
-            ->assertRedirect($this->url())
-            ->assertSessionHas('success');
+            ->assertRedirect($this->url('iscriviti/ricevuta'));
 
         /** @var Socio $socio */
         $socio = Socio::withoutGlobalScopes()->where('email', 'giulia.verdi@example.com')->sole();
@@ -489,7 +488,7 @@ class Flussi01_AdesioneAccountFlussiTest extends TestCase
         // Spunta solo l'obbligatorio
         $this->inviaIscrizioneOspite(['consensi' => ['regolamento' => '1']])
             ->assertSessionHasNoErrors()
-            ->assertSessionHas('success');
+            ->assertRedirect($this->url('iscriviti/ricevuta'));
 
         $socio = Socio::withoutGlobalScopes()->where('email', 'giulia.verdi@example.com')->sole();
 
@@ -545,7 +544,7 @@ class Flussi01_AdesioneAccountFlussiTest extends TestCase
         $entro = mb_substr($indirizzo, 0, $lunghezza);
         $this->inviaIscrizioneOspite(['indirizzo' => $entro])
             ->assertSessionHasNoErrors()
-            ->assertSessionHas('success');
+            ->assertRedirect($this->url('iscriviti/ricevuta'));
 
         $socio = Socio::withoutGlobalScopes()->where('email', 'giulia.verdi@example.com')->sole();
         $this->assertSame($entro, $socio->indirizzo);
@@ -565,16 +564,15 @@ class Flussi01_AdesioneAccountFlussiTest extends TestCase
         ], [$professione->id]);
 
         $this->inviaIscrizioneOspite(['custom_field' => [$professione->id => 'Medico']])
-            ->assertSessionHas('success');
+            ->assertRedirect($this->url('iscriviti/ricevuta'));
 
         // Ci riprova con la stessa email: da ospite la risposta è neutra (identica a un
         // invio riuscito, niente oracolo sulle iscrizioni in corso), nessun duplicato
         $this->comeOspite();
         $this->from($this->url('iscriviti'))
             ->post($this->url('iscriviti'), $this->datiOspite(['nome' => 'Giulietta']))
-            ->assertRedirect($this->url())
-            ->assertSessionDoesntHaveErrors()
-            ->assertSessionHas('success');
+            ->assertRedirect($this->url('iscriviti/inviata'))
+            ->assertSessionDoesntHaveErrors();
 
         $this->assertSame(1, RichiestaIscrizione::withoutGlobalScopes()->count());
         $this->assertSame(1, Socio::withoutGlobalScopes()->withTrashed()->count());
@@ -971,8 +969,7 @@ class Flussi01_AdesioneAccountFlussiTest extends TestCase
         $this->comeOspite();
         $this->from($this->url('iscriviti'))
             ->post($this->url('iscriviti'), $this->datiOspite(['email' => 'm@x.it']))
-            ->assertRedirect($this->url(''))
-            ->assertSessionHas('success')
+            ->assertRedirect($this->url('iscriviti/inviata'))
             ->assertSessionDoesntHaveErrors();
 
         $this->assertSame(1, Socio::withoutGlobalScopes()->withTrashed()->count());

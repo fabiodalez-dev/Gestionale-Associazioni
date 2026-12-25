@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests\Struttura;
 
+use App\Models\Documento;
 use App\Services\FrontendPubblico\LinguaSito;
 use App\Settings\ModuliSettings;
+use Closure;
 use Illuminate\Validation\Rule;
 
 /**
@@ -16,6 +18,12 @@ class ModuliRequest extends ConfigurazioniRequest
      */
     public function rules(): array
     {
+        $pubblico = function (string $campo, mixed $valore, Closure $fallisci): void {
+            if (! Documento::allTenants()->where('associazione_id', $this->associazioneCorrente()?->id)->pubblici()->whereKey($valore)->exists()) {
+                $fallisci('Scegli un documento pubblicato nella pagina Trasparenza.');
+            }
+        };
+
         return [
             'colore_primario' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'mostra_logo' => ['nullable', 'boolean'],
@@ -26,6 +34,10 @@ class ModuliRequest extends ConfigurazioniRequest
             'campi_visibili.*' => [Rule::in(ModuliSettings::CAMPI_NASCONDIBILI)],
             'campi_personalizzati' => ['nullable', 'array'],
             'campi_personalizzati.*' => ['uuid', Rule::exists('campi_personalizzati', 'id')->where('associazione_id', $this->associazioneCorrente()?->id)],
+            'sito_web' => ['nullable', 'url:http,https', 'max:255', 'not_regex:/[\\\\@]/'],
+            'documento_statuto' => ['bail', 'nullable', 'uuid', $pubblico],
+            'accetta_statuto' => ['nullable', 'boolean'],
+            'documento_informativa' => ['bail', 'nullable', 'uuid', $pubblico],
             'lingue' => ['nullable', 'array'],
             'lingue.*' => [Rule::in(array_keys(LinguaSito::LINGUE))],
             'consensi' => ['nullable', 'array', 'max:20'],
@@ -43,6 +55,7 @@ class ModuliRequest extends ConfigurazioniRequest
     {
         return [
             'colore_primario.regex' => 'Scegli un colore valido.',
+            'sito_web.*' => 'Scrivi l\'indirizzo del sito per intero, per esempio https://www.esempio.it.',
             'consensi.*.link_url.url' => 'Il link di un consenso deve iniziare con http:// o https://.',
         ];
     }

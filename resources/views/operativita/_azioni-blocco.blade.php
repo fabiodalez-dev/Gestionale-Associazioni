@@ -27,9 +27,12 @@
                             <option value="sede">Cambia sede</option>
                             <option value="tag_assegna">Assegna tag</option>
                             <option value="tag_rimuovi">Rimuovi tag</option>
+                            @can('inviare', \App\Models\Tessera::class)
+                                <option value="invia_tessera">Invia tessera per email</option>
+                            @endcan
                         </select>
                     </div>
-                    <div class="col-6 col-md-3">
+                    <div class="col-6 col-md-3" id="bulkValoreBox">
                         <label class="form-label small mb-1" for="bulkValore">Valore</label>
                         <select class="form-select form-select-sm" id="bulkValore" name="valore" data-azione="stato">
                             @foreach (\App\Models\Socio::STATI as $stato)
@@ -101,7 +104,7 @@
                     <p class="mb-2">Stai per applicare:</p>
                     <ul class="mb-2">
                         <li>Azione: <strong id="bulkRiepilogoAzione"></strong></li>
-                        <li>Valore: <strong id="bulkRiepilogoValore"></strong></li>
+                        <li id="bulkRiepilogoValoreRiga">Valore: <strong id="bulkRiepilogoValore"></strong></li>
                         <li>Soci interessati: <strong id="bulkRiepilogoCount"></strong></li>
                     </ul>
                     <p class="text-muted small mb-0">

@@ -27,6 +27,11 @@ export DEBUGBAR_ENABLED=false
 export TELESCOPE_ENABLED=false
 
 php artisan config:clear --quiet || true
+# Accesso con Google acceso con credenziali finte (spec 60): Google non si contatta mai
+export GOOGLE_LOGIN_CLIENT_ID=prova-e2e.apps.googleusercontent.com
+export GOOGLE_LOGIN_DOMAINS=example.com
+GOOGLE_LOGIN_CLIENT_SECRET="$(php artisan tinker --execute='echo Crypt::encryptString("prova-e2e");')"
+export GOOGLE_LOGIN_CLIENT_SECRET
 # Symlink public/storage → storage/app/public: serve le immagini caricate via
 # medialibrary (es. galleria foto eventi, f.24) dal disco 'public'.
 php artisan storage:link --quiet || true

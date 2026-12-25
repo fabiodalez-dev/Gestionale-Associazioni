@@ -168,11 +168,13 @@ class AttestatiPartecipazioneTest extends TestCase
 
     public function test_verifica_pubblica_valida_e_poi_annullata(): void
     {
+        // Il nome casuale dell'associazione può contenere il cognome che cerchiamo
+        $this->associazione->update(['nome' => 'Circolo di prova']);
         $attestato = $this->conAttestato(['nome' => 'Anna', 'cognome' => 'Rossi', 'codice_fiscale' => 'RSSNNA80A41H501X']);
         $codice = DocumentoVerificabile::where('origine_id', $attestato->id)->sole()->codice;
 
         $this->get("/verifica-documento/{$codice}")->assertOk()->assertSee('Documento valido')->assertSee('Laboratorio di ceramica')
-            ->assertSee('4,5')->assertSee('10/03/2027')->assertDontSee('Rossi')->assertDontSee('RSSNNA80A41H501X')->assertDontSee('Ore di volontariato');
+            ->assertSee('4,5')->assertSee('10/03/2027')->assertSee('Anna R.')->assertDontSee('Rossi')->assertDontSee('RSSNNA80A41H501X')->assertDontSee('Ore di volontariato');
         $this->getJson("/api/verifica-documento/{$codice}")->assertJsonPath('stato', 'valido')->assertJsonPath('documento.tipo', 'attestato_partecipazione');
 
         $this->delete("/eventi/{$this->evento->id}/attestati/{$attestato->id}")->assertSessionHasNoErrors();

@@ -148,7 +148,8 @@ class ScambioTurnoTest extends TestCase
     /** @return list<string> chi copre il turno */
     private function coprono(Turno $turno): array
     {
-        return $turno->assegnazioni()->confermate()->pluck('socio_id')->all();
+        // Senza filtri: vale anche quando è entrato qualcuno di un'altra associazione
+        return $turno->assegnazioni()->withoutGlobalScopes()->confermate()->pluck('socio_id')->all();
     }
 
     /** @return list<string> */

@@ -195,6 +195,20 @@ class MovimentiRicorrentiTest extends TestCase
         $this->assertSame('2027-03-31', $voce->refresh()->prossima->toDateString());
     }
 
+    public function test_il_movimento_di_un_altra_sede_non_conta_e_non_si_mostra(): void
+    {
+        $sede = fn (string $nome): string => Sede::query()->create(['associazione_id' => $this->associazione->id, 'nome' => $nome])->id;
+        $nord = $sede('Nord');
+        $this->voce(['automatico' => true, 'sede_id' => $nord]);
+        Movimento::factory()->create(['associazione_id' => $this->associazione->id, 'tipo' => 'uscita', 'importo' => 500, 'data' => '2027-01-29', 'categoria_id' => $this->affitti->id, 'sede_id' => $sede('Sud')]);
+        $this->comando('2027-01-31');
+        $this->assertSame(PropostaMovimento::REGISTRATA, PropostaMovimento::query()->sole()->stato);
+
+        Movimento::factory()->create(['associazione_id' => $this->associazione->id, 'tipo' => 'uscita', 'importo' => 500, 'data' => '2027-02-26', 'categoria_id' => $this->affitti->id, 'sede_id' => $nord]);
+        $this->comando('2027-02-28');
+        $this->assertSame(1, PropostaMovimento::query()->daRegistrare()->count());
+    }
+
     public function test_una_voce_finita_si_corregge_e_un_contratto_si_chiude_prima(): void
     {
         $voce = $this->voce(['fino_al' => '2027-01-31']);

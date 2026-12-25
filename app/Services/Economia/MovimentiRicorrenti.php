@@ -113,13 +113,18 @@ class MovimentiRicorrenti
         });
     }
 
-    /** Movimento uguale e vicino già in prima nota, che non viene da una voce ricorrente né da una quota o una fattura. */
+    /**
+     * Movimento uguale e vicino già in prima nota, che non viene da una voce
+     * ricorrente né da una quota o una fattura. Solo della stessa sede o di
+     * tutta l'associazione: chi vede la voce può vedere anche il movimento.
+     */
     public function simile(PropostaMovimento $proposta): ?Movimento
     {
         $voce = MovimentoRicorrente::query()->withoutGlobalScopes()->findOrFail($proposta->ricorrente_id);
 
         return Movimento::query()->withoutGlobalScopes()->where('associazione_id', $voce->associazione_id)
             ->where('tipo', $voce->tipo)->where('importo', $voce->importo)->whereNull('origine_type')
+            ->where(fn ($q) => $q->whereNull('sede_id')->when($voce->sede_id, fn ($q, string $sede) => $q->orWhere('sede_id', $sede)))
             ->whereDate('data', '>=', $proposta->data->copy()->subDays(self::GIORNI_SIMILE))
             ->whereDate('data', '<=', $proposta->data->copy()->addDays(self::GIORNI_SIMILE))
             ->whereNotIn('id', PropostaMovimento::query()->withoutGlobalScopes()->whereNotNull('movimento_id')->select('movimento_id'))

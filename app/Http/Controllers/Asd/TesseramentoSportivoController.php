@@ -7,14 +7,16 @@ use App\Http\Requests\Asd\TesseramentoSportivoRequest;
 use App\Models\AffiliazioneSportiva;
 use App\Models\Socio;
 use App\Models\TesseramentoSportivo;
+use App\Services\Soci\EsportaConModello;
 use App\Services\Tessere\AnnoSociale;
 use App\Support\CellaSicura;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Tesseramenti sportivi (modalità ASD/SSD, issue #83): elenco per stagione
@@ -59,13 +61,25 @@ class TesseramentoSportivoController extends Controller
         ]);
     }
 
-    public function export(Request $request): StreamedResponse
+    public function export(Request $request, EsportaConModello $esporta): Response
     {
         $this->authorize('viewAny', TesseramentoSportivo::class);
 
         [$stagione, $cerca, $affiliazioneId] = $this->filtri($request);
         $annoSociale = AnnoSociale::delTenant();
         $query = $this->query($stagione, $cerca, $affiliazioneId)->with('socio');
+
+        if (($modello = $esporta->scelto($request)) !== null) {
+            $this->authorize('viewAny', Socio::class);
+
+            // Una riga per tesseramento: il socio con due enti ha due righe
+            return $esporta->scarica(
+                $modello,
+                $query->with('socio.ultimaTessera'),
+                fn (TesseramentoSportivo $t): ?Socio => $t->socio?->setRelation('tesseramentiSportivi', new Collection([$t])),
+                'socio.',
+            );
+        }
 
         return response()->streamDownload(function () use ($query, $annoSociale): void {
             $out = fopen('php://output', 'w');

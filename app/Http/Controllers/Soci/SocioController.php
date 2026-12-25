@@ -24,6 +24,7 @@ use App\Models\TipoSocio;
 use App\Services\Quote\FiltroQuote;
 use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\ColonneElencoSoci;
+use App\Services\Soci\EsportaConModello;
 use App\Services\Soci\LuoghiNascita;
 use App\Services\Soci\RequiredFieldsConfig;
 use App\Services\Soci\SociFilter;
@@ -324,12 +325,20 @@ class SocioController extends Controller
     /**
      * Export Excel/CSV con gli stessi filtri della lista (spec §1.11 + miglioramento 13).
      */
-    public function export(Request $request)
+    public function export(Request $request, EsportaConModello $esporta)
     {
         $this->authorize('viewAny', Socio::class);
 
         $associazione = Associazione::find(Socio::currentAssociazioneId());
         $filter = new SociFilter($request->query(), $associazione);
+
+        if (($modello = $esporta->scelto($request)) !== null) {
+            return $esporta->scarica(
+                $modello,
+                SociExport::conTesseramenti($filter->build(), $filter)->orderBy((new Socio)->qualifyColumn('id')),
+                fn (Socio $socio): Socio => $socio,
+            );
+        }
 
         $nomeFile = 'soci_'.now()->format('Ymd_His');
 

@@ -19,7 +19,10 @@
             Si registrano dalla scheda del socio, tab Sport.
         </p>
     </div>
-    <a href="{{ route('tesseramenti-sportivi.export', $filtriAttivi) }}" class="btn btn-outline-secondary"><i class="bi bi-download me-1"></i>Esporta CSV</a>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ route('tesseramenti-sportivi.export', $filtriAttivi) }}" class="btn btn-outline-secondary"><i class="bi bi-download me-1"></i>Esporta CSV</a>
+        @include('soci.modelli-esportazione._menu', ['rotta' => 'tesseramenti-sportivi.export', 'parametri' => $filtriAttivi])
+    </div>
 </div>
 
 <form method="GET" action="{{ route('tesseramenti-sportivi.index') }}" class="row g-2 mb-3">

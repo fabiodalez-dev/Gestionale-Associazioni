@@ -113,7 +113,7 @@ class RimborsiPrenotazioni
             if ($bloccato->stato !== RimborsoPrenotazione::DA_FARE) {
                 throw ValidationException::withMessages(['rimborso' => 'Questo rimborso è già stato chiuso.']);
             }
-            if (in_array($bloccato->online_stato, [RimborsoPrenotazione::ONLINE_IN_CORSO, RimborsoPrenotazione::ONLINE_VERIFICA], true)) {
+            if (in_array($bloccato->online_stato, RimborsoPrenotazione::ONLINE_APERTI, true)) {
                 throw ValidationException::withMessages(['rimborso' => 'Il rimborso è stato chiesto online: prima controlla com\'è finito.']);
             }
             $this->chiudi($bloccato, RimborsoPrenotazione::NON_DOVUTO, $nota, $utente);

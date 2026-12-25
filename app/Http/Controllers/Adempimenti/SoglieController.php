@@ -8,6 +8,7 @@ use App\Models\CategoriaMovimento;
 use App\Models\RendicontoCassa;
 use App\Services\Adempimenti\ControlloSoglie;
 use App\Services\Economia\CalendarioEsercizi;
+use App\Services\Economia\EntratePerNatura;
 use App\Settings\AsdFiscoSettings;
 use App\Settings\EnteSettings;
 use Illuminate\Http\RedirectResponse;
@@ -35,6 +36,7 @@ class SoglieController extends Controller
             'voci' => $soglie->calcola($associazione, $anno),
             // I controlli fiscali guardano solo le entrate
             'categorie' => CategoriaMovimento::query()->where('tipo', CategoriaMovimento::TIPO_ENTRATA)->orderBy('nome')->get(),
+            'proprie' => EntratePerNatura::conNaturaPropria(...$calendario->giorni($anno)),
             'dati' => RendicontoCassa::query()->whereIn('anno', [$anno, $anno - 1])->get()->keyBy('anno'),
         ]);
     }

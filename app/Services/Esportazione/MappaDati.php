@@ -38,6 +38,7 @@ class MappaDati
         'api_keys' => self::CREDENZIALI,
         'payment_gateway_settings' => self::CREDENZIALI,
         'smtp_settings' => self::CREDENZIALI,
+        'spazi_backup' => self::CREDENZIALI,
         'webhook_uscita' => self::CREDENZIALI,
         'webhook_consegne' => self::CREDENZIALI,
         'pagamenti_satispay' => self::CREDENZIALI,

@@ -14,6 +14,20 @@ Senza cron non si fanno backup: una richiesta web non dura abbastanza. La dashbo
 
 Dentro l'archivio **non** ci sono `vendor/`, `public/build/`, i log e le cache: arrivano dal pacchetto della versione.
 
+## Copia automatica su uno spazio esterno
+
+Da **Amministrazione → Backup → Copia fuori dal server** ogni nuovo archivio `.zip` viene copiato anche su uno spazio SFTP, FTP o compatibile S3. È spenta finché la prova del collegamento non riesce.
+
+- **Solo archivi cifrati.** Senza la password degli archivi la copia non si accende, e un archivio non cifrato non parte. I dump `.sql.gz` degli aggiornamenti non sono cifrati e restano sul server.
+- **SFTP.** Alla prima prova la pagina mostra l'impronta del server (`SHA256:…`): confrontala con quella pubblicata dal fornitore. Se poi cambia, la copia si ferma prima di mandare la password. Si entra con utente e password, non con una chiave.
+- **FTP.** Serve l'estensione `ftp` di PHP. Con FTPS il collegamento è cifrato, ma PHP non controlla il certificato: SFTP e S3 sono più sicuri.
+- **S3.** Solo `https`, con l'indirizzo nella forma `server/bucket`. Un archivio può arrivare a 5 GB. Bastano i permessi per scrivere, leggere, elencare e cancellare in quel bucket.
+- **Indirizzi interni.** Il server deve avere un indirizzo pubblico: la rete interna dell'hosting non si raggiunge da qui.
+- **Copie da tenere.** Si contano a parte quelle complete e quelle con il solo database. Si cancellano solo i file con il nome dei nostri backup, dentro la cartella `gestionale-…` mostrata nella pagina.
+- **Errori.** La copia parte dopo il backup, con un comando suo (`backup:copia-fuori`): se non riesce, l'archivio sul server resta. Si riprova tre volte, poi la dashboard avvisa e dalla pagina si può riprovare.
+
+Chi entra nel server può leggere la password dello spazio e cancellare anche le copie. Se il fornitore lo permette, attiva le versioni o il blocco della cancellazione.
+
 ## Che cosa conservare fuori dal server
 
 1. Un backup completo recente, scaricato da **Amministrazione → Backup**. Servono password e codice di verifica, e ogni scarico resta nel registro.

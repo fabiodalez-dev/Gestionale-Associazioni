@@ -33,11 +33,11 @@ async function percorso(page: Page, nome: string): Promise<void> {
     // Senza il costo l'uscita non parte, e il modulo resta aperto con i dati scritti
     await scheda.getByText('Registra intervento').click();
     const fatto = scheda.locator('form[action$="/interventi"]');
-    await fatto.getByLabel('Nota').fill('Tutto regolare');
+    await fatto.getByLabel('Nota', { exact: true }).fill('Tutto regolare');
     await fatto.getByLabel('Uscita in prima nota').selectOption('bonifico');
     await fatto.getByRole('button', { name: 'Registra', exact: true }).click();
     await expect(page.getByText('Per l\'uscita in prima nota serve il costo.')).toBeVisible();
-    await expect(fatto.getByLabel('Nota')).toHaveValue('Tutto regolare');
+    await expect(fatto.getByLabel('Nota', { exact: true })).toHaveValue('Tutto regolare');
 
     await fatto.getByLabel('Costo (€)').fill('79,50');
     await fatto.locator('input[name="file"]').setInputFiles({ name: 'verbale.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });

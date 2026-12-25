@@ -9,6 +9,8 @@ use App\Models\Annuncio;
 use App\Models\ArticoloMateriale;
 use App\Models\Associazione;
 use App\Models\Attrezzatura;
+use App\Models\AzioneEsterna;
+use App\Models\AzioneEsternaChiamata;
 use App\Models\Bando;
 use App\Models\Beneficiario;
 use App\Models\BilancioSociale;
@@ -367,6 +369,13 @@ final class RotteMobileDati
         ResponsabileSafeguarding::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Responsabile Mobile', 'email' => 'safeguarding@example.com', 'nominato_il' => today()->subMonth()]);
 
         WebhookUscita::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Automazioni', 'url' => 'https://example.com/webhook', 'segreto' => 'prova', 'eventi' => ['quota.pagata'], 'attivo' => false]);
+        $azioneEsterna = AzioneEsterna::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Stampa le buste per la spedizione', 'icona' => 'bi-printer', 'posizioni' => ['menu'], 'url' => 'https://example.com/azione', 'segreto' => 'prova', 'attivo' => false]);
+        AzioneEsternaChiamata::withoutGlobalScopes()->create([
+            // La pagina dell'esito si apre solo a chi ha premuto il pulsante
+            'associazione_id' => $id, 'azione_id' => $azioneEsterna->id, 'utente_id' => Utente::query()->where('email', 'admin-e2e@example.com')->value('id'),
+            'azione_nome' => $azioneEsterna->nome, 'origine' => 'elenco', 'numero_soci' => 12, 'stato' => 'fallita', 'codice_http' => 500, 'errore' => 'Il server ha risposto 500.',
+            'gettone_hash' => hash('sha256', $azioneEsterna->id), 'gettone_scade_il' => now(),
+        ]);
 
         // Servizi ai soci
         Convenzione::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Libreria del centro storico', 'vantaggio' => '10% di sconto sui libri', 'sul_sito' => true]);

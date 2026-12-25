@@ -21,6 +21,7 @@ use App\Models\Tag;
 use App\Models\Tessera;
 use App\Models\TesseramentoSportivo;
 use App\Models\TipoSocio;
+use App\Services\ApiV1\AzioniEsterne;
 use App\Services\Attestati\AttestatiPartecipazione;
 use App\Services\Pagamenti\PagamentiCumulativi;
 use App\Services\Quote\FiltroQuote;
@@ -140,6 +141,7 @@ class SocioController extends Controller
                 ->whereIn('stato', [Socio::STATO_IN_ATTESA, Socio::STATO_IN_ATTESA_DI_PAGAMENTO])
                 ->count(),
             'cestinoCount' => Socio::onlyTrashed()->count(),
+            'azioniEsterne' => app(AzioniEsterne::class)->disponibili('elenco'),
         ]);
     }
 
@@ -206,6 +208,7 @@ class SocioController extends Controller
             'attestati' => app(AttestatiPartecipazione::class)->delSocio($socio)->get(),
             // Costo tessera mostrato: override tipo socio, fallback associazione (spec §3.4)
             'costoTessera' => $socio->tipoSocio->costo_tessera ?? $socio->associazione?->costo_tessera,
+            'azioniEsterne' => app(AzioniEsterne::class)->disponibili('scheda'),
         ]);
     }
 

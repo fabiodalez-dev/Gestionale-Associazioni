@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\LogPulisci;
+use App\Models\AzioneEsternaChiamata;
 use App\Models\EsecuzioneBackup;
 use App\Models\Importazione;
 use App\Models\IscrizioneDaConfermare;
@@ -113,8 +114,9 @@ Schedule::command('queue:prune-batches', ['--hours' => 168])
 // Richieste di iscrizione delle associazioni mai confermate via email (7 giorni)
 // e iscrizioni da ospite non confermate (48 ore); storico importazioni
 // con le righe scartate dei file (dati personali) dopo 12 mesi; dimissioni
-// online mai confermate dal link (un giorno)
-Schedule::command('model:prune', ['--model' => [RichiestaRegistrazione::class, IscrizioneDaConfermare::class, Importazione::class, WebhookConsegna::class, RichiestaRecesso::class, EsecuzioneBackup::class]])
+// online mai confermate dal link (un giorno); registro delle azioni esterne
+// (90 giorni)
+Schedule::command('model:prune', ['--model' => [RichiestaRegistrazione::class, IscrizioneDaConfermare::class, Importazione::class, WebhookConsegna::class, RichiestaRecesso::class, EsecuzioneBackup::class, AzioneEsternaChiamata::class]])
     ->daily()
     ->withoutOverlapping();
 

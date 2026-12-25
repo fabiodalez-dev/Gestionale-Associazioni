@@ -105,6 +105,14 @@
                 @can('esportaDatiPersonali', $socio)
                     <a href="{{ route('soci.dati-personali', $socio) }}" class="btn btn-outline-secondary" title="Archivio ZIP con tutti i dati personali del socio (richiesta di accesso GDPR)"><i class="bi bi-file-earmark-zip"></i>Dati personali</a>
                 @endcan
+                @foreach ($azioniEsterne as $azione)
+                    <form method="POST" action="{{ route('azioni-esterne.avvia', $azione) }}">
+                        @csrf
+                        <input type="hidden" name="da" value="scheda">
+                        <input type="hidden" name="soci_ids[]" value="{{ $socio->id }}">
+                        <button type="submit" class="btn btn-outline-secondary" data-conferma="Avviare «{{ $azione->nome }}» per questo socio? La richiesta va a {{ parse_url($azione->url, PHP_URL_HOST) }}."><i class="bi {{ $azione->icona }}"></i>{{ $azione->nome }}</button>
+                    </form>
+                @endforeach
                 <a href="{{ route('soci.edit', $socio) }}" class="btn btn-primary"><i class="bi bi-pencil"></i>Modifica</a>
             </div>
         </div>

@@ -18,7 +18,7 @@
     $isAdmin = $isSuperAdmin || ($utente?->isAdminAssociazione() ?? false);
 
     $emailActive = request()->routeIs('comunicazioni.*', 'programmate.*', 'email-templates.*', 'email-coda.*', 'email-log.*', 'email-recapiti.*', 'email-impostazioni.*', 'email-anteprime.*', 'annunci.*', 'newsletter.*', 'sondaggi.*', 'moduli-online.*', 'discussioni.*', 'rubrica-soci.*', 'lettere.*');
-    $apiActive = request()->routeIs('api-keys.*', 'api-docs.*', 'webhook.*');
+    $apiActive = request()->routeIs('api-keys.*', 'api-docs.*', 'webhook.*', 'azioni-esterne.index', 'azioni-esterne.show');
     $registroActive = request()->routeIs('libro-soci.*', 'cessazioni.*', 'morosita.*', 'organi-sociali.*');
     $economiaActive = request()->routeIs('prima-nota.*', 'movimenti-ricorrenti.*', 'report-economico.*', 'rendiconto-cassa.*', 'cinque-per-mille.*', 'fatture.*', 'fatture-ricevute.*', 'donazioni.*', 'categorie-movimento.*', 'riepilogo-iva.*', 'raccolte.*', 'sorte.*', 'rimborsi.*', 'rimborsi-sportivi.*', 'rimborsi-eventi.*', 'preventivo.*', 'previsione-cassa.*', 'banca.*', 'sepa.*', 'conti.*', 'fascicolo.*');
     // Piano "Organizzazione 3": volontari/turni, spazi, inventario, progetti, riunioni e decisioni
@@ -611,6 +611,23 @@
                 @endif
             </ul>
             @endif
+            @php
+                $azioniMenu = $can('soci.update') ? app(\App\Services\ApiV1\AzioniEsterne::class)->disponibili('menu') : collect();
+            @endphp
+            @if ($azioniMenu->isNotEmpty())
+            <p class="sidebar-heading">Azioni</p>
+            <ul class="nav flex-column">
+                @foreach ($azioniMenu as $azione)
+                <li class="nav-item">
+                    <form method="POST" action="{{ route('azioni-esterne.avvia', $azione) }}">
+                        @csrf
+                        <input type="hidden" name="da" value="menu">
+                        <button type="submit" class="nav-link w-100 text-start" data-conferma="Avviare «{{ $azione->nome }}»? La richiesta va a {{ parse_url($azione->url, PHP_URL_HOST) }}."><i class="bi {{ $azione->icona }}"></i>{{ $azione->nome }}</button>
+                    </form>
+                </li>
+                @endforeach
+            </ul>
+            @endif
         @elseif ($isSuperAdmin)
             <div class="tenant-perimetro mt-3">
                 <i class="bi bi-info-circle me-1"></i>Scegli un'associazione dal selettore qui sopra per vederne il menu.
@@ -772,6 +789,7 @@
                     <ul class="nav flex-column">
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('api-keys.*') ? 'active' : '' }}" href="{{ $nav('api-keys.index') }}"><i class="bi bi-key"></i>Chiavi API</a></li>
                         @if ($sidebarHasAssoc && auth()->user()?->can('viewAny', \App\Models\WebhookUscita::class))<li class="nav-item"><a class="nav-link {{ request()->routeIs('webhook.*') ? 'active' : '' }}" href="{{ $nav('webhook.index') }}"><i class="bi bi-broadcast"></i>Webhook</a></li>@endif
+                        @if ($sidebarHasAssoc && auth()->user()?->can('viewAny', \App\Models\AzioneEsterna::class))<li class="nav-item"><a class="nav-link {{ request()->routeIs('azioni-esterne.index', 'azioni-esterne.show') ? 'active' : '' }}" href="{{ $nav('azioni-esterne.index') }}"><i class="bi bi-box-arrow-up-right"></i>Azioni esterne</a></li>@endif
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('api-docs.*') ? 'active' : '' }}" href="{{ $nav('api-docs.index') }}"><i class="bi bi-book"></i>Documentazione</a></li>
                     </ul>
                 </div>

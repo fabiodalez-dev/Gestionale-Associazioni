@@ -54,6 +54,14 @@ test.describe('Colonne e ordine dell\'elenco soci', () => {
         await page.locator('.socio-check').first().check();
         await expect(page.locator('#bulkCount')).toHaveText('1');
 
+        // La ricerca aggiorna l'elenco senza ricaricare la pagina: il cursore resta dov'è
+        await page.evaluate(() => document.body.setAttribute('data-stessa-pagina', ''));
+        await page.locator('#search').pressSequentially('nessuno si chiama così');
+        await expect(page.locator('#sociCount')).toHaveText('0 soci trovati');
+        await expect(page.locator('#search')).toBeFocused();
+        await expect(page.locator('body[data-stessa-pagina]')).toHaveCount(1);
+        await expect(page.locator('#bulkBar')).toBeHidden();
+
         // Tornando sull'elenco la scelta c'è ancora, poi si ripristina
         await page.goto('/soci');
         await expect(numero).toHaveAttribute('aria-sort', 'descending');

@@ -39,6 +39,7 @@ class RevisoreRassegnaTest extends TestCase
     private const PERMESSE = [
         'logout', 'user-password.update', 'password.confirm.store',
         'two-factor.enable', 'two-factor.confirm', 'two-factor.disable', 'two-factor.regenerate-recovery-codes',
+        'profile.riepilogo', 'google.scollega',
         'calendario-personale.genera', 'calendario-personale.revoca',
         'fascicolo.store',
         // Il token può solo ciò che può chi lo crea: lo prova RevisoreTest

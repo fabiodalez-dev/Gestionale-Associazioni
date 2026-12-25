@@ -90,6 +90,13 @@ class Prenotazione extends Model implements Pagabile
         self::STATO_IN_APPROVAZIONE,
     ];
 
+    /** Risposta di chi aveva prenotato un evento poi rinviato. Il silenzio lascia la prenotazione com'è. */
+    public const RINVIO_ATTESA = 'attesa';
+
+    public const RINVIO_CONFERMA = 'conferma';
+
+    public const RINVIO_RINUNCIA = 'rinuncia';
+
     public const CHECKIN_ORIGINE_BIGLIETTO = 'biglietto';
 
     public const CHECKIN_ORIGINE_PRESENZE_BLOCCO = 'presenze_blocco';
@@ -208,6 +215,7 @@ class Prenotazione extends Model implements Pagabile
             'promossa_at' => 'datetime',
             'annullata_at' => 'datetime',
             'checkin_at' => 'datetime',
+            'rinvio_risposta_at' => 'datetime',
         ];
     }
 
@@ -417,9 +425,15 @@ class Prenotazione extends Model implements Pagabile
         return $this->pagata_at !== null ? (float) $this->importo_totale : round((float) $this->pagamenti->whereNotNull('pagato_at')->sum('importo'), 2);
     }
 
+    /** @return HasMany<RimborsoPrenotazione, $this> */
+    public function rimborsi(): HasMany
+    {
+        return $this->hasMany(RimborsoPrenotazione::class, 'prenotazione_id')->orderBy('created_at');
+    }
+
     /**
      * Incassato da un gruppo di prenotazioni: quelle pagate in una volta, più
-     * acconti e saldi versati delle altre.
+     * acconti e saldi versati delle altre, meno i rimborsi fatti.
      *
      * @param  Builder<self>  $prenotazioni
      * @param  array{0: \DateTimeInterface, 1: \DateTimeInterface}|null  $periodo
@@ -429,6 +443,8 @@ class Prenotazione extends Model implements Pagabile
         return round((float) (clone $prenotazioni)->whereNotNull('pagata_at')->when($periodo, fn ($q) => $q->whereBetween('pagata_at', $periodo))
             ->whereDoesntHave('pagamenti')->sum('importo_totale')
             + (float) PagamentoPrenotazione::query()->whereNotNull('pagato_at')->when($periodo, fn ($q) => $q->whereBetween('pagato_at', $periodo))
+                ->whereIn('prenotazione_id', (clone $prenotazioni)->select('prenotazioni.id'))->sum('importo')
+            - (float) RimborsoPrenotazione::query()->where('stato', RimborsoPrenotazione::FATTO)->when($periodo, fn ($q) => $q->whereDate('rimborsato_il', '>=', $periodo[0])->whereDate('rimborsato_il', '<=', $periodo[1]))
                 ->whereIn('prenotazione_id', (clone $prenotazioni)->select('prenotazioni.id'))->sum('importo'), 2);
     }
 

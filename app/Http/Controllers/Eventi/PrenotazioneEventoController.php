@@ -55,6 +55,7 @@ class PrenotazioneEventoController extends Controller
                 'checkinUtente',
                 'righe',
                 'pagamenti',
+                'rimborsi',
                 'socioTutelato',
             ])
             ->when($stato !== 'all', fn ($q) => $q->where('stato', $stato))

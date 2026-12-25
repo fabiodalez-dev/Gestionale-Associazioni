@@ -83,7 +83,7 @@ class FeedRssController extends Controller
             ]);
 
             $xml->startElement('item');
-            $xml->writeElement('title', (string) $evento->titolo);
+            $xml->writeElement('title', ($evento->isAnnullato() ? 'Annullato: ' : '').$evento->titolo);
             $xml->writeElement('link', route('pubblico.eventi.show', ['associazione' => $associazione->slug, 'evento' => $evento->id]));
             $xml->startElement('guid');
             $xml->writeAttribute('isPermaLink', 'false');

@@ -127,6 +127,28 @@ Tutte le POST richiedono token CSRF valido; in caso di token non valido si mostr
 - Edge case: eliminare un ID inesistente o di un altro tenant non produce errore,
   mostra comunque il messaggio di successo (idempotente).
 
+### 3.5 Annullo e rinvio
+
+Diversi dall'eliminazione: l'evento resta pubblicato con l'avviso (`PrenotazioneService::annullaEvento` e
+`rinviaEvento`, sotto il lock dell'evento; pagina «Annulla o rinvia», permesso di modifica).
+
+- **Annullo** (`annullato_at`, `avviso_cambio`). Annulla le prenotazioni aperte e la coda senza promozioni, chiude
+  prenotazioni, check-in, appello e promemoria, restituisce gli ingressi dei carnet scalati per quella lezione. Non si
+  torna indietro: chi aveva prenotato è già stato avvisato. Possibile fino a 7 giorni dopo la fine.
+- **Rinvio** (`rinviato_at`, `rinviato_dal`, `rinvio_entro`). Le prenotazioni restano; `rinvio_risposta` è `attesa`,
+  `conferma` o `rinuncia`. Si risponde da un link firmato che vale fino al termine e solo per quel rinvio, o
+  dall'account. Il silenzio lascia la prenotazione valida. La rinuncia annulla, promuove la coda e dà diritto al
+  rimborso anche dell'acconto non rimborsabile. Non si rinvia se qualcuno è già entrato con il biglietto.
+- **Avvisi.** Chi ha prenotato riceve la notifica della prenotazione; gli iscritti al corso, o i partecipanti senza
+  prenotazione, un'email dalla coda (facoltativa). I volontari dei turni collegati si avvisano a mano.
+- **Rimborsi** (`rimborsi_prenotazioni`, uno per versamento). Anche i pagamenti arrivati dopo l'annullo e quelli degli
+  eventi eliminati. «Fatto» vale una volta sola: uscita in prima nota alla data indicata (oggi se l'esercizio è chiuso),
+  storno del pagamento nell'estratto conto, ricevuta annullata alla verifica. L'incasso originale non si tocca. «Non
+  dovuto» chiede il motivo e non scrive movimenti. L'annullo di una singola prenotazione dal pannello non crea rimborsi.
+- **Serie e corsi.** Si agisce su una data sola; la modifica di tutta la serie non tocca annullo e rinvio.
+- **Calendari.** `eventi.revisione` è il SEQUENCE del file .ics; l'annullato esce con `STATUS:CANCELLED`. Da Google
+  Calendar viene tolto.
+
 ---
 
 ## 4. Funzionalità: Partecipanti evento (pagina admin `partecipanti`)

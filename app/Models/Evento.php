@@ -101,10 +101,24 @@ class Evento extends Model implements HasMedia
         'acconto_percentuale',
         'saldo_giorni_prima',
         'acconto_rimborsabile',
+        // Annullo e rinvio (PrenotazioneService): l'evento resta visibile con l'avviso
+        'annullato_at',
+        'rinviato_at',
+        'rinviato_dal',
+        'rinvio_entro',
+        'avviso_cambio',
     ];
+
+    /** Ciò che si vede su un calendario: se cambia, i calendari sostituiscono la voce. */
+    private const CAMPI_CALENDARIO = ['titolo', 'data_evento', 'data_fine', 'luogo', 'annullato_at'];
 
     protected static function booted(): void
     {
+        static::updating(function (self $evento): void {
+            if ($evento->isDirty(self::CAMPI_CALENDARIO)) {
+                $evento->revisione = (int) $evento->revisione + 1;
+            }
+        });
         // Con le tariffe il prezzo dell'evento è quello più basso: quello scritto
         // nel modulo resta da parte e torna quando le tariffe non ci sono più
         static::updating(function (self $evento): void {
@@ -149,7 +163,42 @@ class Evento extends Model implements HasMedia
             'annullamento_entro_ore' => 'integer',
             'solo_soci' => 'boolean',
             'galleria_pubblica' => 'boolean',
+            'annullato_at' => 'datetime',
+            'rinviato_at' => 'datetime',
+            'rinviato_dal' => 'datetime',
+            'rinvio_entro' => 'date',
+            'revisione' => 'integer',
         ];
+    }
+
+    /** Annullato, ma ancora visibile con l'avviso (diverso dall'evento nel cestino). */
+    public function isAnnullato(): bool
+    {
+        return $this->annullato_at !== null;
+    }
+
+    /** Spostato a una nuova data che deve ancora arrivare. */
+    public function isRinviato(): bool
+    {
+        return ! $this->isAnnullato() && $this->rinviato_at !== null && $this->data_evento->gt(OraItaliana::adesso());
+    }
+
+    /** Chi aveva prenotato può ancora confermare la nuova data o rinunciare. */
+    public function rinvioAperto(): bool
+    {
+        return $this->isRinviato() && $this->rinvio_entro !== null && $this->rinvio_entro->copy()->endOfDay()->gt(OraItaliana::adesso());
+    }
+
+    /**
+     * Eventi che si fanno: gli annullati restano sul sito ma non contano
+     * fra quelli in programma o svolti.
+     *
+     * @param  Builder<Evento>  $query
+     * @return Builder<Evento>
+     */
+    public function scopeNonAnnullati(Builder $query): Builder
+    {
+        return $query->whereNull($query->qualifyColumn('annullato_at'));
     }
 
     /**
@@ -285,6 +334,10 @@ class Evento extends Model implements HasMedia
      */
     public function isPrenotabile(): bool
     {
+        if ($this->isAnnullato()) {
+            return false;
+        }
+
         if ($this->stato_pubblicazione !== self::STATO_PUBBLICATO) {
             return false;
         }

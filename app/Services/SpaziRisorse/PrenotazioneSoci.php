@@ -66,7 +66,7 @@ class PrenotazioneSoci
         $occupati = PrenotazioneSpazio::query()->withoutGlobalScopes()->inConflittoCon($spazio->id, $lunedi, $fine)->get(['dal', 'al'])
             ->map(fn (PrenotazioneSpazio $p): array => [$p->dal, $p->al]);
         // Un evento senza ora di fine occupa almeno l'orario in cui comincia
-        $eventi = Evento::query()->withoutGlobalScopes()->whereNull('deleted_at')->where('spazio_id', $spazio->id)->where('data_evento', '<', $fine)
+        $eventi = Evento::query()->withoutGlobalScopes()->whereNull('deleted_at')->nonAnnullati()->where('spazio_id', $spazio->id)->where('data_evento', '<', $fine)
             ->where(fn (Builder $q) => $q->where('data_fine', '>', $lunedi)->orWhere('data_evento', '>=', $lunedi))
             ->get(['data_evento', 'data_fine'])
             ->map(fn (Evento $e): array => [$e->data_evento, $e->data_fine?->gt($e->data_evento) ? $e->data_fine : $e->data_evento->copy()->addMinute()]);

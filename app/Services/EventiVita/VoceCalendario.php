@@ -26,5 +26,8 @@ final readonly class VoceCalendario
         public ?string $url = null,
         public ?string $descrizione = null,
         public ?DateTimeInterface $aggiornatoIl = null,
+        // SEQUENCE: chi ha già la voce la sostituisce solo se il numero cresce
+        public int $revisione = 0,
+        public bool $annullata = false,
     ) {}
 }

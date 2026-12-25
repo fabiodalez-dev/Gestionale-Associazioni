@@ -77,6 +77,31 @@ class PrenotazioneException extends RuntimeException
         return new self(trim(__('Questa prenotazione non può essere annullata.').' '.$motivo));
     }
 
+    public static function eventoGiaAnnullato(): self
+    {
+        return new self(__('Questo evento è già annullato.'));
+    }
+
+    public static function eventoTroppoVecchio(int $giorni): self
+    {
+        return new self('L\'evento è finito da più di '.$giorni.' giorni: non si può più annullare né rinviare.');
+    }
+
+    public static function rinvioConIngressi(): self
+    {
+        return new self(__('Qualcuno è già entrato con il biglietto: un evento cominciato non si rinvia, si annulla.'));
+    }
+
+    public static function rinvioConPresenze(): self
+    {
+        return new self(__('Ci sono già presenze registrate: una lezione cominciata non si rinvia, si annulla.'));
+    }
+
+    public static function rinvioChiuso(): self
+    {
+        return new self(__('Il tempo per rispondere al rinvio è passato, o la prenotazione non è più attiva.'));
+    }
+
     public static function nonInApprovazione(): self
     {
         return new self(__('La prenotazione non è in attesa di approvazione.'));

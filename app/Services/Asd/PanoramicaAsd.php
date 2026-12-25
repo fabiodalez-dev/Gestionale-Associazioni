@@ -128,7 +128,7 @@ class PanoramicaAsd
         $oggi = now(self::FUSO_EVENTI);
         $giorno = $oggi->toDateString();
 
-        $query = Evento::query()
+        $query = Evento::query()->nonAnnullati()
             ->whereNotNull('corso_id')
             ->whereHas('corso', fn (Builder $q) => $q->where('stato', '!=', Corso::STATO_ARCHIVIATO))
             ->where('stato_pubblicazione', '!=', Evento::STATO_ARCHIVIATO)

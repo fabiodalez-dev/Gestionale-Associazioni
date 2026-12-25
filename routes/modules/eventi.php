@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Eventi\CambioEventoController;
 use App\Http\Controllers\Eventi\CheckinPageController;
 use App\Http\Controllers\Eventi\EventoController;
 use App\Http\Controllers\Eventi\PartecipanteController;
@@ -30,6 +31,11 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::delete('/eventi/{evento}', [EventoController::class, 'destroy'])->name('eventi.destroy');
 
     // Tariffe ed extra
+    // Annullo e rinvio: l'evento resta visibile con l'avviso
+    Route::get('/eventi/{evento}/annulla-o-rinvia', [CambioEventoController::class, 'show'])->name('eventi.cambio.show');
+    Route::post('/eventi/{evento}/annulla', [CambioEventoController::class, 'annulla'])->name('eventi.cambio.annulla');
+    Route::post('/eventi/{evento}/rinvia', [CambioEventoController::class, 'rinvia'])->name('eventi.cambio.rinvia');
+
     Route::get('/eventi/{evento}/tariffe', [TariffaEventoController::class, 'index'])->name('eventi.tariffe.index');
     Route::post('/eventi/{evento}/tariffe', [TariffaEventoController::class, 'store'])->name('eventi.tariffe.store');
     Route::post('/eventi/{evento}/tariffe/copia', [TariffaEventoController::class, 'copia'])->name('eventi.tariffe.copia');

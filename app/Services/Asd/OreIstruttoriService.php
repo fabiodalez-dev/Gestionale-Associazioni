@@ -60,6 +60,7 @@ class OreIstruttoriService
             ->with(['corso' => fn ($q) => $q->withoutGlobalScopes()->withTrashed()->select('id', 'nome')])
             ->where('associazione_id', $istruttore->associazione_id)
             ->whereNull('deleted_at')
+            ->nonAnnullati()
             ->whereNotNull('corso_id')
             ->where('stato_pubblicazione', '!=', Evento::STATO_BOZZA)
             ->where(function (Builder $q) use ($istruttore, $corsi): void {

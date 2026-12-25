@@ -98,6 +98,7 @@ class StatisticheAnnualiService
         $partecipazioni = EventoPartecipante::query()
             ->where('stato_partecipazione', EventoPartecipante::STATO_CONFERMATO)
             ->whereHas('evento', $nelPeriodo('data_evento'))
+            ->whereDoesntHave('evento', fn ($q) => $q->whereNotNull('annullato_at'))
             ->count();
 
         $oreVolontariato = round((float) TurnoAssegnazione::query()

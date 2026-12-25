@@ -107,12 +107,15 @@ class IcsService
         return new VoceCalendario(
             uid: $evento->id.'@'.$this->dominioUid(),
             inizio: $evento->data_evento,
-            titolo: (string) $evento->titolo,
+            // Non tutti i calendari mostrano STATUS: lo dice anche il titolo
+            titolo: ($evento->isAnnullato() ? 'Annullato: ' : '').$evento->titolo,
             fine: $evento->data_fine,
             luogo: filled($evento->luogo) ? (string) $evento->luogo : null,
             url: $url,
             descrizione: filled($evento->descrizione) ? (string) $evento->descrizione : null,
             aggiornatoIl: $evento->updated_at,
+            revisione: (int) $evento->revisione,
+            annullata: $evento->isAnnullato(),
         );
     }
 
@@ -125,7 +128,12 @@ class IcsService
             'BEGIN:VEVENT',
             'UID:'.$voce->uid,
             'DTSTAMP:'.$this->utc($voce->aggiornatoIl ?? now()),
+            'SEQUENCE:'.$voce->revisione,
         ];
+
+        if ($voce->annullata) {
+            $righe[] = 'STATUS:CANCELLED';
+        }
 
         if ($voce->giornaliero) {
             $inizio = Carbon::parse($voce->inizio)->startOfDay();

@@ -4,9 +4,11 @@ namespace App\Services\Prenotazioni;
 
 use App\Models\Account;
 use App\Models\Evento;
+use App\Models\EventoPartecipante;
 use App\Models\PagamentoDaVerificare;
 use App\Models\PagamentoPrenotazione;
 use App\Models\Prenotazione;
+use App\Models\RimborsoPrenotazione;
 use App\Models\Tutela;
 use App\Models\Utente;
 use App\Notifications\Prenotazioni\AccontoPagatoNotification;
@@ -14,6 +16,7 @@ use App\Notifications\Prenotazioni\AnnullataNotification;
 use App\Notifications\Prenotazioni\ConfermataNotification;
 use App\Notifications\Prenotazioni\DaApprovareNotification;
 use App\Notifications\Prenotazioni\EventoEsauritoNotification;
+use App\Notifications\Prenotazioni\EventoRinviatoNotification;
 use App\Notifications\Prenotazioni\InApprovazioneNotification;
 use App\Notifications\Prenotazioni\InAttesaPagamentoNotification;
 use App\Notifications\Prenotazioni\InListaAttesaNotification;
@@ -23,12 +26,16 @@ use App\Notifications\Prenotazioni\PromozioneListaAttesaNotification;
 use App\Notifications\Prenotazioni\RifiutataNotification;
 use App\Notifications\Prenotazioni\SaldoDaPagareNotification;
 use App\Policies\PrenotazionePolicy;
+use App\Services\Asd\CarnetService;
 use App\Services\Calendario\CalendarioAperture;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\EventiVita\VitaSocialeService;
 use App\Services\Prenotazioni\Contracts\GestiscePagamentoPrenotazione;
 use App\Support\OraItaliana;
+use Carbon\CarbonInterface;
 use Illuminate\Notifications\Notification as NotificationMessage;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
@@ -65,6 +72,9 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
 
     /** Il saldo si ricorda da una settimana prima della sua data. */
     private const GIORNI_PROMEMORIA_SALDO = 7;
+
+    /** Un evento si segna annullato o rinviato fino a una settimana dopo la sua fine. */
+    public const GIORNI_CAMBIO_EVENTO = 7;
 
     /** Promemoria evento: prenotazioni confermate con evento tra 24h e 48h. */
     public const ORE_PROMEMORIA_MIN = 24;
@@ -392,14 +402,22 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
             $this->verificaAnnullabile($prenotazione, $evento, $attore);
 
             $consumavaPosti = $prenotazione->isAttiva();
+            // Chi rinuncia alla nuova data di un evento rinviato non annulla
+            // per scelta sua: ciò che ha versato va restituito, acconto compreso
+            $rinuncia = $attore instanceof Account && $this->rispondeAlRinvio($prenotazione, $evento);
 
             $prenotazione->forceFill([
                 'stato' => Prenotazione::STATO_ANNULLATA,
                 'annullata_at' => now(),
-                'motivo_annullamento' => $motivo ?? ($attore instanceof Utente
-                    ? "Annullata dall'amministrazione"
-                    : "Annullata dall'utente"),
-            ])->save();
+                'motivo_annullamento' => $motivo ?? match (true) {
+                    $rinuncia => 'Rinuncia dopo il rinvio dell\'evento',
+                    $attore instanceof Utente => "Annullata dall'amministrazione",
+                    default => "Annullata dall'utente",
+                },
+            ] + ($rinuncia ? ['rinvio_risposta' => Prenotazione::RINVIO_RINUNCIA, 'rinvio_risposta_at' => now()] : []))->save();
+            if ($rinuncia) {
+                app(RimborsiPrenotazioni::class)->prepara($prenotazione, 'Rinuncia dopo il rinvio');
+            }
 
             $this->accodaNotifica('notificaAnnullata', $prenotazione);
 
@@ -445,28 +463,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
         $annullate = DB::transaction(function () use ($evento, $motivo): int {
             $bloccato = $this->lockEvento($evento->id);
             $fine = $bloccato->data_fine ?? $bloccato->data_evento;
-            $annullate = 0;
-
-            if ($fine->gte(OraItaliana::adesso())) {
-                $aperte = Prenotazione::query()
-                    ->withoutGlobalScope('associazione')
-                    ->where('evento_id', $evento->id)
-                    ->whereNotIn('stato', [Prenotazione::STATO_ANNULLATA, Prenotazione::STATO_SCADUTA])
-                    ->lockForUpdate()
-                    ->get();
-
-                foreach ($aperte as $prenotazione) {
-                    $prenotazione->forceFill([
-                        'stato' => Prenotazione::STATO_ANNULLATA,
-                        'annullata_at' => now(),
-                        'motivo_annullamento' => $motivo,
-                    ])->save();
-
-                    $this->accodaNotifica('notificaAnnullata', $prenotazione);
-                }
-
-                $annullate = $aperte->count();
-            }
+            $annullate = $fine->lt(OraItaliana::adesso()) ? 0 : $this->annullaAperte($bloccato, $motivo, 'Evento eliminato')->count();
 
             $evento->delete();
 
@@ -476,6 +473,172 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
         $this->inviaNotifichePendenti();
 
         return $annullate;
+    }
+
+    /**
+     * Annulla le prenotazioni aperte di un evento che non si fa, senza
+     * promuovere la coda, e mette fra i rimborsi ciò che era già versato.
+     * Da chiamare sotto il lock dell'evento.
+     *
+     * @return Collection<int, Prenotazione>
+     */
+    private function annullaAperte(Evento $evento, string $motivo, string $motivoRimborso): Collection
+    {
+        $rimborsi = app(RimborsiPrenotazioni::class);
+        $aperte = Prenotazione::query()
+            ->withoutGlobalScope('associazione')
+            ->where('evento_id', $evento->id)
+            ->whereNotIn('stato', [Prenotazione::STATO_ANNULLATA, Prenotazione::STATO_SCADUTA])
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($aperte as $prenotazione) {
+            $prenotazione->forceFill([
+                'stato' => Prenotazione::STATO_ANNULLATA,
+                'annullata_at' => $evento->annullato_at ?? now(),
+                'motivo_annullamento' => $motivo,
+            ])->save();
+            $rimborsi->prepara($prenotazione, $motivoRimborso);
+
+            $this->accodaNotifica('notificaAnnullata', $prenotazione);
+        }
+
+        return $aperte;
+    }
+
+    // ------------------------------------------------------------------
+    // Evento annullato o rinviato
+    // ------------------------------------------------------------------
+
+    /**
+     * Annulla un evento lasciandolo dov'è, con l'avviso. Le prenotazioni
+     * aperte si annullano, ciò che era versato va fra i rimborsi da fare, gli
+     * ingressi dei carnet già scalati tornano ai soci. Agisce solo su questa
+     * data: le altre della serie o del corso restano. Non si torna indietro,
+     * perché chi aveva prenotato ha già ricevuto l'avviso.
+     *
+     * @return array{prenotazioni: int, rimborsi: int, avvisi: int, ingressi: int}
+     *
+     * @throws PrenotazioneException
+     */
+    public function annullaEvento(Evento $evento, string $avviso, Utente $utente, bool $avvisaSoci = true): array
+    {
+        $esito = DB::transaction(function () use ($evento, $avviso, $utente, $avvisaSoci): array {
+            $bloccato = $this->lockEvento($evento->id);
+            $this->verificaModificabile($bloccato);
+            $avvisi = app(AvvisiCambioEvento::class);
+            $soci = $avvisaSoci ? $avvisi->soci($bloccato) : null;
+
+            $bloccato->update(['annullato_at' => now(), 'avviso_cambio' => $avviso]);
+            $aperte = $this->annullaAperte($bloccato, 'Evento annullato: '.$avviso, 'Evento annullato');
+
+            return [
+                'prenotazioni' => $aperte->count(),
+                'rimborsi' => RimborsoPrenotazione::query()->withoutGlobalScopes()->whereIn('prenotazione_id', $aperte->pluck('id'))->count(),
+                'ingressi' => app(CarnetService::class)->restituisciPerLezione($bloccato, $utente),
+                'avvisi' => $soci === null ? 0 : $avvisi->accoda($bloccato, $soci),
+            ];
+        });
+
+        $this->inviaNotifichePendenti();
+
+        return $esito;
+    }
+
+    /**
+     * Sposta l'evento a una nuova data. Le prenotazioni restano e ognuno ha
+     * tempo fino al termine per confermare o rinunciare: chi non risponde
+     * tiene il suo posto. Senza una nuova fine resta la durata di prima.
+     *
+     * @return array{prenotazioni: int, avvisi: int}
+     *
+     * @throws PrenotazioneException
+     */
+    public function rinviaEvento(Evento $evento, CarbonInterface $inizio, ?CarbonInterface $fine, CarbonInterface $entro, ?string $avviso, bool $avvisaSoci = true): array
+    {
+        $esito = DB::transaction(function () use ($evento, $inizio, $fine, $entro, $avviso, $avvisaSoci): array {
+            $bloccato = $this->lockEvento($evento->id);
+            $this->verificaModificabile($bloccato);
+            $prenotazioni = Prenotazione::query()->withoutGlobalScope('associazione')->where('evento_id', $bloccato->id)
+                ->whereNotIn('stato', [Prenotazione::STATO_ANNULLATA, Prenotazione::STATO_SCADUTA])->lockForUpdate()->get();
+            // Un biglietto già usato non varrebbe per la nuova data
+            if ($prenotazioni->contains(fn (Prenotazione $p) => $p->checkin_at !== null)) {
+                throw PrenotazioneException::rinvioConIngressi();
+            }
+            // A lezione si entra anche con la tessera o con l'appello, senza biglietto
+            if ($bloccato->corso_id !== null && EventoPartecipante::allTenants()->where('evento_id', $bloccato->id)
+                ->where('stato_partecipazione', EventoPartecipante::STATO_CONFERMATO)->exists()) {
+                throw PrenotazioneException::rinvioConPresenze();
+            }
+            if ($fine === null && $bloccato->data_fine?->gt($bloccato->data_evento)) {
+                $fine = Carbon::instance($inizio)->addMinutes((int) $bloccato->data_evento->diffInMinutes($bloccato->data_fine));
+            }
+            $avvisi = app(AvvisiCambioEvento::class);
+            // Prima di spostarla: per una lezione conta chi frequenta quel giorno
+            $soci = $avvisaSoci ? $avvisi->soci($bloccato) : null;
+
+            $bloccato->update([
+                'data_evento' => $inizio,
+                'data_fine' => $fine,
+                'rinviato_dal' => $bloccato->data_evento,
+                'rinviato_at' => now(),
+                'rinvio_entro' => $entro,
+                'avviso_cambio' => $avviso,
+            ]);
+            foreach ($prenotazioni as $prenotazione) {
+                $prenotazione->forceFill(['rinvio_risposta' => Prenotazione::RINVIO_ATTESA, 'rinvio_risposta_at' => null])->save();
+                $this->accodaNotifica('notificaRinviata', $prenotazione);
+            }
+
+            return ['prenotazioni' => $prenotazioni->count(), 'avvisi' => $soci === null ? 0 : $avvisi->accoda($bloccato, $soci)];
+        });
+
+        $this->inviaNotifichePendenti();
+
+        return $esito;
+    }
+
+    /**
+     * Conferma della nuova data; la rinuncia passa da annulla(). Fino al
+     * termine chi ha confermato può ancora rinunciare.
+     *
+     * @throws PrenotazioneException
+     */
+    public function confermaRinvio(Prenotazione $prenotazione): void
+    {
+        DB::transaction(function () use ($prenotazione): void {
+            $evento = $this->lockEvento($prenotazione->evento_id);
+            $bloccata = Prenotazione::query()->withoutGlobalScope('associazione')->whereKey($prenotazione->id)->lockForUpdate()->firstOrFail();
+            if (! $this->rispondeAlRinvio($bloccata, $evento)) {
+                throw PrenotazioneException::rinvioChiuso();
+            }
+            $bloccata->forceFill(['rinvio_risposta' => Prenotazione::RINVIO_CONFERMA, 'rinvio_risposta_at' => now()])->save();
+        });
+    }
+
+    /** La prenotazione aspetta (o può ancora cambiare) la risposta al rinvio. */
+    public function rispondeAlRinvio(Prenotazione $prenotazione, Evento $evento): bool
+    {
+        return $prenotazione->rinvio_risposta !== null
+            && ! in_array($prenotazione->stato, [Prenotazione::STATO_ANNULLATA, Prenotazione::STATO_SCADUTA], true)
+            && ! $evento->trashed() && $evento->rinvioAperto();
+    }
+
+    /** @throws PrenotazioneException */
+    private function verificaModificabile(Evento $evento): void
+    {
+        if ($evento->trashed() || $evento->isAnnullato()) {
+            throw PrenotazioneException::eventoGiaAnnullato();
+        }
+        if (! self::cambioAmmesso($evento)) {
+            throw PrenotazioneException::eventoTroppoVecchio(self::GIORNI_CAMBIO_EVENTO);
+        }
+    }
+
+    /** Una festa saltata si segna anche il giorno dopo, non mesi dopo: resterebbe senza presenze un evento svolto. */
+    public static function cambioAmmesso(Evento $evento): bool
+    {
+        return ($evento->data_fine ?? $evento->data_evento)->gt(OraItaliana::adesso()->subDays(self::GIORNI_CAMBIO_EVENTO));
     }
 
     /**
@@ -498,6 +661,11 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
 
         if ($prenotazione->checkin_at !== null) {
             throw PrenotazioneException::nonAnnullabile(__('Il check-in è già stato effettuato.'));
+        }
+
+        // Rinuncia a un rinvio: vale il suo termine, non quello di annullamento
+        if ($this->rispondeAlRinvio($prenotazione, $evento)) {
+            return;
         }
 
         if (in_array($prenotazione->stato, [Prenotazione::STATO_CONFERMATA, Prenotazione::STATO_ACCONTO_PAGATO], true)) {
@@ -668,8 +836,8 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
      * (replay sicuro). Pagamento arrivato su una prenotazione già SCADUTA
      * → riconferma comunque, anche in overbooking (il denaro è stato
      * incassato; l'eccedenza è visibile in admin). Se però l'evento è stato
-     * eliminato (cestino) la prenotazione non viene riconfermata: resta
-     * annullata con l'incasso registrato e il rimborso da gestire.
+     * eliminato (cestino) o annullato la prenotazione non viene riconfermata:
+     * resta annullata con l'incasso registrato e il rimborso da fare.
      *
      * Ritorna null solo se la prenotazione non esiste per quel tenant
      * (il chiamante ack-a comunque il webhook).
@@ -803,17 +971,22 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
             Prenotazione::STATO_SCADUTA, // riconferma post-scadenza: overbooking accettato
         ], true);
 
-        if ($confermabile && $evento->trashed()) {
-            // Pagamento tardivo (checkout ancora aperto) su un evento nel
-            // cestino: nessuna riconferma per una data che non esiste più.
+        $nonSiFa = $evento->trashed() || $evento->isAnnullato();
+        $motivoTardivo = $evento->trashed()
+            ? "Pagamento ricevuto dopo l'eliminazione dell'evento: rimborso da gestire manualmente"
+            : "Pagamento ricevuto dopo l'annullamento dell'evento: rimborso da fare";
+
+        if ($confermabile && $nonSiFa) {
+            // Pagamento tardivo (checkout ancora aperto) su un evento che non
+            // si fa: nessuna riconferma per una data che non esiste più.
             // L'incasso resta registrato, la prenotazione annullata con il
             // motivo; il rimborso è manuale (nessun rimborso automatico)
             $dati['stato'] = Prenotazione::STATO_ANNULLATA;
             $dati['annullata_at'] = $prenotazione->annullata_at ?? now();
-            $dati['motivo_annullamento'] = "Pagamento ricevuto dopo l'eliminazione dell'evento: rimborso da gestire manualmente";
+            $dati['motivo_annullamento'] = $motivoTardivo;
             $this->accodaNotifica('notificaAnnullata', $prenotazione);
 
-            Log::warning('PrenotazioneService: pagamento su prenotazione di un evento eliminato, rimborso da gestire', [
+            Log::warning('PrenotazioneService: pagamento su prenotazione di un evento eliminato o annullato, rimborso da gestire', [
                 'prenotazione_id' => $prenotazione->id,
                 'evento_id' => $evento->id,
                 'stato' => $prenotazione->stato,
@@ -823,15 +996,15 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
         } elseif ($confermabile) {
             $dati['stato'] = $statoPagato;
             $this->accodaNotifica($statoPagato === Prenotazione::STATO_ACCONTO_PAGATO ? 'notificaAccontoPagato' : 'notificaConfermata', $prenotazione);
-        } elseif ($prenotazione->stato === Prenotazione::STATO_ANNULLATA && $evento->trashed()) {
-            // Prenotazione in attesa annullata dall'eliminazione dell'evento
-            // e poi pagata dal checkout ancora aperto: stesso esito del
-            // ramo sopra (motivo esplicito e nuovo avviso, che ora cita il
-            // rimborso perché la prenotazione risulta pagata)
-            $dati['motivo_annullamento'] = "Pagamento ricevuto dopo l'eliminazione dell'evento: rimborso da gestire manualmente";
+        } elseif ($prenotazione->stato === Prenotazione::STATO_ANNULLATA && $nonSiFa) {
+            // Prenotazione in attesa annullata insieme all'evento e poi pagata
+            // dal checkout ancora aperto: stesso esito del ramo sopra (motivo
+            // esplicito e nuovo avviso, che ora cita il rimborso perché la
+            // prenotazione risulta pagata)
+            $dati['motivo_annullamento'] = $motivoTardivo;
             $this->accodaNotifica('notificaAnnullata', $prenotazione);
 
-            Log::warning('PrenotazioneService: pagamento su prenotazione di un evento eliminato, rimborso da gestire', [
+            Log::warning('PrenotazioneService: pagamento su prenotazione di un evento eliminato o annullato, rimborso da gestire', [
                 'prenotazione_id' => $prenotazione->id,
                 'evento_id' => $evento->id,
                 'stato' => $prenotazione->stato,
@@ -850,6 +1023,9 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
         }
 
         $prenotazione->forceFill($dati)->save();
+        if ($nonSiFa || $prenotazione->rinvio_risposta === Prenotazione::RINVIO_RINUNCIA) {
+            app(RimborsiPrenotazioni::class)->prepara($prenotazione, 'Pagamento arrivato dopo l\'annullamento');
+        }
     }
 
     /**
@@ -891,7 +1067,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
             ->where(fn ($q) => $q->whereNull('sollecitato_il')
                 ->orWhere(fn ($q) => $q->whereDate('entro', '<', today())->whereColumn('sollecitato_il', '<=', 'entro')))
             ->whereHas('prenotazione', fn ($q) => $q->withoutGlobalScopes()->where('stato', Prenotazione::STATO_ACCONTO_PAGATO)
-                ->whereHas('evento', fn ($q) => $q->withoutGlobalScopes()->whereNull('deleted_at')->where('data_evento', '>', OraItaliana::adesso())))
+                ->whereHas('evento', fn ($q) => $q->withoutGlobalScopes()->whereNull('deleted_at')->whereNull('annullato_at')->where('data_evento', '>', OraItaliana::adesso())))
             ->with(['prenotazione' => fn ($q) => $q->withoutGlobalScopes()])
             ->orderBy('id')->get()
             ->each(function (PagamentoPrenotazione $saldo) use (&$inviati): void {
@@ -922,7 +1098,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
      */
     public function inviaPromemoriaEventi(): int
     {
-        $eventoIds = Evento::allTenants()
+        $eventoIds = Evento::allTenants()->nonAnnullati()
             ->whereBetween('data_evento', [
                 OraItaliana::adesso()->addHours(self::ORE_PROMEMORIA_MIN),
                 OraItaliana::adesso()->addHours(self::ORE_PROMEMORIA_MAX),
@@ -1114,6 +1290,11 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
     protected function notificaAnnullata(Prenotazione $prenotazione): void
     {
         $this->notificaAccount($prenotazione, new AnnullataNotification($prenotazione));
+    }
+
+    protected function notificaRinviata(Prenotazione $prenotazione): void
+    {
+        $this->notificaAccount($prenotazione, new EventoRinviatoNotification($prenotazione));
     }
 
     protected function notificaInApprovazione(Prenotazione $prenotazione): void

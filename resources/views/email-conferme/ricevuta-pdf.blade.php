@@ -2,7 +2,7 @@
     Ricevuta di pagamento quota NUMERATA per anno (f.21 PIANO-VITA-SOCIALE).
     Variabili: $ricevuta (Ricevuta), $quota (?Quota), $associazione (?Associazione), $socio (?Socio),
     $dati (Ricevuta::datiStampa: istantanea salvata all'emissione, dati correnti per le ricevute storiche),
-    $verifica (?DocumentoVerificabile), $verificaUrl (?string), $qrSvg (?string): codice e QR di verifica pubblica (#77).
+    $verifica (?DocumentoVerificabile), $verificaUrl (?string), $qr (?string, immagine): codice e QR di verifica pubblica (#77).
 --}}
 @php
     $dati ??= $ricevuta->datiStampa($quota ?? null, $socio ?? null);
@@ -89,7 +89,7 @@
     @if (! empty($verifica))
         <table class="verifica">
             <tr>
-                <td style="width: 130px;">{!! $qrSvg !!}</td>
+                <td style="width: 130px;"><img src="{{ $qr }}" style="width: 100px; height: 100px;" alt=""></td>
                 <td>
                     Codice di verifica: <span class="codice">{{ $verifica->codice_formattato }}</span><br>
                     Per verificare l'autenticità della ricevuta inquadra il QR oppure apri<br>

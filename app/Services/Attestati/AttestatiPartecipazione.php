@@ -230,7 +230,7 @@ class AttestatiPartecipazione
                         'socio' => $attestato->socio,
                         'codice' => $verifica->codice_formattato,
                         'url' => $this->verifiche->url($verifica),
-                        'qrSvg' => $this->verifiche->qrSvg($verifica),
+                        'qr' => $this->verifiche->qrPdf($verifica),
                     ];
                 })->values()];
             }

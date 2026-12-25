@@ -17,6 +17,7 @@ use App\Models\TipoAbilitazione;
 use App\Models\Turno;
 use App\Models\TurnoAssegnazione;
 use App\Models\Utente;
+use App\Notifications\VolontariTurni\RinunciaTurnoNotification;
 use App\Notifications\VolontariTurni\ScambioTurnoNotification;
 use App\Services\AnagraficaPro\MergeSociService;
 use App\Services\Privacy\DatiPersonali;
@@ -458,6 +459,104 @@ class ScambioTurnoTest extends TestCase
         $this->entra($this->admin);
         $this->delete("/turni/{$bruno->turno_id}/assegnazioni/{$bruno->id}")->assertSessionHasNoErrors();
         $this->assertSame([ScambioTurno::CERCA, null], [$scambio->refresh()->stato, $scambio->sostituto_id]);
+    }
+
+    public function test_se_chi_cede_rinuncia_chi_era_pronto_lo_sa(): void
+    {
+        $this->regola(true, approva: true);
+        $scambio = $this->aperta();
+        $this->fa($this->bruno, $scambio, 'accetta')->assertSessionHasNoErrors();
+        $this->entra($this->ada);
+        $this->post("/area-soci/volontariato/assegnazioni/{$this->assegnazione->id}/rinuncia")->assertSessionHasNoErrors();
+
+        Notification::assertSentTo($this->bruno, ScambioTurnoNotification::class, fn (ScambioTurnoNotification $n): bool => $n->toMail($this->bruno)->subject === 'Il passaggio del turno non si fa');
+        // L'ufficio sa chi chiamare; chi segue solo un'altra sede sa che qualcuno c'era, non chi
+        $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $operatore->assegnaSedi([Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Padova'])->id]);
+        Notification::assertSentTo($this->admin, RinunciaTurnoNotification::class, function (RinunciaTurnoNotification $n) use ($operatore): bool {
+            $testo = fn (Utente $a): string => implode(' ', $n->toMail($a)->introLines);
+
+            return str_contains($testo($this->admin), 'Bruno Verdi era pronto')
+                && str_contains($testo($operatore), 'Un altro volontario era pronto') && ! str_contains($testo($operatore), 'Bruno');
+        });
+    }
+
+    public function test_due_turni_alla_stessa_ora_si_scambiano_dalla_pagina(): void
+    {
+        $stessaOra = $this->assegna($this->turno('2027-03-22', ['titolo' => 'Magazzino']), $this->bruno);
+        $altroGiorno = $this->assegna($this->turno('2027-03-23', ['titolo' => 'Biblioteca']), $this->bruno);
+        $scambio = $this->aperta();
+
+        // Prenderlo e basta non può; in cambio dà solo quello che lo tiene occupato
+        $this->entra($this->bruno);
+        $this->get('/area-soci/volontariato')->assertOk()->assertDontSee('Prendo io il turno')->assertSee('puoi scambiarli')
+            ->assertSee('value="'.$stessaOra->id.'"', false)->assertDontSee('value="'.$altroGiorno->id.'"', false);
+        $this->fa($this->bruno, $scambio, 'accetta')->assertSessionHasErrors('scambio');
+        $this->fa($this->bruno, $scambio, 'proponi', ['in_cambio' => $stessaOra->id])->assertSessionHasNoErrors();
+        $this->fa($this->ada, $scambio, 'accetta-scambio', ['in_cambio' => $stessaOra->id])->assertSessionHas('success', 'Turni scambiati.');
+        $this->assertSame([[$this->bruno->id], [$this->ada->id]], [$this->coprono($this->turno), $this->coprono($stessaOra->turno)]);
+    }
+
+    public function test_chi_e_gia_nello_stesso_turno_non_ha_nulla_da_scambiare(): void
+    {
+        $this->turno->update(['posti' => 2]);
+        $insieme = $this->assegna($this->turno, $this->bruno);
+        $scambio = $this->aperta();
+        $this->fa($this->bruno, $scambio, 'proponi', ['in_cambio' => $insieme->id])->assertSessionHasErrors('scambio');
+        $this->get('/area-soci/volontariato')->assertOk()->assertDontSee('Cercano un sostituto');
+    }
+
+    public function test_eliminare_il_turno_offerto_in_cambio_non_cancella_la_ricerca(): void
+    {
+        $diBruno = $this->assegna($this->turno('2027-03-23'), $this->bruno);
+        $scambio = $this->aperta();
+        $this->fa($this->bruno, $scambio, 'proponi', ['in_cambio' => $diBruno->id])->assertSessionHasNoErrors();
+
+        $this->entra($this->admin);
+        $this->delete("/turni/{$diBruno->turno_id}")->assertRedirect('/turni');
+        $this->assertSame([ScambioTurno::CERCA, null, null], [$scambio->refresh()->stato, $scambio->sostituto_id, $scambio->con_assegnazione_id]);
+        Notification::assertSentTo($this->ada, ScambioTurnoNotification::class, fn (ScambioTurnoNotification $n): bool => $n->toMail($this->ada)->subject === 'Lo scambio non si fa');
+
+        // Se si elimina il turno da coprire, lo sa chi aveva già detto di sì
+        $this->regola(true, approva: true);
+        $this->fa($this->bruno, $scambio, 'accetta')->assertSessionHasNoErrors();
+        $this->entra($this->admin);
+        $this->delete("/turni/{$this->turno->id}")->assertRedirect('/turni');
+        Notification::assertSentTo($this->bruno, ScambioTurnoNotification::class, fn (ScambioTurnoNotification $n): bool => str_contains(implode(' ', $n->toMail($this->bruno)->introLines), 'tolto dal programma'));
+    }
+
+    public function test_per_un_evento_annullato_non_si_cerca_un_sostituto(): void
+    {
+        $evento = Evento::factory()->create(['associazione_id' => $this->associazione->id]);
+        $this->turno->update(['evento_id' => $evento->id]);
+        $scambio = $this->aperta();
+        $evento->forceFill(['annullato_at' => now()])->save();
+
+        $this->fa($this->bruno, $scambio, 'accetta')->assertSessionHasErrors('scambio');
+        $this->get('/area-soci/volontariato')->assertOk()->assertDontSee('Cercano un sostituto');
+        $scambio->delete();
+        EmailQueue::query()->delete();
+        $this->cerca()->assertSessionHasErrors('scambio');
+        $this->assertSame([0, 0], [ScambioTurno::count(), EmailQueue::count()]);
+    }
+
+    public function test_il_no_di_chi_segue_una_sede_arriva_anche_al_sostituto_di_un_altra(): void
+    {
+        $this->regola(true, approva: true);
+        [$milano, $padova] = [Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Milano']), Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Padova'])];
+        $this->ada->update(['sede_id' => $milano->id]);
+        $this->bruno->update(['sede_id' => $padova->id]);
+        $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $operatore->assignRole('operatore');
+        $operatore->assegnaSedi([$milano->id]);
+        $scambio = $this->aperta();
+        $this->fa($this->bruno, $scambio, 'accetta')->assertSessionHasNoErrors();
+
+        $this->entra($operatore);
+        $this->decide($scambio, '0')->assertSessionHasNoErrors();
+        foreach ([$this->ada, $this->bruno] as $socio) {
+            Notification::assertSentTo($socio, ScambioTurnoNotification::class, fn (ScambioTurnoNotification $n): bool => str_contains(implode(' ', $n->toMail($socio)->introLines), 'ha detto di no'));
+        }
     }
 
     public function test_dati_personali_e_unione_dei_doppi(): void

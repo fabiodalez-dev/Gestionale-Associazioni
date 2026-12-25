@@ -22,6 +22,7 @@ use App\Services\VolontariTurni\SuggerimentiVolontari;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -135,7 +136,12 @@ class TurnoController extends Controller
     {
         $this->authorize('delete', $turno);
 
-        $turno->delete();
+        DB::transaction(function () use ($turno): void {
+            foreach ($turno->assegnazioni()->withoutGlobalScopes()->get() as $assegnazione) {
+                $this->sostituzioni->ferma($assegnazione, 'Il turno «'.$turno->titolo.'» è stato tolto dal programma.');
+            }
+            $turno->delete();
+        });
 
         return redirect()
             ->route('turni.index')

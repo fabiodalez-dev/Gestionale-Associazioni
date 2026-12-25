@@ -71,7 +71,7 @@
     @if (! empty($verifica))
         <table class="verifica">
             <tr>
-                <td style="width: 130px;">{!! $qrSvg !!}</td>
+                <td style="width: 130px;"><img src="{{ $qr }}" style="width: 100px; height: 100px;" alt=""></td>
                 <td>
                     Codice di verifica: <span class="codice">{{ $verifica->codice_formattato }}</span><br>
                     Per verificare l'autenticità dell'attestato inquadra il QR oppure apri<br>

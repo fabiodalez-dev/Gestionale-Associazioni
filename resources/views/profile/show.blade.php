@@ -144,6 +144,34 @@
             </div>
         </div>
 
+        {{-- Accesso con Google: chi è collegato può sempre scollegarsi, anche se è stato spento --}}
+        @if ($googleAttivo || $utente->google_sub !== null)
+            <div class="col-12 col-lg-6">
+                <div class="card h-100">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-google me-2"></i>Accesso con Google</span>
+                        <span class="badge {{ $utente->google_sub !== null ? 'bg-success' : 'bg-secondary' }}">{{ $utente->google_sub !== null ? 'Collegato' : 'Non collegato' }}</span>
+                    </div>
+                    <div class="card-body">
+                        @if ($utente->google_sub !== null)
+                            <p class="text-break">Account collegato: <strong>{{ $utente->google_email }}</strong></p>
+                            @unless ($googleAttivo)
+                                <p class="text-muted">Al momento l'accesso con Google è spento: entri con email e password.</p>
+                            @endunless
+                            <form method="POST" action="{{ route('google.scollega') }}" data-conferma="Scollegare l'account Google? Per entrare userai email e password.">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn btn-outline-danger">Scollega</button>
+                            </form>
+                        @else
+                            <p class="text-muted">Collega il tuo account Google di lavoro per entrare senza scrivere la password. Email, password e verifica in due passaggi restano come sono.</p>
+                            <a href="{{ route('google.collega') }}" class="btn btn-primary">Collega account Google</a>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        @endif
+
         @if ($riepilogoAssociazione)
             <div class="col-12 col-lg-6" id="riepilogo">
                 <div class="card h-100">

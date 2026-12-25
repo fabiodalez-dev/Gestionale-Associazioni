@@ -49,6 +49,7 @@ final class RotteMobile
         '#(^|/)(search|soci-search|utenti-search|ricerca-globale|verifica-dati|conteggio-destinatari|contatore|controlla|stato|confirmed-password-status|cerca|comuni)$#' => 'risposta JSON',
         '#^email/log/\{log\}$#' => 'risposta JSON (dettaglio aperto nel modale)',
         '#^user/two-factor-#' => 'risposta JSON',
+        '#^(accesso|profilo)/google(/|$)#' => 'passaggio verso Google e ritorno, prosegue da solo',
         '#^email/anteprime/\{codice\}$#' => "anteprima di un'email (layout email, non pagina dell'app)",
     ];
 

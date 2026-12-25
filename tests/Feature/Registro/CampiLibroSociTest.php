@@ -52,14 +52,15 @@ class CampiLibroSociTest extends TestCase
      * Foglio Excel riga per riga, dal file scaricato davvero.
      *
      * @param  array<string, mixed>  $parametri
-     * @return array{nome: string, righe: list<list<mixed>>}
+     * @return array{nome: string, righe: list<list<mixed>>, a_capo: bool, altezza: float}
      */
     private function excel(array $parametri = []): array
     {
         $risposta = $this->actingAs($this->admin)->get(route('libro-soci.excel', $parametri))->assertOk();
         $foglio = IOFactory::load($risposta->baseResponse->getFile()->getPathname())->getActiveSheet();
 
-        return ['nome' => (string) $risposta->headers->get('content-disposition'), 'righe' => $foglio->toArray()];
+        return ['nome' => (string) $risposta->headers->get('content-disposition'), 'righe' => $foglio->toArray(),
+            'a_capo' => $foglio->getStyle('A1')->getAlignment()->getWrapText() === true, 'altezza' => $foglio->getRowDimension(1)->getRowHeight()];
     }
 
     /**
@@ -154,7 +155,11 @@ class CampiLibroSociTest extends TestCase
     public function test_tolte_tutte_le_caselle_restano_solo_i_campi_fissi_con_l_avviso_sugli_ex_soci(): void
     {
         foreach ([['scelta' => 1], ['campi' => ''], ['campi' => ['inventato']]] as $scelta) {
-            $righe = $this->excel($scelta)['righe'];
+            $excel = $this->excel($scelta);
+            $righe = $excel['righe'];
+            // Con cinque colonne strette l'avviso si legge tutto solo andando a capo
+            $this->assertTrue($excel['a_capo']);
+            $this->assertGreaterThanOrEqual(30, $excel['altezza']);
             $this->assertSame('Estratto del libro soci. Può comprendere anche persone che non sono più socie.', $righe[0][0]);
             $this->assertSame(['N. progressivo', 'Anno', 'Cognome', 'Nome', 'Data Ammissione'], $righe[1]);
 

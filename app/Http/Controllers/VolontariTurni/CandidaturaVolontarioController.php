@@ -84,9 +84,12 @@ class CandidaturaVolontarioController extends Controller
         $conScheda = $request->boolean('scheda');
         $registro = null;
         if ($request->boolean('registro')) {
+            $this->authorize('create', VolontarioRegistro::class);
             $request->merge(['nome' => $candidatura->nome, 'cognome' => $candidatura->cognome, 'nato_il' => $candidatura->data_nascita->toDateString()]);
             $scheda = $conScheda ? $this->candidature->schedaEsistente($candidatura) : null;
             if ($scheda !== null) {
+                // Se manca un campo i dati della scheda tornano nel modulo: li vede solo chi può aprirla
+                $this->candidature->controllaScheda($scheda);
                 $this->registro->completa($request, $scheda);
             }
             $registro = $this->registro->valida($request);

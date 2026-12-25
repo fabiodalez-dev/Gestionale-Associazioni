@@ -18,7 +18,6 @@
     </div>
 </div>
 
-@include('partials.flash')
 
 <div class="progress mb-4" role="progressbar" aria-label="Avanzamento" aria-valuenow="{{ $fatti }}" aria-valuemin="0" aria-valuemax="{{ $totale }}" style="height: .5rem">
     <div class="progress-bar" style="width: {{ $totale > 0 ? round($fatti / $totale * 100) : 0 }}%"></div>

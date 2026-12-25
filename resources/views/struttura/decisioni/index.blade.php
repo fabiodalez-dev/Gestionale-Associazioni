@@ -7,7 +7,6 @@
     <h1 class="h2"><i class="bi bi-check2-circle me-2"></i>Decisioni</h1>
 </div>
 
-@include('partials.flash')
 
 <p class="text-muted">
     Archivio delle decisioni dell'associazione: votazioni approvate nelle riunioni del direttivo

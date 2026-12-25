@@ -15,7 +15,6 @@
     @endcan
 </div>
 
-@include('partials.flash')
 
 <p class="text-muted">Il bilancio sociale racconta l'anno dell'associazione secondo le linee guida per gli enti del Terzo settore. Il gestionale prepara i numeri; tu scrivi il racconto di ogni sezione.</p>
 

@@ -14,7 +14,6 @@
     </div>
 </div>
 
-@include('partials.flash')
 
 @php $mancanti = $titolari->reject(fn ($s) => $dichiarazioni->has($s->id)); @endphp
 

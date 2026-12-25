@@ -10,13 +10,6 @@
     </div>
 </div>
 
-@if (session('success'))
-    <div class="alert alert-success alert-dismissible fade show" role="alert">
-        {{ session('success') }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Chiudi"></button>
-    </div>
-@endif
-
 <form method="GET" action="{{ route('cestino.index') }}" class="card mb-3">
     <div class="card-body py-2 d-flex flex-wrap align-items-end gap-2">
         <div>

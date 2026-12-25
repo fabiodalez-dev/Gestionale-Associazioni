@@ -17,7 +17,6 @@
     </div>
 </div>
 
-@include('partials.flash')
 
 <p class="text-muted">
     Gli adempimenti ricorrenti generano ogni anno una voce nella checklist dello Scadenzario.

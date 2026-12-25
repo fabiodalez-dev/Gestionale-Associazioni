@@ -16,7 +16,6 @@
     <a href="{{ route('certificati-medici.export', $filtriAttivi) }}" class="btn btn-outline-secondary"><i class="bi bi-download me-1"></i>Esporta CSV</a>
 </div>
 
-@include('partials.flash')
 
 <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Filtra per stato">
     <a href="{{ route('certificati-medici.index', $filtroCerca) }}"

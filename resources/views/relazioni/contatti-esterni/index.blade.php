@@ -25,10 +25,6 @@
         </button>
     </div>
 
-    @if (session('success'))
-        <div class="alert alert-success alert-dismissible fade show">{{ session('success') }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
-    @endif
-
     {{-- Form di creazione --}}
     <div class="collapse {{ $errors->any() && !old('_edit') ? 'show' : '' }}" id="nuovoContatto">
         <div class="card mb-3">

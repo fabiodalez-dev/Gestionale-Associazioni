@@ -26,6 +26,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Notifiche di Stripe e PayPal rifiutate.** Il gestionale rispondeva «419» alle notifiche dei due servizi: con Stripe il cliente pagava ma la quota, la prenotazione o la donazione restava da pagare; con PayPal l'incasso non partiva. Ora le notifiche arrivano al gestionale, che ne verifica la firma. Chi usa Stripe controlli nel suo pannello le notifiche fallite: da lì si possono rimandare.
 - **Richieste di iscrizione.** Togliendo la spunta «Genera la quota associativa» la quota non viene più creata. Un motivo del rifiuto oltre 255 caratteri dà un avviso nel modulo invece di un errore.
 - **Ora di pubblicazione degli annunci.** Le ore «Pubblicato dal» e «Pubblicato fino al» sono ore italiane, ma il gestionale le confrontava con l'ora UTC. Un annuncio usciva e spariva un'ora dopo quella scritta, due con l'ora legale. Ora vale l'ora scritta, sul sito, nell'area soci, nel feed RSS e nelle newsletter. Le date già salvate non cambiano.
+- **Messaggi ripetuti.** In una trentina di pagine del pannello il messaggio di esito compariva due volte.
 
 ## [0.11.1] - 2026-12-24
 

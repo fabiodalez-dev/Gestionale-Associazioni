@@ -156,20 +156,18 @@
         {{-- Backup --}}
         <div class="col-12 col-lg-5">
             <div class="card h-100">
-                <div class="card-header fw-semibold"><i class="bi bi-safe me-1"></i>Backup del database</div>
+                <div class="card-header fw-semibold"><i class="bi bi-safe me-1"></i>Ultimi backup</div>
                 <ul class="list-group list-group-flush">
                     @forelse ($backup as $b)
-                        <li class="list-group-item d-flex justify-content-between align-items-center small">
-                            <div>
-                                <div class="text-truncate" style="max-width: 260px;">{{ $b['nome'] }}</div>
-                                <div class="text-muted">{{ date('d/m/Y H:i', $b['data']) }} &middot; {{ number_format($b['byte'] / 1024, 0, ',', '.') }} KB</div>
-                            </div>
-                            <a href="{{ route('aggiornamenti.backup', $b['nome']) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-download"></i></a>
+                        <li class="list-group-item small">
+                            <div class="text-break">{{ $b['nome'] }}</div>
+                            <div class="text-muted">{{ $b['data']->timezone('Europe/Rome')->format('d/m/Y H:i') }} &middot; {{ \Illuminate\Support\Number::fileSize($b['byte']) }}</div>
                         </li>
                     @empty
-                        <li class="list-group-item text-muted small">Nessun backup presente. L'updater ne crea uno prima di ogni aggiornamento; <code>php artisan backup:run</code> a mano.</li>
+                        <li class="list-group-item text-muted small">Nessun backup presente. L'updater ne crea uno prima di ogni aggiornamento.</li>
                     @endforelse
                 </ul>
+                <div class="card-body"><a href="{{ route('backup.index') }}" class="btn btn-outline-primary">Vai ai backup</a></div>
             </div>
         </div>
 

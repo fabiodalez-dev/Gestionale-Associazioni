@@ -21,6 +21,9 @@ use App\Observers\EventoGoogleCalendarObserver;
 use App\Observers\PrenotazioneObserver;
 use App\Observers\QuotaObserver;
 use App\Observers\WebhookObserver;
+use App\Services\Backup\MariaDb as DumpMariaDb;
+use App\Services\Backup\MySql as DumpMySql;
+use App\Services\Backup\RegistroBackup;
 use App\Services\Calendario\CalendarioAperture;
 use App\Services\Calendario\CalendarioEsterno;
 use App\Services\Calendario\GoogleCalendarSpatie;
@@ -38,6 +41,9 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Spatie\Backup\Events\BackupHasFailed;
+use Spatie\Backup\Events\BackupWasSuccessful;
+use Spatie\Backup\Tasks\Backup\DbDumperFactory;
 use Spatie\Health\Checks\Checks\DatabaseCheck;
 use Spatie\Health\Checks\Checks\DebugModeCheck;
 use Spatie\Health\Checks\Checks\QueueCheck;
@@ -62,6 +68,12 @@ class AppServiceProvider extends ServiceProvider
 
         // Modalità ASD per associazione letta una volta per richiesta o job (issue #83)
         $this->app->scoped(ModalitaAsdAttiva::class);
+
+        // Esito dei backup. Qui e non in boot(): deve ascoltare prima del
+        // pacchetto, che se la posta non funziona si ferma con un errore
+        $this->app->singleton(RegistroBackup::class);
+        Event::listen(BackupWasSuccessful::class, [RegistroBackup::class, 'riuscito']);
+        Event::listen(BackupHasFailed::class, [RegistroBackup::class, 'fallito']);
     }
 
     /**
@@ -71,6 +83,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // SMTP dei tenant: connessione all'IP validato con SNI del nome originale
         Mail::extend('smtp-pinned', fn (array $config) => SmtpPinnedTransport::crea($config));
+
+        DbDumperFactory::extend('mysql', fn (): DumpMySql => new DumpMySql);
+        DbDumperFactory::extend('mariadb', fn (): DumpMariaDb => new DumpMariaDb);
 
         $this->registerHealthChecks();
 

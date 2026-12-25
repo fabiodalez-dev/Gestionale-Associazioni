@@ -59,6 +59,7 @@ class MappaDati
         'importazioni' => self::TECNICA,
         'importazioni_errori' => self::TECNICA,
         'esportazioni' => self::TECNICA,
+        'esecuzioni_backup' => self::TECNICA,
         'richieste_registrazione' => self::TECNICA,
         'cache' => self::TECNICA,
         'cache_locks' => self::TECNICA,

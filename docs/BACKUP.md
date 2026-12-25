@@ -1,0 +1,38 @@
+# Backup e ripristino
+
+## Che cosa si salva e quando
+
+| Che cosa | Quando | Dove |
+|---|---|---|
+| Backup completo: database, file caricati, `.env`, codice | ogni notte alle 2 (ora UTC), con il cron | `storage/app/private/<nome app>/AAAA-MM-GG-HH-MM-SS.zip` |
+| Backup completo chiesto dalla pagina Backup | entro un minuto o due, con il cron | stessa cartella |
+| Solo database, prima di un aggiornamento | a ogni aggiornamento | stessa cartella, con `-solo-database` in fondo al nome; se il backup non riesce, `storage/app/private/aggiornamenti/db-*.sql.gz` |
+
+Gli archivi `.zip` si cancellano dopo 7 giorni. Il database si legge con `mysqldump`; dove manca, o dove l'hosting non permette di lanciare programmi, lo scrive il gestionale in PHP (`app/Services/Backup/DumpDiRiserva.php`). Il file ha lo stesso uso, ma il dump in PHP legge le tabelle una dopo l'altra: è meglio che gli utenti non lavorino in quel momento.
+
+Senza cron non si fanno backup: una richiesta web non dura abbastanza. La dashboard del super admin avvisa quando l'ultimo backup completo ha più di tre giorni.
+
+Dentro l'archivio **non** ci sono `vendor/`, `public/build/`, i log e le cache: arrivano dal pacchetto della versione.
+
+## Che cosa conservare fuori dal server
+
+1. Un backup completo recente, scaricato da **Amministrazione → Backup**. Servono password e codice di verifica, e ogni scarico resta nel registro.
+2. La password degli archivi (Impostazioni di sistema → Backup e aggiornamenti). Senza, un archivio cifrato non si apre: nessuno può recuperarla.
+3. Il numero di versione del gestionale (Aggiornamenti → Versione installata).
+
+## Ripristino
+
+Prova la procedura almeno una volta su uno spazio di prova, prima di averne bisogno.
+
+1. **Apri l'archivio.** Se è cifrato (AES-256) serve [7-Zip](https://www.7-zip.org/) o un programma equivalente: l'estrazione di Windows, di macOS e di molti pannelli non lo apre. I file stanno sotto il percorso completo che avevano sul vecchio server, il database è in `db-dumps/`.
+2. **Metti i file del gestionale.** Scarica dalla [pagina delle release](https://github.com/fabiodalez-dev/Gestionale-Associazioni/releases) il pacchetto della **stessa versione** del backup (il file `VERSION` nell'archivio) e copialo nello spazio web. Non aprire ancora il sito e non fare l'installazione guidata.
+3. **Riporta configurazione e file caricati.** Dall'archivio copia nella radice `.env` e l'intera cartella `storage/app/`. Il `.env` contiene `APP_KEY`: con una chiave diversa le credenziali cifrate (posta, pagamenti, verifica in due passaggi) non si leggono più.
+4. **Ripristina il database.** Crea un database vuoto e importa il file di `db-dumps/`: da phpMyAdmin con «Importa» (accetta anche `.sql.gz`), oppure da terminale con `gunzip -c file.sql.gz | mysql nome_database`. Se è troppo grande per phpMyAdmin, chiedi all'hosting di importarlo.
+5. **Correggi `.env`** se sono cambiati nome, utente o password del database (`DB_*`) o l'indirizzo del sito (`APP_URL`).
+6. **Togli le cache del vecchio server**, se ci sono: `bootstrap/cache/config.php` e `bootstrap/cache/routes-*.php`.
+7. **Ricrea il cron** con il comando mostrato nella dashboard: il percorso può essere cambiato. Se loghi e immagini non si vedono, manca il collegamento `public/storage`: `php artisan storage:link`, oppure «Collegamento simbolico» dal pannello dell'hosting.
+8. **Controlla**: accesso, scheda di un socio con la foto, un documento, una ricevuta, l'invio di un'email di prova. Poi fai subito un backup.
+
+Per tornare indietro dopo un aggiornamento andato male basta il database: il punto 4 con l'archivio `-solo-database` fatto in quel momento, più il pacchetto della versione precedente.
+
+I dati inseriti dopo il backup non tornano. Se nel frattempo qualcuno ha chiesto la cancellazione dei propri dati, va ripetuta.

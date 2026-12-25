@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use PDO;
 use RuntimeException;
+use Spatie\Backup\Tasks\Backup\DbDumperFactory;
+use Spatie\DbDumper\Compressors\GzipCompressor;
 use Tests\TestCase;
 
 /**
@@ -88,6 +90,22 @@ class DumpDatabasePhpMysqlTest extends TestCase
             } finally {
                 $this->server->exec("DROP DATABASE IF EXISTS `{$db2}`");
             }
+        } finally {
+            File::delete($file);
+        }
+    }
+
+    public function test_il_backup_senza_mysqldump_usa_il_dump_in_php(): void
+    {
+        app(InstallerService::class)->installaSchema($this->cfg);
+        $file = sys_get_temp_dir().'/dump_'.uniqid().'.sql.gz';
+        try {
+            DbDumperFactory::createFromConnection('mysql')
+                ->setDumpBinaryPath('/cartella-che-non-esiste')
+                ->useCompressor(new GzipCompressor)
+                ->dumpToFile($file);
+
+            $this->assertStringContainsString('CREATE TABLE `utenti`', (string) gzdecode((string) file_get_contents($file)));
         } finally {
             File::delete($file);
         }

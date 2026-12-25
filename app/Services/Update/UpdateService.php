@@ -4,6 +4,8 @@ namespace App\Services\Update;
 
 use App\Models\UpdateLog;
 use App\Models\Utente;
+use App\Services\Backup\ArchiviBackup;
+use App\Services\Backup\RegistroBackup;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
@@ -246,34 +248,6 @@ class UpdateService
         Log::warning('UpdateService: manutenzione scaduta rimossa manualmente');
 
         return true;
-    }
-
-    /**
-     * Backup presenti sul disco di spatie/laravel-backup e dump PHP dell'updater.
-     *
-     * @return list<array{nome: string, percorso: string, byte: int, data: int}>
-     */
-    public function elencoBackup(): array
-    {
-        $cartelle = [
-            $this->root.'/storage/app/private/'.(string) config('backup.backup.name', config('app.name')),
-            $this->root.'/'.trim((string) config('update.db_backup_path', 'storage/app/private/aggiornamenti'), '/'),
-        ];
-        $file = [];
-        foreach ($cartelle as $cartella) {
-            if (! is_dir($cartella)) {
-                continue;
-            }
-            foreach (File::files($cartella) as $f) {
-                if (! preg_match('/\.(zip|sql|gz)$/i', $f->getFilename())) {
-                    continue;
-                }
-                $file[] = ['nome' => $f->getFilename(), 'percorso' => $f->getPathname(), 'byte' => $f->getSize(), 'data' => $f->getMTime()];
-            }
-        }
-        usort($file, fn ($a, $b) => $b['data'] <=> $a['data']);
-
-        return $file;
     }
 
     // ------------------------------------------------------------------
@@ -587,7 +561,7 @@ class UpdateService
     protected function backupDatabase(): string
     {
         try {
-            $esito = Artisan::call('backup:run', ['--only-db' => true, '--disable-notifications' => true]);
+            $esito = Artisan::call('backup:run', ['--only-db' => true, '--filename-suffix' => ArchiviBackup::SOLO_DATABASE, '--isolated' => RegistroBackup::OCCUPATO, '--disable-notifications' => true]);
             if ($esito === 0) {
                 return 'spatie-backup';
             }

@@ -20,7 +20,7 @@ class DumpDatabasePhp
     public function dump(string $file, ?string $connessione = null): string
     {
         $conn = DB::connection($connessione);
-        if ($conn->getDriverName() !== 'mysql') {
+        if (! in_array($conn->getDriverName(), ['mysql', 'mariadb'], true)) {
             throw new RuntimeException('Il dump PHP supporta solo MySQL/MariaDB (connessione: '.$conn->getDriverName().').');
         }
         $pdo = $conn->getPdo();

@@ -45,7 +45,7 @@ class SedutaAmmissioneController extends Controller
                 ->whereNotIn('id', $candidati->pluck('richiesta_id'))
                 ->whereDoesntHave('sedute', fn ($q) => $q->whereNotNull('esito')->whereNull('conclusa_at'))
                 ->with(['socio' => fn ($q) => $q->withoutGlobalScopes(), 'socio.tipoSocio', 'account'])->orderBy('created_at')->get(),
-            'votanti' => $this->sedute->votanti($riunione, $this->sedute->punto($riunione)),
+            'votanti' => $this->sedute->votanti($riunione, $seduta?->punto_indice),
             'giorni' => Associazione::query()->findOrFail($riunione->associazione_id)->iscrizioni()->giorni_decisione,
             'gestisce' => Gate::allows('update', $riunione) && Gate::allows('gestisci', new RichiestaIscrizione),
             'completa' => $seduta?->completa() ?? false,

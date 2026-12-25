@@ -3919,6 +3919,7 @@ CREATE TABLE `sedute_ammissione` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `riunione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `punto_indice` smallint unsigned DEFAULT NULL,
   `delibera_numero` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `delibera_data` date DEFAULT NULL,
   `favorevoli` smallint unsigned DEFAULT NULL,

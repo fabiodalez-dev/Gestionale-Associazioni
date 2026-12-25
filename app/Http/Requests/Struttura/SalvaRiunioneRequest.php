@@ -5,6 +5,7 @@ namespace App\Http\Requests\Struttura;
 use App\Models\ConflittoRiunione;
 use App\Models\Riunione;
 use App\Models\VotazioneRiunione;
+use App\Services\Iscrizioni\SedutaAmmissioni;
 use App\Services\Struttura\ModelliDelibera;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -170,6 +171,16 @@ class SalvaRiunioneRequest extends FormRequest
 
             $prima = is_array($riunione->odg) ? $riunione->odg : [];
             $dopo = (array) $this->input('odg', []);
+
+            $seduta = $riunione->sedutaAmmissione()->whereHas('candidati')->first();
+            if ($seduta !== null && app(SedutaAmmissioni::class)->nuovoIndice($seduta, $prima, $dopo) === null) {
+                $validator->errors()->add('odg', sprintf(
+                    'Al punto «%s» sono legate delle domande di iscrizione: puoi spostarlo, ma non toglierlo né cambiargli titolo. Per farlo, prima togli le domande dalla seduta.',
+                    $prima[$seduta->punto_indice]['punto'] ?? '',
+                ));
+
+                return;
+            }
 
             foreach ($legati as $indice) {
                 $vecchio = $prima[$indice] ?? null;

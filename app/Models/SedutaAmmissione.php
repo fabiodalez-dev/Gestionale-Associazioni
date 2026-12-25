@@ -19,13 +19,14 @@ class SedutaAmmissione extends Model
     protected $table = 'sedute_ammissione';
 
     protected $fillable = [
-        'associazione_id', 'riunione_id', 'delibera_numero', 'delibera_data', 'favorevoli', 'contrari', 'astenuti',
+        'associazione_id', 'riunione_id', 'punto_indice', 'delibera_numero', 'delibera_data', 'favorevoli', 'contrari', 'astenuti',
         'genera_tessera', 'genera_quota', 'registrata_da', 'registrata_at',
     ];
 
     protected function casts(): array
     {
         return [
+            'punto_indice' => 'integer',
             'delibera_data' => 'date',
             'favorevoli' => 'integer',
             'contrari' => 'integer',

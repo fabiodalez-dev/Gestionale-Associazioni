@@ -106,7 +106,7 @@ class InvioTessereTest extends EmailTestCase
 
     public function test_dal_link_la_tessera_e_uguale_anche_per_chi_e_di_un_altra_associazione(): void
     {
-        $tipo = TipoSocio::factory()->create(['associazione_id' => $this->associazione->id, 'costo_tessera' => 77]);
+        $tipo = TipoSocio::create(['associazione_id' => $this->associazione->id, 'nome' => 'Sostenitore', 'costo_tessera' => 77]);
         $tessera = $this->tessera(['tipo_socio_id' => $tipo->id]);
         $this->actingAs($this->creaAdminPer(Associazione::factory()->create()));
 

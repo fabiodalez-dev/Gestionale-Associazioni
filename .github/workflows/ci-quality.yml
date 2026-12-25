@@ -44,7 +44,7 @@ jobs:
         run: composer validate --strict
 
       - name: Dipendenze bloccate
-        run: composer install --no-interaction --prefer-dist --no-progress
+        run: bash .github/composer-install.sh
 
       - name: composer audit (CVE note, produzione e sviluppo)
         run: composer audit --abandoned=ignore
@@ -72,7 +72,7 @@ jobs:
         run: rm -f .env
 
   tests:
-    name: PHPUnit su PHP ${{ matrix.php }}
+    name: PHPUnit su PHP ${{ matrix.php }} · parte ${{ matrix.parte }} di 3
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -82,6 +82,8 @@ jobs:
       matrix:
         # 8.4 è la minima di composer.json, 8.5 l'ultima supportata (README)
         php: ['8.4', '8.5']
+        # In un pezzo solo la suite arrivava al limite di tempo
+        parte: [1, 2, 3]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -97,21 +99,28 @@ jobs:
 
       - name: Dipendenze bloccate e requisiti di piattaforma
         run: |
-          composer install --no-interaction --prefer-dist --no-progress
+          bash .github/composer-install.sh
           composer check-platform-reqs
 
       - name: Sintassi PHP
+        if: matrix.parte == 1
         run: |
           find app bootstrap config database lang routes tests -type f -name '*.php' -print0 \
             | xargs -0 -n1 -P4 php -l > /dev/null
 
-      - name: Suite PHPUnit (Unit + Feature)
+      - name: Suite PHPUnit (Unit + Feature), un file ogni tre
+        env:
+          PARTE: ${{ matrix.parte }}
         run: |
           cp .env.example .env
           php artisan key:generate --no-interaction
-          php artisan test --compact
+          mapfile -t file < <(find tests/Unit tests/Feature -type f -name '*Test.php' | LC_ALL=C sort | awk -v parte="$PARTE" 'NR % 3 == parte - 1')
+          echo "File di questa parte: ${#file[@]}"
+          [ "${#file[@]}" -gt 0 ]
+          php artisan test --compact "${file[@]}"
 
       - name: Test di carico (import di 10.000 soci, libro soci e tessere massivi entro 128 MB)
+        if: matrix.parte == 1
         run: php artisan test --compact --group=carico
 
       - name: Rimuovi il .env di CI

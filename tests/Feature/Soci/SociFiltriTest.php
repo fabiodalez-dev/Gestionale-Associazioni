@@ -8,6 +8,7 @@ use App\Models\SavedFilter;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
+use App\Services\Soci\SociFilter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -127,9 +128,15 @@ class SociFiltriTest extends TestCase
         $socio = $this->socio(['cognome' => 'Ajaxone']);
         Tessera::factory()->create(['socio_id' => $socio->id]);
 
-        $response = $this->actingAs($this->admin)->get('/soci?ajax=1&tessera_stato=all');
+        // Lo script scrive qui il numero: senza, ogni filtro ricaricava la pagina
+        $this->actingAs($this->admin)->get('/soci')->assertOk()->assertSee('id="sociCount"', false)->assertSee('<form id="filtersForm" data-ajax-filter', false);
+        $response = $this->actingAs($this->admin)->get('/soci?ajax=1&tessera_stato=all&status=Attivo');
 
-        $response->assertOk()->assertJsonStructure(['count', 'html']);
+        // Con i filtri la pagina allinea le schede per stato e «Salva filtri»
+        $response->assertOk()->assertJsonStructure(['count', 'html', 'filtri' => array_keys(SociFilter::DEFAULTS)])
+            ->assertJsonPath('filtri.tessera_stato', 'all')->assertJsonPath('filtri.status', 'Attivo')
+            // Nei link delle schede aprirebbe i dati grezzi al posto della pagina
+            ->assertJsonMissingPath('filtri.ajax');
         $this->assertSame(1, $response->json('count'));
         $this->assertStringContainsString('Ajaxone', $response->json('html'));
     }
@@ -167,6 +174,14 @@ class SociFiltriTest extends TestCase
             ->assertOk()
             ->assertSee('Attivetti')
             ->assertDontSee('Sospesini');
+
+        // Una scheda parte dai filtri del preset ma ne esce: altrimenti il preset coprirebbe lo stato scelto
+        $pagina = $this->get('/soci?preset_id='.$preset->id.'&page=1')->assertOk()->getContent();
+        preg_match('/<a href="([^"]+)"[^>]*data-stato="all"/', $pagina, $scheda);
+        $indirizzo = html_entity_decode($scheda[1]);
+        $this->assertStringNotContainsString('preset_id', $indirizzo);
+        $this->assertStringNotContainsString('page=', $indirizzo);
+        $this->get($indirizzo)->assertOk()->assertSee('Attivetti')->assertSee('Sospesini');
 
         // Eliminazione
         $this->actingAs($this->admin)

@@ -54,12 +54,56 @@ test.describe('Colonne e ordine dell\'elenco soci', () => {
         await page.locator('.socio-check').first().check();
         await expect(page.locator('#bulkCount')).toHaveText('1');
 
+        // La ricerca aggiorna l'elenco senza ricaricare la pagina: il cursore resta dov'è
+        await page.evaluate(() => document.body.setAttribute('data-stessa-pagina', ''));
+        await page.locator('#search').pressSequentially('nessuno si chiama così');
+        await expect(page.locator('#sociCount')).toHaveText('0 soci trovati');
+        await expect(page.locator('#search')).toBeFocused();
+        await expect(page.locator('body[data-stessa-pagina]')).toHaveCount(1);
+        await expect(page.locator('#bulkBar')).toBeHidden();
+
         // Tornando sull'elenco la scelta c'è ancora, poi si ripristina
         await page.goto('/soci');
         await expect(numero).toHaveAttribute('aria-sort', 'descending');
         await scegliColonne(page, 'Ripristina');
         await expect(page.getByRole('columnheader', { name: 'Tessera' })).toBeVisible();
         await expect(numero).toHaveCount(0);
+    });
+
+    test('da computer: dopo una ricerca schede e «Salva filtri» usano i filtri in uso', async ({ page }) => {
+        creaSoci('filtri');
+        await loginAdmin(page);
+        await page.goto('/soci');
+        await page.locator('#search').fill('E2E');
+        await expect(page).toHaveURL(/search=E2E/);
+        await page.getByRole('button', { name: 'Filtri avanzati' }).click();
+        await page.locator('#has_tessera').selectOption('yes');
+        await expect(page.locator('#avanzatiAttivi')).toHaveText('1');
+        await page.locator('#status').selectOption('Attivo');
+        await expect(page.locator('[data-stato="Attivo"]')).toHaveClass(/active/);
+        await expect(page.locator('[data-stato="all"]')).not.toHaveClass(/active/);
+
+        // La scheda aggiornata apre la pagina, non i dati della ricerca
+        await page.locator('[data-stato="all"]').click();
+        await expect(page).not.toHaveURL(/ajax=/);
+        await expect(page.locator('#status')).toHaveValue('all');
+        await expect(page.locator('#search')).toHaveValue('E2E');
+        await page.locator('[data-stato="Attivo"]').click();
+        await expect(page.locator('#status')).toHaveValue('Attivo');
+
+        const nome = `Filtri in uso ${Date.now()}`;
+        await page.getByPlaceholder('Nome preset').fill(nome);
+        await page.getByRole('button', { name: 'Salva filtri' }).click();
+        // Dopo il salvataggio la pagina si apre con il preset appena scritto
+        await expect(page).toHaveURL(/preset_id=/);
+        await expect(page.locator('#search')).toHaveValue('E2E');
+        await expect(page.locator('#has_tessera')).toHaveValue('yes');
+        await expect(page.locator('#status')).toHaveValue('Attivo');
+
+        // La scheda conserva la ricerca
+        await page.locator('[data-stato="all"]').click();
+        await expect(page.locator('#status')).toHaveValue('all');
+        await expect(page.locator('#search')).toHaveValue('E2E');
     });
 
     test('da telefono: colonne nelle schede e ordine dal menu', async ({ page }) => {

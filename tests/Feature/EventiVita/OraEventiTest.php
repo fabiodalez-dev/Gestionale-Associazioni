@@ -12,6 +12,7 @@ use App\Models\Prenotazione;
 use App\Models\Riunione;
 use App\Models\RiunionePartecipante;
 use App\Models\Socio;
+use App\Models\Sondaggio;
 use App\Models\Turno;
 use App\Models\TurnoAssegnazione;
 use App\Models\WebhookConsegna;
@@ -213,6 +214,18 @@ class OraEventiTest extends TestCase
         $contenuto = json_decode((string) WebhookConsegna::allTenants()->sole()->contenuto, true);
         $this->assertSame("{$giorno}T21:00:00{$fuso}", $contenuto['dati']['data_evento']);
         $this->assertSame("{$giorno}T10:15:00+00:00", $contenuto['creato_il']);
+    }
+
+    #[DataProvider('stagioni')]
+    public function test_un_sondaggio_apre_e_chiude_all_ora_italiana(string $giorno, string $fuso): void
+    {
+        $sondaggio = Sondaggio::factory()->create(['associazione_id' => $this->associazione->id, 'aperto_dal' => "$giorno 18:00", 'aperto_al' => "$giorno 20:00"]);
+
+        foreach (['17:59' => false, '18:01' => true, '19:59' => true, '20:01' => false] as $ora => $aperto) {
+            $this->alle("{$giorno}T{$ora}:00{$fuso}");
+            $this->assertSame($aperto, $sondaggio->isAperto(), $ora);
+            $this->assertSame($aperto, Sondaggio::allTenants()->aperti()->whereKey($sondaggio->id)->exists(), $ora);
+        }
     }
 
     /** @param  array<string, mixed>  $altro */

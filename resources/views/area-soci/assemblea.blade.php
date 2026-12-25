@@ -21,7 +21,7 @@
     <div class="card mb-4">
         <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-2">
             @if ($partecipante->isPresente())
-                <span class="text-success"><i class="bi bi-check-circle me-1"></i>Risulti presente{{ $partecipante->presente_at ? ' dalle '.$partecipante->presente_at->format('H:i') : '' }}.</span>
+                <span class="text-success"><i class="bi bi-check-circle me-1"></i>Risulti presente{{ $partecipante->presente_at ? ' dalle '.$partecipante->oraPresenza() : '' }}.</span>
             @else
                 <span class="text-muted">Non risulti ancora presente: la presenza si registra all'ingresso{{ $riunione->partecipazione_remota ? ' oppure qui, se partecipi a distanza' : '' }}.</span>
                 @if ($riunione->partecipazione_remota && $riunione->stato === 'pianificata' && $riunione->data_ora->lte(\App\Support\OraItaliana::adesso()))

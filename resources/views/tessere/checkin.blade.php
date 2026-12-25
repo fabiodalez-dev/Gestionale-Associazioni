@@ -88,7 +88,7 @@
             <div class="row g-3">
                 @foreach ($eventi as $evento)
                     <div class="col-12 col-md-6 col-lg-4">
-                        <div class="card event-card {{ $evento->data_evento?->isToday() ? 'today' : '' }}"
+                        <div class="card event-card {{ $evento->data_evento?->isSameDay(\App\Support\OraItaliana::adesso()) ? 'today' : '' }}"
                              role="button" tabindex="0"
                              data-evento-id="{{ $evento->id }}"
                              data-evento-titolo="{{ $evento->titolo }}">

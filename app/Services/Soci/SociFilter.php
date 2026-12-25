@@ -62,8 +62,10 @@ class SociFilter
 
     public function __construct(array $params, private readonly ?Associazione $associazione = null)
     {
+        // Solo i filtri: pagina e preset dell'indirizzo finirebbero nei link
+        // delle schede, e il preset riaperto coprirebbe la scheda scelta
         $this->params = array_merge(self::DEFAULTS, array_filter(
-            $params,
+            array_intersect_key($params, self::DEFAULTS),
             fn ($v) => $v !== null && $v !== ''
         ));
 

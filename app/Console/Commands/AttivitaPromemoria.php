@@ -41,7 +41,7 @@ class AttivitaPromemoria extends Command
         foreach ($daNotificare as $attivita) {
             $assegnatario = $attivita->assegnatario;
 
-            if ($assegnatario === null || ! $assegnatario->puoEntrare() || blank($assegnatario->email)) {
+            if ($assegnatario === null || ! $assegnatario->puoEntrare() || $assegnatario->cannot('viewAny', AttivitaAdmin::class) || blank($assegnatario->email)) {
                 continue;
             }
 

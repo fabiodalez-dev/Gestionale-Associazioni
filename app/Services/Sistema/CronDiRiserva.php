@@ -81,6 +81,7 @@ class CronDiRiserva
         // Troppo lungo per una richiesta web: resta al cron
         'backup:run',
         'backup:richiesto',
+        'backup:copia-fuori',
         // La coda si smaltisce a parte, con il tempo che resta
         'queue:work',
     ];

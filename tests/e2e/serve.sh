@@ -23,6 +23,8 @@ export HONEYPOT_SECONDS=0
 # Il super admin delle fixture non ha la 2FA: l'obbligo (acceso fuori da
 # APP_ENV=testing) lo fermerebbe sul profilo. È coperto dai test PHPUnit.
 export SUPER_ADMIN_2FA_OBBLIGATORIA=false
+# Senza, la copia dei backup fuori dal server non si configura (spec 54)
+export BACKUP_ARCHIVE_PASSWORD=prova-e2e
 export DEBUGBAR_ENABLED=false
 export TELESCOPE_ENABLED=false
 

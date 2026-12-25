@@ -479,9 +479,9 @@ class CronDiRiservaTest extends TestCase
         }
         $this->travel(2)->days();
         $schedule = app(Schedule::class);
-        $esclusi = ['health:schedule-check-heartbeat', 'health:queue-check-heartbeat', 'backup:run', 'backup:richiesto'];
+        $esclusi = ['health:schedule-check-heartbeat', 'health:queue-check-heartbeat', 'backup:run', 'backup:richiesto', 'backup:copia-fuori'];
         $eventi = array_filter($schedule->events(), fn (Event $e) => array_intersect($esclusi, CronDiRiserva::dividi((string) $e->command)) !== []);
-        $this->assertCount(4, $eventi, 'Le attività escluse sono pianificate in routes/console.php');
+        $this->assertCount(5, $eventi, 'Le attività escluse sono pianificate in routes/console.php');
 
         // Solo le escluse restano pianificate, così il test non lancia tutto il resto
         $this->app->instance(Schedule::class, new class($eventi) extends Schedule

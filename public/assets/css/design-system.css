@@ -1019,6 +1019,8 @@ textarea.form-control { min-height: 80px; }
     overflow-x: auto;
 }
 .responsive-table-wrapper .table, .table-responsive .table { margin: 0; }
+/* Il testo per lettori di schermo dentro un pulsante resta nella tabella che scorre, non allarga la pagina */
+.table-responsive .btn { position: relative; }
 .table-responsive > .table > thead > tr:first-child > * { border-top: 0; }
 .card .table-responsive, .card .responsive-table-wrapper, .panel .table-responsive { box-shadow: none; border-radius: 0; }
 .card > .table:last-child tr:last-child > *:first-child { border-bottom-left-radius: var(--ds-radius-lg); }

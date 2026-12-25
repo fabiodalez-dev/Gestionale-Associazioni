@@ -78,7 +78,7 @@ async function percorso(page: Page, prefisso: string): Promise<void> {
     await expect(riga.getByTitle('Elimina')).toHaveCount(0);
     await finestra.getByRole('button', { name: 'Ha firmato su carta' }).click();
     await expect(page.getByText('Firma su carta registrata.')).toBeVisible();
-    await expect(riga.getByText('2/2')).toBeVisible();
+    await expect(riga.getByText('2/2', { exact: true })).toBeVisible();
 
     // Il libro si prepara in coda e arriva con una notifica
     await page.getByRole('button', { name: 'Libro dei verbali' }).click();

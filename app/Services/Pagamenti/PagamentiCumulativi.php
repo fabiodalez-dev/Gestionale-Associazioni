@@ -46,8 +46,9 @@ class PagamentiCumulativi
             ->whereIn('categoria', PagamentoCumulativo::CATEGORIE)
             ->whereNull('data_pagamento')->where('importo', '>', 0)
             ->whereNotNull('payment_token')->where('payment_token_expires', '>', now())
-            // In una distinta SEPA la banca può incassarle da un momento all'altro
-            ->whereNotIn('id', AddebitoSepa::query()->withoutGlobalScopes()->where('associazione_id', $chi->associazione_id)
+            // In una distinta SEPA la banca può incassarle da un momento all'altro.
+            // Senza whereNotNull un addebito di una quota eliminata nasconderebbe tutte le altre
+            ->whereNotIn('id', AddebitoSepa::query()->withoutGlobalScopes()->where('associazione_id', $chi->associazione_id)->whereNotNull('quota_id')
                 ->where('esito', AddebitoSepa::ESITO_IN_CORSO)->select('quota_id'));
     }
 

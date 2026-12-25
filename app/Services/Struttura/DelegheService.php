@@ -9,6 +9,7 @@ use App\Models\RiunionePartecipante;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Notifications\Struttura\DelegaAssembleaNotification;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -164,7 +165,7 @@ class DelegheService
             throw new DelegaNonValidaException('Le deleghe si gestiscono solo prima dello svolgimento dell\'assemblea.');
         }
 
-        if ($origine === DelegaRiunione::ORIGINE_AREA_SOCI && ! $riunione->data_ora->isFuture()) {
+        if ($origine === DelegaRiunione::ORIGINE_AREA_SOCI && $riunione->data_ora->lte(OraItaliana::adesso())) {
             throw new DelegaNonValidaException('L\'assemblea è già iniziata: per le deleghe rivolgiti alla segreteria.');
         }
     }

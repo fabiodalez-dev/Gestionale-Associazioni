@@ -9,6 +9,7 @@ use App\Models\Evento;
 use App\Models\Socio;
 use App\Notifications\Comunicazione\ConvocazioneAssembleaNotification;
 use App\Services\Email\EmailHtmlSanitizer;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
@@ -147,7 +148,7 @@ class AnnuncioController extends Controller
     {
         return Evento::query()
             ->where(function ($q) use ($annuncio) {
-                $q->where('data_evento', '>=', now());
+                $q->where('data_evento', '>=', OraItaliana::adesso());
 
                 if ($annuncio?->evento_id !== null) {
                     $q->orWhere('id', $annuncio->evento_id);

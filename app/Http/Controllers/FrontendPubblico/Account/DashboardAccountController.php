@@ -8,6 +8,7 @@ use App\Models\Associazione;
 use App\Models\Prenotazione;
 use App\Models\RichiestaIscrizione;
 use App\Services\Prenotazioni\BigliettoService;
+use App\Support\OraItaliana;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
@@ -35,7 +36,7 @@ class DashboardAccountController extends Controller
                 Prenotazione::STATO_ACCONTO_PAGATO,
                 Prenotazione::STATO_LISTA_ATTESA,
             ])
-            ->whereHas('evento', fn ($q) => $q->where('data_evento', '>=', now()))
+            ->whereHas('evento', fn ($q) => $q->where('data_evento', '>=', OraItaliana::adesso()))
             ->with(['evento' => fn ($q) => $q->withoutGlobalScope('associazione')])
             ->get()
             ->sortBy(fn (Prenotazione $p) => $p->evento?->data_evento)

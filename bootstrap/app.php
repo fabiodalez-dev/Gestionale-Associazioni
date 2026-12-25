@@ -74,7 +74,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         // Firma dei moduli pubblici (modalità ASD/SSD): un data URL fino a
         // 700 KB non va nella sessione con l'input da riproporre
-        $exceptions->dontFlash(['firma_png']);
+        $exceptions->dontFlash(['firma_png', 'segreto']);
 
         // Nel pannello solo gli errori di validazione, e solo a chi chiede
         // JSON: gli altri restano pagine e reindirizzamenti

@@ -17,6 +17,7 @@ use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Adempimenti\ControlloSoglie;
 use App\Services\Backup\ArchiviBackup;
+use App\Services\Backup\FuoriServer\CopiaFuoriServer;
 use App\Services\Dashboard\PanoramicaDashboard;
 use App\Services\Email\ControlloDominioPosta;
 use App\Services\Sistema\StatoCron;
@@ -35,7 +36,7 @@ class DashboardController extends Controller
      * oppure vista globale (super_admin senza tenant): lo scoping è demandato
      * al global scope BelongsToAssociazione, che in vista globale non filtra.
      */
-    public function index(Request $request, PanoramicaDashboard $panoramica, StatoCron $statoCron, ArchiviBackup $archivi): View
+    public function index(Request $request, PanoramicaDashboard $panoramica, StatoCron $statoCron, ArchiviBackup $archivi, CopiaFuoriServer $copia): View
     {
         /** @var Utente $utente */
         $utente = $request->user();
@@ -88,7 +89,7 @@ class DashboardController extends Controller
             'proponiRiepilogo' => PreferenzaRiepilogo::currentAssociazioneId() !== null && PreferenzaRiepilogo::query()->where('utente_id', $utente->id)->doesntExist(),
             'panoramica' => $panoramica->calcola($utente),
             'cronFermo' => $cronFermo,
-            'avvisoBackup' => $utente->isSuperAdmin() ? $archivi->avviso() : null,
+            'avvisoBackup' => $utente->isSuperAdmin() ? $archivi->avviso() ?? $copia->avviso() : null,
             'dominioPostaCambiato' => $this->dominioPostaCambiato($utente),
             'cronUltimoBattito' => $cronFermo ? $statoCron->ultimoBattito() : null,
             'comandoCron' => $cronFermo ? $statoCron->comando() : null,

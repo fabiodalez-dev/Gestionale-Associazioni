@@ -10,6 +10,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Invii programmati.** Nelle comunicazioni e nella newsletter si può scegliere da quale data e ora italiana far partire l'invio. La nuova pagina «Invii programmati» elenca i messaggi in attesa: si modificano, si annullano o si inviano subito. I destinatari si calcolano al momento dell'invio, quindi contano i nuovi soci, le cessazioni e chi ha rifiutato le email. L'invio parte entro pochi minuti dall'ora scelta e rispetta il limite orario. Se la posta non è configurata, se non c'è nessuno da raggiungere o se l'ora è passata da più di un giorno, il messaggio non parte e l'elenco dice perché. Convocazioni, campagna rinnovi e invii che si ripetono restano fuori (#208).
 - **Controllo del dominio di posta.** Nelle impostazioni email il pulsante «Controlla il dominio» legge i record SPF, DKIM e DMARC del mittente e dice cosa manca. Per ogni problema c'è la frase da mandare a chi gestisce il dominio. Avvisa se il mittente è Gmail o Libero ma la posta parte da un altro server. Dopo il primo controllo il gestionale lo ripete ogni mese e, se qualcosa cambia, lo scrive nella dashboard. Se l'hosting non permette di leggere il DNS, c'è la guida per farlo a mano.
 
+### Correzioni
+
+- **Notifiche di Stripe e PayPal rifiutate.** Il gestionale rispondeva «419» alle notifiche dei due servizi: con Stripe il cliente pagava ma la quota, la prenotazione o la donazione restava da pagare; con PayPal l'incasso non partiva. Ora le notifiche arrivano al gestionale, che ne verifica la firma. Chi usa Stripe controlli nel suo pannello le notifiche fallite: da lì si possono rimandare.
+
 ## [0.11.1] - 2026-12-24
 
 Quote e pagamenti nella scheda del socio e quattro correzioni. Nessuna migration e nessuna nuova variabile di configurazione.

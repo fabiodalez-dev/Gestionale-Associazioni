@@ -16,7 +16,8 @@
 @if ($bando->importo_assegnato !== null)
     <p>Assegnati {{ $euro($bando->importo_assegnato) }}, rendicontati {{ $euro($totale) }}. @if ($bando->rendiconto_entro && ! $bando->rendicontato_il)Rendiconto entro il <strong>{{ $bando->rendiconto_entro->format('d/m/Y') }}</strong>.@endif</p>
 @endif
-@if ($volontari)<p data-volontari>Lavoro dei volontari sul progetto nel periodo ammesso: {{ rtrim(rtrim(number_format($volontari['ore'], 2, ',', '.'), '0'), ',') }} ore di iscritti nel registro, per un valore di {{ $euro($volontari['valore']) }}. Prima di usarlo come cofinanziamento guarda se il bando lo ammette.</p>@endif
+@if (($volontari['valore'] ?? 0) > 0)<p data-volontari>Lavoro dei volontari sul progetto nel periodo ammesso: {{ rtrim(rtrim(number_format($volontari['ore'], 2, ',', '.'), '0'), ',') }} ore di iscritti nel registro, per un valore di {{ $euro($volontari['valore']) }}. Prima di usarlo come cofinanziamento guarda se il bando lo ammette.</p>@endif
+@include('volontari-turni.valore._mancanti', ['mancanti' => $volontari['senza_tariffa'] ?? 0, 'dal' => $bando->spese_dal?->toDateString(), 'al' => $bando->spese_al?->toDateString()])
 @if ($avvisi !== [])
     <div class="alert alert-warning"><ul class="mb-0">@foreach ($avvisi as $avviso)<li>{{ $avviso }}</li>@endforeach</ul></div>
 @endif

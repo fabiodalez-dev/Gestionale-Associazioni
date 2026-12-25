@@ -6,6 +6,7 @@ use App\Models\TesseraTemplate;
 use App\Support\Media\RiduciImmagine;
 use GdImage;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
@@ -22,6 +23,9 @@ class SfondoTessera
 
     /** Immagini per modello, comprese quelle provate e non ancora usate. */
     private const MASSIMO = 12;
+
+    /** Proprietà del file: da quando nessun disegno lo usa. */
+    private const INUTILE_DA = 'inutile_da';
 
     /** Byte per pixel di un'immagine decodificata, con margine. */
     private const BYTE_PER_PIXEL = 5;
@@ -50,6 +54,7 @@ class SfondoTessera
         try {
             return $template->addMedia($jpeg)
                 ->usingFileName('sfondo-'.bin2hex(random_bytes(12)).'.jpg')
+                ->withCustomProperties([self::INUTILE_DA => now()->toIso8601String()])
                 ->toMediaCollection(TesseraTemplate::COLLEZIONE_SFONDI);
         } finally {
             if (is_file($jpeg)) {
@@ -90,8 +95,9 @@ class SfondoTessera
     }
 
     /**
-     * Cancella le immagini che nessun disegno usa più. Quelle dell'ultimo
-     * giorno restano: chi sta disegnando può tornarci con «Annulla».
+     * Cancella le immagini che nessun disegno usa da più di un giorno. Conta
+     * da quando non servono più, non dal caricamento: chi ha appena tolto uno
+     * sfondo può tornarci con «Annulla».
      */
     public function togliInutilizzate(TesseraTemplate $template): void
     {
@@ -101,7 +107,14 @@ class SfondoTessera
         ];
         $template->unsetRelation('media');
         foreach ($template->getMedia(TesseraTemplate::COLLEZIONE_SFONDI) as $media) {
-            if (! in_array($media->file_name, $usate, true) && $media->created_at?->lt(now()->subDay())) {
+            $inutileDa = $media->getCustomProperty(self::INUTILE_DA);
+            if (in_array($media->file_name, $usate, true)) {
+                if ($inutileDa !== null) {
+                    $media->forgetCustomProperty(self::INUTILE_DA)->save();
+                }
+            } elseif (! is_string($inutileDa)) {
+                $media->setCustomProperty(self::INUTILE_DA, now()->toIso8601String())->save();
+            } elseif (Carbon::parse($inutileDa)->lt(now()->subDay())) {
                 $media->delete();
             }
         }

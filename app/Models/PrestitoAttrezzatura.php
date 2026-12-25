@@ -69,20 +69,7 @@ class PrestitoAttrezzatura extends Model
      */
     public function sedeId(): ?string
     {
-        $attrezzatura = Attrezzatura::query()->withoutGlobalScopes()
-            ->whereKey($this->attrezzatura_id)
-            ->first(['associazione_id', 'spazio_id']);
-
-        if ($attrezzatura === null || $attrezzatura->spazio_id === null) {
-            return null;
-        }
-
-        $sedeId = Spazio::query()->withoutGlobalScopes()
-            ->whereKey($attrezzatura->spazio_id)
-            ->where('associazione_id', $attrezzatura->associazione_id)
-            ->value('sede_id');
-
-        return $sedeId === null ? null : (string) $sedeId;
+        return Attrezzatura::query()->withoutGlobalScopes()->find($this->attrezzatura_id)?->sedeId();
     }
 
     /**

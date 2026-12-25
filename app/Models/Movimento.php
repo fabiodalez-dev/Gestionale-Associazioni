@@ -58,6 +58,7 @@ class Movimento extends Model implements HasMedia
     public const ORIGINI_CON_ALLEGATI = [
         FatturaRicevuta::class,
         RimborsoSpese::class,
+        InterventoAttrezzatura::class,
     ];
 
     protected $table = 'movimenti';
@@ -234,12 +235,12 @@ class Movimento extends Model implements HasMedia
                 ->orWhereDoesntHaveMorph('origine', self::ORIGINI_CON_ALLEGATI, fn (Builder $origine) => $origine->whereHas('media')));
     }
 
-    /** Fattura o rimborso da cui nasce il movimento, con i suoi allegati. */
-    public function origineConAllegati(): FatturaRicevuta|RimborsoSpese|null
+    /** Fattura, rimborso o intervento da cui nasce il movimento, con i suoi allegati. */
+    public function origineConAllegati(): FatturaRicevuta|RimborsoSpese|InterventoAttrezzatura|null
     {
         $origine = $this->origine;
 
-        return $origine instanceof FatturaRicevuta || $origine instanceof RimborsoSpese ? $origine : null;
+        return $origine instanceof FatturaRicevuta || $origine instanceof RimborsoSpese || $origine instanceof InterventoAttrezzatura ? $origine : null;
     }
 
     /**

@@ -29,6 +29,8 @@ class PrestitoAttrezzaturaController extends Controller
     use AuthorizesRequests;
     use AvvisaGiornoChiuso;
 
+    public const BENE_FERMO = 'Questo bene è fuori uso: non si presta finché non torna in funzione.';
+
     public function __construct(private readonly CalendarioAperture $calendario) {}
 
     /**
@@ -87,6 +89,11 @@ class PrestitoAttrezzaturaController extends Controller
 
             if ($attrezzatura === null) {
                 return; // già coperto da exists nel Form Request
+            }
+
+            // Può essere stato fermato mentre il modulo era aperto
+            if ($attrezzatura->fermo()) {
+                throw ValidationException::withMessages(['attrezzatura_id' => self::BENE_FERMO]);
             }
 
             $disponibile = $attrezzatura->quantitaDisponibile();

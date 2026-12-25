@@ -8,6 +8,7 @@ use App\Models\Abilitazione;
 use App\Models\Bando;
 use App\Models\Carica;
 use App\Models\ContributoCinquePerMille;
+use App\Models\ControlloAttrezzatura;
 use App\Models\Convenzione;
 use App\Models\DocumentoSafeguarding;
 use App\Models\DocumentoSocio;
@@ -67,6 +68,7 @@ class ScadenzarioController extends Controller
         'infortunio' => [['bandaid', 'danger', 'Infortunio'], [Sinistro::class]],
         'lotteria' => [['ticket-perforated', 'warning', 'Lotteria o pesca'], [ManifestazioneSorte::class]],
         'convenzione' => [['percent', 'primary', 'Convenzione'], [Convenzione::class]],
+        'attrezzatura' => [['tools', 'secondary', 'Mezzi e attrezzature'], [ControlloAttrezzatura::class]],
     ];
 
     /** Range di default: da oggi a +90 giorni. */

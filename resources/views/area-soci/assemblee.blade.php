@@ -20,7 +20,7 @@
             $riunione = $voce['riunione'];
             $partecipante = $voce['partecipante'];
             $delegaData = $voce['delegaData'];
-            $aperta = $riunione->stato === 'pianificata' && $riunione->data_ora->isFuture();
+            $aperta = $riunione->stato === 'pianificata' && $riunione->data_ora->gt(\App\Support\OraItaliana::adesso());
             $odg = is_array($riunione->odg) ? $riunione->odg : [];
         @endphp
         <div class="card mb-4">
@@ -29,7 +29,7 @@
                 <span class="d-flex align-items-center gap-2">
                     <span class="text-muted small">{{ $riunione->organoLabel() }}</span>
                     @if ($riunione->voto_online || $riunione->partecipazione_remota)
-                        <a href="{{ route('area-soci.assemblee.show', $riunione) }}" class="btn btn-sm btn-primary">{{ $riunione->data_ora->isFuture() ? 'Dettagli' : 'Partecipa e vota' }}</a>
+                        <a href="{{ route('area-soci.assemblee.show', $riunione) }}" class="btn btn-sm btn-primary">{{ $riunione->data_ora->gt(\App\Support\OraItaliana::adesso()) ? 'Dettagli' : 'Partecipa e vota' }}</a>
                     @endif
                 </span>
             </div>

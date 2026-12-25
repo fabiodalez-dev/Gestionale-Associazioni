@@ -15,6 +15,7 @@ use App\Models\Sede;
 use App\Services\Asd\CorsiService;
 use App\Services\Asd\PeriodiCentroEstivo;
 use App\Services\Tessere\AnnoSociale;
+use App\Support\OraItaliana;
 use App\Support\ParolaDocente;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -114,7 +115,7 @@ class CorsoController extends Controller
 
         $prossimeLezioni = $corso->lezioni()
             ->with(['istruttore' => fn ($q) => $q->withTrashed()->select('id', 'nome', 'cognome')])
-            ->where('data_evento', '>=', now()->startOfDay())
+            ->where('data_evento', '>=', OraItaliana::adesso()->startOfDay())
             ->orderBy('data_evento')
             ->limit(8)
             ->get();

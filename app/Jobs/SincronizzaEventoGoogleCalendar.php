@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\Evento;
 use App\Services\Calendario\CalendarioEsterno;
 use App\Settings\GoogleCalendarSettings;
+use App\Support\OraItaliana;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
@@ -76,12 +77,13 @@ class SincronizzaEventoGoogleCalendar implements ShouldQueue
                 return;
             }
 
+            $inizio = OraItaliana::istante($evento->data_evento);
             $id = $calendario->salva($impostazioni, [
                 'titolo' => (string) $evento->titolo,
                 'descrizione' => Str::limit(trim(strip_tags((string) $evento->descrizione)), 7000),
                 'luogo' => $evento->luogo,
-                'inizio' => $evento->data_evento,
-                'fine' => $evento->data_fine ?? $evento->data_evento->copy()->addHours(self::ORE_DURATA_PREDEFINITA),
+                'inizio' => $inizio,
+                'fine' => $evento->data_fine === null ? $inizio->addHours(self::ORE_DURATA_PREDEFINITA) : OraItaliana::istante($evento->data_fine),
             ], $evento->google_event_id);
 
             if ($id !== $evento->google_event_id) {

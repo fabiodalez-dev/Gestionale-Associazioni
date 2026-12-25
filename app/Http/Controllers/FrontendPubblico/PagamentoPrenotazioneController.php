@@ -7,6 +7,7 @@ use App\Models\Associazione;
 use App\Models\PaymentGatewaySetting;
 use App\Models\Prenotazione;
 use App\Services\Pagamenti\PaymentService;
+use App\Support\OraItaliana;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -134,7 +135,7 @@ class PagamentoPrenotazioneController extends Controller
     {
         // Il saldo si può versare anche in ritardo, finché l'evento non comincia
         if ($prenotazione->stato === Prenotazione::STATO_ACCONTO_PAGATO) {
-            return $prenotazione->pagamentoDovuto() !== null && $prenotazione->evento?->data_evento->isFuture() === true;
+            return $prenotazione->pagamentoDovuto() !== null && $prenotazione->evento?->data_evento->gt(OraItaliana::adesso()) === true;
         }
 
         return $prenotazione->stato === Prenotazione::STATO_IN_ATTESA_PAGAMENTO

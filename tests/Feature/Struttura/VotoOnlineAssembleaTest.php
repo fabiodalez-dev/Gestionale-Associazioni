@@ -14,6 +14,7 @@ use App\Models\VotazioneRiunione;
 use App\Models\VotoRiunione;
 use App\Services\Struttura\VotoAssembleaService;
 use App\Services\Struttura\VotoNonValidoException;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -317,7 +318,7 @@ class VotoOnlineAssembleaTest extends TestCase
             ->post(route('area-soci.assemblee.presenza', $this->riunione))
             ->assertSessionHas('error');
 
-        $this->riunione->update(['partecipazione_remota' => true, 'data_ora' => now()->addHour()]);
+        $this->riunione->update(['partecipazione_remota' => true, 'data_ora' => OraItaliana::adesso()->addHour()]);
 
         $this->actingAs($socio, 'socio')
             ->post(route('area-soci.assemblee.presenza', $this->riunione))

@@ -58,6 +58,7 @@ class EmailImpostazioniController extends Controller
             'isConfigured' => $this->emailService->isConfigured($associazione),
             'dnsDisponibile' => $this->dominio->disponibile(),
             'esitoDominio' => $settings === null ? null : $this->dominio->esito($settings),
+            'statiDominio' => ControlloDominioPosta::STATI,
         ]);
     }
 
@@ -151,6 +152,7 @@ class EmailImpostazioniController extends Controller
                 'settings' => $settings,
                 'dnsDisponibile' => $this->dominio->disponibile(),
                 'esitoDominio' => $this->dominio->esito($settings),
+                'statiDominio' => ControlloDominioPosta::STATI,
             ])->render()])
             : redirect()->route('email-impostazioni.index');
     }

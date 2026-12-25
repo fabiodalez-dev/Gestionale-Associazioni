@@ -1,5 +1,4 @@
-{{-- Esito del controllo SPF, DKIM e DMARC. Riceve $settings, $esitoDominio e $dnsDisponibile --}}
-@php($stati = \App\Services\Email\ControlloDominioPosta::STATI)
+{{-- Esito del controllo SPF, DKIM e DMARC. Riceve $settings, $esitoDominio, $statiDominio e $dnsDisponibile --}}
 @if (! $dnsDisponibile)
     <div class="alert alert-warning mb-3">
         Il tuo hosting non permette al gestionale di leggere il DNS (funzione <code>dns_get_record</code> disattivata). Puoi fare il controllo a mano: vedi qui sotto.
@@ -15,7 +14,7 @@
             <li class="list-group-item" data-controllo="{{ strtolower($riga['nome']) }}">
                 <div class="d-flex align-items-center gap-2 mb-1">
                     <strong>{{ $riga['nome'] }}</strong>
-                    <span class="badge {{ $stati[$riga['stato']][1] }}">{{ $riga['nome'] === 'Mittente' && $riga['stato'] === 'ok' ? 'A posto' : $stati[$riga['stato']][0] }}</span>
+                    <span class="badge {{ $statiDominio[$riga['stato']][1] }}">{{ $riga['nome'] === 'Mittente' && $riga['stato'] === 'ok' ? 'A posto' : $statiDominio[$riga['stato']][0] }}</span>
                 </div>
                 <div>{{ $riga['testo'] }}</div>
                 @if (isset($riga['record']))

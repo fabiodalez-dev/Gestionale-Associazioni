@@ -290,6 +290,15 @@ Eseguito per entrambi i gateway:
 - stato 'Attiva'; dopo l'insert genera e salva `qr_code_url` (URL di verifica tessera) se l'helper QR è disponibile;
 - log attività "Generazione Tessera" (`Tessera {numero} generata dopo pagamento online.`).
 
+### 7.4 Pagamento unico di più quote
+
+- Dalla pagina «Da pagare» il socio (area soci) o l'account del sito sceglie almeno due quote fra quelle che può già pagare online una per una: le proprie e quelle dei minori con una tutela attiva. Le quote degli spazi e quelle in una distinta SEPA in corso restano fuori.
+- `pagamenti_cumulativi` ferma il totale e `pagamento_cumulativo_righe` l'importo di ogni quota. Permessi e importi si ricontrollano a ogni apertura e all'avvio del checkout (tipo `cumulativo` nei dati del gateway).
+- All'incasso ogni riga paga la sua quota in una transazione propria e registra il suo esito: ricevuta e movimento sono della singola quota, una notifica ripetuta riprende solo le righe senza esito.
+- Una quota già pagata, eliminata o con un altro importo non si paga: la sua parte va fra i pagamenti da verificare (`transaction_id` = transazione + `#` + numero di riga). Una seconda transazione sullo stesso pagamento unico ci va per intero.
+- La commissione si chiede una volta per transazione e si divide in proporzione; l'ultima riga prende i centesimi che avanzano.
+- Bonifico: un codice solo per tutto il gruppo, riconosciuto nell'estratto conto. Allo sportello la scheda del socio incassa insieme le quote del nucleo, tutte o nessuna.
+
 ---
 
 ## 8. Regole di business implicite ed edge case

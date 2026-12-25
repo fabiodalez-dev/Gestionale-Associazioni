@@ -38,6 +38,9 @@ class PagamentoDaVerificare extends Model
     /** Inizio della nota di un acconto o saldo pagato due volte. */
     public const DI_PRENOTAZIONE = 'Pagato due volte:';
 
+    /** Inizio della nota di un pagamento unico, o di una sua parte. */
+    public const DI_PAGAMENTO_UNICO = 'Pagamento unico';
+
     public const STATO_CREDITO = 'credito';
 
     public const STATO_ARCHIVIATO = 'archiviato';
@@ -102,6 +105,12 @@ class PagamentoDaVerificare extends Model
     public function isDaVerificare(): bool
     {
         return $this->stato === self::STATO_DA_VERIFICARE;
+    }
+
+    /** Un pagamento unico intero, arrivato due volte o non più presente. */
+    public function diPagamentoUnico(): bool
+    {
+        return $this->quota_id === null && str_starts_with((string) $this->nota, self::DI_PAGAMENTO_UNICO);
     }
 
     /** Acconto o saldo di una prenotazione, non una quota. */

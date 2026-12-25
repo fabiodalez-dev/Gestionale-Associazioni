@@ -7,12 +7,15 @@ use App\Models\Donazione;
 use App\Models\FatturaEmessa;
 use App\Models\FatturaRicevuta;
 use App\Models\Movimento;
+use App\Models\PagamentoCumulativo;
+use App\Models\PagamentoCumulativoRiga;
 use App\Models\Quota;
 use App\Models\RigaBanca;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Fatture\FattureService;
+use App\Services\Pagamenti\PagamentiCumulativi;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Pagamenti\QuotaGiaPagataException;
 use Closure;
@@ -55,6 +58,7 @@ class AbbinamentoBanca
         private readonly PaymentService $pagamenti,
         private readonly FattureService $fatture,
         private readonly PrimaNotaService $primaNota,
+        private readonly PagamentiCumulativi $unici,
     ) {}
 
     /**
@@ -97,11 +101,22 @@ class AbbinamentoBanca
             // I contanti non passano dal conto
             ->where(fn ($q) => $q->whereNull('metodo')->orWhere('metodo', '!=', 'contanti'))
             ->whereNotIn('id', RigaBanca::query()->whereNotNull('movimento_id')->select('movimento_id'))
+            // Le quote di un bonifico unico si abbinano tutte insieme
+            ->whereNot(fn ($q) => $q->where('origine_type', (new Quota)->getMorphClass())->whereIn('origine_id', PagamentoCumulativoRiga::query()
+                ->where('esito', PagamentoCumulativoRiga::PAGATA)->whereNotNull('quota_id')
+                ->whereIn('pagamento_cumulativo_id', PagamentoCumulativo::query()->where('gateway', 'bonifico')->select('id'))->select('quota_id')))
             ->get();
         $distinte = DistintaSepa::query()->with('addebiti')->whereNotNull('esito_il')->whereBetween('addebito_il', [$dal, $al])
             ->whereNotIn('id', RigaBanca::query()->whereNotNull('distinta_id')->select('distinta_id'))->get();
         $quote = Gate::allows('viewAny', Quota::class)
             ? Quota::query()->with('socio')->whereNull('data_pagamento')->whereIn('importo', $importi)->orderBy('data_scadenza')->limit(2000)->get()
+            : collect();
+        // Da incassare, o già incassati con un bonifico non ancora abbinato; solo se si vedono tutte le quote
+        $cumulativi = Gate::allows('viewAny', Quota::class)
+            ? PagamentoCumulativo::query()->with('righe.quota')->whereIn('importo', $importi)
+                ->where(fn ($q) => $q->whereNull('incassato_il')->orWhere('gateway', 'bonifico'))
+                ->whereNotIn('id', RigaBanca::query()->whereNotNull('pagamento_cumulativo_id')->select('pagamento_cumulativo_id'))
+                ->whereDoesntHave('righe', fn ($q) => $q->whereNotNull('quota_id')->whereNotIn('quota_id', Quota::query()->select('id')))->get()
             : collect();
         // L'importo da incassare cambia con la scissione dei pagamenti e le note di credito: si confronta dopo
         $emesse = FatturaEmessa::query()->with('noteCredito')->where('stato', FatturaEmessa::STATO_EMESSA)->whereNull('incassata_il')->get();
@@ -111,7 +126,8 @@ class AbbinamentoBanca
         $intestati = array_map(fn (Model $m) => $m->getMorphClass(), [new Quota, new Donazione, new FatturaEmessa, new FatturaRicevuta]);
         // Anche le quote pagate, di altre sedi o di importo diverso: chi cita un codice sta pagando quella
         $codici = $quote->isEmpty() ? [] : Quota::query()->withoutGlobalScopes()->where('associazione_id', $quote->firstOrFail()->associazione_id)
-            ->whereNotNull('codice_pagamento')->pluck('codice_pagamento')->mapWithKeys(fn (string $c) => [strtolower($c) => true])->all();
+            ->whereNotNull('codice_pagamento')->pluck('codice_pagamento')
+            ->concat(PagamentoCumulativo::query()->pluck('codice'))->mapWithKeys(fn (string $c) => [strtolower($c) => true])->all();
         $proposte = [];
         foreach ($righe as $riga) {
             $importo = abs((float) $riga->importo);
@@ -146,6 +162,14 @@ class AbbinamentoBanca
                 }
             }
             $compatto = str_replace(' ', '', $testo);
+            foreach ($entrata ? $cumulativi : [] as $c) {
+                // Solo con il codice: due famiglie possono dovere la stessa somma
+                if ($uguale((float) $c->importo) && str_contains($compatto, strtolower($c->codice))) {
+                    // Se una quota è già pagata, forse il bonifico è stato registrato a mano: decide una persona
+                    $intero = $c->incassato_il !== null || $c->righe->every(fn (PagamentoCumulativoRiga $r) => PaymentService::parteNonAccreditabile($r->quota, $r) === null);
+                    $voci[] = ['valore' => 'cumulativo:'.$c->id, 'etichetta' => 'Pagamento unico '.$c->codice.' ('.$c->righe->count().' quote'.($intero ? '' : ', alcune già pagate o cambiate').')', 'sicura' => $intero, 'peso' => -2];
+                }
+            }
             $citata = $quote->first(fn (Quota $q) => $q->codice_pagamento !== null && $uguale((float) $q->importo) && str_contains($compatto, strtolower($q->codice_pagamento)))?->id;
             $citaAltra = $citata === null && $codici !== [] && collect(range(0, max(0, strlen($compatto) - 8)))->contains(fn (int $i) => isset($codici[substr($compatto, $i, 8)]));
             foreach ($entrata ? $quote : [] as $q) {
@@ -236,7 +260,7 @@ class AbbinamentoBanca
         return strlen($numero) > 2 && preg_match('#(?<![\w/.\-])'.preg_quote($numero, '#').'(?![\w/])#i', $testo) === 1;
     }
 
-    /** @param  string  $valore  "movimento:{id}", "distinta:{id}", "quota:{id}", "emessa:{id}" o "ricevuta:{id}" */
+    /** @param  string  $valore  "movimento:{id}", "distinta:{id}", "cumulativo:{id}", "quota:{id}", "emessa:{id}" o "ricevuta:{id}" */
     public function abbina(RigaBanca $riga, string $valore, Utente $utente): void
     {
         [$tipo, $id] = array_pad(explode(':', $valore, 2), 2, '');
@@ -250,6 +274,17 @@ class AbbinamentoBanca
                 $this->pretendi($entrata && abs($distinta->incassato() - $importo) < 0.005, 'La distinta ha un altro totale incassato.');
                 $this->pretendi(RigaBanca::query()->where('distinta_id', $id)->doesntExist(), 'La distinta è già abbinata a un\'altra riga.');
                 RigaBanca::query()->whereKey($riga->id)->update(['distinta_id' => $distinta->id]);
+
+                return null;
+            }
+            if ($tipo === 'cumulativo') {
+                $unico = PagamentoCumulativo::query()->lockForUpdate()->findOrFail($id);
+                $this->pretendi($entrata && abs((float) $unico->importo - $importo) < 0.005, 'Il pagamento unico ha un altro importo.');
+                $this->pretendi(RigaBanca::query()->where('pagamento_cumulativo_id', $id)->doesntExist(), 'Il pagamento unico è già abbinato a un\'altra riga.');
+                if ($unico->gateway !== 'bonifico') {
+                    $this->unici->registraBonifico($unico, $data, $utente);
+                }
+                RigaBanca::query()->whereKey($riga->id)->update(['pagamento_cumulativo_id' => $unico->id]);
 
                 return null;
             }

@@ -46,6 +46,7 @@ class RigaBanca extends Model
         'stato',
         'movimento_id',
         'distinta_id',
+        'pagamento_cumulativo_id',
         'nome_file',
     ];
 
@@ -73,5 +74,15 @@ class RigaBanca extends Model
     public function distinta(): BelongsTo
     {
         return $this->belongsTo(DistintaSepa::class, 'distinta_id');
+    }
+
+    /**
+     * Bonifico unico per più quote.
+     *
+     * @return BelongsTo<PagamentoCumulativo, $this>
+     */
+    public function pagamentoCumulativo(): BelongsTo
+    {
+        return $this->belongsTo(PagamentoCumulativo::class, 'pagamento_cumulativo_id');
     }
 }

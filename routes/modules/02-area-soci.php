@@ -19,6 +19,7 @@ use App\Http\Controllers\AreaSoci\SetPasswordController;
 use App\Http\Controllers\AreaSoci\TessereController;
 use App\Http\Controllers\IndirizziController;
 use App\Http\Controllers\Privacy\DatiPersonaliController;
+use App\Http\Controllers\Quote\PagamentoUnicoController;
 use App\Http\Middleware\AreaSoci\AutenticaSocio;
 use App\Http\Middleware\AreaSoci\EnsureSocioValido;
 use Illuminate\Support\Facades\Route;
@@ -113,6 +114,11 @@ Route::prefix('area-soci')->name('area-soci.')->group(function () {
         });
 
         Route::get('/quote', [QuoteController::class, 'index'])->name('quote');
+        // Più quote in un pagamento solo
+        Route::get('/da-pagare', [PagamentoUnicoController::class, 'index'])->name('da-pagare.index');
+        Route::post('/da-pagare', [PagamentoUnicoController::class, 'store'])->middleware('throttle:20,1')->name('da-pagare.store');
+        Route::get('/da-pagare/{pagamento}', [PagamentoUnicoController::class, 'show'])->name('da-pagare.show');
+        Route::post('/da-pagare/{pagamento}', [PagamentoUnicoController::class, 'checkout'])->middleware('throttle:10,1')->name('da-pagare.checkout');
         // Estratto conto: quote e prenotazioni a pagamento (issue #61)
         Route::get('/prenotazioni', [PrenotazioniController::class, 'index'])->name('prenotazioni.index');
         Route::get('/prenotazioni/{prenotazione}/biglietto', [PrenotazioniController::class, 'biglietto'])->name('prenotazioni.biglietto');

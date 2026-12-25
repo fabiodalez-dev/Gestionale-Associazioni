@@ -29,6 +29,7 @@ use App\Http\Controllers\FrontendPubblico\VerificaEmailController;
 use App\Http\Controllers\IndirizziController;
 use App\Http\Controllers\Membri\ModificaDatiAccountController;
 use App\Http\Controllers\Privacy\DatiPersonaliController;
+use App\Http\Controllers\Quote\PagamentoUnicoController;
 use App\Http\Controllers\Quote\PaginaPagamentoController;
 use App\Http\Controllers\Rinnovi\RinnovoAccountController;
 use App\Http\Middleware\FrontendPubblico\AutenticaAccount;
@@ -280,6 +281,14 @@ Route::prefix('a/{associazione:slug}')
             ])->group(function (): void {
 
                 Route::get('/', [DashboardAccountController::class, 'show'])->name('dashboard');
+
+                // Più quote, proprie e dei minori tutelati, in un pagamento solo
+                Route::prefix('da-pagare')->name('da-pagare.')->group(function (): void {
+                    Route::get('/', [PagamentoUnicoController::class, 'index'])->name('index');
+                    Route::post('/', [PagamentoUnicoController::class, 'store'])->middleware('throttle:20,1')->name('store');
+                    Route::get('/{pagamento}', [PagamentoUnicoController::class, 'show'])->name('show');
+                    Route::post('/{pagamento}', [PagamentoUnicoController::class, 'checkout'])->middleware('throttle:10,1')->name('checkout');
+                });
 
                 Route::prefix('tutele')->name('tutele.')->group(function (): void {
                     Route::get('/', [TutelaController::class, 'index'])->name('index');

@@ -7,6 +7,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 ### Novità
 
 - **Modelli di esportazione.** Si scelgono una volta le colonne, l'ordine, le intestazioni, il formato delle date e i valori fissi che chiedono l'ente, l'assicurazione o il Comune. Poi «Con modello» negli elenchi di soci, tessere e tesseramenti sportivi, o sulla selezione di soci, produce il file Excel o CSV con i filtri attivi. I modelli si duplicano e si condividono fra operatori. Codici, telefoni e date restano testo in Excel. Importi delle quote e dettagli di tessere e tesseramenti li esporta solo chi può vederli, anche con un modello condiviso; i dati delle schede riservate non ci sono. Nessun tracciato di federazioni è già pronto.
+- **Un pagamento solo per più quote.** Dalla nuova pagina «Da pagare» il socio, o il tutore dal suo account del sito, sceglie le quote da saldare insieme e paga una volta con carta, PayPal, Satispay o un bonifico con un codice unico. Ogni quota conserva la sua ricevuta e il suo movimento, e la commissione si divide fra tutte. Se nel frattempo una quota è stata pagata, eliminata o cambiata, la sua parte finisce fra i pagamenti da verificare. Allo sportello, nella scheda del socio, si incassano insieme le quote del nucleo familiare. Valgono solo le quote associative e delle attività (corsi, carnet, centri estivi) con un link di pagamento ancora valido.
 
 ## [0.11.1] - 2026-12-24
 

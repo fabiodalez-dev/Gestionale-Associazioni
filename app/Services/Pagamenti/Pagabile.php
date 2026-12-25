@@ -24,6 +24,9 @@ interface Pagabile
     /** Acconto o saldo di una prenotazione. */
     public const TIPO_PAGAMENTO_PRENOTAZIONE = 'pagamento_prenotazione';
 
+    /** Più quote in un pagamento solo. */
+    public const TIPO_CUMULATIVO = 'cumulativo';
+
     /**
      * Id (UUID) dell'entità da pagare.
      */

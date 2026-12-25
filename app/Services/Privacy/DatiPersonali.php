@@ -19,6 +19,7 @@ use App\Models\Istruttore;
 use App\Models\LetteraDestinatario;
 use App\Models\MandatoSepa;
 use App\Models\MovimentoIngresso;
+use App\Models\PagamentoCumulativo;
 use App\Models\Prenotazione;
 use App\Models\PrenotazioneSpazio;
 use App\Models\Proposta;
@@ -84,6 +85,7 @@ class DatiPersonali
             'quote' => $socio->quote()->orderBy('anno')->get()
                 ->map(fn (Quota $q) => $this->riga($q, ['stato' => $q->statoCalcolato()], ['stato']))->all(),
             'mandati_sepa' => $this->righe(MandatoSepa::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('firmato_il')->get()),
+            'pagamenti_unici' => $this->pagamentiUnici('socio_id', $socio->id),
             'rimborsi_spese' => $this->righe(RimborsoSpese::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('created_at')->get(), ['deciso_da']),
             'registro_volontari' => $this->righe(VolontarioRegistro::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('numero')->get()),
             'prenotazioni_spazi' => PrenotazioneSpazio::query()->withoutGlobalScopes()->with(['spazio' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->orderBy('dal')->get()
@@ -256,6 +258,7 @@ class DatiPersonali
                     'acconto_e_saldo' => $p->pagamenti()->withoutGlobalScopes()->get()->map->only(['tipo', 'importo', 'entro', 'pagato_at'])->all(),
                 ], ['qr_token', 'gateway_transaction_id', 'checkin_utente_id', 'approvata_da']))
                 ->all(),
+            'pagamenti_unici' => $this->pagamentiUnici('account_id', $account->id),
             'richieste_iscrizione' => $this->righe(
                 RichiestaIscrizione::query()->withoutGlobalScopes()->where('account_id', $account->id)->get(),
                 ['gestita_da'],
@@ -270,6 +273,17 @@ class DatiPersonali
             'esportato_at' => now()->toIso8601String(),
             'associazione' => $account->associazione?->nome,
         ] + $dati;
+    }
+
+    /**
+     * Solo quelli incassati: le quote di ognuno sono nella scheda della persona.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function pagamentiUnici(string $colonna, string $id): array
+    {
+        return PagamentoCumulativo::query()->withoutGlobalScopes()->with(['righe' => fn ($q) => $q->withoutGlobalScopes()])->where($colonna, $id)->whereNotNull('incassato_il')->orderBy('incassato_il')->get()
+            ->map(fn (PagamentoCumulativo $p): array => ['codice' => $p->codice, 'importo' => $p->importo, 'metodo' => $p->gateway, 'data' => $p->incassato_il?->toIso8601String(), 'voci' => $p->righe->map->only(['descrizione', 'importo'])->all()])->values()->all();
     }
 
     /** Percorso del documento caricato dentro l'archivio ZIP. */

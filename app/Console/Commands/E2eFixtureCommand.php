@@ -14,6 +14,7 @@ use App\Models\Evento;
 use App\Models\FeedbackEvento;
 use App\Models\Mansione;
 use App\Models\Movimento;
+use App\Models\Nucleo;
 use App\Models\PaymentGatewaySetting;
 use App\Models\Prenotazione;
 use App\Models\PrenotazioneSpazio;
@@ -30,6 +31,7 @@ use App\Models\Sponsor;
 use App\Models\Tessera;
 use App\Models\Turno;
 use App\Models\TurnoAssegnazione;
+use App\Models\Tutela;
 use App\Models\Utente;
 use App\Models\VotazioneRiunione;
 use App\Services\Economia\PrimaNotaService;
@@ -112,6 +114,7 @@ class E2eFixtureCommand extends Command
             'crea-convocazione' => $this->creaConvocazione(),
             // ---- Organizzazione 3 (round 3) ----
             'crea-mansione' => $this->creaMansione(),
+            'crea-famiglia-con-quote' => $this->creaFamigliaConQuote(),
             'crea-turno' => $this->creaTurno(),
             'stato-turno' => $this->statoTurno(),
             'marca-volontario' => $this->marcaVolontario(),
@@ -569,6 +572,46 @@ class E2eFixtureCommand extends Command
             'tessera_verifica_url' => $tessera !== null ? app(TesseraQrService::class)->verificationUrl($tessera) : null,
             'quota_id' => $quota?->id,
         ];
+    }
+
+    /**
+     * Tre minori dello stesso nucleo, con una quota pagabile online ciascuno,
+     * affidati all'account --email.
+     *
+     * @return array<string, mixed>
+     */
+    private function creaFamigliaConQuote(): array
+    {
+        $account = $this->trovaAccount();
+        if ($account === null) {
+            return ['error' => 'account non trovato'];
+        }
+        $base = ['associazione_id' => $account->associazione_id];
+        $nucleo = Nucleo::withoutGlobalScopes()->create($base + ['nome' => 'Famiglia E2E']);
+        $socio = null;
+        foreach ([10.01, 20.02, 33.30] as $i => $importo) {
+            $socio = Socio::factory()->create($base + [
+                'numero_socio' => app(NumeroProgressivoService::class)->prossimoNumeroSocio($account->associazione_id),
+                'nome' => 'Minore '.($i + 1),
+                'cognome' => 'Famiglia',
+                'nucleo_id' => $nucleo->id,
+                'data_nascita' => now()->subYears(10)->toDateString(),
+                'stato' => Socio::STATO_ATTIVO,
+            ]);
+            Tutela::withoutGlobalScopes()->create($base + ['account_id' => $account->id, 'socio_id' => $socio->id, 'valida_dal' => now()->subDay()->toDateString(), 'verificata_at' => now()]);
+            Quota::withoutGlobalScopes()->create($base + [
+                'socio_id' => $socio->id,
+                'anno' => now()->year,
+                'importo' => $importo,
+                'data_scadenza' => now()->addDays(20 + $i)->toDateString(),
+                'stato' => Quota::STATO_DA_PAGARE,
+                'tipo' => 'Quota Annuale',
+                'payment_token' => Str::random(64),
+                'payment_token_expires' => now()->addDay(),
+            ]);
+        }
+
+        return ['socio_id' => $socio->id];
     }
 
     /**

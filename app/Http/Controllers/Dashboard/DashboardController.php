@@ -20,6 +20,7 @@ use App\Services\Dashboard\PanoramicaDashboard;
 use App\Services\Email\ControlloDominioPosta;
 use App\Services\Sistema\StatoCron;
 use App\Services\Tessere\AnnoSociale;
+use App\Support\AccessoCheckin;
 use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
@@ -57,11 +58,15 @@ class DashboardController extends Controller
                 ->count(),
         ];
 
-        $prossimiEventi = Evento::query()
-            ->where('data_evento', '>=', $oggi)
-            ->orderBy('data_evento')
-            ->limit(5)
-            ->get(['id', 'titolo', 'data_evento']);
+        // Null = riquadro nascosto a chi non ha niente a che fare con gli eventi
+        $vedeEventi = $utente->can('viewAny', Evento::class);
+        $prossimiEventi = $vedeEventi || AccessoCheckin::puoVedere($utente)
+            ? Evento::query()
+                ->where('data_evento', '>=', $oggi)
+                ->orderBy('data_evento')
+                ->limit(5)
+                ->get(['id', 'titolo', 'data_evento'])
+            : null;
 
         // Card di context switch per il super_admin (associazioni attive)
         $associazioni = $utente->isSuperAdmin()
@@ -77,8 +82,8 @@ class DashboardController extends Controller
             'prossimiEventi' => $prossimiEventi,
             'associazioni' => $associazioni,
             'vistaGlobale' => $utente->isSuperAdmin() && blank(session('associazione_id')),
-            'kpiPrenotazioni' => $this->kpiPrenotazioni(),
-            'caricheInScadenza' => $this->caricheInScadenza(),
+            'kpiPrenotazioni' => $vedeEventi ? $this->kpiPrenotazioni() : null,
+            'caricheInScadenza' => $utente->can('viewAny', Carica::class) ? $this->caricheInScadenza() : null,
             'soglie' => $this->soglie($utente),
             'proponiRiepilogo' => PreferenzaRiepilogo::currentAssociazioneId() !== null && PreferenzaRiepilogo::query()->where('utente_id', $utente->id)->doesntExist(),
             'panoramica' => $panoramica->calcola($utente),

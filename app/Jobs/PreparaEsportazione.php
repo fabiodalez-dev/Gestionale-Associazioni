@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\Esportazione;
+use App\Services\Economia\FascicoloEsercizio;
 use App\Services\Esportazione\EsportaAssociazione;
 use App\Services\Rinnovi\StampaMassivaInCoda;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -21,10 +22,10 @@ class PreparaEsportazione implements ShouldQueue
 
     public function __construct(public string $esportazioneId) {}
 
-    public function handle(EsportaAssociazione $servizio): void
+    public function handle(EsportaAssociazione $completa, FascicoloEsercizio $fascicolo): void
     {
         $esportazione = $this->esportazione();
-        if ($esportazione !== null && ! $servizio->prosegui($esportazione)) {
+        if ($esportazione !== null && ! ($esportazione->tipo === Esportazione::FASCICOLO ? $fascicolo : $completa)->prosegui($esportazione)) {
             self::dispatch($this->esportazioneId)->onQueue(StampaMassivaInCoda::CODA);
         }
     }

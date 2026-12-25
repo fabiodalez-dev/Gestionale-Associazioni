@@ -74,7 +74,7 @@ class RuoliTest extends TestCase
             ->put(route('ruoli.update', $presidente), ['ruoli' => ['presidente', 'referente_minori']])->assertSessionHasNoErrors();
         $this->assertTrue($presidente->fresh()->can('minori.salute'));
         $this->assertTrue($presidente->fresh()->can('soci.update'));
-        $this->assertEqualsCanonicalizing(['minori.salute', 'manuale.view'], RuoliAssociazione::permessi('referente_minori'));
+        $this->assertEqualsCanonicalizing(['minori.salute', 'manuale.view', 'attivita.gestire'], RuoliAssociazione::permessi('referente_minori'));
     }
 
     public function test_le_cariche_hanno_i_permessi_attesi(): void

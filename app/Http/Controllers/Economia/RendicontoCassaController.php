@@ -10,14 +10,13 @@ use App\Models\RendicontoCassa;
 use App\Models\Riunione;
 use App\Services\Adempimenti\ControlloSoglie;
 use App\Services\Economia\CalendarioEsercizi;
+use App\Services\Economia\PdfContabili;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Economia\RendicontoPerCassa;
 use App\Services\Economia\SaldiConti;
-use App\Services\Struttura\LogoAssociazione;
 use App\Services\VolontariTurni\ValoreVolontariato;
 use App\Settings\EnteSettings;
 use App\Support\VociRendiconto;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -169,22 +168,14 @@ class RendicontoCassaController extends Controller
         return $this->ritorno($request)->with('success', 'Saldi e annotazioni salvati.');
     }
 
-    public function pdf(Request $request): Response
+    public function pdf(Request $request, PdfContabili $pdf): Response
     {
         $this->authorize('viewAny', RendicontoCassa::class);
 
-        $associazione = $this->associazione();
         $anno = $this->anno($request);
         $modello = $this->modello($request);
-        $calendario = CalendarioEsercizi::per($associazione);
 
-        return Pdf::loadView('economia.rendiconto.pdf', [
-            'rendiconto' => new RendicontoPerCassa($anno, $calendario),
-            'chiusura' => Esercizio::chiusoIl($associazione->id, $calendario->al($anno)),
-            'modello' => $modello,
-            'associazione' => $associazione,
-            'logoImg' => app(LogoAssociazione::class)->imgPdf($associazione, 'height:60px; width:auto;'),
-        ])->setOption('isRemoteEnabled', false)->download("rendiconto-per-cassa-{$anno}-modello-{$modello}.pdf");
+        return $pdf->rendiconto($this->associazione(), $anno, $modello)->download("rendiconto-per-cassa-{$anno}-modello-{$modello}.pdf");
     }
 
     private function associazione(): Associazione

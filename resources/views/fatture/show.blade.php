@@ -10,7 +10,7 @@
     <div class="d-flex flex-wrap gap-2">
         <a href="{{ route('fatture.index', ['anno' => $fattura->data->year]) }}" class="btn btn-outline-secondary">Tutte le fatture</a>
         <a href="{{ route('fatture.pdf', $fattura) }}" class="btn btn-outline-secondary"><i class="bi bi-file-earmark-pdf me-1"></i>Copia PDF</a>
-        @if ($fattura->xml)
+        @if ($fattura->xml && $recapiti)
             <a href="{{ route('fatture.xml', $fattura) }}" class="btn btn-primary"><i class="bi bi-filetype-xml me-1"></i>Scarica XML</a>
         @endif
     </div>
@@ -28,8 +28,8 @@
     <div class="col-lg-8">
         <div class="card"><div class="card-body">
             <p class="mb-1"><strong>{{ $cliente['nome'] ?? 'Cliente eliminato' }}</strong></p>
-            <p class="text-muted small">{{ $cliente['indirizzo'] ?? '' }}, {{ $cliente['cap'] ?? '' }} {{ $cliente['comune'] ?? '' }} {{ $cliente['provincia'] ?? '' }}<br>
-                {{ collect([filled($cliente['partita_iva'] ?? null) ? 'P. IVA '.$cliente['partita_iva'] : null, filled($cliente['codice_fiscale'] ?? null) ? 'C.F. '.$cliente['codice_fiscale'] : null])->filter()->implode(', ') }}</p>
+            <p class="text-muted small">@if ($recapiti){{ $cliente['indirizzo'] ?? '' }}, {{ $cliente['cap'] ?? '' }} {{ $cliente['comune'] ?? '' }} {{ $cliente['provincia'] ?? '' }}<br>@endif
+                {{ collect([filled($cliente['partita_iva'] ?? null) ? 'P. IVA '.$cliente['partita_iva'] : null, $recapiti && filled($cliente['codice_fiscale'] ?? null) ? 'C.F. '.$cliente['codice_fiscale'] : null])->filter()->implode(', ') }}</p>
             @if ($fattura->causale)<p>{{ $fattura->causale }}</p>@endif
             <div class="table-responsive">
                 <table class="table">

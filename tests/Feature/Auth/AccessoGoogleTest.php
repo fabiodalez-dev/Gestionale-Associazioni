@@ -235,6 +235,14 @@ class AccessoGoogleTest extends TestCase
         $this->assertSame(1, Accesso::query()->withoutGlobalScopes()->where('esito', Accesso::ESITO_FALLITO)->where('autenticabile_id', $this->utente->id)->count());
     }
 
+    public function test_operatore_con_l_accesso_terminato_non_entra(): void
+    {
+        $this->collegato();
+        DB::table('utenti')->where('id', $this->utente->id)->update(['ruolo' => Utente::RUOLO_OPERATORE, 'accesso_fino_al' => now('Europe/Rome')->subDay()->toDateString()]);
+
+        $this->assertRifiutato($this->passaDaGoogle(), 'terminato');
+    }
+
     public function test_doppio_fattore_richiesto_anche_con_google(): void
     {
         $chiave = (new Google2FA)->generateSecretKey();

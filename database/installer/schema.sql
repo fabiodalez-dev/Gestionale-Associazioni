@@ -4526,9 +4526,12 @@ CREATE TABLE `utenti` (
   `two_factor_confirmed_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `google_sub` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `google_email` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `utenti_email_unique` (`email`),
   KEY `utenti_associazione_id_index` (`associazione_id`),
+  UNIQUE KEY `utenti_google_sub_unique` (`google_sub`),
   CONSTRAINT `utenti_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -4968,6 +4971,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_160000_create_conservazione_tables', 1),
 ('2026_12_26_170000_create_esportazioni_table', 1),
 ('2026_12_26_180000_create_beneficiari_tables', 1),
-('2026_12_26_290001_add_documento_to_consensi', 1);
+('2026_12_26_290001_add_documento_to_consensi', 1),
+('2026_12_26_300001_add_google_to_utenti_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

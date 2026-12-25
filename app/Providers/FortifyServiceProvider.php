@@ -94,10 +94,9 @@ class FortifyServiceProvider extends ServiceProvider
                 return null;
             }
 
-            if (! $utente->attivo) {
-                throw ValidationException::withMessages([
-                    Fortify::username() => 'Il tuo account è stato disattivato.',
-                ]);
+            $motivo = $utente->accessoNegato();
+            if ($motivo !== null) {
+                throw ValidationException::withMessages([Fortify::username() => $motivo]);
             }
 
             return $utente;
@@ -117,6 +116,9 @@ class FortifyServiceProvider extends ServiceProvider
         RateLimiter::for('two-factor', function (Request $request) {
             return Limit::perMinute(5)->by($request->session()->get('login.id'));
         });
+
+        // Accesso con Google: ogni ingresso conta due richieste (andata e ritorno)
+        RateLimiter::for('google', fn (Request $request) => Limit::perMinute(20)->by(LimiteAccessi::chiave('google|'.$request->ip())));
 
         $this->limitaRecuperoPassword();
     }

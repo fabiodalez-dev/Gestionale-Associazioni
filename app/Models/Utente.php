@@ -66,6 +66,7 @@ class Utente extends Authenticatable
         'remember_token',
         'two_factor_secret',
         'two_factor_recovery_codes',
+        'google_sub',
     ];
 
     /** @var list<string> attributi esclusi dall'activity log */
@@ -73,6 +74,8 @@ class Utente extends Authenticatable
         'password_hash',
         'last_login',
         'invito_token',
+        'google_sub',
+        'google_email',
     ];
 
     protected function casts(): array
@@ -93,6 +96,16 @@ class Utente extends Authenticatable
      */
     protected static function booted(): void
     {
+        // Il collegamento con Google apre il pannello senza password: cade
+        // quando l'account passa di mano (nuova email), viene disattivato o
+        // riceve una password da altri (recupero, invito, super admin)
+        static::updating(function (self $utente): void {
+            if ($utente->isDirty('email') || ($utente->isDirty('attivo') && ! $utente->attivo)
+                || ($utente->isDirty('password_hash') && auth('web')->id() !== $utente->id)) {
+                $utente->forceFill(['google_sub' => null, 'google_email' => null]);
+            }
+        });
+
         static::updated(function (self $utente): void {
             if ($utente->wasChanged('password_hash') || ($utente->wasChanged('attivo') && ! $utente->attivo)) {
                 CalendarioFeedToken::revocaTutti($utente);
@@ -111,6 +124,12 @@ class Utente extends Authenticatable
     public function getAuthPassword(): string
     {
         return (string) $this->password_hash;
+    }
+
+    /** Perché l'utente non può entrare, con la password o con Google; null se può. */
+    public function accessoNegato(): ?string
+    {
+        return $this->attivo ? null : 'Il tuo account è stato disattivato.';
     }
 
     /**

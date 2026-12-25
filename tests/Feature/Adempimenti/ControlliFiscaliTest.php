@@ -14,6 +14,7 @@ use App\Services\Economia\PrimaNotaService;
 use App\Services\Fatture\FattureService;
 use App\Settings\AsdSettings;
 use App\Settings\EnteSettings;
+use App\Support\VociRendiconto;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Economia\ConfiguraTenantEconomia;
 use Tests\TestCase;
@@ -113,7 +114,13 @@ class ControlliFiscaliTest extends TestCase
 
         $this->put(route('soglie.nature'), ['nature' => [$categoria->id => 'commerciale']])->assertSessionHas('success');
         $this->assertSame(0.0, (new EntratePerNatura('2026-01-01', '2026-12-31'))->commerciali);
-        $this->get(route('soglie.index'))->assertOk()->assertSee('data-natura-propria', false)->assertSee($categoria->nome.': 500,00 € contano come entrata istituzionale')->assertSee('come sulla sua ricevuta');
+        $this->get(route('soglie.index'))->assertOk()->assertSee('data-natura-propria', false)->assertSee($categoria->nome.': 500,00 € contano come entrata istituzionale')->assertSee('come sulla sua ricevuta')->assertSee('le quote già create tengono la loro');
+
+        // Un giroconto non conta nei controlli: non si elenca
+        $voce = $categoria->voce_rendiconto;
+        $categoria->update(['voce_rendiconto' => VociRendiconto::ESCLUSA]);
+        $this->get(route('soglie.index'))->assertOk()->assertDontSee('data-natura-propria', false);
+        $categoria->update(['voce_rendiconto' => $voce]);
 
         // Con la natura del movimento uguale a quella scelta l'avviso sparisce
         $movimento->update(['natura' => 'commerciale']);

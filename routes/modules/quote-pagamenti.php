@@ -11,7 +11,7 @@ use App\Http\Controllers\Quote\RiduzioneQuotaController;
 use App\Http\Controllers\Quote\Webhooks\PayPalWebhookController;
 use App\Http\Controllers\Quote\Webhooks\SatispayWebhookController;
 use App\Http\Controllers\Quote\Webhooks\StripeWebhookController;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -90,12 +90,12 @@ Route::get('/pagamento/{token}/ricevuta', [PaginaPagamentoController::class, 'ri
 // Webhook gateway: pubblici, senza CSRF (sicurezza = verifica firma / capture
 // server-side) e con rate limit per IP contro il flooding dell'endpoint
 Route::post('/webhooks/stripe', StripeWebhookController::class)
-    ->withoutMiddleware([ValidateCsrfToken::class])
+    ->withoutMiddleware([PreventRequestForgery::class])
     ->middleware('throttle:60,1')
     ->name('webhooks.stripe');
 
 Route::post('/webhooks/paypal', PayPalWebhookController::class)
-    ->withoutMiddleware([ValidateCsrfToken::class])
+    ->withoutMiddleware([PreventRequestForgery::class])
     ->middleware('throttle:60,1')
     ->name('webhooks.paypal');
 

@@ -12,6 +12,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Valore delle ore di volontariato.** In «Organizzazione → Valore delle ore» l'amministratore scrive una tariffa oraria per mansione, o una per tutte, e si vedono ore e valore per periodo, mansione, progetto e sede. Contano solo le ore di chi era iscritto nel registro dei volontari quel giorno. Una tariffa nuova vale per le ore registrate da quel momento; quelle rimaste senza si completano con un pulsante. Il numero entra nel limite del 66% delle attività diverse, nel bilancio sociale e nei bandi collegati a un progetto, e il rendiconto propone la frase per le annotazioni. Nessuna tariffa è già scritta: finché manca, le soglie restano come prima.
 - **Controlli fiscali del Terzo settore e della legge 398.** La pagina delle soglie confronta le entrate commerciali con le altre, i ricavi di ODV e APS in forfettario con 85.000 euro e, per chi usa la legge 398 e non è iscritto al RUNTS, i proventi commerciali con 400.000 euro, mese per mese. Un ente iscritto al RUNTS che ha scelto la 398 riceve un avviso. Regime fiscale e natura delle categorie di entrata si scelgono nella stessa pagina, anche senza la modalità sportiva. Le entrate senza una natura scelta sono mostrate a parte e non contano da nessuna parte. Gli avvisi arrivano in dashboard e prima di chiudere l'esercizio. Sono segnali da portare al consulente, non un verdetto.
 
+### Correzioni
+
+- **Notifiche di Stripe e PayPal rifiutate.** Il gestionale rispondeva «419» alle notifiche dei due servizi: con Stripe il cliente pagava ma la quota, la prenotazione o la donazione restava da pagare; con PayPal l'incasso non partiva. Ora le notifiche arrivano al gestionale, che ne verifica la firma. Chi usa Stripe controlli nel suo pannello le notifiche fallite: da lì si possono rimandare.
+
 ## [0.11.1] - 2026-12-24
 
 Quote e pagamenti nella scheda del socio e quattro correzioni. Nessuna migration e nessuna nuova variabile di configurazione.

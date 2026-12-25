@@ -3,7 +3,7 @@ import { azzeraThrottle, configuraPosta, creaSocioConTessera, emailUnica, loginA
 
 /** Tessere per email: dalle tessere scelte, dall'elenco dei soci e dalla scheda del socio. */
 
-async function percorso(page: Page, prefisso: string): Promise<void> {
+async function percorso(page: Page, prefisso: string, telefono = false): Promise<void> {
     const primo = creaSocioConTessera(emailUnica(prefisso));
     const [emailSecondo, emailSenza] = [emailUnica(prefisso), emailUnica(prefisso)];
     const secondo = creaSocioConTessera(emailSecondo);
@@ -23,12 +23,14 @@ async function percorso(page: Page, prefisso: string): Promise<void> {
     await expect(page.getByText('1 tessera in coda')).toBeVisible();
     await expect(page.locator('tr', { hasText: primo.numero_tessera! }).getByText('Email in coda')).toBeVisible();
 
-    // Elenco dei soci: l'azione non chiede un valore e dice chi resta fuori
-    for (const [email, socio, esito] of [
+    // Elenco dei soci: l'azione non chiede un valore e dice chi resta fuori.
+    // Da telefono l'elenco è a schede, senza caselle per scegliere
+    for (const [email, socio, esito] of telefono ? [] : [
         [emailSecondo, secondo, '1 tessera in coda'],
         [emailSenza, senzaTessera, 'nessuna tessera valida'],
     ] as const) {
-        await page.goto(`/soci?search=${encodeURIComponent(email)}`);
+        // Di partenza l'elenco mostra solo chi ha una tessera attiva
+        await page.goto(`/soci?tessera_stato=all&search=${encodeURIComponent(email)}`);
         await page.locator(`.socio-check[value="${socio.socio_id}"]`).check();
         await page.locator('#bulkAzione').selectOption('invia_tessera');
         await expect(page.locator('#bulkValoreBox')).toBeHidden();
@@ -61,6 +63,6 @@ test.describe('Tessere per email', () => {
 
     test('da telefono', async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 780 });
-        await percorso(page, 'tessera-email-tel');
+        await percorso(page, 'tessera-email-tel', true);
     });
 });

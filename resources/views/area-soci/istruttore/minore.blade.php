@@ -30,7 +30,7 @@
     <p>{{ ($autorizzazioni['uscita_autonoma'] ?? false) ? 'Può uscire da solo.' : 'Non può uscire da solo.' }}</p>
     @if ($scheda !== null && $scheda->firmata_il === null)<p class="text-muted">Le altre autorizzazioni valgono quando il tutore firma la scheda.</p>@endif
 
-    @if ($lezione->data_evento->isToday())
+    @if ($lezione->data_evento->isSameDay(\App\Support\OraItaliana::adesso()))
         <div class="card"><div class="card-header">Entrata e uscita di oggi</div><div class="card-body">
             @include('_minore-movimento', ['azione' => route('area-soci.lezioni.minore.movimento', [$lezione, $socio->id])])
         </div></div>

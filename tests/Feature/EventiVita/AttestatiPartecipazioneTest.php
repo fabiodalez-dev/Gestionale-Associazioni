@@ -270,7 +270,7 @@ class AttestatiPartecipazioneTest extends TestCase
         $url = "/eventi/{$this->evento->id}/attestati/invia";
 
         $this->post($url)->assertSessionHasErrors('attestati');
-        SmtpSetting::create(['associazione_id' => $this->associazione->id, 'smtp_host' => 'smtp.test', 'smtp_port' => 587, 'from_email' => 'info@example.com', 'from_name' => 'Prova']);
+        SmtpSetting::create(['associazione_id' => $this->associazione->id, 'smtp_host' => 'smtp.test', 'smtp_port' => 587, 'smtp_user' => 'prova', 'smtp_pass_encrypted' => 'segretissima', 'from_email' => 'info@example.com', 'from_name' => 'Prova']);
         $this->post($url)->assertSessionHas('success', 'Email in partenza: 2. Senza un indirizzo a cui scrivere: 1.');
         $this->post($url)->assertSessionHas('success', 'Email in partenza: 0. Senza un indirizzo a cui scrivere: 1.');
         $this->assertEqualsCanonicalizing(['anna@example.com', 'mara@example.com'], EmailQueue::pluck('to_email')->all());
@@ -326,9 +326,10 @@ class AttestatiPartecipazioneTest extends TestCase
         [$suo, $altrui] = [$this->creaSocio(['sede_id' => $sede->id]), $this->creaSocio(['sede_id' => $altra->id])];
         $this->presente($evento, $suo);
         $this->presente($evento, $altrui);
-        $this->admin->syncRoles(['responsabile_sede']);
-        $this->admin->assegnaSedi([$sede->id]);
-        $this->come($this->admin->fresh());
+        $responsabile = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $responsabile->syncRoles(['responsabile_sede']);
+        $responsabile->assegnaSedi([$sede->id]);
+        $this->come($responsabile);
 
         $this->post("/eventi/{$evento->id}/attestati")->assertSessionHasNoErrors();
         $this->assertSame([$suo->id], AttestatoPartecipazione::query()->withoutGlobalScopes()->pluck('socio_id')->all());

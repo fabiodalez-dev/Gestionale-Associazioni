@@ -13,6 +13,7 @@ use App\Models\RimborsoSpese;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Models\Verbale;
+use App\Notifications\Operativita\PromemoriaAttivitaNotification;
 use App\Notifications\Struttura\AccessoInScadenzaNotification;
 use App\Settings\AsdSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -94,6 +95,27 @@ class RevisoreTest extends TestCase
             $this->come($this->staff($carica));
             $this->get(route('attivita-admin.index'))->assertOk()->assertSee('Chiamare Lucia');
         }
+    }
+
+    public function test_un_attivita_non_si_assegna_a_chi_non_la_puo_aprire(): void
+    {
+        Notification::fake();
+        $tesoriere = $this->staff('tesoriere');
+        $uscito = $this->staff('tesoriere');
+        $uscito->update(['accesso_fino_al' => '2027-04-09']);
+        $this->come($tesoriere);
+        $this->assertSame([$tesoriere->id], $this->get(route('attivita-admin.index'))->assertOk()->viewData('utenti')->where('ruolo', Utente::RUOLO_OPERATORE)->pluck('id')->all());
+        foreach ([$this->revisore, $uscito] as $utente) {
+            $this->post(route('attivita-admin.store'), ['titolo' => 'Chiamare Lucia', 'assegnatario_id' => $utente->id])->assertSessionHasErrors('assegnatario_id');
+        }
+        $this->post(route('attivita-admin.store'), ['titolo' => 'Chiamare Lucia', 'assegnatario_id' => $tesoriere->id])->assertSessionHasNoErrors();
+
+        // Assegnata quando la carica era un'altra: il promemoria non parte
+        AttivitaAdmin::query()->sole()->update(['scadenza' => today()]);
+        AttivitaAdmin::factory()->create(['associazione_id' => $this->associazione->id, 'scadenza' => today(), 'assegnatario_id' => $this->revisore->id]);
+        $this->artisan('attivita:promemoria')->assertSuccessful();
+        Notification::assertSentTo($tesoriere, PromemoriaAttivitaNotification::class);
+        Notification::assertNotSentTo($this->revisore, PromemoriaAttivitaNotification::class);
     }
 
     public function test_rimborsi_sportivi_i_nomi_si_i_codici_fiscali_no(): void

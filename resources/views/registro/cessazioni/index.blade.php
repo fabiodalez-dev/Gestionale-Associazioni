@@ -90,7 +90,7 @@
                 <div class="modal-body">
                     <div class="alert alert-warning small">
                         <i class="bi bi-exclamation-triangle me-1"></i>
-                        Operazione formale: lo stato del socio sarà aggiornato e le sue tessere attive annullate.
+                        Operazione formale: lo stato del socio cambia subito e le sue tessere attive vengono annullate, anche se la data scritta è futura.
                     </div>
                     <div class="row">
                         <div class="col-md-6 mb-3">
@@ -120,6 +120,7 @@
                                    value="{{ old('data', now()->toDateString()) }}" required>
                             @error('data')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             @if ($recesso && $recessoOnline->regola_data)<div class="form-text text-break">La regola che hai scritto: {!! nl2br(e($recessoOnline->regola_data)) !!}</div>@endif
+                            @if ($recesso)<div class="form-text">Se vale da un giorno futuro, registrala quel giorno: fino ad allora il socio può ritirare la richiesta.</div>@endif
                         </div>
                     </div>
                     <div class="mb-3">

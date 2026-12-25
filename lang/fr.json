@@ -1009,6 +1009,8 @@
     "Non c'è nessuna richiesta da ritirare.": "Il n'y a aucune demande à retirer.",
     "Questa richiesta non si può più confermare.": "Cette demande ne peut plus être confirmée.",
     "Lascio l'associazione": "Quitter l'association",
+    "La richiesta per :nome è chiusa: è stata ritirata o l'uscita è già registrata.": "La demande pour :nome est close : elle a été retirée ou le départ est déjà enregistré.",
+    "Per confermare serve un indirizzo email che funziona: scrivi alla segreteria.": "Pour confirmer, il faut une adresse e-mail qui fonctionne : écris au secrétariat.",
     "La richiesta per :nome è alla segreteria.": "La demande pour :nome est au secrétariat.",
     "Confermi la richiesta di lasciare l'associazione per :nome? Arriva alla segreteria, che registra l'uscita.": "Confirmez-vous la demande de quitter l'association pour :nome ? Elle arrive au secrétariat, qui enregistre le départ.",
     "Conferma la richiesta": "Confirmer la demande",

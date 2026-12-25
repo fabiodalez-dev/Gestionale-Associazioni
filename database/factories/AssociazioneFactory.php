@@ -15,7 +15,8 @@ class AssociazioneFactory extends Factory
     public function definition(): array
     {
         return [
-            'nome' => 'Associazione '.fake()->unique()->company(),
+            // Non un'azienda di fantasia: «Rossi s.r.l.» fa fallire le prove che cercano un cognome
+            'nome' => 'Associazione di prova '.fake()->unique()->lexify('??????'),
             'partita_iva' => fake()->unique()->numerify('###########'),
             'codice_fiscale' => null,
             'indirizzo' => fake()->streetAddress(),

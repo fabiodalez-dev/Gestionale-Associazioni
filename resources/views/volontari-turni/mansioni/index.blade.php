@@ -64,6 +64,7 @@
                             <td class="text-muted">{{ $mansione->descrizione ?: '—' }}</td>
                             <td class="text-center"><span class="badge bg-secondary">{{ $mansione->soci_count }}</span></td>
                             <td class="text-end text-nowrap">
+                                @can('update', $mansione)
                                 <button class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse"
                                         data-bs-target="#edit-{{ $mansione->id }}" title="Modifica"><i class="bi bi-pencil"></i></button>
                                 <form method="POST" action="{{ route('mansioni.destroy', $mansione) }}" class="d-inline"
@@ -71,8 +72,10 @@
                                     @csrf @method('DELETE')
                                     <button type="submit" class="btn btn-sm btn-outline-danger" title="Elimina"><i class="bi bi-trash"></i></button>
                                 </form>
+                                @endcan
                             </td>
                         </tr>
+                        @can('update', $mansione)
                         <tr class="collapse" id="edit-{{ $mansione->id }}">
                             <td colspan="4" class="bg-light">
                                 <form method="POST" action="{{ route('mansioni.update', $mansione) }}" class="row g-2 align-items-end">
@@ -89,7 +92,6 @@
                                         <button type="submit" class="btn btn-sm btn-primary w-100">Salva</button>
                                     </div>
                                 </form>
-                                @can('pubblica', $mansione)
                                     <form method="POST" action="{{ route('mansioni.sito', $mansione) }}" class="row g-2 mt-3 pt-3 border-top">
                                         @csrf @method('PUT')
                                         <div class="col-12">
@@ -118,9 +120,9 @@
                                         </div>
                                         <div class="col-12"><button type="submit" class="btn btn-primary">Salva la posizione</button></div>
                                     </form>
-                                @endcan
                             </td>
                         </tr>
+                        @endcan
                     @endforeach
                 </tbody>
             </table>

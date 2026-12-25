@@ -207,12 +207,74 @@ class PresaVisioneTest extends TestCase
         $this->assertSame('<p>Informativa di oggi</p>', $this->associazione->fresh()->privacy_policy_html);
     }
 
+    public function test_una_correzione_al_sito_non_si_perde_senza_saperlo(): void
+    {
+        $this->pubblica('informativa', 'Prima', ['sul_sito' => '1']);
+        $this->post(route('privacy-registri.testi.store'), ['tipo' => 'informativa']);
+        $bozza = VersioneTesto::allTenants()->whereNull('pubblicata_at')->sole();
+        $spunta = fn (): bool => preg_match('/id="sul_sito"[^>]*checked/', (string) $this->get(route('privacy-registri.testi.show', $bozza))->assertOk()->getContent()) === 1;
+        $this->assertTrue($spunta());
+
+        // Corretta da Configurazioni: la spunta non è più già messa e la pagina lo dice
+        $this->associazione->fresh()->update(['privacy_policy_html' => '<p>Corretta a mano</p>']);
+        $this->assertFalse($spunta());
+        $this->get(route('privacy-registri.testi.show', $bozza))->assertSee('è stata cambiata');
+    }
+
+    public function test_finche_la_nuova_non_e_in_vigore_si_legge_anche_quella_che_vale(): void
+    {
+        $prima = $this->pubblica();
+        $this->post(route('privacy-registri.testi.store'), ['tipo' => 'regolamento']);
+        $nuova = VersioneTesto::allTenants()->whereNull('pubblicata_at')->sole();
+        $this->put(route('privacy-registri.testi.update', $nuova), ['titolo' => 'Regolamento nuovo', 'testo' => '<p>Nuovo</p>', 'valida_dal' => '2027-01-10'])->assertSessionHasNoErrors();
+        $this->post(route('privacy-registri.testi.pubblica', $nuova), ['chiedi_presa_visione' => '1'])->assertSessionHas('success');
+        $this->get(route('privacy-registri.testi.show', $prima))->assertSee('ancora in vigore');
+
+        $this->come($this->socio)->get(route('area-soci.documenti'))->assertSee('Regolamento interno')->assertSee('Regolamento nuovo')->assertSee('in vigore dal 10/01/2027');
+        $this->get(route('area-soci.testi.show', $prima))->assertOk();
+        // In Italia è già il 10 gennaio
+        Carbon::setTestNow('2027-01-09 23:30:00');
+        $this->get(route('area-soci.testi.show', $prima))->assertNotFound();
+        $this->get(route('area-soci.testi.show', $nuova))->assertOk();
+
+        // L'informativa del sito non cambia prima del giorno
+        $this->associazione->update(['privacy_policy_html' => '<p>Informativa di oggi</p>']);
+        $this->come($this->admin)->post(route('privacy-registri.testi.store'), ['tipo' => 'informativa']);
+        $informativa = VersioneTesto::allTenants()->where('tipo', 'informativa')->sole();
+        $this->put(route('privacy-registri.testi.update', $informativa), ['titolo' => 'Informativa', 'testo' => '<p>Futura</p>', 'valida_dal' => '2027-03-01']);
+        $this->get(route('privacy-registri.testi.show', $informativa))->assertDontSee('id="sul_sito"', false)->assertSee('Vale da un giorno futuro');
+        $this->post(route('privacy-registri.testi.pubblica', $informativa), ['sul_sito' => '1'])->assertSessionHasErrors('testo');
+        $this->assertSame('<p>Informativa di oggi</p>', $this->associazione->fresh()->privacy_policy_html);
+    }
+
+    public function test_chi_arriva_dopo_l_avviso_si_puo_avvisare(): void
+    {
+        $this->smtp();
+        $senza = $this->socio(['nome' => 'Rosa', 'cognome' => 'Senza', 'email' => null]);
+        $versione = $this->pubblica();
+        $avvisa = fn () => $this->come($this->admin)->post(route('privacy-registri.testi.avvisa', $versione));
+        $avvisa()->assertSessionHas('success');
+        $inviato = $versione->fresh()->avviso_inviato_at;
+
+        Carbon::setTestNow('2026-11-20 10:00:00');
+        $this->socio(['email' => 'nuovo@example.com']);
+        $senza->update(['email' => 'rosa@example.com']);
+        $this->come($this->admin)->get(route('privacy-registri.testi.show', $versione))->assertSee('Avvisa chi è arrivato dopo');
+        $avvisa()->assertSessionHas('success', '2 email accodate: partono un po\' alla volta.');
+        $avvisa()->assertSessionHas('warning');
+        // Una sola a testa, e il promemoria si conta dal primo avviso
+        $this->assertEqualsCanonicalizing(['anna@example.com', 'nuovo@example.com', 'rosa@example.com'], EmailQueue::allTenants()->pluck('to_email')->all());
+        $this->assertEquals($inviato, $versione->fresh()->avviso_inviato_at);
+    }
+
     public function test_per_un_minorenne_conferma_il_tutore(): void
     {
         [$figlio, $tutore, $tutela, $base] = $this->minorenne();
         $versione = $this->pubblica();
 
-        $this->come($figlio)->get(route('area-soci.testi.show', $versione))->assertOk()->assertSee('risponde chi ne ha la tutela')->assertDontSee('Ho letto il testo');
+        // Un avviso che non può chiudere non gli compare
+        $this->come($figlio)->get(route('area-soci.dashboard'))->assertOk()->assertDontSee('qualcosa da leggere');
+        $this->get(route('area-soci.testi.show', $versione))->assertOk()->assertSee('risponde chi ne ha la tutela')->assertDontSee('Ho letto il testo');
         $this->post(route('area-soci.testi.conferma', $versione))->assertForbidden();
         $this->come($tutore)->get("/a/{$this->associazione->slug}/account")->assertOk()->assertSee('qualcosa da leggere e confermare per Leo Blu');
         $this->post("$base/testi/{$versione->id}")->assertRedirect(url("$base/documenti"));

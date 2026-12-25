@@ -42,7 +42,7 @@
         <div>{{ $pagina['attestato']->periodo() }}@if ($pagina['attestato']->ore !== null), per {{ rtrim(rtrim(number_format((float) $pagina['attestato']->ore, 2, ',', '.'), '0'), ',') }} ore @endif</div>
         @if ($pagina['attestato']->testo)<div class="testo">{!! nl2br(e($pagina['attestato']->testo)) !!}</div>@endif
         <table class="piede"><tr>
-            <td style="width: 120px;">{!! $pagina['qrSvg'] !!}</td>
+            <td style="width: 120px;"><img src="{{ $pagina['qr'] }}" style="width: 80px; height: 80px;" alt=""></td>
             <td>
                 Codice di verifica: <span class="codice">{{ $pagina['codice'] }}</span><br>
                 Per controllare l'attestato inquadra il QR oppure apri<br>{{ $pagina['url'] }}<br><br>

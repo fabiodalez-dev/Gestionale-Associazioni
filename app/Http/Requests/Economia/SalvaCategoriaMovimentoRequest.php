@@ -67,10 +67,13 @@ class SalvaCategoriaMovimentoRequest extends FormRequest
                 // validazione della prima nota. Senza scope, come destroy:
                 // contano anche i movimenti delle altre sedi
                 function (string $attributo, mixed $valore, \Closure $fallisci) use ($categoria): void {
-                    if ($categoria instanceof CategoriaMovimento
-                        && $valore !== $categoria->tipo
-                        && $categoria->movimenti()->withoutGlobalScopes()->exists()) {
+                    if (! $categoria instanceof CategoriaMovimento || $valore === $categoria->tipo) {
+                        return;
+                    }
+                    if ($categoria->movimenti()->withoutGlobalScopes()->exists()) {
                         $fallisci('La categoria ha movimenti registrati: non si può cambiare da entrata a uscita o viceversa.');
+                    } elseif ($categoria->ricorrenti()->withoutGlobalScopes()->exists()) {
+                        $fallisci('La categoria è usata da un movimento ricorrente: non si può cambiare da entrata a uscita o viceversa.');
                     }
                 },
             ],

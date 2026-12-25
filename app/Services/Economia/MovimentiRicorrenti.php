@@ -21,6 +21,9 @@ class MovimentiRicorrenti
     /** Se il comando resta fermo a lungo si recupera al massimo un anno. */
     private const MESI_ARRETRATI = 12;
 
+    /** Fino a tanti giorni di distanza un movimento uguale può essere proprio quello atteso. */
+    private const GIORNI_SIMILE = 7;
+
     public function __construct(private readonly PrimaNotaService $primaNota) {}
 
     /** @return array{proposte: int, registrate: int} */
@@ -78,6 +81,9 @@ class MovimentiRicorrenti
 
         $registrate = 0;
         foreach ($automatico ? $proposte : [] as $proposta) {
+            if ($this->simile($proposta) !== null) {
+                continue; // Forse è già stato scritto a mano o dalla banca: decide una persona
+            }
             try {
                 $this->registra($proposta, $proposta->data->toDateString(), null, null);
                 $registrate++;
@@ -105,6 +111,19 @@ class MovimentiRicorrenti
 
             return $movimento;
         });
+    }
+
+    /** Movimento uguale e vicino già in prima nota, che non viene da una voce ricorrente né da una quota o una fattura. */
+    public function simile(PropostaMovimento $proposta): ?Movimento
+    {
+        $voce = MovimentoRicorrente::query()->withoutGlobalScopes()->findOrFail($proposta->ricorrente_id);
+
+        return Movimento::query()->withoutGlobalScopes()->where('associazione_id', $voce->associazione_id)
+            ->where('tipo', $voce->tipo)->where('importo', $voce->importo)->whereNull('origine_type')
+            ->whereDate('data', '>=', $proposta->data->copy()->subDays(self::GIORNI_SIMILE))
+            ->whereDate('data', '<=', $proposta->data->copy()->addDays(self::GIORNI_SIMILE))
+            ->whereNotIn('id', PropostaMovimento::query()->withoutGlobalScopes()->whereNotNull('movimento_id')->select('movimento_id'))
+            ->orderBy('data')->first();
     }
 
     public function salta(PropostaMovimento $proposta): void

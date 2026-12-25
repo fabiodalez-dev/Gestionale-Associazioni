@@ -177,6 +177,53 @@ class MovimentiRicorrentiTest extends TestCase
         $this->assertSame(2, Movimento::query()->count());
     }
 
+    public function test_automatica_non_doppia_un_movimento_gia_scritto(): void
+    {
+        $voce = $this->voce(['automatico' => true]);
+        // Il bonifico del 29 è già in prima nota, scritto a mano o dalla banca
+        $scritto = Movimento::factory()->create(['associazione_id' => $this->associazione->id, 'tipo' => 'uscita', 'importo' => 500, 'data' => '2027-01-29', 'categoria_id' => $this->affitti->id]);
+        $this->comando('2027-01-31');
+        $this->assertSame([$scritto->id], Movimento::query()->pluck('id')->all());
+        $this->assertSame(PropostaMovimento::DA_REGISTRARE, PropostaMovimento::query()->sole()->stato);
+        $this->get(route('prima-nota.index'))->assertOk()->assertSee('un movimento uguale del 29/01/2027');
+
+        // Un altro importo non conta, e nemmeno la data di un'altra voce uguale
+        Movimento::factory()->create(['associazione_id' => $this->associazione->id, 'tipo' => 'uscita', 'importo' => 499, 'data' => '2027-02-27', 'categoria_id' => $this->affitti->id]);
+        $this->voce(['automatico' => true, 'descrizione' => 'Affitto palestra', 'prossima' => '2027-02-28']);
+        $this->comando('2027-02-28');
+        $this->assertSame(2, PropostaMovimento::query()->whereDate('data', '2027-02-28')->where('stato', PropostaMovimento::REGISTRATA)->count());
+        $this->assertSame('2027-03-31', $voce->refresh()->prossima->toDateString());
+    }
+
+    public function test_una_voce_finita_si_corregge_e_un_contratto_si_chiude_prima(): void
+    {
+        $voce = $this->voce(['fino_al' => '2027-01-31']);
+        $this->comando('2027-01-31');
+        $this->travelTo('2027-06-10 09:00:00');
+        $this->entra();
+        $salva = fn (array $dati) => $this->put(route('movimenti-ricorrenti.update', $voce), $this->modulo($dati + ['attivo' => 1]));
+        $salva(['prossima' => '2027-02-28', 'fino_al' => '2027-01-31', 'importo' => 520])->assertSessionHasNoErrors();
+        $this->assertSame(['520.00', true], [$voce->refresh()->importo, $voce->finito()]);
+        $this->assertCount(1, $this->date());
+
+        // Riaperta con una data vecchia riempirebbe la prima nota
+        $salva(['prossima' => '2027-02-28'])->assertSessionHasErrors('prossima');
+        $salva(['prossima' => '2027-06-30', 'fino_al' => '2027-12-31'])->assertSessionHasNoErrors();
+        $this->assertFalse($voce->refresh()->finito());
+        $salva(['prossima' => '2027-06-30', 'fino_al' => '2027-06-15'])->assertSessionHasNoErrors();
+        $this->comando('2027-07-31');
+        $this->assertCount(1, $this->date());
+        $this->post(route('movimenti-ricorrenti.store'), $this->modulo(['prossima' => '2027-08-31', 'fino_al' => '2027-08-01']))->assertSessionHasErrors('fino_al');
+    }
+
+    public function test_la_categoria_di_una_voce_non_si_elimina_e_non_cambia_tipo(): void
+    {
+        $this->voce();
+        $this->delete(route('categorie-movimento.destroy', $this->affitti))->assertSessionHas('error', 'La categoria è usata da un movimento ricorrente e non si può eliminare.');
+        $this->put(route('categorie-movimento.update', $this->affitti), ['nome' => 'Affitti', 'tipo' => 'entrata', 'natura' => AsdFiscoSettings::NATURA_ISTITUZIONALE])->assertSessionHasErrors('tipo');
+        $this->assertSame('uscita', $this->affitti->fresh()->tipo);
+    }
+
     public function test_una_riga_di_banca_conferma_la_data(): void
     {
         $this->voce();

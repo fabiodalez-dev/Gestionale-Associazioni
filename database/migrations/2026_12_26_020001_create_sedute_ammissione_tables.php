@@ -16,6 +16,8 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->foreignUuid('associazione_id')->constrained('associazioni')->cascadeOnDelete();
             $table->foreignUuid('riunione_id')->unique()->constrained('riunioni')->cascadeOnDelete();
+            // Posto del punto nell'ordine del giorno, come nelle votazioni
+            $table->unsignedSmallInteger('punto_indice')->nullable();
             $table->string('delibera_numero', 50)->nullable();
             $table->date('delibera_data')->nullable();
             $table->unsignedSmallInteger('favorevoli')->nullable();

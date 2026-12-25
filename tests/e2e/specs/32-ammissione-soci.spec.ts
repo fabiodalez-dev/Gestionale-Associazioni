@@ -64,7 +64,12 @@ async function percorso(page: Page, prefisso: string): Promise<void> {
     const esito = (candidato: Candidato) => page.getByLabel(`Esito per ${candidato.nome}`);
     await expect(esito(ammesso)).toHaveValue('ammesso');
     await expect(esito(rinviato)).toHaveValue('ammesso');
+    // Con «Respinto» si aprono i voti su quella persona
+    const rigaRespinto = page.locator('li.list-group-item', { hasText: respinto.nome });
+    await expect(rigaRespinto.getByLabel('Contrari')).toBeHidden();
     await esito(respinto).selectOption('respinto');
+    await expect(rigaRespinto.getByLabel('Contrari')).toBeVisible();
+    await expect(rigaRespinto.getByText('Per respingere, i contrari')).toBeVisible();
     await esito(rinviato).selectOption('rinviato');
     await page.locator('#deliberaNumero').fill('7/E2E');
     await page.locator('#deliberaData').fill(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' }));
@@ -76,6 +81,14 @@ async function percorso(page: Page, prefisso: string): Promise<void> {
     await expect(esito(rinviato)).toHaveValue('rinviato');
     expect(statoRichiesta(ammesso.email).socio_stato).not.toBe('Attivo');
     await page.getByLabel(`Motivo del rifiuto di ${respinto.nome}`).fill('Domanda incompleta');
+
+    // Il voto comune è a favore: per respingere serve il voto su quella persona
+    await page.getByRole('button', { name: 'Registra la delibera' }).click();
+    await expect(rigaRespinto.getByText('il voto comune è a favore dell')).toBeVisible();
+    await rigaRespinto.getByLabel('Favorevoli').fill('0');
+    await rigaRespinto.getByLabel('Contrari').fill('1');
+    await rigaRespinto.getByLabel('Astenuti').fill('0');
+    await senzaScorrimento(page);
     await page.getByRole('button', { name: 'Registra la delibera' }).click();
     await expect(page.getByText('Delibera registrata.')).toBeVisible();
     await expect(page.getByText('Delibera n. 7/E2E')).toBeVisible();

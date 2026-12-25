@@ -148,7 +148,7 @@ class RiunioneController extends Controller
                 : [],
             'quorum' => $riunione->isAssemblea() ? $this->assemblea->quorum($riunione) : null,
             'vedeAmmissioni' => $vedeAmmissioni,
-            'puntoAmmissioni' => ($riunione->sedutaAmmissione->candidati_count ?? 0) === 0 ? null : $this->ammissioni->punto($riunione),
+            'puntoAmmissioni' => ($riunione->sedutaAmmissione->candidati_count ?? 0) === 0 ? null : $riunione->sedutaAmmissione->punto_indice,
             'stati' => Riunione::STATI,
             'esiti' => VotazioneRiunione::ESITI,
             'spazi' => $spazi,
@@ -403,7 +403,13 @@ class RiunioneController extends Controller
 
     public function update(SalvaRiunioneRequest $request, Riunione $riunione): RedirectResponse
     {
-        $riunione->update($request->validated());
+        DB::transaction(function () use ($request, $riunione): void {
+            $prima = $riunione->odg ?? [];
+            $riunione->update($request->validated());
+            // Anche la seduta di ammissione segue il suo punto
+            $seduta = $riunione->sedutaAmmissione()->lockForUpdate()->first();
+            $seduta?->update(['punto_indice' => $this->ammissioni->nuovoIndice($seduta, $prima, $riunione->odg ?? [])]);
+        });
 
         // L'OdG può essere stato riordinato: le proposte seguono il proprio punto
         app(ProposteService::class)->riallineaOdg($riunione);
@@ -679,7 +685,7 @@ class RiunioneController extends Controller
                 ->with('warning', 'Questo punto è stato votato online: il risultato non si modifica a mano.');
         }
 
-        if ($riunione->sedutaAmmissione?->candidati()->exists() && $this->ammissioni->punto($riunione) === (int) $dati['punto_indice']) {
+        if ($riunione->sedutaAmmissione?->punto_indice === (int) $dati['punto_indice'] && $riunione->sedutaAmmissione->candidati()->exists()) {
             return redirect()->route('riunioni.ammissioni', $riunione)->with('warning', 'I voti sull\'ammissione dei soci si registrano qui, insieme agli esiti.');
         }
 

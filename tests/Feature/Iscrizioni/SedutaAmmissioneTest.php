@@ -131,7 +131,7 @@ class SedutaAmmissioneTest extends TestCase
 
         $dati = $this->delibera([
             [$a, 'ammesso'], [$b, 'ammesso', ['favorevoli' => 4, 'contrari' => 2, 'astenuti' => 0]], [$c, 'ammesso'],
-            [$d, 'respinto', ['motivo' => 'Manca un requisito dello statuto']], [$e, 'rinviato'],
+            [$d, 'respinto', ['motivo' => 'Manca un requisito dello statuto', 'favorevoli' => 1, 'contrari' => 5, 'astenuti' => 0]], [$e, 'rinviato'],
         ]);
         $this->post(route('riunioni.ammissioni.delibera', $this->riunione), $dati)->assertSessionHasNoErrors()->assertSessionHas('success');
         // Doppio clic: non cambia nulla
@@ -160,7 +160,7 @@ class SedutaAmmissioneTest extends TestCase
         $votazione = VotazioneRiunione::query()->sole();
         $this->assertSame([1, 'approvato', 5, 0, 1], [$votazione->punto_indice, $votazione->esito, $votazione->favorevoli, $votazione->contrari, $votazione->astenuti]);
         $this->assertStringContainsString('ammesse 3, respinte 1, rinviate 1', $votazione->note);
-        $this->get(route('riunioni.ammissioni', $this->riunione))->assertOk()->assertSee('Allegato in PDF')->assertSee('Voto diverso: favorevoli 4')->assertSee('Manca un requisito dello statuto');
+        $this->get(route('riunioni.ammissioni', $this->riunione))->assertOk()->assertSee('Allegato in PDF')->assertSee('Voto diverso: favorevoli 4')->assertSee('Voto diverso: favorevoli 1, contrari 5')->assertSee('Manca un requisito dello statuto');
 
         // La rinviata va in un'altra riunione; la prima delibera non cambia
         $altra = $this->riunione(['data_ora' => '2027-04-10 21:00:00', 'stato' => Riunione::STATO_PIANIFICATA]);
@@ -188,7 +188,7 @@ class SedutaAmmissioneTest extends TestCase
         $this->post(route('riunioni.genera-verbale', $this->riunione));
         $verbale = Verbale::query()->sole();
         $this->assertCount(0, $verbale->getMedia(Verbale::COLLEZIONE_ALLEGATI));
-        $this->post(route('riunioni.ammissioni.delibera', $this->riunione), $this->delibera([[$a, 'ammesso'], [$b, 'respinto', ['motivo' => 'Motivo privato']]], ['favorevoli' => 2, 'astenuti' => 0]))->assertSessionHas('success');
+        $this->post(route('riunioni.ammissioni.delibera', $this->riunione), $this->delibera([[$a, 'ammesso'], [$b, 'respinto', ['motivo' => 'Motivo privato', 'favorevoli' => 0, 'contrari' => 2, 'astenuti' => 0]]], ['favorevoli' => 2, 'astenuti' => 0]))->assertSessionHas('success');
         $this->assertCount(1, $verbale->fresh()->getMedia(Verbale::COLLEZIONE_ALLEGATI));
         $this->post(route('riunioni.ammissioni.verbale', $this->riunione))->assertSessionHas('success');
         $media = $verbale->fresh()->getMedia(Verbale::COLLEZIONE_ALLEGATI);
@@ -259,7 +259,7 @@ class SedutaAmmissioneTest extends TestCase
         $this->porta([$prima, $durante, $libera]);
         $collega = $this->utente('segretario');
         app(ApprovazioneIscrizioneService::class)->approva($prima, $collega);
-        $dati = $this->delibera([[$durante, 'respinto', ['motivo' => 'Motivo della seduta']], [$libera, 'ammesso']]);
+        $dati = $this->delibera([[$durante, 'respinto', ['motivo' => 'Motivo della seduta', 'favorevoli' => 0, 'contrari' => 6, 'astenuti' => 0]], [$libera, 'ammesso']]);
         // Decisa mentre la delibera è già registrata ma non ancora applicata
         $servizio = app(SedutaAmmissioni::class);
         $this->assertSame(['Ada Prima'], $servizio->registra($this->riunione, $dati, $this->admin));
@@ -321,6 +321,73 @@ class SedutaAmmissioneTest extends TestCase
         $this->assertFalse($this->riunione->sedutaAmmissione->registrata());
         $this->post($rotta, $this->delibera([[$a, 'ammesso'], [$b, 'rinviato']], ['favorevoli' => 3, 'astenuti' => 0]))->assertSessionHasNoErrors();
         $this->assertTrue($a->fresh()->isApprovata());
+    }
+
+    public function test_l_esito_segue_il_voto_sulla_persona(): void
+    {
+        [$a, $b, $c] = [$this->domanda('Alfa'), $this->domanda('Beta'), $this->domanda('Gamma')];
+        $this->porta([$a, $b, $c]);
+        $rotta = route('riunioni.ammissioni.delibera', $this->riunione);
+        $voto = fn (int $favorevoli, int $contrari): array => ['favorevoli' => $favorevoli, 'contrari' => $contrari, 'astenuti' => 0];
+        $motivo = ['motivo' => 'Requisito mancante'];
+        $riga = "candidati.{$this->candidato($b)->id}.esito";
+        // Respinto con il voto comune a favore, o con un voto suo a favore
+        $this->post($rotta, $this->delibera([[$a, 'ammesso'], [$c, 'rinviato'], [$b, 'respinto', $motivo]]))->assertSessionHasErrors([$riga => 'Ada Beta: il voto comune è a favore dell\'ammissione. Per respingere la domanda scrivi in «Voto diverso per questo candidato» i voti su questa persona.']);
+        $this->assertMatchesRegularExpression('/<details class="mt-2 small"[^>]*\sopen\b/', (string) $this->get(route('riunioni.ammissioni', $this->riunione))->assertSee('Ada Beta: il voto comune è a favore')->getContent());
+        $this->post($rotta, $this->delibera([[$a, 'ammesso'], [$c, 'rinviato'], [$b, 'respinto', $motivo + $voto(3, 2)]]))->assertSessionHasErrors($riga);
+        // Con più contrari, o senza favorevoli, non si ammette
+        $this->post($rotta, $this->delibera([[$a, 'ammesso'], [$c, 'rinviato'], [$b, 'ammesso', $voto(2, 3)]]))->assertSessionHasErrors($riga);
+        $this->post($rotta, $this->delibera([[$a, 'ammesso'], [$c, 'rinviato'], [$b, 'ammesso', $voto(0, 0)]]))->assertSessionHasErrors($riga);
+        $this->assertFalse($this->riunione->sedutaAmmissione()->sole()->registrata());
+        // In parità decide lo statuto: si può respingere, e ammettere
+        $this->post($rotta, $this->delibera([[$a, 'ammesso'], [$c, 'ammesso', $voto(3, 3)], [$b, 'respinto', $motivo + $voto(3, 3)]]))->assertSessionHasNoErrors();
+        $this->assertTrue($c->fresh()->isApprovata());
+        $this->assertTrue($b->fresh()->isRifiutata());
+        $votazione = VotazioneRiunione::query()->sole();
+        $this->assertSame(['approvato', 5, 0], [$votazione->esito, $votazione->favorevoli, $votazione->contrari]);
+        $this->assertStringContainsString('Su alcune il voto è stato diverso', $votazione->note);
+    }
+
+    public function test_tutti_respinti_il_verbale_riporta_i_voti_contrari(): void
+    {
+        [$a, $b] = [$this->domanda('Alfa'), $this->domanda('Beta', ['created_at' => '2027-03-02 10:00:00'])];
+        $this->porta([$a, $b]);
+        // Il voto comune resta quello proposto dalla pagina, ma non vale per nessuno
+        $suo = ['motivo' => 'Requisito mancante', 'favorevoli' => 1, 'contrari' => 4, 'astenuti' => 1];
+        $this->post(route('riunioni.ammissioni.delibera', $this->riunione), $this->delibera([[$a, 'respinto', $suo], [$b, 'respinto', $suo]]))->assertSessionHasNoErrors();
+
+        $votazione = VotazioneRiunione::query()->sole();
+        $this->assertSame(['respinto', 1, 4, 1], [$votazione->esito, $votazione->favorevoli, $votazione->contrari, $votazione->astenuti]);
+        $this->assertStringNotContainsString('diverso', $votazione->note);
+        $this->assertStringContainsString('Voti: favorevoli 1, contrari 4, astenuti 1', $this->contenutoPdf());
+        $this->post(route('riunioni.genera-verbale', $this->riunione));
+        $deliberazioni = Verbale::query()->sole()->deliberazioni;
+        $this->assertStringContainsString('Respinto (favorevoli 1, contrari 4, astenuti 1)', $deliberazioni);
+        $this->assertStringContainsString('con 1 voti favorevoli, 4 contrari e 1 astenuti, respinge l\'ammissione di: Ada Alfa, Ada Beta.', $deliberazioni);
+        $this->assertStringNotContainsString('favorevoli 5', $deliberazioni);
+    }
+
+    public function test_il_punto_resta_della_seduta_se_cambia_l_ordine_del_giorno(): void
+    {
+        $a = $this->domanda('Alfa');
+        $this->porta([$a]);
+        $salva = fn (array $punti) => $this->put(route('riunioni.update', $this->riunione), ['titolo' => 'Direttivo', 'organo' => 'direttivo', 'data_ora' => '2027-03-18 21:00', 'stato' => Riunione::STATO_SVOLTA, 'odg' => array_map(fn (string $p): array => ['punto' => $p], $punti)]);
+        $aMano = fn (int $punto) => $this->post(route('riunioni.votazioni.store', $this->riunione), ['punto_indice' => $punto, 'esito' => 'approvato', 'favorevoli' => 9, 'contrari' => 0, 'astenuti' => 0]);
+
+        // Tolto o rinominato: no. Spostato e senza «Testo per il verbale»: sì
+        $salva(['Varie'])->assertSessionHasErrors('odg');
+        $salva(['Varie', 'Altro titolo'])->assertSessionHasErrors('odg');
+        $salva([SedutaAmmissioni::PUNTO_ODG, 'Varie', 'Bilancio'])->assertSessionHasNoErrors();
+        $this->assertArrayNotHasKey('modello', $this->riunione->fresh()->odg[0]);
+        $this->assertSame(0, $this->riunione->sedutaAmmissione()->sole()->punto_indice);
+        $this->get(route('riunioni.show', $this->riunione))->assertSee('I voti si registrano in');
+        $aMano(0)->assertRedirect(route('riunioni.ammissioni', $this->riunione));
+        $aMano(1)->assertRedirect(route('riunioni.show', $this->riunione));
+
+        $this->post(route('riunioni.ammissioni.delibera', $this->riunione), $this->delibera([[$a, 'ammesso']]))->assertSessionHasNoErrors();
+        $this->assertCount(3, $this->riunione->fresh()->odg);
+        $aMano(0)->assertRedirect(route('riunioni.ammissioni', $this->riunione));
+        $this->assertSame(5, VotazioneRiunione::query()->where('punto_indice', 0)->sole()->favorevoli);
     }
 
     public function test_riunione_non_adatta_e_voto_dal_punto(): void

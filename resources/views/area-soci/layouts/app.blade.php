@@ -41,6 +41,10 @@
                 $socioLayout && app(\App\Services\Asd\Convocazioni::class)->riguarda($socioLayout)
                     ? $voce('area-soci.squadre', ['area-soci.squadre*', 'area-soci.convocazioni*'], 'bi-trophy', 'Convocazioni')
                     : null,
+                // Solo per chi ne ha ricevuto uno
+                $socioLayout && app(\App\Services\Attestati\AttestatiPartecipazione::class)->delSocio($socioLayout)->exists()
+                    ? $voce('area-soci.attestati', 'area-soci.attestati*', 'bi-award', 'Attestati')
+                    : null,
                 $voce('area-soci.bacheca', 'area-soci.bacheca', 'bi-megaphone', 'Bacheca'),
                 $voce('area-soci.convenzioni', 'area-soci.convenzioni', 'bi-percent', 'Convenzioni'),
                 $voce('area-soci.assemblee', 'area-soci.assemblee*', 'bi-people', 'Assemblee'),

@@ -32,6 +32,7 @@
     </div>
     <div class="d-flex gap-2">
         @if ($puoModificare)
+            <a href="{{ route('corsi.attestati.index', $corso) }}" class="btn btn-outline-primary"><i class="bi bi-award me-1"></i>Attestati</a>
             <a href="{{ route('corsi.edit', $corso) }}" class="btn btn-primary"><i class="bi bi-pencil me-1"></i>Modifica</a>
         @endif
         @can('delete', $corso)

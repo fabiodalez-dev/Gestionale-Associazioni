@@ -100,6 +100,8 @@ class Evento extends Model implements HasMedia
         'acconto_percentuale',
         'saldo_giorni_prima',
         'acconto_rimborsabile',
+        // Modello dell'attestato di partecipazione
+        'attestato',
     ];
 
     protected static function booted(): void
@@ -148,6 +150,7 @@ class Evento extends Model implements HasMedia
             'annullamento_entro_ore' => 'integer',
             'solo_soci' => 'boolean',
             'galleria_pubblica' => 'boolean',
+            'attestato' => 'array',
         ];
     }
 

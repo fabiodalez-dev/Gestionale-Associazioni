@@ -104,5 +104,22 @@
                 </div>
             </div>
         </div>
+
+        @if ($attestati->isNotEmpty())
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header fw-semibold"><i class="bi bi-award me-1"></i>{{ __('Attestati di partecipazione') }}</div>
+                    <ul class="list-group list-group-flush">
+                        @foreach ($attestati as $attestato)
+                            <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <div>{{ $attestato->titolo }}<div class="small text-muted">{{ $attestato->data_al->format('d/m/Y') }}</div></div>
+                                <a href="{{ $tutela ? route('pubblico.account.tutele.attestato', [$associazione->slug, $tutela, $attestato->id]) : route('pubblico.account.attestato', [$associazione->slug, $attestato->id]) }}"
+                                   class="btn btn-outline-secondary"><i class="bi bi-file-earmark-pdf me-1"></i>{{ __('Scarica l\'attestato') }}</a>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            </div>
+        @endif
     </div>
 @endsection

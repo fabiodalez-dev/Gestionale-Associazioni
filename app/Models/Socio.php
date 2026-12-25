@@ -50,7 +50,7 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
      *
      * @var list<string>|null
      */
-    protected ?array $ricevuteDaAnnullare = null;
+    protected ?array $documentiDaAnnullare = null;
 
     public const STATO_ATTIVO = 'Attivo';
 
@@ -253,9 +253,9 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
             // Stesso discorso per le immagini allegate ai messaggi delle discussioni
             DiscussioneMessaggio::eliminaAllegatiDelSocio($socio);
 
-            // Quote e ricevute vanno via per cascade: le ricevute si leggono
+            // Quote, ricevute e attestati vanno via per cascade: si leggono
             // ora, i codici (#77) si annullano solo a DELETE riuscito
-            $socio->ricevuteDaAnnullare = app(DocumentoVerificaService::class)->ricevuteDelSocio($socio);
+            $socio->documentiDaAnnullare = app(DocumentoVerificaService::class)->documentiDelSocio($socio);
         });
 
         // Dopo il DELETE: se fallisce (FK, eccezione in un altro listener) i
@@ -263,8 +263,8 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         // restano validi. Dentro una transazione del chiamante seguono il
         // suo commit o rollback.
         static::forceDeleted(function (self $socio): void {
-            app(DocumentoVerificaService::class)->annullaPerSocio($socio, $socio->ricevuteDaAnnullare);
-            $socio->ricevuteDaAnnullare = null;
+            app(DocumentoVerificaService::class)->annullaPerSocio($socio, $socio->documentiDaAnnullare);
+            $socio->documentiDaAnnullare = null;
         });
 
         // Presenze in sede (issue #52): anonimizzate subito quando il socio

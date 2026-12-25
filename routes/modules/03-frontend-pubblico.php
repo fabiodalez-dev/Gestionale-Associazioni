@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccessoConLinkController;
+use App\Http\Controllers\Attestati\AttestatiSocioController;
 use App\Http\Controllers\EmailConferme\RicevutaAreaRiservataController;
 use App\Http\Controllers\FrontendPubblico\Account\ConvocazioniController;
 use App\Http\Controllers\FrontendPubblico\Account\DashboardAccountController;
@@ -289,6 +290,7 @@ Route::prefix('a/{associazione:slug}')
                         Route::post('/quote/{quota}/codice', [PaginaPagamentoController::class, 'codiceTutela'])->middleware('throttle:10,1')->name('codice');
                         Route::post('/quote/{quota}/pagamento', [PaginaPagamentoController::class, 'checkoutTutela'])->middleware('throttle:10,1')->name('checkout');
                         Route::get('/quote/{quota}/ricevuta', [RicevutaAreaRiservataController::class, 'tutela'])->name('ricevuta');
+                        Route::get('/attestati/{attestato}/pdf', [AttestatiSocioController::class, 'tutela'])->name('attestato');
                         Route::post('/rinnova', [RinnovoAccountController::class, 'store'])->middleware('throttle:10,1')->name('rinnova');
                         Route::get('/modifica-dati', [ModificaDatiAccountController::class, 'show'])->name('modifica-dati');
                         Route::post('/modifica-dati', [ModificaDatiAccountController::class, 'store'])->middleware('throttle:10,1')->name('modifica-dati.store');
@@ -358,5 +360,6 @@ Route::prefix('a/{associazione:slug}')
 
                 // Tessera + quote: SOLO se l'account è collegato a un socio
                 Route::get('/tessera', [TesseraQuoteController::class, 'show'])->name('tessera');
+                Route::get('/attestati/{attestato}/pdf', [AttestatiSocioController::class, 'account'])->name('attestato');
             });
     });

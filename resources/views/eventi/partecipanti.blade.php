@@ -35,6 +35,9 @@
                     <i class="bi bi-qr-code-scan me-1"></i>Kiosk check-in
                 </a>
             @endif
+            @can('update', $evento)
+                <a href="{{ route('eventi.attestati.index', $evento) }}" class="btn btn-outline-primary"><i class="bi bi-award me-1"></i>Attestati</a>
+            @endcan
             <a href="{{ route('eventi.partecipanti.export', array_filter(['evento' => $evento->id, 'status' => $status !== 'all' ? $status : null])) }}"
                class="btn btn-outline-secondary">
                 <i class="bi bi-download me-1"></i>Esporta CSV

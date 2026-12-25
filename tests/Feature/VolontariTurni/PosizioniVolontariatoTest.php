@@ -150,8 +150,9 @@ class PosizioniVolontariatoTest extends TestCase
     public function test_dati_non_validi_robot_e_troppi_invii(): void
     {
         $this->candida(['privacy' => null, 'email' => 'non-valida', 'data_nascita' => '2030-01-01', 'cognome' => ''])->assertSessionHasErrors(['privacy', 'email', 'data_nascita', 'cognome']);
-        config(['honeypot.enabled' => true]);
-        $this->candida();
+        // Il campo nascosto lo riempie solo un robot: vede un finto successo e non resta niente
+        config(['honeypot.enabled' => true, 'honeypot.randomize_name_field_name' => false, 'honeypot.valid_from_timestamp' => false]);
+        $this->candida(['website_url' => 'http://spam.example.com'])->assertSessionHas('success');
         $this->assertSame(0, CandidaturaVolontario::count());
 
         config(['honeypot.enabled' => false]);
@@ -317,7 +318,7 @@ class PosizioniVolontariatoTest extends TestCase
         $this->assertSame('nuova', $altraMia->refresh()->stato);
 
         $altra = Associazione::factory()->create();
-        $this->come(Utente::factory()->adminAssociazione()->create(['associazione_id' => $altra->id]));
+        $this->come(tap(Utente::factory()->adminAssociazione()->create(['associazione_id' => $altra->id]), fn (Utente $u) => $u->syncRoles(['admin_associazione'])));
         $this->get('/volontari/candidature')->assertOk()->assertDontSee('Ditutti');
         $this->get("/volontari/candidature/{$generale->id}")->assertNotFound();
         $this->accogli($generale)->assertNotFound();

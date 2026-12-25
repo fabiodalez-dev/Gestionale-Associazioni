@@ -98,10 +98,10 @@ Ogni associazione costruisce il proprio modulo (`/a/{slug}/iscriviti`): campi st
 Tessere con numero progressivo, QR e PDF da template configurabile in A4, CR80 o A4 da 10 biglietti, verifica pubblica (HTML e JSON), scanner, kiosk, lettori di codici USB, ricerca per nome e file dei lettori offline per il check-in, ruolo Addetto check-in, registro delle presenze in sede con kiosk all'ingresso, tessere automatiche all'approvazione. Rinnovo dall'area soci con pagamento online, campagna rinnovi con email personalizzate e promemoria multi-step, apertura del nuovo anno sociale con generazione delle quote, stampa massiva (in coda oltre le 500 tessere, con il link allo ZIP), storico tesseramento esportabile.
 
 ### Quote e pagamenti
-Quote per anno e tipo socio, pagamento registrato in sede o online (Stripe, PayPal, Satispay, credenziali per associazione), link pubblico di pagamento, ricevute PDF numerate con codice di verifica pubblica (anche per le prenotazioni degli eventi), solleciti ai morosi con tracciamento, webhook idempotenti, pagamenti doppi messi da parte per la verifica. **Estratto conto del socio** con saldo, storni ed export, anche nell'area soci. Ogni incasso finisce in prima nota. Inoltre: bonifico con codice e QR, riduzioni e codici sconto, decadenza per morosità.
+Quote per anno e tipo socio, pagamento registrato in sede o online (Stripe, PayPal, Satispay, credenziali per associazione), link pubblico di pagamento, ricevute PDF numerate con codice di verifica pubblica (anche per le prenotazioni degli eventi), solleciti ai morosi con tracciamento, webhook idempotenti, pagamenti doppi messi da parte per la verifica. **Estratto conto del socio** con saldo, storni ed export, anche nell'area soci. Ogni incasso finisce in prima nota. Inoltre: bonifico con codice e QR, riduzioni e codici sconto, decadenza per morosità, un pagamento solo per più quote.
 
 ### Eventi
-Eventi pubblici o riservati ai soci, bozze, catalogo pubblico con ricerca e filtri, immagine per i social generata per ogni evento, capienza con **lista d'attesa e promozione automatica**, prenotazioni con o senza approvazione, eventi a pagamento con conferma offline o online, biglietti PDF con QR e check-in la sera dell'evento (doppio passaggio rifiutato), partecipanti e foglio presenze, serie ricorrenti modificabili in blocco, feedback post-evento solo a chi ha partecipato, galleria pubblica o privata, budget e spese, sincronizzazione con Google Calendar, export ICS. Inoltre: tariffe ed extra per evento, acconto e saldo.
+Eventi pubblici o riservati ai soci, bozze, catalogo pubblico con ricerca e filtri, immagine per i social generata per ogni evento, capienza con **lista d'attesa e promozione automatica**, prenotazioni con o senza approvazione, eventi a pagamento con conferma offline o online, biglietti PDF con QR e check-in la sera dell'evento (doppio passaggio rifiutato), partecipanti e foglio presenze, serie ricorrenti modificabili in blocco, feedback post-evento solo a chi ha partecipato, galleria pubblica o privata, budget e spese, sincronizzazione con Google Calendar, export ICS. Inoltre: tariffe ed extra per evento, acconto e saldo, annullo e rinvio con avvisi, rimborsi anche online.
 
 ### Economia
 Prima nota con categorie e movimenti automatici da quote, prenotazioni e donazioni, report economico per anno con export, **rendiconto per cassa** degli enti del Terzo settore (Modelli D ed E) in PDF con controllo di quadratura, rendiconto del **cinque per mille** con scadenze, **fatture elettroniche** in XML da caricare a mano e fatture dei fornitori importate dal file, donazioni dal sito pubblico anche ricorrenti, riepilogo annuale per il donatore e file per il 730 precompilato, raccolte fondi con rendiconto, rimborsi spese dei volontari, preventivo a confronto con il consuntivo, scadenzario unificato, solleciti.
@@ -228,6 +228,20 @@ php artisan app:aggiorna --pacchetto=/percorso/gestionale-associazioni-vX.Y.Z.zi
 ```
 
 Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni versione sono nel [CHANGELOG](CHANGELOG.md).
+
+### Aggiornare alla 0.13.0
+
+È una versione funzionale, con 8 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:
+
+- **i rimborsi online sono spenti** e provati solo con risposte simulate di Stripe, PayPal e Satispay: prima di usarli fai una prova con pochi euro. Quando sono accesi li può mandare chi ha il permesso di scrivere in economia; si rimborsa solo l'importo intero;
+- **l'annullo di un evento è definitivo**: le prenotazioni si annullano e chi frequenta viene avvisato, ma i volontari dei turni vanno avvisati a mano;
+- **«Revisore o consulente»** è una carica nuova di sola lettura. I ruoli personalizzati vanno ricontrollati; per un accesso a tempo c'è la data di fine in Ruoli e permessi;
+- **un pagamento per più quote** vale per le quote con un link di pagamento ancora valido;
+- **i movimenti ricorrenti** aspettano una conferma, salvo quelli che scegli di registrare da soli; la previsione di cassa è una stima;
+- **i modelli di esportazione** non garantiscono il tracciato di un ente: confronta il file con le sue istruzioni;
+- **tre nuovi comandi nello scheduler** (`accessi:avvisa-scadenza`, `movimenti:ricorrenti`, `rimborsi:controlla`): con il cron di `schedule:run` già attivo non c'è niente da configurare.
+
+L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
 
 ### Aggiornare alla 0.12.0
 

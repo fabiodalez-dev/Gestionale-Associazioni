@@ -8,6 +8,7 @@ use App\Models\NewsletterInviata;
 use App\Models\Utente;
 use App\Services\Email\EmailLayout;
 use App\Services\Email\EmailService;
+use App\Services\Email\EmailTroppoLunga;
 use App\Services\Email\RecipientSelector;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -83,12 +84,14 @@ class NewsletterService
 
         return DB::transaction(function () use ($associazione, $annunci, $titolo, $body, $destinatari, $batchId, $inviataDa): NewsletterInviata {
             foreach ($destinatari as $socio) {
+                $email = $this->layout->wrap($body, $associazione, $socio);
+                EmailTroppoLunga::controlla($email);
                 $this->emailService->queueEmail(
                     $associazione->id,
                     $socio->email,
                     trim($socio->nome.' '.$socio->cognome),
                     $titolo,
-                    $this->layout->wrap($body, $associazione, $socio),
+                    $email,
                     $socio->id,
                     $batchId,
                     'newsletter'

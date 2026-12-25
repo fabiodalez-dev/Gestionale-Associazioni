@@ -95,6 +95,7 @@
         </div>
     </div>
 
+    @error('corpo_html')<div class="alert alert-danger">{{ $message }}</div>@enderror
     <div id="gjs-editor"></div>
 
     <div class="mt-3">
@@ -102,11 +103,11 @@
     </div>
 
     <div class="my-3">
-        <button type="submit" class="btn btn-primary" @disabled(! $isConfigured)>
+        <button type="submit" class="btn btn-primary" @disabled(! $isConfigured) @if ($programmata === null) data-testo-programmato="Programma invio" @endif>
             @if ($programmata !== null)
                 <i class="bi bi-check-lg me-1"></i>Salva
             @else
-                <i class="bi bi-send me-1"></i>Accoda invio
+                <i class="bi bi-send me-1"></i><span>Accoda invio</span>
             @endif
         </button>
         <a href="{{ route('email-coda.index') }}" class="btn btn-outline-secondary"><i class="bi bi-hourglass-split me-1"></i>Vai alla coda</a>

@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\ComunicazioneProgrammata;
 use App\Services\Comunicazione\NewsletterService;
 use App\Support\PerimetroSedi;
+use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -45,13 +46,15 @@ class InvioComunicazioni
         DB::transaction(function () use ($destinatari, $associazione, $oggetto, $corpo, $batch, $date): void {
             foreach ($destinatari as $socio) {
                 $valori = EmailPlaceholders::buildValues($associazione, $socio, $date);
+                $email = $this->layout->wrap(EmailPlaceholders::render($corpo, $valori), $associazione, $socio);
+                EmailTroppoLunga::controlla($email);
 
                 $this->emailService->queueEmail(
                     $associazione->id,
                     $socio->email,
                     trim($socio->nome.' '.$socio->cognome),
                     EmailPlaceholders::render($oggetto, $valori),
-                    $this->layout->wrap(EmailPlaceholders::render($corpo, $valori), $associazione, $socio),
+                    $email,
                     $socio->id,
                     $batch,
                     'comunicazione' // fisso, anche per comunicazioni libere (come il legacy)
@@ -98,12 +101,17 @@ class InvioComunicazioni
         $nuovi = $this->attributi($dati);
         $this->controllaDestinazione((clone $programmata)->fill($nuovi));
 
-        return $this->seAperta($programmata, [...$nuovi, 'stato' => ComunicazioneProgrammata::STATO_PROGRAMMATA, 'motivo' => null]);
+        return $this->seAperta($programmata, fn (ComunicazioneProgrammata $riga): array => [
+            ...$nuovi,
+            'sedi_ids' => $this->sediConsentite($riga),
+            'stato' => ComunicazioneProgrammata::STATO_PROGRAMMATA,
+            'motivo' => null,
+        ]);
     }
 
     public function annulla(ComunicazioneProgrammata $programmata): bool
     {
-        return $this->seAperta($programmata, ['stato' => ComunicazioneProgrammata::STATO_ANNULLATA]);
+        return $this->seAperta($programmata, fn (): array => ['stato' => ComunicazioneProgrammata::STATO_ANNULLATA]);
     }
 
     /**
@@ -132,6 +140,9 @@ class InvioComunicazioni
 
             // Riletta ora: testo e destinatari possono essere cambiati da quando il comando l'ha trovata
             $riga = ComunicazioneProgrammata::forAssociazione($programmata->associazione_id)->findOrFail($programmata->id);
+            if ($subito) {
+                $riga->sedi_ids = $this->sediConsentite($riga);
+            }
             $esito = ! $subito && $riga->invia_dal->lt(now()->subHours(self::ORE_RITARDO_MASSIMO))
                 ? 'L\'ora è passata da più di un giorno senza che il gestionale potesse inviare. Controlla il testo e invia di nuovo.'
                 : $this->accodaRiga($riga, $batch);
@@ -155,18 +166,43 @@ class InvioComunicazioni
             return 'La categoria, la sede, il tag o il gruppo scelto non esiste più.';
         }
 
+        try {
+            $quante = $this->accodaDestinatari($associazione, $riga, $batch);
+        } catch (EmailTroppoLunga $e) {
+            // Le email già create per altri soci sono state annullate con la loro transazione
+            return $e->getMessage();
+        }
+
+        return $quante === 0 ? 'Nessun socio attivo da raggiungere: servono un\'email che funziona e il consenso alle comunicazioni.' : $quante;
+    }
+
+    /** @return int|string quante email, o perché non è partita */
+    private function accodaDestinatari(Associazione $associazione, ComunicazioneProgrammata $riga, string $batch): int|string
+    {
         if ($riga->isNewsletter()) {
             $annunci = $this->newsletter->annunciPubblicati($associazione->id, $riga->annunci_ids ?? []);
             if ($annunci->isEmpty()) {
                 return 'Nessuno degli annunci scelti è ancora pubblicato.';
             }
-            $quante = $this->recipients->count($associazione->id, 'all', null, $riga->sedi_ids) === 0 ? 0
+
+            return $this->recipients->count($associazione->id, 'all', null, $riga->sedi_ids) === 0 ? 0
                 : $this->newsletter->invia($associazione, $annunci, $riga->oggetto, $riga->autore, $riga->sedi_ids, $batch)->inviata_a;
-        } else {
-            $quante = $this->accoda($associazione, $riga->oggetto, (string) $riga->corpo_html, $riga->recipient_type, $riga->recipient_filter_id, $riga->sedi_ids, $batch);
         }
 
-        return $quante > 0 ? $quante : 'Nessun socio attivo da raggiungere: servono un\'email che funziona e il consenso alle comunicazioni.';
+        return $this->accoda($associazione, $riga->oggetto, (string) $riga->corpo_html, $riga->recipient_type, $riga->recipient_filter_id, $riga->sedi_ids, $batch);
+    }
+
+    /**
+     * Chi vede solo alcune sedi non raggiunge le altre, anche se il limite gli
+     * è stato dato dopo. Il limite già scritto si può solo stringere.
+     *
+     * @return list<string>|null
+     */
+    private function sediConsentite(ComunicazioneProgrammata $riga): ?array
+    {
+        $sedi = PerimetroSedi::sedi();
+
+        return $sedi === null || $riga->sedi_ids === null ? $sedi ?? $riga->sedi_ids : array_values(array_intersect($riga->sedi_ids, $sedi));
     }
 
     /**
@@ -189,8 +225,8 @@ class InvioComunicazioni
         }
     }
 
-    /** @param  array<string, mixed>  $valori */
-    private function seAperta(ComunicazioneProgrammata $programmata, array $valori): bool
+    /** @param  Closure(ComunicazioneProgrammata): array<string, mixed>  $valori  calcolati sulla riga di adesso */
+    private function seAperta(ComunicazioneProgrammata $programmata, Closure $valori): bool
     {
         return DB::transaction(function () use ($programmata, $valori): bool {
             $riga = ComunicazioneProgrammata::forAssociazione($programmata->associazione_id)
@@ -199,7 +235,7 @@ class InvioComunicazioni
                 ->lockForUpdate()
                 ->first();
 
-            return $riga !== null && $riga->update($valori);
+            return $riga !== null && $riga->update($valori($riga));
         });
     }
 }

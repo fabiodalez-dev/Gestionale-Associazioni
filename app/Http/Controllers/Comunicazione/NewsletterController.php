@@ -13,6 +13,7 @@ use App\Services\Email\EmailLayout;
 use App\Services\Email\EmailService;
 use App\Services\Email\InvioComunicazioni;
 use App\Services\Email\RecipientSelector;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
@@ -42,8 +43,11 @@ class NewsletterController extends Controller
             'programmata' => $programmata,
             'associazione' => $associazione,
             'isConfigured' => $this->emailService->isConfigured($associazione),
-            'annunciPubblicati' => Annuncio::query()
-                ->pubblicati()
+            // Quelli già scelti si vedono anche se ora non sono pubblicati: al salvataggio non devono sparire
+            'annunci' => Annuncio::query()
+                ->where(fn (Builder $q) => $q
+                    ->where(fn (Builder $p) => $p->pubblicati())
+                    ->orWhereIn('id', $programmata->annunci_ids ?? []))
                 ->orderByDesc('in_evidenza')
                 ->orderByDesc('pubblicato_dal')
                 ->get(),

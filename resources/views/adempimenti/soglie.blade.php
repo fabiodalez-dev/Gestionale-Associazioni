@@ -76,7 +76,7 @@
                             @endforeach
                         @endforeach
                     </ul>
-                    <p class="mb-0">Vale la natura scritta sul corso, sul piano, sulla quota o sul movimento.@if ($associazione->asd()->attiva) Con la modalità sportiva una quota senza natura è istituzionale, come sulla sua ricevuta: per cambiarla scegli la natura nel corso o nel piano, oppure nel movimento in prima nota.@endif</p>
+                    <p class="mb-0">Vale la natura scritta sul corso, sul piano, sulla quota o sul movimento.@if ($associazione->asd()->attiva) Con la modalità sportiva una quota senza natura è istituzionale, come sulla sua ricevuta.@endif Nei movimenti scritti a mano la natura si cambia in prima nota. Per le quote si sceglie nel corso o nel piano e vale da quelle create dopo: le quote già create tengono la loro.</p>
                 </div>
             @endif
             @if (auth()->user()?->can('gestisci', \App\Models\RendicontoCassa::class) && auth()->user()?->can('manageSettings', $associazione))

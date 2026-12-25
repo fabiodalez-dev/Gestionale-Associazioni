@@ -11,6 +11,8 @@
     html[data-aspetto*="grande"] :is(h1, h2, h3, h4, h5, h6, dd, .who-name, .mc-num, .alert, .list-group-item) { overflow-wrap: anywhere; }
     html[data-aspetto*="grande"] :is(.btn, .badge, .dropdown-item) { white-space: normal; }
     html[data-aspetto*="grande"] .dropdown-menu { max-width: calc(100vw - 32px); }
+    /* I pulsanti in testa alla pagina vanno a capo */
+    html[data-aspetto*="grande"] .border-bottom.justify-content-between > .d-flex { flex-wrap: wrap; }
     html[data-aspetto*="grande"] :is(.page-link, .segmented a, .segmented button) { height: auto; min-height: 34px; }
     html[data-aspetto*="grande"] :is(.sidebar-brand, .topbar-inner) { height: auto; min-height: 60px; }
 

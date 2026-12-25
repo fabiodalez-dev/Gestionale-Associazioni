@@ -2816,6 +2816,22 @@ CREATE TABLE `pratiche_registri` (
   CONSTRAINT `pratiche_registri_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `preferenze_riepilogo`;
+CREATE TABLE `preferenze_riepilogo` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `utente_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `giorno` tinyint unsigned DEFAULT NULL,
+  `settimana` int unsigned DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `preferenze_riepilogo_associazione_id_utente_id_unique` (`associazione_id`,`utente_id`),
+  KEY `preferenze_riepilogo_utente_id_foreign` (`utente_id`),
+  CONSTRAINT `preferenze_riepilogo_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `preferenze_riepilogo_utente_id_foreign` FOREIGN KEY (`utente_id`) REFERENCES `utenti` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `prenotazione_righe`;
 CREATE TABLE `prenotazione_righe` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -4962,6 +4978,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_25_140000_create_squadre_tables', 1),
 ('2026_12_26_030000_add_natura_scelta_to_categorie_movimento', 1),
 ('2026_12_26_040000_add_valore_orario_volontari', 1),
+('2026_12_26_060000_create_preferenze_riepilogo', 1),
 ('2026_12_26_100000_create_modelli_delibera_table', 1),
 ('2026_12_26_110000_create_abilitazioni_tables', 1),
 ('2026_12_26_120000_create_sinistri_table', 1),

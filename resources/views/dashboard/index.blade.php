@@ -90,6 +90,18 @@
         </div>
     @endif
 
+    {{-- Ogni scelta, anche «Ogni lunedì» o «No, grazie», lo fa sparire per sempre --}}
+    @if ($proponiRiepilogo ?? false)
+        <div class="alert alert-info d-flex flex-wrap align-items-center gap-3" data-proponi-riepilogo>
+            <div class="flex-fill"><strong>Vuoi i numeri della settimana per email?</strong> Domande, quote, scadenze e turni in un solo messaggio. Il giorno si cambia dal <a href="{{ route('profile.show') }}#riepilogo" class="alert-link">profilo</a>.</div>
+            <form method="POST" action="{{ route('profile.riepilogo') }}" class="d-flex flex-wrap gap-2">
+                @csrf @method('PUT')
+                <button type="submit" name="giorno" value="1" class="btn btn-primary">Sì, ogni lunedì</button>
+                <button type="submit" name="giorno" value="" class="btn btn-outline-secondary">No, grazie</button>
+            </form>
+        </div>
+    @endif
+
     {{-- Riga 1: saluto con tesseramento + due KPI --}}
     <div class="dash-grid dash-row-1 dash-kpi-{{ $kpiVisibili }} mb-4">
         <div class="card hero-card">

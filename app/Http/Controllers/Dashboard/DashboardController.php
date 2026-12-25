@@ -7,6 +7,7 @@ use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Carica;
 use App\Models\Evento;
+use App\Models\PreferenzaRiepilogo;
 use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\RendicontoCassa;
@@ -76,6 +77,7 @@ class DashboardController extends Controller
             'kpiPrenotazioni' => $this->kpiPrenotazioni(),
             'caricheInScadenza' => $this->caricheInScadenza(),
             'soglie' => $this->soglie($utente),
+            'proponiRiepilogo' => PreferenzaRiepilogo::currentAssociazioneId() !== null && PreferenzaRiepilogo::query()->where('utente_id', $utente->id)->doesntExist(),
             'panoramica' => $panoramica->calcola($utente),
             'cronFermo' => $cronFermo,
             'cronUltimoBattito' => $cronFermo ? $statoCron->ultimoBattito() : null,

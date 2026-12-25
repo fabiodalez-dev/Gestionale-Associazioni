@@ -343,6 +343,11 @@ Schedule::command('iscrizioni:promemoria')
     ->dailyAt('08:20')
     ->withoutOverlapping();
 
+// Riepilogo settimanale: ogni giorno, a chi ha scelto quel giorno
+Schedule::command('riepilogo:settimanale')
+    ->dailyAt('07:20')
+    ->withoutOverlapping();
+
 // Discussioni tra soci (issue #13): riepilogo giornaliero dei nuovi messaggi
 Schedule::command('discussioni:riepilogo')
     ->dailyAt('18:00')

@@ -173,6 +173,14 @@ class SociFiltriTest extends TestCase
             ->assertSee('Attivetti')
             ->assertDontSee('Sospesini');
 
+        // Una scheda parte dai filtri del preset ma ne esce: altrimenti il preset coprirebbe lo stato scelto
+        $pagina = $this->get('/soci?preset_id='.$preset->id.'&page=1')->assertOk()->getContent();
+        preg_match('/<a href="([^"]+)"[^>]*data-stato="all"/', $pagina, $scheda);
+        $indirizzo = html_entity_decode($scheda[1]);
+        $this->assertStringNotContainsString('preset_id', $indirizzo);
+        $this->assertStringNotContainsString('page=', $indirizzo);
+        $this->get($indirizzo)->assertOk()->assertSee('Attivetti')->assertSee('Sospesini');
+
         // Eliminazione
         $this->actingAs($this->admin)
             ->delete('/soci/filtri/'.$preset->id)

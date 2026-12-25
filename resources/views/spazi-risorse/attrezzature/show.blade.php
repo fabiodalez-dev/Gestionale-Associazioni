@@ -6,7 +6,7 @@
     $etichetteStato = [
         \App\Models\Attrezzatura::STATO_BUONO => ['Buono', 'success'],
         \App\Models\Attrezzatura::STATO_DA_RIPARARE => ['Da riparare', 'warning'],
-        \App\Models\Attrezzatura::STATO_FUORI_USO => ['Fuori uso', 'danger'],
+        \App\Models\Attrezzatura::STATO_FUORI_USO => ['Fuori uso (fermo)', 'danger'],
         \App\Models\Attrezzatura::STATO_PERSO => ['Perso', 'dark'],
     ];
     [$statoLabel, $statoColor] = $etichetteStato[$attrezzatura->stato] ?? [$attrezzatura->stato, 'secondary'];
@@ -43,7 +43,7 @@
                 <div class="card-body">
                     <dl class="row mb-0">
                         <dt class="col-sm-4">Quantità</dt>
-                        <dd class="col-sm-8">{{ $attrezzatura->quantita }} ({{ $inPrestito }} in prestito, {{ max(0, $attrezzatura->quantita - $inPrestito) }} disponibili)</dd>
+                        <dd class="col-sm-8">{{ $attrezzatura->quantita }} ({{ $inPrestito }} in prestito, {{ $disponibili }} disponibili)</dd>
                         <dt class="col-sm-4">Ubicazione</dt>
                         <dd class="col-sm-8">{{ $attrezzatura->spazio?->nome ?: ($attrezzatura->ubicazione ?: '-') }}</dd>
                         @if ($attrezzatura->spazio && $attrezzatura->ubicazione)
@@ -57,6 +57,9 @@
                             <dd class="col-sm-8">{{ $attrezzatura->descrizione }}</dd>
                         @endif
                     </dl>
+                    @if ($attrezzatura->fermo())
+                        <p class="alert alert-warning mt-3 mb-0">Il bene è fermo: non si presta.{{ $inPrestito > 0 ? ' I pezzi già in prestito rientrano come sempre.' : '' }}</p>
+                    @endif
                 </div>
             </div>
         </div>
@@ -74,4 +77,7 @@
             </div>
         </div>
     </div>
+
+    @include('spazi-risorse.attrezzature._controlli')
+    @include('spazi-risorse.attrezzature._interventi')
 @endsection

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AreaSoci\SpaziController as SpaziAreaSociController;
 use App\Http\Controllers\SpaziRisorse\AttrezzaturaController;
+use App\Http\Controllers\SpaziRisorse\ControlloAttrezzaturaController;
 use App\Http\Controllers\SpaziRisorse\PrenotazioneSpazioController;
 use App\Http\Controllers\SpaziRisorse\PrestitoAttrezzaturaController;
 use App\Http\Controllers\SpaziRisorse\RevisioneInventarioController;
@@ -71,6 +72,20 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         ->whereUuid('attrezzatura')->name('attrezzature.update');
     Route::delete('/attrezzature/{attrezzatura}', [AttrezzaturaController::class, 'destroy'])
         ->whereUuid('attrezzatura')->name('attrezzature.destroy');
+
+    // ---- Controlli periodici e interventi ----
+    Route::post('/attrezzature/{attrezzatura}/controlli', [ControlloAttrezzaturaController::class, 'store'])
+        ->whereUuid('attrezzatura')->name('attrezzature.controlli.store');
+    Route::put('/attrezzature/controlli/{controllo}', [ControlloAttrezzaturaController::class, 'update'])
+        ->whereUuid('controllo')->name('attrezzature.controlli.update');
+    Route::delete('/attrezzature/controlli/{controllo}', [ControlloAttrezzaturaController::class, 'destroy'])
+        ->whereUuid('controllo')->name('attrezzature.controlli.destroy');
+    Route::post('/attrezzature/{attrezzatura}/interventi', [ControlloAttrezzaturaController::class, 'registra'])
+        ->whereUuid('attrezzatura')->name('attrezzature.interventi.store');
+    Route::post('/attrezzature/interventi/{intervento}/prima-nota', [ControlloAttrezzaturaController::class, 'uscita'])
+        ->whereUuid('intervento')->name('attrezzature.interventi.uscita');
+    Route::delete('/attrezzature/interventi/{intervento}', [ControlloAttrezzaturaController::class, 'elimina'])
+        ->whereUuid('intervento')->name('attrezzature.interventi.destroy');
 
     // ---- #64 Revisione inventariale ----
     Route::get('/inventario/revisioni', [RevisioneInventarioController::class, 'index'])

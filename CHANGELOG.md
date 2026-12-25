@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Controlli e interventi di mezzi e attrezzature.** Nella scheda di ogni bene dell'inventario si scrivono i controlli da ricordare, per esempio revisione, assicurazione o batteria: ogni quanti mesi o una volta sola, prossima data, fornitore e costo previsto. Le date sono nello scadenzario e, se per quel controllo si scrivono i giorni di anticipo, parte un'email agli amministratori. Ogni intervento si registra con data, costo, nota e file, e la prossima data si calcola da sola. Il costo può diventare un'uscita in prima nota: si sceglie ogni volta. **Un bene «fuori uso» ora è fermo e non si presta**, con tutti i suoi pezzi; quelli già in prestito rientrano come sempre. Quali controlli servono e ogni quanto lo decide l'associazione.
+
 ## [0.11.1] - 2026-12-24
 
 Quote e pagamenti nella scheda del socio e quattro correzioni. Nessuna migration e nessuna nuova variabile di configurazione.

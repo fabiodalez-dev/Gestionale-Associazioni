@@ -43,6 +43,12 @@ class Attrezzatura extends Model
         self::STATO_PERSO,
     ];
 
+    /** Stati in cui il bene è fermo: nessuno dei suoi pezzi si presta. */
+    public const STATI_FERMI = [
+        self::STATO_FUORI_USO,
+        self::STATO_PERSO,
+    ];
+
     protected $table = 'attrezzature';
 
     protected $fillable = [
@@ -112,13 +118,18 @@ class Attrezzatura extends Model
         return (int) $this->prestiti()->withoutGlobalScope('sede')->attivi()->sum('quantita');
     }
 
+    public function fermo(): bool
+    {
+        return in_array($this->stato, self::STATI_FERMI, true);
+    }
+
     /**
      * Quantità disponibile per nuovi prestiti: quantita - prestiti attivi.
-     * Un'attrezzatura persa (revisione inventariale) non è disponibile.
+     * Un bene fermo non è disponibile, qualunque sia la quantità.
      */
     public function quantitaDisponibile(): int
     {
-        if ($this->stato === self::STATO_PERSO) {
+        if ($this->fermo()) {
             return 0;
         }
 
@@ -131,6 +142,36 @@ class Attrezzatura extends Model
     public function prestiti(): HasMany
     {
         return $this->hasMany(PrestitoAttrezzatura::class, 'attrezzatura_id');
+    }
+
+    /**
+     * @return HasMany<ControlloAttrezzatura, $this>
+     */
+    public function controlli(): HasMany
+    {
+        return $this->hasMany(ControlloAttrezzatura::class, 'attrezzatura_id');
+    }
+
+    /**
+     * @return HasMany<InterventoAttrezzatura, $this>
+     */
+    public function interventi(): HasMany
+    {
+        return $this->hasMany(InterventoAttrezzatura::class, 'attrezzatura_id');
+    }
+
+    /**
+     * Sede dello spazio in cui sta. Senza scope globali: per un utente
+     * limitato alla sede A lo spazio della sede B sparirebbe.
+     */
+    public function sedeId(): ?string
+    {
+        $sedeId = $this->spazio_id === null ? null : Spazio::query()->withoutGlobalScopes()
+            ->whereKey($this->spazio_id)
+            ->where('associazione_id', $this->associazione_id)
+            ->value('sede_id');
+
+        return $sedeId === null ? null : (string) $sedeId;
     }
 
     /**

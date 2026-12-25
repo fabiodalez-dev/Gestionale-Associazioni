@@ -293,7 +293,13 @@ class PresaVisioneTest extends TestCase
         Tutela::query()->create(['associazione_id' => $this->associazione->id, 'account_id' => $altro->id, 'socio_id' => $figlio->id, 'valida_dal' => '2026-11-01', 'verificata_at' => now()]);
         $this->assertSame('eva@example.com', $prese->recapito($figlio->fresh())['email'] ?? null);
 
-        // Un indirizzo senza account collegato resta valido: lo ha scritto la segreteria
+        // Chi ha perso la tutela cambia l'email del suo account: il link vecchio resta chiuso
+        Account::allTenants()->findOrFail($tutela->account_id)->update(['email' => 'ugo.nuovo@example.com']);
+        $this->assertSame('eva@example.com', $prese->recapito($figlio->fresh())['email'] ?? null);
+        $this->get($link)->assertNotFound();
+
+        // Senza tutele finite vale l'indirizzo scritto dalla segreteria
+        Tutela::query()->whereKey($tutela->id)->delete();
         $figlio->update(['tutore_email' => 'nonna@example.com']);
         $this->assertSame('nonna@example.com', $prese->recapito($figlio->fresh())['email'] ?? null);
     }

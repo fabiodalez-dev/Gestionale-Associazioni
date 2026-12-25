@@ -90,7 +90,7 @@ class PreseVisione
         if (! $socio->isMinorenne()) {
             return filled($socio->email) ? ['email' => (string) $socio->email, 'nome' => $socio->nome_completo] : null;
         }
-        if (filled($socio->tutore_email) && ! Tutela::finita($socio, (string) $socio->tutore_email)) {
+        if (filled($socio->tutore_email) && Tutela::indirizzoAffidabile($socio, (string) $socio->tutore_email)) {
             return ['email' => (string) $socio->tutore_email, 'nome' => $socio->tutore_nome ?: 'Tutore di '.$socio->nome_completo];
         }
         $account = Account::allTenants()->find(Tutela::perSocio($socio)?->account_id);

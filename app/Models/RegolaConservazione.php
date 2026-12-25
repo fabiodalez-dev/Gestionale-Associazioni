@@ -40,6 +40,11 @@ class RegolaConservazione extends Model
             'cosa' => 'Restano codice, tipo, numero di persone e servizi, per i conteggi. Si cancellano nome, recapito, note e tessera, e la scheda si chiude.',
             'minimo' => self::ANNO,
         ],
+        'fogli_viaggio' => [
+            'nome' => 'Fogli di viaggio dei mezzi',
+            'da' => 'dal rientro',
+            'cosa' => 'Restano mezzo, date, chilometri e progetto. Si cancellano chi guidava e il motivo, che può contenere nomi.',
+        ],
         'account_inutilizzati' => [
             'nome' => 'Account mai più usati',
             'da' => 'dall\'ultimo accesso o dall\'ultima prenotazione',

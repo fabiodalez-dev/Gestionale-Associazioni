@@ -43,6 +43,7 @@ use App\Models\Socio;
 use App\Models\SquadraMembro;
 use App\Models\Utente;
 use App\Models\VerbaleFirmatario;
+use App\Models\ViaggioMezzo;
 use App\Models\VolontarioRegistro;
 use App\Services\Asd\SchedeMinori;
 use App\Support\RuoliAssociazione;
@@ -171,6 +172,9 @@ class DatiPersonali
                 ->map(fn (ScambioTurno $s) => $this->riga($s, ['ruolo' => $s->sostituto_id === $socio->id ? 'sostituto' : 'cercava un sostituto', 'turno' => $s->assegnazione?->turno?->titolo, 'data' => $s->assegnazione?->turno?->data->toDateString()], ['sostituto_id', 'assegnazione_id', 'con_assegnazione_id']))->all(),
             'turni_volontariato' => $this->righe($socio->turniAssegnazioni()->get()),
             'prestiti_attrezzature' => $this->righe($socio->prestitiAttrezzature()->get()),
+            'viaggi_con_i_mezzi' => ViaggioMezzo::query()->withoutGlobalScopes()->with(['attrezzatura' => fn ($q) => $q->withoutGlobalScopes(), 'progetto' => fn ($q) => $q->withoutGlobalScopes()])
+                ->where('socio_id', $socio->id)->orderBy('partito_il')->get()
+                ->map(fn (ViaggioMezzo $v) => ['mezzo' => $v->attrezzatura?->nome, 'targa' => $v->attrezzatura?->targa, 'motivo' => $v->motivo, 'progetto' => $v->progetto?->nome, 'partito_il' => $v->partito_il->format('Y-m-d H:i'), 'km_partenza' => $v->km_partenza, 'rientrato_il' => $v->rientrato_il?->format('Y-m-d H:i'), 'km_rientro' => $v->km_rientro])->all(),
             'cessazioni' => $this->righe($socio->cessazioni()->get()),
             'richieste_modifica_dati' => $this->righe($socio->richiesteModificaDati()->get()),
             'storico_attivita' => $this->righe($socio->storicoAttivita()->orderBy('data_attivita')->get()),

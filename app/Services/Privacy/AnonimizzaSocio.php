@@ -37,6 +37,7 @@ use App\Models\StoricoAttivitaSocio;
 use App\Models\Tutela;
 use App\Models\ValoreCampoPersonalizzato;
 use App\Models\VerbaleFirmatario;
+use App\Models\ViaggioMezzo;
 use App\Services\PresenzeSede\AnonimizzaPresenzeService;
 use Illuminate\Support\Facades\DB;
 
@@ -66,6 +67,8 @@ class AnonimizzaSocio
         Consenso::class => ['ip'],
         PresaVisione::class => ['confermata_da', 'account_id'],
         RichiestaRecesso::class => ['richiedente', 'motivo', 'account_id'],
+        // Il foglio di viaggio resta, senza chi guidava
+        ViaggioMezzo::class => ['socio_id'],
     ];
 
     private const CAMPI_VUOTI = [

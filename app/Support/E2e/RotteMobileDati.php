@@ -439,6 +439,10 @@ final class RotteMobileDati
         Attrezzatura::factory()->create(['associazione_id' => $id]);
         // La pagina prende la prima per id: controllo e intervento vanno su quella
         $attrezzatura = Attrezzatura::withoutGlobalScopes()->where('associazione_id', $id)->orderBy('id')->firstOrFail();
+        // La stessa è anche un mezzo, con un viaggio finito e uno aperto
+        $attrezzatura->update(['mezzo' => true, 'targa' => 'E2E'.random_int(10000, 99999), 'chilometri' => 120480, 'quantita' => 1]);
+        $attrezzatura->viaggi()->create(['associazione_id' => $id, 'autista' => 'Autista e2e con un nome lungo', 'motivo' => 'Trasporto del materiale per la festa di quartiere', 'partito_il' => now()->subDay(), 'km_partenza' => 120400, 'rientrato_il' => now()->subDay()->addHours(3), 'km_rientro' => 120480]);
+        $attrezzatura->viaggi()->create(['associazione_id' => $id, 'autista' => 'Autista e2e', 'motivo' => 'Consegne', 'partito_il' => now()->subHour(), 'km_partenza' => 120480]);
         $controllo = $attrezzatura->controlli()->create(['associazione_id' => $id, 'tipo' => 'Controllo mobile con un nome piuttosto lungo', 'ogni_mesi' => 12, 'prossima_data' => now()->addMonth()->toDateString(), 'fornitore' => 'Officina e2e', 'costo_previsto' => 80]);
         $attrezzatura->interventi()->create(['associazione_id' => $id, 'controllo_id' => $controllo->id, 'descrizione' => $controllo->tipo, 'data' => now()->subYear()->toDateString(), 'costo' => 75.5, 'nota' => 'Sostituite le piastre, tutto regolare.', 'registrato_da' => 'Admin E2E']);
         RevisioneInventario::withoutGlobalScopes()->create([

@@ -133,15 +133,21 @@ class CandidatureVolontari
         });
     }
 
+    /** Si passa di qui prima di leggere o cambiare la scheda di una persona già conosciuta. */
+    public function controllaScheda(Socio $socio): void
+    {
+        // Con i filtri di sede e cestino: se non si vede da qui, non si tocca da qui
+        if (Socio::query()->whereKey($socio->id)->doesntExist() || $socio->isCessato()) {
+            throw ValidationException::withMessages(['candidatura' => 'Questa persona ha già una scheda, ma è cessata, nel cestino o di un\'altra sede: sistemala prima di accogliere la candidatura.']);
+        }
+        Gate::authorize('update', $socio);
+    }
+
     private function scheda(CandidaturaVolontario $candidatura): Socio
     {
         $socio = $this->schedaEsistente($candidatura);
         if ($socio !== null) {
-            // Con i filtri di sede e cestino: se non si vede da qui, non si tocca da qui
-            if (Socio::query()->whereKey($socio->id)->doesntExist() || $socio->isCessato()) {
-                throw ValidationException::withMessages(['candidatura' => 'Questa persona ha già una scheda, ma è cessata, nel cestino o di un\'altra sede: sistemala prima di accogliere la candidatura.']);
-            }
-            Gate::authorize('update', $socio);
+            $this->controllaScheda($socio);
         } else {
             Gate::authorize('create', Socio::class);
             $occupata = Socio::query()->withoutGlobalScopes()->where('associazione_id', $candidatura->associazione_id)->whereRaw('LOWER(email) = ?', [$candidatura->email])->exists();

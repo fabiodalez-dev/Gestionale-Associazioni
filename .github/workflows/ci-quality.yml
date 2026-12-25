@@ -44,7 +44,7 @@ jobs:
         run: composer validate --strict
 
       - name: Dipendenze bloccate
-        run: composer install --no-interaction --prefer-dist --no-progress
+        run: bash .github/composer-install.sh
 
       - name: composer audit (CVE note, produzione e sviluppo)
         run: composer audit --abandoned=ignore
@@ -99,7 +99,7 @@ jobs:
 
       - name: Dipendenze bloccate e requisiti di piattaforma
         run: |
-          composer install --no-interaction --prefer-dist --no-progress
+          bash .github/composer-install.sh
           composer check-platform-reqs
 
       - name: Sintassi PHP

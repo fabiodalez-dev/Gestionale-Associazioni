@@ -25,6 +25,8 @@ use Illuminate\Support\Str;
  */
 class PreseVisione
 {
+    public const TEMPLATE = 'presa_visione';
+
     private const GIORNI_LINK = 90;
 
     private const GIORNI_PROMEMORIA = 30;
@@ -77,7 +79,9 @@ class PreseVisione
 
     /**
      * A chi scrivere: per un minorenne sempre a chi ne ha la tutela, anche se
-     * il minorenne ha un suo indirizzo.
+     * il minorenne ha un suo indirizzo. L'indirizzo scritto nella scheda non
+     * vale più se è quello di un account con la tutela revocata o scaduta: dal
+     * link si conferma al posto del minorenne.
      *
      * @return array{email: string, nome: string}|null
      */
@@ -86,7 +90,7 @@ class PreseVisione
         if (! $socio->isMinorenne()) {
             return filled($socio->email) ? ['email' => (string) $socio->email, 'nome' => $socio->nome_completo] : null;
         }
-        if (filled($socio->tutore_email)) {
+        if (filled($socio->tutore_email) && ! Tutela::finita($socio, (string) $socio->tutore_email)) {
             return ['email' => (string) $socio->tutore_email, 'nome' => $socio->tutore_nome ?: 'Tutore di '.$socio->nome_completo];
         }
         $account = Account::allTenants()->find(Tutela::perSocio($socio)?->account_id);
@@ -104,6 +108,12 @@ class PreseVisione
     public function link(VersioneTesto $versione, Socio $socio, string $email): string
     {
         return URL::temporarySignedRoute('testi.link', now()->addDays(self::GIORNI_LINK), ['versione' => $versione->id, 'socio' => $socio->id, 'a' => self::impronta($email)]);
+    }
+
+    /** L'email come si mostra al pannello: chi legge lo storico non deve poter confermare al posto del socio. */
+    public static function senzaLink(string $html): string
+    {
+        return (string) preg_replace('#href="[^"]*/condivisi/testi/[^"]*"#', '', $html);
     }
 
     public static function impronta(string $email): string
@@ -141,7 +151,7 @@ class PreseVisione
                     $associazione->id, $a['email'], $a['nome'],
                     ($promemoria ? 'Promemoria: ' : '').$versione->titolo.' — '.$associazione->nome,
                     $this->layout->wrap($corpo, $associazione, $socio),
-                    $socio->id, $lotto, 'presa_visione', 8,
+                    $socio->id, $lotto, self::TEMPLATE, 8,
                 );
                 $accodate++;
             }

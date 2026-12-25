@@ -5,6 +5,7 @@ namespace Tests\Feature\Privacy;
 use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Consenso;
+use App\Models\EmailLog;
 use App\Models\EmailQueue;
 use App\Models\Lettera;
 use App\Models\PresaVisione;
@@ -18,6 +19,7 @@ use App\Services\Email\EmailService;
 use App\Services\Email\TenantMailer;
 use App\Services\Privacy\AnonimizzaSocio;
 use App\Services\Privacy\DatiPersonali;
+use App\Services\Privacy\PreseVisione;
 use App\Settings\ModuliSettings;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -188,6 +190,20 @@ class PresaVisioneTest extends TestCase
         $this->post(route('privacy-registri.testi.pubblica', $vuota))->assertSessionHasErrors('testo');
     }
 
+    public function test_l_informativa_del_sito_la_cambia_solo_chi_gestisce_le_configurazioni(): void
+    {
+        $this->associazione->update(['privacy_policy_html' => '<p>Informativa di oggi</p>']);
+        $presidente = Utente::factory()->create(['associazione_id' => $this->associazione->id, 'ruolo' => 'presidente']);
+        $presidente->assignRole('presidente');
+        $this->come($presidente)->post(route('privacy-registri.testi.store'), ['tipo' => 'informativa'])->assertRedirect();
+        $bozza = VersioneTesto::allTenants()->sole();
+        $this->get(route('privacy-registri.testi.show', $bozza))->assertOk()->assertSee('Salva bozza')->assertDontSee('name="sul_sito"', false);
+        $this->post(route('privacy-registri.testi.pubblica', $bozza), ['sul_sito' => '1'])->assertForbidden();
+        $this->assertNull($bozza->fresh()->pubblicata_at);
+        $this->post(route('privacy-registri.testi.pubblica', $bozza))->assertSessionHas('success');
+        $this->assertSame('<p>Informativa di oggi</p>', $this->associazione->fresh()->privacy_policy_html);
+    }
+
     public function test_per_un_minorenne_conferma_il_tutore(): void
     {
         [$figlio, $tutore, $tutela, $base] = $this->minorenne();
@@ -242,6 +258,44 @@ class PresaVisioneTest extends TestCase
         $this->mock(TenantMailer::class)->shouldReceive('send')->once()->andReturn(['success' => true, 'error' => null]);
         $esito = app(EmailService::class)->processQueue($this->associazione->fresh());
         $this->assertSame([1, 1], [$esito['sent'], $esito['remaining']]);
+
+        // Lo storico mostra l'email senza il link: chi lo legge non può confermare per un altro
+        $log = EmailLog::allTenants()->sole();
+        $this->assertStringContainsString('condivisi/testi', (string) $log->body_html);
+        $corpo = $this->come($this->admin)->getJson(route('email-log.show', $log))->assertOk()->json('log.body_html');
+        $this->assertStringContainsString('Leggi il testo', $corpo);
+        $this->assertStringNotContainsString('condivisi/testi', $corpo);
+    }
+
+    public function test_il_link_del_tutore_si_chiude_quando_finisce_la_tutela(): void
+    {
+        [$figlio, , $tutela] = $this->minorenne(['tutore_nome' => 'Ugo Blu', 'tutore_email' => 'Ugo@example.com']);
+        $this->socio->update(['email_opt_out' => true]);
+        $this->smtp();
+        $versione = $this->pubblica();
+        $prese = app(PreseVisione::class);
+        $this->come($this->admin)->post(route('privacy-registri.testi.avvisa', $versione))->assertSessionHas('success');
+        $link = $this->link(EmailQueue::allTenants()->sole());
+        $this->esci();
+        $this->get($link)->assertOk()->assertSee('Leo Blu');
+
+        // L'indirizzo è ancora nella scheda, ma la tutela è finita: scaduta o revocata
+        foreach ([['valida_al' => '2026-11-09'], ['valida_al' => null, 'revocata_at' => now()]] as $fine) {
+            $tutela->update($fine);
+            $this->get($link)->assertNotFound();
+            $this->post($link)->assertNotFound();
+            $this->assertNull($prese->recapito($figlio->fresh()));
+        }
+        $this->assertSame(0, PresaVisione::allTenants()->count());
+
+        // Subentra chi ha la tutela oggi
+        $altro = Account::factory()->verificato()->create(['associazione_id' => $this->associazione->id, 'email' => 'eva@example.com']);
+        Tutela::query()->create(['associazione_id' => $this->associazione->id, 'account_id' => $altro->id, 'socio_id' => $figlio->id, 'valida_dal' => '2026-11-01', 'verificata_at' => now()]);
+        $this->assertSame('eva@example.com', $prese->recapito($figlio->fresh())['email'] ?? null);
+
+        // Un indirizzo senza account collegato resta valido: lo ha scritto la segreteria
+        $figlio->update(['tutore_email' => 'nonna@example.com']);
+        $this->assertSame('nonna@example.com', $prese->recapito($figlio->fresh())['email'] ?? null);
     }
 
     public function test_promemoria_dopo_trenta_giorni_solo_se_scelto_e_una_volta(): void

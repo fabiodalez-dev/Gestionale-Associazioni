@@ -54,6 +54,7 @@ class SedutaAmmissioneController extends Controller
 
     public function porta(Request $request): RedirectResponse
     {
+        Gate::authorize('gestisci', new RichiestaIscrizione);
         $dati = $request->validate([
             'riunione_id' => ['required', 'uuid'],
             'richieste' => ['required', 'array', 'max:500'],

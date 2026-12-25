@@ -3,11 +3,13 @@
 namespace App\Notifications\Iscrizioni;
 
 use App\Models\Account;
+use App\Models\Consenso;
 use App\Models\RichiestaIscrizione;
 use App\Models\Socio;
 use App\Services\Email\TenantNotificationMailer;
 use App\Services\Iscrizioni\FormIscrizioneService;
 use App\Services\Moduli\DocumentiModulo;
+use App\Services\Moduli\RegistroConsensi;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -65,7 +67,8 @@ class ConfermaRichiestaInviataNotification extends Notification implements Shoul
         }
 
         if ($associazione !== null) {
-            app(DocumentiModulo::class)->nellEmail($message, $associazione, allega: true);
+            app(DocumentiModulo::class)->nellEmail($message, $associazione, allega: true, accettato: Consenso::query()->withoutGlobalScopes()
+                ->where('socio_id', $this->richiesta->socio_id)->where('chiave', RegistroConsensi::CHIAVE_STATUTO)->where('accettato', true)->latest()->first());
         }
 
         return TenantNotificationMailer::applica(

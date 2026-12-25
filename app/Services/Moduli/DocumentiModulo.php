@@ -3,6 +3,7 @@
 namespace App\Services\Moduli;
 
 use App\Models\Associazione;
+use App\Models\Consenso;
 use App\Models\Documento;
 use App\Settings\ModuliSettings;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -46,29 +47,42 @@ class DocumentiModulo
         return $documento !== null ? $this->link($associazione, $documento) : route('privacy-policy.show', ['associazione' => $associazione->id]);
     }
 
+    /** La casella dello Statuto, nella lingua di chi legge. */
+    public function testoStatuto(): string
+    {
+        return __('Ho letto e accetto lo Statuto dell\'associazione.');
+    }
+
     /**
      * Nome e impronta dei documenti mostrati adesso, da registrare con i
-     * consensi. L'ospite conferma anche due giorni dopo: vale ciò che ha letto.
+     * consensi. L'ospite conferma anche due giorni dopo, magari in un'altra
+     * lingua: vale ciò che ha letto.
      *
-     * @return array{statuto?: array{nome: string, impronta: ?string}, informativa?: array{nome: string, impronta: ?string}}
+     * @return array{statuto?: array{nome: string, impronta: ?string, testo: string}, informativa?: array{nome: string, impronta: ?string}}
      */
     public function istantanea(Associazione $associazione): array
     {
-        return array_map(function (Documento $documento): array {
-            $percorso = $documento->percorsoAssoluto();
+        $statuto = $this->statutoDaAccettare($associazione);
+        $informativa = $this->informativa($associazione);
 
-            return ['nome' => $documento->nome_file, 'impronta' => $percorso === null ? null : (hash_file('sha256', $percorso) ?: null)];
-        }, array_filter([
-            'statuto' => $this->statutoDaAccettare($associazione),
-            'informativa' => $this->informativa($associazione),
-        ]));
+        return array_filter([
+            'statuto' => $statuto === null ? null : ['nome' => $statuto->nome_file, 'impronta' => $this->impronta($statuto), 'testo' => $this->testoStatuto()],
+            'informativa' => $informativa === null ? null : ['nome' => $informativa->nome_file, 'impronta' => $this->impronta($informativa)],
+        ]);
+    }
+
+    private function impronta(Documento $documento): ?string
+    {
+        $percorso = $documento->percorsoAssoluto();
+
+        return $percorso === null ? null : (hash_file('sha256', $percorso) ?: null);
     }
 
     /**
      * Aggiunge all'email i link dei documenti e, a chi ha già confermato
-     * l'indirizzo, i PDF.
+     * l'indirizzo, i PDF. Se lo Statuto non è più quello accettato, lo dice.
      */
-    public function nellEmail(MailMessage $messaggio, Associazione $associazione, bool $allega): MailMessage
+    public function nellEmail(MailMessage $messaggio, Associazione $associazione, bool $allega, ?Consenso $accettato = null): MailMessage
     {
         $documenti = array_filter([
             'Statuto' => $this->statuto($associazione),
@@ -85,6 +99,9 @@ class DocumentiModulo
 
         foreach ($documenti as $titolo => $documento) {
             $messaggio->line($titolo.(isset($allegati[$documento->id]) ? ' (anche in allegato)' : '').': '.$this->link($associazione, $documento));
+        }
+        if (isset($documenti['Statuto']) && $accettato?->documento_impronta !== null && $accettato->documento_impronta !== $this->impronta($documenti['Statuto'])) {
+            $messaggio->line('Lo Statuto è cambiato dopo l\'invio della tua richiesta: hai accettato la versione precedente ('.$accettato->documento_nome.'), questa è quella attuale.');
         }
 
         return $messaggio;

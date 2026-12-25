@@ -24,6 +24,8 @@
     <form method="GET" action="{{ route('soci.index') }}" id="ordinaForm">
         @include('soci.partials.filtri-nascosti')
     </form>
+    {{-- L'export dei selezionati segue l'ordine che si vede: sta qui perché i filtri ricaricano la lista --}}
+    <input type="hidden" name="ordina" value="{{ $ordine }}" form="bulkForm">
     <div class="table-responsive d-none d-md-block">
         <table class="table table-hover align-middle">
             <thead>
@@ -217,6 +219,7 @@
                         'citta' => $socio->citta,
                         'data_nascita' => $socio->data_nascita?->format('d/m/Y'),
                         'data_iscrizione' => $socio->data_iscrizione->format('d/m/Y'),
+                        'categoria' => $socio->categoriaSocio?->nome,
                     ] as $colonna => $valore)
                         @if ($colonne->vede($colonna) && filled($valore))
                             <div class="small mt-1"><span class="text-muted">{{ $ordinabili[$colonna] }}:</span> {{ $valore }}</div>

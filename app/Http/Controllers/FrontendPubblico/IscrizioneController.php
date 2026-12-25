@@ -49,7 +49,7 @@ class IscrizioneController extends Controller
     ) {}
 
     /** Pagine dopo l'invio e dopo il clic sul link, uguali per chiunque le apra. */
-    public const ESITI = ['inviata', 'ricevuta', 'attiva', 'non-valido'];
+    public const ESITI = ['inviata', 'ricevuta', 'attiva', 'gia-presente', 'non-valido'];
 
     /** Indirizzo scritto nel modulo, in sessione solo per la pagina che segue l'invio. */
     public const SESSIONE_EMAIL = 'iscrizione_email';
@@ -229,8 +229,14 @@ class IscrizioneController extends Controller
 
             $richiesta = $this->form->confermaOspite($conferma, $associazione);
         } catch (IscrizioneException $e) {
-            if ($e->getCode() === IscrizioneException::LINK_NON_VALIDO) {
-                return $this->versoEsito($associazione, 'non-valido', $request->query('ritorno'));
+            // Dalla webmail non c'è la sessione: un errore scritto lì si perderebbe
+            $esito = match ($e->getCode()) {
+                IscrizioneException::LINK_NON_VALIDO => 'non-valido',
+                IscrizioneException::GIA_PRESENTE => 'gia-presente',
+                default => null,
+            };
+            if ($esito !== null) {
+                return $this->versoEsito($associazione, $esito, $request->query('ritorno'));
             }
 
             return redirect()

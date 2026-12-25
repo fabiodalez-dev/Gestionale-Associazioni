@@ -36,7 +36,6 @@
     @endif
 </div>
 
-@include('partials.flash')
 
 @if ($registrata)
     <div class="card mb-4">

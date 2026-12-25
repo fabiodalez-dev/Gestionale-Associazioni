@@ -385,6 +385,7 @@
     "del :data (": "on :data (",
     "Riceverai via email il link per completare il pagamento.": "You will receive the link to complete the payment by email.",
     "Questo evento è già annullato.": "This event has already been cancelled.",
+    "Ci sono già presenze registrate: una lezione cominciata non si rinvia, si annulla.": "Attendance has already been recorded: a class that has started cannot be postponed, only cancelled.",
     "Qualcuno è già entrato con il biglietto: un evento cominciato non si rinvia, si annulla.": "Someone has already checked in with their ticket: an event that has started cannot be postponed, only cancelled.",
     "Questo evento richiede l'approvazione dell'associazione: i tuoi posti sono riservati e riceverai un'email con l'esito.": "This event needs the association's approval: your places are held and you will receive an email with the outcome.",
     "Se la richiesta verrà approvata ti invieremo il link per completare il pagamento.": "If the request is approved we will send you the link to complete the payment.",

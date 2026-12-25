@@ -33,6 +33,7 @@ use App\Notifications\Prenotazioni\AnnullataNotification;
 use App\Notifications\Prenotazioni\ConfermataNotification;
 use App\Notifications\Prenotazioni\DaApprovareNotification;
 use App\Notifications\Prenotazioni\EventoEsauritoNotification;
+use App\Notifications\Prenotazioni\EventoRinviatoNotification;
 use App\Notifications\Prenotazioni\InApprovazioneNotification;
 use App\Notifications\Prenotazioni\InAttesaPagamentoNotification;
 use App\Notifications\Prenotazioni\InListaAttesaNotification;
@@ -219,6 +220,11 @@ class EmailAnteprimaService
                 'nome' => 'Prenotazione annullata',
                 'categoria' => 'Prenotazioni',
                 'descrizione' => 'All\'account quando la prenotazione viene annullata.',
+            ],
+            'prenotazione_evento_rinviato' => [
+                'nome' => 'Evento rinviato',
+                'categoria' => 'Prenotazioni',
+                'descrizione' => 'All\'account che ha prenotato, con il link per confermare o rinunciare.',
             ],
             'prenotazione_rifiutata' => [
                 'nome' => 'Prenotazione rifiutata',
@@ -421,6 +427,12 @@ class EmailAnteprimaService
                 new AnnullataNotification($this->prenotazioneCampione($associazione, Prenotazione::STATO_ANNULLATA, [
                     'motivo_annullamento' => 'Evento rinviato a data da destinarsi.',
                 ])),
+                $account,
+            ],
+            'prenotazione_evento_rinviato' => [
+                new EventoRinviatoNotification($this->prenotazioneCampione($associazione)->setRelation('evento', $this->eventoCampione($associazione)->forceFill([
+                    'rinviato_at' => now(), 'rinviato_dal' => now()->addDay()->setTime(18, 30), 'rinvio_entro' => now()->addDays(4), 'avviso_cambio' => 'È prevista pioggia tutto il giorno.',
+                ]))),
                 $account,
             ],
             'prenotazione_rifiutata' => [

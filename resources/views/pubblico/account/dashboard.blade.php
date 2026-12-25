@@ -36,7 +36,7 @@
                                              width="72" height="72" class="rounded border flex-shrink-0">
                                     @endif
                                     <div class="flex-grow-1">
-                                        <div class="fw-semibold">{{ $prenotazione->evento?->titolo }}</div>
+                                        <div class="fw-semibold">{{ $prenotazione->evento?->titolo }} @include('eventi._badge-cambio', ['evento' => $prenotazione->evento])</div>
                                         <div class="small text-muted">
                                             {{ $prenotazione->evento?->data_evento?->format('d/m/Y H:i') }}
                                             &middot; {{ $prenotazione->posti }} {{ $prenotazione->posti === 1 ? __('posto') : __('posti') }}

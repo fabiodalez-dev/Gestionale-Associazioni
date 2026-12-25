@@ -42,7 +42,9 @@
         // Motivo specifico per la CTA disabilitata (evento non prenotabile)
         $motivoChiusura = null;
         if (! $evento->isPrenotabile()) {
-            if ($evento->data_evento->isPast()) {
+            if ($evento->isAnnullato()) {
+                $motivoChiusura = __('L\'evento è stato annullato.');
+            } elseif ($evento->data_evento->isPast()) {
                 $motivoChiusura = __('L\'evento si è già svolto.');
             } elseif (! $evento->iscrizioni_aperte) {
                 $motivoChiusura = __('Le iscrizioni a questo evento sono chiuse.');
@@ -62,6 +64,12 @@
         ['nome' => $evento->titolo, 'url' => route('pubblico.eventi.show', ['associazione' => $associazione->slug, 'evento' => $evento->id])],
     ]])
 
+    @if ($evento->isAnnullato())
+        <div class="alert alert-danger" role="alert"><strong>{{ __('L\'evento è stato annullato.') }}</strong> {{ $evento->avviso_cambio }}</div>
+    @elseif ($evento->isRinviato())
+        <div class="alert alert-warning" role="alert"><strong>{{ __('L\'evento ha una nuova data.') }}</strong> {{ __('Prima era il :data.', ['data' => $evento->rinviato_dal?->format('d/m/Y H:i')]) }} {{ $evento->avviso_cambio }}</div>
+    @endif
+
     <div class="row g-4">
         <div class="col-lg-8">
             <div class="card evento-card shadow-sm">
@@ -80,7 +88,8 @@
                                 <i class="bi bi-person-badge me-1"></i>{{ __('Riservato ai soci') }}
                             </span>
                         @endif
-                        @if ($esaurito)
+                        @include('eventi._badge-cambio')
+                        @if ($esaurito && ! $evento->isAnnullato())
                             @if ($evento->lista_attesa_attiva)
                                 <span class="badge text-bg-warning">{{ __('Lista d\'attesa') }}</span>
                             @else
@@ -112,7 +121,7 @@
                         @if ($aPagamento && $evento->saldoEntro() !== null)
                             <li class="mb-1"><i class="bi bi-wallet2 me-2"></i>{{ __('Acconto del :percentuale% alla prenotazione, saldo entro il :data.', ['percentuale' => $evento->acconto_percentuale, 'data' => $evento->saldoEntro()->format('d/m/Y')]) }} {{ $evento->acconto_rimborsabile ? '' : __('L\'acconto non è rimborsabile se annulli tu.') }}</li>
                         @endif
-                        @if ($postiDisponibili !== null && ! $esaurito)
+                        @if ($postiDisponibili !== null && ! $esaurito && ! $evento->isAnnullato())
                             <li class="mb-1">
                                 <i class="bi bi-people me-2"></i>{{ $postiDisponibili }} {{ $postiDisponibili === 1 ? __('posto disponibile') : __('posti disponibili') }}
                             </li>

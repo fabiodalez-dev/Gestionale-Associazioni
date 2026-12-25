@@ -37,6 +37,7 @@
                                             @if ($occorrenza->data_evento->isPast())
                                                 <span class="badge bg-light text-muted">passato</span>
                                             @endif
+                                            @include('eventi._badge-cambio', ['evento' => $occorrenza])
                                         </td>
                                         <td class="text-center">
                                             @if ($occorrenza->stato_pubblicazione === \App\Models\Evento::STATO_PUBBLICATO)
@@ -54,11 +55,16 @@
                                                    class="btn btn-outline-secondary" title="Modifica occorrenza">
                                                     <i class="bi bi-pencil"></i>
                                                 </a>
+                                                @can('update', $occorrenza)
+                                                    <a href="{{ route('eventi.cambio.show', $occorrenza) }}" class="btn btn-outline-secondary" title="Annulla o rinvia questa data">
+                                                        <i class="bi bi-calendar-x"></i>
+                                                    </a>
+                                                @endcan
                                                 <form method="POST" action="{{ route('eventi.destroy', $occorrenza) }}" class="d-inline"
-                                                      data-conferma="Annullare SOLO questa occorrenza?">
+                                                      data-conferma="Eliminare SOLO questa occorrenza? Sparisce anche dal sito: per lasciarla con l'avviso usa «Annulla o rinvia».">
                                                     @csrf
                                                     @method('DELETE')
-                                                    <button type="submit" class="btn btn-outline-danger btn-sm" title="Annulla occorrenza"
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm" title="Elimina occorrenza"
                                                             style="border-top-left-radius:0;border-bottom-left-radius:0;">
                                                         <i class="bi bi-x-lg"></i>
                                                     </button>
@@ -72,12 +78,13 @@
                     </div>
                 </div>
                 <div class="card-footer bg-white">
+                    <p class="text-muted">«Annulla o rinvia» <i class="bi bi-calendar-x"></i> vale per una data sola: resta sul sito con l'avviso e le altre non cambiano. La modifica di tutta la serie non tocca annulli e rinvii.</p>
                     <form method="POST" action="{{ route('eventi.serie.destroy', $evento) }}"
-                          data-conferma="Annullare TUTTA la serie ({{ $occorrenze->count() }} eventi)?">
+                          data-conferma="Eliminare TUTTA la serie ({{ $occorrenze->count() }} eventi)?">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="btn btn-outline-danger">
-                            <i class="bi bi-trash me-1"></i>Annulla l'intera serie
+                            <i class="bi bi-trash me-1"></i>Elimina l'intera serie
                         </button>
                     </form>
                 </div>

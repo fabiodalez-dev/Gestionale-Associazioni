@@ -14,7 +14,7 @@ use App\Settings\GoogleCalendarSettings;
  */
 class EventoGoogleCalendarObserver
 {
-    private const CAMPI = ['titolo', 'descrizione', 'data_evento', 'data_fine', 'luogo', 'stato_pubblicazione'];
+    private const CAMPI = ['titolo', 'descrizione', 'data_evento', 'data_fine', 'luogo', 'stato_pubblicazione', 'annullato_at'];
 
     public function created(Evento $evento): void
     {

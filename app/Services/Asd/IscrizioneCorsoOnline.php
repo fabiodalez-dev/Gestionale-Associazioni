@@ -77,7 +77,7 @@ class IscrizioneCorsoOnline
                 ->where('corso_id', $corso->id)->where('attivo', true)->orderBy('nome')->get(),
             'posti' => $corso->capienza !== null && $periodi->isEmpty() ? max(0, $corso->capienza - $this->corsi->postiOccupati($corso)) : null,
             // Giorni e ore delle prossime lezioni, senza ripetizioni
-            'orari' => Evento::query()->withoutGlobalScopes()->whereNull('deleted_at')
+            'orari' => Evento::query()->withoutGlobalScopes()->whereNull('deleted_at')->nonAnnullati()
                 ->where('corso_id', $corso->id)->where('stato_pubblicazione', Evento::STATO_PUBBLICATO)
                 ->whereBetween('data_evento', [today(), today()->addDays(28)])->orderBy('data_evento')->get(['id', 'data_evento', 'data_fine'])
                 ->map(fn (Evento $l): string => $l->data_evento->translatedFormat('l H:i').($l->data_fine ? '–'.$l->data_fine->format('H:i') : ''))

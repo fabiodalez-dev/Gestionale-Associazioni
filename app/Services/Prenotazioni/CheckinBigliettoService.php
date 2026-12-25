@@ -80,8 +80,8 @@ class CheckinBigliettoService
             );
         }
 
-        // Evento eliminato (nel cestino): nessun ingresso per una data annullata
-        if ($prenotazione->evento === null) {
+        // Evento eliminato (nel cestino) o annullato: nessun ingresso
+        if ($prenotazione->evento === null || $prenotazione->evento->isAnnullato()) {
             return $this->nonValido($prenotazione, 'Evento annullato: il biglietto non è più valido.', 'evento_annullato');
         }
 

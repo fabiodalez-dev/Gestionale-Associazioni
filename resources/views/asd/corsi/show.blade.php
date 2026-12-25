@@ -146,7 +146,7 @@
             <tbody>
                 @foreach ($prossimeLezioni as $lezione)
                     <tr>
-                        <td class="text-nowrap">{{ $lezione->data_evento->translatedFormat('D d/m/Y') }}</td>
+                        <td class="text-nowrap">{{ $lezione->data_evento->translatedFormat('D d/m/Y') }} @include('eventi._badge-cambio', ['evento' => $lezione])</td>
                         <td class="text-nowrap">{{ $lezione->data_evento->format('H:i') }}{{ $lezione->data_fine ? '–'.$lezione->data_fine->format('H:i') : '' }}</td>
                         <td>{{ $lezione->luogo ?? '—' }}</td>
                         <td>
@@ -173,6 +173,7 @@
                         </td>
                         <td class="text-end">
                             @can('update', $lezione)
+                                <a href="{{ route('eventi.cambio.show', $lezione) }}" class="btn btn-sm btn-outline-secondary">Annulla o rinvia</a>
                                 <a href="{{ route('checkin-kiosk.show', $lezione) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-qr-code-scan me-1"></i>Kiosk</a>
                             @endcan
                         </td>

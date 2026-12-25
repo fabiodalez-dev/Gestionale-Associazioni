@@ -28,7 +28,7 @@ class FeedbackEventiService
      */
     public function inviaRichieste(): int
     {
-        $eventoIds = Evento::allTenants()
+        $eventoIds = Evento::allTenants()->nonAnnullati()
             ->whereBetween('data_evento', [
                 now()->subDay()->startOfDay(),
                 now()->subDay()->endOfDay(),

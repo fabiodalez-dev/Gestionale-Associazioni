@@ -46,6 +46,10 @@ class CheckinTesseraService
      */
     public function registra(Evento $evento, array $identificativo, ?string $utenteId, string $associazioneId, ?Utente $operatore = null): EsitoLettura
     {
+        if ($evento->isAnnullato()) {
+            return $this->errore(EsitoLettura::NON_VALIDO, 'Evento annullato: nessun check-in.', 'evento_annullato', 400);
+        }
+
         // Lezione di un corso con la modalità ASD attiva: certificato secondo
         // l'ambito scelto, carnet scalato al primo check-in
         $asd = $this->impostazioniAsd($associazioneId);

@@ -74,7 +74,12 @@ class DatiStrutturati
             'image' => $this->urlAssoluto($evento->immagine_url),
             'startDate' => $evento->data_evento->toIso8601String(),
             'endDate' => $evento->data_fine?->toIso8601String(),
-            'eventStatus' => 'https://schema.org/EventScheduled',
+            'eventStatus' => 'https://schema.org/'.match (true) {
+                $evento->isAnnullato() => 'EventCancelled',
+                $evento->isRinviato() => 'EventRescheduled',
+                default => 'EventScheduled',
+            },
+            'previousStartDate' => $evento->isRinviato() ? $evento->rinviato_dal?->toIso8601String() : null,
             'eventAttendanceMode' => ($luogo['@type'] ?? null) === 'VirtualLocation'
                 ? 'https://schema.org/OnlineEventAttendanceMode'
                 : 'https://schema.org/OfflineEventAttendanceMode',

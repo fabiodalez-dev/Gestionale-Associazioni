@@ -70,6 +70,7 @@
                             <tr>
                                 <td>
                                     <span class="fw-semibold">{{ $evento->titolo }}</span>
+                                    @include('eventi._badge-cambio')
                                     @if ($evento->isInSerie() && Route::has('eventi.serie.show'))
                                         <a href="{{ route('eventi.serie.show', $evento) }}" class="badge bg-info-subtle text-dark text-decoration-none" title="Gestisci la serie ricorrente">
                                             <i class="bi bi-arrow-repeat"></i> serie
@@ -113,6 +114,9 @@
                                         @can('update', $evento)
                                             <a href="{{ route('eventi.tariffe.index', $evento) }}" class="btn btn-outline-primary" title="Tariffe ed extra">
                                                 <i class="bi bi-tags"></i>
+                                            </a>
+                                            <a href="{{ route('eventi.cambio.show', $evento) }}" class="btn btn-outline-primary" title="Annulla o rinvia">
+                                                <i class="bi bi-calendar-x"></i>
                                             </a>
                                         @endcan
                                         <a href="{{ route('eventi.prenotazioni.index', $evento) }}" class="btn btn-outline-primary" title="Prenotazioni frontend">

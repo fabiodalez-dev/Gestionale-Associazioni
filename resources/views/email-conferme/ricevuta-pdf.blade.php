@@ -50,6 +50,10 @@
         Ricevuta n. {{ $ricevuta->numero }}/{{ $ricevuta->anno }} &mdash; emessa il {{ $ricevuta->emessa_at?->format('d/m/Y') ?? now()->format('d/m/Y') }}
     </div>
 
+    @if (! empty($verifica) && $verifica->isAnnullato())
+        <p class="nota-fiscale"><strong>Ricevuta annullata{{ $verifica->annullato_at ? ' il '.$verifica->annullato_at->format('d/m/Y') : '' }}: non vale più come attestazione di pagamento.</strong></p>
+    @endif
+
     <p>
         Si attesta che <strong>{{ filled($dati['intestatario']) ? $dati['intestatario'] : '—' }}</strong>
         @if (filled($dati['numero_socio'])) (socio n. {{ $dati['numero_socio'] }}) @endif

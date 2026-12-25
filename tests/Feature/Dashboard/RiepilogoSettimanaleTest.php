@@ -118,6 +118,21 @@ class RiepilogoSettimanaleTest extends TestCase
         $this->assertGuest('web');
     }
 
+    public function test_evento_annullato_e_i_suoi_turni_non_compaiono(): void
+    {
+        $evento = Evento::factory()->create(['associazione_id' => $this->associazione->id, 'data_evento' => '2026-11-14 18:00:00']);
+        Turno::factory()->create(['associazione_id' => $this->associazione->id, 'evento_id' => $evento->id, 'data' => '2026-11-14', 'posti' => 2, 'stato' => Turno::STATO_APERTO]);
+        $prima = $this->righe($this->admin);
+        $this->assertArrayHasKey('Eventi dei prossimi 14 giorni', $prima);
+        $this->assertArrayHasKey('Turni scoperti dei prossimi 14 giorni', $prima);
+
+        $evento->forceFill(['annullato_at' => now()])->save();
+
+        $dopo = $this->righe($this->admin);
+        $this->assertArrayNotHasKey('Eventi dei prossimi 14 giorni', $dopo);
+        $this->assertArrayNotHasKey('Turni scoperti dei prossimi 14 giorni', $dopo);
+    }
+
     public function test_responsabile_di_sede_vede_solo_la_sua(): void
     {
         [$nord, $sud] = array_map(fn (string $nome) => Sede::query()->create(['associazione_id' => $this->associazione->id, 'nome' => $nome]), ['Nord', 'Sud']);

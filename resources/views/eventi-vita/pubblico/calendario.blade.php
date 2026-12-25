@@ -55,13 +55,13 @@
                                     <div class="small fw-semibold mb-1 {{ $chiave === $oggi ? 'text-primary' : '' }}">{{ $giorno->day }}</div>
                                     @foreach ($eventiGiorno as $evento)
                                         <a href="{{ route('pubblico.eventi.show', ['associazione' => $associazione->slug, 'evento' => $evento->id]) }}"
-                                           class="d-block text-decoration-none text-truncate small mb-1 px-1 rounded bg-success-subtle"
+                                           class="d-block text-decoration-none text-truncate small mb-1 px-1 rounded {{ $evento->isAnnullato() ? 'bg-danger-subtle' : 'bg-success-subtle' }}"
                                            title="{{ $evento->titolo }} — {{ $evento->data_evento->format('H:i') }}">
                                             {{ $evento->data_evento->format('H:i') }}
                                             @if ($evento->solo_soci)
                                                 <i class="bi bi-person-badge" title="{{ __('Riservato ai soci') }}"></i>
                                             @endif
-                                            {{ $evento->titolo }}
+                                            {{ $evento->isAnnullato() ? __('Annullato').':' : '' }} {{ $evento->titolo }}
                                         </a>
                                     @endforeach
                                 </td>

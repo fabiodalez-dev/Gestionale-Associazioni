@@ -9,6 +9,7 @@ use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\Ricevuta;
 use App\Models\RicevutaCounter;
+use App\Models\RimborsoPrenotazione;
 use App\Models\Socio;
 use App\Services\Asd\NotaFiscaleRicevuta;
 use App\Services\Economia\EstrattoContoService;
@@ -153,7 +154,8 @@ class RicevutaService
      * l'account stesso. Null se la prenotazione non risulta pagata.
      *
      * Con acconto e saldo la ricevuta è di un singolo versamento: quello
-     * indicato, altrimenti l'ultimo.
+     * indicato, altrimenti l'ultimo. Un versamento già rimborsato non ne
+     * ottiene una nuova; quella già emessa resta, annullata.
      */
     public function emettiPerPrenotazione(Prenotazione $prenotazione, ?string $pagamentoId = null): ?Ricevuta
     {
@@ -177,6 +179,9 @@ class RicevutaService
         try {
             return DB::transaction(function () use ($prenotazione, $parziale, $origine): ?Ricevuta {
                 $prenotazione = Prenotazione::query()->withoutGlobalScopes()->whereKey($prenotazione->getKey())->lockForUpdate()->first();
+                if (RimborsoPrenotazione::fatto((string) array_values($origine)[0])) {
+                    return null;
+                }
                 $pagataIl = $parziale->pagato_at ?? $prenotazione?->pagata_at;
                 if ($prenotazione === null || $pagataIl === null || (float) $prenotazione->importo_totale <= 0) {
                     return null;

@@ -127,7 +127,7 @@ class RiepilogoSettimanale
     private function eventi(Carbon $oggi): ?array
     {
         // Le lezioni dei corsi si ripetono ogni settimana: qui farebbero solo rumore
-        $eventi = Evento::query()->conPostiOccupati()->whereNull('corso_id')->where('stato_pubblicazione', '!=', Evento::STATO_ARCHIVIATO)
+        $eventi = Evento::query()->nonAnnullati()->conPostiOccupati()->whereNull('corso_id')->where('stato_pubblicazione', '!=', Evento::STATO_ARCHIVIATO)
             ->whereDate('data_evento', '>=', $oggi->toDateString())->whereDate('data_evento', '<=', $oggi->copy()->addDays(self::GIORNI)->toDateString())
             ->orderBy('data_evento')->get();
         if ($eventi->isEmpty()) {
@@ -142,6 +142,7 @@ class RiepilogoSettimanale
     private function turni(Carbon $oggi): ?array
     {
         $scoperti = Turno::query()->aperti()
+            ->whereDoesntHave('evento', fn (Builder $q) => $q->withoutGlobalScopes()->whereNotNull('annullato_at'))
             ->whereDate('data', '>=', $oggi->toDateString())->whereDate('data', '<=', $oggi->copy()->addDays(self::GIORNI)->toDateString())
             // Un volontario di un'altra sede occupa il posto anche per chi non lo vede
             ->withCount(['assegnazioni as occupati' => fn (Builder $q) => $q->withoutGlobalScope('sede')->whereIn('stato', [TurnoAssegnazione::STATO_PROPOSTO, TurnoAssegnazione::STATO_CONFERMATO])])

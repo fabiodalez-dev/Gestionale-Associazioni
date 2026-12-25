@@ -94,7 +94,7 @@ class AreaIstruttore
 
     public function appelloAperto(Evento $lezione): bool
     {
-        return $lezione->data_evento->betweenIncluded(today()->subDays(self::GIORNI_APPELLO), today()->endOfDay());
+        return ! $lezione->isAnnullato() && $lezione->data_evento->betweenIncluded(today()->subDays(self::GIORNI_APPELLO), today()->endOfDay());
     }
 
     /**

@@ -70,7 +70,7 @@
                                         @foreach ($eventiGiorno as $evento)
                                             <a href="{{ route('eventi.index', ['edit' => $evento->id]) }}"
                                                class="d-block text-decoration-none text-truncate small mb-1 px-1 rounded
-                                                      {{ $evento->stato_pubblicazione === \App\Models\Evento::STATO_PUBBLICATO ? 'bg-success-subtle' : 'bg-secondary-subtle' }}"
+                                                      {{ $evento->isAnnullato() ? 'bg-danger-subtle' : ($evento->stato_pubblicazione === \App\Models\Evento::STATO_PUBBLICATO ? 'bg-success-subtle' : 'bg-secondary-subtle') }}"
                                                title="{{ $evento->titolo }} — {{ $evento->data_evento->format('H:i') }}">
                                                 {{ $evento->data_evento->format('H:i') }}
                                                 @if ($evento->isInSerie())
@@ -79,7 +79,7 @@
                                                 @if ($evento->solo_soci)
                                                     <i class="bi bi-person-badge"></i>
                                                 @endif
-                                                {{ $evento->titolo }}
+                                                {{ $evento->isAnnullato() ? 'Annullato:' : '' }} {{ $evento->titolo }}
                                             </a>
                                         @endforeach
                                     </td>

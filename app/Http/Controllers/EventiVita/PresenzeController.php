@@ -50,6 +50,9 @@ class PresenzeController extends Controller
     public function store(PresenzeBulkRequest $request, Evento $evento, PresenzeSociService $presenze): RedirectResponse
     {
         $this->authorize('registraPresenze', $evento);
+        if ($evento->isAnnullato()) {
+            return redirect()->route('eventi.presenze.index', $evento)->with('error', 'Evento annullato: nessuna presenza da registrare.');
+        }
 
         // Check-in e registrazione dei soci nella stessa transazione: se la
         // seconda fallisce le prenotazioni non risultano segnate a metà

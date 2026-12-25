@@ -67,7 +67,7 @@ class SincronizzaEventoGoogleCalendar implements ShouldQueue
         }
 
         try {
-            if ($evento->trashed() || $evento->stato_pubblicazione === Evento::STATO_BOZZA) {
+            if ($evento->trashed() || $evento->isAnnullato() || $evento->stato_pubblicazione === Evento::STATO_BOZZA) {
                 if (filled($evento->google_event_id)) {
                     $calendario->elimina($impostazioni, (string) $evento->google_event_id);
                     $evento->forceFill(['google_event_id' => null])->saveQuietly();

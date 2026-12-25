@@ -3,6 +3,7 @@
 namespace App\Notifications\Prenotazioni;
 
 use App\Models\PagamentoPrenotazione;
+use App\Models\Prenotazione;
 use Illuminate\Notifications\Messages\MailMessage;
 
 /**
@@ -22,11 +23,19 @@ class AnnullataNotification extends PrenotazioneNotification
             $message->line('Motivo: '.$this->prenotazione->motivo_annullamento.'.');
         }
 
-        if ($this->prenotazione->versato() > 0) {
+        // Annullo o rinuncia per colpa dell'evento: ciò che è versato va restituito tutto
+        $evento = $this->evento();
+        if ($this->prenotazione->versato() > 0 && ($evento?->isAnnullato() || $this->prenotazione->rinvio_risposta === Prenotazione::RINVIO_RINUNCIA)) {
+            $message->line('L\'associazione ti restituirà ciò che hai pagato: € '.number_format($this->prenotazione->versato(), 2, ',', '.').'. Non devi fare nulla.');
+        } elseif ($this->prenotazione->versato() > 0) {
             $nonRimborsabile = $this->prenotazione->pagamenti->contains(fn (PagamentoPrenotazione $p) => $p->tipo === PagamentoPrenotazione::ACCONTO && $p->pagato_at !== null && ! $p->rimborsabile);
             $message->line($nonRimborsabile
                 ? 'Se hai annullato tu, l\'acconto non è rimborsabile. Per ogni altro rimborso verrai contattato dall\'associazione.'
                 : 'Per l\'eventuale rimborso verrai contattato dall\'associazione.');
+        }
+
+        if ($evento === null || $evento->trashed() || $evento->isAnnullato()) {
+            return $message->salutation('A presto!');
         }
 
         return $message

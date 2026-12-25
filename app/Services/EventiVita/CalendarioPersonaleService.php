@@ -69,7 +69,12 @@ class CalendarioPersonaleService
         $eventiPrenotati = $accountIds->isEmpty() ? collect() : Prenotazione::query()->withoutGlobalScopes()
             ->where('associazione_id', $associazione->id)
             ->whereIn('account_id', $accountIds)
-            ->whereIn('stato', Prenotazione::STATI_ATTIVI)
+            // Annullate insieme all'evento: la voce resta, segnata annullata,
+            // perché chi l'ha già sul telefono la veda cambiare
+            ->where(fn ($q) => $q->whereIn('stato', Prenotazione::STATI_ATTIVI)
+                ->orWhere(fn ($w) => $w->where('stato', Prenotazione::STATO_ANNULLATA)
+                    ->whereIn('evento_id', Evento::query()->withoutGlobalScopes()->where('associazione_id', $associazione->id)
+                        ->whereNotNull('annullato_at')->whereColumn('eventi.annullato_at', 'prenotazioni.annullata_at')->select('id'))))
             ->pluck('evento_id');
 
         $eventi = Evento::query()->withoutGlobalScopes()

@@ -435,3 +435,14 @@ Implementare con Policies; il vincolo *hard* irrinunciabile è lo scoping tenant
   in migrazione spostare i file nel nuovo disk e riscrivere il path.
 - I valori enum sono stringhe italiane esatte: mantenerle nelle Enum per non dover
   trasformare i dati.
+
+### Documenti per i soci e libri sociali
+- Un documento ha tre livelli: interno, per i soci (`visibile_ai_soci`), pubblico (`pubblico`). Pubblico vince e azzera l'altro.
+  Un documento per i soci non ha link temporanei: quelli creati prima rispondono 404.
+- Un verbale si mostra ai soci solo se è di assemblea e approvato; `azzeraApprovazione()` lo nasconde di nuovo.
+- `richieste_consultazione` è il registro delle richieste di vedere i libri sociali, con termine (dalle impostazioni
+  dell'associazione) ed esito: appuntamento, copia a tempo o respinta. Il libro dei soci non si dà mai in copia.
+- La copia a tempo (`condivisi/copie/{id}`, link firmato) riporta il nome di chi l'ha chiesta e a ogni apertura
+  ricontrolla scadenza, verbale ancora approvato e persona ancora socia, o tutela ancora valida.
+- Chi segue lo stesso socio (altro tutore, minorenne) vede libro, data e stato di una richiesta; testo, risposta e copia
+  solo chi l'ha fatta (`SocioInPagina::scrittaDaMe()`).

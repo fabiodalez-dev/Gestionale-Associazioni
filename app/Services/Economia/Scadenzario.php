@@ -20,6 +20,7 @@ use App\Models\PolizzaVolontari;
 use App\Models\PraticaRegistro;
 use App\Models\Quota;
 use App\Models\RaccoltaFondi;
+use App\Models\RichiestaConsultazione;
 use App\Models\RichiestaInteressato;
 use App\Models\RichiestaIscrizione;
 use App\Models\RimborsoSpese;
@@ -62,6 +63,7 @@ class Scadenzario
         'lotteria' => [['ticket-perforated', 'warning', 'Lotteria o pesca'], [ManifestazioneSorte::class]],
         'convenzione' => [['percent', 'primary', 'Convenzione'], [Convenzione::class]],
         'ricorrente' => [['arrow-repeat', 'secondary', 'Movimento ricorrente'], [MovimentoRicorrente::class]],
+        'consultazione' => [['journal-bookmark', 'info', 'Consultazione libri'], [RichiestaConsultazione::class]],
     ];
 
     /**

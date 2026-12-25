@@ -102,6 +102,9 @@
                             @else
                                 <span class="badge bg-warning text-dark">In attesa</span>
                             @endif
+                            @if ($verbale->visibile_ai_soci)
+                                <span class="badge bg-info-subtle text-info-emphasis border"><i class="bi bi-people me-1"></i>Per i soci</span>
+                            @endif
                         </td>
                         <td>
                             @php $firmati = $verbale->firmatari->whereNotNull('firmato_at')->count(); @endphp
@@ -137,6 +140,10 @@
                                         <i class="bi bi-check-lg"></i>
                                     </button>
                                 </form>
+                                @endcan
+                            @elseif (in_array($verbale->tipo_riunione, $assemblee, true))
+                                @can('update', $verbale)
+                                    @include('documenti-verbali-scadenze._visibilita-soci', ['azione' => route('verbali.visibilita', $verbale), 'visibile' => $verbale->visibile_ai_soci, 'conferma' => 'Mostrare questo verbale a tutti i soci? Leggeranno anche i nomi scritti tra i presenti e nel testo. Gli allegati restano riservati.'])
                                 @endcan
                             @endif
                             @can('delete', $verbale)

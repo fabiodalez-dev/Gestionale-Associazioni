@@ -381,6 +381,17 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
     }
 
     /**
+     * Legge documenti, testi e richieste dei soci, con la sua password o da un
+     * account collegato: né cessato, né in attesa, né solo tesserato.
+     */
+    public function partecipaAllaVitaSociale(): bool
+    {
+        return ! $this->trashed()
+            && in_array($this->stato, self::STATI_CON_ACCESSO_AREA_SOCI, true)
+            && $this->isSocioEffettivo();
+    }
+
+    /**
      * Vero se lo stato attuale revoca il calendario personale: sospeso,
      * cessato o senza accesso all'area soci.
      */

@@ -22,6 +22,7 @@ use App\Models\MovimentoIngresso;
 use App\Models\NotaSocio;
 use App\Models\OpportunitaCrm;
 use App\Models\PromemoriaInviato;
+use App\Models\RichiestaConsultazione;
 use App\Models\RichiestaIscrizione;
 use App\Models\RichiestaModificaDati;
 use App\Models\RispostaModulo;
@@ -47,7 +48,7 @@ class AnonimizzaSocio
     private const DA_CANCELLARE = [
         NotaSocio::class, ValoreCampoPersonalizzato::class, StoricoAttivitaSocio::class, SocioTag::class, EmailLog::class, EmailQueue::class,
         RubricaScheda::class, DiscussioneProfilo::class, DiscussioneIscrizione::class, IscrizionePush::class, SchedaMinore::class, MovimentoIngresso::class,
-        PromemoriaInviato::class, RichiestaModificaDati::class, FirmaModulo::class, Tutela::class, CandidaturaVolontario::class,
+        PromemoriaInviato::class, RichiestaModificaDati::class, FirmaModulo::class, Tutela::class, CandidaturaVolontario::class, RichiestaConsultazione::class,
     ];
 
     /** Righe con file da togliere dal disco: si eliminano una alla volta. */

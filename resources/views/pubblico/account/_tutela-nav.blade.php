@@ -3,6 +3,9 @@
     <a href="{{ route('pubblico.account.tutele.show', [$associazione->slug, $tutela]) }}">{{ __('Tessera e quote') }}</a>
     <a href="{{ route('pubblico.account.tutele.prenotazioni', [$associazione->slug, $tutela]) }}">{{ __('Prenotazioni') }}</a>
     <a href="{{ route('pubblico.account.tutele.modifica-dati', [$associazione->slug, $tutela]) }}">{{ __('Modifica dati') }}</a>
+    @if ($tutela->socio->partecipaAllaVitaSociale())
+        <a href="{{ route('pubblico.account.tutele.documenti', [$associazione->slug, $tutela]) }}">{{ __('Documenti') }}</a>
+    @endif
     @if ($associazione->asd()->attiva)
         <a href="{{ route('pubblico.account.tutele.convocazioni', [$associazione->slug, $tutela]) }}">{{ __('Convocazioni') }}</a>
     @endif

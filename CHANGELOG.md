@@ -16,6 +16,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Statuto e informativa nei moduli di iscrizione.** In Configurazioni → Moduli pubblici si scelgono tra i documenti pubblicati in Trasparenza. I moduli li collegano; l'accettazione dello Statuto si accende a parte, e con la risposta restano registrati il nome del documento e l'impronta del file. L'informativa ora si dichiara «letta», non più accettata. Nell'iscrizione online l'email di conferma contiene i link e il riepilogo, dopo il clic, anche i PDF: insieme fino a 5 MB, oltre restano solo i link. I documenti pubblici si aprono nel browser se sono PDF o immagini, con il download come alternativa. Se un documento non è più pubblico, il modulo continua senza (#212).
 - **Conferma dell'iscrizione e ritorno al sito.** Chi compila il modulo di iscrizione senza un account trova una pagina dedicata: a quale indirizzo è partita l'email, quanto vale il link e cosa fare se non arriva. Dopo il clic sul link un'altra pagina dice se la richiesta è in valutazione o se l'iscrizione è già attiva; se il link è scaduto o già usato, lo spiega. In Configurazioni → Moduli pubblici si scrive il sito dell'associazione: il pulsante finale riporta lì. Aggiungendo `?ritorno=` al link del modulo si torna a una pagina precisa dello stesso sito; gli altri indirizzi vengono ignorati. Senza un sito nelle impostazioni si torna al mini-sito, come prima (#212).
 
+### Correzioni
+
+- **Notifiche di Stripe e PayPal rifiutate.** Il gestionale rispondeva «419» alle notifiche dei due servizi: con Stripe il cliente pagava ma la quota, la prenotazione o la donazione restava da pagare; con PayPal l'incasso non partiva. Ora le notifiche arrivano al gestionale, che ne verifica la firma. Chi usa Stripe controlli nel suo pannello le notifiche fallite: da lì si possono rimandare.
+
 ## [0.11.1] - 2026-12-24
 
 Quote e pagamenti nella scheda del socio e quattro correzioni. Nessuna migration e nessuna nuova variabile di configurazione.

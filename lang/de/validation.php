@@ -78,6 +78,7 @@ return [
         'importo' => 'Betrag',
         'frequenza' => 'Häufigkeit',
         'posti' => 'Plätze',
+        'messaggio' => 'Nachricht',
         'privacy' => 'Datenschutzerklärung',
         'tutore_nome' => 'Name der erziehungsberechtigten Person',
         'tutore_telefono' => 'Telefon der erziehungsberechtigten Person',

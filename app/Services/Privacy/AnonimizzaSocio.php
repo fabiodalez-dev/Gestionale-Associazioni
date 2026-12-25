@@ -5,6 +5,7 @@ namespace App\Services\Privacy;
 use App\Models\Abilitazione;
 use App\Models\CalendarioFeedToken;
 use App\Models\CandidatoSeduta;
+use App\Models\CandidaturaVolontario;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Consenso;
 use App\Models\DiscussioneIscrizione;
@@ -46,7 +47,7 @@ class AnonimizzaSocio
     private const DA_CANCELLARE = [
         NotaSocio::class, ValoreCampoPersonalizzato::class, StoricoAttivitaSocio::class, SocioTag::class, EmailLog::class, EmailQueue::class,
         RubricaScheda::class, DiscussioneProfilo::class, DiscussioneIscrizione::class, IscrizionePush::class, SchedaMinore::class, MovimentoIngresso::class,
-        PromemoriaInviato::class, RichiestaModificaDati::class, FirmaModulo::class, Tutela::class,
+        PromemoriaInviato::class, RichiestaModificaDati::class, FirmaModulo::class, Tutela::class, CandidaturaVolontario::class,
     ];
 
     /** Righe con file da togliere dal disco: si eliminano una alla volta. */

@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Models\Mansione;
 use App\Models\Utente;
 use App\Policies\Concerns\AuthorizesModulePermissions;
+use App\Support\PerimetroSedi;
 
 /**
  * Mansioni/competenze (f.2 del piano "Organizzazione 3"): tassonomia di
@@ -44,6 +45,13 @@ class MansionePolicy
     {
         return $this->allowed($utente, 'volontari.update', self::FALLBACK)
             && $this->stessoTenant($utente, $mansione);
+    }
+
+    /** Mostrarla sul sito o toglierla: chi è limitato a delle sedi non tocca quelle delle altre. */
+    public function pubblica(Utente $utente, Mansione $mansione): bool
+    {
+        return $this->update($utente, $mansione)
+            && (! $mansione->pubblica || PerimetroSedi::puoModificare($utente, $mansione));
     }
 
     public function delete(Utente $utente, Mansione $mansione): bool

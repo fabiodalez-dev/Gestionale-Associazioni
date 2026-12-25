@@ -553,6 +553,40 @@ CREATE TABLE `candidature` (
   CONSTRAINT `candidature_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `candidature_volontari`;
+CREATE TABLE `candidature_volontari` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `mansione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `posizione` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `sede_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nome` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `cognome` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `telefono` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `data_nascita` date NOT NULL,
+  `tutore_nome` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `tutore_telefono` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `tutore_email` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `messaggio` text COLLATE utf8mb4_unicode_ci,
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'nuova',
+  `note` text COLLATE utf8mb4_unicode_ci,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `decisa_il` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `candidature_volontari_mansione_id_foreign` (`mansione_id`),
+  KEY `candidature_volontari_sede_id_foreign` (`sede_id`),
+  KEY `candidature_volontari_socio_id_foreign` (`socio_id`),
+  KEY `idx_candidature_vol_stato` (`associazione_id`,`stato`,`created_at`),
+  KEY `idx_candidature_vol_email` (`associazione_id`,`email`),
+  CONSTRAINT `candidature_volontari_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `candidature_volontari_mansione_id_foreign` FOREIGN KEY (`mansione_id`) REFERENCES `mansioni` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `candidature_volontari_sede_id_foreign` FOREIGN KEY (`sede_id`) REFERENCES `sedi` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `candidature_volontari_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `cariche`;
 CREATE TABLE `cariche` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -2306,10 +2340,16 @@ CREATE TABLE `mansioni` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `valore_orario` decimal(6,2) DEFAULT NULL,
+  `pubblica` tinyint(1) NOT NULL DEFAULT '0',
+  `impegno` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `cosa_serve` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `sede_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_mansioni_assoc_nome` (`associazione_id`,`nome`),
   KEY `mansioni_associazione_id_index` (`associazione_id`),
-  CONSTRAINT `mansioni_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+  KEY `mansioni_sede_id_foreign` (`sede_id`),
+  CONSTRAINT `mansioni_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `mansioni_sede_id_foreign` FOREIGN KEY (`sede_id`) REFERENCES `sedi` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `manuale_esecuzioni`;
@@ -5305,6 +5345,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_170012_add_tipo_to_esportazioni_table', 1),
 ('2026_12_26_180000_create_beneficiari_tables', 1),
 ('2026_12_26_180001_create_attestati_partecipazione_table', 1),
+('2026_12_26_190001_create_candidature_volontari_table', 1),
 ('2026_12_26_260000_add_disegno_to_tessera_templates', 1),
 ('2026_12_26_290001_add_documento_to_consensi', 1),
 ('2026_12_26_300001_add_google_to_utenti_table', 1);

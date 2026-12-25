@@ -7,6 +7,7 @@ use App\Models\Concerns\HasDefaultActivityLog;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
@@ -27,11 +28,25 @@ class Mansione extends Model
         'nome',
         'descrizione',
         'valore_orario',
+        'pubblica',
+        'impegno',
+        'cosa_serve',
+        'sede_id',
     ];
 
     protected function casts(): array
     {
-        return ['valore_orario' => 'decimal:2'];
+        return ['valore_orario' => 'decimal:2', 'pubblica' => 'boolean'];
+    }
+
+    /**
+     * Dove si svolge, per le posizioni mostrate sul sito.
+     *
+     * @return BelongsTo<Sede, $this>
+     */
+    public function sede(): BelongsTo
+    {
+        return $this->belongsTo(Sede::class, 'sede_id');
     }
 
     /**

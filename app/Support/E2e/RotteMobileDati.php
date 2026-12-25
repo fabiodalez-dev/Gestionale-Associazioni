@@ -12,6 +12,7 @@ use App\Models\Attrezzatura;
 use App\Models\Bando;
 use App\Models\Beneficiario;
 use App\Models\BilancioSociale;
+use App\Models\CandidaturaVolontario;
 use App\Models\Carnet;
 use App\Models\CarnetMovimento;
 use App\Models\CompensoIstruttore;
@@ -42,6 +43,7 @@ use App\Models\Istruttore;
 use App\Models\Lettera;
 use App\Models\MandatoSepa;
 use App\Models\ManifestazioneSorte;
+use App\Models\Mansione;
 use App\Models\ManualeEsecuzione;
 use App\Models\ManualePagina;
 use App\Models\ModelloEsportazione;
@@ -125,6 +127,7 @@ final class RotteMobileDati
             $this->preparaModulo($tenant);
             $this->preparaDisegnoTessera($tenant);
             $this->preparaModelloEsportazione($tenant);
+            $this->preparaVolontariato($tenant);
 
             return;
         }
@@ -186,6 +189,7 @@ final class RotteMobileDati
         $this->preparaModulo($tenant);
         $this->preparaDisegnoTessera($tenant);
         $this->preparaModelloEsportazione($tenant);
+        $this->preparaVolontariato($tenant);
 
         Quota::factory()->create([
             'associazione_id' => $id,
@@ -464,6 +468,14 @@ final class RotteMobileDati
                 ['campo' => 'cognome', 'intestazione' => 'Cognome', 'valore' => null],
                 ['campo' => 'fisso', 'intestazione' => 'Codice della società', 'valore' => 'ASD-0001'],
             ],
+        ]);
+    }
+
+    private function preparaVolontariato(Associazione $tenant): void
+    {
+        $posizione = Mansione::withoutGlobalScopes()->firstOrCreate(['associazione_id' => $tenant->id, 'nome' => 'Accoglienza e2e agli eventi con un nome lungo'], ['pubblica' => true, 'impegno' => 'Due sere al mese', 'cosa_serve' => 'Pazienza e un sorriso']);
+        CandidaturaVolontario::withoutGlobalScopes()->firstOrCreate(['associazione_id' => $tenant->id, 'email' => 'una.persona.con.indirizzo.lungo@example.com'], [
+            'mansione_id' => $posizione->id, 'posizione' => $posizione->nome, 'nome' => 'Maria Vittoria', 'cognome' => 'Mobile Con Un Cognome Lungo', 'data_nascita' => '1990-01-01',
         ]);
     }
 

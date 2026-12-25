@@ -58,7 +58,8 @@ class Tutela extends Model
             ->whereNull('revocata_at')
             ->whereDate('valida_dal', '<=', $oggi->toDateString())
             ->where(fn (Builder $query) => $query->whereNull('valida_al')->orWhereDate('valida_al', '>=', $oggi->toDateString()))
-            ->whereHas('socio', fn (Builder $query) => $query
+            // L'associazione è già scritta: chi è entrato altrove nello stesso browser non la cambia
+            ->whereHas('socio', fn (Builder $query) => $query->withoutGlobalScopes(['associazione', 'sede'])
                 ->where('associazione_id', $associazioneId)
                 ->whereDate('data_nascita', '>', $oggi->copy()->subYearsNoOverflow(18)->toDateString())
                 ->whereDate('data_nascita', '<=', $oggi->toDateString()));

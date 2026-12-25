@@ -54,22 +54,13 @@ final class SocioInPagina
     }
 
     /**
-     * Una cosa scritta per questo socio l'ha scritta chi guarda? Il socio si
-     * ritrova sia dall'area soci sia dal suo account; ogni tutore vede solo le sue.
+     * Una cosa scritta per questo socio l'ha scritta chi guarda? Il socio ritrova
+     * le sue da ogni porta, anche se nel frattempo ha chiuso l'account del sito;
+     * ogni tutore vede solo quelle scritte da sé.
      */
     public function scrittaDaMe(?string $accountId, bool $daTutore): bool
     {
-        if ($this->tutela !== null || $daTutore) {
-            return $this->tutela !== null && $daTutore && $accountId === $this->account?->id;
-        }
-
-        return $accountId === null || $accountId === $this->accountDelSocio();
-    }
-
-    private function accountDelSocio(): ?string
-    {
-        return $this->account->id ?? once(fn (): ?string => Account::query()->withoutGlobalScope('associazione')
-            ->where('associazione_id', $this->socio->associazione_id)->where('socio_id', $this->socio->id)->value('id'));
+        return $this->tutela === null ? ! $daTutore : $daTutore && $accountId === $this->account?->id;
     }
 
     /** La stessa pagina nella stessa area. */

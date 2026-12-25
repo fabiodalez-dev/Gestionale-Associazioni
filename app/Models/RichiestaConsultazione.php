@@ -107,16 +107,15 @@ class RichiestaConsultazione extends Model implements HaScadenze
         return $this->esito === self::ESITO_COPIA
             && $this->copia_scade_il?->isFuture() === true
             && $socio !== null && $socio->partecipaAllaVitaSociale()
-            && ($this->account_id === null ? ! $this->da_tutore : $this->accountAncoraValido($socio))
+            && (! $this->da_tutore || $this->tutoreAncoraValido($socio))
             && $this->verbaliPossibili()->whereKey($this->verbale_id)->exists();
     }
 
-    private function accountAncoraValido(Socio $socio): bool
+    private function tutoreAncoraValido(Socio $socio): bool
     {
         $account = $this->account()->withoutGlobalScope('associazione')->first();
 
-        return $account !== null && $account->isAttivo()
-            && ($account->socio_id === $socio->id || Tutela::attivePer($account)->where('socio_id', $socio->id)->exists());
+        return $account !== null && $account->isAttivo() && Tutela::attivePer($account)->where('socio_id', $socio->id)->exists();
     }
 
     public static function scadenze(\DateTimeInterface $dal, \DateTimeInterface $al): array

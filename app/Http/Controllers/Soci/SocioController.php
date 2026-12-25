@@ -94,6 +94,7 @@ class SocioController extends Controller
         if ($request->boolean('ajax')) {
             return response()->json([
                 'count' => $soci->total(),
+                'filtri' => $filter->params(),
                 'html' => view('soci.partials.lista', [
                     'soci' => $soci,
                     'associazione' => $associazione,

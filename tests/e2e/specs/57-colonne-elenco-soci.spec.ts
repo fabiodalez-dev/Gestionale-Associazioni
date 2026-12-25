@@ -83,6 +83,14 @@ test.describe('Colonne e ordine dell\'elenco soci', () => {
         await expect(page.locator('[data-stato="Attivo"]')).toHaveClass(/active/);
         await expect(page.locator('[data-stato="all"]')).not.toHaveClass(/active/);
 
+        // La scheda aggiornata apre la pagina, non i dati della ricerca
+        await page.locator('[data-stato="all"]').click();
+        await expect(page).not.toHaveURL(/ajax=/);
+        await expect(page.locator('#status')).toHaveValue('all');
+        await expect(page.locator('#search')).toHaveValue('E2E');
+        await page.locator('[data-stato="Attivo"]').click();
+        await expect(page.locator('#status')).toHaveValue('Attivo');
+
         const nome = `Filtri in uso ${Date.now()}`;
         await page.getByPlaceholder('Nome preset').fill(nome);
         await page.getByRole('button', { name: 'Salva filtri' }).click();

@@ -694,9 +694,8 @@ class Percorso01_AdesioneAccountTest extends TestCase
                 'email' => 'giulia.verdi@example.com',
                 'privacy' => '1',
             ]))
-            ->assertRedirect($this->urlTenant())
-            ->assertSessionDoesntHaveErrors()
-            ->assertSessionHas('success');
+            ->assertRedirect($this->urlTenant('iscriviti/inviata'))
+            ->assertSessionDoesntHaveErrors();
 
         $this->assertSame(1, RichiestaIscrizione::allTenants()->count());
         $this->assertSame(1, Socio::allTenants()->count());
@@ -1095,8 +1094,7 @@ class Percorso01_AdesioneAccountTest extends TestCase
             'codice_fiscale' => 'NRELCU90A01F205X',
             'privacy' => '1',
         ]))
-            ->assertRedirect($this->urlTenant())
-            ->assertSessionHas('success');
+            ->assertRedirect($this->urlTenant('iscriviti/ricevuta'));
 
         $richiesta = RichiestaIscrizione::allTenants()->whereNull('account_id')->sole();
         $this->assertSame(RichiestaIscrizione::STATO_IN_ATTESA, $richiesta->stato);

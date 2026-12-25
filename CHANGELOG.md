@@ -14,6 +14,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Riepilogo settimanale per email.** Un messaggio alla settimana con domande di iscrizione, quote incassate e scadute, scadenze dei prossimi 14 giorni, eventi con i posti prenotati, turni scoperti, indirizzi email da correggere e saldi dei conti. Ogni riga porta alla pagina giusta. Ognuno riceve solo ciò che può vedere, per le sue sedi, senza nomi di persone. È spento: ognuno lo accende dal profilo e sceglie il giorno, e la dashboard lo propone una volta. Se non c'è niente da dire l'email non parte.
 - **Editor per disegnare la tessera.** Da Tessere → Template il pulsante «Disegna la tessera» apre un editor della tessera formato carta: sfondo caricato o a colore pieno e, sopra, i dati del socio, testi, logo, foto, QR e forme, da trascinare o spostare con tastiera e campi in millimetri. Si parte da quattro disposizioni e si controlla con un nome molto lungo e con l'anteprima in PDF. Il disegno, anche con il retro, può valere per tutti o per un tipo di socio e si usa per card CR80, fogli A4 da 10, stampa massiva e area soci. Finché non si preme «Usa questo disegno» resta la tessera classica, e ci si torna con un clic. Codice fiscale, indirizzo e contatti non si possono mettere, e sull'A4 da 10 lo sfondo perde circa un millimetro ai lati (#209).
 
+### Correzioni
+
+- **Notifiche di Stripe e PayPal rifiutate.** Il gestionale rispondeva «419» alle notifiche dei due servizi: con Stripe il cliente pagava ma la quota, la prenotazione o la donazione restava da pagare; con PayPal l'incasso non partiva. Ora le notifiche arrivano al gestionale, che ne verifica la firma. Chi usa Stripe controlli nel suo pannello le notifiche fallite: da lì si possono rimandare.
+
 ## [0.11.1] - 2026-12-24
 
 Quote e pagamenti nella scheda del socio e quattro correzioni. Nessuna migration e nessuna nuova variabile di configurazione.

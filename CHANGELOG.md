@@ -23,6 +23,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Accessi dello staff più sicuri.** L'associazione può chiedere il doppio fattore agli amministratori o ad alcune cariche, dalla pagina «Ruoli e permessi»: è spento in partenza e propone presidente e tesoriere. Ognuno ha 14 giorni da quando l'obbligo lo riguarda, con un'email e la data in ogni pagina; dopo può solo entrare e attivarlo, e nel frattempo si fermano anche i suoi token API e il calendario personale. Nel profilo «Dove sei connesso» elenca i dispositivi e chiude quelli che non servono, anche con «Ricordami». Chi entra da un dispositivo mai visto riceve un'email. A scelta, il presidente è avvisato quando nasce un amministratore o cambia una carica.
 - **Testo più grande e contrasto alto.** Un pulsante in alto, anche nella pagina di accesso, nell'area soci e sul sito, ingrandisce il testo in due passi, alza il contrasto e sottolinea i link. La scelta resta sul dispositivo e, per chi è collegato, sul profilo; stampa e PDF non cambiano. L'associazione può accendere la vista semplice dell'area soci: quattro pulsanti grandi (la mia tessera, da pagare, eventi, chiedi aiuto) e il resto sotto «Altro». Per tutti, i testi grigi, i link e i pulsanti pieni sono un po' più scuri, per rispettare il contrasto minimo nei due temi.
 
+### Correzioni
+
+- **Ricerca nell'elenco soci.** Scrivendo nella ricerca o cambiando un filtro la pagina si ricaricava ogni volta e il cursore usciva dal campo. Ora si aggiorna solo l'elenco, e chi usa un lettore di schermo sente quanti soci sono stati trovati.
+
 ## [0.12.0] - 2026-12-25
 
 Tessere da disegnare e da inviare per email, ammissione dei soci in seduta, iscrizioni online più chiare, invii programmati, controlli fiscali e accesso con Google. 10 migration che aggiungono solo tabelle e colonne; tre variabili di configurazione nuove, tutte facoltative.

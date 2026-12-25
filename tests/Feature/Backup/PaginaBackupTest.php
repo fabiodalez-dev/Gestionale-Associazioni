@@ -8,7 +8,7 @@ use App\Models\Utente;
 use App\Services\Backup\ArchiviBackup;
 use App\Services\Update\DumpDatabasePhp;
 use Exception;
-use Illuminate\Console\CommandMutex;
+use Illuminate\Console\CacheCommandMutex;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -131,7 +131,7 @@ class PaginaBackupTest extends TestCase
     {
         $this->actingAs($this->super)->post(route('backup.store'));
         $comando = Artisan::all()['backup:run'];
-        $this->app->make(CommandMutex::class)->create($comando);
+        $this->app->make(CacheCommandMutex::class)->create($comando);
 
         Artisan::call('backup:richiesto');
 

@@ -73,6 +73,12 @@ Schedule::command('backup:richiesto')
     ->when(fn (): bool => rescue(fn (): bool => EsecuzioneBackup::query()->where('stato', EsecuzioneBackup::IN_CODA)->exists(), false, false))
     ->withoutOverlapping(360);
 
+// Copia fuori dal server dei backup appena fatti: separata, così un errore qui non tocca il backup
+Schedule::command('backup:copia-fuori')
+    ->everyTenMinutes()
+    ->when(fn (): bool => rescue(fn (): bool => EsecuzioneBackup::query()->where('copia_stato', EsecuzioneBackup::IN_CODA)->exists(), false, false))
+    ->withoutOverlapping(360);
+
 Schedule::command('backup:monitor')
     ->dailyAt('03:00')
     ->withoutOverlapping();

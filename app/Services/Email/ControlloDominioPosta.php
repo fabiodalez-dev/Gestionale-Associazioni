@@ -64,7 +64,9 @@ class ControlloDominioPosta
     public function controlla(SmtpSetting $posta, bool $mensile = false): void
     {
         $prima = $this->esito($posta);
-        $nuovo = $this->leggi($posta);
+        // Senza un selettore scritto si ricerca la chiave trovata l'altra volta: se il DNS dice che non c'è più, è un cambiamento
+        $trovata = $mensile && ($prima['voci']['dkim']['stato'] ?? null) === self::OK ? ($prima['voci']['dkim']['record'] ?? null) : null;
+        $nuovo = $this->leggi($posta, $trovata);
 
         if ($mensile && $prima !== null) {
             foreach ($nuovo['voci'] as $nome => $voce) {
@@ -96,7 +98,7 @@ class ControlloDominioPosta
     }
 
     /** @return Esito */
-    private function leggi(SmtpSetting $posta): array
+    private function leggi(SmtpSetting $posta, ?string $chiaveTrovata = null): array
     {
         $this->finoA = now()->addSeconds(self::SECONDI);
         $dominio = self::dominio($posta);
@@ -121,7 +123,7 @@ class ControlloDominioPosta
             ];
         }
 
-        $esito['voci'] = ['spf' => $this->spf($dominio, $server), 'dkim' => $this->dkim($dominio, $server, $posta->dkim_selettore), 'dmarc' => $this->dmarc($dominio)];
+        $esito['voci'] = ['spf' => $this->spf($dominio, $server), 'dkim' => $this->dkim($dominio, $server, $posta->dkim_selettore, $chiaveTrovata), 'dmarc' => $this->dmarc($dominio)];
 
         return $esito;
     }
@@ -163,12 +165,12 @@ class ControlloDominioPosta
     }
 
     /** @return Voce */
-    private function dkim(string $dominio, string $server, ?string $selettore): array
+    private function dkim(string $dominio, string $server, ?string $selettore, ?string $trovata): array
     {
         $chiedi = "Vi chiediamo di attivare la firma DKIM per {$dominio} sulla posta che parte da {$server}, di pubblicare la chiave nel DNS e di dirci il nome del selettore.";
         $sconosciuto = false;
 
-        foreach ($selettore !== null ? [$selettore] : self::SELETTORI as $nome) {
+        foreach ($selettore !== null ? [$selettore] : array_unique(array_filter([$trovata, ...self::SELETTORI])) as $nome) {
             $chiavi = $this->txt("{$nome}._domainkey.{$dominio}", '/(^|;)\s*p\s*=/i');
             if ($chiavi === null) {
                 $sconosciuto = true;
@@ -182,6 +184,7 @@ class ControlloDominioPosta
         return match (true) {
             $sconosciuto => $this->nonRisponde(),
             $selettore !== null => ['stato' => self::ERRORE, 'testo' => "Con il selettore «{$selettore}» non c'è nessuna chiave.", 'frase' => $chiedi],
+            $trovata !== null => ['stato' => self::ERRORE, 'testo' => "La chiave «{$trovata}» non c'è più, e con i nomi più comuni non ce n'è un'altra.", 'frase' => $chiedi],
             default => ['stato' => self::IGNOTO, 'testo' => 'Per trovare la chiave serve il nome del selettore, e con i più comuni non c\'è. Lo sa chi gestisce la posta; si legge anche in un messaggio ricevuto, alla voce «DKIM-Signature», dopo «s=». Scrivilo qui sotto e ripeti il controllo.', 'frase' => $chiedi],
         };
     }

@@ -194,6 +194,29 @@ class ControlloDominioPostaTest extends EmailTestCase
         $this->actingAs($this->admin)->get('/dashboard')->assertDontSee($avviso);
     }
 
+    public function test_il_controllo_mensile_si_accorge_se_sparisce_la_chiave_dkim(): void
+    {
+        $posta = $this->configuraSmtp();
+        $this->dns(self::A_POSTO);
+        $this->controlla()->assertOk();
+        $senzaChiave = array_diff_key(self::A_POSTO, ['google._domainkey.example.com' => 1]);
+
+        // Il selettore è vuoto: la chiave l'aveva trovata fra i nomi comuni
+        $this->dns($senzaChiave);
+        foreach ([1, 2] as $mese) {
+            $this->travel(32)->days();
+            $this->artisan('email:controlla-domini')->assertSuccessful();
+            $this->assertStati($posta, ['spf' => 'ok', 'dkim' => 'errore', 'dmarc' => 'ok']);
+            $this->actingAs($this->admin)->get('/dashboard')->assertSee('La chiave «google» non c\'è più');
+        }
+
+        // Con un altro dei nomi comuni la chiave c'è: si dice quale
+        $this->dns([...$senzaChiave, 'selector1._domainkey.example.com' => ['v=DKIM1; p=MIIBIjANBg']]);
+        $this->travel(32)->days();
+        $this->artisan('email:controlla-domini')->assertSuccessful();
+        $this->assertStati($posta, ['spf' => 'ok', 'dkim' => 'ok', 'dmarc' => 'ok']);
+    }
+
     public function test_se_cambia_il_mittente_l_esito_vecchio_non_vale(): void
     {
         $posta = $this->configuraSmtp();

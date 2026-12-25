@@ -81,7 +81,7 @@ class CandidaturaService
 
         $admins = Utente::query()
             ->where('associazione_id', $assegnazione->associazione_id)
-            ->where('attivo', true)
+            ->conAccesso()
             ->whereNotNull('email')
             ->get()
             ->filter(fn (Utente $u) => filled($u->email)

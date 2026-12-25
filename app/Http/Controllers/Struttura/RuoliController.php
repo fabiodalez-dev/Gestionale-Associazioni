@@ -53,7 +53,10 @@ class RuoliController extends Controller
     {
         Gate::authorize('assegnaRuoli', $utente);
 
+        $fine = $utente->accesso_fino_al?->toDateString();
         $dati = $request->validate([
+            // Una data già passata si può solo lasciare com'è
+            'accesso_fino_al' => ['nullable', 'date_format:Y-m-d', ...($request->input('accesso_fino_al') === $fine ? [] : ['after_or_equal:'.now('Europe/Rome')->toDateString()])],
             'ruoli' => ['required', 'array', 'min:1'],
             'ruoli.*' => ['string', Rule::in(array_keys(RuoliAssociazione::RUOLI_STAFF))],
             'sedi' => ['nullable', 'array'],
@@ -61,7 +64,12 @@ class RuoliController extends Controller
         ], [
             'ruoli.required' => 'Seleziona almeno un ruolo.',
             'ruoli.min' => 'Seleziona almeno un ruolo.',
+            'accesso_fino_al.after_or_equal' => 'L\'accesso può finire oggi o un altro giorno, non nel passato.',
         ]);
+
+        if ($request->has('accesso_fino_al')) {
+            $utente->update(['accesso_fino_al' => $dati['accesso_fino_al'] ?? null]);
+        }
 
         $utente->syncRoles(array_values(array_unique($dati['ruoli'])));
         $utente->assegnaSedi(array_values($dati['sedi'] ?? []));

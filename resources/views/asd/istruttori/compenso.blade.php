@@ -12,7 +12,7 @@
     <div>
         <div class="small text-muted">
             <a href="{{ route('compensi-istruttori.index', ['anno' => ($compenso->data_pagamento ?? $compenso->periodo_al)->year]) }}">Compensi</a>
-            @if ($istruttore && ! $istruttore->trashed())
+            @if ($istruttore && ! $istruttore->trashed() && auth()->user()->can('view', $istruttore))
                 · <a href="{{ route('istruttori.show', $istruttore) }}">{{ $istruttore->nome_completo }}</a>
             @endif
         </div>

@@ -90,7 +90,8 @@ class RimborsiSportiviController extends Controller
     public function export(Request $request): StreamedResponse
     {
         Gate::authorize('viewAny', RimborsoSpese::class);
-        abort_if(PerimetroSedi::limitato(), 403);
+        // Il file ha i codici fiscali
+        abort_if(PerimetroSedi::limitato() || $request->user()?->vedeRecapiti() !== true, 403);
         [$anno, $trimestre] = $this->periodo($request);
         $righe = $this->rimborsi->delTrimestre($anno, $trimestre);
 

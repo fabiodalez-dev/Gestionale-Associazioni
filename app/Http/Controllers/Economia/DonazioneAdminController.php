@@ -51,6 +51,7 @@ class DonazioneAdminController extends Controller
             'totalePagate' => (float) Donazione::query()->pagate()->whereNull('rimborsata_il')->sum('importo'),
             'numeroPagate' => Donazione::query()->pagate()->whereNull('rimborsata_il')->count(),
             'filtroStato' => $stato,
+            'recapiti' => $request->user()?->vedeRecapiti() === true,
             'ricorrenti' => DonazioneRicorrente::query()->where('stato', DonazioneRicorrente::STATO_ATTIVA)->withCount('donazioni')->orderBy('created_at')->get(),
         ]);
     }

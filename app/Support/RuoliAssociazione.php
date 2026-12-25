@@ -69,6 +69,12 @@ final class RuoliAssociazione
         'beneficiari.consegnare' => 'Registrare i servizi con il solo codice del beneficiario',
         // Dato giudiziario: all'inizio solo l'amministratore
         'abilitazioni.riservate' => 'Controlli riservati (casellario)',
+        // Il revisore non ce l'ha: elenca i soci e i promemoria dello staff
+        'attivita.gestire' => 'Attività e promemoria interni',
+        // Come verbali.view, ma non al revisore: è anche la posta delle persone
+        'protocollo.view' => 'Vedere il protocollo',
+        // Importi e soglie senza aprire la scheda della persona, con i suoi recapiti
+        'compensi.view' => 'Compensi in sola lettura',
     ];
 
     /**
@@ -88,6 +94,12 @@ final class RuoliAssociazione
         'beneficiari.gestire' => ['referente_beneficiari'],
         'beneficiari.consegnare' => ['referente_beneficiari', 'addetto_servizi'],
         'abilitazioni.riservate' => ['referente_controlli'],
+        'attivita.gestire' => [
+            'operatore', 'presidente', 'vicepresidente', 'segretario', 'tesoriere', 'consigliere', 'responsabile_sede', 'volontario',
+            'addetto_checkin', 'referente_minori', 'referente_infortuni', 'referente_beneficiari', 'addetto_servizi', 'referente_controlli',
+        ],
+        'protocollo.view' => ['operatore', 'presidente', 'vicepresidente', 'segretario', 'tesoriere', 'consigliere'],
+        'compensi.view' => ['revisore'],
     ];
 
     /** Ruoli assegnabili agli utenti staff dalla pagina "Ruoli e permessi" */
@@ -98,6 +110,7 @@ final class RuoliAssociazione
         'segretario' => ['label' => 'Segretario', 'descrizione' => 'Anagrafica, iscrizioni con incasso allo sportello, tessere, verbali, riunioni, documenti e comunicazioni.'],
         'tesoriere' => ['label' => 'Tesoriere', 'descrizione' => 'Quote, prima nota, donazioni, rendiconti dei progetti e compensi degli istruttori; soci in sola lettura.'],
         'consigliere' => ['label' => 'Consigliere', 'descrizione' => 'Consultazione di tutte le attività dell\'associazione, senza modifiche.'],
+        'revisore' => ['label' => 'Revisore o consulente', 'descrizione' => 'Solo lettura di prima nota, conti, fatture, rendiconti, giustificativi, compensi, soglie di legge e verbali, senza l\'anagrafica. Scegli qui sotto fino a quando vale. Se la persona ha anche altre cariche valgono i permessi di tutte.'],
         'responsabile_sede' => ['label' => 'Responsabile di sede', 'descrizione' => 'Soci, tessere, quote, eventi, volontari e spazi della propria sede; prima nota in inserimento. Va assegnato insieme alle sedi.'],
         'volontario' => ['label' => 'Volontario', 'descrizione' => 'Eventi, turni, spazi e documenti in sola lettura.'],
         'addetto_checkin' => ['label' => 'Addetto check-in', 'descrizione' => 'Solo scanner, kiosk e presenze di eventi e assemblee, e kiosk delle presenze in sede: nessun accesso ad anagrafica, quote, tessere ed export.'],
@@ -154,6 +167,8 @@ final class RuoliAssociazione
                 ['soci', 'iscrizioni', 'tessere', 'quote', 'economia', 'eventi', 'presenze', 'volontari', 'spazi', 'progetti', 'riunioni', 'proposte', 'verbali', 'documenti', 'manuale', 'scadenze', 'comunicazione', 'relazioni', 'corsi'],
                 'v',
             ),
+            // Persona esterna: conti e verbali, mai l'anagrafica. I compensi con il permesso speciale
+            'revisore' => ['economia' => 'v', 'verbali' => 'v'],
             'responsabile_sede' => [
                 'soci' => 'vcu', 'iscrizioni' => 'v', 'tessere' => 'vcu', 'quote' => 'vcu', 'economia' => 'vc',
                 'eventi' => 'vcud', 'volontari' => 'vcud', 'spazi' => 'vcu', 'documenti' => 'vc',

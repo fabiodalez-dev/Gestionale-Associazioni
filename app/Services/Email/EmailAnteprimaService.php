@@ -22,6 +22,7 @@ use App\Notifications\Accounts\RichiestaSocioRicevuta;
 use App\Notifications\Accounts\VerificaEmailAccount;
 use App\Notifications\Asd\ConvocazioneNotification;
 use App\Notifications\Asd\IscrizioneCorsoNotification;
+use App\Notifications\Economia\FascicoloNotification;
 use App\Notifications\Iscrizioni\ConfermaRichiestaInviataNotification;
 use App\Notifications\Iscrizioni\IscrizioneApprovataNotification;
 use App\Notifications\Iscrizioni\IscrizioneRifiutataNotification;
@@ -44,6 +45,7 @@ use App\Notifications\Quote\BenvenutoSocioNotification;
 use App\Notifications\Quote\PagamentoQuotaNotification;
 use App\Notifications\Quote\RicevutaQuotaNotification;
 use App\Notifications\SpaziRisorse\PrenotazioneSpazioNotification;
+use App\Notifications\Struttura\AccessoInScadenzaNotification;
 use App\Notifications\Struttura\EsportazioneNotification;
 use App\Notifications\VolontariTurni\AbilitazioneInScadenzaNotification;
 use App\Notifications\VolontariTurni\AbilitazioniInScadenzaNotification;
@@ -136,6 +138,21 @@ class EmailAnteprimaService
                 'nome' => 'Archivio dei dati non riuscito',
                 'categoria' => 'Account',
                 'descrizione' => 'A chi ha chiesto l\'archivio completo, se la preparazione si ferma.',
+            ],
+            'fascicolo_pronto' => [
+                'nome' => 'Fascicolo dell\'esercizio pronto',
+                'categoria' => 'Account',
+                'descrizione' => 'A chi ha chiesto il fascicolo contabile, quando si può scaricare.',
+            ],
+            'fascicolo_errore' => [
+                'nome' => 'Fascicolo dell\'esercizio non riuscito',
+                'categoria' => 'Account',
+                'descrizione' => 'A chi ha chiesto il fascicolo contabile, se la preparazione si ferma.',
+            ],
+            'accesso_in_scadenza' => [
+                'nome' => 'Accesso in scadenza',
+                'categoria' => 'Account',
+                'descrizione' => 'Agli amministratori, una settimana prima che finisca l\'accesso di una persona dello staff.',
             ],
             'abilitazione_in_scadenza' => [
                 'nome' => 'Abilitazione in scadenza',
@@ -343,6 +360,9 @@ class EmailAnteprimaService
             'esportazione_chiesta' => [new EsportazioneNotification($associazione, 'chiesta', $admin->nome_completo), $admin],
             'esportazione_pronta' => [new EsportazioneNotification($associazione, 'pronta'), $admin],
             'esportazione_errore' => [new EsportazioneNotification($associazione, 'errore'), $admin],
+            'fascicolo_pronto' => [new FascicoloNotification($associazione, 'pronta', (string) (now()->year - 1)), $admin],
+            'fascicolo_errore' => [new FascicoloNotification($associazione, 'errore', (string) (now()->year - 1)), $admin],
+            'accesso_in_scadenza' => [new AccessoInScadenzaNotification($associazione, $admin->nome_completo, today()->addDays(7)->format('d/m/Y')), $admin],
             'abilitazione_in_scadenza' => [new AbilitazioneInScadenzaNotification($associazione, $socio->nome, 'Primo soccorso', today()->addDays(30)->format('d/m/Y'), $socio), $socio],
             'abilitazioni_riepilogo' => [
                 new AbilitazioniInScadenzaNotification($associazione, [['persona' => $socio->nome_completo, 'tipo' => 'Primo soccorso', 'scade' => today()->addDays(30)->format('d/m/Y')]]),

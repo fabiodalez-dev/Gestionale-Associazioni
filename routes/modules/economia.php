@@ -9,6 +9,7 @@ use App\Http\Controllers\Economia\DonazioneAdminController;
 use App\Http\Controllers\Economia\DonazionePubblicaController;
 use App\Http\Controllers\Economia\EconomiaEventoController;
 use App\Http\Controllers\Economia\EsercizioController;
+use App\Http\Controllers\Economia\FascicoloController;
 use App\Http\Controllers\Economia\ManifestazioneSorteController;
 use App\Http\Controllers\Economia\MovimentoRicorrenteController;
 use App\Http\Controllers\Economia\PreventivoController;
@@ -179,6 +180,11 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::get('/previsione-cassa', [PrevisioneCassaController::class, 'index'])->name('previsione-cassa.index');
     Route::get('/previsione-cassa/export', [PrevisioneCassaController::class, 'export'])->name('previsione-cassa.export');
     Route::put('/previsione-cassa/soglia', [PrevisioneCassaController::class, 'soglia'])->name('previsione-cassa.soglia');
+
+    // Fascicolo dell'esercizio: ZIP preparato in coda, come l'archivio completo
+    Route::get('/fascicolo-esercizio', [FascicoloController::class, 'index'])->name('fascicolo.index');
+    Route::post('/fascicolo-esercizio', [FascicoloController::class, 'store'])->name('fascicolo.store');
+    Route::post('/fascicolo-esercizio/{esportazione}/scarica', [FascicoloController::class, 'scarica'])->name('fascicolo.scarica');
 
     Route::get('/preventivo', [PreventivoController::class, 'index'])->name('preventivo.index');
     Route::put('/preventivo', [PreventivoController::class, 'update'])->name('preventivo.update');

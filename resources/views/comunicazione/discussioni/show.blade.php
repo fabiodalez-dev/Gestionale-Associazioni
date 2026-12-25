@@ -22,7 +22,6 @@
     </div>
 </div>
 
-@include('partials.flash')
 
 @foreach ($discussione->messaggi as $messaggio)
     <div class="card mb-3 {{ $messaggio->nascosto_at ? 'border-danger opacity-75' : '' }}">

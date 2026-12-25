@@ -24,7 +24,6 @@
     </div>
 </div>
 
-@include('partials.flash')
 
 @if ($bilancio->stato === 'pubblicato' && $bilancio->documento)
     <div class="alert alert-success small">Pubblicato il {{ $bilancio->pubblicato_at?->format('d/m/Y') }} nella sezione Trasparenza come "{{ $bilancio->documento->nome_file }}".</div>

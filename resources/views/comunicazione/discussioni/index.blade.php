@@ -10,7 +10,6 @@
     @endcan
 </div>
 
-@include('partials.flash')
 
 @can('create', \App\Models\DiscussioneSpazio::class)
 <div class="collapse mb-4 @if ($errors->hasAny(['nome', 'tag_id'])) show @endif" id="nuovoSpazio">

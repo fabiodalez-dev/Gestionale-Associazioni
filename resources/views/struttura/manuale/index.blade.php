@@ -16,7 +16,6 @@
     @endcan
 </div>
 
-@include('partials.flash')
 
 <p class="text-muted">Le procedure dell'associazione, scritte una volta e seguite ogni volta: chi arriva dopo trova come si fa.</p>
 

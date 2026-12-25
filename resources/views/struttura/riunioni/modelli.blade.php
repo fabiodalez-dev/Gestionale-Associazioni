@@ -9,7 +9,6 @@
     <p class="text-muted mb-0">Si scelgono nel punto all'ordine del giorno. Quando generi il verbale il testo entra già con i dati della riunione; quello che il gestionale non sa resta da completare. Controlla sempre che il testo segua il tuo statuto.</p>
 </div>
 
-@include('partials.flash')
 @if ($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
 
 <details class="mb-3">

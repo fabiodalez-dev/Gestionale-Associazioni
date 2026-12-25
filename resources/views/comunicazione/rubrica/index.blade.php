@@ -7,7 +7,6 @@
     <h1 class="h2"><i class="bi bi-person-lines-fill me-2"></i>Rubrica dei soci</h1>
 </div>
 
-@include('partials.flash')
 
 <div class="row g-4">
     <div class="col-lg-6">

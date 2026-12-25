@@ -109,7 +109,7 @@ class FeedRssTest extends TestCase
             $pubDate[(string) $item->guid] = (string) $item->pubDate;
         }
 
-        $this->assertSame($annuncio->pubblicato_dal->toRssString(), $pubDate['annuncio-'.$annuncio->id]);
+        $this->assertSame($annuncio->pubblicatoDalConFuso()->toRssString(), $pubDate['annuncio-'.$annuncio->id]);
         $this->assertSame($evento->created_at->toRssString(), $pubDate['evento-'.$evento->id]);
     }
 

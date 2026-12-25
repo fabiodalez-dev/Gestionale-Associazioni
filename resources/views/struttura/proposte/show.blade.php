@@ -9,7 +9,6 @@
     <div class="text-muted">{{ $proposta->statoLabel() }} · per {{ \App\Models\Proposta::DESTINATARI[$proposta->destinatario] ?? $proposta->destinatario }}</div>
 </div>
 
-@include('partials.flash')
 
 <div class="row g-4">
     <div class="col-lg-8">

@@ -15,7 +15,6 @@
     @endif
 </div>
 
-@include('partials.flash')
 
 <p class="text-muted">
     Tutte le notifiche di sistema renderizzate su <strong>dati di esempio</strong> con il layout

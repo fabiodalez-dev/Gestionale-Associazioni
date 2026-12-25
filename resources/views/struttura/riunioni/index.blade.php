@@ -21,7 +21,6 @@
     </div>
 </div>
 
-@include('partials.flash')
 
 <form method="GET" action="{{ route('riunioni.index') }}" class="row g-2 mb-3">
     <div class="col-md-4">

@@ -11,9 +11,6 @@
         <a href="{{ route('eventi.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Eventi</a>
     </div>
 
-    @if (session('success'))
-        <div class="alert alert-success alert-dismissible fade show">{{ session('success') }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
-    @endif
     @error('foto')
         <div class="alert alert-danger">{{ $message }}</div>
     @enderror

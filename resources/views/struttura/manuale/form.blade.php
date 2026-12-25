@@ -8,7 +8,6 @@
     <h1 class="h2 mb-0">{{ $pagina->exists ? 'Modifica pagina' : 'Nuova pagina' }}</h1>
 </div>
 
-@include('partials.flash')
 
 <form method="POST" action="{{ $pagina->exists ? route('manuale.update', $pagina) : route('manuale.store') }}" class="row g-4">
     @csrf

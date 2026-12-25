@@ -14,7 +14,6 @@
     </button>
 </div>
 
-@include('partials.flash')
 
 <div class="collapse mb-3 @if ($errors->has('proposte_soglia')) show @endif" id="impostazioniProposte">
     <form method="POST" action="{{ route('proposte.impostazioni') }}" class="card card-body row g-2 flex-row align-items-end">

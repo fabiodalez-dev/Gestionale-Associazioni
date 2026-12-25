@@ -59,6 +59,9 @@
             }
         });
 
+        // Righe nuove, nessuna scelta: la barra non resta con i soci di prima
+        results.addEventListener('soci:aggiornati', syncBar);
+
         // Cambio azione → opzioni valore corrispondenti (dai <template>)
         azioneSel.addEventListener('change', function () {
             // L'invio della tessera non ha un valore da scegliere

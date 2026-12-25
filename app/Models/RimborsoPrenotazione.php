@@ -42,6 +42,12 @@ class RimborsoPrenotazione extends Model
 
     public const ONLINE_RIFIUTATO = 'rifiutato';
 
+    /** Il gateway ha restituito il denaro, manca la scrittura in prima nota. */
+    public const ONLINE_RESTITUITO = 'restituito';
+
+    /** Stati in cui una richiesta è aperta: si rilegge, e il rimborso non si chiude come non dovuto. */
+    public const ONLINE_APERTI = [self::ONLINE_IN_CORSO, self::ONLINE_VERIFICA, self::ONLINE_RESTITUITO];
+
     /** Una richiesta appena partita può ancora concludersi. */
     private const MINUTI_ATTESA = 10;
 
@@ -62,12 +68,12 @@ class RimborsoPrenotazione extends Model
     protected $fillable = [
         'associazione_id', 'sede_id', 'evento_id', 'prenotazione_id', 'pagamento_prenotazione_id', 'versamento_id',
         'importo', 'motivo', 'stato', 'metodo', 'rimborsato_il', 'nota', 'chiuso_da', 'chiuso_at',
-        'online_stato', 'online_id', 'online_chiave', 'online_avviato_at', 'online_messaggio',
+        'online_stato', 'online_id', 'online_chiave', 'online_avviato_at', 'online_illeggibile_dal', 'online_messaggio',
     ];
 
     protected function casts(): array
     {
-        return ['importo' => 'decimal:2', 'rimborsato_il' => 'date', 'chiuso_at' => 'datetime', 'online_avviato_at' => 'datetime'];
+        return ['importo' => 'decimal:2', 'rimborsato_il' => 'date', 'chiuso_at' => 'datetime', 'online_avviato_at' => 'datetime', 'online_illeggibile_dal' => 'datetime'];
     }
 
     /** @return BelongsTo<Evento, $this> */
@@ -130,7 +136,7 @@ class RimborsoPrenotazione extends Model
     /** Il gateway ci sta lavorando: chiuderlo a mano adesso rischia di restituire due volte. */
     public function inMano(): bool
     {
-        return $this->online_stato === self::ONLINE_IN_CORSO
+        return in_array($this->online_stato, [self::ONLINE_IN_CORSO, self::ONLINE_RESTITUITO], true)
             || ($this->online_stato === self::ONLINE_VERIFICA && $this->online_avviato_at?->gt(now()->subMinutes(self::MINUTI_ATTESA)) === true);
     }
 

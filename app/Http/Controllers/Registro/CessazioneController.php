@@ -46,7 +46,7 @@ class CessazioneController extends Controller
             ->orderBy('nome')
             ->get(['id', 'nome', 'cognome', 'numero_socio', 'stato']);
 
-        $richieste = RichiestaRecesso::query()->aperte()->with('socio')->orderBy('confermata_at')->get();
+        $richieste = RichiestaRecesso::query()->aperte()->whereHas('socio')->with('socio')->orderBy('confermata_at')->get();
 
         return view('registro.cessazioni.index', [
             'cessazioni' => $cessazioni,

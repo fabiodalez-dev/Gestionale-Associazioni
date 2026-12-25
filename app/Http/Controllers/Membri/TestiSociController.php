@@ -86,7 +86,7 @@ class TestiSociController extends Controller
 
     private function versione(Request $request, Socio $socio): VersioneTesto
     {
-        return VersioneTesto::allTenants()->where('associazione_id', $socio->associazione_id)->correnti()->findOrFail((string) $request->route('versione'));
+        return VersioneTesto::allTenants()->where('associazione_id', $socio->associazione_id)->leggibili()->findOrFail((string) $request->route('versione'));
     }
 
     private function presa(VersioneTesto $versione, Socio $socio): ?PresaVisione

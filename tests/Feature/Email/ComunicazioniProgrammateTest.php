@@ -245,7 +245,7 @@ class ComunicazioniProgrammateTest extends EmailTestCase
         $this->socio(['sede_id' => $sud->id, 'email' => 'sud@example.com']);
         $perTutti = $this->programma('2027-03-20T09:00', ['subject' => 'Per tutti']);
         $limitato = $this->creaOperatore();
-        $limitato->update(['limitato_sedi' => true]);
+        $limitato->forceFill(['limitato_sedi' => true])->save();
         $limitato->sedi()->sync([$nord->id]);
         $limitato->givePermissionTo(['email.view', 'email.create']);
 

@@ -279,7 +279,7 @@ class InvioTessereTest extends EmailTestCase
         $sud = $this->tessera(['sede_id' => $sedi[1]->id]);
         $responsabile = $this->creaOperatore();
         $responsabile->syncRoles(['responsabile_sede']);
-        $responsabile->update(['limitato_sedi' => true]);
+        $responsabile->forceFill(['limitato_sedi' => true])->save();
         $responsabile->sedi()->sync([$sedi[0]->id]);
         $this->actingAs($responsabile)->post(route('tessere.invia-scelte'), ['tessere' => [$nord->id, $sud->id]]);
         $this->assertSame([$nord->id], EmailQueue::query()->pluck('tessera_id')->all());

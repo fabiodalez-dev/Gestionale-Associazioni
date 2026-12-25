@@ -735,6 +735,8 @@ kbd { background: var(--ds-surface-3); color: var(--ds-text-2); border: 1px soli
     transition: background-color 150ms ease-out, border-color 150ms ease-out,
                 color 150ms ease-out, box-shadow 150ms ease-out, transform 100ms ease-out;
 }
+/* Da telefono il bersaglio è di 40 px, come i campi; .btn-sm e .btn-lg restano come sono */
+@media (max-width: 767.98px) { .btn { min-height: 40px; } }
 .btn > .bi { line-height: 1; }
 .btn > .bi.me-1, .btn > .bi.me-2 { margin-right: 0 !important; }
 .btn:active { transform: scale(0.985); }

@@ -92,6 +92,11 @@ class PrenotazioneException extends RuntimeException
         return new self(__('Qualcuno è già entrato con il biglietto: un evento cominciato non si rinvia, si annulla.'));
     }
 
+    public static function rinvioConPresenze(): self
+    {
+        return new self(__('Ci sono già presenze registrate: una lezione cominciata non si rinvia, si annulla.'));
+    }
+
     public static function rinvioChiuso(): self
     {
         return new self(__('Il tempo per rispondere al rinvio è passato, o la prenotazione non è più attiva.'));

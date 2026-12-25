@@ -108,7 +108,7 @@
     <li>Contributi dei bandi vinti, alla data del rendiconto: l'importo assegnato meno le entrate del progetto collegato.</li>
     <li>Donazioni ricorrenti attive e movimenti ricorrenti, date da registrare comprese.</li>
     <li>Movimenti già scritti in prima nota con una data futura.</li>
-    <li>Rimborsi approvati e compensi liquidati: non hanno una scadenza, quindi contano da oggi.</li>
+    <li>Rimborsi approvati, rimborsi degli eventi da fare e compensi liquidati: non hanno una scadenza, quindi contano da oggi.</li>
 </ul>
 <h2 class="h5">Che cosa non comprende</h2>
 <ul class="mb-4">

@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Donazione;
 use App\Models\FatturaEmessa;
+use App\Models\Movimento;
 use App\Models\RimborsoSpese;
 use App\Models\Socio;
 use App\Models\Utente;
@@ -90,7 +91,7 @@ class RevisoreRassegnaTest extends TestCase
             }
             $this->app['auth']->forgetGuards();
             $this->actingAs($this->revisore->fresh())->withSession(['associazione_id' => $this->tenant->id]);
-            $guarda($metodo.' '.$rotta->uri(), (string) $rotta->getName(), $this->call($metodo, $indirizzo));
+            $guarda($metodo.' '.$rotta->uri(), (string) $rotta->getName(), $this->call($metodo, $indirizzo.($metodo === 'GET' ? '?anno='.now()->year : '')));
         }
     }
 
@@ -120,6 +121,10 @@ class RevisoreRassegnaTest extends TestCase
             ->forceFill(['stato' => FatturaEmessa::STATO_EMESSA, 'anno' => now()->year, 'numero' => 999, 'xml' => '<x>SGRTSS80A41H501X</x>'])->saveQuietly();
         RimborsoSpese::query()->create(['associazione_id' => $this->tenant->id, 'socio_id' => $socio->id, 'descrizione' => 'Treno', 'voci' => [], 'totale' => 9, 'stato' => RimborsoSpese::STATO_APPROVATO]);
 
+        Storage::fake('local');
+        Movimento::factory()->create(['associazione_id' => $this->tenant->id, 'data' => now()->toDateString()])
+            ->addMediaFromString('ricevuta')->usingFileName('ricevuta.txt')->toMediaCollection('giustificativi');
+
         $vietati = ['segreta@donatrice.example', 'Via Segretissima 7', 'SGRTSS80A41H501X'];
         foreach (Socio::withoutGlobalScopes()->where('associazione_id', $this->tenant->id)->get() as $uno) {
             // L'id sarebbe un collegamento alla scheda
@@ -145,9 +150,8 @@ class RevisoreRassegnaTest extends TestCase
         $this->assertSame([], $errori, implode("\n", $errori));
 
         // La rassegna ha guardato davvero le pagine del revisore
-        foreach (['prima-nota.index', 'prima-nota.giustificativi', 'conti.index', 'rendiconto-cassa.index', 'donazioni.index', 'fatture.show', 'fatture-ricevute.index', 'rimborsi-sportivi.index', 'compensi-istruttori.index', 'compensi-istruttori.export', 'verbali.index', 'fascicolo.index', 'dashboard'] as $attesa) {
-            $this->assertContains($attesa, $viste);
-        }
+        $attese = ['prima-nota.index', 'prima-nota.giustificativi', 'conti.index', 'rendiconto-cassa.index', 'donazioni.index', 'fatture.show', 'fatture-ricevute.index', 'rimborsi-sportivi.index', 'compensi-istruttori.index', 'compensi-istruttori.export', 'verbali.index', 'fascicolo.index', 'dashboard'];
+        $this->assertSame([], array_values(array_diff($attese, $viste)));
         // E queste non le apre proprio
         foreach (['soci.index', 'soci.show', 'soci.export', 'quote.index', 'istruttori.show', 'attivita-admin.index', 'protocollo.index', 'configurazioni.index', 'ruoli.index', 'rimborsi-sportivi.export', 'fatture.xml', 'organi-sociali.index', 'email-log.index'] as $negata) {
             $this->assertTrue(app('router')->has($negata), $negata);

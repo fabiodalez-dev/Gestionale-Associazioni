@@ -379,7 +379,7 @@ class PresaVisioneTest extends TestCase
         $this->get(route('privacy-registri.testi.show', $versione))->assertNotFound();
         $this->get(route('privacy-registri.testi.esporta', $versione))->assertNotFound();
         $this->post(route('privacy-registri.testi.avvisa', $versione))->assertNotFound();
-        $socioAltrui = Socio::factory()->create(['associazione_id' => $altra->id, 'stato' => Socio::STATO_ATTIVO]);
+        $socioAltrui = $this->socio(['associazione_id' => $altra->id]);
         $this->come($socioAltrui)->get(route('area-soci.testi.show', $versione))->assertNotFound();
         $this->come($this->admin)->post(route('privacy-registri.testi.carta', $versione), ['socio_id' => $socioAltrui->id])->assertSessionHas('warning');
         $this->assertSame(0, PresaVisione::allTenants()->count());

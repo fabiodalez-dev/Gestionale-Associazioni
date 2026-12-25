@@ -65,7 +65,7 @@ jobs:
 
       - name: Dipendenze bloccate e build Vite
         run: |
-          composer install --no-interaction --prefer-dist --no-progress
+          bash .github/composer-install.sh
           npm ci --no-audit --no-fund
           npm run build
 

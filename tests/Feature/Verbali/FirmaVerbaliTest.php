@@ -17,6 +17,7 @@ use App\Services\Esportazione\MappaDati;
 use App\Services\Privacy\AnonimizzaSocio;
 use App\Services\Privacy\DatiPersonali;
 use App\Services\Verbali\FirmaVerbale;
+use App\Services\Sistema\CronDiRiserva;
 use App\Services\Verbali\LibroVerbali;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -28,6 +29,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\Models\Activity;
+use Mockery\MockInterface;
 use Tests\TestCase;
 
 /** Firma dei verbali con codice, blocco del testo e libro dei verbali. */
@@ -451,6 +453,15 @@ class FirmaVerbaliTest extends TestCase
         // Cartella già ripulita: chi aspetta viene avvisato
         (new PreparaLibroVerbali('00000000-0000-0000-0000-000000000000', $this->admin->id))->handle(app(LibroVerbali::class));
         Notification::assertSentTo($this->admin, LibroVerbaliPronto::class, fn (LibroVerbaliPronto $n): bool => $n->url === null && str_contains($n->toMail($this->admin)->subject, 'non riuscito'));
+    }
+
+    public function test_senza_cron_il_libro_non_si_promette(): void
+    {
+        $this->verbale();
+        $this->partialMock(CronDiRiserva::class, fn (MockInterface $m) => $m->shouldReceive('necessario')->andReturn(true));
+        Queue::fake();
+        $this->post(route('verbali.libro.store'), ['organo' => 'Consiglio Direttivo', 'anno' => 2027])->assertSessionHas('error')->assertSessionMissing('success');
+        Queue::assertNothingPushed();
     }
 
     public function test_impronta_stabile(): void

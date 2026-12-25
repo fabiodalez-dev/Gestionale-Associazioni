@@ -9,6 +9,7 @@ use App\Models\Socio;
 use App\Models\TipoSocio;
 use App\Models\Utente;
 use App\Services\Pdf\PdfABlocchi;
+use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Response;
 use Mockery\MockInterface;
@@ -36,7 +37,7 @@ class CampiLibroSociTest extends TestCase
             'associazione_id' => $this->associazione->id, 'numero_socio' => 'S-77', 'cognome' => 'Rossini', 'nome' => 'Maria',
             'codice_fiscale' => 'RSSMRA80A41F205X', 'data_nascita' => '1980-01-01', 'indirizzo' => 'Via Roma 1', 'cap' => '35100',
             'citta' => 'Padova', 'provincia' => 'PD', 'data_iscrizione' => '2024-05-05', 'stato' => Socio::STATO_RADIATO,
-            'tipo_socio_id' => TipoSocio::factory()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Ordinario'])->id,
+            'tipo_socio_id' => TipoSocio::create(['associazione_id' => $this->associazione->id, 'nome' => 'Ordinario'])->id,
         ]);
         RichiestaIscrizione::factory()->approvata($this->admin)->create([
             'associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'delibera_numero' => '7/2024', 'delibera_data' => '2024-05-02',
@@ -191,10 +192,16 @@ class CampiLibroSociTest extends TestCase
         Socio::factory()->create(['cognome' => 'Estraneo', 'data_iscrizione' => '2024-01-01']);
         $this->assertCount(3, $this->excel(['scelta' => 1])['righe'], 'Dicitura, intestazioni e il solo socio dell\'associazione');
 
+        // Senza i permessi nel database la regola guarda il vecchio ruolo, che per la factory è admin
+        $this->seed(RolesSeeder::class);
         Role::findOrCreate('senza_soci', 'web')->syncPermissions([]);
         $utente = Utente::factory()->create(['associazione_id' => $this->associazione->id]);
         $utente->syncRoles(['senza_soci']);
         $this->actingAs($utente)->get(route('libro-soci.excel', ['scelta' => 1]))->assertForbidden();
         $this->actingAs($utente)->get(route('libro-soci.pdf', ['scelta' => 1]))->assertForbidden();
+
+        // È proprio quel permesso a decidere
+        $utente->givePermissionTo('soci.view');
+        $this->actingAs($utente)->get(route('libro-soci.excel', ['scelta' => 1]))->assertOk();
     }
 }

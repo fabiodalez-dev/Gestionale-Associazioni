@@ -2,24 +2,30 @@
 
 namespace App\Exports;
 
+use App\Services\Registro\CampiLibroSoci;
 use App\Services\Registro\LibroSociService;
+use Closure;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
+use Maatwebsite\Excel\Events\AfterSheet;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 
 /**
  * Export Excel del libro soci ufficiale (f.13): le righe arrivano già
  * numerate e arricchite (delibera, cessazione) da LibroSociService.
+ * Le colonne seguono i campi scelti (#207).
  *
  * @phpstan-import-type RigaLibroSoci from LibroSociService
  */
-class LibroSociExport implements FromArray, ShouldAutoSize, WithHeadings, WithMapping
+class LibroSociExport implements FromArray, ShouldAutoSize, WithEvents, WithHeadings, WithMapping
 {
     /**
      * @param  list<RigaLibroSoci>  $righe
      */
-    public function __construct(private readonly array $righe) {}
+    public function __construct(private readonly array $righe, private readonly CampiLibroSoci $campi) {}
 
     /**
      * @return list<RigaLibroSoci>
@@ -30,16 +36,15 @@ class LibroSociExport implements FromArray, ShouldAutoSize, WithHeadings, WithMa
     }
 
     /**
-     * @return list<string>
+     * @return list<string>|list<list<string>>
      */
     public function headings(): array
     {
-        return [
-            'N. progressivo', 'Anno', 'Numero Socio', 'Cognome', 'Nome',
-            'Codice Fiscale', 'Data di Nascita', 'Indirizzo', 'Tipo Socio',
-            'Data Ammissione', 'Delibera N.', 'Delibera Data', 'Stato',
-            'Data Cessazione', 'Tipo Cessazione', 'Motivo Cessazione',
-        ];
+        $intestazioni = array_keys($this->colonne());
+
+        return $this->campi->estratto()
+            ? [[trim($this->campi->titolo().'. '.$this->campi->avvisoCessati())], $intestazioni]
+            : $intestazioni;
     }
 
     /**
@@ -48,27 +53,53 @@ class LibroSociExport implements FromArray, ShouldAutoSize, WithHeadings, WithMa
      */
     public function map(mixed $riga): array
     {
-        $socio = $riga['socio'];
-        $cessazione = $riga['cessazione'];
+        return array_values(array_map(fn (Closure $valore): mixed => $valore($riga), $this->colonne()));
+    }
+
+    /**
+     * La dicitura «Estratto» sta su tutta la riga: così non allarga la prima colonna.
+     *
+     * @return array<class-string, Closure>
+     */
+    public function registerEvents(): array
+    {
+        return $this->campi->estratto()
+            ? [AfterSheet::class => fn (AfterSheet $evento) => $evento->sheet->getDelegate()
+                ->mergeCells('A1:'.Coordinate::stringFromColumnIndex(count($this->colonne())).'1')]
+            : [];
+    }
+
+    /**
+     * Intestazione => valore, con i soli campi scelti.
+     *
+     * @return array<string, Closure(RigaLibroSoci): mixed>
+     */
+    private function colonne(): array
+    {
+        $se = fn (string $campo, array $colonne): array => $this->campi->ha($campo) ? $colonne : [];
 
         return [
-            $riga['progressivo'],
-            $riga['anno'],
-            $socio->numero_socio,
-            $socio->cognome,
-            $socio->nome,
-            $socio->codice_fiscale,
-            $socio->data_nascita?->format('d/m/Y'),
-            trim(($socio->indirizzo ?? '').' '.($socio->cap ?? '').' '.($socio->citta ?? '').' '.($socio->provincia ?? '')),
-            $socio->tipoSocio?->nome,
+            'N. progressivo' => fn (array $r) => $r['progressivo'],
+            'Anno' => fn (array $r) => $r['anno'],
+            ...$se('numero_socio', ['Numero Socio' => fn (array $r) => $r['socio']->numero_socio]),
+            'Cognome' => fn (array $r) => $r['socio']->cognome,
+            'Nome' => fn (array $r) => $r['socio']->nome,
+            ...$se('codice_fiscale', ['Codice Fiscale' => fn (array $r) => $r['socio']->codice_fiscale]),
+            ...$se('data_nascita', ['Data di Nascita' => fn (array $r) => $r['socio']->data_nascita?->format('d/m/Y')]),
+            ...$se('indirizzo', ['Indirizzo' => fn (array $r) => trim(($r['socio']->indirizzo ?? '').' '.($r['socio']->cap ?? '').' '.($r['socio']->citta ?? '').' '.($r['socio']->provincia ?? ''))]),
+            ...$se('tipo_socio', ['Tipo Socio' => fn (array $r) => $r['socio']->tipoSocio?->nome]),
             // mai null: il libro include solo soci con data di ammissione
-            $socio->data_iscrizione->format('d/m/Y'),
-            $riga['delibera_numero'],
-            $riga['delibera_data']?->format('d/m/Y'),
-            $socio->stato,
-            $cessazione?->data?->format('d/m/Y'),
-            $cessazione?->tipo,
-            $cessazione?->motivo,
+            'Data Ammissione' => fn (array $r) => $r['socio']->data_iscrizione->format('d/m/Y'),
+            ...$se('delibera', [
+                'Delibera N.' => fn (array $r) => $r['delibera_numero'],
+                'Delibera Data' => fn (array $r) => $r['delibera_data']?->format('d/m/Y'),
+            ]),
+            ...$se('stato', ['Stato' => fn (array $r) => $r['socio']->stato]),
+            ...$se('cessazione', [
+                'Data Cessazione' => fn (array $r) => $r['cessazione']?->data?->format('d/m/Y'),
+                'Tipo Cessazione' => fn (array $r) => $r['cessazione']?->tipo,
+            ]),
+            ...$se('motivo_cessazione', ['Motivo Cessazione' => fn (array $r) => $r['cessazione']?->motivo]),
         ];
     }
 }

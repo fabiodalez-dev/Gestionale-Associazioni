@@ -26,7 +26,7 @@ async function percorso(page: Page, prefisso: string): Promise<void> {
     page.on('dialog', (d) => d.accept());
     await page.goto(`/eventi/${evento.evento_id}/prenotazioni`);
     await page.getByTitle('Conferma pagamento offline').click();
-    await expect(page.getByText('Confermata', { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Confermata' }).getByText('Confermata', { exact: true })).toBeVisible();
     await page.getByRole('link', { name: 'Annulla o rinvia' }).click();
     await expect(page.getByText('con € 20,00 già versati')).toBeVisible();
     await senzaScorrimento(page);

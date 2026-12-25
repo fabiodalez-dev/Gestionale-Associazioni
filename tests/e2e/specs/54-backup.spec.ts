@@ -40,13 +40,15 @@ test.describe('Backup', () => {
             await page.goto('/backup');
             await expect(page.getByTestId('riga-backup').filter({ hasText: dati.file })).toContainText('Riuscito');
 
-            // La richiesta resta in coda finché non passa il cron, che qui non c'è
+            // Senza cron la pagina lo dice e non offre il pulsante; con il cron la richiesta va in coda
             const adesso = page.getByRole('button', { name: 'Fai un backup adesso' });
             if (await adesso.isVisible()) {
                 expect((await adesso.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(36);
                 await adesso.click();
+                await expect(page.getByTestId('backup-in-attesa')).toContainText('Backup in coda');
+            } else {
+                await expect(page.getByText('I backup li esegue il cron, che non risulta attivo')).toBeVisible();
             }
-            await expect(page.getByTestId('backup-in-attesa')).toContainText('Backup in coda');
 
             await page.locator('#file').selectOption(dati.file);
             await page.locator('#password-scarica').fill('sbagliata');

@@ -286,7 +286,7 @@ class DatiPersonali
         return [
             'esportato_at' => now()->toIso8601String(),
             'associazione' => $utente->associazione?->nome,
-            'profilo' => $utente->only(['nome', 'cognome', 'email', 'ruolo', 'last_login', 'created_at']) + [
+            'profilo' => $utente->only(['nome', 'cognome', 'email', 'ruolo', 'last_login', 'created_at', 'aspetto']) + [
                 'ruoli' => $utente->getRoleNames()->map(RuoliAssociazione::label(...))->all(),
                 'doppio_fattore_attivo' => $utente->hasEnabledTwoFactorAuthentication(),
                 'doppio_fattore_chiesto_dal' => $utente->obbligo_2fa_dal,

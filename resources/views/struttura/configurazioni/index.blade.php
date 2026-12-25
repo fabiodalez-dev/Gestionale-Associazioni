@@ -13,7 +13,7 @@
         'campi-obbligatori' => ['bi-ui-checks', 'Campi obbligatori'],
         'tessera-template' => ['bi-postcard', 'Template tessera'],
         'pagamenti' => ['bi-credit-card', 'Pagamenti online'],
-        'accesso' => ['bi-envelope-check', 'Accesso dei soci'],
+        'accesso' => ['bi-envelope-check', 'Area dei soci'],
         'google-calendar' => ['bi-calendar-week', 'Google Calendar'],
         'wallet' => ['bi-wallet2', 'Tessera sul telefono'],
         'sms' => ['bi-chat-dots', 'SMS'],
@@ -121,7 +121,7 @@
         {{-- ============ ACCESSO DEI SOCI ============ --}}
         @if ($section === 'accesso')
             <div class="card">
-                <div class="card-header"><i class="bi bi-envelope-check me-2"></i>Accesso dei soci</div>
+                <div class="card-header"><i class="bi bi-envelope-check me-2"></i>Area dei soci</div>
                 <div class="card-body">
                     <form method="POST" action="{{ route('configurazioni.accesso') }}">
                         @csrf
@@ -130,6 +130,11 @@
                             <label class="form-check-label" for="link_email">Permetti di entrare con un link via email</label>
                         </div>
                         <p class="text-muted small">Vale per l'area soci e per gli account del sito. Il link dura {{ \App\Services\Accesso\AccessoConLink::MINUTI }} minuti e si usa una volta sola; la password continua a funzionare. Se più soci usano la stessa casella, chi la legge può entrare per ognuno di loro. Gli amministratori accedono sempre con la password.</p>
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" role="switch" id="vista_semplice" name="vista_semplice" value="1" @checked($associazione->impostazioni(\App\Settings\AreaSociSettings::class)->vista_semplice)>
+                            <label class="form-check-label" for="vista_semplice">Vista semplice dell'area soci</label>
+                        </div>
+                        <p class="text-muted small">All'inizio i soci trovano quattro pulsanti grandi: la mia tessera, da pagare, eventi, chiedi aiuto. Tutto il resto è sotto «Altro». La misura del testo la sceglie ognuno per sé, con il pulsante <i class="bi bi-type" aria-hidden="true"></i> in alto.</p>
                         <button class="btn btn-primary" type="submit">Salva</button>
                     </form>
                 </div>

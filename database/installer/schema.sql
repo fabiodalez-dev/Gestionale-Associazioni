@@ -72,6 +72,7 @@ CREATE TABLE `accounts` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
+  `aspetto` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `accounts_associazione_id_email_unique` (`associazione_id`,`email`),
   UNIQUE KEY `accounts_socio_id_unique` (`socio_id`),
@@ -4010,6 +4011,7 @@ CREATE TABLE `soci` (
   `email_errore_il` datetime DEFAULT NULL,
   `dati_ridotti_il` datetime DEFAULT NULL,
   `cessazione_da_registrare` tinyint(1) NOT NULL DEFAULT '0',
+  `aspetto` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `soci_associazione_id_numero_socio_unique` (`associazione_id`,`numero_socio`),
   UNIQUE KEY `soci_associazione_id_email_unique` (`associazione_id`,`email`),
@@ -4543,6 +4545,7 @@ CREATE TABLE `utenti` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `obbligo_2fa_dal` datetime DEFAULT NULL,
+  `aspetto` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `utenti_email_unique` (`email`),
   KEY `utenti_associazione_id_index` (`associazione_id`),
@@ -4985,6 +4988,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_160000_create_conservazione_tables', 1),
 ('2026_12_26_170000_create_esportazioni_table', 1),
 ('2026_12_26_180000_create_beneficiari_tables', 1),
+('2026_12_26_220001_add_aspetto_to_utenti_soci_accounts', 1),
 ('2026_12_26_230001_create_sessioni_staff_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

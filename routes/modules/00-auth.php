@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AspettoController;
 use App\Http\Controllers\Auth\ProfileController;
 use App\Http\Controllers\Auth\SessioniStaffController;
 use App\Http\Controllers\Auth\TenantSwitchController;
@@ -24,6 +25,7 @@ Route::middleware(['auth'])->group(function () {
     // «Dove sei connesso»: chiude gli altri accessi della persona
     Route::delete('/profilo/dispositivi', [SessioniStaffController::class, 'chiudiTutte'])->name('profile.dispositivi.chiudi-tutti');
     Route::delete('/profilo/dispositivi/{sessione}', [SessioniStaffController::class, 'chiudi'])->whereUuid('sessione')->name('profile.dispositivi.chiudi');
+    Route::put('/profilo/aspetto', AspettoController::class)->defaults('guardia', 'web')->name('profile.aspetto');
     Route::get('/profilo/dati-personali', [ProfileController::class, 'dati'])->name('profile.dati');
 
     // Selettore associazione del super_admin (sidebar)

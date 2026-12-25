@@ -62,14 +62,15 @@
                 $voce('area-soci.rimborsi', 'area-soci.rimborsi*', 'bi-receipt-cutoff', 'Rimborsi spese'),
             ]),
         ];
+        $semplice = $socioLayout ? app(\App\Services\AreaSoci\VistaSemplice::class)->pulsanti($socioLayout) : [];
+        if ($semplice !== []) {
+            // Ogni voce una volta sola: «Altro» si apre da sé solo se la pagina è lì sotto
+            $gruppi = array_map(fn (array $voci): array => array_filter($voci, fn (array $v): bool => ! in_array($v['url'], array_column($semplice, 'url'), true)), $gruppi);
+            $altroAperto = ! request()->routeIs('area-soci.dashboard') && in_array(true, array_column(array_merge(...array_values($gruppi)), 'attiva'), true);
+        }
     @endphp
     <title>@yield('title', 'Area riservata - '.($socioLayout?->nome_completo ?? 'Socio'))</title>
-    <script @cspNonce>
-        (function () {
-            var t = localStorage.getItem('theme');
-            if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-bs-theme', t);
-        })();
-    </script>
+    @include('partials.aspetto-testa', ['persona' => $socioLayout])
     <link href="{{ asset('assets/vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ asset('assets/vendor/bootstrap-icons/font/bootstrap-icons.min.css') }}" rel="stylesheet">
     <link href="{{ asset('assets/css/style.css') }}" rel="stylesheet">
@@ -106,6 +107,19 @@
                     </span>
                 </div>
 
+                @if ($semplice !== [])
+                    <ul class="nav flex-column">
+                        @foreach ($semplice as $v)
+                            <li class="nav-item">
+                                <a class="nav-link {{ request()->routeIs($v['rotta']) ? 'active' : '' }}" href="{{ $v['url'] }}" @if (request()->routeIs($v['rotta'])) aria-current="page" @endif>
+                                    <i class="bi {{ $v['icona'] }}"></i>{{ $v['etichetta'] }}
+                                </a>
+                            </li>
+                        @endforeach
+                    </ul>
+                    <details class="semplice-altro" @if ($altroAperto) open @endif>
+                        <summary>{{ __('Altro') }}</summary>
+                @endif
                 @foreach ($gruppi as $titolo => $voci)
                     @continue($voci === [])
                     <p class="sidebar-heading">{{ $titolo }}</p>
@@ -119,6 +133,9 @@
                         @endforeach
                     </ul>
                 @endforeach
+                @if ($semplice !== [])
+                    </details>
+                @endif
 
                 <div class="sidebar-footer">
                     <div class="plan-card">
@@ -140,6 +157,7 @@
                         <span>Area riservata ai soci{{ $associazione ? ' di '.$associazione->nome : '' }}</span>
                     </div>
                     <span class="topbar-sep"></span>
+                    <div class="dropdown">@include('partials.aspetto', ['url' => route('area-soci.aspetto')])</div>
                     <button type="button" class="topbar-btn theme-toggle-icon" id="themeToggle" aria-label="Cambia tema chiaro/scuro" title="Tema chiaro/scuro">
                         <i class="bi bi-moon theme-label-light"></i>
                         <i class="bi bi-sun theme-label-dark"></i>
@@ -181,6 +199,7 @@
     <script src="{{ asset('assets/vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
 
     <script src="{{ asset('assets/js/azioni-dichiarative.js') }}"></script>
+    <script src="{{ asset('assets/js/aspetto.js') }}"></script>
     <script src="{{ asset('assets/js/main.js') }}"></script>
     <script src="{{ asset('assets/js/tabelle-schede.js') }}"></script>
     @stack('scripts')

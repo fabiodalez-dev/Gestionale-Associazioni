@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Privacy Policy — {{ $associazione->nome }}</title>
+    @include('partials.aspetto-testa', ['tema' => false])
     <link href="{{ asset('assets/vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     @include('partials.stile-associazione')
     <style>

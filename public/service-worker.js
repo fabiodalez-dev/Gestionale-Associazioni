@@ -9,7 +9,7 @@
  */
 'use strict';
 
-var CACHE_VERSION = 'v5';
+var CACHE_VERSION = 'v6';
 var STATIC_CACHE = 'static-' + CACHE_VERSION;
 
 var PRECACHE_URLS = [
@@ -19,8 +19,10 @@ var PRECACHE_URLS = [
     '/assets/vendor/bootstrap-icons/font/bootstrap-icons.min.css',
     '/assets/css/style.css',
     '/assets/css/design-system.css',
+    '/assets/css/aspetto.css',
     '/assets/fonts/PublicSansVariable.woff2',
     '/assets/js/main.js',
+    '/assets/js/aspetto.js',
     '/assets/js/tabelle-schede.js',
     '/assets/icons/icon.svg',
     '/assets/icons/icon-192.png',

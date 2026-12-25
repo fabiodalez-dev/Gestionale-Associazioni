@@ -16,6 +16,12 @@
         </div>
     </div>
 
+    @if ($pulsanti !== [])
+        @include('area-soci._semplice')
+        <details class="semplice-altro">
+            <summary>{{ __('Altro') }}</summary>
+    @endif
+
     <div class="socio-hero mb-4">
         {{-- Tessera digitale --}}
         @if ($tessera !== null)
@@ -144,4 +150,8 @@
             @includeIf('relazioni.area-soci._referral-card', ['socio' => $socio])
         </div>
     </div>
+
+    @if ($pulsanti !== [])
+        </details>
+    @endif
 @endsection

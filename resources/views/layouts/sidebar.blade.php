@@ -27,7 +27,7 @@
     $relazioniActive = request()->routeIs('contatti-esterni.*', 'sponsor.*', 'ambasciatori.*');
     $configurazioneActive = request()->routeIs('config-campi.*', 'config-tags.*', 'categorie-socio.*', 'tipi-socio.*', 'config-gruppi.*', 'chiusure.*')
         || (request()->routeIs('configurazioni.*') && request('section') === 'sedi');
-    $datiActive = request()->routeIs('registro-modifiche.*', 'audit-accessi.*', 'privacy-registri.*', 'soci-duplicati.*', 'export-import.*', 'importazioni.*', 'cestino.*');
+    $datiActive = request()->routeIs('registro-modifiche.*', 'audit-accessi.*', 'privacy-registri.*', 'soci-duplicati.*', 'export-import.*', 'modelli-esportazione.*', 'importazioni.*', 'cestino.*');
 
     // Modalità ASD/SSD (issue #83): gruppo "Sport" solo se l'associazione l'ha attivata
     $asdAttiva = $associazioneCorrente?->asd()->attiva ?? false;
@@ -721,6 +721,7 @@
                         @if ($can('soci.view'))
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('soci-duplicati.*') ? 'active' : '' }}" href="{{ $nav('soci-duplicati.index') }}"><i class="bi bi-people-fill"></i>Duplicati</a></li>
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('export-import.*') ? 'active' : '' }}" href="{{ $nav('export-import.index') }}"><i class="bi bi-arrow-down-up"></i>Export/Import</a></li>
+                        <li class="nav-item"><a class="nav-link {{ request()->routeIs('modelli-esportazione.*') ? 'active' : '' }}" href="{{ $nav('modelli-esportazione.index') }}"><i class="bi bi-layout-three-columns"></i>Modelli di esportazione</a></li>
                         @if ($can('soci.create'))
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('importazioni.*') ? 'active' : '' }}" href="{{ $nav('importazioni.index') }}"><i class="bi bi-clock-history"></i>Storico importazioni</a></li>
                         @endif

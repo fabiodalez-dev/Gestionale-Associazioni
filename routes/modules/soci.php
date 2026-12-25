@@ -8,6 +8,7 @@ use App\Http\Controllers\Soci\DocumentoSocioController;
 use App\Http\Controllers\Soci\FotoSocioController;
 use App\Http\Controllers\Soci\GruppoDinamicoController;
 use App\Http\Controllers\Soci\ImportSociController;
+use App\Http\Controllers\Soci\ModelloEsportazioneController;
 use App\Http\Controllers\Soci\SavedFilterController;
 use App\Http\Controllers\Soci\SchedaMinoreController;
 use App\Http\Controllers\Soci\SocioController;
@@ -55,6 +56,12 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     // Preset filtri salvati (spec §11)
     Route::post('/soci/filtri', [SavedFilterController::class, 'store'])->name('soci.filtri.store');
     Route::delete('/soci/filtri/{filtro}', [SavedFilterController::class, 'destroy'])->name('soci.filtri.destroy');
+
+    // Modelli di esportazione: si applicano dagli export di soci, tessere e tesseramenti
+    Route::post('/modelli-esportazione/{modello}/duplica', [ModelloEsportazioneController::class, 'duplica'])->name('modelli-esportazione.duplica');
+    Route::resource('modelli-esportazione', ModelloEsportazioneController::class)
+        ->except(['show'])
+        ->parameters(['modelli-esportazione' => 'modello']);
 
     // Cestino (miglioramento 11) — id esplicito perché il binding di default esclude i trashed
     Route::post('/soci/{id}/ripristina', [SocioController::class, 'restore'])->name('soci.restore');

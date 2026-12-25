@@ -44,6 +44,7 @@ use App\Models\MandatoSepa;
 use App\Models\ManifestazioneSorte;
 use App\Models\ManualeEsecuzione;
 use App\Models\ManualePagina;
+use App\Models\ModelloEsportazione;
 use App\Models\ModuloOnline;
 use App\Models\Movimento;
 use App\Models\OraIstruttore;
@@ -122,6 +123,7 @@ final class RotteMobileDati
             $this->preparaLotteria($tenant);
             $this->preparaModulo($tenant);
             $this->preparaDisegnoTessera($tenant);
+            $this->preparaModelloEsportazione($tenant);
 
             return;
         }
@@ -182,6 +184,7 @@ final class RotteMobileDati
         $this->preparaLotteria($tenant);
         $this->preparaModulo($tenant);
         $this->preparaDisegnoTessera($tenant);
+        $this->preparaModelloEsportazione($tenant);
 
         Quota::factory()->create([
             'associazione_id' => $id,
@@ -448,6 +451,17 @@ final class RotteMobileDati
         TesseraTemplate::withoutGlobalScopes()->firstOrCreate(['associazione_id' => $tenant->id, 'tipo_socio_id' => null], [
             'titolo' => 'Tessera e2e con un titolo piuttosto lungo', 'contenuto' => 'Tessera {NUMERO_TESSERA}', 'attivo' => true,
             'disegno_bozza' => ['fronte' => DisposizioniTessera::tutte()['classica']['fronte'], 'retro' => null],
+        ]);
+    }
+
+    private function preparaModelloEsportazione(Associazione $tenant): void
+    {
+        ModelloEsportazione::withoutGlobalScopes()->firstOrCreate(['associazione_id' => $tenant->id, 'nome' => 'Tesseramento e2e per un ente con un nome lungo'], [
+            'colonne' => [
+                ['campo' => 'codice_fiscale', 'intestazione' => 'CODICE_FISCALE_DEL_TESSERATO', 'valore' => null],
+                ['campo' => 'cognome', 'intestazione' => 'Cognome', 'valore' => null],
+                ['campo' => 'fisso', 'intestazione' => 'Codice della società', 'valore' => 'ASD-0001'],
+            ],
         ]);
     }
 

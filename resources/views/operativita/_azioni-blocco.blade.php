@@ -7,6 +7,7 @@
         $bulkTipi = \App\Models\TipoSocio::query()->orderBy('nome')->get(['id', 'nome']);
         $bulkCategorie = \App\Models\CategoriaSocio::query()->orderBy('nome')->get(['id', 'nome']);
         $bulkSedi = \App\Models\Sede::query()->orderBy('nome')->get(['id', 'nome']);
+        $bulkModelli = \App\Models\ModelloEsportazione::query()->visibiliA(auth()->user())->orderBy('nome')->get()->filter(fn ($m) => auth()->user()->can('view', $m));
         $bulkTags = \App\Models\Tag::query()->orderBy('nome_tag')->get(['id', 'nome_tag']);
     @endphp
 
@@ -87,6 +88,19 @@
                         </button>
                     </div>
                 </div>
+                @if ($bulkModelli->isNotEmpty())
+                    <div class="row g-2 mt-1">
+                        <div class="col-12 col-md-5">
+                            <label class="form-label small mb-1" for="bulkModello">Formato di «Esporta»</label>
+                            <select class="form-select form-select-sm" id="bulkModello" name="modello">
+                                <option value="">Tutte le colonne (Excel)</option>
+                                @foreach ($bulkModelli as $modello)
+                                    <option value="{{ $modello->id }}">{{ $modello->nome }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                @endif
                 <div id="bulkIdsContainer"></div>
             </form>
         </div>

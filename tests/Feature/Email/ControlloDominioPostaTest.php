@@ -57,6 +57,8 @@ class ControlloDominioPostaTest extends EmailTestCase
             [['v=spf1 mx ?all'], 'attenzione', 'In fondo serve «~all»'],
             [['v=spf1 redirect=_spf.fornitore.it'], 'ok', 'rimanda a _spf.fornitore.it'],
             [['v=spf10 ~all'], 'errore', 'Manca'],
+            [['v=spf1 -all'], 'errore', 'non autorizza nessun server'],
+            [['v=spf1 ?mx redirect=_spf.fornitore.it ~all'], 'errore', 'non autorizza nessun server'],
         ] as [$record, $stato, $testo]) {
             $this->dns([...self::A_POSTO, 'example.com' => $record]);
             $html = $this->controlla()->json('html');
@@ -83,6 +85,27 @@ class ControlloDominioPostaTest extends EmailTestCase
         $this->assertSame('inesistente', $posta->fresh()->dkim_selettore);
 
         $this->controlla('a b/../c')->assertUnprocessable()->assertJsonValidationErrors('dkim_selettore');
+    }
+
+    public function test_una_chiave_revocata_non_nasconde_quella_valida(): void
+    {
+        $posta = $this->configuraSmtp();
+        $dkim = fn (array $chiavi): array => [...self::A_POSTO, 'google._domainkey.example.com' => [], ...$chiavi];
+        $vuota = ['v=DKIM1; p='];
+
+        // «default» si prova per primo, «selector2» dopo
+        $this->dns($dkim(['default._domainkey.example.com' => $vuota, 'selector2._domainkey.example.com' => ['v=DKIM1; p=MIIB']]));
+        $this->assertStringContainsString('La chiave «selector2» è pubblicata', $this->controlla()->json('html'));
+        $this->assertStati($posta, ['spf' => 'ok', 'dkim' => 'ok', 'dmarc' => 'ok']);
+
+        // Revocata quella trovata l'altra volta, ma ce n'è una nuova
+        $this->dns($dkim(['selector2._domainkey.example.com' => $vuota, 's1._domainkey.example.com' => ['v=DKIM1; p=MIIB']]));
+        $this->assertStringContainsString('La chiave «s1» è pubblicata', $this->controlla()->json('html'));
+
+        // Nessuna valida: allora la revoca si dice
+        $this->dns($dkim(['s1._domainkey.example.com' => $vuota]));
+        $this->assertStringContainsString('La chiave «s1» è stata revocata', $this->controlla()->json('html'));
+        $this->assertStati($posta, ['spf' => 'ok', 'dkim' => 'errore', 'dmarc' => 'ok']);
     }
 
     public function test_dmarc_assente_non_valido_o_del_dominio_principale(): void

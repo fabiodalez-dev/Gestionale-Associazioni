@@ -153,11 +153,17 @@ class ControlloDominioPosta
             return ['stato' => self::ERRORE, 'testo' => 'Il record rimanda a più di 10 altri domini: oltre questo limite non vale.', 'record' => $testo, 'frase' => $chiedi.' Oggi ha più di 10 rimandi: vanno tolti quelli che non servono.'];
         }
 
+        // Con «all» un eventuale «redirect» non conta
+        $rifiuta = array_intersect($regole, ['-all', '~all']) !== [];
+        if ($rifiuta && preg_grep('/^\+?(include:|exists:|ip4:|ip6:|(a|mx|ptr)([:\/]|$))/', $regole) === []) {
+            return ['stato' => self::ERRORE, 'testo' => 'Il record non autorizza nessun server: dice di rifiutare tutta la posta del tuo dominio.', 'record' => $testo, 'frase' => $chiedi.' Oggi non autorizza nessuno: va aggiunto il nostro server prima di «all».'];
+        }
+
         // Il server può essere autorizzato da un rimando o da un indirizzo IP: da qui non si può dire né sì né no
         $rimandi = array_map(fn (string $r): string => (string) preg_replace('/^\+?(include:|redirect=)/', '', $r), array_values(preg_grep('/^\+?(include:|redirect=)/', $regole) ?: []));
         $verifica = " Da qui non si può sapere se autorizza {$server}: ".($rimandi === [] ? 'chiedilo a chi gestisce il dominio.' : 'rimanda a '.implode(', ', $rimandi).'. Controlla che ci sia il tuo fornitore di posta.');
         $frase = "Il record SPF di {$dominio} autorizza il nostro server di posta, {$server}? Se no, va aggiunto al record che c'è già, senza crearne un secondo.";
-        $chiuso = array_intersect($regole, ['-all', '~all']) !== [] || preg_grep('/^redirect=/', $regole) !== [];
+        $chiuso = $rifiuta || preg_grep('/^redirect=/', $regole) !== [];
 
         return $chiuso
             ? ['stato' => self::OK, 'testo' => 'C\'è un solo record ed è scritto bene.'.$verifica, 'record' => $testo, 'frase' => $frase]
@@ -169,20 +175,23 @@ class ControlloDominioPosta
     {
         $chiedi = "Vi chiediamo di attivare la firma DKIM per {$dominio} sulla posta che parte da {$server}, di pubblicare la chiave nel DNS e di dirci il nome del selettore.";
         $sconosciuto = false;
+        $revocata = null;
 
         foreach ($selettore !== null ? [$selettore] : array_unique(array_filter([$trovata, ...self::SELETTORI])) as $nome) {
             $chiavi = $this->txt("{$nome}._domainkey.{$dominio}", '/(^|;)\s*p\s*=/i');
             if ($chiavi === null) {
                 $sconosciuto = true;
+            } elseif (preg_grep('/(^|;)\s*p\s*=\s*[^\s;]/i', $chiavi) !== []) {
+                return ['stato' => self::OK, 'testo' => "La chiave «{$nome}» è pubblicata. Da qui non si può sapere se il server firma davvero i messaggi: aprine uno arrivato a una casella Gmail e scegli «Mostra originale».", 'record' => $nome];
             } elseif ($chiavi !== []) {
-                return preg_match('/(^|;)\s*p\s*=\s*[^\s;]/i', $chiavi[0]) === 1
-                    ? ['stato' => self::OK, 'testo' => "La chiave «{$nome}» è pubblicata. Da qui non si può sapere se il server firma davvero i messaggi: aprine uno arrivato a una casella Gmail e scegli «Mostra originale».", 'record' => $nome]
-                    : ['stato' => self::ERRORE, 'testo' => "La chiave «{$nome}» è stata revocata: è vuota.", 'record' => $nome, 'frase' => $chiedi];
+                // Chi cambia chiave lascia spesso la vecchia vuota: un altro nome può averne una valida
+                $revocata ??= $nome;
             }
         }
 
         return match (true) {
             $sconosciuto => $this->nonRisponde(),
+            $revocata !== null => ['stato' => self::ERRORE, 'testo' => "La chiave «{$revocata}» è stata revocata: è vuota.".($selettore === null ? ' Con i nomi più comuni non ce n\'è una valida: se usi un altro nome scrivilo qui sotto.' : ''), 'record' => $revocata, 'frase' => $chiedi],
             $selettore !== null => ['stato' => self::ERRORE, 'testo' => "Con il selettore «{$selettore}» non c'è nessuna chiave.", 'frase' => $chiedi],
             $trovata !== null => ['stato' => self::ERRORE, 'testo' => "La chiave «{$trovata}» non c'è più, e con i nomi più comuni non ce n'è un'altra.", 'frase' => $chiedi],
             default => ['stato' => self::IGNOTO, 'testo' => 'Per trovare la chiave serve il nome del selettore, e con i più comuni non c\'è. Lo sa chi gestisce la posta; si legge anche in un messaggio ricevuto, alla voce «DKIM-Signature», dopo «s=». Scrivilo qui sotto e ripeti il controllo.', 'frase' => $chiedi],

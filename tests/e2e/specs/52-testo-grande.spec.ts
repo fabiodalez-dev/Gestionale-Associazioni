@@ -98,9 +98,10 @@ test('vista semplice dell\'area soci a 390 px', async ({ browser }) => {
 
     await imposta(true);
     try {
-        const socio = creaSocioConTessera(emailUnica('semplice'));
+        const email = emailUnica('semplice');
+        creaSocioConTessera(email);
         const page = await browser.newPage({ viewport: TELEFONO });
-        await loginSocio(page, socio.email);
+        await loginSocio(page, email);
         await page.goto('/area-soci');
         const pulsanti = page.locator('.semplice-pulsante');
         await expect(pulsanti).toHaveCount(4);

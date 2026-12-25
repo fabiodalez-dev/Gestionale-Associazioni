@@ -45,6 +45,7 @@ use App\Models\Utente;
 use App\Models\VerbaleFirmatario;
 use App\Models\VolontarioRegistro;
 use App\Services\Asd\SchedeMinori;
+use App\Support\OraItaliana;
 use App\Support\RuoliAssociazione;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
@@ -161,7 +162,7 @@ class DatiPersonali
             'documenti' => $socio->documenti()->orderBy('created_at')->get()
                 ->map(fn (DocumentoSocio $d) => $this->riga($d, ['file_nell_archivio' => $this->percorsoDocumento($d)]))->all(),
             'eventi' => $socio->partecipazioni()->with(['evento' => fn ($q) => $q->withoutGlobalScopes()])->get()
-                ->map(fn (Model $p) => $this->riga($p, ['evento' => $p->evento?->titolo, 'data_evento' => $p->evento?->data_evento?->toIso8601String()]))->all(),
+                ->map(fn (Model $p) => $this->riga($p, ['evento' => $p->evento?->titolo, 'data_evento' => $p->evento === null ? null : OraItaliana::istante($p->evento->data_evento)->toIso8601String()]))->all(),
             'attestati_partecipazione' => $this->righe(AttestatoPartecipazione::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('created_at')->get()),
             'cariche' => $this->righe($socio->cariche()->orderBy('inizio')->get()),
             'mansioni' => $socio->mansioni()->pluck('nome')->all(),
@@ -278,7 +279,7 @@ class DatiPersonali
                 ->get()
                 ->map(fn (Prenotazione $p) => $this->riga($p, [
                     'evento' => $p->evento?->titolo,
-                    'data_evento' => $p->evento?->data_evento?->toIso8601String(),
+                    'data_evento' => $p->evento === null ? null : OraItaliana::istante($p->evento->data_evento)->toIso8601String(),
                     'luogo' => $p->evento?->luogo,
                     'tariffe' => $p->righe()->withoutGlobalScopes()->get()->map->only(['nome', 'prezzo', 'quantita'])->all(),
                     'acconto_e_saldo' => $p->pagamenti()->withoutGlobalScopes()->get()->map->only(['tipo', 'importo', 'entro', 'pagato_at'])->all(),

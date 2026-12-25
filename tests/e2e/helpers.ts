@@ -107,6 +107,11 @@ export function azzeraThrottle(): void {
     fixture('azzera-throttle');
 }
 
+/** Impostazioni SMTP finte del tenant e2e. Da spegnere in afterAll: le altre prove girano senza posta. */
+export function configuraPosta(accesa: boolean): void {
+    fixture('configura-posta', { tipo: accesa ? 'accesa' : 'spenta' });
+}
+
 /** Nuova sessione ospite: azzera i cookie (cambio account o guard). */
 export async function nuovaSessione(page: Page): Promise<void> {
     await page.context().clearCookies();

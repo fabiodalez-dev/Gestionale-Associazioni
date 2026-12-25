@@ -26,7 +26,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::post('/comunicazioni', [ComunicazioniController::class, 'store'])->name('comunicazioni.store');
     Route::get('/comunicazioni/conteggio-destinatari', [ComunicazioniController::class, 'count'])->name('comunicazioni.count');
 
-    // Template email (solo gli 8 predefiniti: niente create/delete)
+    // Template email (solo i predefiniti: niente create/delete)
     Route::get('/email/templates', [EmailTemplateController::class, 'index'])->name('email-templates.index');
     Route::put('/email/templates/{codice}', [EmailTemplateController::class, 'update'])
         ->where('codice', '[a-z0-9_]+')

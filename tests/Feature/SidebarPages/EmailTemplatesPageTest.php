@@ -63,8 +63,8 @@ class EmailTemplatesPageTest extends TestCase
         $response = $this->actingAs($this->admin)->get('/email/templates');
 
         $response->assertOk()->assertDontSee('OGGETTO-SEGRETO-TENANT-B');
-        // Nella pagina di A compaiono solo gli 8 template del proprio tenant
-        $this->assertCount(8, $response->viewData('templates'));
+        // Nella pagina di A compaiono solo i 9 template del proprio tenant
+        $this->assertCount(9, $response->viewData('templates'));
     }
 
     public function test_il_parametro_t_seleziona_il_template_corrente_con_fallback_sul_primo(): void

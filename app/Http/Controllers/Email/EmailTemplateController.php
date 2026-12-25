@@ -8,6 +8,7 @@ use App\Models\EmailTemplate;
 use App\Services\Email\DefaultEmailTemplates;
 use App\Services\Email\EmailHtmlSanitizer;
 use App\Services\Email\EmailPlaceholders;
+use App\Services\Tessere\InvioTessere;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -22,9 +23,8 @@ class EmailTemplateController extends Controller
         $associazioneId = (string) session('associazione_id');
 
         // Seed automatico dei default alla prima apertura della pagina
-        if (! EmailTemplate::query()->exists()) {
-            DefaultEmailTemplates::seedFor($associazioneId);
-        }
+        // Chi usava già i template riceve qui solo quello nuovo della tessera
+        DefaultEmailTemplates::seedFor($associazioneId, EmailTemplate::query()->exists() ? [InvioTessere::TEMPLATE] : null);
 
         $templates = EmailTemplate::query()
             ->get()

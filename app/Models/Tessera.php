@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 
 class Tessera extends Model
@@ -63,6 +64,7 @@ class Tessera extends Model
         'qr_code_url',
         'template_tessera',
         'evento_creazione_id',
+        'inviata_il',
     ];
 
     /**
@@ -135,6 +137,7 @@ class Tessera extends Model
             'anno_non_annullata' => 'integer',
             'data_emissione' => 'date',
             'data_scadenza' => 'date',
+            'inviata_il' => 'datetime',
         ];
     }
 
@@ -152,6 +155,39 @@ class Tessera extends Model
     public function eventoCreazione(): BelongsTo
     {
         return $this->belongsTo(Evento::class, 'evento_creazione_id');
+    }
+
+    /**
+     * Email con questa tessera ancora da spedire.
+     *
+     * @return HasMany<EmailQueue, $this>
+     */
+    public function emailInCoda(): HasMany
+    {
+        return $this->hasMany(EmailQueue::class, 'tessera_id')->whereIn('status', [EmailQueue::STATUS_PENDING, EmailQueue::STATUS_SENDING]);
+    }
+
+    /**
+     * Tessera, socio e associazione senza i filtri di chi è collegato: serve
+     * al link ricevuto per email e alla coda, che non hanno una sessione.
+     */
+    public static function senzaPerimetro(string $id): ?self
+    {
+        return self::query()->withoutGlobalScopes()
+            ->with(['socio' => fn ($q) => $q->withoutGlobalScopes(['associazione', 'sede']), 'associazione'])
+            ->find($id);
+    }
+
+    /** Perché la tessera non si può mandare né scaricare dal link; null se si può. */
+    public function motivoNonInviabile(): ?string
+    {
+        return match (true) {
+            $this->stato === self::STATO_ANNULLATA => 'tessera annullata',
+            $this->stato === self::STATO_SOSPESA => 'tessera sospesa',
+            ! $this->isValida() => 'tessera scaduta',
+            $this->socio?->isAttivo() !== true => 'socio non attivo',
+            default => null,
+        };
     }
 
     /**

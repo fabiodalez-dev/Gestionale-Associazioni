@@ -29,6 +29,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ### Correzioni
 
+- **Ricerca nell'elenco soci.** Scrivendo nella ricerca o cambiando un filtro la pagina si ricaricava ogni volta e il cursore usciva dal campo. Ora si aggiorna solo l'elenco, e chi usa un lettore di schermo sente quanti soci sono stati trovati.
 - **Backup dove manca `mysqldump`.** Su molti hosting condivisi il backup della notte falliva sempre, perché il programma che copia il database non c'è o non si può lanciare. Ora in quel caso il database lo copia il gestionale.
 - **File di un'associazione eliminata.** Eliminando un'associazione, foto, documenti e allegati restavano sul disco. Ora si cancellano insieme alle righe, solo se l'eliminazione riesce; i file citati anche da un'altra associazione restano. Quelli lasciati dalle eliminazioni passate non vengono toccati.
 

@@ -191,7 +191,7 @@ Tabelle: `eventi` (id, titolo, descrizione, data_evento, luogo, associazione_id,
 - Risposta `{ success, evento }`.
 
 **`GET /eventi`** (lista paginata) — permesso `eventi:read`
-- Parametri: `page`, `limit` (1–100), `futuri=1` (→ `data_evento >= NOW()`), `oggi=1` (→ `DATE(data_evento) = CURDATE()`); combinabili.
+- Parametri: `page`, `limit` (1–100), `futuri=1` (→ `data_evento` da adesso in poi, ora italiana), `oggi=1` (→ `data_evento` di oggi, ora italiana); combinabili.
 - Campi lista: id, titolo, descrizione, data_evento, luogo (+ extra globale). Ordine `data_evento DESC`. Risposta `{ success, total, page, limit, eventi }`.
 - Metodi diversi da GET/POST-checkin → 405.
 

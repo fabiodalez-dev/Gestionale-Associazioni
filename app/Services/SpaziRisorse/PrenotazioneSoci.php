@@ -11,6 +11,7 @@ use App\Models\Spazio;
 use App\Notifications\SpaziRisorse\PrenotazioneSpazioNotification;
 use App\Services\Asd\QuoteAttivitaSportive;
 use App\Services\Pagamenti\PaymentService;
+use App\Support\OraItaliana;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -44,7 +45,7 @@ class PrenotazioneSoci
     /** Ora dell'orologio in Italia, confrontabile con gli orari salvati. */
     public function adesso(): CarbonImmutable
     {
-        return CarbonImmutable::parse(now('Europe/Rome')->toDateTimeString());
+        return OraItaliana::adesso();
     }
 
     /**
@@ -276,7 +277,7 @@ class PrenotazioneSoci
 
     private function oreFinoA(PrenotazioneSpazio $prenotazione): int
     {
-        return max(24, (int) ceil(now()->diffInHours($prenotazione->dal)));
+        return max(24, (int) ceil(OraItaliana::adesso()->diffInHours($prenotazione->dal)));
     }
 
     private function togliQuota(PrenotazioneSpazio $prenotazione, ?Quota $quota): void

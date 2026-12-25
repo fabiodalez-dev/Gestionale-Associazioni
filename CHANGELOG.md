@@ -13,6 +13,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Un pagamento solo per più quote.** Dalla nuova pagina «Da pagare» il socio, o il tutore dal suo account del sito, sceglie le quote da saldare insieme e paga una volta con carta, PayPal, Satispay o un bonifico con un codice unico. Ogni quota conserva la sua ricevuta e il suo movimento, e la commissione si divide fra tutte. Se nel frattempo una quota è stata pagata, eliminata o cambiata, la sua parte finisce fra i pagamenti da verificare. Allo sportello, nella scheda del socio, si incassano insieme le quote del nucleo familiare. Valgono solo le quote associative e delle attività (corsi, carnet, centri estivi) con un link di pagamento ancora valido.
 - **Eventi annullati e rinviati.** Un evento, o una lezione, si annulla o si sposta senza cancellarlo: resta sul sito con l'avviso e i calendari già scaricati si aggiornano. Con l'annullo le prenotazioni e i biglietti non valgono più, gli ingressi dei carnet già scalati tornano ai soci e chi frequenta viene avvisato. Con il rinvio chi ha prenotato riceve un link personale per confermare o rinunciare entro una data; chi non risponde tiene il posto. Quello che era già pagato finisce in «Rimborsi degli eventi»: segnato come fatto, scrive l'uscita in prima nota, storna il pagamento nell'estratto conto e annulla la ricevuta. In una serie o in un corso cambia solo la data scelta.
 
+### Correzioni
+
+- **Ricerca nell'elenco soci.** Scrivendo nella ricerca o cambiando un filtro la pagina si ricaricava ogni volta e il cursore usciva dal campo. Ora si aggiorna solo l'elenco, e chi usa un lettore di schermo sente quanti soci sono stati trovati.
+
 ## [0.12.0] - 2026-12-25
 
 Tessere da disegnare e da inviare per email, ammissione dei soci in seduta, iscrizioni online più chiare, invii programmati, controlli fiscali e accesso con Google. 10 migration che aggiungono solo tabelle e colonne; tre variabili di configurazione nuove, tutte facoltative.

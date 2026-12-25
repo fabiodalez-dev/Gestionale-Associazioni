@@ -15,6 +15,7 @@ use App\Models\PagamentoPrenotazione;
 use App\Models\Prenotazione;
 use App\Models\PropostaMovimento;
 use App\Models\Quota;
+use App\Models\RimborsoPrenotazione;
 use App\Models\RimborsoSpese;
 use App\Models\Socio;
 use App\Support\ScorporoIva;
@@ -46,11 +47,12 @@ class PrevisioneCassa
         'registrati' => 'Già in prima nota con data futura',
         'fatture_ricevute' => 'Fatture dei fornitori',
         'rimborsi' => 'Rimborsi approvati',
+        'rimborsi_eventi' => 'Rimborsi degli eventi',
         'compensi' => 'Compensi liquidati',
     ];
 
     /** Fonti le cui righe dicono il nome di una persona. */
-    public const CON_NOMI = ['quote', 'eventi', 'fatture_emesse', 'donazioni', 'rimborsi', 'compensi'];
+    public const CON_NOMI = ['quote', 'eventi', 'fatture_emesse', 'donazioni', 'rimborsi', 'rimborsi_eventi', 'compensi'];
 
     private Carbon $oggi;
 
@@ -336,7 +338,7 @@ class PrevisioneCassa
     }
 
     /**
-     * Rimborsi approvati e compensi liquidati non hanno una scadenza: sono da
+     * Rimborsi approvati, rimborsi degli eventi e compensi liquidati non hanno una scadenza: sono da
      * pagare adesso.
      *
      * @return list<Voce>
@@ -348,7 +350,10 @@ class PrevisioneCassa
         $compensi = CompensoIstruttore::query()->with(['istruttore' => fn ($q) => $q->withTrashed()])->whereNull('data_pagamento')->where('importo_totale', '>', 0)->get()
             ->map(fn (CompensoIstruttore $c) => $this->voce('compensi', 'Compenso di '.$c->istruttore?->nome_completo.' fino al '.$c->periodo_al->format('d/m/Y'), $this->oggi, -ScorporoIva::inCentesimi($c->importo_totale)));
 
-        return [...$rimborsi->all(), ...$compensi->all()];
+        $eventi = RimborsoPrenotazione::query()->with(['evento', 'prenotazione.account'])->daFare()->get()
+            ->map(fn (RimborsoPrenotazione $r) => $this->voce('rimborsi_eventi', ($r->evento->titolo ?? 'Evento').', '.trim($r->prenotazione?->account?->nome.' '.$r->prenotazione?->account?->cognome), $this->oggi, -ScorporoIva::inCentesimi($r->importo)));
+
+        return [...$rimborsi->all(), ...$eventi->all(), ...$compensi->all()];
     }
 
     /** @return Voce */

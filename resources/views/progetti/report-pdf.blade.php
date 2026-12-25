@@ -82,9 +82,9 @@
             <tbody>
                 @foreach ($progetto->eventi as $evento)
                     <tr>
-                        <td>{{ $evento->titolo }}</td>
+                        <td>{{ $evento->titolo }}{{ $evento->isAnnullato() ? ' (annullato)' : '' }}</td>
                         <td>{{ $evento->data_evento?->format('d/m/Y') ?? '—' }}</td>
-                        <td class="text-end">{{ (int) ($partecipantiPerEvento[$evento->id] ?? 0) }}</td>
+                        <td class="text-end">{{ $evento->isAnnullato() ? '—' : (int) ($partecipantiPerEvento[$evento->id] ?? 0) }}</td>
                     </tr>
                 @endforeach
             </tbody>

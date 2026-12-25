@@ -4,6 +4,7 @@ namespace App\Services\Prenotazioni;
 
 use App\Models\Account;
 use App\Models\Evento;
+use App\Models\EventoPartecipante;
 use App\Models\PagamentoDaVerificare;
 use App\Models\PagamentoPrenotazione;
 use App\Models\Prenotazione;
@@ -33,6 +34,7 @@ use App\Services\Prenotazioni\Contracts\GestiscePagamentoPrenotazione;
 use App\Support\OraItaliana;
 use Carbon\CarbonInterface;
 use Illuminate\Notifications\Notification as NotificationMessage;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -546,7 +548,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
     /**
      * Sposta l'evento a una nuova data. Le prenotazioni restano e ognuno ha
      * tempo fino al termine per confermare o rinunciare: chi non risponde
-     * tiene il suo posto.
+     * tiene il suo posto. Senza una nuova fine resta la durata di prima.
      *
      * @return array{prenotazioni: int, avvisi: int}
      *
@@ -562,6 +564,14 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
             // Un biglietto già usato non varrebbe per la nuova data
             if ($prenotazioni->contains(fn (Prenotazione $p) => $p->checkin_at !== null)) {
                 throw PrenotazioneException::rinvioConIngressi();
+            }
+            // A lezione si entra anche con la tessera o con l'appello, senza biglietto
+            if ($bloccato->corso_id !== null && EventoPartecipante::allTenants()->where('evento_id', $bloccato->id)
+                ->where('stato_partecipazione', EventoPartecipante::STATO_CONFERMATO)->exists()) {
+                throw PrenotazioneException::rinvioConPresenze();
+            }
+            if ($fine === null && $bloccato->data_fine?->gt($bloccato->data_evento)) {
+                $fine = Carbon::instance($inizio)->addMinutes((int) $bloccato->data_evento->diffInMinutes($bloccato->data_fine));
             }
             $avvisi = app(AvvisiCambioEvento::class);
             // Prima di spostarla: per una lezione conta chi frequenta quel giorno

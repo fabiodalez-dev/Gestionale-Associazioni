@@ -162,7 +162,7 @@ class ValoreOreTest extends TestCase
         $this->ore($this->creaSocio(), '20', '2026-03-01');
 
         $this->assertSame('superata', $diverse()['stato']);
-        $this->assertStringContainsString('che qui non c\'è', $diverse()['testo']);
+        $this->assertStringContainsString('che qui non c\'è: 10 ore non hanno una tariffa', $diverse()['testo']);
 
         // 10 ore a 6 € portano i costi a 6.060: 66,007%, ancora sopra
         $this->put(route('valore-ore.tariffe'), ['predefinita' => '6']);
@@ -195,6 +195,33 @@ class ValoreOreTest extends TestCase
         $this->get(route('bandi.show', $bando))->assertOk()->assertSee('2 ore di iscritti nel registro, per un valore di € 31,00');
         $this->get(route('bandi.pdf', $bando))->assertOk();
         $this->assertSame(93.0, app(BilancioSocialeService::class)->calcola($this->associazione->fresh(), 2026)['persone']['valore_volontariato']);
+    }
+
+    public function test_bandi_e_bilancio_sociale_dicono_quante_ore_non_hanno_tariffa(): void
+    {
+        $progetto = Progetto::factory()->create(['associazione_id' => $this->associazione->id]);
+        $bando = Bando::query()->create(['associazione_id' => $this->associazione->id, 'titolo' => 'Bando', 'ente' => 'Comune', 'stato' => 'vinto', 'progetto_id' => $progetto->id, 'spese_dal' => '2026-03-01', 'spese_al' => '2026-04-30']);
+        $socio = $this->volontario();
+        $ore = function (string $data) use ($progetto, $socio): void {
+            $turno = Turno::factory()->create(['associazione_id' => $this->associazione->id, 'data' => $data, 'progetto_id' => $progetto->id]);
+            $presenza = TurnoAssegnazione::factory()->confermata()->create(['turno_id' => $turno->id, 'socio_id' => $socio->id]);
+            app(RegistroOreService::class)->registraPresenze($turno, [$presenza->id => 2.5]);
+        };
+        $avviso = '2,5 ore di iscritti nel registro non hanno una tariffa';
+
+        // Nessun valore: solo l'avviso, senza la frase con zero euro
+        $ore('2026-03-10');
+        $this->get(route('bandi.show', $bando))->assertOk()->assertSee($avviso)->assertDontSee('data-volontari', false);
+        // Con la tariffa scritta dopo: la frase conta le ore nuove, l'avviso le vecchie
+        $this->put(route('valore-ore.tariffe'), ['predefinita' => '10']);
+        $ore('2026-03-11');
+        $this->get(route('bandi.show', $bando))->assertOk()->assertSee($avviso)->assertSee('2,5 ore di iscritti nel registro, per un valore di € 25,00');
+
+        $bilancio = app(BilancioSocialeService::class)->genera($this->associazione->fresh(), 2026);
+        $this->get(route('bilancio-sociale.show', $bilancio))->assertOk()->assertSee($avviso);
+
+        $this->post(route('valore-ore.completa'), ['dal' => '2026-01-01', 'al' => '2026-12-31']);
+        $this->get(route('bandi.show', $bando))->assertOk()->assertDontSee('non hanno una tariffa')->assertSee('€ 50,00');
     }
 
     public function test_permessi_altra_associazione_e_sede(): void

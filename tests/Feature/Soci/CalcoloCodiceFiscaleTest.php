@@ -233,7 +233,7 @@ class CalcoloCodiceFiscaleTest extends TestCase
     {
         $associazione = Associazione::factory()->create();
 
-        $this->postJson(route('soci.calcolo-codice-fiscale'), self::MARIO)->assertUnauthorized();
+        $this->postJson(route('soci.calcolo-codice-fiscale'), self::MARIO)->assertRedirect(route('login'));
 
         $this->entra($associazione, ['soci.view']);
         $this->postJson(route('soci.calcolo-codice-fiscale'), self::MARIO)->assertForbidden();

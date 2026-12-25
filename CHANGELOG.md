@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Ammissione dei soci in una seduta del direttivo.** Da «Richieste iscrizione» si scelgono le domande e si portano in una riunione del direttivo; nella pagina «Ammissione di nuovi soci» della riunione si registra una sola delibera. Il voto vale per tutti, con un voto diverso per il singolo candidato se serve, e ogni domanda è ammessa, respinta con il motivo o rinviata. Chi è rinviato resta in attesa. Il PDF «Allegato al verbale» ha l'elenco, i voti e le righe per le firme: prima della delibera è una bozza da portare in riunione, dopo si aggiunge da solo agli allegati del verbale. La data di nascita nel PDF è spenta e si accende nelle impostazioni del modulo di iscrizione. La pagina non è disponibile a chi vede solo alcune sedi (#206).
+
 ## [0.11.1] - 2026-12-24
 
 Quote e pagamenti nella scheda del socio e quattro correzioni. Nessuna migration e nessuna nuova variabile di configurazione.

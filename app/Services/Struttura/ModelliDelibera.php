@@ -14,6 +14,7 @@ use App\Models\Utente;
 use App\Models\VotazioneRiunione;
 use App\Services\Economia\CalendarioEsercizi;
 use App\Services\Economia\RendicontoPerCassa;
+use App\Services\Iscrizioni\SedutaAmmissioni;
 use App\Support\PerimetroSedi;
 use Illuminate\Support\Carbon;
 
@@ -50,7 +51,7 @@ class ModelliDelibera
         'astenuti' => 'astenuti',
         'esito' => '«approva», «respinge» o «rinvia»',
         'se_approvato' => 'da qui a {{fine_se}} il testo resta solo se il punto non è stato respinto o rinviato',
-        'soci_ammessi' => 'domande decise quel giorno, dopo, o ancora in attesa',
+        'soci_ammessi' => 'candidati portati nella riunione; altrimenti domande decise quel giorno, dopo, o ancora in attesa',
         'soci_decaduti' => 'soci dichiarati decaduti con delibera di quel giorno',
         'cariche' => 'cariche sociali alla data della riunione',
         'esercizio' => 'ultimo esercizio finito prima della riunione',
@@ -188,6 +189,11 @@ class ModelliDelibera
 
     private function ammessi(Riunione $riunione): string
     {
+        $inSeduta = app(SedutaAmmissioni::class)->nomiPerVerbale($riunione);
+        if ($inSeduta !== null) {
+            return $inSeduta;
+        }
+
         // La riunione ha l'ora scritta nel modulo, le domande quella del server
         $inizio = Carbon::parse($riunione->data_ora->format('Y-m-d H:i:s'), 'Europe/Rome')->utc();
 
@@ -197,8 +203,7 @@ class ModelliDelibera
                 // Approvate dopo la riunione senza scrivere la data di delibera
                 ->orWhere(fn ($w) => $w->where('stato', RichiestaIscrizione::STATO_APPROVATA)->whereNull('delibera_data')->where('created_at', '<=', $inizio)->where('gestita_at', '>=', $inizio)))
             ->with(['socio' => fn ($q) => $q->withoutGlobalScopes()])->orderBy('created_at')->get()
-            // Chi entra, non chi ha compilato: la domanda di un minore la manda il genitore
-            ->map(fn (RichiestaIscrizione $r): string => $r->socio->nome_completo ?? (trim(($r->dati_form['nome'] ?? '').' '.($r->dati_form['cognome'] ?? '')) ?: $r->nomeRichiedente()))->implode(', ');
+            ->map(fn (RichiestaIscrizione $r): string => $r->nomeCandidato())->implode(', ');
     }
 
     private function decaduti(Riunione $riunione): string

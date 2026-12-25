@@ -68,6 +68,24 @@
             <span class="fw-semibold"><i class="bi bi-hourglass-split me-1"></i>In attesa di approvazione</span>
             <span class="badge {{ $pendenti->isEmpty() ? 'bg-secondary' : 'bg-warning text-dark' }}">{{ $pendenti->count() }}</span>
         </div>
+        {{-- Più domande in una sola delibera del direttivo --}}
+        @if ($portaInSeduta && $direttivi->isNotEmpty())
+            <form method="POST" action="{{ route('richieste-iscrizione.seduta') }}" id="formSeduta" class="card-body border-bottom">
+                @csrf
+                <label class="form-label" for="sedutaRiunione">Porta le domande scelte in una riunione del direttivo</label>
+                <div class="d-flex flex-wrap gap-2">
+                    <select name="riunione_id" id="sedutaRiunione" class="form-select w-auto mw-100" required>
+                        @foreach ($direttivi as $direttivo)
+                            <option value="{{ $direttivo->id }}" @selected(old('riunione_id') === $direttivo->id)>{{ $direttivo->data_ora->format('d/m/Y') }} — {{ \Illuminate\Support\Str::limit($direttivo->titolo, 60) }}</option>
+                        @endforeach
+                    </select>
+                    <button type="submit" class="btn btn-outline-primary">Porta in seduta</button>
+                </div>
+                <div class="form-text">Voti, delibera e allegato al verbale si fanno una volta sola nella pagina della riunione.</div>
+            </form>
+        @elseif ($portaInSeduta)
+            <div class="card-body border-bottom small text-muted">Per decidere più domande con una sola delibera, prima crea una riunione del direttivo in <a href="{{ route('riunioni.index') }}">Riunioni e assemblee</a>.</div>
+        @endif
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
@@ -94,14 +112,24 @@
                                     'Indirizzo' => trim(implode(' ', array_filter([$socio?->indirizzo ?? $righe['Indirizzo'] ?? null, $socio?->cap ?? null, $socio?->citta ?? $righe['Citta'] ?? $righe['Città'] ?? null, $socio?->provincia ? '('.$socio->provincia.')' : null]))) ?: null,
                                 ], fn ($v) => filled($v));
                                 $altriCampi = array_diff_key($righe, ['Telefono' => 1, 'Data di nascita' => 1, 'Codice fiscale' => 1, 'Indirizzo' => 1, 'Citta' => 1, 'Città' => 1]);
+                                $seduta = $richiesta->sedute->first()?->seduta;
                             @endphp
                             <tr>
                                 <td>
+                                    @if ($portaInSeduta && $direttivi->isNotEmpty() && ! $seduta?->registrata())
+                                        <div class="form-check mb-1">
+                                            <input class="form-check-input" type="checkbox" form="formSeduta" name="richieste[]" value="{{ $richiesta->id }}" id="seduta-{{ $richiesta->id }}">
+                                            <label class="form-check-label small" for="seduta-{{ $richiesta->id }}">Per la seduta<span class="visually-hidden"> {{ $richiesta->nomeCandidato() }}</span></label>
+                                        </div>
+                                    @endif
                                     @if ($persona)
                                         <span class="fw-semibold">{{ $persona->cognome }} {{ $persona->nome }}</span>
                                         <div class="text-muted small">{{ $persona->email }}</div>
                                     @else
                                         <span class="text-muted fst-italic">Account eliminato</span>
+                                    @endif
+                                    @if ($seduta?->riunione)
+                                        <div class="small text-muted"><i class="bi bi-calendar-check me-1"></i>In seduta il {{ $seduta->riunione->data_ora->format('d/m/Y') }}@can('view', $seduta->riunione): <a href="{{ route('riunioni.ammissioni', $seduta->riunione) }}">candidati e voti</a>@endcan</div>
                                     @endif
                                     @if ($richiesta->referral_codice)
                                         <div class="small text-muted"><i class="bi bi-people me-1"></i>Invitato da {{ $richiesta->socioReferente?->nome_completo ?? $richiesta->referral_codice }}</div>

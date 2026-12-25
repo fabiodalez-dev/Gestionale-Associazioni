@@ -9,6 +9,7 @@ use App\Http\Requests\Struttura\SalvaVotazioneRiunioneRequest;
 use App\Models\Carica;
 use App\Models\DelegaRiunione;
 use App\Models\Elezione;
+use App\Models\RichiestaIscrizione;
 use App\Models\Riunione;
 use App\Models\RiunionePartecipante;
 use App\Models\Socio;
@@ -18,6 +19,8 @@ use App\Models\Verbale;
 use App\Models\VotazioneRiunione;
 use App\Models\VotoRiunione;
 use App\Notifications\Struttura\ConvocazioneRiunioneNotification;
+use App\Services\Iscrizioni\AllegatoAmmissioni;
+use App\Services\Iscrizioni\SedutaAmmissioni;
 use App\Services\Struttura\AssembleaService;
 use App\Services\Struttura\ConflittiService;
 use App\Services\Struttura\DelegaNonValidaException;
@@ -27,6 +30,7 @@ use App\Services\Struttura\ModelliDelibera;
 use App\Services\Struttura\ProposteService;
 use App\Services\Tessere\CodiceCheckin;
 use App\Services\Tessere\RicercaSociCheckinService;
+use App\Support\PerimetroSedi;
 use App\Support\RiepilogoLettureFile;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -36,6 +40,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\View\View;
+use Throwable;
 
 /**
  * Riunioni degli organi sociali (f.17-18 del piano "Organizzazione 3"):
@@ -58,6 +63,7 @@ class RiunioneController extends Controller
     public function __construct(
         private readonly AssembleaService $assemblea,
         private readonly DelegheService $deleghe,
+        private readonly SedutaAmmissioni $ammissioni,
     ) {}
 
     public function index(Request $request): View
@@ -124,6 +130,10 @@ class RiunioneController extends Controller
             ]);
         }
 
+        // Candidati soci: i voti di quel punto si registrano nella pagina delle ammissioni
+        $vedeAmmissioni = ! $riunione->isAssemblea() && ! PerimetroSedi::limitato() && auth()->user()?->can('viewAny', RichiestaIscrizione::class);
+        $riunione->load(['sedutaAmmissione' => fn ($q) => $q->withCount('candidati')]);
+
         // Votazioni indicizzate per punto OdG (per il form per-punto, f.18)
         $votazioniPerPunto = $riunione->votazioni->keyBy('punto_indice');
 
@@ -137,6 +147,8 @@ class RiunioneController extends Controller
                 ? array_map(fn (int $i): ?string => app(ModelliDelibera::class)->perPunto($riunione, $i), array_keys(array_values($riunione->odg ?? [])))
                 : [],
             'quorum' => $riunione->isAssemblea() ? $this->assemblea->quorum($riunione) : null,
+            'vedeAmmissioni' => $vedeAmmissioni,
+            'puntoAmmissioni' => ($riunione->sedutaAmmissione->candidati_count ?? 0) === 0 ? null : $this->ammissioni->punto($riunione),
             'stati' => Riunione::STATI,
             'esiti' => VotazioneRiunione::ESITI,
             'spazi' => $spazi,
@@ -409,6 +421,10 @@ class RiunioneController extends Controller
         // concluse) è documentazione dell'ente: non si elimina
         $proclamate = $riunione->elezioni()->where('stato', Elezione::STATO_PROCLAMATA)->exists();
 
+        if ($riunione->sedutaAmmissione?->registrata()) {
+            return redirect()->route('riunioni.show', $riunione)->with('error', 'In questa riunione sono stati ammessi dei soci: non si può eliminare.');
+        }
+
         if ($proclamate || $this->assemblea->haVotazioniChiuse($riunione)) {
             return redirect()
                 ->route('riunioni.show', $riunione)
@@ -663,6 +679,10 @@ class RiunioneController extends Controller
                 ->with('warning', 'Questo punto è stato votato online: il risultato non si modifica a mano.');
         }
 
+        if ($riunione->sedutaAmmissione?->candidati()->exists() && $this->ammissioni->punto($riunione) === (int) $dati['punto_indice']) {
+            return redirect()->route('riunioni.ammissioni', $riunione)->with('warning', 'I voti sull\'ammissione dei soci si registrano qui, insieme agli esiti.');
+        }
+
         // In assemblea l'esito discende dai numeri e dalla maggioranza del
         // punto; "rinviato" resta una scelta della presidenza
         // Chi è in conflitto sul punto non vota e non conta nella base (issue #11)
@@ -772,6 +792,16 @@ class RiunioneController extends Controller
 
             return $verbale;
         });
+
+        $allegato = app(AllegatoAmmissioni::class);
+        if ($riunione->sedutaAmmissione?->completa() && $allegato->consentito()) {
+            try {
+                $allegato->allega($riunione->sedutaAmmissione, $verbale, auth()->id());
+            } catch (Throwable $e) {
+                // Il verbale c'è: l'allegato si può aggiungere dalla pagina delle ammissioni
+                report($e);
+            }
+        }
 
         return redirect()
             ->route('verbali.index', ['edit' => $verbale->id])

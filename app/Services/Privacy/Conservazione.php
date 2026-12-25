@@ -4,6 +4,7 @@ namespace App\Services\Privacy;
 
 use App\Models\Account;
 use App\Models\Beneficiario;
+use App\Models\CandidatoSeduta;
 use App\Models\Cessazione;
 use App\Models\Istruttore;
 use App\Models\RegolaConservazione;
@@ -65,6 +66,9 @@ class Conservazione
             foreach (array_column($anteprima[$categoria]['righe'] ?? [], 'id') as $id) {
                 $fatte[$categoria] += DB::transaction(function () use ($categoria, $associazioneId, $mesi, $id): int {
                     $riga = $this->query($categoria, $associazioneId, $mesi)->whereKey($id)->lockForUpdate()->first();
+                    if ($riga instanceof RichiestaIscrizione) {
+                        CandidatoSeduta::svuota(RichiestaIscrizione::query()->withoutGlobalScopes()->whereKey($riga->id));
+                    }
                     match (true) {
                         $riga instanceof Socio => $this->soci->riduci($riga),
                         $riga instanceof RichiestaIscrizione => activity()->withoutLogging(fn () => $riga->forceFill(['dati_form' => [], 'motivo_rifiuto' => null, 'ricorso_motivi' => null])->save()),

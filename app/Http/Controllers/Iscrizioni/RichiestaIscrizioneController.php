@@ -14,6 +14,7 @@ use App\Models\Riunione;
 use App\Models\Utente;
 use App\Services\Iscrizioni\ApprovazioneIscrizioneService;
 use App\Services\Iscrizioni\IscrizioneException;
+use App\Support\PerimetroSedi;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
@@ -41,7 +42,7 @@ class RichiestaIscrizioneController extends Controller
 
         $pendenti = RichiestaIscrizione::query()
             ->inAttesa()
-            ->with(['account' => fn ($q) => $q->withTrashed(), 'socio'])
+            ->with(['account' => fn ($q) => $q->withTrashed(), 'socio', 'sedute' => fn ($q) => $q->whereNull('conclusa_at'), 'sedute.seduta.riunione'])
             ->orderBy('created_at')
             ->get();
 
@@ -55,6 +56,8 @@ class RichiestaIscrizioneController extends Controller
 
         $associazione = Associazione::query()->find(session('associazione_id'));
 
+        $portaInSeduta = $pendenti->isNotEmpty() && ! PerimetroSedi::limitato() && Gate::allows('gestisci', new RichiestaIscrizione) && Gate::allows('viewAny', Riunione::class);
+
         return view('iscrizioni.richieste', [
             'pendenti' => $pendenti,
             'storico' => $storico,
@@ -63,6 +66,12 @@ class RichiestaIscrizioneController extends Controller
             'allegati' => $this->allegati($pendenti->pluck('socio_id')->filter()->values()->all()),
             'asdAttiva' => $associazione?->asd()->attiva ?? false,
             'iscrizioni' => $associazione?->iscrizioni(),
+            // Direttivi in cui portare le domande: non ancora con una delibera di ammissione
+            'portaInSeduta' => $portaInSeduta,
+            'direttivi' => ! $portaInSeduta ? collect() : Riunione::query()
+                ->where('organo', Riunione::ORGANO_DIRETTIVO)->where('stato', '!=', Riunione::STATO_ANNULLATA)
+                ->whereDoesntHave('sedutaAmmissione', fn ($q) => $q->whereNotNull('registrata_at'))
+                ->orderByDesc('data_ora')->limit(30)->get()->filter(fn (Riunione $r) => Gate::allows('update', $r)),
             'assemblee' => Riunione::query()->where('stato', Riunione::STATO_PIANIFICATA)->whereIn('organo', array_keys(Riunione::QUORUM_PREDEFINITI))->orderBy('data_ora')->get()->filter(fn (Riunione $r) => Gate::allows('update', $r)),
         ]);
     }

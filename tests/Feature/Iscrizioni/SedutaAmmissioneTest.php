@@ -1,0 +1,446 @@
+<?php
+
+namespace Tests\Feature\Iscrizioni;
+
+use App\Models\Account;
+use App\Models\Associazione;
+use App\Models\CandidatoSeduta;
+use App\Models\ConflittoRiunione;
+use App\Models\Quota;
+use App\Models\RegolaConservazione;
+use App\Models\RichiestaIscrizione;
+use App\Models\Riunione;
+use App\Models\RiunionePartecipante;
+use App\Models\SedutaAmmissione;
+use App\Models\Socio;
+use App\Models\Tessera;
+use App\Models\Utente;
+use App\Models\Verbale;
+use App\Models\VotazioneRiunione;
+use App\Notifications\Iscrizioni\IscrizioneApprovataNotification;
+use App\Notifications\Iscrizioni\IscrizioneRifiutataNotification;
+use App\Services\Iscrizioni\AllegatoAmmissioni;
+use App\Services\Iscrizioni\ApprovazioneIscrizioneService;
+use App\Services\Iscrizioni\SedutaAmmissioni;
+use App\Services\Privacy\AnonimizzaSocio;
+use App\Services\Privacy\Conservazione;
+use App\Services\Privacy\DatiPersonali;
+use App\Settings\IscrizioniSettings;
+use Database\Seeders\RolesSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+/** Ammissione dei soci in una riunione del direttivo: candidati, voti, delibera e PDF. */
+class SedutaAmmissioneTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Associazione $associazione;
+
+    private Utente $admin;
+
+    private Riunione $riunione;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow('2027-03-20 10:00:00');
+        Notification::fake();
+        Storage::fake('media_private');
+        $this->seed(RolesSeeder::class);
+        $this->associazione = Associazione::factory()->create(['costo_tessera' => 25]);
+        $this->admin = $this->utente('admin_associazione');
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+        $this->riunione = $this->riunione();
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    private function utente(string $ruolo, array $dati = []): Utente
+    {
+        $utente = Utente::factory()->create($dati + ['associazione_id' => $this->associazione->id, 'ruolo' => $ruolo === 'admin_associazione' ? Utente::RUOLO_ADMIN_ASSOCIAZIONE : Utente::RUOLO_OPERATORE]);
+        $utente->syncRoles([$ruolo]);
+
+        return $utente;
+    }
+
+    private function riunione(array $dati = []): Riunione
+    {
+        return Riunione::factory()->create($dati + ['associazione_id' => $this->associazione->id, 'stato' => Riunione::STATO_SVOLTA, 'data_ora' => '2027-03-18 21:00:00', 'odg' => [['punto' => 'Varie']]]);
+    }
+
+    private function domanda(string $cognome, array $dati = []): RichiestaIscrizione
+    {
+        $socio = Socio::factory()->create(['associazione_id' => $dati['associazione_id'] ?? $this->associazione->id, 'nome' => 'Ada', 'cognome' => $cognome, 'data_nascita' => '1980-05-17', 'stato' => Socio::STATO_IN_ATTESA]);
+
+        return RichiestaIscrizione::factory()->conSocio($socio)->create($dati + ['associazione_id' => $this->associazione->id, 'dati_form' => ['nome' => 'Ada', 'cognome' => $cognome], 'created_at' => '2027-03-01 10:00:00']);
+    }
+
+    /** @param  list<RichiestaIscrizione>  $domande */
+    private function porta(array $domande, ?Riunione $riunione = null): void
+    {
+        $this->post(route('richieste-iscrizione.seduta'), ['riunione_id' => ($riunione ?? $this->riunione)->id, 'richieste' => array_map(fn ($d) => $d->id, $domande)])->assertSessionHasNoErrors();
+    }
+
+    private function candidato(RichiestaIscrizione $domanda): CandidatoSeduta
+    {
+        return CandidatoSeduta::query()->where('richiesta_id', $domanda->id)->latest('created_at')->firstOrFail();
+    }
+
+    /**
+     * @param  list<array{0: RichiestaIscrizione, 1: string, 2?: array<string, mixed>}>  $esiti
+     * @return array<string, mixed>
+     */
+    private function delibera(array $esiti, array $dati = []): array
+    {
+        $candidati = [];
+        foreach ($esiti as $riga) {
+            $candidati[$this->candidato($riga[0])->id] = ['esito' => $riga[1]] + ($riga[2] ?? []);
+        }
+
+        return $dati + ['delibera_numero' => '7/2027', 'delibera_data' => '2027-03-18', 'favorevoli' => 5, 'contrari' => 0, 'astenuti' => 1, 'genera_tessera' => '1', 'genera_quota' => '1', 'candidati' => $candidati];
+    }
+
+    private function presenti(int $numero): void
+    {
+        foreach (range(1, $numero) as $i) {
+            RiunionePartecipante::factory()->create(['associazione_id' => $this->associazione->id, 'riunione_id' => $this->riunione->id, 'socio_id' => Socio::factory()->create(['associazione_id' => $this->associazione->id, 'cognome' => "Consigliere{$i}"])->id, 'stato' => RiunionePartecipante::STATO_CONFERMATO]);
+        }
+    }
+
+    public function test_cinque_domande_tre_ammesse_una_respinta_una_rinviata(): void
+    {
+        IscrizioniSettings::per($this->associazione)->aggiorna(['ricorso_giorni' => 60]);
+        [$a, $b, $c, $d, $e] = array_map(fn (string $n) => $this->domanda($n), ['Alfa', 'Beta', 'Gamma', 'Delta', 'Epsilon']);
+        $this->get(route('richieste-iscrizione.index'))->assertOk()->assertSee('Porta in seduta');
+        $this->porta([$a, $b, $c, $d, $e]);
+        // Di nuovo la stessa scelta: nessun doppione, e un punto solo all'ordine del giorno, senza nomi
+        $this->porta([$a, $b]);
+        $this->assertSame(5, CandidatoSeduta::query()->count());
+        $this->assertSame(['Varie', SedutaAmmissioni::PUNTO_ODG], array_column($this->riunione->fresh()->odg, 'punto'));
+        $this->assertStringNotContainsString('Alfa', (string) json_encode($this->riunione->fresh()->odg));
+        $this->get(route('riunioni.show', $this->riunione))->assertOk()->assertSee('5 domande da decidere')->assertSee('I voti si registrano in');
+        $this->get(route('riunioni.ammissioni', $this->riunione))->assertOk()->assertSee('Ada Alfa')->assertSee('Bozza in PDF');
+
+        $dati = $this->delibera([
+            [$a, 'ammesso'], [$b, 'ammesso', ['favorevoli' => 4, 'contrari' => 2, 'astenuti' => 0]], [$c, 'ammesso'],
+            [$d, 'respinto', ['motivo' => 'Manca un requisito dello statuto']], [$e, 'rinviato'],
+        ]);
+        $this->post(route('riunioni.ammissioni.delibera', $this->riunione), $dati)->assertSessionHasNoErrors()->assertSessionHas('success');
+        // Doppio clic: non cambia nulla
+        $this->post(route('riunioni.ammissioni.delibera', $this->riunione), ['delibera_numero' => '8/2027'] + $dati)->assertSessionHasNoErrors();
+
+        foreach ([$a, $b, $c] as $ammessa) {
+            $ammessa->refresh();
+            $this->assertTrue($ammessa->isApprovata());
+            $this->assertSame('7/2027', $ammessa->delibera_numero);
+            $this->assertSame('2027-03-18', $ammessa->delibera_data->toDateString());
+            $this->assertSame('2027-03-18', $ammessa->socio->data_iscrizione->toDateString());
+            $this->assertSame($this->admin->id, $ammessa->gestita_da);
+        }
+        $this->assertSame(3, Tessera::query()->count());
+        $this->assertSame(3, Quota::query()->count());
+        Notification::assertSentTimes(IscrizioneApprovataNotification::class, 3);
+        $d->refresh();
+        $this->assertTrue($d->isRifiutata());
+        $this->assertSame('Manca un requisito dello statuto', $d->motivo_rifiuto);
+        $this->assertSame('2027-05-19', $d->ricorso_entro->toDateString());
+        $this->assertNull($this->candidato($d)->motivo);
+        Notification::assertSentTimes(IscrizioneRifiutataNotification::class, 1);
+        $this->assertTrue($e->fresh()->isInAttesa());
+        $this->assertNull($e->fresh()->delibera_numero);
+
+        $votazione = VotazioneRiunione::query()->sole();
+        $this->assertSame([1, 'approvato', 5, 0, 1], [$votazione->punto_indice, $votazione->esito, $votazione->favorevoli, $votazione->contrari, $votazione->astenuti]);
+        $this->assertStringContainsString('ammesse 3, respinte 1, rinviate 1', $votazione->note);
+        $this->get(route('riunioni.ammissioni', $this->riunione))->assertOk()->assertSee('Allegato in PDF')->assertSee('Voto diverso: favorevoli 4')->assertSee('Manca un requisito dello statuto');
+
+        // La rinviata va in un'altra riunione; la prima delibera non cambia
+        $altra = $this->riunione(['data_ora' => '2027-04-10 21:00:00', 'stato' => Riunione::STATO_PIANIFICATA]);
+        $this->porta([$e], $altra);
+        $this->assertSame(5, $this->riunione->sedutaAmmissione->candidati()->count());
+        $this->post(route('richieste-iscrizione.seduta'), ['riunione_id' => $this->riunione->id, 'richieste' => [$e->id]])->assertSessionHasErrors('riunione_id');
+        $this->delete(route('riunioni.destroy', $this->riunione))->assertSessionHas('error');
+        $this->assertModelExists($this->riunione);
+    }
+
+    public function test_pdf_bozza_e_allegato_al_verbale(): void
+    {
+        $this->presenti(2);
+        [$a, $b] = [$this->domanda('Alfa'), $this->domanda('Beta')];
+        $this->get(route('riunioni.ammissioni.pdf', $this->riunione))->assertNotFound();
+        $this->porta([$a, $b]);
+        $vista = fn (): string => $this->contenutoPdf();
+
+        $this->assertStringContainsString('BOZZA', $vista());
+        $risposta = $this->get(route('riunioni.ammissioni.pdf', $this->riunione))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', (string) $risposta->getContent());
+        $this->assertStringContainsString('bozza-', (string) $risposta->headers->get('Content-Disposition'));
+
+        // Il verbale c'è già: l'allegato entra da solo quando la delibera è applicata
+        $this->post(route('riunioni.genera-verbale', $this->riunione));
+        $verbale = Verbale::query()->sole();
+        $this->assertCount(0, $verbale->getMedia(Verbale::COLLEZIONE_ALLEGATI));
+        $this->post(route('riunioni.ammissioni.delibera', $this->riunione), $this->delibera([[$a, 'ammesso'], [$b, 'respinto', ['motivo' => 'Motivo privato']]], ['favorevoli' => 2, 'astenuti' => 0]))->assertSessionHas('success');
+        $this->assertCount(1, $verbale->fresh()->getMedia(Verbale::COLLEZIONE_ALLEGATI));
+        $this->post(route('riunioni.ammissioni.verbale', $this->riunione))->assertSessionHas('success');
+        $media = $verbale->fresh()->getMedia(Verbale::COLLEZIONE_ALLEGATI);
+        $this->assertCount(1, $media);
+        $this->assertSame('allegato-ammissione-soci-2027-03-18.pdf', $media->first()->getCustomProperty('nome_originale'));
+
+        $testo = $vista();
+        $this->assertStringNotContainsString('BOZZA', $testo);
+        foreach (['Ada Alfa', 'Ada Beta', '01/03/2027', 'Ammesso', 'Respinto', 'Consigliere1', 'n. 7/2027', $verbale->numero_completo] as $atteso) {
+            $this->assertStringContainsString($atteso, $testo);
+        }
+        // Il minimo indispensabile: né motivo né data di nascita, salvo scelta dell'associazione
+        $this->assertStringNotContainsString('Motivo privato', $testo);
+        $this->assertStringNotContainsString('17/05/1980', $testo);
+        IscrizioniSettings::per($this->associazione)->aggiorna(['seduta_data_nascita' => true]);
+        $this->assertStringContainsString('17/05/1980', $vista());
+    }
+
+    private function contenutoPdf(): string
+    {
+        $testo = '';
+        view()->composer('iscrizioni.allegato-ammissioni-pdf', function ($vista) use (&$testo): void {
+            $dati = $vista->getData();
+            $testo = strip_tags(view()->file(resource_path('views/iscrizioni/allegato-ammissioni-pdf.blade.php'), $dati)->render());
+        });
+        app(AllegatoAmmissioni::class)->pdf(SedutaAmmissione::query()->firstOrFail());
+
+        return $testo;
+    }
+
+    public function test_verbale_generato_dopo_la_delibera(): void
+    {
+        [$a, $b] = [$this->domanda('Alfa'), $this->domanda('Beta')];
+        $this->domanda('Esclusa');
+        $this->porta([$a, $b]);
+        $this->post(route('riunioni.ammissioni.delibera', $this->riunione), $this->delibera([[$a, 'ammesso'], [$b, 'rinviato']]))->assertSessionHas('success');
+        $this->post(route('riunioni.genera-verbale', $this->riunione))->assertSessionHas('success');
+        $verbale = Verbale::query()->sole();
+        $this->assertStringContainsString('con 5 voti favorevoli, 0 contrari e 1 astenuti, approva l\'ammissione di: Ada Alfa.', $verbale->deliberazioni);
+        $this->assertStringNotContainsString('Beta', $verbale->deliberazioni);
+        $this->assertCount(1, $verbale->getMedia(Verbale::COLLEZIONE_ALLEGATI));
+    }
+
+    public function test_un_errore_su_una_riga_non_ferma_le_altre(): void
+    {
+        $altroSocio = Socio::factory()->create(['associazione_id' => $this->associazione->id]);
+        $guasta = $this->domanda('Guasta', ['account_id' => Account::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $altroSocio->id])->id, 'created_at' => '2027-02-01 10:00:00']);
+        $buona = $this->domanda('Buona');
+        $this->porta([$guasta, $buona]);
+        $this->post(route('riunioni.ammissioni.delibera', $this->riunione), $this->delibera([[$guasta, 'ammesso'], [$buona, 'ammesso']]))->assertSessionMissing('success');
+        $this->assertTrue($buona->fresh()->isApprovata());
+        $this->assertTrue($guasta->fresh()->isInAttesa());
+        $this->assertStringContainsString('già collegato', $this->candidato($guasta)->errore);
+        $this->get(route('riunioni.ammissioni', $this->riunione))->assertOk()->assertSee('già collegato')->assertSee('Riprova')->assertSee('Bozza in PDF');
+        // Una decisione in sospeso non si porta altrove
+        $altra = $this->riunione(['stato' => Riunione::STATO_PIANIFICATA]);
+        $this->post(route('richieste-iscrizione.seduta'), ['riunione_id' => $altra->id, 'richieste' => [$guasta->id]])->assertSessionHasErrors('richieste');
+
+        $guasta->account->forceFill(['socio_id' => null])->save();
+        $this->post(route('riunioni.ammissioni.prosegui', $this->riunione), ['riprova' => 1])->assertSessionHas('success');
+        $this->assertTrue($guasta->fresh()->isApprovata());
+        Notification::assertSentTimes(IscrizioneApprovataNotification::class, 2);
+    }
+
+    public function test_domanda_decisa_da_un_altro_operatore(): void
+    {
+        [$prima, $durante, $libera] = [$this->domanda('Prima'), $this->domanda('Durante'), $this->domanda('Libera')];
+        $this->porta([$prima, $durante, $libera]);
+        $collega = $this->utente('segretario');
+        app(ApprovazioneIscrizioneService::class)->approva($prima, $collega);
+        $dati = $this->delibera([[$durante, 'respinto', ['motivo' => 'Motivo della seduta']], [$libera, 'ammesso']]);
+        // Decisa mentre la delibera è già registrata ma non ancora applicata
+        $servizio = app(SedutaAmmissioni::class);
+        $this->assertSame(['Ada Prima'], $servizio->registra($this->riunione, $dati, $this->admin));
+        app(ApprovazioneIscrizioneService::class)->rifiuta($durante, $collega, 'Decisa a parte');
+        $this->post(route('riunioni.ammissioni.prosegui', $this->riunione));
+        $this->assertSame($collega->id, $prima->fresh()->gestita_da);
+        $this->assertTrue($durante->fresh()->isRifiutata());
+        $this->assertStringContainsString('già stata gestita', $this->candidato($durante)->errore);
+        $this->assertSame('Decisa a parte', $durante->fresh()->motivo_rifiuto);
+        $this->assertNull($this->candidato($durante)->motivo);
+        $this->assertTrue($libera->fresh()->isApprovata());
+
+        $this->delete(route('riunioni.ammissioni.togli', [$this->riunione, $this->candidato($libera)->id]))->assertNotFound();
+        $this->delete(route('riunioni.ammissioni.togli', [$this->riunione, $this->candidato($durante)->id]))->assertSessionHas('success');
+        $this->assertTrue($this->riunione->sedutaAmmissione->completa());
+        $this->assertStringContainsString('ammesse 1, respinte 0', VotazioneRiunione::query()->sole()->note);
+    }
+
+    public function test_lavoro_interrotto_riprende_senza_decidere_due_volte(): void
+    {
+        $domande = array_map(fn (int $i) => $this->domanda("Socio{$i}", ['created_at' => "2027-03-0{$i} 10:00:00"]), [1, 2, 3]);
+        $this->porta($domande);
+        $servizio = app(SedutaAmmissioni::class);
+        $servizio->registra($this->riunione, $this->delibera(array_map(fn ($d) => [$d, 'ammesso'], $domande)), $this->admin);
+        $seduta = $this->riunione->sedutaAmmissione;
+        // Tempo finito dopo la prima domanda
+        $servizio->prosegui($seduta, $this->admin, false, 0);
+        $this->assertSame(2, $seduta->candidati()->daApplicare()->count());
+        $this->get(route('riunioni.ammissioni', $this->riunione))->assertOk()->assertSee('Restano 2 domande')->assertSee('proseguiAmmissioni');
+        // Processo ucciso dopo l'approvazione e prima di segnarla
+        $seduta->candidati()->whereNotNull('conclusa_at')->update(['conclusa_at' => null]);
+        $this->post(route('riunioni.ammissioni.prosegui', $this->riunione))->assertSessionHas('success');
+        $this->assertSame(0, $seduta->candidati()->whereNotNull('errore')->count());
+        $this->assertSame(3, RichiestaIscrizione::query()->where('stato', 'approvata')->count());
+        $this->assertSame(3, Tessera::query()->count());
+        Notification::assertSentTimes(IscrizioneApprovataNotification::class, 3);
+    }
+
+    public function test_voti_incoerenti(): void
+    {
+        $this->presenti(4);
+        [$a, $b] = [$this->domanda('Alfa'), $this->domanda('Tardi', ['created_at' => '2027-03-19 10:00:00'])];
+        $this->porta([$a]);
+        ConflittoRiunione::query()->create(['associazione_id' => $this->associazione->id, 'riunione_id' => $this->riunione->id, 'punto_indice' => 1, 'socio_id' => $this->riunione->partecipanti()->first()->socio_id]);
+        $rotta = route('riunioni.ammissioni.delibera', $this->riunione);
+        $id = $this->candidato($a)->id;
+        // Quattro presenti, uno in conflitto: votano in tre
+        $this->post($rotta, $this->delibera([[$a, 'ammesso']], ['favorevoli' => 4, 'astenuti' => 0]))->assertSessionHasErrors('favorevoli');
+        $this->post($rotta, $this->delibera([[$a, 'ammesso', ['favorevoli' => 3, 'contrari' => 1, 'astenuti' => 0]]], ['favorevoli' => 3, 'astenuti' => 0]))->assertSessionHasErrors("candidati.{$id}.esito");
+        $this->post($rotta, $this->delibera([[$a, 'ammesso', ['favorevoli' => 1, 'contrari' => 2, 'astenuti' => 0]]], ['favorevoli' => 3, 'astenuti' => 0]))->assertSessionHasErrors("candidati.{$id}.esito");
+        $this->post($rotta, $this->delibera([[$a, 'ammesso', ['favorevoli' => 1]]], ['favorevoli' => 3, 'astenuti' => 0]))->assertSessionHasErrors("candidati.{$id}.contrari");
+        $this->post($rotta, $this->delibera([[$a, 'respinto']], ['favorevoli' => 0, 'astenuti' => 0]))->assertSessionHasErrors("candidati.{$id}.motivo");
+        $this->post($rotta, $this->delibera([[$a, 'ammesso']], ['favorevoli' => 3, 'astenuti' => 0, 'delibera_data' => '2027-03-10']))->assertSessionHasErrors('delibera_data');
+        $this->post($rotta, $this->delibera([[$a, 'ammesso']], ['favorevoli' => 3, 'astenuti' => 0, 'delibera_data' => '2027-03-21']))->assertSessionHasErrors('delibera_data');
+        $this->porta([$b]);
+        $this->post($rotta, $this->delibera([[$a, 'ammesso']], ['favorevoli' => 3, 'astenuti' => 0]))->assertSessionHasErrors("candidati.{$this->candidato($b)->id}.esito");
+        $this->post($rotta, $this->delibera([[$a, 'ammesso'], [$b, 'ammesso']], ['favorevoli' => 3, 'astenuti' => 0]))->assertSessionHasErrors("candidati.{$this->candidato($b)->id}.esito");
+        $this->assertTrue($a->fresh()->isInAttesa());
+        $this->assertFalse($this->riunione->sedutaAmmissione->registrata());
+        $this->post($rotta, $this->delibera([[$a, 'ammesso'], [$b, 'rinviato']], ['favorevoli' => 3, 'astenuti' => 0]))->assertSessionHasNoErrors();
+        $this->assertTrue($a->fresh()->isApprovata());
+    }
+
+    public function test_riunione_non_adatta_e_voto_dal_punto(): void
+    {
+        $a = $this->domanda('Alfa');
+        $assemblea = Riunione::factory()->assemblea()->create(['associazione_id' => $this->associazione->id]);
+        $annullata = $this->riunione(['stato' => Riunione::STATO_ANNULLATA]);
+        foreach ([$assemblea, $annullata] as $riunione) {
+            $this->post(route('richieste-iscrizione.seduta'), ['riunione_id' => $riunione->id, 'richieste' => [$a->id]])->assertSessionHasErrors('riunione_id');
+        }
+        $this->get(route('riunioni.ammissioni', $assemblea))->assertRedirect(route('riunioni.show', $assemblea));
+
+        $pianificata = $this->riunione(['stato' => Riunione::STATO_PIANIFICATA]);
+        $this->porta([$a], $pianificata);
+        $this->post(route('riunioni.ammissioni.delibera', $pianificata), $this->delibera([[$a, 'ammesso']]))->assertSessionHasErrors('delibera');
+        $this->get(route('riunioni.ammissioni', $pianificata))->assertOk()->assertSee('quando la riunione è svolta');
+        // Spostata: resta in una seduta sola
+        $this->porta([$a]);
+        $this->assertSame($this->riunione->id, SedutaAmmissione::query()->sole()->riunione_id);
+        $this->post(route('riunioni.votazioni.store', $this->riunione), ['punto_indice' => 1, 'esito' => 'approvato', 'favorevoli' => 9, 'contrari' => 0, 'astenuti' => 0])->assertRedirect(route('riunioni.ammissioni', $this->riunione));
+        $this->assertSame(0, VotazioneRiunione::query()->count());
+        $this->delete(route('riunioni.ammissioni.togli', [$this->riunione, $this->candidato($a)->id]))->assertSessionHas('success');
+        $this->assertSame(0, SedutaAmmissione::query()->count());
+        $this->assertTrue($a->fresh()->isInAttesa());
+    }
+
+    public function test_permessi_sede_e_altra_associazione(): void
+    {
+        $a = $this->domanda('Alfa');
+        $this->porta([$a]);
+        $rotte = fn () => [
+            $this->get(route('riunioni.ammissioni', $this->riunione)),
+            $this->get(route('riunioni.ammissioni.pdf', $this->riunione)),
+            $this->post(route('riunioni.ammissioni.delibera', $this->riunione), $this->delibera([[$a, 'ammesso']])),
+            $this->post(route('richieste-iscrizione.seduta'), ['riunione_id' => $this->riunione->id, 'richieste' => [$a->id]]),
+        ];
+        $dati = $this->delibera([[$a, 'ammesso']]);
+
+        // Vede riunioni e richieste, ma non le modifica
+        $this->actingAs($this->utente('tesoriere'));
+        $this->get(route('riunioni.ammissioni', $this->riunione))->assertOk()->assertDontSee('Registra la delibera');
+        $this->post(route('riunioni.ammissioni.delibera', $this->riunione), $dati)->assertForbidden();
+        $this->delete(route('riunioni.ammissioni.togli', [$this->riunione, $this->candidato($a)->id]))->assertForbidden();
+
+        // Chi vede una sola sede avrebbe un elenco incompleto
+        $segretario = $this->utente('segretario', ['limitato_sedi' => true]);
+        $this->actingAs($segretario);
+        foreach ($rotte() as $risposta) {
+            $risposta->assertForbidden();
+        }
+
+        $altra = Associazione::factory()->create();
+        $estraneo = Utente::factory()->adminAssociazione()->create(['associazione_id' => $altra->id]);
+        $estraneo->syncRoles(['admin_associazione']);
+        $riunioneLoro = Riunione::factory()->create(['associazione_id' => $altra->id]);
+        $this->actingAs($estraneo)->withSession(['associazione_id' => $altra->id]);
+        $this->get(route('riunioni.ammissioni', $this->riunione))->assertNotFound();
+        $this->post(route('riunioni.ammissioni.delibera', $this->riunione), $dati)->assertNotFound();
+        $this->post(route('richieste-iscrizione.seduta'), ['riunione_id' => $riunioneLoro->id, 'richieste' => [$a->id]])->assertSessionHasErrors('richieste');
+        $this->assertTrue($a->fresh()->isInAttesa());
+    }
+
+    public function test_allegato_nel_verbale_solo_da_chi_gestisce_le_iscrizioni(): void
+    {
+        $a = $this->domanda('Alfa');
+        $this->porta([$a]);
+        $this->post(route('riunioni.ammissioni.delibera', $this->riunione), $this->delibera([[$a, 'ammesso']]))->assertSessionHas('success');
+        $segretario = $this->utente('segretario', ['limitato_sedi' => true]);
+        $this->actingAs($segretario)->post(route('riunioni.genera-verbale', $this->riunione))->assertSessionHas('success');
+        $verbale = Verbale::query()->sole();
+        $this->assertCount(0, $verbale->getMedia(Verbale::COLLEZIONE_ALLEGATI));
+        $this->assertStringNotContainsString('Alfa', $verbale->deliberazioni);
+
+        // Senza limiti di sede, ma senza il permesso sulle iscrizioni
+        $this->riunione->forceFill(['verbale_id' => null])->save();
+        $verbale->forceDelete();
+        $senza = $this->utente('operatore');
+        $senza->syncRoles([]);
+        $senza->syncPermissions(['riunioni.view', 'riunioni.update', 'verbali.view', 'verbali.update']);
+        $this->actingAs($senza->fresh())->post(route('riunioni.genera-verbale', $this->riunione))->assertSessionHas('success');
+        $verbale = Verbale::query()->sole();
+        $this->assertCount(0, $verbale->getMedia(Verbale::COLLEZIONE_ALLEGATI));
+
+        $this->actingAs($this->admin)->post(route('riunioni.ammissioni.verbale', $this->riunione))->assertSessionHas('success');
+        $this->assertCount(1, $verbale->fresh()->getMedia(Verbale::COLLEZIONE_ALLEGATI));
+    }
+
+    public function test_motivo_ed_errore_spariscono_con_i_dati_della_domanda(): void
+    {
+        $sporca = function (RichiestaIscrizione $domanda): CandidatoSeduta {
+            $candidato = $this->candidato($domanda);
+            $candidato->update(['esito' => 'respinto', 'motivo' => 'Motivo privato', 'errore' => 'Errore privato']);
+
+            return $candidato;
+        };
+        [$a, $b, $c, $altra] = [$this->domanda('Alfa'), $this->domanda('Beta'), $this->domanda('Gamma'), $this->domanda('Altra')];
+        $this->porta([$a, $b, $c, $altra]);
+        $righe = array_map($sporca, [$a, $b, $c, $altra]);
+        $this->assertSame('Motivo privato', app(DatiPersonali::class)->account($a->account)['richieste_iscrizione'][0]['sedute'][0]['motivo']);
+
+        $a->forceFill(['stato' => RichiestaIscrizione::STATO_RIFIUTATA, 'motivo_rifiuto' => 'Motivo privato', 'gestita_at' => now()->subMonths(13)])->save();
+        RegolaConservazione::query()->create(['associazione_id' => $this->associazione->id, 'categoria' => 'domande_rifiutate', 'mesi' => 12]);
+        $conservazione = app(Conservazione::class);
+        $this->assertSame(1, $conservazione->applica($this->associazione->id, $conservazione->anteprima($this->associazione->id))['domande_rifiutate']);
+        app(AnonimizzaSocio::class)->riduci($b->socio);
+        $c->account->anonimizza();
+
+        foreach ([0, 1, 2] as $i) {
+            $this->assertNull($righe[$i]->fresh()->motivo);
+            $this->assertNull($righe[$i]->fresh()->errore);
+        }
+        $this->assertSame('Motivo privato', $righe[3]->fresh()->motivo);
+    }
+
+    public function test_dati_personali_con_esito_e_voti(): void
+    {
+        $a = $this->domanda('Alfa');
+        $this->porta([$a]);
+        $this->post(route('riunioni.ammissioni.delibera', $this->riunione), $this->delibera([[$a, 'ammesso']]))->assertSessionHas('success');
+        $sedute = app(DatiPersonali::class)->account($a->account)['richieste_iscrizione'][0]['sedute'];
+        $this->assertSame([['delibera' => '7/2027', 'esito' => 'ammesso', 'motivo' => null, 'voti' => ['favorevoli' => 5, 'contrari' => 0, 'astenuti' => 1]]], $sedute);
+    }
+}

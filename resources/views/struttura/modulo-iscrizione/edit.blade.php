@@ -78,6 +78,11 @@
                         </div>
                     </div>
                     <div class="form-text">Con 0 il termine non c'è. Per gli enti del Terzo settore il Codice prevede 60 giorni per entrambi, se lo statuto non dispone diversamente (art. 23): chi è rifiutato può chiedere che decida l'assemblea.</div>
+                    <input type="hidden" name="seduta_data_nascita" value="0">
+                    <div class="form-check mt-3">
+                        <input class="form-check-input" type="checkbox" id="seduta_data_nascita" name="seduta_data_nascita" value="1" @checked(old('seduta_data_nascita', $associazione->iscrizioni()->seduta_data_nascita))>
+                        <label class="form-check-label" for="seduta_data_nascita">Data di nascita dei candidati nell'allegato al verbale con i nuovi soci</label>
+                    </div>
                     <label class="form-label mt-3" for="intro_html">Testo introduttivo</label>
                     <textarea class="form-control" id="intro_html" name="intro_html" rows="4" placeholder="<p>Benvenuto! Compila il modulo per richiedere l'iscrizione…</p>">{{ old('intro_html', $introHtml) }}</textarea>
                     <div class="form-text">Paragrafi, grassetti, elenchi e link; il resto viene rimosso.</div>

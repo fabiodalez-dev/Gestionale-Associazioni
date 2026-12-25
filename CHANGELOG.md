@@ -4,7 +4,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
-## [0.13.0] - 2026-12-25
+## [0.13.0] - 2026-12-26
 
 Economia: movimenti ricorrenti, previsione di cassa, revisore e fascicolo, un pagamento per più quote, eventi annullati o rinviati, rimborsi e modelli di esportazione. 8 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione.
 
@@ -21,6 +21,7 @@ Economia: movimenti ricorrenti, previsione di cassa, revisore e fascicolo, un pa
 ### Correzioni
 
 - **Ricerca nell'elenco soci.** Scrivendo nella ricerca o cambiando un filtro la pagina si ricaricava ogni volta e il cursore usciva dal campo. Ora si aggiorna solo l'elenco, e chi usa un lettore di schermo sente quanti soci sono stati trovati.
+- **Schede dell'elenco soci con un filtro salvato aperto.** Un clic su «Tutti», «Attivi» o un altro stato ricaricava lo stesso elenco. Ora cambia lo stato e tiene gli altri filtri.
 
 ## [0.12.0] - 2026-12-25
 

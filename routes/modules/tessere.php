@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Tessere\CheckinController;
+use App\Http\Controllers\Tessere\InvioTesseraController;
 use App\Http\Controllers\Tessere\ScannerTesseraController;
 use App\Http\Controllers\Tessere\TesseraController;
 use App\Http\Controllers\Tessere\TesseraTemplateController;
@@ -31,6 +32,11 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::get('/tessere/export', [TesseraController::class, 'export'])->name('tessere.export');
     Route::post('/tessere', [TesseraController::class, 'store'])->name('tessere.store');
     Route::post('/tessere/genera-massivo', [TesseraController::class, 'generaMassivo'])->name('tessere.genera-massivo');
+
+    // Invio per email: una tessera, quelle scelte o quelle appena emesse
+    Route::post('/tessere/invia', [InvioTesseraController::class, 'piu'])->name('tessere.invia-scelte');
+    Route::post('/tessere/{tessera}/invia', [InvioTesseraController::class, 'una'])
+        ->whereUuid('tessera')->name('tessere.invia');
 
     // Template testo tessera per tipo socio
     Route::get('/tessere/templates', [TesseraTemplateController::class, 'index'])->name('tessere.templates.index');
@@ -84,6 +90,10 @@ Route::middleware(['throttle:30,1'])->group(function () {
         ->name('tessere.verifica');
     Route::get('/api/verifica-tessera/{tessera}', [VerificaTesseraController::class, 'json'])
         ->name('tessere.verifica.json');
+    // Link ricevuto per email: la firma la controlla l'azione, per rispondere con una pagina leggibile
+    Route::get('/tessera-socio/{tessera}/{socio}/{formato}', [InvioTesseraController::class, 'scarica'])
+        ->whereUuid(['tessera', 'socio'])->whereIn('formato', ['pdf', 'apple', 'google'])
+        ->name('tessere.scarica');
 });
 
 Route::get('/scanner-tessera', ScannerTesseraController::class)

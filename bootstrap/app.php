@@ -13,6 +13,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Spatie\Csp\AddCspHeaders;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
@@ -72,7 +73,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // 700 KB non va nella sessione con l'input da riproporre
         $exceptions->dontFlash(['firma_png']);
 
+        // Nel pannello solo gli errori di validazione, e solo a chi chiede
+        // JSON: gli altri restano pagine e reindirizzamenti
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*'),
+            fn (Request $request, Throwable $e) => $request->is('api/*') || ($e instanceof ValidationException && $request->wantsJson()),
         );
     })->create();

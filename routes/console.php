@@ -24,8 +24,18 @@ Artisan::command('inspire', function () {
 | Modulo email — schedulazione (ex cron legacy)
 |--------------------------------------------------------------------------
 */
+// Prima della coda: quello che accoda parte nello stesso giro
+Schedule::command('comunicazioni:invia-programmate')
+    ->everyFiveMinutes()
+    ->withoutOverlapping();
+
 Schedule::command('emails:process-queue')
     ->everyFiveMinutes()
+    ->withoutOverlapping();
+
+// Dominio di posta: solo per chi l'ha già controllato almeno una volta, una volta al mese
+Schedule::command('email:controlla-domini')
+    ->dailyAt('06:20')
     ->withoutOverlapping();
 
 Schedule::command('emails:send-reminders')

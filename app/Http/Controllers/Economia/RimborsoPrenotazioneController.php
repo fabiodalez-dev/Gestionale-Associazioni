@@ -104,7 +104,8 @@ class RimborsoPrenotazioneController extends Controller
         }
 
         return match ($rimborso->online_stato) {
-            RimborsoPrenotazione::ONLINE_IN_CORSO => back()->with('success', trim('Rimborso accettato, non ancora concluso: lo controlliamo ogni ora. '.$rimborso->online_messaggio)),
+            RimborsoPrenotazione::ONLINE_IN_CORSO => back()->with('success', 'Rimborso accettato, non ancora concluso: lo controlliamo ogni ora.'),
+            RimborsoPrenotazione::ONLINE_RESTITUITO => back()->with('warning', 'Il denaro è stato restituito. '.$rimborso->online_messaggio),
             RimborsoPrenotazione::ONLINE_RIFIUTATO => back()->with('error', $rimborso->online_messaggio),
             default => back()->with('warning', trim($rimborso->online_messaggio.' Il rimborso è da verificare: non ripeterlo prima di aver controllato.')),
         };

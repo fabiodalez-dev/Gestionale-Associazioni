@@ -26,6 +26,7 @@ class ModuliRequest extends ConfigurazioniRequest
             'campi_visibili.*' => [Rule::in(ModuliSettings::CAMPI_NASCONDIBILI)],
             'campi_personalizzati' => ['nullable', 'array'],
             'campi_personalizzati.*' => ['uuid', Rule::exists('campi_personalizzati', 'id')->where('associazione_id', $this->associazioneCorrente()?->id)],
+            'sito_web' => ['nullable', 'url:http,https', 'max:255', 'not_regex:/[\\\\@]/'],
             'lingue' => ['nullable', 'array'],
             'lingue.*' => [Rule::in(array_keys(LinguaSito::LINGUE))],
             'consensi' => ['nullable', 'array', 'max:20'],
@@ -43,6 +44,7 @@ class ModuliRequest extends ConfigurazioniRequest
     {
         return [
             'colore_primario.regex' => 'Scegli un colore valido.',
+            'sito_web.*' => 'Scrivi l\'indirizzo del sito per intero, per esempio https://www.esempio.it.',
             'consensi.*.link_url.url' => 'Il link di un consenso deve iniziare con http:// o https://.',
         ];
     }

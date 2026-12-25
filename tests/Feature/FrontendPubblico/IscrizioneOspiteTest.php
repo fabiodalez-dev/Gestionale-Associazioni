@@ -57,7 +57,7 @@ class IscrizioneOspiteTest extends TestCase
     private function inviaEConferma(array $extra = []): TestResponse
     {
         $payload = $this->payloadOspite($extra);
-        $this->post('/a/ospiti/iscriviti', $payload)->assertSessionHas('success');
+        $this->post('/a/ospiti/iscriviti', $payload)->assertRedirect('/a/ospiti/iscriviti/inviata');
 
         return $this->get($this->linkConferma($payload['email']));
     }
@@ -104,8 +104,7 @@ class IscrizioneOspiteTest extends TestCase
     public function test_ospite_invia_la_richiesta_e_nasce_il_preiscritto_senza_account(): void
     {
         $this->inviaEConferma()
-            ->assertRedirect(route('pubblico.home.show', 'ospiti'))
-            ->assertSessionHas('success');
+            ->assertRedirect('/a/ospiti/iscriviti/ricevuta');
 
         $richiesta = RichiestaIscrizione::withoutGlobalScopes()->latest()->firstOrFail();
         $this->assertNull($richiesta->account_id);
@@ -141,8 +140,8 @@ class IscrizioneOspiteTest extends TestCase
         // Stessa risposta di una richiesta inviata: un anonimo non deve poter
         // scoprire dal modulo pubblico che l'email appartiene a un socio
         $this->post('/a/ospiti/iscriviti', $this->payloadOspite())
-            ->assertRedirect('/a/ospiti')
-            ->assertSessionHas('success', IscrizioneController::MESSAGGIO_CONFERMA_OSPITE)
+            ->assertRedirect('/a/ospiti/iscriviti/inviata')
+            ->assertSessionHas(IscrizioneController::SESSIONE_EMAIL, 'giulia.neri@example.com')
             ->assertSessionDoesntHaveErrors();
 
         $this->assertDatabaseCount('richieste_iscrizione', 0);
@@ -152,13 +151,13 @@ class IscrizioneOspiteTest extends TestCase
 
     public function test_doppia_richiesta_ospite_con_stessa_email_viene_bloccata(): void
     {
-        $this->inviaEConferma()->assertSessionHas('success');
+        $this->inviaEConferma()->assertRedirect('/a/ospiti/iscriviti/ricevuta');
 
         // Da ospite la seconda richiesta ha la stessa risposta neutra (prima l'errore
         // "hai già una richiesta in attesa" rivelava a chiunque l'iscrizione in corso)
         $this->post('/a/ospiti/iscriviti', $this->payloadOspite())
             ->assertSessionDoesntHaveErrors()
-            ->assertSessionHas('success', IscrizioneController::MESSAGGIO_CONFERMA_OSPITE);
+            ->assertRedirect('/a/ospiti/iscriviti/inviata');
 
         $this->assertDatabaseCount('richieste_iscrizione', 1);
         $this->assertDatabaseCount('iscrizioni_da_confermare', 0);
@@ -173,7 +172,7 @@ class IscrizioneOspiteTest extends TestCase
         $this->assertSame(0, Socio::withoutGlobalScopes()->where('email', 'giulia.neri@example.com')->count());
 
         $this->get($this->linkConferma('giulia.neri@example.com'))
-            ->assertRedirect(route('pubblico.home.show', 'ospiti'));
+            ->assertRedirect('/a/ospiti/iscriviti/attiva');
 
         $socio = Socio::withoutGlobalScopes()->where('email', 'giulia.neri@example.com')->firstOrFail();
         $this->assertSame(Socio::STATO_ATTIVO, $socio->stato);
@@ -182,8 +181,8 @@ class IscrizioneOspiteTest extends TestCase
     public function test_ospite_senza_conferma_non_crea_nulla_e_non_occupa_l_email(): void
     {
         $this->post('/a/ospiti/iscriviti', $this->payloadOspite())
-            ->assertRedirect('/a/ospiti')
-            ->assertSessionHas('success', IscrizioneController::MESSAGGIO_CONFERMA_OSPITE);
+            ->assertRedirect('/a/ospiti/iscriviti/inviata')
+            ->assertSessionHas(IscrizioneController::SESSIONE_EMAIL, 'giulia.neri@example.com');
 
         // Nessun socio, nessuna richiesta per la segreteria, nessun avviso agli admin
         $this->assertDatabaseCount('richieste_iscrizione', 0);
@@ -198,7 +197,7 @@ class IscrizioneOspiteTest extends TestCase
         $this->assertEqualsWithDelta(now()->addHours(FormIscrizioneService::ORE_VALIDITA_CONFERMA)->timestamp, $pendente->scade_at->timestamp, 5);
 
         // La stessa email resta libera: la vera titolare può chiedere e confermare
-        $this->inviaEConferma(['nome' => 'Giulia vera'])->assertSessionHas('success');
+        $this->inviaEConferma(['nome' => 'Giulia vera'])->assertRedirect('/a/ospiti/iscriviti/ricevuta');
         $this->assertSame(1, RichiestaIscrizione::withoutGlobalScopes()->count());
     }
 
@@ -214,7 +213,7 @@ class IscrizioneOspiteTest extends TestCase
         Notification::assertNotSentTo($admin, RichiestaIscrizioneRicevutaNotification::class);
 
         $link = $this->linkConferma('giulia.neri@example.com');
-        $this->get($link)->assertRedirect('/a/ospiti')->assertSessionHas('success', fn (string $m) => str_contains($m, 'Email confermata'));
+        $this->get($link)->assertRedirect('/a/ospiti/iscriviti/ricevuta');
 
         $richiesta = RichiestaIscrizione::withoutGlobalScopes()->sole();
         $this->assertSame(RichiestaIscrizione::STATO_IN_ATTESA, $richiesta->stato);
@@ -224,7 +223,7 @@ class IscrizioneOspiteTest extends TestCase
         Notification::assertSentOnDemand(ConfermaRichiestaInviataNotification::class);
 
         // Secondo clic sullo stesso link: nessun doppione
-        $this->get($link)->assertRedirect('/a/ospiti/iscriviti')->assertSessionHasErrors('iscrizione');
+        $this->get($link)->assertRedirect('/a/ospiti/iscriviti/non-valido');
         $this->assertSame(1, RichiestaIscrizione::withoutGlobalScopes()->count());
     }
 
@@ -236,19 +235,19 @@ class IscrizioneOspiteTest extends TestCase
 
         // Firma manomessa
         $this->get(preg_replace('/signature=([0-9a-f]+)/', 'signature=deadbeef', $link))
-            ->assertRedirect('/a/ospiti/iscriviti')->assertSessionHasErrors('iscrizione');
+            ->assertRedirect('/a/ospiti/iscriviti/non-valido');
         // Senza firma
-        $this->get('/a/ospiti/iscriviti?conferma='.$pendente->id)->assertSessionHasErrors('iscrizione');
+        $this->get('/a/ospiti/iscriviti?conferma='.$pendente->id)->assertRedirect('/a/ospiti/iscriviti/non-valido');
 
         // Link firmato valido ma verso un'altra associazione: l'id non le appartiene
         $altra = Associazione::factory()->create(['slug' => 'altra', 'frontend_pubblico_attivo' => true, 'iscrizioni_socio_aperte' => true]);
         $this->get(URL::temporarySignedRoute('pubblico.iscriviti', now()->addHour(), ['associazione' => $altra->slug, 'conferma' => $pendente->id]))
-            ->assertSessionHasErrors('iscrizione');
+            ->assertRedirect('/a/altra/iscriviti/non-valido');
         $this->assertDatabaseCount('richieste_iscrizione', 0);
 
         // Scaduto (48 ore passate): rifiutato anche con la firma giusta, e ripulito al prossimo invio
         $this->travel(FormIscrizioneService::ORE_VALIDITA_CONFERMA + 1)->hours();
-        $this->get($link)->assertSessionHasErrors('iscrizione');
+        $this->get($link)->assertRedirect('/a/ospiti/iscriviti/non-valido');
         $this->assertDatabaseCount('richieste_iscrizione', 0);
         $this->post('/a/ospiti/iscriviti', $this->payloadOspite(['email' => 'altra@example.com']));
         $this->assertSame(0, IscrizioneDaConfermare::query()->whereKey($pendente->id)->count());
@@ -263,7 +262,7 @@ class IscrizioneOspiteTest extends TestCase
         $altra = Associazione::factory()->create();
         $staff = Utente::factory()->adminAssociazione()->create(['associazione_id' => $altra->id]);
 
-        $this->actingAs($staff)->get($link)->assertRedirect('/a/ospiti')->assertSessionHas('success');
+        $this->actingAs($staff)->get($link)->assertRedirect('/a/ospiti/iscriviti/ricevuta');
         $this->assertSame(1, RichiestaIscrizione::withoutGlobalScopes()->where('associazione_id', $this->associazione->id)->count());
         $this->assertSame(0, IscrizioneDaConfermare::query()->withoutGlobalScopes()->count());
     }
@@ -274,7 +273,7 @@ class IscrizioneOspiteTest extends TestCase
 
         for ($i = 0; $i < FormIscrizioneService::CONFERME_PER_INDIRIZZO + 2; $i++) {
             $this->post('/a/ospiti/iscriviti', $this->payloadOspite())
-                ->assertSessionHas('success', IscrizioneController::MESSAGGIO_CONFERMA_OSPITE);
+                ->assertRedirect('/a/ospiti/iscriviti/inviata');
         }
 
         Notification::assertSentOnDemandTimes(ConfermaEmailIscrizioneNotification::class, FormIscrizioneService::CONFERME_PER_INDIRIZZO);
@@ -297,7 +296,7 @@ class IscrizioneOspiteTest extends TestCase
 
         // Un nuovo invio con la stessa email non crea nulla (risposta neutra)
         $this->post('/a/ospiti/iscriviti', $this->payloadOspite(['email' => 'storico@example.com']))
-            ->assertSessionHas('success', IscrizioneController::MESSAGGIO_CONFERMA_OSPITE);
+            ->assertRedirect('/a/ospiti/iscriviti/inviata');
         $this->assertDatabaseCount('iscrizioni_da_confermare', 0);
         $this->assertSame(RichiestaIscrizione::STATO_IN_ATTESA, $richiesta->fresh()->stato);
         $this->assertSame(Socio::STATO_IN_ATTESA, $socio->fresh()->stato);

@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Conferma dell'iscrizione e ritorno al sito.** Chi compila il modulo di iscrizione senza un account trova una pagina dedicata: a quale indirizzo è partita l'email, quanto vale il link e cosa fare se non arriva. Dopo il clic sul link un'altra pagina dice se la richiesta è in valutazione o se l'iscrizione è già attiva; se il link è scaduto o già usato, lo spiega. In Configurazioni → Moduli pubblici si scrive il sito dell'associazione: il pulsante finale riporta lì. Aggiungendo `?ritorno=` al link del modulo si torna a una pagina precisa dello stesso sito; gli altri indirizzi vengono ignorati. Senza un sito nelle impostazioni si torna al mini-sito, come prima (#212).
+
 ## [0.11.1] - 2026-12-24
 
 Quote e pagamenti nella scheda del socio e quattro correzioni. Nessuna migration e nessuna nuova variabile di configurazione.

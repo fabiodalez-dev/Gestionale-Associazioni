@@ -157,7 +157,7 @@ class SociMinorenniTest extends TestCase
             'tutore_nome' => 'Paolo Junior',
             'tutore_telefono' => '+39 339 9876543',
             'tutore_email' => 'paolo.junior@example.com',
-        ]))->assertSessionHas('success');
+        ]))->assertRedirect('/a/minori/iscriviti/ricevuta');
 
         $socio = Socio::withoutGlobalScopes()->where('email', 'sara.junior@example.com')->firstOrFail();
         $this->assertTrue($socio->isMinorenne());
@@ -169,7 +169,7 @@ class SociMinorenniTest extends TestCase
     {
         $this->inviaEConfermaIscrizioneOspite('/a/minori/iscriviti', $this->payloadPubblico([
             'data_nascita' => '1990-05-05',
-        ]))->assertSessionHas('success');
+        ]))->assertRedirect('/a/minori/iscriviti/ricevuta');
 
         $this->assertDatabaseHas('soci', ['email' => 'sara.junior@example.com']);
     }

@@ -12,6 +12,9 @@ use RuntimeException;
  */
 class IscrizioneException extends RuntimeException
 {
+    /** Codice di confermaNonValida(): il link ha una pagina sua. */
+    public const LINK_NON_VALIDO = 1;
+
     public static function iscrizioniChiuse(): self
     {
         return new self(__('Le iscrizioni a questa associazione non sono aperte.'));
@@ -37,7 +40,7 @@ class IscrizioneException extends RuntimeException
      */
     public static function confermaNonValida(): self
     {
-        return new self(__('Il link di conferma non è più valido (scaduto o già usato): se la richiesta non è arrivata, compila di nuovo il modulo.'));
+        return new self(__('Il link di conferma non è più valido (scaduto o già usato): se la richiesta non è arrivata, compila di nuovo il modulo.'), self::LINK_NON_VALIDO);
     }
 
     public static function richiestaGiaGestita(): self

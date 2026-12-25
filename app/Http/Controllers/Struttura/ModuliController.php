@@ -39,6 +39,7 @@ class ModuliController extends Controller
             'campi_nascosti_preiscrizione' => array_values(array_diff(ModuliSettings::CAMPI_NASCONDIBILI, $visibili)),
             'campi_personalizzati_preiscrizione' => $personalizzati,
             'lingue' => $dati['lingue'] ?? null,
+            'sito_web' => $dati['sito_web'] ?? null,
             'consensi' => array_values((array) ($dati['consensi'] ?? [])),
         ]);
 

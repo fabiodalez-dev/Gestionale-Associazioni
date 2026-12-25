@@ -40,6 +40,9 @@ class ModuliSettings extends ImpostazioniAssociazione
     /** Lingue del sito oltre all'italiano (null = solo italiano). */
     public ?array $lingue;
 
+    /** Sito dell'associazione: l'unico a cui il modulo di iscrizione può rimandare. */
+    public ?string $sito_web;
+
     public static function group(): string
     {
         return 'moduli';
@@ -123,6 +126,7 @@ class ModuliSettings extends ImpostazioniAssociazione
             'campi_nascosti_preiscrizione' => $nascosti === [] ? null : $nascosti,
             'campi_personalizzati_preiscrizione' => is_array($personalizzati) ? array_values(array_map('strval', $personalizzati)) : null,
             'lingue' => $lingue === [] ? null : $lingue,
+            'sito_web' => preg_match('~^https?://[^\s\\\\@]+$~i', (string) $testo('sito_web')) === 1 ? $testo('sito_web') : null,
         ];
     }
 }

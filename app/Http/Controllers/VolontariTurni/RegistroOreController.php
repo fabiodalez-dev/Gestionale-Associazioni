@@ -135,7 +135,7 @@ class RegistroOreController extends Controller
             'registro' => $this->registro,
             'verifica' => $verifica,
             'verificaUrl' => $verifiche->url($verifica),
-            'qrSvg' => $verifiche->qrSvg($verifica),
+            'qr' => $verifiche->qrPdf($verifica),
         ]);
 
         $nomeFile = 'attestato-volontariato-'.str($socio->nome_completo)->slug()->limit(50, '').'-'.$anno.'.pdf';

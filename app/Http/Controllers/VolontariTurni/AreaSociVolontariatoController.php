@@ -4,6 +4,7 @@ namespace App\Http\Controllers\VolontariTurni;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\VolontariTurni\AggiornaDisponibilitaSocioRequest;
+use App\Models\ScambioTurno;
 use App\Models\Socio;
 use App\Models\Turno;
 use App\Models\TurnoAssegnazione;
@@ -11,6 +12,7 @@ use App\Services\VolontariTurni\CandidaturaService;
 use App\Services\VolontariTurni\Disponibilita;
 use App\Services\VolontariTurni\RegistroOreService;
 use App\Services\VolontariTurni\SostituzioniTurno;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -131,11 +133,13 @@ class AreaSociVolontariatoController extends Controller
             ->values();
 
         $sostituti = $this->sostituzioni->attive($socio->associazione_id);
+        $cedibili = $sostituti ? $this->sostituzioni->cedibili($socio) : new Collection;
 
         return [
             'socio' => $socio,
             'scambi' => $sostituti ? $this->sostituzioni->delSocio($socio) : collect(),
-            'cedibili' => $sostituti ? $this->sostituzioni->cedibili($socio) : collect(),
+            'cedibili' => $cedibili,
+            'alloStessoOrario' => fn (ScambioTurno $s): Collection => $this->sostituzioni->alloStessoOrario($s, $socio, $cedibili),
             'richieste' => $sostituti ? $this->sostituzioni->perSocio($socio) : collect(),
             'turniAperti' => $turniAperti,
             'mieAssegnazioni' => $mieAssegnazioni,

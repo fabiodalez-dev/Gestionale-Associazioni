@@ -11,6 +11,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Cerco un sostituto.** Dalla sua area un volontario chiede agli altri di prendere un suo turno confermato, oppure due volontari si scambiano i turni. L'avviso va solo a chi ha la stessa mansione, le abilitazioni richieste e quel giorno è disponibile; gli altri vedono il turno e il nome di chi lo lascia. Il primo che accetta lo prende, e fino ad allora il turno resta di chi lo aveva. Tu ricevi un avviso; se preferisci, ogni passaggio aspetta il tuo ok, che per le mansioni con abilitazione serve sempre. È spento: si accende in Configurazioni, «Sostituzioni dei turni».
 - **Documenti per i soci e consultazione dei libri sociali.** Un documento ora può essere interno, per i soci o pubblico: i soci trovano quelli per loro nella pagina «Documenti» dell'area soci o del loro account, anche come tutori di un minorenne. Allo stesso modo si mostra un verbale di assemblea approvato; se lo si modifica torna nascosto. I soci possono chiedere di vedere un libro sociale: la segreteria risponde da «Consultazione libri» con un appuntamento o, per i verbali, con una copia a tempo con il nome di chi l'ha chiesta. Il libro dei soci si guarda solo in sede. Le richieste sono spente finché non si accendono, e il termine per rispondere lo scrive l'associazione. Un documento per i soci non esce mai dal sito, né con i link temporanei.
 
+### Correzioni
+
+- **QR nei PDF.** Nei biglietti degli eventi, nelle tessere in formato A4, nella stampa di più tessere, nelle ricevute e negli attestati di volontariato lo spazio del QR restava vuoto. Ora il QR si stampa. Anche `{QR_CODE}` nel testo di una tessera A4 diventa il disegno, non più il suo codice.
+
 ## [0.13.0] - 2026-12-26
 
 Economia: movimenti ricorrenti, previsione di cassa, revisore e fascicolo, un pagamento per più quote, eventi annullati o rinviati, rimborsi e modelli di esportazione. 8 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione.

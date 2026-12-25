@@ -18,7 +18,6 @@
         .label { color: #444; font-weight: bold; width: 35%; }
         .codice { font-size: 16pt; font-weight: bold; letter-spacing: 2px; }
         .qr-block { text-align: center; margin-top: 22px; }
-        .qr-block svg { width: 220px; height: 220px; }
         .qr-caption { font-size: 10pt; color: #666; margin-top: 8px; }
         .box { border: 2px dashed #0D9488; border-radius: 8px; padding: 16px; margin-top: 10px; }
         .note { font-size: 9pt; color: #777; margin-top: 22px; border-top: 1px solid #ddd; padding-top: 8px; }
@@ -79,7 +78,7 @@
         </table>
 
         <div class="qr-block">
-            {!! $qrSvg !!}
+            <img src="{{ $qr }}" style="width: 220px; height: 220px;" alt="">
             <div class="qr-caption">Presenta questo QR all'ingresso per il check-in</div>
         </div>
     </div>

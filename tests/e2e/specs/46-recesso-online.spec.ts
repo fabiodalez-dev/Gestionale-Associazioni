@@ -53,7 +53,7 @@ async function percorso(page: Page, prefisso: string): Promise<void> {
     await expect(finestra.locator('#socio_id')).not.toHaveValue('');
     await finestra.locator('#data').fill(dataUtc(0));
     await finestra.locator('button[type="submit"]').click();
-    await expect(page.getByText(/^Cessazione di /)).toBeVisible();
+    await expect(page.getByText(/Cessazione di .* registrata/)).toBeVisible();
     await expect(page.locator('li', { hasText: motivo })).toHaveCount(0);
 
     // Da cessato non entra più

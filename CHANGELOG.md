@@ -8,6 +8,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 - **Tessere per email.** Dalla riga della tessera, dalla scheda del socio, su più tessere scelte o su più soci si manda la tessera per email. Dopo «Genera Tessere» compare «Invia a quelle emesse ora». L'email porta un link al PDF che vale 30 giorni e i pulsanti per Apple Wallet e Google Wallet, se accesi; se la tessera viene annullata il link smette di funzionare. Per un minorenne si scrive al tutore. Il riepilogo dice quante sono in coda, chi resta fuori e perché. Niente parte da solo: si inviano al massimo 500 tessere per volta (#206).
 
+### Correzioni
+
+- **Notifiche di Stripe e PayPal rifiutate.** Il gestionale rispondeva «419» alle notifiche dei due servizi: con Stripe il cliente pagava ma la quota, la prenotazione o la donazione restava da pagare; con PayPal l'incasso non partiva. Ora le notifiche arrivano al gestionale, che ne verifica la firma. Chi usa Stripe controlli nel suo pannello le notifiche fallite: da lì si possono rimandare.
+
 ## [0.11.1] - 2026-12-24
 
 Quote e pagamenti nella scheda del socio e quattro correzioni. Nessuna migration e nessuna nuova variabile di configurazione.

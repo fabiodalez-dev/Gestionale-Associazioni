@@ -334,6 +334,22 @@ class PagamentoUnicoTest extends TestCase
         $this->assertSame(3, Movimento::query()->count());
     }
 
+    public function test_dopo_un_bonifico_unico_i_movimenti_scritti_a_mano_si_propongono_ancora(): void
+    {
+        $pagamento = $this->prepara($this->tre());
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+        $riga = fn (string $testo, string $importo): RigaBanca => RigaBanca::query()->create(['associazione_id' => $this->associazione->id, 'data' => today(), 'importo' => $importo, 'descrizione' => $testo, 'impronta' => hash('sha256', $testo), 'nome_file' => 'x.csv']);
+        $this->post(route('banca.abbina', $riga('Bonifico '.$pagamento->codice, '63.33')), ['proposta' => 'cumulativo:'.$pagamento->id])->assertSessionHasNoErrors();
+
+        $aMano = Movimento::factory()->create(['associazione_id' => $this->associazione->id, 'tipo' => 'entrata', 'importo' => '10.01', 'data' => today(), 'descrizione' => 'Mercatino di Natale', 'metodo' => 'bonifico', 'categoria_id' => null]);
+        $mercatino = $riga('MERCATINO DI NATALE', '10.01');
+        $proposte = app(AbbinamentoBanca::class)->proposte(RigaBanca::query()->whereKey($mercatino->id)->get())[$mercatino->id];
+        // Solo quello: la quota da 10,01 del pagamento unico è già abbinata con le altre
+        $this->assertSame(['movimento:'.$aMano->id], array_column($proposte, 'valore'));
+        $this->post(route('banca.abbina-sicure'))->assertSessionHas('success', '1 righe abbinate.');
+        $this->assertSame($aMano->id, $mercatino->refresh()->movimento_id);
+    }
+
     public function test_un_bonifico_con_una_quota_gia_pagata_non_si_abbina_da_solo(): void
     {
         $quote = $this->tre();

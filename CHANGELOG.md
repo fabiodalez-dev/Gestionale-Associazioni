@@ -21,6 +21,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Dimissioni online.** Se le accendi in «Cessazioni», in fondo al profilo il socio trova «Lascio l'associazione»: conferma con la password o con un link via email. La richiesta arriva in «Cessazioni» già compilata e non cambia lo stato del socio: lo cambia la segreteria quando registra la cessazione e sceglie la data. Fino ad allora chi l'ha fatta può ritirarla. Per un minorenne la fa chi ne ha la tutela. Il testo sulla quota in corso e la regola della data li scrive l'associazione dal suo statuto.
 - **Verbali firmati con un codice.** Dalla finestra di un verbale si manda a ogni firmatario un link personale: legge testo e allegati e firma con un codice ricevuto via email. Restano data, ora, indirizzo IP e impronta di ciò che ha letto, e il PDF ha un codice di verifica pubblico. Dalla prima firma testo e allegati non si cambiano; «Riapri» annulla tutte le firme e lo scrive nel registro delle modifiche. Chi non riceve email firma su carta: la segreteria lo segna e si legge «Firmato su carta», come per le firme già registrate, che restano valide. Il pulsante «Libro dei verbali» prepara un PDF unico per organo e anno, con indice e pagine numerate; gli allegati sono elencati, non riportati.
 
+### Correzioni
+
+- **Ricerca nell'elenco soci.** Scrivendo nella ricerca o cambiando un filtro la pagina si ricaricava ogni volta e il cursore usciva dal campo. Ora si aggiorna solo l'elenco, e chi usa un lettore di schermo sente quanti soci sono stati trovati.
+
 ## [0.12.0] - 2026-12-25
 
 Tessere da disegnare e da inviare per email, ammissione dei soci in seduta, iscrizioni online più chiare, invii programmati, controlli fiscali e accesso con Google. 10 migration che aggiungono solo tabelle e colonne; tre variabili di configurazione nuove, tutte facoltative.

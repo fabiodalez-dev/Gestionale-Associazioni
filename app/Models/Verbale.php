@@ -164,6 +164,16 @@ class Verbale extends Model implements HasMedia
     }
 
     /**
+     * Verbali di un anno: i più vecchi non hanno numero né anno, conta la riunione.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeDellAnno(Builder $query, int $anno): void
+    {
+        $query->where(fn (Builder $q) => $q->where('anno', $anno)->orWhere(fn (Builder $v) => $v->whereNull('anno')->whereYear('data_riunione', $anno)));
+    }
+
+    /**
      * Azzera lo stato di approvazione (usato alla modifica di un verbale
      * approvato: irrigidimento consigliato dalla spec §6).
      */

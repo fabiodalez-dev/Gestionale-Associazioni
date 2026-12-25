@@ -30,7 +30,7 @@
         </div>
     @endif
     @if ($cifrati && $verificaAttiva)
-        <details @if ($spazio === null || $errors->has('segreto')) open @endif>
+        <details @if ($spazio === null || old('tipo') !== null) open @endif>
             <summary class="py-2">{{ $spazio === null ? 'Scegli lo spazio' : 'Cambia i dati' }}</summary>
             <form method="POST" action="{{ route('backup.fuori.update') }}" autocomplete="off">
                 @csrf @method('PUT')

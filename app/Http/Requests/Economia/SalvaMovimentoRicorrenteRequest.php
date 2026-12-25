@@ -25,6 +25,10 @@ class SalvaMovimentoRicorrenteRequest extends SalvaMovimentoRequest
      */
     public function rules(): array
     {
+        // Una voce si può chiudere prima della prossima data, e una finita si può ancora correggere
+        $finita = $this->route('ricorrente') instanceof MovimentoRicorrente && is_string($this->input('fino_al')) && is_string($this->input('prossima'))
+            && $this->filled('fino_al') && $this->input('fino_al') < $this->input('prossima');
+
         return [
             // Se la categoria non è valida l'errore lo dà la categoria
             'tipo' => ['nullable'],
@@ -32,8 +36,8 @@ class SalvaMovimentoRicorrenteRequest extends SalvaMovimentoRequest
             'importo' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:99999999.99'],
             'ogni_mesi' => ['required', 'integer', Rule::in(array_keys(MovimentoRicorrente::CADENZE))],
             // Una data lontana riempirebbe la prima nota di arretrati
-            'prossima' => ['required', 'date_format:Y-m-d', 'before:2100-01-01', 'after_or_equal:'.now('Europe/Rome')->subMonthNoOverflow()->toDateString()],
-            'fino_al' => ['nullable', 'date_format:Y-m-d', 'before:2100-01-01', 'after_or_equal:prossima'],
+            'prossima' => ['required', 'date_format:Y-m-d', 'before:2100-01-01', ...($finita ? [] : ['after_or_equal:'.now('Europe/Rome')->subMonthNoOverflow()->toDateString()])],
+            'fino_al' => ['nullable', 'date_format:Y-m-d', 'before:2100-01-01', ...($finita ? [] : ['after_or_equal:prossima'])],
         ] + Arr::except(parent::rules(), ['data', 'file', 'file.*']);
     }
 

@@ -101,13 +101,14 @@
 <ul>
     <li>Quote e rate dei corsi non pagate, alla loro scadenza.
         @if ($percentuali['associative'] !== null)Le quote associative contano per il {{ $percentuali['associative'] }}%, la parte pagata nell'esercizio scorso.@else Le quote associative contano per intero: nell'esercizio scorso non ce n'erano.@endif
-        @if ($percentuali['altre'] !== null)Corsi, carnet e spazi per il {{ $percentuali['altre'] }}%.@endif</li>
+        @if ($percentuali['altre'] !== null)Corsi, carnet e spazi per il {{ $percentuali['altre'] }}%.@endif
+        Chi ha già pagato le quote dello stesso mese è compreso in quella parte.</li>
     <li>Saldi degli eventi per cui è stato pagato l'acconto.</li>
     <li>Fatture emesse da incassare e fatture dei fornitori da pagare, alla scadenza.</li>
     <li>Contributi dei bandi vinti, alla data del rendiconto: l'importo assegnato meno le entrate del progetto collegato.</li>
     <li>Donazioni ricorrenti attive e movimenti ricorrenti, date da registrare comprese.</li>
     <li>Movimenti già scritti in prima nota con una data futura.</li>
-    <li>Rimborsi approvati e compensi liquidati: non hanno una scadenza, quindi contano da oggi.</li>
+    <li>Rimborsi approvati, rimborsi degli eventi da fare e compensi liquidati: non hanno una scadenza, quindi contano da oggi.</li>
 </ul>
 <h2 class="h5">Che cosa non comprende</h2>
 <ul class="mb-4">

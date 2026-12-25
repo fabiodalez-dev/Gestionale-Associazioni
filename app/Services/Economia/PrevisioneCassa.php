@@ -15,6 +15,7 @@ use App\Models\PagamentoPrenotazione;
 use App\Models\Prenotazione;
 use App\Models\PropostaMovimento;
 use App\Models\Quota;
+use App\Models\RimborsoPrenotazione;
 use App\Models\RimborsoSpese;
 use App\Models\Socio;
 use App\Support\ScorporoIva;
@@ -46,11 +47,12 @@ class PrevisioneCassa
         'registrati' => 'Già in prima nota con data futura',
         'fatture_ricevute' => 'Fatture dei fornitori',
         'rimborsi' => 'Rimborsi approvati',
+        'rimborsi_eventi' => 'Rimborsi degli eventi',
         'compensi' => 'Compensi liquidati',
     ];
 
     /** Fonti le cui righe dicono il nome di una persona. */
-    public const CON_NOMI = ['quote', 'eventi', 'fatture_emesse', 'donazioni', 'rimborsi', 'compensi'];
+    public const CON_NOMI = ['quote', 'eventi', 'fatture_emesse', 'donazioni', 'rimborsi', 'rimborsi_eventi', 'compensi'];
 
     private Carbon $oggi;
 
@@ -164,15 +166,29 @@ class PrevisioneCassa
      */
     private function quote(array $percentuali): array
     {
-        return array_values(Quota::query()->with('socio')->whereNull('data_pagamento')->where('importo', '>', 0)
+        $aperte = Quota::query()->with('socio')->whereNull('data_pagamento')->where('importo', '>', 0)
             ->whereDate('data_scadenza', '<=', $this->fine)
-            ->whereHas('socio', fn ($q) => $q->whereNotIn('stato', Socio::STATI_CESSATI))
-            ->get()->map(function (Quota $q) use ($percentuali): array {
-                $pieno = ScorporoIva::inCentesimi($q->importo);
-                $peso = $percentuali[$q->isAssociativa() ? 'associative' : 'altre'] ?? 100;
+            ->whereHas('socio', fn ($q) => $q->whereNotIn('stato', Socio::STATI_CESSATI))->get();
+        $chiave = fn (Quota $q): string => ($q->isAssociativa() ? 'associative' : 'altre').$q->data_scadenza->format('Y-m');
+        // Chi ha pagato prima della scadenza è già nel saldo: la percentuale vale
+        // sul totale del mese, e dalle altre ci si aspetta solo ciò che manca
+        $pagate = Quota::query()->whereNotNull('data_pagamento')->where('importo', '>', 0)
+            ->whereDate('data_scadenza', '>=', $this->oggi->copy()->startOfMonth())->whereDate('data_scadenza', '<=', $this->fine)
+            ->get(['id', 'categoria', 'data_scadenza', 'importo'])->groupBy($chiave)
+            ->map(fn ($gruppo): int => $gruppo->sum(fn (Quota $q): int => ScorporoIva::inCentesimi($q->importo)));
+        $pesi = $aperte->groupBy($chiave)->map(function ($gruppo, string $nome) use ($pagate, $percentuali): float {
+            $attese = $gruppo->sum(fn (Quota $q): int => ScorporoIva::inCentesimi($q->importo));
+            $arrivate = $pagate[$nome] ?? 0;
+            $parte = ($percentuali[str_starts_with($nome, 'associative') ? 'associative' : 'altre'] ?? 100) / 100;
 
-                return $this->voce('quote', ($q->isAssociativa() ? 'Quota '.$q->anno : $q->tipo).' di '.$q->socio?->nome_completo, $q->data_scadenza, (int) round($pieno * $peso / 100), $pieno);
-            })->all());
+            return max(0, $parte * ($attese + $arrivate) - $arrivate) / $attese;
+        });
+
+        return array_values($aperte->map(function (Quota $q) use ($chiave, $pesi): array {
+            $pieno = ScorporoIva::inCentesimi($q->importo);
+
+            return $this->voce('quote', ($q->isAssociativa() ? 'Quota '.$q->anno : $q->tipo).' di '.$q->socio?->nome_completo, $q->data_scadenza, (int) round($pieno * $pesi[$chiave($q)]), $pieno);
+        })->all());
     }
 
     /** @return list<Voce> */
@@ -240,7 +256,8 @@ class PrevisioneCassa
 
     /**
      * Contributo assegnato meno le entrate già registrate, o attese da un
-     * movimento ricorrente, sul progetto del bando. Senza progetto non si sa
+     * movimento ricorrente entro la data del bando, sul suo progetto: il
+     * risultato non dipende dal periodo scelto nella pagina. Senza progetto non si sa
      * che cosa è già arrivato: resta fuori dai mesi.
      *
      * @param  list<string>  $giroconti
@@ -261,9 +278,9 @@ class PrevisioneCassa
             ->selectRaw('progetto_id, SUM(importo) as totale')->toBase()->pluck('totale', 'progetto_id') as $progetto => $totale) {
             $aggiungi((string) $progetto, ScorporoIva::inCentesimi($totale));
         }
-        foreach ($this->vociRicorrenti($giroconti)->where('tipo', Movimento::TIPO_ENTRATA) as $r) {
-            $aggiungi($r->progetto_id, ScorporoIva::inCentesimi($r->importo) * count($r->dateFuture($r->prossima, $this->fine)));
-        }
+        $ricorrenti = $this->vociRicorrenti($giroconti)->where('tipo', Movimento::TIPO_ENTRATA);
+        $attese = fn (Bando $b): int => $b->rendiconto_entro === null ? 0 : (int) $ricorrenti->where('progetto_id', $b->progetto_id)
+            ->sum(fn (MovimentoRicorrente $r): int => ScorporoIva::inCentesimi($r->importo) * count($r->dateFuture($r->prossima, $b->rendiconto_entro)));
         foreach (PropostaMovimento::query()->with('ricorrente')->daRegistrare()->get() as $proposta) {
             if ($proposta->ricorrente?->tipo === Movimento::TIPO_ENTRATA) {
                 $aggiungi($proposta->ricorrente->progetto_id, ScorporoIva::inCentesimi($proposta->ricorrente->importo));
@@ -274,7 +291,7 @@ class PrevisioneCassa
         foreach ($bandi as $bando) {
             $assegnato = ScorporoIva::inCentesimi($bando->importo_assegnato);
             // Due bandi sullo stesso progetto si dividono le stesse entrate
-            $arrivato = $bando->progetto_id === null ? 0 : min($assegnato, $incassato[$bando->progetto_id] ?? 0);
+            $arrivato = $bando->progetto_id === null ? 0 : min($assegnato, max(0, ($incassato[$bando->progetto_id] ?? 0) + $attese($bando)));
             $aggiungi($bando->progetto_id, -$arrivato);
             if ($assegnato > $arrivato) {
                 $certa = $bando->progetto_id !== null && $bando->rendicontato_il === null;
@@ -321,7 +338,7 @@ class PrevisioneCassa
     }
 
     /**
-     * Rimborsi approvati e compensi liquidati non hanno una scadenza: sono da
+     * Rimborsi approvati, rimborsi degli eventi e compensi liquidati non hanno una scadenza: sono da
      * pagare adesso.
      *
      * @return list<Voce>
@@ -333,7 +350,10 @@ class PrevisioneCassa
         $compensi = CompensoIstruttore::query()->with(['istruttore' => fn ($q) => $q->withTrashed()])->whereNull('data_pagamento')->where('importo_totale', '>', 0)->get()
             ->map(fn (CompensoIstruttore $c) => $this->voce('compensi', 'Compenso di '.$c->istruttore?->nome_completo.' fino al '.$c->periodo_al->format('d/m/Y'), $this->oggi, -ScorporoIva::inCentesimi($c->importo_totale)));
 
-        return [...$rimborsi->all(), ...$compensi->all()];
+        $eventi = RimborsoPrenotazione::query()->with(['evento', 'prenotazione.account'])->daFare()->get()
+            ->map(fn (RimborsoPrenotazione $r) => $this->voce('rimborsi_eventi', ($r->evento->titolo ?? 'Evento').', '.trim($r->prenotazione?->account?->nome.' '.$r->prenotazione?->account?->cognome), $this->oggi, -ScorporoIva::inCentesimi($r->importo)));
+
+        return [...$rimborsi->all(), ...$eventi->all(), ...$compensi->all()];
     }
 
     /** @return Voce */

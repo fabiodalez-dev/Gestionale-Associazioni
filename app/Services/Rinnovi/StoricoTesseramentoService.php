@@ -67,6 +67,7 @@ class StoricoTesseramentoService
             ->where('eventi_partecipanti.associazione_id', $socio->associazione_id)
             ->where('eventi_partecipanti.socio_id', $socio->id)
             ->where('eventi_partecipanti.stato_partecipazione', EventoPartecipante::STATO_CONFERMATO)
+            ->whereNull('eventi.annullato_at')
             ->selectRaw("{$annoExpr} as anno_evento, {$meseExpr} as mese_evento, COUNT(*) as cnt")
             ->groupBy('anno_evento', 'mese_evento')
             ->toBase()

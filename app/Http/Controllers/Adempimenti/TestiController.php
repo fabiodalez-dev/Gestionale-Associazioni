@@ -88,7 +88,9 @@ class TestiController extends Controller
             'versione' => $versione,
             'tipo' => VersioneTesto::TIPI[$versione->tipo] ?? $versione->tipo,
             'puoSulSito' => $versione->tipo === VersioneTesto::TIPO_INFORMATIVA && $request->user()?->can('manageSettings', $this->associazione($request)),
+            'sitoDiverso' => $this->sitoDiverso($versione, $this->associazione($request)),
             'corrente' => $corrente,
+            'leggibile' => $corrente || $versione->leggibile(),
             'modi' => PresaVisione::MODI,
             'prese' => $versione->prese()->with(['socio' => fn ($q) => $q->withoutGlobalScopes()])->orderByDesc('confermata_at')->orderBy('id')->paginate(50, pageName: 'confermate')->withQueryString(),
             'mancanti' => $mancanti,
@@ -127,6 +129,9 @@ class TestiController extends Controller
                 if (blank(strip_tags((string) $v->testo))) {
                     throw ValidationException::withMessages(['testo' => 'Scrivi e salva il testo prima di pubblicarlo.']);
                 }
+                if ($sulSito && $v->nonAncoraInVigore()) {
+                    throw ValidationException::withMessages(['testo' => 'L\'informativa del sito cambia appena pubblichi, ma questa vale da un giorno futuro: togli la spunta e aggiorna il sito quel giorno, da Configurazioni.']);
+                }
                 $v->update([
                     'numero' => 1 + (int) VersioneTesto::query()->where('tipo', $v->tipo)->max('numero'),
                     'pubblicata_at' => now(),
@@ -151,7 +156,7 @@ class TestiController extends Controller
         $accodate = $this->prese->accoda($versione, ricorda: $request->boolean('ricorda'));
 
         return $accodate === null
-            ? back()->with('warning', 'L\'avviso per questa versione è già partito o non serve più.')
+            ? back()->with('warning', 'Chi non ha confermato ha già ricevuto l\'avviso, o non riceve le email.')
             : back()->with('success', $accodate === 1 ? 'Un\'email accodata.' : $accodate.' email accodate: partono un po\' alla volta.');
     }
 
@@ -163,7 +168,7 @@ class TestiController extends Controller
         abort_unless($versione->chiedi_presa_visione && $versione->corrente(), 404);
         $soci = $this->prese->mancanti($versione)->get()->filter(fn ($s): bool => $this->prese->recapitoAttivo($s) === null)->values();
         if ($soci->isEmpty()) {
-            return back()->with('warning', 'Chi non ha ancora confermato riceve le email: la lettera non serve.');
+            return back()->with('warning', 'Chi non ha ancora confermato riceve le email: la lettera non serve. Se qualcuno è arrivato dopo l\'avviso, mandaglielo da qui.');
         }
         $testo = trim(html_entity_decode(strip_tags((string) preg_replace('#<br\s*/?>|</(p|h\d|li|tr|div)>#i', "\n", (string) $versione->testo)), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
         if (strlen($testo) > self::TESTO_IN_LETTERA) {
@@ -242,6 +247,18 @@ class TestiController extends Controller
             }
             $azione($bozza);
         });
+    }
+
+    /** L'informativa del sito non è più quella dell'ultima versione: pubblicando «anche sul sito» si perderebbe. */
+    private function sitoDiverso(VersioneTesto $bozza, Associazione $associazione): bool
+    {
+        if ($bozza->pubblicata_at !== null || $bozza->tipo !== VersioneTesto::TIPO_INFORMATIVA || blank($associazione->privacy_policy_html)) {
+            return false;
+        }
+        $ultima = VersioneTesto::query()->where('tipo', $bozza->tipo)->whereNotNull('numero')->orderByDesc('numero')->value('testo');
+        $sito = $this->informativa($associazione);
+
+        return $ultima !== null && $sito !== $ultima && $sito !== $bozza->testo;
     }
 
     private function informativa(Associazione $associazione): string

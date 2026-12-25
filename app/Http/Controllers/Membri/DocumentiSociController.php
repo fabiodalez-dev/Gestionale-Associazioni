@@ -45,7 +45,7 @@ class DocumentiSociController extends Controller
         $lette = PresaVisione::query()->withoutGlobalScopes()->where('socio_id', $pagina->socio->id)->pluck('confermata_at', 'versione_id');
 
         return view('membri.documenti', $pagina->vista() + [
-            'testi' => $prese->correnti($id)->map(fn (VersioneTesto $v): array => ['versione' => $v, 'letta' => $lette[$v->id] ?? null]),
+            'testi' => $prese->leggibili($id)->map(fn (VersioneTesto $v): array => ['versione' => $v, 'letta' => $lette[$v->id] ?? null]),
             'consensi' => $prese->consensiCambiati($pagina->socio),
             'puoConfermare' => $pagina->puoConfermare(),
             'documenti' => Documento::forAssociazione($id)->perSoci()->orderByDesc('created_at')->get()

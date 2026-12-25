@@ -117,8 +117,9 @@ class SociFiltriTest extends TestCase
 
         $response->assertOk();
         $this->assertSame(1, $response->json('count'));
-        $this->assertStringContainsString('Milanesi', $response->json('html'));
-        $this->assertStringNotContainsString('Romanetti', $response->json('html'));
+        $this->assertStringContainsString($milanese->id, $response->json('html'));
+        // Non il cognome: il modulo dell'ordinamento ripete il testo cercato
+        $this->assertStringNotContainsString($romano->id, $response->json('html'));
     }
 
     public function test_risposta_ajax_restituisce_count_e_html(): void

@@ -106,6 +106,8 @@ class Evento extends Model implements HasMedia
         'rinviato_dal',
         'rinvio_entro',
         'avviso_cambio',
+        // Modello dell'attestato di partecipazione
+        'attestato',
     ];
 
     /** Ciò che si vede su un calendario: se cambia, i calendari sostituiscono la voce. */
@@ -167,6 +169,7 @@ class Evento extends Model implements HasMedia
             'rinviato_dal' => 'datetime',
             'rinvio_entro' => 'date',
             'revisione' => 'integer',
+            'attestato' => 'array',
         ];
     }
 

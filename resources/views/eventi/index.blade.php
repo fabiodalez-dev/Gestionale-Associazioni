@@ -118,6 +118,9 @@
                                             <a href="{{ route('eventi.cambio.show', $evento) }}" class="btn btn-outline-primary" title="Annulla o rinvia">
                                                 <i class="bi bi-calendar-x"></i>
                                             </a>
+                                            <a href="{{ route('eventi.attestati.index', $evento) }}" class="btn btn-outline-primary" title="Attestati di partecipazione">
+                                                <i class="bi bi-award"></i>
+                                            </a>
                                         @endcan
                                         <a href="{{ route('eventi.prenotazioni.index', $evento) }}" class="btn btn-outline-primary" title="Prenotazioni frontend">
                                             <i class="bi bi-ticket-perforated"></i>

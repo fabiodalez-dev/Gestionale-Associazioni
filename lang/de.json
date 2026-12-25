@@ -919,5 +919,9 @@
     "Confermo, ci sarò": "Ich bestätige, ich komme",
     "Vuoi rinunciare? La prenotazione viene annullata.": "Möchtest du absagen? Die Buchung wird storniert.",
     "Rinuncio": "Ich sage ab",
-    "Se rinunci, l'associazione ti restituirà ciò che hai pagato: € :importo.": "Wenn du absagst, erstattet dir der Verein, was du bezahlt hast: € :importo."
+    "Se rinunci, l'associazione ti restituirà ciò che hai pagato: € :importo.": "Wenn du absagst, erstattet dir der Verein, was du bezahlt hast: € :importo.",
+    "Attestati di partecipazione": "Teilnahmebescheinigungen",
+    "Scarica l'attestato": "Bescheinigung herunterladen",
+    "Titolo:": "Titel:",
+    "Ore:": "Stunden:"
 }

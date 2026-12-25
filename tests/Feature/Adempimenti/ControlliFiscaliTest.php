@@ -4,9 +4,15 @@ namespace Tests\Feature\Adempimenti;
 
 use App\Models\Associazione;
 use App\Models\CategoriaMovimento;
+use App\Models\FatturaEmessa;
 use App\Models\Movimento;
+use App\Models\Quota;
 use App\Models\Utente;
 use App\Services\Adempimenti\ControlloSoglie;
+use App\Services\Economia\EntratePerNatura;
+use App\Services\Economia\PrimaNotaService;
+use App\Services\Fatture\FattureService;
+use App\Settings\AsdSettings;
 use App\Settings\EnteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Economia\ConfiguraTenantEconomia;
@@ -70,6 +76,48 @@ class ControlliFiscaliTest extends TestCase
         // La natura scritta sul movimento vince su quella della categoria
         $movimento->update(['natura' => 'istituzionale']);
         $this->assertSame('ok', $this->voce('ente_commerciale')['stato']);
+    }
+
+    public function test_le_fatture_incassate_contano_senza_iva(): void
+    {
+        $this->ente('ets');
+        $this->entrata('istituzionale', 600);
+        $fattura = fn (string $numero, string $esigibilita): FatturaEmessa => FatturaEmessa::query()->create([
+            'associazione_id' => $this->associazione->id, 'tipo' => FatturaEmessa::TIPO_FATTURA, 'stato' => FatturaEmessa::STATO_EMESSA, 'anno' => 2026, 'numero' => $numero,
+            'data' => '2026-06-01', 'cliente' => ['nome' => 'Bar Centrale'], 'righe' => [], 'aliquota_iva' => 22, 'esigibilita' => $esigibilita,
+            'imponibile' => 599.99, 'imposta' => 132, 'totale' => 731.99,
+        ]);
+        app(FattureService::class)->incassa($fattura('1', 'I'), '2026-06-10', 'Bonifico', null);
+
+        // Incassati 731,99 €, ma le entrate sono 599,99
+        $this->assertSame(731.99, (float) Movimento::query()->where('origine_type', (new FatturaEmessa)->getMorphClass())->sole()->importo);
+        $entrate = new EntratePerNatura('2026-01-01', '2026-12-31');
+        $this->assertSame([599.99, 600.0], [$entrate->commerciali, $entrate->istituzionali]);
+        $this->assertSame('vicina', $this->voce('ente_commerciale')['stato']);
+
+        // Scissione dei pagamenti: l'ente pubblico ha pagato solo l'imponibile, che non si riduce ancora
+        app(FattureService::class)->incassa($fattura('2', 'S'), '2026-06-11', 'Bonifico', null);
+        $this->assertSame(1199.98, (new EntratePerNatura('2026-01-01', '2026-12-31'))->commerciali);
+    }
+
+    public function test_con_la_modalita_sportiva_la_pagina_dice_quali_incassi_non_seguono_la_categoria(): void
+    {
+        $this->ente('altro', 'legge_398');
+        $this->associazione->impostazioni(AsdSettings::class)->aggiorna(['attiva' => true]);
+        $this->get(route('soglie.index'))->assertOk()->assertDontSee('data-natura-propria', false);
+
+        $quota = Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->creaSocio()->id, 'categoria' => Quota::CATEGORIA_CORSO, 'tipo' => 'Corso di nuoto', 'importo' => 500, 'natura' => null, 'data_pagamento' => '2026-06-15']);
+        $movimento = app(PrimaNotaService::class)->registraIncassoQuotaBestEffort($quota->id);
+        $this->assertSame('istituzionale', $movimento?->natura);
+        $categoria = $movimento->categoria;
+
+        $this->put(route('soglie.nature'), ['nature' => [$categoria->id => 'commerciale']])->assertSessionHas('success');
+        $this->assertSame(0.0, (new EntratePerNatura('2026-01-01', '2026-12-31'))->commerciali);
+        $this->get(route('soglie.index'))->assertOk()->assertSee('data-natura-propria', false)->assertSee($categoria->nome.': 500,00 € contano come entrata istituzionale')->assertSee('come sulla sua ricevuta');
+
+        // Con la natura del movimento uguale a quella scelta l'avviso sparisce
+        $movimento->update(['natura' => 'commerciale']);
+        $this->get(route('soglie.index'))->assertOk()->assertDontSee('data-natura-propria', false);
     }
 
     public function test_solo_iscritti_al_runts_e_solo_dal_2026(): void

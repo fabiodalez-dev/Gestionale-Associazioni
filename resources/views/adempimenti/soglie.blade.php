@@ -65,6 +65,20 @@
         <div class="card-header">Natura delle entrate</div>
         <div class="card-body">
             <p>I controlli fiscali dividono le entrate secondo la natura della loro categoria. Per ognuna decidi con il consulente se è istituzionale o commerciale. Se una categoria ha entrate dei due tipi, creane un'altra dal <a href="{{ route('rendiconto-cassa.index') }}">rendiconto per cassa</a> e sposta i movimenti.</p>
+            <p>Le fatture contano senza IVA. Gli altri incassi contano per l'importo registrato, a meno che il movimento indichi l'IVA.</p>
+            @if ($proprie !== [])
+                <div class="alert alert-warning" data-natura-propria>
+                    <p class="mb-1">Questi incassi del {{ $calendario->etichetta($anno) }} non seguono la categoria:</p>
+                    <ul class="mb-1">
+                        @foreach ($categorie as $categoria)
+                            @foreach ($proprie[$categoria->id] ?? [] as $natura => $importo)
+                                <li>{{ $categoria->nome }}: {{ number_format($importo, 2, ',', '.') }} € contano come entrata {{ lcfirst(\App\Settings\AsdFiscoSettings::NATURE[$natura] ?? $natura) }}</li>
+                            @endforeach
+                        @endforeach
+                    </ul>
+                    <p class="mb-0">Vale la natura scritta sul corso, sul piano, sulla quota o sul movimento.@if ($associazione->asd()->attiva) Con la modalità sportiva una quota senza natura è istituzionale, come sulla sua ricevuta: per cambiarla scegli la natura nel corso o nel piano, oppure nel movimento in prima nota.@endif</p>
+                </div>
+            @endif
             @if (auth()->user()?->can('gestisci', \App\Models\RendicontoCassa::class) && auth()->user()?->can('manageSettings', $associazione))
                 <form method="POST" action="{{ route('soglie.nature') }}">
                     @csrf @method('PUT')

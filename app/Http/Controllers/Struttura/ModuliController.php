@@ -40,6 +40,9 @@ class ModuliController extends Controller
             'campi_personalizzati_preiscrizione' => $personalizzati,
             'lingue' => $dati['lingue'] ?? null,
             'sito_web' => $dati['sito_web'] ?? null,
+            'documento_statuto' => $dati['documento_statuto'] ?? null,
+            'accetta_statuto' => $request->boolean('accetta_statuto'),
+            'documento_informativa' => $dati['documento_informativa'] ?? null,
             'consensi' => array_values((array) ($dati['consensi'] ?? [])),
         ]);
 

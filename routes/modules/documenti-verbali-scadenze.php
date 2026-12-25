@@ -100,4 +100,6 @@ Route::prefix('a/{associazione:slug}')
             ->name('trasparenza.esporta');
         Route::get('/trasparenza/{documento}/download', [TrasparenzaController::class, 'download'])
             ->name('trasparenza.download');
+        Route::get('/trasparenza/{documento}/file', [TrasparenzaController::class, 'apri'])
+            ->name('trasparenza.apri');
     });

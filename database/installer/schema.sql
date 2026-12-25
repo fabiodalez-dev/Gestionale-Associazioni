@@ -728,6 +728,8 @@ CREATE TABLE `consensi` (
   `ip` varchar(45) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `documento_nome` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `documento_impronta` char(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `consensi_associazione_id_index` (`associazione_id`),
   KEY `consensi_socio_id_index` (`socio_id`),
@@ -4965,6 +4967,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_150000_create_moduli_tables', 1),
 ('2026_12_26_160000_create_conservazione_tables', 1),
 ('2026_12_26_170000_create_esportazioni_table', 1),
-('2026_12_26_180000_create_beneficiari_tables', 1);
+('2026_12_26_180000_create_beneficiari_tables', 1),
+('2026_12_26_290001_add_documento_to_consensi', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

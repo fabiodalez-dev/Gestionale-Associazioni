@@ -156,7 +156,7 @@ class DatiPersonali
                     ]))
                 ->values()->all(),
             'consensi' => $socio->consensi()->withoutGlobalScopes()->orderBy('created_at')->get()
-                ->map(fn (Model $c) => $c->only(['testo', 'accettato', 'origine', 'created_at']))->all(),
+                ->map(fn (Model $c) => $c->only(['testo', 'accettato', 'origine', 'documento_nome', 'created_at']))->all(),
             'email_ricevute' => $socio->emailLogs()->orderBy('sent_at')->get()
                 ->map(fn (Model $e) => $e->only(['to_email', 'subject', 'status', 'sent_at']))->all(),
             // Vita associativa (issues #10, #11, #13, #14)

@@ -10,7 +10,6 @@ use App\Models\VoceTrasparenza;
 use App\Support\CellaSicura;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -47,8 +46,10 @@ class TrasparenzaController extends Controller
         $gruppi = collect(Documento::CATEGORIE_PUBBLICHE)
             ->mapWithKeys(fn (string $categoria) => [$categoria => collect()]);
 
-        foreach ($this->righe($associazione) as $riga) {
-            $gruppi[$riga['categoria']]->push($riga);
+        foreach ($this->righe($associazione) as $id => $riga) {
+            // Dal nome, per non leggere ogni file: se poi il contenuto è altro, si scarica
+            $apribile = in_array(strtolower(pathinfo($riga['titolo'], PATHINFO_EXTENSION)), ['pdf', 'jpg', 'jpeg', 'png'], true);
+            $gruppi[$riga['categoria']]->push($riga + ['apri' => $apribile ? route('pubblico.trasparenza.apri', [$associazione->slug, $id]) : null]);
         }
 
         return view('pubblico.trasparenza', [
@@ -65,7 +66,7 @@ class TrasparenzaController extends Controller
      */
     public function esporta(Associazione $associazione, string $formato): StreamedResponse|JsonResponse
     {
-        $righe = $this->righe($associazione);
+        $righe = array_values($this->righe($associazione));
         $nome = ($formato === 'elenchi' ? 'contributi-compensi-' : 'trasparenza-').$associazione->slug;
 
         if ($formato === 'json') {
@@ -126,9 +127,9 @@ class TrasparenzaController extends Controller
 
     /**
      * Documenti pubblici del tenant, dal più recente, già nella forma
-     * esportata: una riga per documento con le chiavi di CAMPI.
+     * esportata: una riga per documento (per id) con le chiavi di CAMPI.
      *
-     * @return list<array{categoria: 'bilancio'|'statuto'|'regolamento'|'verbale'|'altro', titolo: string, descrizione: string, pubblicato_il: string|null, dimensione_kb: int|null, url: string}>
+     * @return array<string, array{categoria: 'bilancio'|'statuto'|'regolamento'|'verbale'|'altro', titolo: string, descrizione: string, pubblicato_il: string|null, dimensione_kb: int|null, url: string}>
      */
     private function righe(Associazione $associazione): array
     {
@@ -137,7 +138,7 @@ class TrasparenzaController extends Controller
             ->pubblici()
             ->orderByDesc('created_at')
             ->get()
-            ->map(fn (Documento $documento) => [
+            ->mapWithKeys(fn (Documento $documento) => [$documento->id => [
                 'categoria' => in_array($documento->categoria_pubblica, Documento::CATEGORIE_PUBBLICHE, true)
                     ? $documento->categoria_pubblica
                     : 'altro',
@@ -146,8 +147,7 @@ class TrasparenzaController extends Controller
                 'pubblicato_il' => $documento->created_at?->toDateString(),
                 'dimensione_kb' => $documento->dimensione_kb,
                 'url' => route('pubblico.trasparenza.download', [$associazione->slug, $documento->id]),
-            ])
-            ->values()
+            ]])
             ->all();
     }
 
@@ -156,24 +156,45 @@ class TrasparenzaController extends Controller
      * 404 uniforme se il documento non esiste, non è pubblico
      * o appartiene a un altro tenant.
      */
-    public function download(Associazione $associazione, string $documento): BinaryFileResponse|StreamedResponse
+    public function download(Associazione $associazione, string $documento): BinaryFileResponse
     {
-        /** @var Documento $doc */
-        $doc = Documento::allTenants()
+        return $this->file($this->pubblico($associazione, $documento));
+    }
+
+    /**
+     * Lo stesso documento nel browser, se è un PDF o un'immagine; gli altri
+     * formati si scaricano. Il tipo viene dal contenuto, non dal nome.
+     */
+    public function apri(Associazione $associazione, string $documento): BinaryFileResponse
+    {
+        $doc = $this->pubblico($associazione, $documento);
+        $tipo = $doc->tipoApribile();
+        $risposta = $this->file($doc);
+        if ($tipo === null) {
+            return $risposta;
+        }
+
+        $risposta->headers->set('Content-Type', $tipo);
+        $risposta->headers->set('X-Content-Type-Options', 'nosniff');
+        // Niente script. Il visore dei PDF di Chrome non parte con «sandbox»
+        $risposta->headers->set('Content-Security-Policy', $tipo === 'application/pdf'
+            ? "script-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+            : "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; sandbox");
+        $risposta->headers->set('Content-Disposition', preg_replace('/^attachment/', 'inline', (string) $risposta->headers->get('Content-Disposition')));
+
+        return $risposta;
+    }
+
+    private function file(Documento $documento): BinaryFileResponse
+    {
+        return response()->download($documento->percorsoAssoluto() ?? abort(404, 'File non trovato.'), $documento->nome_file);
+    }
+
+    private function pubblico(Associazione $associazione, string $documento): Documento
+    {
+        return Documento::allTenants()
             ->where('associazione_id', $associazione->id)
             ->pubblici()
             ->findOrFail($documento);
-
-        $media = $doc->getFirstMedia(Documento::COLLEZIONE_FILE);
-
-        if ($media !== null) {
-            return response()->download($media->getPath(), $doc->nome_file);
-        }
-
-        if ($doc->percorso_file !== '' && Storage::disk('local')->exists($doc->percorso_file)) {
-            return Storage::disk('local')->download($doc->percorso_file, $doc->nome_file);
-        }
-
-        abort(404, 'File non trovato.');
     }
 }

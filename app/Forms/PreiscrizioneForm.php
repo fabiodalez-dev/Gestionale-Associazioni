@@ -4,6 +4,7 @@ namespace App\Forms;
 
 use App\Models\Associazione;
 use App\Models\Socio;
+use App\Services\Moduli\DocumentiModulo;
 use Illuminate\Support\Collection;
 use Metalogico\Formello\FormelloField;
 
@@ -79,9 +80,9 @@ class PreiscrizioneForm extends ModuloFormello
         }
 
         // Link sempre presente: senza testo personalizzato la pagina mostra l'informativa predefinita
-        $privacy = FormelloField::make('privacy_consenso')->label('Accetto l\'informativa sulla privacy')
+        $privacy = FormelloField::make('privacy_consenso')->label('Ho letto l\'informativa sulla privacy')
             ->widget('consenso')->required()->value($rinnovo)
-            ->extra('link_url', route('privacy-policy.show', ['associazione' => $associazione->id]))
+            ->extra('link_url', app(DocumentiModulo::class)->linkInformativa($associazione))
             ->extra('link_testo', '— leggi l\'informativa');
         $campi[] = $privacy;
 

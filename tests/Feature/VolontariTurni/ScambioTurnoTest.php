@@ -20,6 +20,7 @@ use App\Models\Utente;
 use App\Notifications\VolontariTurni\ScambioTurnoNotification;
 use App\Services\AnagraficaPro\MergeSociService;
 use App\Services\Privacy\DatiPersonali;
+use App\Services\VolontariTurni\CandidaturaService;
 use App\Services\VolontariTurni\RegistroOreService;
 use App\Services\VolontariTurni\SostituzioniTurno;
 use App\Settings\VolontariatoSettings;
@@ -56,7 +57,7 @@ class ScambioTurnoTest extends TestCase
         Notification::fake();
         $this->configuraTenant();
         $this->regola(true);
-        SmtpSetting::create(['associazione_id' => $this->associazione->id, 'smtp_host' => 'smtp.test', 'smtp_port' => 587, 'from_email' => 'info@example.com', 'from_name' => 'Prova']);
+        SmtpSetting::create(['associazione_id' => $this->associazione->id, 'smtp_host' => 'smtp.test', 'smtp_port' => 587, 'smtp_user' => 'prova', 'smtp_pass_encrypted' => 'segretissima', 'from_email' => 'info@example.com', 'from_name' => 'Prova']);
         $this->mansione = Mansione::factory()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Accoglienza']);
         $this->ada = $this->volontario(['nome' => 'Ada', 'cognome' => 'Neri']);
         $this->bruno = $this->volontario(['nome' => 'Bruno', 'cognome' => 'Verdi']);
@@ -269,6 +270,31 @@ class ScambioTurnoTest extends TestCase
         $this->assertEqualsCanonicalizing([$this->bruno->id, $delNord->id], $this->avvisati());
         $this->fa($delSud, $scambio, 'accetta')->assertSessionHasErrors('scambio');
         $this->assertSame([$this->ada->id], $this->coprono($this->turno));
+    }
+
+    public function test_chi_segue_un_altra_sede_non_riceve_i_nomi(): void
+    {
+        [$milano, $padova] = [Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Milano']), Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Padova'])];
+        $operatori = array_map(function (Sede $sede): Utente {
+            $utente = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+            $utente->assignRole('operatore');
+            $utente->assegnaSedi([$sede->id]);
+
+            return $utente;
+        }, [$milano, $padova]);
+        $this->ada->update(['sede_id' => $milano->id]);
+        $this->bruno->update(['sede_id' => $milano->id]);
+
+        // Turno senza evento: conta la sede dei due volontari
+        $this->fa($this->bruno, $this->aperta(), 'accetta');
+        Notification::assertSentToTimes($operatori[0], ScambioTurnoNotification::class, 1);
+        Notification::assertNotSentTo($operatori[1], ScambioTurnoNotification::class);
+
+        // Turno di un evento di Padova: chi segue solo Milano non lo apre
+        $altro = $this->turno('2027-03-29', ['evento_id' => Evento::factory()->create(['associazione_id' => $this->associazione->id, 'sede_id' => $padova->id])->id]);
+        app(CandidaturaService::class)->avvisaAdmin($this->assegna($altro, $this->ada), new ScambioTurnoNotification($this->associazione, 'Prova', 'Ada Neri', 'https://example.com'));
+        Notification::assertSentToTimes($operatori[0], ScambioTurnoNotification::class, 1);
+        Notification::assertNotSentTo($operatori[1], ScambioTurnoNotification::class);
     }
 
     public function test_senza_abilitazione_niente_avviso_e_niente_turno_e_serve_sempre_l_ok(): void

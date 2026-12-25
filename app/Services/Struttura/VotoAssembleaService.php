@@ -8,6 +8,7 @@ use App\Models\Socio;
 use App\Models\VotanteRiunione;
 use App\Models\VotazioneRiunione;
 use App\Models\VotoRiunione;
+use App\Support\OraItaliana;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -266,7 +267,7 @@ class VotoAssembleaService
             throw new VotoNonValidoException('Questa assemblea non prevede la partecipazione a distanza.');
         }
 
-        if ($riunione->stato !== Riunione::STATO_PIANIFICATA || $riunione->data_ora->isFuture()) {
+        if ($riunione->stato !== Riunione::STATO_PIANIFICATA || $riunione->data_ora->gt(OraItaliana::adesso())) {
             throw new VotoNonValidoException('Potrai segnalare la tua presenza dall\'ora della prima convocazione.');
         }
 

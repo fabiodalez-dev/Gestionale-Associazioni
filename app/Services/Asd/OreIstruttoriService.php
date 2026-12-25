@@ -7,6 +7,7 @@ use App\Models\Evento;
 use App\Models\Istruttore;
 use App\Models\OraIstruttore;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use App\Support\ParolaDocente;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -52,7 +53,7 @@ class OreIstruttoriService
      */
     public function lezioniDaRegistrare(Istruttore $istruttore, ?CarbonInterface $adesso = null): Collection
     {
-        $adesso ??= now();
+        $adesso ??= OraItaliana::adesso();
         $corsi = $this->corsiAssegnati($istruttore);
 
         return Evento::query()->withoutGlobalScopes()

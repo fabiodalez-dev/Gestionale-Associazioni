@@ -4,6 +4,7 @@ namespace App\Notifications\Prenotazioni;
 
 use App\Http\Controllers\FrontendPubblico\RinvioPubblicoController;
 use App\Models\Evento;
+use App\Support\OraItaliana;
 use Illuminate\Notifications\Messages\MailMessage;
 
 /** Evento spostato: la nuova data e il link personale per confermare o rinunciare. */
@@ -45,6 +46,6 @@ class EventoRinviatoNotification extends PrenotazioneNotification
     {
         $evento = $this->evento();
 
-        return ['tipo' => 'prenotazione_evento_rinviato', 'nuova_data' => $evento?->data_evento->toIso8601String(), 'rispondi_entro' => $evento?->rinvio_entro?->toDateString()] + $this->datiBase();
+        return ['tipo' => 'prenotazione_evento_rinviato', 'nuova_data' => $evento === null ? null : OraItaliana::istante($evento->data_evento)->toIso8601String(), 'rispondi_entro' => $evento?->rinvio_entro?->toDateString()] + $this->datiBase();
     }
 }

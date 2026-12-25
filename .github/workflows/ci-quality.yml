@@ -53,7 +53,7 @@ jobs:
         run: vendor/bin/pint --test
 
       - name: PHPStan (livello da phpstan.neon)
-        run: vendor/bin/phpstan analyse --no-progress --memory-limit=2G
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=2G --error-format=raw # le icone degli altri formati bloccavano la stampa degli errori
 
       - name: Viste Blade e rotte compilano
         run: |

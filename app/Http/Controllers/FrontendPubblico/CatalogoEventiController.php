@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Services\Eventi\ImmagineSocialEvento;
+use App\Support\OraItaliana;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -40,7 +42,7 @@ class CatalogoEventiController extends Controller
         $query = Evento::query()
             ->where('associazione_id', $associazione->id)
             ->pubblicati()
-            ->where('data_evento', '>=', now())
+            ->where('data_evento', '>=', OraItaliana::adesso())
             ->conPostiOccupati()
             ->orderBy('data_evento');
 
@@ -181,13 +183,13 @@ class CatalogoEventiController extends Controller
 
     /**
      * @param  array{periodo: string, dal: string, al: string}  $filtri
-     * @return array{0: ?Carbon, 1: ?Carbon}
+     * @return array{0: ?CarbonInterface, 1: ?CarbonInterface}
      */
     private function intervallo(array $filtri): array
     {
         return match ($filtri['periodo']) {
-            'settimana' => [null, now()->endOfWeek()],
-            'mese' => [null, now()->endOfMonth()],
+            'settimana' => [null, OraItaliana::adesso()->endOfWeek()],
+            'mese' => [null, OraItaliana::adesso()->endOfMonth()],
             'intervallo' => [$this->data($filtri['dal'])?->startOfDay(), $this->data($filtri['al'])?->endOfDay()],
             default => [null, null],
         };

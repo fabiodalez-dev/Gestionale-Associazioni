@@ -36,7 +36,7 @@ Tutte le chiavi primarie sono UUID v4 generati applicativamente (`generateUuid()
 | `associazione_id` | CHAR(36) NOT NULL, FK → `associazioni.id` ON DELETE CASCADE | tenant |
 | `titolo` | VARCHAR(255) NOT NULL | obbligatorio |
 | `descrizione` | TEXT NULL | facoltativo |
-| `data_evento` | DATETIME NOT NULL | data **e ora** dell'evento (input `datetime-local`) |
+| `data_evento` | DATETIME NOT NULL | data **e ora** dell'evento (input `datetime-local`): ora italiana, salvata senza fuso. Si confronta con `OraItaliana::adesso()`, mai con `now()` (UTC), ed esce dal gestionale con `OraItaliana::istante()` |
 | `luogo` | VARCHAR(255) NULL | facoltativo |
 | `created_at` | DATETIME DEFAULT CURRENT_TIMESTAMP | |
 | `updated_at` | DATETIME ON UPDATE CURRENT_TIMESTAMP | |
@@ -359,8 +359,8 @@ risulterà "già registrato" al check-in (vedi edge case).
 ### 5.4 Endpoint API correlati (usati dalla pagina)
 
 - `GET /eventi` (permesso `eventi:read`): lista paginata (`page`, `limit` max 100,
-  default 20), filtri opzionali `futuri=1` (`data_evento >= NOW()`) e `oggi=1`
-  (`DATE(data_evento)=CURDATE()`), ordinati `data_evento DESC`. Campi:
+  default 20), filtri opzionali `futuri=1` (da adesso in poi) e `oggi=1`,
+  calcolati sull'ora italiana; `data_evento` è l'ora italiana scritta, senza fuso. Ordinati `data_evento DESC`. Campi:
   `id, titolo, descrizione, data_evento, luogo` (+ `associazione_nome, associazione_id`
   per chiavi globali). Risposta con `total, page, limit, eventi[]`.
   Nota: la pagina check-in carica `?limit=100` senza filtro data: mostra anche eventi passati.

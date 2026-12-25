@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Eventi;
 
 use App\Http\Controllers\Controller;
 use App\Models\Evento;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -75,7 +76,7 @@ class TariffaEventoController extends Controller
     /** @return Builder<Evento> */
     private function altreDate(Evento $evento): Builder
     {
-        return Evento::query()->where('serie_id', $evento->serie_id)->whereKeyNot($evento->id)->where('data_evento', '>', now());
+        return Evento::query()->where('serie_id', $evento->serie_id)->whereKeyNot($evento->id)->where('data_evento', '>', OraItaliana::adesso());
     }
 
     /** @return array{nome: string, prezzo: string, quantita_massima: int|null, riservata_soci: bool} */

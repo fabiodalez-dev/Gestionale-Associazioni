@@ -5,6 +5,7 @@ namespace App\Notifications\Struttura;
 use App\Models\Riunione;
 use App\Models\Socio;
 use App\Services\Email\TenantNotificationMailer;
+use App\Support\OraItaliana;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -106,7 +107,7 @@ class ConvocazioneRiunioneNotification extends Notification implements ShouldQue
             'tipo' => 'convocazione_riunione',
             'riunione_id' => $this->riunione->id,
             'titolo' => $this->riunione->titolo,
-            'data_ora' => $this->riunione->data_ora->toIso8601String(),
+            'data_ora' => OraItaliana::istante($this->riunione->data_ora)->toIso8601String(),
             'luogo' => $this->riunione->luogo ?? $this->riunione->spazio?->nome,
         ];
     }

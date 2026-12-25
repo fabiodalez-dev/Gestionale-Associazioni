@@ -5,6 +5,7 @@ namespace App\Http\Controllers\FrontendPubblico;
 use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\Evento;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\View\View;
 
@@ -19,7 +20,7 @@ class HomeController extends Controller
         $prossimiEventi = Evento::query()
             ->where('associazione_id', $associazione->id)
             ->pubblicati()
-            ->where('data_evento', '>=', now())
+            ->where('data_evento', '>=', OraItaliana::adesso())
             ->orderBy('data_evento')
             ->withExists(['tariffe' => fn (Builder $q) => $q->where('attiva', true)->where('extra', false)])
             ->limit(6)

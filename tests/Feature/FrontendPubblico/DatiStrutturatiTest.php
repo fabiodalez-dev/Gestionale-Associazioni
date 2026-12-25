@@ -8,6 +8,7 @@ use App\Models\Prenotazione;
 use App\Models\Sede;
 use App\Models\Spazio;
 use App\Services\FrontendPubblico\DatiStrutturati;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -131,8 +132,8 @@ class DatiStrutturatiTest extends TestCase
         $this->assertSame('Event', $event['@type']);
         $this->assertSame('Concerto d\'autunno', $event['name']);
         $this->assertSame(route('pubblico.eventi.show', ['circolo-strutturato', $evento->id]), $event['url']);
-        $this->assertSame($evento->data_evento->toIso8601String(), $event['startDate']);
-        $this->assertSame($evento->data_fine->toIso8601String(), $event['endDate']);
+        $this->assertSame(OraItaliana::istante($evento->data_evento)->toIso8601String(), $event['startDate']);
+        $this->assertSame(OraItaliana::istante($evento->data_fine)->toIso8601String(), $event['endDate']);
         $this->assertSame('https://schema.org/EventScheduled', $event['eventStatus']);
         $this->assertSame('https://schema.org/OfflineEventAttendanceMode', $event['eventAttendanceMode']);
         $this->assertSame(['@type' => 'Place', 'name' => 'Teatro Comunale', 'address' => 'Teatro Comunale'], $event['location']);

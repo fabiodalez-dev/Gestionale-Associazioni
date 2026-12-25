@@ -66,6 +66,7 @@
                             <label class="form-label" for="nuova_fine">Fine</label>
                             <input type="datetime-local" class="form-control @error('nuova_fine') is-invalid @enderror" id="nuova_fine" name="nuova_fine" value="{{ old('nuova_fine') }}">
                             @error('nuova_fine')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            @if ($evento->data_fine)<div class="form-text">Ora finisce il {{ $evento->data_fine->format('d/m/Y H:i') }}. Se la lasci vuota resta la stessa durata.</div>@endif
                         </div>
                         <div class="col-sm-6">
                             <label class="form-label" for="entro">Rispondere entro il *</label>

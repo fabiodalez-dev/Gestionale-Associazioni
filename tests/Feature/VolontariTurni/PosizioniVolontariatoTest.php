@@ -313,6 +313,36 @@ class PosizioniVolontariatoTest extends TestCase
         $this->assertSame(Socio::STATO_ATTIVO, $socio->stato);
     }
 
+    public function test_i_dati_di_una_scheda_che_non_si_puo_aprire_non_tornano_nel_modulo(): void
+    {
+        $nord = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Nord']);
+        $sud = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Sud']);
+        $socio = $this->creaSocio(['nome' => 'Anna', 'cognome' => 'Rossi', 'email' => 'anna.rossi@example.com', 'sede_id' => $sud->id, 'luogo_nascita' => 'Matera', 'indirizzo' => 'Via Segreta 1']);
+        $candidatura = $this->candidatura(['sede_id' => $nord->id]);
+        // Manca la data di inizio: il modulo si riapre con ciò che è stato scritto
+        $incompleto = ['scheda' => '1', 'registro' => '1', 'sezione' => 'stabile'];
+
+        // Il registro è di tutta l'associazione: chi vede una sede sola si ferma prima
+        $responsabile = tap(Utente::factory()->create(['associazione_id' => $this->associazione->id, 'ruolo' => Utente::RUOLO_OPERATORE]), fn (Utente $u) => $u->syncRoles(['responsabile_sede']));
+        $responsabile->assegnaSedi([$nord->id]);
+        $this->come($responsabile);
+        $this->accogli($candidatura, $incompleto)->assertForbidden();
+        $this->assertNull(session()->getOldInput('nato_a'));
+
+        // Neanche quelli di una scheda nel cestino
+        $this->come($this->admin);
+        $socio->delete();
+        $this->accogli($candidatura, $incompleto)->assertSessionHasErrors('candidatura');
+        $this->assertNull(session()->getOldInput('nato_a'));
+        $this->assertNull(session()->getOldInput('residenza'));
+
+        // Chi può aprire la scheda li ritrova già scritti
+        $socio->restore();
+        $this->accogli($candidatura, $incompleto)->assertSessionHasErrors('iniziato_il');
+        $this->assertSame('Matera', session()->getOldInput('nato_a'));
+        $this->assertSame('nuova', $candidatura->refresh()->stato);
+    }
+
     public function test_permessi_sedi_e_altre_associazioni(): void
     {
         $nord = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Nord']);

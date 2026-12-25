@@ -20,6 +20,7 @@ use App\Models\MovimentoRicorrente;
 use App\Models\Prenotazione;
 use App\Models\Progetto;
 use App\Models\PropostaMovimento;
+use App\Models\Quota;
 use App\Models\RimborsoSpese;
 use App\Models\Sede;
 use App\Models\Utente;
@@ -28,6 +29,7 @@ use App\Services\Economia\PrevisioneCassa;
 use App\Settings\EnteSettings;
 use App\Settings\PrevisioneCassaSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Maatwebsite\Excel\Facades\Excel;
 use Tests\TestCase;
 
 /**
@@ -167,6 +169,36 @@ class PrevisioneCassaTest extends TestCase
         $this->assertSame(['associative' => 75, 'altre' => null], $esito['percentuali']);
         $this->assertSame(751 + 2000, $esito['mesi'][1]['entrate']);
         $this->get(route('previsione-cassa.index'))->assertOk()->assertSee('contano per il 75%', false);
+    }
+
+    public function test_chi_ha_pagato_in_anticipo_non_gonfia_le_quote_attese(): void
+    {
+        foreach ([75, 25] as $i => $importo) {
+            $this->creaQuota($this->creaSocio(), ['anno' => 2026, 'importo' => $importo, 'data_scadenza' => '2026-04-30'] + ($i === 0 ? ['data_pagamento' => '2026-04-01', 'stato' => 'pagata'] : []));
+        }
+        $quote = array_map(fn (): Quota => $this->creaQuota($this->creaSocio(), ['importo' => 100, 'data_scadenza' => '2027-04-30']), range(1, 4));
+        $aprile = fn (): int => $this->calcola()['mesi'][1]['entrate'];
+        $this->assertSame(30000, $aprile());
+
+        // Si aspettano 300 euro in tutto: ogni quota pagata prima ne toglie 100
+        foreach ([20000, 10000, 0, 0] as $i => $attese) {
+            $quote[$i]->update(['data_pagamento' => '2027-03-05', 'stato' => 'pagata']);
+            $this->assertEqualsWithDelta($attese, $aprile(), 2);
+        }
+    }
+
+    public function test_il_contributo_di_un_bando_non_cambia_con_il_periodo_e_lo_zero_si_legge(): void
+    {
+        $progetto = Progetto::factory()->create(['associazione_id' => $this->associazione->id]);
+        Bando::query()->create(['associazione_id' => $this->associazione->id, 'titolo' => 'Quartiere', 'ente' => 'Comune', 'stato' => 'vinto', 'importo_assegnato' => 1000, 'progetto_id' => $progetto->id, 'rendiconto_entro' => '2027-05-15']);
+        $this->ricorrente(['tipo' => 'entrata', 'importo' => 100, 'progetto_id' => $progetto->id, 'fino_al' => '2027-12-31']);
+        foreach (PrevisioneCassa::PERIODI as $mesi) {
+            // Due rate entro il 15 maggio: ne restano 800, più quella di maggio
+            $this->assertSame(90000, $this->calcola($mesi)['mesi'][2]['entrate'], (string) $mesi);
+        }
+
+        $foglio = Excel::raw(new PrevisioneCassaExport($this->calcola()), \Maatwebsite\Excel\Excel::CSV);
+        $this->assertStringContainsString('"0","0"', $foglio);
     }
 
     public function test_scadute_e_senza_data_restano_fuori_dai_mesi(): void

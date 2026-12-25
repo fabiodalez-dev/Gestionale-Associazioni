@@ -22,7 +22,8 @@
             [\App\Models\Socio::STATO_TRASFERITO, 'Trasferiti', (int) ($perStato[\App\Models\Socio::STATO_TRASFERITO] ?? 0)],
             [\App\Models\Socio::STATO_DECEDUTO, 'Deceduti', (int) ($perStato[\App\Models\Socio::STATO_DECEDUTO] ?? 0)],
         ])->filter(fn ($t) => $t[2] > 0 || in_array($t[0], ['all', \App\Models\Socio::STATO_ATTIVO], true) || $filtri['status'] === $t[0]);
-        $avanzatiAttivi = collect(['tessera_template', 'tessera_scadenza', 'gruppo_id', 'nucleo', 'has_tessera', 'qualifica', 'affiliazione', 'stagione_sportiva'])
+        $chiaviAvanzate = ['tessera_template', 'tessera_scadenza', 'gruppo_id', 'nucleo', 'has_tessera', 'qualifica', 'affiliazione', 'stagione_sportiva'];
+        $avanzatiAttivi = collect($chiaviAvanzate)
             ->filter(fn ($k) => ($filtri[$k] ?? 'all') !== 'all' && filled($filtri[$k] ?? null))->count();
         // Valori del preset o del link che puntano a dati eliminati (issue #63)
         $associazioneFiltri = \App\Models\Socio::currentAssociazioneId();
@@ -217,7 +218,7 @@
                     <div class="col-6 col-lg-2 d-flex gap-2">
                         <button type="button" class="btn btn-light flex-fill {{ $avanzatiAttivi > 0 ? 'active' : '' }}" data-bs-toggle="collapse" data-bs-target=".filtri-avanzati" aria-expanded="{{ $avanzatiAttivi > 0 ? 'true' : 'false' }}" aria-controls="filtriAvanzati">
                             <i class="bi bi-funnel"></i>Filtri avanzati
-                            @if ($avanzatiAttivi > 0)<span class="badge-count badge-solid">{{ $avanzatiAttivi }}</span>@endif
+                            <span class="badge-count badge-solid" id="avanzatiAttivi" @if ($avanzatiAttivi === 0) hidden @endif>{{ $avanzatiAttivi }}</span>
                         </button>
                     </div>
                 </div>
@@ -341,6 +342,7 @@
                     </form>
                     <form method="POST" action="{{ route('soci.filtri.store') }}" class="d-flex gap-2 align-items-center">
                         @csrf
+                        <div hidden id="filtriDaSalvare">
                         @foreach ($filtri as $chiave => $valore)
                             @if (is_array($valore))
                                 @foreach ($valore as $v)
@@ -350,6 +352,7 @@
                                 <input type="hidden" name="{{ $chiave }}" value="{{ $valore }}">
                             @endif
                         @endforeach
+                        </div>
                         <input type="text" class="form-control form-control-sm" name="preset_name" placeholder="Nome preset" required style="width:160px">
                         <div class="form-check form-check-inline small">
                             <input class="form-check-input" type="checkbox" name="condiviso" id="condiviso" value="1">
@@ -358,7 +361,7 @@
                         <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-bookmark-plus"></i> Salva filtri</button>
                     </form>
                     @if ($presetCorrente)
-                        <form method="POST" action="{{ route('soci.filtri.destroy', $presetCorrente) }}"
+                        <form method="POST" action="{{ route('soci.filtri.destroy', $presetCorrente) }}" id="eliminaPreset"
                               data-conferma="Eliminare il preset «{{ $presetCorrente->name }}»?">
                             @csrf
                             @method('DELETE')
@@ -440,6 +443,37 @@
     let debounceTimer = null;
     let richiesta = null;
 
+    // Ciò che sta fuori dall'elenco segue i filtri in uso, come dopo una ricarica
+    function allineaFiltri(filtri) {
+        const coppie = [];
+        Object.entries(filtri).forEach(function ([chiave, valore]) {
+            if (valore !== null && typeof valore === 'object') {
+                Object.values(valore).forEach(v => coppie.push([chiave + '[]', v]));
+            } else {
+                coppie.push([chiave, valore === null || valore === false ? '' : String(valore)]);
+            }
+        });
+        document.getElementById('filtriDaSalvare').replaceChildren(...coppie.map(function ([nome, valore]) {
+            const campo = document.createElement('input');
+            campo.type = 'hidden'; campo.name = nome; campo.value = valore;
+            return campo;
+        }));
+        document.querySelectorAll('[data-stato]').forEach(function (scheda) {
+            const indirizzo = new URLSearchParams(coppie);
+            indirizzo.set('status', scheda.dataset.stato);
+            scheda.href = '{{ route('soci.index') }}?' + indirizzo.toString();
+            scheda.classList.toggle('active', scheda.dataset.stato === filtri.status);
+        });
+        const avanzati = @json($chiaviAvanzate).filter(k => ! ['', 'all'].includes(String(filtri[k] ?? 'all'))).length;
+        const numero = document.getElementById('avanzatiAttivi');
+        numero.textContent = avanzati;
+        numero.hidden = avanzati === 0;
+        numero.parentElement.classList.toggle('active', avanzati > 0);
+        // I filtri non sono più quelli del preset
+        document.getElementById('preset_id').value = '';
+        document.getElementById('eliminaPreset')?.remove();
+    }
+
     function fetchResults() {
         // Vale solo l'ultima ricerca: una risposta lenta non copre quella nuova
         clearTimeout(debounceTimer);
@@ -453,6 +487,7 @@
             .then(data => {
                 results.innerHTML = data.html;
                 counter.textContent = data.count === 1 ? '1 socio trovato' : data.count + ' soci trovati';
+                allineaFiltri(data.filtri);
                 if (window.tabelleSchede) window.tabelleSchede(results);
                 results.dispatchEvent(new Event('soci:aggiornati'));
                 params.delete('ajax');

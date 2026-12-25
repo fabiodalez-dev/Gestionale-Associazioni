@@ -8,6 +8,7 @@ use App\Models\Evento;
 use App\Models\PreferenzaRiepilogo;
 use App\Models\Prenotazione;
 use App\Models\Quota;
+use App\Models\RaccoltaFondi;
 use App\Models\RichiestaIscrizione;
 use App\Models\Scadenza;
 use App\Models\Sede;
@@ -126,6 +127,48 @@ class RiepilogoSettimanaleTest extends TestCase
 
         $this->assertSame('1, per € 10,00', $this->righe($responsabile)['Quote scadute e non pagate']);
         $this->assertSame('2, per € 210,00', $this->righe($this->admin)['Quote scadute e non pagate']);
+    }
+
+    public function test_la_domenica_saltata_si_recupera_il_lunedi(): void
+    {
+        $this->scaduta();
+        $preferenza = $this->accendi($this->admin, 7);
+        // Acceso di lunedì: si aspetta la domenica
+        $this->gira();
+        Notification::assertNothingSent();
+        $this->travelTo('2026-11-15 07:20:00');
+        $this->gira();
+        Notification::assertSentToTimes($this->admin, RiepilogoSettimanaleNotification::class, 1);
+
+        // Domenica 22 il cron non gira: parte lunedì 23, una volta sola
+        $this->travelTo('2026-11-23 07:20:00');
+        $this->gira();
+        $this->gira();
+        Notification::assertSentToTimes($this->admin, RiepilogoSettimanaleNotification::class, 2);
+        $this->travelTo('2026-11-24 07:20:00');
+        $this->gira();
+        Notification::assertSentToTimes($this->admin, RiepilogoSettimanaleNotification::class, 2);
+        // E la domenica dopo quella nuova
+        $this->travelTo('2026-11-29 07:20:00');
+        $this->gira();
+        Notification::assertSentToTimes($this->admin, RiepilogoSettimanaleNotification::class, 3);
+
+        // Martedì perso per tutta la settimana: il lunedì non se ne mandano due di fila
+        $preferenza->refresh()->update(['giorno' => 2, 'settimana' => 202648]);
+        $this->travelTo('2026-12-07 07:20:00');
+        $this->gira();
+        Notification::assertSentToTimes($this->admin, RiepilogoSettimanaleNotification::class, 3);
+    }
+
+    public function test_le_scadenze_del_quattordicesimo_giorno_ci_sono_come_nella_pagina(): void
+    {
+        $raccolta = RaccoltaFondi::query()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Raccolta di primavera', 'dal' => '2025-05-01', 'al' => '2025-05-02']);
+        $this->assertSame('2026-06-29', $raccolta->depositoEntro()->toDateString());
+
+        $this->travelTo('2026-06-14 07:20:00');
+        $this->assertArrayNotHasKey('Scadenze dei prossimi 14 giorni', $this->righe($this->admin));
+        $this->travelTo('2026-06-15 07:20:00');
+        $this->assertSame('1 in tutto: raccolta fondi 1', $this->righe($this->admin)['Scadenze dei prossimi 14 giorni']);
     }
 
     public function test_una_sola_email_a_settimana_nel_giorno_scelto(): void

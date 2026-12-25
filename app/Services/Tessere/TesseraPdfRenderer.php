@@ -120,6 +120,14 @@ class TesseraPdfRenderer
         return $this->disegnoPer($socio, $associazione) !== null;
     }
 
+    /** La tessera come la riceve il socio: con un disegno in uso quello, formato carta, altrimenti l'A4. */
+    public function perIlSocio(Tessera $tessera): Response
+    {
+        $disegnata = $tessera->socio !== null && $tessera->associazione !== null && $this->haDisegno($tessera->socio, $tessera->associazione);
+
+        return $this->render($tessera, $disegnata ? FormatoStampaTessera::CR80 : FormatoStampaTessera::A4);
+    }
+
     /**
      * Disegno in uso: quello del tipo di socio, altrimenti quello generico.
      * Si leggono una volta sola per associazione, non a ogni tessera.

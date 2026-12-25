@@ -4,6 +4,7 @@ namespace App\Notifications\Prenotazioni;
 
 use App\Models\Evento;
 use App\Services\Email\TenantNotificationMailer;
+use App\Support\OraItaliana;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -60,7 +61,7 @@ class EventoEsauritoNotification extends Notification implements ShouldQueue
             'tipo' => 'evento_esaurito',
             'evento_id' => $this->evento->id,
             'evento_titolo' => $this->evento->titolo,
-            'data_evento' => $this->evento->data_evento->toIso8601String(),
+            'data_evento' => OraItaliana::istante($this->evento->data_evento)->toIso8601String(),
             'capienza' => (int) $this->evento->capienza,
             'lista_attesa_attiva' => (bool) $this->evento->lista_attesa_attiva,
         ];

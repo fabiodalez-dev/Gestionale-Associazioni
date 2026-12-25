@@ -5,6 +5,7 @@ namespace Tests\Feature\SidebarPages;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -83,7 +84,7 @@ class DashboardPageTest extends TestCase
     {
         Evento::factory()->create([
             'associazione_id' => $this->associazione->id,
-            'data_evento' => now(),
+            'data_evento' => OraItaliana::adesso(),
         ]);
         Evento::factory()->create([
             'associazione_id' => $this->associazione->id,

@@ -19,6 +19,7 @@ use App\Services\EventiVita\PresenzeSociService;
 use App\Services\Tessere\IdentificaSocio;
 use App\Services\Tessere\SocioNonAmmessoException;
 use App\Settings\AsdSettings;
+use App\Support\OraItaliana;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -69,8 +70,8 @@ class EventoApiController extends Controller
 
         $query = Evento::allTenants()
             ->when(! $client->isGlobale(), fn ($q) => $q->where('associazione_id', $client->associazioneId))
-            ->when($request->query('futuri') === '1', fn ($q) => $q->where('data_evento', '>=', now()))
-            ->when($request->query('oggi') === '1', fn ($q) => $q->whereDate('data_evento', now()->toDateString()));
+            ->when($request->query('futuri') === '1', fn ($q) => $q->where('data_evento', '>=', OraItaliana::adesso()))
+            ->when($request->query('oggi') === '1', fn ($q) => $q->whereDate('data_evento', OraItaliana::adesso()->toDateString()));
 
         $total = (clone $query)->count();
 

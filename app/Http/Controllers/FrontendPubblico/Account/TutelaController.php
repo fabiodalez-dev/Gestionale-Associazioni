@@ -11,6 +11,7 @@ use App\Models\Prenotazione;
 use App\Models\Tutela;
 use App\Services\Prenotazioni\PrenotazioneException;
 use App\Services\Prenotazioni\PrenotazioneService;
+use App\Support\OraItaliana;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -42,7 +43,7 @@ class TutelaController extends Controller
             'socio' => $socio,
             'prenotazioni' => Prenotazione::query()->delSocio($socio)->with('evento')->latest()->paginate(15),
             'eventi' => Evento::forAssociazione($associazione->id)->pubblicati()
-                ->where('data_evento', '>', now())->where('iscrizioni_aperte', true)
+                ->where('data_evento', '>', OraItaliana::adesso())->where('iscrizioni_aperte', true)
                 ->with(['tariffe' => fn ($q) => $q->attive()->orderByDesc('prezzo')])->orderBy('data_evento')->get()->filter(fn (Evento $evento) => $evento->isPrenotabile()),
         ]);
     }

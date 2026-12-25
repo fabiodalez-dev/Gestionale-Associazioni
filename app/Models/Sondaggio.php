@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -54,8 +55,8 @@ class Sondaggio extends Model
     public function isAperto(): bool
     {
         return $this->aperto_dal !== null
-            && $this->aperto_dal->lte(now())
-            && ($this->aperto_al === null || $this->aperto_al->gte(now()));
+            && $this->aperto_dal->lte(OraItaliana::adesso())
+            && ($this->aperto_al === null || $this->aperto_al->gte(OraItaliana::adesso()));
     }
 
     /**
@@ -68,9 +69,9 @@ class Sondaggio extends Model
     {
         return $query
             ->whereNotNull('aperto_dal')
-            ->where('aperto_dal', '<=', now())
+            ->where('aperto_dal', '<=', OraItaliana::adesso())
             ->where(function (Builder $q) {
-                $q->whereNull('aperto_al')->orWhere('aperto_al', '>=', now());
+                $q->whereNull('aperto_al')->orWhere('aperto_al', '>=', OraItaliana::adesso());
             });
     }
 

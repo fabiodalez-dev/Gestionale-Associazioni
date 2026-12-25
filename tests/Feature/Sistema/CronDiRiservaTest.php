@@ -5,6 +5,7 @@ namespace Tests\Feature\Sistema;
 use App\Jobs\RenderBloccoTessere;
 use App\Models\Account;
 use App\Models\Associazione;
+use App\Models\ComunicazioneProgrammata;
 use App\Models\EmailQueue;
 use App\Models\Evento;
 use App\Models\Prenotazione;
@@ -145,6 +146,29 @@ class CronDiRiservaTest extends TestCase
         $this->assertSame(EmailQueue::STATUS_SENT, $email->fresh()->status);
         $this->assertSame(['socio@example.com'], $inviate);
         $this->assertNull(app(StatoCron::class)->ultimoBattito(), 'Il battito del cron non viene mai scritto dal web');
+    }
+
+    public function test_senza_cron_una_comunicazione_programmata_parte_alla_prima_visita(): void
+    {
+        $this->travelTo(now()->setTime(10, 2, 30));
+        $associazione = Associazione::factory()->create();
+        $this->smtp($associazione);
+        Socio::factory()->create(['associazione_id' => $associazione->id, 'stato' => Socio::STATO_ATTIVO, 'email' => 'socio@example.com']);
+        ComunicazioneProgrammata::create([
+            'associazione_id' => $associazione->id, 'tipo' => ComunicazioneProgrammata::TIPO_COMUNICAZIONE,
+            'oggetto' => 'Avviso', 'corpo_html' => '<p>Ciao {NOME}</p>', 'invia_dal' => now()->subMinutes(5),
+        ]);
+        $this->mock(TenantMailer::class)->shouldReceive('send')->once()->andReturn(['success' => true, 'error' => null]);
+        foreach (app(Schedule::class)->events() as $evento) {
+            Cache::forever(CronDiRiserva::chiaveUltimoGiro($evento), now()->getTimestamp());
+        }
+        $this->ultimoGiro('comunicazioni:invia-programmate', now()->subMinutes(31));
+        $this->ultimoGiro('emails:process-queue', now()->subMinutes(31));
+
+        $this->get('/login')->assertOk();
+
+        // Accodata e spedita nella stessa visita
+        $this->assertSame(EmailQueue::STATUS_SENT, EmailQueue::allTenants()->sole()->status);
     }
 
     public function test_con_il_cron_attivo_un_get_non_fa_nulla(): void

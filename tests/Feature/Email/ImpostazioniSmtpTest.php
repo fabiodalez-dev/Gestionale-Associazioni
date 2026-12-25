@@ -164,8 +164,8 @@ class ImpostazioniSmtpTest extends EmailTestCase
         $this->assertTrue($settings->auto_benvenuto);
         $this->assertFalse($settings->auto_scadenza_tessera);
 
-        // Seed automatico degli 8 template di default al primo salvataggio
-        $this->assertSame(8, EmailTemplate::allTenants()->where('associazione_id', $this->associazione->id)->count());
+        // Seed automatico dei 9 template di default al primo salvataggio
+        $this->assertSame(9, EmailTemplate::allTenants()->where('associazione_id', $this->associazione->id)->count());
     }
 
     public function test_password_obbligatoria_al_primo_salvataggio(): void

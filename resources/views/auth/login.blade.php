@@ -22,6 +22,10 @@
         </div>
         <button type="submit" class="btn-login">Accedi</button>
     </form>
+    @if (app(\App\Services\Accesso\AccessoGoogle::class)->attivo())
+        {{-- Un link e non un modulo: la CSP blocca i moduli che finiscono su un altro sito --}}
+        <a href="{{ route('google.accedi') }}" class="btn btn-outline-secondary w-100 mt-3 py-2"><i class="bi bi-google me-2" aria-hidden="true"></i>Accedi con Google</a>
+    @endif
 @endsection
 
 @if (\App\Models\RichiestaRegistrazione::modalita() !== 'disattivata')

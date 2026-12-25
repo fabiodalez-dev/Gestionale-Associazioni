@@ -8,11 +8,13 @@ use App\Models\CategoriaMovimento;
 use App\Models\Esercizio;
 use App\Models\RendicontoCassa;
 use App\Models\Riunione;
+use App\Services\Adempimenti\ControlloSoglie;
 use App\Services\Economia\CalendarioEsercizi;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Economia\RendicontoPerCassa;
 use App\Services\Economia\SaldiConti;
 use App\Services\Struttura\LogoAssociazione;
+use App\Services\VolontariTurni\ValoreVolontariato;
 use App\Settings\EnteSettings;
 use App\Support\VociRendiconto;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -34,7 +36,7 @@ class RendicontoCassaController extends Controller
 {
     use AuthorizesRequests;
 
-    public function index(Request $request, PrimaNotaService $primaNota, SaldiConti $saldiConti): View
+    public function index(Request $request, PrimaNotaService $primaNota, SaldiConti $saldiConti, ValoreVolontariato $volontariato, ControlloSoglie $soglie): View
     {
         $this->authorize('viewAny', RendicontoCassa::class);
 
@@ -53,6 +55,9 @@ class RendicontoCassaController extends Controller
             'esercizio' => $esercizi->firstWhere('riaperto_il', null),
             'riaperture' => $esercizi->whereNotNull('riaperto_il'),
             'assemblee' => Riunione::query()->dopoEsercizio($calendario->al($rendiconto->anno))->orderByDesc('data_ora')->limit(20)->get(),
+            'fiscali' => $calendario->finito($rendiconto->anno)
+                ? array_filter($soglie->fiscali($associazione, $rendiconto->anno), fn (array $v) => $v['stato'] !== ControlloSoglie::OK)
+                : [],
             'rendiconto' => $rendiconto,
             'associazione' => $associazione,
             'modello' => $modello,
@@ -61,6 +66,7 @@ class RendicontoCassaController extends Controller
             'contiFuori' => array_map(fn (int $a) => $saldiConti->fuoriDalRendiconto($calendario->al($a)->toDateString()), [$rendiconto->anno, $rendiconto->anno - 1]),
             'limiteSuperato' => $rendiconto->limiteSuperato($modello, $personalita),
             'categorie' => $categorie,
+            'volontari' => $volontariato->totali(...$calendario->giorni($rendiconto->anno)),
             // Solo per le categorie senza voce: si salvano su conferma
             'proposte' => $categorie->whereNull('voce_rendiconto')
                 ->mapWithKeys(fn (CategoriaMovimento $c) => [$c->id => VociRendiconto::proposta($c)])

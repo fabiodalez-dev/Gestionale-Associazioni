@@ -12,6 +12,7 @@ use App\Support\LimiteAccessi;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
@@ -268,6 +269,16 @@ class ImpostazioniSistemaController extends Controller
                     'ACTIVITYLOG_ENABLED' => ['label' => 'Registro attività', 'tipo' => 'bool', 'rules' => $bool, 'default' => 'true'],
                 ],
             ],
+            'google' => [
+                'titolo' => 'Accesso con Google',
+                'icona' => 'bi-google',
+                'descrizione' => 'Gli operatori con un account Google Workspace possono entrare senza password, dopo averlo collegato dal proprio profilo. Resta spento finché non compili tutti e tre i campi. Nella console di Google Cloud crea un «ID client OAuth» di tipo «Applicazione web» con questo URI di reindirizzamento: '.route('google.ritorno'),
+                'campi' => [
+                    'GOOGLE_LOGIN_CLIENT_ID' => ['label' => 'ID client', 'tipo' => 'text', 'rules' => ['nullable', 'string', 'max:255', 'regex:/^[A-Za-z0-9.\-]+$/'], 'placeholder' => '1234-abc.apps.googleusercontent.com'],
+                    'GOOGLE_LOGIN_CLIENT_SECRET' => ['label' => 'Client secret', 'tipo' => 'password', 'segreto' => true, 'cifrato' => true, 'rules' => ['nullable', 'string', 'max:255'], 'help' => 'Si salva cifrato: se cambi APP_KEY va inserito di nuovo.'],
+                    'GOOGLE_LOGIN_DOMAINS' => ['label' => 'Domini ammessi', 'tipo' => 'text', 'rules' => ['nullable', 'string', 'max:500', 'regex:/^\s*[a-z0-9\-]+(\.[a-z0-9\-]+)+(\s*,\s*[a-z0-9\-]+(\.[a-z0-9\-]+)+)*\s*$/i'], 'placeholder' => 'associazione.it', 'help' => 'Domini Google Workspace, separati da virgola. Gli account Gmail personali non entrano mai.'],
+                ],
+            ],
             'registrazione' => [
                 'titolo' => 'Registrazione associazioni',
                 'icona' => 'bi-buildings',
@@ -327,6 +338,9 @@ class ImpostazioniSistemaController extends Controller
                 $modifiche[$chiave] = $request->boolean($chiave) ? 'true' : 'false';
             } elseif (! empty($campo['segreto'])) {
                 $nuovo = (string) ($dati[$chiave] ?? '');
+                if ($nuovo !== '' && ! empty($campo['cifrato'])) {
+                    $nuovo = Crypt::encryptString($nuovo);
+                }
                 $modifiche[$chiave] = $request->boolean($chiave.'_rimuovi') ? '' : ($nuovo !== '' ? $nuovo : (string) ($attuali[$chiave] ?? ''));
             } else {
                 $valore = trim((string) ($dati[$chiave] ?? ''));

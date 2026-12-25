@@ -1051,7 +1051,7 @@ class VitaSociTest extends TestCase
             'tutore_nome' => 'Franco Giovani',
             'tutore_telefono' => '3479998877',
             'tutore_email' => 'franco.giovani@example.test',
-        ])->assertRedirect($this->urlTenant())->assertSessionHas('success');
+        ])->assertRedirect($this->urlTenant('iscriviti/ricevuta'));
 
         $richiesta = RichiestaIscrizione::allTenants()->sole();
         $this->assertSame('Franco Giovani', $richiesta->dati_form['tutore_nome']);
@@ -2118,7 +2118,7 @@ class VitaSociTest extends TestCase
             $this->inviaEConfermaIscrizioneOspite($this->urlTenant('iscriviti'), [
                 'nome' => $nome, 'cognome' => $cognome, 'email' => $email, 'privacy' => '1',
                 'telefono' => '3331234567', 'data_nascita' => '1990-01-15', 'referral_codice' => $ref,
-            ])->assertRedirect($this->urlTenant())->assertSessionHas('success');
+            ])->assertRedirect($this->urlTenant('iscriviti/ricevuta'));
         }
 
         $richieste = RichiestaIscrizione::allTenants()->get()->keyBy(fn (RichiestaIscrizione $r) => Socio::allTenants()->find($r->socio_id)?->email);
@@ -2837,7 +2837,7 @@ class VitaSociTest extends TestCase
         $this->inviaEConfermaIscrizioneOspite($this->urlTenant('iscriviti'), [
             'nome' => 'Omar', 'cognome' => 'Indecisi', 'email' => 'omar.indecisi@example.test', 'privacy' => '1',
             'telefono' => '3337778899', 'data_nascita' => '1995-02-02',
-        ])->assertSessionHas('success');
+        ])->assertRedirect($this->urlTenant('iscriviti/ricevuta'));
         $richiesta = RichiestaIscrizione::allTenants()->sole();
 
         $this->comeAdmin()->post(route('richieste-iscrizione.approva', $richiesta), ['genera_quota' => '1', 'genera_tessera' => '0'])->assertSessionHas('success');

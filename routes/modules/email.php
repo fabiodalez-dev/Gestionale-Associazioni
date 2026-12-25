@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Email\ComunicazioniController;
+use App\Http\Controllers\Email\ComunicazioniProgrammateController;
 use App\Http\Controllers\Email\EmailCodaController;
 use App\Http\Controllers\Email\EmailImpostazioniController;
 use App\Http\Controllers\Email\EmailLogController;
@@ -26,7 +27,14 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::post('/comunicazioni', [ComunicazioniController::class, 'store'])->name('comunicazioni.store');
     Route::get('/comunicazioni/conteggio-destinatari', [ComunicazioniController::class, 'count'])->name('comunicazioni.count');
 
-    // Template email (solo gli 8 predefiniti: niente create/delete)
+    // Comunicazioni e newsletter programmate
+    Route::get('/comunicazioni/programmate', [ComunicazioniProgrammateController::class, 'index'])->name('programmate.index');
+    Route::get('/comunicazioni/programmate/{programmata}/modifica', [ComunicazioniProgrammateController::class, 'edit'])->name('programmate.edit');
+    Route::put('/comunicazioni/programmate/{programmata}', [ComunicazioniProgrammateController::class, 'update'])->name('programmate.update');
+    Route::post('/comunicazioni/programmate/{programmata}/annulla', [ComunicazioniProgrammateController::class, 'annulla'])->name('programmate.annulla');
+    Route::post('/comunicazioni/programmate/{programmata}/invia', [ComunicazioniProgrammateController::class, 'invia'])->name('programmate.invia');
+
+    // Template email (solo i predefiniti: niente create/delete)
     Route::get('/email/templates', [EmailTemplateController::class, 'index'])->name('email-templates.index');
     Route::put('/email/templates/{codice}', [EmailTemplateController::class, 'update'])
         ->where('codice', '[a-z0-9_]+')
@@ -55,6 +63,8 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::get('/email/impostazioni', [EmailImpostazioniController::class, 'index'])->name('email-impostazioni.index');
     Route::post('/email/impostazioni', [EmailImpostazioniController::class, 'store'])->name('email-impostazioni.store');
     Route::post('/email/impostazioni/test', [EmailImpostazioniController::class, 'test'])->name('email-impostazioni.test');
+    Route::post('/email/impostazioni/controlla-dominio', [EmailImpostazioniController::class, 'controllaDominio'])
+        ->middleware('throttle:10,1')->name('email-impostazioni.controlla-dominio');
 });
 
 // Disiscrizione pubblica (token per socio, double opt-out GET+POST)

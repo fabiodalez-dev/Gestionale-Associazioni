@@ -14,6 +14,11 @@
 {{ $line }}
 
 @endforeach
+@foreach ($righe ?? [] as $riga)
+{{ $riga['titolo'] }}: {{ $riga['testo'] }}
+{{ $riga['url'] }}
+
+@endforeach
 @if (!empty($actionText) && !empty($actionUrl))
 {{ $actionText }}: {{ $actionUrl }}
 

@@ -28,6 +28,7 @@
         @endforeach
         <tr><th>Totale</th><th>{{ $euro(array_sum(array_column($voci, 'previsto'))) }}</th><th>{{ $euro(array_sum(array_column($voci, 'speso'))) }}</th></tr>
     </table>
+    @if ($volontari)<p>Lavoro dei volontari sul progetto nel periodo ammesso: {{ rtrim(rtrim(number_format($volontari['ore'], 2, ',', '.'), '0'), ',') }} ore di iscritti nel registro, per un valore di {{ $euro($volontari['valore']) }}. Non è compreso nel totale.</p>@endif
     @if ($avvisi !== [])
         <h2>Da sistemare prima dell'invio</h2>
         <ul>@foreach ($avvisi as $avviso)<li>{{ $avviso }}</li>@endforeach</ul>

@@ -14,6 +14,14 @@ return [
     |
     */
 
+    // Accesso degli operatori con Google (App\Services\Accesso\AccessoGoogle).
+    // Il segreto è cifrato: si scrive da Impostazioni di sistema, non a mano
+    'google' => [
+        'client_id' => env('GOOGLE_LOGIN_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_LOGIN_CLIENT_SECRET'),
+        'domini' => env('GOOGLE_LOGIN_DOMAINS'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

@@ -22,6 +22,8 @@
     </div>
 @endif
 
+@includeWhen(is_array(session('esito_tessere')) || is_array(session('tessere_emesse')), 'tessere.partials.esito-invio')
+
 @if ($errors->any() && ! request()->routeIs('login'))
     <div class="alert alert-danger alert-dismissible fade show mt-3" role="alert">
         <ul class="mb-0 ps-3">

@@ -143,5 +143,56 @@
                 </div>
             </div>
         </div>
+
+        {{-- Accesso con Google: chi è collegato può sempre scollegarsi, anche se è stato spento --}}
+        @if ($googleAttivo || $utente->google_sub !== null)
+            <div class="col-12 col-lg-6">
+                <div class="card h-100">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-google me-2"></i>Accesso con Google</span>
+                        <span class="badge {{ $utente->google_sub !== null ? 'bg-success' : 'bg-secondary' }}">{{ $utente->google_sub !== null ? 'Collegato' : 'Non collegato' }}</span>
+                    </div>
+                    <div class="card-body">
+                        @if ($utente->google_sub !== null)
+                            <p class="text-break">Account collegato: <strong>{{ $utente->google_email }}</strong></p>
+                            @unless ($googleAttivo)
+                                <p class="text-muted">Al momento l'accesso con Google è spento: entri con email e password.</p>
+                            @endunless
+                            <form method="POST" action="{{ route('google.scollega') }}" data-conferma="Scollegare l'account Google? Per entrare userai email e password.">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn btn-outline-danger">Scollega</button>
+                            </form>
+                        @else
+                            <p class="text-muted">Collega il tuo account Google di lavoro per entrare senza scrivere la password. Email, password e verifica in due passaggi restano come sono.</p>
+                            <a href="{{ route('google.collega') }}" class="btn btn-primary">Collega account Google</a>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        @endif
+
+        @if ($riepilogoAssociazione)
+            <div class="col-12 col-lg-6" id="riepilogo">
+                <div class="card h-100">
+                    <div class="card-header bg-white"><i class="bi bi-envelope-paper me-2"></i>Riepilogo settimanale</div>
+                    <div class="card-body">
+                        <p>Un'email alla settimana con i numeri di {{ $riepilogoAssociazione->nome }}: domande di iscrizione, quote, scadenze, eventi, turni, saldi. Contiene solo ciò che puoi vedere nel gestionale, senza nomi di persone. Se non c'è niente da dire non arriva.</p>
+                        <form method="POST" action="{{ route('profile.riepilogo') }}" class="row g-2 align-items-end">
+                            @csrf @method('PUT')
+                            <div class="col-sm-7">
+                                <label class="form-label" for="riepilogo_giorno">Quando la vuoi</label>
+                                <select class="form-select @error('giorno') is-invalid @enderror" id="riepilogo_giorno" name="giorno">
+                                    <option value="">Mai (spento)</option>
+                                    @foreach (\App\Models\PreferenzaRiepilogo::GIORNI as $numero => $nome)<option value="{{ $numero }}" @selected((int) old('giorno', $riepilogoGiorno) === $numero)>Ogni {{ mb_strtolower($nome) }}</option>@endforeach
+                                </select>
+                                @error('giorno')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+                            <div class="col-sm-5"><button type="submit" class="btn btn-primary">Salva</button></div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        @endif
     </div>
 @endsection

@@ -25,6 +25,7 @@ class AzioniBloccoSociRequest extends FormRequest
         'sede',
         'tag_assegna',
         'tag_rimuovi',
+        'invia_tessera',
     ];
 
     public function authorize(): bool
@@ -39,7 +40,7 @@ class AzioniBloccoSociRequest extends FormRequest
     {
         return [
             'azione' => ['required', 'string', Rule::in(self::AZIONI)],
-            'valore' => ['required', 'string', 'max:255'],
+            'valore' => ['exclude_if:azione,invia_tessera', 'required', 'string', 'max:255'],
             'soci_ids' => ['required', 'array', 'min:1', 'max:500'],
             'soci_ids.*' => ['required', 'uuid'],
         ];
@@ -63,6 +64,7 @@ class AzioniBloccoSociRequest extends FormRequest
                 'categoria' => CategoriaSocio::query()->whereKey($valore)->exists(),
                 'sede' => Sede::query()->whereKey($valore)->exists(),
                 'tag_assegna', 'tag_rimuovi' => Tag::query()->whereKey($valore)->exists(),
+                'invia_tessera' => true,
                 default => false,
             };
 

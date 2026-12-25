@@ -4,6 +4,7 @@ namespace App\Http\Requests\VolontariTurni;
 
 use App\Models\Socio;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /**
@@ -28,6 +29,7 @@ class StoreOreManualiRequest extends FormRequest
             'ore' => ['required', 'numeric', 'min:0.25', 'max:24'],
             'data' => ['required', 'date', 'before_or_equal:today'],
             'descrizione' => ['nullable', 'string', 'max:500'],
+            'mansione_id' => ['nullable', 'uuid', Rule::exists('mansioni', 'id')->where('associazione_id', Socio::currentAssociazioneId())],
         ];
     }
 

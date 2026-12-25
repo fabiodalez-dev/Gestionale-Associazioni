@@ -160,6 +160,29 @@ class RiepilogoSettimanaleTest extends TestCase
         Notification::assertSentToTimes($this->admin, RiepilogoSettimanaleNotification::class, 3);
     }
 
+    public function test_spento_e_riacceso_arriva_nel_giorno_scelto(): void
+    {
+        $this->scaduta();
+        $this->accendi($this->admin, 7);
+        $this->travelTo('2026-11-15 07:20:00');
+        $this->gira();
+        Notification::assertSentToTimes($this->admin, RiepilogoSettimanaleNotification::class, 1);
+
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+        $this->travelTo('2026-11-18 10:00:00');
+        $this->put(route('profile.riepilogo'), ['giorno' => ''])->assertSessionHasNoErrors();
+        $this->travelTo('2026-11-23 10:00:00');
+        $this->put(route('profile.riepilogo'), ['giorno' => 7])->assertSessionHasNoErrors();
+
+        // Non il martedì, come se la domenica 22 si fosse persa
+        $this->travelTo('2026-11-24 07:20:00');
+        $this->gira();
+        Notification::assertSentToTimes($this->admin, RiepilogoSettimanaleNotification::class, 1);
+        $this->travelTo('2026-11-29 07:20:00');
+        $this->gira();
+        Notification::assertSentToTimes($this->admin, RiepilogoSettimanaleNotification::class, 2);
+    }
+
     public function test_le_scadenze_del_quattordicesimo_giorno_ci_sono_come_nella_pagina(): void
     {
         $raccolta = RaccoltaFondi::query()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Raccolta di primavera', 'dal' => '2025-05-01', 'al' => '2025-05-02']);

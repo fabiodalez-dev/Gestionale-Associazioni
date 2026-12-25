@@ -222,8 +222,10 @@ Schedule::command('prenotazioni:gestisci-scadenze')
     ->everyMinute()
     ->withoutOverlapping();
 
+// Ora italiana come quella degli eventi: al cambio dell'ora le finestre restano attaccate
 Schedule::command('prenotazioni:promemoria-eventi')
     ->dailyAt('08:30')
+    ->timezone('Europe/Rome')
     ->withoutOverlapping();
 
 /*

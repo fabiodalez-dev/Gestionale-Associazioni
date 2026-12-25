@@ -105,7 +105,7 @@
                             </td>
                             <td class="cella-presenza">
                                 @if ($p->isPresente())
-                                    <span class="text-success small"><i class="bi bi-check-circle me-1"></i>Presente{{ $p->presente_at ? ' dalle '.$p->presente_at->format('H:i') : '' }}</span>
+                                    <span class="text-success small"><i class="bi bi-check-circle me-1"></i>Presente{{ $p->presente_at ? ' dalle '.$p->oraPresenza() : '' }}</span>
                                 @else
                                     <span class="text-muted small">Non presente</span>
                                 @endif

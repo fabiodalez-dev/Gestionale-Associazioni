@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -61,6 +62,12 @@ class RiunionePartecipante extends Model
     public function isPresente(): bool
     {
         return $this->stato === self::STATO_CONFERMATO;
+    }
+
+    /** L'ora dell'appello in Italia: presente_at è un istante in UTC. */
+    public function oraPresenza(): ?string
+    {
+        return $this->presente_at?->copy()->timezone(OraItaliana::FUSO)->format('H:i');
     }
 
     /**

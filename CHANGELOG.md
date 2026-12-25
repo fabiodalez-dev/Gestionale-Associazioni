@@ -24,6 +24,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Testo più grande e contrasto alto.** Un pulsante in alto, anche nella pagina di accesso, nell'area soci e sul sito, ingrandisce il testo in due passi, alza il contrasto e sottolinea i link. La scelta resta sul dispositivo e, per chi è collegato, sul profilo; stampa e PDF non cambiano. L'associazione può accendere la vista semplice dell'area soci: quattro pulsanti grandi (la mia tessera, da pagare, eventi, chiedi aiuto) e il resto sotto «Altro». Per tutti, i testi grigi, i link e i pulsanti pieni sono un po' più scuri, per rispettare il contrasto minimo nei due temi.
 - **Controlli e interventi di mezzi e attrezzature.** Nella scheda di ogni bene dell'inventario si scrivono i controlli da ricordare, per esempio revisione, assicurazione o batteria: ogni quanti mesi o una volta sola, prossima data, fornitore e costo previsto. Le date sono nello scadenzario e, se per quel controllo si scrivono i giorni di anticipo, parte un'email agli amministratori. Ogni intervento si registra con data, costo, nota e file, e la prossima data si calcola da sola. Il costo può diventare un'uscita in prima nota: si sceglie ogni volta. **Un bene «fuori uso» ora è fermo e non si presta**, con tutti i suoi pezzi; quelli già in prestito rientrano come sempre. Quali controlli servono e ogni quanto lo decide l'associazione.
 
+### Correzioni
+
+- **Ricerca nell'elenco soci.** Scrivendo nella ricerca o cambiando un filtro la pagina si ricaricava ogni volta e il cursore usciva dal campo. Ora si aggiorna solo l'elenco, e chi usa un lettore di schermo sente quanti soci sono stati trovati.
+
 ## [0.12.0] - 2026-12-25
 
 Tessere da disegnare e da inviare per email, ammissione dei soci in seduta, iscrizioni online più chiare, invii programmati, controlli fiscali e accesso con Google. 10 migration che aggiungono solo tabelle e colonne; tre variabili di configurazione nuove, tutte facoltative.

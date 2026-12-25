@@ -297,6 +297,27 @@ class ComunicazioniProgrammateTest extends EmailTestCase
         $this->assertSame(1, EmailQueue::allTenants()->count());
     }
 
+    public function test_anche_all_ora_prevista_vale_il_limite_di_sede_dell_autore(): void
+    {
+        [$nord, $sud] = array_map(fn (string $n) => Sede::create(['associazione_id' => $this->associazione->id, 'nome' => $n]), ['Nord', 'Sud']);
+        $this->socio(['sede_id' => $nord->id, 'email' => 'nord@example.com']);
+        $this->socio(['sede_id' => $sud->id, 'email' => 'sud@example.com']);
+        $autore = $this->creaOperatore();
+        $autore->givePermissionTo(['email.view', 'email.create']);
+        $this->actingAs($autore)->post(route('comunicazioni.store'), [
+            'subject' => 'Avviso', 'corpo_html' => '<p>x</p>', 'recipient_type' => 'all', 'invia_dal' => '2027-03-10T09:00',
+        ])->assertSessionHasNoErrors();
+        $programmata = ComunicazioneProgrammata::query()->sole();
+        $this->assertNull($programmata->sedi_ids);
+
+        $autore->assegnaSedi([$nord->id]);
+        $this->travelTo('2027-03-10 08:05:00');
+        $this->giro();
+
+        $this->assertSame(['nord@example.com'], EmailQueue::allTenants()->pluck('to_email')->all());
+        $this->assertSame(['accodata', 1, [$nord->id]], [$programmata->fresh()->stato, $programmata->fresh()->destinatari, $programmata->fresh()->sedi_ids]);
+    }
+
     public function test_un_annuncio_scelto_resta_anche_se_non_e_piu_pubblicato(): void
     {
         $annuncio = Annuncio::factory()->create(['associazione_id' => $this->associazione->id, 'titolo' => 'Festa']);

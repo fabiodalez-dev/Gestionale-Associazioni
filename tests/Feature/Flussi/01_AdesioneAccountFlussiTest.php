@@ -612,7 +612,7 @@ class Flussi01_AdesioneAccountFlussiTest extends TestCase
         // Ora può ripresentare la domanda
         $this->inviaIscrizioneOspite(['custom_field' => [$professione->id => 'Medico']])
             ->assertSessionHasNoErrors()
-            ->assertSessionHas('success');
+            ->assertRedirect($this->url('iscriviti/ricevuta'));
 
         $nuovo = Socio::withoutGlobalScopes()->where('email', 'giulia.verdi@example.com')->sole();
         $this->assertNotSame($socioId, $nuovo->id);
@@ -698,8 +698,8 @@ class Flussi01_AdesioneAccountFlussiTest extends TestCase
     {
         $giovani = TipoSocio::create(['associazione_id' => $this->associazione->id, 'nome' => 'Giovani', 'costo_tessera' => 15.00]);
 
-        $this->inviaIscrizioneOspite()->assertSessionHas('success');
-        $this->inviaIscrizioneOspite(['nome' => 'Marco', 'cognome' => 'Blu', 'email' => 'marco.blu@example.com'])->assertSessionHas('success');
+        $this->inviaIscrizioneOspite()->assertRedirect($this->url('iscriviti/ricevuta'));
+        $this->inviaIscrizioneOspite(['nome' => 'Marco', 'cognome' => 'Blu', 'email' => 'marco.blu@example.com'])->assertRedirect($this->url('iscriviti/ricevuta'));
 
         $prima = $this->richiestaPerEmail('giulia.verdi@example.com');
         $seconda = $this->richiestaPerEmail('marco.blu@example.com');
@@ -745,7 +745,7 @@ class Flussi01_AdesioneAccountFlussiTest extends TestCase
     {
         $adminB = $this->creaAdmin($this->associazione, 'Bruno', 'Vice');
 
-        $this->inviaIscrizioneOspite()->assertSessionHas('success');
+        $this->inviaIscrizioneOspite()->assertRedirect($this->url('iscriviti/ricevuta'));
         $richiesta = $this->richiestaPerEmail('giulia.verdi@example.com');
 
         $this->actingAs($this->admin)
@@ -781,7 +781,7 @@ class Flussi01_AdesioneAccountFlussiTest extends TestCase
         $altra = Associazione::factory()->create(['nome' => 'Polisportiva Altrove', 'frontend_pubblico_attivo' => true]);
         $adminAltra = $this->creaAdmin($altra, 'Carlo', 'Altrove');
 
-        $this->inviaIscrizioneOspite(['cognome' => 'Riservatissima'])->assertSessionHas('success');
+        $this->inviaIscrizioneOspite(['cognome' => 'Riservatissima'])->assertRedirect($this->url('iscriviti/ricevuta'));
         $richiesta = $this->richiestaPerEmail('giulia.verdi@example.com');
 
         $this->actingAs($adminAltra)->get('/richieste-iscrizione')
@@ -999,7 +999,7 @@ class Flussi01_AdesioneAccountFlussiTest extends TestCase
         // Ora l'iscrizione pubblica passa
         $this->inviaIscrizioneOspite(['email' => 'm@x.it'])
             ->assertSessionHasNoErrors()
-            ->assertSessionHas('success');
+            ->assertRedirect($this->url('iscriviti/ricevuta'));
 
         $nuovo = Socio::withoutGlobalScopes()->where('email', 'm@x.it')->sole();
         $this->assertSame(Socio::STATO_IN_ATTESA, $nuovo->stato);
@@ -1389,7 +1389,7 @@ class Flussi01_AdesioneAccountFlussiTest extends TestCase
         ]);
         $operatore->assignRole(Utente::RUOLO_OPERATORE);
 
-        $this->inviaIscrizioneOspite()->assertSessionHas('success');
+        $this->inviaIscrizioneOspite()->assertRedirect($this->url('iscriviti/ricevuta'));
         $iscrizione = $this->richiestaPerEmail('giulia.verdi@example.com');
 
         $socio = Socio::factory()->conAccessoAreaSoci()->create(['associazione_id' => $this->associazione->id, 'citta' => 'Bergamo']);
@@ -1594,7 +1594,7 @@ class Flussi01_AdesioneAccountFlussiTest extends TestCase
         // E l'email è libera per una nuova iscrizione da ospite
         $this->inviaIscrizioneOspite(['email' => 'nadia@example.com'])
             ->assertSessionHasNoErrors()
-            ->assertSessionHas('success');
+            ->assertRedirect($this->url('iscriviti/ricevuta'));
     }
 
     // ------------------------------------------------------------------
@@ -1672,8 +1672,8 @@ class Flussi01_AdesioneAccountFlussiTest extends TestCase
 
         $this->inviaIscrizioneOspite()
             ->assertSessionHasNoErrors()
-            ->assertRedirect($this->url())
-            ->assertSessionHas('success', fn (string $msg) => str_contains($msg, 'Benvenuto/a'));
+            ->assertRedirect($this->url('iscriviti/attiva'));
+        $this->get($this->url('iscriviti/attiva'))->assertOk();
 
         $socio = Socio::withoutGlobalScopes()->where('email', 'giulia.verdi@example.com')->sole();
         $this->assertSame(Socio::STATO_ATTIVO, $socio->stato);

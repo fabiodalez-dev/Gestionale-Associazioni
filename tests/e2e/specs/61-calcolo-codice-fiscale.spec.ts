@@ -21,7 +21,7 @@ test.describe('Calcolo del codice fiscale', () => {
 
     test('nuova iscrizione da computer: il codice si propone, segue i dati e poi resta quello scritto', async ({ page }) => {
         await loginAdmin(page);
-        await page.goto('/soci/create');
+        await page.goto('/soci/crea');
         const cf = page.locator('#codice_fiscale');
         const messaggio = page.locator('[data-calcolo-cf-messaggio]');
 
@@ -51,7 +51,7 @@ test.describe('Calcolo del codice fiscale', () => {
         const { socio_id } = creaSocioConTessera(emailUnica('calcolo-cf'));
         await page.setViewportSize({ width: 390, height: 780 });
         await loginAdmin(page);
-        await page.goto(`/soci/${socio_id}/edit`);
+        await page.goto(`/soci/${socio_id}/modifica`);
         await expect(page.locator('#codice_fiscale')).toHaveValue('');
 
         await scriviDati(page, '#');

@@ -38,9 +38,7 @@ class LibroVerbali
     /** @return Builder<Verbale> verbali del libro, in ordine di numero; quelli senza numero in fondo */
     public function verbali(string $associazioneId, string $organo, int $anno): Builder
     {
-        return Verbale::allTenants()->where('associazione_id', $associazioneId)->where('tipo_riunione', $organo)
-            // I verbali più vecchi non hanno numero né anno
-            ->where(fn (Builder $q) => $q->where('anno', $anno)->orWhere(fn (Builder $v) => $v->whereNull('anno')->whereYear('data_riunione', $anno)))
+        return Verbale::allTenants()->where('associazione_id', $associazioneId)->where('tipo_riunione', $organo)->dellAnno($anno)
             ->orderByRaw('numero is null')->orderBy('numero')->orderBy('data_riunione')->orderBy('id');
     }
 

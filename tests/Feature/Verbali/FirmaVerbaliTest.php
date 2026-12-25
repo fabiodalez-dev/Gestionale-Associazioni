@@ -250,7 +250,7 @@ class FirmaVerbaliTest extends TestCase
 
     public function test_dopo_la_prima_firma_il_testo_e_bloccato_e_riaprire_annulla_tutto(): void
     {
-        $verbale = $this->verbale();
+        $verbale = $this->verbale(['tipo_riunione' => 'Assemblea Ordinaria']);
         $firmatario = $this->firma($this->firmatario($verbale));
         $carta = $this->firmatario($verbale, ['nome' => 'Avv. Conti']);
         $this->post(route('verbali.firmatari.firma', [$verbale, $carta]));
@@ -272,8 +272,11 @@ class FirmaVerbaliTest extends TestCase
         $this->post(route('verbali.approva', $verbale))->assertSessionHas('success');
         $this->assertTrue($verbale->fresh()->approvato);
 
+        $this->post(route('verbali.visibilita', $verbale), ['visibile_ai_soci' => '1'])->assertSessionHas('success');
+        $this->get(route('verbali.index'))->assertSee('Si annulla anche l\'approvazione e i soci non lo leggono più.');
+
         $link = $firmatario->link();
-        $this->post(route('verbali.riapri', $verbale))->assertSessionHas('success');
+        $this->post(route('verbali.riapri', $verbale))->assertSessionHas('success', 'Verbale riaperto: le firme sono annullate e vanno raccolte di nuovo. Va anche approvato di nuovo e i soci non lo leggono più.');
         $this->assertSame(0, $verbale->firmatari()->whereNotNull('firmato_at')->count());
         $this->assertNull($firmatario->fresh()->impronta);
         $this->assertFalse($verbale->fresh()->approvato);
@@ -281,6 +284,7 @@ class FirmaVerbaliTest extends TestCase
         $traccia = Activity::query()->where('event', 'riaperto')->sole();
         $this->assertSame($this->admin->id, $traccia->causer_id);
         $this->assertSame(['Giorgio Mancini', 'Avv. Conti'], array_column($traccia->properties['firme_annullate'], 'firmatario'));
+        $this->get(route('registro-modifiche.index', ['azione' => 'riaperto']))->assertOk()->assertSee('Riapertura')->assertSee('Firme annullate')->assertSee('Avv. Conti');
         // Il vecchio link cade: serve un nuovo invito
         $this->get($link)->assertNotFound();
         $this->put(route('verbali.update', $verbale), $this->datiModulo($verbale, ['deliberazioni' => 'Altro testo']))->assertSessionHas('success');
@@ -409,6 +413,16 @@ class FirmaVerbaliTest extends TestCase
         foreach (['Verbale assemblea', 'Anno prima', 'Nel cestino', 'Di altri'] as $estraneo) {
             $this->assertStringNotContainsString($estraneo, $testo);
         }
+    }
+
+    public function test_un_anno_con_soli_verbali_senza_numero_si_puo_scegliere(): void
+    {
+        $this->get(route('verbali.index'))->assertDontSee('libroModal');
+        $vecchio = $this->verbale(['titolo' => 'Verbale del 2019', 'numero' => null, 'anno' => null, 'data_riunione' => '2019-06-15']);
+        $this->get(route('verbali.index'))->assertSee('libroModal')->assertViewHas('anni', [2019]);
+        $this->verbale(['titolo' => 'Verbale di oggi']);
+        $this->get(route('verbali.index', ['anno' => 2019]))->assertViewHas('anni', [2027, 2019])->assertSee('Verbale del 2019')->assertDontSee('Verbale di oggi');
+        $this->assertSame([$vecchio->id], app(LibroVerbali::class)->verbali($this->associazione->id, 'Consiglio Direttivo', 2019)->pluck('id')->all());
     }
 
     public function test_libro_in_coda_e_scaricato_solo_da_chi_lo_ha_chiesto(): void

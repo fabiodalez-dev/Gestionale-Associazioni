@@ -456,7 +456,7 @@
     "Verbale n.:": "Protokoll Nr.:",
     "Data della riunione:": "Datum der Sitzung:",
     "Impronta del testo firmato:": "Prüfsumme des unterzeichneten Textes:",
-    "Confronta l'impronta con quella stampata sul verbale: se è diversa, il testo non è quello firmato.": "Vergleichen Sie die Prüfsumme mit der auf dem Protokoll gedruckten: Weicht sie ab, ist der Text nicht der unterzeichnete.",
+    "Confronta l'impronta con quella stampata sul verbale: se è diversa, il testo non è quello firmato. Se è uguale non basta a provarlo, perché il testo di un PDF si può cambiare: per averne certezza chiedi il verbale all'associazione.": "Vergleichen Sie die Prüfsumme mit der auf dem Protokoll gedruckten: Weicht sie ab, ist der Text nicht der unterzeichnete. Stimmt sie überein, ist das allein kein Beweis, denn der Text eines PDFs lässt sich ändern: Fordern Sie zur Sicherheit das Protokoll beim Verein an.",
     "Rilasciato il:": "Ausgestellt am:",
     "Verifica un altro codice": "Anderen Code prüfen",
     "Codice non trovato": "Code nicht gefunden",

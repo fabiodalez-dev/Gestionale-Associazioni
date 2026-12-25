@@ -73,7 +73,7 @@
             </table>
             @if ($verifica)
                 <table style="margin-top: 8px;"><tr>
-                    @if (isset($qr))<td style="width: 80px;"><img src="data:image/svg+xml;base64,{{ base64_encode($qr($verifica)) }}" alt="" style="width: 70px; height: 70px;"></td>@endif
+                    @if (isset($qr))<td style="width: 80px;"><img src="{{ $qr($verifica) }}" alt="" style="width: 70px; height: 70px;"></td>@endif
                     <td style="font-size: 9px;">
                         Codice di verifica: <strong>{{ $verifica->codice_formattato }}</strong>, da controllare su {{ route('verifica-documento.show') }}<br>
                         Impronta SHA-256 di testo e allegati firmati: {{ $verifica->impronta }}

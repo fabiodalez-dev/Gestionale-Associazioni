@@ -29,7 +29,7 @@ class PdfVerbale
             'verbale' => $verbale,
             'associazione' => Associazione::query()->find($verbale->associazione_id),
             'copiaPer' => $copiaPer,
-            'qr' => fn (DocumentoVerificabile $documento): string => $this->verifiche->qrSvg($documento),
+            'qr' => fn (DocumentoVerificabile $documento): string => $this->verifiche->qrPdf($documento),
         ] + ($conAllegati ? [] : ['allegati' => []]) + $this->firme->perPdf($verbale))
             ->download('verbale-'.str($verbale->titolo)->slug()->limit(60, '').'-'.$verbale->data_riunione->format('Y-m-d').'.pdf');
     }

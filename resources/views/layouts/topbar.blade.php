@@ -54,6 +54,7 @@
             <kbd>⌘K</kbd>
         </button>
         <span class="topbar-sep"></span>
+        <div class="dropdown">@include('partials.aspetto', ['url' => route('profile.aspetto')])</div>
         <button type="button" class="topbar-btn theme-toggle-icon" id="themeToggle" aria-label="Cambia tema chiaro/scuro" title="Tema chiaro/scuro">
             <i class="bi bi-moon theme-label-light"></i>
             <i class="bi bi-sun theme-label-dark"></i>

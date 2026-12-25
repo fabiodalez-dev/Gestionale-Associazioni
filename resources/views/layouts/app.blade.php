@@ -6,13 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', session('app_name', config('app.name', 'Associazione Soci Manager')))</title>
-    <script @cspNonce>
-        // Applica il tema salvato prima del paint per evitare flash
-        (function () {
-            var t = localStorage.getItem('theme');
-            if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-bs-theme', t);
-        })();
-    </script>
+    @include('partials.aspetto-testa', ['persona' => auth()->user()])
     <link href="{{ asset('assets/vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ asset('assets/vendor/bootstrap-icons/font/bootstrap-icons.min.css') }}" rel="stylesheet">
     <link href="{{ asset('assets/css/style.css') }}" rel="stylesheet">
@@ -56,6 +50,7 @@
     <script src="{{ asset('assets/vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
 
     <script src="{{ asset('assets/js/azioni-dichiarative.js') }}"></script>
+    <script src="{{ asset('assets/js/aspetto.js') }}"></script>
     <script src="{{ asset('assets/js/main.js') }}"></script>
     <script src="{{ asset('assets/js/tabelle-schede.js') }}"></script>
     @auth

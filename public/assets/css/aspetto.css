@@ -1,0 +1,133 @@
+/* Testo più grande, contrasto alto e link sottolineati: scelte di chi guarda,
+   scritte in <html data-aspetto="molto-grande contrasto link"> prima del paint
+   (partials/aspetto-testa). Solo a schermo: stampa e PDF non cambiano.
+   Le misure dei fogli di stile sono in rem, quindi basta la radice. */
+@media screen {
+    html[data-aspetto~="grande"] { font-size: 115%; }
+    html[data-aspetto~="molto-grande"] { font-size: 130%; }
+
+    /* Le parole vanno a capo invece di allargare la pagina */
+    html[data-aspetto*="grande"] body { overflow-wrap: break-word; }
+    html[data-aspetto*="grande"] :is(h1, h2, h3, h4, h5, h6, dd, .who-name, .mc-num, .alert, .list-group-item) { overflow-wrap: anywhere; }
+    html[data-aspetto*="grande"] :is(.btn, .badge, .dropdown-item) { white-space: normal; }
+    html[data-aspetto*="grande"] .dropdown-menu { max-width: calc(100vw - 32px); }
+    html[data-aspetto*="grande"] :is(.page-link, .segmented a, .segmented button) { height: auto; min-height: 34px; }
+    html[data-aspetto*="grande"] :is(.sidebar-brand, .topbar-inner) { height: auto; min-height: 60px; }
+
+    /* I link nel testo, non i pulsanti e i menu */
+    html[data-aspetto~="link"] a:not(.btn, .nav-link, .dropdown-item, .navbar-brand, .sidebar-brand, .page-link, .notify-item, .list-group-item) {
+        text-decoration: underline;
+        text-underline-offset: 0.15em;
+    }
+
+    /* Contrasto alto: testi almeno 7:1, bordi e pulsanti pieni leggibili.
+       Vince anche sul colore scelto dall'associazione (partials/stile-associazione). */
+    html[data-aspetto~="contrasto"] {
+        --ds-bg: #FFFFFF;
+        --ds-surface: #FFFFFF;
+        --ds-surface-2: #F7F8FA;
+        --ds-surface-3: #EEF0F3;
+        --ds-hover: #EEF0F3;
+        --ds-line: #767C8A;
+        --ds-border: #5D6371;
+        --ds-border-strong: #2B2F38;
+        --ds-text: #000000;
+        --ds-text-2: #1A1D24;
+        --ds-text-muted: #353A45;
+        --ds-text-subtle: #40454F;
+        --ds-accent: #075E56;
+        --ds-accent-rgb: 7, 94, 86;
+        --ds-accent-hover: #04443E;
+        --ds-accent-ink: #04443E;
+        --ds-accent-fondo: var(--ds-accent);
+        --ds-accent-fondo-hover: var(--ds-accent-hover);
+        --ds-accent-su: #FFFFFF;
+        --ds-accent-subtle: #E3F3F1;
+        --ds-accent-softer: #F3FAF9;
+        --ds-accent-mid: #075E56;
+        --ds-accent-ring: rgba(7, 94, 86, 0.55);
+        --ds-success-ink: #0B4A2B;
+        --ds-warning-ink: #5C3500;
+        --ds-danger-ink: #861711;
+        --ds-info-ink: #163C82;
+        --ds-pink-ink: #7D1B47;
+        --ds-violet-ink: #3F2D8A;
+        --bs-primary: var(--ds-accent);
+        --bs-primary-rgb: var(--ds-accent-rgb);
+        --brand: var(--ds-accent);
+        --brand-testo: var(--ds-accent-su);
+        --brand-hover: var(--ds-accent-hover);
+        --brand-tenue: var(--ds-accent-subtle);
+    }
+    html[data-bs-theme="dark"][data-aspetto~="contrasto"] {
+        --ds-bg: #000000;
+        --ds-surface: #0B0D10;
+        --ds-surface-2: #14161B;
+        --ds-surface-3: #1D2027;
+        --ds-hover: #1D2027;
+        --ds-line: #7D8391;
+        --ds-border: #8A90A0;
+        --ds-border-strong: #C4C9D2;
+        --ds-text: #FFFFFF;
+        --ds-text-2: #ECEEF2;
+        --ds-text-muted: #D0D4DC;
+        --ds-text-subtle: #C4C9D2;
+        --ds-accent: #5EEAD4;
+        --ds-accent-rgb: 94, 234, 212;
+        --ds-accent-hover: #99F6E4;
+        --ds-accent-ink: #5EEAD4;
+        --ds-accent-su: #06231F;
+        --ds-accent-subtle: #0A2E2A;
+        --ds-accent-softer: #071F1D;
+        --ds-accent-mid: #5EEAD4;
+        --ds-accent-ring: rgba(94, 234, 212, 0.6);
+        --ds-success-ink: #7FE3B0;
+        --ds-warning-ink: #FFD08A;
+        --ds-danger-ink: #FFB0B0;
+        --ds-info-ink: #B0CEFF;
+        --ds-pink-ink: #FFB3D1;
+        --ds-violet-ink: #CDBFFF;
+    }
+    html[data-aspetto~="contrasto"] :is(.form-control, .form-select, .form-check-input, .btn-outline-secondary) { border-color: var(--ds-border); }
+    html[data-aspetto~="contrasto"] .form-switch .form-check-input:not(:checked) { background-color: var(--ds-border); }
+    html[data-aspetto~="contrasto"] :is(.card, .panel, .list-card, .topbar-inner, .dropdown-menu) { border: 1px solid var(--ds-line); }
+}
+
+/* Pulsante e riquadro per scegliere */
+.topbar-btn.aspetto-btn { width: 40px; height: 40px; }
+.btn.aspetto-btn { min-width: 40px; min-height: 40px; }
+.dropdown-menu.aspetto-menu { width: 290px; max-width: calc(100vw - 32px); padding: 14px; }
+.aspetto-menu fieldset + fieldset { margin-top: 12px; }
+.aspetto-menu legend { font-size: 0.875rem; font-weight: 600; margin-bottom: 4px; }
+.aspetto-menu .form-check { display: flex; align-items: center; gap: 10px; min-height: 40px; margin: 0; padding: 0; }
+.aspetto-menu .form-check .form-check-input { flex: none; float: none; margin: 0; }
+.aspetto-menu .form-check-label { flex: 1; padding: 6px 0; cursor: pointer; }
+.aspetto-menu [data-misura="grande"] { font-size: 1rem; }
+.aspetto-menu [data-misura="molto-grande"] { font-size: 1.1875rem; }
+.dropdown.aspetto-flottante { position: fixed; top: 16px; right: 62px; z-index: 1050; }
+.aspetto-flottante > .topbar-btn { border: 1px solid var(--ds-line); background: var(--ds-surface); box-shadow: var(--ds-shadow-sm); }
+@media (max-width: 767.98px) {
+    .pubblico-navbar .navbar-brand { flex: 1 1 0; min-width: 0; margin-right: 8px; white-space: normal; overflow-wrap: anywhere; }
+}
+
+/* Vista semplice dell'area soci */
+.semplice-griglia { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 16px; }
+.semplice-pulsante {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 104px;
+    padding: 18px 20px;
+    border: 1px solid var(--ds-border);
+    border-radius: var(--ds-radius-lg);
+    background: var(--ds-surface);
+    color: var(--ds-text);
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: left;
+}
+.semplice-pulsante:hover { background: var(--ds-accent-softer); color: var(--ds-text); border-color: var(--ds-accent); }
+.semplice-pulsante > .bi { flex: none; font-size: 2rem; color: var(--ds-accent-ink); }
+.semplice-pulsante small { display: block; margin-top: 2px; font-size: 0.9375rem; font-weight: 400; color: var(--ds-text-2); }
+.semplice-altro > summary { min-height: 48px; padding: 12px 4px; font-size: 1.125rem; font-weight: 600; color: var(--ds-text); cursor: pointer; }

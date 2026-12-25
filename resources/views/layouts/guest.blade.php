@@ -6,12 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', config('app.name', 'Gestione Associazioni'))</title>
-    <script @cspNonce>
-        (function () {
-            var t = localStorage.getItem('theme');
-            if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-bs-theme', t);
-        })();
-    </script>
+    @include('partials.aspetto-testa')
     <link href="{{ asset('assets/vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ asset('assets/vendor/bootstrap-icons/font/bootstrap-icons.min.css') }}" rel="stylesheet">
     <link href="{{ asset('assets/css/design-system.css') }}" rel="stylesheet">
@@ -54,9 +49,9 @@
         .btn-login {
             width: 100%;
             min-height: 44px;
-            background: var(--ds-accent);
-            border: 1px solid var(--ds-accent);
-            color: #fff;
+            background: var(--ds-accent-fondo);
+            border: 1px solid var(--ds-accent-fondo);
+            color: var(--ds-accent-su);
             font-weight: 600;
             font-size: 0.9375rem;
             padding: 9px 16px;
@@ -65,7 +60,7 @@
             box-shadow: var(--ds-shadow-accent);
             transition: background-color 150ms ease-out, box-shadow 150ms ease-out;
         }
-        .btn-login:hover { background: var(--ds-accent-hover); border-color: var(--ds-accent-hover); }
+        .btn-login:hover { background: var(--ds-accent-fondo-hover); border-color: var(--ds-accent-fondo-hover); }
         .btn-login:focus-visible { box-shadow: 0 0 0 3px var(--ds-accent-ring); outline: none; }
         .login-alert {
             border-radius: 10px;
@@ -83,11 +78,12 @@
             color: var(--ds-text-muted);
             text-decoration: none;
         }
-        .login-footer-link:hover { color: var(--ds-accent); }
+        .login-footer-link:hover { color: var(--ds-accent-ink); }
     </style>
     @stack('styles')
 </head>
 <body class="guest-body">
+    <div class="dropdown aspetto-flottante">@include('partials.aspetto')</div>
     <button type="button" class="theme-toggle-icon theme-toggle-floating" id="themeToggle" aria-label="Cambia tema chiaro/scuro" title="Tema chiaro/scuro">
         <i class="bi bi-moon theme-label-light"></i>
         <i class="bi bi-sun theme-label-dark"></i>
@@ -123,6 +119,7 @@
     <script src="{{ asset('assets/vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
 
     <script src="{{ asset('assets/js/azioni-dichiarative.js') }}"></script>
+    <script src="{{ asset('assets/js/aspetto.js') }}"></script>
     <script src="{{ asset('assets/js/tabelle-schede.js') }}"></script>
     <script @cspNonce>
         document.getElementById('themeToggle').addEventListener('click', function () {

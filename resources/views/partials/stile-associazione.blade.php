@@ -12,6 +12,9 @@
         --bs-primary: {{ $moduliStile->colore_primario }};
         --bs-primary-rgb: {{ $moduliStile->coloreRgb() }};
         --ds-accent: {{ $moduliStile->colore_primario }};
+        --ds-accent-fondo: {{ $moduliStile->colore_primario }};
+        --ds-accent-fondo-hover: var(--brand-hover);
+        --ds-accent-su: {{ $moduliStile->coloreTesto() }};
         --ds-accent-hover: color-mix(in srgb, {{ $moduliStile->colore_primario }} 85%, #000);
         --ds-accent-subtle: color-mix(in srgb, {{ $moduliStile->colore_primario }} 12%, #fff);
         --ds-accent-softer: color-mix(in srgb, {{ $moduliStile->colore_primario }} 6%, #fff);

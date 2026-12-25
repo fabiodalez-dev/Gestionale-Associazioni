@@ -5,7 +5,6 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSedeTramite;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -46,14 +45,6 @@ class ScambioTurno extends Model
     protected function casts(): array
     {
         return ['aperto' => 'boolean'];
-    }
-
-    /** L'assegnazione non c'è più: la sua richiesta si chiude, chi la offriva in cambio la perde. */
-    public static function interrompi(TurnoAssegnazione $assegnazione): void
-    {
-        $aperti = fn (): Builder => self::query()->withoutGlobalScopes()->where('associazione_id', $assegnazione->associazione_id)->where('aperto', true);
-        $aperti()->where('assegnazione_id', $assegnazione->id)->get()->each->chiudi(self::ANNULLATO);
-        $aperti()->where('con_assegnazione_id', $assegnazione->id)->get()->each->riapri();
     }
 
     public function chiudi(string $stato): void

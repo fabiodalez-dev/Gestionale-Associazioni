@@ -250,7 +250,7 @@ class Movimento extends Model implements HasMedia
      */
     public function scopeDelPeriodo(Builder $query, \DateTimeInterface|string $dal, \DateTimeInterface|string $al): Builder
     {
-        return $query->whereDate('data', '>=', $dal)->whereDate('data', '<=', $al);
+        return $query->whereDate($query->qualifyColumn('data'), '>=', $dal)->whereDate($query->qualifyColumn('data'), '<=', $al);
     }
 
     /**

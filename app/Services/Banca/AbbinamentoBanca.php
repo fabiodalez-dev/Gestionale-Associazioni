@@ -104,8 +104,9 @@ class AbbinamentoBanca
             // I contanti non passano dal conto
             ->where(fn ($q) => $q->whereNull('metodo')->orWhere('metodo', '!=', 'contanti'))
             ->whereNotIn('id', RigaBanca::query()->whereNotNull('movimento_id')->select('movimento_id'))
-            // Le quote di un bonifico unico si abbinano tutte insieme
-            ->whereNot(fn ($q) => $q->where('origine_type', (new Quota)->getMorphClass())->whereIn('origine_id', PagamentoCumulativoRiga::query()
+            // Le quote di un bonifico unico si abbinano tutte insieme. Un movimento scritto
+            // a mano non ha origine: il confronto con NULL lo toglierebbe dall'elenco
+            ->where(fn ($q) => $q->whereNull('origine_id')->orWhere('origine_type', '!=', (new Quota)->getMorphClass())->orWhereNotIn('origine_id', PagamentoCumulativoRiga::query()
                 ->where('esito', PagamentoCumulativoRiga::PAGATA)->whereNotNull('quota_id')
                 ->whereIn('pagamento_cumulativo_id', PagamentoCumulativo::query()->where('gateway', 'bonifico')->select('id'))->select('quota_id')))
             ->get();

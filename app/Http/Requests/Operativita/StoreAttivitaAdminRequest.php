@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests\Operativita;
 
+use App\Models\AttivitaAdmin;
 use App\Models\Evento;
 use App\Models\Socio;
-use App\Models\Utente;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -44,20 +44,8 @@ class StoreAttivitaAdminRequest extends FormRequest
                 return;
             }
 
-            // Assegnatario: deve essere un utente attivo del tenant corrente
-            // (Utente non ha global scope tenant → verifica esplicita).
-            if ($this->filled('assegnatario_id')) {
-                $tenantId = Socio::currentAssociazioneId();
-
-                $valido = Utente::query()
-                    ->whereKey($this->input('assegnatario_id'))
-                    ->where('attivo', true)
-                    ->when($tenantId !== null, fn ($q) => $q->where('associazione_id', $tenantId))
-                    ->exists();
-
-                if (! $valido) {
-                    $v->errors()->add('assegnatario_id', 'L\'assegnatario selezionato non è valido.');
-                }
+            if ($this->filled('assegnatario_id') && ! AttivitaAdmin::assegnatari()->contains('id', $this->input('assegnatario_id'))) {
+                $v->errors()->add('assegnatario_id', 'L\'assegnatario selezionato non è valido.');
             }
 
             // Collegamento polimorfico: il global scope tenant fa sparire

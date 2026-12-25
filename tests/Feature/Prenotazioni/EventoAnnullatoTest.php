@@ -15,6 +15,7 @@ use App\Models\Evento;
 use App\Models\EventoPartecipante;
 use App\Models\Movimento;
 use App\Models\Prenotazione;
+use App\Models\Progetto;
 use App\Models\Ricevuta;
 use App\Models\RimborsoPrenotazione;
 use App\Models\Sede;
@@ -23,14 +24,18 @@ use App\Notifications\Prenotazioni\AnnullataNotification;
 use App\Notifications\Prenotazioni\ConfermataNotification;
 use App\Notifications\Prenotazioni\EventoRinviatoNotification;
 use App\Notifications\Prenotazioni\PromemoriaEventoNotification;
+use App\Services\Economia\PrevisioneCassa;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\EventiVita\CalendarioPersonaleService;
 use App\Services\EventiVita\SerieEventiService;
+use App\Services\EventiVita\VitaSocialeService;
 use App\Services\Pagamenti\RicevutaService;
 use App\Services\Prenotazioni\CheckinBigliettoService;
 use App\Services\Prenotazioni\PrenotazioneException;
 use App\Services\Prenotazioni\PrenotazioneService;
 use App\Services\Prenotazioni\RimborsiPrenotazioni;
+use App\Services\Progetti\ProgettoReportService;
+use App\Services\Rinnovi\StoricoTesseramentoService;
 use App\Services\Tessere\CheckinTesseraService;
 use App\Services\Verifica\DocumentoVerificaService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -319,7 +324,7 @@ class EventoAnnullatoTest extends TestCase
         $silenzio = $this->prenota('stripe');
         $coda = $this->prenota(null);
         $this->rinvia();
-        $this->assertSame(['2026-07-15 18:00:00', '2026-06-10 18:00:00', null], [$this->evento->data_evento->toDateTimeString(), $this->evento->rinviato_dal->toDateTimeString(), $this->evento->data_fine]);
+        $this->assertSame(['2026-07-15 18:00:00', '2026-06-10 18:00:00', '2026-07-15 22:00:00'], [$this->evento->data_evento->toDateTimeString(), $this->evento->rinviato_dal->toDateTimeString(), $this->evento->data_fine->toDateTimeString()]);
         // Il saldo si sposta con l'evento
         $this->assertSame('2026-07-10', $conferma->pagamenti()->where('tipo', 'saldo')->value('entro')->toDateString());
 
@@ -427,6 +432,57 @@ class EventoAnnullatoTest extends TestCase
         $this->assertSame(1, CarnetMovimento::query()->withoutGlobalScopes()->where('tipo', CarnetMovimento::TIPO_STORNO)->count());
         $this->assertNull($altra->refresh()->annullato_at);
         $this->get(route('corsi.show', $corso))->assertOk();
+    }
+
+    public function test_il_rinvio_tiene_la_durata_e_una_lezione_con_presenze_non_si_rinvia(): void
+    {
+        $this->attivaAsd($this->associazione);
+        $corso = Corso::query()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Judo', 'stato' => Corso::STATO_ATTIVO]);
+        $lezione = $this->nuovoEvento(['prezzo' => 0, 'corso_id' => $corso->id, 'data_evento' => '2026-05-10 18:00:00', 'data_fine' => '2026-05-10 20:00:00']);
+        $this->actingAs($this->admin, 'web')->get(route('eventi.cambio.show', $lezione))->assertOk()->assertSee('Ora finisce il 10/05/2026 20:00');
+        $rinvia = fn (array $dati) => $this->post(route('eventi.cambio.rinvia', $lezione), $dati + ['nuova_data' => '2026-05-20 17:00', 'entro' => '2026-05-15']);
+        $rinvia([])->assertSessionHas('success');
+        $this->assertSame(['2026-05-20 17:00:00', '2026-05-20 19:00:00'], [$lezione->refresh()->data_evento->toDateTimeString(), $lezione->data_fine->toDateTimeString()]);
+        $rinvia(['nuova_data' => '2026-05-11 18:00', 'nuova_fine' => '2026-05-11 19:00', 'entro' => '2026-05-10'])->assertSessionHas('success');
+        $this->assertSame('2026-05-11 19:00:00', $lezione->refresh()->data_fine->toDateTimeString());
+
+        // Entrato con la tessera: nessun biglietto, ma la presenza c'è
+        $socio = $this->creaSocio(['stato' => 'Attivo']);
+        EventoPartecipante::query()->create(['associazione_id' => $this->associazione->id, 'evento_id' => $lezione->id, 'socio_id' => $socio->id, 'stato_partecipazione' => EventoPartecipante::STATO_CONFERMATO]);
+        $rinvia([])->assertSessionHas('error');
+        $this->assertSame('2026-05-11 18:00:00', $lezione->refresh()->data_evento->toDateTimeString());
+
+        // Per una festa «Confermato» vuol dire che pensa di venire: si rinvia
+        EventoPartecipante::query()->create(['associazione_id' => $this->associazione->id, 'evento_id' => $this->evento->id, 'socio_id' => $socio->id, 'stato_partecipazione' => EventoPartecipante::STATO_CONFERMATO]);
+        $this->rinvia();
+        $this->assertSame('2026-07-15 22:00:00', $this->evento->data_fine->toDateTimeString());
+    }
+
+    public function test_un_evento_annullato_non_conta_fra_le_presenze_e_i_rimborsi_entrano_nella_previsione(): void
+    {
+        $prenotazione = $this->prenota();
+        $socio = $prenotazione->account->socio;
+        $altro = $this->nuovoEvento(['titolo' => 'Altra festa']);
+        foreach ([$this->evento, $altro] as $evento) {
+            EventoPartecipante::query()->create(['associazione_id' => $this->associazione->id, 'evento_id' => $evento->id, 'socio_id' => $socio->id, 'stato_partecipazione' => EventoPartecipante::STATO_CONFERMATO]);
+        }
+        $prenotazione->forceFill(['checkin_at' => now(), 'posti_entrati' => 1])->saveQuietly();
+        $vita = app(VitaSocialeService::class);
+        $conta = fn (): array => [$vita->statisticheSocio($socio)['partecipazioni_admin']->count(), $vita->topPartecipanti($this->associazione->id)->count(), (int) app(StoricoTesseramentoService::class)->timeline($socio)->sum('presenze')];
+        $this->assertSame([2, 1, 2], $conta());
+        $this->service()->annullaEvento($this->evento, 'Pioggia', $this->admin, false);
+        $this->assertSame([1, 0, 1], $conta());
+
+        $progetto = Progetto::factory()->create(['associazione_id' => $this->associazione->id]);
+        $this->evento->refresh()->update(['progetto_id' => $progetto->id]);
+        $pdf = view('progetti.report-pdf', ['progetto' => $progetto->load('eventi'), 'associazione' => $this->associazione, 'rendiconto' => app(ProgettoReportService::class)->rendiconto($progetto), 'oreVolontariato' => app(ProgettoReportService::class)->oreVolontariato($progetto), 'partecipantiPerEvento' => collect([$this->evento->id => 1])])->render();
+        $this->assertStringContainsString('Festa di giugno (annullato)', $pdf);
+
+        $this->actingAs($this->admin, 'web')->withSession(['associazione_id' => $this->associazione->id]);
+        $uscite = fn (): array => array_values(array_filter(app(PrevisioneCassa::class)->calcola(3)['mesi'][0]['voci'], fn (array $v): bool => $v['fonte'] === 'rimborsi_eventi'));
+        $this->assertSame([-2000], array_column($uscite(), 'centesimi'));
+        $this->segnaFatto($this->rimborsoDi($prenotazione), '2026-05-10')->assertSessionHasNoErrors();
+        $this->assertSame([], $uscite());
     }
 
     public function test_esercizio_chiuso_il_rimborso_va_a_oggi(): void

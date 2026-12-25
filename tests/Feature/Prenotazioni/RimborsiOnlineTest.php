@@ -348,6 +348,68 @@ class RimborsiOnlineTest extends TestCase
         $this->assertSame(2, $this->uscite());
     }
 
+    public function test_un_rimborso_in_corso_che_non_si_legge_piu_passa_a_una_persona(): void
+    {
+        $inCorso = function (): RimborsoPrenotazione {
+            $rimborso = $this->rimborso('stripe');
+            $this->risposte = [[200, $this->stripe('pending')]];
+            $this->chiedi($rimborso)->assertSessionHas('success');
+
+            return $rimborso->refresh();
+        };
+        // Chiavi tolte
+        $senzaChiavi = $inCorso();
+        $this->config->update(['stripe_secret_key_encrypted' => null]);
+        $this->travel(1)->hours();
+        $this->chiedi($senzaChiavi, 'controlla')->assertSessionHas('warning');
+        $this->assertSame([RimborsoPrenotazione::ONLINE_VERIFICA, 're_1Nispe2eZvKYlo2Cd31jOCgZ'], [$senzaChiavi->refresh()->online_stato, $senzaChiavi->online_id]);
+        $this->get('/rimborsi-eventi')->assertSee('Non è partito')->assertSee('Segna come fatto');
+        $this->aMano($senzaChiavi)->assertSessionHasNoErrors();
+
+        // Chiavi di un altro conto: dopo una settimana senza risposte
+        $this->config->update(['stripe_secret_key_encrypted' => 'sk_test_altro']);
+        $altroConto = $inCorso();
+        $nonTrovato = [404, ['error' => ['type' => 'invalid_request_error', 'code' => 'resource_missing', 'message' => 'x']]];
+        foreach ([6 => RimborsoPrenotazione::ONLINE_IN_CORSO, 2 => RimborsoPrenotazione::ONLINE_VERIFICA] as $giorni => $atteso) {
+            $this->travel($giorni)->days();
+            $this->risposte = [$nonTrovato];
+            $this->artisan('rimborsi:controlla')->assertSuccessful();
+            $this->assertSame($atteso, $altroConto->refresh()->online_stato);
+        }
+        $this->chiedi($altroConto, 'non-partito')->assertSessionHasNoErrors();
+        $this->aMano($altroConto)->assertSessionHasNoErrors();
+
+        // Ancora in corso dopo due mesi: un ultimo controllo, poi basta
+        $lento = $inCorso();
+        $this->travel(61)->days();
+        $this->risposte = [[200, $this->stripe('pending')]];
+        $this->artisan('rimborsi:controlla')->assertSuccessful();
+        $this->artisan('rimborsi:controlla')->assertSuccessful();
+        $this->assertSame([RimborsoPrenotazione::ONLINE_VERIFICA, []], [$lento->refresh()->online_stato, $this->risposte]);
+    }
+
+    public function test_se_la_prima_nota_non_si_scrive_l_identificativo_resta_e_si_riprova(): void
+    {
+        $rimborso = $this->rimborso('satispay');
+        $rotta = true;
+        Movimento::creating(function () use (&$rotta): void {
+            throw_if($rotta, new \RuntimeException('Database occupato'));
+        });
+        $fatto = [200, ['id' => 'rimborso-1', 'status' => 'ACCEPTED', 'insert_date' => '2026-05-10T10:00:01.000Z']];
+        $this->risposte = [$fatto];
+        $this->chiedi($rimborso)->assertRedirect()->assertSessionHas('success');
+        $rimborso->refresh();
+        $this->assertSame([RimborsoPrenotazione::DA_FARE, RimborsoPrenotazione::ONLINE_IN_CORSO, 'rimborso-1', 0], [$rimborso->stato, $rimborso->online_stato, $rimborso->online_id, $this->uscite()]);
+        $this->get('/rimborsi-eventi')->assertSee('manca la scrittura in prima nota')->assertDontSee('Rimborsa con');
+
+        $rotta = false;
+        $this->travel(1)->hours();
+        $this->risposte = [$fatto];
+        $this->artisan('rimborsi:controlla')->assertSuccessful();
+        $this->assertSame([RimborsoPrenotazione::FATTO, null, null, 1], [$rimborso->refresh()->stato, $rimborso->online_stato, $rimborso->online_messaggio, $this->uscite()]);
+        $this->assertSame(1, collect($this->richieste)->where('metodo', 'POST')->count());
+    }
+
     public function test_rifiuto_certo_e_pagamento_gia_rimborsato(): void
     {
         $casi = [

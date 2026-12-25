@@ -20,7 +20,7 @@
     $emailActive = request()->routeIs('comunicazioni.*', 'programmate.*', 'email-templates.*', 'email-coda.*', 'email-log.*', 'email-recapiti.*', 'email-impostazioni.*', 'email-anteprime.*', 'annunci.*', 'newsletter.*', 'sondaggi.*', 'moduli-online.*', 'discussioni.*', 'rubrica-soci.*', 'lettere.*');
     $apiActive = request()->routeIs('api-keys.*', 'api-docs.*', 'webhook.*');
     $registroActive = request()->routeIs('libro-soci.*', 'cessazioni.*', 'morosita.*', 'organi-sociali.*');
-    $economiaActive = request()->routeIs('prima-nota.*', 'movimenti-ricorrenti.*', 'report-economico.*', 'rendiconto-cassa.*', 'cinque-per-mille.*', 'fatture.*', 'fatture-ricevute.*', 'donazioni.*', 'categorie-movimento.*', 'riepilogo-iva.*', 'raccolte.*', 'sorte.*', 'rimborsi.*', 'rimborsi-sportivi.*', 'preventivo.*', 'banca.*', 'sepa.*', 'conti.*');
+    $economiaActive = request()->routeIs('prima-nota.*', 'movimenti-ricorrenti.*', 'report-economico.*', 'rendiconto-cassa.*', 'cinque-per-mille.*', 'fatture.*', 'fatture-ricevute.*', 'donazioni.*', 'categorie-movimento.*', 'riepilogo-iva.*', 'raccolte.*', 'sorte.*', 'rimborsi.*', 'rimborsi-sportivi.*', 'preventivo.*', 'previsione-cassa.*', 'banca.*', 'sepa.*', 'conti.*');
     // Piano "Organizzazione 3": volontari/turni, spazi, inventario, progetti, riunioni e decisioni
     $organizzazioneActive = request()->routeIs('turni.*', 'volontari.*', 'valore-ore.*', 'abilitazioni.*', 'spazi.*', 'attrezzature.*', 'revisioni-inventario.*', 'prestiti.*', 'progetti.*', 'riunioni.*', 'decisioni.*', 'modelli-delibera.*', 'elezioni.*', 'proposte.*', 'conflitti.*');
     // Piano "Organizzazione 3": mini-CRM, sponsor e referral
@@ -368,6 +368,7 @@
                             @endcan
                             @can('viewAny', \App\Models\VocePreventivo::class)
                                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('preventivo.*') ? 'active' : '' }}" href="{{ $nav('preventivo.index') }}"><i class="bi bi-clipboard-data"></i>Preventivo</a></li>
+                                <li class="nav-item"><a class="nav-link {{ request()->routeIs('previsione-cassa.*') ? 'active' : '' }}" href="{{ $nav('previsione-cassa.index') }}"><i class="bi bi-calendar-range"></i>Previsione di cassa</a></li>
                             @endcan
                         </ul>
                     </div>

@@ -12,6 +12,7 @@ use App\Http\Controllers\Economia\EsercizioController;
 use App\Http\Controllers\Economia\ManifestazioneSorteController;
 use App\Http\Controllers\Economia\MovimentoRicorrenteController;
 use App\Http\Controllers\Economia\PreventivoController;
+use App\Http\Controllers\Economia\PrevisioneCassaController;
 use App\Http\Controllers\Economia\PrimaNotaController;
 use App\Http\Controllers\Economia\RaccoltaFondiController;
 use App\Http\Controllers\Economia\RendicontoCassaController;
@@ -174,6 +175,10 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
         Route::post('/comunicato', [RimborsiSportiviController::class, 'comunicato'])->name('comunicato');
         Route::get('/export', [RimborsiSportiviController::class, 'export'])->name('export');
     });
+
+    Route::get('/previsione-cassa', [PrevisioneCassaController::class, 'index'])->name('previsione-cassa.index');
+    Route::get('/previsione-cassa/export', [PrevisioneCassaController::class, 'export'])->name('previsione-cassa.export');
+    Route::put('/previsione-cassa/soglia', [PrevisioneCassaController::class, 'soglia'])->name('previsione-cassa.soglia');
 
     Route::get('/preventivo', [PreventivoController::class, 'index'])->name('preventivo.index');
     Route::put('/preventivo', [PreventivoController::class, 'update'])->name('preventivo.update');

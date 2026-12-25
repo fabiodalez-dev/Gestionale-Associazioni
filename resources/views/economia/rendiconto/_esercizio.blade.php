@@ -1,4 +1,4 @@
-{{-- Chiusura dell'esercizio: $esercizio (in vigore), $riaperture, $assemblee, $rendiconto, $associazione --}}
+{{-- Chiusura dell'esercizio: $esercizio (in vigore), $riaperture, $assemblee, $rendiconto, $associazione, $fiscali --}}
 @php $calendario = $rendiconto->calendario; @endphp
 <div class="card mb-4" id="esercizio">
     <div class="card-header"><i class="bi {{ $esercizio ? 'bi-lock' : 'bi-unlock' }} me-2"></i>Esercizio {{ $calendario->etichetta($rendiconto->anno) }}: {{ $esercizio ? 'chiuso' : 'aperto' }}</div>
@@ -24,6 +24,13 @@
                 <p>Dopo l'approvazione del rendiconto chiudi l'esercizio: i suoi movimenti non si potranno più aggiungere, modificare o eliminare. Un pagamento online che arriva dopo si registra alla data di quel giorno.</p>
                 @if ($rendiconto->daClassificare()['numero'] > 0)
                     <p class="text-danger">Ci sono movimenti fuori dal rendiconto: se usi i Modelli D o E, assegna prima le voci.</p>
+                @endif
+                @if ($fiscali !== [])
+                    <div class="alert alert-warning" data-controlli-fiscali>
+                        <p class="mb-1">Prima di chiudere, porta questi segnali al consulente:</p>
+                        <ul class="mb-1">@foreach ($fiscali as $voce)<li>{{ $voce['nome'] }}: {{ $voce['dato'] }}{{ $voce['stato'] === 'dati_mancanti' ? ' (ci sono entrate senza una natura scelta)' : '' }}</li>@endforeach</ul>
+                        <a href="{{ route('soglie.index', ['anno' => $rendiconto->anno]) }}" class="alert-link">Vedi le soglie</a>
+                    </div>
                 @endif
                 <form method="POST" action="{{ route('esercizi.chiudi') }}" class="row g-2 align-items-end" data-conferma="Chiudere l'esercizio {{ $calendario->etichetta($rendiconto->anno) }}?">
                     @csrf

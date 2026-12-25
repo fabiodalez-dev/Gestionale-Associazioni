@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\AccessoGoogleController;
 use App\Http\Controllers\Auth\ProfileController;
+use App\Http\Controllers\Auth\RiepilogoController;
 use App\Http\Controllers\Auth\TenantSwitchController;
 use App\Http\Middleware\EnsureSuperAdmin2fa;
 use App\Http\Middleware\EnsureUtenteAttivo;
@@ -25,6 +26,9 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 Route::middleware(['auth'])->group(function () {
     // Pagina profilo: cambio password + attivazione/gestione 2FA
     Route::get('/profilo', [ProfileController::class, 'show'])->name('profile.show');
+
+    // Riepilogo settimanale via email, acceso o spento da ognuno
+    Route::put('/profilo/riepilogo', RiepilogoController::class)->middleware('tenant')->name('profile.riepilogo');
 
     // Selettore associazione del super_admin (sidebar)
     Route::post('/tenant/switch', TenantSwitchController::class)->name('tenant.switch');

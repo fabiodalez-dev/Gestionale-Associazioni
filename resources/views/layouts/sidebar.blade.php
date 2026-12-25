@@ -17,12 +17,12 @@
     $can = fn (string $permission) => $isSuperAdmin || ($utente?->can($permission) ?? false);
     $isAdmin = $isSuperAdmin || ($utente?->isAdminAssociazione() ?? false);
 
-    $emailActive = request()->routeIs('comunicazioni.*', 'email-templates.*', 'email-coda.*', 'email-log.*', 'email-recapiti.*', 'email-impostazioni.*', 'email-anteprime.*', 'annunci.*', 'newsletter.*', 'sondaggi.*', 'moduli-online.*', 'discussioni.*', 'rubrica-soci.*', 'lettere.*');
+    $emailActive = request()->routeIs('comunicazioni.*', 'programmate.*', 'email-templates.*', 'email-coda.*', 'email-log.*', 'email-recapiti.*', 'email-impostazioni.*', 'email-anteprime.*', 'annunci.*', 'newsletter.*', 'sondaggi.*', 'moduli-online.*', 'discussioni.*', 'rubrica-soci.*', 'lettere.*');
     $apiActive = request()->routeIs('api-keys.*', 'api-docs.*', 'webhook.*');
     $registroActive = request()->routeIs('libro-soci.*', 'cessazioni.*', 'morosita.*', 'organi-sociali.*');
     $economiaActive = request()->routeIs('prima-nota.*', 'report-economico.*', 'rendiconto-cassa.*', 'cinque-per-mille.*', 'fatture.*', 'fatture-ricevute.*', 'donazioni.*', 'categorie-movimento.*', 'riepilogo-iva.*', 'raccolte.*', 'sorte.*', 'rimborsi.*', 'rimborsi-sportivi.*', 'preventivo.*', 'banca.*', 'sepa.*', 'conti.*');
     // Piano "Organizzazione 3": volontari/turni, spazi, inventario, progetti, riunioni e decisioni
-    $organizzazioneActive = request()->routeIs('turni.*', 'volontari.*', 'abilitazioni.*', 'spazi.*', 'attrezzature.*', 'revisioni-inventario.*', 'prestiti.*', 'progetti.*', 'riunioni.*', 'decisioni.*', 'modelli-delibera.*', 'elezioni.*', 'proposte.*', 'conflitti.*');
+    $organizzazioneActive = request()->routeIs('turni.*', 'volontari.*', 'valore-ore.*', 'abilitazioni.*', 'spazi.*', 'attrezzature.*', 'revisioni-inventario.*', 'prestiti.*', 'progetti.*', 'riunioni.*', 'decisioni.*', 'modelli-delibera.*', 'elezioni.*', 'proposte.*', 'conflitti.*');
     // Piano "Organizzazione 3": mini-CRM, sponsor e referral
     $relazioniActive = request()->routeIs('contatti-esterni.*', 'sponsor.*', 'ambasciatori.*');
     $configurazioneActive = request()->routeIs('config-campi.*', 'config-tags.*', 'categorie-socio.*', 'tipi-socio.*', 'config-gruppi.*', 'chiusure.*')
@@ -382,6 +382,7 @@
                         <ul class="nav flex-column">
                             @if ($can('volontari.view'))
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('turni.*', 'volontari.*') ? 'active' : '' }}" href="{{ $nav('turni.index') }}"><i class="bi bi-person-raised-hand"></i>Volontari e turni</a></li>
+                            <li class="nav-item"><a class="nav-link {{ request()->routeIs('valore-ore.*') ? 'active' : '' }}" href="{{ $nav('valore-ore.index') }}"><i class="bi bi-cash-coin"></i>Valore delle ore</a></li>
                             @endif
                             @if ($can('abilitazioni.view'))
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('abilitazioni.*') ? 'active' : '' }}" href="{{ $nav('abilitazioni.index') }}"><i class="bi bi-patch-check"></i>Formazione e abilitazioni</a></li>
@@ -525,6 +526,7 @@
                         <ul class="nav flex-column">
                             @if ($can('email.view'))
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('comunicazioni.*') ? 'active' : '' }}" href="{{ $nav('comunicazioni.index') }}"><i class="bi bi-send"></i>Invia Comunicazione</a></li>
+                            <li class="nav-item"><a class="nav-link {{ request()->routeIs('programmate.*') ? 'active' : '' }}" href="{{ $nav('programmate.index') }}"><i class="bi bi-calendar-check"></i>Invii Programmati</a></li>
                             @if ($can('soci.view'))
                             <li class="nav-item"><a class="nav-link {{ request()->routeIs('lettere.*') ? 'active' : '' }}" href="{{ $nav('lettere.index') }}"><i class="bi bi-envelope-paper"></i>Lettere ed Etichette</a></li>
                             @endif

@@ -13,6 +13,7 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Tessere\AnnoSociale;
 use App\Services\Tessere\FormatoStampaTessera;
+use App\Services\Tessere\InvioTessere;
 use App\Services\Tessere\TesseraGiaPresenteException;
 use App\Services\Tessere\TesseraIssuer;
 use App\Services\Tessere\TesseraPdfRenderer;
@@ -41,6 +42,7 @@ class TesseraController extends Controller
         private readonly TesseraIssuer $issuer,
         private readonly TesseraQrService $qr,
         private readonly TesseraPdfRenderer $pdf,
+        private readonly InvioTessere $invio,
     ) {}
 
     /**
@@ -104,6 +106,7 @@ class TesseraController extends Controller
         $tessere = (clone $query)
             ->with(['socio.tipoSocio', 'eventoCreazione'])
             ->select('tessere.*')
+            ->withExists('emailInCoda')
             ->orderByDesc('tessere.anno_validita')
             ->orderBy('soci.cognome')
             ->get();
@@ -244,6 +247,8 @@ class TesseraController extends Controller
                 'stato' => $dati['stato'],
                 'tipo_scadenza' => $tipoScadenza,
                 'evento_creazione_id' => $dati['evento_creazione_id'] ?? null,
+                // Il nuovo intestatario non ha ancora ricevuto niente
+                'inviata_il' => $tessera->socio_id === $socio->id ? $tessera->inviata_il : null,
             ]);
         } catch (UniqueConstraintViolationException) {
             // Vincoli unique occupati da un'emissione concorrente dopo la
@@ -296,9 +301,12 @@ class TesseraController extends Controller
         }
 
         $anno = (int) $request->validated('anno_validita');
+        $emesse = [];
 
         try {
-            $generate = $this->issuer->generaMassivo($associazione, $anno, $request->validated('evento_creazione_id'));
+            $generate = $this->issuer->generaMassivo($associazione, $anno, $request->validated('evento_creazione_id'), function (Tessera $tessera) use (&$emesse): void {
+                $emesse[] = $tessera->id;
+            });
         } catch (\Throwable $e) {
             report($e);
 
@@ -311,7 +319,8 @@ class TesseraController extends Controller
 
         return redirect()
             ->route('tessere.index', ['anno' => $anno])
-            ->with('success', "Generate {$generate} nuove tessere per l'anno {$anno}.");
+            ->with('success', "Generate {$generate} nuove tessere per l'anno {$anno}.")
+            ->with('tessere_emesse', $emesse === [] ? null : ['lotto' => $this->invio->ricordaEmesse($associazione, $emesse), 'da' => 0, 'quante' => $generate]);
     }
 
     /**
@@ -345,13 +354,18 @@ class TesseraController extends Controller
 
     /**
      * Stampa tessera formato card 350×210 px (HTML stampabile, spec §7).
+     * Con un disegno in uso si apre il PDF CR80, che è la tessera vera.
      */
-    public function stampa(Tessera $tessera): View
+    public function stampa(Tessera $tessera): View|Response
     {
         $this->authorize('view', $tessera);
 
         $tessera->load('socio');
         $associazione = $tessera->associazione;
+
+        if ($associazione !== null && $tessera->socio !== null && $this->pdf->haDisegno($tessera->socio, $associazione)) {
+            return $this->pdf->render($tessera, FormatoStampaTessera::CR80);
+        }
 
         $qrDataUri = $this->qr->generateDataUri(
             $this->qr->urlPerStampa($tessera),

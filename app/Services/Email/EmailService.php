@@ -8,7 +8,9 @@ use App\Models\EmailQueue;
 use App\Models\EmailTemplate;
 use App\Models\SmtpSetting;
 use App\Models\Socio;
+use App\Models\Tessera;
 use App\Services\Comunicazione\NotifichePush;
+use App\Services\Tessere\InvioTessere;
 use Illuminate\Support\Str;
 
 /**
@@ -126,12 +128,14 @@ class EmailService
         ?string $socioId = null,
         ?string $batchId = null,
         ?string $templateCodice = null,
-        int $priority = 5
+        int $priority = 5,
+        ?string $tesseraId = null,
     ): EmailQueue {
         return EmailQueue::create([
             'associazione_id' => $associazioneId,
             'batch_id' => $batchId ?? (string) Str::uuid(),
             'socio_id' => $socioId,
+            'tessera_id' => $tesseraId,
             'to_email' => $toEmail,
             'to_name' => $toName,
             'subject' => $subject,
@@ -191,6 +195,13 @@ class EmailService
 
                 $item->refresh();
 
+                $motivo = $this->motivoDaNonInviare($item);
+                if ($motivo !== null) {
+                    $item->forceFill(['status' => EmailQueue::STATUS_CANCELLED, 'error_message' => $motivo])->save();
+
+                    continue;
+                }
+
                 $result = $this->mailer->send(
                     $settings,
                     $item->to_email,
@@ -201,6 +212,9 @@ class EmailService
                 );
 
                 if ($result['success']) {
+                    if ($item->tessera_id !== null) {
+                        Tessera::query()->withoutGlobalScopes()->whereKey($item->tessera_id)->update(['inviata_il' => now()]);
+                    }
                     $item->forceFill([
                         'status' => EmailQueue::STATUS_SENT,
                         'sent_at' => now(),
@@ -292,6 +306,22 @@ class EmailService
     }
 
     // ── Helpers ──────────────────────────────────────────────────────
+
+    /**
+     * Ricontrollo prima di spedire: una tessera annullata, eliminata o passata
+     * a un altro socio mentre l'email era in coda non parte.
+     */
+    private function motivoDaNonInviare(EmailQueue $item): ?string
+    {
+        if ($item->template_codice !== InvioTessere::TEMPLATE) {
+            return null;
+        }
+
+        $tessera = $item->tessera_id === null ? null : Tessera::senzaPerimetro($item->tessera_id);
+        $motivo = $tessera === null || $tessera->socio_id !== $item->socio_id ? 'tessera eliminata' : $tessera->motivoNonInviabile();
+
+        return $motivo === null ? null : 'Non inviata: '.$motivo.'.';
+    }
 
     /**
      * Header List-Unsubscribe per i destinatari collegati a un socio (miglioria §11).

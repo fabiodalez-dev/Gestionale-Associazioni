@@ -69,6 +69,7 @@ class CronDiRiserva
     /** Eseguite per prime: chi aspetta un posto o un'email non può aspettare i giornalieri. */
     private const PRIORITARIE = [
         'prenotazioni:gestisci-scadenze',
+        'comunicazioni:invia-programmate',
         'emails:process-queue',
     ];
 

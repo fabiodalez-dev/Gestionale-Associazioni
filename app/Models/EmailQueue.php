@@ -15,6 +15,7 @@ use Illuminate\Support\Carbon;
  * @property string $associazione_id
  * @property string $batch_id
  * @property string|null $socio_id
+ * @property string|null $tessera_id
  * @property string $to_email
  * @property string|null $to_name
  * @property string $subject
@@ -54,6 +55,7 @@ class EmailQueue extends Model
         'associazione_id',
         'batch_id',
         'socio_id',
+        'tessera_id',
         'to_email',
         'to_name',
         'subject',

@@ -158,6 +158,8 @@
         <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i>Salva impostazioni</button>
     </div>
 </form>
+
+@include('email.partials.controllo-dominio')
 @endsection
 
 @push('scripts')

@@ -23,6 +23,29 @@
     </div>
 </div>
 
+@can('create', \App\Models\TesseraTemplate::class)
+<div class="card mb-3">
+    <div class="card-body">
+        <p class="mb-2">La tessera formato carta si può disegnare: grafica dell'associazione, posizione dei dati, foto e QR. Il disegno vale per card CR80, A4 da 10 biglietti, stampa massiva e area soci. Senza un disegno in uso resta la tessera classica.</p>
+        <form method="POST" action="{{ route('tessere.disegno.nuovo') }}" class="row g-2 align-items-end">
+            @csrf
+            <div class="col-sm-6 col-lg-4">
+                <label class="form-label" for="disegnoTipoSocio">Per quali soci</label>
+                <select class="form-select" id="disegnoTipoSocio" name="tipo_socio_id">
+                    <option value="">Generico (tutti i tipi)</option>
+                    @foreach ($tipiSocio as $tipo)
+                        <option value="{{ $tipo->id }}">{{ $tipo->nome }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-palette me-1"></i>Disegna la tessera</button>
+            </div>
+        </form>
+    </div>
+</div>
+@endcan
+
 <div class="card">
     <div class="card-header">Template configurati</div>
     <div class="card-body">
@@ -37,6 +60,7 @@
                             <th>Tipo socio</th>
                             <th>Attivo</th>
                             <th>Anteprima</th>
+                            <th>Tessera</th>
                             <th class="text-end">Azioni</th>
                         </tr>
                     </thead>
@@ -59,17 +83,40 @@
                                     @endif
                                 </td>
                                 <td class="small text-muted">{{ \Illuminate\Support\Str::limit($template->contenuto, 80) }}</td>
+                                <td>
+                                    @if ($template->disegno !== null)
+                                        <span class="badge {{ $template->attivo ? 'bg-success' : 'bg-secondary' }}">Disegnata</span>
+                                    @elseif ($template->disegno_bozza !== null)
+                                        <span class="badge bg-warning text-dark">Bozza</span>
+                                    @else
+                                        <span class="text-muted">Classica</span>
+                                    @endif
+                                </td>
                                 <td class="text-end text-nowrap">
+                                    @can('update', $template)
+                                    <a href="{{ route('tessere.disegno.modifica', $template) }}" class="btn btn-sm btn-outline-primary" title="Disegna la tessera" aria-label="Disegna la tessera">
+                                        <i class="bi bi-palette"></i>
+                                    </a>
+                                    @if ($template->disegno !== null)
+                                    <form method="POST" action="{{ route('tessere.disegno.classica', $template) }}" class="d-inline"
+                                          data-conferma="Smettere di usare questo disegno? Resta come bozza.">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary" title="Torna alla tessera classica" aria-label="Torna alla tessera classica"><i class="bi bi-arrow-counterclockwise"></i></button>
+                                    </form>
+                                    @endif
+                                    @endcan
                                     <button type="button" class="btn btn-sm btn-outline-primary btn-edit-template"
                                             data-titolo="{{ $template->titolo }}"
                                             data-tipo-socio-id="{{ $template->tipo_socio_id }}"
                                             data-contenuto="{{ $template->contenuto }}"
                                             data-attivo="{{ $template->attivo ? '1' : '0' }}"
+                                            data-disegno="{{ $template->disegno !== null || $template->disegno_bozza !== null ? '1' : '0' }}"
                                             data-update-url="{{ route('tessere.templates.update', $template) }}">
                                         <i class="bi bi-pencil"></i>
                                     </button>
                                     <form method="POST" action="{{ route('tessere.templates.destroy', $template) }}" class="d-inline"
-                                          data-conferma="Eliminare questo template?">
+                                          data-conferma="{{ $template->disegno !== null || $template->disegno_bozza !== null ? 'Eliminare questo template e il disegno della tessera, con le sue immagini?' : 'Eliminare questo template?' }}">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
@@ -145,6 +192,7 @@
         methodField.value = 'POST';
         title.textContent = 'Nuovo Template';
         form.reset();
+        document.getElementById('campoContenuto').required = true;
         if (modal) modal.show();
     });
 
@@ -156,6 +204,8 @@
             document.getElementById('campoTitolo').value = btn.dataset.titolo || '';
             document.getElementById('campoTipoSocio').value = btn.dataset.tipoSocioId || '';
             document.getElementById('campoContenuto').value = btn.dataset.contenuto || '';
+            // Un modello con il disegno può restare senza testo
+            document.getElementById('campoContenuto').required = btn.dataset.disegno !== '1';
             document.getElementById('campoAttivo').checked = btn.dataset.attivo === '1';
             if (modal) modal.show();
         });

@@ -13,12 +13,16 @@ use App\Models\MandatoSepa;
 use App\Models\Movimento;
 use App\Models\Quota;
 use App\Models\Socio;
+use App\Models\Tessera;
+use App\Models\TesseraTemplate;
 use App\Models\Utente;
 use App\Services\Esportazione\EsportaAssociazione;
 use App\Services\Esportazione\ImportaAssociazione;
 use App\Services\Esportazione\MappaDati;
 use App\Services\Esportazione\PulisciImportati;
 use App\Services\Sistema\CronDiRiserva;
+use App\Services\Tessere\Disegno\SfondoTessera;
+use App\Services\Tessere\TesseraPdfRenderer;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -165,6 +169,24 @@ class ImportaAssociazioneTest extends TestCase
         $this->delete(route('associazioni.importa.annulla'))->assertRedirect();
         $this->assertSame([], Storage::disk('local')->allFiles(ImportaAssociazione::CARTELLA));
         $this->assertNotNull($occupato->fresh());
+    }
+
+    public function test_il_disegno_della_tessera_torna_con_la_sua_immagine(): void
+    {
+        $modello = TesseraTemplate::create(['associazione_id' => $this->associazione->id, 'titolo' => 'Tessera', 'contenuto' => '', 'attivo' => true]);
+        $nome = app(SfondoTessera::class)->salva($modello, UploadedFile::fake()->image('sfondo.png', 1100, 700))->file_name;
+        $modello->update(['disegno' => ['fronte' => ['colore' => '#ffffff', 'immagine' => $nome, 'elementi' => []], 'retro' => null]]);
+        $this->archivio();
+        Storage::disk('media_private')->delete(Storage::disk('media_private')->allFiles());
+        $this->superAdmin();
+        $this->post(route('associazioni.importa.avvia'), self::CONFERMA)->assertSessionHasNoErrors();
+
+        $tornato = TesseraTemplate::allTenants()->findOrFail($modello->id);
+        $this->assertSame($nome, $tornato->disegno['fronte']['immagine']);
+        $this->assertSame([$nome], array_keys(app(SfondoTessera::class)->file($tornato)));
+        $tessera = Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id]);
+        $card = app(TesseraPdfRenderer::class)->datiCard($tessera, Associazione::query()->findOrFail($this->associazione->id));
+        $this->assertSame('immagine', $card['disegno']['fronte']['pezzi'][0]['tipo'] ?? null);
     }
 
     public function test_un_archivio_manomesso_non_tocca_le_altre_associazioni(): void

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Email;
 use App\Http\Controllers\Controller;
 use App\Models\EmailLog;
 use App\Models\EmailQueue;
+use App\Services\Privacy\PreseVisione;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -79,6 +80,10 @@ class EmailLogController extends Controller
                 ->where('batch_id', $log->batch_id)
                 ->where('to_email', $log->to_email)
                 ->value('body_html'));
+        }
+
+        if ($log->template_codice === PreseVisione::TEMPLATE) {
+            $bodyHtml = PreseVisione::senzaLink((string) $bodyHtml);
         }
 
         return response()->json([

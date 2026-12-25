@@ -3178,6 +3178,30 @@ CREATE TABLE `prenotazioni_spazi` (
   CONSTRAINT `prenotazioni_spazi_spazio_id_foreign` FOREIGN KEY (`spazio_id`) REFERENCES `spazi` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `prese_visione`;
+CREATE TABLE `prese_visione` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `versione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `account_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `confermata_da` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `modo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `registrata_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `confermata_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `prese_visione_versione_id_socio_id_unique` (`versione_id`,`socio_id`),
+  KEY `prese_visione_associazione_id_foreign` (`associazione_id`),
+  KEY `prese_visione_socio_id_foreign` (`socio_id`),
+  KEY `prese_visione_account_id_foreign` (`account_id`),
+  KEY `prese_visione_registrata_da_foreign` (`registrata_da`),
+  CONSTRAINT `prese_visione_account_id_foreign` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `prese_visione_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `prese_visione_registrata_da_foreign` FOREIGN KEY (`registrata_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `prese_visione_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `prese_visione_versione_id_foreign` FOREIGN KEY (`versione_id`) REFERENCES `versioni_testo` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `presenze_sede`;
 CREATE TABLE `presenze_sede` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -5020,6 +5044,28 @@ CREATE TABLE `verbali` (
   CONSTRAINT `verbali_evento_id_foreign` FOREIGN KEY (`evento_id`) REFERENCES `eventi` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `versioni_testo`;
+CREATE TABLE `versioni_testo` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tipo` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `numero` int unsigned DEFAULT NULL,
+  `titolo` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `testo` mediumtext COLLATE utf8mb4_unicode_ci,
+  `novita` text COLLATE utf8mb4_unicode_ci,
+  `valida_dal` date DEFAULT NULL,
+  `chiedi_presa_visione` tinyint(1) NOT NULL DEFAULT '0',
+  `pubblicata_at` datetime DEFAULT NULL,
+  `avviso_inviato_at` datetime DEFAULT NULL,
+  `promemoria` tinyint(1) NOT NULL DEFAULT '0',
+  `promemoria_inviato_at` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `versioni_testo_associazione_id_tipo_numero_unique` (`associazione_id`,`tipo`,`numero`),
+  CONSTRAINT `versioni_testo_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `violazioni_dati`;
 CREATE TABLE `violazioni_dati` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -5400,6 +5446,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_150000_create_moduli_tables', 1),
 ('2026_12_26_160000_create_conservazione_tables', 1),
 ('2026_12_26_170000_create_esportazioni_table', 1),
+('2026_12_26_170001_create_versioni_testo_tables', 1),
 ('2026_12_26_170012_add_tipo_to_esportazioni_table', 1),
 ('2026_12_26_180000_create_beneficiari_tables', 1),
 ('2026_12_26_180001_create_attestati_partecipazione_table', 1),

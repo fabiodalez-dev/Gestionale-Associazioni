@@ -25,6 +25,7 @@ use App\Models\PagamentoCumulativo;
 use App\Models\PagamentoCumulativoRiga;
 use App\Models\PagamentoDaVerificare;
 use App\Models\PrenotazioneSpazio;
+use App\Models\PresaVisione;
 use App\Models\PresenzaSede;
 use App\Models\Quota;
 use App\Models\Ricevuta;
@@ -304,6 +305,10 @@ class MergeSociService
             // Una lettera a entrambi resta una sola volta (unique lettera + socio)
             LetteraDestinatario::query()->withoutGlobalScopes()->where('socio_id', $duplicato->id)
                 ->whereNotIn('lettera_id', LetteraDestinatario::query()->withoutGlobalScopes()->where('socio_id', $principale->id)->pluck('lettera_id'))
+                ->update(['socio_id' => $principale->id]);
+            // Una conferma per testo: se c'è già, la doppia resta sulla scheda nel cestino
+            PresaVisione::query()->withoutGlobalScopes()->where('socio_id', $duplicato->id)
+                ->whereNotIn('versione_id', PresaVisione::query()->withoutGlobalScopes()->where('socio_id', $principale->id)->pluck('versione_id'))
                 ->update(['socio_id' => $principale->id]);
             $mandati = MandatoSepa::query()->withoutGlobalScopes()->where('socio_id', $principale->id)->whereNull('revocato_il')->count();
             if ($mandati > 1) {

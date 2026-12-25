@@ -203,6 +203,7 @@ class Account extends Authenticatable implements ExportsPersonalData, MustVerify
                 ])->save());
 
             RichiestaConsultazione::allTenants()->where('account_id', $this->id)->where('da_tutore', true)->update(['richiedente' => 'Tutore']);
+            PresaVisione::allTenants()->where('account_id', $this->id)->update(['confermata_da' => null]);
 
             $this->forceFill([
                 'nome' => 'Account',

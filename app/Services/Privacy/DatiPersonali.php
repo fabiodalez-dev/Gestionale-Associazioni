@@ -25,6 +25,7 @@ use App\Models\MovimentoIngresso;
 use App\Models\PagamentoCumulativo;
 use App\Models\Prenotazione;
 use App\Models\PrenotazioneSpazio;
+use App\Models\PresaVisione;
 use App\Models\Proposta;
 use App\Models\Quota;
 use App\Models\RichiestaConsultazione;
@@ -120,6 +121,7 @@ class DatiPersonali
                 // Di quelle fatte da chi ha la tutela solo l'esistenza: il testo è di chi l'ha scritto
                 ...array_map(fn (array $r): array => array_diff_key($r, array_flip(['richiedente', 'dettagli', 'risposta'])), $this->consultazioni('socio_id', $socio->id, true)),
             ],
+            'prese_visione' => $this->preseVisione('socio_id', $socio->id),
             'infortuni' => $this->infortuni($socio),
             // Solo il lavoro svolto: chi ha ricevuto il servizio è un'altra persona
             'servizi_svolti' => Intervento::query()->withoutGlobalScopes()->with(['tipo' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->orderBy('data')->get()
@@ -282,6 +284,7 @@ class DatiPersonali
                     'sedute' => $r->sedute->map(fn (CandidatoSeduta $c): array => ['delibera' => $c->seduta?->delibera_numero, 'esito' => $c->esito, 'motivo' => $c->motivo, 'voti' => $c->seduta === null ? null : $c->voti($c->seduta)])->all(),
                 ], ['gestita_da']))->all(),
             'richieste_di_consultazione' => $this->consultazioni('account_id', $account->id),
+            'prese_visione' => $this->preseVisione('account_id', $account->id),
         ];
 
         if (! $conIntestazione) {
@@ -303,6 +306,13 @@ class DatiPersonali
     {
         return PagamentoCumulativo::query()->withoutGlobalScopes()->with(['righe' => fn ($q) => $q->withoutGlobalScopes()])->where($colonna, $id)->whereNotNull('incassato_il')->orderBy('incassato_il')->get()
             ->map(fn (PagamentoCumulativo $p): array => ['codice' => $p->codice, 'importo' => $p->importo, 'metodo' => $p->gateway, 'data' => $p->incassato_il?->toIso8601String(), 'voci' => $p->righe->map->only(['descrizione', 'importo'])->all()])->values()->all();
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function preseVisione(string $colonna, string $id): array
+    {
+        return PresaVisione::query()->withoutGlobalScopes()->with(['versione' => fn ($q) => $q->withoutGlobalScopes()])->where($colonna, $id)->orderBy('confermata_at')->get()
+            ->map(fn (PresaVisione $p): array => ['testo' => $p->versione?->titolo, 'versione' => $p->versione?->numero, 'confermata_il' => $p->confermata_at->toIso8601String(), 'modo' => $p->modo])->values()->all();
     }
 
     /** @return list<array<string, mixed>> */

@@ -70,7 +70,7 @@ class InvioTesseraController extends Controller
         $risposta = match ($formato) {
             'apple' => response($wallet->passApple($trovata) ?? abort(404), 200, ['Content-Type' => 'application/vnd.apple.pkpass', 'Content-Disposition' => 'attachment; filename="tessera.pkpass"']),
             'google' => redirect()->away($wallet->linkGoogle($trovata) ?? abort(404)),
-            default => $pdf->render($trovata),
+            default => $pdf->perIlSocio($trovata),
         };
         $risposta->headers->set('Cache-Control', 'private, no-store');
 

@@ -56,7 +56,7 @@ class TesseraTemplateController extends Controller
         $template->update([
             'tipo_socio_id' => $request->validated('tipo_socio_id'),
             'titolo' => $request->validated('titolo') ?: 'Template Tessera',
-            'contenuto' => $request->validated('contenuto'),
+            'contenuto' => (string) $request->validated('contenuto'),
             'attivo' => (bool) $request->validated('attivo'),
         ]);
 

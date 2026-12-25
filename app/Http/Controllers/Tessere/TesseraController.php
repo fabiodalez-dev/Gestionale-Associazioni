@@ -354,13 +354,18 @@ class TesseraController extends Controller
 
     /**
      * Stampa tessera formato card 350×210 px (HTML stampabile, spec §7).
+     * Con un disegno in uso si apre il PDF CR80, che è la tessera vera.
      */
-    public function stampa(Tessera $tessera): View
+    public function stampa(Tessera $tessera): View|Response
     {
         $this->authorize('view', $tessera);
 
         $tessera->load('socio');
         $associazione = $tessera->associazione;
+
+        if ($associazione !== null && $tessera->socio !== null && $this->pdf->haDisegno($tessera->socio, $associazione)) {
+            return $this->pdf->render($tessera, FormatoStampaTessera::CR80);
+        }
 
         $qrDataUri = $this->qr->generateDataUri(
             $this->qr->urlPerStampa($tessera),

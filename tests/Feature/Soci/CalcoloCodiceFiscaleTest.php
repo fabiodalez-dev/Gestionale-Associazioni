@@ -105,6 +105,12 @@ class CalcoloCodiceFiscaleTest extends TestCase
         return [
             'Stato estero' => ['Germania', '', '1980-01-20', 'Z112'],
             'Stato nato dopo, con il codice di oggi' => ['Georgia', 'EE', '1980-01-20', 'Z254'],
+            'Stato, nome comune' => ['Sudafrica', '', '1980-01-20', 'Z347'],
+            'Stato, altra grafia' => ['Azerbaijan', 'EE', '1980-01-20', 'Z253'],
+            'Stato, nome per esteso' => ['Bosnia ed Erzegovina', '', '1980-01-20', 'Z153'],
+            'Stato, nome italiano' => ['Malesia', '', '1980-01-20', 'Z247'],
+            'omonimi: Brione bresciano' => ['Brione', 'BS', '1980-01-20', 'B184'],
+            'omonimi: Brione trentino' => ['Brione', 'TN', '1980-01-20', 'B185'],
             'nome corrente' => ['Reggio Emilia', 'RE', '1980-01-20', 'H223'],
             'accento e apostrofo mancanti' => ['forli', '', '1980-01-20', 'D704'],
             'comune soppresso, quando c\'era ancora' => ['Abbadia Alpina', '', '1920-01-20', 'A003'],

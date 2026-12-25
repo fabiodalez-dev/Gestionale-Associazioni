@@ -4,6 +4,7 @@ namespace App\Services\Integrita\Regole;
 
 use App\Models\Prenotazione;
 use App\Services\Integrita\RegolaIntegrita;
+use App\Support\OraItaliana;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -37,7 +38,7 @@ class PostiOltreCapienza implements RegolaIntegrita
             ->joinSub($occupati, 'occupazione', 'occupazione.evento_id', '=', 'eventi.id')
             ->whereNull('eventi.deleted_at')
             ->whereNotNull('eventi.capienza')
-            ->where('eventi.data_evento', '>=', now())
+            ->where('eventi.data_evento', '>=', OraItaliana::adesso())
             ->whereColumn('occupazione.occupati', '>', 'eventi.capienza')
             ->when($associazioneId !== null, fn ($q) => $q->where('eventi.associazione_id', $associazioneId))
             ->select('eventi.id', 'eventi.associazione_id', 'eventi.titolo', 'eventi.data_evento', 'eventi.capienza', 'occupazione.occupati')

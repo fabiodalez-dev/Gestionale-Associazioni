@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Annuncio;
 use App\Models\Associazione;
 use App\Models\Evento;
+use App\Support\OraItaliana;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 use XMLWriter;
@@ -30,7 +31,7 @@ class FeedRssController extends Controller
             ->withoutGlobalScope('sede')
             ->forAssociazione($associazione->id)
             ->pubblici()
-            ->where('data_evento', '>=', now())
+            ->where('data_evento', '>=', OraItaliana::adesso())
             ->orderBy('data_evento')
             ->limit(self::MAX_EVENTI)
             ->get();

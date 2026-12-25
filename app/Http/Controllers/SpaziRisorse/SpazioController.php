@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\SpaziRisorse\SpazioRequest;
 use App\Models\Sede;
 use App\Models\Spazio;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -83,7 +84,7 @@ class SpazioController extends Controller
         $this->authorize('delete', $spazio);
 
         // Eliminando lo spazio i soci perderebbero la prenotazione senza saperlo
-        if ($spazio->prenotazioni()->occupanti()->whereNotNull('socio_id')->where('al', '>=', now())->exists()) {
+        if ($spazio->prenotazioni()->occupanti()->whereNotNull('socio_id')->where('al', '>=', OraItaliana::adesso())->exists()) {
             return redirect()->route('spazi.index')->with('error', 'Lo spazio ha prenotazioni dei soci: annullale prima di eliminarlo.');
         }
         $spazio->delete();

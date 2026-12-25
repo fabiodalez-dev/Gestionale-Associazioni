@@ -16,6 +16,7 @@ use App\Models\Utente;
 use App\Notifications\Asd\ConvocazioneNotification;
 use App\Services\Struttura\LogoAssociazione;
 use App\Services\Tessere\AnnoSociale;
+use App\Support\OraItaliana;
 use App\Support\PerimetroSedi;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
@@ -46,7 +47,7 @@ class Convocazioni
     /** L'ora italiana, da confrontare con gli orari scritti senza fuso. */
     public function adesso(): CarbonImmutable
     {
-        return CarbonImmutable::parse(now('Europe/Rome')->toDateTimeString());
+        return OraItaliana::adesso();
     }
 
     /**

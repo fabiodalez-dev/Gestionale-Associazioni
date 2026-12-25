@@ -3,6 +3,7 @@
 namespace App\Services\Calendario;
 
 use App\Settings\GoogleCalendarSettings;
+use App\Support\OraItaliana;
 use Carbon\CarbonInterface;
 use Google\Service\Calendar as CalendarService;
 use Google\Service\Calendar\Event as GoogleEvent;
@@ -83,7 +84,7 @@ class GoogleCalendarSpatie implements CalendarioEsterno
     {
         $orario = new EventDateTime;
         $orario->setDateTime($quando->toRfc3339String());
-        $orario->setTimeZone((string) config('app.timezone'));
+        $orario->setTimeZone(OraItaliana::FUSO);
 
         return $orario;
     }

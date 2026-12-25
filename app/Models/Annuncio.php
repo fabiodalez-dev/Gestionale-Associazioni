@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Support\OraItaliana;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -95,13 +96,13 @@ class Annuncio extends Model
      */
     public static function adesso(): CarbonImmutable
     {
-        return CarbonImmutable::parse(now('Europe/Rome')->toDateTimeString());
+        return OraItaliana::adesso();
     }
 
     /** L'istante vero di pubblicazione, con il fuso: serve fuori dal gestionale (feed RSS). */
     public function pubblicatoDalConFuso(): ?CarbonImmutable
     {
-        return $this->pubblicato_dal?->toImmutable()->shiftTimezone('Europe/Rome');
+        return $this->pubblicato_dal === null ? null : OraItaliana::istante($this->pubblicato_dal);
     }
 
     /**

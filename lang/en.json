@@ -846,6 +846,8 @@
     "La tua iscrizione a :nome è attiva. Riceverai le comunicazioni via email.": "Your membership of :nome is active. You will receive updates by email.",
     "Email confermata: la richiesta è arrivata": "Email confirmed: your application has arrived",
     "L'associazione la valuterà e riceverai una risposta via email.": "The association will review it and you will receive a reply by email.",
+    "Sei già tra i soci o hai già una richiesta in attesa": "You are already a member or already have a pending application",
+    "Non devi fare altro: non abbiamo registrato una seconda richiesta. Per qualsiasi dubbio contatta l'associazione.": "There is nothing else to do: we have not recorded a second application. If in doubt, contact the association.",
     "Torna al modulo": "Back to the form",
     "Torna al sito dell'associazione": "Back to the association's website"
 }

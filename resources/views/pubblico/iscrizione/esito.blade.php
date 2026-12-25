@@ -18,6 +18,10 @@
                         @endif
                         <p class="mb-2">{{ __('Apri il link nel messaggio per confermare l\'indirizzo e inviare la richiesta di iscrizione. Il link vale :ore ore.', ['ore' => \App\Services\Iscrizioni\FormIscrizioneService::ORE_VALIDITA_CONFERMA]) }}</p>
                         <p class="text-muted small mb-4">{{ __('Non arriva? Guarda nella posta indesiderata e controlla di aver scritto bene l\'indirizzo. Se sei già socio o hai già inviato una richiesta, contatta l\'associazione.') }}</p>
+                    @elseif ($esito === 'gia-presente')
+                        <i class="bi bi-info-circle text-primary display-4 d-block mb-3" aria-hidden="true"></i>
+                        <h1 class="h4 mb-2">{{ __('Sei già tra i soci o hai già una richiesta in attesa') }}</h1>
+                        <p class="text-muted mb-4">{{ __('Non devi fare altro: non abbiamo registrato una seconda richiesta. Per qualsiasi dubbio contatta l\'associazione.') }}</p>
                     @elseif ($esito === 'non-valido')
                         <i class="bi bi-link-45deg text-warning display-4 d-block mb-3" aria-hidden="true"></i>
                         <h1 class="h4 mb-2">{{ __('Questo link non vale più') }}</h1>

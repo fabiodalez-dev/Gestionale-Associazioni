@@ -857,6 +857,8 @@
     "La tua iscrizione a :nome è attiva. Riceverai le comunicazioni via email.": "Ihre Mitgliedschaft bei :nome ist aktiv. Sie erhalten die Mitteilungen per E-Mail.",
     "Email confermata: la richiesta è arrivata": "E-Mail bestätigt: Ihr Antrag ist angekommen",
     "L'associazione la valuterà e riceverai una risposta via email.": "Der Verein prüft ihn und Sie erhalten eine Antwort per E-Mail.",
+    "Sei già tra i soci o hai già una richiesta in attesa": "Sie sind bereits Mitglied oder haben schon einen offenen Antrag",
+    "Non devi fare altro: non abbiamo registrato una seconda richiesta. Per qualsiasi dubbio contatta l'associazione.": "Sie müssen nichts weiter tun: Wir haben keinen zweiten Antrag erfasst. Bei Fragen wenden Sie sich an den Verein.",
     "Torna al modulo": "Zurück zum Formular",
     "Torna al sito dell'associazione": "Zurück zur Website des Vereins"
 }

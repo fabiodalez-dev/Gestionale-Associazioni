@@ -628,7 +628,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
     /** Una festa saltata si segna anche il giorno dopo, non mesi dopo: resterebbe senza presenze un evento svolto. */
     public static function cambioAmmesso(Evento $evento): bool
     {
-        return ($evento->data_fine ?? $evento->data_evento)->gt(now()->subDays(self::GIORNI_CAMBIO_EVENTO));
+        return ($evento->data_fine ?? $evento->data_evento)->gt(OraItaliana::adesso()->subDays(self::GIORNI_CAMBIO_EVENTO));
     }
 
     /**

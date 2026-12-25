@@ -180,13 +180,13 @@ class Evento extends Model implements HasMedia
     /** Spostato a una nuova data che deve ancora arrivare. */
     public function isRinviato(): bool
     {
-        return ! $this->isAnnullato() && $this->rinviato_at !== null && $this->data_evento->isFuture();
+        return ! $this->isAnnullato() && $this->rinviato_at !== null && $this->data_evento->gt(OraItaliana::adesso());
     }
 
     /** Chi aveva prenotato può ancora confermare la nuova data o rinunciare. */
     public function rinvioAperto(): bool
     {
-        return $this->isRinviato() && $this->rinvio_entro !== null && $this->rinvio_entro->copy()->endOfDay()->isFuture();
+        return $this->isRinviato() && $this->rinvio_entro !== null && $this->rinvio_entro->copy()->endOfDay()->gt(OraItaliana::adesso());
     }
 
     /**

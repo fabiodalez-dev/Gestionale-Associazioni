@@ -25,6 +25,11 @@ final class PerimetroSedi
      */
     public static function sedi(): ?array
     {
+        // Area soci e account del sito: conta chi è entrato lì, non chi ha aperto anche il gestionale nello stesso browser
+        if (in_array(auth()->getDefaultDriver(), ['socio', 'account'], true)) {
+            return null;
+        }
+
         $utente = auth()->guard('web')->user()
             // Token API Sanctum (AuthenticateApiV1): stesso perimetro dell'utente
             ?? (app()->bound('request') ? request()->attributes->get('api_utente') : null);

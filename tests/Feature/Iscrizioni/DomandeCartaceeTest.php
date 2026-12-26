@@ -345,8 +345,11 @@ class DomandeCartaceeTest extends TestCase
         $this->assertSame(1, $conservazione->applica($this->associazione->id, $anteprima)['schede_non_ammessi']);
         $this->assertNull(Socio::withTrashed()->find($scaduta->id));
         $this->assertSame(4, Socio::query()->count());
-        // Il nome non resta nemmeno nel registro delle modifiche
-        $this->assertSame(0, DB::table('activity_log')->where('subject_id', $scaduta->id)->whereNotNull('attribute_changes')->count());
+        // Nel registro delle modifiche resta solo di quale associazione era, nessun dato della persona
+        $righe = DB::table('activity_log')->where('subject_id', $scaduta->id)->get(['attribute_changes', 'properties']);
+        $this->assertNotEmpty($righe);
+        $this->assertSame([['old' => ['associazione_id' => $this->associazione->id]]], $righe->map(fn (object $r): array => json_decode($r->attribute_changes, true))->unique()->values()->all());
+        $this->assertSame([], $righe->pluck('properties')->filter()->all());
     }
 
     public function test_dati_personali_di_chi_non_ha_un_account(): void

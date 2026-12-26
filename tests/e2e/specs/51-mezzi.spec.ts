@@ -34,6 +34,24 @@ async function percorso(page: Page, nome: string): Promise<void> {
     await km.fill('999');
     expect(await km.evaluate((c: HTMLInputElement) => c.checkValidity())).toBe(false);
     await km.fill('1042');
+    // La pagina resta aperta tre ore: l'ora proposta segue l'orologio
+    const ora = viaggio.getByLabel('Rientro', { exact: true });
+    const allApertura = await ora.inputValue();
+    const dopo = (ore: number) => page.evaluate((o) => {
+        const w = window as unknown as { orologio?: () => number };
+        const vero = (w.orologio ??= Date.now.bind(Date));
+        Date.now = () => vero() + o * 3600_000;
+        window.dispatchEvent(new Event('focus'));
+    }, ore);
+    await dopo(3);
+    const minuti = (Date.parse(`${await ora.inputValue()}Z`) - Date.parse(`${allApertura}Z`)) / 60_000;
+    expect(minuti).toBeGreaterThanOrEqual(120); // 120 o 240 nelle notti del cambio d'ora
+    await dopo(0);
+    // Quella scritta a mano non si tocca
+    await ora.fill(allApertura);
+    await dopo(3);
+    await expect(ora).toHaveValue(allApertura);
+    await dopo(0);
     const bottone = viaggio.getByRole('button', { name: 'Registra il rientro' });
     expect((await bottone.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(40);
     await bottone.click();

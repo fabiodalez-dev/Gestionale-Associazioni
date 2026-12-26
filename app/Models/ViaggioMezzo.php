@@ -21,7 +21,7 @@ class ViaggioMezzo extends Model
     protected $table = 'viaggi_mezzo';
 
     protected $fillable = [
-        'associazione_id', 'attrezzatura_id', 'socio_id', 'autista', 'progetto_id', 'motivo', 'partito_il', 'km_partenza', 'rientrato_il', 'km_rientro',
+        'associazione_id', 'attrezzatura_id', 'socio_id', 'autista', 'progetto_id', 'motivo', 'partito_il', 'km_prima', 'km_partenza', 'rientrato_il', 'km_rientro',
     ];
 
     /** Chi guida resta solo nel foglio: così si può togliere davvero. */
@@ -31,6 +31,7 @@ class ViaggioMezzo extends Model
     {
         return [
             'partito_il' => 'datetime',
+            'km_prima' => 'integer',
             'km_partenza' => 'integer',
             'rientrato_il' => 'datetime',
             'km_rientro' => 'integer',

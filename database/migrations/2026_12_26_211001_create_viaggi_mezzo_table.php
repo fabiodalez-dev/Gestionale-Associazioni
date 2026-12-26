@@ -25,6 +25,8 @@ return new class extends Migration
             $table->foreignUuid('progetto_id')->nullable()->constrained('progetti')->nullOnDelete();
             $table->string('motivo', 255)->nullable();
             $table->dateTime('partito_il');
+            // Quelli del mezzo prima di partire: annullando il viaggio tornano loro
+            $table->unsignedInteger('km_prima')->nullable();
             $table->unsignedInteger('km_partenza');
             $table->dateTime('rientrato_il')->nullable();
             $table->unsignedInteger('km_rientro')->nullable();

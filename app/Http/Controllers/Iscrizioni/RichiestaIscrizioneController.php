@@ -145,7 +145,7 @@ class RichiestaIscrizioneController extends Controller
         $utente = $request->user();
 
         try {
-            $this->approvazioni->rifiuta($richiesta, $utente, (string) $request->validated('motivo'), $request->boolean('conserva'));
+            $richiesta = $this->approvazioni->rifiuta($richiesta, $utente, (string) $request->validated('motivo'), $request->boolean('conserva'));
         } catch (IscrizioneException $e) {
             return redirect()
                 ->route('richieste-iscrizione.index')
@@ -155,7 +155,7 @@ class RichiestaIscrizioneController extends Controller
         return redirect()
             ->route('richieste-iscrizione.index')
             ->with('success', $richiesta->esitoDaComunicare()
-                ? 'Domanda rifiutata. Non c\'è un\'email: comunica tu l\'esito e il motivo.'
+                ? 'Domanda rifiutata. Non c\'è un\'email: comunica tu l\'esito e il motivo'.($richiesta->ricorso_entro === null ? '.' : ', e che può fare ricorso entro il '.$richiesta->ricorso_entro->format('d/m/Y').'.')
                 : 'Richiesta rifiutata: il richiedente riceverà il motivo via email.');
     }
 

@@ -25,7 +25,7 @@
                 @elseif ($daPortare)
                     <div class="text-muted">Per portarlo in assemblea, prima pianificane una in <a href="{{ route('riunioni.index') }}">Riunioni e assemblee</a>.</div>
                 @endif
-                <form method="POST" action="{{ route('richieste-iscrizione.ricorso.esito', $richiesta) }}" class="d-flex flex-wrap gap-1 my-1" data-conferma="Registrare l'esito? Il richiedente lo riceve via email.">
+                <form method="POST" action="{{ route('richieste-iscrizione.ricorso.esito', $richiesta) }}" class="d-flex flex-wrap gap-1 my-1" data-conferma="Registrare l'esito? {{ $richiesta->esitoDaComunicare() ? 'Il richiedente non ha un\'email: comunicalo tu.' : 'Il richiedente lo riceve via email.' }}">
                     @csrf
                     <select name="esito" class="form-select form-select-sm w-auto" aria-label="Esito del ricorso" required>
                         <option value="">Esito…</option>
@@ -38,4 +38,17 @@
             @endcan
         @endif
     </div>
+@elseif ($richiesta->isRifiutata() && $richiesta->ricorso_entro)
+    @can('gestisci', $richiesta)
+        {{-- Il termine conta sul giorno in cui è arrivato: si può scrivere anche dopo --}}
+        <details class="small mt-1">
+            <summary>Ricorso arrivato a mano o per posta (entro il {{ $richiesta->ricorso_entro->format('d/m/Y') }})</summary>
+            <form method="POST" action="{{ route('richieste-iscrizione.ricorso.ricevuto', $richiesta) }}" class="d-flex flex-wrap gap-1 my-1">
+                @csrf
+                <input type="date" name="ricevuto_il" class="form-control form-control-sm w-auto" aria-label="Giorno in cui è arrivato il ricorso" min="{{ $richiesta->gestita_at?->timezone('Europe/Rome')->toDateString() }}" max="{{ min(now('Europe/Rome')->toDateString(), $richiesta->ricorso_entro->toDateString()) }}" required>
+                <input type="text" name="motivi" class="form-control form-control-sm w-auto" aria-label="Motivi del ricorso" placeholder="Motivi (facoltativi)" maxlength="3000">
+                <button type="submit" class="btn btn-sm btn-outline-primary">Registra il ricorso</button>
+            </form>
+        </details>
+    @endcan
 @endif

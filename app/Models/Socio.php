@@ -179,6 +179,12 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
     }
 
     /** @param  Builder<self>  $query */
+    public function scopeAmmessi(Builder $query): void
+    {
+        $query->where('soci.stato', '!=', self::STATO_NON_AMMESSO);
+    }
+
+    /** @param  Builder<Socio>  $query */
     public function scopeEmailFunzionante(Builder $query): void
     {
         $query->where('soci.email_errori', '<', self::EMAIL_ERRORI_MASSIMI);

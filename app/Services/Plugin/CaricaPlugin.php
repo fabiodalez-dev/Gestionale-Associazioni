@@ -4,10 +4,12 @@ namespace App\Services\Plugin;
 
 use Composer\Autoload\ClassLoader;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\LostConnectionDetector;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+use PDOException;
 use Throwable;
 
 /**
@@ -77,7 +79,7 @@ class CaricaPlugin
         for ($errore = $e; $errore !== null; $errore = $errore->getPrevious()) {
             $nome = $this->colpevole($errore);
             if ($nome !== null) {
-                if (! $this->nelleSuePagine($nome)) {
+                if (! $this->nelleSuePagine($nome) && ! $this->databaseFermo($errore)) {
                     $this->ferma($nome, $errore->getMessage());
                 }
 
@@ -114,7 +116,10 @@ class CaricaPlugin
                 $this->avvia($plugin);
             }
         } catch (Throwable $e) {
-            $this->ferma($nome, $e->getMessage());
+            // Con il database fermo non c'entra il plugin: alla prossima richiesta ci si riprova
+            if (! $this->databaseFermo($e)) {
+                $this->ferma($nome, $e->getMessage());
+            }
         } finally {
             $this->inAvvio = null;
         }
@@ -183,6 +188,13 @@ class CaricaPlugin
     public function svuotaCache(): void
     {
         File::delete([$this->app->getCachedRoutesPath(), $this->app->getCachedConfigPath(), $this->app->getCachedEventsPath()]);
+    }
+
+    private function databaseFermo(Throwable $e): bool
+    {
+        // 1040, 1203 e 1226: troppi collegamenti insieme, frequente sugli hosting condivisi
+        return $e instanceof PDOException
+            && ((new LostConnectionDetector)->causedByLostConnection($e) || preg_match('/\[(1040|1203|1226)\]/', $e->getMessage()) === 1);
     }
 
     private function nelleSuePagine(string $nome): bool

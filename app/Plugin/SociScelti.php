@@ -6,7 +6,11 @@ use App\Models\Socio;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
-/** Le persone spuntate nell'elenco dei soci, per chi ci aggiunge un pulsante. */
+/**
+ * Le persone spuntate nell'elenco dei soci, per chi ci aggiunge un pulsante.
+ *
+ * @api usata anche dai plugin
+ */
 class SociScelti
 {
     /**

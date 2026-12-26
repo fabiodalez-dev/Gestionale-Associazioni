@@ -70,7 +70,7 @@ class StatoPlugin
     private function cambia(callable $come): void
     {
         File::ensureDirectoryExists(dirname($this->file()));
-        $lock = fopen($this->file().'.lock', 'c');
+        $lock = @fopen($this->file().'.lock', 'c');
         if ($lock === false || ! flock($lock, LOCK_EX)) {
             throw new PluginNonValido('Non riesco a scrivere '.$this->file().': controlla i permessi della cartella.');
         }

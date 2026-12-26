@@ -25,6 +25,10 @@ export HONEYPOT_SECONDS=0
 export SUPER_ADMIN_2FA_OBBLIGATORIA=false
 # Senza, la copia dei backup fuori dal server non si configura (spec 54)
 export BACKUP_ARCHIVE_PASSWORD=prova-e2e
+# Il plugin della guida, acceso e spento dalla spec 64, con un file di stato suo
+export PLUGIN_PERCORSO="$PWD/docs/esempi/plugin"
+export PLUGIN_STATO="$PWD/storage/app/plugin-e2e.json"
+rm -f "$PLUGIN_STATO"
 export DEBUGBAR_ENABLED=false
 export TELESCOPE_ENABLED=false
 

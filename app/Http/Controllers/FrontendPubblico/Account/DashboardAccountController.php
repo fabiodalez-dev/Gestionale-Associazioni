@@ -7,7 +7,10 @@ use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Prenotazione;
 use App\Models\RichiestaIscrizione;
+use App\Models\Socio;
+use App\Models\Tutela;
 use App\Services\Prenotazioni\BigliettoService;
+use App\Services\Privacy\PreseVisione;
 use App\Support\OraItaliana;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -20,7 +23,7 @@ use Illuminate\Http\Request;
  */
 class DashboardAccountController extends Controller
 {
-    public function __construct(protected BigliettoService $biglietti) {}
+    public function __construct(protected BigliettoService $biglietti, private readonly PreseVisione $prese) {}
 
     public function show(Request $request, Associazione $associazione): View
     {
@@ -61,6 +64,28 @@ class DashboardAccountController extends Controller
             'prossime' => $prossime,
             'qrRapidi' => $qrRapidi,
             'richiestaIscrizione' => $richiestaIscrizione,
+            'daLeggere' => $this->daLeggere($account, $associazione),
         ]);
+    }
+
+    /**
+     * Testi da confermare per sé e per i minorenni di cui si ha la tutela.
+     *
+     * @return list<array{nome: ?string, url: string}>
+     */
+    private function daLeggere(Account $account, Associazione $associazione): array
+    {
+        $avvisi = [];
+        $socio = Socio::query()->where('associazione_id', $associazione->id)->find($account->socio_id);
+        if ($socio !== null && $this->prese->daGuardare($socio) > 0) {
+            $avvisi[] = ['nome' => null, 'url' => route('pubblico.account.documenti', $associazione->slug)];
+        }
+        foreach (Tutela::attivePer($account)->get() as $tutela) {
+            if ($tutela->socio !== null && $this->prese->daGuardare($tutela->socio, comeTutore: true) > 0) {
+                $avvisi[] = ['nome' => $tutela->socio->nome_completo, 'url' => route('pubblico.account.tutele.documenti', [$associazione->slug, $tutela])];
+            }
+        }
+
+        return $avvisi;
     }
 }

@@ -7,6 +7,7 @@
     <p class="text-muted mb-4">{{ __('La tua area riservata di :nome.', ['nome' => $associazione->nome]) }}</p>
 
     @include('pubblico.account._nav')
+    @include('membri._avviso-testi')
 
     <div class="row g-4">
         <div class="col-12 col-lg-8">

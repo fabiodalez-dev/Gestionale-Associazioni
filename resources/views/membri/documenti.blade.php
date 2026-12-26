@@ -3,7 +3,9 @@
 @section('title', __('Documenti'))
 
 @section('pagina')
-@if ($documenti->isEmpty() && $verbali->isEmpty())
+@include('membri._testi')
+
+@if ($documenti->isEmpty() && $verbali->isEmpty() && $testi->isEmpty())
     <p class="text-muted">{{ __('L\'associazione non ha ancora messo documenti a disposizione dei soci.') }}</p>
 @endif
 

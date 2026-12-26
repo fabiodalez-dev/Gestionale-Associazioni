@@ -346,6 +346,11 @@ Schedule::command('convocazioni:promemoria')
     ->dailyAt('09:10')
     ->withoutOverlapping();
 
+// Testi da leggere: promemoria dopo 30 giorni, solo se scelto all'invio
+Schedule::command('prese-visione:promemoria')
+    ->dailyAt('09:20')
+    ->withoutOverlapping();
+
 // La notifica di Satispay può perdersi: i pagamenti aperti si rileggono
 Schedule::command('satispay:ricontrolla')
     ->everyTenMinutes()

@@ -5,11 +5,14 @@ namespace App\Http\Controllers\Membri;
 use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\Documento;
+use App\Models\PresaVisione;
 use App\Models\RichiestaConsultazione;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Models\Verbale;
+use App\Models\VersioneTesto;
 use App\Notifications\Struttura\ConsultazioneNotification;
+use App\Services\Privacy\PreseVisione;
 use App\Services\Verbali\PdfVerbale;
 use App\Settings\ConsultazioneSettings;
 use App\Support\SocioInPagina;
@@ -34,12 +37,17 @@ class DocumentiSociController extends Controller
     /** Richieste aperte insieme per lo stesso socio. */
     private const RICHIESTE_APERTE = 3;
 
-    public function index(Request $request, ?Associazione $associazione = null): View
+    public function index(Request $request, PreseVisione $prese, ?Associazione $associazione = null): View
     {
         $pagina = SocioInPagina::da($request);
         $id = $pagina->socio->associazione_id;
 
+        $lette = PresaVisione::query()->withoutGlobalScopes()->where('socio_id', $pagina->socio->id)->pluck('confermata_at', 'versione_id');
+
         return view('membri.documenti', $pagina->vista() + [
+            'testi' => $prese->leggibili($id)->map(fn (VersioneTesto $v): array => ['versione' => $v, 'letta' => $lette[$v->id] ?? null]),
+            'consensi' => $prese->consensiCambiati($pagina->socio),
+            'puoConfermare' => $pagina->puoConfermare(),
             'documenti' => Documento::forAssociazione($id)->perSoci()->orderByDesc('created_at')->get()
                 ->groupBy(fn (Documento $d): string => $d->categoria ?: __(ucfirst($d->categoria_pubblica ?? 'Altri documenti')))->sortKeys(),
             'verbali' => Verbale::forAssociazione($id)->perSoci()->orderByDesc('data_riunione')->get(),

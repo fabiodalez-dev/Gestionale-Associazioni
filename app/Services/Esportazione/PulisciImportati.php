@@ -19,6 +19,7 @@ class PulisciImportati
         'annunci.corpo_html' => null,
         'email_templates.corpo_html' => null,
         'associazioni.privacy_policy_html' => ConfigurazioniController::PRIVACY_HTML_ALLOWED,
+        'versioni_testo.testo' => ConfigurazioniController::PRIVACY_HTML_ALLOWED,
     ];
 
     /** «data:» conta solo se segue un tipo di file: un testo può cominciare con «Data: …». */

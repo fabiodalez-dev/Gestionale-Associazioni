@@ -40,14 +40,44 @@ class Tutela extends Model
         return self::attive($account->associazione_id)->where('account_id', $account->id);
     }
 
+    /** La tutela più vecchia ancora valida di un minorenne, con un account che funziona. */
+    public static function perSocio(Socio $socio): ?self
+    {
+        return self::attive($socio->associazione_id)->where('socio_id', $socio->id)
+            ->whereIn('account_id', self::accountValidi($socio->associazione_id))
+            ->orderBy('valida_dal')->orderBy('id')->first();
+    }
+
     /** Il minore ha almeno un tutore che oggi può agire dal proprio account. */
     public static function haTutoreAttivo(string $associazioneId, string $socioId): bool
     {
         return self::attive($associazioneId)
             ->where('socio_id', $socioId)
-            ->whereIn('account_id', Account::forAssociazione($associazioneId)
-                ->where('attivo', true)->whereNotNull('email_verified_at')->select('id'))
+            ->whereIn('account_id', self::accountValidi($associazioneId))
             ->exists();
+    }
+
+    /**
+     * Si può scrivere al tutore all'indirizzo della scheda? Se per questo socio
+     * una tutela è finita, solo quando è di chi ce l'ha oggi: l'indirizzo può
+     * essere di chi l'ha persa, anche se nel suo account l'ha cambiato.
+     */
+    public static function indirizzoAffidabile(Socio $socio, string $email): bool
+    {
+        $sue = fn (): Builder => self::forAssociazione($socio->associazione_id)->where('socio_id', $socio->id);
+        if (! $sue()->where(fn (Builder $q) => $q->whereNotNull('revocata_at')->orWhereDate('valida_al', '<', today()->toDateString()))->exists()) {
+            return true;
+        }
+
+        return self::attive($socio->associazione_id)->where('socio_id', $socio->id)
+            ->whereIn('account_id', Account::forAssociazione($socio->associazione_id)->whereRaw('LOWER(email) = ?', [mb_strtolower(trim($email))])->select('id'))
+            ->exists();
+    }
+
+    /** @return Builder<Account> */
+    private static function accountValidi(string $associazioneId): Builder
+    {
+        return Account::forAssociazione($associazioneId)->where('attivo', true)->whereNotNull('email_verified_at')->select('id');
     }
 
     /** @return Builder<self> tutele con il minorenne già caricato, qualunque sede segua chi è entrato nel gestionale */

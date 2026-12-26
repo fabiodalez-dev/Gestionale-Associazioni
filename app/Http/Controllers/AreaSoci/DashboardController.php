@@ -8,6 +8,7 @@ use App\Models\Carnet;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\AreaSoci\TesseraQrService;
+use App\Services\Privacy\PreseVisione;
 use App\Support\OraItaliana;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -18,7 +19,7 @@ class DashboardController extends Controller
      * Dashboard del socio: prossima quota da pagare, tessera attiva con QR,
      * prossimi eventi a cui è iscritto (miglioramento rispetto al placeholder legacy).
      */
-    public function index(Request $request): View
+    public function index(Request $request, PreseVisione $prese): View
     {
         /** @var Socio $socio */
         $socio = $request->user('socio');
@@ -57,6 +58,7 @@ class DashboardController extends Controller
             'tesseraQr' => $tessera !== null ? TesseraQrService::svgDataUri($tessera) : null,
             'prossimiEventi' => $prossimiEventi,
             'carnet' => $carnet,
+            'daLeggere' => $prese->daGuardare($socio) > 0 ? [['nome' => null, 'url' => route('area-soci.documenti')]] : [],
         ]);
     }
 }

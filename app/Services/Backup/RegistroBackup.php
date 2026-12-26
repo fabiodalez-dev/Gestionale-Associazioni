@@ -3,6 +3,7 @@
 namespace App\Services\Backup;
 
 use App\Models\EsecuzioneBackup;
+use App\Models\SpazioBackup;
 use App\Models\Utente;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -88,6 +89,9 @@ class RegistroBackup
         // Un errore nel registro non deve far risultare fallito un backup riuscito
         rescue(function (): void {
             $this->salvato = $this->riga();
+            if (SpazioBackup::query()->where('attivo', true)->exists()) {
+                $this->salvato->copia_stato = EsecuzioneBackup::IN_CODA;
+            }
             $this->salvato->fill(['stato' => EsecuzioneBackup::RIUSCITO, 'file' => $this->archivi->elenco()[0]['nome'] ?? null, 'finito_il' => now()])->save();
         });
     }

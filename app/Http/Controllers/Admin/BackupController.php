@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Concerns\ConfermaIdentita;
 use App\Http\Controllers\Controller;
 use App\Models\EsecuzioneBackup;
+use App\Models\SpazioBackup;
 use App\Models\Utente;
 use App\Services\Backup\ArchiviBackup;
 use App\Services\Backup\RegistroBackup;
@@ -32,6 +33,7 @@ class BackupController extends Controller
     public function index(Request $request, RegistroBackup $registro, CronDiRiserva $cron): View
     {
         $utente = $this->superAdmin($request);
+        $chiave = $request->session()->get('chiave_sftp');
         $registro->chiudiInterrotti();
 
         return view('backup.index', [
@@ -43,6 +45,8 @@ class BackupController extends Controller
             'cifrati' => filled(config('backup.backup.password')),
             'verificaAttiva' => $utente->two_factor_secret !== null && $utente->two_factor_confirmed_at !== null,
             'guida' => self::GUIDA,
+            'spazio' => SpazioBackup::query()->first(),
+            'impronta' => is_string($chiave) ? BackupFuoriServerController::improntaDi($chiave) : null,
         ]);
     }
 

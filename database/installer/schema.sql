@@ -1618,9 +1618,13 @@ CREATE TABLE `esecuzioni_backup` (
   `finito_il` datetime DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `copia_stato` varchar(15) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `copia_errore` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `copia_tentativi` tinyint unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   KEY `esecuzioni_backup_utente_id_foreign` (`utente_id`),
   KEY `esecuzioni_backup_stato_index` (`stato`),
+  KEY `esecuzioni_backup_copia_stato_index` (`copia_stato`),
   CONSTRAINT `esecuzioni_backup_utente_id_foreign` FOREIGN KEY (`utente_id`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -4630,6 +4634,19 @@ CREATE TABLE `spazi` (
   CONSTRAINT `spazi_sede_id_foreign` FOREIGN KEY (`sede_id`) REFERENCES `sedi` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `spazi_backup`;
+CREATE TABLE `spazi_backup` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tipo` varchar(5) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `dati` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `chiave_host` text COLLATE utf8mb4_unicode_ci,
+  `copie` smallint unsigned NOT NULL,
+  `attivo` tinyint(1) NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `spese_bando`;
 CREATE TABLE `spese_bando` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -5614,6 +5631,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_220001_add_aspetto_to_utenti_soci_accounts', 1),
 ('2026_12_26_230001_create_sessioni_staff_table', 1),
 ('2026_12_26_240001_create_esecuzioni_backup_table', 1),
+('2026_12_26_240002_create_spazi_backup_table', 1),
 ('2026_12_26_260000_add_disegno_to_tessera_templates', 1),
 ('2026_12_26_290001_add_documento_to_consensi', 1),
 ('2026_12_26_300001_add_google_to_utenti_table', 1);

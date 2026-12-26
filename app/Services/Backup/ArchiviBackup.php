@@ -47,17 +47,17 @@ class ArchiviBackup
     /**
      * Archivi e tentativi non riusciti, insieme, dal più recente.
      *
-     * @return list<array{data: CarbonImmutable, nome: ?string, byte: int, completo: bool, errore: ?string}>
+     * @return list<array{data: CarbonImmutable, nome: ?string, byte: int, completo: bool, errore: ?string, esecuzione: ?EsecuzioneBackup}>
      */
     public function storia(): array
     {
         $righe = EsecuzioneBackup::query()->whereIn('stato', [EsecuzioneBackup::RIUSCITO, EsecuzioneBackup::FALLITO])->latest('finito_il')->limit(200)->get();
         $riuscite = $righe->where('stato', EsecuzioneBackup::RIUSCITO)->keyBy('file');
         $storia = array_map(fn (array $a): array => [
-            'data' => $a['data'], 'nome' => $a['nome'], 'byte' => $a['byte'], 'completo' => $a['completo'], 'errore' => $riuscite->get($a['nome'])?->errore,
+            'data' => $a['data'], 'nome' => $a['nome'], 'byte' => $a['byte'], 'completo' => $a['completo'], 'errore' => $riuscite->get($a['nome'])?->errore, 'esecuzione' => $riuscite->get($a['nome']),
         ], $this->elenco());
         foreach ($righe->where('stato', EsecuzioneBackup::FALLITO)->take(20) as $riga) {
-            $storia[] = ['data' => CarbonImmutable::instance($riga->finito_il ?? $riga->created_at ?? now()), 'nome' => null, 'byte' => 0, 'completo' => true, 'errore' => $riga->errore];
+            $storia[] = ['data' => CarbonImmutable::instance($riga->finito_il ?? $riga->created_at ?? now()), 'nome' => null, 'byte' => 0, 'completo' => true, 'errore' => $riga->errore, 'esecuzione' => null];
         }
         usort($storia, fn (array $a, array $b): int => $b['data'] <=> $a['data']);
 

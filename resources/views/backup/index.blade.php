@@ -49,6 +49,8 @@
     @endif
 </div></div>
 
+@include('backup._fuori-server')
+
 <div class="card mb-4"><div class="card-body">
     <h2 class="h5">Backup fatti</h2>
     @forelse ($storia as $riga)
@@ -64,6 +66,15 @@
             </div>
             @if ($riga['nome'] !== null)<div class="small text-muted text-break">{{ $riga['nome'] }}</div>@endif
             @if ($riga['errore'] !== null)<div class="small text-break">{{ $riga['errore'] }}</div>@endif
+            @if ($riga['esecuzione']?->copia_stato !== null)
+                <div class="small text-break" data-testid="esito-copia">
+                    {{ ['riuscito' => 'Copiato fuori dal server.', 'fallito' => 'Copia fuori dal server non riuscita.'][$riga['esecuzione']->copia_stato] ?? 'Copia fuori dal server in attesa.' }}
+                    {{ $riga['esecuzione']->copia_errore }}
+                </div>
+                @if ($riga['esecuzione']->copia_stato === 'fallito')
+                    <form method="POST" action="{{ route('backup.fuori.riprova', $riga['esecuzione']) }}" class="mt-1">@csrf<button type="submit" class="btn btn-outline-secondary">Riprova la copia</button></form>
+                @endif
+            @endif
         </div>
     @empty
         <p class="text-muted mb-0">Nessuno.</p>

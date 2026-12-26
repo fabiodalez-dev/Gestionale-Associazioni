@@ -23,7 +23,7 @@ class EsecuzioneBackup extends Model
 
     protected $table = 'esecuzioni_backup';
 
-    protected $fillable = ['stato', 'file', 'errore', 'utente_id', 'iniziato_il', 'finito_il'];
+    protected $fillable = ['stato', 'file', 'errore', 'utente_id', 'iniziato_il', 'finito_il', 'copia_stato', 'copia_errore', 'copia_tentativi'];
 
     protected function casts(): array
     {

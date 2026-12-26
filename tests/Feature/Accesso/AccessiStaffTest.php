@@ -282,7 +282,8 @@ class AccessiStaffTest extends TestCase
 
         // Chiuso a distanza: chi rientra da lì fa partire l'email anche nei primi giorni
         $iphone = SessioneStaff::query()->di($utente)->where('descrizione', 'Safari su iPhone')->firstOrFail();
-        $this->da('chrome', 'DELETE', '/profilo/dispositivi/'.$iphone->id)->assertRedirect();
+        $this->entra('chrome', $utente);
+        $this->da('chrome', 'DELETE', '/profilo/dispositivi/'.$iphone->id)->assertRedirect(route('profile.show').'#dispositivi');
         $this->entra('iphone', $utente);
         Notification::assertSentToTimes($utente, NuovoDispositivoNotification::class, 1);
 

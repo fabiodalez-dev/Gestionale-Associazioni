@@ -10,18 +10,27 @@ use App\Models\AttestatoPartecipazione;
 use App\Models\CandidatoSeduta;
 use App\Models\Carica;
 use App\Models\CompensoIstruttore;
+use App\Models\Convocato;
+use App\Models\Convocazione;
 use App\Models\Corso;
 use App\Models\DichiarazioneInteressi;
+use App\Models\DistintaSepa;
 use App\Models\DocumentoSocio;
 use App\Models\Donazione;
+use App\Models\Elezione;
 use App\Models\Evento;
 use App\Models\EventoPartecipante;
 use App\Models\FirmaDocumento;
+use App\Models\Importazione;
+use App\Models\ImportazioneErrore;
 use App\Models\Lettera;
 use App\Models\ModelloEsportazione;
+use App\Models\MandatoSepa;
 use App\Models\ModuloOnline;
+use App\Models\Movimento;
 use App\Models\Prenotazione;
 use App\Models\PromemoriaInviato;
+use App\Models\Proposta;
 use App\Models\Quota;
 use App\Models\RegistrazioneProtocollo;
 use App\Models\RichiestaFirma;
@@ -33,6 +42,8 @@ use App\Models\Riunione;
 use App\Models\RiunionePartecipante;
 use App\Models\SedutaAmmissione;
 use App\Models\Socio;
+use App\Models\Squadra;
+use App\Models\SquadraMembro;
 use App\Models\Tessera;
 use App\Models\TesseramentoSportivo;
 use App\Models\Utente;
@@ -41,7 +52,9 @@ use App\Models\VolontarioRegistro;
 use App\Services\Economia\SollecitoQuoteService;
 use App\Services\Lettere\LettereService;
 use App\Settings\MorositaSettings;
+use App\Support\Media\CaricaAllegato;
 use Closure;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -62,6 +75,8 @@ class AttivitaRegistrateTest extends EmailTestCase
     use ModalitaAsd;
 
     private const PASSWORD = 'Lanterna-Velluto-Fiume-42';
+
+    private const IBAN = 'IT60X0542811101000000123456';
 
     private string $cartella;
 
@@ -155,6 +170,51 @@ class AttivitaRegistrateTest extends EmailTestCase
     private function tessera(Socio $socio): Tessera
     {
         return Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'anno_validita' => 2026]);
+    }
+
+    /** Squadra con due atleti, uno senza email. */
+    private function squadra(): Squadra
+    {
+        $this->attivaAsd($this->associazione);
+        $squadra = Squadra::query()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Under 14']);
+        foreach ([$this->socio(), $this->socio(['email' => null])] as $atleta) {
+            SquadraMembro::query()->create(['associazione_id' => $this->associazione->id, 'squadra_id' => $squadra->id, 'socio_id' => $atleta->id, 'ruolo' => SquadraMembro::ATLETA]);
+        }
+
+        return $squadra;
+    }
+
+    private function gara(): Convocazione
+    {
+        $squadra = $this->squadra();
+        $gara = Convocazione::query()->create(['associazione_id' => $this->associazione->id, 'squadra_id' => $squadra->id, 'titolo' => 'Contro il Borgo', 'inizio' => '2026-12-20 15:00:00', 'rispondi_entro' => '2026-12-18']);
+        foreach ($squadra->membri()->pluck('socio_id') as $atleta) {
+            Convocato::query()->create(['associazione_id' => $this->associazione->id, 'convocazione_id' => $gara->id, 'socio_id' => $atleta, 'stato' => Convocato::PRESENTE]);
+        }
+
+        return $gara;
+    }
+
+    /** @return array<string, mixed> */
+    private function datiGara(string $inizio): array
+    {
+        return ['titolo' => 'Contro il Borgo', 'inizio' => $inizio, 'rispondi_entro' => '2026-12-18'];
+    }
+
+    /** @return array<string, mixed> una quota con il mandato, pronta per la distinta */
+    private function addebito(): array
+    {
+        $this->associazione->sepa()->aggiorna(['creditore' => 'DE98ZZZ09999999999']);
+        $this->associazione->fatturazione()->aggiorna(['iban' => self::IBAN]);
+        $socio = $this->socio();
+        MandatoSepa::query()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'intestatario' => 'X', 'iban' => self::IBAN, 'riferimento' => 'M1', 'firmato_il' => '2026-12-01']);
+
+        return ['addebito_il' => '2026-12-28', 'quote' => [$this->quota($socio)->id]];
+    }
+
+    private function movimento(): Movimento
+    {
+        return Movimento::query()->create(['associazione_id' => $this->associazione->id, 'tipo' => Movimento::TIPO_USCITA, 'importo' => 12, 'data' => '2026-03-01', 'descrizione' => 'Carta', 'metodo' => 'contanti']);
     }
 
     /** Prossima richiesta di un'altra persona. */
@@ -297,6 +357,36 @@ class AttivitaRegistrateTest extends EmailTestCase
                 return route('riunioni.ammissioni.pdf', $riunione);
             }],
             // Sul foglio ci sono sia le prenotazioni sia i soci
+            'registro modifiche' => ['Registro modifiche', Associazione::class, 1, ['tipo', 'dal'], static function (self $t): string {
+                RichiestaFirma::query()->create(['associazione_id' => $t->associazione->id, 'titolo' => 'Privacy', 'impronta' => str_repeat('0', 64), 'scade_il' => '2026-12-31']);
+
+                return route('registro-modifiche.export', ['modello' => 'Documento da firmare', 'dal' => '2026-12-01']);
+            }],
+            'distinta di gara' => ['Distinta di gara', Convocazione::class, 2, [], static fn (self $t): string => route('convocazioni.distinta', $t->gara())],
+            'file SEPA' => ['File SEPA per la banca', DistintaSepa::class, 1, [], static function (self $t): string {
+                $t->come($t->admin)->post(route('sepa.store'), $t->addebito())->assertSessionHasNoErrors();
+
+                return route('sepa.file', DistintaSepa::query()->sole());
+            }],
+            'righe scartate di un\'importazione' => ['Righe scartate di un\'importazione', Socio::class, 2, [], static function (self $t): string {
+                $importazione = Importazione::query()->create(['associazione_id' => $t->associazione->id, 'utente_id' => $t->admin->id, 'tipo' => Importazione::TIPO_SOCI, 'stato' => Importazione::STATO_COMPLETATA, 'nome_file' => 'soci.csv', 'intestazioni' => ['cognome', 'email']]);
+                // Una riga con due errori è una riga sola
+                foreach ([[2, 'cognome'], [2, 'email'], [3, 'email']] as [$riga, $colonna]) {
+                    ImportazioneErrore::query()->create(['importazione_id' => $importazione->id, 'riga' => $riga, 'colonna' => $colonna, 'motivo' => 'Manca', 'dati' => ['Bassi', 'x']]);
+                }
+
+                return route('importazioni.errori-csv', $importazione);
+            }],
+            'report economico' => ['Report economico', Movimento::class, 1, [], static function (self $t): string {
+                $t->movimento();
+
+                return route('report-economico.export', ['dal' => '2026-01-01', 'al' => '2026-12-31']);
+            }],
+            'giustificativi' => ['Giustificativi 2026', Movimento::class, null, [], static function (self $t): string {
+                CaricaAllegato::su($t->movimento(), UploadedFile::fake()->createWithContent('scontrino.pdf', "%PDF-1.4\n%%EOF"));
+
+                return route('prima-nota.giustificativi', ['anno' => 2026]);
+            }],
             'foglio presenze' => ['Foglio presenze', Evento::class, 2, [], static function (self $t): string {
                 $evento = $t->evento();
                 $t->partecipa($evento, $t->socio());
@@ -393,6 +483,17 @@ class AttivitaRegistrateTest extends EmailTestCase
         $this->assertSame(0, Activity::query()->where('event', 'esportato')->count());
     }
 
+    public function test_il_csv_del_registro_non_contiene_la_sua_esportazione(): void
+    {
+        $this->come($this->admin);
+        $csv = fn (): string => $this->get(route('registro-modifiche.export'))->assertOk()->streamedContent();
+        $etichetta = 'Registro modifiche';
+
+        $this->assertStringNotContainsString($etichetta, $csv());
+        $this->assertSame(1, substr_count($csv(), $etichetta));
+        $this->assertSame(2, Activity::query()->where('event', 'esportato')->count());
+    }
+
     // ---- Invii ----
 
     /** @return array<string, array{0: string, 1: int, 2: class-string, 3: Closure(self): array{0: string, 1?: array<string, mixed>}}> oggetto, destinatari, tipo, indirizzo e dati */
@@ -457,6 +558,47 @@ class AttivitaRegistrateTest extends EmailTestCase
                 $t->socio();
 
                 return [route('privacy-registri.testi.avvisa', $t->versione())];
+            }],
+            'documento da firmare' => ['Documento da firmare: Privacy', 2, RichiestaFirma::class, static function (self $t): array {
+                foreach ([[], [], ['email' => null]] as $extra) {
+                    $t->socio($extra);
+                }
+
+                return [route('firme.store'), ['titolo' => 'Privacy', 'scade_il' => '2026-12-31', 'chi' => 'tutti', 'file' => UploadedFile::fake()->createWithContent('privacy.pdf', "%PDF-1.4\n%%EOF")]];
+            }],
+            'altri soci per un documento da firmare' => ['Documento da firmare: Privacy', 1, RichiestaFirma::class, static function (self $t): array {
+                $richiesta = RichiestaFirma::query()->create(['associazione_id' => $t->associazione->id, 'titolo' => 'Privacy', 'impronta' => str_repeat('0', 64), 'scade_il' => '2026-12-31']);
+                // Chi l'ha già ricevuto non si conta
+                FirmaDocumento::query()->create(['associazione_id' => $t->associazione->id, 'richiesta_id' => $richiesta->id, 'socio_id' => $t->socio()->id]);
+                $t->socio();
+
+                return [route('firme.invita', $richiesta), ['chi' => 'tutti']];
+            }],
+            'convocazione di una squadra' => ['Convocazione: Contro il Borgo', 1, Convocazione::class, static function (self $t): array {
+                $squadra = $t->squadra();
+
+                return [route('squadre.convocazioni.store', $squadra), $t->datiGara('2026-12-20T15:00') + ['soci' => $squadra->membri()->pluck('socio_id')->all()]];
+            }],
+            'convocazione cambiata' => ['Convocazione cambiata: Contro il Borgo', 1, Convocazione::class, static fn (self $t): array => [route('convocazioni.update', $t->gara()), $t->datiGara('2026-12-21T15:00') + ['_method' => 'PUT']]],
+            'convocazione annullata' => ['Convocazione annullata: Contro il Borgo', 1, Convocazione::class, static fn (self $t): array => [route('convocazioni.annulla', $t->gara())]],
+            'preavviso di addebito' => ['Preavviso di addebito', 1, DistintaSepa::class, static fn (self $t): array => [route('sepa.store'), $t->addebito() + ['avvisa' => '1']]],
+            'apertura delle candidature' => ['Elezione: apertura delle candidature', 2, Elezione::class, static function (self $t): array {
+                $t->socio();
+                $t->socio();
+                $riunione = Riunione::factory()->assemblea()->create(['associazione_id' => $t->associazione->id, 'data_ora' => '2026-12-20 18:00:00']);
+
+                return [route('riunioni.elezioni.store', $riunione), ['organo' => 'direttivo', 'posti' => 3, 'max_preferenze' => 2, 'durata_mandato_mesi' => 36, 'candidature_dal' => '2026-12-10', 'candidature_al' => '2026-12-15', 'regola_parita' => 'anzianita_iscrizione']];
+            }],
+            'dichiarazioni di interessi' => ['Richiesta delle dichiarazioni di interessi 2026', 1, DichiarazioneInteressi::class, static function (self $t): array {
+                Carica::factory()->create(['associazione_id' => $t->associazione->id, 'socio_id' => $t->socio()->id, 'inizio' => '2026-01-10', 'fine' => null]);
+
+                return [route('conflitti.raccolta'), ['anno' => 2026]];
+            }],
+            'esito di una proposta' => ['Proposta dei soci: Corso di fotografia', 2, Proposta::class, static function (self $t): array {
+                $proposta = Proposta::query()->create(['associazione_id' => $t->associazione->id, 'socio_id' => $t->socio()->id, 'titolo' => 'Corso di fotografia', 'testo' => 'Testo riservato', 'categoria' => 'attivita', 'destinatario' => 'direttivo', 'stato' => Proposta::STATO_DA_ESAMINARE]);
+                $proposta->adesioni()->create(['associazione_id' => $t->associazione->id, 'socio_id' => $t->socio()->id]);
+
+                return [route('proposte.esito', $proposta), ['esito' => 'accolta']];
             }],
             'riepilogo delle donazioni' => ['Riepilogo delle donazioni 2026', 1, Donazione::class, static function (self $t): array {
                 Donazione::factory()->pagata()->create(['associazione_id' => $t->associazione->id, 'donatore_nome' => 'Mario Bassi', 'donatore_email' => 'mario.bassi@example.com', 'pagata_at' => '2026-03-10 10:00:00']);

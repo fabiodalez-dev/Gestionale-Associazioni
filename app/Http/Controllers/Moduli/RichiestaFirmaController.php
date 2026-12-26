@@ -117,6 +117,8 @@ class RichiestaFirmaController extends Controller
 
     private function invitati(RichiestaFirma $richiesta, int $scelti, int $invitati): RedirectResponse
     {
+        Annota::invio($richiesta, 'Documento da firmare: '.$richiesta->titolo, $invitati);
+
         return redirect()->route('firme.show', $richiesta)->with('success', "Link inviato a $invitati soci.".($invitati < $scelti ? ' Gli altri '.($scelti - $invitati).' non hanno un\'email o lo avevano già ricevuto.' : ''));
     }
 }

@@ -11,6 +11,7 @@ use App\Models\Socio;
 use App\Models\Utente;
 use App\Rules\Iban;
 use App\Rules\IdentificativoCreditore;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\Sepa\AddebitiSepa;
 use App\Services\Sepa\FileSepa;
 use App\Settings\SepaSettings;
@@ -119,7 +120,10 @@ class SepaController extends Controller
             return redirect()->route('sepa.show', $distinta)->withErrors(['distinta' => 'Prima togli gli addebiti segnalati qui sotto.']);
         }
 
-        return response($file->genera($distinta, $this->associazione()), 200, [
+        $xml = $file->genera($distinta, $this->associazione());
+        Annota::esportazione($distinta, 'File SEPA per la banca', $distinta->addebiti()->count());
+
+        return response($xml, 200, [
             'Content-Type' => 'application/xml',
             'Content-Disposition' => 'attachment; filename="sepa-'.$distinta->addebito_il->toDateString().'.xml"',
         ]);

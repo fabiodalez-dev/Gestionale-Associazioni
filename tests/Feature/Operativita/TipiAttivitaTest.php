@@ -118,7 +118,7 @@ class TipiAttivitaTest extends TestCase
             foreach ($chiamate as $c) {
                 $trovati++;
                 // Una variabile porta il nome del suo modello, salvo queste
-                $nome = $c[1] !== '' ? $c[1] : ['attivita' => 'Corso', 'versione' => 'VersioneTesto', 'riga' => 'ComunicazioneProgrammata', 'modulo' => 'ModuloOnline', 'richiesta' => 'RichiestaFirma', 'seduta' => 'SedutaAmmissione'][$c[2]] ?? ucfirst($c[2]);
+                $nome = $c[1] !== '' ? $c[1] : ['attivita' => 'Corso', 'versione' => 'VersioneTesto', 'riga' => 'ComunicazioneProgrammata', 'modulo' => 'ModuloOnline', 'richiesta' => 'RichiestaFirma', 'seduta' => 'SedutaAmmissione', 'distinta' => 'DistintaSepa', 'bloccata' => 'Convocazione'][$c[2]] ?? ucfirst($c[2]);
                 $this->assertContains($nome, $elencati, $f->getRelativePathname());
             }
         }

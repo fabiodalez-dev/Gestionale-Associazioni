@@ -66,6 +66,7 @@ class ConflittoController extends Controller
 
         $anno = $this->anno($request);
         $inviati = $this->conflitti->avviaRaccolta($this->associazione($request), $anno);
+        Annota::invio(DichiarazioneInteressi::class, "Richiesta delle dichiarazioni di interessi {$anno}", $inviati);
 
         return redirect()
             ->route('conflitti.index', ['anno' => $anno])

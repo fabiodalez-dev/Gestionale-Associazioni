@@ -269,7 +269,9 @@ class AttivitaOperatoriTest extends EmailTestCase
         $presidente = $this->creaOperatore();
         $presidente->syncRoles(['presidente']);
         $presidente->roles->first()->revokePermissionTo('iscrizioni.view');
-        $pagina = $this->pagina($presidente->fresh())->assertDontSee('Ada Accolta');
+        // Il nome resta nella riga del socio, che può leggere: le domande no
+        $pagina = $this->pagina($presidente->fresh())->assertDontSee('Delibera 7/2026');
+        $this->assertNotContains('Domanda di iscrizione', array_column($pagina->viewData('righe'), 'tipo'));
         $this->assertNotContains('Domanda di iscrizione', array_merge(...array_values($pagina->viewData('aree'))));
     }
 

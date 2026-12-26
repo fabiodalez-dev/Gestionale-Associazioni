@@ -15,6 +15,8 @@
     'use strict';
 
     const LINGUA = 'it-IT';
+    // Testo che l'editor mette in un blocco appena trascinato
+    const SEGNAPOSTO = 'Insert your text here';
     const LOCALE = { langs: [LINGUA], processLocally: true };
     const SILENZIO_MS = 30000;
     // Dopo lo stop il browser consegna le ultime parole: oltre questo tempo non si aspettano più
@@ -125,6 +127,12 @@
                 // Come textnode l'editor lo tratta da testo, mai da HTML
                 const scelto = editor.getSelected();
                 if (scelto && scelto.isInstanceOf('text')) {
+                    // Un blocco non ancora modificato tiene il testo a parte, e nell'email non uscirebbe insieme alla frase
+                    const intatto = scelto.get('content');
+                    if (intatto) {
+                        scelto.set('content', '');
+                        scelto.components(intatto === SEGNAPOSTO ? '' : intatto);
+                    }
                     scelto.append({ type: 'textnode', content: conSpazi(scelto.getEl() ? scelto.getEl().textContent : '', testo, '') });
                 } else {
                     editor.select(editor.addComponents({ type: 'text', tagName: 'p', components: [{ type: 'textnode', content: testo }] })[0], { scroll: true });
@@ -210,7 +218,7 @@
             const questa = {
                 ascolta: true,
                 contiene: function (el) { return nodo.contains(el) || riquadro.contains(el); },
-                /** subito: butta anche le ultime parole, per esempio perché il modulo sta partendo. */
+                /** subito: non aspetta il browser, per esempio perché il modulo sta partendo. */
                 ferma: function (testo, subito) {
                     if (subito) {
                         chiudi(testo);
@@ -232,6 +240,10 @@
                 }
                 finita = true;
                 clearTimeout(timer);
+                // Le parole già mostrate non si perdono: chi preme «Salva» le ha viste
+                if (bozza.textContent) {
+                    campo.scrivi(bozza.textContent);
+                }
                 if (finestra) {
                     finestra.removeEventListener('keydown', esc, true);
                 }
@@ -269,6 +281,7 @@
                     if (!e.results[i].isFinal) {
                         provvisorio.push(testo);
                     } else if (testo && !campo.scrivi(testo)) {
+                        bozza.textContent = '';
                         questa.ferma('Il campo è pieno: le ultime parole non ci sono entrate.', true);
                         return;
                     }

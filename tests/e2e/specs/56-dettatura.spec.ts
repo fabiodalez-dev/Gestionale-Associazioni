@@ -170,6 +170,22 @@ test.describe.serial('Dettatura vocale', () => {
         expect((await leggi(page)).avvii).toEqual([true]);
     });
 
+    test('salvando subito, le ultime parole restano nel verbale', async ({ page }) => {
+        await browserFinto(page);
+        await nuovoVerbale(page);
+        const titolo = `Dettato ${Date.now()}`;
+        await page.locator('#titolo').fill(titolo);
+        await page.locator('#data_riunione').fill('2026-12-01');
+        await detta(page, 'Deliberazioni').click();
+        await expect(stato(page, 'Deliberazioni')).toHaveText(/Sto ascoltando/);
+        await di(page, 'finale', 'Prima frase.');
+        await di(page, 'provvisorio', 'Ultima frase detta');
+        const invio = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/verbali'));
+        // Direttamente l'invio, senza dare al browser il tempo di chiudere la frase
+        await page.locator('#deliberazioni').evaluate((el: HTMLTextAreaElement) => el.form?.requestSubmit());
+        expect(new URLSearchParams((await invio).postData() ?? '').get('deliberazioni')).toBe('Prima frase. Ultima frase detta');
+    });
+
     test('si ferma con Esc, cambiando campo, con un errore e dopo un lungo silenzio', async ({ page }) => {
         await browserFinto(page);
         await page.clock.install();
@@ -259,6 +275,24 @@ test.describe.serial('Dettatura vocale', () => {
         await expect(blocco).toHaveText('Buongiorno Cari soci <b>tutti</b> ci vediamo sabato');
         await blocco.press('Escape');
         await expect(pulsante).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    test('in un blocco appena trascinato resta solo il testo dettato', async ({ page }) => {
+        await browserFinto(page);
+        await page.goto('/comunicazioni');
+        await expect(detta(page, 'Testo dell\'email')).toBeVisible();
+        const html = () => page.evaluate(() => (window as unknown as { grapesjs: { editors: { getHtml: () => string }[] } }).grapesjs.editors[0].getHtml());
+        await page.evaluate(() => {
+            const editor = (window as unknown as { grapesjs: { editors: { select: (c: unknown) => void; addComponents: (c: unknown) => unknown[] }[] } }).grapesjs.editors[0];
+            editor.select(editor.addComponents({ type: 'text', content: 'Insert your text here' })[0]);
+        });
+        await detta(page, 'Testo dell\'email').click();
+        await expect(stato(page, 'Testo dell\'email')).toHaveText(/Sto ascoltando/);
+        await di(page, 'finale', 'Ci vediamo sabato');
+        await expect(page.frameLocator('#gjs-editor iframe.gjs-frame').locator('body')).toContainText('Ci vediamo sabato');
+        await expect(page.frameLocator('#gjs-editor iframe.gjs-frame').locator('body')).not.toContainText('Insert your text here');
+        expect(await html()).toContain('Ci vediamo sabato');
+        expect(await html()).not.toContain('Insert your text here');
     });
 
     test('da telefono, nella scheda del socio, il modulo non scorre di lato', async ({ page }) => {

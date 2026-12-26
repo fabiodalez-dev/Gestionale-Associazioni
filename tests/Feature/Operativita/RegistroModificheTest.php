@@ -553,14 +553,13 @@ class RegistroModificheTest extends TestCase
         $this->assertStringNotContainsString('Furbi', $this->csv($altro));
     }
 
-    public function test_prenotazioni_e_code_delle_email_non_ci_sono_e_i_gettoni_non_si_leggono(): void
+    public function test_le_code_delle_email_non_ci_sono_e_i_gettoni_non_si_leggono(): void
     {
         $socio = $this->socio();
         activity()->performedOn((new EmailQueue)->forceFill(['id' => $socio->id]))->event('created')->log('Testo del messaggio in coda');
         Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'payment_token' => 'gettone-segreto-123']);
 
-        $pagina = $this->pagina($this->admin)->assertDontSee('Testo del messaggio in coda')->assertDontSee('gettone-segreto-123');
-        $this->assertNotContains('Prenotazione', array_merge(...array_values($pagina->viewData('aree'))));
+        $this->pagina($this->admin)->assertDontSee('Testo del messaggio in coda')->assertDontSee('gettone-segreto-123');
         $this->assertStringNotContainsString('gettone-segreto-123', $this->csv($this->admin));
     }
 

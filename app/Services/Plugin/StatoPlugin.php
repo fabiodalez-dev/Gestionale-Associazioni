@@ -70,7 +70,8 @@ class StatoPlugin
     private function cambia(callable $come): void
     {
         File::ensureDirectoryExists(dirname($this->file()));
-        $lock = @fopen($this->file().'.lock', 'c');
+        // Creato da un altro utente (terminale o cron) può essere di sola lettura: per il blocco basta
+        $lock = @fopen($this->file().'.lock', 'c') ?: @fopen($this->file().'.lock', 'r');
         if ($lock === false || ! flock($lock, LOCK_EX)) {
             throw new PluginNonValido('Non riesco a scrivere '.$this->file().': controlla i permessi della cartella.');
         }

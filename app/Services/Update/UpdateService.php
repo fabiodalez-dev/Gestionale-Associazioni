@@ -361,10 +361,13 @@ class UpdateService
             // 6. Post-installazione
             $this->postInstallazione();
             $this->manutenzione(false);
-            $this->riaccendiPlugin();
 
             $log->update(['stato' => UpdateLog::STATO_COMPLETATO, 'completato_at' => now()]);
             $this->pulisci([$estrazione, $backupFile, $zipScaricato]);
+
+            // L'aggiornamento è chiuso: se qui il processo si interrompe i file non tornano indietro
+            $this->copiaIniziata = false;
+            $this->riaccendiPlugin();
 
             return ['success' => true, 'error' => null, 'log_id' => $log->id, 'versione' => $versione];
         } catch (\Throwable $e) {

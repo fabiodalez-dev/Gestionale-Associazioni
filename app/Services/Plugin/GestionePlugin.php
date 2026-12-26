@@ -2,6 +2,7 @@
 
 namespace App\Services\Plugin;
 
+use App\Support\LockNominato;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -9,6 +10,8 @@ use Throwable;
 /** Accende, spegne e riprova i plugin. */
 class GestionePlugin
 {
+    private const LOCK = 'plugin';
+
     public function __construct(
         private readonly CatalogoPlugin $catalogo,
         private readonly StatoPlugin $stato,
@@ -18,8 +21,18 @@ class GestionePlugin
         private readonly CaricaPlugin $carica,
     ) {}
 
-    /** @throws PluginNonValido se non si può: il plugin resta spento */
+    /** @throws PluginNonValido se non si può: il plugin resta com'era */
     public function accendi(string $nome): Manifesto
+    {
+        $plugin = null;
+        LockNominato::tenta(self::LOCK, function () use ($nome, &$plugin): void {
+            $plugin = $this->provaEAccendi($nome);
+        });
+
+        return $plugin ?? throw new ProvaImpossibile('Un\'altra accensione o verifica è in corso: riprova tra un minuto.');
+    }
+
+    private function provaEAccendi(string $nome): Manifesto
     {
         if (! config('plugin.attivi')) {
             throw new ProvaImpossibile('I plugin sono tutti spenti da PLUGIN_ATTIVI nel file .env.');
@@ -33,7 +46,8 @@ class GestionePlugin
         try {
             $this->migrazioni->esegui($plugin);
         } catch (Throwable $e) {
-            throw new PluginNonValido('Le tabelle del plugin non si sono create: '.$e->getMessage(), previous: $e);
+            $motivo = 'Le tabelle del plugin non si sono create: '.$e->getMessage();
+            throw CaricaPlugin::databaseFermo($e) ? new ProvaImpossibile($motivo, previous: $e) : new PluginNonValido($motivo, previous: $e);
         }
         $this->permessi->crea($plugin);
         $this->stato->accendi($plugin, $gestionale);
@@ -60,12 +74,30 @@ class GestionePlugin
     public function verifica(): array
     {
         $esiti = [];
+        // Dopo un aggiornamento può partire anche dal cron nello stesso momento: ne lavora una sola
+        LockNominato::tenta(self::LOCK, function () use (&$esiti): void {
+            $esiti = $this->riprova();
+        });
+
+        return $esiti;
+    }
+
+    /** @return array<string, ?string> */
+    private function riprova(): array
+    {
+        $esiti = [];
         foreach ($this->catalogo->elenco() as $nome => $plugin) {
             if (! $plugin['acceso'] || $plugin['stato'] === 'acceso') {
                 continue;
             }
+            if ($plugin['manifesto'] === null) {
+                // Cartella sparita o a metà di una copia: non si carica, e quando torna si riprova
+                $esiti[$nome] = $plugin['motivo'];
+
+                continue;
+            }
             try {
-                $this->accendi($nome);
+                $this->provaEAccendi($nome);
                 $esiti[$nome] = null;
             } catch (ProvaImpossibile $e) {
                 // Resta fermo ma non spento: riparte appena la prova si può fare

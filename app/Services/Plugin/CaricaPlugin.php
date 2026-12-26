@@ -70,9 +70,19 @@ class CaricaPlugin
      */
     public function eccezione(Throwable $e): void
     {
-        $nome = $this->colpevole($e);
-        if ($nome !== null && ! $this->app->runningInConsole() && ! $this->nelleSuePagine($nome)) {
-            $this->ferma($nome, $e->getMessage());
+        if ($this->app->runningInConsole()) {
+            return;
+        }
+        // Le viste mettono l'errore vero dentro un altro
+        for ($errore = $e; $errore !== null; $errore = $errore->getPrevious()) {
+            $nome = $this->colpevole($errore);
+            if ($nome !== null) {
+                if (! $this->nelleSuePagine($nome)) {
+                    $this->ferma($nome, $errore->getMessage());
+                }
+
+                return;
+            }
         }
     }
 
@@ -183,15 +193,9 @@ class CaricaPlugin
     /** Il plugin del primo file che non è di una libreria, dove l'errore è nato. */
     private function colpevole(Throwable $e): ?string
     {
-        for ($errore = $e; $errore !== null; $errore = $errore->getPrevious()) {
-            foreach ([$errore->getFile(), ...array_column($errore->getTrace(), 'file')] as $file) {
-                if (! str_starts_with($file, base_path('vendor').DIRECTORY_SEPARATOR)) {
-                    $nome = $this->pluginDelFile($file);
-                    if ($nome !== null) {
-                        return $nome;
-                    }
-                    break;
-                }
+        foreach ([$e->getFile(), ...array_column($e->getTrace(), 'file')] as $file) {
+            if (! str_starts_with($file, base_path('vendor').DIRECTORY_SEPARATOR)) {
+                return $this->pluginDelFile($file);
             }
         }
 

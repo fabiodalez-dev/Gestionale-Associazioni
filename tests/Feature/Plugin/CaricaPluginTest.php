@@ -5,6 +5,7 @@ namespace Tests\Feature\Plugin;
 use App\Models\Utente;
 use App\Services\Plugin\CaricaPlugin;
 use App\Services\Plugin\StatoPlugin;
+use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
@@ -26,6 +27,7 @@ class CaricaPluginTest extends TestCase
     {
         parent::setUp();
         $this->preparaPlugin();
+        (new RolesSeeder)->run();
     }
 
     private function conPagina(): string

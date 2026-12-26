@@ -42,12 +42,12 @@ class VisiteController
 
     public function impostazioni(): View
     {
-        return view('registro-visite::impostazioni', ['nota' => Impostazione::query()->first()?->nota]);
+        return view('registro-visite::impostazioni', ['impostazione' => Impostazione::query()->first() ?? new Impostazione]);
     }
 
     public function salva(Request $request): RedirectResponse
     {
-        $dati = $request->validate(['nota' => ['nullable', 'string', 'max:200']]);
+        $dati = $request->validate(['nota' => ['nullable', 'string', 'max:200'], 'mesi' => ['nullable', 'integer', 'between:1,120']]);
         (Impostazione::query()->first() ?? new Impostazione)->fill($dati)->save();
 
         return redirect()->route('plugin.registro-visite.impostazioni')->with('success', 'Impostazioni salvate.');

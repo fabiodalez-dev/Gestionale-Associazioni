@@ -9,6 +9,7 @@ use App\Models\Socio;
 use App\Models\TagAssociazione;
 use App\Models\Utente;
 use App\Plugin\Agganci;
+use App\Plugin\DoveAttivo;
 use App\Services\Plugin\AmbitiPlugin;
 use App\Services\Plugin\PermessiPlugin;
 use Database\Seeders\RolesSeeder;
@@ -115,6 +116,19 @@ class AmbitiPluginTest extends TestCase
 
         $this->ambiti->apriATutte($this->nome);
         $this->assertSame(3, $this->ambiti->associazioni($this->nome)->count());
+    }
+
+    public function test_un_plugin_sa_in_quali_associazioni_vale(): void
+    {
+        $spenta = Associazione::factory()->create(['attiva' => false]);
+        $dove = app(DoveAttivo::class);
+        $this->assertEqualsCanonicalizing([$this->dentro->associazione_id, $this->fuori->associazione_id], $dove->associazioni($this->nome)->modelKeys());
+
+        $this->ambiti->limita($this->nome, [$this->tag('Sportive', $this->dentro)->id], [$spenta->id]);
+
+        $this->assertSame([$this->dentro->associazione_id], $dove->associazioni($this->nome)->modelKeys());
+        $this->assertTrue($dove->in($this->nome, $this->dentro->associazione_id));
+        $this->assertFalse($dove->in($this->nome, $this->fuori->associazione_id));
     }
 
     public function test_chi_entra_nel_tag_lo_riceve_e_chi_esce_lo_perde(): void

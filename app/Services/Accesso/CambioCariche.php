@@ -58,7 +58,8 @@ class CambioCariche
             $nuovi['sedi'] = $sedi;
         }
         if ($nuovi !== []) {
-            activity()->causedBy($autore)->performedOn($utente)->event('cariche_cambiate')
+            // Senza autore è il sistema: all'accesso il pacchetto metterebbe la persona che entra
+            activity()->causedByAnonymous()->causedBy($autore)->performedOn($utente)->event('cariche_cambiate')
                 ->withChanges(['old' => $vecchi, 'attributes' => $nuovi])
                 ->withProperties(array_filter(['associazione_id' => $associazioneId ?? $utente->associazione_id]))
                 ->log('cariche_cambiate');

@@ -101,7 +101,11 @@ class AttestatoPartecipazioneController extends Controller
             ->orderBy(Socio::query()->withoutGlobalScopes()->select('cognome')->whereColumn('soci.id', 'attestati_partecipazione.socio_id'))->orderBy('id')
             ->forPage($gruppo, AttestatiPartecipazione::PER_SCARICO);
 
-        Annota::esportazione($attivita, 'Attestati di partecipazione', $attestati);
+        // Il conto di Annota non guarda i gruppi; un gruppo vuoto non dà nessun file
+        $quanti = count((clone $attestati)->pluck('id'));
+        if ($quanti > 0) {
+            Annota::esportazione($attivita, 'Attestati di partecipazione', $quanti);
+        }
 
         return $this->attestati->scarica($this->associazione($attivita), $attestati, 'attestati'.($gruppo > 1 ? '_'.$gruppo : ''));
     }

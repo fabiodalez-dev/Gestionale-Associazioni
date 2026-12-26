@@ -94,10 +94,12 @@ class PresenzeController extends Controller
             ->select('eventi_partecipanti.*')
             ->get();
 
+        $prenotazioni = $this->prenotazioniConfermate($evento);
+
         $pdf = Pdf::loadView('eventi-vita.pdf.foglio-presenze', [
             'evento' => $evento,
             'associazione' => $evento->associazione,
-            'prenotazioni' => $this->prenotazioniConfermate($evento),
+            'prenotazioni' => $prenotazioni,
             'partecipanti' => $partecipanti,
         ])
             ->setPaper('a4', 'portrait')
@@ -105,7 +107,7 @@ class PresenzeController extends Controller
 
         $filename = 'foglio-presenze-'.str($evento->titolo ?: 'evento')->slug().'.pdf';
 
-        Annota::esportazione($evento, 'Foglio presenze', $partecipanti->count());
+        Annota::esportazione($evento, 'Foglio presenze', $prenotazioni->count() + $partecipanti->count());
 
         return $pdf->stream($filename);
     }

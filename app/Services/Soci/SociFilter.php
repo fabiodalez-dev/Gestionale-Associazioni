@@ -232,7 +232,8 @@ class SociFilter
         $oggi = Carbon::today()->toDateString();
 
         // Filtro stato tessera (default 'attive'), saltato per gli stati pending (spec §1.9)
-        if ($status !== 'pending' && ! in_array($status, $statiPending, true)) {
+        // e per chi non è stato ammesso: una tessera non l'ha mai avuta
+        if ($status !== 'pending' && ! in_array($status, [...$statiPending, Socio::STATO_NON_AMMESSO], true)) {
             if ($this->params['tessera_stato'] === 'attive') {
                 $query->whereHas('ultimaTessera', function (Builder $t) use ($oggi) {
                     $t->where('stato', 'Attiva')

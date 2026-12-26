@@ -18,7 +18,7 @@
         <div class="d-flex flex-wrap gap-2">
             @if ($esame['spostabili'] > 0)
                 <form method="POST" action="{{ route('configurazioni.anno-sociale.emesse-prima') }}"
-                      data-conferma="Passare al {{ $prima }} tessere e quote di {{ $esame['spostabili'] === 1 ? 'un socio' : $esame['spostabili'].' soci' }}?{{ $precedenti === '' ? '' : ' '.$precedenti }}">
+                      data-conferma="Passare al {{ $prima }} tessere e quote di {{ $esame['spostabili'] === 1 ? 'un socio' : $esame['spostabili'].' soci' }}?{{ $precedenti === '' ? '' : ' '.$precedenti }} Lo spostamento non si può annullare, nemmeno tornando all'anno solare.">
                     @csrf
                     <input type="hidden" name="anno" value="{{ $riga['anno'] }}">
                     <input type="hidden" name="scelta" value="{{ \App\Http\Requests\Struttura\TessereEmessePrimaRequest::ANNO_PRIMA }}">

@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Plugin;
 
-use App\Models\Utente;
 use App\Services\Plugin\CaricaPlugin;
 use App\Services\Plugin\StatoPlugin;
 use Database\Seeders\RolesSeeder;
@@ -44,7 +43,7 @@ class CaricaPluginTest extends TestCase
         $url = route("plugin.{$nome}.index");
         $this->assertStringEndsWith("/plugin/{$nome}", $url);
         $this->get($url)->assertRedirect(route('login'));
-        $this->actingAs(Utente::factory()->adminAssociazione()->create())->get($url)->assertOk()->assertSee('Pagina del plugin');
+        $this->actingAs($this->amministratore())->get($url)->assertOk()->assertSee('Pagina del plugin');
     }
 
     public function test_spento_o_con_plugin_attivi_falso_o_in_manutenzione_non_si_carica(): void

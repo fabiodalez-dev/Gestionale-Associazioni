@@ -32,7 +32,8 @@
                             <div class="mb-1">
                                 <label class="form-label" for="invia-email-corpo">Messaggio *</label>
                                 <textarea class="form-control" id="invia-email-corpo" name="corpo"
-                                          rows="8" required>{{ old('corpo') }}</textarea>
+                                          rows="8" required data-dettatura>{{ old('corpo') }}</textarea>
+                                @include('partials.dettatura')
                             </div>
                         </div>
                         <div class="modal-footer">

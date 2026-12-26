@@ -96,7 +96,8 @@
     </div>
 
     @error('corpo_html')<div class="alert alert-danger">{{ $message }}</div>@enderror
-    <div id="gjs-editor"></div>
+    @include('partials.dettatura')
+    <div id="gjs-editor" data-dettatura="Testo dell'email"></div>
 
     <div class="mt-3">
         @include('email.partials.invia-dal')

@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Models\Associazione;
 use App\Models\Utente;
 use App\Policies\Concerns\AuthorizesModulePermissions;
+use App\Settings\DettaturaSettings;
 use App\Support\PerimetroSedi;
 
 /**
@@ -59,6 +60,14 @@ class AssociazionePolicy
 
         return $utente->isAdminAssociazione()
             && $utente->associazione_id === $associazione->id;
+    }
+
+    /** Dettatura vocale: accesa dall'associazione e solo per chi ha il permesso. */
+    public function usaDettatura(Utente $utente, Associazione $associazione): bool
+    {
+        return ($utente->isSuperAdmin() || $utente->associazione_id === $associazione->id)
+            && $this->allowed($utente, 'dettatura.usa', self::FALLBACK_STRUTTURA)
+            && $associazione->impostazioni(DettaturaSettings::class)->attiva;
     }
 
     /**

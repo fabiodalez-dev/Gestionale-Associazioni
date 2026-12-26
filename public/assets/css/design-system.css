@@ -1858,3 +1858,18 @@ details.card[open] > summary::after { transform: rotate(180deg); }
 @media (pointer: coarse) {
     .btn.scatta-foto { display: inline-flex; align-items: center; }
 }
+
+/* ----------------------------------------------------------------------------
+   Dettatura vocale (dettatura.js): pulsante e stato accanto al campo
+---------------------------------------------------------------------------- */
+.dettatura { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0; font-size: 0.8125rem; }
+.dettatura-stato { color: var(--ds-text-muted); }
+.dettatura-stato.errore, .dettatura.ascolta .dettatura-stato { color: var(--ds-danger-ink); font-weight: 500; }
+.dettatura.ascolta .dettatura-stato::before {
+    content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px;
+    border-radius: 50%; background: var(--ds-danger); animation: dettatura-battito 1.4s ease-in-out infinite;
+}
+.dettatura-bozza { flex-basis: 100%; color: var(--ds-text-muted); font-style: italic; }
+.dettatura-bozza:empty { display: none; }
+.dettatura-campo { outline: 2px solid var(--ds-danger); outline-offset: 2px; }
+@keyframes dettatura-battito { 50% { opacity: 0.35; } }

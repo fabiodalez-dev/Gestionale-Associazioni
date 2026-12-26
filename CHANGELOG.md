@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Dettatura vocale.** Sotto i testi lunghi di verbali, comunicazioni, annunci, lettere ed email a un socio può comparire il pulsante «Detta»: si parla e il testo entra dove sta il cursore. L'audio non lascia il dispositivo: se il browser non sa riconoscere la voce lì, il pulsante non compare, e a ogni errore ci si ferma senza provare altrove. È spenta: la accende l'amministratore in Configurazioni, «Dettatura vocale», e la usa solo lui finché non dà ad altri il ruolo nuovo con lo stesso nome. Il microfono resta bloccato in tutte le altre pagine e per tutti gli altri. Serve un computer con Chrome dalla versione 139 o Firefox dalla 160 (#213).
+
 ## [0.15.0] - 2026-12-26
 
 Installazione e accessi: backup anche fuori dal server, doppio fattore per lo staff, testo più grande, mezzi e attrezzature, azioni esterne. 7 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione.

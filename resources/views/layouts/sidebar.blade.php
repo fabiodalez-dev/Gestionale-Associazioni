@@ -669,6 +669,11 @@
                 </a>
             </li>
             <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('gestione-plugin.*') ? 'active' : '' }}" href="{{ $nav('gestione-plugin.index') }}">
+                    <i class="bi bi-puzzle"></i>Plugin
+                </a>
+            </li>
+            <li class="nav-item">
                 <a class="nav-link {{ request()->routeIs('job-falliti.*') ? 'active' : '' }}" href="{{ $nav('job-falliti.index') }}">
                     <i class="bi bi-exclamation-octagon"></i>Job falliti
                 </a>

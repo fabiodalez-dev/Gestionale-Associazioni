@@ -61,7 +61,7 @@ class GestionePlugin
     {
         $esiti = [];
         foreach ($this->catalogo->elenco() as $nome => $plugin) {
-            if ($plugin['stato'] !== 'da verificare' && ! ($plugin['stato'] === 'non valido' && isset($this->stato->accesi()[$nome]))) {
+            if (! $plugin['acceso'] || $plugin['stato'] === 'acceso') {
                 continue;
             }
             try {

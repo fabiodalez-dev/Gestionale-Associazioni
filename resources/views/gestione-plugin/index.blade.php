@@ -50,7 +50,7 @@
                 @method('PUT')
                 <h3 class="h6">Chi lo può usare</h3>
                 <p class="small text-muted">Gli amministratori possono sempre tutto. La scelta vale per tutte le associazioni.</p>
-                @foreach ($m->permessi as $azione => $permesso)
+                @foreach (array_intersect_key($m->permessi, $assegnati[$nome]) as $azione => $permesso)
                     <fieldset class="mb-3">
                         <legend class="fs-6">{{ $permesso['titolo'] }}</legend>
                         @foreach ($ruoli as $ruolo => $r)

@@ -126,10 +126,34 @@ class PaginaPluginTest extends TestCase
         $this->assertSame(0, Activity::query()->where('event', 'acceso')->count());
     }
 
+    public function test_se_lo_stato_non_si_scrive_spegni_lo_dice(): void
+    {
+        $nome = $this->acceso($this->plugin());
+        File::delete(config('plugin.stato').'.lock');
+        File::makeDirectory(config('plugin.stato').'.lock');
+
+        $this->actingAs($this->super)->post(route('gestione-plugin.spegni', $nome))->assertSessionHas('error', fn (string $m): bool => str_contains($m, 'controlla i permessi'));
+    }
+
+    public function test_i_permessi_nuovi_si_scelgono_solo_dopo_la_verifica(): void
+    {
+        $this->prova();
+        $nome = $this->plugin(self::PERMESSI);
+        app(GestionePlugin::class)->accendi($nome);
+        // Versione nuova copiata sul server, con un permesso in più
+        $this->plugin(['versione' => '1.1.0', 'permessi' => self::PERMESSI['permessi'] + ['elimina' => ['titolo' => 'Eliminare le visite', 'ruoli' => []]]], nome: $nome);
+        $this->actingAs($this->super)->get(route('gestione-plugin.index'))->assertSee('Vedere le visite')->assertDontSee('Eliminare le visite');
+
+        app(GestionePlugin::class)->verifica();
+
+        $this->get(route('gestione-plugin.index'))->assertSee('Vedere le visite')->assertSee('Eliminare le visite');
+    }
+
     public function test_un_plugin_acceso_con_la_cartella_sparita_si_puo_spegnere(): void
     {
         $nome = $this->acceso($this->plugin());
         File::deleteDirectory($this->cartellaPlugin.'/plugins/'.$nome);
+        $this->carica();
 
         $this->actingAs($this->super)->get(route('gestione-plugin.index'))->assertOk()->assertSee(route('gestione-plugin.spegni', $nome));
         $this->post(route('gestione-plugin.spegni', $nome))->assertSessionHas('success');

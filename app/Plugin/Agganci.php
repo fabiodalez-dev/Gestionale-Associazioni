@@ -13,6 +13,8 @@ use Throwable;
  *
  * Ogni voce porta a una pagina del plugin, per nome della rotta, e compare
  * solo a chi ha il permesso.
+ *
+ * @api usata dai plugin e dalle viste: sidebar, scheda ed elenco dei soci, configurazioni
  */
 class Agganci
 {

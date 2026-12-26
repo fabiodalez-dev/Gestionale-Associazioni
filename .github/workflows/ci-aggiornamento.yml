@@ -30,7 +30,7 @@ jobs:
       matrix:
         # La prima release (tutte le migration, updater non più correggibile)
         # e le versioni da cui chi usa l'app può aggiornare oggi.
-        da: [v0.1.0, v0.4.0, v0.5.0, v0.5.1, v0.5.3, v0.6.0, v0.6.1, v0.7.0, v0.8.0, v0.9.0, v0.10.0, v0.11.0, v0.11.1, v0.12.0, v0.13.0, v0.14.0, v0.15.0]
+        da: [v0.1.0, v0.4.0, v0.5.0, v0.5.1, v0.5.3, v0.6.0, v0.6.1, v0.7.0, v0.8.0, v0.9.0, v0.10.0, v0.11.0, v0.11.1, v0.12.0, v0.13.0, v0.14.0, v0.15.0, v0.16.0]
     permissions:
       contents: read # Legge il codice e scarica il pacchetto di partenza.
 

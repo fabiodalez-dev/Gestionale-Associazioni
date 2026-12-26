@@ -48,7 +48,8 @@ class ProvaPlugin
         if (! $processo->isSuccessful() || ! str_contains($processo->getOutput(), $parola)) {
             $detto = trim((string) preg_replace('/\s+/', ' ', $processo->getErrorOutput().' '.$processo->getOutput()));
             $motivo = 'La prova di avvio non è riuscita: '.Str::limit($detto !== '' ? $detto : 'il plugin ha chiuso il programma', 600);
-            throw CaricaPlugin::databaseFermo(new PDOException($detto)) ? new ProvaImpossibile($motivo) : new PluginNonValido($motivo);
+            // Senza SQLSTATE non è il database: «No such file or directory» lo dice anche un require sbagliato
+            throw str_contains($detto, 'SQLSTATE') && CaricaPlugin::databaseFermo(new PDOException($detto)) ? new ProvaImpossibile($motivo) : new PluginNonValido($motivo);
         }
     }
 }

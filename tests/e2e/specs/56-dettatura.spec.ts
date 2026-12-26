@@ -295,6 +295,50 @@ test.describe.serial('Dettatura vocale', () => {
         expect(await html()).not.toContain('Insert your text here');
     });
 
+    test('nell\'editor il testo aperto perde l\'esempio e tiene le ultime parole al cursore', async ({ page }) => {
+        await browserFinto(page);
+        await page.goto('/comunicazioni');
+        const pulsante = detta(page, 'Testo dell\'email');
+        await expect(pulsante).toBeVisible();
+        const corpo = page.frameLocator('#gjs-editor iframe.gjs-frame').locator('body');
+        const html = () => page.evaluate(() => (window as unknown as { grapesjs: { editors: { getHtml: () => string }[] } }).grapesjs.editors[0].getHtml());
+        const apri = async (testo: string) => {
+            await page.evaluate((content) => {
+                const editor = (window as unknown as { grapesjs: { editors: { select: (c: unknown) => void; addComponents: (c: unknown) => unknown[] }[] } }).grapesjs.editors[0];
+                editor.select(editor.addComponents({ type: 'text', tagName: 'p', content })[0]);
+            }, testo);
+            const blocco = corpo.locator('p', { hasText: testo });
+            await blocco.dispatchEvent('dblclick');
+            await expect(blocco).toHaveAttribute('contenteditable', 'true');
+            await blocco.press('ControlOrMeta+Home');
+            return blocco;
+        };
+
+        // Aperto in modifica, come dopo averlo trascinato con il mouse
+        await apri('Insert your text here');
+        await pulsante.click();
+        await expect(stato(page, 'Testo dell\'email')).toHaveText(/Sto ascoltando/);
+        await di(page, 'finale', 'Ci vediamo sabato');
+        await expect(corpo).toContainText('Ci vediamo sabato');
+        await page.locator('#subject').click();
+        await expect(pulsante).toHaveAttribute('aria-pressed', 'false');
+        expect(await html()).toContain('Ci vediamo sabato');
+        expect(await html()).not.toContain('Insert your text here');
+
+        // Le parole ancora provvisorie restano al cursore anche se il clic chiude il testo
+        const blocco = await apri('Inizio fine');
+        for (let i = 0; i < 6; i++) {
+            await blocco.press('ArrowRight');
+        }
+        await pulsante.click();
+        await expect(stato(page, 'Testo dell\'email')).toHaveText(/Sto ascoltando/);
+        await di(page, 'finale', 'uno');
+        await di(page, 'provvisorio', 'due');
+        await page.locator('#subject').click();
+        await expect(corpo).toContainText('Inizio uno due fine');
+        expect(await html()).toContain('Inizio uno due fine');
+    });
+
     test('da telefono, nella scheda del socio, il modulo non scorre di lato', async ({ page }) => {
         await browserFinto(page);
         const { socio_id: socio } = creaSocioConTessera(emailUnica('dettatura'));

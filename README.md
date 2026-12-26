@@ -235,7 +235,8 @@ Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni v
 
 È una versione funzionale, con 2 migration che aggiungono solo tabelle; nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:
 
-- **i plugin già accesi restano attivi in tutte le associazioni**: per limitarne uno, apri «Plugin» e scegli «Solo alcune»;
+- **un plugin già acceso vale in tutte le associazioni, come prima**: per limitarlo, apri «Plugin» e scegli «Solo alcune»;
+- **un plugin che si dichiara solo per la 0.17** (`gestionale_fino`) dopo l'aggiornamento resta fermo, con il motivo nella pagina: serve una sua versione che dichiari anche la 0.18;
 - **dove un plugin non vale** spariscono voci, pulsanti e permessi e le sue pagine non si aprono, anche per il super admin; i dati restano. La scelta decide chi lo usa, non che cosa può leggere il suo codice;
 - **chi ha una sola associazione** non vede niente di nuovo.
 

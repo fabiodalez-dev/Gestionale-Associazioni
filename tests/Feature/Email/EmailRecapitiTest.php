@@ -168,7 +168,7 @@ class EmailRecapitiTest extends EmailTestCase
 
     public function test_chi_vede_una_sede_sola_non_tocca_gli_altri(): void
     {
-        $anna = $this->socio('anna@example.com');
+        $anna = $this->socio('altra-sede@example.com');
         $sede = Sede::query()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Nord']);
         $limitato = $this->creaAdminPer($this->associazione);
         // L'amministratore vede sempre tutte le sedi
@@ -176,8 +176,8 @@ class EmailRecapitiTest extends EmailTestCase
         $limitato->sedi()->attach($sede->id);
         app(MancatiRecapiti::class)->segna($anna, 'Casella piena', false);
 
-        $this->actingAs($limitato)->get(route('email-recapiti.index'))->assertOk()->assertDontSee('anna@example.com');
-        $this->post(route('email-recapiti.store'), ['indirizzo' => 'anna@example.com'])->assertSessionHasErrors('indirizzo');
+        $this->actingAs($limitato)->get(route('email-recapiti.index'))->assertOk()->assertDontSee('altra-sede@example.com');
+        $this->post(route('email-recapiti.store'), ['indirizzo' => 'altra-sede@example.com'])->assertSessionHasErrors('indirizzo');
         $this->delete(route('email-recapiti.destroy', $anna))->assertNotFound();
     }
 }

@@ -28,7 +28,8 @@ class MezzoController extends Controller
         $this->authorize('viewAny', Attrezzatura::class);
 
         return view('spazi-risorse.mezzi.index', [
-            'mezzi' => Attrezzatura::query()->where('mezzo', true)->with('viaggioAperto.socio')->orderBy('nome')->paginate(25),
+            'mezzi' => Attrezzatura::query()->where('mezzo', true)->with('viaggioAperto.socio')
+                ->withExists(['prestiti as in_prestito' => fn (Builder $q) => $q->withoutGlobalScope('sede')->whereNull('restituito_at')])->orderBy('nome')->paginate(25),
         ]);
     }
 
@@ -37,11 +38,13 @@ class MezzoController extends Controller
         $this->authorize('view', $attrezzatura);
         abort_unless($attrezzatura->mezzo || $attrezzatura->viaggi()->exists(), 404);
         $aperto = $attrezzatura->viaggioAperto()->with(['socio', 'progetto'])->first();
-        $parte = $aperto === null && $attrezzatura->mezzo && ! $attrezzatura->fermo() && $request->user()?->can('create', ViaggioMezzo::class);
+        $inPrestito = $attrezzatura->quantitaInPrestito() > 0;
+        $parte = $aperto === null && $attrezzatura->mezzo && ! $attrezzatura->fermo() && ! $inPrestito && $request->user()?->can('create', ViaggioMezzo::class);
 
         return view('spazi-risorse.mezzi.show', [
             'mezzo' => $attrezzatura,
             'aperto' => $aperto,
+            'inPrestito' => $inPrestito,
             'parte' => $parte,
             'viaggi' => $attrezzatura->viaggi()->whereNotNull('rientrato_il')->with(['socio', 'progetto'])->paginate(25),
             'soci' => $parte ? $this->autisti()->orderBy('cognome')->orderBy('nome')->get(['id', 'cognome', 'nome']) : collect(),

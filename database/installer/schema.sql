@@ -5221,6 +5221,7 @@ CREATE TABLE `viaggi_mezzo` (
   `progetto_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `motivo` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `partito_il` datetime NOT NULL,
+  `km_prima` int unsigned DEFAULT NULL,
   `km_partenza` int unsigned NOT NULL,
   `rientrato_il` datetime DEFAULT NULL,
   `km_rientro` int unsigned DEFAULT NULL,

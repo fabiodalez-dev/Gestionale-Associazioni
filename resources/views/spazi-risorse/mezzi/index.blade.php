@@ -31,6 +31,8 @@
                             @endif
                             @if ($m->fermo())
                                 <span class="badge bg-danger">Fermo</span>
+                            @elseif ($m->in_prestito)
+                                <span class="badge bg-warning">In prestito</span>
                             @elseif ($m->viaggioAperto === null)
                                 <span class="badge bg-success">Libero</span>
                             @endif

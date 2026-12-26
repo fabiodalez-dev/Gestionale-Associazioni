@@ -25,7 +25,8 @@ class ViaggiMezzi
                 if ($ultimo !== null && $ultimo->rientrato_il === null) {
                     throw ValidationException::withMessages(['mezzo' => 'Il mezzo è in viaggio: registra prima il rientro.']);
                 }
-                $mezzo->update(['mezzo' => false]);
+                // Senza targa: può essere stata scritta sulla scheda sbagliata, e quella giusta la rifiuterebbe
+                $mezzo->update(['mezzo' => false, 'targa' => null]);
 
                 return;
             }
@@ -50,6 +51,9 @@ class ViaggiMezzi
             if ($ultimo !== null && $ultimo->rientrato_il === null) {
                 throw ValidationException::withMessages(['partito_il' => 'Il mezzo è già in viaggio: registra prima il rientro.']);
             }
+            if ($mezzo->quantitaInPrestito() > 0) {
+                throw ValidationException::withMessages(['partito_il' => 'Il mezzo è in prestito: registra prima la restituzione.']);
+            }
             $partito = Carbon::parse($dati['partito_il']);
             if ($ultimo !== null && $partito->lt($ultimo->rientrato_il)) {
                 throw ValidationException::withMessages(['partito_il' => 'L\'ultimo rientro è del '.$ultimo->rientrato_il->format('d/m/Y H:i').': la partenza viene dopo.']);
@@ -65,6 +69,7 @@ class ViaggiMezzi
                 'progetto_id' => $dati['progetto_id'] ?? null,
                 'motivo' => $dati['motivo'],
                 'partito_il' => $partito,
+                'km_prima' => $mezzo->chilometri,
                 'km_partenza' => (int) $dati['km_partenza'],
             ]);
             $mezzo->update(['chilometri' => (int) $dati['km_partenza']]);
@@ -94,7 +99,7 @@ class ViaggiMezzi
         });
     }
 
-    /** Per correggere un errore si elimina l'ultimo viaggio: i chilometri tornano a quelli della partenza. */
+    /** Per correggere un errore si elimina l'ultimo viaggio: i chilometri tornano a quelli di prima. */
     public function elimina(ViaggioMezzo $viaggio): void
     {
         DB::transaction(function () use ($viaggio): void {
@@ -104,7 +109,7 @@ class ViaggiMezzi
                 throw ValidationException::withMessages(['viaggio' => 'Si elimina solo l\'ultimo viaggio, così i chilometri restano in ordine.']);
             }
             if ($mezzo->chilometri === $ultimo->ultimiKm()) {
-                $mezzo->update(['chilometri' => $ultimo->km_partenza]);
+                $mezzo->update(['chilometri' => $ultimo->km_prima]);
             }
             $ultimo->delete();
         });

@@ -133,7 +133,7 @@ Registrazione autonoma delle associazioni (conferma email, revisione del super a
 
 ## Requisiti
 
-- PHP **8.4 o successivo** con `pdo_mysql`, `mbstring`, `openssl`, `tokenizer`, `xml`, `ctype`, `json`, `curl`, `fileinfo`, `gd`, `exif`, `zip`, `intl`
+- PHP **8.4 o successivo** con `pdo_mysql`, `mbstring`, `openssl`, `tokenizer`, `xml`, `ctype`, `json`, `curl`, `fileinfo`, `gd`, `exif`, `zip`, `intl`. Con Composer serve anche `ftp` (è nella maggior parte delle installazioni); se non puoi averla aggiungi `--ignore-platform-req=ext-ftp`: manca solo la copia dei backup via FTP
 - **MySQL 5.7.8+** o **MariaDB 10.2.7+** (colonne `json`, collation `utf8mb4_unicode_ci`); consigliato MySQL 8
 - Consigliato: un cron ogni minuto (vedi sotto). Non è obbligatorio: senza, le attività programmate partono dalle visite al sito
 - Solo per lavorare sui sorgenti: Composer 2, Node.js 22 e npm

@@ -140,11 +140,38 @@ class PaginaBackupTest extends TestCase
 
     public function test_un_backup_interrotto_non_blocca_per_sempre(): void
     {
-        $morto = EsecuzioneBackup::query()->create(['stato' => EsecuzioneBackup::IN_CORSO, 'iniziato_il' => now()->subHours(7)]);
+        $morto = EsecuzioneBackup::query()->create(['stato' => EsecuzioneBackup::IN_CORSO, 'iniziato_il' => now()->subHours(5)]);
+        $this->actingAs($this->super)->get(route('backup.index'))->assertOk()->assertSee('Backup in corso dalle')->assertDontSee('action="'.route('backup.store').'"', false);
 
-        $this->actingAs($this->super)->post(route('backup.store'))->assertSessionHas('success');
-
+        // Il pulsante torna da sé, senza dover chiedere un altro backup
+        $morto->update(['iniziato_il' => now()->subHours(7)]);
+        $this->get(route('backup.index'))->assertOk()->assertSee('action="'.route('backup.store').'"', false)->assertSee('Interrotto');
         $this->assertSame(EsecuzioneBackup::FALLITO, $morto->refresh()->stato);
+        $this->post(route('backup.store'))->assertSessionHas('success');
+    }
+
+    public function test_se_il_cron_si_ferma_con_un_backup_in_coda_la_pagina_lo_dice(): void
+    {
+        EsecuzioneBackup::query()->create(['stato' => EsecuzioneBackup::IN_CODA]);
+        $this->actingAs($this->super)->get(route('backup.index'))->assertSee('parte entro un minuto o due');
+
+        File::put($this->cartella.'/non-installato.lock', '');
+        $this->get(route('backup.index'))->assertSee('non risulta attivo')->assertDontSee('parte entro un minuto o due');
+    }
+
+    public function test_un_archivio_con_il_solo_database_si_riconosce_anche_senza_il_nome(): void
+    {
+        foreach (['2027-01-04-02-00-00' => ['db-dumps/mysql-prova.sql'], '2027-01-03-02-00-00' => ['db-dumps/mysql-prova.sql', 'storage/app/logo.png']] as $nome => $file) {
+            Storage::disk('local')->makeDirectory('Prova');
+            $zip = new ZipArchive;
+            $zip->open(Storage::disk('local')->path("Prova/{$nome}.zip"), ZipArchive::CREATE);
+            array_map(fn (string $f): bool => $zip->addFromString($f, 'x'), $file);
+            $zip->close();
+        }
+
+        $completi = array_column($this->app->make(ArchiviBackup::class)->elenco(), 'completo', 'nome');
+        $this->assertFalse($completi['2027-01-04-02-00-00.zip']);
+        $this->assertTrue($completi['2027-01-03-02-00-00.zip']);
     }
 
     public function test_senza_cron_la_richiesta_viene_rifiutata(): void

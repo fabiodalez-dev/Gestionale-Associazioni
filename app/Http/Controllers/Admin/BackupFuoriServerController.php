@@ -11,6 +11,7 @@ use App\Services\Backup\FuoriServer\ApriSpazio;
 use App\Services\Backup\FuoriServer\CopiaFuoriServer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -54,13 +55,19 @@ class BackupFuoriServerController extends Controller
             'bucket' => (string) ($dati['bucket'] ?? ''),
             'regione' => (string) ($dati['regione'] ?? ''),
         ];
-        $stessoServer = $spazio->exists && $spazio->tipo === $dati['tipo'] && $spazio->dati['host'] === $nuovi['host'] && $spazio->dati['porta'] === $nuovi['porta'];
+        $leggibile = $spazio->exists && $spazio->leggibile();
+        $stessoServer = $leggibile && $spazio->tipo === $dati['tipo'] && $spazio->dati['host'] === $nuovi['host'] && $spazio->dati['porta'] === $nuovi['porta'];
         if ($nuovi['password'] === '') {
             // La password salvata non si manda a un server o a un utente diverso
             if (! $stessoServer || $spazio->dati['utente'] !== $nuovi['utente']) {
                 throw ValidationException::withMessages(['segreto' => 'Scrivi la password dello spazio.']);
             }
             $nuovi['password'] = $spazio->dati['password'];
+        }
+        if ($spazio->exists && ! $leggibile) {
+            // Eloquent confronta con i valori di prima, che non si decifrano più. L'id resta: è nel nome della cartella
+            SpazioBackup::query()->whereKey($spazio->id)->toBase()->update(['dati' => Crypt::encryptString('[]')]);
+            $spazio->refresh();
         }
         $spazio->fill([
             'tipo' => $dati['tipo'], 'dati' => $nuovi, 'copie' => (int) $dati['copie'], 'attivo' => false,

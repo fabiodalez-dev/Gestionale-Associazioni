@@ -25,7 +25,8 @@ class ApriSpazio
     /** Secondi di attesa prima di arrendersi. */
     private const ATTESA = 15;
 
-    public function apri(SpazioBackup $spazio): SpazioEsterno
+    /** @param  int  $byte  quanto si sta per mandare: serve a S3 per sapere quanto aspettare */
+    public function apri(SpazioBackup $spazio, int $byte = 0): SpazioEsterno
     {
         $dati = $spazio->dati;
         $ip = $this->indirizzoPubblico($dati['host'], $dati['porta']);
@@ -33,7 +34,7 @@ class ApriSpazio
         return match ($spazio->tipo) {
             SpazioBackup::SFTP => (new SpazioSftp(new SFTP($ip, $dati['porta'], self::ATTESA), $spazio->cartella()))
                 ->accedi($spazio->chiave_host, $dati['utente'], $dati['password']),
-            SpazioBackup::S3 => new SpazioFlysystem($this->s3($dati), $spazio->cartella()),
+            SpazioBackup::S3 => new SpazioFlysystem($this->s3($dati, self::attesaS3($byte)), $spazio->cartella()),
             default => new SpazioFlysystem($this->ftp($ip, $dati), $spazio->cartella()),
         };
     }
@@ -44,6 +45,15 @@ class ApriSpazio
         $dati = $spazio->dati;
 
         return SpazioSftp::chiave(new SFTP($this->indirizzoPubblico($dati['host'], $dati['porta']), $dati['porta'], self::ATTESA));
+    }
+
+    /**
+     * Il client HTTP conta come silenzio anche il tempo in cui manda i dati:
+     * l'attesa deve bastare all'intero archivio, almeno a 2 Mbit/s.
+     */
+    public static function attesaS3(int $byte): int
+    {
+        return self::ATTESA * 2 + intdiv($byte, 250_000);
     }
 
     private function indirizzoPubblico(string $host, int $porta): string
@@ -78,9 +88,9 @@ class ApriSpazio
     }
 
     /** @param  array{host: string, porta: int, utente: string, password: string, bucket: string, regione: string, ...}  $dati */
-    private function s3(array $dati): Filesystem
+    private function s3(array $dati, int $attesa): Filesystem
     {
-        $http = (new NoPrivateNetworkHttpClient(HttpClient::create()))->withOptions(['max_redirects' => 0, 'timeout' => 120]);
+        $http = (new NoPrivateNetworkHttpClient(HttpClient::create()))->withOptions(['max_redirects' => 0, 'timeout' => $attesa]);
 
         return new Filesystem(new AsyncAwsS3Adapter(new S3Client([
             // La porta entra nella firma: quella solita va lasciata fuori, come fanno i server

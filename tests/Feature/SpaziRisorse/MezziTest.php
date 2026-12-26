@@ -5,6 +5,7 @@ namespace Tests\Feature\SpaziRisorse;
 use App\Models\Associazione;
 use App\Models\Attrezzatura;
 use App\Models\Cessazione;
+use App\Models\PrestitoAttrezzatura;
 use App\Models\Progetto;
 use App\Models\RegolaConservazione;
 use App\Models\Sede;
@@ -133,6 +134,48 @@ class MezziTest extends TestCase
         $this->delete(route('mezzi.viaggi.destroy', $ultimo))->assertSessionHasNoErrors();
         $this->assertSame(50020, $this->furgone->refresh()->chilometri);
         $this->assertSame([$primo->id], ViaggioMezzo::query()->pluck('id')->all());
+    }
+
+    public function test_annullando_una_partenza_sbagliata_tornano_i_chilometri_di_prima(): void
+    {
+        $this->parte(['km_partenza' => 500000])->assertSessionHasNoErrors();
+        $this->delete(route('mezzi.viaggi.destroy', ViaggioMezzo::query()->sole()))->assertSessionHasNoErrors();
+        $this->assertSame(50000, $this->furgone->refresh()->chilometri);
+        $this->parte(['km_partenza' => 50000])->assertSessionHasNoErrors();
+    }
+
+    public function test_un_mezzo_e_in_prestito_o_in_viaggio(): void
+    {
+        $presta = fn (): TestResponse => $this->post(route('prestiti.store'), ['attrezzatura_id' => $this->furgone->id, 'socio_id' => $this->anna->id, 'quantita' => 1, 'dal' => '2027-03-10', 'restituzione_prevista' => '2027-03-12']);
+
+        $presta()->assertSessionHasNoErrors();
+        $this->get(route('mezzi.index'))->assertSee('In prestito')->assertDontSee('Libero');
+        $this->get(route('mezzi.show', $this->furgone))->assertSee('Il mezzo è in prestito')->assertDontSee('Registra la partenza');
+        $this->parte()->assertSessionHasErrors('partito_il');
+
+        PrestitoAttrezzatura::query()->sole()->update(['restituito_at' => now()]);
+        $this->parte()->assertSessionHasNoErrors();
+        $this->assertSame(0, $this->furgone->refresh()->quantitaDisponibile());
+        $presta()->assertSessionHasErrors('quantita');
+        $this->rientra(50010)->assertSessionHasNoErrors();
+        $this->assertSame(1, $this->furgone->refresh()->quantitaDisponibile());
+    }
+
+    public function test_la_targa_scritta_sulla_scheda_sbagliata_torna_libera(): void
+    {
+        $altro = Attrezzatura::factory()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Pulmino', 'quantita' => 1]);
+        $this->put(route('mezzi.update', $this->furgone), ['mezzo' => '0', 'targa' => 'AB123CD'])->assertSessionHasNoErrors();
+        $this->put(route('mezzi.update', $altro), ['mezzo' => '1', 'targa' => 'AB123CD'])->assertSessionHasNoErrors();
+        $this->assertSame([null, 'AB123CD'], [$this->furgone->refresh()->targa, $altro->refresh()->targa]);
+    }
+
+    public function test_l_ora_proposta_non_ha_un_limite_fermo_al_caricamento(): void
+    {
+        $this->parte()->assertSessionHasNoErrors();
+        $html = (string) $this->get(route('mezzi.show', $this->furgone))->assertOk()->assertSee('data-adesso', false)->getContent();
+        $this->assertSame(1, preg_match('/<input[^>]*name="rientrato_il"[^>]*>/', $html, $campo));
+        $this->assertStringNotContainsString('max=', $campo[0]);
+        $this->assertStringContainsString('value="2027-03-10T10:00"', $campo[0]);
     }
 
     public function test_un_viaggio_aperto_per_volta(): void

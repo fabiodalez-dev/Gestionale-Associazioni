@@ -131,11 +131,11 @@ class Attrezzatura extends Model
 
     /**
      * Quantità disponibile per nuovi prestiti: quantita - prestiti attivi.
-     * Un bene fermo non è disponibile, qualunque sia la quantità.
+     * Un bene fermo, o un mezzo in viaggio, non è disponibile.
      */
     public function quantitaDisponibile(): int
     {
-        if ($this->fermo()) {
+        if ($this->fermo() || ($this->mezzo && $this->viaggioAperto()->exists())) {
             return 0;
         }
 

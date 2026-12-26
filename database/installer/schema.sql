@@ -376,6 +376,50 @@ CREATE TABLE `attrezzature` (
   CONSTRAINT `attrezzature_spazio_id_foreign` FOREIGN KEY (`spazio_id`) REFERENCES `spazi` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `azioni_esterne`;
+CREATE TABLE `azioni_esterne` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nome` varchar(60) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `icona` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `posizioni` json NOT NULL,
+  `url` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `segreto` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `attivo` tinyint(1) NOT NULL DEFAULT '1',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `azioni_esterne_associazione_id_foreign` (`associazione_id`),
+  CONSTRAINT `azioni_esterne_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `azioni_esterne_chiamate`;
+CREATE TABLE `azioni_esterne_chiamate` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `azione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `utente_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `azione_nome` varchar(60) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `origine` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `numero_soci` smallint unsigned NOT NULL DEFAULT '0',
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'in_corso',
+  `codice_http` smallint unsigned DEFAULT NULL,
+  `errore` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `gettone_hash` char(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `gettone_scade_il` datetime NOT NULL,
+  `gettone_usato_il` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `azioni_esterne_chiamate_gettone_hash_unique` (`gettone_hash`),
+  KEY `azioni_esterne_chiamate_azione_id_foreign` (`azione_id`),
+  KEY `azioni_esterne_chiamate_utente_id_foreign` (`utente_id`),
+  KEY `azioni_esterne_chiamate_associazione_id_created_at_index` (`associazione_id`,`created_at`),
+  CONSTRAINT `azioni_esterne_chiamate_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `azioni_esterne_chiamate_azione_id_foreign` FOREIGN KEY (`azione_id`) REFERENCES `azioni_esterne` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `azioni_esterne_chiamate_utente_id_foreign` FOREIGN KEY (`utente_id`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `bandi`;
 CREATE TABLE `bandi` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -5632,6 +5676,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_230001_create_sessioni_staff_table', 1),
 ('2026_12_26_240001_create_esecuzioni_backup_table', 1),
 ('2026_12_26_240002_create_spazi_backup_table', 1),
+('2026_12_26_250001_create_azioni_esterne_tables', 1),
 ('2026_12_26_260000_add_disegno_to_tessera_templates', 1),
 ('2026_12_26_290001_add_documento_to_consensi', 1),
 ('2026_12_26_300001_add_google_to_utenti_table', 1);

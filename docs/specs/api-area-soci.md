@@ -209,6 +209,9 @@ Solo GET (altrimenti 405), permesso `quote:read`.
 - Parametri: `page`, `limit` (1–100), `anno` (numerico), `stato` (whitelist enum sopra). JOIN `soci` per nome/cognome/numero_socio.
 - Ordine `anno DESC, cognome, nome`. Risposta `{ success, total, page, limit, quote }`.
 
+**`POST /azioni-esterne/verifica`** (gettone di un'azione esterna, non presente nel legacy)
+- Body `{ gettone, azione_id }`; basta una credenziale valida dell'associazione. Consuma il gettone: la seconda verifica risponde 403 `gettone_usato`. Formato della richiesta e firma in [AZIONI-ESTERNE.md](../AZIONI-ESTERNE.md).
+
 ### 1.11 Pattern comune di scoping multi-tenant (riassunto)
 
 Funzione `apiAssociationFilter(column, associazioneId, filterAssocId)`:

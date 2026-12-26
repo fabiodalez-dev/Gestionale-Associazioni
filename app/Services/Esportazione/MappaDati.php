@@ -41,6 +41,8 @@ class MappaDati
         'spazi_backup' => self::CREDENZIALI,
         'webhook_uscita' => self::CREDENZIALI,
         'webhook_consegne' => self::CREDENZIALI,
+        'azioni_esterne' => self::CREDENZIALI,
+        'azioni_esterne_chiamate' => self::CREDENZIALI,
         'pagamenti_satispay' => self::CREDENZIALI,
         'calendario_feed_tokens' => self::CREDENZIALI,
         'link_accesso' => self::CREDENZIALI,

@@ -80,10 +80,10 @@ class AdempimentiTest extends TestCase
 
     public function test_un_iscrizione_senza_scheda_si_collega_al_socio(): void
     {
-        $riga = VolontarioRegistro::create(['associazione_id' => $this->associazione->id, 'numero' => 1, 'nome' => 'Ada', 'cognome' => 'Neri', 'codice_fiscale' => 'NREDAA90E45F257Q', 'residenza' => 'Modena', 'iniziato_il' => '2026-01-10']);
+        $riga = VolontarioRegistro::create(['associazione_id' => $this->associazione->id, 'numero' => 1, 'nome' => 'Ada', 'cognome' => 'Neri', 'codice_fiscale' => 'NREDAA90E45F257Z', 'residenza' => 'Modena', 'iniziato_il' => '2026-01-10']);
         $ada = $this->creaSocio(['numero_socio' => 'S7', 'nome' => 'Ada', 'cognome' => 'Neri', 'codice_fiscale' => null]);
         $altro = $this->creaSocio(['numero_socio' => 'S8', 'codice_fiscale' => 'RSSMRA80A01H501U']);
-        $dati = fn (array $altri = []): array => $altri + ['sezione' => 'stabile', 'nome' => 'Ada', 'cognome' => 'Neri', 'codice_fiscale' => 'NREDAA90E45F257Q', 'residenza' => 'Modena', 'iniziato_il' => '2026-01-10'];
+        $dati = fn (array $altri = []): array => $altri + ['sezione' => 'stabile', 'nome' => 'Ada', 'cognome' => 'Neri', 'codice_fiscale' => 'NREDAA90E45F257Z', 'residenza' => 'Modena', 'iniziato_il' => '2026-01-10'];
         $salva = fn (array $altri = []) => $this->put(route('registro-volontari.update', $riga), $dati($altri));
 
         $salva(['numero_socio' => 'S99'])->assertSessionHasErrors('numero_socio');

@@ -57,7 +57,11 @@ class GestionePluginController extends Controller
     {
         $utente = $this->superAdmin($request);
         abort_unless(isset($catalogo->elenco()[$nome]), 404);
-        $gestione->spegni($nome);
+        try {
+            $gestione->spegni($nome);
+        } catch (PluginNonValido $e) {
+            return $this->torna()->with('error', $e->getMessage());
+        }
         activity('accessi')->causedBy($utente)->event('spento')->withProperties(['plugin' => $nome])->log('Plugin spento');
 
         return $this->torna()->with('success', 'Plugin spento. I suoi dati restano.');

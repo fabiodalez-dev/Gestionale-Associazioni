@@ -67,7 +67,7 @@ class PluginProva extends Command
             throw new PluginNonValido('Le rotte sono in cache: le pagine del plugin non si possono controllare.');
         }
         $indirizzo = CaricaPlugin::INDIRIZZO.'/'.$nome;
-        foreach (Route::getRoutes() as $rotta) {
+        foreach (Route::getRoutes()->getRoutes() as $rotta) {
             if (str_starts_with($rotta->uri().'/', $indirizzo.'/') && preg_grep('/^(can|permission|Illuminate\\\\Auth\\\\Middleware\\\\Authorize):/', $rotta->gatherMiddleware()) === []) {
                 throw new PluginNonValido("La pagina {$rotta->uri()} non dice chi la può aprire: aggiungi ->middleware('can:…').");
             }

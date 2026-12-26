@@ -14,6 +14,8 @@ Prima di accenderlo il gestionale lo prova in un processo separato. Se non funzi
 
 **Un plugin è codice come il resto del gestionale.** Può leggere e modificare tutti i dati, di tutte le associazioni dell'installazione. Usa solo plugin di chi conosci e, se trattano dati personali, aggiungili al registro dei trattamenti.
 
+Per aggiornarne uno, spegnilo, sostituisci la cartella e riaccendilo. Così il gestionale non lo prova mentre la copia è a metà.
+
 Spegnerlo non cancella niente: riaccendendolo si ritrovano dati e permessi. Per toglierlo del tutto spegnilo, poi cancella la cartella; le sue tabelle, che iniziano con `plugin_`, si eliminano a mano dal database.
 
 Da terminale: `php artisan plugin:elenco`, `plugin:accendi <nome>`, `plugin:spegni <nome>`, `plugin:verifica`.
@@ -76,7 +78,7 @@ Le librerie di Composer non si caricano da sole: usa quelle che il gestionale ha
 
 ### Pagine
 
-`routes/pannello.php` si carica da solo. Gli indirizzi iniziano con `/plugin/<nome>`, i nomi con `plugin.<nome>.`, e servono già l'accesso e un'associazione aperta. **Ogni pagina deve avere un `can:`** con il permesso che serve: senza, il plugin non si accende.
+`routes/pannello.php` si carica da solo. Gli indirizzi iniziano con `/plugin/<nome>`, i nomi con `plugin.<nome>.`, e servono già l'accesso e un'associazione aperta. **Ogni pagina deve avere un `can:`** con il permesso che serve, anche quelle che registri altrove: senza, il plugin non si accende. Pagine pubbliche per ora non se ne possono fare.
 
 ```php
 Route::get('/', [VisiteController::class, 'index'])->middleware('can:plugin.registro-visite.apri')->name('index');
@@ -95,7 +97,7 @@ Da `public/` si leggono file `css`, `js`, `png`, `jpg`, `webp`, `gif` e `woff2`.
 - Le tabelle si chiamano `plugin_<nome>_…`. Le migration si eseguono all'accensione e dopo ogni aggiornamento del plugin. Il gestionale non torna mai indietro con le migration dei plugin.
 - Ogni tabella ha `associazione_id` e ogni modello usa `App\Models\Concerns\BelongsToAssociazione`. **Senza, un'associazione vedrebbe i dati delle altre.**
 - Collega `associazione_id` e `socio_id` con `cascadeOnDelete()`, così eliminando un'associazione o un socio spariscono anche i dati del plugin. Con la sola chiave esterna del socio, `whereHas('socio')` lascia fuori le persone delle sedi che chi guarda non può vedere.
-- I backup contengono anche i plugin e le loro tabelle. L'esportazione di una singola associazione e l'archivio dei dati personali di un socio invece no: se il plugin tiene dati personali, prevedi un modo per esportarli.
+- I backup contengono anche i plugin e le loro tabelle. L'esportazione completa di un'associazione comprende le tabelle con `associazione_id`; per importarla altrove servono gli stessi plugin accesi anche lì, altrimenti l'importazione si ferma e lo dice. L'archivio dei dati personali di un singolo socio invece non le comprende: se il plugin tiene dati personali, prevedi un modo per esportarli.
 
 ### La parte stabile
 

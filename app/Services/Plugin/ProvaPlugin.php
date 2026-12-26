@@ -4,6 +4,7 @@ namespace App\Services\Plugin;
 
 use App\Services\Update\BinarioPhpCli;
 use Illuminate\Support\Str;
+use PDOException;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process;
 use Throwable;
@@ -46,7 +47,8 @@ class ProvaPlugin
 
         if (! $processo->isSuccessful() || ! str_contains($processo->getOutput(), $parola)) {
             $detto = trim((string) preg_replace('/\s+/', ' ', $processo->getErrorOutput().' '.$processo->getOutput()));
-            throw new PluginNonValido('La prova di avvio non è riuscita: '.Str::limit($detto !== '' ? $detto : 'il plugin ha chiuso il programma', 600));
+            $motivo = 'La prova di avvio non è riuscita: '.Str::limit($detto !== '' ? $detto : 'il plugin ha chiuso il programma', 600);
+            throw CaricaPlugin::databaseFermo(new PDOException($detto)) ? new ProvaImpossibile($motivo) : new PluginNonValido($motivo);
         }
     }
 }

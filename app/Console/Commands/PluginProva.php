@@ -8,8 +8,8 @@ use App\Services\Plugin\MigrazioniPlugin;
 use App\Services\Plugin\PluginNonValido;
 use Illuminate\Console\Command;
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Routing\Route as Rotta;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Route;
 
 /**
  * Lo lancia ProvaPlugin in un processo separato, con il plugin già caricato:
@@ -54,21 +54,28 @@ class PluginProva extends Command
                 throw new PluginNonValido('La migration '.basename($file).' deve finire con «return new class extends Migration».');
             }
         }
+<<<<<<< HEAD
         $this->rotteProtette($nome);
         if (($errori = app(Agganci::class)->errori()) !== []) {
             throw new PluginNonValido(implode(' ', $errori));
         }
+=======
+        $this->rotteProtette($carica->rotteDellaProva());
+>>>>>>> feat/plugin-pagina
     }
 
-    /** Ogni pagina nel pannello dice chi la può aprire: senza, la vedrebbe tutto lo staff. */
-    private function rotteProtette(string $nome): void
+    /**
+     * Ogni pagina dice chi la può aprire, ovunque sia registrata: senza, la vedrebbe tutto lo staff o chiunque.
+     *
+     * @param  list<Rotta>  $rotte
+     */
+    private function rotteProtette(array $rotte): void
     {
         if ($this->laravel->routesAreCached()) {
             throw new PluginNonValido('Le rotte sono in cache: le pagine del plugin non si possono controllare.');
         }
-        $indirizzo = CaricaPlugin::INDIRIZZO.'/'.$nome;
-        foreach (Route::getRoutes()->getRoutes() as $rotta) {
-            if (str_starts_with($rotta->uri().'/', $indirizzo.'/') && preg_grep('/^(can|permission|Illuminate\\\\Auth\\\\Middleware\\\\Authorize):/', $rotta->gatherMiddleware()) === []) {
+        foreach ($rotte as $rotta) {
+            if (preg_grep('/^(can|permission|Illuminate\\\\Auth\\\\Middleware\\\\Authorize):/', array_filter($rotta->gatherMiddleware(), is_string(...))) === []) {
                 throw new PluginNonValido("La pagina {$rotta->uri()} non dice chi la può aprire: aggiungi ->middleware('can:…').");
             }
         }

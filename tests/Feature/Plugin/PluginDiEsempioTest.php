@@ -90,7 +90,7 @@ class PluginDiEsempioTest extends TestCase
         $this->come($volontario)->get(route('plugin.registro-visite.index'))->assertForbidden();
         $this->come($this->segretario)->get(route('plugin.registro-visite.impostazioni'))->assertForbidden();
 
-        $altrove = Utente::factory()->adminAssociazione()->create(['associazione_id' => Associazione::factory()->create()->id]);
+        $altrove = $this->amministratore(['associazione_id' => Associazione::factory()->create()->id]);
         $this->come($altrove)->get(route('plugin.registro-visite.index'))->assertOk()->assertDontSee('Nostra');
         $this->get(route('plugin.registro-visite.socio', $this->socio))->assertNotFound();
         $this->post(route('plugin.registro-visite.segna'), ['soci_ids' => [$this->socio->id]])->assertSessionHasErrors('soci_ids');

@@ -2,6 +2,7 @@
 
 namespace Tests\Concerns;
 
+use App\Models\Utente;
 use App\Services\Plugin\CaricaPlugin;
 use App\Services\Plugin\Manifesto;
 use App\Services\Plugin\StatoPlugin;
@@ -59,6 +60,12 @@ trait PluginDiProva
     protected function manifesto(string $nome): Manifesto
     {
         return Manifesto::leggi($this->cartellaPlugin.'/plugins/'.$nome);
+    }
+
+    /** @param  array<string, mixed>  $dati */
+    protected function amministratore(array $dati = []): Utente
+    {
+        return tap(Utente::factory()->adminAssociazione()->create($dati), fn (Utente $u) => $u->assignRole('admin_associazione'));
     }
 
     /** Come all'avvio di una richiesta nuova. */

@@ -44,6 +44,7 @@ class ManifestoPluginTest extends TestCase
             'azione con un punto' => [['permessi' => ['soci.view' => ['titolo' => 'x']]], 'soci.view'],
             'permesso senza titolo' => [['permessi' => ['apri' => ['ruoli' => []]]], 'titolo'],
             'ruolo inesistente' => [['permessi' => ['apri' => ['titolo' => 'x', 'ruoli' => ['capo']]]], 'ruoli'],
+            'ruoli annidati' => [['permessi' => ['apri' => ['titolo' => 'x', 'ruoli' => [['segretario']]]]], 'ruoli'],
             // Quel ruolo ha già tutto e non si assegna: nel file sarebbe una svista
             'ruolo super admin' => [['permessi' => ['apri' => ['titolo' => 'x', 'ruoli' => ['super_admin']]]], 'ruoli'],
         ];

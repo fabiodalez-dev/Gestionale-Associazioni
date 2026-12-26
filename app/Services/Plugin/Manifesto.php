@@ -117,7 +117,7 @@ final readonly class Manifesto
                 throw new PluginNonValido("In plugin.json il permesso «{$azione}» non è valido: servono un nome con lettere minuscole, numeri e trattini, un titolo e i ruoli.");
             }
             $ruoli = $permesso['ruoli'] ?? [];
-            if (! is_array($ruoli) || array_diff($ruoli, array_keys(RuoliAssociazione::RUOLI_STAFF)) !== []) {
+            if (! is_array($ruoli) || $ruoli !== array_filter($ruoli, is_string(...)) || array_diff($ruoli, array_keys(RuoliAssociazione::RUOLI_STAFF)) !== []) {
                 throw new PluginNonValido("In plugin.json i ruoli del permesso «{$azione}» non esistono nel gestionale.");
             }
             $permessi[(string) $azione] = ['titolo' => self::testo($permesso, 'titolo', 120), 'ruoli' => array_values($ruoli)];

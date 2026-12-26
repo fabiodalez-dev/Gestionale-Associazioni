@@ -32,7 +32,7 @@ class GestionePlugin
         return $plugin ?? throw new ProvaImpossibile('Un\'altra accensione o verifica è in corso: riprova tra un minuto.');
     }
 
-    private function provaEAccendi(string $nome): Manifesto
+    private function provaEAccendi(string $nome, bool $soloSeAcceso = false): Manifesto
     {
         if (! config('plugin.attivi')) {
             throw new ProvaImpossibile('I plugin sono tutti spenti da PLUGIN_ATTIVI nel file .env.');
@@ -50,7 +50,9 @@ class GestionePlugin
             throw CaricaPlugin::databaseFermo($e) ? new ProvaImpossibile($motivo, previous: $e) : new PluginNonValido($motivo, previous: $e);
         }
         $this->permessi->crea($plugin);
-        $this->stato->accendi($plugin, $gestionale);
+        if (! $this->stato->accendi($plugin, $gestionale, $soloSeAcceso)) {
+            return $plugin; // Spento da una persona mentre lo si provava: resta spento
+        }
         $this->riparti();
         Log::info("Plugin «{$nome}» {$plugin->versione} acceso", ['utente' => auth()->id()]);
 
@@ -97,7 +99,7 @@ class GestionePlugin
                 continue;
             }
             try {
-                $this->provaEAccendi($nome);
+                $this->provaEAccendi($nome, soloSeAcceso: true);
                 $esiti[$nome] = null;
             } catch (ProvaImpossibile $e) {
                 // Resta fermo ma non spento: riparte appena la prova si può fare

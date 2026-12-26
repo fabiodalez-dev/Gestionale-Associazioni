@@ -59,6 +59,18 @@ class StatoPluginTest extends TestCase
         $this->acceso($nome);
     }
 
+    public function test_se_si_apre_il_blocco_ma_il_file_non_si_sostituisce_lo_dice(): void
+    {
+        $nome = $this->plugin();
+        // Il blocco c'è, il file di stato è una cartella: la sostituzione fallisce anche da root
+        File::put(config('plugin.stato').'.lock', '');
+        File::ensureDirectoryExists(config('plugin.stato'));
+
+        $this->expectException(PluginNonValido::class);
+        $this->expectExceptionMessage('controlla i permessi');
+        $this->acceso($nome);
+    }
+
     public function test_un_blocco_creato_da_un_altro_utente_non_impedisce_di_spegnere(): void
     {
         $nome = $this->acceso($this->plugin());

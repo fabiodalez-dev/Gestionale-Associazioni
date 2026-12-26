@@ -3,6 +3,7 @@
 namespace App\Services\Plugin;
 
 use Illuminate\Support\Facades\File;
+use Throwable;
 
 /**
  * Quali plugin sono accesi, in storage/app/plugin.json. Per ognuno la sua
@@ -26,14 +27,23 @@ class StatoPlugin
         return is_string($motivo) ? $motivo : null;
     }
 
-    public function accendi(Manifesto $plugin, string $gestionale): void
+    /** @return bool falso se, con $soloSeAcceso, nel frattempo qualcuno l'ha spento */
+    public function accendi(Manifesto $plugin, string $gestionale, bool $soloSeAcceso = false): bool
     {
-        $this->cambia(function (array $stato) use ($plugin, $gestionale): array {
+        $acceso = true;
+        $this->cambia(function (array $stato) use ($plugin, $gestionale, $soloSeAcceso, &$acceso): array {
+            if ($soloSeAcceso && ! isset($stato['accesi'][$plugin->nome])) {
+                $acceso = false;
+
+                return $stato;
+            }
             $stato['accesi'][$plugin->nome] = ['versione' => $plugin->versione, 'gestionale' => $gestionale];
             unset($stato['spenti'][$plugin->nome]);
 
             return $stato;
         });
+
+        return $acceso;
     }
 
     /** Con un motivo l'ha fermato il gestionale; senza, l'ha spento una persona. */
@@ -71,13 +81,19 @@ class StatoPlugin
     {
         File::ensureDirectoryExists(dirname($this->file()));
         // Creato da un altro utente (terminale o cron) può essere di sola lettura: per il blocco basta
-        $lock = @fopen($this->file().'.lock', 'c') ?: @fopen($this->file().'.lock', 'r');
+        $lock = @fopen($this->file().'.lock', 'c') ?: (is_file($this->file().'.lock') ? @fopen($this->file().'.lock', 'r') : false);
+        $negato = 'Non riesco a scrivere '.$this->file().': controlla i permessi della cartella.';
         if ($lock === false || ! flock($lock, LOCK_EX)) {
-            throw new PluginNonValido('Non riesco a scrivere '.$this->file().': controlla i permessi della cartella.');
+            throw new PluginNonValido($negato);
         }
         try {
-            // Sostituzione in un colpo solo: chi legge non trova mai un file a metà
-            File::replace($this->file(), (string) json_encode($come($this->leggi()), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 0664);
+            $nuovo = (string) json_encode($come($this->leggi()), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            try {
+                // Sostituzione in un colpo solo: chi legge non trova mai un file a metà
+                File::replace($this->file(), $nuovo, 0664);
+            } catch (Throwable $e) {
+                throw new PluginNonValido($negato, previous: $e);
+            }
         } finally {
             fclose($lock);
         }

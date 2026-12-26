@@ -41,7 +41,7 @@ class SollecitoQuoteController extends Controller
             ->associative()
             ->with('socio')
             ->whereNull('data_pagamento')
-            ->whereHas('socio', fn ($q) => $q->whereNotIn('stato', Socio::STATI_CESSATI))
+            ->whereHas('socio', fn ($q) => $q->whereNotIn('stato', Socio::STATI_FUORI))
             ->orderBy('data_scadenza')
             ->orderBy('created_at');
 
@@ -98,7 +98,7 @@ class SollecitoQuoteController extends Controller
             ->with('socio')
             ->whereIn('id', $validated['quota_ids'])
             ->whereNull('data_pagamento')
-            ->whereHas('socio', fn ($q) => $q->whereNotIn('stato', Socio::STATI_CESSATI))
+            ->whereHas('socio', fn ($q) => $q->whereNotIn('stato', Socio::STATI_FUORI))
             ->get();
 
         foreach ($quote as $quota) {

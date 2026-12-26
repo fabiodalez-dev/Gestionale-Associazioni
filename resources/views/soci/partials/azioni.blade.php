@@ -1,5 +1,7 @@
 {{-- Azioni contestuali per stato (spec soci §2.6) --}}
-@if ($socio->stato === \App\Models\Socio::STATO_IN_ATTESA)
+@if ($socio->domanda_da_decidere)
+    <a href="{{ route('richieste-iscrizione.index') }}" class="btn btn-sm btn-outline-primary">Domanda da decidere</a>
+@elseif ($socio->stato === \App\Models\Socio::STATO_IN_ATTESA)
     <form method="POST" action="{{ route('soci.approva', $socio) }}" class="d-inline">
         @csrf
         <button type="submit" class="btn btn-sm btn-success" title="Approva pre-iscrizione">

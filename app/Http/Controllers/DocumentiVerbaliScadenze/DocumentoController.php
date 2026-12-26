@@ -203,6 +203,34 @@ class DocumentoController extends Controller
         return redirect()->route('documenti.index')->with('success', 'Documento spostato nel cestino.');
     }
 
+    /**
+     * Più documenti nel cestino (#214): il permesso si controlla su ognuno e
+     * si elimina uno per volta, così ogni riga finisce nel registro modifiche.
+     */
+    public function cestina(Request $request): RedirectResponse
+    {
+        $this->authorize('viewAny', Documento::class);
+        $dati = $request->validate([
+            'documenti' => ['required', 'array', 'max:500'],
+            'documenti.*' => ['required', 'uuid', 'distinct'],
+        ], ['documenti.required' => 'Scegli almeno un documento.']);
+
+        $spostati = DB::transaction(fn (): int => Documento::query()->whereKey($dati['documenti'])->get()
+            ->filter(fn (Documento $documento): bool => $request->user()->can('delete', $documento))
+            ->each(fn (Documento $documento) => $documento->delete())
+            ->count());
+
+        // Dalla prima pagina: quella in cui si era può essere rimasta vuota
+        $filtri = array_filter($request->only(['search', 'category']), fn (mixed $valore): bool => is_string($valore) && $valore !== '');
+        $risposta = redirect()->route('documenti.index', $filtri);
+
+        return match ($spostati) {
+            0 => $risposta->with('error', 'Nessun documento spostato: sono già nel cestino o non hai il permesso di eliminarli.'),
+            1 => $risposta->with('success', 'Un documento spostato nel cestino.'),
+            default => $risposta->with('success', "{$spostati} documenti spostati nel cestino."),
+        };
+    }
+
     public function cestino(): View
     {
         $this->authorize('viewAny', Documento::class);

@@ -17,7 +17,7 @@
             'Attivo' => 'success',
             'In Attesa' => 'warning',
             'In Attesa di Pagamento' => 'info',
-            'Sospeso' => 'secondary',
+            'Sospeso', 'Non ammesso' => 'secondary',
             default => 'danger',
         };
         // f.23: badge documenti scaduti / in scadenza nella scheda socio

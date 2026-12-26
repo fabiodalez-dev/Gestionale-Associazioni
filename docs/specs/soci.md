@@ -103,7 +103,7 @@ Colonne tabella UI: Socio (cognome nome + numero socio, link al dettaglio), [Ass
 
 Badge scadenza tessera: "Scaduta" (rosso) se `data_scadenza < oggi`; "In scadenza" (giallo) se entro `giorni_notifica_scadenza` dell'associazione (default 30).
 
-Badge stato socio: Attivo→success, In Attesa→warning, In Attesa di Pagamento→info, Sospeso→secondary, tutti gli altri (Radiato/Deceduto/Trasferito)→danger.
+Badge stato socio: Attivo→success, In Attesa→warning, In Attesa di Pagamento→info, Sospeso e Non ammesso→secondary, tutti gli altri (Radiato/Deceduto/Trasferito)→danger.
 
 **Colonne e ordinamento (#207).** Le colonne si scelgono dal pulsante «Colonne» (`ColonneElencoSoci`), il nome c'è sempre. L'ordine è il parametro `ordina`: il nome della colonna, con `-` davanti se decrescente, solo fra quelle previste. Vince quello dell'indirizzo, poi quello del preset, poi l'ultimo usato (cookie `elenco_soci`). I valori mancanti stanno in fondo in entrambi i versi e ogni ordine si chiude con `id`. L'export usa lo stesso ordine.
 
@@ -148,7 +148,7 @@ Filtri via GET (form `filtersForm`):
 ## 2. Stati socio e transizioni
 
 ### 2.1 Stati validi (whitelist applicativa, enum)
-`Attivo`, `Sospeso`, `Radiato`, `Deceduto`, `Trasferito`, `In Attesa`, `In Attesa di Pagamento`
+`Attivo`, `Sospeso`, `Radiato`, `Deceduto`, `Trasferito`, `In Attesa`, `In Attesa di Pagamento`, `Non ammesso` (#260: scheda conservata di chi è stato respinto; la imposta solo il rifiuto di una domanda, non il modulo né le azioni in blocco)
 
 ### 2.2 Macchina a stati del flusso pre-iscrizione
 ```
@@ -158,6 +158,7 @@ In Attesa ──[Rifiuta]──→ DELETE record
 In Attesa di Pagamento ──[Conferma pagamento manuale]──→ Attivo (+ quota pagata + tessera + email benvenuto)
 In Attesa di Pagamento ──[Conferma con metodo online]──→ resta In Attesa di Pagamento (+ quota da pagare + link pagamento)
 In Attesa di Pagamento ──[Rifiuta]──→ DELETE record
+In Attesa ──[domanda respinta, «conserva la scheda»]──→ Non ammesso ──[ricorso accolto]──→ In Attesa
 ```
 Gli altri stati (`Sospeso`, `Radiato`, `Deceduto`, `Trasferito`) si impostano solo manualmente dal form di modifica, senza side effect.
 

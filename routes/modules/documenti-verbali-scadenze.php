@@ -30,6 +30,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::get('/', [DocumentoController::class, 'index'])->name('index');
         Route::post('/', [DocumentoController::class, 'store'])->name('store');
         Route::get('cestino', [DocumentoController::class, 'cestino'])->name('cestino');
+        Route::post('cestina', [DocumentoController::class, 'cestina'])->name('cestina');
         Route::post('{id}/ripristina', [DocumentoController::class, 'ripristina'])->name('ripristina');
         Route::delete('{id}/definitivo', [DocumentoController::class, 'eliminaDefinitivamente'])->name('elimina-definitivamente');
         Route::get('{documento}/download', [DocumentoController::class, 'download'])->name('download');

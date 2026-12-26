@@ -72,8 +72,8 @@ class PanoramicaDashboard
         $nuovi = null;
         if ($vediSoci) {
             $inizioMese = $oggi->copy()->startOfMonth();
-            $nuoviMese = Socio::query()->where('data_iscrizione', '>=', $inizioMese)->count();
-            $nuoviMesePrecedente = Socio::query()
+            $nuoviMese = Socio::query()->where('stato', '!=', Socio::STATO_NON_AMMESSO)->where('data_iscrizione', '>=', $inizioMese)->count();
+            $nuoviMesePrecedente = Socio::query()->where('stato', '!=', Socio::STATO_NON_AMMESSO)
                 ->whereBetween('data_iscrizione', [$inizioMese->copy()->subMonth(), $inizioMese->copy()->subDay()->endOfDay()])
                 ->count();
             $nuovi = ['mese' => $nuoviMese, 'variazione' => $this->variazione($nuoviMese, $nuoviMesePrecedente)];

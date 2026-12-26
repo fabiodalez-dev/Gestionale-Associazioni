@@ -137,7 +137,7 @@ class CandidatureVolontari
     public function controllaScheda(Socio $socio): void
     {
         // Con i filtri di sede e cestino: se non si vede da qui, non si tocca da qui
-        if (Socio::query()->whereKey($socio->id)->doesntExist() || $socio->isCessato()) {
+        if (Socio::query()->whereKey($socio->id)->doesntExist() || $socio->isFuori()) {
             throw ValidationException::withMessages(['candidatura' => 'Questa persona ha già una scheda, ma è cessata, nel cestino o di un\'altra sede: sistemala prima di accogliere la candidatura.']);
         }
         Gate::authorize('update', $socio);

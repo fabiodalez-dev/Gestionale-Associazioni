@@ -132,7 +132,7 @@ Le configurazioni le aprono solo gli amministratori dell'associazione: se il per
 
 L'icona è una di [Bootstrap Icons](https://icons.getbootstrap.com). Le voci compaiono solo a chi ha il permesso, ma la pagina deve controllarlo da sé, con `can:`.
 
-Pagine, voci e permessi `plugin.<nome>.…` tengono già conto delle [associazioni scelte](#solo-in-alcune-associazioni). Ciò che gira da solo no: comandi pianificati, eventi e lavori in coda devono chiederlo a `DoveAttivo`.
+Le pagine di un plugin, ovunque le registri, le sue voci e i permessi `plugin.<nome>.…` tengono già conto delle [associazioni scelte](#solo-in-alcune-associazioni). Ciò che gira da solo no: comandi pianificati, eventi e lavori in coda devono chiederlo a `DoveAttivo`.
 
 | Metodo di `DoveAttivo` | Che cosa dà |
 |---|---|

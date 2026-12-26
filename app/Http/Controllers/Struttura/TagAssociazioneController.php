@@ -26,7 +26,7 @@ class TagAssociazioneController extends Controller
 
         return view('struttura.associazioni.tag', [
             'tag' => $tag,
-            'plugin' => $tag->mapWithKeys(fn (TagAssociazione $t): array => [$t->id => array_map(fn (string $nome): string => $plugin[$nome]['manifesto']->titolo ?? $nome, $ambiti->conTag($t))])->all(),
+            'plugin' => $tag->mapWithKeys(fn (TagAssociazione $t): array => [$t->id => array_map(fn (string $nome): string => $plugin[$nome]['manifesto']->titolo ?? $nome, array_values(array_filter($ambiti->conTag($t), fn (string $nome): bool => isset($plugin[$nome]['manifesto']))))])->all(),
             'associazioni' => Associazione::query()->orderBy('nome')->get(['id', 'nome']),
         ]);
     }

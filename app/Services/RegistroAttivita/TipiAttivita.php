@@ -139,6 +139,7 @@ use App\Models\Sponsor;
 use App\Models\Squadra;
 use App\Models\SquadraMembro;
 use App\Models\Tag;
+use App\Models\TagAssociazione;
 use App\Models\TariffaEvento;
 use App\Models\Tessera;
 use App\Models\TesseramentoSportivo;
@@ -183,6 +184,7 @@ final class TipiAttivita
         EmailQueue::class => 'coda delle email: una riga per destinatario, con il testo del messaggio',
         EmailLog::class => 'storico delle email: una riga per destinatario',
         SavedFilter::class => 'filtri salvati da una persona per sé, anche con i nomi cercati',
+        TagAssociazione::class => 'tag con cui il super admin raggruppa le associazioni: sono dell\'installazione, non di una di loro',
     ];
 
     private const IMPOSTAZIONI = 'manageSettings@'.Associazione::class;

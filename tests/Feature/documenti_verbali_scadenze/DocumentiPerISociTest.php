@@ -6,9 +6,11 @@ use App\Http\Controllers\Membri\DocumentiSociController;
 use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Documento;
+use App\Models\Quota;
 use App\Models\RichiestaConsultazione;
 use App\Models\Sede;
 use App\Models\Socio;
+use App\Models\Tessera;
 use App\Models\Tutela;
 use App\Models\Utente;
 use App\Models\Verbale;
@@ -419,6 +421,16 @@ class DocumentiPerISociTest extends TestCase
         $this->get($base)->assertOk()->assertSee('Leo Blu');
         $this->get("$base/{$tutela->id}")->assertOk()->assertSee('Leo Blu');
         $this->get("$base/{$tutela->id}/documenti")->assertOk();
+
+        // Tessera e quota si trovano: chi è in regola non rinnova due volte
+        Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $figlio->id, 'anno' => 2026, 'data_pagamento' => '2026-01-10']);
+        Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $figlio->id, 'anno_validita' => 2026]);
+        $this->get("$base/{$tutela->id}")->assertOk()->assertDontSee("$base/{$tutela->id}/rinnova", false);
+        $this->post("$base/{$tutela->id}/rinnova");
+        $this->assertSame(1, Quota::allTenants()->withoutGlobalScopes()->where('socio_id', $figlio->id)->count());
+
+        // Nel gestionale il limite resta
+        $this->come($operatore)->get(route('soci.show', $figlio))->assertNotFound();
     }
 
     public function test_la_scritta_della_copia_sta_sotto_il_testo(): void

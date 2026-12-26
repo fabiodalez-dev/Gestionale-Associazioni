@@ -55,7 +55,7 @@ class PaginaPluginTest extends TestCase
         $this->prova();
         $this->get(route('gestione-plugin.index'))->assertRedirect(route('login'));
 
-        $admin = Utente::factory()->adminAssociazione()->create();
+        $admin = $this->amministratore();
         $this->actingAs($admin);
         $this->get(route('dashboard'))->assertOk()->assertDontSee(route('gestione-plugin.index'));
         $this->get(route('gestione-plugin.index'))->assertForbidden();
@@ -176,7 +176,7 @@ class PaginaPluginTest extends TestCase
         $this->prova();
         $nome = $this->plugin(self::PERMESSI);
         app(GestionePlugin::class)->accendi($nome);
-        $admin = Utente::factory()->adminAssociazione()->create();
+        $admin = $this->amministratore();
         $this->actingAs($admin)->get(route('ruoli.index'))->assertOk()->assertDontSee('Plugin di prova: Vedere le visite');
 
         $this->carica();

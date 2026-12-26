@@ -34,19 +34,30 @@ test.describe('Anno sociale con la data di inizio a scelta', () => {
             await page.getByRole('button', { name: 'Ho controllato, salva' }).click();
 
             const scelta = page.locator(`[data-emesse-prima="${anno}"]`);
-            await expect(scelta).toContainText('una tessera e una quota');
+            await expect(scelta).toContainText('2 tessere e 2 quote');
             await expect(scelta).toContainText(`${anno}/${anno + 1}`);
+            // Uno dei due soci ha anche l'anno scorso: scala pure quello
+            const precedenti = `Per un socio passano all'anno prima anche gli anni precedenti, fino al ${anno - 2}/${anno - 1}.`;
+            await expect(scelta).toContainText(precedenti);
             expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
             // Annullando la domanda non cambia niente
             const invia = scelta.getByRole('button', { name: pulsante });
-            page.once('dialog', (finestra) => finestra.dismiss());
+            let domanda = '';
+            page.once('dialog', (finestra) => {
+                domanda = finestra.message();
+                return finestra.dismiss();
+            });
             await invia.click();
+            expect(domanda.includes(precedenti)).toBe(pulsante === 'Valevano per il');
             await expect(scelta).toBeVisible();
 
             page.once('dialog', (finestra) => finestra.accept());
             await invia.click();
             await expect(scelta).toHaveCount(0);
+            if (pulsante === 'Valevano per il') {
+                await expect(page.getByText(`Anche gli anni precedenti per un socio, fino al ${anno - 2}/${anno - 1}.`)).toBeVisible();
+            }
             await page.reload();
             await expect(page.locator('[data-anni-sociali]')).toBeVisible();
             await expect(scelta).toHaveCount(0);

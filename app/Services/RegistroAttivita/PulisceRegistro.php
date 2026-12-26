@@ -18,8 +18,7 @@ class PulisceRegistro extends CleanActivityLogAction
     public function execute(int $maxAgeInDays, ?string $logName = null): int
     {
         $cancellate = 0;
-        $associazioni = Associazione::query()->withoutGlobalScopes()->get();
-        foreach ($associazioni as $associazione) {
+        foreach (Associazione::query()->withoutGlobalScopes()->get() as $associazione) {
             $giorni = $associazione->impostazioni(RegistroSettings::class)->giorni;
             // Le righe vecchie non dicono di chi sono: conta solo se la durata è diversa da quella comune
             if ($giorni !== $maxAgeInDays) {
@@ -28,9 +27,7 @@ class PulisceRegistro extends CleanActivityLogAction
             $cancellate += $this->scadute($this->getCutOffDate($giorni), $logName)->where('associazione_id', $associazione->id)->delete();
         }
 
-        return $cancellate + $this->scadute($this->getCutOffDate($maxAgeInDays), $logName)
-            ->where(fn (Builder $q) => $q->whereNull('associazione_id')->orWhereNotIn('associazione_id', $associazioni->modelKeys()))
-            ->delete();
+        return $cancellate + $this->scadute($this->getCutOffDate($maxAgeInDays), $logName)->whereNull('associazione_id')->delete();
     }
 
     /** Quante attività del registro perderebbe l'associazione con questa durata. */

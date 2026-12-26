@@ -19,8 +19,12 @@ final class AssociazioneDellaRiga
     public static function di(Activity $riga): ?string
     {
         $soggetto = $riga->subject;
-        $id = $riga->properties['associazione_id'] ?? match (true) {
-            $soggetto instanceof Associazione => $soggetto->getKey(),
+        $aperta = $riga->properties['associazione_id'] ?? null;
+        $id = match (true) {
+            // Quella aperta può essere stata eliminata da un'altra persona
+            $aperta !== null => Associazione::query()->withoutGlobalScopes()->whereKey($aperta)->value('id'),
+            // Eliminata: la riga resta all'installazione, le altre se ne vanno con lei
+            $soggetto instanceof Associazione => $soggetto->exists ? $soggetto->getKey() : null,
             $soggetto instanceof ValoreCampoPersonalizzato => DB::table('soci')->where('id', $soggetto->getAttribute('socio_id'))->value('associazione_id'),
             $soggetto !== null => $soggetto->getAttributes()['associazione_id'] ?? null,
             default => $riga->causer instanceof Utente ? $riga->causer->associazione_id : null,

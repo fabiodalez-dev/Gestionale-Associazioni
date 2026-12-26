@@ -1961,8 +1961,9 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
             'api_keys' => ApiKey::class,
             'richieste_registrazione' => RichiestaRegistrazione::class,
         ];
-        // Tabelle tecniche senza modello Eloquent dedicato
-        $senzaModello = ['settings'];
+        // Tabelle tecniche senza modello Eloquent dedicato; il registro modifiche
+        // usa quello del pacchetto e lo isola RegistroAttivita
+        $senzaModello = ['settings', 'activity_log'];
 
         $problemi = [];
         foreach ($tabelle as $tabella) {

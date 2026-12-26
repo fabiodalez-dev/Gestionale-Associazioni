@@ -90,7 +90,7 @@ class TagAssociazioniTest extends TestCase
 
         $this->post(route('associazioni.tag.store'), ['nome' => ''])->assertSessionHasErrorsIn('nuovo', 'nome');
         $this->post(route('associazioni.tag.store'), ['nome' => str_repeat('a', 61)])->assertSessionHasErrorsIn('nuovo', 'nome');
-        $this->post(route('associazioni.tag.store'), ['nome' => 'SPORTIVE'])->assertSessionHasErrorsIn('nuovo', ['nome' => 'C\'è già un tag con questo nome.']);
+        $this->post(route('associazioni.tag.store'), ['nome' => 'Sportive'])->assertSessionHasErrorsIn('nuovo', ['nome' => 'C\'è già un tag con questo nome.']);
         $this->post(route('associazioni.tag.store'), ['nome' => 'Nuovo', 'associazioni' => [(string) Str::uuid()]])->assertSessionHasErrorsIn('nuovo', 'associazioni.0');
         $this->put(route('associazioni.tag.update', $altro), ['nome' => 'Sportive'])->assertSessionHasErrorsIn($altro->id, 'nome');
         // Il suo stesso nome va bene

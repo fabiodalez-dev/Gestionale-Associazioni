@@ -4385,6 +4385,8 @@ CREATE TABLE `sedute_ammissione` (
   `astenuti` smallint unsigned DEFAULT NULL,
   `genera_tessera` tinyint(1) NOT NULL DEFAULT '0',
   `genera_quota` tinyint(1) NOT NULL DEFAULT '0',
+  `anno_tesseramento` smallint unsigned DEFAULT NULL,
+  `quota_scadenza` date DEFAULT NULL,
   `registrata_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `registrata_at` datetime DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
@@ -5686,6 +5688,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_290001_add_documento_to_consensi', 1),
 ('2026_12_26_300001_add_google_to_utenti_table', 1),
 ('2026_12_27_010001_add_domande_cartacee', 1),
-('2026_12_27_120000_add_associazione_id_to_activity_log_table', 1);
+('2026_12_27_120000_add_associazione_id_to_activity_log_table', 1),
+('2026_12_27_130000_add_anno_to_sedute_ammissione_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

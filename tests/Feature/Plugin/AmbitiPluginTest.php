@@ -184,8 +184,9 @@ class AmbitiPluginTest extends TestCase
         $altro = $this->acceso($this->plugin());
         $this->app->instance('routes.cached', true);
         $rotte = Mockery::mock(RouteCollection::class)->makePartial();
-        $rotte->shouldNotReceive('getRoutes');
+        // setRoutes le legge una volta: il divieto vale da qui in poi
         Route::setRoutes($rotte);
+        $rotte->shouldNotReceive('getRoutes');
 
         $this->assertContains($altro, array_keys($this->carica()->caricati()));
     }

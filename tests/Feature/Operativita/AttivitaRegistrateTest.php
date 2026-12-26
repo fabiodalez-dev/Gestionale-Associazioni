@@ -3,6 +3,7 @@
 namespace Tests\Feature\Operativita;
 
 use App\Http\Controllers\Rinnovi\StampaMassivaTessereController;
+use App\Jobs\RenderBloccoTessere;
 use App\Models\AffiliazioneSportiva;
 use App\Models\Annuncio;
 use App\Models\Associazione;
@@ -49,12 +50,16 @@ use App\Models\TesseramentoSportivo;
 use App\Models\Utente;
 use App\Models\VersioneTesto;
 use App\Models\VolontarioRegistro;
+use App\Services\Attestati\AttestatiPartecipazione;
 use App\Services\Economia\SollecitoQuoteService;
 use App\Services\Lettere\LettereService;
+use App\Services\Rinnovi\StampaMassivaInCoda;
 use App\Settings\MorositaSettings;
 use App\Support\Media\CaricaAllegato;
 use Closure;
+use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -128,6 +133,30 @@ class AttivitaRegistrateTest extends EmailTestCase
     {
         AttestatoPartecipazione::query()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio()->id, 'titolo' => 'Ceramica', 'data_dal' => '2026-12-01', 'data_al' => '2026-12-01',
             $attivita instanceof Corso ? 'corso_id' : 'evento_id' => $attivita->id]);
+    }
+
+    /** Una tessera del 2026 in più di quelle che si stampano subito. */
+    private function tessereOltreIlMassimo(): int
+    {
+        $quante = StampaMassivaTessereController::MAX_TESSERE + 1;
+        $tessera = Tessera::factory()->raw(['associazione_id' => $this->associazione->id, 'socio_id' => null]);
+        foreach (array_chunk($this->sociInBlocco($quante), 100) as $blocco) {
+            DB::table('tessere')->insert(array_map(fn (string $id): array => ['id' => (string) Str::uuid(), 'socio_id' => $id, 'numero_tessera' => 'N'.$id] + $tessera, $blocco));
+        }
+
+        return $quante;
+    }
+
+    /** @return list<string> id di soci inseriti senza passare dal modello, che per centinaia è lento */
+    private function sociInBlocco(int $quanti): array
+    {
+        $ids = array_map(fn (): string => (string) Str::uuid(), range(1, $quanti));
+        $socio = ['associazione_id' => $this->associazione->id, 'nome' => 'Ada', 'cognome' => 'Neri', 'stato' => Socio::STATO_ATTIVO, 'data_iscrizione' => '2026-01-10'];
+        foreach (array_chunk($ids, 100) as $blocco) {
+            DB::table('soci')->insert(array_map(fn (string $id): array => ['id' => $id, 'numero_socio' => substr($id, 0, 18)] + $socio, $blocco));
+        }
+
+        return $ids;
     }
 
     private function lettera(): Lettera
@@ -469,19 +498,43 @@ class AttivitaRegistrateTest extends EmailTestCase
         $this->get(route('eventi.attestati.pdf', [$evento, 'gruppo' => 2]))->assertNotFound();
 
         // Troppe tessere per stamparle subito, e senza cron non vanno neanche in coda
-        $quante = StampaMassivaTessereController::MAX_TESSERE + 1;
-        $socio = ['associazione_id' => $this->associazione->id, 'nome' => 'Ada', 'cognome' => 'Neri', 'stato' => Socio::STATO_ATTIVO, 'data_iscrizione' => '2026-01-10'];
-        $tessera = Tessera::factory()->raw(['associazione_id' => $this->associazione->id, 'socio_id' => null]);
-        foreach (array_chunk(range(1, $quante), 100) as $blocco) {
-            $ids = array_combine($blocco, array_map(fn (): string => (string) Str::uuid(), $blocco));
-            DB::table('soci')->insert(array_map(fn (int $n): array => ['id' => $ids[$n], 'numero_socio' => 'N'.$n] + $socio, $blocco));
-            DB::table('tessere')->insert(array_map(fn (int $n): array => ['id' => (string) Str::uuid(), 'socio_id' => $ids[$n], 'numero_tessera' => 'N'.$n] + $tessera, $blocco));
-        }
+        $quante = $this->tessereOltreIlMassimo();
         File::put($this->cartella.'/installed.lock', 'installata');
         Cache::forget('health:checks:schedule:latestHeartbeatAt');
         $this->get(route('tessere.stampa-massiva', ['anno' => 2026]))->assertRedirect()->assertSessionHas('warning', fn (string $m): bool => str_contains($m, "sono {$quante}") && str_contains($m, 'cron'));
 
         $this->assertSame(0, Activity::query()->where('event', 'esportato')->count());
+    }
+
+    public function test_la_stampa_in_coda_di_piu_di_500_tessere_lascia_una_riga_sola(): void
+    {
+        $quante = $this->tessereOltreIlMassimo();
+        Cache::put('health:checks:schedule:latestHeartbeatAt', now()->timestamp);
+        Bus::fake();
+
+        $this->come($this->admin)->get(route('tessere.stampa-massiva', ['anno' => 2026]))->assertRedirect()->assertSessionHas('success', fn (string $m): bool => str_contains($m, "sono {$quante}") && str_contains($m, 'in coda'));
+
+        Bus::assertDispatched(RenderBloccoTessere::class, fn (RenderBloccoTessere $primo): bool => $primo->queue === StampaMassivaInCoda::CODA);
+        $riga = $this->sola('esportato');
+        $this->assertSame($quante, $riga->properties['righe']);
+        $this->controlla($riga, Tessera::class, $this->admin);
+    }
+
+    public function test_gli_attestati_oltre_500_lasciano_una_riga_per_ogni_file_con_i_suoi(): void
+    {
+        $evento = $this->evento();
+        $attestato = ['associazione_id' => $this->associazione->id, 'evento_id' => $evento->id, 'titolo' => 'Ceramica', 'data_dal' => '2026-12-01', 'data_al' => '2026-12-01', 'created_at' => now(), 'updated_at' => now()];
+        foreach (array_chunk($this->sociInBlocco(AttestatiPartecipazione::PER_SCARICO + 1), 100) as $blocco) {
+            DB::table('attestati_partecipazione')->insert(array_map(fn (string $id): array => ['id' => (string) Str::uuid(), 'socio_id' => $id] + $attestato, $blocco));
+        }
+        // Il PDF vero di 500 pagine è lento e qui non serve: si guarda la riga
+        $this->partialMock(AttestatiPartecipazione::class)->shouldReceive('scarica')->twice()->andReturn(new Response('pdf'));
+        $this->come($this->admin);
+
+        $this->get(route('eventi.attestati.pdf', $evento))->assertOk();
+        $this->get(route('eventi.attestati.pdf', [$evento, 'gruppo' => 2]))->assertOk();
+
+        $this->assertSame([AttestatiPartecipazione::PER_SCARICO, 1], Activity::query()->where('event', 'esportato')->orderBy('id')->get()->map(fn (Activity $r): int => $r->properties['righe'])->all());
     }
 
     public function test_il_csv_del_registro_non_contiene_la_sua_esportazione(): void

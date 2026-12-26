@@ -127,7 +127,7 @@ Registro dei volontari con polizze ed elenco per l'assicurazione, protocollo del
 SMTP per associazione, layout email brandizzato, template modificabili, centro anteprime, coda con retry e log, notifiche di piattaforma. Annunci in bacheca, convocazioni di assemblea con email ai soci, **proposte dei soci** con raccolta di adesioni, soglia configurabile e inserimento nell'ordine del giorno, newsletter con anteprima e opt-out (doppio), sondaggi votabili dall'area soci e dagli account, **discussioni tra soci** per spazi tematici (anche per tag) con regolamento, segnalazioni, moderazione e riepilogo email, auguri di compleanno, contatti rapidi. Inoltre: moduli online con risposte e firma, indirizzi email da correggere, invii programmati, tessere per email, controllo del dominio di posta, **dettatura vocale** dei testi lunghi (facoltativa, con l'audio che resta sul dispositivo).
 
 ### Piattaforma e amministrazione
-Registrazione autonoma delle associazioni (conferma email, revisione del super admin), sedi e **perimetro per sede** (operatori che vedono solo la propria sede), amministratori su invito, ruoli dell'associazione (presidente, tesoriere, segretario…, fino all'addetto al check-in che usa solo scanner, kiosk, presenze e appello) con matrice dei permessi, configurazioni (dati, logo, tesseramento, campi obbligatori, pagamenti, email, moduli pubblici), impostazioni di sistema, audit accessi, job falliti, cestino unificato, health check, **manuale operativo** interno (procedure per sezione, checklist da spuntare, collegamento agli adempimenti, guide per i soci, storico delle revisioni), calendario personale .ics per staff e soci, backup pianificati, API REST v1 (Sanctum e chiavi API) con documentazione OpenAPI ed endpoint `/api/v1/health`, **webhook in uscita** firmati, sitemap, `robots.txt`, dati strutturati e `llms.txt` per i motori di ricerca, pagine provate alla larghezza di un telefono, app installabile (PWA). Inoltre: esportazione completa di un'associazione e importazione in un'altra installazione, pagina dei backup con copia fuori dal server, doppio fattore per lo staff e dispositivi connessi, testo grande e contrasto alto.
+Registrazione autonoma delle associazioni (conferma email, revisione del super admin), sedi e **perimetro per sede** (operatori che vedono solo la propria sede), amministratori su invito, ruoli dell'associazione (presidente, tesoriere, segretario…, fino all'addetto al check-in che usa solo scanner, kiosk, presenze e appello) con matrice dei permessi, configurazioni (dati, logo, tesseramento, campi obbligatori, pagamenti, email, moduli pubblici), impostazioni di sistema, audit accessi, job falliti, cestino unificato, health check, **manuale operativo** interno (procedure per sezione, checklist da spuntare, collegamento agli adempimenti, guide per i soci, storico delle revisioni), calendario personale .ics per staff e soci, backup pianificati, API REST v1 (Sanctum e chiavi API) con documentazione OpenAPI ed endpoint `/api/v1/health`, **webhook in uscita** firmati, sitemap, `robots.txt`, dati strutturati e `llms.txt` per i motori di ricerca, pagine provate alla larghezza di un telefono, app installabile (PWA). Inoltre: esportazione completa di un'associazione e importazione in un'altra installazione, pagina dei backup con copia fuori dal server, doppio fattore per lo staff e dispositivi connessi, testo grande e contrasto alto, plugin installabili, conservati dagli aggiornamenti.
 
 ---
 
@@ -230,6 +230,17 @@ php artisan app:aggiorna --pacchetto=/percorso/gestionale-associazioni-vX.Y.Z.zi
 ```
 
 Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni versione sono nel [CHANGELOG](CHANGELOG.md).
+
+### Aggiornare alla 0.17.0
+
+È una versione funzionale, con una migration che aggiunge solo colonne; una variabile di configurazione nuova, facoltativa (`PLUGIN_ATTIVI`). Prima di aggiornare, tieni presente che:
+
+- **nessun plugin è incluso né acceso**: chi non ne installa non vede differenze. Un plugin è codice e legge i dati di tutte le associazioni: accendi solo quelli di chi conosci e fai prima un backup;
+- **dopo ogni aggiornamento i plugin si riprovano**: chi non è compatibile con la versione nuova resta spento, con il motivo nella pagina «Plugin»;
+- **anno della quota nelle ammissioni**: se la delibera cade in un anno sociale diverso da quello in corso, la pagina avvisa e chiede per quale anno creare quota e tessera. In partenza è l'anno in corso, come prima;
+- **un nuovo comando nello scheduler**, `plugin:verifica`: con il cron di `schedule:run` già attivo non c'è niente da configurare.
+
+L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
 
 ### Aggiornare alla 0.16.0
 

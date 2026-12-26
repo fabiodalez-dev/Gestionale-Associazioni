@@ -68,7 +68,7 @@ plugins/registro-visite/
 | `gestionale_da`, `gestionale_fino` | le versioni del gestionale con cui l'hai provato, comprese. `0.17` vale per tutte le 0.17.x |
 | `permessi` | facoltativo. Ogni permesso si chiama `plugin.<nome>.<azione>`; `ruoli` sono le cariche che lo ricevono la prima volta, poi decide il super admin |
 
-Non scrivere un `gestionale_fino` più alto di quello che hai provato: a parte la [parte stabile](#la-parte-stabile), le classi del gestionale possono cambiare a ogni versione.
+Non scrivere un `gestionale_fino` più alto di quello che hai provato: a parte la [parte stabile](#la-parte-stabile), le classi del gestionale possono cambiare a ogni versione. L'esempio dichiara `0.99` solo perché si prova insieme al gestionale prima di ogni versione: quando lo copi, metti la versione che usi tu.
 
 ### Classi
 

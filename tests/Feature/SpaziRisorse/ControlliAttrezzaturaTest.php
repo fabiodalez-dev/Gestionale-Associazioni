@@ -157,6 +157,44 @@ class ControlliAttrezzaturaTest extends TestCase
         $this->assertNull(InterventoAttrezzatura::query()->where('descrizione', 'Collaudo')->sole()->controllo_id);
     }
 
+    public function test_eliminando_piu_interventi_la_data_torna_giusta(): void
+    {
+        $fatto = function (ControlloAttrezzatura $controllo, string $data): InterventoAttrezzatura {
+            $this->post($this->urlInterventi(), ['controllo_id' => $controllo->id, 'data' => $data])->assertSessionHasNoErrors();
+
+            return InterventoAttrezzatura::query()->where('controllo_id', $controllo->id)->whereDate('data', $data)->sole();
+        };
+        $senza = function (InterventoAttrezzatura $intervento, ControlloAttrezzatura $controllo): ?string {
+            $this->delete(route('attrezzature.interventi.destroy', $intervento))->assertSessionHas('success');
+
+            return $controllo->refresh()->prossima_data?->toDateString();
+        };
+
+        // Prima il più vecchio, poi l'altro: la revisione torna da fare
+        $revisione = $this->controllo();
+        [$otto, $nove] = [$fatto($revisione, '2027-03-08'), $fatto($revisione, '2027-03-09')];
+        $this->assertSame('2029-03-09', $senza($otto, $revisione));
+        $this->assertSame('2027-03-31', $senza($nove, $revisione));
+
+        // Resta quello dell'8, registrato dopo: la data si conta da lì
+        [$nove, $otto] = [$fatto($revisione, '2027-03-09'), $fatto($revisione, '2027-03-08')];
+        $this->assertSame('2029-03-08', $senza($nove, $revisione));
+        $this->assertSame('2027-03-31', $senza($otto, $revisione));
+
+        // Una volta sola: è fatto finché resta un intervento
+        $collaudo = $this->controllo(['tipo' => 'Collaudo', 'ogni_mesi' => null]);
+        [$otto, $nove] = [$fatto($collaudo, '2027-03-08'), $fatto($collaudo, '2027-03-09')];
+        $this->assertNull($senza($otto, $collaudo));
+        $this->assertSame('2027-03-31', $senza($nove, $collaudo));
+
+        // Una data scritta a mano nel mezzo non si perde
+        $primo = $fatto($revisione, '2027-03-05');
+        $revisione->update(['prossima_data' => '2028-01-15']);
+        $secondo = $fatto($revisione, '2027-03-06');
+        $this->assertSame('2029-03-06', $senza($primo, $revisione));
+        $this->assertSame('2028-01-15', $senza($secondo, $revisione));
+    }
+
     public function test_dati_sbagliati_si_rifiutano(): void
     {
         $this->post(route('attrezzature.controlli.store', $this->pulmino), ['tipo' => '', 'ogni_mesi' => 0, 'costo_previsto' => '-1'])->assertSessionHasErrors(['tipo', 'ogni_mesi', 'prossima_data', 'costo_previsto']);

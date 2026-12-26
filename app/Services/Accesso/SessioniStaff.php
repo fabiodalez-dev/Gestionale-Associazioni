@@ -185,6 +185,11 @@ class SessioniStaff
             return false;
         }
 
+        // Chiuso a distanza: se si rientra da lì l'email arriva, anche durante il passaggio
+        if ((clone $note)->where('dispositivo', '')->where('descrizione', $descrizione)->exists()) {
+            return true;
+        }
+
         $prima = $note->min('created_at');
         $prima = $prima === null ? null : Carbon::parse($prima);
         $accessi = Accesso::allTenants()->where('guard', 'web')->where('esito', Accesso::ESITO_LOGIN)
@@ -198,7 +203,7 @@ class SessioniStaff
         // Dopo l'aggiornamento nessun browser ha ancora il cookie: quelli già
         // usati si riconoscono dal registro, o l'email arriverebbe a tutti
         if ($prima === null || $prima->gt(now()->subDays(self::GIORNI_PASSAGGIO))) {
-            return $accessi->distinct()->pluck('user_agent')
+            return $accessi->where('created_at', '>=', now()->subMonths(self::MESI))->distinct()->pluck('user_agent')
                 ->doesntContain(fn (?string $agente): bool => Dispositivo::descrizione($agente) === $descrizione);
         }
 

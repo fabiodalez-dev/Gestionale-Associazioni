@@ -1,5 +1,5 @@
-{{-- Riquadro «Testo e contrasto». $url: dove salvarlo sul profilo, null se nessuno è collegato. $classe: del pulsante. --}}
-<button type="button" class="{{ $classe ?? 'topbar-btn' }} aspetto-btn" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"
+{{-- Riquadro «Testo e contrasto». $url: dove salvarlo sul profilo, null se nessuno è collegato. $classePulsante: predefinita quella delle intestazioni. --}}
+<button type="button" class="{{ $classePulsante ?? 'topbar-btn' }} aspetto-btn" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"
         aria-label="{{ __('Testo e contrasto') }}" title="{{ __('Testo e contrasto') }}">
     <i class="bi bi-type" aria-hidden="true"></i>
 </button>

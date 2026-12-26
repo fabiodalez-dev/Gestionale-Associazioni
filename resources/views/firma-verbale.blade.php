@@ -6,6 +6,7 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="no-referrer">
     <title>{{ $verbale->nomeCompleto() }}</title>
+    @include('partials.aspetto-testa', ['tema' => false])
     <link href="{{ asset('assets/vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
 </head>
 <body class="bg-light">

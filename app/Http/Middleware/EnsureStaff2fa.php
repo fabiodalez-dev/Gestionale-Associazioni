@@ -5,13 +5,17 @@ namespace App\Http\Middleware;
 use App\Models\Utente;
 use App\Services\Accesso\ObbligoDoppioFattore;
 use Closure;
+use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Router;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Doppio fattore chiesto dall'associazione a parte del suo staff. Nei giorni di
- * tolleranza ogni pagina mostra la data; dopo si raggiunge solo il profilo per
- * attivarlo, la conferma della password e l'uscita.
+ * tolleranza ogni pagina mostra la data; dopo, del gestionale si raggiunge solo
+ * il profilo per attivarlo, la conferma della password e l'uscita. Le pagine
+ * che si aprono senza accesso dello staff (sito, area soci, link ricevuti per
+ * email) restano aperte: chi ha una carica di solito è anche socio.
  *
  * I token API e il calendario personale fanno lo stesso controllo per conto
  * loro (AuthenticateApiV1, CalendarioPersonaleController).
@@ -27,7 +31,7 @@ class EnsureStaff2fa
 
     private const ROTTE_CONSENTITE = ['profile.show', 'logout', 'two-factor.*', 'password.confirm', 'password.confirm.store', 'password.confirmation'];
 
-    public function __construct(private readonly ObbligoDoppioFattore $obbligo) {}
+    public function __construct(private readonly ObbligoDoppioFattore $obbligo, private readonly Router $rotte) {}
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -46,12 +50,21 @@ class EnsureStaff2fa
         }
 
         $request->attributes->set(self::BLOCCATO, true);
-        if ($request->routeIs(...self::ROTTE_CONSENTITE) || app()->isDownForMaintenance()) {
+        if ($request->routeIs(...self::ROTTE_CONSENTITE) || ! $this->delloStaff($request) || app()->isDownForMaintenance()) {
             return $next($request);
         }
 
         return $request->expectsJson()
             ? response()->json(['message' => self::MESSAGGIO], 403)
             : redirect()->route('profile.show');
+    }
+
+    /** Se la pagina chiede l'accesso al gestionale. */
+    private function delloStaff(Request $request): bool
+    {
+        $rotta = $request->route();
+
+        return $rotta === null || collect($this->rotte->gatherRouteMiddleware($rotta))
+            ->contains(fn (mixed $m): bool => is_string($m) && in_array($m, [Authenticate::class, Authenticate::class.':web'], true));
     }
 }

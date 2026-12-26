@@ -12,9 +12,11 @@ use App\Services\Privacy\AnonimizzaSocio;
 use App\Services\Privacy\DatiPersonali;
 use App\Settings\AreaSociSettings;
 use App\Settings\CorsiSettings;
+use App\Settings\ModuliSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -206,6 +208,61 @@ class TestoGrandeTest extends TestCase
         ];
     }
 
+    /** @return array<string, array{string}> */
+    public static function coloriAssociazione(): array
+    {
+        return ['di partenza' => ['#0D9488'], 'blu scuro' => ['#1E3A8A'], 'rosso' => ['#B91C1C'], 'giallo' => ['#FACC15'], 'nero' => ['#000000'], 'bianco' => ['#FFFFFF']];
+    }
+
+    #[DataProvider('coloriAssociazione')]
+    public function test_con_il_colore_dell_associazione_i_link_si_leggono_nei_due_temi(string $colore): void
+    {
+        $this->associazione->impostazioni(ModuliSettings::class)->aggiorna(['colore_primario' => $colore]);
+        $html = (string) $this->get(route('pubblico.eventi.index', $this->associazione->slug))->assertOk()->getContent();
+        $suoi = function (string $selettore) use ($html): array {
+            $blocco = Str::before(Str::after($html, $selettore), '}');
+            preg_match_all('/(--ds-[\w-]+):\s*([^;]+);/', str_contains($html, $selettore) ? $blocco : '', $trovati);
+
+            return array_combine($trovati[1], $trovati[2]);
+        };
+
+        $scarsi = [];
+        $aspetti = self::aspetti();
+        $chiari = $suoi("\n    :root {");
+        foreach (['chiaro' => $chiari, 'scuro' => [...$chiari, ...$suoi("\n    [data-bs-theme=\"dark\"] {")]] as $tema => $altri) {
+            $token = [...$aspetti[$tema], ...$altri];
+            foreach (['bg', 'surface', 'surface-2', 'hover', 'accent-subtle'] as $sfondo) {
+                $rapporto = self::contrasto(self::colore($token, '--ds-accent-ink'), self::colore($token, '--ds-'.$sfondo, self::colore($token, '--ds-surface')));
+                if ($rapporto < 4.5) {
+                    $scarsi[] = sprintf('%s: link su %s %.2f', $tema, $sfondo, $rapporto);
+                }
+            }
+            // Il colore scelto dall'associazione resta il suo; quello di partenza deve reggere il testo
+            if ($colore === ModuliSettings::COLORE_DEFAULT) {
+                $this->assertGreaterThanOrEqual(4.5, self::contrasto(self::colore($token, '--ds-accent-su'), self::colore($token, '--ds-accent-fondo')), $tema);
+            } else {
+                $this->assertSame($colore, $token['--ds-accent-fondo']);
+            }
+        }
+        $this->assertSame([], $scarsi);
+    }
+
+    public function test_una_variabile_della_pagina_non_toglie_lo_stile_al_pulsante(): void
+    {
+        $admin = Utente::factory()->create(['associazione_id' => $this->associazione->id]);
+        $admin->assignRole(Role::findOrCreate(Utente::RUOLO_ADMIN_ASSOCIAZIONE, 'web'));
+
+        $this->actingAs($admin, 'web')->get('/registro-modifiche')->assertOk()->assertSee('class="topbar-btn aspetto-btn"', false);
+    }
+
+    public function test_anche_le_pagine_aperte_da_un_link_seguono_la_scelta(): void
+    {
+        $this->get(route('verifica-documento.show'))->assertOk()->assertSee('assets/css/aspetto.css', false);
+        foreach (['membri/cornice-link', 'firma', 'firma-verbale', 'tessere/verifica', 'pubblico/verifica-documento', 'pubblico/biglietti/verifica'] as $vista) {
+            $this->assertStringContainsString("@include('partials.aspetto-testa', ['tema' => false])", File::get(resource_path("views/{$vista}.blade.php")), $vista);
+        }
+    }
+
     /**
      * @param  array<string, string>  $token
      * @param  list<float>  $sotto
@@ -219,6 +276,9 @@ class TestoGrandeTest extends TestCase
         }
         if (preg_match('/^#([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2})$/i', $valore, $m) === 1) {
             return array_map(fn (string $x): float => (float) hexdec($x), array_slice($m, 1));
+        }
+        if (preg_match('/^color-mix\(in srgb, #([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2}) (\d+)%, #fff\)$/i', $valore, $m) === 1) {
+            return array_map(fn (int $i): float => hexdec($m[$i]) * (int) $m[4] / 100 + 255 * (1 - (int) $m[4] / 100), [1, 2, 3]);
         }
         self::assertSame(1, preg_match('/^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/', $valore, $m), $nome.': '.$valore);
 

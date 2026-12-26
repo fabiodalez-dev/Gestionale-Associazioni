@@ -150,6 +150,11 @@ class AccessiStaffTest extends TestCase
         $this->get(route('profile.dati'))->assertRedirect(route('profile.show'));
         $this->get(route('profile.show'))->assertOk()->assertSee('il tempo per attivarlo è finito')->assertSee(route('two-factor.enable'))
             ->assertDontSee('Dove sei connesso')->assertDontSee('name="current_password"', false);
+        $this->associazione->update(['frontend_pubblico_attivo' => true]);
+        // Il sito e le pagine da link restano aperti: chi ha una carica è anche socio
+        $this->get(route('pubblico.eventi.index', $this->associazione->slug))->assertOk();
+        $this->get(route('verifica-documento.show'))->assertOk();
+        $this->assertStringNotContainsString('/profilo', (string) $this->get('/area-soci/quote')->headers->get('Location'));
         $this->get(route('password.confirm'))->assertOk();
         $this->post(route('two-factor.enable'))->assertRedirect(route('password.confirm'));
         $this->post(route('logout'))->assertRedirect();
@@ -275,9 +280,27 @@ class AccessiStaffTest extends TestCase
         $this->entra('iphone', $utente);
         Notification::assertNothingSentTo($utente);
 
+        // Chiuso a distanza: chi rientra da lì fa partire l'email anche nei primi giorni
+        $iphone = SessioneStaff::query()->di($utente)->where('descrizione', 'Safari su iPhone')->firstOrFail();
+        $this->da('chrome', 'DELETE', '/profilo/dispositivi/'.$iphone->id)->assertRedirect();
+        $this->entra('iphone', $utente);
+        Notification::assertSentToTimes($utente, NuovoDispositivoNotification::class, 1);
+
         // Finito il passaggio un altro iPhone è un dispositivo nuovo
         $this->travel(60)->days();
         $this->entra('iphone-2', $utente);
+        Notification::assertSentToTimes($utente, NuovoDispositivoNotification::class, 2);
+    }
+
+    public function test_dopo_dodici_mesi_senza_accessi_il_dispositivo_torna_mai_visto(): void
+    {
+        $utente = $this->amministratore();
+        $this->entra('chrome', $utente);
+        $this->travel(13)->months();
+        $this->artisan('log:pulisci')->assertSuccessful();
+        $this->assertSame(0, SessioneStaff::query()->di($utente)->count());
+
+        $this->entra('chrome', $utente);
         Notification::assertSentToTimes($utente, NuovoDispositivoNotification::class, 1);
     }
 

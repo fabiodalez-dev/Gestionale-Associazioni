@@ -83,7 +83,7 @@
     @stack('styles')
 </head>
 <body class="guest-body">
-    <div class="dropdown aspetto-flottante">@include('partials.aspetto')</div>
+    <div class="dropdown aspetto-flottante">@include('partials.aspetto', ['url' => null])</div>
     <button type="button" class="theme-toggle-icon theme-toggle-floating" id="themeToggle" aria-label="Cambia tema chiaro/scuro" title="Tema chiaro/scuro">
         <i class="bi bi-moon theme-label-light"></i>
         <i class="bi bi-sun theme-label-dark"></i>

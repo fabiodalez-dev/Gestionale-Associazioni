@@ -72,6 +72,27 @@ class TessereEmessePrimaTest extends TestCase
         return app(TesseraIssuer::class)->emetti($socio, ['anno_validita' => 2026]);
     }
 
+    /** Tessera e quota pagata di un anno solare passato, fatte a febbraio di quell'anno. */
+    private function annoPassato(Socio $socio, int $anno): void
+    {
+        Tessera::factory()->create(['associazione_id' => $socio->associazione_id, 'socio_id' => $socio->id, 'numero_tessera' => $anno.sprintf('%04d', Tessera::withoutGlobalScopes()->count() + 1), 'anno_validita' => $anno, 'data_emissione' => "{$anno}-02-01", 'data_scadenza' => "{$anno}-12-31", 'stato' => Tessera::STATO_SCADUTA]);
+        $this->quota($socio, ['anno' => $anno, 'data_scadenza' => "{$anno}-12-31", 'data_pagamento' => "{$anno}-02-01", 'created_at' => "{$anno}-02-01 09:00:00"]);
+    }
+
+    private function sollecito(Socio $socio, int $anno): PromemoriaInviato
+    {
+        return PromemoriaInviato::query()->create(['associazione_id' => $socio->associazione_id, 'socio_id' => $socio->id, 'tipo' => SollecitoQuoteService::TIPO_SOLLECITO_QUOTA, 'step' => $anno, 'inviato_at' => now()]);
+    }
+
+    /** @return array{list<int>, list<int>} anni delle tessere valide e delle quote del socio */
+    private function anni(Socio $socio): array
+    {
+        return [
+            Tessera::withoutGlobalScopes()->where('socio_id', $socio->id)->where('stato', '<>', Tessera::STATO_ANNULLATA)->orderBy('data_emissione')->pluck('anno_validita')->all(),
+            Quota::withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('data_scadenza')->pluck('anno')->all(),
+        ];
+    }
+
     private function cambiaAnno(?Associazione $associazione = null): void
     {
         $this->travelTo('2026-10-20 09:00:00');
@@ -178,14 +199,14 @@ class TessereEmessePrimaTest extends TestCase
         $this->pagina()->assertDontSee('data-emesse-prima', false);
     }
 
-    public function test_chi_ha_gia_l_anno_prima_o_un_pagamento_aperto_resta_com_e_con_il_motivo(): void
+    public function test_chi_ha_qualcosa_nato_ad_anno_iniziato_o_un_pagamento_aperto_resta_com_e_con_il_motivo(): void
     {
         $conTessera = $this->socio('Conti');
         $this->tessera($conTessera);
-        Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $conTessera->id, 'anno_validita' => 2025, 'data_emissione' => '2025-02-01', 'data_scadenza' => '2025-12-31', 'stato' => Tessera::STATO_SCADUTA]);
+        Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $conTessera->id, 'anno_validita' => 2025, 'data_emissione' => '2025-11-20', 'data_scadenza' => '2025-12-31', 'stato' => Tessera::STATO_SCADUTA]);
         $conQuota = $this->socio('Bruni');
         $this->tessera($conQuota);
-        $this->quota($conQuota, ['anno' => 2025, 'data_pagamento' => '2025-02-01']);
+        $this->quota($conQuota, ['anno' => 2025, 'created_at' => '2025-11-20 09:00:00']);
         $sepa = $this->socio('Sala');
         $this->tessera($sepa);
         $addebitata = $this->quota($sepa);
@@ -198,26 +219,105 @@ class TessereEmessePrimaTest extends TestCase
         $avvisato = $this->socio('Dini');
         $this->tessera($avvisato);
         $this->quota($avvisato)->forceFill(['preavviso_decadenza_il' => '2026-09-01', 'preavviso_decadenza_entro' => '2026-11-01'])->save();
+        // Il blocco vale anche se sta in un anno precedente
+        $vecchia = $this->socio('Volpi');
+        $this->tessera($vecchia);
+        $apertaPrima = $this->quota($vecchia, ['anno' => 2025, 'created_at' => '2025-02-01 09:00:00']);
         // Non pagata e senza niente di aperto: si sposta, con il suo sollecito
         $libero = $this->socio('Zanetti');
         $this->tessera($libero);
         $daPagare = $this->quota($libero);
-        PromemoriaInviato::query()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $libero->id, 'tipo' => SollecitoQuoteService::TIPO_SOLLECITO_QUOTA, 'step' => 2026, 'inviato_at' => now()]);
+        $sollecito = $this->sollecito($libero, 2026);
 
         $this->cambiaAnno();
         CalcoloQuota::checkoutAperto($aperta);
+        CalcoloQuota::checkoutAperto($apertaPrima);
         $foto = Tessera::withoutGlobalScopes()->where('socio_id', '!=', $libero->id)->orderBy('id')->pluck('anno_validita', 'id')->all();
 
-        $this->pagina()->assertSee('Da decidere: 6 tessere e 4 quote')->assertSee('5 soci non si possono passare al 2025/2026')
-            ->assertSeeInOrder(['Bruni Anna', 'ha già una quota 2025/2026', 'Conti Anna', 'ha già una tessera 2025/2026', 'Dini Anna', 'preavviso di decadenza', 'Orsi Anna', 'è aperto un pagamento online', 'Sala Anna', 'addebito SEPA']);
+        $this->pagina()->assertSee('Da decidere: 7 tessere e 4 quote')->assertSee('6 soci non si possono passare al 2025/2026')
+            ->assertSeeInOrder([
+                'Bruni Anna', 'la quota 2025/2026 è stata registrata ad anno già iniziato',
+                'Conti Anna', "la tessera 2025/2026 vale davvero per quell'anno: emessa il 20/11/2025, scade il 31/12/2025",
+                'Dini Anna', 'per la quota 2026/2027 è partito il preavviso di decadenza', 'Orsi Anna', 'per la quota 2026/2027 è aperto un pagamento online',
+                'Sala Anna', 'la quota 2026/2027 è in un addebito SEPA', 'Volpi Anna', 'per la quota 2025/2026 è aperto un pagamento online',
+            ])->assertDontSee('anche gli anni precedenti');
         $this->scegli('anno_prima')->assertSessionHas('success', "Passati all'anno sociale 2025/2026: tessere 1, quote 1. Questi soci ora possono rinnovare.");
 
         $this->assertSame($foto, Tessera::withoutGlobalScopes()->where('socio_id', '!=', $libero->id)->orderBy('id')->pluck('anno_validita', 'id')->all());
-        $this->assertSame([2026, 2026, 2025], [$addebitata->fresh()->anno, $aperta->fresh()->anno, $daPagare->fresh()->anno]);
-        $this->assertSame(2025, (int) PromemoriaInviato::withoutGlobalScopes()->where('socio_id', $libero->id)->sole()->step);
+        $this->assertSame([2026, 2026, 2025, 2025], [$addebitata->fresh()->anno, $aperta->fresh()->anno, $apertaPrima->fresh()->anno, $daPagare->fresh()->anno]);
+        $this->assertSame(2025, (int) $sollecito->fresh()->step);
         // I rimasti restano in elenco e possono avere l'altra scelta
         $this->pagina()->assertSee('data-emesse-prima="2026"', false)->assertDontSee('Valevano per il 2025/2026');
-        $this->scegli('valgono_ancora')->assertSessionHas('success', "Tessere portate alla fine dell'anno sociale 2026/2027: 5.");
+        $this->scegli('valgono_ancora')->assertSessionHas('success', "Tessere portate alla fine dell'anno sociale 2026/2027: 6.");
+    }
+
+    public function test_chi_ha_piu_anni_li_scala_tutti_fino_al_primo_libero_e_puo_rinnovare(): void
+    {
+        $altra = Associazione::factory()->create(['nome' => 'Altra associazione', 'costo_tessera' => 30]);
+        $socio = $this->socio();
+        $conBuco = $this->socio('Bianchi');
+        $altrui = $this->socio('Neri', $altra);
+        foreach ([$socio, $altrui] as $s) {
+            $this->annoPassato($s, 2024);
+            $this->annoPassato($s, 2025);
+        }
+        $this->annoPassato($conBuco, 2024);
+        foreach ([$socio, $conBuco, $altrui] as $s) {
+            $this->tessera($s);
+            $this->quota($s, ['data_pagamento' => '2026-02-10']);
+        }
+        $annullata = Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'numero_tessera' => '20259999', 'anno_validita' => 2025, 'stato' => Tessera::STATO_ANNULLATA, 'data_emissione' => '2025-01-20', 'data_scadenza' => '2025-12-31']);
+        $solleciti = [$this->sollecito($socio, 2024), $this->sollecito($socio, 2025), $this->sollecito($socio, 2025), $this->sollecito($socio, 2026)];
+        $fermo = $this->sollecito($conBuco, 2024);
+        $sollecitoAltrui = $this->sollecito($altrui, 2025);
+        $this->cambiaAnno();
+        $this->cambiaAnno($altra);
+
+        // Tutto tranne l'anno resta uguale
+        $senzaAnno = fn (): array => array_map(fn (array $righe): array => array_map(fn (array $r): array => array_diff_key($r, array_flip(['anno', 'anno_validita', 'anno_non_annullata', 'updated_at'])), $righe), $this->fotografia());
+        $prima = $senzaAnno();
+
+        $testo = "Per un socio passano all'anno prima anche gli anni precedenti, fino al 2023/2024.";
+        $this->pagina()->assertSee('Passare al 2025/2026 tessere e quote di 2 soci? '.$testo)->assertSee($testo.' Ogni tessera');
+        $this->scegli('anno_prima')->assertSessionHas('success', "Passati all'anno prima: tessere 5, quote 4. Anche gli anni precedenti per un socio, fino al 2023/2024. Questi soci ora possono rinnovare.");
+
+        $this->assertSame([[2023, 2024, 2025], [2023, 2024, 2025]], $this->anni($socio));
+        $this->assertSame([[2024, 2025], [2024, 2025]], $this->anni($conBuco));
+        $this->assertSame([[2024, 2025, 2026], [2024, 2025, 2026]], $this->anni($altrui));
+        $this->assertSame(2024, $annullata->fresh()->anno_validita);
+        $this->assertEquals($prima, $senzaAnno());
+        $this->assertSame([2023, 2024, 2024, 2025, 2024, 2025], array_map(fn (PromemoriaInviato $p): int => (int) $p->fresh()->step, [...$solleciti, $fermo, $sollecitoAltrui]));
+        $registro = Activity::query()->where('event', 'tessere_emesse_prima')->sole()->properties;
+        $this->assertSame([2, 1, 3], [$registro['soci'], $registro['soci_anni_precedenti'], $registro['anni']]);
+
+        // Ripetuta non scala una seconda volta, né prima né dopo il rinnovo
+        $foto = $this->fotografia();
+        $this->scegli('anno_prima')->assertSessionHas('success', 'Nessuna tessera da spostare.');
+        $this->assertSame($foto, $this->fotografia());
+
+        $rinnovi = app(RinnovoService::class);
+        $this->assertSame([2026, true], [$rinnovi->annoRinnovo($socio), $rinnovi->puoRinnovare($socio)]);
+        app(PaymentService::class)->registerOfflinePayment($rinnovi->quotaPerRinnovo($socio), 'contanti', '2026-10-20', $this->admin);
+        $this->assertSame([2023, 2024, 2025, 2026], $this->anni($socio)[0]);
+        $foto = $this->fotografia();
+        $this->scegli('anno_prima')->assertSessionHas('success', 'Nessuna tessera da spostare.');
+        $this->assertSame($foto, $this->fotografia());
+    }
+
+    public function test_un_anno_vecchio_iniziato_tiene_fermo_tutto_il_socio(): void
+    {
+        $socio = $this->socio();
+        $this->annoPassato($socio, 2025);
+        $this->tessera($socio);
+        // Pagata a novembre 2024: quella del 2024/2025 è già al posto giusto
+        $this->quota($socio, ['anno' => 2024, 'data_scadenza' => '2024-12-31', 'data_pagamento' => '2024-11-05', 'created_at' => '2024-11-05 09:00:00']);
+        $this->cambiaAnno();
+        $foto = $this->fotografia();
+
+        $this->pagina()->assertSee('la quota 2024/2025 è stata registrata ad anno già iniziato')->assertDontSee('Valevano per il 2025/2026');
+        $this->scegli('anno_prima')->assertSessionHas('success', 'Nessuna tessera da spostare.');
+        $this->assertSame($foto, $this->fotografia());
+        $this->assertSame(0, Activity::query()->where('event', 'tessere_emesse_prima')->count());
     }
 
     public function test_una_quota_fatta_dopo_l_inizio_resta_dell_anno_nuovo(): void

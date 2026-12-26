@@ -127,7 +127,7 @@ Registro dei volontari con polizze ed elenco per l'assicurazione, protocollo del
 SMTP per associazione, layout email brandizzato, template modificabili, centro anteprime, coda con retry e log, notifiche di piattaforma. Annunci in bacheca, convocazioni di assemblea con email ai soci, **proposte dei soci** con raccolta di adesioni, soglia configurabile e inserimento nell'ordine del giorno, newsletter con anteprima e opt-out (doppio), sondaggi votabili dall'area soci e dagli account, **discussioni tra soci** per spazi tematici (anche per tag) con regolamento, segnalazioni, moderazione e riepilogo email, auguri di compleanno, contatti rapidi. Inoltre: moduli online con risposte e firma, indirizzi email da correggere, invii programmati, tessere per email, controllo del dominio di posta, **dettatura vocale** dei testi lunghi (facoltativa, con l'audio che resta sul dispositivo).
 
 ### Piattaforma e amministrazione
-Registrazione autonoma delle associazioni (conferma email, revisione del super admin), sedi e **perimetro per sede** (operatori che vedono solo la propria sede), amministratori su invito, ruoli dell'associazione (presidente, tesoriere, segretario…, fino all'addetto al check-in che usa solo scanner, kiosk, presenze e appello) con matrice dei permessi, configurazioni (dati, logo, tesseramento, campi obbligatori, pagamenti, email, moduli pubblici), impostazioni di sistema, audit accessi, job falliti, cestino unificato, health check, **manuale operativo** interno (procedure per sezione, checklist da spuntare, collegamento agli adempimenti, guide per i soci, storico delle revisioni), calendario personale .ics per staff e soci, backup pianificati, API REST v1 (Sanctum e chiavi API) con documentazione OpenAPI ed endpoint `/api/v1/health`, **webhook in uscita** firmati, sitemap, `robots.txt`, dati strutturati e `llms.txt` per i motori di ricerca, pagine provate alla larghezza di un telefono, app installabile (PWA). Inoltre: esportazione completa di un'associazione e importazione in un'altra installazione, pagina dei backup con copia fuori dal server, doppio fattore per lo staff e dispositivi connessi, testo grande e contrasto alto, plugin installabili, conservati dagli aggiornamenti.
+Registrazione autonoma delle associazioni (conferma email, revisione del super admin), sedi e **perimetro per sede** (operatori che vedono solo la propria sede), amministratori su invito, ruoli dell'associazione (presidente, tesoriere, segretario…, fino all'addetto al check-in che usa solo scanner, kiosk, presenze e appello) con matrice dei permessi, configurazioni (dati, logo, tesseramento, campi obbligatori, pagamenti, email, moduli pubblici), impostazioni di sistema, audit accessi, job falliti, cestino unificato, health check, **manuale operativo** interno (procedure per sezione, checklist da spuntare, collegamento agli adempimenti, guide per i soci, storico delle revisioni), calendario personale .ics per staff e soci, backup pianificati, API REST v1 (Sanctum e chiavi API) con documentazione OpenAPI ed endpoint `/api/v1/health`, **webhook in uscita** firmati, sitemap, `robots.txt`, dati strutturati e `llms.txt` per i motori di ricerca, pagine provate alla larghezza di un telefono, app installabile (PWA). Inoltre: esportazione completa di un'associazione e importazione in un'altra installazione, pagina dei backup con copia fuori dal server, doppio fattore per lo staff e dispositivi connessi, testo grande e contrasto alto, plugin installabili, conservati dagli aggiornamenti, tag per raggruppare le associazioni, e plugin attivi solo in quelle scelte.
 
 ---
 
@@ -230,6 +230,16 @@ php artisan app:aggiorna --pacchetto=/percorso/gestionale-associazioni-vX.Y.Z.zi
 ```
 
 Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni versione sono nel [CHANGELOG](CHANGELOG.md).
+
+### Aggiornare alla 0.18.0
+
+È una versione funzionale, con 2 migration che aggiungono solo tabelle; nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:
+
+- **i plugin già accesi restano attivi in tutte le associazioni**: per limitarne uno, apri «Plugin» e scegli «Solo alcune»;
+- **dove un plugin non vale** spariscono voci, pulsanti e permessi e le sue pagine non si aprono, anche per il super admin; i dati restano. La scelta decide chi lo usa, non che cosa può leggere il suo codice;
+- **chi ha una sola associazione** non vede niente di nuovo.
+
+L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
 
 ### Aggiornare alla 0.17.0
 

@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.18.0] - 2026-12-26
+
+Tag per raggruppare le associazioni e plugin attivi solo in alcune, scelte per tag o una per una. 2 migration che aggiungono solo tabelle; nessuna nuova variabile di configurazione.
+
 ### Novità
 
 - **Tag delle associazioni.** Chi gestisce più associazioni le può raggruppare: da «Associazioni → Tag» il super admin crea un tag, per esempio «Sportive» o «Provincia di Padova», e spunta quelle che ne fanno parte. Un'associazione può averne più di uno, si scelgono anche dalla sua scheda, e l'elenco si filtra per tag. I tag li vede solo il super admin e non escono con l'esportazione di un'associazione. Una migration che aggiunge solo tabelle.

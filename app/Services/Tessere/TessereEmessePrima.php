@@ -1,0 +1,228 @@
+<?php
+
+namespace App\Services\Tessere;
+
+use App\Models\Associazione;
+use App\Models\PromemoriaInviato;
+use App\Models\Quota;
+use App\Models\Socio;
+use App\Models\Tessera;
+use App\Services\Asd\ProlungaTessereStagione;
+use App\Services\Economia\SollecitoQuoteService;
+use App\Services\Quote\CalcoloQuota;
+use App\Support\OraItaliana;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Passaggio all'anno sociale ad anno iniziato (issue #220): una tessera
+ * "2026" di febbraio, dopo il cambio al 15 ottobre, conta per il 2026/2027
+ * ma scade a dicembre. Il socio non può rinnovare, perché la tessera
+ * dell'anno c'è, e da gennaio non ne ha una valida.
+ *
+ * Decide chi gestisce le configurazioni: o queste tessere valgono anche per
+ * l'anno nuovo (valgonoAncora), o con le quote passano all'anno prima e i
+ * soci possono rinnovare (passaAllAnnoPrima). Un socio si sposta tutto
+ * intero o resta com'è: con la sola tessera spostata pagherebbe di nuovo la
+ * quota rimasta aperta.
+ *
+ * Numero, scadenza, importi, pagamenti, ricevute e prima nota non cambiano.
+ */
+class TessereEmessePrima
+{
+    public function __construct(private readonly ProlungaTessereStagione $prolunga) {}
+
+    /**
+     * Tessere dell'anno emesse prima che cominci e che finiscono prima della
+     * sua fine. Una tessera rinnovata in anticipo scade a fine anno e non c'è.
+     *
+     * @return Builder<Tessera>
+     */
+    public static function query(Associazione $associazione, AnnoSociale $annoSociale, int $anno): Builder
+    {
+        return Tessera::query()->withoutGlobalScopes()
+            ->where('associazione_id', $associazione->id)
+            ->where('anno_validita', $anno)
+            ->where('stato', '<>', Tessera::STATO_ANNULLATA)
+            ->whereDate('data_emissione', '<', $annoSociale->inizio($anno)->toDateString())
+            ->whereDate('data_scadenza', '<', $annoSociale->fine($anno)->toDateString());
+    }
+
+    /**
+     * Che cosa succede scegliendo l'anno prima: quante quote seguono le
+     * tessere e quali soci restano come sono, con il motivo.
+     *
+     * @return array{soci: int, quote: int, spostabili: int, bloccati: list<array{socio_id: string, nome: string, motivo: string}>}
+     */
+    public function esame(Associazione $associazione, AnnoSociale $annoSociale, int $anno): array
+    {
+        $soci = self::query($associazione, $annoSociale, $anno)->distinct()->orderBy('socio_id')->pluck('socio_id');
+        $quoteTotali = 0;
+        $bloccati = [];
+
+        foreach ($soci->chunk(500) as $blocco) {
+            $tessere = $this->tessere($associazione, $anno, $blocco->all())->get()->groupBy('socio_id');
+            $quote = $this->quote($associazione, $anno, $blocco->all())->get()->groupBy('socio_id');
+            $nomi = Socio::query()->withoutGlobalScopes()->whereIn('id', $blocco)->get(['id', 'nome', 'cognome'])->keyBy('id');
+
+            foreach ($blocco as $id) {
+                $quoteSocio = $quote->get($id, new Collection);
+                $quoteTotali += $this->registratePrima($quoteSocio, $annoSociale, $anno)->count();
+                $motivo = $this->motivo($tessere->get($id, new Collection), $quoteSocio, $annoSociale, $anno);
+                if ($motivo !== null) {
+                    $socio = $nomi->get($id);
+                    $bloccati[] = ['socio_id' => (string) $id, 'nome' => trim($socio?->cognome.' '.$socio?->nome), 'motivo' => $motivo];
+                }
+            }
+        }
+        usort($bloccati, fn (array $a, array $b): int => strcasecmp($a['nome'], $b['nome']));
+
+        return ['soci' => $soci->count(), 'quote' => $quoteTotali, 'spostabili' => $soci->count() - count($bloccati), 'bloccati' => $bloccati];
+    }
+
+    /**
+     * "Valgono anche per l'anno nuovo": le porta alla fine dell'anno sociale,
+     * comprese quelle a scadenza annuale.
+     *
+     * @return int tessere prolungate
+     */
+    public function valgonoAncora(Associazione $associazione, AnnoSociale $annoSociale, int $anno): int
+    {
+        $fine = $annoSociale->fine($anno)->toDateString();
+
+        return self::query($associazione, $annoSociale, $anno)->pluck('id')
+            ->filter(fn (string $id): bool => $this->prolunga->prolungaTessera($id, $fine, Tessera::TIPO_SCADENZA_SOCIALE, Tessera::TIPI_SCADENZA))
+            ->count();
+    }
+
+    /**
+     * "Valevano per l'anno prima": un socio per transazione, così un errore a
+     * metà non lascia nessuno diviso fra due anni e si può ripetere.
+     *
+     * @return array{soci: int, tessere: int, quote: int}
+     */
+    public function passaAllAnnoPrima(Associazione $associazione, AnnoSociale $annoSociale, int $anno): array
+    {
+        $fatto = ['soci' => 0, 'tessere' => 0, 'quote' => 0];
+
+        foreach (self::query($associazione, $annoSociale, $anno)->distinct()->orderBy('socio_id')->pluck('socio_id') as $id) {
+            $spostate = DB::transaction(fn (): ?array => $this->spostaSocio($associazione, $annoSociale, $anno, (string) $id), 3);
+            if ($spostate !== null) {
+                $fatto['soci']++;
+                $fatto['tessere'] += $spostate['tessere'];
+                $fatto['quote'] += $spostate['quote'];
+            }
+        }
+
+        return $fatto;
+    }
+
+    /**
+     * Rilegge tutto sotto lock, nell'ordine dei pagamenti (quota, poi socio):
+     * un incasso o un'altra esecuzione arrivati nel frattempo contano.
+     *
+     * @return array{tessere: int, quote: int}|null null se il socio resta com'è
+     */
+    private function spostaSocio(Associazione $associazione, AnnoSociale $annoSociale, int $anno, string $socioId): ?array
+    {
+        $quote = $this->quote($associazione, $anno, [$socioId])->lockForUpdate()->get();
+        Socio::query()->withoutGlobalScopes()->whereKey($socioId)->lockForUpdate()->first(['id']);
+        $tessere = $this->tessere($associazione, $anno, [$socioId])->lockForUpdate()->get();
+
+        if (! self::query($associazione, $annoSociale, $anno)->where('socio_id', $socioId)->lockForUpdate()->exists()
+            || $this->motivo($tessere, $quote, $annoSociale, $anno) !== null) {
+            return null;
+        }
+
+        // Anche le annullate: una sola tessera rimasta nell'anno impedirebbe il rinnovo
+        $tessere = $tessere->where('anno_validita', $anno);
+        $daSpostare = $this->registratePrima($quote, $annoSociale, $anno);
+        $tessere->each(fn (Tessera $tessera) => $tessera->update(['anno_validita' => $anno - 1]));
+        $daSpostare->each(fn (Quota $quota) => $quota->update(['anno' => $anno - 1]));
+
+        // I solleciti si ritrovano per socio e anno: seguono la quota, così
+        // quella nuova non risulta già sollecitata
+        if ($daSpostare->isNotEmpty() && $daSpostare->count() === $quote->where('anno', $anno)->count()) {
+            PromemoriaInviato::query()->withoutGlobalScopes()->where('associazione_id', $associazione->id)->where('socio_id', $socioId)
+                ->where('tipo', SollecitoQuoteService::TIPO_SOLLECITO_QUOTA)->where('step', $anno)->update(['step' => $anno - 1]);
+        }
+
+        return ['tessere' => $tessere->count(), 'quote' => $daSpostare->count()];
+    }
+
+    /**
+     * Perché il socio non si può spostare, null se si può.
+     *
+     * @param  Collection<int, Tessera>  $tessere  dell'anno e di quello prima
+     * @param  Collection<int, Quota>  $quote  associative, dell'anno e di quello prima
+     */
+    private function motivo(Collection $tessere, Collection $quote, AnnoSociale $annoSociale, int $anno): ?string
+    {
+        $prima = $annoSociale->etichetta($anno - 1);
+        $valide = $tessere->where('stato', '<>', Tessera::STATO_ANNULLATA);
+
+        if ($valide->contains('anno_validita', $anno - 1)) {
+            return "ha già una tessera {$prima}";
+        }
+        if ($quote->contains('anno', $anno - 1)) {
+            return "ha già una quota {$prima}";
+        }
+        if ($valide->where('anno_validita', $anno)->count() > 1) {
+            return 'ha più tessere '.$annoSociale->etichetta($anno).': annulla quelle doppie';
+        }
+
+        foreach ($this->registratePrima($quote, $annoSociale, $anno)->whereNull('data_pagamento') as $quota) {
+            $motivo = match (true) {
+                CalcoloQuota::addebitoInCorso($quota) => 'la quota è in un addebito SEPA di cui manca l\'esito',
+                CalcoloQuota::checkoutInCorso($quota) => 'per la quota è aperto un pagamento online: riprova fra un giorno',
+                $quota->preavviso_decadenza_il !== null => 'per la quota è partito il preavviso di decadenza',
+                default => null,
+            };
+            if ($motivo !== null) {
+                return $motivo;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Quote dell'anno nate o pagate prima che cominciasse. Quelle fatte dopo
+     * sono già dell'anno nuovo.
+     *
+     * @param  Collection<int, Quota>  $quote
+     * @return Collection<int, Quota>
+     */
+    private function registratePrima(Collection $quote, AnnoSociale $annoSociale, int $anno): Collection
+    {
+        $inizio = $annoSociale->inizio($anno);
+        // created_at è un istante UTC, l'anno comincia a mezzanotte in Italia
+        $istante = Carbon::instance(OraItaliana::istante($inizio));
+
+        return $quote->where('anno', $anno)->filter(fn (Quota $quota): bool => $quota->created_at === null
+            || $quota->created_at->lt($istante)
+            || $quota->data_pagamento?->lt($inizio) === true);
+    }
+
+    /**
+     * @param  array<int, string>  $soci
+     * @return Builder<Tessera>
+     */
+    private function tessere(Associazione $associazione, int $anno, array $soci): Builder
+    {
+        return Tessera::query()->withoutGlobalScopes()->where('associazione_id', $associazione->id)
+            ->whereIn('socio_id', $soci)->whereIn('anno_validita', [$anno - 1, $anno])->orderBy('id');
+    }
+
+    /**
+     * @param  array<int, string>  $soci
+     * @return Builder<Quota>
+     */
+    private function quote(Associazione $associazione, int $anno, array $soci): Builder
+    {
+        return Quota::query()->withoutGlobalScopes()->associative()->where('associazione_id', $associazione->id)
+            ->whereIn('socio_id', $soci)->whereIn('anno', [$anno - 1, $anno])->orderBy('id');
+    }
+}

@@ -331,6 +331,9 @@
                                     <p class="mb-2">Oggi, con la nuova data, l'anno in corso cambia numero: molte quote e tessere già registrate varrebbero per un periodo diverso da quello per cui sono state fatte. Conviene aspettare il giorno di inizio e cambiare entro il 31 dicembre.</p>
                                 @endif
                                 @include('struttura.configurazioni._anni-riepilogo', ['anni' => $cambioAnno['anni']])
+                                @if (array_sum(array_column($cambioAnno['anni'], 'emesse_prima')) > 0)
+                                    <p class="mb-2"><strong>Dopo il salvataggio dovrai scegliere per che anno valgono le tessere emesse prima dell'inizio.</strong> Finché non scegli, questi soci non si possono rinnovare, e dopo la scadenza restano senza una tessera valida.</p>
+                                @endif
                                 <p class="mb-0">Quote e tessere non si modificano da sole. Dopo il salvataggio potrai prolungare le tessere che finiscono prima dell'anno.</p>
                             </div>
                             <input type="hidden" name="conferma_inizio" value="{{ $cambioAnno['conferma'] }}">
@@ -341,9 +344,13 @@
                         @endif
                     </form>
                     @if ($annoSocialeCfg->sociale() && ! $cambioAnno)
+                        @php
+                            $anniSociali = app(\App\Services\Asd\ProlungaTessereStagione::class)->riepilogo($associazione, $annoSocialeCfg);
+                        @endphp
                         <div class="mt-4" data-anni-sociali>
                             <h3 class="h6">Quote e tessere registrate</h3>
-                            @include('struttura.configurazioni._anni-riepilogo', ['anni' => app(\App\Services\Asd\ProlungaTessereStagione::class)->riepilogo($associazione, $annoSocialeCfg)])
+                            @include('struttura.configurazioni._anni-riepilogo', ['anni' => $anniSociali])
+                            @include('struttura.configurazioni._emesse-prima', ['anni' => $anniSociali, 'annoSociale' => $annoSocialeCfg])
                         </div>
                     @endif
                     @includeWhen(! $cambioAnno, 'struttura.configurazioni._avviso-stagione')

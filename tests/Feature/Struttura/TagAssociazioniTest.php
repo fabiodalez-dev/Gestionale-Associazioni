@@ -5,9 +5,11 @@ namespace Tests\Feature\Struttura;
 use App\Models\Associazione;
 use App\Models\TagAssociazione;
 use App\Models\Utente;
+use App\Settings\RegistroSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
 
@@ -106,7 +108,9 @@ class TagAssociazioniTest extends TestCase
         $pagina = $this->followingRedirects()->from(route('associazioni.tag.index'))
             ->put(route('associazioni.tag.update', $padova), ['nome' => 'Sportive', 'associazioni' => [$this->beta->id]])->assertOk();
 
-        $this->assertSame(1, substr_count((string) $pagina->getContent(), 'C&#039;è già un tag con questo nome.'));
+        // In alto, con il collegamento alla scheda, e dentro la scheda
+        $pagina->assertSee('<a href="#tag-'.$padova->id.'" class="alert-link">«Padova» non è stato salvato</a>', false)->assertDontSee('«Sportive» non è stato salvato')->assertDontSee('«Nuovo tag» non');
+        $this->assertSame(2, substr_count((string) $pagina->getContent(), 'C&#039;è già un tag con questo nome.'));
         $this->assertMatchesRegularExpression('/id="a-'.$padova->id.'-'.$this->beta->id.'"\s+checked/', (string) $pagina->getContent());
         $this->assertMatchesRegularExpression('/id="a-'.$sportive->id.'-'.$this->alfa->id.'"\s+checked/', (string) $pagina->getContent());
         $this->assertDoesNotMatchRegularExpression('/id="a-'.$sportive->id.'-'.$this->beta->id.'"\s+checked/', (string) $pagina->getContent());
@@ -164,6 +168,38 @@ class TagAssociazioniTest extends TestCase
         $this->assertSame([], $this->alfa->tagAssociazione()->pluck('nome')->all());
 
         $this->put(route('associazioni.update', $this->alfa), $dati + ['tag_presenti' => '1', 'tag_associazione' => ['x']])->assertSessionHasErrors('tag_associazione.0');
+    }
+
+    public function test_dopo_un_guasto_la_scheda_tiene_i_tag_appena_scelti(): void
+    {
+        $sportive = $this->tag('Sportive', [$this->alfa]);
+        $padova = $this->tag('Padova');
+        $pagina = route('associazioni.index', ['edit' => $this->alfa->id]);
+        Associazione::updating(fn () => throw new RuntimeException('database fermo'));
+
+        $risposta = $this->followingRedirects()->from($pagina)
+            ->put(route('associazioni.update', $this->alfa), ['nome' => 'Alfa Nuova', 'email' => $this->alfa->email, 'attiva' => '1', 'tag_presenti' => '1', 'tag_associazione' => [$padova->id]])
+            ->assertOk()->assertSee('Errore durante l');
+
+        $risposta->assertSee('id="tag-'.$padova->id.'" checked', false)->assertDontSee('id="tag-'.$sportive->id.'" checked', false);
+        $this->assertSame(['Sportive'], $this->alfa->tagAssociazione()->pluck('nome')->all());
+    }
+
+    public function test_con_dei_tag_nel_registro_un_associazione_si_elimina_e_il_registro_si_pulisce(): void
+    {
+        $this->post(route('associazioni.tag.store'), ['nome' => 'Sportive', 'associazioni' => [$this->alfa->id]]);
+        $righe = fn (): int => Activity::query()->where('subject_type', TagAssociazione::class)->whereNull('associazione_id')->count();
+        $this->assertSame(1, $righe());
+
+        $this->delete(route('associazioni.destroy', $this->alfa), ['conferma_nome' => 'Alfa Volley'])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertModelMissing($this->alfa);
+        $this->assertSame(1, $righe());
+
+        // Una durata diversa da quella comune fa guardare di chi sono le righe
+        $this->beta->impostazioni(RegistroSettings::class)->aggiorna(['giorni' => 90]);
+        $this->travel(100)->days();
+        $this->artisan('activitylog:clean --force')->assertSuccessful();
+        $this->assertSame(1, $righe());
     }
 
     public function test_una_nuova_associazione_nasce_gia_con_i_suoi_tag(): void

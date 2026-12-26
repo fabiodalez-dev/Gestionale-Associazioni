@@ -215,7 +215,7 @@
 
                     @if ($tag->isNotEmpty())
                         @php
-                            $tagAttuali = $errors->any() ? array_filter((array) old('tag_associazione'), 'is_string') : ($editAssociazione?->tagAssociazione->modelKeys() ?? []);
+                            $tagAttuali = old('tag_presenti') !== null ? array_filter((array) old('tag_associazione'), 'is_string') : ($editAssociazione?->tagAssociazione->modelKeys() ?? []);
                         @endphp
                         <h6 class="text-muted text-uppercase small">Tag</h6>
                         <input type="hidden" name="tag_presenti" value="1">

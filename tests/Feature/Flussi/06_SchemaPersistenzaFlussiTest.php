@@ -1962,8 +1962,9 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
             'richieste_registrazione' => RichiestaRegistrazione::class,
         ];
         // Tabelle tecniche senza modello Eloquent dedicato; il registro modifiche
-        // usa quello del pacchetto e lo isola RegistroAttivita
-        $senzaModello = ['settings', 'activity_log'];
+        // usa quello del pacchetto e lo isola RegistroAttivita. I tag delle associazioni
+        // sono del super admin e la loro tabella si legge solo dalle relazioni
+        $senzaModello = ['settings', 'activity_log', 'associazione_tag'];
 
         $problemi = [];
         foreach ($tabelle as $tabella) {

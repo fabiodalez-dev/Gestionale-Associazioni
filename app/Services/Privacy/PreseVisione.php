@@ -163,13 +163,15 @@ class PreseVisione
                 );
                 $accodate++;
             }
+            // Nessuno aveva un indirizzo: il primo avviso è ancora da mandare
+            if ($accodate === 0 && ! $promemoria) {
+                return null;
+            }
             if ($versione->getAttribute($campo) === null) {
                 $versione->update([$campo => now()] + ($promemoria ? [] : ['promemoria' => $ricorda]));
-
-                return $accodate;
             }
 
-            return $accodate === 0 ? null : $accodate;
+            return $accodate;
         });
     }
 

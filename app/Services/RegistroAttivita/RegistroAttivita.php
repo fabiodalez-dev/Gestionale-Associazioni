@@ -35,7 +35,7 @@ use Spatie\Activitylog\Models\Activity;
  */
 final class RegistroAttivita
 {
-    /** Azioni offerte dal filtro. */
+    /** Azioni offerte dal filtro: ognuna trova tutte quelle con la stessa etichetta. */
     public const AZIONI = ['created', 'updated', 'deleted', 'restored', 'riaperto', 'scaricato', 'esportato', 'inviato', 'cariche_cambiate', 'domanda_approvata', 'domanda_rifiutata'];
 
     public const ETICHETTE_AZIONI = [
@@ -134,7 +134,7 @@ final class RegistroAttivita
                     $q->orWhere(fn (Builder $w) => $this->righe($w, $tipo));
                 }
             })
-            ->when($filtri['azione'] !== '', fn (Builder $q) => $q->where('event', $filtri['azione']))
+            ->when($filtri['azione'] !== '', fn (Builder $q) => $q->whereIn('event', array_keys(self::ETICHETTE_AZIONI, self::ETICHETTE_AZIONI[$filtri['azione']], true)))
             ->when($filtri['utente_id'] !== '', fn (Builder $q) => $q->where('causer_type', Utente::class)->where('causer_id', $filtri['utente_id']))
             ->when($filtri['dal'] !== '', fn (Builder $q) => $q->where('created_at', '>=', $mezzanotte($filtri['dal'])->utc()))
             ->when($filtri['al'] !== '', fn (Builder $q) => $q->where('created_at', '<', $mezzanotte($filtri['al'])->addDay()->utc()));

@@ -80,12 +80,12 @@ async function percorso(page: Page, prefisso: string): Promise<void> {
     await expect(page.getByText('Firma su carta registrata.')).toBeVisible();
     await expect(riga.getByText('2/2', { exact: true })).toBeVisible();
 
-    // Il libro si prepara in coda e arriva con una notifica
+    // Il libro si prepara in coda e arriva con una notifica; senza cron, come nel server delle prove, la pagina lo dice subito
     await page.getByRole('button', { name: 'Libro dei verbali' }).click();
     await page.locator('#libro-organo').selectOption('Consiglio Direttivo');
     await page.locator('#libro-anno').selectOption(dataUtc(0).slice(0, 4));
     await page.getByRole('button', { name: 'Prepara il PDF' }).click();
-    await expect(page.getByText('Il libro dei verbali è in preparazione.')).toBeVisible();
+    await expect(page.getByText(/Il libro dei verbali è in preparazione|Per preparare il libro serve il cron/)).toBeVisible();
 
     // «Riapri» annulla le firme e il testo torna modificabile
     await apri();

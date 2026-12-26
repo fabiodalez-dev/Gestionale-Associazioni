@@ -262,6 +262,16 @@ CREATE TABLE `articoli_materiale` (
   CONSTRAINT `articoli_materiale_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `associazione_tag`;
+CREATE TABLE `associazione_tag` (
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tag_associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  PRIMARY KEY (`associazione_id`,`tag_associazione_id`),
+  KEY `associazione_tag_tag_associazione_id_index` (`tag_associazione_id`),
+  CONSTRAINT `associazione_tag_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `associazione_tag_tag_associazione_id_foreign` FOREIGN KEY (`tag_associazione_id`) REFERENCES `tag_associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `associazioni`;
 CREATE TABLE `associazioni` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -4830,6 +4840,16 @@ CREATE TABLE `storico_attivita_socio` (
   CONSTRAINT `storico_attivita_socio_utente_id_foreign` FOREIGN KEY (`utente_id`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `tag_associazioni`;
+CREATE TABLE `tag_associazioni` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nome` varchar(60) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `tag_associazioni_nome_unique` (`nome`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `tags`;
 CREATE TABLE `tags` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -5689,6 +5709,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_300001_add_google_to_utenti_table', 1),
 ('2026_12_27_010001_add_domande_cartacee', 1),
 ('2026_12_27_120000_add_associazione_id_to_activity_log_table', 1),
-('2026_12_27_130000_add_anno_to_sedute_ammissione_table', 1);
+('2026_12_27_130000_add_anno_to_sedute_ammissione_table', 1),
+('2026_12_28_010001_create_tag_associazioni_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

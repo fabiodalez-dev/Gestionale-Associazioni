@@ -45,6 +45,10 @@ class UpdateAssociazioneRequest extends FormRequest
             'frontend_pubblico_attivo' => ['nullable', 'boolean'],
             'logo_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:2048'],
 
+            'tag_presenti' => ['nullable', 'boolean'],
+            'tag_associazione' => ['nullable', 'array', 'list'],
+            'tag_associazione.*' => ['string', Rule::exists('tag_associazioni', 'id')],
+
             'link_admin_user_id' => ['nullable', 'uuid'],
 
             'create_admin' => ['nullable', 'boolean'],

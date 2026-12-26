@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\DB;
@@ -275,6 +276,16 @@ class Associazione extends Model implements HasMedia
             // spariscono col cascade della FK, senza il callback del modello
             DB::afterCommit(fn () => Storage::disk('local')->deleteDirectory(IscrizioneDaConfermare::CARTELLA_ALLEGATI.'/'.$associazione->id));
         });
+    }
+
+    /**
+     * Tag con cui il super admin raggruppa le associazioni; quelli dei soci sono tags().
+     *
+     * @return BelongsToMany<TagAssociazione, $this>
+     */
+    public function tagAssociazione(): BelongsToMany
+    {
+        return $this->belongsToMany(TagAssociazione::class, 'associazione_tag', 'associazione_id', 'tag_associazione_id')->orderBy('nome');
     }
 
     /**

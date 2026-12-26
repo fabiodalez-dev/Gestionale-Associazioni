@@ -4,6 +4,7 @@ namespace App\Services\RegistroAttivita;
 
 use App\Models\Associazione;
 use App\Models\Socio;
+use App\Models\TagAssociazione;
 use App\Models\Utente;
 use App\Models\ValoreCampoPersonalizzato;
 use Illuminate\Database\Eloquent\Builder;
@@ -58,6 +59,8 @@ final class AssociazioneDellaRiga
 
         return match ($classe) {
             Associazione::class => $query->where('id', $associazioneId),
+            // Di nessuna: è dell'installazione
+            TagAssociazione::class => $query->whereRaw('1 = 0'),
             ValoreCampoPersonalizzato::class => $query->whereIn('socio_id', self::elementi(Socio::class, $associazioneId)),
             default => $query->where('associazione_id', $associazioneId),
         };

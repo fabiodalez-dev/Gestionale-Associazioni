@@ -144,6 +144,7 @@ class E2eFixtureCommand extends Command
             'link-verifica-registrazione' => $this->linkVerificaRegistrazione(),
             'stato-registrazione' => $this->statoRegistrazione(),
             'crea-super-con-codice' => $this->creaSuperConCodice(),
+            'crea-elenco-associazioni' => $this->creaElencoAssociazioni(),
             // ---- Prova a 390 px (spec 21-mobile-390) ----
             'rotte-mobile' => $this->rotteMobile(),
             default => ['error' => 'azione sconosciuta'],
@@ -179,6 +180,20 @@ class E2eFixtureCommand extends Command
             'associazione_id' => $richiesta->associazione_id,
             'slug' => $richiesta->associazione?->slug,
         ];
+    }
+
+    /**
+     * Abbastanza associazioni da avere ricerca e «Seleziona tutte» negli elenchi (spec 65).
+     *
+     * @return array<string, mixed>
+     */
+    private function creaElencoAssociazioni(): array
+    {
+        foreach (range(1, 9) as $n) {
+            Associazione::query()->firstOrCreate(['email' => "elenco-{$n}@e2e.test"], ['nome' => "Elenco Società {$n}", 'attiva' => true, 'frontend_pubblico_attivo' => false]);
+        }
+
+        return ['totale' => Associazione::query()->count()];
     }
 
     /**

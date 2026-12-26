@@ -3,6 +3,7 @@
 namespace Tests\Feature\Plugin;
 
 use App\Services\Plugin\CatalogoPlugin;
+use App\Services\Plugin\PluginNonValido;
 use App\Services\Plugin\StatoPlugin;
 use Illuminate\Support\Facades\File;
 use Tests\Concerns\PluginDiProva;
@@ -45,6 +46,17 @@ class StatoPluginTest extends TestCase
             File::put(config('plugin.stato'), $contenuto);
             $this->assertSame([], app(StatoPlugin::class)->accesi(), $contenuto);
         }
+    }
+
+    public function test_se_il_file_non_si_puo_scrivere_lo_dice(): void
+    {
+        $nome = $this->plugin();
+        // Una cartella al posto del file: non si apre nemmeno da root
+        File::ensureDirectoryExists(config('plugin.stato').'.lock');
+
+        $this->expectException(PluginNonValido::class);
+        $this->expectExceptionMessage('controlla i permessi');
+        $this->acceso($nome);
     }
 
     public function test_l_elenco_distingue_ogni_stato(): void

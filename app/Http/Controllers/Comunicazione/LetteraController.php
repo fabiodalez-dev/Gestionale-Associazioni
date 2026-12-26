@@ -10,6 +10,7 @@ use App\Models\Riunione;
 use App\Models\Tessera;
 use App\Services\Economia\SollecitoQuoteService;
 use App\Services\Lettere\LettereService;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\Rinnovi\CampagnaRinnoviService;
 use App\Services\Soci\DestinatariSoci;
 use App\Services\Stampa\FoglioEtichette;
@@ -140,6 +141,8 @@ class LetteraController extends Controller
         $pagine = $this->lettere->pagine($lettera, $associazione, $parte);
         abort_if($pagine->isEmpty(), 404);
 
+        Annota::esportazione($lettera, "Lettere, parte {$parte}", $pagine->count());
+
         return Pdf::loadView('comunicazione.lettere.lettera-pdf', [
             'lettera' => $lettera,
             'pagine' => $pagine,
@@ -158,6 +161,8 @@ class LetteraController extends Controller
             return back()->with('error', $parte > 1 ? 'Le etichette finiscono prima di questa parte.' : 'Nessun destinatario ha un indirizzo completo.');
         }
 
+        Annota::esportazione($lettera, "Etichette, parte {$parte}");
+
         return Pdf::loadView('comunicazione.lettere.etichette-pdf', ['fogli' => $fogli, 'foglio' => $foglio])
             ->setPaper('a4')->setOption('isRemoteEnabled', false)->download("etichette-parte-{$parte}.pdf");
     }
@@ -168,6 +173,8 @@ class LetteraController extends Controller
         $parte = (int) ($request->validate(['parte' => ['nullable', 'integer', 'between:1,1000']])['parte'] ?? 1);
         $destinatari = $this->lettere->destinatari($lettera)->forPage($parte, LettereService::RIGHE_PER_PARTE)->get();
         abort_if($parte > 1 && $destinatari->isEmpty(), 404);
+
+        Annota::esportazione($lettera, "Elenco di consegna, parte {$parte}", $destinatari->count());
 
         return Pdf::loadView('comunicazione.lettere.consegna-pdf', [
             'lettera' => $lettera,

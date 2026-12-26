@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\RichiestaFirma;
 use App\Services\Moduli\FirmaConCodice;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\Soci\DestinatariSoci;
 use App\Services\Struttura\LogoAssociazione;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -104,6 +105,8 @@ class RichiestaFirmaController extends Controller
 
         $associazione = Associazione::query()->findOrFail($richiesta->associazione_id);
 
+        Annota::esportazione($richiesta, 'Elenco delle firme', $richiesta->firme()->whereNotNull('firmato_il')->count());
+
         return Pdf::loadView('documenti-verbali-scadenze.firme.pdf', [
             'richiesta' => $richiesta,
             'firme' => $richiesta->firme()->with('socio')->whereNotNull('firmato_il')->orderBy('firmato_il')->get(),
@@ -114,6 +117,8 @@ class RichiestaFirmaController extends Controller
 
     private function invitati(RichiestaFirma $richiesta, int $scelti, int $invitati): RedirectResponse
     {
+        Annota::invio($richiesta, 'Documento da firmare: '.$richiesta->titolo, $invitati);
+
         return redirect()->route('firme.show', $richiesta)->with('success', "Link inviato a $invitati soci.".($invitati < $scelti ? ' Gli altri '.($scelti - $invitati).' non hanno un\'email o lo avevano già ricevuto.' : ''));
     }
 }

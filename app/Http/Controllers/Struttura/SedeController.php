@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Struttura\SalvaSedeRequest;
 use App\Models\Associazione;
 use App\Models\Sede;
+use App\Models\Utente;
+use App\Services\Accesso\CambioCariche;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -45,7 +47,7 @@ class SedeController extends Controller
             ->with('success', $messaggio);
     }
 
-    public function destroy(Request $request, string $sede): RedirectResponse
+    public function destroy(Request $request, string $sede, CambioCariche $cambio): RedirectResponse
     {
         $associazione = Associazione::findOrFail(Session::get('associazione_id'));
         Gate::authorize('manageSettings', $associazione);
@@ -56,7 +58,12 @@ class SedeController extends Controller
             ->first();
 
         if ($eliminata) {
+            // Chi era limitato a questa sede cambia perimetro
+            $operatori = $eliminata->utenti()->get()->map(fn (Utente $u): array => [$u, $cambio->sedi($u)]);
             $eliminata->delete();
+            foreach ($operatori as [$operatore, $sediPrima]) {
+                $cambio->registra($operatore, $cambio->ruoli($operatore), $request->user(), $sediPrima);
+            }
         }
 
         return redirect()

@@ -3,11 +3,17 @@
 namespace App\Http\Controllers\Operativita;
 
 use App\Http\Controllers\Controller;
+use App\Models\Associazione;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Services\RegistroAttivita\Annota;
+use App\Services\RegistroAttivita\PulisceRegistro;
 use App\Services\RegistroAttivita\RegistroAttivita;
+use App\Settings\RegistroSettings;
 use App\Support\CellaSicura;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -35,7 +41,38 @@ class RegistroModificheController extends Controller
             'utentiTenant' => Utente::query()->where('associazione_id', Socio::currentAssociazioneId())
                 ->orderBy('nome')->orderBy('cognome')->get(['id', 'nome', 'cognome', 'email']),
             'filtri' => $filtri,
+            'associazione' => Associazione::query()->findOrFail(Socio::currentAssociazioneId()),
         ]);
+    }
+
+    /**
+     * Per quanto tempo l'associazione conserva le attività. Se la durata nuova
+     * ne farebbe cancellare qualcuna, prima si dice quante e si chiede conferma.
+     */
+    public function conservazione(Request $request, PulisceRegistro $pulizia): RedirectResponse
+    {
+        $associazione = Associazione::query()->findOrFail(Socio::currentAssociazioneId());
+        Gate::authorize('manageSettings', $associazione);
+        $giorni = (int) $request->validate([
+            'giorni' => ['required', 'integer', 'between:'.RegistroSettings::MINIMO.','.RegistroSettings::MASSIMO],
+        ], attributes: ['giorni' => 'numero di giorni'])['giorni'];
+
+        $impostazioni = $associazione->impostazioni(RegistroSettings::class);
+        $prima = $impostazioni->giorni;
+        if ($giorni === $prima) {
+            return redirect()->route('registro-modifiche.index')->with('success', 'Durata invariata.');
+        }
+        $perse = $giorni < $prima ? $pulizia->quante($associazione->id, $giorni) : 0;
+        if ($perse > 0 && $request->input('conferma') !== (string) $giorni) {
+            return redirect()->route('registro-modifiche.index')->with('riduzione_registro', ['giorni' => $giorni, 'attivita' => $perse]);
+        }
+
+        $impostazioni->aggiorna(['giorni' => $giorni]);
+        activity()->causedBy($request->user())->performedOn($associazione)->event('updated')
+            ->withChanges(['old' => ['giorni_registro' => $prima], 'attributes' => ['giorni_registro' => $giorni]])
+            ->log('Cambiata la durata del registro modifiche');
+
+        return redirect()->route('registro-modifiche.index')->with('success', "Le attività si conservano per {$giorni} giorni.");
     }
 
     /** Le stesse righe della pagina, con gli stessi filtri e permessi. */
@@ -43,7 +80,12 @@ class RegistroModificheController extends Controller
     {
         $registro = $this->registro($request);
         // Permessi e sedi si fissano qui, non quando parte lo stream
-        $query = $registro->query($registro->filtri($request->query()));
+        $filtri = $registro->filtri($request->query());
+        $query = $registro->query($filtri);
+        // Nel file non entra la riga di questa esportazione
+        $query->where('id', '<=', (int) (clone $query)->max('id'));
+        Annota::esportazione(Associazione::class, 'Registro modifiche', $query, ['area' => $filtri['modello'] === '' ? $filtri['area'] : '', 'tipo' => $filtri['modello'],
+            'azione' => $filtri['azione'], 'operatore' => $filtri['utente_id'], 'dal' => $filtri['dal'], 'al' => $filtri['al']]);
 
         return response()->streamDownload(function () use ($registro, $query): void {
             $out = fopen('php://output', 'w');

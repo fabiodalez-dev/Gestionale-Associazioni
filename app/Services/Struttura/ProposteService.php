@@ -10,6 +10,7 @@ use App\Models\Socio;
 use App\Models\Utente;
 use App\Models\VotazioneRiunione;
 use App\Notifications\Struttura\PropostaNotification;
+use App\Services\RegistroAttivita\Annota;
 use App\Settings\PartecipazioneSettings;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -310,7 +311,11 @@ class ProposteService
             $destinatari = $destinatari->merge($aderenti);
         }
 
-        Notification::send($destinatari->filter(fn (Socio $s) => filled($s->email)), new PropostaNotification($proposta));
+        $destinatari = $destinatari->filter(fn (Socio $s) => filled($s->email));
+        Notification::send($destinatari, new PropostaNotification($proposta));
+        if (! $soloProponente) {
+            Annota::invio($proposta, 'Proposta dei soci: '.$proposta->titolo, $destinatari->count());
+        }
     }
 
     /**

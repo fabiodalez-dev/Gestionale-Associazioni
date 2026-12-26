@@ -1,7 +1,7 @@
 <?php
 
-use Spatie\Activitylog\Actions\CleanActivityLogAction;
-use Spatie\Activitylog\Actions\LogActivityAction;
+use App\Services\RegistroAttivita\PulisceRegistro;
+use App\Services\RegistroAttivita\ScriveRiga;
 use Spatie\Activitylog\Models\Activity;
 
 return [
@@ -13,7 +13,8 @@ return [
 
     /*
      * When the clean command is executed, all recording activities older than
-     * the number of days specified here will be deleted.
+     * the number of days specified here will be deleted. Each association can
+     * choose its own number (App\Settings\RegistroSettings, same default).
      */
     'clean_after_days' => 365,
 
@@ -67,7 +68,7 @@ return [
      * are logged and cleaned. Your custom classes must extend the originals.
      */
     'actions' => [
-        'log_activity' => LogActivityAction::class,
-        'clean_log' => CleanActivityLogAction::class,
+        'log_activity' => ScriveRiga::class,
+        'clean_log' => PulisceRegistro::class,
     ],
 ];

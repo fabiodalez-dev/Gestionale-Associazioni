@@ -10,6 +10,7 @@ use App\Notifications\Prenotazioni\BigliettoPrenotazioneNotification;
 use App\Policies\PrenotazionePolicy;
 use App\Services\Prenotazioni\PrenotazioneException;
 use App\Services\Prenotazioni\PrenotazioneService;
+use App\Services\RegistroAttivita\Annota;
 use App\Support\CellaSicura;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -305,6 +306,8 @@ class PrenotazioneEventoController extends Controller
             ->get();
 
         $filename = 'prenotazioni-'.Str::slug($evento->titolo ?: 'evento').'.csv';
+
+        Annota::esportazione($evento, 'Elenco delle prenotazioni', $prenotazioni->count(), ['stato' => $stato !== 'all']);
 
         return response()->streamDownload(function () use ($prenotazioni) {
             $out = fopen('php://output', 'w');

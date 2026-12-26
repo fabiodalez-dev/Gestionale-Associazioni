@@ -10,6 +10,7 @@ use App\Models\EventoPartecipante;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\EventiVita\PresenzeSociService;
+use App\Services\RegistroAttivita\Annota;
 use App\Support\CellaSicura;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -232,6 +233,8 @@ class PartecipanteController extends Controller
             ->get();
 
         $filename = 'partecipanti-'.Str::slug($evento->titolo ?: 'evento').'.csv';
+
+        Annota::esportazione($evento, 'Elenco dei partecipanti', $partecipanti->count(), ['stato' => $status !== 'all']);
 
         return response()->streamDownload(function () use ($partecipanti) {
             $out = fopen('php://output', 'w');

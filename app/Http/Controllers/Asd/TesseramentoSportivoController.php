@@ -7,6 +7,7 @@ use App\Http\Requests\Asd\TesseramentoSportivoRequest;
 use App\Models\AffiliazioneSportiva;
 use App\Models\Socio;
 use App\Models\TesseramentoSportivo;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\Soci\EsportaConModello;
 use App\Services\Tessere\AnnoSociale;
 use App\Support\CellaSicura;
@@ -69,6 +70,8 @@ class TesseramentoSportivoController extends Controller
         $annoSociale = AnnoSociale::delTenant();
         $query = $this->query($stagione, $cerca, $affiliazioneId)->with('socio');
 
+        $filtri = ['ricerca' => $cerca, 'affiliazione' => $affiliazioneId];
+
         if (($modello = $esporta->scelto($request)) !== null) {
             $this->authorize('viewAny', Socio::class);
 
@@ -78,8 +81,11 @@ class TesseramentoSportivoController extends Controller
                 $query->with('socio.ultimaTessera'),
                 fn (TesseramentoSportivo $t): ?Socio => $t->socio?->setRelation('tesseramentiSportivi', new Collection([$t])),
                 'socio.',
+                $filtri,
             );
         }
+
+        Annota::esportazione(TesseramentoSportivo::class, "Tesseramenti sportivi {$stagione}", $query, $filtri);
 
         return response()->streamDownload(function () use ($query, $annoSociale): void {
             $out = fopen('php://output', 'w');

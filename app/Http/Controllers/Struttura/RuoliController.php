@@ -83,10 +83,11 @@ class RuoliController extends Controller
         }
 
         $prima = $cambio->ruoli($utente);
+        $sediPrima = $cambio->sedi($utente);
         $utente->syncRoles(array_values(array_unique($dati['ruoli'])));
         $utente->assegnaSedi(array_values($dati['sedi'] ?? []));
         app(PermissionRegistrar::class)->forgetCachedPermissions();
-        $cambio->fatto($utente, $prima, $request->user());
+        $cambio->fatto($utente, $prima, $request->user(), $sediPrima);
 
         $etichette = collect($dati['ruoli'])->map(fn (string $r) => RuoliAssociazione::label($r))->join(', ');
         $sedi = $utente->sedi()->withoutGlobalScopes()->orderBy('nome')->pluck('nome');

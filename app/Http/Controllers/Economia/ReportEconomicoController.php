@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\Movimento;
 use App\Services\Economia\CalendarioEsercizi;
+use App\Services\RegistroAttivita\Annota;
 use App\Settings\AsdFiscoSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -107,6 +108,8 @@ class ReportEconomicoController extends Controller
             ->orderBy('data')
             ->orderBy('created_at')
             ->get();
+
+        Annota::esportazione(Movimento::class, 'Report economico', $movimenti->count());
 
         return Excel::download(
             new MovimentiExport($movimenti),

@@ -95,7 +95,8 @@ class AmministratoreController extends Controller
     public function update(UpdateAmministratoreRequest $request, Utente $utente): RedirectResponse
     {
         $dati = $request->validated();
-        $prima = $utente->associazione_id === ($dati['associazione_id'] ?? null) ? $this->cambio->ruoli($utente) : [];
+        [$associazionePrima, $ruoliPrima] = [$utente->associazione_id, $this->cambio->ruoli($utente)];
+        $prima = $associazionePrima === ($dati['associazione_id'] ?? null) ? $ruoliPrima : [];
 
         // Un operatore che resta operatore nella stessa associazione conserva le sue cariche
         $cariche = $utente->ruolo === Utente::RUOLO_OPERATORE
@@ -135,6 +136,10 @@ class AmministratoreController extends Controller
         $utente->save();
         $utente->syncRoles($cariche !== [] ? $cariche : [Role::findOrCreate($dati['ruolo'], 'web')]);
         $this->cambio->fatto($utente, $prima, $request->user());
+        if ($associazionePrima !== null && $associazionePrima !== $utente->associazione_id) {
+            // Anche l'associazione che lascia deve sapere che non ha più le sue cariche
+            $this->cambio->registra($utente, $ruoliPrima, $request->user(), associazioneId: $associazionePrima);
+        }
 
         if ($disattivato || $passwordImposta) {
             // La revoca vale subito: sessioni aperte e remember-me non

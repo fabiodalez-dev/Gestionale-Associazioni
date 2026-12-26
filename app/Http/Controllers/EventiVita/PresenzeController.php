@@ -8,6 +8,7 @@ use App\Models\Evento;
 use App\Models\EventoPartecipante;
 use App\Models\Prenotazione;
 use App\Services\EventiVita\PresenzeSociService;
+use App\Services\RegistroAttivita\Annota;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -93,16 +94,20 @@ class PresenzeController extends Controller
             ->select('eventi_partecipanti.*')
             ->get();
 
+        $prenotazioni = $this->prenotazioniConfermate($evento);
+
         $pdf = Pdf::loadView('eventi-vita.pdf.foglio-presenze', [
             'evento' => $evento,
             'associazione' => $evento->associazione,
-            'prenotazioni' => $this->prenotazioniConfermate($evento),
+            'prenotazioni' => $prenotazioni,
             'partecipanti' => $partecipanti,
         ])
             ->setPaper('a4', 'portrait')
             ->setOption('defaultFont', 'DejaVu Sans');
 
         $filename = 'foglio-presenze-'.str($evento->titolo ?: 'evento')->slug().'.pdf';
+
+        Annota::esportazione($evento, 'Foglio presenze', $prenotazioni->count() + $partecipanti->count());
 
         return $pdf->stream($filename);
     }

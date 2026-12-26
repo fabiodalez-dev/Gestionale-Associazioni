@@ -164,4 +164,24 @@ test.describe('Operatività quotidiana (Gestione 2, sezione A)', () => {
         await expect(rigaLog.locator('del', { hasText: titoloOriginale })).toBeVisible();
         await expect(rigaLog.locator('.text-success', { hasText: titoloNuovo })).toBeVisible();
     });
+
+    test('registro modifiche: la durata si cambia dalla pagina e il cambio resta nel registro', async ({ page }) => {
+        await loginAdmin(page);
+        await page.goto('/registro-modifiche');
+        const giorni = page.getByLabel('Giorni', { exact: true });
+        await expect(giorni).toHaveValue('365');
+        const salva = page.locator('section', { has: giorni }).getByRole('button', { name: 'Salva' });
+
+        await giorni.fill('400');
+        await salva.click();
+        await expect(page.getByText('Le attività si conservano per 400 giorni.')).toBeVisible();
+        const riga = page.locator('tbody tr', { hasText: 'Cambiata la durata del registro modifiche' }).first();
+        await expect(riga.locator('del')).toHaveText('365');
+        await expect(riga.locator('.text-success')).toHaveText('400');
+
+        // Nel database di prova niente è più vecchio di un anno: si torna indietro senza avviso
+        await giorni.fill('365');
+        await salva.click();
+        await expect(page.getByText('Le attività si conservano per 365 giorni.')).toBeVisible();
+    });
 });

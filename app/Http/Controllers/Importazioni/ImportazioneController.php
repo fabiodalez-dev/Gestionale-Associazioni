@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Importazione;
 use App\Models\ImportazioneErrore;
 use App\Models\Socio;
+use App\Services\RegistroAttivita\Annota;
 use App\Support\CellaSicura;
 use App\Support\PerimetroSedi;
 use Illuminate\Database\Eloquent\Builder;
@@ -69,6 +70,8 @@ class ImportazioneController extends Controller
     {
         $this->authorize('create', Socio::class);
         $this->verificaPerimetro($importazione);
+
+        Annota::esportazione(Socio::class, 'Righe scartate di un\'importazione', $importazione->errori()->distinct()->count('riga'));
 
         $intestazioni = $importazione->intestazioni ?? [];
         $nomeFile = 'errori-import-'.$importazione->created_at?->format('Ymd-His').'.csv';

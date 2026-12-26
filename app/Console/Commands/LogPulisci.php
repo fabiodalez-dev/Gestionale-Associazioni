@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\Storage;
  *   e residui di Laravel Excel.
  *
  * I job falliti (7 giorni, queue:prune-failed) e l'audit activity_log (365
- * giorni, activitylog:clean) hanno già la loro pulizia in routes/console.php.
+ * giorni o la durata scelta dall'associazione, activitylog:clean) hanno già la loro pulizia in routes/console.php.
  */
 class LogPulisci extends Command
 {

@@ -11,6 +11,7 @@ use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\Soci\EsportaConModello;
 use App\Services\Tessere\AnnoSociale;
 use App\Services\Tessere\FormatoStampaTessera;
@@ -62,6 +63,8 @@ class TesseraController extends Controller
             ->select('tessere.*')
             ->orderBy('soci.cognome');
 
+        $filtri = ['ricerca' => trim((string) $request->input('search', '')), 'stato' => $request->input('stato', 'all') !== 'all'];
+
         if (($modello = $esporta->scelto($request)) !== null) {
             $this->authorize('viewAny', Socio::class);
 
@@ -71,8 +74,11 @@ class TesseraController extends Controller
                 $query->with(['socio.tesseramentiSportivi' => fn ($q) => $q->where('stagione', $anno)->orderBy('ente_nome')->orderBy('id')])->orderBy('soci.nome')->orderBy('tessere.id'),
                 fn (Tessera $tessera): ?Socio => $tessera->socio?->setRelation('ultimaTessera', $tessera),
                 'socio.',
+                $filtri,
             );
         }
+
+        Annota::esportazione(Tessera::class, "Elenco delle tessere {$anno}", $query, $filtri);
 
         return response()->streamDownload(function () use ($query): void {
             $out = fopen('php://output', 'w');

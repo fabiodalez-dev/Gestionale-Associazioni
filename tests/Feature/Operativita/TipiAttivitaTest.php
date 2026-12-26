@@ -7,12 +7,14 @@ use App\Models\Associazione;
 use App\Models\AttivitaAdmin;
 use App\Models\Attrezzatura;
 use App\Models\Beneficiario;
+use App\Models\ComunicazioneProgrammata;
 use App\Models\Esportazione;
 use App\Models\Evento;
 use App\Models\Istruttore;
 use App\Models\ModelloEsportazione;
 use App\Models\PrestitoAttrezzatura;
 use App\Models\Ricevuta;
+use App\Models\RichiestaIscrizione;
 use App\Models\Sede;
 use App\Models\Sinistro;
 use App\Models\Socio;
@@ -56,6 +58,7 @@ class TipiAttivitaTest extends TestCase
         'Http/Controllers/Beneficiari/BeneficiarioController.php' => Beneficiario::class,
         'Http/Controllers/Beneficiari/InterventoController.php' => Beneficiario::class,
         'Http/Controllers/Economia/FascicoloController.php' => Esportazione::class,
+        'Http/Controllers/Operativita/RegistroModificheController.php' => Associazione::class,
         'Http/Controllers/Privacy/DatiPersonaliController.php' => Account::class,
         'Http/Controllers/Rinnovi/RinnovoAccountController.php' => Tutela::class,
         'Http/Controllers/SpaziRisorse/PrestitoAttrezzaturaController.php' => PrestitoAttrezzatura::class,
@@ -65,9 +68,13 @@ class TipiAttivitaTest extends TestCase
         'Models/Istruttore.php' => Istruttore::class,
         'Services/Accesso/AccessoGoogle.php' => Utente::class,
         'Services/Accesso/SessioniStaff.php' => Utente::class,
+        'Services/Accesso/CambioCariche.php' => Utente::class,
         'Services/Asd/NotaFiscaleRicevuta.php' => Ricevuta::class,
         'Services/Asd/SchedeMinori.php' => Socio::class,
+        'Services/Iscrizioni/ApprovazioneIscrizioneService.php' => RichiestaIscrizione::class,
         'Services/Privacy/DatiPersonali.php' => Sinistro::class,
+        // Esportazioni e invii: i tipi li controlla la prova qui sotto
+        'Services/RegistroAttivita/Annota.php' => ComunicazioneProgrammata::class,
         'Services/Soci/EsportaConModello.php' => ModelloEsportazione::class,
         'Services/SpaziRisorse/RevisioneInventario.php' => Attrezzatura::class,
         'Services/Verbali/FirmaVerbale.php' => Verbale::class,
@@ -100,6 +107,22 @@ class TipiAttivitaTest extends TestCase
             }
         }
         $this->assertEqualsCanonicalizing(array_keys(self::A_MANO), $file);
+    }
+
+    public function test_esportazioni_e_invii_stanno_sotto_un_tipo_dell_elenco(): void
+    {
+        $elencati = array_map(class_basename(...), array_column(TipiAttivita::tutti(), 'classe'));
+        $trovati = 0;
+        foreach (File::allFiles(app_path()) as $f) {
+            preg_match_all('/Annota::(?:esportazione|invio)\((?:(\w+)::class|\$(\w+))/', $f->getContents(), $chiamate, PREG_SET_ORDER);
+            foreach ($chiamate as $c) {
+                $trovati++;
+                // Una variabile porta il nome del suo modello, salvo queste
+                $nome = $c[1] !== '' ? $c[1] : ['attivita' => 'Corso', 'versione' => 'VersioneTesto', 'riga' => 'ComunicazioneProgrammata', 'modulo' => 'ModuloOnline', 'richiesta' => 'RichiestaFirma', 'seduta' => 'SedutaAmmissione', 'distinta' => 'DistintaSepa', 'bloccata' => 'Convocazione'][$c[2]] ?? ucfirst($c[2]);
+                $this->assertContains($nome, $elencati, $f->getRelativePathname());
+            }
+        }
+        $this->assertGreaterThan(40, $trovati);
     }
 
     public function test_ogni_tipo_ha_permesso_colonne_relazioni_e_pagina_che_esistono(): void

@@ -12,6 +12,7 @@ use App\Models\Socio;
 use App\Models\Tag;
 use App\Models\Tessera;
 use App\Models\TipoSocio;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\Soci\ColonneElencoSoci;
 use App\Services\Soci\EsportaConModello;
 use App\Services\Soci\SocioActivityLogger;
@@ -140,6 +141,8 @@ class AzioniBloccoSociController extends Controller
         if (($modello = $esporta->scelto($request)) !== null) {
             return $esporta->scarica($modello, $selezione->query()->orderBy('id'), fn (Socio $socio): Socio => $socio);
         }
+
+        Annota::esportazione(Socio::class, 'Soci selezionati (Excel)', $selezione->query());
 
         return Excel::download(
             $selezione,

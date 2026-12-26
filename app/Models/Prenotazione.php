@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
 
 /**
  * Prenotazione di un evento dal frontend pubblico.
@@ -53,6 +55,7 @@ class Prenotazione extends Model implements Pagabile
     use ConPagatore;
     use HasFactory;
     use HasUuids;
+    use LogsActivity;
 
     public const STATO_IN_ATTESA_PAGAMENTO = 'in_attesa_pagamento';
 
@@ -118,6 +121,15 @@ class Prenotazione extends Model implements Pagabile
     public const ALFABETO_CODICE = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
 
     protected $table = 'prenotazioni';
+
+    /** Nel registro modifiche ciò che cambia la prenotazione, senza chi l'ha fatta, codici e note. */
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logOnly(['evento_id', 'stato', 'posti', 'importo_totale', 'pagata_at'])
+            ->logOnlyDirty()
+            ->dontLogEmptyChanges();
+    }
 
     /** @param Builder<self> $query */
     public function scopeDelSocio(Builder $query, Socio $socio): Builder

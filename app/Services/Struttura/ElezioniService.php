@@ -13,6 +13,7 @@ use App\Models\VotanteElezione;
 use App\Notifications\Struttura\CaricheElezioneDaConfermareNotification;
 use App\Notifications\Struttura\ElezioneCandidatureAperteNotification;
 use App\Notifications\Struttura\ElezioneRisultatoNotification;
+use App\Services\RegistroAttivita\Annota;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Notifications\Notification as BaseNotification;
@@ -604,6 +605,7 @@ class ElezioniService
             if ($elettori->isNotEmpty()) {
                 Notification::send($elettori, $notifica);
             }
+            Annota::invio($elezione, 'Elezione: '.$tipo, $elettori->count());
 
             return $elettori->count();
         } catch (Throwable $e) {

@@ -18,6 +18,7 @@ use App\Services\Economia\CalendarioEsercizi;
 use App\Services\Economia\GiustificativiAnno;
 use App\Services\Economia\MovimentiRicorrenti;
 use App\Services\Economia\PrimaNotaService;
+use App\Services\RegistroAttivita\Annota;
 use App\Support\Media\CaricaAllegato;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -262,6 +263,8 @@ class PrimaNotaController extends Controller
         if ($zip === null) {
             return redirect()->route('prima-nota.index')->with('error', "Nessun giustificativo per il {$calendario->etichetta($anno)}.");
         }
+
+        Annota::esportazione(Movimento::class, "Giustificativi {$calendario->etichetta($anno)}");
 
         return response()->download($zip, 'giustificativi-'.str_replace('/', '-', $calendario->etichetta($anno)).'.zip', ['Content-Type' => 'application/zip'])->deleteFileAfterSend();
     }

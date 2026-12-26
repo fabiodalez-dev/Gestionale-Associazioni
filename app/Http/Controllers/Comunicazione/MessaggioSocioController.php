@@ -9,6 +9,7 @@ use App\Models\Socio;
 use App\Models\StoricoAttivitaSocio;
 use App\Services\Email\EmailLayout;
 use App\Services\Email\EmailService;
+use App\Services\RegistroAttivita\Annota;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Str;
 
@@ -62,6 +63,8 @@ class MessaggioSocioController extends Controller
             self::TIPO_ATTIVITA,
             3 // priorità più alta delle comunicazioni massive (default 5)
         );
+
+        Annota::invio($socio, $data['oggetto'], 1);
 
         // Tracciamento nello storico attività (fail-safe: non blocca l'invio)
         try {

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Services\Economia\SollecitoQuoteService;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\Tessere\AnnoSociale;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -69,6 +70,7 @@ class SollecitoQuoteController extends Controller
         $this->authorize('update', $quota);
 
         $inviato = $this->solleciti->invia($quota);
+        Annota::invio($quota, 'Sollecito della quota', $inviato ? 1 : 0);
 
         return redirect()->route('solleciti-quote.index')
             ->with(
@@ -111,6 +113,7 @@ class SollecitoQuoteController extends Controller
         }
 
         [$inviati, $saltati] = $this->solleciti->inviaBulk($quote);
+        Annota::invio(Quota::class, 'Sollecito delle quote', $inviati);
 
         return redirect()->route('solleciti-quote.index')
             ->with('success', "Solleciti inviati: {$inviati}".($saltati > 0 ? " — saltati: {$saltati} (senza email o con opt-out)." : '.'));

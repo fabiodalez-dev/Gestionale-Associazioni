@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Rinnovi\InviaCampagnaRinnoviRequest;
 use App\Models\Associazione;
 use App\Models\Tessera;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\Rinnovi\CampagnaRinnoviService;
 use App\Services\Tessere\AnnoSociale;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -64,6 +65,8 @@ class CampagnaRinnoviController extends Controller
         $socioIds = $request->validated('socio_ids');
 
         $esito = $this->campagna->inviaMassivo($associazione, $anno, $socioIds);
+
+        Annota::invio(Tessera::class, 'Campagna rinnovi '.AnnoSociale::per($associazione)->etichetta($anno), $esito['accodate']);
 
         $messaggio = 'Campagna rinnovi '.AnnoSociale::per($associazione)->etichetta($anno).": {$esito['accodate']} email accodate.";
         if ($esito['saltati'] > 0) {

@@ -94,6 +94,7 @@ use App\Models\PeriodoCorso;
 use App\Models\PianoAbbonamento;
 use App\Models\PolizzaVolontari;
 use App\Models\PraticaRegistro;
+use App\Models\Prenotazione;
 use App\Models\PrenotazioneSpazio;
 use App\Models\PrestitoAttrezzatura;
 use App\Models\Progetto;
@@ -192,6 +193,7 @@ final class TipiAttivita
         return [
             'Soci' => [
                 'Socio' => new TipoAttivita(Socio::class, Socio::class, ['nome', 'cognome'], rotta: 'soci.show', nascosti: ['note', 'tutore_nome', 'tutore_telefono', 'tutore_email', 'tutore_codice_fiscale'], letture: false),
+                'Domanda di iscrizione' => new TipoAttivita(RichiestaIscrizione::class, 'iscrizioni.view', di: 'socio'),
                 'Nota socio' => new TipoAttivita(NotaSocio::class, NotaSocio::class, di: 'socio'),
                 'Nucleo familiare' => new TipoAttivita(Nucleo::class, Nucleo::class, ['nome']),
                 'Carica sociale' => new TipoAttivita(Carica::class, Carica::class, ['ruolo'], 'socio'),
@@ -263,6 +265,7 @@ final class TipiAttivita
             ],
             'Eventi' => [
                 'Evento' => new TipoAttivita(Evento::class, Evento::class, ['titolo'], rotta: 'eventi.partecipanti.index'),
+                'Prenotazione' => new TipoAttivita(Prenotazione::class, Evento::class, di: 'evento'),
                 'Tariffa di un evento' => new TipoAttivita(TariffaEvento::class, Evento::class, ['nome'], 'evento'),
                 'Spesa di un evento' => new TipoAttivita(SpesaEvento::class, Evento::class, ['descrizione'], 'evento'),
                 // Il suo scope guarda la sede del socio: qui conta anche quella dell'evento
@@ -347,7 +350,7 @@ final class TipiAttivita
             'Comunicazione' => [
                 'Annuncio' => new TipoAttivita(Annuncio::class, Annuncio::class, ['titolo'], rotta: 'annunci.edit', apre: 'update'),
                 'Newsletter' => new TipoAttivita(NewsletterInviata::class, NewsletterInviata::class, ['titolo']),
-                'Comunicazione programmata' => new TipoAttivita(ComunicazioneProgrammata::class, ComunicazioneProgrammata::class, ['oggetto']),
+                'Comunicazione ai soci' => new TipoAttivita(ComunicazioneProgrammata::class, ComunicazioneProgrammata::class, ['oggetto']),
                 'Lettera' => new TipoAttivita(Lettera::class, Lettera::class, ['oggetto'], rotta: 'lettere.show'),
                 'Modello di email' => new TipoAttivita(EmailTemplate::class, EmailTemplate::class, ['nome']),
                 'Sondaggio' => new TipoAttivita(Sondaggio::class, Sondaggio::class, ['domanda'], rotta: 'sondaggi.show'),

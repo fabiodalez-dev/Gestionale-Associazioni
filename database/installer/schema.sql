@@ -95,10 +95,13 @@ CREATE TABLE `activity_log` (
   `properties` json DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `subject` (`subject_type`,`subject_id`),
   KEY `causer` (`causer_type`,`causer_id`),
-  KEY `activity_log_log_name_index` (`log_name`)
+  KEY `activity_log_log_name_index` (`log_name`),
+  KEY `activity_log_associazione_id_created_at_index` (`associazione_id`,`created_at`),
+  CONSTRAINT `activity_log_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `addebiti_sepa`;
@@ -5682,6 +5685,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_260000_add_disegno_to_tessera_templates', 1),
 ('2026_12_26_290001_add_documento_to_consensi', 1),
 ('2026_12_26_300001_add_google_to_utenti_table', 1),
-('2026_12_27_010001_add_domande_cartacee', 1);
+('2026_12_27_010001_add_domande_cartacee', 1),
+('2026_12_27_120000_add_associazione_id_to_activity_log_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

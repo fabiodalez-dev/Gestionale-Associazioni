@@ -8,6 +8,7 @@ use App\Models\ConflittoRiunione;
 use App\Models\DichiarazioneInteressi;
 use App\Models\Riunione;
 use App\Models\Socio;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\Struttura\AssembleaService;
 use App\Services\Struttura\ConflittiService;
 use App\Services\Struttura\ConflittoNonValidoException;
@@ -52,6 +53,8 @@ class ConflittoController extends Controller
 
         $anno = $this->anno($request);
 
+        Annota::esportazione(DichiarazioneInteressi::class, "Conflitti di interesse {$anno}");
+
         return Pdf::loadView('struttura.conflitti.pdf', $this->dati($anno) + [
             'associazione' => $this->associazione($request),
         ])->download("conflitti-interesse-{$anno}.pdf");
@@ -63,6 +66,7 @@ class ConflittoController extends Controller
 
         $anno = $this->anno($request);
         $inviati = $this->conflitti->avviaRaccolta($this->associazione($request), $anno);
+        Annota::invio(DichiarazioneInteressi::class, "Richiesta delle dichiarazioni di interessi {$anno}", $inviati);
 
         return redirect()
             ->route('conflitti.index', ['anno' => $anno])

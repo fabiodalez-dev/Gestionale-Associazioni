@@ -142,6 +142,7 @@ class ApprovazioneIscrizioneService
                 'delibera_numero' => filled($deliberaNumero) ? $deliberaNumero : null,
                 'delibera_data' => filled($deliberaData) ? $deliberaData : null,
             ])->save();
+            activity()->causedBy($utente)->performedOn($richiesta)->event('domanda_approvata')->withProperties($richiesta->only(['delibera_numero', 'delibera_data']))->log('domanda_approvata');
 
             return $richiesta;
         });
@@ -263,6 +264,8 @@ class ApprovazioneIscrizioneService
                     ? now('Europe/Rome')->addDays($giorni)->toDateString()
                     : null,
             ])->save();
+            // Il motivo si legge dalla domanda: nel registro resterebbe anche dopo averlo tolto da lì
+            activity()->causedBy($utente)->performedOn($richiesta)->event('domanda_rifiutata')->log('domanda_rifiutata');
 
             if ($conserva) {
                 $this->conserva($socio, $utente);

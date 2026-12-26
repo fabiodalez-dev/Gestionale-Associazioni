@@ -14,6 +14,7 @@ use App\Models\TesseramentoSportivo;
 use App\Models\Tutela;
 use App\Models\Utente;
 use App\Notifications\Asd\ConvocazioneNotification;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\Struttura\LogoAssociazione;
 use App\Services\Tessere\AnnoSociale;
 use App\Support\OraItaliana;
@@ -204,7 +205,7 @@ class Convocazioni
 
         return DB::transaction(function () use ($squadra, $dati, $scelti, $chi): Convocazione {
             $convocazione = Convocazione::query()->create($dati + ['associazione_id' => $squadra->associazione_id, 'squadra_id' => $squadra->id, 'creata_da' => $chi]);
-            $this->aggiungi($convocazione, $scelti);
+            Annota::invio($convocazione, 'Convocazione: '.$convocazione->titolo, $this->aggiungi($convocazione, $scelti));
 
             return $convocazione;
         });
@@ -230,9 +231,9 @@ class Convocazioni
             $gia = $this->tutti($convocazione)->get();
             if ($spostata) {
                 $this->tutti($convocazione)->update(['stato' => Convocato::IN_ATTESA, 'motivo' => null, 'risposto_da' => null, 'risposto_il' => null, 'promemoria_il' => null]);
-                $gia->each(fn (Convocato $c) => $this->avvisa($c, ConvocazioneNotification::CAMBIATA));
+                Annota::invio($convocazione, 'Convocazione cambiata: '.$convocazione->titolo, $gia->filter(fn (Convocato $c): bool => $this->avvisa($c, ConvocazioneNotification::CAMBIATA))->count());
             }
-            $this->aggiungi($convocazione, array_values(array_diff($scelti, $gia->pluck('socio_id')->all())));
+            Annota::invio($convocazione, 'Convocazione: '.$convocazione->titolo, $this->aggiungi($convocazione, array_values(array_diff($scelti, $gia->pluck('socio_id')->all()))));
         });
     }
 
@@ -243,8 +244,8 @@ class Convocazioni
             $bloccata = Convocazione::query()->withoutGlobalScopes()->whereKey($convocazione->id)->lockForUpdate()->firstOrFail();
             $this->ancoraAperta($bloccata);
             $bloccata->update(['annullata' => true]);
-            $this->tutti($bloccata)->where('stato', '!=', Convocato::ASSENTE)->get()
-                ->each(fn (Convocato $c) => $this->avvisa($c, ConvocazioneNotification::ANNULLATA));
+            Annota::invio($bloccata, 'Convocazione annullata: '.$bloccata->titolo, $this->tutti($bloccata)->where('stato', '!=', Convocato::ASSENTE)->get()
+                ->filter(fn (Convocato $c): bool => $this->avvisa($c, ConvocazioneNotification::ANNULLATA))->count());
         });
     }
 
@@ -372,6 +373,9 @@ class Convocazioni
         $giorno = $convocazione->inizio->toImmutable();
         $riga = fn (Socio $s, ?string $ruolo = null): array => ['socio' => $s, 'maglia' => $maglie[$s->id] ?? null, 'ruolo' => $ruolo, 'tessera' => $this->tesseramento($s, $giorno)];
 
+        $staff = $membri->whereIn('ruolo', SquadraMembro::STAFF)->whereNotIn('socio_id', $presenti->pluck('socio_id'));
+        Annota::esportazione($convocazione, 'Distinta di gara', $presenti->count() + $staff->count());
+
         return Pdf::loadView('asd.squadre.pdf.distinta', [
             'convocazione' => $convocazione,
             'squadra' => $squadra,
@@ -379,7 +383,7 @@ class Convocazioni
             'logoImg' => app(LogoAssociazione::class)->imgPdf($associazione, 'height:50px; width:auto;'),
             'atleti' => $presenti->toBase()->map(fn (Convocato $c): array => $riga($c->socio))
                 ->sortBy(fn (array $r): array => [$r['maglia'] ?? 9999, mb_strtolower($r['socio']->cognome)])->values(),
-            'staff' => $membri->whereIn('ruolo', SquadraMembro::STAFF)->whereNotIn('socio_id', $presenti->pluck('socio_id'))->toBase()
+            'staff' => $staff->toBase()
                 ->map(fn (SquadraMembro $m): array => $riga($m->socio, SquadraMembro::RUOLI[$m->ruolo] ?? $m->ruolo)),
         ])->setOption('isRemoteEnabled', false)->setPaper('a4', 'portrait')->download('distinta-'.$convocazione->inizio->format('Y-m-d').'.pdf');
     }
@@ -409,14 +413,20 @@ class Convocazioni
         return Squadra::query()->withoutGlobalScopes()->findOrFail($convocazione->squadra_id);
     }
 
-    /** @param  list<string>  $soci */
-    private function aggiungi(Convocazione $convocazione, array $soci): void
+    /**
+     * @param  list<string>  $soci
+     * @return int quanti sono stati avvisati
+     */
+    private function aggiungi(Convocazione $convocazione, array $soci): int
     {
+        $avvisati = 0;
         foreach ($soci as $socio) {
-            $this->avvisa(Convocato::query()->create([
+            $avvisati += (int) $this->avvisa(Convocato::query()->create([
                 'associazione_id' => $convocazione->associazione_id, 'convocazione_id' => $convocazione->id, 'socio_id' => $socio,
             ]), ConvocazioneNotification::NUOVA);
         }
+
+        return $avvisati;
     }
 
     /** @throws ValidationException */
@@ -453,13 +463,17 @@ class Convocazioni
         return $dati + ['luogo' => null, 'ritrovo' => null, 'note' => null];
     }
 
-    /** Scrive all'atleta e, se è minorenne, ai suoi tutori. */
-    private function avvisa(Convocato $convocato, string $esito): void
+    /**
+     * Scrive all'atleta e, se è minorenne, ai suoi tutori.
+     *
+     * @return bool se è partita almeno un'email
+     */
+    private function avvisa(Convocato $convocato, string $esito): bool
     {
         $socio = Socio::query()->withoutGlobalScopes()->whereNull('deleted_at')->find($convocato->socio_id);
         $gara = Convocazione::query()->withoutGlobalScopes()->findOrFail($convocato->convocazione_id);
         if ($socio === null || $socio->isFuori()) {
-            return;
+            return false;
         }
         $nome = $this->squadra($gara)->nome;
         $risponde = $this->puoRispondere($socio);
@@ -477,6 +491,8 @@ class Convocazioni
                 Notification::route('mail', $indirizzo)->notify((new ConvocazioneNotification($socio, $gara, $nome, $esito, $link, perTutore: true))->afterCommit());
             }
         }
+
+        return $email !== null || $tutori !== [];
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Listeners;
 
 use App\Models\Utente;
+use App\Services\Accesso\CambioCariche;
 use App\Services\Accesso\ObbligoDoppioFattore;
 use App\Support\RuoliAssociazione;
 use Illuminate\Auth\Events\Login;
@@ -35,7 +36,10 @@ class AggiornaContestoLogin
                 : null,
         ]);
 
+        $cambio = app(CambioCariche::class);
+        $prima = $cambio->ruoli($utente);
         $this->allineaRuoli($utente);
+        $cambio->registra($utente, $prima, null);
         app(ObbligoDoppioFattore::class)->allinea($utente);
     }
 

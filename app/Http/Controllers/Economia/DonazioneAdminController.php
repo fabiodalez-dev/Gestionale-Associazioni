@@ -11,6 +11,7 @@ use App\Services\Economia\DonazioneService;
 use App\Services\Economia\DonazioniRicorrenti;
 use App\Services\Economia\RiepilogoDonazioni;
 use App\Services\Economia\TracciatoErogazioni;
+use App\Services\RegistroAttivita\Annota;
 use App\Settings\DonazioniSettings;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -159,6 +160,8 @@ class DonazioneAdminController extends Controller
             Notification::route('mail', $donatore['email'])->notify(new RiepilogoDonazioniNotification($associazione, $anno, $donatore['id']));
         }
 
+        Annota::invio(Donazione::class, "Riepilogo delle donazioni {$anno}", $destinatari->count());
+
         return redirect()->route('donazioni.riepilogo', ['anno' => $anno])
             ->with('success', $destinatari->count() === 1 ? 'Riepilogo in invio.' : $destinatari->count().' riepiloghi in invio.');
     }
@@ -178,6 +181,8 @@ class DonazioneAdminController extends Controller
         if ($manca !== []) {
             return redirect()->route('donazioni.riepilogo', ['anno' => $anno])->withErrors($manca);
         }
+
+        Annota::esportazione(Donazione::class, 'File delle donazioni per il 730 precompilato', filtri: ['anno' => $anno]);
 
         return response($tracciato->genera($associazione, $anno, $dati['invio'], (string) ($dati['protocollo'] ?? '')), 200, [
             'Content-Type' => 'text/plain; charset=us-ascii',

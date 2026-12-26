@@ -5,11 +5,13 @@ namespace App\Services\Email;
 use App\Models\Associazione;
 use App\Models\ComunicazioneProgrammata;
 use App\Services\Comunicazione\NewsletterService;
+use App\Services\RegistroAttivita\Annota;
 use App\Support\PerimetroSedi;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Spatie\Activitylog\Facades\Activity;
 
 /**
  * Invio di comunicazioni e newsletter a un gruppo di soci, subito o da una
@@ -143,11 +145,15 @@ class InvioComunicazioni
             $riga->sedi_ids = $this->sediConsentite($riga);
             $esito = ! $subito && $riga->invia_dal->lt(now()->subHours(self::ORE_RITARDO_MASSIMO))
                 ? 'L\'ora è passata da più di un giorno senza che il gestionale potesse inviare. Controlla il testo e invia di nuovo.'
-                : $this->accodaRiga($riga, $batch);
+                : Activity::defaultCauser(auth()->user() ?? $riga->autore, fn (): int|string => $this->accodaRiga($riga, $batch));
 
             $riga->update(is_int($esito)
                 ? ['destinatari' => $esito]
                 : ['stato' => ComunicazioneProgrammata::STATO_NON_INVIATA, 'motivo' => $esito, 'batch_id' => null, 'accodata_il' => null]);
+            if (is_int($esito) && ! $riga->isNewsletter()) {
+                // Della newsletter resta la sua riga; nel registro l'invio è di chi l'ha programmato
+                Annota::invio($riga, $riga->oggetto, $esito, $riga->autore);
+            }
 
             return $riga;
         });

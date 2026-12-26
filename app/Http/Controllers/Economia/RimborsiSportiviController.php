@@ -7,6 +7,7 @@ use App\Models\Associazione;
 use App\Models\RimborsoSpese;
 use App\Models\Socio;
 use App\Services\Economia\RimborsiSportivi;
+use App\Services\RegistroAttivita\Annota;
 use App\Settings\RimborsiSportiviSettings;
 use App\Support\CellaSicura;
 use App\Support\PerimetroSedi;
@@ -94,6 +95,8 @@ class RimborsiSportiviController extends Controller
         abort_if(PerimetroSedi::limitato() || $request->user()?->vedeRecapiti() !== true, 403);
         [$anno, $trimestre] = $this->periodo($request);
         $righe = $this->rimborsi->delTrimestre($anno, $trimestre);
+
+        Annota::esportazione(RimborsoSpese::class, "Rimborsi sportivi {$anno}, trimestre {$trimestre}", count($righe));
 
         return response()->streamDownload(function () use ($righe): void {
             $out = fopen('php://output', 'w');

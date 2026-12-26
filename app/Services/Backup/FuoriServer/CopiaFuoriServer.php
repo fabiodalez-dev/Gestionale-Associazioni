@@ -5,6 +5,7 @@ namespace App\Services\Backup\FuoriServer;
 use App\Models\EsecuzioneBackup;
 use App\Models\SpazioBackup;
 use App\Services\Backup\ArchiviBackup;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use League\Flysystem\Ftp\UnableToAuthenticate;
@@ -71,12 +72,19 @@ class CopiaFuoriServer
             $e = $e->getPrevious();
         }
 
-        return Str::limit($e instanceof UnableToAuthenticate ? 'Utente o password non accettati.' : $e->getMessage(), 490);
+        return Str::limit(match (true) {
+            $e instanceof UnableToAuthenticate => 'Utente o password non accettati.',
+            $e instanceof DecryptException => 'I dati dello spazio non si leggono più: riscrivili nella pagina Backup.',
+            default => $e->getMessage(),
+        }, 490);
     }
 
-    /** Che cosa dire in dashboard se l'ultima copia non è riuscita. */
+    /** Che cosa dire in dashboard se l'ultima copia non è riuscita. A copia spenta non c'è niente da dire. */
     public function avviso(): ?string
     {
+        if (! SpazioBackup::query()->where('attivo', true)->exists()) {
+            return null;
+        }
         $ultima = EsecuzioneBackup::query()->whereNotNull('copia_stato')->latest()->value('copia_stato');
 
         return $ultima === EsecuzioneBackup::FALLITO ? 'L\'ultimo backup non è stato copiato fuori dal server.' : null;
@@ -94,7 +102,7 @@ class CopiaFuoriServer
         $percorso = Storage::disk('local')->path($archivio['percorso']);
         $this->serveCifrato($percorso);
 
-        $esterno = $this->apri->apri($spazio);
+        $esterno = $this->apri->apri($spazio, $archivio['byte']);
         $flusso = fopen($percorso, 'rb') ?: throw new RuntimeException('L\'archivio non si legge.');
         try {
             $esterno->scrivi($archivio['nome'], $flusso);

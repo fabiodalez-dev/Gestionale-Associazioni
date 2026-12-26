@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
@@ -30,6 +31,16 @@ class SpazioBackup extends Model
     protected function casts(): array
     {
         return ['dati' => 'encrypted:array', 'copie' => 'integer', 'attivo' => 'boolean'];
+    }
+
+    /** I dati si leggono solo con la chiave dell'applicazione che li ha cifrati. */
+    public function leggibile(): bool
+    {
+        try {
+            return is_array($this->dati);
+        } catch (DecryptException) {
+            return false;
+        }
     }
 
     /** Una sottocartella solo nostra: qui si cancellano le copie vecchie, e lo spazio può essere di più installazioni. */

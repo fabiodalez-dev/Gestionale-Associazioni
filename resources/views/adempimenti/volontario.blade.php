@@ -22,6 +22,7 @@
             <div class="col-md-12"><label class="form-label" for="residenza">Residenza o domicilio</label><input type="text" class="form-control" id="residenza" name="residenza" value="{{ old('residenza', $volontario?->residenza) }}" maxlength="255"></div>
             <div class="col-6 col-md-4"><label class="form-label" for="iniziato_il">Inizio attività *</label><input type="date" class="form-control" id="iniziato_il" name="iniziato_il" value="{{ old('iniziato_il', $volontario?->iniziato_il?->toDateString()) }}" required></div>
             <div class="col-6 col-md-4"><label class="form-label" for="cessato_il">Fine attività</label><input type="date" class="form-control" id="cessato_il" name="cessato_il" value="{{ old('cessato_il', $volontario?->cessato_il?->toDateString()) }}"></div>
+            <div class="col-md-12"><label class="form-label" for="numero_socio">N. socio</label><input type="text" class="form-control @error('numero_socio') is-invalid @enderror" id="numero_socio" name="numero_socio" value="{{ old('numero_socio', $volontario->socio()->withoutGlobalScopes()->value('numero_socio')) }}" maxlength="50" aria-describedby="aiuto-numero-socio">@error('numero_socio')<div class="invalid-feedback">{{ $message }}</div>@enderror<div class="form-text" id="aiuto-numero-socio">Collega l'iscrizione alla scheda di un socio. I dati del registro non cambiano. Lascia vuoto se non ha una scheda.</div></div>
             <div class="col-12"><button type="submit" class="btn btn-primary">Salva</button></div>
         </div>
     </form>

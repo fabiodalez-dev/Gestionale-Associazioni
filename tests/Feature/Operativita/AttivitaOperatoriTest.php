@@ -89,6 +89,23 @@ class AttivitaOperatoriTest extends EmailTestCase
         $this->assertGreaterThan(0, Activity::query()->where('associazione_id', $this->associazione->id)->count());
     }
 
+    public function test_eliminando_un_associazione_se_ne_vanno_anche_le_righe_vecchie(): void
+    {
+        $altra = Associazione::factory()->create(['nome' => 'Circolo di prova']);
+        [$suo, $eliminato, $mio] = array_map(fn (string $id) => Socio::factory()->create(['associazione_id' => $id]), [$altra->id, $altra->id, $this->associazione->id]);
+        $eliminato->forceDelete();
+        // Come prima dell'aggiornamento: nessuna riga dice di chi è
+        DB::table('activity_log')->update(['associazione_id' => null]);
+        $resta = [$this->vecchia(10, $mio, null), $this->vecchia(10, null, null)];
+
+        $this->come(Utente::factory()->superAdmin()->create())->delete(route('associazioni.destroy', $altra), ['conferma_nome' => 'Circolo di prova'])->assertSessionHasNoErrors();
+
+        $this->assertModelMissing($altra);
+        $this->assertSame(0, Activity::query()->whereIn('subject_id', [$suo->id, $eliminato->id])->count());
+        $this->assertSame(['deleted'], Activity::query()->where('subject_id', $altra->id)->pluck('event')->all());
+        $this->assertSame(2, Activity::query()->whereKey($resta)->count());
+    }
+
     public function test_le_righe_vecchie_si_vedono_ancora_e_quelle_di_un_altra_associazione_no(): void
     {
         $socio = $this->socio();

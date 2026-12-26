@@ -15,6 +15,7 @@ use App\Models\RichiestaRegistrazione;
 use App\Models\Sede;
 use App\Models\Utente;
 use App\Services\Accesso\CambioCariche;
+use App\Services\RegistroAttivita\PulisceRegistro;
 use App\Services\Struttura\CloneAssociazioneConfigService;
 use App\Services\Struttura\FileAssociazione;
 use App\Services\Struttura\LogoAssociazione;
@@ -337,6 +338,8 @@ class AssociazioneController extends Controller
         $nome = $associazione->nome;
 
         DB::transaction(function () use ($associazione, $file): void {
+            app(PulisceRegistro::class)->preparaEliminazione($associazione);
+
             // Prima delle righe che dicono di chi sono; dal disco spariscono solo a transazione riuscita
             $file->elimina($associazione);
 

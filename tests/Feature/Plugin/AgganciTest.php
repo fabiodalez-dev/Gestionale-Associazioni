@@ -7,12 +7,18 @@ use App\Models\Socio;
 use App\Models\Utente;
 use App\Plugin\Agganci;
 use App\Plugin\SociScelti;
+use App\Services\AnagraficaPro\MergeSociService;
 use App\Services\Plugin\PluginNonValido;
 use App\Services\Plugin\ProvaPlugin;
+use App\Services\Plugin\StatoPlugin;
 use Database\Seeders\RolesSeeder;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Tests\Concerns\PluginDiProva;
 use Tests\TestCase;
 
@@ -103,6 +109,44 @@ class AgganciTest extends TestCase
         $this->expectException(PluginNonValido::class);
         $this->expectExceptionMessage('«Vuota» porta a');
         app(ProvaPlugin::class)->prova($this->manifesto($nome));
+    }
+
+    public function test_la_voce_sbagliata_di_un_altro_plugin_non_boccia_quello_in_prova(): void
+    {
+        $versione = trim(File::get(base_path('VERSION')));
+        config(['update.version' => $versione]);
+        $sano = $this->plugin(['gestionale_da' => '0.1.0', 'gestionale_fino' => '99.0']);
+        $rotto = $this->plugin(['gestionale_da' => '0.1.0', 'gestionale_fino' => '99.0'], [
+            'src/PluginProvider.php' => $this->provider('app(\App\Plugin\Agganci::class)->voceMenu("Altrui", "plugin.{nome}.non-ce", "soci.view");'),
+        ]);
+        app(StatoPlugin::class)->accendi($this->manifesto($rotto), $versione);
+
+        app(ProvaPlugin::class)->prova($this->manifesto($sano));
+
+        // Lo stesso plugin, provato lui, non passa
+        $this->expectExceptionMessage('«Altrui» porta a');
+        app(ProvaPlugin::class)->prova($this->manifesto($rotto));
+    }
+
+    public function test_unendo_due_soci_una_riga_doppia_del_plugin_resta_con_un_avviso(): void
+    {
+        Schema::create('plugin_prova_tessere', function (Blueprint $t): void {
+            $t->uuid('id')->primary();
+            $t->foreignUuid('intestatario')->constrained('soci')->cascadeOnDelete();
+            $t->string('corso');
+            $t->unique(['intestatario', 'corso']);
+        });
+        $associazione = Associazione::factory()->create()->id;
+        [$principale, $doppia] = Socio::factory()->count(2)->create(['associazione_id' => $associazione])->all();
+        foreach ([[$principale, 'yoga'], [$doppia, 'yoga'], [$doppia, 'nuoto']] as [$socio, $corso]) {
+            DB::table('plugin_prova_tessere')->insert(['id' => (string) Str::uuid(), 'intestatario' => $socio->id, 'corso' => $corso]);
+        }
+
+        $esito = app(MergeSociService::class)->merge($principale, $doppia);
+
+        $this->assertEqualsCanonicalizing(['yoga', 'nuoto'], DB::table('plugin_prova_tessere')->where('intestatario', $principale->id)->pluck('corso')->all());
+        $this->assertSame(['yoga'], DB::table('plugin_prova_tessere')->where('intestatario', $doppia->id)->pluck('corso')->all());
+        $this->assertStringContainsString('plugin_prova_tessere', implode(' ', $esito['avvisi']));
     }
 
     public function test_i_file_in_public_si_leggono_solo_se_il_plugin_e_acceso_e_solo_dei_tipi_ammessi(): void

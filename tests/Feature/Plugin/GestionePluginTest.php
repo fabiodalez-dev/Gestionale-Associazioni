@@ -105,6 +105,7 @@ class GestionePluginTest extends TestCase
             'classe con un altro nome' => [['src/Uno.php' => "<?php\nnamespace {spazio};\nclass Due {}\n"], 'src/Uno.php'],
             'pagina aperta a tutti' => [['routes/pannello.php' => $rotta('')], 'non dice chi la può aprire'],
             'pagina fuori dal suo indirizzo aperta a chiunque' => [['src/PluginProvider.php' => "<?php\nnamespace {spazio};\nclass PluginProvider extends \\Illuminate\\Support\\ServiceProvider { public function boot(): void { \\Illuminate\\Support\\Facades\\Route::get('/libera', fn () => 'ok'); } }\n"], 'La pagina libera non dice'],
+            'file che manca' => [['src/PluginProvider.php' => "<?php\nnamespace {spazio};\nclass PluginProvider extends \\Illuminate\\Support\\ServiceProvider { public function boot(): void { require __DIR__.'/non-ce.php'; } }\n"], 'non-ce.php'],
             'migration sbagliata' => [['database/migrations/2026_01_01_000000_x.php' => '<?php return true;'], 'La migration'],
         ];
     }
@@ -121,6 +122,7 @@ class GestionePluginTest extends TestCase
             $this->fail('Non doveva accendersi.');
         } catch (PluginNonValido $e) {
             $this->assertStringContainsString($atteso, $e->getMessage());
+            $this->assertNotInstanceOf(ProvaImpossibile::class, $e);
         }
 
         $this->assertSame([], app(StatoPlugin::class)->accesi());
@@ -259,6 +261,27 @@ class GestionePluginTest extends TestCase
         $this->assertStringContainsString('Too many connections', (string) app(GestionePlugin::class)->verifica()[$nome]);
 
         $this->assertArrayHasKey($nome, app(StatoPlugin::class)->accesi());
+    }
+
+    public function test_il_database_fermo_nella_prova_vera_non_e_colpa_del_plugin(): void
+    {
+        config(['update.version' => $this->versioneVera()]);
+        $nome = $this->plugin(['gestionale_da' => '0.1.0', 'gestionale_fino' => '99.0'], ['src/PluginProvider.php' => $this->provider('throw new \PDOException("SQLSTATE[HY000] [1040] Too many connections");')]);
+
+        $this->expectException(ProvaImpossibile::class);
+        app(ProvaPlugin::class)->prova($this->manifesto($nome));
+    }
+
+    public function test_spento_da_una_persona_durante_la_verifica_resta_spento(): void
+    {
+        $nome = $this->acceso($this->plugin());
+        config(['update.version' => '0.17.1']);
+        $this->mock(ProvaPlugin::class)->shouldReceive('prova')->once()->andReturnUsing(fn () => app(GestionePlugin::class)->spegni($nome));
+
+        app(GestionePlugin::class)->verifica();
+
+        $this->assertSame([], app(StatoPlugin::class)->accesi());
+        $this->assertNull(app(StatoPlugin::class)->motivo($nome));
     }
 
     public function test_due_accensioni_o_verifiche_insieme_no(): void

@@ -2,6 +2,7 @@
 
 namespace App\Services\Plugin;
 
+use App\Plugin\Agganci;
 use Composer\Autoload\ClassLoader;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\LostConnectionDetector;
@@ -59,7 +60,8 @@ class CaricaPlugin
             }
         }
         if ($prova !== '') {
-            // Senza rete: un errore deve far fallire il processo della prova
+            // Senza rete: un errore deve far fallire il processo della prova. Le voci degli altri non contano
+            $this->app->forgetInstance(Agganci::class);
             $prima = array_map(spl_object_id(...), Route::getRoutes()->getRoutes());
             $this->avvia($this->catalogo->trova($prova));
             $this->rotteDellaProva = array_values(array_filter(Route::getRoutes()->getRoutes(), fn (Rotta $r): bool => ! in_array(spl_object_id($r), $prima, true)));

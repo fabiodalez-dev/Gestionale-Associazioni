@@ -5,6 +5,7 @@ namespace Tests\Feature\Plugin;
 use App\Models\Associazione;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Services\AnagraficaPro\MergeSociService;
 use App\Services\Plugin\GestionePlugin;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -68,8 +69,8 @@ class PluginDiEsempioTest extends TestCase
 
     public function test_dall_elenco_se_ne_segnano_piu_insieme_con_la_nota_delle_impostazioni(): void
     {
-        $presidente = $this->persona('presidente');
-        $this->come($presidente)->get(route('configurazioni.index'))->assertOk()->assertSee(route('plugin.registro-visite.impostazioni'));
+        $admin = $this->amministratore(['associazione_id' => $this->segretario->associazione_id]);
+        $this->come($admin)->get(route('configurazioni.index'))->assertOk()->assertSee(route('plugin.registro-visite.impostazioni'));
         $this->post(route('plugin.registro-visite.salva'), ['nota' => 'In sede'])->assertSessionHas('success');
         $this->post(route('plugin.registro-visite.salva'), ['nota' => 'Allo sportello'])->assertSessionHas('success');
         $this->assertSame(1, DB::table('plugin_registro_visite_impostazioni')->count());
@@ -95,6 +96,19 @@ class PluginDiEsempioTest extends TestCase
         $this->get(route('plugin.registro-visite.socio', $this->socio))->assertNotFound();
         $this->post(route('plugin.registro-visite.segna'), ['soci_ids' => [$this->socio->id]])->assertSessionHasErrors('soci_ids');
         $this->assertSame(1, DB::table('plugin_registro_visite_visite')->count());
+    }
+
+    public function test_unendo_due_schede_doppie_le_visite_passano_a_quella_che_resta(): void
+    {
+        $doppia = Socio::factory()->create(['associazione_id' => $this->segretario->associazione_id]);
+        $this->come($this->segretario)->post(route('plugin.registro-visite.segna'), ['soci_ids' => [$doppia->id], 'nota' => 'Dalla doppia']);
+
+        // Anche a plugin spento: i dati restano e non si devono perdere
+        app(GestionePlugin::class)->spegni('registro-visite');
+        $esito = app(MergeSociService::class)->merge($this->socio, $doppia);
+
+        $this->assertSame([], $esito['avvisi']);
+        $this->assertSame([$this->socio->id], DB::table('plugin_registro_visite_visite')->pluck('socio_id')->all());
     }
 
     public function test_eliminando_il_socio_per_sempre_spariscono_le_sue_visite(): void

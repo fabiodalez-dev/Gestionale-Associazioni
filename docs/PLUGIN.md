@@ -97,6 +97,7 @@ Da `public/` si leggono file `css`, `js`, `png`, `jpg`, `webp`, `gif` e `woff2`.
 - Le tabelle si chiamano `plugin_<nome>_…`. Le migration si eseguono all'accensione e dopo ogni aggiornamento del plugin. Il gestionale non torna mai indietro con le migration dei plugin.
 - Ogni tabella ha `associazione_id` e ogni modello usa `App\Models\Concerns\BelongsToAssociazione`. **Senza, un'associazione vedrebbe i dati delle altre.**
 - Collega `associazione_id` e `socio_id` con `cascadeOnDelete()`, così eliminando un'associazione o un socio spariscono anche i dati del plugin. Con la sola chiave esterna del socio, `whereHas('socio')` lascia fuori le persone delle sedi che chi guarda non può vedere.
+- Quando si uniscono due schede doppie, le righe del plugin collegate al socio passano alla scheda che resta. Se un vincolo unico lo impedisce, la riga resta sulla scheda nel cestino e chi unisce lo legge negli avvisi.
 - I backup contengono anche i plugin e le loro tabelle. L'esportazione completa di un'associazione comprende le tabelle con `associazione_id`; per importarla altrove servono gli stessi plugin accesi anche lì, altrimenti l'importazione si ferma e lo dice. L'archivio dei dati personali di un singolo socio invece non le comprende: se il plugin tiene dati personali, prevedi un modo per esportarli.
 
 ### La parte stabile
@@ -118,6 +119,8 @@ public function boot(Agganci $agganci): void
 | `azioneSocio(titolo, rotta, permesso, icona)` | scheda del socio | `GET` con `{socio}` |
 | `azioneElencoSoci(titolo, rotta, permesso, icona)` | elenco dei soci, su quelli scelti | `POST` |
 | `sezioneImpostazioni(titolo, rotta, permesso)` | Configurazioni, «Altre configurazioni» | `GET` senza parametri |
+
+Le configurazioni le aprono solo gli amministratori dell'associazione: se il permesso di `sezioneImpostazioni` va anche ad altri ruoli, metti un collegamento anche in una pagina del plugin.
 
 L'icona è una di [Bootstrap Icons](https://icons.getbootstrap.com). Le voci compaiono solo a chi ha il permesso, ma la pagina deve controllarlo da sé, con `can:`.
 

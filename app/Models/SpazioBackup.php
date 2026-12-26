@@ -37,7 +37,9 @@ class SpazioBackup extends Model
     public function leggibile(): bool
     {
         try {
-            return is_array($this->dati);
+            $this->getAttribute('dati');
+
+            return true;
         } catch (DecryptException) {
             return false;
         }

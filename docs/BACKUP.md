@@ -31,7 +31,7 @@ Prova la procedura almeno una volta su uno spazio di prova, prima di averne biso
 5. **Correggi `.env`** se sono cambiati nome, utente o password del database (`DB_*`) o l'indirizzo del sito (`APP_URL`).
 6. **Togli le cache del vecchio server**, se ci sono: `bootstrap/cache/config.php` e `bootstrap/cache/routes-*.php`.
 7. **Ricrea il cron** con il comando mostrato nella dashboard: il percorso può essere cambiato. Se loghi e immagini non si vedono, manca il collegamento `public/storage`: `php artisan storage:link`, oppure «Collegamento simbolico» dal pannello dell'hosting.
-8. **Controlla**: accesso, scheda di un socio con la foto, un documento, una ricevuta, l'invio di un'email di prova. Poi fai subito un backup.
+8. **Controlla**: accesso, scheda di un socio con la foto, un documento, una ricevuta, l'invio di un'email di prova. Poi fai subito un backup. Se la pagina dice che ce n'è uno in corso, è quello da cui hai ripristinato: il pulsante torna sei ore dopo la sua partenza, e intanto quello della notte si fa lo stesso.
 
 Per tornare indietro dopo un aggiornamento andato male basta il database: il punto 4 con l'archivio `-solo-database` fatto in quel momento, più il pacchetto della versione precedente.
 

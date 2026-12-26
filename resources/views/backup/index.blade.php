@@ -18,7 +18,7 @@
     @unless ($cifrati)
         <div class="alert alert-warning">Gli archivi non sono cifrati: chi ne ottiene uno legge tutto. <a href="{{ route('impostazioni-sistema.index', ['sezione' => 'backup']) }}" class="alert-link">Imposta la password degli archivi</a>.</div>
     @endunless
-    @if ($inAttesa !== null)
+    @if ($inAttesa !== null && ($inAttesa->iniziato_il !== null || ! $senzaCron))
         <div class="alert alert-info mb-0" data-testid="backup-in-attesa">{{ $inAttesa->iniziato_il === null ? 'Backup in coda: parte entro un minuto o due.' : 'Backup in corso dalle '.$inAttesa->iniziato_il->timezone('Europe/Rome')->format('H:i').'.' }} <a href="{{ route('backup.index') }}" class="alert-link">Aggiorna la pagina</a></div>
     @elseif ($senzaCron)
         <div class="alert alert-warning mb-0">I backup li esegue il cron, che non risulta attivo: finché non lo configuri non se ne fanno. Il comando da usare è nella <a href="{{ route('dashboard') }}" class="alert-link">dashboard</a>.</div>

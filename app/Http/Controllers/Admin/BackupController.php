@@ -29,9 +29,10 @@ class BackupController extends Controller
 
     public function __construct(private readonly ArchiviBackup $archivi) {}
 
-    public function index(Request $request, CronDiRiserva $cron): View
+    public function index(Request $request, RegistroBackup $registro, CronDiRiserva $cron): View
     {
         $utente = $this->superAdmin($request);
+        $registro->chiudiInterrotti();
 
         return view('backup.index', [
             'storia' => $this->archivi->storia(),

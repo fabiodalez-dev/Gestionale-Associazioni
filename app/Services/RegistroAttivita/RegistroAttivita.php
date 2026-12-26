@@ -5,9 +5,11 @@ namespace App\Services\RegistroAttivita;
 use App\Models\Abilitazione;
 use App\Models\Associazione;
 use App\Models\ComunicazioneProgrammata;
+use App\Models\Esportazione;
 use App\Models\Istruttore;
 use App\Models\ModelloEsportazione;
 use App\Models\Socio;
+use App\Models\TipoAbilitazione;
 use App\Models\Utente;
 use App\Models\ValoreCampoPersonalizzato;
 use App\Policies\ComunicazioneProgrammataPolicy;
@@ -18,6 +20,7 @@ use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Database\Query\Builder as Query;
 use Illuminate\Support\Facades\DB;
@@ -52,6 +55,12 @@ final class RegistroAttivita
     private const SEGRETI = '/token|hash|secret|segreto|password|api_key|impronta/';
 
     private const RECAPITI = '/email|codice_fiscale|telefono|indirizzo|iban|\bpec\b/';
+
+    /**
+     * Relazioni che portano un elemento sotto una sede, per i modelli senza uno
+     * scope loro: i moduli ne nascondono il nome, qui si nasconde la riga.
+     */
+    public const PERIMETRO = ['socio', 'capofamiglia', 'proponente', 'autore', 'delegante', 'delegato', 'quota', 'prenotazione', 'evento', 'corso'];
 
     /** @var array<string, array<string, TipoAttivita>> area => etichetta => tipo */
     public readonly array $aree;
@@ -173,6 +182,9 @@ final class RegistroAttivita
 
     private function puoLeggere(TipoAttivita $tipo): bool
     {
+        if ($tipo->tutteLeSedi && PerimetroSedi::limitato()) {
+            return false;
+        }
         foreach ((array) $tipo->permesso as $permesso) {
             if (! str_contains($permesso, '\\')) {
                 $puo = $this->utente->isSuperAdmin() || $this->utente->can($permesso);
@@ -227,13 +239,39 @@ final class RegistroAttivita
         $query = $tipo->classe::query()->withoutGlobalScope(SoftDeletingScope::class);
         $query->whereIn($query->getModel()->getQualifiedKeyName(), $this->dellAssociazione($tipo->classe));
 
-        if ($tipo->sede !== null && PerimetroSedi::limitato()) {
+        if (! PerimetroSedi::limitato()) {
+            return $query;
+        }
+        if ($tipo->sede !== null) {
             [$colonna, $classe] = $tipo->sede;
-            $colonna = $query->qualifyColumn($colonna);
             $query->where(fn (Builder $q) => $q->whereNull($colonna)->orWhereIn($colonna, $classe::query()->select('id')));
+        }
+        foreach (self::legami($query->getModel()) as $relazione => $chiave) {
+            $query->where(fn (Builder $q) => $q->whereNull($chiave)->orWhereHas($relazione));
         }
 
         return $query;
+    }
+
+    /**
+     * Relazioni di PERIMETRO che il modello ha, se non ha già un suo scope per sede.
+     *
+     * @return array<string, string> relazione => chiave
+     */
+    public static function legami(Model $modello): array
+    {
+        if ($modello::hasGlobalScope('sede')) {
+            return [];
+        }
+        $legami = [];
+        foreach (self::PERIMETRO as $relazione) {
+            $legame = method_exists($modello, $relazione) ? $modello->{$relazione}() : null;
+            if ($legame instanceof BelongsTo) {
+                $legami[$relazione] = $legame->getQualifiedForeignKeyName();
+            }
+        }
+
+        return $legami;
     }
 
     /** @param  class-string<Model>  $classe */
@@ -274,6 +312,17 @@ final class RegistroAttivita
                 ->when(! $istruttori, fn (Builder $q) => $q->whereNotNull('socio_id'));
 
             return ! $riservate || ! $istruttori;
+        }
+        if ($tipo->classe === TipoAbilitazione::class && ! $this->utente->can('riservate', Abilitazione::class)) {
+            $visibili->where('riservata', false);
+
+            return true;
+        }
+        if ($tipo->classe === Esportazione::class && ! $this->utente->isAdminAssociazione() && ! $this->utente->isSuperAdmin()) {
+            // Il fascicolo dell'esercizio lo vede chi l'ha chiesto
+            $visibili->where(fn (Builder $q) => $q->where('tipo', Esportazione::COMPLETA)->orWhere('utente_id', $this->utente->id));
+
+            return true;
         }
 
         return false;

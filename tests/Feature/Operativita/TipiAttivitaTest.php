@@ -133,6 +133,34 @@ class TipiAttivitaTest extends TestCase
         }
     }
 
+    /** Chi è limitato a delle sedi non deve ricevere la riga di un socio che non vede. */
+    public function test_ogni_modello_collegato_a_un_socio_segue_la_sede(): void
+    {
+        $this->seed(RolesSeeder::class);
+        $associazione = Associazione::factory()->create();
+        $limitato = Utente::factory()->operatore()->create(['associazione_id' => $associazione->id]);
+        $limitato->syncRoles(array_keys(RuoliAssociazione::RUOLI_STAFF));
+        $limitato->assegnaSedi([Sede::query()->create(['associazione_id' => $associazione->id, 'nome' => 'Nord'])->id]);
+        $this->actingAs($limitato);
+        $letti = array_merge(...array_values((new RegistroAttivita($limitato, $associazione->id))->aree));
+
+        $collegati = 0;
+        foreach (TipiAttivita::tutti() as $etichetta => $tipo) {
+            $modello = new $tipo->classe;
+            $socio = preg_grep('/^(delegante_|delegato_)?socio_id$|^capofamiglia_id$/', Schema::getColumnListing($modello->getTable()));
+            if ($socio === []) {
+                continue;
+            }
+            $collegati++;
+            $this->assertTrue($modello::hasGlobalScope('sede') || RegistroAttivita::legami($modello) !== [] || ! isset($letti[$etichetta]),
+                "{$etichetta}: è di un socio, ma non segue la sua sede. Aggiungi la relazione a RegistroAttivita::PERIMETRO.");
+        }
+        $this->assertGreaterThan(40, $collegati);
+        $this->assertArrayHasKey('Ricevuta', $letti);
+        $this->assertSame(['quota' => 'ricevute.quota_id', 'prenotazione' => 'ricevute.prenotazione_id'], RegistroAttivita::legami(new Ricevuta));
+        $this->assertArrayNotHasKey('Seduta di ammissione', $letti);
+    }
+
     /** Ogni tipo si cerca e si presenta, per chi vede tutto e per chi è limitato a una sede. */
     public function test_ogni_tipo_si_interroga_e_si_presenta(): void
     {

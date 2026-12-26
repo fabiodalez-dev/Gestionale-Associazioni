@@ -15,9 +15,10 @@ final readonly class TipoAttivita
      * @param  string|null  $rotta  pagina dell'elemento
      * @param  string  $apre  abilità chiesta da quella pagina
      * @param  bool  $riservato  si mostrano solo data, operatore e tipo di attività
-     * @param  array{0: string, 1: class-string<Model>}|null  $sede  colonna e modello che danno la sede, dove il modello non ce l'ha da sé
+     * @param  array{0: string, 1: class-string<Model>}|null  $sede  colonna e modello che danno la sede, dove il modello non ce l'ha da sé né da un socio, una quota, un evento…
      * @param  list<string>  $nascosti  campi il cui valore non si mostra
      * @param  bool|null  $letture  true: solo le consultazioni riservate (log «accessi»), false: tutto il resto
+     * @param  bool  $tutteLeSedi  la sua pagina è chiusa a chi è limitato a delle sedi (dove non lo dice già la policy)
      */
     public function __construct(
         public string $classe,
@@ -30,5 +31,6 @@ final readonly class TipoAttivita
         public ?array $sede = null,
         public array $nascosti = [],
         public ?bool $letture = null,
+        public bool $tutteLeSedi = false,
     ) {}
 }

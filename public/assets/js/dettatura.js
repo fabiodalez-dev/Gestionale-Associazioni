@@ -141,7 +141,7 @@
             return;
         }
 
-        const nome = nodo.dataset.dettatura || (nodo.labels && nodo.labels[0] ? nodo.labels[0].textContent.replace('*', '').trim() : '');
+        const nome = nodo.dataset.dettatura || (nodo.labels && nodo.labels[0] ? nodo.labels[0].textContent.replaceAll('*', '').trim() : '');
         const riquadro = crea('div', 'dettatura');
         const pulsante = crea('button', 'btn btn-sm btn-outline-secondary');
         const icona = crea('i', 'bi bi-mic me-1');

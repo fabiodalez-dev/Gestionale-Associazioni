@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Anno sociale con la data di inizio a scelta.** In «Configurazioni → Tesseramento» ogni associazione, anche senza la modalità ASD/SSD, può scegliere «Anno sociale» con giorno e mese di inizio, per esempio il 15 ottobre. La data vale per tessere, quote, rinnovi, apertura dell'anno, riepiloghi, riduzioni per chi entra ad anno iniziato e aventi diritto in assemblea. L'anno si scrive per esteso, «2026/2027», su tessere, verifica, area soci, email, stampe ed esportazioni. Se la data cambia quando ci sono già quote o tessere, prima di salvare una pagina mostra il periodo di ogni anno, quante quote e tessere riguarda e quante tessere sono state emesse prima dell'inizio: conviene cambiare tra il giorno di inizio e il 31 dicembre. Niente si riscrive da solo: un pulsante prolunga le tessere fino alla fine dell'anno sociale e lascia stare quelle emesse prima. Le ricevute si numerano con l'anno del pagamento e l'esercizio contabile resta separato. Chi non sceglie «Anno sociale» non vede differenze; la stagione delle ASD resta com'era. Il JSON della verifica pubblica ha in più il campo `anno_scritto` (#220).
+
 ## [0.15.0] - 2026-12-26
 
 Installazione e accessi: backup anche fuori dal server, doppio fattore per lo staff, testo più grande, mezzi e attrezzature, azioni esterne. 7 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione.

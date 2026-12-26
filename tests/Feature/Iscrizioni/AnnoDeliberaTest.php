@@ -232,8 +232,7 @@ class AnnoDeliberaTest extends TestCase
         $this->assertTrue($this->nascosto($avviso));
 
         // La scadenza manca: si torna alla pagina con la scelta ancora fatta
-        $this->from(route('richieste-iscrizione.index'))->approva($domanda, ['anno_tesseramento' => 2026])->assertSessionHasErrors('quota_scadenza');
-        $avviso = $this->avviso($this->get(route('richieste-iscrizione.index'))->assertSee('Genera la quota associativa 2026 (da pagare)')->getContent());
+        $avviso = $this->avviso($this->from(route('richieste-iscrizione.index'))->followingRedirects()->approva($domanda, ['anno_tesseramento' => 2026])->assertOk()->assertSee('Genera la quota associativa 2026 (da pagare)')->getContent());
         $this->assertFalse($this->nascosto($avviso));
         $this->assertMatchesRegularExpression('/value="2026" id="annoFinito"\s+checked/', $avviso);
         $this->assertStringContainsString('Scrivi entro quando va pagata la quota.', $avviso);

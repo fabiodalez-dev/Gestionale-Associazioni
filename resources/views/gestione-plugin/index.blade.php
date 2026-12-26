@@ -44,12 +44,53 @@
             @endif
         </div>
 
+        @if ($m !== null && ($piuAssociazioni || $limiti[$nome] !== null))
+            @php
+                $errori = $errors->getBag('ambito-'.$nome);
+                $rifiutato = $errori->any();
+                $alcune = $rifiutato ? old('ambito') === 'alcune' : $limiti[$nome] !== null;
+                $tagScelti = $rifiutato ? array_filter((array) old('tag'), 'is_string') : ($limiti[$nome]->tag ?? []);
+                $associazioniScelte = $rifiutato ? array_filter((array) old('associazioni'), 'is_string') : ($limiti[$nome]->associazioni ?? []);
+            @endphp
+            <form method="POST" action="{{ route('gestione-plugin.ambito', $nome) }}" class="mt-4" data-testid="ambito">
+                @csrf
+                @method('PUT')
+                <h3 class="h6">In quali associazioni</h3>
+                @if (isset($comprese[$nome]))
+                    <p class="small text-break" data-testid="comprese">{{ $comprese[$nome] === [] ? 'Adesso in nessuna: il plugin non si vede da nessuna parte.' : 'Adesso in '.implode(', ', $comprese[$nome]).'.' }}</p>
+                @endif
+                @foreach ($errori->all() as $messaggio)<div class="text-danger small mb-2">{{ $messaggio }}</div>@endforeach
+                <div class="form-check"><input class="form-check-input" type="radio" name="ambito" value="tutte" id="tutte-{{ $nome }}" @checked(! $alcune)><label class="form-check-label" for="tutte-{{ $nome }}">Tutte le associazioni</label></div>
+                <div class="form-check mb-3"><input class="form-check-input" type="radio" name="ambito" value="alcune" id="alcune-{{ $nome }}" @checked($alcune) data-mostra="#scelte-{{ $nome }}"><label class="form-check-label" for="alcune-{{ $nome }}">Solo alcune</label></div>
+                <div id="scelte-{{ $nome }}" class="ms-4">
+                    <fieldset class="mb-3">
+                        <legend class="fs-6">Con questi tag</legend>
+                        @forelse ($tag as $t)
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="checkbox" name="tag[]" value="{{ $t->id }}" id="t-{{ $nome }}-{{ $t->id }}" @checked(in_array($t->id, $tagScelti, true))>
+                                <label class="form-check-label text-break" for="t-{{ $nome }}-{{ $t->id }}">{{ $t->nome }} ({{ $t->associazioni_count }})</label>
+                            </div>
+                        @empty
+                            <p class="small text-muted mb-0">Non ci sono ancora tag: <a href="{{ route('associazioni.tag.index') }}">creane uno</a>.</p>
+                        @endforelse
+                        @if ($tag->isNotEmpty())<p class="small text-muted mb-0">Chi entra in un tag riceve il plugin, chi ne esce lo perde.</p>@endif
+                    </fieldset>
+                    <fieldset class="mb-3">
+                        <legend class="fs-6">E queste associazioni</legend>
+                        @include('struttura.associazioni._scelta', ['id' => 's-'.$nome, 'scelte' => $associazioniScelte])
+                    </fieldset>
+                </div>
+                <p class="small text-muted">Dove non è attivo il plugin non si vede e le sue pagine non si aprono. I dati già scritti restano.</p>
+                <button type="submit" class="btn btn-outline-primary">Salva le associazioni</button>
+            </form>
+        @endif
+
         @if ($m !== null && $assegnati[$nome] !== [])
             <form method="POST" action="{{ route('gestione-plugin.permessi', $nome) }}" class="mt-4">
                 @csrf
                 @method('PUT')
                 <h3 class="h6">Chi lo può usare</h3>
-                <p class="small text-muted">Gli amministratori possono sempre tutto. La scelta vale per tutte le associazioni.</p>
+                <p class="small text-muted">Gli amministratori possono sempre tutto. La scelta è la stessa in tutte le associazioni{{ isset($comprese[$nome]) ? ' in cui il plugin è attivo' : '' }}.</p>
                 @foreach (array_intersect_key($m->permessi, $assegnati[$nome]) as $azione => $permesso)
                     <fieldset class="mb-3">
                         <legend class="fs-6">{{ $permesso['titolo'] }}</legend>

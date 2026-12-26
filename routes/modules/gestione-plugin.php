@@ -17,6 +17,7 @@ Route::middleware(['auth'])->prefix('gestione-plugin')->name('gestione-plugin.')
     Route::post('/{nome}/accendi', [GestionePluginController::class, 'accendi'])->middleware('throttle:10,1')->name('accendi');
     Route::post('/{nome}/spegni', [GestionePluginController::class, 'spegni'])->name('spegni');
     Route::put('/{nome}/permessi', [GestionePluginController::class, 'permessi'])->name('permessi');
+    Route::put('/{nome}/ambito', [GestionePluginController::class, 'ambito'])->name('ambito');
 });
 
 // Stili, script e immagini dei plugin accesi

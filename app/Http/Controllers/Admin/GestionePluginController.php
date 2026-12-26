@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AmbitoPlugin;
 use App\Models\Associazione;
+use App\Models\TagAssociazione;
 use App\Models\Utente;
+use App\Services\Plugin\AmbitiPlugin;
 use App\Services\Plugin\CatalogoPlugin;
 use App\Services\Plugin\GestionePlugin;
 use App\Services\Plugin\PermessiPlugin;
@@ -24,10 +27,11 @@ class GestionePluginController extends Controller
 {
     private const GUIDA = 'https://github.com/fabiodalez-dev/Gestionale-Associazioni/blob/main/docs/PLUGIN.md';
 
-    public function index(Request $request, CatalogoPlugin $catalogo, PermessiPlugin $permessi): View
+    public function index(Request $request, CatalogoPlugin $catalogo, PermessiPlugin $permessi, AmbitiPlugin $ambiti): View
     {
         $this->superAdmin($request);
         $elenco = $catalogo->elenco();
+        $limiti = array_map(fn (string $nome): ?AmbitoPlugin => $ambiti->limite($nome), array_combine(array_keys($elenco), array_keys($elenco)));
 
         return view('gestione-plugin.index', [
             'plugin' => $elenco,
@@ -35,6 +39,10 @@ class GestionePluginController extends Controller
             'assegnati' => array_map(fn (array $p): array => $p['manifesto'] === null ? [] : $permessi->ruoli($p['manifesto']), $elenco),
             'attivi' => (bool) config('plugin.attivi'),
             'piuAssociazioni' => Associazione::query()->count() > 1,
+            'limiti' => $limiti,
+            'comprese' => array_map(fn (AmbitoPlugin $l): array => $ambiti->associazioni($l->plugin)->pluck('nome')->all(), array_filter($limiti)),
+            'tag' => TagAssociazione::query()->withCount('associazioni')->orderBy('nome')->get(),
+            'associazioni' => Associazione::query()->orderBy('nome')->get(['id', 'nome']),
             'guida' => self::GUIDA,
         ]);
     }
@@ -80,6 +88,34 @@ class GestionePluginController extends Controller
         activity('accessi')->causedBy($utente)->event('modificato')->withProperties(['plugin' => $nome, 'ruoli' => $dati['ruoli'] ?? []])->log('Permessi di un plugin cambiati');
 
         return $this->torna()->with('success', "Permessi di «{$plugin->titolo}» salvati.");
+    }
+
+    /** In quali associazioni vale: tutte, o quelle dei tag scelti più quelle scelte una per una. */
+    public function ambito(Request $request, string $nome, CatalogoPlugin $catalogo, AmbitiPlugin $ambiti): RedirectResponse
+    {
+        $utente = $this->superAdmin($request);
+        $plugin = $catalogo->elenco()[$nome]['manifesto'] ?? abort(404);
+        $dati = $request->validateWithBag('ambito-'.$nome, [
+            'ambito' => ['required', Rule::in(['tutte', 'alcune'])],
+            'tag' => ['exclude_unless:ambito,alcune', 'required_without:associazioni', 'array', 'list'],
+            'tag.*' => ['string', Rule::exists('tag_associazioni', 'id')],
+            'associazioni' => ['exclude_unless:ambito,alcune', 'nullable', 'array', 'list'],
+            'associazioni.*' => ['string', Rule::exists('associazioni', 'id')],
+        ], ['tag.required_without' => 'Scegli almeno un tag o un\'associazione, oppure «Tutte le associazioni».']);
+
+        if ($dati['ambito'] === 'tutte') {
+            $ambiti->apriATutte($nome);
+        } else {
+            $ambiti->limita($nome, $dati['tag'] ?? [], $dati['associazioni'] ?? []);
+        }
+        activity('accessi')->causedBy($utente)->event('modificato')->withProperties([
+            'plugin' => $nome,
+            'ambito' => $dati['ambito'],
+            'tag' => TagAssociazione::query()->whereKey($dati['tag'] ?? [])->orderBy('nome')->pluck('nome')->all(),
+            'associazioni' => Associazione::query()->whereKey($dati['associazioni'] ?? [])->orderBy('nome')->pluck('nome')->all(),
+        ])->log('Associazioni di un plugin cambiate');
+
+        return $this->torna()->with('success', "Associazioni di «{$plugin->titolo}» salvate.");
     }
 
     private function torna(): RedirectResponse

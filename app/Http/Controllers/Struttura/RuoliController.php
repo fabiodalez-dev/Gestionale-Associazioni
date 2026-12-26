@@ -57,7 +57,7 @@ class RuoliController extends Controller
             'moduli' => RuoliAssociazione::MODULI,
             'azioni' => RuoliAssociazione::AZIONI,
             'ruoliMatrice' => $ruoliMatrice,
-            'permessiPlugin' => $permessiPlugin->matrice(),
+            'permessiPlugin' => $permessiPlugin->matrice($associazione->id),
             'permessiPerRuolo' => collect($ruoliMatrice)->mapWithKeys(fn (string $r) => [$r => RuoliAssociazione::permessi($r)])->all(),
         ]);
     }

@@ -1,5 +1,13 @@
 // Ricerca e «Seleziona tutte» negli elenchi di associazioni da spuntare
 document.addEventListener('DOMContentLoaded', function () {
+    // Il blocco indicato si vede solo con quella risposta scelta
+    document.querySelectorAll('input[type="radio"][data-mostra]').forEach(function (scelta) {
+        const blocco = document.querySelector(scelta.dataset.mostra);
+        const aggiorna = () => { blocco.hidden = !scelta.checked; };
+        scelta.form.addEventListener('change', aggiorna);
+        aggiorna();
+    });
+
     document.querySelectorAll('[data-scelta]').forEach(function (elenco) {
         const cerca = elenco.querySelector('[data-scelta-cerca]');
         if (!cerca) {

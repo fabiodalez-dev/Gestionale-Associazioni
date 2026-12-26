@@ -2,6 +2,8 @@
 
 namespace App\Plugin;
 
+use App\Models\Utente;
+use App\Services\Plugin\AmbitiPlugin;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Throwable;
@@ -12,7 +14,7 @@ use Throwable;
  * può cambiare a ogni versione, questi metodi no.
  *
  * Ogni voce porta a una pagina del plugin, per nome della rotta, e compare
- * solo a chi ha il permesso.
+ * solo a chi ha il permesso, nelle associazioni in cui il plugin vale.
  *
  * @api usata dai plugin e dalle viste: sidebar, scheda ed elenco dei soci, configurazioni
  */
@@ -63,9 +65,14 @@ class Agganci
     public function visibili(string $punto, array $parametri = []): array
     {
         $visibili = [];
+        $utente = auth()->user();
+        if (! $utente instanceof Utente) {
+            return [];
+        }
         foreach ($this->voci[$punto] ?? [] as $voce) {
             try {
-                if (Route::has($voce['rotta']) && auth()->user()?->can($voce['permesso'])) {
+                $plugin = AmbitiPlugin::pluginDi($voce['rotta']);
+                if (Route::has($voce['rotta']) && ($plugin === null || app(AmbitiPlugin::class)->valePer($plugin, $utente)) && $utente->can($voce['permesso'])) {
                     $visibili[] = ['titolo' => $voce['titolo'], 'url' => route($voce['rotta'], $parametri), 'icona' => $voce['icona'], 'attiva' => request()->routeIs($voce['rotta'])];
                 }
             } catch (Throwable $e) {

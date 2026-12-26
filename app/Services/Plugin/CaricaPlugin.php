@@ -2,6 +2,7 @@
 
 namespace App\Services\Plugin;
 
+use App\Http\Middleware\EnsurePluginAttivo;
 use App\Plugin\Agganci;
 use Composer\Autoload\ClassLoader;
 use Illuminate\Contracts\Foundation\Application;
@@ -167,14 +168,14 @@ class CaricaPlugin
         $this->inAvvio = null;
     }
 
-    /** Le pagine in routes/pannello.php: sempre con accesso e associazione aperta. */
+    /** Le pagine in routes/pannello.php: sempre con accesso e associazione aperta, tra quelle in cui il plugin vale. */
     private function rotte(Manifesto $plugin): void
     {
         $file = $plugin->cartella.'/routes/pannello.php';
         if (! is_file($file) || $this->app->routesAreCached()) {
             return;
         }
-        Route::middleware(['web', 'auth', 'tenant'])
+        Route::middleware(['web', 'auth', 'tenant', EnsurePluginAttivo::class.':'.$plugin->nome])
             ->prefix(self::INDIRIZZO.'/'.$plugin->nome)
             ->name('plugin.'.$plugin->nome.'.')
             ->group($file);

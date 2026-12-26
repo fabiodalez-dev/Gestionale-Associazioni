@@ -198,6 +198,16 @@ CREATE TABLE `affiliazioni_sportive` (
   CONSTRAINT `affiliazioni_sportive_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `ambiti_plugin`;
+CREATE TABLE `ambiti_plugin` (
+  `plugin` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tag` json NOT NULL,
+  `associazioni` json NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`plugin`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `annunci`;
 CREATE TABLE `annunci` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -5710,6 +5720,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_27_010001_add_domande_cartacee', 1),
 ('2026_12_27_120000_add_associazione_id_to_activity_log_table', 1),
 ('2026_12_27_130000_add_anno_to_sedute_ammissione_table', 1),
-('2026_12_28_010001_create_tag_associazioni_tables', 1);
+('2026_12_28_010001_create_tag_associazioni_tables', 1),
+('2026_12_28_020001_create_ambiti_plugin_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

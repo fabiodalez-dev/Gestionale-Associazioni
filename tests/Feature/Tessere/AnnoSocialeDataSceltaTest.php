@@ -243,7 +243,7 @@ class AnnoSocialeDataSceltaTest extends TestCase
     public function test_l_anno_e_per_esteso_nell_area_soci(): void
     {
         $this->dal(15, 10);
-        $socio = $this->socio();
+        $socio = $this->socio(['email' => 'anna.rossi@example.com', 'password_hash' => 'password']);
         app(TesseraAutomaticaService::class)->creaPerAnnoCorrente($socio);
         $this->quota($socio);
 

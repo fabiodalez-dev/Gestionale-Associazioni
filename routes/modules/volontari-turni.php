@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\VolontariTurni\AbilitazioneController;
 use App\Http\Controllers\VolontariTurni\AreaSociVolontariatoController;
+use App\Http\Controllers\VolontariTurni\CandidaturaVolontarioController;
 use App\Http\Controllers\VolontariTurni\MansioneController;
 use App\Http\Controllers\VolontariTurni\RegistroOreController;
 use App\Http\Controllers\VolontariTurni\TipoAbilitazioneController;
@@ -36,6 +37,14 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::post('/mansioni', [MansioneController::class, 'store'])->name('mansioni.store');
     Route::put('/mansioni/{mansione}', [MansioneController::class, 'update'])->name('mansioni.update');
     Route::delete('/mansioni/{mansione}', [MansioneController::class, 'destroy'])->name('mansioni.destroy');
+
+    // Posizione aperta sul sito e candidature arrivate
+    Route::put('/mansioni/{mansione}/sito', [MansioneController::class, 'sito'])->name('mansioni.sito');
+    Route::get('/volontari/candidature', [CandidaturaVolontarioController::class, 'index'])->name('volontari.candidature.index');
+    Route::get('/volontari/candidature/{candidatura}', [CandidaturaVolontarioController::class, 'show'])->name('volontari.candidature.show');
+    Route::put('/volontari/candidature/{candidatura}', [CandidaturaVolontarioController::class, 'update'])->name('volontari.candidature.update');
+    Route::post('/volontari/candidature/{candidatura}/accogli', [CandidaturaVolontarioController::class, 'accogli'])->name('volontari.candidature.accogli');
+    Route::delete('/volontari/candidature/{candidatura}', [CandidaturaVolontarioController::class, 'destroy'])->name('volontari.candidature.destroy');
 
     // ---- f.1/f.2 Volontari (elenco con filtro mansione + profilo da scheda socio) ----
     Route::get('/volontari', [VolontarioController::class, 'index'])->name('volontari.index');

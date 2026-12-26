@@ -78,6 +78,7 @@ return [
         'importo' => 'montant',
         'frequenza' => 'fréquence',
         'posti' => 'places',
+        'messaggio' => 'message',
         'privacy' => 'politique de confidentialité',
         'tutore_nome' => 'nom du tuteur',
         'tutore_telefono' => 'téléphone du tuteur',

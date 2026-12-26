@@ -17,32 +17,42 @@ class RegolaConservazione extends Model
     use HasDefaultActivityLog;
     use HasUuids;
 
-    /** @var array<string, array{nome: string, da: string, cosa: string}> */
+    /** Sotto un anno non si scende: sono cancellazioni definitive. */
+    private const ANNO = 12;
+
+    /** @var array<string, array{nome: string, da: string, cosa: string, minimo: int}> */
     public const CATEGORIE = [
         'soci_cessati' => [
             'nome' => 'Soci cessati',
             'da' => 'dalla data di cessazione',
             'cosa' => 'Restano nome, codice fiscale, data di nascita, date e numero di socio per il libro soci, con cariche, assemblee, quote e ricevute. Si cancellano contatti, indirizzo, tutore, foto, note, documenti, firme sui moduli, campi personalizzati, abilitazioni, storico delle email, accesso, recapiti da istruttore e nelle trattative, indirizzi IP di firme e consensi. L\'account del sito segue la sua regola qui sotto.',
+            'minimo' => self::ANNO,
         ],
         'domande_rifiutate' => [
             'nome' => 'Domande di iscrizione rifiutate',
             'da' => 'dalla decisione',
             'cosa' => 'Restano data ed esito. Si cancellano i dati del modulo e i motivi del rifiuto e del ricorso.',
+            'minimo' => self::ANNO,
         ],
         'beneficiari' => [
             'nome' => 'Beneficiari dei servizi',
             'da' => 'dall\'ultimo servizio ricevuto',
             'cosa' => 'Restano codice, tipo, numero di persone e servizi, per i conteggi. Si cancellano nome, recapito, note e tessera, e la scheda si chiude.',
+            'minimo' => self::ANNO,
         ],
         'account_inutilizzati' => [
             'nome' => 'Account mai più usati',
             'da' => 'dall\'ultimo accesso o dall\'ultima prenotazione',
             'cosa' => 'Vale per gli account senza socio o con il socio già ridotto. L\'account si chiude e perde nome, email e telefono.',
+            'minimo' => self::ANNO,
+        ],
+        'candidature_volontari' => [
+            'nome' => 'Candidature dei volontari chiuse',
+            'da' => 'dalla decisione',
+            'cosa' => 'La candidatura accolta o rifiutata si cancella tutta. La scheda e l\'iscrizione nel registro nate da quelle accolte restano.',
+            'minimo' => 6,
         ],
     ];
-
-    /** Sotto un anno non si scende: sono cancellazioni definitive. */
-    public const MESI_MINIMI = 12;
 
     public const MESI_MASSIMI = 600;
 

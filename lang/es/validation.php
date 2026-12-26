@@ -78,6 +78,7 @@ return [
         'importo' => 'importe',
         'frequenza' => 'frecuencia',
         'posti' => 'plazas',
+        'messaggio' => 'mensaje',
         'privacy' => 'política de privacidad',
         'tutore_nome' => 'nombre del tutor',
         'tutore_telefono' => 'teléfono del tutor',

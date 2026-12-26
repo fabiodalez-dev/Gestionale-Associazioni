@@ -361,6 +361,7 @@ class UpdateService
             // 6. Post-installazione
             $this->postInstallazione();
             $this->manutenzione(false);
+            $this->riaccendiPlugin();
 
             $log->update(['stato' => UpdateLog::STATO_COMPLETATO, 'completato_at' => now()]);
             $this->pulisci([$estrazione, $backupFile, $zipScaricato]);
@@ -1009,6 +1010,23 @@ class UpdateService
             } catch (\Throwable $e) {
                 Log::warning('UpdateService: storage:link non riuscito', ['error' => $e->getMessage()]);
             }
+        }
+    }
+
+    /**
+     * I plugin restano fermi finché non si sono provati con la versione nuova.
+     * Fuori dalla manutenzione e per ultimi: uno rotto resta spento, il
+     * gestionale è già aggiornato.
+     */
+    private function riaccendiPlugin(): void
+    {
+        if (! is_file($this->root.'/storage/app/plugin.json')) {
+            return;
+        }
+        try {
+            $this->artisanSeparato(['plugin:verifica']);
+        } catch (\Throwable $e) {
+            Log::warning('UpdateService: plugin:verifica non riuscito', ['error' => $e->getMessage()]);
         }
     }
 

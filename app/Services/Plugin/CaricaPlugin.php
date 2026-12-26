@@ -1,0 +1,212 @@
+<?php
+
+namespace App\Services\Plugin;
+
+use Composer\Autoload\ClassLoader;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
+use Throwable;
+
+/**
+ * Carica i plugin accesi, ad app avviata. Uno che va in errore si spegne e
+ * il gestionale continua; anche per un errore fatale, che PHP non lascia
+ * intercettare, dalla richiesta dopo è spento.
+ */
+class CaricaPlugin
+{
+    /** Nome del plugin da provare, passato da ProvaPlugin al suo processo. */
+    public const VARIABILE_PROVA = 'PLUGIN_PROVA';
+
+    /** Prefisso degli indirizzi dei plugin nel pannello. */
+    public const INDIRIZZO = 'plugin';
+
+    /** @var array<string, Manifesto> */
+    private array $caricati = [];
+
+    private ?string $inAvvio = null;
+
+    private bool $sorvegliato = false;
+
+    public function __construct(
+        private readonly Application $app,
+        private readonly CatalogoPlugin $catalogo,
+        private readonly StatoPlugin $stato,
+    ) {}
+
+    public function carica(): void
+    {
+        if (! config('plugin.attivi')) {
+            return;
+        }
+        $prova = $this->app->runningInConsole() ? (string) getenv(self::VARIABILE_PROVA) : '';
+        // Durante un aggiornamento il codice è a metà: si torna a caricarli dopo
+        if ($prova === '' && $this->app->isDownForMaintenance()) {
+            return;
+        }
+
+        foreach ($this->stato->accesi() as $nome => $acceso) {
+            if ($nome !== $prova) {
+                $this->caricaAcceso($nome, $acceso);
+            }
+        }
+        if ($prova !== '') {
+            // Senza rete: un errore deve far fallire il processo della prova
+            $this->avvia($this->catalogo->trova($prova));
+        }
+    }
+
+    /** @return array<string, Manifesto> */
+    public function caricati(): array
+    {
+        return $this->caricati;
+    }
+
+    /**
+     * Un'eccezione nata nel codice di un plugin mentre si usava un'altra
+     * pagina del gestionale lo spegne. Nelle sue pagine no: lì si ferma solo quella.
+     */
+    public function eccezione(Throwable $e): void
+    {
+        $nome = $this->colpevole($e);
+        if ($nome !== null && ! $this->app->runningInConsole() && ! $this->nelleSuePagine($nome)) {
+            $this->ferma($nome, $e->getMessage());
+        }
+    }
+
+    /**
+     * Alla fine della richiesta, dopo un errore fatale.
+     *
+     * @param  array{type: int, message: string, file: string}|null  $errore
+     */
+    public function erroreFatale(?array $errore): void
+    {
+        if ($errore === null || ! in_array($errore['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true)) {
+            return;
+        }
+        $nome = $this->inAvvio ?? $this->pluginDelFile($errore['file']);
+        // Memoria o tempo finiti in una sua pagina: troppi dati quella volta, non un plugin rotto
+        $risorse = preg_match('/^(Allowed memory size|Maximum execution time)/', $errore['message']) === 1;
+        if ($nome !== null && ! ($risorse && $this->inAvvio === null && $this->nelleSuePagine($nome))) {
+            $this->ferma($nome, $errore['message']);
+        }
+    }
+
+    /** @param  array{versione: string, gestionale: string}  $acceso */
+    private function caricaAcceso(string $nome, array $acceso): void
+    {
+        try {
+            $plugin = $this->catalogo->trova($nome);
+            // Cambiato il plugin o il gestionale: aspetta plugin:verifica
+            if ($acceso === ['versione' => $plugin->versione, 'gestionale' => $this->catalogo->versioneGestionale()]) {
+                $this->avvia($plugin);
+            }
+        } catch (Throwable $e) {
+            $this->ferma($nome, $e->getMessage());
+        } finally {
+            $this->inAvvio = null;
+        }
+    }
+
+    private function avvia(Manifesto $plugin): void
+    {
+        $this->sorveglia();
+        $this->inAvvio = $plugin->nome;
+
+        $autoload = new ClassLoader;
+        $autoload->addPsr4($plugin->spazio(), $plugin->cartella.'/src');
+        $autoload->register();
+
+        $classe = $plugin->spazio().'PluginProvider';
+        if (! class_exists($classe)) {
+            throw new PluginNonValido("Manca la classe {$classe} in src/PluginProvider.php.");
+        }
+        if (is_dir($plugin->cartella.'/resources/views')) {
+            $this->app->make('view')->addNamespace($plugin->nome, $plugin->cartella.'/resources/views');
+        }
+        $this->app->register($classe);
+        $this->rotte($plugin);
+
+        $this->caricati[$plugin->nome] = $plugin;
+        $this->inAvvio = null;
+    }
+
+    /** Le pagine in routes/pannello.php: sempre con accesso e associazione aperta. */
+    private function rotte(Manifesto $plugin): void
+    {
+        $file = $plugin->cartella.'/routes/pannello.php';
+        if (! is_file($file) || $this->app->routesAreCached()) {
+            return;
+        }
+        Route::middleware(['web', 'auth', 'tenant'])
+            ->prefix(self::INDIRIZZO.'/'.$plugin->nome)
+            ->name('plugin.'.$plugin->nome.'.')
+            ->group($file);
+        // Laravel ha già fatto l'indice delle rotte: va rifatto con queste
+        Route::getRoutes()->refreshNameLookups();
+        Route::getRoutes()->refreshActionLookups();
+    }
+
+    private function sorveglia(): void
+    {
+        if (! $this->sorvegliato) {
+            $this->sorvegliato = true;
+            register_shutdown_function(fn () => $this->erroreFatale(error_get_last()));
+        }
+    }
+
+    private function ferma(string $nome, string $motivo): void
+    {
+        // Il messaggio può contenere dati: resta nel file, che vede solo il super admin
+        Log::error("Plugin «{$nome}» spento per un errore", ['errore' => $motivo]);
+        try {
+            $this->stato->spegni($nome, $motivo);
+            $this->svuotaCache();
+        } catch (Throwable $e) {
+            Log::critical("Plugin «{$nome}»: non riesco a spegnerlo", ['errore' => $e->getMessage()]);
+        }
+    }
+
+    /** Rotte, configurazione ed eventi messi in cache contengono i plugin accesi in quel momento. */
+    public function svuotaCache(): void
+    {
+        File::delete([$this->app->getCachedRoutesPath(), $this->app->getCachedConfigPath(), $this->app->getCachedEventsPath()]);
+    }
+
+    private function nelleSuePagine(string $nome): bool
+    {
+        return $this->app->bound('request') && $this->app->make(Request::class)->is(self::INDIRIZZO.'/'.$nome, self::INDIRIZZO.'/'.$nome.'/*');
+    }
+
+    /** Il plugin del primo file che non è di una libreria, dove l'errore è nato. */
+    private function colpevole(Throwable $e): ?string
+    {
+        for ($errore = $e; $errore !== null; $errore = $errore->getPrevious()) {
+            foreach ([$errore->getFile(), ...array_column($errore->getTrace(), 'file')] as $file) {
+                if (! str_starts_with($file, base_path('vendor').DIRECTORY_SEPARATOR)) {
+                    $nome = $this->pluginDelFile($file);
+                    if ($nome !== null) {
+                        return $nome;
+                    }
+                    break;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private function pluginDelFile(string $file): ?string
+    {
+        foreach ($this->caricati as $nome => $plugin) {
+            // __FILE__ ha il percorso vero: la cartella può essere un collegamento
+            if (str_starts_with($file, $plugin->cartella.'/') || str_starts_with($file, realpath($plugin->cartella).'/')) {
+                return $nome;
+            }
+        }
+
+        return null;
+    }
+}

@@ -98,6 +98,12 @@ Schedule::command('queue:retry all')
     ->dailyAt('03:30')
     ->withoutOverlapping();
 
+// Chi aggiorna copiando i file: i plugin accesi si riprovano e ripartono da soli
+Schedule::command('plugin:verifica')
+    ->everyTenMinutes()
+    ->when(fn (): bool => is_file((string) config('plugin.stato')))
+    ->withoutOverlapping();
+
 // I failed_jobs più vecchi di 7 giorni vengono eliminati (sono già stati
 // ritentati dal retry quotidiano: se falliscono ancora dopo una settimana
 // restano tracciati nei log applicativi). La durata sta in LogPulisci con le

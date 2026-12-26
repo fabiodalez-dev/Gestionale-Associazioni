@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Services\Plugin\PermessiPlugin;
 use App\Support\RuoliAssociazione;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Permission;
@@ -23,7 +24,10 @@ class RolesSeeder extends Seeder
         }
 
         foreach (RuoliAssociazione::ruoli() as $ruolo) {
-            Role::findOrCreate($ruolo, 'web')->syncPermissions(RuoliAssociazione::permessi($ruolo));
+            $role = Role::findOrCreate($ruolo, 'web');
+            // Quelli dei plugin non sono nella matrice: restano com'erano, anche a plugin spento
+            $deiPlugin = $role->permissions()->where('name', 'like', PermessiPlugin::PREFISSO.'%')->pluck('name')->all();
+            $role->syncPermissions([...RuoliAssociazione::permessi($ruolo), ...$deiPlugin]);
         }
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();

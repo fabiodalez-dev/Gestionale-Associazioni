@@ -15,7 +15,7 @@
     <div>
         <h1 class="h2"><i class="bi bi-person-badge me-2"></i>Tesseramenti sportivi</h1>
         <p class="text-muted mb-0">
-            {{ $tesseramenti->total() }} {{ $tesseramenti->total() === 1 ? 'tesseramento' : 'tesseramenti' }} per {{ $annoSociale->stagionale() ? 'la stagione' : "l'anno" }} {{ $etichettaStagione }}, di cui {{ $totaleAgonisti }} agonistici.
+            {{ $tesseramenti->total() }} {{ $tesseramenti->total() === 1 ? 'tesseramento' : 'tesseramenti' }} per {{ $annoSociale->nomeConArticolo() }} {{ $etichettaStagione }}, di cui {{ $totaleAgonisti }} agonistici.
             Si registrano dalla scheda del socio, tab Sport.
         </p>
     </div>
@@ -27,10 +27,10 @@
 
 <form method="GET" action="{{ route('tesseramenti-sportivi.index') }}" class="row g-2 mb-3">
     <div class="col-auto">
-        <label class="visually-hidden" for="filtroStagione">{{ $annoSociale->stagionale() ? 'Stagione' : 'Anno' }}</label>
+        <label class="visually-hidden" for="filtroStagione">{{ ucfirst($annoSociale->nome()) }}</label>
         <select class="form-select" id="filtroStagione" name="stagione" data-invio-automatico>
             @foreach ($stagioni as $s)
-                <option value="{{ $s }}" @selected($s === $stagione)>{{ $annoSociale->stagionale() ? 'Stagione' : 'Anno' }} {{ $annoSociale->etichetta($s) }}</option>
+                <option value="{{ $s }}" @selected($s === $stagione)>{{ ucfirst($annoSociale->nome()) }} {{ $annoSociale->etichetta($s) }}</option>
             @endforeach
         </select>
     </div>
@@ -101,7 +101,7 @@
                 <tr>
                     <td colspan="6" class="text-center text-muted py-4">
                         <i class="bi bi-inbox fs-3 d-block mb-2"></i>
-                        {{ $cerca !== '' || $affiliazioneId !== null ? 'Nessun tesseramento corrisponde ai filtri.' : 'Nessun tesseramento sportivo per '.($annoSociale->stagionale() ? 'la stagione ' : "l'anno ").$etichettaStagione.'.' }}
+                        {{ $cerca !== '' || $affiliazioneId !== null ? 'Nessun tesseramento corrisponde ai filtri.' : 'Nessun tesseramento sportivo per '.$annoSociale->conArticolo($stagione).'.' }}
                     </td>
                 </tr>
             @endforelse

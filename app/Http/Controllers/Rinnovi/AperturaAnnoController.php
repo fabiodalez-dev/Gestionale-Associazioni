@@ -65,13 +65,14 @@ class AperturaAnnoController extends Controller
         $annoSociale = AnnoSociale::per($associazione);
 
         if ($annoSociale->stagionale()) {
-            $stagione = $annoSociale->etichetta($anno);
+            $nome = ucfirst($annoSociale->nome()).' '.$annoSociale->etichetta($anno);
+            $aperto = $annoSociale->sociale() ? 'aperto' : 'aperta';
 
             return redirect()
                 ->route('apertura-anno.index', ['anno' => $anno])
                 ->with('success', $create > 0
-                    ? "Stagione {$stagione} aperta: generate {$create} quote per i soci attivi."
-                    : "Nessuna quota da generare per la stagione {$stagione}: tutti i soci attivi hanno già la quota.");
+                    ? "{$nome} {$aperto}: generate {$create} quote per i soci attivi."
+                    : "Nessuna quota da generare per {$annoSociale->conArticolo($anno)}: tutti i soci attivi hanno già la quota.");
         }
 
         return redirect()

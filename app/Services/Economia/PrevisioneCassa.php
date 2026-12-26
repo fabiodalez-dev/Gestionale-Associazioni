@@ -187,7 +187,7 @@ class PrevisioneCassa
         return array_values($aperte->map(function (Quota $q) use ($chiave, $pesi): array {
             $pieno = ScorporoIva::inCentesimi($q->importo);
 
-            return $this->voce('quote', ($q->isAssociativa() ? 'Quota '.$q->anno : $q->tipo).' di '.$q->socio?->nome_completo, $q->data_scadenza, (int) round($pieno * $pesi[$chiave($q)]), $pieno);
+            return $this->voce('quote', ($q->isAssociativa() ? 'Quota '.$q->annoScritto() : $q->tipo).' di '.$q->socio?->nome_completo, $q->data_scadenza, (int) round($pieno * $pesi[$chiave($q)]), $pieno);
         })->all());
     }
 

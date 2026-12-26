@@ -26,7 +26,7 @@ class PreavvisoDecadenzaNotification extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $messaggio = (new MailMessage)->subject('Quota '.$this->quota->anno.' non pagata: preavviso di decadenza da socio');
+        $messaggio = (new MailMessage)->subject('Quota '.$this->quota->annoScritto().' non pagata: preavviso di decadenza da socio');
         foreach (preg_split('/\R+/', trim($this->testo)) ?: [] as $riga) {
             $messaggio->line($riga);
         }

@@ -43,7 +43,7 @@ class PanoramicaDashboard
         // Anno sociale del tenant (stagione sportiva per le ASD a stagione,
         // issue #83); anno solare nella vista globale del super admin
         $annoSociale = AnnoSociale::delTenant();
-        $anno = $annoSociale->corrente($oggi);
+        $anno = $annoSociale->corrente();
 
         $sociAttivi = $vediSoci || $vediTessere ? Socio::query()->where('stato', 'Attivo')->count() : 0;
         $tesserati = $vediTessere

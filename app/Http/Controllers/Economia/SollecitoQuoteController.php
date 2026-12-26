@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Services\Economia\SollecitoQuoteService;
+use App\Services\Tessere\AnnoSociale;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -56,6 +57,7 @@ class SollecitoQuoteController extends Controller
             'anni' => Quota::query()->associative()->whereNull('data_pagamento')
                 ->select('anno')->distinct()->orderByDesc('anno')->pluck('anno'),
             'filtroAnno' => $request->query('anno', 'Tutti'),
+            'annoSociale' => AnnoSociale::delTenant(),
         ]);
     }
 

@@ -190,7 +190,7 @@ class PrimaNotaService
                     },
                     CategoriaMovimento::TIPO_ENTRATA,
                 )?->id,
-                'descrizione' => ($quota->isAssociativa() ? 'Quota '.$quota->anno : $quota->tipo)
+                'descrizione' => ($quota->isAssociativa() ? 'Quota '.$quota->annoScritto() : $quota->tipo)
                     .($nomeSocio !== null && $nomeSocio !== '' ? ' — '.$nomeSocio : ''),
                 'metodo' => $quota->metodo_pagamento ?: $quota->gateway,
                 // Natura fiscale della quota (corsi e piani, modalità ASD/SSD).

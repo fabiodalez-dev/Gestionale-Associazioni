@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Rinnovi;
 use App\Http\Controllers\Controller;
 use App\Models\Socio;
 use App\Services\Rinnovi\RinnovoService;
+use App\Services\Tessere\AnnoSociale;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -32,13 +33,14 @@ class RinnovoSocioController extends Controller
         $anno = $this->rinnovi->annoRinnovo($socio);
         $avevaTessera = $this->rinnovi->haTesseraAnno($socio, $anno);
         $quota = $this->rinnovi->quotaPerRinnovo($socio, $anno);
+        $scritto = AnnoSociale::delSocio($socio)->scritto($anno);
 
         // Quota dell'anno già pagata: nessun pagamento, la tessera mancante
         // è stata emessa adesso e l'esito è un successo, non un avviso
         if ($quota === null && ! $avevaTessera && $this->rinnovi->haTesseraAnno($socio, $anno)) {
             return redirect()
                 ->route('area-soci.dashboard')
-                ->with('success', 'La quota '.$anno.' risulta già pagata: la tessera per il '.$anno.' è stata emessa.');
+                ->with('success', 'La quota '.$scritto.' risulta già pagata: la tessera per il '.$scritto.' è stata emessa.');
         }
 
         // Quota già pagata ma emissione della tessera non riuscita: la tessera
@@ -47,13 +49,13 @@ class RinnovoSocioController extends Controller
             && $this->rinnovi->puoRinnovare($socio, $anno) && $this->rinnovi->quotaAnnoPagata($socio, $anno)) {
             return redirect()
                 ->route('area-soci.dashboard')
-                ->with('warning', 'La quota '.$anno.' risulta già pagata, ma la tessera non è stata emessa. Riprova più tardi o contatta la segreteria.');
+                ->with('warning', 'La quota '.$scritto.' risulta già pagata, ma la tessera non è stata emessa. Riprova più tardi o contatta la segreteria.');
         }
 
         if ($quota === null) {
             return redirect()
                 ->route('area-soci.dashboard')
-                ->with('warning', 'Il rinnovo non è disponibile: la tessera per il '.$anno.' risulta già emessa oppure il tuo profilo non è attivo.');
+                ->with('warning', 'Il rinnovo non è disponibile: la tessera per il '.$scritto.' risulta già emessa oppure il tuo profilo non è attivo.');
         }
 
         return redirect()->route('pagamento.show', ['token' => $quota->payment_token]);

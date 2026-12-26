@@ -277,6 +277,7 @@
                                 <select class="form-select" id="cfg_scadenza" name="tipo_scadenza_default">
                                     <option value="solare" @selected(old('tipo_scadenza_default', $associazione->tesseramento()->tipo_scadenza_default) === 'solare')>Anno Solare (31 Dicembre)</option>
                                     <option value="annuale" @selected(old('tipo_scadenza_default', $associazione->tesseramento()->tipo_scadenza_default) === 'annuale')>Annuale (365 giorni da iscrizione)</option>
+                                    <option value="sociale" @selected(old('tipo_scadenza_default', $associazione->tesseramento()->tipo_scadenza_default) === 'sociale')>Anno sociale (con la data di inizio scelta qui sotto)</option>
                                     {{-- Stagione sportiva: solo in modalità ASD/SSD (issue #83) --}}
                                     @if ($associazione->stagioneSceglibile())
                                         <option value="stagione" @selected(old('tipo_scadenza_default', $associazione->tesseramento()->tipo_scadenza_default) === 'stagione')>Stagione sportiva (dal 1° {{ \App\Settings\AsdSettings::MESI[$asdTesseramento->mese_inizio_stagione] }}){{ $asdTesseramento->attiva ? '' : ' — vale con la modalità ASD/SSD attiva' }}</option>
@@ -284,7 +285,7 @@
                                 </select>
                                 @if ($asdTesseramento->attiva)
                                     <div class="form-text">
-                                        Con la stagione sportiva tessere e quote valgono per la stagione (es. {{ $annoSocialeCfg->stagionale() ? $annoSocialeCfg->etichetta($annoSocialeCfg->corrente()) : (now()->year).'/'.substr((string) (now()->year + 1), -2) }})
+                                        Con la stagione sportiva tessere e quote valgono per la stagione (es. {{ $annoSocialeCfg->stagionale() && ! $annoSocialeCfg->sociale() ? $annoSocialeCfg->etichetta($annoSocialeCfg->corrente()) : (now()->year).'/'.substr((string) (now()->year + 1), -2) }})
                                         e scadono l'ultimo giorno prima della stagione successiva. Il mese di inizio si cambia nella sezione Modalità ASD/SSD.
                                     </div>
                                 @elseif ($associazione->tesseramento()->tipo_scadenza_default === 'stagione')
@@ -296,10 +297,63 @@
                                 <input type="number" class="form-control" id="cfg_giorni" name="giorni_notifica_scadenza" min="1" max="365"
                                        value="{{ old('giorni_notifica_scadenza', $associazione->tesseramento()->giorni_notifica_scadenza) }}">
                             </div>
+                            <fieldset class="col-12" aria-describedby="cfg_inizio_aiuto">
+                                <legend class="form-label fs-6 mb-2">L'anno sociale comincia il</legend>
+                                <div class="row g-2">
+                                    <div class="col-4 col-md-2">
+                                        <label class="form-label small" for="cfg_inizio_giorno">Giorno</label>
+                                        <input type="number" class="form-control @error('anno_sociale_giorno') is-invalid @enderror" id="cfg_inizio_giorno" name="anno_sociale_giorno" min="1" max="31"
+                                               value="{{ old('anno_sociale_giorno', $associazione->tesseramento()->anno_sociale_giorno) }}" @error('anno_sociale_giorno') aria-describedby="cfg_inizio_errore" @enderror>
+                                    </div>
+                                    <div class="col-8 col-md-4">
+                                        <label class="form-label small" for="cfg_inizio_mese">Mese</label>
+                                        <select class="form-select @error('anno_sociale_mese') is-invalid @enderror" id="cfg_inizio_mese" name="anno_sociale_mese">
+                                            @foreach (\App\Settings\AsdSettings::MESI as $numero => $mese)
+                                                <option value="{{ $numero }}" @selected((int) old('anno_sociale_mese', $associazione->tesseramento()->anno_sociale_mese) === $numero)>{{ $mese }}</option>
+                                            @endforeach
+                                        </select>
+                                        @error('anno_sociale_mese')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                    </div>
+                                </div>
+                                @error('anno_sociale_giorno')<div class="text-danger small mt-1" id="cfg_inizio_errore">{{ $message }}</div>@enderror
+                                <div class="form-text" id="cfg_inizio_aiuto">
+                                    Conta solo con «Anno sociale». Tessere e quote valgono dal giorno scelto al giorno prima dell'anno dopo, e l'anno si scrive per esteso: con il 15 ottobre, «2026/2027» va dal 15/10/2026 al 14/10/2027.
+                                    Le ricevute si numerano con l'anno del pagamento. L'esercizio contabile non cambia.
+                                    Se ci sono già quote o tessere, conviene cambiare tra il giorno di inizio e il 31 dicembre: in quei mesi l'anno solare e l'anno sociale hanno lo stesso numero.
+                                </div>
+                            </fieldset>
                         </div>
-                        <button class="btn btn-primary mt-3" type="submit">Salva tesseramento</button>
+                        @if ($cambioAnno = session('cambio_anno'))
+                            {{-- Prima di salvare un altro inizio dell'anno: che cosa vorranno dire quote e tessere già registrate (issue #220) --}}
+                            <div class="alert alert-warning mt-3 mb-0" role="alert" data-cambio-anno>
+                                <div class="fw-semibold mb-1"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Non è ancora salvato: controlla che cosa cambia</div>
+                                @if ($cambioAnno['numero_diverso'])
+                                    <p class="mb-2">Oggi, con la nuova data, l'anno in corso cambia numero: molte quote e tessere già registrate varrebbero per un periodo diverso da quello per cui sono state fatte. Conviene aspettare il giorno di inizio e cambiare entro il 31 dicembre.</p>
+                                @endif
+                                @include('struttura.configurazioni._anni-riepilogo', ['anni' => $cambioAnno['anni']])
+                                @if (array_sum(array_column($cambioAnno['anni'], 'emesse_prima')) > 0)
+                                    <p class="mb-2"><strong>Dopo il salvataggio dovrai scegliere per che anno valgono le tessere emesse prima dell'inizio.</strong> Finché non scegli, questi soci non si possono rinnovare, e dopo la scadenza restano senza una tessera valida.</p>
+                                @endif
+                                <p class="mb-0">Quote e tessere non si modificano da sole. Dopo il salvataggio potrai prolungare le tessere che finiscono prima dell'anno.</p>
+                            </div>
+                            <input type="hidden" name="conferma_inizio" value="{{ $cambioAnno['conferma'] }}">
+                        @endif
+                        <button class="btn btn-primary mt-3" type="submit">{{ $cambioAnno ? 'Ho controllato, salva' : 'Salva tesseramento' }}</button>
+                        @if ($cambioAnno)
+                            <a class="btn btn-outline-secondary mt-3" href="{{ route('configurazioni.index', ['section' => 'tesseramento']) }}">Annulla</a>
+                        @endif
                     </form>
-                    @include('struttura.configurazioni._avviso-stagione')
+                    @if ($annoSocialeCfg->sociale() && ! $cambioAnno)
+                        @php
+                            $anniSociali = app(\App\Services\Asd\ProlungaTessereStagione::class)->riepilogo($associazione, $annoSocialeCfg);
+                        @endphp
+                        <div class="mt-4" data-anni-sociali>
+                            <h3 class="h6">Quote e tessere registrate</h3>
+                            @include('struttura.configurazioni._anni-riepilogo', ['anni' => $anniSociali])
+                            @include('struttura.configurazioni._emesse-prima', ['anni' => $anniSociali, 'annoSociale' => $annoSocialeCfg])
+                        </div>
+                    @endif
+                    @includeWhen(! $cambioAnno, 'struttura.configurazioni._avviso-stagione')
                 </div>
             </div>
         @endif

@@ -12,7 +12,7 @@
                 @foreach ($quoteInsieme as $q)
                     <label class="d-flex align-items-center gap-3 py-2 border-bottom" for="insieme-{{ $q->id }}">
                         <input type="checkbox" class="form-check-input m-0 flex-shrink-0" id="insieme-{{ $q->id }}" name="quote[]" value="{{ $q->id }}" data-importo="{{ (int) round((float) $q->importo * 100) }}" @checked(in_array($q->id, (array) old('quote', []), true))>
-                        <span class="flex-grow-1">{{ $q->socio?->nome_completo }}<span class="d-block small text-muted">{{ $q->tipo }} {{ $q->anno }}, scade il {{ $q->data_scadenza?->format('d/m/Y') ?? '—' }}</span></span>
+                        <span class="flex-grow-1">{{ $q->socio?->nome_completo }}<span class="d-block small text-muted">{{ $q->tipo }} {{ $q->annoScritto() }}, scade il {{ $q->data_scadenza?->format('d/m/Y') ?? '—' }}</span></span>
                         <strong class="text-nowrap">€ {{ number_format((float) $q->importo, 2, ',', '.') }}</strong>
                     </label>
                 @endforeach

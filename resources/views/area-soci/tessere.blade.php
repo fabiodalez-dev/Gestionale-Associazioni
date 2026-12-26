@@ -38,11 +38,11 @@
                             @foreach ($tessere as $tessera)
                                 @php $stato = $statiCalcolati[$tessera->id] ?? $tessera->stato; @endphp
                                 <tr>
-                                    <td>{{ $tessera->anno_validita }}</td>
+                                    <td>{{ $tessera->annoScritto() }}</td>
                                     <td>{{ $tessera->numero_tessera }}</td>
                                     <td>{{ $tessera->data_emissione?->format('d/m/Y') }}</td>
                                     <td>{{ $tessera->data_scadenza?->format('d/m/Y') }}</td>
-                                    <td>{{ ucfirst((string) $tessera->tipo_scadenza) }}</td>
+                                    <td>{{ $tessera->tipo_scadenza === \App\Models\Tessera::TIPO_SCADENZA_SOCIALE ? 'Anno sociale' : ucfirst((string) $tessera->tipo_scadenza) }}</td>
                                     <td><span class="badge {{ $badgeTessera[$stato] ?? 'bg-secondary' }}">{{ $stato }}</span></td>
                                     <td>
                                         <a href="{{ route('area-soci.tessere.pdf', ['tessera' => $tessera->id]) }}" class="btn btn-outline-primary btn-sm">

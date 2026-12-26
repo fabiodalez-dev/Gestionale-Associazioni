@@ -49,7 +49,7 @@
                             <p><strong>Associazione:</strong> {{ $tessera->associazione?->nome }}</p>
                             <p><strong>Socio:</strong> {{ $tessera->socio?->nome }} {{ $tessera->socio?->cognome }}</p>
                             <p><strong>N. Tessera:</strong> {{ $tessera->numero_tessera }}</p>
-                            <p><strong>Anno:</strong> {{ $tessera->anno_validita }}</p>
+                            <p><strong>Anno:</strong> {{ $tessera->annoScritto() }}</p>
                             <p><strong>Valida fino al:</strong> {{ $tessera->data_scadenza?->format('d/m/Y') }}</p>
                         </div>
 

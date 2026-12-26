@@ -104,7 +104,7 @@ class PagamentiCumulativi
                     'quota_id' => $quota->id,
                     'socio_id' => $quota->socio_id,
                     'posizione' => $posizione + 1,
-                    'descrizione' => mb_substr(($quota->tipo ?: 'Quota').' '.$quota->anno, 0, 150),
+                    'descrizione' => mb_substr(($quota->tipo ?: 'Quota').' '.$quota->annoScritto(), 0, 150),
                     'importo' => $quota->importo,
                 ]);
             }

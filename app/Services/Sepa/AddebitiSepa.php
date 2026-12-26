@@ -81,7 +81,7 @@ class AddebitiSepa
                     'mandato_id' => $mandato->id,
                     'quota_id' => $quota->id,
                     'importo' => $quota->importo,
-                    'descrizione' => mb_substr(($quota->tipo ?: 'Quota').' '.$quota->anno.' '.$quota->socio?->nome_completo, 0, 140),
+                    'descrizione' => mb_substr(($quota->tipo ?: 'Quota').' '.$quota->annoScritto().' '.$quota->socio?->nome_completo, 0, 140),
                 ]);
             }
 

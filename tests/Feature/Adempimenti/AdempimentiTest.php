@@ -98,6 +98,15 @@ class AdempimentiTest extends TestCase
         $doppia = VolontarioRegistro::create(['associazione_id' => $this->associazione->id, 'numero' => 2, 'nome' => 'Ada', 'cognome' => 'Neri', 'residenza' => 'Modena', 'iniziato_il' => '2025-01-10']);
         $this->put(route('registro-volontari.update', $doppia), $dati(['numero_socio' => 'S7']))->assertSessionHasErrors('numero_socio');
         $this->put(route('registro-volontari.update', $doppia), $dati(['numero_socio' => 'S7', 'iniziato_il' => '2025-01-10', 'cessato_il' => '2025-12-31']))->assertSessionHasNoErrors();
+        // Riaperta sarebbe la seconda attiva; lo stesso per una iscrizione nuova
+        $this->put(route('registro-volontari.update', $doppia), $dati(['numero_socio' => 'S7', 'iniziato_il' => '2025-01-10', 'cessato_il' => '']))->assertSessionHasErrors('numero_socio');
+        $this->post(route('registro-volontari.store'), $dati(['numero_socio' => 'S7', 'iniziato_il' => '2026-12-22']))->assertSessionHasErrors('numero_socio');
+        $this->assertSame(1, VolontarioRegistro::query()->attivi()->where('socio_id', $ada->id)->count());
+        // Due già attive, per esempio dopo l'unione di due schede: si correggono
+        $doppia->refresh()->update(['cessato_il' => null]);
+        $this->put(route('registro-volontari.update', $doppia), $dati(['numero_socio' => 'S7', 'residenza' => 'Carpi', 'iniziato_il' => '2025-01-10']))->assertSessionHasNoErrors();
+        $this->assertSame('Carpi', $doppia->refresh()->residenza);
+        $doppia->update(['cessato_il' => '2025-12-31']);
 
         // Con la scheda nel cestino il collegamento resta; un campo svuotato lo toglie
         $ada->delete();

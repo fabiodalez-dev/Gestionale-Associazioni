@@ -70,6 +70,7 @@ class E2eFixtureCommand extends Command
     protected $signature = 'e2e:fixture {azione} {--email=} {--password=} {--titolo=} {--capienza=} {--prezzo=0} {--posti-prenotati=0} {--passato=0} {--evento=}
         {--richiede-approvazione=0} {--iscrizioni-chiuse=0} {--apertura-futura=0}
         {--tessera=} {--scaduta=0} {--senza-tessera=0} {--con-quota=0} {--tessera-anno-rinnovo=0}
+        {--tessera=} {--scaduta=0} {--in-attesa=0} {--con-quota=0} {--tessera-anno-rinnovo=0 : (crea-socio-con-tessera) scheda «In Attesa», come una inserita a mano}
         {--aperte=} {--modalita=} {--intro=} {--config=}
         {--genera-tessera=0} {--motivo=}
         {--solo-soci=0} {--socio=} {--quota=} {--codice-fiscale=} {--data-nascita=} {--quota-scadenza=}
@@ -574,7 +575,7 @@ class E2eFixtureCommand extends Command
             'codice_fiscale' => $this->option('codice-fiscale') ?: null,
             'data_nascita' => $this->option('data-nascita') ?: null,
             'data_iscrizione' => now()->toDateString(),
-            'stato' => Socio::STATO_ATTIVO,
+            'stato' => $this->option('in-attesa') ? Socio::STATO_IN_ATTESA : Socio::STATO_ATTIVO,
             'privacy_consenso' => true,
             // Cast 'hashed' sul model: si assegna la password in chiaro
             'password_hash' => $this->option('password') ?: null,

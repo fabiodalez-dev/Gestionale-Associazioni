@@ -20,6 +20,7 @@ Anno sociale con la data che vuoi, domande di iscrizione su carta nella seduta d
 
 ### Correzioni
 
+- **Foglio «Libro soci» dell'esportazione anagrafica.** L'Excel di «Esporta/Importa anagrafica» metteva nel libro soci, con un numero progressivo, anche chi era ancora in attesa. Ora ci sono solo le persone ammesse, come nella pagina «Libro soci» (#260).
 - **Domande rifiutate e account cancellati.** Nel registro modifiche restavano nome, codice fiscale e recapiti di chi non era mai stato ammesso. Ora resta solo la traccia dell'eliminazione; le righe già scritte spariscono con le altre, alla fine della durata del registro (#215).
 
 ## [0.15.0] - 2026-12-26

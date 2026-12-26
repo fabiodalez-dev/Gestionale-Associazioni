@@ -522,6 +522,11 @@ class RegistroModificheTest extends TestCase
 
         $this->pagina($this->admin)->assertSee('Richiesta dei dati')->assertDontSee('Sparita')->assertDontSee('3334445555');
         $this->assertStringNotContainsString('Sparita', $this->csv($this->admin));
+        // Lo stesso per una pre-iscrizione approvata e mai pagata
+        $daPagare = $this->socio(['nome' => 'Elio', 'cognome' => 'Sparito', 'stato' => Socio::STATO_IN_ATTESA_DI_PAGAMENTO, 'telefono' => '3337778888']);
+        $this->pagina($this->admin)->assertSee('Elio Sparito');
+        $daPagare->forceDelete();
+        $this->pagina($this->admin)->assertDontSee('Sparito')->assertDontSee('3337778888');
         // Resta la traccia dell'eliminazione, senza dati
         $this->assertTrue(collect($this->pagina($this->admin, ['azione' => 'deleted'])->viewData('attivita')->items())->contains('subject_id', $inAttesa->id));
     }

@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
  *
  * Centralizza per tutti i flussi (creazione singola, generazione massiva,
  * emissione on-demand per il PDF):
- * - calcolo scadenza solare/annuale/stagione dal default associazione;
+ * - calcolo scadenza solare/annuale/stagione/sociale dal default associazione;
  * - numerazione unificata {anno}{progressivo 4 cifre} concorrenza-safe
  *   (riga contatore con lockForUpdate in transazione);
  * - etichetta template, evento opzionale, stato iniziale;
@@ -48,7 +48,8 @@ class TesseraIssuer
     /**
      * Tipo scadenza effettivo dell'associazione (fallback 'solare').
      * 'stagione' vale solo con la modalità ASD/SSD accesa (issue #83):
-     * spenta, le nuove tessere tornano a scadere il 31/12.
+     * spenta, le nuove tessere tornano a scadere il 31/12. 'sociale' con
+     * inizio il 1° gennaio è l'anno solare (issue #220).
      */
     public function tipoScadenza(Associazione $associazione): string
     {
@@ -57,6 +58,7 @@ class TesseraIssuer
         return match (true) {
             $tipo === Tessera::TIPO_SCADENZA_ANNUALE => Tessera::TIPO_SCADENZA_ANNUALE,
             $tipo === Tessera::TIPO_SCADENZA_STAGIONE && $associazione->asd()->attiva => Tessera::TIPO_SCADENZA_STAGIONE,
+            AnnoSociale::per($associazione)->sociale() => Tessera::TIPO_SCADENZA_SOCIALE,
             default => Tessera::TIPO_SCADENZA_SOLARE,
         };
     }
@@ -66,7 +68,8 @@ class TesseraIssuer
      * - solare: 31/12 dell'anno di validità;
      * - annuale: data emissione + 1 anno;
      * - stagione: ultimo giorno della stagione sportiva che comincia
-     *   nell'anno di validità (es. 31/08 dell'anno dopo, issue #83).
+     *   nell'anno di validità (es. 31/08 dell'anno dopo, issue #83);
+     * - sociale: ultimo giorno dell'anno sociale (issue #220).
      */
     public function calcolaScadenza(string $tipoScadenza, int $annoValidita, CarbonInterface $dataEmissione, ?Associazione $associazione = null): Carbon
     {
@@ -74,7 +77,7 @@ class TesseraIssuer
             return Carbon::parse($dataEmissione)->addYear();
         }
 
-        if ($tipoScadenza === Tessera::TIPO_SCADENZA_STAGIONE) {
+        if (in_array($tipoScadenza, [Tessera::TIPO_SCADENZA_STAGIONE, Tessera::TIPO_SCADENZA_SOCIALE], true)) {
             return AnnoSociale::per($associazione)->fine($annoValidita);
         }
 
@@ -199,7 +202,7 @@ class TesseraIssuer
         $annullata = ($attrs['stato'] ?? Tessera::STATO_ATTIVA) === Tessera::STATO_ANNULLATA;
 
         return $this->emettiSottoLock($socio, $anno, $attrs, $accodaEmail, conAnnullate: false, controllaEsistente: ! $annullata)
-            ?? throw new TesseraGiaPresenteException($anno);
+            ?? throw new TesseraGiaPresenteException($anno, AnnoSociale::delSocio($socio));
     }
 
     /**

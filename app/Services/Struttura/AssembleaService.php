@@ -350,7 +350,7 @@ class AssembleaService
     {
         return Socio::query()
             ->withoutGlobalScope('sede')
-            ->whereNotIn('stato', Socio::STATI_CESSATI)
+            ->whereNotIn('stato', Socio::STATI_FUORI)
             ->select('id');
     }
 

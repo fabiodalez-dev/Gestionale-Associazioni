@@ -59,7 +59,7 @@ class AzioniBloccoSociRequest extends FormRequest
             // I find() passano dal global scope tenant: un id valido di un
             // altro tenant risulta inesistente (isolamento multi-tenant).
             $valido = match ($azione) {
-                'stato' => in_array($valore, Socio::STATI, true),
+                'stato' => in_array($valore, Socio::STATI_ASSEGNABILI, true),
                 'tipo_socio' => TipoSocio::query()->whereKey($valore)->exists(),
                 'categoria' => CategoriaSocio::query()->whereKey($valore)->exists(),
                 'sede' => Sede::query()->whereKey($valore)->exists(),

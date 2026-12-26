@@ -7,6 +7,7 @@ use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSedeTramite;
 use App\Services\Pagamenti\ConPagatore;
 use App\Services\Pagamenti\Pagabile;
+use App\Support\ModalitaAsdAttiva;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -327,11 +328,17 @@ class Quota extends Model implements Pagabile
         return (float) $this->importo;
     }
 
+    /** Anno da mostrare: "2026", o "2026/2027" con l'anno sociale (issue #220). */
+    public function annoScritto(): string
+    {
+        return ModalitaAsdAttiva::annoSociale($this->associazione_id)->scritto((int) $this->anno);
+    }
+
     public function getDescrizioneRiga(): string
     {
         return ($this->associazione->nome ?? 'Associazione')
             .' - '.($this->tipo ?: 'Quota')
-            ." Anno {$this->anno}";
+            ." Anno {$this->annoScritto()}";
     }
 
     public function getEmailPagatore(): ?string

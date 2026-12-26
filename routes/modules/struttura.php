@@ -105,6 +105,8 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/configurazioni/area-istruttori', [ServiziEsterniController::class, 'areaIstruttori'])->name('configurazioni.area-istruttori');
         Route::post('/configurazioni/schede-minori', [ServiziEsterniController::class, 'schedeMinori'])->name('configurazioni.schede-minori');
         Route::post('/configurazioni/asd', [AsdController::class, 'update'])->name('configurazioni.asd');
+        // Tessere portate a fine stagione o a fine anno sociale: la seconda vale anche senza la modalità ASD/SSD (#220)
+        Route::post('/configurazioni/asd/prolunga-tessere', [AsdController::class, 'prolungaTessere'])->name('configurazioni.asd.prolunga-tessere');
         Route::post('/configurazioni/google-calendar/verifica', [GoogleCalendarController::class, 'verifica'])
             ->middleware('throttle:10,1')->name('configurazioni.google-calendar.verifica');
         Route::post('/configurazioni/google-calendar/sincronizza', [GoogleCalendarController::class, 'sincronizzaTutti'])

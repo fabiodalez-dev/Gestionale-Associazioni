@@ -99,7 +99,7 @@ class Morosita
                     continue;
                 }
                 $testo = strtr($regole->testo, [
-                    '{NOME}' => $socio->nome, '{COGNOME}' => $socio->cognome, '{ANNO_QUOTA}' => (string) $quota->anno,
+                    '{NOME}' => $socio->nome, '{COGNOME}' => $socio->cognome, '{ANNO_QUOTA}' => $quota->annoScritto(),
                     '{IMPORTO}' => number_format((float) $quota->importo, 2, ',', '.').' €', '{TERMINE}' => $entro->format('d/m/Y'),
                 ]);
                 if (! $quota->hasValidPaymentToken()) {
@@ -178,11 +178,12 @@ class Morosita
     {
         return collect($quote)->groupBy('anno')->sortKeys()->map(function ($dellAnno, int $anno) use ($associazione, $regole, $entro, $utente): Lettera {
             $perSocio = $dellAnno->groupBy('socio_id');
+            $scritto = $dellAnno->firstOrFail()->annoScritto();
 
             return $this->lettere->crea(
                 $associazione,
-                "Quota {$anno} non pagata: preavviso di decadenza da socio",
-                strtr($regole->testo, ['{ANNO_QUOTA}' => (string) $anno, '{TERMINE}' => $entro])."\n\n{BONIFICO}",
+                "Quota {$scritto} non pagata: preavviso di decadenza da socio",
+                strtr($regole->testo, ['{ANNO_QUOTA}' => $scritto, '{TERMINE}' => $entro])."\n\n{BONIFICO}",
                 $dellAnno->map(fn (Quota $q) => $q->socio)->filter()->unique('id')->values(),
                 false,
                 $utente->id,

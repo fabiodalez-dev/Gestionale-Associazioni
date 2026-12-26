@@ -36,7 +36,7 @@
                                 <tr>
                                     <td><input type="checkbox" class="form-check-input" name="quote[]" id="q-{{ $voce['quota']->id }}" value="{{ $voce['quota']->id }}" checked></td>
                                     <td><label for="q-{{ $voce['quota']->id }}">{{ $voce['quota']->socio->nome_completo }}</label></td>
-                                    <td>{{ $voce['quota']->tipo }} {{ $voce['quota']->anno }}</td>
+                                    <td>{{ $voce['quota']->tipo }} {{ $voce['quota']->annoScritto() }}</td>
                                     <td>{{ $voce['quota']->data_scadenza->format('d/m/Y') }}</td>
                                     <td class="text-end text-nowrap">{{ $euro($voce['quota']->importo) }}</td>
                                 </tr>

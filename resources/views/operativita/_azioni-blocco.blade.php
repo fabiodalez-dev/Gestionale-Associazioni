@@ -36,13 +36,13 @@
                     <div class="col-6 col-md-3" id="bulkValoreBox">
                         <label class="form-label small mb-1" for="bulkValore">Valore</label>
                         <select class="form-select form-select-sm" id="bulkValore" name="valore" data-azione="stato">
-                            @foreach (\App\Models\Socio::STATI as $stato)
+                            @foreach (\App\Models\Socio::STATI_ASSEGNABILI as $stato)
                                 <option value="{{ $stato }}">{{ $stato }}</option>
                             @endforeach
                         </select>
                         {{-- Opzioni per le altre azioni (lette dal JS) --}}
                         <template id="bulkOpzioni-stato">
-                            @foreach (\App\Models\Socio::STATI as $stato)
+                            @foreach (\App\Models\Socio::STATI_ASSEGNABILI as $stato)
                                 <option value="{{ $stato }}">{{ $stato }}</option>
                             @endforeach
                         </template>

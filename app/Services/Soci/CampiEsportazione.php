@@ -154,7 +154,7 @@ class CampiEsportazione
             'nucleo' => $socio->nucleo?->nome,
             'tag' => $socio->tags->pluck('nome_tag')->implode(', '),
             'tessera_numero' => $tessera?->numero_tessera,
-            'tessera_anno' => $tessera?->anno_validita,
+            'tessera_anno' => $tessera?->annoScritto(),
             'tessera_emissione' => $tessera?->data_emissione,
             'tessera_scadenza' => $tessera?->data_scadenza,
             'tessera_stato' => $tessera?->statoVisualizzato(),

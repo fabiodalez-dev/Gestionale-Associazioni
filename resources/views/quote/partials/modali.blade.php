@@ -38,7 +38,7 @@
                         <label for="quotaAnno" class="form-label">Anno *</label>
                         <input type="number" class="form-control" name="anno" id="quotaAnno" value="{{ $annoSociale->corrente() }}" min="2000" max="2100" required>
                         @if ($annoSociale->stagionale())
-                            <div class="form-text">Anno di inizio della stagione ({{ $annoSociale->corrente() }} = {{ $annoSociale->etichetta($annoSociale->corrente()) }}).</div>
+                            <div class="form-text">Anno di inizio {{ $annoSociale->sociale() ? "dell'anno sociale" : 'della stagione' }} ({{ $annoSociale->corrente() }} = {{ $annoSociale->etichetta($annoSociale->corrente()) }}).</div>
                         @endif
                     </div>
                     <div class="col-6 mb-3">

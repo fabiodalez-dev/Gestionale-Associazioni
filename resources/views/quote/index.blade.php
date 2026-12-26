@@ -104,7 +104,7 @@
         <span class="icon-tile tone-danger"><i class="bi bi-exclamation-triangle"></i></span>
     </div>
     <div class="kpi-cell">
-        <div><div class="kpi-big">{{ number_format($kpi['pagate'], 0, ',', '.') }}</div><div class="kpi-name">Pagamenti {{ $kpi['anno'] }}</div><div class="kpi-note text-info">{{ $kpi['online'] }} online o con carta</div></div>
+        <div><div class="kpi-big">{{ number_format($kpi['pagate'], 0, ',', '.') }}</div><div class="kpi-name">Pagamenti {{ $annoSociale->scritto($kpi['anno']) }}</div><div class="kpi-note text-info">{{ $kpi['online'] }} online o con carta</div></div>
         <span class="icon-tile tone-2"><i class="bi bi-receipt"></i></span>
     </div>
 </div>
@@ -150,7 +150,7 @@
     <div class="col-xl-4 d-flex flex-column gap-4">
         <div class="card">
             <div class="card-head pb-3">
-                <h2>Listino quote {{ $kpi['anno'] }}</h2>
+                <h2>Listino quote {{ $annoSociale->scritto($kpi['anno']) }}</h2>
                 @if (Route::has('tipi-socio.index') && auth()->user()?->can('viewAny', \App\Models\TipoSocio::class))
                     <a href="{{ route('tipi-socio.index') }}">Modifica</a>
                 @endif

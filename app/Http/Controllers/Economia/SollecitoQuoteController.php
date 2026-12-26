@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Services\Economia\SollecitoQuoteService;
+use App\Services\Tessere\AnnoSociale;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,7 +41,7 @@ class SollecitoQuoteController extends Controller
             ->associative()
             ->with('socio')
             ->whereNull('data_pagamento')
-            ->whereHas('socio', fn ($q) => $q->whereNotIn('stato', Socio::STATI_CESSATI))
+            ->whereHas('socio', fn ($q) => $q->whereNotIn('stato', Socio::STATI_FUORI))
             ->orderBy('data_scadenza')
             ->orderBy('created_at');
 
@@ -56,6 +57,7 @@ class SollecitoQuoteController extends Controller
             'anni' => Quota::query()->associative()->whereNull('data_pagamento')
                 ->select('anno')->distinct()->orderByDesc('anno')->pluck('anno'),
             'filtroAnno' => $request->query('anno', 'Tutti'),
+            'annoSociale' => AnnoSociale::delTenant(),
         ]);
     }
 
@@ -96,7 +98,7 @@ class SollecitoQuoteController extends Controller
             ->with('socio')
             ->whereIn('id', $validated['quota_ids'])
             ->whereNull('data_pagamento')
-            ->whereHas('socio', fn ($q) => $q->whereNotIn('stato', Socio::STATI_CESSATI))
+            ->whereHas('socio', fn ($q) => $q->whereNotIn('stato', Socio::STATI_FUORI))
             ->get();
 
         foreach ($quote as $quota) {

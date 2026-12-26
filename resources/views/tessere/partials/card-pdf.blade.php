@@ -14,7 +14,7 @@
         <td class="tc-logo">{!! $logoImg !!}</td>
         @endif
         <td class="tc-assoc">{{ $associazione->nome }}</td>
-        <td class="tc-anno">Tessera {{ $tessera->anno_validita }}</td>
+        <td class="tc-anno">Tessera {{ $tessera->annoScritto() }}</td>
     </tr>
 </table>
 <table class="tc-body">

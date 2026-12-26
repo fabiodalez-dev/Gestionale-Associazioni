@@ -119,7 +119,7 @@ class MezzoController extends Controller
     /** @return Builder<Socio> */
     private function autisti(): Builder
     {
-        return Socio::query()->whereNotIn('stato', Socio::STATI_CESSATI);
+        return Socio::query()->whereNotIn('stato', Socio::STATI_FUORI);
     }
 
     private function foglio(string $mezzoId, string $messaggio): RedirectResponse

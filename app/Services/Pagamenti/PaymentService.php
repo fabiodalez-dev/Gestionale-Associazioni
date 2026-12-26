@@ -32,6 +32,7 @@ use App\Services\Prenotazioni\Contracts\GestiscePagamentoPrenotazione;
 use App\Services\Quote\CalcoloQuota;
 use App\Services\Tessere\AnnoSociale;
 use App\Services\Tessere\TesseraIssuer;
+use App\Support\ModalitaAsdAttiva;
 use App\Support\RilanciaConflitti;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
@@ -147,7 +148,7 @@ class PaymentService
             $this->logSocioActivity(
                 $socio,
                 'Pagamento Quota',
-                sprintf('Pagata quota di €%s per l\'anno %d (%s).', number_format((float) $quota->importo, 2, ',', '.'), $quota->anno, $metodo),
+                sprintf('Pagata quota di €%s per l\'anno %s (%s).', number_format((float) $quota->importo, 2, ',', '.'), $quota->annoScritto(), $metodo),
                 $utente
             );
 
@@ -209,7 +210,7 @@ class PaymentService
             $this->logSocioActivity(
                 $socio,
                 'Pagamento doppio da verificare',
-                sprintf('Secondo pagamento (%s) registrato sulla quota %d già pagata: da verificare.', $metodo, $quota->anno),
+                sprintf('Secondo pagamento (%s) registrato sulla quota %s già pagata: da verificare.', $metodo, $quota->annoScritto()),
                 $utente
             );
         }
@@ -1011,7 +1012,7 @@ class PaymentService
             $this->logSocioActivity(
                 $socio,
                 'Pagamento doppio da verificare',
-                sprintf('Pagamento online (%s, transazione %s) arrivato sulla quota %d già pagata: da verificare per il rimborso.', $gateway, $transactionId, $quota->anno)
+                sprintf('Pagamento online (%s, transazione %s) arrivato sulla quota %s già pagata: da verificare per il rimborso.', $gateway, $transactionId, $quota->annoScritto())
             );
         }
     }
@@ -1072,8 +1073,9 @@ class PaymentService
 
         // Anno sociale per l'attivazione (stagione sportiva per le ASD, issue
         // #83), letto prima della transazione: dentro, prima del contatore
-        // delle tessere, sono ammesse solo letture bloccanti
-        $annoAttivazione = AnnoSociale::per(Associazione::query()->find($associazioneId))->corrente();
+        // delle tessere, sono ammesse solo letture bloccanti. Resta in memoria:
+        // le descrizioni della quota scritte dentro non lo rileggono
+        $annoAttivazione = ModalitaAsdAttiva::annoSociale($associazioneId)->corrente();
 
         // Anche chi ha pagato si legge prima, per lo stesso motivo
         $socioId = $pagatore !== null ? Quota::allTenants()->whereKey($quotaId)->value('socio_id') : null;
@@ -1191,9 +1193,9 @@ class PaymentService
                 $socio,
                 'Pagamento Online',
                 sprintf(
-                    'Pagamento quota €%s anno %d via %s, transazione: %s',
+                    'Pagamento quota €%s anno %s via %s, transazione: %s',
                     number_format((float) $quota->importo, 2, ',', '.'),
-                    $quota->anno,
+                    $quota->annoScritto(),
                     $gateway,
                     $transactionId
                 )

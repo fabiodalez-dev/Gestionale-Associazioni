@@ -47,7 +47,7 @@
                         <tr>
                             <td width="33%">
                                 <div class="label">Anno</div>
-                                <div class="value">{{ $tessera->anno_validita }}</div>
+                                <div class="value">{{ $tessera->annoScritto() }}</div>
                             </td>
                             <td width="33%">
                                 <div class="label">Emissione</div>

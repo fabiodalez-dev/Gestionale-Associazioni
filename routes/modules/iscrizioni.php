@@ -33,6 +33,10 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::post('verbale', [SedutaAmmissioneController::class, 'allega'])->name('riunioni.ammissioni.verbale');
     });
 
+    // Domande presentate su carta (#260)
+    Route::post('/richieste-iscrizione/cartacee', [RichiestaIscrizioneController::class, 'cartacee'])->name('richieste-iscrizione.cartacee');
+    Route::delete('/richieste-iscrizione/{richiesta}/cartacea', [RichiestaIscrizioneController::class, 'togliCartacea'])->name('richieste-iscrizione.cartacee.togli');
+
     Route::post('/richieste-iscrizione/{richiesta}/approva', [RichiestaIscrizioneController::class, 'approva'])
         ->name('richieste-iscrizione.approva');
     Route::post('/richieste-iscrizione/{richiesta}/rifiuta', [RichiestaIscrizioneController::class, 'rifiuta'])

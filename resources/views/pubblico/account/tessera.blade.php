@@ -20,7 +20,7 @@
                         <div class="fw-semibold fs-5">{{ $socio->nome }} {{ $socio->cognome }}</div>
                         <div class="text-muted small mb-3">
                             {{ __('Tessera n.') }} <span class="font-monospace">{{ $tessera->numero_tessera }}</span>
-                            &middot; {{ __('anno :anno_validita', ['anno_validita' => $tessera->anno_validita]) }}
+                            &middot; {{ __('anno :anno_validita', ['anno_validita' => $tessera->annoScritto()]) }}
                         </div>
                         @if ($tesseraQr !== null)
                             <img src="{{ $tesseraQr }}" alt="{{ __('QR tessera :numero_tessera', ['numero_tessera' => $tessera->numero_tessera]) }}"
@@ -67,7 +67,7 @@
                                     @foreach ($quote as $quota)
                                         @php $stato = $quota->statoCalcolato($giorniPreavviso); @endphp
                                         <tr>
-                                            <td>{{ $quota->anno }}</td>
+                                            <td>{{ $quota->annoScritto() }}</td>
                                             <td>{{ $quota->tipo }}</td>
                                             <td class="text-nowrap">&euro; {{ number_format((float) $quota->importo, 2, ',', '.') }}</td>
                                             <td class="text-nowrap">{{ $quota->data_scadenza?->format('d/m/Y') }}</td>

@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @php
-    $titoloApertura = $annoSociale->stagionale() ? 'Apri la stagione '.$annoSociale->etichetta($anno) : 'Apri anno sociale '.$anno;
+    $titoloApertura = $annoSociale->stagionale() ? 'Apri '.$annoSociale->conArticolo($anno) : 'Apri anno sociale '.$anno;
 @endphp
 @section('title', $titoloApertura.' - '.session('app_name', config('app.name')))
 
@@ -96,7 +96,7 @@
         @csrf
         <input type="hidden" name="anno" value="{{ $anno }}">
         <button type="submit" class="btn btn-primary" @disabled($anteprima['da_generare'] === 0)>
-            <i class="bi bi-calendar-plus me-1"></i>{{ $annoSociale->stagionale() ? 'Apri la stagione '.$annoSociale->etichetta($anno) : 'Apri anno '.$anno }}: genera {{ $anteprima['da_generare'] }} quote
+            <i class="bi bi-calendar-plus me-1"></i>{{ $annoSociale->stagionale() ? 'Apri '.$annoSociale->conArticolo($anno) : 'Apri anno '.$anno }}: genera {{ $anteprima['da_generare'] }} quote
         </button>
         <span class="text-muted small ms-2">Operazione idempotente: può essere ripetuta senza creare duplicati.</span>
     </form>

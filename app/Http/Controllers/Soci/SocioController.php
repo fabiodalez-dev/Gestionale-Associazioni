@@ -13,6 +13,7 @@ use App\Models\CategoriaSocio;
 use App\Models\GruppoDinamico;
 use App\Models\PaymentGatewaySetting;
 use App\Models\Quota;
+use App\Models\RichiestaIscrizione;
 use App\Models\SavedFilter;
 use App\Models\Sede;
 use App\Models\Socio;
@@ -90,6 +91,7 @@ class SocioController extends Controller
         $filter = new SociFilter($params, $associazione);
 
         $soci = $filter->build()
+            ->withExists(['domandeIscrizione as domanda_da_decidere' => fn ($q) => $q->where('stato', RichiestaIscrizione::STATO_IN_ATTESA)])
             ->paginate(25)
             ->appends(array_merge($filter->params(), array_filter(['preset_id' => $presetCorrente?->id])));
 
@@ -253,7 +255,7 @@ class SocioController extends Controller
 
         $socio->load(['tags', 'valoriCampiPersonalizzati']);
 
-        return view('soci.edit', $this->datiForm() + [
+        return view('soci.edit', $this->datiForm($socio) + [
             'socio' => $socio,
             'valoriCampi' => $socio->valoriCampiPersonalizzati->pluck('valore', 'campo_id'),
             'tagSelezionati' => $socio->tags->pluck('id')->all(),
@@ -476,7 +478,7 @@ class SocioController extends Controller
      *
      * @return array<string, mixed>
      */
-    private function datiForm(): array
+    private function datiForm(?Socio $socio = null): array
     {
         $associazione = Associazione::find(Socio::currentAssociazioneId());
 
@@ -489,7 +491,7 @@ class SocioController extends Controller
             'campiPersonalizzati' => CampoPersonalizzato::query()->orderBy('ordine')->orderBy('nome_campo')->get(),
             'campiObbligatori' => app(RequiredFieldsConfig::class)
                 ->per($associazione, RequiredFieldsConfig::CONTESTO_BACKEND),
-            'stati' => Socio::STATI,
+            'stati' => Socio::statiPer($socio),
         ];
     }
 }

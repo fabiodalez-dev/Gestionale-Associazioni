@@ -62,7 +62,7 @@ class QuotaController extends Controller
         // KPI dell'anno scelto (anno sociale corrente se il filtro è "Tutti":
         // la stagione sportiva per le ASD a stagione, issue #83)
         $annoSociale = AnnoSociale::delTenant();
-        $annoKpi = $filtro->annoScelto() ?? $annoSociale->corrente($oggi);
+        $annoKpi = $filtro->annoScelto() ?? $annoSociale->corrente();
         $base = fn () => Quota::query()->where('anno', $annoKpi);
         $incassato = (float) $base()->whereNotNull('data_pagamento')->sum('importo');
         $incassatoPrecedente = (float) Quota::query()->where('anno', $annoKpi - 1)->whereNotNull('data_pagamento')->sum('importo');
@@ -158,7 +158,7 @@ class QuotaController extends Controller
                         $quota->socio?->nome,
                         $quota->socio?->email,
                         $quota->tipo,
-                        $quota->anno,
+                        $quota->annoScritto(),
                         number_format((float) $quota->importo, 2, ',', ''),
                         $quota->data_scadenza->format('d/m/Y'),
                         $quota->statoCalcolato(),
@@ -272,6 +272,7 @@ class QuotaController extends Controller
         }
 
         $soci = Socio::query()
+            ->where('stato', '!=', Socio::STATO_NON_AMMESSO)
             ->where(function ($query) use ($q) {
                 $query->where('nome', 'like', "%{$q}%")
                     ->orWhere('cognome', 'like', "%{$q}%");

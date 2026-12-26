@@ -26,6 +26,7 @@ class LibroSociService
     public const STATI_ESCLUSI = [
         Socio::STATO_IN_ATTESA,
         Socio::STATO_IN_ATTESA_DI_PAGAMENTO,
+        Socio::STATO_NON_AMMESSO,
     ];
 
     /** Soci letti per blocco dal database nel generatore delle righe. */

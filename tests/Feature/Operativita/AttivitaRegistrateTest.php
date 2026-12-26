@@ -187,7 +187,7 @@ class AttivitaRegistrateTest extends EmailTestCase
     private function gara(): Convocazione
     {
         $squadra = $this->squadra();
-        $gara = Convocazione::query()->create(['associazione_id' => $this->associazione->id, 'squadra_id' => $squadra->id, 'titolo' => 'Contro il Borgo', 'inizio' => '2026-12-20 15:00:00', 'rispondi_entro' => '2026-12-18']);
+        $gara = Convocazione::query()->create(['associazione_id' => $this->associazione->id, 'squadra_id' => $squadra->id, 'titolo' => 'Contro il Borgo', 'inizio' => '2026-12-20 15:00:00', 'rispondi_entro' => '2026-12-18', 'creata_da' => 'Segreteria']);
         foreach ($squadra->membri()->pluck('socio_id') as $atleta) {
             Convocato::query()->create(['associazione_id' => $this->associazione->id, 'convocazione_id' => $gara->id, 'socio_id' => $atleta, 'stato' => Convocato::PRESENTE]);
         }

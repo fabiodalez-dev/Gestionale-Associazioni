@@ -33,7 +33,7 @@ test('sceglie più documenti e li sposta nel cestino', async ({ page }) => {
     await pulsante.click();
     await expect(page.getByText('2 documenti spostati nel cestino.')).toBeVisible();
     // I filtri restano
-    await expect(page.locator('input[name="search"]').first()).toHaveValue(prefisso);
+    await expect(page.locator('input[type="text"][name="search"]')).toHaveValue(prefisso);
     await expect(page.locator('tbody tr')).toHaveCount(1);
     await page.goto('/documenti/cestino');
     await expect(page.getByText(`${prefisso}-uno.pdf`)).toBeVisible();

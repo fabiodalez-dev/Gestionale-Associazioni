@@ -628,7 +628,9 @@
                 @endforeach
             </ul>
             @endif
-            @php($vociPlugin = app(\App\Plugin\Agganci::class)->visibili(\App\Plugin\Agganci::MENU))
+            @php
+                $vociPlugin = app(\App\Plugin\Agganci::class)->visibili(\App\Plugin\Agganci::MENU);
+            @endphp
             @if ($vociPlugin !== [])
             <p class="sidebar-heading">Plugin</p>
             <ul class="nav flex-column">

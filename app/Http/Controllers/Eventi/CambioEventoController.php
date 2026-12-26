@@ -63,7 +63,8 @@ class CambioEventoController extends Controller
             return redirect()->route('eventi.cambio.show', $evento)->with('error', $e->getMessage());
         }
 
-        Annota::invio($evento, 'Annullamento dell\'evento', $esito['avvisi']);
+        // Chi ha prenotato riceve sempre l'email, oltre agli avvisi ai soci
+        Annota::invio($evento, 'Annullamento dell\'evento', $esito['prenotazioni'] + $esito['avvisi']);
         $testo = 'Evento annullato. Prenotazioni annullate: '.$esito['prenotazioni'].'.';
         $testo .= $esito['rimborsi'] > 0 ? ' Rimborsi da fare: '.$esito['rimborsi'].'.' : '';
         $testo .= $esito['ingressi'] > 0 ? ' Ingressi restituiti ai carnet: '.$esito['ingressi'].'.' : '';
@@ -100,7 +101,7 @@ class CambioEventoController extends Controller
             return redirect()->route('eventi.cambio.show', $evento)->with('error', $e->getMessage());
         }
 
-        Annota::invio($evento, 'Rinvio dell\'evento', $esito['avvisi']);
+        Annota::invio($evento, 'Rinvio dell\'evento', $esito['prenotazioni'] + $esito['avvisi']);
         $risposta = redirect()->route('eventi.cambio.show', $evento)->with('success', 'Evento rinviato. Prenotazioni in attesa di risposta: '.$esito['prenotazioni'].'.'
             .($esito['avvisi'] > 0 ? ' Avvisi ai soci in coda: '.$esito['avvisi'].'.' : ''));
         $conflitti = $spazi->perEvento($evento->refresh());

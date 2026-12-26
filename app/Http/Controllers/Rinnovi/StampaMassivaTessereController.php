@@ -77,6 +77,19 @@ class StampaMassivaTessereController extends Controller
                 ));
         }
 
+        // La coda della stampa la elabora solo il cron vero: senza, il
+        // cron di riserva dal web non la tocca (un blocco supera il
+        // tempo di una richiesta) e la stampa resterebbe in coda per sempre
+        if ($totale > self::MAX_TESSERE && $this->cronDiRiserva->necessario()) {
+            return redirect()
+                ->route('tessere.index', $request->only(['anno', 'search', 'stato']))
+                ->with('warning', sprintf(
+                    'Le tessere da stampare sono %d: oltre %d la stampa va in coda e serve il cron, che non risulta attivo. Restringi i filtri e stampa in più volte, oppure configura il cron.',
+                    $totale,
+                    self::MAX_TESSERE,
+                ));
+        }
+
         Annota::esportazione(Tessera::class, 'Stampa delle tessere', $totale, ['tessere scelte' => $request->validated('ids'), 'ricerca' => $request->validated('search'), 'stato' => ($request->validated('stato') ?? 'all') !== 'all']);
 
         $tessere = $query
@@ -86,19 +99,6 @@ class StampaMassivaTessereController extends Controller
             ->select('tessere.*');
 
         if ($totale > self::MAX_TESSERE) {
-            // La coda della stampa la elabora solo il cron vero: senza, il
-            // cron di riserva dal web non la tocca (un blocco supera il
-            // tempo di una richiesta) e la stampa resterebbe in coda per sempre
-            if ($this->cronDiRiserva->necessario()) {
-                return redirect()
-                    ->route('tessere.index', $request->only(['anno', 'search', 'stato']))
-                    ->with('warning', sprintf(
-                        'Le tessere da stampare sono %d: oltre %d la stampa va in coda e serve il cron, che non risulta attivo. Restringi i filtri e stampa in più volte, oppure configura il cron.',
-                        $totale,
-                        self::MAX_TESSERE,
-                    ));
-            }
-
             /** @var Utente $utente */
             $utente = $request->user();
             $ids = $tessere->toBase()->pluck('tessere.id')->map(fn ($id) => (string) $id)->values()->all();

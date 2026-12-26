@@ -9,11 +9,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\View;
 use PHPUnit\Framework\Attributes\TestWith;
 use ReflectionProperty;
 use RuntimeException;
 use Tests\Concerns\PluginDiProva;
 use Tests\TestCase;
+use Throwable;
 
 /** Quali plugin si caricano, che cosa aggiungono e come si fermano quelli rotti (#206). */
 class CaricaPluginTest extends TestCase
@@ -139,6 +141,49 @@ class CaricaPluginTest extends TestCase
         // Anche dentro un'altra eccezione, come fanno le viste
         report(new RuntimeException('Pagina non riuscita', previous: $e));
         $this->assertSame('Ascoltatore rotto', app(StatoPlugin::class)->motivo($nome));
+    }
+
+    public function test_un_errore_in_una_vista_del_plugin_lo_spegne_e_in_una_del_gestionale_no(): void
+    {
+        config(['view.compiled' => $viste = $this->cartellaPlugin.'/viste']);
+        File::ensureDirectoryExists($viste);
+        $this->app->forgetInstance('blade.compiler');
+        $this->app->forgetInstance('view.engine.resolver');
+        $this->app->forgetInstance('view');
+        View::clearResolvedInstance('view');
+        $riquadro = '\Illuminate\Support\Facades\View::composer("auth.login", fn () => view("{nome}::riquadro")->render());';
+        $nome = $this->acceso($this->plugin(file: ['src/PluginProvider.php' => $this->provider($riquadro), 'resources/views/riquadro.blade.php' => '{{ $nonEsiste->nome }}']));
+        $this->carica();
+        File::put($this->cartellaPlugin.'/gestionale.blade.php', '{{ $nonEsiste->nome }}');
+        (new ReflectionProperty($this->app, 'isRunningInConsole'))->setValue($this->app, false);
+
+        try {
+            View::file($this->cartellaPlugin.'/gestionale.blade.php')->render();
+            $this->fail('Doveva fallire.');
+        } catch (Throwable $e) {
+            app(CaricaPlugin::class)->eccezione($e);
+        }
+        $this->assertArrayHasKey($nome, app(StatoPlugin::class)->accesi());
+
+        $this->get(route('login'))->assertServerError();
+
+        $this->assertStringContainsString('nonEsiste', (string) app(StatoPlugin::class)->motivo($nome));
+    }
+
+    public function test_mentre_si_sostituisce_la_cartella_il_plugin_non_si_carica_e_resta_acceso(): void
+    {
+        $nome = $this->acceso($this->plugin());
+        $file = $this->cartellaPlugin."/plugins/{$nome}/plugin.json";
+        $intero = File::get($file);
+
+        File::put($file, substr($intero, 0, 20));
+        $this->assertSame([], $this->carica()->caricati());
+        File::delete($file);
+        $this->assertSame([], $this->carica()->caricati());
+        $this->assertArrayHasKey($nome, app(StatoPlugin::class)->accesi());
+
+        File::put($file, $intero);
+        $this->assertSame([$nome], array_keys($this->carica()->caricati()));
     }
 
     public function test_un_errore_fatale_spegne_il_plugin_da_cui_viene(): void

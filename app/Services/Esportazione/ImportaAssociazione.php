@@ -103,7 +103,7 @@ class ImportaAssociazione
         if (($manifesto['formato'] ?? null) !== EsportaAssociazione::FORMATO || ($manifesto['migrazione'] ?? null) !== $qui) {
             $problemi[] = 'L\'archivio viene dalla versione '.(is_string($manifesto['versione'] ?? null) ? $manifesto['versione'] : 'sconosciuta').'. Le due installazioni devono avere la stessa versione: aggiorna quella più vecchia e rifai l\'archivio.';
         } else {
-            $problemi = [...$this->doppioni($manifesto['associazione_id']), ...$this->partiMancanti()];
+            $problemi = [...$this->pluginMancanti($manifesto), ...$this->doppioni($manifesto['associazione_id']), ...$this->partiMancanti()];
         }
 
         return ['nome' => (string) ($associazione['nome'] ?? ''), 'manifesto' => $manifesto, 'problemi' => $problemi];
@@ -187,6 +187,21 @@ class ImportaAssociazione
         }
 
         return $problemi;
+    }
+
+    /**
+     * Le tabelle che qui non ci sono si saltano: senza dirlo, i dati di un
+     * plugin non installato andrebbero persi.
+     *
+     * @param  array<string, mixed>  $manifesto
+     * @return list<string>
+     */
+    private function pluginMancanti(array $manifesto): array
+    {
+        $righe = array_filter(is_array($manifesto['righe'] ?? null) ? $manifesto['righe'] : []);
+        $mancano = preg_grep('/^plugin_/', array_diff(array_keys($righe), $this->mappa->tabelle())) ?: [];
+
+        return $mancano === [] ? [] : ['L\'archivio contiene dati di plugin che qui non ci sono ('.implode(', ', $mancano).'). Installa e accendi gli stessi plugin, poi riprova.'];
     }
 
     /** @return list<string> */

@@ -10,6 +10,7 @@ use App\Services\Plugin\PluginNonValido;
 use App\Services\Plugin\ProvaImpossibile;
 use App\Services\Plugin\ProvaPlugin;
 use App\Services\Plugin\StatoPlugin;
+use App\Support\LockNominato;
 use App\Support\RuoliAssociazione;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Console\Scheduling\Schedule;
@@ -103,6 +104,7 @@ class GestionePluginTest extends TestCase
             'chiude il programma' => [['src/PluginProvider.php' => "<?php\nnamespace {spazio};\nexit(0);\n"], 'ha chiuso il programma'],
             'classe con un altro nome' => [['src/Uno.php' => "<?php\nnamespace {spazio};\nclass Due {}\n"], 'src/Uno.php'],
             'pagina aperta a tutti' => [['routes/pannello.php' => $rotta('')], 'non dice chi la può aprire'],
+            'pagina fuori dal suo indirizzo aperta a chiunque' => [['src/PluginProvider.php' => "<?php\nnamespace {spazio};\nclass PluginProvider extends \\Illuminate\\Support\\ServiceProvider { public function boot(): void { \\Illuminate\\Support\\Facades\\Route::get('/libera', fn () => 'ok'); } }\n"], 'La pagina libera non dice'],
             'migration sbagliata' => [['database/migrations/2026_01_01_000000_x.php' => '<?php return true;'], 'La migration'],
         ];
     }
@@ -227,11 +229,12 @@ class GestionePluginTest extends TestCase
         $this->artisan('plugin:verifica')->assertSuccessful()->expectsOutputToContain("«{$sano}» funziona");
 
         $stato = app(StatoPlugin::class);
-        $this->assertSame([$sano => ['versione' => '1.0.0', 'gestionale' => '0.18.0']], $stato->accesi());
+        // La cartella sparita può essere una copia a metà: non si carica, ma si aspetta che torni
+        $this->assertEquals([$sano => ['versione' => '1.0.0', 'gestionale' => '0.18.0'], $sparito => ['versione' => '1.0.0', 'gestionale' => '0.17.0']], $stato->accesi());
+        $this->assertSame('2 fermi', PluginCheck::new()->run()->getShortSummary());
         $this->assertStringContainsString('dalla 0.17.0 alla 0.17', (string) $stato->motivo($vecchio));
-        $this->assertStringContainsString($sparito, (string) $stato->motivo($sparito));
-        // Niente è cambiato: la seconda volta non fa nulla
-        $this->assertSame([], app(GestionePlugin::class)->verifica());
+        // Niente è cambiato: la seconda volta resta da dire solo la cartella che manca
+        $this->assertSame([$sparito], array_keys(app(GestionePlugin::class)->verifica()));
     }
 
     public function test_se_il_server_non_permette_la_prova_un_plugin_acceso_aspetta_e_non_si_spegne(): void
@@ -246,7 +249,34 @@ class GestionePluginTest extends TestCase
         $this->assertNull(app(StatoPlugin::class)->motivo($nome));
     }
 
-    public function test_senza_php_da_riga_di_comando_la_prova_lo_dice(): void
+    public function test_il_database_fermo_durante_la_verifica_non_spegne_il_plugin(): void
+    {
+        $rotta = "<?php\nreturn new class extends \\Illuminate\\Database\\Migrations\\Migration { public function up(): void { throw new \\PDOException('SQLSTATE[HY000] [1040] Too many connections'); } };\n";
+        $nome = $this->acceso($this->plugin(file: ['database/migrations/2026_01_01_000000_x.php' => $rotta]));
+        config(['update.version' => '0.17.1']);
+        $this->finta();
+
+        $this->assertStringContainsString('Too many connections', (string) app(GestionePlugin::class)->verifica()[$nome]);
+
+        $this->assertArrayHasKey($nome, app(StatoPlugin::class)->accesi());
+    }
+
+    public function test_due_accensioni_o_verifiche_insieme_no(): void
+    {
+        $this->mock(ProvaPlugin::class)->shouldNotReceive('prova');
+        $this->acceso($this->plugin());
+        $altro = $this->plugin();
+        config(['update.version' => '0.17.1']);
+
+        $preso = LockNominato::tenta('plugin', function () use ($altro): void {
+            $this->assertSame([], app(GestionePlugin::class)->verifica());
+            $this->artisan('plugin:accendi', ['nome' => $altro])->assertFailed()->expectsOutputToContain('è in corso');
+        });
+
+        $this->assertTrue($preso);
+    }
+
+    public function test_una_prova_troppo_lunga_si_ferma(): void
     {
         $prova = app(ProvaPlugin::class);
         $nome = $this->plugin();

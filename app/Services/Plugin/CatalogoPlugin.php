@@ -27,7 +27,7 @@ class CatalogoPlugin
      * Anche quelli con un plugin.json sbagliato, con il motivo, e quelli
      * accesi la cui cartella è sparita.
      *
-     * @return array<string, array{manifesto: ?Manifesto, stato: 'acceso'|'spento'|'fermato'|'da verificare'|'non valido', motivo: ?string}>
+     * @return array<string, array{manifesto: ?Manifesto, stato: 'acceso'|'spento'|'fermato'|'da verificare'|'non valido', acceso: bool, motivo: ?string}>
      */
     public function elenco(): array
     {
@@ -39,12 +39,12 @@ class CatalogoPlugin
             try {
                 $plugin = $this->trova($nome);
             } catch (PluginNonValido $e) {
-                $elenco[$nome] = ['manifesto' => null, 'stato' => 'non valido', 'motivo' => $e->getMessage()];
+                $elenco[$nome] = ['manifesto' => null, 'stato' => 'non valido', 'acceso' => isset($accesi[$nome]), 'motivo' => $e->getMessage()];
 
                 continue;
             }
             $motivo = $this->stato->motivo($nome);
-            $elenco[$nome] = ['manifesto' => $plugin, 'motivo' => $motivo, 'stato' => match (true) {
+            $elenco[$nome] = ['manifesto' => $plugin, 'acceso' => isset($accesi[$nome]), 'motivo' => $motivo, 'stato' => match (true) {
                 ! isset($accesi[$nome]) => $motivo === null ? 'spento' : 'fermato',
                 $accesi[$nome] === ['versione' => $plugin->versione, 'gestionale' => $this->versioneGestionale()] => 'acceso',
                 default => 'da verificare',

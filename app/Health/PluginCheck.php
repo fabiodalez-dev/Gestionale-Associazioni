@@ -11,8 +11,10 @@ class PluginCheck extends Check
 {
     public function run(): Result
     {
-        $stati = array_column(app(CatalogoPlugin::class)->elenco(), 'stato');
-        $fermi = count(array_intersect($stati, ['fermato', 'da verificare']));
+        $elenco = app(CatalogoPlugin::class)->elenco();
+        $stati = array_column($elenco, 'stato');
+        // Anche quelli accesi con la cartella sparita o illeggibile
+        $fermi = count(array_filter($elenco, fn (array $p): bool => $p['stato'] === 'fermato' || ($p['acceso'] && $p['stato'] !== 'acceso')));
         $accesi = count(array_keys($stati, 'acceso', true));
 
         return $fermi > 0

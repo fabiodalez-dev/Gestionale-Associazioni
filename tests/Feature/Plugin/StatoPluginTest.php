@@ -59,6 +59,16 @@ class StatoPluginTest extends TestCase
         $this->acceso($nome);
     }
 
+    public function test_un_blocco_creato_da_un_altro_utente_non_impedisce_di_spegnere(): void
+    {
+        $nome = $this->acceso($this->plugin());
+        chmod(config('plugin.stato').'.lock', 0444);
+
+        app(StatoPlugin::class)->spegni($nome, 'Errore');
+
+        $this->assertSame([], app(StatoPlugin::class)->accesi());
+    }
+
     public function test_l_elenco_distingue_ogni_stato(): void
     {
         $stato = app(StatoPlugin::class);

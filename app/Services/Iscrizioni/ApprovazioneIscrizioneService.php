@@ -54,6 +54,9 @@ class ApprovazioneIscrizioneService
      * se indicata viene salvata sulla richiesta (e quindi mostrata nel
      * libro soci) e riportata nello storico attività del socio.
      *
+     * $anno è quello di quota e tessera, l'anno in corso se manca (#268).
+     * $quotaScadenza serve se quell'anno è già finito.
+     *
      * @throws IscrizioneException
      */
     public function approva(
@@ -63,6 +66,8 @@ class ApprovazioneIscrizioneService
         ?string $deliberaNumero = null,
         ?string $deliberaData = null,
         bool $generaQuota = true,
+        ?int $anno = null,
+        ?string $quotaScadenza = null,
     ): RichiestaIscrizione {
         /** @var Tessera|null $tessera */
         $tessera = null;
@@ -71,7 +76,7 @@ class ApprovazioneIscrizioneService
         /** @var string|null $emailRichiedente */
         $emailRichiedente = null;
 
-        $risultato = DB::transaction(function () use ($richiesta, $utente, $generaTessera, $generaQuota, $deliberaNumero, $deliberaData, &$tessera, &$quota, &$emailRichiedente): RichiestaIscrizione {
+        $risultato = DB::transaction(function () use ($richiesta, $utente, $generaTessera, $generaQuota, $deliberaNumero, $deliberaData, $anno, $quotaScadenza, &$tessera, &$quota, &$emailRichiedente): RichiestaIscrizione {
             $richiesta = $this->lockRichiesta($richiesta);
 
             if (! $richiesta->isInAttesa()) {
@@ -122,14 +127,14 @@ class ApprovazioneIscrizioneService
 
             if ($generaTessera) {
                 // Idempotente per (associazione, socio, anno): null se già emessa
-                $tessera = $this->pagamenti->createTesseraForSocio($socio);
+                $tessera = $this->pagamenti->createTesseraForSocio($socio, $anno);
             }
 
             // Coerenza del tesseramento (vedi /quote, campagna rinnovi):
             // all'ammissione nasce la quota associativa dell'anno, da pagare.
             // Skippata se l'importo non è configurato o se la quota esiste già.
             if ($generaQuota) {
-                $quota = $this->creaQuotaAmmissione($socio);
+                $quota = $this->creaQuotaAmmissione($socio, $anno, $quotaScadenza);
             }
 
             $richiesta->forceFill([
@@ -158,12 +163,13 @@ class ApprovazioneIscrizioneService
     }
 
     /**
-     * Quota associativa dell'anno corrente all'ammissione: importo dal
+     * Quota associativa dell'anno all'ammissione, quello in corso se non indicato: importo dal
      * tipo socio (se assegnato e con costo) altrimenti dall'associazione.
      * Null se l'importo non è configurato o se una quota dell'anno esiste già.
      */
-    protected function creaQuotaAmmissione(Socio $socio): ?Quota
+    protected function creaQuotaAmmissione(Socio $socio, ?int $anno = null, ?string $scadenza = null): ?Quota
     {
+        $anno ??= AnnoSociale::delSocio($socio)->corrente();
         $importo = $this->importoQuota($socio);
 
         if ($importo === null || $importo <= 0) {
@@ -174,14 +180,14 @@ class ApprovazioneIscrizioneService
         $esiste = Quota::allTenants()
             ->associative()
             ->where('socio_id', $socio->id)
-            ->where('anno', AnnoSociale::delSocio($socio)->corrente())
+            ->where('anno', $anno)
             ->exists();
 
         if ($esiste) {
             return null;
         }
 
-        return PaymentService::createQuotaForSocio($socio, $importo);
+        return PaymentService::createQuotaForSocio($socio, $importo, anno: $anno, scadenza: $scadenza);
     }
 
     protected function importoQuota(Socio $socio): ?float

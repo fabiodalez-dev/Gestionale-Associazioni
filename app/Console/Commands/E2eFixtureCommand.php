@@ -1349,7 +1349,8 @@ class E2eFixtureCommand extends Command
         $riunione = Riunione::withoutGlobalScopes()->create([
             'associazione_id' => $associazione->id,
             'titolo' => (string) ($this->option('titolo') ?: 'Direttivo E2E '.now()->timestamp),
-            'data_ora' => $svolta ? now()->subDay()->setTime(21, 0) : now()->addDays(7)->setTime(21, 0),
+            // Con --anno è del 29 dicembre: una delibera di un anno già finito
+            'data_ora' => $this->option('anno') !== null ? now()->setDate((int) $this->option('anno'), 12, 29)->setTime(21, 0) : ($svolta ? now()->subDay()->setTime(21, 0) : now()->addDays(7)->setTime(21, 0)),
             'luogo' => 'Sede E2E',
             'odg' => [
                 ['punto' => 'Approvazione bilancio', 'descrizione' => 'Voto sul bilancio annuale.'],

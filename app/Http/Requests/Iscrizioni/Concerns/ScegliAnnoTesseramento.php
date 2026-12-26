@@ -1,0 +1,47 @@
+<?php
+
+namespace App\Http\Requests\Iscrizioni\Concerns;
+
+use App\Services\Tessere\AnnoSociale;
+use Illuminate\Validation\Rule;
+
+/**
+ * Anno di quota e tessera (#268): si sceglie solo se la delibera è di un anno
+ * già finito, fra quello e l'anno in corso.
+ */
+trait ScegliAnnoTesseramento
+{
+    /** @return array<string, list<mixed>> */
+    private function regoleAnno(): array
+    {
+        $annoSociale = AnnoSociale::delTenant();
+        $inCorso = $annoSociale->inCorso();
+        $dellaDelibera = $annoSociale->dellaDelibera($this->input('delibera_data'));
+        $creaQuota = $this->boolean('genera_quota', true);
+
+        return [
+            // La pagina può essere stata aperta prima del cambio d'anno: senza la scelta non si decide da soli
+            'anno_tesseramento' => ['nullable', Rule::requiredIf($dellaDelibera !== $inCorso && ($creaQuota || $this->boolean('genera_tessera'))), 'integer', Rule::in([$dellaDelibera, $inCorso])],
+            // Nell'anno in corso la quota scade come sempre
+            'quota_scadenza' => [Rule::excludeIf(! $creaQuota || (int) ($this->input('anno_tesseramento') ?? $inCorso) === $inCorso), 'required', 'date_format:Y-m-d', 'after_or_equal:'.now('Europe/Rome')->toDateString()],
+        ];
+    }
+
+    /** @return array<string, string> */
+    private function messaggiAnno(): array
+    {
+        return [
+            'delibera_data.before_or_equal' => 'La data della delibera non può essere futura.',
+            'anno_tesseramento.required' => 'La delibera è di un anno già finito: scegli per quale anno creare quota e tessera.',
+            'anno_tesseramento.*' => 'Scegli fra l\'anno della delibera e quello in corso.',
+            'quota_scadenza.required' => 'Scrivi entro quando va pagata la quota.',
+            'quota_scadenza.*' => 'La scadenza della quota deve essere una data da oggi in poi.',
+        ];
+    }
+
+    /** Anno scelto; quello in corso se non c'era niente da scegliere. */
+    public function annoTesseramento(): int
+    {
+        return (int) ($this->validated('anno_tesseramento') ?? AnnoSociale::delTenant()->inCorso());
+    }
+}

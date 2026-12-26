@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Iscrizioni;
 
+use App\Http\Requests\Iscrizioni\Concerns\ScegliAnnoTesseramento;
 use App\Models\CandidatoSeduta;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -9,6 +10,8 @@ use Illuminate\Validation\Rule;
 /** Delibera di ammissione di una seduta: voto comune, esito e voto diverso per candidato. */
 class RegistraAmmissioniRequest extends FormRequest
 {
+    use ScegliAnnoTesseramento;
+
     /** L'autorizzazione è nel controller, insieme a quella sulla riunione. */
     public function authorize(): bool
     {
@@ -28,6 +31,7 @@ class RegistraAmmissioniRequest extends FormRequest
             'astenuti' => ['required', ...$voto],
             'genera_tessera' => ['required', 'boolean'],
             'genera_quota' => ['required', 'boolean'],
+            ...$this->regoleAnno(),
             'candidati' => ['required', 'array', 'max:500'],
             'candidati.*' => ['array:esito,motivo,conserva,favorevoli,contrari,astenuti'],
             'candidati.*.esito' => ['required', Rule::in(array_keys(CandidatoSeduta::ESITI))],
@@ -45,7 +49,7 @@ class RegistraAmmissioniRequest extends FormRequest
     {
         $votoDiverso = 'Per un voto diverso scrivi favorevoli, contrari e astenuti.';
 
-        return [
+        return $this->messaggiAnno() + [
             'candidati.required' => 'In questa seduta non c\'è nessuna domanda.',
             'candidati.*.esito.required' => 'Scegli l\'esito per ogni candidato.',
             'candidati.*.motivo.required_if' => 'Scrivi il motivo per chi è respinto: gli viene comunicato.',

@@ -355,24 +355,26 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
                 </div>
                 <div class="modal-body">
+                    @php
+                        $annoSociale = \App\Services\Tessere\AnnoSociale::delTenant();
+                        // Anno scritto accanto a tessera e quota: segue la scelta (#268)
+                        $annoQuota = $annoSociale->etichetta((int) old('anno_tesseramento', $annoSociale->inCorso()));
+                    @endphp
                     <p>Approvare la richiesta di <strong data-ruolo="nome-richiedente">…</strong>?</p>
                     <p class="text-muted small mb-3">
                         Il socio preiscritto diventa <strong>Attivo</strong> e l'account del sito viene collegato.
                     </p>
                     <div class="form-check mb-3">
-                        <input class="form-check-input" type="checkbox" id="genera_tessera" name="genera_tessera" value="1">
+                        <input class="form-check-input" type="checkbox" id="genera_tessera" name="genera_tessera" value="1" @checked(old('genera_tessera'))>
                         <label class="form-check-label" for="genera_tessera">
-                            Genera subito la tessera per l'anno corrente
+                            <span data-testo-anno="Genera subito la tessera {anno}">Genera subito la tessera {{ $annoQuota }}</span>
                         </label>
                     </div>
                     <div class="form-check">
                         <input type="hidden" name="genera_quota" value="0">
-                        <input class="form-check-input" type="checkbox" id="genera_quota" name="genera_quota" value="1" checked>
+                        <input class="form-check-input" type="checkbox" id="genera_quota" name="genera_quota" value="1" @checked(old('genera_quota', '1'))>
                         <label class="form-check-label" for="genera_quota">
-                            @php
-                                $annoSocialeRichieste = \App\Services\Tessere\AnnoSociale::delTenant();
-                            @endphp
-                            Genera la quota associativa {{ $annoSocialeRichieste->etichetta($annoSocialeRichieste->corrente()) }} (da pagare)
+                            <span data-testo-anno="Genera la quota associativa {anno} (da pagare)">Genera la quota associativa {{ $annoQuota }} (da pagare)</span>
                             <span class="text-muted d-block small">Importo dal tipo socio o dall'associazione; se non configurato la quota non viene creata. Il link di pagamento viene incluso nell'email di benvenuto.</span>
                         </label>
                     </div>
@@ -386,7 +388,10 @@
                         <div class="col-md-6">
                             <label for="approva_delibera_data" class="form-label small mb-1">Data delibera</label>
                             <input type="date" class="form-control form-control-sm" id="approva_delibera_data"
-                                   name="delibera_data" value="{{ old('delibera_data') }}">
+                                   name="delibera_data" value="{{ old('delibera_data') }}" max="{{ now('Europe/Rome')->toDateString() }}">
+                        </div>
+                        <div class="col-12 mt-3">
+                            @include('iscrizioni._anno-delibera', ['data' => old('delibera_data'), 'creaQuota' => (bool) old('genera_quota', '1')])
                         </div>
                     </div>
                 </div>
@@ -434,6 +439,7 @@
 @endsection
 
 @push('scripts')
+    <script src="{{ asset('assets/js/anno-delibera.js') }}"></script>
     <script @cspNonce>
         document.addEventListener('DOMContentLoaded', function () {
             // Le modali sono condivise: il bottone della riga imposta action e nome

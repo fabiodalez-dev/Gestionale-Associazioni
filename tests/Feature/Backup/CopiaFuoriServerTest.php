@@ -12,6 +12,7 @@ use App\Services\Backup\FuoriServer\SpazioFlysystem;
 use App\Services\Backup\FuoriServer\SpazioSftp;
 use AsyncAws\S3\S3Client;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Encryption\Encrypter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -199,6 +200,11 @@ class CopiaFuoriServerTest extends TestCase
         $this->actingAs($this->super)->get(route('backup.index'))->assertSee('non è arrivata intera')->assertSee('Riprova la copia');
         $this->get(route('dashboard'))->assertOk()->assertSee('non è stato copiato fuori dal server');
 
+        // A copia spenta l'avviso non serve più
+        SpazioBackup::query()->sole()->update(['attivo' => false]);
+        $this->get(route('dashboard'))->assertOk()->assertDontSee('non è stato copiato fuori dal server');
+        SpazioBackup::query()->sole()->update(['attivo' => true]);
+
         $this->collega();
         $this->post(route('backup.fuori.riprova', $riga))->assertSessionHas('success');
         Artisan::call('backup:copia-fuori');
@@ -279,6 +285,32 @@ class CopiaFuoriServerTest extends TestCase
         $this->post(route('backup.fuori.riprova', $riga))->assertForbidden();
         $this->assertTrue(SpazioBackup::query()->sole()->attivo);
         $this->assertSame(EsecuzioneBackup::FALLITO, $riga->refresh()->copia_stato);
+    }
+
+    public function test_se_cambia_la_chiave_dell_applicazione_i_dati_si_riscrivono(): void
+    {
+        $this->collega();
+        $spazio = $this->acceso();
+        $altra = new Encrypter(random_bytes(32), 'AES-256-CBC');
+        DB::table('spazi_backup')->update(['dati' => $altra->encryptString('{"host":"s3.example.com"}')]);
+        $this->archivio('2027-01-01-02-00-00.zip');
+
+        $this->actingAs($this->super)->get(route('backup.index'))->assertOk()->assertSee('non si leggono più')->assertSee('2027-01-01-02-00-00.zip');
+        $dati = ['tipo' => 's3', 'host' => 's3.example.com', 'utente' => 'chiave', 'bucket' => 'copie', 'regione' => 'eu'] + self::MODULO;
+        $this->put(route('backup.fuori.update'), ['segreto' => ''] + $dati)->assertSessionHasErrors('segreto');
+        $this->put(route('backup.fuori.update'), ['segreto' => 'nuovo-segreto'] + $dati)->assertSessionHasNoErrors();
+
+        // Stessa riga, quindi stessa cartella: le copie vecchie si ritrovano
+        $nuovo = SpazioBackup::query()->sole();
+        $this->assertSame([$spazio->id, 'nuovo-segreto', false], [$nuovo->id, $nuovo->dati['password'], $nuovo->attivo]);
+        $this->get(route('backup.index'))->assertOk()->assertDontSee('non si leggono più');
+    }
+
+    public function test_con_s3_l_attesa_basta_a_mandare_l_archivio(): void
+    {
+        $this->assertSame(30, ApriSpazio::attesaS3(5));
+        // 5 GB a 2 Mbit/s sono più di cinque ore
+        $this->assertGreaterThan(5 * 3600, ApriSpazio::attesaS3(5_000_000_000));
     }
 
     public function test_spenta_non_copia(): void

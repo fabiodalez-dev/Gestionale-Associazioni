@@ -4,6 +4,15 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Registro dei volontari e schede.** Chi era nel registro prima di avere una scheda socio ora si collega: apri la sua iscrizione e scrivi il numero socio. Da lì si corregge anche un collegamento sbagliato. Un socio può avere una sola iscrizione attiva.
+
+### Correzioni
+
+- **Rinuncia a un turno.** L'avviso all'ufficio dava per pronto a prendere il turno anche chi aveva offerto solo uno scambio. Ora lo dice solo di chi lo prendeva e basta.
+- **Avviso dei testi da leggere.** Se al primo invio nessuno aveva un indirizzo, l'avviso risultava mandato e poi non si poteva rifare per chi era già socio. Ora resta da mandare.
+
 ## [0.14.0] - 2026-12-26
 
 Soci e volontari: attestati, posizioni aperte sul sito, scambio dei turni, documenti per i soci, prese visione, dimissioni online e verbali firmati. 7 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione.

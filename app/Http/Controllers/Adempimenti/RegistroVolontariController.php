@@ -76,7 +76,9 @@ class RegistroVolontariController extends Controller
             }
             $this->registro->completa($request, $socio);
         }
-        $this->registro->iscrivi((string) session('associazione_id'), $this->registro->valida($request), $socio);
+        $dati = $this->registro->valida($request);
+        $this->registro->unaSolaAttiva($socio?->id, $dati['cessato_il'] ?? null);
+        $this->registro->iscrivi((string) session('associazione_id'), $dati, $socio);
 
         return redirect()->route('registro-volontari.index')->with('success', 'Volontario iscritto. Comunicalo alla compagnia di assicurazione.');
     }
@@ -92,7 +94,13 @@ class RegistroVolontariController extends Controller
     {
         $this->authorize('update', $volontario);
 
-        $volontario->update($this->registro->valida($request));
+        $dati = $this->registro->valida($request);
+        if ($request->has('numero_socio')) {
+            $dati['socio_id'] = $this->registro->socioDa($request->string('numero_socio')->trim()->toString(), $volontario, $dati['codice_fiscale'] ?? null);
+        }
+        $nuovi = $dati + ['socio_id' => $volontario->socio_id, 'cessato_il' => $volontario->cessato_il?->toDateString()];
+        $this->registro->unaSolaAttiva($nuovi['socio_id'], $nuovi['cessato_il'], $volontario);
+        $volontario->update($dati);
 
         return redirect()->route('registro-volontari.index')->with('success', 'Iscrizione aggiornata.');
     }

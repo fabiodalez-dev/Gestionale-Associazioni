@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Adempimenti;
 
+use App\Models\Associazione;
 use App\Models\Bando;
 use App\Models\ContributoCinquePerMille;
 use App\Models\Corso;
@@ -10,6 +11,7 @@ use App\Models\Movimento;
 use App\Models\PraticaRegistro;
 use App\Models\RegistrazioneProtocollo;
 use App\Models\Sede;
+use App\Models\Socio;
 use App\Models\TrattamentoDati;
 use App\Models\Utente;
 use App\Models\ViolazioneDati;
@@ -74,6 +76,49 @@ class AdempimentiTest extends TestCase
         $this->assertCount(1, app(DatiPersonali::class)->socio($socio)['registro_volontari']);
 
         $this->actingAs($this->creaUtenteSenzaPermessi())->get(route('registro-volontari.index'))->assertForbidden();
+    }
+
+    public function test_un_iscrizione_senza_scheda_si_collega_al_socio(): void
+    {
+        $riga = VolontarioRegistro::create(['associazione_id' => $this->associazione->id, 'numero' => 1, 'nome' => 'Ada', 'cognome' => 'Neri', 'codice_fiscale' => 'NREDAA90E45F257Z', 'residenza' => 'Modena', 'iniziato_il' => '2026-01-10']);
+        $ada = $this->creaSocio(['numero_socio' => 'S7', 'nome' => 'Ada', 'cognome' => 'Neri', 'codice_fiscale' => null]);
+        $altro = $this->creaSocio(['numero_socio' => 'S8', 'codice_fiscale' => 'RSSMRA80A01H501U']);
+        $dati = fn (array $altri = []): array => $altri + ['sezione' => 'stabile', 'nome' => 'Ada', 'cognome' => 'Neri', 'codice_fiscale' => 'NREDAA90E45F257Z', 'residenza' => 'Modena', 'iniziato_il' => '2026-01-10'];
+        $salva = fn (array $altri = []) => $this->put(route('registro-volontari.update', $riga), $dati($altri));
+
+        $salva(['numero_socio' => 'S99'])->assertSessionHasErrors('numero_socio');
+        $salva(['numero_socio' => 'S8'])->assertSessionHasErrors('numero_socio');
+        $this->assertNull($riga->refresh()->socio_id);
+        $salva(['numero_socio' => 'S7'])->assertSessionHasNoErrors();
+        $this->assertSame([$ada->id, 'Modena'], [$riga->refresh()->socio_id, $riga->residenza]);
+        $this->assertCount(1, app(DatiPersonali::class)->socio($ada)['registro_volontari']);
+        $this->get(route('registro-volontari.edit', $riga))->assertOk()->assertSee('value="S7"', false);
+
+        // Una persona, una sola iscrizione attiva; una già finita invece si può collegare
+        $doppia = VolontarioRegistro::create(['associazione_id' => $this->associazione->id, 'numero' => 2, 'nome' => 'Ada', 'cognome' => 'Neri', 'residenza' => 'Modena', 'iniziato_il' => '2025-01-10']);
+        $this->put(route('registro-volontari.update', $doppia), $dati(['numero_socio' => 'S7']))->assertSessionHasErrors('numero_socio');
+        $this->put(route('registro-volontari.update', $doppia), $dati(['numero_socio' => 'S7', 'iniziato_il' => '2025-01-10', 'cessato_il' => '2025-12-31']))->assertSessionHasNoErrors();
+        // Riaperta sarebbe la seconda attiva; lo stesso per una iscrizione nuova
+        $this->put(route('registro-volontari.update', $doppia), $dati(['numero_socio' => 'S7', 'iniziato_il' => '2025-01-10', 'cessato_il' => '']))->assertSessionHasErrors('numero_socio');
+        $this->post(route('registro-volontari.store'), $dati(['numero_socio' => 'S7', 'iniziato_il' => '2026-12-22']))->assertSessionHasErrors('numero_socio');
+        $this->assertSame(1, VolontarioRegistro::query()->attivi()->where('socio_id', $ada->id)->count());
+        // Due già attive, per esempio dopo l'unione di due schede: si correggono
+        $doppia->refresh()->update(['cessato_il' => null]);
+        $this->put(route('registro-volontari.update', $doppia), $dati(['numero_socio' => 'S7', 'residenza' => 'Carpi', 'iniziato_il' => '2025-01-10']))->assertSessionHasNoErrors();
+        $this->assertSame('Carpi', $doppia->refresh()->residenza);
+        $doppia->update(['cessato_il' => '2025-12-31']);
+
+        // Con la scheda nel cestino il collegamento resta; un campo svuotato lo toglie
+        $ada->delete();
+        $salva(['numero_socio' => 'S7'])->assertSessionHasNoErrors();
+        $salva()->assertSessionHasNoErrors();
+        $this->assertSame($ada->id, $riga->refresh()->socio_id);
+        $salva(['numero_socio' => ''])->assertSessionHasNoErrors();
+        $this->assertNull($riga->refresh()->socio_id);
+
+        $altraAss = Associazione::factory()->create();
+        Socio::factory()->create(['associazione_id' => $altraAss->id, 'numero_socio' => 'X1']);
+        $salva(['numero_socio' => 'X1'])->assertSessionHasErrors('numero_socio');
     }
 
     public function test_protocollo_numera_per_anno_e_non_elimina(): void

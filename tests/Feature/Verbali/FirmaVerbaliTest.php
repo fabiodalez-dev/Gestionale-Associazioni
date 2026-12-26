@@ -498,7 +498,7 @@ class FirmaVerbaliTest extends TestCase
     /** @return list<list<array{0: float, 1: string}>> per ogni pagina, altezza e testo di ogni riga scritta */
     private function paginePdf(string $pdf): array
     {
-        preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf, $flussi);
+        preg_match_all('/stream\r?\n(.*?)\nendstream/s', $pdf, $flussi);
         $pagine = [];
         foreach ($flussi[1] as $flusso) {
             $pagina = @gzuncompress($flusso);

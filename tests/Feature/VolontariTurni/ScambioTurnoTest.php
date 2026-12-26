@@ -481,6 +481,19 @@ class ScambioTurnoTest extends TestCase
         });
     }
 
+    public function test_chi_offriva_uno_scambio_non_risulta_pronto_a_prendere_il_turno(): void
+    {
+        $diBruno = $this->assegna($this->turno('2027-03-23'), $this->bruno);
+        $scambio = $this->aperta();
+        $this->fa($this->bruno, $scambio, 'proponi', ['in_cambio' => $diBruno->id])->assertSessionHasNoErrors();
+        $this->entra($this->ada);
+        $this->post("/area-soci/volontariato/assegnazioni/{$this->assegnazione->id}/rinuncia")->assertSessionHasNoErrors();
+
+        Notification::assertSentTo($this->bruno, ScambioTurnoNotification::class, fn (ScambioTurnoNotification $n): bool => $n->toMail($this->bruno)->subject === 'Il passaggio del turno non si fa');
+        Notification::assertSentTo($this->admin, RinunciaTurnoNotification::class, fn (RinunciaTurnoNotification $n): bool => ! str_contains(implode(' ', $n->toMail($this->admin)->introLines), 'era pronto'));
+        $this->assertSame(TurnoAssegnazione::STATO_CONFERMATO, $diBruno->refresh()->stato);
+    }
+
     public function test_due_turni_alla_stessa_ora_si_scambiano_dalla_pagina(): void
     {
         $stessaOra = $this->assegna($this->turno('2027-03-22', ['titolo' => 'Magazzino']), $this->bruno);

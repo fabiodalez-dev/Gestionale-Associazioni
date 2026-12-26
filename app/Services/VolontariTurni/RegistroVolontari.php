@@ -8,6 +8,7 @@ use App\Models\VolontarioRegistro;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /** Iscrizione nel registro dei volontari: dati richiesti e numero progressivo. */
 class RegistroVolontari
@@ -43,6 +44,50 @@ class RegistroVolontari
             'iniziato_il' => ['required', 'date_format:Y-m-d'],
             'cessato_il' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:iniziato_il'],
         ], ['codice_fiscale.required_without_all' => 'Serve il codice fiscale, o luogo e data di nascita.'], ['iniziato_il' => 'inizio', 'cessato_il' => 'fine']);
+    }
+
+    /**
+     * La scheda a cui legare un'iscrizione già scritta: chi era nel registro
+     * prima di avere una scheda, o un collegamento sbagliato. Vuoto = nessuna.
+     */
+    public function socioDa(string $numeroSocio, VolontarioRegistro $volontario, ?string $codiceFiscale): ?string
+    {
+        // Anche nel cestino: chi salva senza toccare il numero non deve perdere il collegamento
+        if ($numeroSocio === (string) $volontario->socio()->withoutGlobalScopes()->value('numero_socio')) {
+            return $volontario->socio_id;
+        }
+        if ($numeroSocio === '') {
+            return null;
+        }
+        $socio = Socio::query()->where('numero_socio', $numeroSocio)->first();
+        $errore = match (true) {
+            $socio === null => 'Nessun socio con questo numero.',
+            $codiceFiscale !== null && filled($socio->codice_fiscale) && strtoupper((string) $socio->codice_fiscale) !== $codiceFiscale => 'Il codice fiscale di questo socio è diverso: controlla il numero.',
+            default => null,
+        };
+        if ($errore !== null) {
+            throw ValidationException::withMessages(['numero_socio' => $errore]);
+        }
+
+        return $socio->id;
+    }
+
+    /**
+     * Un socio ha una sola iscrizione attiva: due conterebbero due volte per
+     * l'assicurazione. Una che era già attiva con la stessa scheda si può
+     * comunque correggere: può venire dall'unione di due schede.
+     */
+    public function unaSolaAttiva(?string $socioId, ?string $cessatoIl, ?VolontarioRegistro $volontario = null): void
+    {
+        $attiva = fn (?string $fine): bool => $fine === null || $fine > today()->toDateString();
+        if ($socioId === null || ! $attiva($cessatoIl)
+            || ($volontario !== null && $volontario->socio_id === $socioId && $attiva($volontario->cessato_il?->toDateString()))) {
+            return;
+        }
+        $altra = VolontarioRegistro::query()->attivi()->where('socio_id', $socioId)->when($volontario !== null, fn ($q) => $q->whereKeyNot($volontario?->id))->first();
+        if ($altra !== null) {
+            throw ValidationException::withMessages(['numero_socio' => "Questo socio è già nel registro con il n. {$altra->numero}."]);
+        }
     }
 
     /** @param  array<string, mixed>  $dati */

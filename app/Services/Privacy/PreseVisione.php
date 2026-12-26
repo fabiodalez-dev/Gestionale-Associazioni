@@ -145,8 +145,11 @@ class PreseVisione
             $lotto = $promemoria ? (string) Str::uuid() : $versione->id;
             $avvisati = EmailQueue::allTenants()->where('associazione_id', $associazione->id)->where('batch_id', $lotto)->where('status', '!=', EmailQueue::STATUS_CANCELLED)
                 ->get(['socio_id', 'to_email'])->mapWithKeys(fn (EmailQueue $e): array => [$e->socio_id.self::impronta($e->to_email) => true]);
+            // Dopo un'importazione la coda delle email non c'è più: chi era già socio al primo avviso l'ha ricevuto allora
+            $soloNuovi = ! $promemoria && $versione->avviso_inviato_at !== null
+                && EmailQueue::allTenants()->where('batch_id', $lotto)->where('created_at', '<=', $versione->avviso_inviato_at)->doesntExist();
             $accodate = 0;
-            foreach ($this->mancanti($versione)->get() as $socio) {
+            foreach ($this->mancanti($versione)->when($soloNuovi, fn (Builder $q) => $q->where('soci.created_at', '>', $versione->avviso_inviato_at))->get() as $socio) {
                 $a = $this->recapitoAttivo($socio);
                 if ($a === null || $avvisati->has($socio->id.self::impronta($a['email']))) {
                     continue;

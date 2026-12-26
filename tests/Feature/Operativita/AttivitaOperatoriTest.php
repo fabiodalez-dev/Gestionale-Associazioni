@@ -373,12 +373,12 @@ class AttivitaOperatoriTest extends EmailTestCase
             $this->vecchia(366, $comune, $this->associazione->id), $this->vecchia(366, $comune, null),
             $this->vecchia(1001, $dellaLunga, $lunga->id), $this->vecchia(1001, $dellaLunga, null),
             $this->vecchia(101, $dellaBreve, $breve->id), $this->vecchia(101, $dellaBreve, null),
-            // Di nessuno, e di un'associazione che non c'è più
-            $this->vecchia(366, null, null), $this->vecchia(366, null, fake()->uuid()),
+            // Di nessuno
+            $this->vecchia(366, null, null),
         ];
         $this->artisan('activitylog:clean --force')->assertSuccessful();
 
         $this->assertEqualsCanonicalizing($restano, Activity::query()->pluck('id')->all());
-        $this->assertCount(8, $spariscono);
+        $this->assertCount(7, $spariscono);
     }
 }

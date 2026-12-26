@@ -26,13 +26,14 @@
             <h2 class="h5 mb-0 text-break">{{ $t->nome }}</h2>
             <a href="{{ route('associazioni.index', ['tag' => $t->id]) }}" class="small">{{ $t->associazioni->count() === 1 ? '1 associazione' : $t->associazioni->count().' associazioni' }}</a>
         </div>
+        @if ($plugin[$t->id] !== [])<p class="small">Plugin assegnati a questo tag: {{ implode(', ', $plugin[$t->id]) }}.</p>@endif
         <form method="POST" action="{{ route('associazioni.tag.update', $t) }}">
             @csrf
             @method('PUT')
             @include('struttura.associazioni._tag-campi', ['id' => $t->id, 'nome' => $t->nome, 'scelte' => $t->associazioni->modelKeys()])
             <button type="submit" class="btn btn-outline-primary">Salva</button>
         </form>
-        <form method="POST" action="{{ route('associazioni.tag.destroy', $t) }}" class="mt-2" data-conferma="Eliminare il tag «{{ $t->nome }}»? Le associazioni restano.">
+        <form method="POST" action="{{ route('associazioni.tag.destroy', $t) }}" class="mt-2" data-conferma="Eliminare il tag «{{ $t->nome }}»? Le associazioni restano{{ $plugin[$t->id] === [] ? '' : ', ma perdono i plugin assegnati solo a questo tag ('.implode(', ', $plugin[$t->id]).')' }}.">
             @csrf
             @method('DELETE')
             <button type="submit" class="btn btn-sm btn-outline-danger">Elimina il tag</button>

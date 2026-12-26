@@ -51,14 +51,17 @@ class PermessiPlugin
     }
 
     /**
-     * Per la tabella dei permessi delle cariche: solo i plugin in funzione adesso.
+     * Per la tabella dei permessi delle cariche: solo i plugin in funzione adesso in quell'associazione.
      *
      * @return array<string, list<string>> etichetta => ruoli
      */
-    public function matrice(): array
+    public function matrice(string $associazioneId): array
     {
         $righe = [];
         foreach (app(CaricaPlugin::class)->caricati() as $plugin) {
+            if (! app(AmbitiPlugin::class)->valeIn($plugin->nome, $associazioneId)) {
+                continue;
+            }
             foreach ($this->ruoli($plugin) as $azione => $ruoli) {
                 $righe[$plugin->titolo.': '.$plugin->permessi[$azione]['titolo']] = [Utente::RUOLO_ADMIN_ASSOCIAZIONE, ...$ruoli];
             }

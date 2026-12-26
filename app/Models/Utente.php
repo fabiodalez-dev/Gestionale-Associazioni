@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Notifications\Auth\ResetPasswordUtente;
 use App\Services\Accesso\SessioniStaff;
+use App\Services\Plugin\AmbitiPlugin;
+use BackedEnum;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -19,7 +21,10 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Sanctum\HasApiTokens;
+use Spatie\Permission\Contracts\Permission;
 use Spatie\Permission\Traits\HasRoles;
+
+use function Illuminate\Support\enum_value;
 
 /**
  * Account amministrativi (tabella legacy `utenti`).
@@ -33,7 +38,9 @@ class Utente extends Authenticatable
     use HasApiTokens;
     use HasDefaultActivityLog;
     use HasFactory;
-    use HasRoles;
+    use HasRoles {
+        hasPermissionTo as private permessoDelRuolo;
+    }
     use HasUuids;
     use Notifiable;
     use TwoFactorAuthenticatable;
@@ -133,6 +140,22 @@ class Utente extends Authenticatable
                 app(SessioniStaff::class)->chiudiDopoRevoca(request(), $utente);
             }
         });
+    }
+
+    /**
+     * Le cariche sono le stesse in tutte le associazioni: il permesso di un
+     * plugin conta solo in quelle in cui il plugin vale, anche per il super admin.
+     *
+     * @param  string|int|Permission|BackedEnum  $permission
+     */
+    public function hasPermissionTo($permission, ?string $guardName = null): bool
+    {
+        if (! $this->permessoDelRuolo($permission, $guardName)) {
+            return false;
+        }
+        $plugin = AmbitiPlugin::pluginDi((string) ($permission instanceof Permission ? $permission->name : enum_value($permission)));
+
+        return $plugin === null || app(AmbitiPlugin::class)->valePer($plugin, $this);
     }
 
     /**

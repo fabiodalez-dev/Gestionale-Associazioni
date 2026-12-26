@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Utente;
+use App\Services\Plugin\AmbitiPlugin;
 use App\Services\Plugin\CaricaPlugin;
+use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
@@ -17,9 +20,11 @@ class RisorsaPluginController extends Controller
         'jpeg' => 'image/jpeg', 'webp' => 'image/webp', 'gif' => 'image/gif', 'woff2' => 'font/woff2',
     ];
 
-    public function __invoke(string $nome, string $percorso, CaricaPlugin $carica): BinaryFileResponse
+    public function __invoke(string $nome, string $percorso, Request $request, CaricaPlugin $carica, AmbitiPlugin $ambiti): BinaryFileResponse
     {
         $plugin = $carica->caricati()[$nome] ?? abort(404);
+        $utente = $request->user();
+        abort_unless($utente instanceof Utente && $ambiti->valePer($nome, $utente), 404);
         $tipo = self::TIPI[strtolower(pathinfo($percorso, PATHINFO_EXTENSION))] ?? abort(404);
         $radice = realpath($plugin->cartella.'/public');
         $file = realpath($plugin->cartella.'/public/'.$percorso);

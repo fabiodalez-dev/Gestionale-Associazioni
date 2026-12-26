@@ -61,6 +61,7 @@ class MappaDati
         'iscrizioni_da_confermare' => 'domande di iscrizione non ancora confermate, si cancellano dopo 48 ore',
         'tag_associazioni' => 'tag del super admin, legati a questa installazione',
         'associazione_tag' => 'tag del super admin, legati a questa installazione',
+        'ambiti_plugin' => 'scelta del super admin, legata a questa installazione',
         'importazioni' => self::TECNICA,
         'importazioni_errori' => self::TECNICA,
         'esportazioni' => self::TECNICA,

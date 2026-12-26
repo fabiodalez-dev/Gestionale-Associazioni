@@ -189,6 +189,9 @@ class SociFilter
             $query->whereIn('stato', $statiPending);
         } elseif ($status !== 'all' && in_array($status, Socio::STATI, true)) {
             $query->where('stato', $status);
+        } else {
+            // Chi non è stato ammesso non è un socio: si vede solo scegliendo il suo stato
+            $query->where('stato', '!=', Socio::STATO_NON_AMMESSO);
         }
 
         if ($this->params['sede_id'] !== 'all' && filled($this->params['sede_id'])) {

@@ -34,6 +34,12 @@ class RegolaConservazione extends Model
             'cosa' => 'Restano data ed esito. Si cancellano i dati del modulo e i motivi del rifiuto e del ricorso.',
             'minimo' => self::ANNO,
         ],
+        'schede_non_ammessi' => [
+            'nome' => 'Schede di chi non è stato ammesso',
+            'da' => 'dalla decisione',
+            'cosa' => 'La scheda «Non ammesso» si cancella tutta, con i documenti. La domanda resta fra quelle rifiutate, con la sua regola.',
+            'minimo' => 3,
+        ],
         'beneficiari' => [
             'nome' => 'Beneficiari dei servizi',
             'da' => 'dall\'ultimo servizio ricevuto',

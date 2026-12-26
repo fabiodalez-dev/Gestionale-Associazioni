@@ -15,6 +15,7 @@ use App\Models\Socio;
 use App\Models\Tutela;
 use App\Models\ViaggioMezzo;
 use App\Models\VolontarioRegistro;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -72,6 +73,7 @@ class Conservazione
                         CandidatoSeduta::svuota(RichiestaIscrizione::query()->withoutGlobalScopes()->whereKey($riga->id));
                     }
                     match (true) {
+                        $riga instanceof Socio && $riga->stato === Socio::STATO_NON_AMMESSO => $this->soci->elimina($riga),
                         $riga instanceof Socio => $this->soci->riduci($riga),
                         $riga instanceof RichiestaIscrizione => activity()->withoutLogging(fn () => $riga->forceFill(['dati_form' => [], 'motivo_rifiuto' => null, 'ricorso_motivi' => null])->save()),
                         $riga instanceof Beneficiario, $riga instanceof ViaggioMezzo => $riga->riduci(),
@@ -111,6 +113,7 @@ class Conservazione
 
         return match ($categoria) {
             'soci_cessati' => $this->sociCessati($associazioneId, $limite->toDateString()),
+            'schede_non_ammessi' => $this->nonAmmessi($associazioneId, $limite),
             'domande_rifiutate' => RichiestaIscrizione::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)
                 ->where('stato', RichiestaIscrizione::STATO_RIFIUTATA)->where('gestita_at', '<', $limite)
                 // Un ricorso si chiude da quando è deciso
@@ -129,6 +132,37 @@ class Conservazione
         };
     }
 
+    /**
+     * Schede conservate dopo un rifiuto: contano dall'ultima decisione, e con
+     * un ricorso aperto o una richiesta sui dati si aspetta.
+     *
+     * @return Builder<Socio>
+     */
+    private function nonAmmessi(string $associazioneId, CarbonInterface $limite): Builder
+    {
+        $domande = fn (): Builder => RichiestaIscrizione::query()->withoutGlobalScopes()->select('socio_id')->where('associazione_id', $associazioneId)->whereNotNull('socio_id');
+
+        return Socio::query()->withoutGlobalScopes()->whereNull('deleted_at')->where('associazione_id', $associazioneId)
+            ->where('stato', Socio::STATO_NON_AMMESSO)
+            ->whereNotIn('id', $domande()->where(fn (Builder $q) => $q->where('gestita_at', '>=', $limite)->orWhere('ricorso_deciso_il', '>=', $limite->toDateString())
+                ->orWhere(fn (Builder $r) => $r->whereNotNull('ricorso_chiesto_il')->whereNull('ricorso_esito'))))
+            // La domanda può essere sparita con l'account: vale l'ultima modifica della scheda
+            ->where(fn (Builder $q) => $q->whereIn('id', $domande())->orWhere('updated_at', '<', $limite))
+            ->whereNotIn('id', $this->conRichiestaAperta($associazioneId));
+    }
+
+    /**
+     * Ferma la cancellazione una richiesta aperta, o una limitazione accolta e non ancora finita (art. 18).
+     *
+     * @return Builder<RichiestaInteressato>
+     */
+    private function conRichiestaAperta(string $associazioneId): Builder
+    {
+        return RichiestaInteressato::query()->withoutGlobalScopes()->select('socio_id')->where('associazione_id', $associazioneId)->whereNotNull('socio_id')
+            ->where(fn (Builder $q) => $q->whereNull('chiusa_il')
+                ->orWhere(fn (Builder $l) => $l->where('tipo', 'limitazione')->whereIn('esito', ['accolta', 'in_parte'])->whereNull('limitazione_finita_il')));
+    }
+
     /** @return Builder<Socio> */
     private function sociCessati(string $associazioneId, string $limite): Builder
     {
@@ -139,9 +173,7 @@ class Conservazione
             // La data in registro può essere di un'uscita precedente
             ->where('cessazione_da_registrare', false)
             ->whereIn('id', $altri(Cessazione::query())->groupBy('socio_id')->havingRaw('MAX(data) < ?', [$limite]))
-            // Ferma la cancellazione una richiesta aperta, o una limitazione accolta e non ancora finita (art. 18)
-            ->whereNotIn('id', $altri(RichiestaInteressato::query())->where(fn (Builder $q) => $q->whereNull('chiusa_il')
-                ->orWhere(fn (Builder $l) => $l->where('tipo', 'limitazione')->whereIn('esito', ['accolta', 'in_parte'])->whereNull('limitazione_finita_il'))))
+            ->whereNotIn('id', $this->conRichiestaAperta($associazioneId))
             // Chi è uscito ma insegna o fa ancora il volontario va contattato
             ->whereNotIn('id', $altri(Istruttore::query())->whereNull('deleted_at')->where('attivo', true))
             ->whereNotIn('id', VolontarioRegistro::query()->withoutGlobalScopes()->attivi()->select('socio_id')->where('associazione_id', $associazioneId)->whereNotNull('socio_id'));
@@ -170,6 +202,7 @@ class Conservazione
         $data = fn (mixed $d): string => $d instanceof \DateTimeInterface ? $d->format('d/m/Y') : '—';
 
         return ['id' => (string) $m->getKey()] + match (true) {
+            $m instanceof Socio && $m->stato === Socio::STATO_NON_AMMESSO => ['nome' => $m->nome_completo, 'dettaglio' => 'non ammesso il '.$data($m->domandeIscrizione()->withoutGlobalScopes()->latest('gestita_at')->first()->gestita_at ?? $m->updated_at)],
             $m instanceof Socio => ['nome' => $m->nome_completo.' (n. '.$m->numero_socio.')', 'dettaglio' => 'cessato il '.$data($m->cessazioni()->withoutGlobalScopes()->latest('data')->first()?->data)],
             $m instanceof RichiestaIscrizione => ['nome' => trim(($m->dati_form['nome'] ?? '').' '.($m->dati_form['cognome'] ?? '')) ?: 'Domanda senza nome', 'dettaglio' => 'rifiutata il '.$data($m->gestita_at)],
             // Chi cura la conservazione può non avere il permesso sulle schede: solo il codice

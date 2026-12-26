@@ -177,6 +177,7 @@ class DatiPersonali
                 ->where('socio_id', $socio->id)->orderBy('partito_il')->get()
                 ->map(fn (ViaggioMezzo $v) => ['mezzo' => $v->attrezzatura?->nome, 'targa' => $v->attrezzatura?->targa, 'motivo' => $v->motivo, 'progetto' => $v->progetto?->nome, 'partito_il' => $v->partito_il->format('Y-m-d H:i'), 'km_partenza' => $v->km_partenza, 'rientrato_il' => $v->rientrato_il?->format('Y-m-d H:i'), 'km_rientro' => $v->km_rientro])->all(),
             'cessazioni' => $this->righe($socio->cessazioni()->get()),
+            'domande_iscrizione' => $this->domandeIscrizione('socio_id', $socio->id),
             'richieste_modifica_dati' => $this->righe($socio->richiesteModificaDati()->get()),
             'storico_attivita' => $this->righe($socio->storicoAttivita()->orderBy('data_attivita')->get()),
             'note_interne' => collect(filled($socio->note) ? [['tipo' => 'Nota in anagrafica', 'testo' => $socio->note, 'autore' => null, 'scritta_il' => null]] : [])
@@ -291,11 +292,7 @@ class DatiPersonali
                 ], ['qr_token', 'gateway_transaction_id', 'checkin_utente_id', 'approvata_da']))
                 ->all(),
             'pagamenti_unici' => $this->pagamentiUnici('account_id', $account->id),
-            'richieste_iscrizione' => RichiestaIscrizione::query()->withoutGlobalScopes()->where('account_id', $account->id)
-                ->with(['sedute' => fn ($q) => $q->withoutGlobalScopes(), 'sedute.seduta' => fn ($q) => $q->withoutGlobalScopes()])->get()
-                ->map(fn (RichiestaIscrizione $r) => $this->riga($r, [
-                    'sedute' => $r->sedute->map(fn (CandidatoSeduta $c): array => ['delibera' => $c->seduta?->delibera_numero, 'esito' => $c->esito, 'motivo' => $c->motivo, 'voti' => $c->seduta === null ? null : $c->voti($c->seduta)])->all(),
-                ], ['gestita_da']))->all(),
+            'richieste_iscrizione' => $this->domandeIscrizione('account_id', $account->id),
             'richieste_di_consultazione' => $this->consultazioni('account_id', $account->id),
             'prese_visione' => $this->preseVisione('account_id', $account->id),
             'richieste_di_recesso' => $this->recessi('account_id', $account->id),
@@ -406,5 +403,19 @@ class DatiPersonali
         );
 
         return $attributi + $extra;
+    }
+
+    /**
+     * Domande di iscrizione con le sedute che le hanno decise.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function domandeIscrizione(string $colonna, string $id): array
+    {
+        return RichiestaIscrizione::query()->withoutGlobalScopes()->where($colonna, $id)
+            ->with(['sedute' => fn ($q) => $q->withoutGlobalScopes(), 'sedute.seduta' => fn ($q) => $q->withoutGlobalScopes()])->get()
+            ->map(fn (RichiestaIscrizione $r) => $this->riga($r, [
+                'sedute' => $r->sedute->map(fn (CandidatoSeduta $c): array => ['delibera' => $c->seduta?->delibera_numero, 'esito' => $c->esito, 'motivo' => $c->motivo, 'voti' => $c->seduta === null ? null : $c->voti($c->seduta)])->all(),
+            ], ['gestita_da']))->values()->all();
     }
 }

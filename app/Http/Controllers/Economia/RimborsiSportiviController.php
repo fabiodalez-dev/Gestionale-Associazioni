@@ -40,7 +40,7 @@ class RimborsiSportiviController extends Controller
             'cambiato' => $comunicata !== null && $comunicata !== RimborsiSportivi::impronta($righe),
             'entro' => RimborsiSportivi::entro($anno, $trimestre),
             'daApprovare' => RimborsoSpese::query()->where('tipo', RimborsoSpese::TIPO_FORFETTARIO)->where('stato', RimborsoSpese::STATO_RICHIESTO)->count(),
-            'soci' => Gate::allows('create', RimborsoSpese::class) ? Socio::query()->whereNotIn('stato', Socio::STATI_CESSATI)->orderBy('cognome')->orderBy('nome')->get(['id', 'cognome', 'nome', 'numero_socio']) : collect(),
+            'soci' => Gate::allows('create', RimborsoSpese::class) ? Socio::query()->whereNotIn('stato', Socio::STATI_FUORI)->orderBy('cognome')->orderBy('nome')->get(['id', 'cognome', 'nome', 'numero_socio']) : collect(),
         ]);
     }
 
@@ -53,7 +53,7 @@ class RimborsiSportiviController extends Controller
             'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'importo' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:'.RimborsiSportivi::LIMITE_MESE],
         ], ['importo.max' => 'Al massimo '.RimborsiSportivi::LIMITE_MESE.' € al mese per persona.'], ['socio_id' => 'volontario']);
-        $socio = Socio::query()->whereNotIn('stato', Socio::STATI_CESSATI)->findOrFail($dati['socio_id']);
+        $socio = Socio::query()->whereNotIn('stato', Socio::STATI_FUORI)->findOrFail($dati['socio_id']);
         $rimborso = $this->rimborsi->registra($socio, $dati['manifestazione'], $dati['data'], (float) $dati['importo']);
 
         return redirect()->route('rimborsi.show', $rimborso)->with('success', 'Rimborso registrato: ora va approvato.');

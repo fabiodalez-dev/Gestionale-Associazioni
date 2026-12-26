@@ -18,7 +18,7 @@ class PluginCheck extends Check
         $accesi = count(array_keys($stati, 'acceso', true));
 
         return $fermi > 0
-            ? Result::make()->shortSummary("{$fermi} fermi")->warning("Plugin fermati per un errore o da verificare: {$fermi}. Il motivo è in php artisan plugin:elenco.")
+            ? Result::make()->shortSummary("{$fermi} fermi")->warning("Plugin fermati per un errore o da verificare: {$fermi}. Il motivo è nella pagina «Plugin».")
             : Result::make()->shortSummary("{$accesi} accesi")->ok();
     }
 }

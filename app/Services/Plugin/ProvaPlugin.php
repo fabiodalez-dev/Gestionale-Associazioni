@@ -31,6 +31,8 @@ class ProvaPlugin
             $processo = new Process([$php, base_path('artisan'), 'plugin:prova', $plugin->nome, $parola, '--no-ansi'], base_path(), [
                 CaricaPlugin::VARIABILE_PROVA => $plugin->nome,
                 'PLUGIN_ATTIVI' => 'true',
+                // Senza terminale l'errore andrebbe a capo a 80 colonne, in mezzo alle parole
+                'COLUMNS' => '1000',
                 'PLUGIN_PERCORSO' => (string) config('plugin.percorso'),
                 'PLUGIN_STATO' => (string) config('plugin.stato'),
                 // Senza le cache: con le rotte in cache le pagine del plugin non si caricherebbero e nessuno le controllerebbe

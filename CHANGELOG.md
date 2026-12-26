@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Plugin.** Chi vuole aggiungere funzioni sue può farlo senza cambiare i file del gestionale: copia la cartella del plugin in `plugins/` e il super admin lo accende da «Plugin», nel menu di amministrazione. Gli aggiornamenti non toccano né il plugin né i suoi dati. Prima di accenderlo, e dopo ogni aggiornamento, il gestionale lo prova in un processo separato: se non funziona resta spento e la pagina dice perché. Se dà errore mentre si usa il gestionale si spegne da solo e tutto il resto continua. Un plugin può aggiungere pagine, voci nel menu, pulsanti nella scheda e nell'elenco dei soci e una voce nelle impostazioni; il super admin sceglie quali cariche lo possono usare. Come scriverne uno è in [docs/PLUGIN.md](docs/PLUGIN.md), con un plugin di esempio completo. **Un plugin può leggere i dati di tutte le associazioni dell'installazione**: si accendono solo quelli di chi si conosce (#206).
+
 ## [0.16.0] - 2026-12-26
 
 Anno sociale con la data che vuoi, domande di iscrizione su carta nella seduta di ammissione, registro modifiche completo, dettatura vocale, più documenti nel cestino insieme. 2 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione.

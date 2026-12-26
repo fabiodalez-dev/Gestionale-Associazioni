@@ -39,6 +39,10 @@ storage/app/purifier/*
 storage/app/updates/
 storage/app/installed.lock
 storage/app/installer-in-corso
+storage/app/plugin.json
+storage/app/plugin.json.lock
+# Solo i plugin installati: la cartella con il suo .htaccess fa parte del pacchetto
+/plugins/*/
 storage/logs/*
 storage/debugbar/
 storage/pail/

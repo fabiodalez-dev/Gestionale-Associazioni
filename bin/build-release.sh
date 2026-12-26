@@ -62,11 +62,12 @@ echo "==> Cartelle di runtime"
     && rm -f .env)
 
 echo "==> Controlli"
-for f in vendor/autoload.php vendor/.htaccess public/build/manifest.json public/index.php public/.htaccess index.php .htaccess .env.example VERSION artisan database/installer/schema.sql storage/.htaccess; do
+for f in vendor/autoload.php vendor/.htaccess public/build/manifest.json public/index.php public/.htaccess index.php .htaccess .env.example VERSION artisan database/installer/schema.sql storage/.htaccess plugins/.htaccess; do
     [ -e "$STAGING/$f" ] || { echo "Nel pacchetto manca $f" >&2; exit 1; }
 done
 [ ! -e "$STAGING/.env" ] || { echo "Il pacchetto contiene un .env" >&2; exit 1; }
 [ ! -d "$STAGING/vendor/phpunit" ] || { echo "Il pacchetto contiene dipendenze di sviluppo" >&2; exit 1; }
+[ "$(ls -A "$STAGING/plugins")" = .htaccess ] || { echo "Il pacchetto contiene dei plugin" >&2; exit 1; }
 [ ! -d "$STAGING/tests" ] || { echo "Il pacchetto contiene tests/" >&2; exit 1; }
 
 echo "==> Zip"

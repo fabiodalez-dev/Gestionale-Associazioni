@@ -16,6 +16,9 @@
 /api.json
 /auth.json
 /node_modules
+# I plugin installati non fanno parte del programma
+/plugins/*
+!/plugins/.htaccess
 /phpstan-baseline.neon
 /public/build
 /public/fonts-manifest.dev.json

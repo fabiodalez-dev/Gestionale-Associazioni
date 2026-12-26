@@ -139,12 +139,13 @@ class TessereEmessePrima
         // Anche le annullate: una sola tessera rimasta nell'anno impedirebbe il rinnovo
         $tessere = $tessere->where('anno_validita', $anno);
         $daSpostare = $this->registratePrima($quote, $annoSociale, $anno);
+        $tutte = $daSpostare->count() === $quote->where('anno', $anno)->count();
         $tessere->each(fn (Tessera $tessera) => $tessera->update(['anno_validita' => $anno - 1]));
         $daSpostare->each(fn (Quota $quota) => $quota->update(['anno' => $anno - 1]));
 
         // I solleciti si ritrovano per socio e anno: seguono la quota, così
         // quella nuova non risulta già sollecitata
-        if ($daSpostare->isNotEmpty() && $daSpostare->count() === $quote->where('anno', $anno)->count()) {
+        if ($daSpostare->isNotEmpty() && $tutte) {
             PromemoriaInviato::query()->withoutGlobalScopes()->where('associazione_id', $associazione->id)->where('socio_id', $socioId)
                 ->where('tipo', SollecitoQuoteService::TIPO_SOLLECITO_QUOTA)->where('step', $anno)->update(['step' => $anno - 1]);
         }

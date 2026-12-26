@@ -49,6 +49,7 @@ class RichiestaIscrizione extends Model implements HaScadenze
         'socio_id',
         'stato',
         'dati_form',
+        'presentata_il',
         'motivo_rifiuto',
         'gestita_da',
         'gestita_at',
@@ -61,6 +62,7 @@ class RichiestaIscrizione extends Model implements HaScadenze
     {
         return [
             'dati_form' => 'array',
+            'presentata_il' => 'date',
             'gestita_at' => 'datetime',
             'delibera_data' => 'date',
             'ricorso_entro' => 'date',
@@ -117,6 +119,17 @@ class RichiestaIscrizione extends Model implements HaScadenze
         return $query->where('stato', self::STATO_IN_ATTESA);
     }
 
+    /**
+     * In ordine di arrivo della domanda.
+     *
+     * @param  Builder<RichiestaIscrizione>  $query
+     * @return Builder<RichiestaIscrizione>
+     */
+    public function scopePerDataDomanda(Builder $query): Builder
+    {
+        return $query->orderByRaw('COALESCE(presentata_il, created_at)')->orderBy('created_at');
+    }
+
     public function isInAttesa(): bool
     {
         return $this->stato === self::STATO_IN_ATTESA;
@@ -132,10 +145,30 @@ class RichiestaIscrizione extends Model implements HaScadenze
         return $this->stato === self::STATO_RIFIUTATA;
     }
 
+    /** Registrata dalla segreteria da un foglio firmato (#260). */
+    public function isCartacea(): bool
+    {
+        return $this->presentata_il !== null;
+    }
+
+    /** Giorno della domanda, in Italia: quello del foglio o quello dell'invio dal sito. */
+    public function dataDomanda(): ?CarbonInterface
+    {
+        return $this->presentata_il !== null
+            ? Carbon::parse($this->presentata_il->toDateString(), 'Europe/Rome')
+            : $this->created_at?->copy()->timezone('Europe/Rome')->startOfDay();
+    }
+
+    /** Chi ha presentato la domanda su carta e non ha un'email: l'esito va comunicato a voce o per posta. */
+    public function esitoDaComunicare(): bool
+    {
+        return $this->isCartacea() && $this->account_id === null && $this->dati_form !== [] && blank($this->dati_form['email'] ?? null);
+    }
+
     /** Ultimo giorno per decidere sulla domanda; null se non c'è un termine. */
     public function decidereEntro(int $giorni): ?CarbonInterface
     {
-        return $giorni > 0 ? $this->created_at?->copy()->timezone('Europe/Rome')->startOfDay()->addDays($giorni) : null;
+        return $giorni > 0 ? $this->dataDomanda()?->addDays($giorni) : null;
     }
 
     /** Il richiedente può ancora presentare il ricorso. */
@@ -200,7 +233,7 @@ class RichiestaIscrizione extends Model implements HaScadenze
         foreach ($giorni > 0 ? self::query()->inAttesa()->get() : [] as $richiesta) {
             $entro = $richiesta->decidereEntro($giorni);
             if ($entro !== null && $entro->toDateString() >= $dal->format('Y-m-d') && $entro->toDateString() <= $al->format('Y-m-d')) {
-                $voci[] = ['titolo' => 'Domanda di iscrizione da decidere: '.$richiesta->nomeRichiedente(), 'dettaglio' => 'Ricevuta il '.$richiesta->created_at?->timezone('Europe/Rome')->format('d/m/Y'), 'data' => $entro, 'url' => route('richieste-iscrizione.index')];
+                $voci[] = ['titolo' => 'Domanda di iscrizione da decidere: '.$richiesta->nomeRichiedente(), 'dettaglio' => 'Ricevuta il '.$richiesta->dataDomanda()?->format('d/m/Y'), 'data' => $entro, 'url' => route('richieste-iscrizione.index')];
             }
         }
 

@@ -73,7 +73,7 @@ class Convocazioni
      */
     public function membri(Squadra $squadra): Collection
     {
-        return $squadra->membri()->whereHas('socio', fn (Builder $q) => $q->whereNotIn('stato', Socio::STATI_CESSATI))
+        return $squadra->membri()->whereHas('socio', fn (Builder $q) => $q->whereNotIn('stato', Socio::STATI_FUORI))
             ->with('socio.associazione')->get()
             ->sortBy(fn (SquadraMembro $m) => [array_search($m->ruolo, array_keys(SquadraMembro::RUOLI), true), mb_strtolower($m->socio->cognome.' '.$m->socio->nome)])
             ->values();
@@ -120,7 +120,7 @@ class Convocazioni
         $atleti = $this->atleti($squadra, $convocazione);
         // Chi non è più un atleta della squadra non finisce nella distinta
         foreach ($this->chiusa($convocazione) ? [] : $convocati->whereNotIn('socio_id', $atleti['atleti']->pluck('socio_id')) as $convocato) {
-            $atleti['avvisi'][$convocato->socio_id] = [$convocato->socio->isCessato() ? 'Non è più socio' : 'Non è più tra gli atleti'];
+            $atleti['avvisi'][$convocato->socio_id] = [$convocato->socio->isFuori() ? 'Non è più socio' : 'Non è più tra gli atleti'];
         }
 
         return [
@@ -458,7 +458,7 @@ class Convocazioni
     {
         $socio = Socio::query()->withoutGlobalScopes()->whereNull('deleted_at')->find($convocato->socio_id);
         $gara = Convocazione::query()->withoutGlobalScopes()->findOrFail($convocato->convocazione_id);
-        if ($socio === null || $socio->isCessato()) {
+        if ($socio === null || $socio->isFuori()) {
             return;
         }
         $nome = $this->squadra($gara)->nome;

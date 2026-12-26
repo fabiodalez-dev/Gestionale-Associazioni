@@ -114,6 +114,17 @@ class AnonimizzaSocio
         });
     }
 
+    /** Cancella tutta la scheda di chi non è mai diventato socio, anche dal registro delle modifiche. */
+    public function elimina(Socio $socio): void
+    {
+        activity()->withoutLogging(function () use ($socio): void {
+            DB::transaction(function () use ($socio): void {
+                $this->pulisciRegistro($socio);
+                $socio->forceDelete();
+            });
+        });
+    }
+
     /** Toglie dal registro delle modifiche i valori della scheda e delle righe che si cancellano. */
     private function pulisciRegistro(Socio $socio): void
     {

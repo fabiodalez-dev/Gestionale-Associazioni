@@ -28,7 +28,7 @@ class CandidatoSeduta extends Model
     protected $table = 'candidati_seduta';
 
     protected $fillable = [
-        'associazione_id', 'seduta_id', 'richiesta_id', 'esito', 'motivo', 'tipo_socio', 'favorevoli', 'contrari', 'astenuti', 'conclusa_at', 'errore',
+        'associazione_id', 'seduta_id', 'richiesta_id', 'esito', 'motivo', 'tipo_socio', 'favorevoli', 'contrari', 'astenuti', 'conclusa_at', 'errore', 'conserva_scheda',
     ];
 
     protected function casts(): array
@@ -38,6 +38,7 @@ class CandidatoSeduta extends Model
             'contrari' => 'integer',
             'astenuti' => 'integer',
             'conclusa_at' => 'datetime',
+            'conserva_scheda' => 'boolean',
         ];
     }
 

@@ -65,6 +65,9 @@ class AttivitaRegistrateTest extends EmailTestCase
 
     private string $cartella;
 
+    /** Un'email è di un solo socio. */
+    private int $indirizzi = 0;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -91,7 +94,7 @@ class AttivitaRegistrateTest extends EmailTestCase
     /** @param  array<string, mixed>  $extra */
     private function socio(array $extra = []): Socio
     {
-        return Socio::factory()->create($extra + ['associazione_id' => $this->associazione->id, 'nome' => 'Mario', 'cognome' => 'Bassi', 'data_nascita' => '1980-01-01', 'email' => 'mario.bassi@example.com',
+        return Socio::factory()->create($extra + ['associazione_id' => $this->associazione->id, 'nome' => 'Mario', 'cognome' => 'Bassi', 'data_nascita' => '1980-01-01', 'email' => 'mario.bassi'.++$this->indirizzi.'@example.com',
             'indirizzo' => 'Via Roma 1', 'cap' => '35100', 'citta' => 'Padova', 'provincia' => 'PD', 'stato' => Socio::STATO_ATTIVO]);
     }
 

@@ -173,7 +173,11 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class TipiAttivita
 {
-    /** @var array<class-string<Model>, string> modello => perché non compare */
+    /**
+     * @api letto anche da TipiAttivitaTest
+     *
+     * @var array<class-string<Model>, string> modello => perché non compare
+     */
     public const ESCLUSI = [
         EmailQueue::class => 'coda delle email: una riga per destinatario, con il testo del messaggio',
         EmailLog::class => 'storico delle email: una riga per destinatario',

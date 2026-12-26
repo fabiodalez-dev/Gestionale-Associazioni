@@ -50,7 +50,7 @@ class RegistroVolontari
      * La scheda a cui legare un'iscrizione già scritta: chi era nel registro
      * prima di avere una scheda, o un collegamento sbagliato. Vuoto = nessuna.
      */
-    public function socioDa(string $numeroSocio, VolontarioRegistro $volontario, ?string $codiceFiscale, ?string $cessatoIl): ?string
+    public function socioDa(string $numeroSocio, VolontarioRegistro $volontario, ?string $codiceFiscale): ?string
     {
         // Anche nel cestino: chi salva senza toccare il numero non deve perdere il collegamento
         if ($numeroSocio === (string) $volontario->socio()->withoutGlobalScopes()->value('numero_socio')) {
@@ -60,12 +60,9 @@ class RegistroVolontari
             return null;
         }
         $socio = Socio::query()->where('numero_socio', $numeroSocio)->first();
-        $altra = $socio === null || ($cessatoIl !== null && $cessatoIl <= today()->toDateString()) ? null
-            : VolontarioRegistro::query()->attivi()->where('socio_id', $socio->id)->whereKeyNot($volontario->id)->first();
         $errore = match (true) {
             $socio === null => 'Nessun socio con questo numero.',
             $codiceFiscale !== null && filled($socio->codice_fiscale) && strtoupper((string) $socio->codice_fiscale) !== $codiceFiscale => 'Il codice fiscale di questo socio è diverso: controlla il numero.',
-            $altra !== null => "Questo socio è già nel registro con il n. {$altra->numero}.",
             default => null,
         };
         if ($errore !== null) {
@@ -73,6 +70,24 @@ class RegistroVolontari
         }
 
         return $socio->id;
+    }
+
+    /**
+     * Un socio ha una sola iscrizione attiva: due conterebbero due volte per
+     * l'assicurazione. Una che era già attiva con la stessa scheda si può
+     * comunque correggere: può venire dall'unione di due schede.
+     */
+    public function unaSolaAttiva(?string $socioId, ?string $cessatoIl, ?VolontarioRegistro $volontario = null): void
+    {
+        $attiva = fn (?string $fine): bool => $fine === null || $fine > today()->toDateString();
+        if ($socioId === null || ! $attiva($cessatoIl)
+            || ($volontario !== null && $volontario->socio_id === $socioId && $attiva($volontario->cessato_il?->toDateString()))) {
+            return;
+        }
+        $altra = VolontarioRegistro::query()->attivi()->where('socio_id', $socioId)->when($volontario !== null, fn ($q) => $q->whereKeyNot($volontario?->id))->first();
+        if ($altra !== null) {
+            throw ValidationException::withMessages(['numero_socio' => "Questo socio è già nel registro con il n. {$altra->numero}."]);
+        }
     }
 
     /** @param  array<string, mixed>  $dati */

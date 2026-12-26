@@ -6,7 +6,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ### Novità
 
-- **Registro dei volontari e schede.** Chi era nel registro prima di avere una scheda socio ora si collega: apri la sua iscrizione e scrivi il numero socio. Da lì si corregge anche un collegamento sbagliato.
+- **Registro dei volontari e schede.** Chi era nel registro prima di avere una scheda socio ora si collega: apri la sua iscrizione e scrivi il numero socio. Da lì si corregge anche un collegamento sbagliato. Un socio può avere una sola iscrizione attiva.
 
 ### Correzioni
 

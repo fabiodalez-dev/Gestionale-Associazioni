@@ -78,6 +78,7 @@
         </div>
     </div>
 
+    @include('spazi-risorse.attrezzature._mezzo')
     @include('spazi-risorse.attrezzature._controlli')
     @include('spazi-risorse.attrezzature._interventi')
 @endsection

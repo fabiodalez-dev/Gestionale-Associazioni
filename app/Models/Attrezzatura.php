@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Attrezzatura dell'inventario (f.9 del piano "Organizzazione 3"):
@@ -62,6 +63,9 @@ class Attrezzatura extends Model
         'stato',
         'spazio_id',
         'ubicazione',
+        'mezzo',
+        'targa',
+        'chilometri',
     ];
 
     protected static function booted(): void
@@ -87,6 +91,8 @@ class Attrezzatura extends Model
         return [
             'quantita' => 'integer',
             'valore_unitario' => 'decimal:2',
+            'mezzo' => 'boolean',
+            'chilometri' => 'integer',
         ];
     }
 
@@ -125,11 +131,11 @@ class Attrezzatura extends Model
 
     /**
      * Quantità disponibile per nuovi prestiti: quantita - prestiti attivi.
-     * Un bene fermo non è disponibile, qualunque sia la quantità.
+     * Un bene fermo, o un mezzo in viaggio, non è disponibile.
      */
     public function quantitaDisponibile(): int
     {
-        if ($this->fermo()) {
+        if ($this->fermo() || ($this->mezzo && $this->viaggioAperto()->exists())) {
             return 0;
         }
 
@@ -158,6 +164,24 @@ class Attrezzatura extends Model
     public function interventi(): HasMany
     {
         return $this->hasMany(InterventoAttrezzatura::class, 'attrezzatura_id');
+    }
+
+    /**
+     * Fogli di viaggio, dal più recente.
+     *
+     * @return HasMany<ViaggioMezzo, $this>
+     */
+    public function viaggi(): HasMany
+    {
+        return $this->hasMany(ViaggioMezzo::class, 'attrezzatura_id')->orderByDesc('partito_il')->orderByDesc('km_partenza');
+    }
+
+    /**
+     * @return HasOne<ViaggioMezzo, $this>
+     */
+    public function viaggioAperto(): HasOne
+    {
+        return $this->hasOne(ViaggioMezzo::class, 'attrezzatura_id')->whereNull('rientrato_il');
     }
 
     /**

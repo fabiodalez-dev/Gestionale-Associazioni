@@ -166,10 +166,12 @@ class CaricaPlugin
         if (is_dir($plugin->cartella.'/resources/views')) {
             $this->app->make('view')->addNamespace($plugin->nome, $plugin->cartella.'/resources/views');
         }
-        $prima = array_fill_keys(array_map(spl_object_id(...), Route::getRoutes()->getRoutes()), true);
+        // Quelle in cache hanno già il controllo, e leggerle tutte sarebbe lento a ogni richiesta
+        $inCache = $this->app->routesAreCached();
+        $prima = $inCache ? [] : array_fill_keys(array_map(spl_object_id(...), Route::getRoutes()->getRoutes()), true);
         $this->app->register($classe);
         $this->rotte($plugin);
-        $aggiunte = array_values(array_filter(Route::getRoutes()->getRoutes(), fn (Rotta $r): bool => ! isset($prima[spl_object_id($r)])));
+        $aggiunte = $inCache ? [] : array_values(array_filter(Route::getRoutes()->getRoutes(), fn (Rotta $r): bool => ! isset($prima[spl_object_id($r)])));
         // Anche quelle registrate altrove, magari con un permesso del gestionale
         $soloDoveVale = EnsurePluginAttivo::class.':'.$plugin->nome;
         foreach ($aggiunte as $rotta) {

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Plugin;
 
+use App\Http\Middleware\EnsurePluginAttivo;
 use App\Models\AmbitoPlugin;
 use App\Models\Associazione;
 use App\Models\Socio;
@@ -15,9 +16,13 @@ use Database\Seeders\RolesSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Route as Rotta;
+use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Mockery;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Exceptions\PermissionDoesNotExist;
 use Tests\Concerns\PluginDiProva;
@@ -180,6 +185,23 @@ class AmbitiPluginTest extends TestCase
         $this->get("/plugin/{$this->nome}")->assertNotFound();
         $this->post("/plugin/{$this->nome}/segna")->assertNotFound();
         $this->get("/plugin/{$this->nome}/risorse/stile.css")->assertNotFound();
+    }
+
+    public function test_con_le_rotte_in_cache_il_plugin_si_carica_senza_rileggerle_tutte(): void
+    {
+        // In cache il controllo c'è già: è nelle rotte del plugin quando la cache si scrive
+        foreach (["plugin/{$this->nome}", "altrove-{$this->nome}"] as $indirizzo) {
+            $rotta = collect(Route::getRoutes()->getRoutes())->firstOrFail(fn (Rotta $r): bool => $r->uri() === $indirizzo);
+            $this->assertSame(1, count(array_keys($rotta->gatherMiddleware(), EnsurePluginAttivo::class.':'.$this->nome, true)));
+        }
+
+        $altro = $this->acceso($this->plugin());
+        $this->app->instance('routes.cached', true);
+        $rotte = Mockery::mock(RouteCollection::class)->makePartial();
+        $rotte->shouldNotReceive('getRoutes');
+        Route::setRoutes($rotte);
+
+        $this->assertContains($altro, array_keys($this->carica()->caricati()));
     }
 
     public function test_il_permesso_conta_solo_dove_il_plugin_vale(): void

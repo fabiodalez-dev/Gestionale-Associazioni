@@ -16,11 +16,16 @@
     <div class="alert alert-info" role="alert">I plugin sono tutti spenti da <code>PLUGIN_ATTIVI=false</code> nel file <code>.env</code>. Toglilo per usarli.</div>
 @endunless
 
-@php($stati = ['acceso' => ['Acceso', 'success'], 'spento' => ['Spento', 'secondary'], 'fermato' => ['Fermato per un errore', 'danger'], 'da verificare' => ['In attesa della verifica', 'warning'], 'non valido' => ['Non valido', 'danger']])
+@php
+    $stati = ['acceso' => ['Acceso', 'success'], 'spento' => ['Spento', 'secondary'], 'fermato' => ['Fermato per un errore', 'danger'], 'da verificare' => ['In attesa della verifica', 'warning'], 'non valido' => ['Non valido', 'danger']];
+@endphp
+@include('partials.errori-delle-schede', ['schede' => collect($plugin)->mapWithKeys(fn (array $p, string $nome): array => ['ambito-'.$nome => [$p['manifesto']->titolo ?? $nome, 'plugin-'.$nome]])->all()])
 @forelse ($plugin as $nome => $p)
-    @php($m = $p['manifesto'])
-    @php($inUso = $p['acceso'])
-    <div class="card mb-4" data-testid="plugin-{{ $nome }}"><div class="card-body">
+    @php
+        $m = $p['manifesto'];
+        $inUso = $p['acceso'];
+    @endphp
+    <div class="card mb-4" id="plugin-{{ $nome }}" data-testid="plugin-{{ $nome }}"><div class="card-body">
         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
             <h2 class="h5 mb-0">{{ $m->titolo ?? $nome }}</h2>
             <span class="badge text-bg-{{ $stati[$p['stato']][1] }}">{{ $stati[$p['stato']][0] }}</span>

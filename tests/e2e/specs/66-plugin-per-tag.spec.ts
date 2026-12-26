@@ -44,7 +44,7 @@ test('un plugin segue il tag: chi entra lo riceve, chi esce lo perde', async ({ 
 
     await comeSuper('/associazioni/tag');
     const scheda = page.locator('[data-testid^="tag-"]', { hasText: tag });
-    await expect(scheda.getByText('Plugin attivi con questo tag: Registro delle visite.')).toBeVisible();
+    await expect(scheda.getByText('Plugin assegnati a questo tag: Registro delle visite.')).toBeVisible();
     await scheda.getByLabel('Associazione E2E').check();
     await scheda.getByRole('button', { name: 'Salva' }).click();
     await expect(page.getByText(`Tag «${tag}» salvato.`)).toBeVisible();

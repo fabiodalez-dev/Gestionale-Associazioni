@@ -4,6 +4,7 @@ namespace App\Plugin;
 
 use App\Models\Utente;
 use App\Services\Plugin\AmbitiPlugin;
+use App\Services\Plugin\CaricaPlugin;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Throwable;
@@ -28,7 +29,7 @@ class Agganci
 
     public const IMPOSTAZIONI = 'impostazioni';
 
-    /** @var array<string, list<array{titolo: string, rotta: string, permesso: string, icona: string}>> */
+    /** @var array<string, list<array{titolo: string, rotta: string, permesso: string, icona: string, plugin: string|null}>> */
     private array $voci = [];
 
     /** Una voce nel menu laterale, nel gruppo «Plugin». */
@@ -71,8 +72,7 @@ class Agganci
         }
         foreach ($this->voci[$punto] ?? [] as $voce) {
             try {
-                $plugin = AmbitiPlugin::pluginDi($voce['rotta']);
-                if (Route::has($voce['rotta']) && ($plugin === null || app(AmbitiPlugin::class)->valePer($plugin, $utente)) && $utente->can($voce['permesso'])) {
+                if (Route::has($voce['rotta']) && ($voce['plugin'] === null || app(AmbitiPlugin::class)->valePer($voce['plugin'], $utente)) && $utente->can($voce['permesso'])) {
                     $visibili[] = ['titolo' => $voce['titolo'], 'url' => route($voce['rotta'], $parametri), 'icona' => $voce['icona'], 'attiva' => request()->routeIs($voce['rotta'])];
                 }
             } catch (Throwable $e) {
@@ -109,6 +109,8 @@ class Agganci
 
     private function aggiungi(string $punto, string $titolo, string $rotta, string $permesso, string $icona): void
     {
-        $this->voci[$punto][] = compact('titolo', 'rotta', 'permesso', 'icona');
+        // Di chi la aggiunge, anche se porta a una pagina del gestionale
+        $plugin = app(CaricaPlugin::class)->inAvvio() ?? AmbitiPlugin::pluginDi($rotta);
+        $this->voci[$punto][] = compact('titolo', 'rotta', 'permesso', 'icona', 'plugin');
     }
 }

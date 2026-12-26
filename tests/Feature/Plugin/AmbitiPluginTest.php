@@ -14,6 +14,7 @@ use Database\Seeders\RolesSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Activity;
@@ -29,7 +30,7 @@ class AmbitiPluginTest extends TestCase
 
     private const ROTTE = "<?php\nuse Illuminate\\Support\\Facades\\Route;\nRoute::get('/', fn () => 'Pagina del plugin')->middleware('can:plugin.{nome}.apri')->name('index');\nRoute::get('/socio/{socio}', fn () => 'ok')->middleware('can:plugin.{nome}.apri')->name('socio');\nRoute::post('/segna', fn () => 'ok')->middleware('can:plugin.{nome}.apri')->name('segna');\n";
 
-    private const VOCI = '$a = app(\App\Plugin\Agganci::class); $a->voceMenu("Voce menu", "plugin.{nome}.index", "soci.view"); $a->azioneSocio("Voce scheda", "plugin.{nome}.socio", "plugin.{nome}.apri"); $a->azioneElencoSoci("Voce elenco", "plugin.{nome}.segna", "soci.view"); $a->sezioneImpostazioni("Voce impostazioni", "plugin.{nome}.index", "soci.view");';
+    private const VOCI = '$a = app(\App\Plugin\Agganci::class); $a->voceMenu("Voce menu", "plugin.{nome}.index", "soci.view"); $a->azioneSocio("Voce scheda", "plugin.{nome}.socio", "plugin.{nome}.apri"); $a->azioneElencoSoci("Voce elenco", "plugin.{nome}.segna", "soci.view"); $a->sezioneImpostazioni("Voce impostazioni", "plugin.{nome}.index", "soci.view"); $a->voceMenu("Voce verso i soci", "soci.index", "soci.view"); \Illuminate\Support\Facades\Route::middleware(["web", "auth", "can:soci.view"])->get("/altrove-{nome}", fn () => "Altrove");';
 
     private string $nome;
 
@@ -150,6 +151,8 @@ class AmbitiPluginTest extends TestCase
         foreach ($pagine($this->dentro) as $voce => $url) {
             $this->get($url)->assertOk()->assertSee($voce);
         }
+        $this->get(route('dashboard'))->assertSee('Voce verso i soci');
+        $this->get("/altrove-{$this->nome}")->assertOk();
         $this->get("/plugin/{$this->nome}")->assertOk();
         $this->get("/plugin/{$this->nome}/risorse/stile.css")->assertOk();
 
@@ -157,6 +160,9 @@ class AmbitiPluginTest extends TestCase
         foreach ($pagine($this->fuori) as $voce => $url) {
             $this->get($url)->assertOk()->assertDontSee($voce);
         }
+        // Anche una voce che porta altrove e una pagina con un permesso del gestionale
+        $this->get(route('dashboard'))->assertDontSee('Voce verso i soci');
+        $this->get("/altrove-{$this->nome}")->assertNotFound();
         $this->get("/plugin/{$this->nome}")->assertNotFound();
         $this->post("/plugin/{$this->nome}/segna")->assertNotFound();
         $this->get("/plugin/{$this->nome}/risorse/stile.css")->assertNotFound();
@@ -200,6 +206,11 @@ class AmbitiPluginTest extends TestCase
         $this->ambiti->limita($this->nome, [], []);
 
         $this->assertTrue($this->ambiti->valePer($this->nome, $super));
+        $this->assertFalse($this->ambiti->valePer($this->nome, $this->dentro));
+        // Chi non ha un'associazione e non è super admin invece resta fuori
+        $this->ambiti->apriATutte($this->nome);
+        $this->assertTrue($this->ambiti->valePer($this->nome, $this->dentro));
+        $this->dentro->associazione_id = null;
         $this->assertFalse($this->ambiti->valePer($this->nome, $this->dentro));
         $this->get("/plugin/{$this->nome}")->assertRedirect(route('dashboard'));
     }
@@ -249,7 +260,7 @@ class AmbitiPluginTest extends TestCase
 
         // La pagina torna con l'errore e la risposta data
         $this->followingRedirects()->from(route('gestione-plugin.index'))->put($url, ['ambito' => 'alcune'])
-            ->assertOk()->assertSee('Scegli almeno un tag')->assertSee('id="alcune-'.$this->nome.'" checked', false);
+            ->assertOk()->assertSee('<a href="#plugin-'.$this->nome.'" class="alert-link">«Plugin di prova» non è stato salvato</a>: Scegli almeno un tag', false)->assertSee('id="alcune-'.$this->nome.'" checked', false);
         $this->put(route('gestione-plugin.ambito', 'non-ce'), ['ambito' => 'tutte'])->assertNotFound();
     }
 
@@ -280,10 +291,14 @@ class AmbitiPluginTest extends TestCase
         $this->assertSame([], $this->ambiti->conTag($padova));
         $this->super();
         $pagina = $this->get(route('associazioni.tag.index'))->assertOk()
-            ->assertSee('Plugin attivi con questo tag: Plugin di prova.')
+            ->assertSee('Plugin assegnati a questo tag: Plugin di prova.')
             ->assertSee('Eliminare il tag «Padova»? Le associazioni restano."', false)
-            ->assertSee('Eliminare il tag «Sportive»? Le associazioni restano, ma perdono i plugin attivi solo con questo tag (Plugin di prova)."', false);
-        $this->assertSame(1, substr_count((string) $pagina->getContent(), 'Plugin attivi con questo tag'));
+            ->assertSee('Eliminare il tag «Sportive»? Le associazioni restano, ma perdono i plugin assegnati solo a questo tag (Plugin di prova)."', false);
+        $this->assertSame(1, substr_count((string) $pagina->getContent(), 'Plugin assegnati a questo tag'));
+
+        // Tolta la cartella non c'è più niente da perdere
+        File::deleteDirectory($this->manifesto($this->nome)->cartella);
+        $this->get(route('associazioni.tag.index'))->assertOk()->assertDontSee('Plugin assegnati a questo tag');
     }
 
     public function test_spento_e_riacceso_tiene_la_scelta(): void

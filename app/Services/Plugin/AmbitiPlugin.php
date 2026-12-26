@@ -43,13 +43,13 @@ class AmbitiPlugin
 
     /**
      * Dove sta lavorando chi guarda. Il super admin senza un'associazione aperta
-     * è fuori da tutte: le pagine dei plugin lì non si aprono comunque.
+     * è fuori da tutte e non è limitato; chiunque altro, senza associazione, resta fuori.
      */
     public function valePer(string $plugin, Utente $utente): bool
     {
         $associazione = $utente->isSuperAdmin() ? (session('associazione_id') ?? $utente->associazione_id) : $utente->associazione_id;
 
-        return ! is_string($associazione) || $this->valeIn($plugin, $associazione);
+        return is_string($associazione) ? $this->valeIn($plugin, $associazione) : $utente->isSuperAdmin();
     }
 
     /** @return Builder<Associazione> */

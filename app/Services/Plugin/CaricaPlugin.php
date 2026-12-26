@@ -63,9 +63,7 @@ class CaricaPlugin
         if ($prova !== '') {
             // Senza rete: un errore deve far fallire il processo della prova. Le voci degli altri non contano
             $this->app->forgetInstance(Agganci::class);
-            $prima = array_map(spl_object_id(...), Route::getRoutes()->getRoutes());
-            $this->avvia($this->catalogo->trova($prova));
-            $this->rotteDellaProva = array_values(array_filter(Route::getRoutes()->getRoutes(), fn (Rotta $r): bool => ! in_array(spl_object_id($r), $prima, true)));
+            $this->rotteDellaProva = $this->avvia($this->catalogo->trova($prova));
         }
     }
 
@@ -73,6 +71,12 @@ class CaricaPlugin
     public function caricati(): array
     {
         return $this->caricati;
+    }
+
+    /** Il plugin che si sta avviando adesso: è suo ciò che si aggiunge in questo momento. */
+    public function inAvvio(): ?string
+    {
+        return $this->inAvvio;
     }
 
     /** @return list<Rotta> tutte quelle aggiunte dal plugin in prova, anche fuori da routes/pannello.php */
@@ -145,7 +149,8 @@ class CaricaPlugin
         }
     }
 
-    private function avvia(Manifesto $plugin): void
+    /** @return list<Rotta> le pagine che ha aggiunto */
+    private function avvia(Manifesto $plugin): array
     {
         $this->sorveglia();
         $this->inAvvio = $plugin->nome;
@@ -161,11 +166,22 @@ class CaricaPlugin
         if (is_dir($plugin->cartella.'/resources/views')) {
             $this->app->make('view')->addNamespace($plugin->nome, $plugin->cartella.'/resources/views');
         }
+        $prima = array_fill_keys(array_map(spl_object_id(...), Route::getRoutes()->getRoutes()), true);
         $this->app->register($classe);
         $this->rotte($plugin);
+        $aggiunte = array_values(array_filter(Route::getRoutes()->getRoutes(), fn (Rotta $r): bool => ! isset($prima[spl_object_id($r)])));
+        // Anche quelle registrate altrove, magari con un permesso del gestionale
+        $soloDoveVale = EnsurePluginAttivo::class.':'.$plugin->nome;
+        foreach ($aggiunte as $rotta) {
+            if (! in_array($soloDoveVale, (array) $rotta->getAction('middleware'), true)) {
+                $rotta->middleware($soloDoveVale);
+            }
+        }
 
         $this->caricati[$plugin->nome] = $plugin;
         $this->inAvvio = null;
+
+        return $aggiunte;
     }
 
     /** Le pagine in routes/pannello.php: sempre con accesso e associazione aperta, tra quelle in cui il plugin vale. */

@@ -12,7 +12,7 @@ test('una domanda su carta entra in seduta e la scheda di chi è respinto resta'
 
     await loginAdmin(page);
     await page.goto('/richieste-iscrizione');
-    await page.getByText('Domande presentate su carta').click();
+    await page.locator('summary', { hasText: 'Domande presentate su carta' }).click();
     for (const id of [ammesso, respinto]) {
         await page.locator(`#cartacea-${id}`).fill(oggi);
     }
@@ -66,6 +66,6 @@ test('una domanda su carta entra in seduta e la scheda di chi è respinto resta'
 
     // Fuori dall'elenco dei soci, ma si ritrova con il suo stato
     await page.goto('/soci?status=Non%20ammesso');
-    await expect(page.getByText('Non ammesso').first()).toBeVisible();
+    await expect(page.locator('#sociResults tbody .badge', { hasText: 'Non ammesso' }).first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });

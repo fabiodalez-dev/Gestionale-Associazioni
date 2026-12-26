@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\Quota;
 use App\Models\Tessera;
 use App\Services\Tessere\AnnoSociale;
+use App\Services\Tessere\TessereEmessePrima;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -28,8 +29,8 @@ use Illuminate\Support\Facades\DB;
  *
  * Con l'anno sociale (issue #220) vale lo stesso, ma restano fuori anche le
  * tessere emesse prima dell'inizio del loro anno: una tessera "2026" di
- * febbraio valeva per l'anno 2025/2026 e non va portata a ottobre 2027. Si
- * contano a parte, e chi le vuole allungare le modifica una per una.
+ * febbraio valeva per l'anno 2025/2026 e non va portata a ottobre 2027 senza
+ * che qualcuno lo scelga (TessereEmessePrima).
  */
 class ProlungaTessereStagione
 {
@@ -66,7 +67,7 @@ class ProlungaTessereStagione
      * l'anno in corso, quelli dopo e quelli che cambiano rispetto a $prima.
      * Letto prima e dopo il cambio dalle configurazioni.
      *
-     * @return list<array{nome: string, periodo: string, inizio: string, quote: int, tessere: int, emesse_prima: int}>
+     * @return list<array{anno: int, nome: string, periodo: string, inizio: string, quote: int, tessere: int, emesse_prima: int}>
      */
     public function riepilogo(Associazione $associazione, AnnoSociale $annoSociale, ?AnnoSociale $prima = null): array
     {
@@ -80,13 +81,13 @@ class ProlungaTessereStagione
 
         return $quote->keys()->merge($tessere->keys())->push($corrente)->map(fn ($anno): int => (int) $anno)->unique()->sort()
             ->map(fn (int $anno): array => [
+                'anno' => $anno,
                 'nome' => $annoSociale->nome().' '.$annoSociale->etichetta($anno),
                 'periodo' => $annoSociale->periodo($anno),
                 'inizio' => $annoSociale->inizio($anno)->format('d/m/Y'),
                 'quote' => (int) $quote->get($anno, 0),
                 'tessere' => (int) $tessere->get($anno, 0),
-                'emesse_prima' => $annoSociale->sociale() ? $this->daAllungare($associazione, $annoSociale, $anno)
-                    ->whereDate('data_emissione', '<', $annoSociale->inizio($anno)->toDateString())->count() : 0,
+                'emesse_prima' => $annoSociale->sociale() ? TessereEmessePrima::query($associazione, $annoSociale, $anno)->count() : 0,
             ])->values()->all();
     }
 
@@ -124,15 +125,17 @@ class ProlungaTessereStagione
      * allungata a mano dopo la lettura del blocco non va accorciata. Una
      * tessera "Scaduta" che torna nel periodo di validità torna "Attiva";
      * sospese e altri stati restano come sono.
+     *
+     * @param  list<string>  $tipi  tipi di scadenza che si possono allungare
      */
-    private function prolungaTessera(string $id, string $fine, string $tipo): bool
+    public function prolungaTessera(string $id, string $fine, string $tipo, array $tipi = self::TIPI): bool
     {
-        return DB::transaction(function () use ($id, $fine, $tipo): bool {
+        return DB::transaction(function () use ($id, $fine, $tipo, $tipi): bool {
             $tessera = Tessera::query()->withoutGlobalScopes()->lockForUpdate()->find($id);
 
             if ($tessera === null
                 || $tessera->stato === Tessera::STATO_ANNULLATA
-                || ! in_array($tessera->tipo_scadenza, self::TIPI, true)
+                || ! in_array($tessera->tipo_scadenza, $tipi, true)
                 || $tessera->data_scadenza->toDateString() >= $fine) {
                 return false;
             }

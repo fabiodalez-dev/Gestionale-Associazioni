@@ -36,7 +36,7 @@
         <ul class="small mt-2 mb-0">
             <li>Con il {{ $prima }} questi soci possono rinnovare per il {{ $nuovo }}. Numeri e scadenze delle tessere, importi, pagamenti, ricevute e prima nota non cambiano.</li>
             @if ($precedenti !== '')
-                <li>{{ $precedenti }} Ogni tessera e ogni quota scala di un anno, così nessuno ne ha due nello stesso anno.</li>
+                <li>{{ $precedenti }} Ogni tessera e ogni quota scala di un anno, così nessuno ne ha due nello stesso anno. Le statistiche e i totali per anno di quota, anche quelli passati, seguono lo spostamento.</li>
             @endif
             <li>Con il {{ $nuovo }} le tessere durano fino alla fine dell'anno sociale, senza un'altra quota.</li>
         </ul>

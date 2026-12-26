@@ -437,6 +437,10 @@ final class RotteMobileDati
         // Scheda attrezzatura: nella suite completa la crea la spec 17, così
         // la spec 21 regge anche da sola
         Attrezzatura::factory()->create(['associazione_id' => $id]);
+        // La pagina prende la prima per id: controllo e intervento vanno su quella
+        $attrezzatura = Attrezzatura::withoutGlobalScopes()->where('associazione_id', $id)->orderBy('id')->firstOrFail();
+        $controllo = $attrezzatura->controlli()->create(['associazione_id' => $id, 'tipo' => 'Controllo mobile con un nome piuttosto lungo', 'ogni_mesi' => 12, 'prossima_data' => now()->addMonth()->toDateString(), 'fornitore' => 'Officina e2e', 'costo_previsto' => 80]);
+        $attrezzatura->interventi()->create(['associazione_id' => $id, 'controllo_id' => $controllo->id, 'descrizione' => $controllo->tipo, 'data' => now()->subYear()->toDateString(), 'costo' => 75.5, 'nota' => 'Sostituite le piastre, tutto regolare.', 'registrato_da' => 'Admin E2E']);
         RevisioneInventario::withoutGlobalScopes()->create([
             'associazione_id' => $id,
             'nome' => 'Revisione mobile di fine anno del magazzino',

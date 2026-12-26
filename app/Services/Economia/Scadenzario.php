@@ -7,6 +7,7 @@ use App\Models\Abilitazione;
 use App\Models\Bando;
 use App\Models\Carica;
 use App\Models\ContributoCinquePerMille;
+use App\Models\ControlloAttrezzatura;
 use App\Models\Convenzione;
 use App\Models\DocumentoSafeguarding;
 use App\Models\DocumentoSocio;
@@ -64,6 +65,7 @@ class Scadenzario
         'convenzione' => [['percent', 'primary', 'Convenzione'], [Convenzione::class]],
         'ricorrente' => [['arrow-repeat', 'secondary', 'Movimento ricorrente'], [MovimentoRicorrente::class]],
         'consultazione' => [['journal-bookmark', 'info', 'Consultazione libri'], [RichiestaConsultazione::class]],
+        'attrezzatura' => [['tools', 'secondary', 'Mezzi e attrezzature'], [ControlloAttrezzatura::class]],
     ];
 
     /**

@@ -46,6 +46,7 @@ use App\Notifications\PromemoriaScadenzaNotification;
 use App\Notifications\Quote\BenvenutoSocioNotification;
 use App\Notifications\Quote\PagamentoQuotaNotification;
 use App\Notifications\Quote\RicevutaQuotaNotification;
+use App\Notifications\SpaziRisorse\ControlliInScadenzaNotification;
 use App\Notifications\SpaziRisorse\PrenotazioneSpazioNotification;
 use App\Notifications\Struttura\AccessoInScadenzaNotification;
 use App\Notifications\Struttura\EsportazioneNotification;
@@ -165,6 +166,11 @@ class EmailAnteprimaService
                 'nome' => 'Abilitazioni in scadenza (amministratori)',
                 'categoria' => 'Promemoria',
                 'descrizione' => 'Agli amministratori, con tutte le abilitazioni che stanno per scadere.',
+            ],
+            'controlli_attrezzature' => [
+                'nome' => 'Controlli di mezzi e attrezzature',
+                'categoria' => 'Promemoria',
+                'descrizione' => 'Agli amministratori, i giorni prima scelti per ogni controllo.',
             ],
             'convocazione_gara' => [
                 'nome' => 'Convocazione a una gara',
@@ -378,6 +384,10 @@ class EmailAnteprimaService
             'abilitazione_in_scadenza' => [new AbilitazioneInScadenzaNotification($associazione, $socio->nome, 'Primo soccorso', today()->addDays(30)->format('d/m/Y'), $socio), $socio],
             'abilitazioni_riepilogo' => [
                 new AbilitazioniInScadenzaNotification($associazione, [['persona' => $socio->nome_completo, 'tipo' => 'Primo soccorso', 'scade' => today()->addDays(30)->format('d/m/Y')]]),
+                $admin,
+            ],
+            'controlli_attrezzature' => [
+                new ControlliInScadenzaNotification($associazione, [['bene' => 'Pulmino', 'tipo' => 'Revisione', 'data' => today()->addDays(30)->format('d/m/Y')]]),
                 $admin,
             ],
             'convocazione_gara' => [

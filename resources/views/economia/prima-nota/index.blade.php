@@ -184,8 +184,8 @@
                     <td class="text-end text-nowrap">
                         @php($documento = $movimento->origineConAllegati())
                         @if ($documento && $documento->media_count > 0 && auth()->user()?->can('view', $documento))
-                            <a href="{{ route('allegati.index', [$documento instanceof \App\Models\FatturaRicevuta ? 'fatture-ricevute' : 'rimborsi', $documento->id]) }}"
-                               class="btn btn-sm btn-outline-secondary" title="{{ $documento instanceof \App\Models\FatturaRicevuta ? 'Allegati della fattura' : 'Allegati del rimborso' }}">
+                            <a href="{{ route('allegati.index', [match (true) { $documento instanceof \App\Models\FatturaRicevuta => 'fatture-ricevute', $documento instanceof \App\Models\InterventoAttrezzatura => 'interventi-attrezzatura', default => 'rimborsi' }, $documento->id]) }}"
+                               class="btn btn-sm btn-outline-secondary" title="{{ match (true) { $documento instanceof \App\Models\FatturaRicevuta => 'Allegati della fattura', $documento instanceof \App\Models\InterventoAttrezzatura => 'Allegati dell\'intervento', default => 'Allegati del rimborso' } }}">
                                 <i class="bi bi-receipt"></i> {{ $documento->media_count }}<span class="visually-hidden"> allegati del documento collegato</span>
                             </a>
                         @endif

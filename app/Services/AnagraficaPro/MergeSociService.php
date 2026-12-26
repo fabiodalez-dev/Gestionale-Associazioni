@@ -49,8 +49,11 @@ use App\Models\VolontarioRegistro;
 use App\Services\Asd\CorsiService;
 use App\Services\Attestati\AttestatiPartecipazione;
 use App\Services\Economia\EstrattoContoService;
+use App\Services\Esportazione\MappaDati;
 use App\Services\Soci\SocioActivityLogger;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 
 /**
@@ -345,6 +348,7 @@ class MergeSociService
             }
 
             VerbaleFirmatario::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)->where('socio_id', $duplicato->id)->update(['socio_id' => $principale->id]);
+            $this->spostaDatiDeiPlugin($principale, $duplicato, $avvisi);
 
             // Prenotazioni: viaggiano con l'account pubblico collegato al socio
             // (accounts.socio_id unique) — si re-collega l'account del duplicato
@@ -404,6 +408,43 @@ class MergeSociService
                 'avvisi' => $avvisi,
             ];
         });
+    }
+
+    /**
+     * Le tabelle dei plugin, anche spenti: senza, le righe del duplicato
+     * sparirebbero dalle pagine e poi con lo svuotamento del cestino.
+     *
+     * @param  list<string>  $avvisi
+     */
+    private function spostaDatiDeiPlugin(Socio $principale, Socio $duplicato, array &$avvisi): void
+    {
+        foreach (preg_grep('/^plugin_/', app(MappaDati::class)->tutte()) ?: [] as $tabella) {
+            $colonne = Schema::hasColumn($tabella, 'socio_id') ? ['socio_id'] : [];
+            foreach (Schema::getForeignKeys($tabella) as $chiave) {
+                if ($chiave['foreign_table'] === 'soci' && count($chiave['columns']) === 1) {
+                    $colonne[] = $chiave['columns'][0];
+                }
+            }
+            foreach (array_unique($colonne) as $colonna) {
+                $sposta = fn (?string $id = null) => DB::transaction(fn () => DB::table($tabella)->where($colonna, $duplicato->id)
+                    ->when($id !== null, fn ($q) => $q->where('id', $id))->update([$colonna => $principale->id]));
+                try {
+                    $sposta();
+                } catch (UniqueConstraintViolationException) {
+                    // Una per volta: restano indietro solo quelle che il principale ha già
+                    foreach (Schema::hasColumn($tabella, 'id') ? DB::table($tabella)->where($colonna, $duplicato->id)->pluck('id') : [] as $id) {
+                        try {
+                            $sposta((string) $id);
+                        } catch (UniqueConstraintViolationException) {
+                        }
+                    }
+                    $restano = DB::table($tabella)->where($colonna, $duplicato->id)->count();
+                    if ($restano > 0) {
+                        $avvisi[] = "{$restano} righe di un plugin ({$tabella}) non spostate: il principale ne ha già di uguali. Restano sulla scheda nel cestino.";
+                    }
+                }
+            }
+        }
     }
 
     /**

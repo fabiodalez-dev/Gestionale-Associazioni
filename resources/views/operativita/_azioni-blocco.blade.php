@@ -112,6 +112,19 @@
                         @endforeach
                     </div>
                 @endif
+                @php
+                    $azioniPlugin = app(\App\Plugin\Agganci::class)->visibili(\App\Plugin\Agganci::ELENCO_SOCI);
+                @endphp
+                @if ($azioniPlugin !== [])
+                    <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                        <span class="small text-muted">Plugin:</span>
+                        @foreach ($azioniPlugin as $voce)
+                            <button type="submit" class="btn btn-sm btn-outline-secondary" formaction="{{ $voce['url'] }}" data-conferma="Avviare «{{ $voce['titolo'] }}» per i soci scelti?">
+                                <i class="bi {{ $voce['icona'] }} me-1"></i>{{ $voce['titolo'] }}
+                            </button>
+                        @endforeach
+                    </div>
+                @endif
                 <div id="bulkIdsContainer"></div>
             </form>
         </div>

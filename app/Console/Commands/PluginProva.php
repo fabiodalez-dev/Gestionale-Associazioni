@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Plugin\Agganci;
 use App\Services\Plugin\CaricaPlugin;
 use App\Services\Plugin\MigrazioniPlugin;
 use App\Services\Plugin\PluginNonValido;
@@ -54,6 +55,9 @@ class PluginProva extends Command
             }
         }
         $this->rotteProtette($carica->rotteDellaProva());
+        if (($errori = app(Agganci::class)->errori()) !== []) {
+            throw new PluginNonValido(implode(' ', $errori));
+        }
     }
 
     /**

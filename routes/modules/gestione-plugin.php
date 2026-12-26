@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\GestionePluginController;
+use App\Http\Controllers\RisorsaPluginController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -17,3 +18,6 @@ Route::middleware(['auth'])->prefix('gestione-plugin')->name('gestione-plugin.')
     Route::post('/{nome}/spegni', [GestionePluginController::class, 'spegni'])->name('spegni');
     Route::put('/{nome}/permessi', [GestionePluginController::class, 'permessi'])->name('permessi');
 });
+
+// Stili, script e immagini dei plugin accesi
+Route::get('/plugin/{nome}/risorse/{percorso}', RisorsaPluginController::class)->middleware('auth')->where('percorso', '.+')->name('plugin.risorsa');

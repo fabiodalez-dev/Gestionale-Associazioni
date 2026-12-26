@@ -7,6 +7,7 @@ use App\Models\Riunione;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Notifications\Iscrizioni\AvvisoIscrizioneNotification;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
@@ -23,14 +24,18 @@ class RicorsoIscrizioneService
     /** Testo nell'ordine del giorno: senza nome, i soci lo leggono nell'area riservata. */
     public const PUNTO_ODG = 'Ricorso contro il rifiuto di una domanda di iscrizione';
 
-    public function chiedi(RichiestaIscrizione $richiesta, ?string $motivi): void
+    /** @param  string|null  $ricevuto  giorno in cui la segreteria lo ha ricevuto a mano o per posta: conta quello, non quando lo scrive */
+    public function chiedi(RichiestaIscrizione $richiesta, ?string $motivi, ?string $ricevuto = null): void
     {
-        $aggiornata = $this->conBlocco($richiesta, function (RichiestaIscrizione $r) use ($motivi): void {
-            if (! $r->ricorsoAperto()) {
+        $aggiornata = $this->conBlocco($richiesta, function (RichiestaIscrizione $r) use ($motivi, $ricevuto): void {
+            if (! $r->ricorsoAperto($ricevuto)) {
                 throw ValidationException::withMessages(['motivi' => 'Il ricorso è già stato presentato o il termine è passato.']);
             }
-            $r->forceFill(['ricorso_chiesto_il' => now(), 'ricorso_motivi' => $motivi])->save();
+            $r->forceFill(['ricorso_chiesto_il' => $ricevuto === null ? now() : Carbon::parse($ricevuto, 'Europe/Rome')->setTime(12, 0)->utc(), 'ricorso_motivi' => $motivi])->save();
         });
+        if ($ricevuto !== null) {
+            return;
+        }
 
         $this->avvisa(fn () => Notification::send(
             Utente::query()->where('associazione_id', $aggiornata->associazione_id)->where('ruolo', Utente::RUOLO_ADMIN_ASSOCIAZIONE)->where('attivo', true)->get(),

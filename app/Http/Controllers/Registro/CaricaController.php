@@ -79,7 +79,7 @@ class CaricaController extends Controller
         }
 
         $soci = Socio::query()
-            ->where('stato', '!=', Socio::STATO_NON_AMMESSO)
+            ->ammessi()
             ->orderBy('cognome')
             ->orderBy('nome')
             ->get(['id', 'nome', 'cognome', 'numero_socio']);

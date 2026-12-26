@@ -40,7 +40,12 @@ class GruppoDinamico extends Model
      */
     public function applicaFiltri(Builder $query): Builder
     {
-        foreach ((array) $this->filtri_json as $colonna => $valore) {
+        $filtri = (array) $this->filtri_json;
+        // Chi non è stato ammesso non è un socio: entra solo nel gruppo che chiede il suo stato
+        if (($filtri['stato'] ?? null) !== Socio::STATO_NON_AMMESSO) {
+            $query->where($query->qualifyColumn('stato'), '!=', Socio::STATO_NON_AMMESSO);
+        }
+        foreach ($filtri as $colonna => $valore) {
             if (in_array($colonna, SociFilter::GRUPPO_WHITELIST, true) && is_scalar($valore) && filled($valore)) {
                 $query->where($query->qualifyColumn($colonna), $valore);
             }

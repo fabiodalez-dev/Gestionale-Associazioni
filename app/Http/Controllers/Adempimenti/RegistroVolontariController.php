@@ -92,7 +92,11 @@ class RegistroVolontariController extends Controller
     {
         $this->authorize('update', $volontario);
 
-        $volontario->update($this->registro->valida($request));
+        $dati = $this->registro->valida($request);
+        if ($request->has('numero_socio')) {
+            $dati['socio_id'] = $this->registro->socioDa($request->string('numero_socio')->trim()->toString(), $volontario, $dati['codice_fiscale'] ?? null, isset($dati['cessato_il']) ? (string) $dati['cessato_il'] : null);
+        }
+        $volontario->update($dati);
 
         return redirect()->route('registro-volontari.index')->with('success', 'Iscrizione aggiornata.');
     }

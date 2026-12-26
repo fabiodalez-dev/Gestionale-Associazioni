@@ -68,7 +68,9 @@ Requisiti del server e configurazione del database: lo schema viene iniettato ne
 ![Statistiche annuali](docs/screenshots/statistiche.png)
 
 ### Organizzazione
-![Riunioni del direttivo](docs/screenshots/riunioni.png) Inoltre: spazi prenotabili dai soci, anche a pagamento.
+Riunioni, volontari e turni, contatti; spazi prenotabili dai soci, anche a pagamento, posizioni da volontario sul sito, sostituzioni e scambi di turno.
+
+![Riunioni del direttivo](docs/screenshots/riunioni.png)
 ![Volontari e turni](docs/screenshots/volontari-turni.png)
 ![CRM a colonne](docs/screenshots/crm.png)
 
@@ -110,13 +112,13 @@ Prima nota con categorie e movimenti automatici da quote, prenotazioni e donazio
 Spenta di default; accesa, aggiunge il menu **Sport**. Certificati medici con tipo e scadenza, promemoria al socio e al tutore, controllo al check-in (avviso o rifiuto) e verifica di quelli caricati dai moduli pubblici. Tesseramento a stagione sportiva (es. 2026/27) usato in tessere, quote, rinnovi e KPI. Qualifica del socio (socio, solo tesserato, entrambi), affiliazioni e tesseramenti sportivi. Corsi e centri estivi con lezioni come eventi riservati, capienza e lista d'attesa, piani a periodo e carnet scalati al check-in delle lezioni, quote per categoria separate dalla quota associativa. Istruttori con corsi, ore proposte dalle lezioni svolte, compensi a ore, a lezione o in percentuale, uscita in prima nota e riepilogo annuale con soglie scelte dall'associazione. Firma elettronica semplice e certificato nei moduli di iscrizione. Ricevute con chi ha pagato (il tutore per i minorenni), nota per la detrazione, piede e scorporo dell'IVA scritti dall'associazione con il consulente, natura istituzionale o commerciale di corsi, categorie e movimenti con il report diviso per natura. In dashboard certificati da sistemare, lezioni di oggi e carnet in esaurimento.
 
 ### Registro e governance
-Libro soci ufficiale in PDF ed Excel, cessazioni formali con delibera, organi sociali e cariche con mandati in scadenza, riunioni del direttivo (convocazione, presenze, votazioni, bozza del verbale), **assemblee dei soci** (elenco degli aventi diritto con quota pagata, appello con lettura della tessera, quorum in prima e seconda convocazione, maggioranze per punto con esito calcolato, deleghe dall'area soci o dalla segreteria con limite per delegato, voto online dallo smartphone palese o segreto anche per i deleganti, partecipazione a distanza), **elezioni** degli organi (avviso email ai soci all'apertura delle candidature, candidature dall'area soci anche per liste, scheda segreta con preferenze, scrutinio con schede cartacee e regola di parità o ballottaggio tra i candidati a pari preferenze, proclamazione che aggiorna le cariche e comunica il risultato ai soci), **conflitti di interesse** (dichiarazione annuale dei titolari di cariche con raccolta e promemoria, stato della dichiarazione nell'elenco delle cariche e richiesta automatica ai nuovi titolari, conflitti per punto che escludono dal voto, registro PDF), verbali numerati con firmatari e approvazione, archivio delle decisioni, adempimenti ricorrenti con promemoria, documenti con cestino e link temporanei, sezione pubblica **Trasparenza**. Inoltre: modelli di delibera, ammissione dei soci in una seduta del direttivo.
+Libro soci ufficiale in PDF ed Excel, cessazioni formali con delibera, organi sociali e cariche con mandati in scadenza, riunioni del direttivo (convocazione, presenze, votazioni, bozza del verbale), **assemblee dei soci** (elenco degli aventi diritto con quota pagata, appello con lettura della tessera, quorum in prima e seconda convocazione, maggioranze per punto con esito calcolato, deleghe dall'area soci o dalla segreteria con limite per delegato, voto online dallo smartphone palese o segreto anche per i deleganti, partecipazione a distanza), **elezioni** degli organi (avviso email ai soci all'apertura delle candidature, candidature dall'area soci anche per liste, scheda segreta con preferenze, scrutinio con schede cartacee e regola di parità o ballottaggio tra i candidati a pari preferenze, proclamazione che aggiorna le cariche e comunica il risultato ai soci), **conflitti di interesse** (dichiarazione annuale dei titolari di cariche con raccolta e promemoria, stato della dichiarazione nell'elenco delle cariche e richiesta automatica ai nuovi titolari, conflitti per punto che escludono dal voto, registro PDF), verbali numerati con firmatari e approvazione, archivio delle decisioni, adempimenti ricorrenti con promemoria, documenti con cestino e link temporanei, sezione pubblica **Trasparenza**. Inoltre: modelli di delibera, ammissione dei soci in una seduta del direttivo, verbali firmati con un codice, libro dei verbali, consultazione dei libri sociali, dimissioni online.
 
 ### Organizzazione
 Volontari con mansioni, disponibilità, turni a posti limitati, candidature dall'area soci, conferme, presenze, registro ore e attestato PDF. Spazi con prenotazioni, rilevazione dei conflitti e **calendario delle chiusure** per sede con le festività italiane, che vale anche per scadenze, promemoria e prestiti. Attrezzature con codice inventario, categorie, etichette con codice a barre e QR, prestiti con proroga e **revisione inventariale** con fotocamera, lettore USB o file. Progetti con milestone, avanzamento e report PDF. CRM a colonne (kanban), contatti esterni, sponsor con sezione pubblica, referral porta-un-amico, statistiche annuali con confronto e PDF, **bilancio sociale** annuale con le sezioni delle linee guida, dati calcolati dal gestionale, testi per sezione, approvazione con il verbale e pubblicazione in Trasparenza.
 
 ### Servizi ai soci
-Tessera in Apple Wallet e Google Wallet, notifiche sul telefono insieme alle email automatiche, convenzioni in area soci e sul sito, taglie e consegna di divise e materiale, documenti da firmare con un codice ricevuto via email o SMS. Inoltre: iscrizione ai corsi online, area dell'istruttore con l'appello, scheda dei minori con ritiro, squadre e convocazioni.
+Tessera in Apple Wallet e Google Wallet, notifiche sul telefono insieme alle email automatiche, convenzioni in area soci e sul sito, taglie e consegna di divise e materiale, documenti da firmare con un codice ricevuto via email o SMS. Inoltre: iscrizione ai corsi online, area dell'istruttore con l'appello, scheda dei minori con ritiro, squadre e convocazioni, documenti per i soci e attestati di partecipazione con codice di verifica.
 
 ### Adempimenti
 Registro dei volontari con polizze ed elenco per l'assicurazione, protocollo della corrispondenza, pratiche per RUNTS e Registro delle attività sportive con termini e dati pronti, safeguarding per ASD e SSD con segnalazioni riservate, registri dei trattamenti e delle violazioni dei dati (GDPR), bandi con preventivo e rendiconto. I termini sono nello scadenzario. L'invio ai portali pubblici si fa a mano. Inoltre: formazione e abilitazioni, infortuni con la denuncia, lotterie e tombole, tempi di conservazione e richieste sui dati, beneficiari e servizi erogati, con numeri senza persone, valore delle ore di volontariato e controlli fiscali del Terzo settore.
@@ -228,6 +230,19 @@ php artisan app:aggiorna --pacchetto=/percorso/gestionale-associazioni-vX.Y.Z.zi
 ```
 
 Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni versione sono nel [CHANGELOG](CHANGELOG.md).
+
+### Aggiornare alla 0.14.0
+
+È una versione funzionale, con 7 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:
+
+- **quasi tutto è spento**: sostituzioni dei turni, consultazione dei libri e dimissioni online si accendono dalle loro pagine; le posizioni da volontario vanno sul sito una per una;
+- **le regole vengono dal tuo statuto**: scrivi tu il testo e i termini delle dimissioni e della consultazione dei libri, e fai rileggere informativa e regolamenti a chi segue la privacy;
+- **la firma con codice** è una firma elettronica semplice: per i verbali da depositare chiedi al notaio o al consulente se basta;
+- **prima di mostrare un verbale ai soci** rileggilo: vedranno anche i nomi scritti nel testo. Gli allegati restano riservati;
+- **la presa visione non è un consenso**: serve a dimostrare che un testo è stato letto e non blocca niente;
+- **un nuovo comando nello scheduler**, `prese-visione:promemoria`: con il cron di `schedule:run` già attivo non c'è niente da configurare.
+
+L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
 
 ### Aggiornare alla 0.13.0
 

@@ -58,6 +58,13 @@
         </div>
     @endif
 
+    @if ($avvisoBackup !== null)
+        <div class="alert alert-warning" role="alert" data-testid="avviso-backup">
+            <strong>{{ $avvisoBackup }}</strong>
+            Se il server si rompe, i dati inseriti da allora si perdono. <a href="{{ route('backup.index') }}" class="alert-link">Vai ai backup</a>.
+        </div>
+    @endif
+
     @if ($dominioPostaCambiato !== [])
         <div class="alert alert-warning" role="alert" data-testid="avviso-dominio-posta">
             <strong>Il dominio di posta è cambiato: le email potrebbero finire nello spam.</strong>

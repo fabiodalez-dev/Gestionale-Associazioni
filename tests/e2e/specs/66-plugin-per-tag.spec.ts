@@ -9,7 +9,8 @@ test('un plugin segue il tag: chi entra lo riceve, chi esce lo perde', async ({ 
     page.on('dialog', (finestra) => void finestra.accept());
     const tag = `Con visite ${Date.now()}`;
     const plugin = page.getByTestId('plugin-registro-visite');
-    const visite = page.locator('#mainSidebar').getByRole('link', { name: 'Visite', exact: true });
+    // Senza «exact»: il nome del link comprende il simbolo dell'icona
+    const visite = page.locator('#mainSidebar').getByRole('link', { name: 'Visite' });
     const comeSuper = async (pagina: string) => {
         await nuovaSessione(page);
         await loginAdmin(page, SUPER_ADMIN.email, SUPER_ADMIN.password);

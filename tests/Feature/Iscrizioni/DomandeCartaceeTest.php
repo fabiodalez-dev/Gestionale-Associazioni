@@ -252,7 +252,7 @@ class DomandeCartaceeTest extends TestCase
         $fuori = $this->scheda('Alfa', ['stato' => Socio::STATO_NON_AMMESSO, 'password_hash' => 'x']);
         $dentro = $this->scheda('Beta', ['stato' => Socio::STATO_ATTIVO]);
         $this->assertSame([$dentro->id], array_map(fn (array $r) => $r['socio']->id, app(LibroSociService::class)->righe()));
-        $this->assertSame([$dentro->id], (new SociFilter([], $this->associazione))->build()->pluck('soci.id')->all());
+        $this->assertSame([$dentro->id], (new SociFilter(['tessera_stato' => 'all'], $this->associazione))->build()->pluck('soci.id')->all());
         $this->assertSame([$fuori->id], (new SociFilter(['status' => Socio::STATO_NON_AMMESSO], $this->associazione))->build()->pluck('soci.id')->all());
         $this->assertFalse($fuori->puoAccedereAreaSoci());
         $this->assertFalse($fuori->partecipaAllaVitaSociale());

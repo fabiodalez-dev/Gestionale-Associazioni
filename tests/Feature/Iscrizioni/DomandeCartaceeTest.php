@@ -5,6 +5,7 @@ namespace Tests\Feature\Iscrizioni;
 use App\Models\Associazione;
 use App\Models\AttivitaAdmin;
 use App\Models\CandidatoSeduta;
+use App\Models\GruppoDinamico;
 use App\Models\Quota;
 use App\Models\RegolaConservazione;
 use App\Models\RichiestaInteressato;
@@ -20,6 +21,8 @@ use App\Services\Iscrizioni\RicorsoIscrizioneService;
 use App\Services\Privacy\Conservazione;
 use App\Services\Privacy\DatiPersonali;
 use App\Services\Registro\LibroSociService;
+use App\Services\Relazioni\BilancioSocialeService;
+use App\Services\Relazioni\StatisticheAnnualiService;
 use App\Services\Soci\SociFilter;
 use App\Settings\IscrizioniSettings;
 use Database\Seeders\RolesSeeder;
@@ -254,6 +257,14 @@ class DomandeCartaceeTest extends TestCase
         $this->assertSame([$dentro->id], array_map(fn (array $r) => $r['socio']->id, app(LibroSociService::class)->righe()));
         $this->assertSame([$dentro->id], (new SociFilter(['tessera_stato' => 'all'], $this->associazione))->build()->pluck('soci.id')->all());
         $this->assertSame([$fuori->id], (new SociFilter(['status' => Socio::STATO_NON_AMMESSO], $this->associazione))->build()->pluck('soci.id')->all());
+        // Né nel bilancio sociale, nella dashboard, nelle statistiche o in un gruppo
+        $this->assertSame(1, app(BilancioSocialeService::class)->calcola($this->associazione->fresh(), 2027)['persone']['soci_fine_anno']);
+        $this->assertSame(1, app(StatisticheAnnualiService::class)->metriche(2027)['nuovi_soci']);
+        $this->get(route('dashboard'))->assertOk()->assertSee('Ada Beta')->assertDontSee('Ada Alfa');
+        $gruppo = GruppoDinamico::query()->create(['associazione_id' => $this->associazione->id, 'nome_gruppo' => 'Tutte le Ada', 'filtri_json' => ['nome' => 'Ada']]);
+        $this->assertFalse($gruppo->contiene($fuori));
+        $this->assertTrue($gruppo->contiene($dentro));
+
         $this->assertFalse($fuori->puoAccedereAreaSoci());
         $this->assertFalse($fuori->partecipaAllaVitaSociale());
         $this->assertFalse((bool) $fuori->fresh()->cessazione_da_registrare);
@@ -278,6 +289,37 @@ class DomandeCartaceeTest extends TestCase
         $ricorsi->chiedi($domanda->fresh(), null);
         $ricorsi->decidi($domanda->fresh(), RichiestaIscrizione::RICORSO_ACCOLTO, '2027-03-20');
         $this->assertSame(Socio::STATO_IN_ATTESA, $domanda->fresh()->socio->stato);
+    }
+
+    public function test_ricorso_a_mano_di_chi_non_ha_un_email(): void
+    {
+        IscrizioniSettings::per($this->associazione)->aggiorna(['ricorso_giorni' => 60]);
+        $domanda = $this->domanda($this->scheda('Alfa', ['email' => null]));
+        $this->post(route('richieste-iscrizione.rifiuta', $domanda), ['motivo' => 'No', 'conserva' => '1'])->assertSessionHas('success', fn (string $m): bool => str_contains($m, 'ricorso entro il 19/05/2027'));
+        $this->get(route('richieste-iscrizione.index'))->assertSee('Ricorso arrivato a mano o per posta');
+
+        $invia = fn (string $giorno): TestResponse => $this->post(route('richieste-iscrizione.ricorso.ricevuto', $domanda), ['ricevuto_il' => $giorno, 'motivi' => 'Ho i requisiti']);
+        // Scritto a giugno: vale il giorno in cui è arrivato
+        Carbon::setTestNow('2027-06-10 10:00:00');
+        $invia('2027-03-19')->assertSessionHasErrors('ricevuto_il');
+        $invia('2027-06-11')->assertSessionHasErrors('ricevuto_il');
+        $invia('2027-05-20')->assertSessionHasErrors('motivi');
+        $invia('2027-05-19')->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->assertSame('2027-05-19', $domanda->fresh()->ricorso_chiesto_il->timezone('Europe/Rome')->toDateString());
+        $invia('2027-05-18')->assertSessionHasErrors('motivi');
+        $this->post(route('richieste-iscrizione.ricorso.esito', $domanda), ['esito' => RichiestaIscrizione::RICORSO_ACCOLTO, 'data' => '2027-06-10'])
+            ->assertSessionHas('success', fn (string $m): bool => str_contains($m, 'comunicalo tu'));
+        $this->assertSame(Socio::STATO_IN_ATTESA, $domanda->fresh()->socio->stato);
+    }
+
+    public function test_email_aggiunta_dopo_la_domanda(): void
+    {
+        $socio = $this->scheda('Alfa', ['email' => null]);
+        $domanda = $this->domanda($socio);
+        $socio->update(['email' => 'alfa@example.org']);
+        $this->delibera([$domanda->id => ['esito' => 'ammesso']])->assertSessionHasNoErrors();
+        Notification::assertSentTimes(IscrizioneApprovataNotification::class, 1);
+        $this->assertFalse($domanda->fresh()->esitoDaComunicare());
     }
 
     public function test_conservazione_segnala_e_cancella_solo_dopo_conferma(): void

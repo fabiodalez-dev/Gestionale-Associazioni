@@ -41,6 +41,8 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         ->name('richieste-iscrizione.approva');
     Route::post('/richieste-iscrizione/{richiesta}/rifiuta', [RichiestaIscrizioneController::class, 'rifiuta'])
         ->name('richieste-iscrizione.rifiuta');
+    Route::post('/richieste-iscrizione/{richiesta}/ricorso', [RicorsoIscrizioneController::class, 'ricevuto'])
+        ->name('richieste-iscrizione.ricorso.ricevuto');
     Route::post('/richieste-iscrizione/{richiesta}/ricorso/odg', [RicorsoIscrizioneController::class, 'odg'])
         ->name('richieste-iscrizione.ricorso.odg');
     Route::post('/richieste-iscrizione/{richiesta}/ricorso/esito', [RicorsoIscrizioneController::class, 'esito'])

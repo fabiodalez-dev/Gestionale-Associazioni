@@ -45,7 +45,7 @@ class DashboardController extends Controller
         $oggi = OraItaliana::adesso()->startOfDay();
 
         $stats = [
-            'total_soci' => Socio::query()->where('stato', '!=', Socio::STATO_NON_AMMESSO)->count(),
+            'total_soci' => Socio::query()->ammessi()->count(),
             'soci_attivi' => Socio::query()->where('stato', 'Attivo')->count(),
             'eventi_mese' => Evento::query()->nonAnnullati()
                 ->whereBetween('data_evento', [$oggi->startOfMonth(), $oggi->endOfMonth()])

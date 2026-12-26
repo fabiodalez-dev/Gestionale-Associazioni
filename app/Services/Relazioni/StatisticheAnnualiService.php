@@ -81,11 +81,11 @@ class StatisticheAnnualiService
         [$dal, $al] = $calendario->giorni($anno);
         $nelPeriodo = fn (string $campo): \Closure => fn (Builder $q) => $q->whereDate($campo, '>=', $dal)->whereDate($campo, '<=', $al);
 
-        $nuoviSoci = Socio::query()->where('stato', '!=', Socio::STATO_NON_AMMESSO)->tap($nelPeriodo('data_iscrizione'))->count();
+        $nuoviSoci = Socio::query()->ammessi()->tap($nelPeriodo('data_iscrizione'))->count();
         $cessazioni = Cessazione::query()->tap($nelPeriodo('data'))->count();
 
         // Soci attivi a fine anno precedente (base di calcolo della retention)
-        $baseInizio = Socio::query()->where('stato', '!=', Socio::STATO_NON_AMMESSO)
+        $baseInizio = Socio::query()->ammessi()
             ->whereDate('data_iscrizione', '<', $dal)
             ->count();
 
@@ -161,7 +161,7 @@ class StatisticheAnnualiService
         $anni = [];
         $calendario = CalendarioEsercizi::delTenant();
 
-        foreach (Socio::query()->pluck('data_iscrizione') as $data) {
+        foreach (Socio::query()->ammessi()->pluck('data_iscrizione') as $data) {
             if ($data !== null) {
                 $anni[$calendario->corrente($data)] = true;
             }

@@ -24,9 +24,10 @@ use Illuminate\Support\Facades\DB;
  *
  * Decide chi gestisce le configurazioni: o queste tessere valgono anche per
  * l'anno nuovo (valgonoAncora), o con le quote passano all'anno prima e i
- * soci possono rinnovare (passaAllAnnoPrima). Un socio si sposta tutto
- * intero o resta com'è: con la sola tessera spostata pagherebbe di nuovo la
- * quota rimasta aperta.
+ * soci possono rinnovare (passaAllAnnoPrima). Se l'anno prima è già
+ * occupato, scala anche quello, e così via fino al primo anno libero. Un
+ * socio si sposta tutto intero o resta com'è: con la sola tessera spostata
+ * pagherebbe di nuovo la quota rimasta aperta.
  *
  * Numero, scadenza, importi, pagamenti, ricevute e prima nota non cambiano.
  */
@@ -52,16 +53,18 @@ class TessereEmessePrima
 
     /**
      * Che cosa succede scegliendo l'anno prima: quante quote seguono le
-     * tessere e quali soci restano come sono, con il motivo.
+     * tessere, per quanti soci scalano anche gli anni precedenti e fino a
+     * quale anno, e quali soci restano come sono, con il motivo.
      *
      * @api usato in configurazioni/_emesse-prima.blade.php
      *
-     * @return array{soci: int, quote: int, spostabili: int, bloccati: list<array{socio_id: string, nome: string, motivo: string}>}
+     * @return array{soci: int, quote: int, spostabili: int, soci_anni_precedenti: int, primo_anno: int, bloccati: list<array{socio_id: string, nome: string, motivo: string}>}
      */
     public function esame(Associazione $associazione, AnnoSociale $annoSociale, int $anno): array
     {
         $soci = self::query($associazione, $annoSociale, $anno)->distinct()->orderBy('socio_id')->pluck('socio_id');
-        $quoteTotali = 0;
+        $quoteTotali = $conPrecedenti = 0;
+        $primoAnno = $anno - 1;
         $bloccati = [];
 
         foreach ($soci->chunk(500) as $blocco) {
@@ -72,8 +75,12 @@ class TessereEmessePrima
             foreach ($blocco as $id) {
                 $quoteSocio = $quote->get($id, new Collection);
                 $quoteTotali += $this->registratePrima($quoteSocio, $annoSociale, $anno)->count();
-                $motivo = $this->motivo($tessere->get($id, new Collection), $quoteSocio, $annoSociale, $anno);
-                if ($motivo !== null) {
+                $anni = $this->anni($tessere->get($id, new Collection), $quoteSocio, $anno);
+                $motivo = $this->motivo($tessere->get($id, new Collection), $quoteSocio, $annoSociale, $anni);
+                if ($motivo === null) {
+                    $conPrecedenti += count($anni) > 1 ? 1 : 0;
+                    $primoAnno = min($primoAnno, $anni[0] - 1);
+                } else {
                     $socio = $nomi->get($id);
                     $bloccati[] = ['socio_id' => (string) $id, 'nome' => trim($socio?->cognome.' '.$socio?->nome), 'motivo' => $motivo];
                 }
@@ -81,7 +88,10 @@ class TessereEmessePrima
         }
         usort($bloccati, fn (array $a, array $b): int => strcasecmp($a['nome'], $b['nome']));
 
-        return ['soci' => $soci->count(), 'quote' => $quoteTotali, 'spostabili' => $soci->count() - count($bloccati), 'bloccati' => $bloccati];
+        return [
+            'soci' => $soci->count(), 'quote' => $quoteTotali, 'spostabili' => $soci->count() - count($bloccati),
+            'soci_anni_precedenti' => $conPrecedenti, 'primo_anno' => $primoAnno, 'bloccati' => $bloccati,
+        ];
     }
 
     /**
@@ -102,12 +112,14 @@ class TessereEmessePrima
     /**
      * "Valevano per l'anno prima": un socio per transazione, così un errore a
      * metà non lascia nessuno diviso fra due anni e si può ripetere.
+     * soci_anni_precedenti: per quanti sono scalati anche quelli; anni: quanti
+     * anni in tutto, per il socio che ne ha di più.
      *
-     * @return array{soci: int, tessere: int, quote: int}
+     * @return array{soci: int, tessere: int, quote: int, soci_anni_precedenti: int, anni: int}
      */
     public function passaAllAnnoPrima(Associazione $associazione, AnnoSociale $annoSociale, int $anno): array
     {
-        $fatto = ['soci' => 0, 'tessere' => 0, 'quote' => 0];
+        $fatto = ['soci' => 0, 'tessere' => 0, 'quote' => 0, 'soci_anni_precedenti' => 0, 'anni' => 0];
 
         foreach (self::query($associazione, $annoSociale, $anno)->distinct()->orderBy('socio_id')->pluck('socio_id') as $id) {
             $spostate = DB::transaction(fn (): ?array => $this->spostaSocio($associazione, $annoSociale, $anno, (string) $id), 3);
@@ -115,6 +127,8 @@ class TessereEmessePrima
                 $fatto['soci']++;
                 $fatto['tessere'] += $spostate['tessere'];
                 $fatto['quote'] += $spostate['quote'];
+                $fatto['soci_anni_precedenti'] += $spostate['anni'] > 1 ? 1 : 0;
+                $fatto['anni'] = max($fatto['anni'], $spostate['anni']);
             }
         }
 
@@ -125,66 +139,106 @@ class TessereEmessePrima
      * Rilegge tutto sotto lock, nell'ordine dei pagamenti (quota, poi socio):
      * un incasso o un'altra esecuzione arrivati nel frattempo contano.
      *
-     * @return array{tessere: int, quote: int}|null null se il socio resta com'è
+     * @return array{tessere: int, quote: int, anni: int}|null null se il socio resta com'è
      */
     private function spostaSocio(Associazione $associazione, AnnoSociale $annoSociale, int $anno, string $socioId): ?array
     {
         $quote = $this->quote($associazione, $anno, [$socioId])->lockForUpdate()->get();
         Socio::query()->withoutGlobalScopes()->whereKey($socioId)->lockForUpdate()->first(['id']);
         $tessere = $this->tessere($associazione, $anno, [$socioId])->lockForUpdate()->get();
+        $anni = $this->anni($tessere, $quote, $anno);
 
         if (! self::query($associazione, $annoSociale, $anno)->where('socio_id', $socioId)->lockForUpdate()->exists()
-            || $this->motivo($tessere, $quote, $annoSociale, $anno) !== null) {
+            || $this->motivo($tessere, $quote, $annoSociale, $anni) !== null) {
             return null;
         }
 
-        // Anche le annullate: una sola tessera rimasta nell'anno impedirebbe il rinnovo
-        $tessere = $tessere->where('anno_validita', $anno);
-        $daSpostare = $this->registratePrima($quote, $annoSociale, $anno);
-        $tutte = $daSpostare->count() === $quote->where('anno', $anno)->count();
-        $tessere->each(fn (Tessera $tessera) => $tessera->update(['anno_validita' => $anno - 1]));
-        $daSpostare->each(fn (Quota $quota) => $quota->update(['anno' => $anno - 1]));
-
-        // I solleciti si ritrovano per socio e anno: seguono la quota, così
-        // quella nuova non risulta già sollecitata
-        if ($daSpostare->isNotEmpty() && $tutte) {
-            PromemoriaInviato::query()->withoutGlobalScopes()->where('associazione_id', $associazione->id)->where('socio_id', $socioId)
-                ->where('tipo', SollecitoQuoteService::TIPO_SOLLECITO_QUOTA)->where('step', $anno)->update(['step' => $anno - 1]);
+        // Che cosa si sposta si decide prima di toccare gli anni. Anche le
+        // tessere annullate: una sola rimasta nell'anno impedirebbe il rinnovo
+        $daSpostare = [];
+        foreach ($anni as $a) {
+            $daSpostare[$a] = [$tessere->where('anno_validita', $a), $this->registratePrima($quote, $annoSociale, $a), $quote->where('anno', $a)->count()];
         }
 
-        return ['tessere' => $tessere->count(), 'quote' => $daSpostare->count()];
+        // Dal più vecchio: una sola tessera valida per socio e anno (vincolo unique)
+        $fatto = ['tessere' => 0, 'quote' => 0, 'anni' => count($anni)];
+        foreach ($daSpostare as $a => [$tessereAnno, $quoteAnno, $quoteTotali]) {
+            $tessereAnno->each(fn (Tessera $tessera) => $tessera->update(['anno_validita' => $a - 1]));
+            $quoteAnno->each(fn (Quota $quota) => $quota->update(['anno' => $a - 1]));
+            $fatto['tessere'] += $tessereAnno->count();
+            $fatto['quote'] += $quoteAnno->count();
+
+            // I solleciti si ritrovano per socio e anno: seguono la quota,
+            // così quella nuova non risulta già sollecitata
+            if ($quoteAnno->isNotEmpty() && $quoteAnno->count() === $quoteTotali) {
+                PromemoriaInviato::query()->withoutGlobalScopes()->where('associazione_id', $associazione->id)->where('socio_id', $socioId)
+                    ->where('tipo', SollecitoQuoteService::TIPO_SOLLECITO_QUOTA)->where('step', $a)->update(['step' => $a - 1]);
+            }
+        }
+
+        return $fatto;
     }
 
     /**
-     * Perché il socio non si può spostare, null se si può.
+     * Anni da scalare, dal più vecchio: quello scelto e i precedenti finché
+     * sono occupati da una tessera valida o da una quota.
      *
-     * @param  Collection<int, Tessera>  $tessere  dell'anno e di quello prima
-     * @param  Collection<int, Quota>  $quote  associative, dell'anno e di quello prima
+     * @param  Collection<int, Tessera>  $tessere
+     * @param  Collection<int, Quota>  $quote
+     * @return non-empty-list<int>
      */
-    private function motivo(Collection $tessere, Collection $quote, AnnoSociale $annoSociale, int $anno): ?string
+    private function anni(Collection $tessere, Collection $quote, int $anno): array
     {
-        $prima = $annoSociale->etichetta($anno - 1);
-        $valide = $tessere->where('stato', '<>', Tessera::STATO_ANNULLATA);
-
-        if ($valide->contains('anno_validita', $anno - 1)) {
-            return "ha già una tessera {$prima}";
-        }
-        if ($quote->contains('anno', $anno - 1)) {
-            return "ha già una quota {$prima}";
-        }
-        if ($valide->where('anno_validita', $anno)->count() > 1) {
-            return 'ha più tessere '.$annoSociale->etichetta($anno).': annulla quelle doppie';
+        $occupati = $tessere->where('stato', '<>', Tessera::STATO_ANNULLATA)->pluck('anno_validita')->merge($quote->pluck('anno'))->all();
+        $primo = $anno;
+        while (in_array($primo - 1, $occupati, true)) {
+            $primo--;
         }
 
-        foreach ($this->registratePrima($quote, $annoSociale, $anno)->whereNull('data_pagamento') as $quota) {
-            $motivo = match (true) {
-                CalcoloQuota::addebitoInCorso($quota) => 'la quota è in un addebito SEPA di cui manca l\'esito',
-                CalcoloQuota::checkoutInCorso($quota) => 'per la quota è aperto un pagamento online: riprova fra un giorno',
-                $quota->preavviso_decadenza_il !== null => 'per la quota è partito il preavviso di decadenza',
-                default => null,
-            };
-            if ($motivo !== null) {
-                return $motivo;
+        return range($primo, $anno);
+    }
+
+    /**
+     * Perché il socio non si può spostare, null se si può. Negli anni
+     * precedenti tutto deve essere nato prima dell'inizio del proprio anno:
+     * ciò che è nato dopo è già al posto giusto e tiene fermo il socio.
+     *
+     * @param  Collection<int, Tessera>  $tessere
+     * @param  Collection<int, Quota>  $quote  associative
+     * @param  non-empty-list<int>  $anni  da anni()
+     */
+    private function motivo(Collection $tessere, Collection $quote, AnnoSociale $annoSociale, array $anni): ?string
+    {
+        $ultimo = end($anni);
+
+        foreach (array_reverse($anni) as $anno) {
+            $scritto = $annoSociale->etichetta($anno);
+            $valide = $tessere->where('stato', '<>', Tessera::STATO_ANNULLATA)->where('anno_validita', $anno);
+            $prima = $this->registratePrima($quote, $annoSociale, $anno);
+
+            if ($valide->count() > 1) {
+                return "ha più tessere {$scritto}: annulla quelle doppie";
+            }
+            // Stesso criterio di query()
+            $giusta = $anno === $ultimo ? null : $valide->first(fn (Tessera $tessera): bool => ! $tessera->data_emissione->lt($annoSociale->inizio($anno))
+                || ! $tessera->data_scadenza->lt($annoSociale->fine($anno)));
+            if ($giusta !== null) {
+                return "la tessera {$scritto} vale davvero per quell'anno: emessa il {$giusta->data_emissione->format('d/m/Y')}, scade il {$giusta->data_scadenza->format('d/m/Y')}";
+            }
+            if ($anno !== $ultimo && $prima->count() < $quote->where('anno', $anno)->count()) {
+                return "la quota {$scritto} è stata registrata ad anno già iniziato";
+            }
+
+            foreach ($prima->whereNull('data_pagamento') as $quota) {
+                $motivo = match (true) {
+                    CalcoloQuota::addebitoInCorso($quota) => "la quota {$scritto} è in un addebito SEPA di cui manca l'esito",
+                    CalcoloQuota::checkoutInCorso($quota) => "per la quota {$scritto} è aperto un pagamento online: riprova fra un giorno",
+                    $quota->preavviso_decadenza_il !== null => "per la quota {$scritto} è partito il preavviso di decadenza",
+                    default => null,
+                };
+                if ($motivo !== null) {
+                    return $motivo;
+                }
             }
         }
 
@@ -210,13 +264,15 @@ class TessereEmessePrima
     }
 
     /**
+     * Dell'anno e di tutti i precedenti, come quote().
+     *
      * @param  array<int, string>  $soci
      * @return Builder<Tessera>
      */
     private function tessere(Associazione $associazione, int $anno, array $soci): Builder
     {
         return Tessera::query()->withoutGlobalScopes()->where('associazione_id', $associazione->id)
-            ->whereIn('socio_id', $soci)->whereIn('anno_validita', [$anno - 1, $anno])->orderBy('id');
+            ->whereIn('socio_id', $soci)->where('anno_validita', '<=', $anno)->orderBy('id');
     }
 
     /**
@@ -226,6 +282,6 @@ class TessereEmessePrima
     private function quote(Associazione $associazione, int $anno, array $soci): Builder
     {
         return Quota::query()->withoutGlobalScopes()->associative()->where('associazione_id', $associazione->id)
-            ->whereIn('socio_id', $soci)->whereIn('anno', [$anno - 1, $anno])->orderBy('id');
+            ->whereIn('socio_id', $soci)->where('anno', '<=', $anno)->orderBy('id');
     }
 }

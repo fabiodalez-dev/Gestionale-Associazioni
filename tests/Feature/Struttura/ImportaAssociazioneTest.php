@@ -295,6 +295,26 @@ class ImportaAssociazioneTest extends TestCase
         $this->assertNull(app(ImportaAssociazione::class)->esamina());
     }
 
+    public function test_i_dati_di_un_plugin_che_qui_manca_fermano_l_importazione(): void
+    {
+        $zip = $this->archivio();
+        $righe = json_decode((string) (function () use ($zip): string|false {
+            $archivio = new ZipArchive;
+            $archivio->open($zip);
+
+            return $archivio->getFromName('manifesto.json');
+        })(), true)['righe'];
+        $this->superAdmin();
+
+        // Vuota non perde niente: si può importare
+        $this->manomettiManifesto($zip, ['righe' => $righe + ['plugin_visite_visite' => 0]]);
+        $this->assertSame([], app(ImportaAssociazione::class)->esamina()['problemi'] ?? null);
+
+        $this->manomettiManifesto($zip, ['righe' => $righe + ['plugin_visite_visite' => 3]]);
+        $this->get(route('associazioni.importa'))->assertOk()->assertSee('plugin_visite_visite');
+        $this->post(route('associazioni.importa.avvia'), self::CONFERMA)->assertSessionHasErrors('archivio');
+    }
+
     public function test_un_indirizzo_gia_usato_si_dice_prima(): void
     {
         $this->archivio();

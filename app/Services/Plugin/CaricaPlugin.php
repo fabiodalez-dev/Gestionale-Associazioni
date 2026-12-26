@@ -6,6 +6,7 @@ use Composer\Autoload\ClassLoader;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\LostConnectionDetector;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Route as Rotta;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
@@ -27,6 +28,9 @@ class CaricaPlugin
 
     /** @var array<string, Manifesto> */
     private array $caricati = [];
+
+    /** @var list<Rotta> */
+    private array $rotteDellaProva = [];
 
     private ?string $inAvvio = null;
 
@@ -56,7 +60,9 @@ class CaricaPlugin
         }
         if ($prova !== '') {
             // Senza rete: un errore deve far fallire il processo della prova
+            $prima = array_map(spl_object_id(...), Route::getRoutes()->getRoutes());
             $this->avvia($this->catalogo->trova($prova));
+            $this->rotteDellaProva = array_values(array_filter(Route::getRoutes()->getRoutes(), fn (Rotta $r): bool => ! in_array(spl_object_id($r), $prima, true)));
         }
     }
 
@@ -64,6 +70,12 @@ class CaricaPlugin
     public function caricati(): array
     {
         return $this->caricati;
+    }
+
+    /** @return list<Rotta> tutte quelle aggiunte dal plugin in prova, anche fuori da routes/pannello.php */
+    public function rotteDellaProva(): array
+    {
+        return $this->rotteDellaProva;
     }
 
     /**
@@ -79,7 +91,7 @@ class CaricaPlugin
         for ($errore = $e; $errore !== null; $errore = $errore->getPrevious()) {
             $nome = $this->colpevole($errore);
             if ($nome !== null) {
-                if (! $this->nelleSuePagine($nome) && ! $this->databaseFermo($errore)) {
+                if (! $this->nelleSuePagine($nome) && ! self::databaseFermo($errore)) {
                     $this->ferma($nome, $errore->getMessage());
                 }
 
@@ -110,14 +122,19 @@ class CaricaPlugin
     private function caricaAcceso(string $nome, array $acceso): void
     {
         try {
-            $plugin = $this->catalogo->trova($nome);
+            try {
+                $plugin = $this->catalogo->trova($nome);
+            } catch (PluginNonValido) {
+                // La cartella si sta forse sostituendo: resta acceso, e plugin:verifica lo riprova
+                return;
+            }
             // Cambiato il plugin o il gestionale: aspetta plugin:verifica
             if ($acceso === ['versione' => $plugin->versione, 'gestionale' => $this->catalogo->versioneGestionale()]) {
                 $this->avvia($plugin);
             }
         } catch (Throwable $e) {
             // Con il database fermo non c'entra il plugin: alla prossima richiesta ci si riprova
-            if (! $this->databaseFermo($e)) {
+            if (! self::databaseFermo($e)) {
                 $this->ferma($nome, $e->getMessage());
             }
         } finally {
@@ -190,7 +207,8 @@ class CaricaPlugin
         File::delete([$this->app->getCachedRoutesPath(), $this->app->getCachedConfigPath(), $this->app->getCachedEventsPath()]);
     }
 
-    private function databaseFermo(Throwable $e): bool
+    /** Il database che non risponde non dice niente su un plugin. */
+    public static function databaseFermo(Throwable $e): bool
     {
         // 1040, 1203 e 1226: troppi collegamenti insieme, frequente sugli hosting condivisi
         return $e instanceof PDOException
@@ -216,6 +234,10 @@ class CaricaPlugin
 
     private function pluginDelFile(string $file): ?string
     {
+        // Di una vista si guarda il sorgente, che Blade scrive in fondo a quella compilata
+        if (str_starts_with($file, config('view.compiled').DIRECTORY_SEPARATOR) && preg_match('#/\*\*PATH (.+) ENDPATH\*\*/#', (string) @file_get_contents($file), $sorgente) === 1) {
+            $file = $sorgente[1];
+        }
         foreach ($this->caricati as $nome => $plugin) {
             // __FILE__ ha il percorso vero: la cartella può essere un collegamento
             if (str_starts_with($file, $plugin->cartella.'/') || str_starts_with($file, realpath($plugin->cartella).'/')) {

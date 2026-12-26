@@ -19,7 +19,7 @@
 @php($stati = ['acceso' => ['Acceso', 'success'], 'spento' => ['Spento', 'secondary'], 'fermato' => ['Fermato per un errore', 'danger'], 'da verificare' => ['In attesa della verifica', 'warning'], 'non valido' => ['Non valido', 'danger']])
 @forelse ($plugin as $nome => $p)
     @php($m = $p['manifesto'])
-    @php($inUso = in_array($p['stato'], ['acceso', 'da verificare'], true) || ($m === null && $p['acceso']))
+    @php($inUso = $p['acceso'])
     <div class="card mb-4" data-testid="plugin-{{ $nome }}"><div class="card-body">
         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
             <h2 class="h5 mb-0">{{ $m->titolo ?? $nome }}</h2>

@@ -85,9 +85,9 @@ class UpdateServiceFlussoTest extends TestCase
         $z->open($this->pacchetto);
         $z->addFromString('gestionale-associazioni/plugins/.htaccess', 'del pacchetto');
         $z->close();
-        // Al posto di artisan: scrive con che comando è partito e se il sito era ancora fermo
+        // Al posto di artisan: scrive con che comando è partito, se il sito era ancora fermo e se l'aggiornamento era ancora aperto
         File::put($this->root.'/storage/app/plugin.json', '{}');
-        $artisan = '<?php file_put_contents(__DIR__."/storage/app/partito.txt", $argv[1].(is_file(__DIR__."/storage/framework/down") ? " in manutenzione" : ""));';
+        $artisan = '<?php file_put_contents(__DIR__."/storage/app/partito.txt", $argv[1].(is_file(__DIR__."/storage/framework/down") ? " in manutenzione" : "").(glob(__DIR__."/storage/app/updates/filebackup_*") ? " con la copia dei file" : ""));';
         $z->open($this->pacchetto);
         $z->addFromString('gestionale-associazioni/artisan', $artisan);
         $z->close();

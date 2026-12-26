@@ -41,7 +41,7 @@ class RevisoreTest extends TestCase
         $this->configuraTenant();
         $this->associazione->update(['attiva' => true]);
         $this->associazione->impostazioni(AsdSettings::class)->aggiorna(['attiva' => true]);
-        $this->socia = $this->creaSocio(['nome' => 'Lucia', 'cognome' => 'Bianchi', 'codice_fiscale' => 'BNCLCU80A41H501X', 'email' => 'lucia@example.org']);
+        $this->socia = $this->creaSocio(['nome' => 'Lucia', 'cognome' => 'Bianchi', 'codice_fiscale' => 'BNCLCU80A41H501X', 'email' => 'chi-dona@example.org']);
         $this->revisore = $this->staff('revisore');
         $this->come($this->revisore);
     }
@@ -132,12 +132,12 @@ class RevisoreTest extends TestCase
 
     public function test_donazioni_senza_email_e_codice_fiscale(): void
     {
-        Donazione::factory()->pagata()->create(['associazione_id' => $this->associazione->id, 'donatore_nome' => 'Lucia Bianchi', 'donatore_email' => 'lucia@example.org']);
+        Donazione::factory()->pagata()->create(['associazione_id' => $this->associazione->id, 'donatore_nome' => 'Lucia Bianchi', 'donatore_email' => 'chi-dona@example.org']);
         DonazioneRicorrente::query()->create(['associazione_id' => $this->associazione->id, 'donatore_nome' => '', 'donatore_email' => 'ida@example.org', 'importo' => 10, 'stato' => DonazioneRicorrente::STATO_ATTIVA]);
-        $this->get(route('donazioni.index'))->assertOk()->assertSee('Lucia Bianchi')->assertDontSee('lucia@example.org')->assertDontSee('ida@example.org');
+        $this->get(route('donazioni.index'))->assertOk()->assertSee('Lucia Bianchi')->assertDontSee('chi-dona@example.org')->assertDontSee('ida@example.org');
 
         $this->come($this->staff('tesoriere'));
-        $this->get(route('donazioni.index'))->assertOk()->assertSee('lucia@example.org')->assertSee('ida@example.org');
+        $this->get(route('donazioni.index'))->assertOk()->assertSee('chi-dona@example.org')->assertSee('ida@example.org');
     }
 
     public function test_compensi_e_fatture_senza_recapiti(): void

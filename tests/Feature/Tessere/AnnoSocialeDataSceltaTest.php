@@ -238,8 +238,17 @@ class AnnoSocialeDataSceltaTest extends TestCase
 
         $csv = $this->get(route('tessere.export'))->assertOk()->streamedContent();
         $this->assertStringContainsString('2026/2027', $csv);
+    }
+
+    public function test_l_anno_e_per_esteso_nell_area_soci(): void
+    {
+        $this->dal(15, 10);
+        $socio = $this->socio();
+        app(TesseraAutomaticaService::class)->creaPerAnnoCorrente($socio);
+        $this->quota($socio);
 
         $this->actingAs($socio, 'socio');
+        $this->get(route('area-soci.dashboard'))->assertOk()->assertSee('Tessera socio 2026/2027');
         $this->get(route('area-soci.tessere'))->assertOk()->assertSee('2026/2027')->assertSee('Anno sociale');
         $this->get(route('area-soci.quote'))->assertOk()->assertSee('2026/2027');
     }
@@ -334,7 +343,7 @@ class AnnoSocialeDataSceltaTest extends TestCase
         $prolunga()->assertNotFound();
         $this->dal(15, 10);
 
-        $operatore = Utente::factory()->create(['associazione_id' => $this->associazione->id]);
+        $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
         $operatore->assignRole('operatore');
         $prolunga($operatore)->assertForbidden();
         $this->assertSame('2026-12-31', $scadenza($dopo));
@@ -347,7 +356,7 @@ class AnnoSocialeDataSceltaTest extends TestCase
 
     public function test_chi_non_gestisce_le_configurazioni_non_cambia_l_anno(): void
     {
-        $operatore = Utente::factory()->create(['associazione_id' => $this->associazione->id]);
+        $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
         $operatore->assignRole('operatore');
 
         $this->salva([], $operatore)->assertForbidden();
@@ -361,8 +370,8 @@ class AnnoSocialeDataSceltaTest extends TestCase
         $super->assignRole('super_admin');
 
         $this->actingAs($super)->put(route('associazioni.update', $this->associazione), [
-            'nome' => 'Circolo Nuovo', 'tipo_scadenza_default' => 'solare', 'attiva' => '1',
-        ]);
+            'nome' => 'Circolo Nuovo', 'email' => $this->associazione->email, 'tipo_scadenza_default' => 'solare', 'giorni_notifica_scadenza' => 30, 'attiva' => '1',
+        ])->assertSessionHasNoErrors();
 
         $scelte = $this->associazione->fresh()->tesseramento();
         $this->assertSame(['Circolo Nuovo', 'sociale', 15, 10], [$this->associazione->fresh()->nome, $scelte->tipo_scadenza_default, $scelte->anno_sociale_giorno, $scelte->anno_sociale_mese]);

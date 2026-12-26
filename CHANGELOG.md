@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.16.0] - 2026-12-26
+
+Anno sociale con la data che vuoi, domande di iscrizione su carta nella seduta di ammissione, registro modifiche completo, dettatura vocale, più documenti nel cestino insieme. 2 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione.
+
 ### Novità
 
 - **Domande di iscrizione su carta nella seduta di ammissione.** Chi presenta la domanda su carta e viene inserito a mano «In Attesa» ora entra nella seduta con gli altri. In «Richieste iscrizione», sotto «Domande presentate su carta», scrivi la data del foglio firmato: da lì vale tutto ciò che vale per le domande dal sito, cioè voto, esito, PDF, data di iscrizione dalla delibera, libro soci e quota da pagare. L'email non è obbligatoria: se manca, la pagina ricorda di comunicare l'esito a mano, e un ricorso arrivato a mano o per posta si registra con il giorno in cui è arrivato. Con una domanda in attesa «Approva pre-iscrizione» e «Rifiuta» nella scheda del socio si fermano, perché la decisione è una sola. **Per chi è respinto si sceglie se eliminare la scheda o conservarla come «Non ammesso»**: resta fuori da libro soci, elenchi, conteggi e comunicazioni, e dopo il tempo scelto in «Registri privacy → Conservazione» (12 mesi in partenza) viene segnalata alla segreteria, che conferma la cancellazione (#260).

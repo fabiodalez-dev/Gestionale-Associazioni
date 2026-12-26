@@ -261,7 +261,8 @@ final class TipiAttivita
             'Eventi' => [
                 'Evento' => new TipoAttivita(Evento::class, Evento::class, ['titolo'], rotta: 'eventi.partecipanti.index'),
                 'Tariffa di un evento' => new TipoAttivita(TariffaEvento::class, Evento::class, ['nome'], 'evento'),
-                'Partecipante' => new TipoAttivita(EventoPartecipante::class, Evento::class, di: 'evento'),
+                // Il suo scope guarda la sede del socio: qui conta anche quella dell'evento
+                'Partecipante' => new TipoAttivita(EventoPartecipante::class, Evento::class, di: 'evento', sede: ['evento_id', Evento::class]),
             ],
             'Sport e corsi' => [
                 'Corso' => new TipoAttivita(Corso::class, Corso::class, ['nome'], rotta: 'corsi.show'),

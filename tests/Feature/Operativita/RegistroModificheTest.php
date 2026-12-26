@@ -14,6 +14,7 @@ use App\Models\Donazione;
 use App\Models\EmailQueue;
 use App\Models\Esportazione;
 use App\Models\Evento;
+use App\Models\EventoPartecipante;
 use App\Models\ModelloEsportazione;
 use App\Models\Movimento;
 use App\Models\Prenotazione;
@@ -409,6 +410,20 @@ class RegistroModificheTest extends TestCase
         $this->assertStringContainsString('Seduta di ammissione', $tutto);
         $this->assertStringContainsString('Consegna di materiale', $tutto);
         $this->assertSame(5, substr_count($this->csv($this->admin, ['modello' => 'Ricevuta']), ';Creazione;'));
+    }
+
+    public function test_partecipante_della_sede_a_un_evento_di_un_altra(): void
+    {
+        $sedi = array_map(fn (string $nome) => Sede::query()->create(['associazione_id' => $this->associazione->id, 'nome' => $nome]), ['A', 'B']);
+        $socio = $this->socio(['sede_id' => $sedi[0]->id]);
+        [$suo, $altrui] = array_map(fn (Sede $sede): string => EventoPartecipante::query()->create([
+            'associazione_id' => $this->associazione->id,
+            'evento_id' => Evento::factory()->create(['associazione_id' => $this->associazione->id, 'sede_id' => $sede->id])->id,
+            'socio_id' => $socio->id,
+        ])->id, $sedi);
+        $viste = $this->pagina($this->staff(['presidente'], $sedi[0]), ['modello' => 'Partecipante'])->viewData('attivita')->pluck('subject_id');
+        $this->assertContains($suo, $viste);
+        $this->assertNotContains($altrui, $viste);
     }
 
     public function test_tipi_riservati_e_fascicoli_altrui_come_nelle_loro_pagine(): void

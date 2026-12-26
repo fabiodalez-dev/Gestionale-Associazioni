@@ -14,6 +14,8 @@ use App\Models\Donazione;
 use App\Models\EmailQueue;
 use App\Models\Esportazione;
 use App\Models\Evento;
+use App\Models\EventoPartecipante;
+use App\Models\FatturaEmessa;
 use App\Models\ModelloEsportazione;
 use App\Models\Movimento;
 use App\Models\Prenotazione;
@@ -94,6 +96,19 @@ class RegistroModificheTest extends TestCase
     private function socio(array $extra = []): Socio
     {
         return Socio::factory()->create($extra + ['associazione_id' => $this->associazione->id, 'nome' => 'Mario', 'cognome' => 'Bassi', 'stato' => Socio::STATO_ATTIVO]);
+    }
+
+    /** Una ricevuta con la sua riga nel registro, che la scrivono i servizi e non il modello. */
+    private function ricevuta(?Socio $socio, ?Evento $evento): string
+    {
+        $ricevuta = Ricevuta::factory()->create([
+            'associazione_id' => $this->associazione->id, 'anno' => 2026,
+            'quota_id' => $socio === null ? null : Quota::factory()->pagata()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id])->id,
+            'prenotazione_id' => $evento === null ? null : Prenotazione::factory()->create(['associazione_id' => $this->associazione->id, 'evento_id' => $evento->id])->id,
+        ]);
+        activity()->performedOn($ricevuta)->event('created')->log('created');
+
+        return $ricevuta->id;
     }
 
     /**
@@ -259,6 +274,7 @@ class RegistroModificheTest extends TestCase
         // ...ma non nel registro di un altro tenant
         $altra = Associazione::factory()->create();
         $adminAltrui = Utente::factory()->adminAssociazione()->create(['associazione_id' => $altra->id]);
+        $adminAltrui->assignRole('admin_associazione');
         $altrui = $this->actingAs($adminAltrui)->get('/registro-modifiche?azione=deleted&modello=Tessera');
         $altrui->assertOk();
         $this->assertEmpty($altrui->viewData('attivita')->items());
@@ -324,11 +340,28 @@ class RegistroModificheTest extends TestCase
         activity('accessi')->causedBy($this->admin)->performedOn($socio)->event('consultato')->log('Scheda riservata del minore aperta');
 
         $presidente = $this->staff(['presidente']);
-        $this->pagina($presidente)->assertDontSee('Consultazione')->assertDontSee('Infortunio')->assertDontSee('Scheda riservata');
-        $this->assertStringNotContainsString('Consultazione', $this->csv($presidente));
+        $pagina = $this->pagina($presidente)->assertDontSee('Infortunio')->assertDontSee('Scheda riservata');
+        $this->assertNotContains('Consultazione', array_column($pagina->viewData('righe'), 'azione'));
+        $this->assertStringNotContainsString(';Consultazione;', $this->csv($presidente));
 
         $this->pagina($this->staff(['presidente', 'referente_minori']))->assertSee('Scheda riservata di un minore')->assertDontSee('Infortunio');
         $this->pagina($this->admin, ['area' => 'Dati riservati'])->assertSee('Infortunio')->assertSee('Scheda riservata di un minore')->assertDontSee('Bassi');
+    }
+
+    public function test_i_recapiti_dentro_un_campo_seguono_il_permesso(): void
+    {
+        $fattura = FatturaEmessa::query()->forceCreate(['associazione_id' => $this->associazione->id, 'data' => '2026-03-01', 'righe' => [], 'aliquota_iva' => 22]);
+        activity()->performedOn($fattura)->event('updated')->withChanges(['attributes' => ['cliente' => ['nome' => 'Rosa Conti', 'indirizzo' => 'Via Larga 3', 'dati' => ['codice_fiscale' => 'CNTRSO80A41H501X', 'token' => 'segretissimo']]], 'old' => ['cliente' => null]])->log('updated');
+        $revisore = $this->staff(['revisore']);
+        $revisore->givePermissionTo('struttura.view');
+        $this->assertFalse($revisore->vedeRecapiti());
+        foreach ([[$revisore, false], [$this->admin, true]] as [$chi, $vede]) {
+            $csv = $this->csv($chi, ['modello' => 'Fattura emessa']);
+            $this->assertStringContainsString('Rosa Conti', $csv);
+            $this->assertSame($vede, str_contains($csv, 'Via Larga 3'));
+            $this->assertStringNotContainsString('segretissimo', $csv);
+        }
+        $this->assertStringNotContainsString('CNTRSO80A41H501X', $this->csv($revisore));
     }
 
     public function test_i_limiti_dei_singoli_moduli_valgono_anche_qui(): void
@@ -379,15 +412,15 @@ class RegistroModificheTest extends TestCase
             $socio = $this->socio(['cognome' => $cognome, 'sede_id' => $sede->id]);
             $evento = Evento::factory()->create(['associazione_id' => $this->associazione->id, 'sede_id' => $sede->id]);
             $righe[$cognome] = [
-                Ricevuta::factory()->create(['quota_id' => Quota::factory()->pagata()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id])->id, 'importo' => 41])->id,
-                Ricevuta::factory()->create(['associazione_id' => $this->associazione->id, 'quota_id' => null, 'anno' => 2026, 'importo' => 42, 'prenotazione_id' => Prenotazione::factory()->create(['evento_id' => $evento->id])->id])->id,
+                $this->ricevuta($socio, null),
+                $this->ricevuta(null, $evento),
                 Account::factory()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Account', 'cognome' => $cognome, 'socio_id' => $socio->id])->id,
             ];
             $articolo = ArticoloMateriale::query()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Maglia '.$cognome]);
             ConsegnaMateriale::query()->create(['associazione_id' => $this->associazione->id, 'articolo_id' => $articolo->id, 'socio_id' => $socio->id]);
         }
         // Collegata a tutte e due: basta quella che non vede
-        $mista = Ricevuta::factory()->create(['quota_id' => Quota::factory()->pagata()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio(['sede_id' => $a->id])->id])->id, 'prenotazione_id' => Prenotazione::query()->whereRelation('evento', 'sede_id', $b->id)->sole()->id])->id;
+        $mista = $this->ricevuta($this->socio(['sede_id' => $a->id]), Evento::factory()->create(['associazione_id' => $this->associazione->id, 'sede_id' => $b->id]));
         $seduta = SedutaAmmissione::query()->forceCreate(['associazione_id' => $this->associazione->id, 'riunione_id' => Riunione::factory()->create(['associazione_id' => $this->associazione->id])->id])->id;
         $presidente = $this->staff(['presidente'], $a);
 
@@ -409,6 +442,20 @@ class RegistroModificheTest extends TestCase
         $this->assertStringContainsString('Seduta di ammissione', $tutto);
         $this->assertStringContainsString('Consegna di materiale', $tutto);
         $this->assertSame(5, substr_count($this->csv($this->admin, ['modello' => 'Ricevuta']), ';Creazione;'));
+    }
+
+    public function test_partecipante_della_sede_a_un_evento_di_un_altra(): void
+    {
+        $sedi = array_map(fn (string $nome) => Sede::query()->create(['associazione_id' => $this->associazione->id, 'nome' => $nome]), ['A', 'B']);
+        $socio = $this->socio(['sede_id' => $sedi[0]->id]);
+        [$suo, $altrui] = array_map(fn (Sede $sede): string => EventoPartecipante::query()->create([
+            'associazione_id' => $this->associazione->id,
+            'evento_id' => Evento::factory()->create(['associazione_id' => $this->associazione->id, 'sede_id' => $sede->id])->id,
+            'socio_id' => $socio->id,
+        ])->id, $sedi);
+        $viste = $this->pagina($this->staff(['presidente'], $sedi[0]), ['modello' => 'Partecipante'])->viewData('attivita')->pluck('subject_id');
+        $this->assertContains($suo, $viste);
+        $this->assertNotContains($altrui, $viste);
     }
 
     public function test_tipi_riservati_e_fascicoli_altrui_come_nelle_loro_pagine(): void

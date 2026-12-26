@@ -185,6 +185,9 @@ class TipiAttivitaTest extends TestCase
                 $this->assertSame([$etichetta, null, null], array_values(array_intersect_key($registro->presenta(new Collection([$riga]))[1], array_flip(['tipo', 'nome', 'url']))));
             }
         }
+        // Le sedi contano su chi è collegato, non su chi si passa
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($admin);
         $this->assertCount(count(TipiAttivita::tutti()), array_merge(...array_values((new RegistroAttivita($admin, $associazione->id))->aree)));
     }
 

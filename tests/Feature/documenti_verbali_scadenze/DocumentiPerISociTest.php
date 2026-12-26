@@ -46,6 +46,7 @@ class DocumentiPerISociTest extends TestCase
     {
         parent::setUp();
         Storage::fake('local');
+        Storage::fake('media_private');
         Notification::fake();
         $this->seed(RolesSeeder::class);
         Carbon::setTestNow('2026-11-10 10:00:00');
@@ -207,10 +208,18 @@ class DocumentiPerISociTest extends TestCase
         $this->post(route('verbali.visibilita', $direttivo), ['visibile_ai_soci' => '1'])->assertSessionHas('error');
         $this->post(route('verbali.visibilita', $bozza), ['visibile_ai_soci' => '1'])->assertSessionHas('error');
         $this->get(route('verbali.index'))->assertOk()->assertSee('Per i soci');
+        // La segreteria legge i nomi degli allegati, i soci no: restano riservati
+        $verbale->addMediaFromString('Bilancio')->usingFileName('bilancio-riservato.txt')->toMediaCollection(Verbale::COLLEZIONE_ALLEGATI);
+        $allegati = null;
+        View::composer('documenti-verbali-scadenze.verbali.pdf', function ($vista) use (&$allegati): void {
+            $allegati = $vista->getData()['allegati'];
+        });
         $this->get(route('verbali.pdf', $verbale))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertCount(1, $allegati);
 
         $this->come($this->socio)->get(route('area-soci.documenti'))->assertSee('Assemblea di primavera')->assertDontSee('Direttivo di maggio')->assertDontSee('Bozza');
         $this->get(route('area-soci.verbali.pdf', $verbale))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertSame([], $allegati);
         $this->get(route('area-soci.verbali.pdf', $direttivo))->assertNotFound();
 
         $this->come($this->admin)->put(route('verbali.update', $verbale), ['titolo' => 'Assemblea di primavera', 'data_riunione' => '2026-04-20', 'tipo_riunione' => 'Assemblea Ordinaria', 'deliberazioni' => 'Testo diverso.'])->assertSessionHasNoErrors();

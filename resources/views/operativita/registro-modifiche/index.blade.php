@@ -41,7 +41,7 @@
                         <option value="">Tutte</option>
                         @foreach ($azioni as $az)
                             <option value="{{ $az }}" @selected($filtri['azione'] === $az)>
-                                {{ ['created' => 'Creazione', 'updated' => 'Modifica', 'deleted' => 'Eliminazione', 'restored' => 'Ripristino'][$az] ?? $az }}
+                                {{ ['created' => 'Creazione', 'updated' => 'Modifica', 'deleted' => 'Eliminazione', 'restored' => 'Ripristino', 'riaperto' => 'Riapertura'][$az] ?? $az }}
                             </option>
                         @endforeach
                     </select>
@@ -88,6 +88,7 @@
                                 'updated' => 'primary',
                                 'deleted' => 'danger',
                                 'restored' => 'info',
+                                'riaperto' => 'warning',
                                 default => 'secondary',
                             };
                             // Questa versione di activitylog salva il diff in attribute_changes
@@ -109,7 +110,7 @@
                             </td>
                             <td>
                                 <span class="badge bg-{{ $badgeAzione }}">
-                                    {{ ['created' => 'Creazione', 'updated' => 'Modifica', 'deleted' => 'Eliminazione', 'restored' => 'Ripristino'][$log->event] ?? ($log->event ?: $log->description) }}
+                                    {{ ['created' => 'Creazione', 'updated' => 'Modifica', 'deleted' => 'Eliminazione', 'restored' => 'Ripristino', 'riaperto' => 'Riapertura'][$log->event] ?? ($log->event ?: $log->description) }}
                                 </span>
                             </td>
                             <td class="small">
@@ -117,7 +118,14 @@
                                 <div class="text-muted text-truncate" style="max-width: 180px" title="{{ $log->subject_id }}">{{ $log->subject_id }}</div>
                             </td>
                             <td class="small">
-                                @if ($campi === [])
+                                @if ($log->event === 'riaperto')
+                                    Firme annullate:
+                                    <ul class="list-unstyled mb-0">
+                                        @foreach ($log->properties['firme_annullate'] ?? [] as $firma)
+                                            <li>{{ $firma['firmatario'] ?? '' }} <span class="text-muted">({{ $firma['firma'] ?? '' }})</span></li>
+                                        @endforeach
+                                    </ul>
+                                @elseif ($campi === [])
                                     <span class="text-muted">—</span>
                                 @else
                                     <ul class="list-unstyled mb-0">

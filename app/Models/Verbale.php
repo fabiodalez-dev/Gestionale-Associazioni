@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Validation\ValidationException;
 use Spatie\MediaLibrary\HasMedia;
 
 class Verbale extends Model implements HasMedia
@@ -30,6 +31,9 @@ class Verbale extends Model implements HasMedia
 
     /** I soli verbali che si possono mostrare a tutti i soci. */
     public const ASSEMBLEE = ['Assemblea Ordinaria', 'Assemblea Straordinaria'];
+
+    /** Campi che le persone leggono e firmano: dalla prima firma non cambiano più. */
+    public const TESTO = ['titolo', 'numero', 'anno', 'data_riunione', 'tipo_riunione', 'presenti', 'ordine_del_giorno', 'deliberazioni'];
 
     protected $table = 'verbali';
 
@@ -61,6 +65,40 @@ class Verbale extends Model implements HasMedia
             'data_approvazione' => 'date',
             'visibile_ai_soci' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::updating(function (Verbale $verbale): void {
+            if ($verbale->isDirty(self::TESTO)) {
+                $verbale->controllaNonFirmato();
+            }
+        });
+        static::deleting(function (Verbale $verbale): void {
+            if (! $verbale->trashed()) {
+                $verbale->controllaNonFirmato();
+            }
+        });
+    }
+
+    /** Almeno una firma, con codice o su carta. */
+    public function firmato(): bool
+    {
+        return $this->firmatari()->withoutGlobalScopes()->whereNotNull('firmato_at')->exists();
+    }
+
+    /** @throws ValidationException */
+    public function controllaNonFirmato(): void
+    {
+        if ($this->firmato()) {
+            throw ValidationException::withMessages(['verbale' => 'Il verbale è già firmato: testo e allegati non si cambiano. Per correggerlo usa «Riapri», che annulla le firme.']);
+        }
+    }
+
+    /** Come si chiama nelle email e nella pagina di firma. */
+    public function nomeCompleto(): string
+    {
+        return ($this->numero_completo === null ? 'Verbale' : 'Verbale n. '.$this->numero_completo).': '.$this->titolo;
     }
 
     /**
@@ -123,6 +161,16 @@ class Verbale extends Model implements HasMedia
     public function scopePerSoci(Builder $query): Builder
     {
         return $query->where('visibile_ai_soci', true)->where('approvato', true)->whereIn('tipo_riunione', self::ASSEMBLEE);
+    }
+
+    /**
+     * Verbali di un anno: i più vecchi non hanno numero né anno, conta la riunione.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeDellAnno(Builder $query, int $anno): void
+    {
+        $query->where(fn (Builder $q) => $q->where('anno', $anno)->orWhere(fn (Builder $v) => $v->whereNull('anno')->whereYear('data_riunione', $anno)));
     }
 
     /**

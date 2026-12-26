@@ -40,6 +40,7 @@ use App\Models\Sinistro;
 use App\Models\Socio;
 use App\Models\SquadraMembro;
 use App\Models\Utente;
+use App\Models\VerbaleFirmatario;
 use App\Models\VolontarioRegistro;
 use App\Services\Asd\SchedeMinori;
 use App\Support\OraItaliana;
@@ -103,6 +104,8 @@ class DatiPersonali
                 ->map(fn (ConsegnaMateriale $c) => $this->riga($c, ['articolo' => $c->articolo?->nome], ['articolo_id']))->all(),
             'documenti_firmati' => FirmaDocumento::query()->withoutGlobalScopes()->with(['richiesta' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->get()
                 ->map(fn (FirmaDocumento $f) => $this->riga($f, ['documento' => $f->richiesta?->titolo], ['richiesta_id', 'codice', 'tentativi', 'codici_oggi', 'codici_il']))->all(),
+            'verbali_firmati' => VerbaleFirmatario::query()->withoutGlobalScopes()->with(['verbale' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->get()
+                ->map(fn (VerbaleFirmatario $f) => $this->riga($f, ['verbale' => $f->verbale?->nomeCompleto()], ['verbale_id', 'codice', 'codice_scade_il', 'tentativi', 'codici_oggi', 'codici_il']))->all(),
             'lettere_su_carta' => LetteraDestinatario::query()->withoutGlobalScopes()->with(['lettera' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->get()
                 ->map(fn (LetteraDestinatario $d) => ['oggetto' => $d->lettera?->oggetto, 'preparata_il' => $d->created_at?->toIso8601String(), 'importo' => $d->importo])->all(),
             'dispositivi_notifiche' => $this->righe(IscrizionePush::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->get(), ['impronta', 'p256dh', 'auth']),

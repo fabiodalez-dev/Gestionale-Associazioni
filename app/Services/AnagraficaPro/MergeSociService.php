@@ -43,6 +43,7 @@ use App\Models\StoricoAttivitaSocio;
 use App\Models\Tessera;
 use App\Models\TesseramentoSportivo;
 use App\Models\Utente;
+use App\Models\VerbaleFirmatario;
 use App\Models\VolontarioRegistro;
 use App\Services\Asd\CorsiService;
 use App\Services\Attestati\AttestatiPartecipazione;
@@ -341,6 +342,8 @@ class MergeSociService
                 }
                 $firma->update(['socio_id' => $principale->id]);
             }
+
+            VerbaleFirmatario::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)->where('socio_id', $duplicato->id)->update(['socio_id' => $principale->id]);
 
             // Prenotazioni: viaggiano con l'account pubblico collegato al socio
             // (accounts.socio_id unique) — si re-collega l'account del duplicato

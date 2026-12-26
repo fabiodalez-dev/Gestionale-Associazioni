@@ -3,6 +3,8 @@
 use App\Http\Controllers\DocumentiVerbaliScadenze\ConsultazioneController;
 use App\Http\Controllers\DocumentiVerbaliScadenze\DocumentoController;
 use App\Http\Controllers\DocumentiVerbaliScadenze\DocumentoSocioController;
+use App\Http\Controllers\DocumentiVerbaliScadenze\FirmaVerbaleController;
+use App\Http\Controllers\DocumentiVerbaliScadenze\LibroVerbaliController;
 use App\Http\Controllers\DocumentiVerbaliScadenze\ScadenzaController;
 use App\Http\Controllers\DocumentiVerbaliScadenze\VerbaleController;
 use App\Http\Controllers\FrontendPubblico\TrasparenzaController;
@@ -53,12 +55,17 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::get('/', [VerbaleController::class, 'index'])->name('index');
         Route::post('/', [VerbaleController::class, 'store'])->name('store');
         Route::get('cestino', [VerbaleController::class, 'cestino'])->name('cestino');
+        // Libro dei verbali: preparato in coda, link firmato dalla notifica
+        Route::post('libro', [LibroVerbaliController::class, 'store'])->name('libro.store');
+        Route::get('libro/{lotto}/scarica', [LibroVerbaliController::class, 'scarica'])->whereUuid('lotto')->middleware('signed')->name('libro.scarica');
         Route::post('{id}/ripristina', [VerbaleController::class, 'ripristina'])->name('ripristina');
         Route::delete('{id}/definitivo', [VerbaleController::class, 'eliminaDefinitivamente'])->name('elimina-definitivamente');
         Route::post('{verbale}/approva', [VerbaleController::class, 'approva'])->name('approva');
         Route::post('{verbale}/visibilita', [VerbaleController::class, 'visibilita'])->name('visibilita');
+        Route::post('{verbale}/riapri', [VerbaleController::class, 'riapri'])->name('riapri');
         Route::get('{verbale}/pdf', [VerbaleController::class, 'pdf'])->name('pdf');
         Route::post('{verbale}/firmatari', [VerbaleController::class, 'storeFirmatario'])->name('firmatari.store');
+        Route::post('{verbale}/firmatari/{firmatario}/invita', [VerbaleController::class, 'invitaFirmatario'])->name('firmatari.invita');
         Route::post('{verbale}/firmatari/{firmatario}/firma', [VerbaleController::class, 'firmaFirmatario'])->name('firmatari.firma');
         Route::delete('{verbale}/firmatari/{firmatario}', [VerbaleController::class, 'destroyFirmatario'])->name('firmatari.destroy');
         Route::put('{verbale}', [VerbaleController::class, 'update'])->name('update');
@@ -99,6 +106,17 @@ Route::get('condivisi/documenti-socio/{id}', [DocumentoSocioController::class, '
 Route::get('condivisi/copie/{id}', [DocumentiSociController::class, 'copia'])
     ->middleware(['signed', 'throttle:30,1'])
     ->name('consultazioni.copia');
+
+/*
+| Firma di un verbale dal link personale ricevuto via email. Limiti con nome
+| proprio, come per «firma/{firma}»: aprire la pagina non consuma i codici.
+*/
+Route::prefix('firma-verbale/{firmatario}')->name('firma-verbale.')->middleware(['signed', 'throttle:30,1'])->whereUuid('firmatario')->group(function (): void {
+    Route::get('/', [FirmaVerbaleController::class, 'show'])->name('show');
+    Route::get('/allegati/{media}', [FirmaVerbaleController::class, 'allegato'])->whereNumber('media')->name('allegato');
+    Route::post('/codice', [FirmaVerbaleController::class, 'codice'])->middleware('throttle:5,1,firma-verbale-codice')->name('codice');
+    Route::post('/conferma', [FirmaVerbaleController::class, 'firma'])->middleware('throttle:10,1,firma-verbale-conferma')->name('firma');
+});
 
 /*
 | Addendum Trasparenza — mini-sito pubblico (/a/{slug}): elenco dei

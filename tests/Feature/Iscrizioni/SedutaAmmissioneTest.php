@@ -232,6 +232,21 @@ class SedutaAmmissioneTest extends TestCase
         $this->assertCount(1, $verbale->getMedia(Verbale::COLLEZIONE_ALLEGATI));
     }
 
+    public function test_verbale_gia_firmato_resta_senza_allegato(): void
+    {
+        $domanda = $this->domanda('Alfa');
+        $this->porta([$domanda]);
+        $this->post(route('riunioni.genera-verbale', $this->riunione));
+        $verbale = Verbale::query()->sole();
+        $verbale->firmatari()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Presidente', 'firmato_at' => now()]);
+
+        $this->post(route('riunioni.ammissioni.delibera', $this->riunione), $this->delibera([[$domanda, 'ammesso']], ['favorevoli' => 2, 'astenuti' => 0]))
+            ->assertSessionHas('warning', fn (string $avviso): bool => str_contains($avviso, 'già firmato'));
+        $this->assertSame(RichiestaIscrizione::STATO_APPROVATA, $domanda->fresh()->stato);
+        $this->post(route('riunioni.ammissioni.verbale', $this->riunione))->assertSessionHasErrors('verbale');
+        $this->assertCount(0, $verbale->fresh()->getMedia(Verbale::COLLEZIONE_ALLEGATI));
+    }
+
     public function test_un_errore_su_una_riga_non_ferma_le_altre(): void
     {
         $altroSocio = Socio::factory()->create(['associazione_id' => $this->associazione->id]);

@@ -91,7 +91,8 @@ class AllegatiController extends Controller
             'file.max' => 'Il file supera i 20 MB.',
         ]);
 
-        CaricaAllegato::su($modello, $request->file('file'), $request->user()?->getAuthIdentifier());
+        // Nella transazione resta valido il controllo sul verbale non ancora firmato
+        DB::transaction(fn () => CaricaAllegato::su($modello, $request->file('file'), $request->user()?->getAuthIdentifier()));
 
         return back()->with('success', 'Allegato caricato.');
     }

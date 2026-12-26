@@ -37,7 +37,7 @@
     <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
         <div>
             <h1 class="h2"><i class="bi bi-person-plus me-2"></i>Richieste iscrizione</h1>
-            <p class="text-muted mb-0">Richieste inviate dal modulo di iscrizione del sito pubblico.</p>
+            <p class="text-muted mb-0">Richieste inviate dal modulo di iscrizione del sito e domande presentate su carta.</p>
         </div>
         <a href="{{ Route::has('soci.index') ? route('soci.index') : '#' }}" class="btn btn-outline-secondary">
             <i class="bi bi-people me-1"></i>Vai ai soci
@@ -185,7 +185,10 @@
                                     @endif
                                 </td>
                                 <td>
-                                    {{ $richiesta->created_at?->timezone('Europe/Rome')->format('d/m/Y H:i') }}
+                                    {{ $richiesta->isCartacea() ? $richiesta->dataDomanda()?->format('d/m/Y') : $richiesta->created_at?->timezone('Europe/Rome')->format('d/m/Y H:i') }}
+                                    @if ($richiesta->isCartacea())
+                                        <div class="small text-muted"><i class="bi bi-file-earmark-text me-1"></i>Su carta</div>
+                                    @endif
                                     @if ($entro = $richiesta->decidereEntro($iscrizioni?->giorni_decisione ?? 0))
                                         @php $mancano = (int) now('Europe/Rome')->startOfDay()->diffInDays($entro, false); @endphp
                                         <div><span class="badge {{ $mancano < 0 ? 'bg-danger' : ($mancano <= 10 ? 'bg-warning text-dark' : 'bg-light text-dark border') }}" title="Termine per decidere: {{ $entro->format('d/m/Y') }}">{{ $mancano < 0 ? 'Termine passato il '.$entro->format('d/m/Y') : ($mancano === 0 ? 'Scade oggi' : ($mancano === 1 ? 'Manca 1 giorno' : "Mancano {$mancano} giorni")) }}</span></div>
@@ -202,10 +205,17 @@
                                         <button type="button" class="btn btn-outline-danger btn-rifiuta-richiesta"
                                                 data-bs-toggle="modal" data-bs-target="#modalRifiuta"
                                                 data-action="{{ route('richieste-iscrizione.rifiuta', $richiesta) }}"
+                                                data-conserva="{{ $richiesta->isCartacea() ? 1 : 0 }}" data-solo-conserva="{{ $richiesta->puoEliminareScheda(auth()->user()) ? 0 : 1 }}"
                                                 data-nome="{{ $persona ? $persona->cognome.' '.$persona->nome : 'richiedente' }}">
                                             <i class="bi bi-x-lg me-1"></i>Rifiuta
                                         </button>
                                     </div>
+                                    @if ($richiesta->isCartacea() && $richiesta->sedute->isEmpty())
+                                        <form method="POST" action="{{ route('richieste-iscrizione.cartacee.togli', $richiesta) }}" data-conferma="Togliere questa domanda? La scheda resta «In Attesa».">
+                                            @csrf @method('DELETE')
+                                            <button type="submit" class="btn btn-link btn-sm px-0">Registrata per errore<span class="visually-hidden">: togli la domanda di {{ $richiesta->nomeCandidato() }}</span></button>
+                                        </form>
+                                    @endif
                                 </td>
                             </tr>
                         @empty
@@ -221,6 +231,35 @@
             </div>
         </div>
     </div>
+
+    {{-- ── Domande su carta (#260) ─────────────────────────────────────── --}}
+    @if ($schedeSenzaDomanda->isNotEmpty())
+        <details class="card mb-4" @if ($errors->has('date.*')) open @endif>
+            <summary class="card-header fw-semibold"><i class="bi bi-file-earmark-text me-1"></i>Domande presentate su carta <span class="badge bg-secondary ms-1">{{ $schedeSenzaDomanda->count() }}</span></summary>
+            <form method="POST" action="{{ route('richieste-iscrizione.cartacee') }}" id="cartacee">
+                @csrf
+                <div class="card-body border-bottom small text-muted">
+                    Qui ci sono le schede «In Attesa» senza una domanda, per esempio quelle inserite a mano. Scrivi la data che c'è sul foglio firmato, solo per chi l'ha presentato: la domanda entra fra quelle da decidere e puoi portarla in seduta con le altre. L'email non serve.
+                </div>
+                <ul class="list-group list-group-flush">
+                    @foreach ($schedeSenzaDomanda as $scheda)
+                        <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
+                            <div class="me-auto">
+                                <a href="{{ route('soci.show', $scheda) }}">{{ $scheda->cognome }} {{ $scheda->nome }}</a>
+                                <span class="small text-muted d-block">N. {{ $scheda->numero_socio }} · {{ $scheda->tipoSocio?->nome ?? 'Tipo di socio non indicato' }} · scheda del {{ $scheda->created_at?->timezone('Europe/Rome')->format('d/m/Y') }}</span>
+                            </div>
+                            <div>
+                                <label class="form-label small mb-1" for="cartacea-{{ $scheda->id }}">Data della domanda<span class="visually-hidden"> di {{ $scheda->nome_completo }}</span></label>
+                                <input type="date" class="form-control @error('date.'.$scheda->id) is-invalid @enderror" id="cartacea-{{ $scheda->id }}" name="date[{{ $scheda->id }}]" value="{{ old('date.'.$scheda->id) }}" max="{{ now('Europe/Rome')->toDateString() }}">
+                                @error('date.'.$scheda->id)<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+                <div class="card-footer"><button type="submit" class="btn btn-outline-primary">Registra le domande</button></div>
+            </form>
+        </details>
+    @endif
 
     {{-- ── Storico ────────────────────────────────────────────────────── --}}
     <div class="card">
@@ -269,7 +308,13 @@
                                         @if (filled($richiesta->motivo_rifiuto))
                                             <span class="text-muted small d-block">{{ $richiesta->motivo_rifiuto }}</span>
                                         @endif
+                                        @if ($richiesta->socio)
+                                            <a href="{{ route('soci.show', $richiesta->socio) }}" class="small d-block">Scheda conservata ({{ $richiesta->socio->stato }})</a>
+                                        @endif
                                         @include('iscrizioni._ricorso', ['richiesta' => $richiesta, 'assemblee' => $assemblee])
+                                    @endif
+                                    @if ($richiesta->esitoDaComunicare())
+                                        <span class="text-muted small d-block">Non ha un'email: l'esito va comunicato a mano.</span>
                                     @endif
                                 </td>
                                 <td>
@@ -364,10 +409,10 @@
                 </div>
                 <div class="modal-body">
                     <p>Rifiutare la richiesta di <strong data-ruolo="nome-richiedente">…</strong>?</p>
-                    <p class="text-muted small">
-                        Il socio preiscritto creato dal form verrà eliminato; l'account resta e potrà
-                        inviare una nuova richiesta.
-                    </p>
+                    <div class="mb-3">
+                        @include('iscrizioni._scheda-respinto', ['id' => 'rifiuta_conserva', 'campo' => 'conserva', 'conserva' => (bool) old('conserva')])
+                    </div>
+                    <p class="text-muted small">Se la persona ha un account sul sito, l'account resta.</p>
                     @if (($iscrizioni?->ricorso_giorni ?? 0) > 0)
                         <p class="small text-muted">L'email spiega che il richiedente ha {{ $iscrizioni->ricorso_giorni }} giorni per chiedere la decisione dell'assemblea.</p>
                     @endif
@@ -375,7 +420,7 @@
                         <label for="motivo_rifiuto" class="form-label">Motivo del rifiuto <span class="text-danger">*</span></label>
                         <textarea class="form-control @error('motivo') is-invalid @enderror" id="motivo_rifiuto"
                                   name="motivo" rows="3" maxlength="255" required
-                                  placeholder="Il motivo viene comunicato al richiedente via email.">{{ old('motivo') }}</textarea>
+                                  placeholder="Il motivo viene comunicato al richiedente via email, se ne ha una.">{{ old('motivo') }}</textarea>
                         @error('motivo')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                 </div>
@@ -406,6 +451,14 @@
 
             collega('.btn-approva-richiesta', 'formApprova');
             collega('.btn-rifiuta-richiesta', 'formRifiuta');
+            // Le schede inserite a mano di solito si conservano, quelle nate dal sito no
+            document.querySelectorAll('.btn-rifiuta-richiesta').forEach(function (bottone) {
+                bottone.addEventListener('click', function () {
+                    var scheda = document.getElementById('rifiuta_conserva');
+                    scheda.options[0].disabled = bottone.dataset.soloConserva === '1';
+                    scheda.value = bottone.dataset.conserva;
+                });
+            });
         });
     </script>
 @endpush

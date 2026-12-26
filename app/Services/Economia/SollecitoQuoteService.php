@@ -44,7 +44,7 @@ class SollecitoQuoteService
 
         // Ai soci cessati (radiati, deceduti, trasferiti) nessun sollecito:
         // la quota resta da pagare ma il rapporto associativo è chiuso
-        if ($socio === null || $socio->isCessato()) {
+        if ($socio === null || $socio->isFuori()) {
             return false;
         }
         $indirizzo = self::indirizzo($socio);

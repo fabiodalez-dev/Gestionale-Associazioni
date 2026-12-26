@@ -15,6 +15,9 @@
     @if (in_array($socio->stato, [\App\Models\Socio::STATO_IN_ATTESA, \App\Models\Socio::STATO_IN_ATTESA_DI_PAGAMENTO], true))
         <div class="alert alert-warning d-flex gap-2 align-items-center flex-wrap">
             <span><i class="bi bi-hourglass-split me-1"></i>Socio in stato <strong>{{ $socio->stato }}</strong>.</span>
+            @if ($socio->domandaDaDecidere())
+                <span>C'è una domanda di iscrizione da decidere: l'esito si dà in <a href="{{ route('richieste-iscrizione.index') }}" class="alert-link">Richieste iscrizione</a>.</span>
+            @else
             @if ($socio->stato === \App\Models\Socio::STATO_IN_ATTESA)
                 <form method="POST" action="{{ route('soci.approva', $socio) }}" class="d-inline">
                     @csrf
@@ -26,6 +29,10 @@
                 @csrf
                 <button type="submit" class="btn btn-sm btn-outline-danger">Rifiuta</button>
             </form>
+            @if ($socio->stato === \App\Models\Socio::STATO_IN_ATTESA)
+                <span class="small">Ha presentato la domanda su carta e decide il direttivo? Registrala in <a href="{{ route('richieste-iscrizione.index') }}#cartacee" class="alert-link">Richieste iscrizione</a>.</span>
+            @endif
+            @endif
         </div>
     @endif
 

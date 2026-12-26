@@ -36,6 +36,19 @@ class RicorsoIscrizioneController extends Controller
         return redirect()->to((string) $richiesta->linkRicorso())->with('success', 'Ricorso inviato.');
     }
 
+    /** Ricorso arrivato a mano o per posta: chi non ha un'email non ha il link per presentarlo. */
+    public function ricevuto(Request $request, RichiestaIscrizione $richiesta): RedirectResponse
+    {
+        Gate::authorize('gestisci', $richiesta);
+        $dati = $request->validate([
+            'ricevuto_il' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$richiesta->gestita_at?->timezone('Europe/Rome')->toDateString(), 'before_or_equal:'.now('Europe/Rome')->toDateString()],
+            'motivi' => ['nullable', 'string', 'max:3000'],
+        ], [], ['ricevuto_il' => 'data del ricorso']);
+        $this->ricorsi->chiedi($richiesta, $dati['motivi'] ?? null, $dati['ricevuto_il']);
+
+        return back()->with('success', 'Ricorso registrato: ora puoi metterlo all\'ordine del giorno di un\'assemblea.');
+    }
+
     public function odg(Request $request, RichiestaIscrizione $richiesta): RedirectResponse
     {
         Gate::authorize('gestisci', $richiesta);
@@ -56,7 +69,7 @@ class RicorsoIscrizioneController extends Controller
         ]);
         $this->ricorsi->decidi($richiesta, $dati['esito'], $dati['data']);
 
-        return back()->with('success', 'Esito registrato e comunicato al richiedente.');
+        return back()->with('success', $richiesta->esitoDaComunicare() ? 'Esito registrato. Non c\'è un\'email: comunicalo tu.' : 'Esito registrato e comunicato al richiedente.');
     }
 
     private function daLink(string $id): RichiestaIscrizione

@@ -6,7 +6,7 @@
         'Attivo' => 'success',
         'In Attesa' => 'warning',
         'In Attesa di Pagamento' => 'info',
-        'Sospeso' => 'secondary',
+        'Sospeso', 'Non ammesso' => 'secondary',
         default => 'danger',
     };
     $calcoloQuota = app(\App\Services\Quote\CalcoloQuota::class);

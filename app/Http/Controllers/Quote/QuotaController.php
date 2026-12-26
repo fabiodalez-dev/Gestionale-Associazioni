@@ -272,6 +272,7 @@ class QuotaController extends Controller
         }
 
         $soci = Socio::query()
+            ->ammessi()
             ->where(function ($query) use ($q) {
                 $query->where('nome', 'like', "%{$q}%")
                     ->orWhere('cognome', 'like', "%{$q}%");

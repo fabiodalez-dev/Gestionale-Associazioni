@@ -232,7 +232,7 @@ class SchedeMinori
         // Chi viene con un carnet, anche senza iscrizione
         $conCarnet = Carnet::query()->withoutGlobalScopes()->where('stato', Carnet::STATO_ATTIVO)
             ->where(fn (Builder $q) => $q->whereNull('data_scadenza')->orWhereDate('data_scadenza', '>=', $attesa->toDateString()))->select('socio_id');
-        $minoriSoci = Socio::query()->withoutGlobalScopes()->whereNull('deleted_at')->whereNotIn('stato', Socio::STATI_CESSATI)
+        $minoriSoci = Socio::query()->withoutGlobalScopes()->whereNull('deleted_at')->whereNotIn('stato', Socio::STATI_FUORI)
             ->whereDate('data_nascita', '>', today()->subYearsNoOverflow(18)->toDateString())->select('id');
 
         $tolte = SchedaMinore::query()->withoutGlobalScopes()->where(fn (Builder $q) => $q

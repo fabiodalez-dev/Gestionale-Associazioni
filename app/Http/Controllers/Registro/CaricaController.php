@@ -79,6 +79,7 @@ class CaricaController extends Controller
         }
 
         $soci = Socio::query()
+            ->ammessi()
             ->orderBy('cognome')
             ->orderBy('nome')
             ->get(['id', 'nome', 'cognome', 'numero_socio']);

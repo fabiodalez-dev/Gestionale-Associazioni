@@ -8,6 +8,7 @@ use App\Models\RichiestaIscrizione;
 use App\Models\Utente;
 use App\Notifications\Iscrizioni\AvvisoIscrizioneNotification;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Notification;
 
 /**
@@ -35,9 +36,10 @@ class IscrizioniPromemoria extends Command
                 continue;
             }
             $richieste = RichiestaIscrizione::query()->withoutGlobalScopes()->where('associazione_id', $associazione->id)->inAttesa()
-                ->where('created_at', '<=', now()->subDays(max(0, $giorni - self::GIORNI_PRIMA)))
                 // Le domande già scadute da tempo (prima di questa funzione) non generano una raffica di email
-                ->where('created_at', '>=', now()->subDays($giorni + 1))
+                ->where(fn (Builder $q) => $q
+                    ->where(fn (Builder $sito) => $sito->whereNull('presentata_il')->whereBetween('created_at', [now()->subDays($giorni + 1), now()->subDays(max(0, $giorni - self::GIORNI_PRIMA))]))
+                    ->orWhere(fn (Builder $carta) => $carta->whereDate('presentata_il', '>=', now('Europe/Rome')->subDays($giorni + 1)->toDateString())->whereDate('presentata_il', '<=', now('Europe/Rome')->subDays(max(0, $giorni - self::GIORNI_PRIMA))->toDateString())))
                 ->whereNotIn('id', PromemoriaInviato::query()->withoutGlobalScopes()->where('associazione_id', $associazione->id)->where('tipo', self::TIPO)->select('riferimento_id'))
                 ->get();
             $destinatari = $richieste->isEmpty() ? collect() : Utente::query()->where('associazione_id', $associazione->id)

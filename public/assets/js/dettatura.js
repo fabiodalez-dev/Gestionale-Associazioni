@@ -111,6 +111,10 @@
                 const el = aperto && aperto.getEl();
                 const cursore = el && el.ownerDocument.getSelection();
                 if (cursore && cursore.rangeCount && el.contains(cursore.anchorNode)) {
+                    // Un blocco appena trascinato si apre con il testo di esempio: la prima frase lo sostituisce
+                    if (el.textContent.trim() === SEGNAPOSTO) {
+                        cursore.selectAllChildren(el);
+                    }
                     const scelta = cursore.getRangeAt(0);
                     const prima = scelta.cloneRange();
                     prima.selectNodeContents(el);
@@ -217,6 +221,7 @@
             let finita = false;
             const questa = {
                 ascolta: true,
+                editor: Boolean(finestra),
                 contiene: function (el) { return nodo.contains(el) || riquadro.contains(el); },
                 /** subito: non aspetta il browser, per esempio perché il modulo sta partendo. */
                 ferma: function (testo, subito) {
@@ -375,6 +380,12 @@
     window.addEventListener('keydown', esc, true);
     window.addEventListener('pagehide', function () { ferma(true); });
     document.addEventListener('submit', function () { ferma(true); }, true);
+    // Un clic fuori chiude il testo aperto nell'editor: le ultime parole si scrivono prima, dove sta il cursore
+    document.addEventListener('pointerdown', function (e) {
+        if (attiva && attiva.editor && !attiva.contiene(e.target)) {
+            attiva.ferma('Dettatura fermata.', true);
+        }
+    }, true);
     document.addEventListener('hide.bs.modal', function () { ferma(true); });
     document.addEventListener('visibilitychange', function () {
         if (document.hidden) {

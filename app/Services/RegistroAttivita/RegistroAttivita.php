@@ -162,6 +162,8 @@ final class RegistroAttivita
             $etichetta = $this->etichetta($riga);
             $tipo = $this->tipi[$etichetta];
             $scheda = ($schede[$etichetta] ?? null)?->get((string) $riga->subject_id);
+            // Di un elenco esportato o di un invio a più persone il testo non dice niente dei singoli
+            $chiuso = $tipo->riservato && ($riga->subject_id !== null || ! in_array($riga->event, ['esportato', 'inviato'], true));
             $presentate[$riga->id] = [
                 'data' => (string) $riga->created_at?->timezone(OraItaliana::FUSO)->format('d/m/Y H:i:s'),
                 'operatore' => $this->operatore($riga, $tipo),
@@ -169,11 +171,11 @@ final class RegistroAttivita
                 'colore' => self::COLORI[$riga->event] ?? 'secondary',
                 'area' => $this->areaDi($etichetta),
                 'tipo' => $etichetta,
-                'nome' => $tipo->riservato ? null : $this->nome($tipo, $scheda, $riga),
+                'nome' => $chiuso ? null : $this->nome($tipo, $scheda, $riga),
                 'url' => $scheda === null ? null : $this->url($tipo, $scheda),
-                'riservato' => $tipo->riservato,
-                'testo' => $tipo->riservato ? null : $this->testo($riga, $scheda),
-                'campi' => $tipo->riservato ? [] : $this->campi($tipo, $riga),
+                'riservato' => $chiuso,
+                'testo' => $chiuso ? null : $this->testo($riga, $scheda),
+                'campi' => $chiuso ? [] : $this->campi($tipo, $riga),
             ];
         }
 

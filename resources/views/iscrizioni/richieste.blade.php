@@ -205,7 +205,7 @@
                                         <button type="button" class="btn btn-outline-danger btn-rifiuta-richiesta"
                                                 data-bs-toggle="modal" data-bs-target="#modalRifiuta"
                                                 data-action="{{ route('richieste-iscrizione.rifiuta', $richiesta) }}"
-                                                data-conserva="{{ $richiesta->isCartacea() ? 1 : 0 }}"
+                                                data-conserva="{{ $richiesta->isCartacea() ? 1 : 0 }}" data-solo-conserva="{{ $richiesta->puoEliminareScheda(auth()->user()) ? 0 : 1 }}"
                                                 data-nome="{{ $persona ? $persona->cognome.' '.$persona->nome : 'richiedente' }}">
                                             <i class="bi bi-x-lg me-1"></i>Rifiuta
                                         </button>
@@ -454,7 +454,9 @@
             // Le schede inserite a mano di solito si conservano, quelle nate dal sito no
             document.querySelectorAll('.btn-rifiuta-richiesta').forEach(function (bottone) {
                 bottone.addEventListener('click', function () {
-                    document.getElementById('rifiuta_conserva').value = bottone.dataset.conserva;
+                    var scheda = document.getElementById('rifiuta_conserva');
+                    scheda.options[0].disabled = bottone.dataset.soloConserva === '1';
+                    scheda.value = bottone.dataset.conserva;
                 });
             });
         });

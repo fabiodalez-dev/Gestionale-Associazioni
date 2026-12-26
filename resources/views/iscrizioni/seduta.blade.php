@@ -132,7 +132,7 @@
                                     @endif
                                     @if ($candidato->esito === CandidatoSeduta::RESPINTO && $candidato->conclusa_at)
                                         <div class="small text-muted mt-1">
-                                            {{ $candidato->conserva_scheda ? 'Scheda conservata come «Non ammesso».' : 'Scheda eliminata.' }}
+                                            {{ ($domanda?->isRifiutata() ? $domanda->socio_id !== null : $candidato->conserva_scheda) ? 'Scheda conservata come «Non ammesso».' : 'Scheda eliminata.' }}
                                             @if ($domanda?->esitoDaComunicare()) Non ha un'email: comunica tu l'esito e il motivo. @endif
                                         </div>
                                     @elseif ($candidato->esito === CandidatoSeduta::AMMESSO && $candidato->conclusa_at && $domanda?->esitoDaComunicare())
@@ -158,7 +158,7 @@
                                     </div>
                                     @error($chiave.'.esito')<div class="small text-danger mt-1">{{ $message }}</div>@enderror
                                     <div class="solo-respinto mt-2" @if (old($chiave.'.esito') !== CandidatoSeduta::RESPINTO) hidden @endif>
-                                        @include('iscrizioni._scheda-respinto', ['id' => 'conserva-'.$candidato->id, 'campo' => $campo.'[conserva]', 'conserva' => (bool) old($chiave.'.conserva', $domanda->isCartacea()), 'spento' => old($chiave.'.esito') !== CandidatoSeduta::RESPINTO])
+                                        @include('iscrizioni._scheda-respinto', ['id' => 'conserva-'.$candidato->id, 'campo' => $campo.'[conserva]', 'conserva' => (bool) old($chiave.'.conserva', $domanda->isCartacea()), 'soloConserva' => ! $domanda->puoEliminareScheda(auth()->user()), 'spento' => old($chiave.'.esito') !== CandidatoSeduta::RESPINTO])
                                     </div>
                                     <details class="mt-2 small" @if (old($chiave.'.favorevoli') !== null || old($chiave.'.esito') === CandidatoSeduta::RESPINTO) open @endif>
                                         <summary class="py-2">Voto diverso per questo candidato</summary>

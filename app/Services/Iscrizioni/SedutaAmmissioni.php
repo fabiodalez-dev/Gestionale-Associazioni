@@ -155,7 +155,7 @@ class SedutaAmmissioni
                 $righe[$candidato->id] = [
                     'esito' => $riga['esito'],
                     'motivo' => $riga['esito'] === CandidatoSeduta::RESPINTO ? $riga['motivo'] : null,
-                    'conserva_scheda' => $riga['esito'] === CandidatoSeduta::RESPINTO && (bool) ($riga['conserva'] ?? $candidato->richiesta?->isCartacea() ?? false),
+                    'conserva_scheda' => $riga['esito'] === CandidatoSeduta::RESPINTO && ((bool) ($riga['conserva'] ?? $candidato->richiesta?->isCartacea() ?? false) || $candidato->richiesta?->puoEliminareScheda($utente) === false),
                     'tipo_socio' => $candidato->richiesta?->socio?->tipoSocio?->nome,
                     // Un rinvio non cambia la domanda: è già a posto così
                     'conclusa_at' => $riga['esito'] === CandidatoSeduta::RINVIATO ? now() : null,

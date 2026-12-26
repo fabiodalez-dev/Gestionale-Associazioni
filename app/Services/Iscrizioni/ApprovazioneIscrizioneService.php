@@ -240,7 +240,8 @@ class ApprovazioneIscrizioneService
             if ($socio !== null && ! in_array($socio->stato, [Socio::STATO_IN_ATTESA, Socio::STATO_IN_ATTESA_DI_PAGAMENTO], true)) {
                 throw IscrizioneException::schedaNonInAttesa($socio->stato);
             }
-            $conserva = $conserva && $socio !== null && ! $socio->trashed();
+            $elimina = ! $conserva && $richiesta->puoEliminareScheda($utente, $socio);
+            $conserva = ! $elimina && $socio !== null && ! $socio->trashed();
 
             // Email del preiscritto letta prima dell'eliminazione: serve per
             // comunicare l'esito a chi si è iscritto da ospite (senza account)
@@ -263,7 +264,7 @@ class ApprovazioneIscrizioneService
 
             if ($conserva) {
                 $this->conserva($socio, $utente);
-            } else {
+            } elseif ($elimina) {
                 // Definitivo: niente cestino; valori campi personalizzati e
                 // storico attività seguono via FK cascade
                 $socio?->forceDelete();

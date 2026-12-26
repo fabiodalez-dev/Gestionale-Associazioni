@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /** Domande presentate su carta (#260): dalla scheda inserita a mano alla seduta, e la scheda di chi non è ammesso. */
@@ -218,6 +219,27 @@ class DomandeCartaceeTest extends TestCase
         $this->post(route('richieste-iscrizione.rifiuta', $domanda), ['motivo' => 'No'])->assertSessionHas('error');
         $this->assertSame(Socio::STATO_ATTIVO, $attivo->fresh()->stato);
         $this->assertTrue($domanda->fresh()->isInAttesa());
+    }
+
+    public function test_senza_il_permesso_di_eliminare_i_soci_la_scheda_resta(): void
+    {
+        $singola = $this->domanda($this->scheda('Alfa'));
+        $inSeduta = $this->domanda($this->scheda('Beta'));
+        $sito = RichiestaIscrizione::factory()->conSocio($this->scheda('Gamma'))->create(['associazione_id' => $this->associazione->id]);
+        $segretario = $this->utente('segretario');
+        Role::findByName('segretario')->revokePermissionTo('soci.delete');
+        $this->entra($segretario);
+        $this->get(route('richieste-iscrizione.index'))->assertOk()->assertSee('data-solo-conserva="1"', false);
+
+        // Anche chiedendo di eliminarla
+        $this->post(route('richieste-iscrizione.rifiuta', $singola), ['motivo' => 'No', 'conserva' => '0'])->assertSessionHas('success');
+        $this->delibera([$inSeduta->id => $this->respinto(['conserva' => '0'])])->assertSessionHasNoErrors();
+        foreach ([$singola, $inSeduta] as $domanda) {
+            $this->assertSame(Socio::STATO_NON_AMMESSO, $domanda->fresh()->socio?->stato);
+        }
+        // La scheda nata dal sito si elimina con la domanda, come sempre
+        $this->post(route('richieste-iscrizione.rifiuta', $sito), ['motivo' => 'No'])->assertSessionHas('success');
+        $this->assertNull($sito->fresh()->socio_id);
     }
 
     public function test_chi_non_e_ammesso_non_e_un_socio(): void

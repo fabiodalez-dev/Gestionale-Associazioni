@@ -151,6 +151,17 @@ class RichiestaIscrizione extends Model implements HaScadenze
         return $this->presentata_il !== null;
     }
 
+    /**
+     * Una scheda inserita dalla segreteria la elimina solo chi può eliminare i
+     * soci, come dall'elenco: respingere la domanda su carta non lo aggira.
+     */
+    public function puoEliminareScheda(Utente $utente, ?Socio $socio = null): bool
+    {
+        $socio ??= $this->socio;
+
+        return ! $this->isCartacea() || $socio === null || $utente->can('delete', $socio);
+    }
+
     /** Giorno della domanda, in Italia: quello del foglio o quello dell'invio dal sito. */
     public function dataDomanda(): ?CarbonInterface
     {

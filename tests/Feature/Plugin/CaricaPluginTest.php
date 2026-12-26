@@ -104,6 +104,16 @@ class CaricaPluginTest extends TestCase
         $this->assertStringContainsString('funzioneCheNonEsiste', (string) $stato->motivo($rotti['rotte']));
     }
 
+    public function test_se_all_avvio_il_database_non_risponde_il_plugin_resta_acceso(): void
+    {
+        $nome = $this->acceso($this->plugin(file: ['src/PluginProvider.php' => $this->provider("throw new \\PDOException('SQLSTATE[HY000] [2002] Connection refused');")]));
+
+        $this->assertSame([], $this->carica()->caricati());
+
+        $this->assertArrayHasKey($nome, app(StatoPlugin::class)->accesi());
+        $this->assertNull(app(StatoPlugin::class)->motivo($nome));
+    }
+
     public function test_un_errore_in_una_pagina_del_gestionale_spegne_il_plugin_nella_sua_no(): void
     {
         $rompi = '\Illuminate\Support\Facades\Event::listen("rompi", function () { throw new \RuntimeException("Ascoltatore rotto"); });';

@@ -123,6 +123,8 @@ class RichiestaIscrizioneController extends Controller
                 $request->validated('delibera_numero'),
                 $request->validated('delibera_data'),
                 $request->boolean('genera_quota', true),
+                $request->annoTesseramento(),
+                $request->validated('quota_scadenza'),
             );
         } catch (IscrizioneException $e) {
             return redirect()

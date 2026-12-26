@@ -12,6 +12,9 @@
     $aperta = $gestisce && ! $registrata && $riunione->stato !== 'annullata';
     $colori = [CandidatoSeduta::AMMESSO => 'success', CandidatoSeduta::RESPINTO => 'danger', CandidatoSeduta::RINVIATO => 'warning'];
     $annoSociale = \App\Services\Tessere\AnnoSociale::delTenant();
+    // Anno scritto accanto alla quota: segue la scelta (#268)
+    $dataDelibera = old('delibera_data', $riunione->data_ora->toDateString());
+    $annoQuota = $annoSociale->etichetta((int) old('anno_tesseramento', $annoSociale->inCorso()));
 @endphp
 
 @section('content')
@@ -41,6 +44,9 @@
     <div class="card mb-4">
         <div class="card-body">
             <div><strong>Delibera n. {{ $seduta->delibera_numero }} del {{ $seduta->delibera_data?->format('d/m/Y') }}</strong> — favorevoli {{ $seduta->favorevoli }}, contrari {{ $seduta->contrari }}, astenuti {{ $seduta->astenuti }}.</div>
+            @if ($seduta->anno_tesseramento && ($seduta->genera_quota || $seduta->genera_tessera))
+                <div class="text-muted small mt-1">{{ ucfirst(implode(' e ', array_keys(array_filter(['quota' => $seduta->genera_quota, 'tessera' => $seduta->genera_tessera])))) }} per {{ $annoSociale->conArticolo($seduta->anno_tesseramento) }}{{ $seduta->quota_scadenza ? ', quota da pagare entro il '.$seduta->quota_scadenza->format('d/m/Y') : '' }}.</div>
+            @endif
             @if ($completa)
                 <div class="text-muted small mt-1">Le decisioni sono state applicate a tutte le domande.{{ $riunione->verbale ? '' : ' Quando generi la bozza del verbale, il PDF viene allegato da solo.' }}</div>
             @endif
@@ -204,7 +210,7 @@
                         </div>
                         <div class="col-6 col-md-3">
                             <label class="form-label" for="deliberaData">Data</label>
-                            <input type="date" name="delibera_data" id="deliberaData" class="form-control @error('delibera_data') is-invalid @enderror" value="{{ old('delibera_data', $riunione->data_ora->toDateString()) }}" required>
+                            <input type="date" name="delibera_data" id="deliberaData" class="form-control @error('delibera_data') is-invalid @enderror" value="{{ $dataDelibera }}" max="{{ now('Europe/Rome')->toDateString() }}" required>
                         </div>
                         <div class="col-12">
                             <input type="hidden" name="genera_tessera" value="0">
@@ -215,8 +221,11 @@
                             <input type="hidden" name="genera_quota" value="0">
                             <div class="form-check">
                                 <input class="form-check-input" type="checkbox" name="genera_quota" value="1" id="generaQuota" @checked(old('genera_quota', '1'))>
-                                <label class="form-check-label" for="generaQuota">Genera la quota associativa {{ $annoSociale->etichetta($annoSociale->corrente()) }}, da pagare</label>
+                                <label class="form-check-label" for="generaQuota"><span data-testo-anno="Genera la quota associativa {anno}, da pagare">Genera la quota associativa {{ $annoQuota }}, da pagare</span></label>
                             </div>
+                        </div>
+                        <div class="col-12">
+                            @include('iscrizioni._anno-delibera', ['data' => $dataDelibera, 'creaQuota' => (bool) old('genera_quota', '1')])
                         </div>
                     </div>
                 </div>
@@ -254,6 +263,7 @@
 @endsection
 
 @push('scripts')
+<script src="{{ asset('assets/js/anno-delibera.js') }}"></script>
 <script @cspNonce>
     // Chi è respinto di solito ha voti suoi: i campi si aprono da soli
     function mostraVoto(esito) {

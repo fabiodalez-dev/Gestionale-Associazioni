@@ -20,7 +20,7 @@ class SedutaAmmissione extends Model
 
     protected $fillable = [
         'associazione_id', 'riunione_id', 'punto_indice', 'delibera_numero', 'delibera_data', 'favorevoli', 'contrari', 'astenuti',
-        'genera_tessera', 'genera_quota', 'registrata_da', 'registrata_at',
+        'genera_tessera', 'genera_quota', 'anno_tesseramento', 'quota_scadenza', 'registrata_da', 'registrata_at',
     ];
 
     protected function casts(): array
@@ -33,6 +33,8 @@ class SedutaAmmissione extends Model
             'astenuti' => 'integer',
             'genera_tessera' => 'boolean',
             'genera_quota' => 'boolean',
+            'anno_tesseramento' => 'integer',
+            'quota_scadenza' => 'date',
             'registrata_at' => 'datetime',
         ];
     }

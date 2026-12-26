@@ -80,7 +80,7 @@ class SedutaAmmissioneController extends Controller
     {
         $this->consenti('update', $riunione);
         $this->seduta($riunione);
-        $fuori = $this->sedute->registra($riunione, $request->validated(), $this->utente($request));
+        $fuori = $this->sedute->registra($riunione, ['anno_tesseramento' => $request->annoTesseramento()] + $request->validated(), $this->utente($request));
         $risposta = $this->applica($request, $riunione, false);
 
         return $fuori === null || $fuori === [] ? $risposta : $risposta->with('warning', 'Già decise da altri e tolte da questa delibera: '.implode(', ', $fuori).'.');

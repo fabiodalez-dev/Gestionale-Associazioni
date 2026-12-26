@@ -103,6 +103,20 @@ final class AnnoSociale
         return [$data->month, $data->day] >= [$this->meseInizio, $this->giornoInizio] ? $data->year : $data->year - 1;
     }
 
+    /** Anno in corso secondo la data di oggi in Italia: per confrontarlo con una data scritta a mano. */
+    public function inCorso(): int
+    {
+        return $this->corrente(OraItaliana::adesso());
+    }
+
+    /** Anno di una delibera (Y-m-d); quello in corso se la data manca, non è valida o è futura. */
+    public function dellaDelibera(mixed $data): int
+    {
+        return is_string($data) && Carbon::hasFormat($data, 'Y-m-d')
+            ? min($this->inCorso(), $this->corrente(Carbon::parse($data)))
+            : $this->inCorso();
+    }
+
     public function inizio(int $anno): Carbon
     {
         return Carbon::create($anno, $this->meseInizio, $this->giornoInizio)->startOfDay();

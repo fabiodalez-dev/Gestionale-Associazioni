@@ -175,6 +175,8 @@ class SedutaAmmissioni
                 'delibera_data' => $dati['delibera_data'],
                 'genera_tessera' => (bool) $dati['genera_tessera'],
                 'genera_quota' => (bool) $dati['genera_quota'],
+                'anno_tesseramento' => $dati['anno_tesseramento'] ?? null,
+                'quota_scadenza' => $dati['quota_scadenza'] ?? null,
                 'registrata_da' => $utente->id,
                 'registrata_at' => now(),
             ]);
@@ -273,7 +275,7 @@ class SedutaAmmissioni
         $ammesso = $candidato->esito === CandidatoSeduta::AMMESSO;
         try {
             $ammesso
-                ? $this->approvazioni->approva($richiesta, $utente, $seduta->genera_tessera, $numero, $data, $seduta->genera_quota)
+                ? $this->approvazioni->approva($richiesta, $utente, $seduta->genera_tessera, $numero, $data, $seduta->genera_quota, $seduta->anno_tesseramento, $seduta->quota_scadenza?->toDateString())
                 : $this->approvazioni->rifiuta($richiesta, $utente, (string) $candidato->motivo, $candidato->conserva_scheda);
         } catch (Throwable $e) {
             $ora = $richiesta->fresh();

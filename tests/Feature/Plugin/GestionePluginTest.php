@@ -125,6 +125,27 @@ class GestionePluginTest extends TestCase
         $this->assertFalse(Schema::hasTable(MigrazioniPlugin::TABELLA));
     }
 
+    public function test_con_le_rotte_in_cache_la_prova_controlla_lo_stesso_le_pagine(): void
+    {
+        config(['update.version' => $this->versioneVera()]);
+        $nome = $this->plugin(['gestionale_da' => '0.1.0', 'gestionale_fino' => '99'], ['routes/pannello.php' => "<?php\nIlluminate\\Support\\Facades\\Route::get('/', fn () => 'ok');\n"]);
+        // Il processo della prova eredita l'ambiente: la cache finta gli arriva da qui
+        $cache = $this->cartellaPlugin.'/rotte.php';
+        File::put($cache, '<?php app("router")->setCompiledRoutes(["compiled" => [false, [], [], [], null], "attributes" => []]);');
+        $prima = $_SERVER['APP_ROUTES_CACHE'] ?? null;
+        $_SERVER['APP_ROUTES_CACHE'] = $_ENV['APP_ROUTES_CACHE'] = $cache;
+        try {
+            $this->expectException(PluginNonValido::class);
+            $this->expectExceptionMessage('non dice chi la può aprire');
+            app(ProvaPlugin::class)->prova($this->manifesto($nome));
+        } finally {
+            unset($_SERVER['APP_ROUTES_CACHE'], $_ENV['APP_ROUTES_CACHE']);
+            if ($prima !== null) {
+                $_SERVER['APP_ROUTES_CACHE'] = $_ENV['APP_ROUTES_CACHE'] = $prima;
+            }
+        }
+    }
+
     public function test_fuori_versione_o_con_i_plugin_spenti_dal_file_env_non_si_prova_nemmeno(): void
     {
         $this->mock(ProvaPlugin::class)->shouldNotReceive('prova');

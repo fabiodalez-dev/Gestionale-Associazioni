@@ -32,6 +32,10 @@ class ProvaPlugin
                 'PLUGIN_ATTIVI' => 'true',
                 'PLUGIN_PERCORSO' => (string) config('plugin.percorso'),
                 'PLUGIN_STATO' => (string) config('plugin.stato'),
+                // Senza le cache: con le rotte in cache le pagine del plugin non si caricherebbero e nessuno le controllerebbe
+                'APP_ROUTES_CACHE' => $senza = sys_get_temp_dir().'/senza-cache-'.$parola.'.php',
+                'APP_CONFIG_CACHE' => $senza,
+                'APP_EVENTS_CACHE' => $senza,
             ], null, (float) config('plugin.attesa_prova'));
             $processo->run();
         } catch (ProcessTimedOutException) {

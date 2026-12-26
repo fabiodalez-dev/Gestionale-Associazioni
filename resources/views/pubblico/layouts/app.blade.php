@@ -98,7 +98,7 @@
             </a>
             {{-- Fuori dal menu a scomparsa: serve prima di tutto a chi legge male --}}
             <div class="dropdown order-md-last ms-md-2 me-2 me-md-0">
-                @include('partials.aspetto', ['classe' => 'btn btn-outline-secondary', 'url' => auth('account')->check() ? route('pubblico.account.aspetto', $associazione->slug) : null])
+                @include('partials.aspetto', ['classePulsante' => 'btn btn-outline-secondary', 'url' => auth('account')->check() ? route('pubblico.account.aspetto', $associazione->slug) : null])
             </div>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navPubblico"
                     aria-controls="navPubblico" aria-expanded="false" aria-label="{{ __('Apri il menu') }}">

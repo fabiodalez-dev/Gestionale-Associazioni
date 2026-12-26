@@ -109,13 +109,41 @@ class ControlliAttrezzatura
             $bloccato = InterventoAttrezzatura::query()->lockForUpdate()->findOrFail($intervento->id);
             $this->primaNota->annullaDocumento($bloccato);
             $controllo = ControlloAttrezzatura::query()->lockForUpdate()->find($bloccato->controllo_id);
-            // Solo se la data è ancora quella messa da questo intervento
-            if ($controllo !== null && ($bloccato->scadenza_precedente ?? $bloccato->prossima_data) !== null
-                && $controllo->prossima_data?->toDateString() === $bloccato->prossima_data?->toDateString()) {
-                $controllo->update(['prossima_data' => $bloccato->scadenza_precedente]);
+            if ($controllo !== null && ($bloccato->scadenza_precedente ?? $bloccato->prossima_data) !== null) {
+                $this->rimettiData($controllo, $bloccato);
             }
             $bloccato->delete();
         });
+    }
+
+    /**
+     * La data di prima passa all'intervento registrato dopo, se c'è: tornerà
+     * sul controllo quando si elimina anche quello.
+     */
+    private function rimettiData(ControlloAttrezzatura $controllo, InterventoAttrezzatura $eliminato): void
+    {
+        $messa = $eliminato->prossima_data?->toDateString();
+        $dopo = InterventoAttrezzatura::query()->where('controllo_id', $controllo->id)->whereKeyNot($eliminato->id)
+            ->orderBy('created_at')->orderBy('id')->lockForUpdate()->get()
+            ->filter(fn (InterventoAttrezzatura $i) => [(string) $i->created_at, $i->id] > [(string) $eliminato->created_at, $eliminato->id]);
+        // Senza una data da spostare, anche un intervento che non l'ha mossa conta come fatto
+        $seguente = $dopo->first(fn (InterventoAttrezzatura $i) => $messa === null || ($i->scadenza_precedente ?? $i->prossima_data) !== null);
+        if ($seguente !== null) {
+            // Se nel mezzo la data è stata cambiata a mano, resta quella
+            if ($seguente->scadenza_precedente?->toDateString() === $messa) {
+                $seguente->update(['scadenza_precedente' => $eliminato->scadenza_precedente]);
+            }
+
+            return;
+        }
+        // Solo se la data è ancora quella messa da questo intervento
+        if ($controllo->prossima_data?->toDateString() !== $messa) {
+            return;
+        }
+        $controllo->update(['prossima_data' => $eliminato->scadenza_precedente]);
+        // Uno che non spostava la data perché ce n'era già una più avanti ora può farlo
+        $resta = $dopo->sortByDesc('data')->first();
+        $resta?->update($this->spostaData($controllo, $resta->data->toDateString(), null));
     }
 
     /**

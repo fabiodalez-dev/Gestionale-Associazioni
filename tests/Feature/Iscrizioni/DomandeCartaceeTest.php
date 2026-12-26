@@ -75,6 +75,11 @@ class DomandeCartaceeTest extends TestCase
         return $utente;
     }
 
+    private function sede(string $nome): Sede
+    {
+        return Sede::query()->create(['associazione_id' => $this->associazione->id, 'nome' => $nome]);
+    }
+
     private function scheda(string $cognome, array $dati = []): Socio
     {
         return Socio::factory()->create($dati + ['associazione_id' => $this->associazione->id, 'nome' => 'Ada', 'cognome' => $cognome, 'email' => mb_strtolower($cognome).'@example.org', 'stato' => Socio::STATO_IN_ATTESA, 'data_iscrizione' => '2027-03-19']);
@@ -167,7 +172,7 @@ class DomandeCartaceeTest extends TestCase
     {
         $socio = $this->scheda('Alfa');
         $domanda = $this->domanda($socio);
-        $this->get(route('soci.index'))->assertOk()->assertSee('Domanda da decidere')->assertDontSee('title="Approva pre-iscrizione"', false);
+        $this->get(route('soci.index', ['status' => Socio::STATO_IN_ATTESA, 'tessera_stato' => 'all']))->assertOk()->assertSee('Domanda da decidere')->assertDontSee('title="Approva pre-iscrizione"', false);
         $this->get(route('soci.edit', $socio))->assertOk()->assertDontSee('Approva pre-iscrizione');
         $this->post(route('soci.approva', $socio))->assertSessionHas('error');
         $this->post(route('soci.rifiuta', $socio))->assertSessionHas('error');
@@ -324,10 +329,10 @@ class DomandeCartaceeTest extends TestCase
         $this->delete(route('richieste-iscrizione.cartacee.togli', $domanda))->assertForbidden();
 
         // Chi segue una sede non registra domande per un'altra
-        $sede = Sede::factory()->create(['associazione_id' => $this->associazione->id]);
+        $sede = $this->sede('Nord');
         $segretario = $this->utente('segretario', ['limitato_sedi' => true]);
         $segretario->sedi()->attach($sede->id);
-        $altro->update(['sede_id' => Sede::factory()->create(['associazione_id' => $this->associazione->id])->id]);
+        $altro->update(['sede_id' => $this->sede('Sud')->id]);
         $this->entra($segretario);
         $this->post(route('richieste-iscrizione.cartacee'), ['date' => [$altro->id => '2027-02-10']])->assertSessionHas('error');
 

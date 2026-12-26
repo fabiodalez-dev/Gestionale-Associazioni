@@ -6,7 +6,9 @@ use App\Models\EsecuzioneBackup;
 use App\Services\Sistema\StatoCron;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use ZipArchive;
 
 /** Gli archivi di backup presenti sul server: quelli pianificati e quelli fatti prima di un aggiornamento. */
 class ArchiviBackup
@@ -32,7 +34,7 @@ class ArchiviBackup
                         'percorso' => $percorso,
                         'byte' => $this->disco()->size($percorso),
                         'data' => CarbonImmutable::createFromTimestamp($this->disco()->lastModified($percorso)),
-                        'completo' => str_ends_with($percorso, '.zip') && ! str_ends_with($percorso, '-'.self::SOLO_DATABASE.'.zip'),
+                        'completo' => str_ends_with($percorso, '.zip') && ! str_ends_with($percorso, '-'.self::SOLO_DATABASE.'.zip') && ! $this->conSoloDump($percorso),
                     ];
                 }
             }
@@ -76,6 +78,25 @@ class ArchiviBackup
 
         // Appena installato si lascia il tempo di fare il primo
         return $this->cron->installataIl()?->lt($limite) === true ? 'Non c\'è ancora nessun backup completo.' : null;
+    }
+
+    /**
+     * Fino alla 0.14.0 il backup fatto dall'aggiornamento non aveva niente nel
+     * nome: si riconosce da ciò che contiene. I dump sono i primi dell'archivio,
+     * quindi basta guardare l'ultimo file.
+     */
+    private function conSoloDump(string $percorso): bool
+    {
+        return Cache::remember('backup-solo-dump:'.sha1($percorso.'|'.$this->disco()->size($percorso)), now()->addDays(10), function () use ($percorso): bool {
+            $zip = new ZipArchive;
+            if ($zip->open($this->disco()->path($percorso), ZipArchive::RDONLY) !== true) {
+                return false;
+            }
+            $ultimo = (string) $zip->getNameIndex($zip->numFiles - 1);
+            $zip->close();
+
+            return str_starts_with($ultimo, 'db-dumps/');
+        });
     }
 
     private function disco(): Filesystem

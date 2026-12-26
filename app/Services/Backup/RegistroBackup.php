@@ -37,8 +37,7 @@ class RegistroBackup
         // Il lucchetto sulla riga di chi chiede non basta: due super admin possono chiedere insieme
         return DB::transaction(function () use ($utente): bool {
             Utente::query()->where('ruolo', Utente::RUOLO_SUPER_ADMIN)->orderBy('id')->lockForUpdate()->get(['id']);
-            EsecuzioneBackup::query()->where('stato', EsecuzioneBackup::IN_CORSO)->where('iniziato_il', '<', now()->subHours(self::ORE_MASSIME))
-                ->update(['stato' => EsecuzioneBackup::FALLITO, 'finito_il' => now(), 'errore' => 'Interrotto: il server ha fermato il lavoro a metà.']);
+            $this->chiudiInterrotti();
             if (EsecuzioneBackup::query()->inAttesa()->exists()) {
                 return false;
             }
@@ -46,6 +45,16 @@ class RegistroBackup
 
             return true;
         });
+    }
+
+    /**
+     * Un backup «in corso» da troppo tempo non finirà più: il server l'ha
+     * fermato, o la riga viene dal database appena ripristinato.
+     */
+    public function chiudiInterrotti(): void
+    {
+        EsecuzioneBackup::query()->where('stato', EsecuzioneBackup::IN_CORSO)->where('iniziato_il', '<', now()->subHours(self::ORE_MASSIME))
+            ->update(['stato' => EsecuzioneBackup::FALLITO, 'finito_il' => now(), 'errore' => 'Interrotto: il server ha fermato il lavoro a metà.']);
     }
 
     /** Dal cron: esegue il backup chiesto dalla pagina, se c'è. */

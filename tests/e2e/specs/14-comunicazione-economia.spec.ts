@@ -147,17 +147,19 @@ test.describe('Comunicazione ed economia (Gestione 2, sezioni B e C)', () => {
     });
 
     test('scadenzario unificato: quota in scadenza elencata e filtro per tipo', async ({ page }) => {
-        creaSocioConTessera(emailUnica('scadenzario'), { 'con-quota': 1, 'quota-scadenza': dataUtc(7) });
+        const scadenza = dataUtc(7);
+        creaSocioConTessera(emailUnica('scadenzario'), { 'con-quota': 1, 'quota-scadenza': scadenza });
         const anno = new Date().getUTCFullYear();
 
         await loginAdmin(page);
         await page.goto('/scadenzario');
         await expect(page.getByRole('heading', { name: 'Scadenzario' })).toBeVisible();
 
-        const riga = page.locator('tr', { hasText: `Quota ${anno} — E2E Socio` }).first();
+        // A fine anno nella finestra entrano anche le quote delle altre prove, che scadono il 31 dicembre
+        const riga = page.locator('tr', { hasText: `Quota ${anno} — E2E Socio` })
+            .filter({ hasText: scadenza.split('-').reverse().join('/') }).filter({ hasText: '25,00' }).first();
         await expect(riga).toBeVisible();
         await expect(riga.locator('.badge', { hasText: 'Quota' })).toBeVisible();
-        await expect(riga.getByText('25,00')).toBeVisible();
 
         // Filtro per tipo: con "documento" la voce quota sparisce
         await page.goto('/scadenzario?tipo=documento');

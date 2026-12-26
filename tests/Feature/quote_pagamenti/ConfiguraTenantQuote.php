@@ -26,6 +26,8 @@ trait ConfiguraTenantQuote
 
         $this->admin = Utente::factory()->adminAssociazione()->create([
             'associazione_id' => $this->associazione->id,
+            'nome' => 'Ivo',
+            'cognome' => 'Amministratori',
         ]);
         $this->admin->assignRole('admin_associazione');
     }

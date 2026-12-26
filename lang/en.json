@@ -911,5 +911,9 @@
     "Confermo, ci sarò": "I confirm, I'll be there",
     "Vuoi rinunciare? La prenotazione viene annullata.": "Do you want to decline? The booking will be cancelled.",
     "Rinuncio": "I decline",
-    "Se rinunci, l'associazione ti restituirà ciò che hai pagato: € :importo.": "If you decline, the association will refund what you paid: € :importo."
+    "Se rinunci, l'associazione ti restituirà ciò che hai pagato: € :importo.": "If you decline, the association will refund what you paid: € :importo.",
+    "Attestati di partecipazione": "Certificates of attendance",
+    "Scarica l'attestato": "Download the certificate",
+    "Titolo:": "Title:",
+    "Ore:": "Hours:"
 }

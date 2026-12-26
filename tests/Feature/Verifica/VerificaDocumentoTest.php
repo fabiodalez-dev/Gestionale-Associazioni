@@ -183,7 +183,7 @@ class VerificaDocumentoTest extends TestCase
         app(RicevutaService::class)->pdfContent($ricevuta->fresh());
 
         $this->assertInstanceOf(DocumentoVerificabile::class, $dati['verifica']);
-        $this->assertStringContainsString('<svg', (string) $dati['qrSvg']);
+        $this->assertStringStartsWith('data:image/', (string) $dati['qr']);
         $this->assertStringContainsString('/verifica-documento/'.$dati['verifica']->codice_formattato, (string) $dati['verificaUrl']);
 
         $html = view('email-conferme.ricevuta-pdf', $dati)->render();

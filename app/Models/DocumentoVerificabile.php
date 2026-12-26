@@ -9,7 +9,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * Documento verificabile pubblicamente con un codice breve (#77): ricevuta
- * di una quota o attestato annuale di volontariato.
+ * di una quota, attestato annuale di volontariato o di partecipazione.
  *
  * Il codice (12 caratteri Crockford base32, stampato come XXXX-XXXX-XXXX
  * insieme al QR) è la capability della verifica: si può digitare a mano e
@@ -42,6 +42,8 @@ class DocumentoVerificabile extends Model
     public const TIPO_RICEVUTA = 'ricevuta';
 
     public const TIPO_ATTESTATO_VOLONTARIATO = 'attestato_volontariato';
+
+    public const TIPO_ATTESTATO_PARTECIPAZIONE = 'attestato_partecipazione';
 
     public const STATO_VALIDO = 'valido';
 
@@ -106,6 +108,7 @@ class DocumentoVerificabile extends Model
         return match ($this->tipo) {
             self::TIPO_RICEVUTA => 'Ricevuta di pagamento quota',
             self::TIPO_ATTESTATO_VOLONTARIATO => 'Attestato di volontariato',
+            self::TIPO_ATTESTATO_PARTECIPAZIONE => 'Attestato di partecipazione',
             default => 'Documento',
         };
     }

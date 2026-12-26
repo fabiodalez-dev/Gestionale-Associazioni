@@ -295,6 +295,36 @@ CREATE TABLE `associazioni` (
   UNIQUE KEY `associazioni_slug_unique` (`slug`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `attestati_partecipazione`;
+CREATE TABLE `attestati_partecipazione` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `evento_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `corso_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `titolo` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `ore` decimal(6,2) DEFAULT NULL,
+  `testo` text COLLATE utf8mb4_unicode_ci,
+  `firmatario` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `ruolo_firmatario` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `data_dal` date NOT NULL,
+  `data_al` date NOT NULL,
+  `valido` tinyint(1) DEFAULT '1',
+  `annullato_il` datetime DEFAULT NULL,
+  `inviato_il` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_attestati_evento` (`evento_id`,`socio_id`,`valido`),
+  UNIQUE KEY `uniq_attestati_corso` (`corso_id`,`socio_id`,`valido`),
+  KEY `attestati_partecipazione_associazione_id_foreign` (`associazione_id`),
+  KEY `attestati_partecipazione_socio_id_foreign` (`socio_id`),
+  CONSTRAINT `attestati_partecipazione_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `attestati_partecipazione_corso_id_foreign` FOREIGN KEY (`corso_id`) REFERENCES `corsi` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `attestati_partecipazione_evento_id_foreign` FOREIGN KEY (`evento_id`) REFERENCES `eventi` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `attestati_partecipazione_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `attivita_admin`;
 CREATE TABLE `attivita_admin` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -978,6 +1008,7 @@ CREATE TABLE `corsi` (
   `iscrizioni_al` date DEFAULT NULL,
   `iscrizioni_approvazione` tinyint(1) NOT NULL DEFAULT '1',
   `iscrizioni_giorni_pagamento` tinyint unsigned DEFAULT NULL,
+  `attestato` json DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `corsi_associazione_id_stato_index` (`associazione_id`,`stato`),
   KEY `corsi_associazione_id_stagione_index` (`associazione_id`,`stagione`),
@@ -1306,7 +1337,7 @@ CREATE TABLE `documenti_verificabili` (
   `origine_type` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
   `origine_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `nominativo_abbreviato` varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `riferimento` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `riferimento` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `data_documento` date DEFAULT NULL,
   `importo` decimal(10,2) DEFAULT NULL,
   `ore` decimal(8,2) DEFAULT NULL,
@@ -1633,6 +1664,7 @@ CREATE TABLE `eventi` (
   `rinvio_entro` date DEFAULT NULL,
   `avviso_cambio` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `revisione` int unsigned NOT NULL DEFAULT '0',
+  `attestato` json DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `eventi_associazione_id_index` (`associazione_id`),
   KEY `eventi_assoc_stato_data_index` (`associazione_id`,`stato_pubblicazione`,`data_evento`),
@@ -5273,6 +5305,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_170000_create_esportazioni_table', 1),
 ('2026_12_26_170012_add_tipo_to_esportazioni_table', 1),
 ('2026_12_26_180000_create_beneficiari_tables', 1),
+('2026_12_26_180001_create_attestati_partecipazione_table', 1),
 ('2026_12_26_260000_add_disegno_to_tessera_templates', 1),
 ('2026_12_26_290001_add_documento_to_consensi', 1),
 ('2026_12_26_300001_add_google_to_utenti_table', 1);

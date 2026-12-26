@@ -489,6 +489,15 @@
         {{-- Tab Vita sociale (f.12 piano Vita sociale — modulo eventi-vita) --}}
         <div class="tab-pane fade {{ $tab === 'vita-sociale' ? 'show active' : '' }}" id="tab-vita-sociale" role="tabpanel">
             @include('eventi-vita._vita-sociale-socio', ['socio' => $socio])
+            @if ($attestati->isNotEmpty())
+                <h6 class="mt-4 mb-2"><i class="bi bi-award me-1"></i>Attestati di partecipazione</h6>
+                <p class="mb-2">Ore dagli attestati nel {{ now()->year }}: <strong>{{ rtrim(rtrim(number_format((float) $attestati->filter(fn ($a) => $a->data_al->year === now()->year)->sum('ore'), 2, ',', '.'), '0'), ',') }}</strong></p>
+                <ul class="list-group">
+                    @foreach ($attestati as $attestato)
+                        <li class="list-group-item">{{ $attestato->titolo }}<div class="text-muted small">{{ $attestato->periodo() }}@if ($attestato->ore !== null), {{ rtrim(rtrim(number_format((float) $attestato->ore, 2, ',', '.'), '0'), ',') }} ore @endif</div></li>
+                    @endforeach
+                </ul>
+            @endif
         </div>
 
         {{-- Tab Sport (modalità ASD/SSD, issue #83) --}}

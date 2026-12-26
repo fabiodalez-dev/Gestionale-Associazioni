@@ -4,6 +4,14 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Attestati di partecipazione.** Dalla pagina di un evento o di un corso si prepara il modello (titolo, ore, testo, chi firma) e si rilascia l'attestato ai soci presenti, uno alla volta o a tutti insieme. Per un corso scrivi tu a quante lezioni bisogna essere stati. Ogni PDF ha un codice e un QR: chi li controlla vede titolo, nome abbreviato, ore e data, e se l'attestato è stato annullato. Il socio lo scarica dalla sua area, il tutore anche per il minore; la scheda del socio mostra le ore dell'anno. L'email con il link parte solo se premi il pulsante. Gli attestati sono solo per i soci, non per chi partecipa da ospite.
+
+### Correzioni
+
+- **QR nei PDF.** Nei biglietti degli eventi, nelle tessere in formato A4, nella stampa di più tessere, nelle ricevute e negli attestati di volontariato lo spazio del QR restava vuoto. Ora il QR si stampa. Anche `{QR_CODE}` nel testo di una tessera A4 diventa il disegno, non più il suo codice.
+
 ## [0.13.0] - 2026-12-26
 
 Economia: movimenti ricorrenti, previsione di cassa, revisore e fascicolo, un pagamento per più quote, eventi annullati o rinviati, rimborsi e modelli di esportazione. 8 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione.

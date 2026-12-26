@@ -21,6 +21,7 @@ use App\Models\Tag;
 use App\Models\Tessera;
 use App\Models\TesseramentoSportivo;
 use App\Models\TipoSocio;
+use App\Services\Attestati\AttestatiPartecipazione;
 use App\Services\Pagamenti\PagamentiCumulativi;
 use App\Services\Quote\FiltroQuote;
 use App\Services\Soci\CodiceFiscaleDecoder;
@@ -203,6 +204,7 @@ class SocioController extends Controller
             'socio' => $socio,
             'vedeQuote' => $vedeQuote,
             ...($vedeQuote ? $this->datiQuote($request, $socio) : []),
+            'attestati' => app(AttestatiPartecipazione::class)->delSocio($socio)->get(),
             // Costo tessera mostrato: override tipo socio, fallback associazione (spec §3.4)
             'costoTessera' => $socio->tipoSocio->costo_tessera ?? $socio->associazione?->costo_tessera,
         ]);

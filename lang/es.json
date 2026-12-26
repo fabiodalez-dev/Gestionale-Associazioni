@@ -902,5 +902,9 @@
     "Confermo, ci sarò": "Confirmo, allí estaré",
     "Vuoi rinunciare? La prenotazione viene annullata.": "¿Quieres renunciar? La reserva se cancelará.",
     "Rinuncio": "Renuncio",
-    "Se rinunci, l'associazione ti restituirà ciò che hai pagato: € :importo.": "Si renuncias, la asociación te devolverá lo que has pagado: € :importo."
+    "Se rinunci, l'associazione ti restituirà ciò che hai pagato: € :importo.": "Si renuncias, la asociación te devolverá lo que has pagado: € :importo.",
+    "Attestati di partecipazione": "Certificados de asistencia",
+    "Scarica l'attestato": "Descargar el certificado",
+    "Titolo:": "Título:",
+    "Ore:": "Horas:"
 }

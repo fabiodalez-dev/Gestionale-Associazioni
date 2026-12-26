@@ -150,7 +150,7 @@ id (PK), associazione_id (NOT NULL), nome (NOT NULL), descrizione, created_at, u
 | provincia | VARCHAR(2) | SÌ | NULL | |
 | cap | VARCHAR(5) | SÌ | NULL | |
 | data_iscrizione | DATE | NO | — | |
-| stato | ENUM('Attivo','Sospeso','Radiato','Deceduto','Trasferito','In Attesa','In Attesa di Pagamento') | SÌ | 'Attivo' | 'In Attesa' = preiscrizione da approvare; 'In Attesa di Pagamento' = preiscrizione approvata con pagamento online pendente |
+| stato | ENUM('Attivo','Sospeso','Radiato','Deceduto','Trasferito','In Attesa','In Attesa di Pagamento','Non ammesso') | SÌ | 'Attivo' | 'In Attesa' = preiscrizione da approvare; 'In Attesa di Pagamento' = preiscrizione approvata con pagamento online pendente |
 | note | TEXT | SÌ | NULL | |
 | privacy_consenso | TINYINT(1) | SÌ | 0 | Consenso GDPR |
 | email_opt_out | TINYINT(1) | SÌ | 0 | Esclusione da invii massivi |

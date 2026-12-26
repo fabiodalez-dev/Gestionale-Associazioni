@@ -66,7 +66,13 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
 
     public const STATO_IN_ATTESA_DI_PAGAMENTO = 'In Attesa di Pagamento';
 
-    public const STATI = [
+    /** Domanda respinta con la scheda conservata (#260): non è mai entrato tra i soci. Lo assegna solo il rifiuto della domanda. */
+    public const STATO_NON_AMMESSO = 'Non ammesso';
+
+    public const STATI = [...self::STATI_ASSEGNABILI, self::STATO_NON_AMMESSO];
+
+    /** Stati che si scelgono a mano, dai moduli e dalle importazioni. */
+    public const STATI_ASSEGNABILI = [
         self::STATO_ATTIVO,
         self::STATO_SOSPESO,
         self::STATO_RADIATO,
@@ -86,6 +92,9 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         self::STATO_DECEDUTO,
         self::STATO_TRASFERITO,
     ];
+
+    /** Chi non fa parte dell'associazione, perché ne è uscito o non è stato ammesso: niente solleciti, squadre, prestiti o deleghe. */
+    public const STATI_FUORI = [...self::STATI_CESSATI, self::STATO_NON_AMMESSO];
 
     /** Qualifica (modalità ASD/SSD, issue #83): socio con diritti associativi. */
     public const QUALIFICA_SOCIO = 'socio';
@@ -170,6 +179,12 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
     }
 
     /** @param  Builder<self>  $query */
+    public function scopeAmmessi(Builder $query): void
+    {
+        $query->where('soci.stato', '!=', self::STATO_NON_AMMESSO);
+    }
+
+    /** @param  Builder<Socio>  $query */
     public function scopeEmailFunzionante(Builder $query): void
     {
         $query->where('soci.email_errori', '<', self::EMAIL_ERRORI_MASSIMI);
@@ -266,9 +281,9 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
             app(DocumentoVerificaService::class)->annullaPerSocio($socio, $socio->documentiDaAnnullare);
             $socio->documentiDaAnnullare = null;
 
-            // Domanda rifiutata o account cancellato prima dell'ammissione: non è mai
-            // stato socio, e il registro delle modifiche non ne conserva i dati
-            if ($socio->stato === self::STATO_IN_ATTESA) {
+            // Domanda rifiutata o account cancellato prima dell'ammissione, o scheda di chi
+            // non è stato ammesso: non è mai stato socio, e il registro delle modifiche non ne conserva i dati
+            if (in_array($socio->stato, [self::STATO_IN_ATTESA, self::STATO_NON_AMMESSO], true)) {
                 DB::table('activity_log')->where('subject_type', $socio->getMorphClass())->where('subject_id', $socio->id)
                     ->update(['attribute_changes' => json_encode(['old' => ['associazione_id' => $socio->associazione_id]]), 'properties' => null]);
             }
@@ -282,7 +297,7 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
             DB::afterCommit(fn () => app(AnonimizzaPresenzeService::class)->anonimizzaSocio($socio));
         });
         static::updated(function (self $socio): void {
-            if ($socio->wasChanged('stato') && $socio->isCessato()) {
+            if ($socio->wasChanged('stato') && $socio->isFuori()) {
                 DB::afterCommit(fn () => app(AnonimizzaPresenzeService::class)->anonimizzaSocio($socio));
             }
         });
@@ -415,6 +430,22 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
     public function isCessato(): bool
     {
         return in_array($this->stato, self::STATI_CESSATI, true);
+    }
+
+    /** Vero se è cessato o non è mai stato ammesso (STATI_FUORI). */
+    public function isFuori(): bool
+    {
+        return in_array($this->stato, self::STATI_FUORI, true);
+    }
+
+    /**
+     * Stati fra cui scegliere nella scheda: quello che ha già resta valido.
+     *
+     * @return list<string>
+     */
+    public static function statiPer(?self $socio): array
+    {
+        return $socio?->stato === self::STATO_NON_AMMESSO ? self::STATI : self::STATI_ASSEGNABILI;
     }
 
     /**
@@ -666,6 +697,18 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
     public function prestitiAttrezzature(): HasMany
     {
         return $this->hasMany(PrestitoAttrezzatura::class, 'socio_id');
+    }
+
+    /** @return HasMany<RichiestaIscrizione, $this> */
+    public function domandeIscrizione(): HasMany
+    {
+        return $this->hasMany(RichiestaIscrizione::class, 'socio_id');
+    }
+
+    /** Ha una domanda di iscrizione da decidere: l'esito passa da lì (#260). */
+    public function domandaDaDecidere(): bool
+    {
+        return $this->domandeIscrizione()->where('stato', RichiestaIscrizione::STATO_IN_ATTESA)->exists();
     }
 
     /**

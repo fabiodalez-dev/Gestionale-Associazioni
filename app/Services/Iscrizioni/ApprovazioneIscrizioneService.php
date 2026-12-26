@@ -4,6 +4,7 @@ namespace App\Services\Iscrizioni;
 
 use App\Models\Account;
 use App\Models\Quota;
+use App\Models\RegolaConservazione;
 use App\Models\RichiestaIscrizione;
 use App\Models\Socio;
 use App\Models\StoricoAttivitaSocio;
@@ -27,8 +28,8 @@ use Illuminate\Support\Facades\Notification;
  *   (account.socio_id), tessera opzionale via
  *   PaymentService::createTesseraForSocio, richiesta → approvata
  *   con gestita_da/gestita_at;
- * - rifiuta(): motivo obbligatorio, il socio preiscritto creato dal form
- *   viene ELIMINATO (forceDelete: valori campi personalizzati e storico
+ * - rifiuta(): motivo obbligatorio, il socio preiscritto resta come «Non
+ *   ammesso» se chi decide lo sceglie (#260), altrimenti viene ELIMINATO (forceDelete: valori campi personalizzati e storico
  *   seguono via FK cascade), richiesta → rifiutata; richiesta_socio_at
  *   dell'account azzerato così può ripresentare la domanda.
  *
@@ -39,6 +40,9 @@ use Illuminate\Support\Facades\Notification;
  */
 class ApprovazioneIscrizioneService
 {
+    /** Quanto restano le schede di chi non è stato ammesso, finché l'associazione non sceglie altro. */
+    public const MESI_CONSERVAZIONE = 12;
+
     public function __construct(private readonly PaymentService $pagamenti) {}
 
     /**
@@ -100,7 +104,7 @@ class ApprovazioneIscrizioneService
                 'associazione_id' => $richiesta->associazione_id,
                 'socio_id' => $socio->id,
                 'tipo_attivita' => 'Approvazione iscrizione',
-                'descrizione' => 'Richiesta di iscrizione dal sito approvata da '
+                'descrizione' => ($richiesta->isCartacea() ? 'Domanda di iscrizione su carta approvata da ' : 'Richiesta di iscrizione dal sito approvata da ')
                     .trim(($utente->nome ?? '').' '.($utente->cognome ?? ''))
                     .(filled($deliberaNumero)
                         ? sprintf(' (delibera di ammissione n. %s%s)', $deliberaNumero, filled($deliberaData) ? ' del '.Carbon::parse($deliberaData)->format('d/m/Y') : '')
@@ -130,6 +134,8 @@ class ApprovazioneIscrizioneService
 
             $richiesta->forceFill([
                 'stato' => RichiestaIscrizione::STATO_APPROVATA,
+                // Nel frattempo la scheda può essere stata corretta, per esempio con l'email
+                'dati_form' => $richiesta->isCartacea() ? DomandeCartacee::dati($socio) : $richiesta->dati_form,
                 'gestita_da' => $utente->id,
                 'gestita_at' => now(),
                 // Delibera di ammissione opzionale (f.14): mostrata nel libro soci
@@ -214,35 +220,44 @@ class ApprovazioneIscrizioneService
     }
 
     /**
-     * Rifiuta la richiesta con motivo obbligatorio ed elimina il socio
-     * preiscritto creato dal form (l'account resta e può riprovare).
+     * Rifiuta la richiesta con motivo obbligatorio. La scheda preiscritta si
+     * elimina (l'account resta e può riprovare) oppure, se chi decide lo
+     * sceglie, resta come «Non ammesso» fino al termine di conservazione.
      *
      * @throws IscrizioneException
      */
-    public function rifiuta(RichiestaIscrizione $richiesta, Utente $utente, string $motivo): RichiestaIscrizione
+    public function rifiuta(RichiestaIscrizione $richiesta, Utente $utente, string $motivo, bool $conserva = false): RichiestaIscrizione
     {
         /** @var string|null $emailRichiedente */
         $emailRichiedente = null;
 
-        $risultato = DB::transaction(function () use ($richiesta, $utente, $motivo, &$emailRichiedente): RichiestaIscrizione {
+        $risultato = DB::transaction(function () use ($richiesta, $utente, $motivo, $conserva, &$emailRichiedente): RichiestaIscrizione {
             $richiesta = $this->lockRichiesta($richiesta);
 
             if (! $richiesta->isInAttesa()) {
                 throw IscrizioneException::richiestaGiaGestita();
             }
 
-            $socioId = $richiesta->socio_id;
+            $socio = $richiesta->socio_id === null ? null : Socio::allTenants()->withTrashed()->lockForUpdate()->find($richiesta->socio_id);
+            // Attivato a mano mentre la domanda era in attesa: eliminarlo toglierebbe un socio vero
+            if ($socio !== null && ! in_array($socio->stato, [Socio::STATO_IN_ATTESA, Socio::STATO_IN_ATTESA_DI_PAGAMENTO], true)) {
+                throw IscrizioneException::schedaNonInAttesa($socio->stato);
+            }
+            $elimina = ! $conserva && $richiesta->puoEliminareScheda($utente, $socio);
+            $conserva = ! $elimina && $socio !== null && ! $socio->trashed();
 
             // Email del preiscritto letta prima dell'eliminazione: serve per
             // comunicare l'esito a chi si è iscritto da ospite (senza account)
-            $emailRichiedente = $this->emailSocio($socioId);
+            $emailRichiedente = $this->emailSocio($socio?->id);
 
             // La richiesta va aggiornata PRIMA del forceDelete del socio
             // (la FK nullOnDelete azzererebbe socio_id solo sulla riga DB)
             $richiesta->forceFill([
                 'stato' => RichiestaIscrizione::STATO_RIFIUTATA,
                 'motivo_rifiuto' => $motivo,
-                'socio_id' => null,
+                'socio_id' => $conserva ? $socio->id : null,
+                // Nel frattempo la scheda può essere stata corretta
+                'dati_form' => $richiesta->isCartacea() && $socio !== null ? DomandeCartacee::dati($socio) : $richiesta->dati_form,
                 'gestita_da' => $utente->id,
                 'gestita_at' => now(),
                 'ricorso_entro' => ($giorni = $richiesta->associazione?->iscrizioni()->ricorso_giorni ?? 0) > 0
@@ -252,11 +267,12 @@ class ApprovazioneIscrizioneService
             // Il motivo si legge dalla domanda: nel registro resterebbe anche dopo averlo tolto da lì
             activity()->causedBy($utente)->performedOn($richiesta)->event('domanda_rifiutata')->log('domanda_rifiutata');
 
-            // Elimina il socio preiscritto creato dal form (definitivo:
-            // niente cestino; valori campi personalizzati e storico
-            // attività seguono via FK cascade)
-            if ($socioId !== null) {
-                Socio::allTenants()->withTrashed()->find($socioId)?->forceDelete();
+            if ($conserva) {
+                $this->conserva($socio, $utente);
+            } elseif ($elimina) {
+                // Definitivo: niente cestino; valori campi personalizzati e
+                // storico attività seguono via FK cascade
+                $socio?->forceDelete();
             }
 
             // L'account può presentare una nuova richiesta (e sparisce dal
@@ -274,6 +290,24 @@ class ApprovazioneIscrizioneService
     // ------------------------------------------------------------------
     // Helper interni
     // ------------------------------------------------------------------
+
+    /** La scheda resta, fuori dai soci. Con la prima nasce anche la regola che dice per quanto tempo. */
+    private function conserva(Socio $socio, Utente $utente): void
+    {
+        $regola = ['associazione_id' => $socio->associazione_id, 'categoria' => 'schede_non_ammessi'];
+        if (Socio::allTenants()->where('associazione_id', $socio->associazione_id)->where('stato', Socio::STATO_NON_AMMESSO)->doesntExist()
+            && RegolaConservazione::allTenants()->where($regola)->doesntExist()) {
+            RegolaConservazione::create($regola + ['mesi' => self::MESI_CONSERVAZIONE]);
+        }
+        $socio->forceFill(['stato' => Socio::STATO_NON_AMMESSO])->save();
+        StoricoAttivitaSocio::create([
+            'associazione_id' => $socio->associazione_id,
+            'socio_id' => $socio->id,
+            'tipo_attivita' => 'Domanda non approvata',
+            'descrizione' => 'Domanda di iscrizione non approvata, registrata da '.$utente->nome_completo.'. Scheda conservata.',
+            'data_attivita' => now(),
+        ]);
+    }
 
     /**
      * Rilettura della richiesta sotto lock (stato fresco, niente doppia

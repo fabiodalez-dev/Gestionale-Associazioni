@@ -6,6 +6,7 @@ use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Rinnovi\StoricoTesseramentoService;
+use App\Services\Tessere\AnnoSociale;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -42,7 +43,9 @@ class StoricoTesseramentoExport implements FromCollection, ShouldAutoSize, WithH
 
     public function collection(): Collection
     {
-        return $this->storico->timeline($this->socio, $this->conQuote)->map(function (array $riga) {
+        $annoSociale = AnnoSociale::delSocio($this->socio);
+
+        return $this->storico->timeline($this->socio, $this->conQuote)->map(function (array $riga) use ($annoSociale) {
             /** @var Collection<int, Tessera> $tessere */
             $tessere = $riga['tessere'];
             /** @var Collection<int, Quota> $quote */
@@ -54,7 +57,7 @@ class StoricoTesseramentoExport implements FromCollection, ShouldAutoSize, WithH
                 ->implode('; ');
 
             return [
-                $riga['anno'],
+                $annoSociale->sociale() ? $annoSociale->scritto($riga['anno']) : $riga['anno'],
                 $tessere->map(fn (Tessera $t) => 'n. '.$t->numero_tessera)->implode('; '),
                 $tessere->map(fn (Tessera $t) => $t->data_scadenza->format('d/m/Y'))->implode('; '),
                 $tessere->map(fn (Tessera $t) => $t->statoVisualizzato())->implode('; '),

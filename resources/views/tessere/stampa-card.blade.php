@@ -121,7 +121,7 @@
             <div class="member-details">
                 <p class="name">{{ $socio?->nome }} {{ $socio?->cognome }}</p>
                 <p><strong>N. Tessera:</strong> {{ $tessera->numero_tessera }}</p>
-                <p><strong>Validità:</strong> {{ $tessera->anno_validita }}</p>
+                <p><strong>Validità:</strong> {{ $tessera->annoScritto() }}</p>
                 <p><strong>Scadenza:</strong> {{ $tessera->data_scadenza?->format('d/m/Y') }}</p>
             </div>
             <img class="qr-code" src="{{ $qrDataUri }}" alt="QR Verifica">

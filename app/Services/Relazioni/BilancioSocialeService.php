@@ -137,6 +137,7 @@ class BilancioSocialeService
     {
         $soci = Socio::query()
             ->withoutGlobalScope('sede')
+            ->ammessi()
             ->whereDate('data_iscrizione', '<=', $fine)
             ->whereDoesntHave('cessazioni', fn ($q) => $q->whereDate('data', '<=', $fine));
 

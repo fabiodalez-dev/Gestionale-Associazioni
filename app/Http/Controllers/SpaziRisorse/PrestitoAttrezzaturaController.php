@@ -65,7 +65,7 @@ class PrestitoAttrezzaturaController extends Controller
         return view('spazi-risorse.prestiti.index', [
             'prestiti' => $prestiti,
             'attrezzature' => $attrezzature,
-            'soci' => Socio::query()->orderBy('cognome')->orderBy('nome')->get(),
+            'soci' => Socio::query()->ammessi()->orderBy('cognome')->orderBy('nome')->get(),
             'filtro' => $filtro,
             // Restituzione proposta: tra una settimana, o il primo giorno aperto dopo (#37)
             'restituzioneProposta' => $this->calendario->primoGiornoAperto(now()->addWeek()->startOfDay())->toDateString(),

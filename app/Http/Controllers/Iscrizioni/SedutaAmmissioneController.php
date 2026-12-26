@@ -45,7 +45,7 @@ class SedutaAmmissioneController extends Controller
             'altre' => $seduta?->registrata() || $riunione->stato === Riunione::STATO_ANNULLATA ? collect() : RichiestaIscrizione::query()->inAttesa()
                 ->whereNotIn('id', $candidati->pluck('richiesta_id'))
                 ->whereDoesntHave('sedute', fn ($q) => $q->whereNotNull('esito')->whereNull('conclusa_at'))
-                ->with(['socio' => fn ($q) => $q->withoutGlobalScopes(), 'socio.tipoSocio', 'account'])->orderBy('created_at')->get(),
+                ->with(['socio' => fn ($q) => $q->withoutGlobalScopes(), 'socio.tipoSocio', 'account'])->perDataDomanda()->get(),
             'votanti' => $this->sedute->votanti($riunione, $seduta?->punto_indice),
             'giorni' => Associazione::query()->findOrFail($riunione->associazione_id)->iscrizioni()->giorni_decisione,
             'gestisce' => Gate::allows('update', $riunione) && Gate::allows('gestisci', new RichiestaIscrizione),

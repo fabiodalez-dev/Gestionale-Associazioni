@@ -48,7 +48,7 @@ class SquadraController extends Controller
             'squadra' => $squadra,
             'membri' => $membri,
             'avvisi' => $membri->where('ruolo', SquadraMembro::ATLETA)->mapWithKeys(fn (SquadraMembro $m): array => [$m->socio_id => $this->convocazioni->avvisi($m->socio)]),
-            'soci' => Socio::query()->whereNotIn('stato', Socio::STATI_CESSATI)->whereNotIn('id', $squadra->membri()->withoutGlobalScopes()->select('socio_id'))
+            'soci' => Socio::query()->whereNotIn('stato', Socio::STATI_FUORI)->whereNotIn('id', $squadra->membri()->withoutGlobalScopes()->select('socio_id'))
                 ->orderBy('cognome')->orderBy('nome')->limit(IstruttoreController::MASSIMO_SOCI)->get(['id', 'nome', 'cognome', 'numero_socio']),
             'gare' => $squadra->convocazioni()->withCount($this->convocazioni->conteggi())->orderByDesc('inizio')->paginate(20),
         ]);
@@ -78,7 +78,7 @@ class SquadraController extends Controller
         $this->authorize('update', $squadra);
         $dati = $request->validate(['socio_id' => ['required', 'uuid']] + $this->regoleMembro(), attributes: ['socio_id' => 'socio']);
         // Dentro il perimetro di sede e l'associazione di chi aggiunge
-        $socio = Socio::query()->whereNotIn('stato', Socio::STATI_CESSATI)->find($dati['socio_id']);
+        $socio = Socio::query()->whereNotIn('stato', Socio::STATI_FUORI)->find($dati['socio_id']);
         if ($socio === null || $squadra->membri()->withoutGlobalScopes()->where('socio_id', $socio->id)->exists()) {
             throw ValidationException::withMessages(['socio_id' => $socio === null ? 'Socio non trovato.' : 'È già nella squadra.']);
         }

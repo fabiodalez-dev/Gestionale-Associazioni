@@ -24,6 +24,7 @@ class RifiutaRichiestaIscrizioneRequest extends FormRequest
         return [
             // 255 è quanto tiene la colonna
             'motivo' => ['required', 'string', 'max:255'],
+            'conserva' => ['nullable', 'boolean'],
         ];
     }
 

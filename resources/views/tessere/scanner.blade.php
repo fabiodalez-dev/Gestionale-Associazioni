@@ -257,7 +257,7 @@
             ['Associazione', t.associazione_nome],
             ['Socio', (t.socio_nome || '') + ' ' + (t.socio_cognome || '')],
             ['N. Tessera', t.numero_tessera],
-            ['Anno', t.anno_validita],
+            ['Anno', t.anno_scritto || t.anno_validita],
             ['Scadenza', formatDate(t.data_scadenza)]
         ];
 

@@ -44,7 +44,7 @@
         @error('sede_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
     <div class="col-md-4">
-        <label class="form-label" for="corso-stagione">{{ $annoSociale->stagionale() ? 'Stagione' : 'Anno' }}</label>
+        <label class="form-label" for="corso-stagione">{{ ucfirst($annoSociale->nome()) }}</label>
         @php $stagioneScelta = (int) old('stagione', $corso->stagione ?? $annoSociale->corrente()); @endphp
         <select class="form-select @error('stagione') is-invalid @enderror" id="corso-stagione" name="stagione">
             @foreach (collect([$annoSociale->corrente() + 1, $annoSociale->corrente(), $annoSociale->corrente() - 1, $stagioneScelta])->unique()->sortDesc() as $s)

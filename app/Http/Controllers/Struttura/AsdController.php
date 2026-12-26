@@ -8,6 +8,7 @@ use App\Http\Requests\Struttura\AsdRequest;
 use App\Http\Requests\Struttura\ProlungaTessereStagioneRequest;
 use App\Models\CategoriaMovimento;
 use App\Services\Asd\ProlungaTessereStagione;
+use App\Services\Tessere\AnnoSociale;
 use App\Settings\AsdFiscoSettings;
 use App\Settings\AsdSettings;
 use Illuminate\Http\RedirectResponse;
@@ -119,21 +120,26 @@ class AsdController extends Controller
     }
 
     /**
-     * Porta a fine stagione le tessere dell'anno sociale in corso (e dei
-     * successivi) che scadono prima: serve dopo il passaggio al
-     * tesseramento a stagione o un cambio del mese di inizio.
+     * Porta a fine stagione (o a fine anno sociale, issue #220) le tessere
+     * dell'anno in corso e dei successivi che scadono prima: serve dopo il
+     * cambio del tipo di scadenza o del giorno di inizio. La stagione vale
+     * solo con la modalità ASD/SSD, l'anno sociale per tutte.
      */
     public function prolungaTessere(ProlungaTessereStagioneRequest $request, ProlungaTessereStagione $prolunga): RedirectResponse
     {
         $associazione = $request->associazioneCorrente();
         abort_if($associazione === null, 404);
 
+        $sociale = AnnoSociale::per($associazione)->sociale();
+        abort_unless($sociale || $associazione->asd()->attiva, 404);
+
         $prolungate = $prolunga->prolunga($associazione);
+        $fine = $sociale ? 'fine anno sociale' : 'fine stagione';
 
         return back()->with('success', match ($prolungate) {
             0 => 'Nessuna tessera da prolungare.',
-            1 => 'Una tessera portata a fine stagione.',
-            default => "{$prolungate} tessere portate a fine stagione.",
+            1 => "Una tessera portata a {$fine}.",
+            default => "{$prolungate} tessere portate a {$fine}.",
         });
     }
 }

@@ -168,7 +168,7 @@ class PrevisioneCassa
     {
         $aperte = Quota::query()->with('socio')->whereNull('data_pagamento')->where('importo', '>', 0)
             ->whereDate('data_scadenza', '<=', $this->fine)
-            ->whereHas('socio', fn ($q) => $q->whereNotIn('stato', Socio::STATI_CESSATI))->get();
+            ->whereHas('socio', fn ($q) => $q->whereNotIn('stato', Socio::STATI_FUORI))->get();
         $chiave = fn (Quota $q): string => ($q->isAssociativa() ? 'associative' : 'altre').$q->data_scadenza->format('Y-m');
         // Chi ha pagato prima della scadenza è già nel saldo: la percentuale vale
         // sul totale del mese, e dalle altre ci si aspetta solo ciò che manca
@@ -187,7 +187,7 @@ class PrevisioneCassa
         return array_values($aperte->map(function (Quota $q) use ($chiave, $pesi): array {
             $pieno = ScorporoIva::inCentesimi($q->importo);
 
-            return $this->voce('quote', ($q->isAssociativa() ? 'Quota '.$q->anno : $q->tipo).' di '.$q->socio?->nome_completo, $q->data_scadenza, (int) round($pieno * $pesi[$chiave($q)]), $pieno);
+            return $this->voce('quote', ($q->isAssociativa() ? 'Quota '.$q->annoScritto() : $q->tipo).' di '.$q->socio?->nome_completo, $q->data_scadenza, (int) round($pieno * $pesi[$chiave($q)]), $pieno);
         })->all());
     }
 

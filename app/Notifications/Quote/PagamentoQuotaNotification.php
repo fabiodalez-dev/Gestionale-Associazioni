@@ -54,9 +54,9 @@ class PagamentoQuotaNotification extends Notification implements ShouldQueue
         $associazione = $this->quota->associazione->nome ?? 'la tua associazione';
 
         $message = (new MailMessage)
-            ->subject("Conferma pagamento quota {$this->quota->anno}")
+            ->subject("Conferma pagamento quota {$this->quota->annoScritto()}")
             ->greeting('Ciao '.($notifiable instanceof Socio ? $notifiable->nome : ''))
-            ->line("Abbiamo registrato il pagamento della tua quota \"{$this->quota->tipo}\" per l'anno {$this->quota->anno}.")
+            ->line("Abbiamo registrato il pagamento della tua quota \"{$this->quota->tipo}\" per l'anno {$this->quota->annoScritto()}.")
             ->line("Importo: € {$importo}")
             ->line("Data pagamento: {$dataPagamento}")
             ->line("Grazie da {$associazione}.")

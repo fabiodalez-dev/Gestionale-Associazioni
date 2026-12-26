@@ -60,7 +60,9 @@ class IscrizioneRifiutataNotification extends Notification implements ShouldQueu
 
         return TenantNotificationMailer::applica(
             $message
-                ->line('Puoi inviare una nuova richiesta dal sito oppure contattare direttamente l\'associazione.')
+                ->line($this->richiesta->socio_id === null
+                    ? 'Puoi inviare una nuova richiesta dal sito oppure contattare direttamente l\'associazione.'
+                    : 'Per chiarimenti, o per presentare una nuova domanda, contatta l\'associazione.')
                 ->salutation('A presto!'),
             $associazione
         );

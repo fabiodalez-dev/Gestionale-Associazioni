@@ -47,7 +47,7 @@ class NucleoController extends Controller
         return view('membri.nuclei.index', [
             'nuclei' => $nuclei,
             'search' => $search,
-            'sociSenzaNucleo' => Socio::query()->whereNull('nucleo_id')->count(),
+            'sociSenzaNucleo' => Socio::query()->ammessi()->whereNull('nucleo_id')->count(),
         ]);
     }
 

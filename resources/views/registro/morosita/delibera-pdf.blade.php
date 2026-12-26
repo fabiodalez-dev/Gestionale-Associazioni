@@ -28,7 +28,7 @@
             @foreach ($perSocio as $quote)
                 <tr>
                     <td>{{ $quote->first()->socio?->numero_socio }}</td><td>{{ $quote->first()->socio?->nome_completo }}</td>
-                    <td>{{ $quote->map(fn ($q) => $q->anno.': '.number_format((float) $q->importo, 2, ',', '.').' €')->implode('; ') }}</td>
+                    <td>{{ $quote->map(fn ($q) => $q->annoScritto().': '.number_format((float) $q->importo, 2, ',', '.').' €')->implode('; ') }}</td>
                     <td>{{ $quote->first()->preavviso_decadenza_il?->format('d/m/Y') }}</td><td>{{ $quote->first()->preavviso_decadenza_entro?->format('d/m/Y') }}</td>
                 </tr>
             @endforeach

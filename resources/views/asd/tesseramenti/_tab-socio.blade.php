@@ -52,7 +52,7 @@
         <table class="table table-sm align-middle">
             <thead>
                 <tr>
-                    <th>{{ $annoSociale->stagionale() ? 'Stagione' : 'Anno' }}</th>
+                    <th>{{ ucfirst($annoSociale->nome()) }}</th>
                     <th>Ente</th>
                     <th>Numero tessera</th>
                     <th>Disciplina</th>

@@ -85,7 +85,7 @@
     @endif
 
     <form method="POST" action="{{ route('riunioni.ammissioni.delibera', $riunione) }}" id="moduloDelibera"
-          data-conferma="Registrare la delibera? Chi è ammesso diventa socio, chi è respinto non lo diventa, e l'esito parte via email.">
+          data-conferma="Registrare la delibera? Chi è ammesso diventa socio, chi è respinto non lo diventa, e l'esito parte via email a chi ne ha una.">
         @csrf
         <div class="card mb-4">
             <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -110,7 +110,7 @@
                                 <div class="fw-semibold">{{ $nome }}</div>
                                 <div class="small text-muted">
                                     {{ $candidato->tipo_socio ?? $domanda?->socio?->tipoSocio?->nome ?? 'Tipo di socio non indicato' }} ·
-                                    domanda del {{ $domanda?->created_at?->timezone('Europe/Rome')->format('d/m/Y') }}
+                                    domanda {{ $domanda?->isCartacea() ? 'su carta ' : '' }}del {{ $domanda?->dataDomanda()?->format('d/m/Y') }}
                                 </div>
                                 @if ($entro)
                                     <div class="small {{ $entro->toDateString() < now('Europe/Rome')->toDateString() ? 'text-danger' : 'text-muted' }}">Da decidere entro il {{ $entro->format('d/m/Y') }}</div>
@@ -129,6 +129,14 @@
                                     @endif
                                     @if ($candidato->esito === CandidatoSeduta::RESPINTO && filled($candidato->motivo ?? $domanda?->motivo_rifiuto))
                                         <div class="small mt-1">Motivo: {{ $candidato->motivo ?? $domanda?->motivo_rifiuto }}</div>
+                                    @endif
+                                    @if ($candidato->esito === CandidatoSeduta::RESPINTO && $candidato->conclusa_at)
+                                        <div class="small text-muted mt-1">
+                                            {{ ($domanda?->isRifiutata() ? $domanda->socio_id !== null : $candidato->conserva_scheda) ? 'Scheda conservata come «Non ammesso».' : 'Scheda eliminata.' }}
+                                            @if ($domanda?->esitoDaComunicare()) Non ha un'email: comunica tu l'esito e il motivo{{ $domanda->ricorso_entro ? ', e che può fare ricorso entro il '.$domanda->ricorso_entro->format('d/m/Y') : '' }}. @endif
+                                        </div>
+                                    @elseif ($candidato->esito === CandidatoSeduta::AMMESSO && $candidato->conclusa_at && $domanda?->esitoDaComunicare())
+                                        <div class="small text-muted mt-1">Non ha un'email: comunica tu l'esito.</div>
                                     @elseif ($candidato->esito === CandidatoSeduta::RINVIATO)
                                         <div class="small text-muted mt-1">La domanda resta in attesa: puoi portarla in un'altra riunione.</div>
                                     @endif
@@ -149,6 +157,9 @@
                                         </div>
                                     </div>
                                     @error($chiave.'.esito')<div class="small text-danger mt-1">{{ $message }}</div>@enderror
+                                    <div class="solo-respinto mt-2" @if (old($chiave.'.esito') !== CandidatoSeduta::RESPINTO) hidden @endif>
+                                        @include('iscrizioni._scheda-respinto', ['id' => 'conserva-'.$candidato->id, 'campo' => $campo.'[conserva]', 'conserva' => (bool) old($chiave.'.conserva', $domanda->isCartacea()), 'soloConserva' => ! $domanda->puoEliminareScheda(auth()->user()), 'spento' => old($chiave.'.esito') !== CandidatoSeduta::RESPINTO])
+                                    </div>
                                     <details class="mt-2 small" @if (old($chiave.'.favorevoli') !== null || old($chiave.'.esito') === CandidatoSeduta::RESPINTO) open @endif>
                                         <summary class="py-2">Voto diverso per questo candidato</summary>
                                         <p class="mb-1 nota-respinto" @if (old($chiave.'.esito') !== CandidatoSeduta::RESPINTO) hidden @endif>Per respingere, i contrari devono essere almeno quanti i favorevoli. Se il voto comune è a favore, scrivi qui i voti su questa persona.</p>
@@ -231,7 +242,7 @@
                     <div class="form-check py-1">
                         <input class="form-check-input" type="checkbox" name="richieste[]" value="{{ $domanda->id }}" id="domanda-{{ $domanda->id }}">
                         <label class="form-check-label" for="domanda-{{ $domanda->id }}">{{ $domanda->nomeCandidato() }}
-                            <span class="small text-muted d-block">{{ $domanda->socio?->tipoSocio?->nome ?? 'Tipo di socio non indicato' }} · domanda del {{ $domanda->created_at?->timezone('Europe/Rome')->format('d/m/Y') }}</span>
+                            <span class="small text-muted d-block">{{ $domanda->socio?->tipoSocio?->nome ?? 'Tipo di socio non indicato' }} · domanda {{ $domanda->isCartacea() ? 'su carta ' : '' }}del {{ $domanda->dataDomanda()?->format('d/m/Y') }}</span>
                         </label>
                     </div>
                 </li>
@@ -249,8 +260,22 @@
         var voto = esito.closest('li').querySelector('details');
         var respinto = esito.value === 'respinto';
         voto.querySelector('.nota-respinto').hidden = !respinto;
+        var scheda = esito.closest('li').querySelector('.solo-respinto');
+        scheda.hidden = !respinto;
+        // Spento non parte: vedi sotto, il limite di campi di PHP
+        scheda.querySelector('select').disabled = !respinto;
         if (respinto) voto.open = true;
+        avvisaEliminazione();
     }
+    // Prima di registrare si legge quante schede spariscono
+    var modulo = document.getElementById('moduloDelibera');
+    var conferma = modulo?.dataset.conferma;
+    function avvisaEliminazione() {
+        var daEliminare = document.querySelectorAll('.solo-respinto:not([hidden]) .scelta-scheda option[value="0"]:checked').length;
+        modulo.dataset.conferma = conferma + (daEliminare === 0 ? '' : '\n\nATTENZIONE: ' + (daEliminare === 1 ? 'una scheda verrà eliminata' : daEliminare + ' schede verranno eliminate') + ' definitivamente, documenti compresi. Non si torna indietro.');
+    }
+    document.querySelectorAll('.scelta-scheda').forEach(function (scelta) { scelta.addEventListener('change', avvisaEliminazione); });
+    if (modulo) avvisaEliminazione();
     var esiti = document.querySelectorAll('.esito-candidato');
     esiti.forEach(function (esito) { esito.addEventListener('change', function () { mostraVoto(esito); }); });
     document.getElementById('tuttiAmmessi')?.addEventListener('click', function () {

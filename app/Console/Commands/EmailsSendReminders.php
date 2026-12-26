@@ -125,7 +125,7 @@ class EmailsSendReminders extends Command
 
             $values = EmailPlaceholders::buildValues($associazione, $socio, [
                 'NUMERO_TESSERA' => (string) $tessera->numero_tessera,
-                'ANNO_VALIDITA' => (string) $tessera->anno_validita,
+                'ANNO_VALIDITA' => $tessera->annoScritto(),
                 'DATA_SCADENZA' => $tessera->data_scadenza->format('d/m/Y'),
                 'LINK_RINNOVO' => $linkRinnovo,
                 'LINK_PAGAMENTO' => '', // gestito dal modulo pagamenti quando disponibile
@@ -196,7 +196,7 @@ class EmailsSendReminders extends Command
 
             $values = EmailPlaceholders::buildValues($associazione, $socio, [
                 'IMPORTO' => number_format((float) $quota->importo, 2, ',', '.'),
-                'ANNO' => (string) $quota->anno,
+                'ANNO' => $quota->annoScritto(),
                 'DATA_SCADENZA' => $quota->data_scadenza->format('d/m/Y'),
                 'BONIFICO' => $bonifico->testo($quota),
                 'LINK_PAGAMENTO' => '',

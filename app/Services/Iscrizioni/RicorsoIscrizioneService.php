@@ -4,8 +4,10 @@ namespace App\Services\Iscrizioni;
 
 use App\Models\RichiestaIscrizione;
 use App\Models\Riunione;
+use App\Models\Socio;
 use App\Models\Utente;
 use App\Notifications\Iscrizioni\AvvisoIscrizioneNotification;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
@@ -22,14 +24,18 @@ class RicorsoIscrizioneService
     /** Testo nell'ordine del giorno: senza nome, i soci lo leggono nell'area riservata. */
     public const PUNTO_ODG = 'Ricorso contro il rifiuto di una domanda di iscrizione';
 
-    public function chiedi(RichiestaIscrizione $richiesta, ?string $motivi): void
+    /** @param  string|null  $ricevuto  giorno in cui la segreteria lo ha ricevuto a mano o per posta: conta quello, non quando lo scrive */
+    public function chiedi(RichiestaIscrizione $richiesta, ?string $motivi, ?string $ricevuto = null): void
     {
-        $aggiornata = $this->conBlocco($richiesta, function (RichiestaIscrizione $r) use ($motivi): void {
-            if (! $r->ricorsoAperto()) {
+        $aggiornata = $this->conBlocco($richiesta, function (RichiestaIscrizione $r) use ($motivi, $ricevuto): void {
+            if (! $r->ricorsoAperto($ricevuto)) {
                 throw ValidationException::withMessages(['motivi' => 'Il ricorso è già stato presentato o il termine è passato.']);
             }
-            $r->forceFill(['ricorso_chiesto_il' => now(), 'ricorso_motivi' => $motivi])->save();
+            $r->forceFill(['ricorso_chiesto_il' => $ricevuto === null ? now() : Carbon::parse($ricevuto, 'Europe/Rome')->setTime(12, 0)->utc(), 'ricorso_motivi' => $motivi])->save();
         });
+        if ($ricevuto !== null) {
+            return;
+        }
 
         $this->avvisa(fn () => Notification::send(
             Utente::query()->where('associazione_id', $aggiornata->associazione_id)->where('ruolo', Utente::RUOLO_ADMIN_ASSOCIAZIONE)->where('attivo', true)->get(),
@@ -53,7 +59,7 @@ class RicorsoIscrizioneService
             }
             $riunione = Riunione::query()->lockForUpdate()->findOrFail($riunione->id);
             $odg = is_array($riunione->odg) ? $riunione->odg : [];
-            $odg[] = ['punto' => self::PUNTO_ODG, 'descrizione' => 'Domanda ricevuta il '.$r->created_at?->timezone('Europe/Rome')->format('d/m/Y').', rifiutata il '.$r->gestita_at?->timezone('Europe/Rome')->format('d/m/Y').'.'];
+            $odg[] = ['punto' => self::PUNTO_ODG, 'descrizione' => 'Domanda ricevuta il '.$r->dataDomanda()?->format('d/m/Y').', rifiutata il '.$r->gestita_at?->timezone('Europe/Rome')->format('d/m/Y').'.'];
             $riunione->update(['odg' => $odg]);
             $r->forceFill(['ricorso_riunione_id' => $riunione->id])->save();
         });
@@ -64,15 +70,21 @@ class RicorsoIscrizioneService
         $aggiornata = $this->conBlocco($richiesta, function (RichiestaIscrizione $r) use ($esito, $data): void {
             $this->richiediDaDecidere($r);
             $r->forceFill(['ricorso_esito' => $esito, 'ricorso_deciso_il' => $data])->save();
+            // La scheda conservata torna fra quelle da completare
+            if ($esito === RichiestaIscrizione::RICORSO_ACCOLTO && $r->socio_id !== null) {
+                Socio::allTenants()->whereKey($r->socio_id)->where('stato', Socio::STATO_NON_AMMESSO)->first()?->update(['stato' => Socio::STATO_IN_ATTESA]);
+            }
         });
 
         $accolto = $esito === RichiestaIscrizione::RICORSO_ACCOLTO;
         $associazione = $aggiornata->associazione;
-        $moduloAperto = $associazione !== null && filled($associazione->slug) && $associazione->frontend_pubblico_attivo && $associazione->iscrizioni()->iscrizioni_socio_aperte;
+        $conScheda = $aggiornata->socio_id !== null;
+        $moduloAperto = ! $conScheda && $associazione !== null && filled($associazione->slug) && $associazione->frontend_pubblico_attivo && $associazione->iscrizioni()->iscrizioni_socio_aperte;
         $avviso = new AvvisoIscrizioneNotification($aggiornata, 'ricorso_iscrizione_deciso', 'Esito del tuo ricorso — '.($associazione->nome ?? 'Associazione'), [
             'il '.$aggiornata->ricorso_deciso_il?->format('d/m/Y').' è stato '.($accolto ? 'accolto' : 'respinto').' il tuo ricorso sulla domanda di iscrizione a "'.($associazione->nome ?? 'Associazione').'".',
             $accolto
-                ? 'La scheda creata con la prima domanda è stata eliminata al rifiuto: per completare l\'iscrizione '.($moduloAperto ? 'compila di nuovo il modulo.' : 'rispondi a questa email.')
+                ? ($conScheda ? 'La segreteria completa ora la tua iscrizione: se servono altri dati ti contatta.'
+                    : 'La scheda creata con la prima domanda è stata eliminata al rifiuto: per completare l\'iscrizione '.($moduloAperto ? 'compila di nuovo il modulo.' : 'rispondi a questa email.'))
                 : 'La domanda resta non approvata. Per chiarimenti rispondi a questa email.',
         ], $accolto && $moduloAperto ? route('pubblico.iscriviti', $associazione) : null, 'Compila il modulo');
 

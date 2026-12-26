@@ -92,7 +92,7 @@
             @foreach ($quotePassate as $quota)
                 <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <div>
-                        <span class="fw-semibold">{{ $quota->tipo }} {{ $quota->anno }}</span>
+                        <span class="fw-semibold">{{ $quota->tipo }} {{ $quota->annoScritto() }}</span>
                         <span class="text-muted small d-block">{{ __('Pagata il :data', ['data' => $quota->data_pagamento?->format('d/m/Y')]) }}</span>
                     </div>
                     <a class="btn btn-sm btn-outline-secondary"

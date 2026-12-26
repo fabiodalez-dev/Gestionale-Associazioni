@@ -30,7 +30,7 @@
         <div class="form-text">Solo se l'ente non è tra le affiliazioni.</div>
     </div>
     <div class="col-md-4">
-        <label class="form-label" for="{{ $prefisso }}-stagione">{{ $annoSociale->stagionale() ? 'Stagione' : 'Anno' }}</label>
+        <label class="form-label" for="{{ $prefisso }}-stagione">{{ ucfirst($annoSociale->nome()) }}</label>
         @php $stagioneScelta = (int) $valore('stagione', $tesseramento?->stagione ?? $annoSociale->corrente()); @endphp
         <select class="form-select" id="{{ $prefisso }}-stagione" name="stagione" required>
             @foreach (collect([$annoSociale->corrente() + 1, $annoSociale->corrente(), $annoSociale->corrente() - 1, $stagioneScelta])->unique()->sortDesc() as $s)

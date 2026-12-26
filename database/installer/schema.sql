@@ -565,6 +565,7 @@ CREATE TABLE `candidati_seduta` (
   `errore` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `conserva_scheda` tinyint(1) NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_candidati_seduta` (`seduta_id`,`richiesta_id`),
   KEY `candidati_seduta_associazione_id_foreign` (`associazione_id`),
@@ -3887,6 +3888,7 @@ CREATE TABLE `richieste_iscrizione` (
   `ricorso_riunione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `ricorso_esito` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `ricorso_deciso_il` date DEFAULT NULL,
+  `presentata_il` date DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `richieste_iscrizione_associazione_id_stato_index` (`associazione_id`,`stato`),
   KEY `richieste_iscrizione_account_id_stato_index` (`account_id`,`stato`),
@@ -5682,6 +5684,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_260000_add_disegno_to_tessera_templates', 1),
 ('2026_12_26_290001_add_documento_to_consensi', 1),
 ('2026_12_26_300001_add_google_to_utenti_table', 1),
+('2026_12_27_010001_add_domande_cartacee', 1),
 ('2026_12_27_120000_add_associazione_id_to_activity_log_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

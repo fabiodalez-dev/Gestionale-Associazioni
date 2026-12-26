@@ -7,7 +7,7 @@
     <h1 class="h2"><i class="bi bi-bell me-2"></i>Solleciti quote</h1>
     <div class="btn-toolbar gap-2">
         @can('create', \App\Models\Lettera::class)
-            <a href="{{ route('lettere.index', ['solleciti' => is_numeric($filtroAnno) ? $filtroAnno : now()->year]) }}" class="btn btn-outline-secondary"><i class="bi bi-envelope-paper me-1"></i>Lettere su carta</a>
+            <a href="{{ route('lettere.index', ['solleciti' => is_numeric($filtroAnno) ? $filtroAnno : $annoSociale->corrente()]) }}" class="btn btn-outline-secondary"><i class="bi bi-envelope-paper me-1"></i>Lettere su carta</a>
         @endcan
         <a href="{{ route('quote.index') }}" class="btn btn-outline-secondary">
             <i class="bi bi-credit-card me-1"></i>Tutte le quote
@@ -26,7 +26,7 @@
         <select name="anno" id="filtroAnno" class="form-select" data-invio-automatico>
             <option value="Tutti">Tutti</option>
             @foreach ($anni as $anno)
-                <option value="{{ $anno }}" @selected((string) $filtroAnno === (string) $anno)>{{ $anno }}</option>
+                <option value="{{ $anno }}" @selected((string) $filtroAnno === (string) $anno)>{{ $annoSociale->scritto((int) $anno) }}</option>
             @endforeach
         </select>
     </div>
@@ -78,7 +78,7 @@
                                       title="Socio senza email o con opt-out: sollecito non inviabile">no email</span>
                             @endunless
                         </td>
-                        <td>{{ $quota->anno }}</td>
+                        <td>{{ $quota->annoScritto() }}</td>
                         <td class="text-end">&euro; {{ number_format((float) $quota->importo, 2, ',', '.') }}</td>
                         <td>{{ $quota->data_scadenza?->format('d/m/Y') }}</td>
                         <td class="text-center">

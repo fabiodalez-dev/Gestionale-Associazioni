@@ -25,7 +25,7 @@
         <div class="text-muted">
             {{ $corso->etichettaTipo() }}
             @if ($corso->disciplina) · {{ $corso->disciplina }} @endif
-            @if ($corso->stagione) · {{ $annoSociale->stagionale() ? 'stagione' : 'anno' }} {{ $annoSociale->etichetta((int) $corso->stagione) }} @endif
+            @if ($corso->stagione) · {{ $annoSociale->nome() }} {{ $annoSociale->etichetta((int) $corso->stagione) }} @endif
             @if ($corso->sede) · {{ $corso->sede->nome }} @endif
             <span class="badge {{ $corso->stato === \App\Models\Corso::STATO_ATTIVO ? 'bg-success' : 'bg-secondary' }} ms-1">{{ $corso->etichettaStato() }}</span>
         </div>

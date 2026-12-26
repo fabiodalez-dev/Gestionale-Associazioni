@@ -23,7 +23,7 @@
                             <input type="checkbox" class="form-check-input m-0 flex-shrink-0" id="quota-{{ $quota->id }}" name="quote[]" value="{{ $quota->id }}"
                                    data-importo="{{ (int) round((float) $quota->importo * 100) }}" @checked($quote->count() <= \App\Services\Pagamenti\PagamentiCumulativi::MASSIMO)>
                             <span class="flex-grow-1">
-                                <span class="d-block">{{ $quota->tipo }} {{ $quota->anno }}</span>
+                                <span class="d-block">{{ $quota->tipo }} {{ $quota->annoScritto() }}</span>
                                 <span class="d-block small text-muted">{{ $quota->socio?->nome_completo }} · {{ __('scade il :data', ['data' => $quota->data_scadenza?->format('d/m/Y') ?? '—']) }}</span>
                             </span>
                             <strong class="text-nowrap">€ {{ number_format((float) $quota->importo, 2, ',', '.') }}</strong>

@@ -828,7 +828,7 @@ class SociImport implements ToCollection, WithLimit, WithMultipleSheets, WithRea
             'provincia_nascita' => ['nullable', 'string', 'size:2'],
             'codice_catastale_nascita' => ['nullable', 'string', 'size:4'],
             'data_iscrizione' => ['nullable', 'date'],
-            'stato' => ['nullable', Rule::in(Socio::STATI)],
+            'stato' => ['nullable', Rule::in(Socio::STATI_ASSEGNABILI)],
             'numero_socio' => [
                 'nullable', 'string', 'max:50',
                 Rule::unique('soci', 'numero_socio')->where('associazione_id', $assocId)->ignore($ignora),

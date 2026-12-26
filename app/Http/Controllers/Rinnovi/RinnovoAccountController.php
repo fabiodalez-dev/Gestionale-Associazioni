@@ -7,6 +7,7 @@ use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Tutela;
 use App\Services\Rinnovi\RinnovoService;
+use App\Services\Tessere\AnnoSociale;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -53,12 +54,13 @@ class RinnovoAccountController extends Controller
         $anno = $this->rinnovi->annoRinnovo($socio);
         $avevaTessera = $this->rinnovi->haTesseraAnno($socio, $anno);
         $quota = $this->rinnovi->quotaPerRinnovo($socio, $anno);
+        $scritto = AnnoSociale::per($associazione)->scritto($anno);
 
         // Quota dell'anno già pagata: nessun pagamento, la tessera mancante
         // è stata emessa adesso e l'esito è un successo, non un avviso
         if ($quota === null && ! $avevaTessera && $this->rinnovi->haTesseraAnno($socio, $anno)) {
             return redirect($pagina)
-                ->with('success', __('La quota :anno risulta già pagata: la tessera per il :anno è stata emessa.', ['anno' => $anno]));
+                ->with('success', __('La quota :anno risulta già pagata: la tessera per il :anno è stata emessa.', ['anno' => $scritto]));
         }
 
         // Quota già pagata ma emissione della tessera non riuscita: la tessera
@@ -66,12 +68,12 @@ class RinnovoAccountController extends Controller
         if ($quota === null && ! $this->rinnovi->haTesseraAnno($socio, $anno)
             && $this->rinnovi->puoRinnovare($socio, $anno) && $this->rinnovi->quotaAnnoPagata($socio, $anno)) {
             return redirect($pagina)
-                ->with('warning', __('La quota :anno risulta già pagata, ma la tessera non è stata emessa. Riprova più tardi o contatta la segreteria.', ['anno' => $anno]));
+                ->with('warning', __('La quota :anno risulta già pagata, ma la tessera non è stata emessa. Riprova più tardi o contatta la segreteria.', ['anno' => $scritto]));
         }
 
         if ($quota === null) {
             return redirect($pagina)
-                ->with('warning', __('Il rinnovo non è disponibile: la tessera per il :anno risulta già emessa oppure il profilo socio non è attivo.', ['anno' => $anno]));
+                ->with('warning', __('Il rinnovo non è disponibile: la tessera per il :anno risulta già emessa oppure il profilo socio non è attivo.', ['anno' => $scritto]));
         }
 
         if ($tutela !== null) {

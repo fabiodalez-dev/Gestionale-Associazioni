@@ -43,7 +43,7 @@ class PanoramicaDashboard
         // Anno sociale del tenant (stagione sportiva per le ASD a stagione,
         // issue #83); anno solare nella vista globale del super admin
         $annoSociale = AnnoSociale::delTenant();
-        $anno = $annoSociale->corrente($oggi);
+        $anno = $annoSociale->corrente();
 
         $sociAttivi = $vediSoci || $vediTessere ? Socio::query()->where('stato', 'Attivo')->count() : 0;
         $tesserati = $vediTessere
@@ -72,8 +72,8 @@ class PanoramicaDashboard
         $nuovi = null;
         if ($vediSoci) {
             $inizioMese = $oggi->copy()->startOfMonth();
-            $nuoviMese = Socio::query()->where('data_iscrizione', '>=', $inizioMese)->count();
-            $nuoviMesePrecedente = Socio::query()
+            $nuoviMese = Socio::query()->ammessi()->where('data_iscrizione', '>=', $inizioMese)->count();
+            $nuoviMesePrecedente = Socio::query()->ammessi()
                 ->whereBetween('data_iscrizione', [$inizioMese->copy()->subMonth(), $inizioMese->copy()->subDay()->endOfDay()])
                 ->count();
             $nuovi = ['mese' => $nuoviMese, 'variazione' => $this->variazione($nuoviMese, $nuoviMesePrecedente)];
@@ -120,7 +120,7 @@ class PanoramicaDashboard
         $inizio = $oggi->copy()->startOfMonth()->subMonths(11);
 
         $chiave = fn ($data) => $data ? Carbon::parse($data)->format('Y-m') : null;
-        $nuovi = Socio::query()->where('data_iscrizione', '>=', $inizio)->pluck('data_iscrizione')->map($chiave)->countBy();
+        $nuovi = Socio::query()->ammessi()->where('data_iscrizione', '>=', $inizio)->pluck('data_iscrizione')->map($chiave)->countBy();
         $tessere = Tessera::query()->where('data_emissione', '>=', $inizio)->pluck('data_emissione')->map($chiave)->countBy();
 
         $mesi = [];
@@ -199,7 +199,7 @@ class PanoramicaDashboard
         $voci = collect();
 
         if ($soci) {
-            Socio::query()->latest('created_at')->limit(4)->get(['id', 'nome', 'cognome', 'created_at'])
+            Socio::query()->ammessi()->latest('created_at')->limit(4)->get(['id', 'nome', 'cognome', 'created_at'])
                 ->each(fn (Socio $s) => $voci->push([
                     'tipo' => 'ok',
                     'titolo' => 'Nuovo socio',

@@ -43,6 +43,8 @@ class LetteraController extends Controller
         $anno = $this->annoSolleciti($request->query('solleciti'));
         $rinnovi = $request->boolean('rinnovi') && Gate::allows('create', Tessera::class) ? AnnoSociale::per($this->associazione()) : null;
 
+        $annoScritto = $anno !== null ? AnnoSociale::per($this->associazione())->scritto($anno) : null;
+
         // La riga del bonifico solo se le coordinate ci sono: altrimenti resterebbe vuota
         $bonifico = $this->associazione()->impostazioni(BonificoSettings::class)->attivo ? "\n{BONIFICO}" : '';
 
@@ -50,16 +52,17 @@ class LetteraController extends Controller
             'elenco' => Lettera::query()->with('creataDa')->withCount('destinatari')->latest()->paginate(20),
             'riunione' => $riunione,
             'solleciti' => $anno,
+            'annoSolleciti' => $annoScritto,
             'rinnovi' => $rinnovi?->etichetta($rinnovi->corrente()),
             'oggetto' => match (true) {
                 $riunione !== null => 'Convocazione: '.$riunione->titolo,
-                $anno !== null => "Quota associativa {$anno}",
+                $anno !== null => "Quota associativa {$annoScritto}",
                 $rinnovi !== null => 'Rinnovo tesseramento '.$rinnovi->etichetta($rinnovi->corrente()),
                 default => '',
             },
             'testo' => match (true) {
                 $riunione !== null => $this->testoConvocazione($riunione),
-                $anno !== null => "Gentile {NOME} {COGNOME},\n\ndai nostri registri la quota associativa {$anno} di {IMPORTO} risulta ancora da versare.{$bonifico}\nSe hai già pagato, ignora questa lettera.\n\nCordiali saluti\n{NOME_ASSOCIAZIONE}",
+                $anno !== null => "Gentile {NOME} {COGNOME},\n\ndai nostri registri la quota associativa {$annoScritto} di {IMPORTO} risulta ancora da versare.{$bonifico}\nSe hai già pagato, ignora questa lettera.\n\nCordiali saluti\n{NOME_ASSOCIAZIONE}",
                 $rinnovi !== null => "Gentile {NOME} {COGNOME},\n\nè tempo di rinnovare il tesseramento per ".$rinnovi->conArticolo($rinnovi->corrente()).".\nLa quota è di {IMPORTO}.{$bonifico}\n\nCordiali saluti\n{NOME_ASSOCIAZIONE}",
                 default => "Gentile {NOME} {COGNOME},\n\n\n\nCordiali saluti\n{NOME_ASSOCIAZIONE}",
             },

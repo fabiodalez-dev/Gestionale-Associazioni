@@ -124,6 +124,7 @@ class VerificaTesseraController extends Controller
             $payload['tessera'] = [
                 'numero_tessera' => $tessera->numero_tessera,
                 'anno_validita' => $tessera->anno_validita,
+                'anno_scritto' => $tessera->annoScritto(),
                 'data_scadenza' => $tessera->data_scadenza->toDateString(),
                 'stato_tessera' => self::statoMostrato($stato, $tessera),
                 'socio_nome' => $tessera->socio?->nome,

@@ -56,6 +56,11 @@ class IscrizioneException extends RuntimeException
         return new self(__('Il socio preiscritto collegato alla richiesta non esiste più.'));
     }
 
+    public static function schedaNonInAttesa(string $stato): self
+    {
+        return new self("La scheda collegata ora è «{$stato}»: per rifiutare la domanda riportala prima «In Attesa».");
+    }
+
     public static function accountGiaCollegato(): self
     {
         return new self(__('L\'account della richiesta è già collegato a un altro socio.'));

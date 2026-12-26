@@ -17,7 +17,7 @@
     @if ($richiesta->ricorso_chiesto_il)
         <div class="alert alert-success" role="status">Ricorso inviato il {{ $richiesta->ricorso_chiesto_il->timezone('Europe/Rome')->format('d/m/Y H:i') }}. L'esito ti arriva via email.</div>
     @elseif ($richiesta->ricorsoAperto())
-        <p>La tua domanda del {{ $richiesta->created_at?->timezone('Europe/Rome')->format('d/m/Y') }} non è stata approvata.
+        <p>La tua domanda del {{ $richiesta->dataDomanda()?->format('d/m/Y') }} non è stata approvata.
             @if (filled($richiesta->motivo_rifiuto)) Motivo: {{ $richiesta->motivo_rifiuto }}@endif</p>
         <p>Entro il {{ $richiesta->ricorso_entro->format('d/m/Y') }} puoi chiedere che decida l'assemblea dei soci.</p>
         <form method="POST" action="{{ $azione }}">

@@ -3,6 +3,7 @@
 namespace App\Forms;
 
 use App\Models\Associazione;
+use App\Models\Tessera;
 use App\Support\PasswordPolicy;
 use Metalogico\Formello\FormelloField;
 
@@ -52,8 +53,14 @@ class AssociazioneForm extends ModuloFormello
         if (! $nuova && $this->model instanceof Associazione && $this->model->stagioneSceglibile()) {
             $tipiScadenza['stagione'] = $this->model->asd()->attiva ? 'Stagione sportiva' : 'Stagione sportiva (vale con la modalità ASD/SSD attiva)';
         }
+        // Anno sociale: giorno e mese stanno nelle configurazioni, con l'avviso del cambio (issue #220)
+        $sociale = ! $nuova && $this->model instanceof Associazione && $this->model->tesseramento()->tipo_scadenza_default === Tessera::TIPO_SCADENZA_SOCIALE;
+        if ($sociale) {
+            $tipiScadenza = [Tessera::TIPO_SCADENZA_SOCIALE => 'Anno sociale'];
+        }
         $tipoScadenza = FormelloField::make('tipo_scadenza_default')->label('Tipo scadenza tessere')->widget('select')->columns(4)
-            ->choices($tipiScadenza);
+            ->choices($tipiScadenza)
+            ->help($sociale ? 'Si cambia in Configurazioni → Tesseramento dell\'associazione.' : '');
         $attiva = FormelloField::make('attiva')->label('Associazione attiva')->widget('consenso')->columns(4)
             ->extra('interruttore', true);
         // Mini-sito pubblico /a/{slug} (iscrizioni, eventi, prenotazioni)

@@ -2,6 +2,8 @@
 
 @section('title', 'Documenti')
 
+@php $eliminabili = $documenti->getCollection()->filter(fn ($d) => auth()->user()->can('delete', $d)); @endphp
+
 @section('content')
 <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
     <h1 class="h2"><i class="bi bi-file-earmark-text me-2"></i>Documenti</h1>
@@ -64,11 +66,23 @@
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
         <span>{{ $documenti->total() }} {{ $documenti->total() === 1 ? 'documento trovato' : 'documenti trovati' }}</span>
+        @if ($eliminabili->isNotEmpty())
+            {{-- Le caselle stanno nelle righe, che hanno già i loro moduli: si collegano con l'attributo form --}}
+            <form method="POST" action="{{ route('documenti.cestina') }}" id="cestinaForm" data-conferma="Spostare i documenti scelti nel cestino?">
+                @csrf
+                <input type="hidden" name="search" value="{{ $search }}">
+                <input type="hidden" name="category" value="{{ $category }}">
+                <button type="submit" class="btn btn-sm btn-outline-danger" id="cestinaScelti" disabled><i class="bi bi-trash me-1"></i><span>Sposta nel cestino</span></button>
+            </form>
+        @endif
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
             <thead>
                 <tr>
+                    @if ($eliminabili->isNotEmpty())
+                        <th style="width: 2rem"><input type="checkbox" class="form-check-input" id="scegliTutti" data-seleziona-tutti=".scegli-documento" aria-label="Seleziona tutti i documenti della pagina"></th>
+                    @endif
                     <th>Nome File</th>
                     <th>Categoria</th>
                     <th>Caricato da</th>
@@ -79,6 +93,14 @@
             <tbody>
                 @forelse ($documenti as $documento)
                     <tr>
+                        @if ($eliminabili->isNotEmpty())
+                            <td>
+                                @if ($eliminabili->contains($documento))
+                                    <input type="checkbox" class="form-check-input scegli-documento" name="documenti[]" value="{{ $documento->id }}" form="cestinaForm" autocomplete="off"
+                                           @if ($documento->pubblico) data-visto-da="tutti" @elseif ($documento->visibile_ai_soci) data-visto-da="soci" @endif aria-label="Seleziona {{ $documento->nome_file }}">
+                                @endif
+                            </td>
+                        @endif
                         <td>
                             <strong>{{ $documento->nome_file }}</strong>
                             @if ($documento->pubblico)
@@ -142,7 +164,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="5" class="text-center text-muted py-4">
+                        <td colspan="6" class="text-center text-muted py-4">
                             <i class="bi bi-inbox fs-3 d-block mb-2"></i>Nessun documento trovato.
                         </td>
                     </tr>
@@ -264,8 +286,32 @@
             });
         }
 
+        // Quanti documenti sono scelti, e la conferma dice se qualcuno li vede già
+        const cestina = document.getElementById('cestinaForm');
+        if (cestina) {
+            const caselle = Array.from(document.querySelectorAll('.scegli-documento'));
+            const tutti = document.getElementById('scegliTutti');
+            const pulsante = document.getElementById('cestinaScelti');
+            const aggiorna = function () {
+                const scelti = caselle.filter((c) => c.checked);
+                const conta = (chi) => scelti.filter((c) => c.dataset.vistoDa === chi).length;
+                tutti.checked = scelti.length === caselle.length;
+                tutti.indeterminate = scelti.length > 0 && scelti.length < caselle.length;
+                pulsante.disabled = scelti.length === 0;
+                pulsante.querySelector('span').textContent = 'Sposta nel cestino' + (scelti.length ? ' (' + scelti.length + ')' : '');
+                const avvisi = [
+                    conta('tutti') ? 'Pubblicati sul sito: ' + conta('tutti') + '. Spariscono anche dalla pagina Trasparenza.' : '',
+                    conta('soci') ? 'Visibili ai soci: ' + conta('soci') + '. Spariscono anche dalla loro area.' : '',
+                ].filter(Boolean);
+                cestina.dataset.conferma = (scelti.length === 1 ? 'Spostare un documento nel cestino?' : 'Spostare ' + scelti.length + ' documenti nel cestino?')
+                    + (avvisi.length ? '\n\n' + avvisi.join('\n') + ' Se li ripristini tornano visibili.' : '');
+            };
+            caselle.concat(tutti).forEach((c) => c.addEventListener('change', aggiorna));
+            aggiorna();
+        }
+
         // Riapri il modal se l'upload ha errori di validazione
-        @if ($errors->any())
+        @if ($errors->hasAny(['document_file', 'categoria', 'descrizione']))
             new bootstrap.Modal(document.getElementById('uploadModal')).show();
         @endif
     });

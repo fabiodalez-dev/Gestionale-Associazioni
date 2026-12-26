@@ -16,6 +16,7 @@ use App\Http\Controllers\Struttura\RuoliController;
 use App\Http\Controllers\Struttura\SedeController;
 use App\Http\Controllers\Struttura\ServiziEsterniController;
 use App\Http\Controllers\Struttura\SicurezzaStaffController;
+use App\Http\Controllers\Struttura\TagAssociazioneController;
 use App\Http\Controllers\Struttura\TessereEmessePrimaController;
 use App\Http\Controllers\Struttura\UtenteSearchController;
 use Illuminate\Support\Facades\Route;
@@ -64,6 +65,10 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/associazioni/importa', [ImportaAssociazioneController::class, 'carica'])->name('associazioni.importa.carica');
     Route::post('/associazioni/importa/avvia', [ImportaAssociazioneController::class, 'avvia'])->name('associazioni.importa.avvia');
     Route::delete('/associazioni/importa', [ImportaAssociazioneController::class, 'annulla'])->name('associazioni.importa.annulla');
+    Route::get('/associazioni/tag', [TagAssociazioneController::class, 'index'])->name('associazioni.tag.index');
+    Route::post('/associazioni/tag', [TagAssociazioneController::class, 'store'])->name('associazioni.tag.store');
+    Route::put('/associazioni/tag/{tag}', [TagAssociazioneController::class, 'update'])->name('associazioni.tag.update');
+    Route::delete('/associazioni/tag/{tag}', [TagAssociazioneController::class, 'destroy'])->name('associazioni.tag.destroy');
     Route::post('/associazioni', [AssociazioneController::class, 'store'])->name('associazioni.store');
     Route::put('/associazioni/{associazione}', [AssociazioneController::class, 'update'])->name('associazioni.update');
     Route::delete('/associazioni/{associazione}', [AssociazioneController::class, 'destroy'])->name('associazioni.destroy');

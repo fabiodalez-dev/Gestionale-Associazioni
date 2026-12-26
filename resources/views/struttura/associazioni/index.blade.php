@@ -23,6 +23,7 @@
             </a>
         @endif
         <a href="{{ route('associazioni.importa') }}" class="btn btn-outline-secondary">Importa</a>
+        @if ($tagServono)<a href="{{ route('associazioni.tag.index') }}" class="btn btn-outline-secondary">Tag</a>@endif
         <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#modalAssociazione" id="btnNuovaAssociazione">
             <i class="bi bi-plus-lg"></i>Nuova Associazione
         </button>
@@ -42,11 +43,20 @@
     </div>
 </div>
 
+@if ($tag->isNotEmpty())
+    <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Filtra per tag">
+        <a href="{{ route('associazioni.index') }}" class="btn btn-sm {{ $tagScelto === null ? 'btn-primary' : 'btn-outline-secondary' }}" @if ($tagScelto === null) aria-current="true" @endif>Tutte</a>
+        @foreach ($tag as $t)
+            <a href="{{ route('associazioni.index', ['tag' => $t->id]) }}" class="btn btn-sm text-break {{ $t->is($tagScelto) ? 'btn-primary' : 'btn-outline-secondary' }}" @if ($t->is($tagScelto)) aria-current="true" @endif>{{ $t->nome }}</a>
+        @endforeach
+    </nav>
+@endif
+
 @if ($associazioni->isEmpty())
     <div class="card"><div class="empty-state"><span class="icon-tile tone-4"><i class="bi bi-buildings"></i></span><h3>Nessuna associazione</h3><p class="mb-0">Creane una o attiva l'iscrizione autonoma.</p></div></div>
 @else
     <div class="assoc-grid mb-4">
-        @foreach ($associazioni as $assoc)
+        @foreach ($elenco as $assoc)
             <article class="card assoc-card">
                 <div class="d-flex align-items-start gap-3">
                     @if ($assoc->logoUrl())
@@ -60,6 +70,9 @@
                     </div>
                     <span class="badge {{ $assoc->attiva ? 'bg-success' : 'bg-secondary' }}">{{ $assoc->attiva ? 'Attiva' : 'Disattiva' }}</span>
                 </div>
+                @if ($assoc->tagAssociazione->isNotEmpty())
+                    <div class="d-flex flex-wrap gap-1">@foreach ($assoc->tagAssociazione as $t)<span class="badge text-bg-light border text-wrap text-break">{{ $t->nome }}</span>@endforeach</div>
+                @endif
                 <div class="assoc-stats">
                     <div><span>Soci</span><b>{{ number_format($assoc->soci_count, 0, ',', '.') }}</b></div>
                     <div><span>Admin</span><b>{{ $adminPerAssociazione[$assoc->id] ?? 0 }}</b></div>
@@ -80,7 +93,7 @@
             </article>
         @endforeach
     </div>
-    <p class="text-muted small">Totale: {{ $associazioni->count() }} associazioni</p>
+    <p class="text-muted small">{{ $tagScelto === null ? 'Totale' : 'Con il tag «'.$tagScelto->nome.'»' }}: {{ $elenco->count() === 1 ? '1 associazione' : $elenco->count().' associazioni' }}</p>
 @endif
 
 <div class="row g-4">
@@ -199,6 +212,22 @@
                             <input type="file" class="form-control" id="logo_file" name="logo_file" accept=".jpg,.jpeg,.png">
                         </div>
                     </div>
+
+                    @if ($tag->isNotEmpty())
+                        @php
+                            $tagAttuali = $errors->any() ? array_filter((array) old('tag_associazione'), 'is_string') : ($editAssociazione?->tagAssociazione->modelKeys() ?? []);
+                        @endphp
+                        <h6 class="text-muted text-uppercase small">Tag</h6>
+                        <input type="hidden" name="tag_presenti" value="1">
+                        <div class="mb-3">
+                            @foreach ($tag as $t)
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="checkbox" name="tag_associazione[]" value="{{ $t->id }}" id="tag-{{ $t->id }}" @checked(in_array($t->id, $tagAttuali, true))>
+                                    <label class="form-check-label text-break" for="tag-{{ $t->id }}">{{ $t->nome }}</label>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
 
                     @if ($editAssociazione)
                         <h6 class="text-muted text-uppercase small">Amministratori correnti</h6>

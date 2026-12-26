@@ -39,6 +39,10 @@ class StoreAssociazioneRequest extends FormRequest
             'logo_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:2048'],
 
             // Collegamento admin esistente (prioritario su create_admin)
+            'tag_presenti' => ['nullable', 'boolean'],
+            'tag_associazione' => ['nullable', 'array', 'list'],
+            'tag_associazione.*' => ['string', Rule::exists('tag_associazioni', 'id')],
+
             'link_admin_user_id' => ['nullable', 'uuid'],
 
             // Creazione admin contestuale (validata in modo bloccante, spec §9.6)

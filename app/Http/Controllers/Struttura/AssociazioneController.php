@@ -13,6 +13,7 @@ use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\RichiestaRegistrazione;
 use App\Models\Sede;
+use App\Models\TagAssociazione;
 use App\Models\Utente;
 use App\Services\Accesso\CambioCariche;
 use App\Services\RegistroAttivita\PulisceRegistro;
@@ -46,13 +47,16 @@ class AssociazioneController extends Controller
 
         // withCount senza scope tenant: i conteggi sono cross-tenant per definizione
         $associazioni = Associazione::query()
-            ->with('media')
+            ->with(['media', 'tagAssociazione'])
             ->withCount([
                 'soci' => fn ($q) => $q->withoutGlobalScope('associazione'),
                 'sedi' => fn ($q) => $q->withoutGlobalScope('associazione'),
             ])
             ->orderBy('nome')
             ->get();
+
+        $tag = TagAssociazione::query()->orderBy('nome')->get();
+        $tagScelto = $tag->firstWhere('id', $request->query('tag'));
 
         // Modalità edit via GET ?edit=<id>: la modale si apre precompilata (come nel legacy)
         $editAssociazione = null;
@@ -110,6 +114,11 @@ class AssociazioneController extends Controller
             'matrice' => $matrice,
             'accessiRecenti' => Accesso::query()->withoutGlobalScopes()->with('associazione:id,nome')->latest()->limit(6)->get(),
             'associazioni' => $associazioni,
+            // I conteggi in alto restano di tutta la piattaforma, l'elenco segue il tag
+            'elenco' => $tagScelto === null ? $associazioni : $associazioni->filter(fn (Associazione $a): bool => $a->tagAssociazione->contains($tagScelto)),
+            'tag' => $tag,
+            'tagScelto' => $tagScelto,
+            'tagServono' => TagAssociazione::servono(),
             'editAssociazione' => $editAssociazione,
             'adminCorrenti' => $adminCorrenti,
         ]);
@@ -172,6 +181,8 @@ class AssociazioneController extends Controller
                     ]);
                 }
 
+                $this->salvaTag($request, $associazione);
+
                 // Clonazione configurazioni da un'altra associazione
                 if ($request->boolean('clone_enable') && ! empty($dati['clone_from_assoc_id'])) {
                     $sorgente = Associazione::findOrFail($dati['clone_from_assoc_id']);
@@ -231,6 +242,7 @@ class AssociazioneController extends Controller
                 ]);
 
                 $this->salvaLogo($request, $associazione, $warnings);
+                $this->salvaTag($request, $associazione);
 
                 $adminCollegato = $this->collegaAdminEsistente(
                     $request->input('link_admin_user_id'),
@@ -479,5 +491,20 @@ class AssociazioneController extends Controller
             'gruppi' => $request->boolean('clone_gruppi'),
             'templates' => $request->boolean('clone_templates'),
         ];
+    }
+
+    /** Solo se il modulo mostrava le caselle: chi non le manda lascia i tag com'erano. */
+    private function salvaTag(StoreAssociazioneRequest|UpdateAssociazioneRequest $request, Associazione $associazione): void
+    {
+        if (! $request->boolean('tag_presenti')) {
+            return;
+        }
+        $cambiati = $associazione->tagAssociazione()->sync($request->validated('tag_associazione') ?? []);
+        $per = fn (array $id): array => TagAssociazione::query()->whereKey($id)->orderBy('nome')->pluck('nome')->all();
+        if ($cambiati['attached'] !== [] || $cambiati['detached'] !== []) {
+            // Senza associazione nella riga: i tag li vede solo il super admin, il registro anche i suoi amministratori
+            activity('accessi')->causedBy($request->user())->performedOn(TagAssociazione::query()->findOrFail([...$cambiati['attached'], ...$cambiati['detached']][0]))->event('updated')
+                ->withProperties(['nome' => $associazione->nome, 'aggiunti' => $per($cambiati['attached']), 'tolti' => $per($cambiati['detached'])])->log('Tag di un\'associazione cambiati');
+        }
     }
 }

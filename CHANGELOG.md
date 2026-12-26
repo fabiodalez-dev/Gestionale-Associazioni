@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Tag delle associazioni.** Chi gestisce più associazioni le può raggruppare: da «Associazioni → Tag» il super admin crea un tag, per esempio «Sportive» o «Provincia di Padova», e spunta quelle che ne fanno parte. Un'associazione può averne più di uno, si scelgono anche dalla sua scheda, e l'elenco si filtra per tag. I tag li vede solo il super admin e non escono con l'esportazione di un'associazione. Una migration che aggiunge solo tabelle.
+
 ## [0.17.0] - 2026-12-26
 
 Plugin installabili, separati dal programma, e anno della quota a scelta quando la delibera di ammissione cade in un altro anno sociale. Una migration che aggiunge solo colonne; una variabile di configurazione nuova, facoltativa (`PLUGIN_ATTIVI`).

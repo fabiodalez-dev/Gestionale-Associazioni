@@ -278,7 +278,7 @@ class SostituzioniTurno
      * L'assegnazione non c'è più: la sua richiesta si chiude, chi la aspettava in
      * cambio torna a cercare. Chi contava sul passaggio viene avvisato.
      *
-     * @return Socio|null chi era pronto a prendere il turno
+     * @return Socio|null chi era pronto a prendere il turno senza chiedere niente in cambio
      */
     public function ferma(TurnoAssegnazione $assegnazione, string $motivo): ?Socio
     {
@@ -287,9 +287,11 @@ class SostituzioniTurno
             ->where(fn (Builder $q) => $q->where('assegnazione_id', $assegnazione->id)->orWhere('con_assegnazione_id', $assegnazione->id))->get();
         foreach ($aperti as $scambio) {
             if ($scambio->assegnazione_id === $assegnazione->id) {
-                $pronto = $this->sostituto($scambio);
+                $sostituto = $this->sostituto($scambio);
+                // Chi ne dava uno in cambio non può per forza prendere questo e basta
+                $pronto = $scambio->con_assegnazione_id === null ? $sostituto : null;
                 $scambio->chiudi(ScambioTurno::ANNULLATO);
-                $this->avvisa($pronto, $scambio, 'Il passaggio del turno non si fa', $motivo.' Se avevi offerto un tuo turno in cambio, resta tuo.');
+                $this->avvisa($sostituto, $scambio, 'Il passaggio del turno non si fa', $motivo.' Se avevi offerto un tuo turno in cambio, resta tuo.');
             } else {
                 $scambio->riapri();
                 $chiede = TurnoAssegnazione::query()->withoutGlobalScopes()->find($scambio->assegnazione_id)?->socio()->withoutGlobalScope('sede')->first();

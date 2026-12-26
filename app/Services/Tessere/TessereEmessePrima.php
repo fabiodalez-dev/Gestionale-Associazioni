@@ -54,6 +54,8 @@ class TessereEmessePrima
      * Che cosa succede scegliendo l'anno prima: quante quote seguono le
      * tessere e quali soci restano come sono, con il motivo.
      *
+     * @api usato in configurazioni/_emesse-prima.blade.php
+     *
      * @return array{soci: int, quote: int, spostabili: int, bloccati: list<array{socio_id: string, nome: string, motivo: string}>}
      */
     public function esame(Associazione $associazione, AnnoSociale $annoSociale, int $anno): array

@@ -97,7 +97,7 @@ class IscrizioneCorsoOnline
         $proprio = $account->socio_id === null ? null
             : Socio::query()->withoutGlobalScopes()->whereNull('deleted_at')->where('associazione_id', $account->associazione_id)->find($account->socio_id);
         $persone = $proprio instanceof Socio && $proprio->isAttivo() ? ['me' => $proprio] : [];
-        foreach (Tutela::attivePer($account)->with('socio')->get() as $tutela) {
+        foreach (Tutela::attivePer($account)->get() as $tutela) {
             if ($tutela->socio !== null && $tutela->socio->isAttivo()) {
                 $persone[$tutela->id] = $tutela->socio;
             }

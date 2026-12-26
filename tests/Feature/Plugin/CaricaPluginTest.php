@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
+use PHPUnit\Framework\Attributes\TestWith;
 use ReflectionProperty;
 use RuntimeException;
 use Tests\Concerns\PluginDiProva;
@@ -104,9 +105,11 @@ class CaricaPluginTest extends TestCase
         $this->assertStringContainsString('funzioneCheNonEsiste', (string) $stato->motivo($rotti['rotte']));
     }
 
-    public function test_se_all_avvio_il_database_non_risponde_il_plugin_resta_acceso(): void
+    #[TestWith(['[2002] Connection refused'])]
+    #[TestWith(['[1040] Too many connections'])]
+    public function test_se_all_avvio_il_database_non_risponde_il_plugin_resta_acceso(string $errore): void
     {
-        $nome = $this->acceso($this->plugin(file: ['src/PluginProvider.php' => $this->provider("throw new \\PDOException('SQLSTATE[HY000] [2002] Connection refused');")]));
+        $nome = $this->acceso($this->plugin(file: ['src/PluginProvider.php' => $this->provider("throw new \\PDOException('SQLSTATE[HY000] {$errore}');")]));
 
         $this->assertSame([], $this->carica()->caricati());
 

@@ -192,7 +192,9 @@ class CaricaPlugin
 
     private function databaseFermo(Throwable $e): bool
     {
-        return $e instanceof PDOException && (new LostConnectionDetector)->causedByLostConnection($e);
+        // 1040, 1203 e 1226: troppi collegamenti insieme, frequente sugli hosting condivisi
+        return $e instanceof PDOException
+            && ((new LostConnectionDetector)->causedByLostConnection($e) || preg_match('/\[(1040|1203|1226)\]/', $e->getMessage()) === 1);
     }
 
     private function nelleSuePagine(string $nome): bool

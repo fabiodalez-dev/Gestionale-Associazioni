@@ -17,4 +17,9 @@ class CessazioneNonAmmessaException extends RuntimeException
             "Impossibile registrare la cessazione: {$socio->nome_completo} è già in stato \"{$socio->stato}\"."
         );
     }
+
+    public static function recessoRitirato(): self
+    {
+        return new self('Cessazione non registrata: la richiesta di dimissioni è stata ritirata o non è di questo socio.');
+    }
 }

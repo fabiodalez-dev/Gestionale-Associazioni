@@ -8,6 +8,8 @@ use App\Http\Requests\FrontendPubblico\Account\CambiaEmailRequest;
 use App\Http\Requests\FrontendPubblico\Account\CambiaPasswordRequest;
 use App\Models\Account;
 use App\Models\Associazione;
+use App\Models\Socio;
+use App\Services\Registro\RecessoOnline;
 use App\Support\LegameSessione;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -21,12 +23,15 @@ use Illuminate\Support\Facades\Gate;
  */
 class ProfiloAccountController extends Controller
 {
-    public function show(Request $request, Associazione $associazione): View
+    public function show(Request $request, Associazione $associazione, RecessoOnline $recesso): View
     {
         /** @var Account $account */
         $account = $request->user('account');
 
+        $socio = Socio::query()->where('associazione_id', $associazione->id)->find($account->socio_id);
+
         return view('pubblico.account.profilo', [
+            'urlRecesso' => $socio !== null && $recesso->visibile($socio) ? route('pubblico.account.recesso', $associazione->slug) : null,
             'associazione' => $associazione,
             'account' => $account,
         ]);

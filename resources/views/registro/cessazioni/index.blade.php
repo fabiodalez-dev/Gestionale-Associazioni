@@ -18,6 +18,8 @@
     nello storico del socio e nel libro soci.
 </p>
 
+@include('registro.cessazioni._recesso-online')
+
 <div class="card">
     <div class="card-header">{{ $cessazioni->total() }} {{ $cessazioni->total() === 1 ? 'cessazione registrata' : 'cessazioni registrate' }}</div>
     <div class="table-responsive">
@@ -80,6 +82,7 @@
         <div class="modal-content">
             <form method="POST" action="{{ route('cessazioni.store') }}">
                 @csrf
+                <input type="hidden" name="recesso_id" value="{{ old('recesso_id', $recesso?->id) }}">
                 <div class="modal-header">
                     <h5 class="modal-title" id="cessazioneModalLabel">Registra cessazione</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
@@ -87,7 +90,7 @@
                 <div class="modal-body">
                     <div class="alert alert-warning small">
                         <i class="bi bi-exclamation-triangle me-1"></i>
-                        Operazione formale: lo stato del socio sarà aggiornato e le sue tessere attive annullate.
+                        Operazione formale: lo stato del socio cambia subito e le sue tessere attive vengono annullate, anche se la data scritta è futura.
                     </div>
                     <div class="row">
                         <div class="col-md-6 mb-3">
@@ -95,7 +98,7 @@
                             <select class="form-select @error('socio_id') is-invalid @enderror" id="socio_id" name="socio_id" required>
                                 <option value="">Seleziona socio...</option>
                                 @foreach ($sociCessabili as $socio)
-                                    <option value="{{ $socio->id }}" @selected(old('socio_id') === $socio->id)>
+                                    <option value="{{ $socio->id }}" @selected(old('socio_id', $recesso?->socio_id) === $socio->id)>
                                         {{ $socio->cognome }} {{ $socio->nome }} (n. {{ $socio->numero_socio }} — {{ $socio->stato }})
                                     </option>
                                 @endforeach
@@ -116,12 +119,14 @@
                             <input type="date" class="form-control @error('data') is-invalid @enderror" id="data" name="data"
                                    value="{{ old('data', now()->toDateString()) }}" required>
                             @error('data')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            @if ($recesso && $recessoOnline->regola_data)<div class="form-text text-break">La regola che hai scritto: {!! nl2br(e($recessoOnline->regola_data)) !!}</div>@endif
+                            @if ($recesso)<div class="form-text">Se vale da un giorno futuro, registrala quel giorno: fino ad allora il socio può ritirare la richiesta.</div>@endif
                         </div>
                     </div>
                     <div class="mb-3">
                         <label for="motivo" class="form-label">Motivo</label>
                         <textarea class="form-control @error('motivo') is-invalid @enderror" id="motivo" name="motivo" rows="2"
-                                  placeholder="Motivo della cessazione...">{{ old('motivo') }}</textarea>
+                                  placeholder="Motivo della cessazione...">{{ old('motivo', $recesso ? 'Dimissioni chieste online il '.$recesso->confermata_at?->timezone('Europe/Rome')->format('d/m/Y') : '') }}</textarea>
                         @error('motivo')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                     <div class="row">
@@ -157,7 +162,7 @@
 @push('scripts')
 <script @cspNonce>
     document.addEventListener('DOMContentLoaded', function () {
-        @if ($errors->any())
+        @if ($errors->any() || $recesso)
             const modalEl = document.getElementById('cessazioneModal');
             if (modalEl) { new bootstrap.Modal(modalEl).show(); }
         @endif

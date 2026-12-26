@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Registro;
 
 use App\Models\Cessazione;
+use App\Models\RichiestaRecesso;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -32,11 +33,21 @@ class StoreCessazioneRequest extends FormRequest
                     ->whereNull('deleted_at'),
             ],
             'tipo' => ['required', Rule::in(Cessazione::TIPI)],
-            'data' => ['required', 'date'],
+            'data' => ['required', 'date', Rule::when($this->dimissioniOnline(), ['before_or_equal:'.now('Europe/Rome')->toDateString()])],
             'motivo' => ['nullable', 'string', 'max:2000'],
             'delibera_numero' => ['nullable', 'string', 'max:50'],
             'delibera_data' => ['nullable', 'date'],
+            'recesso_id' => ['nullable', 'uuid'],
         ];
+    }
+
+    /** Il socio ha una richiesta online aperta: gli si scrive da quando vale l'uscita, e deve essere vero. */
+    private function dimissioniOnline(): bool
+    {
+        $socio = $this->input('socio_id');
+
+        return $this->input('tipo') === Cessazione::TIPO_DIMISSIONI && is_string($socio)
+            && RichiestaRecesso::query()->aperte()->where('socio_id', $socio)->exists();
     }
 
     /**
@@ -46,6 +57,7 @@ class StoreCessazioneRequest extends FormRequest
     {
         return [
             'socio_id.exists' => 'Il socio selezionato non appartiene all\'associazione corrente.',
+            'data.before_or_equal' => 'La cessazione vale appena la registri: il socio perde subito tessera e accesso. Se le dimissioni valgono da un altro giorno, registrala quel giorno. La richiesta resta qui.',
             'tipo.in' => 'Tipo di cessazione non valido.',
         ];
     }

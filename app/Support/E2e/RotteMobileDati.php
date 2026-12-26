@@ -90,6 +90,7 @@ use App\Services\Tessere\AnnoSociale;
 use App\Services\Tessere\Disegno\DisposizioniTessera;
 use App\Settings\BeneficiariSettings;
 use App\Settings\CorsiSettings;
+use App\Settings\RecessoSettings;
 use Illuminate\Support\Str;
 
 /**
@@ -115,6 +116,7 @@ final class RotteMobileDati
             $tenant->asd()->aggiorna(['attiva' => true]);
         }
         $tenant->impostazioni(CorsiSettings::class)->aggiorna(['area_istruttori' => true, 'schede_minori' => true]);
+        $tenant->impostazioni(RecessoSettings::class)->aggiorna(['attivo' => true, 'testo' => 'La quota già versata non si restituisce.', 'regola_data' => 'Dalla fine del mese.']);
 
         $esistente = Socio::withoutGlobalScopes()->where('email', self::SOCIO_EMAIL)->first();
         if ($esistente !== null) {

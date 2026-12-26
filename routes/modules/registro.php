@@ -4,6 +4,7 @@ use App\Http\Controllers\Registro\CaricaController;
 use App\Http\Controllers\Registro\CessazioneController;
 use App\Http\Controllers\Registro\LibroSociController;
 use App\Http\Controllers\Registro\MorositaController;
+use App\Http\Controllers\Registro\RecessoController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -35,6 +36,8 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::prefix('cessazioni')->name('cessazioni.')->group(function () {
         Route::get('/', [CessazioneController::class, 'index'])->name('index');
         Route::post('/', [CessazioneController::class, 'store'])->name('store');
+        Route::put('/dimissioni-online', [RecessoController::class, 'impostazioni'])->name('recesso.impostazioni');
+        Route::post('/dimissioni-online/{richiesta}/ritirata', [RecessoController::class, 'ritirata'])->name('recesso.ritirata');
     });
 
     // ----- Decadenza per morosità: preavviso, delibera, cessazioni -----

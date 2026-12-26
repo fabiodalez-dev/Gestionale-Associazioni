@@ -96,4 +96,5 @@
             </div>
         </div>
     </div>
+    @include('membri._link-recesso')
 @endsection

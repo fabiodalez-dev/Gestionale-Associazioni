@@ -31,7 +31,7 @@ class AgganciTest extends TestCase
         parent::setUp();
         $this->preparaPlugin();
         (new RolesSeeder)->run();
-        $this->admin = Utente::factory()->adminAssociazione()->create();
+        $this->admin = $this->amministratore();
         $this->socio = Socio::factory()->create(['associazione_id' => $this->admin->associazione_id]);
         Route::middleware('web')->group(function (): void {
             Route::get('/prova-pagina', fn () => 'ok')->name('prova.pagina');

@@ -9,6 +9,8 @@
         $nuovo = $annoSociale->etichetta($riga['anno']);
         $prima = $annoSociale->etichetta($riga['anno'] - 1);
         $quante = ($riga['emesse_prima'] === 1 ? 'una tessera' : $riga['emesse_prima'].' tessere').' e '.($esame['quote'] === 1 ? 'una quota' : $esame['quote'].' quote');
+        $precedenti = $esame['soci_anni_precedenti'] === 0 ? '' : 'Per '.($esame['soci_anni_precedenti'] === 1 ? 'un socio' : $esame['soci_anni_precedenti'].' soci')
+            .' passano all\'anno prima anche gli anni precedenti, fino al '.$annoSociale->etichetta($esame['primo_anno']).'.';
     @endphp
     <div class="alert alert-warning mt-3 mb-0" role="group" aria-labelledby="emesse_prima_{{ $riga['anno'] }}" data-emesse-prima="{{ $riga['anno'] }}">
         <h4 class="h6" id="emesse_prima_{{ $riga['anno'] }}"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Da decidere: {{ $quante }} di prima del {{ $riga['inizio'] }}</h4>
@@ -16,7 +18,7 @@
         <div class="d-flex flex-wrap gap-2">
             @if ($esame['spostabili'] > 0)
                 <form method="POST" action="{{ route('configurazioni.anno-sociale.emesse-prima') }}"
-                      data-conferma="Passare al {{ $prima }} tessere e quote di {{ $esame['spostabili'] === 1 ? 'un socio' : $esame['spostabili'].' soci' }}?">
+                      data-conferma="Passare al {{ $prima }} tessere e quote di {{ $esame['spostabili'] === 1 ? 'un socio' : $esame['spostabili'].' soci' }}?{{ $precedenti === '' ? '' : ' '.$precedenti }}">
                     @csrf
                     <input type="hidden" name="anno" value="{{ $riga['anno'] }}">
                     <input type="hidden" name="scelta" value="{{ \App\Http\Requests\Struttura\TessereEmessePrimaRequest::ANNO_PRIMA }}">
@@ -33,6 +35,9 @@
         </div>
         <ul class="small mt-2 mb-0">
             <li>Con il {{ $prima }} questi soci possono rinnovare per il {{ $nuovo }}. Numeri e scadenze delle tessere, importi, pagamenti, ricevute e prima nota non cambiano.</li>
+            @if ($precedenti !== '')
+                <li>{{ $precedenti }} Ogni tessera e ogni quota scala di un anno, così nessuno ne ha due nello stesso anno.</li>
+            @endif
             <li>Con il {{ $nuovo }} le tessere durano fino alla fine dell'anno sociale, senza un'altra quota.</li>
         </ul>
         @if ($esame['bloccati'] !== [])

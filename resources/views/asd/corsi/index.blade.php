@@ -48,7 +48,7 @@
         <thead>
             <tr>
                 <th>Corso</th>
-                <th>{{ $annoSociale->stagionale() ? 'Stagione' : 'Anno' }}</th>
+                <th>{{ ucfirst($annoSociale->nome()) }}</th>
                 <th>Periodo</th>
                 <th class="text-end">Iscritti</th>
                 <th class="text-end">Lezioni</th>

@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSedeTramite;
 use App\Services\Tessere\VincoloTessereAnnoService;
+use App\Support\ModalitaAsdAttiva;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -44,10 +45,14 @@ class Tessera extends Model
     /** Fine della stagione sportiva (modalità ASD/SSD, issue #83): vedi AnnoSociale. */
     public const TIPO_SCADENZA_STAGIONE = 'stagione';
 
+    /** Fine dell'anno sociale con giorno e mese scelti dall'associazione (issue #220): vedi AnnoSociale. */
+    public const TIPO_SCADENZA_SOCIALE = 'sociale';
+
     public const TIPI_SCADENZA = [
         self::TIPO_SCADENZA_SOLARE,
         self::TIPO_SCADENZA_ANNUALE,
         self::TIPO_SCADENZA_STAGIONE,
+        self::TIPO_SCADENZA_SOCIALE,
     ];
 
     protected $table = 'tessere';
@@ -182,6 +187,12 @@ class Tessera extends Model
                 'associazione',
             ])
             ->find($id);
+    }
+
+    /** Anno di validità da mostrare: "2026", o "2026/2027" con l'anno sociale (issue #220). */
+    public function annoScritto(): string
+    {
+        return ModalitaAsdAttiva::annoSociale($this->associazione_id)->scritto((int) $this->anno_validita);
     }
 
     /** Perché la tessera non si può mandare né scaricare dal link; null se si può. */

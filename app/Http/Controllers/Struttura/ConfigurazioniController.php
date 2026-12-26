@@ -17,8 +17,10 @@ use App\Models\PaymentGatewaySetting;
 use App\Models\Sede;
 use App\Models\TesseraTemplate;
 use App\Models\TipoSocio;
+use App\Services\Asd\ProlungaTessereStagione;
 use App\Services\Struttura\LogoAssociazione;
 use App\Services\Struttura\RequiredFieldsService;
+use App\Services\Tessere\AnnoSociale;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -101,11 +103,38 @@ class ConfigurazioniController extends Controller
         return $this->redirectToSection('logo', 'Logo aggiornato con successo.');
     }
 
-    public function updateTesseramento(UpdateTesseramentoRequest $request): RedirectResponse
+    /**
+     * Tipo di scadenza e preavviso. Se cambia il giorno in cui comincia
+     * l'anno sociale e ci sono già quote o tessere, prima mostra che cosa
+     * vorranno dire i loro anni e salva solo alla conferma (issue #220).
+     */
+    public function updateTesseramento(UpdateTesseramentoRequest $request, ProlungaTessereStagione $anni): RedirectResponse
     {
-        $request->associazioneCorrente()->tesseramento()->aggiorna($request->validated());
+        $associazione = $request->associazioneCorrente();
+        $dati = $request->validated();
+        $attuale = AnnoSociale::per($associazione);
+        $nuovo = AnnoSociale::con($associazione, $dati['tipo_scadenza_default'], (int) ($dati['anno_sociale_giorno'] ?? 1), (int) ($dati['anno_sociale_mese'] ?? 1));
+        // La conferma vale per la data mostrata nell'avviso, non per un'altra scelta dopo
+        $inizio = $nuovo->inizio(2027)->format('d/m');
 
-        return $this->redirectToSection('tesseramento', 'Impostazioni tesseramento aggiornate.');
+        if (($nuovo->sociale() || $attuale->sociale())
+            && $inizio !== $attuale->inizio(2027)->format('d/m')
+            && $request->input('conferma_inizio') !== $inizio) {
+            $riepilogo = $anni->riepilogo($associazione, $nuovo, $attuale);
+
+            if (array_sum(array_column($riepilogo, 'quote')) + array_sum(array_column($riepilogo, 'tessere')) > 0) {
+                return redirect()->route('configurazioni.index', ['section' => 'tesseramento'])->withInput()->with('cambio_anno', [
+                    'conferma' => $inizio,
+                    'anni' => $riepilogo,
+                    'numero_diverso' => $nuovo->corrente() !== $attuale->corrente(),
+                ]);
+            }
+        }
+
+        $associazione->tesseramento()->aggiorna($dati);
+
+        return $this->redirectToSection('tesseramento', 'Impostazioni tesseramento aggiornate.'
+            .($nuovo->sociale() ? ' È in corso '.$nuovo->conArticolo($nuovo->corrente()).', '.$nuovo->periodo($nuovo->corrente()).'.' : ''));
     }
 
     public function updateTemplateEmail(UpdateTemplateEmailRequest $request): RedirectResponse

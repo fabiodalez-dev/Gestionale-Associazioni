@@ -3,6 +3,7 @@
 namespace App\Services\Asd;
 
 use App\Models\Associazione;
+use App\Models\Quota;
 use App\Models\Tessera;
 use App\Services\Tessere\AnnoSociale;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,9 +25,16 @@ use Illuminate\Support\Facades\DB;
  * è un'impostazione dell'associazione). Restano fuori le
  * tessere annullate e quelle a scadenza annuale (365 giorni dall'emissione),
  * che hanno una scadenza propria.
+ *
+ * Con l'anno sociale (issue #220) vale lo stesso, ma restano fuori anche le
+ * tessere emesse prima dell'inizio del loro anno: una tessera "2026" di
+ * febbraio valeva per l'anno 2025/2026 e non va portata a ottobre 2027. Si
+ * contano a parte, e chi le vuole allungare le modifica una per una.
  */
 class ProlungaTessereStagione
 {
+    private const TIPI = [Tessera::TIPO_SCADENZA_SOLARE, Tessera::TIPO_SCADENZA_STAGIONE, Tessera::TIPO_SCADENZA_SOCIALE];
+
     /**
      * Letta dall'avviso nelle configurazioni (_avviso-stagione).
      *
@@ -54,6 +62,35 @@ class ProlungaTessereStagione
     }
 
     /**
+     * Che cosa vuol dire un anno sociale per quote e tessere già registrate:
+     * l'anno in corso, quelli dopo e quelli che cambiano rispetto a $prima.
+     * Letto prima e dopo il cambio dalle configurazioni.
+     *
+     * @return list<array{nome: string, periodo: string, inizio: string, quote: int, tessere: int, emesse_prima: int}>
+     */
+    public function riepilogo(Associazione $associazione, AnnoSociale $annoSociale, ?AnnoSociale $prima = null): array
+    {
+        $corrente = $annoSociale->corrente();
+        $dal = min($corrente, $prima?->corrente() ?? $corrente);
+        $perAnno = fn (Builder $query, string $colonna) => $query->withoutGlobalScopes()
+            ->where('associazione_id', $associazione->id)->where($colonna, '>=', $dal)
+            ->groupBy($colonna)->selectRaw("{$colonna} as anno_gruppo, COUNT(*) as totale")->toBase()->pluck('totale', 'anno_gruppo');
+        $quote = $perAnno(Quota::query(), 'anno');
+        $tessere = $perAnno(Tessera::query()->where('stato', '<>', Tessera::STATO_ANNULLATA), 'anno_validita');
+
+        return $quote->keys()->merge($tessere->keys())->push($corrente)->map(fn ($anno): int => (int) $anno)->unique()->sort()
+            ->map(fn (int $anno): array => [
+                'nome' => $annoSociale->nome().' '.$annoSociale->etichetta($anno),
+                'periodo' => $annoSociale->periodo($anno),
+                'inizio' => $annoSociale->inizio($anno)->format('d/m/Y'),
+                'quote' => (int) $quote->get($anno, 0),
+                'tessere' => (int) $tessere->get($anno, 0),
+                'emesse_prima' => $annoSociale->sociale() ? $this->daAllungare($associazione, $annoSociale, $anno)
+                    ->whereDate('data_emissione', '<', $annoSociale->inizio($anno)->toDateString())->count() : 0,
+            ])->values()->all();
+    }
+
+    /**
      * @return int tessere prolungate
      */
     public function prolunga(Associazione $associazione): int
@@ -67,11 +104,12 @@ class ProlungaTessereStagione
         $prolungate = 0;
         foreach ($this->anni($associazione, $annoSociale) as $anno) {
             $fine = $annoSociale->fine($anno)->toDateString();
+            $tipo = $annoSociale->sociale() ? Tessera::TIPO_SCADENZA_SOCIALE : Tessera::TIPO_SCADENZA_STAGIONE;
 
             $this->query($associazione, $annoSociale, $anno)
-                ->chunkById(200, function ($tessere) use ($fine, &$prolungate): void {
+                ->chunkById(200, function ($tessere) use ($fine, $tipo, &$prolungate): void {
                     foreach ($tessere as $tessera) {
-                        if ($this->prolungaTessera($tessera->getKey(), $fine)) {
+                        if ($this->prolungaTessera($tessera->getKey(), $fine, $tipo)) {
                             $prolungate++;
                         }
                     }
@@ -87,19 +125,19 @@ class ProlungaTessereStagione
      * tessera "Scaduta" che torna nel periodo di validità torna "Attiva";
      * sospese e altri stati restano come sono.
      */
-    private function prolungaTessera(string $id, string $fine): bool
+    private function prolungaTessera(string $id, string $fine, string $tipo): bool
     {
-        return DB::transaction(function () use ($id, $fine): bool {
+        return DB::transaction(function () use ($id, $fine, $tipo): bool {
             $tessera = Tessera::query()->withoutGlobalScopes()->lockForUpdate()->find($id);
 
             if ($tessera === null
                 || $tessera->stato === Tessera::STATO_ANNULLATA
-                || ! in_array($tessera->tipo_scadenza, [Tessera::TIPO_SCADENZA_SOLARE, Tessera::TIPO_SCADENZA_STAGIONE], true)
+                || ! in_array($tessera->tipo_scadenza, self::TIPI, true)
                 || $tessera->data_scadenza->toDateString() >= $fine) {
                 return false;
             }
 
-            $valori = ['data_scadenza' => $fine, 'tipo_scadenza' => Tessera::TIPO_SCADENZA_STAGIONE];
+            $valori = ['data_scadenza' => $fine, 'tipo_scadenza' => $tipo];
 
             if ($tessera->stato === Tessera::STATO_SCADUTA && $fine >= today()->toDateString()) {
                 $valori['stato'] = Tessera::STATO_ATTIVA;
@@ -130,15 +168,28 @@ class ProlungaTessereStagione
     }
 
     /**
+     * Tessere che il pulsante porta a fine anno.
+     *
      * @return Builder<Tessera>
      */
     private function query(Associazione $associazione, AnnoSociale $annoSociale, int $anno): Builder
+    {
+        return $this->daAllungare($associazione, $annoSociale, $anno)
+            ->when($annoSociale->sociale(), fn (Builder $q) => $q->whereDate('data_emissione', '>=', $annoSociale->inizio($anno)->toDateString()));
+    }
+
+    /**
+     * Tessere dell'anno che scadono prima della sua fine.
+     *
+     * @return Builder<Tessera>
+     */
+    private function daAllungare(Associazione $associazione, AnnoSociale $annoSociale, int $anno): Builder
     {
         return Tessera::query()->withoutGlobalScopes()
             ->where('associazione_id', $associazione->id)
             ->where('anno_validita', $anno)
             ->where('stato', '<>', Tessera::STATO_ANNULLATA)
-            ->whereIn('tipo_scadenza', [Tessera::TIPO_SCADENZA_SOLARE, Tessera::TIPO_SCADENZA_STAGIONE])
+            ->whereIn('tipo_scadenza', self::TIPI)
             ->whereDate('data_scadenza', '<', $annoSociale->fine($anno)->toDateString());
     }
 }

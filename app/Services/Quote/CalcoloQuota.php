@@ -216,9 +216,11 @@ class CalcoloQuota
             return $eta !== null && $eta >= 0 && $eta >= (int) ($p['eta_min'] ?? 0) && $eta <= (int) ($p['eta_max'] ?? 200);
         }
 
-        // Ingresso ad anno iniziato: solo nell'anno in cui il socio entra
+        // Ingresso ad anno iniziato: solo nell'anno in cui il socio entra. Il mese
+        // scelto parte dal 1°, anche se l'anno sociale comincia a metà mese
         $ingresso = Carbon::parse($socio->data_iscrizione ?? now('Europe/Rome')->toDateString())->toDateString();
-        $daQui = $annoSociale->inizio($anno)->addMonthsNoOverflow(((int) ($p['dal_mese'] ?? 1) - $annoSociale->meseInizio() + 12) % 12);
+        $inizio = $annoSociale->inizio($anno);
+        $daQui = $inizio->copy()->startOfMonth()->addMonths(((int) ($p['dal_mese'] ?? 1) - $annoSociale->meseInizio() + 12) % 12)->max($inizio);
 
         return $ingresso >= $daQui->toDateString() && $ingresso <= $annoSociale->fine($anno)->toDateString();
     }

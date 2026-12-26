@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 class Tutela extends Model
 {
@@ -49,12 +50,13 @@ class Tutela extends Model
             ->exists();
     }
 
-    /** @return Builder<self> */
+    /** @return Builder<self> tutele con il minorenne già caricato, qualunque sede segua chi è entrato nel gestionale */
     private static function attive(string $associazioneId): Builder
     {
         $oggi = today();
 
         return self::forAssociazione($associazioneId)
+            ->with(['socio' => fn (Relation $query) => $query->withoutGlobalScopes(['associazione', 'sede'])])
             ->whereNull('revocata_at')
             ->whereDate('valida_dal', '<=', $oggi->toDateString())
             ->where(fn (Builder $query) => $query->whereNull('valida_al')->orWhereDate('valida_al', '>=', $oggi->toDateString()))

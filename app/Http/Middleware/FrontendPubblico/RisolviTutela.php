@@ -18,7 +18,7 @@ class RisolviTutela
         abort_unless($account instanceof Account && $associazione instanceof Associazione
             && $account->associazione_id === $associazione->id, 404);
 
-        $tutela = Tutela::attivePer($account)->with('socio')->findOrFail($request->route('tutela'));
+        $tutela = Tutela::attivePer($account)->findOrFail($request->route('tutela'));
         $request->attributes->set(Tutela::class, $tutela);
 
         $response = $next($request);

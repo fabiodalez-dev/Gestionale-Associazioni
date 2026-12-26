@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Più documenti nel cestino insieme.** Nella pagina Documenti si scelgono le righe, o tutta la pagina, e «Sposta nel cestino» le sposta in una volta, dopo una conferma che dice quante sono e se qualcuna è pubblicata sul sito o visibile ai soci. Il permesso si controlla su ogni documento. Dal cestino si recuperano come prima; l'eliminazione definitiva resta una alla volta (#214).
+
 ## [0.15.0] - 2026-12-26
 
 Installazione e accessi: backup anche fuori dal server, doppio fattore per lo staff, testo più grande, mezzi e attrezzature, azioni esterne. 7 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione.

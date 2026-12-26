@@ -55,7 +55,7 @@
             @foreach ($doppioniTessere['visibili'] as $doppione)
                 <li>
                     <a href="{{ route('tessere.index', ['anno' => $doppione->anno, 'search' => trim((string) strtok($doppione->numeri, ','))]) }}">{{ $doppione->nominativo }}</a>,
-                    anno {{ $doppione->anno }}: tessere {{ $doppione->numeri }}
+                    anno {{ $annoSociale->scritto((int) $doppione->anno) }}: tessere {{ $doppione->numeri }}
                     @if (($doppione->altre_associazioni ?? 0) > 0)
                         (più {{ $doppione->altre_associazioni }} registrata sotto un'altra associazione: va sistemata da lì)
                     @endif
@@ -134,7 +134,7 @@
 {{-- Lista --}}
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span>Tessere {{ $anno }}</span>
+        <span>Tessere {{ $annoSociale->scritto($anno) }}</span>
         <span class="badge bg-primary" id="countBadge">{{ $tessere->count() }}</span>
     </div>
     @can('inviare', \App\Models\Tessera::class)
@@ -181,7 +181,7 @@
                         <input type="number" class="form-control" id="campoAnno" name="anno_validita" min="2000" max="2100" required
                                value="{{ $annoCorrente }}">
                         @if ($annoSociale->stagionale())
-                            <div class="form-text">Anno in cui comincia la stagione: {{ $annoCorrente }} = stagione {{ $annoSociale->etichetta($annoCorrente) }}.</div>
+                            <div class="form-text">Anno in cui comincia {{ $annoSociale->nomeConArticolo() }}: {{ $annoCorrente }} = {{ $annoSociale->nome() }} {{ $annoSociale->etichetta($annoCorrente) }}.</div>
                         @endif
                     </div>
                 </div>
@@ -211,7 +211,7 @@
                     <div class="col-md-6 mb-3">
                         <label class="form-label">Tipo scadenza</label>
                         <div>
-                            <span class="badge bg-light text-dark border">{{ $tipoScadenza === \App\Models\Tessera::TIPO_SCADENZA_STAGIONE ? 'Stagione sportiva' : ucfirst($tipoScadenza) }}</span>
+                            <span class="badge bg-light text-dark border">{{ [\App\Models\Tessera::TIPO_SCADENZA_STAGIONE => 'Stagione sportiva', \App\Models\Tessera::TIPO_SCADENZA_SOCIALE => 'Anno sociale'][$tipoScadenza] ?? ucfirst($tipoScadenza) }}</span>
                             <div class="form-text">Impostazione dell'associazione (non modificabile).</div>
                         </div>
                     </div>
@@ -245,7 +245,7 @@
             </div>
             <div class="modal-body">
                 <p>Verrà generata una tessera per ogni socio <strong>Attivo</strong> che non ha ancora
-                   una tessera per {{ $annoSociale->stagionale() ? 'la stagione' : "l'anno" }} <strong>{{ $annoSociale->etichetta($annoCorrente) }}</strong>.</p>
+                   una tessera per {{ $annoSociale->nomeConArticolo() }} <strong>{{ $annoSociale->etichetta($annoCorrente) }}</strong>.</p>
                 <input type="hidden" name="anno_validita" value="{{ $annoCorrente }}">
                 <div class="mb-2">
                     <label class="form-label" for="campoEventoMassivo">Evento di creazione (opzionale)</label>

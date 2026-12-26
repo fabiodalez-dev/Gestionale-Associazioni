@@ -17,7 +17,7 @@
             'Attivo' => 'success',
             'In Attesa' => 'warning',
             'In Attesa di Pagamento' => 'info',
-            'Sospeso' => 'secondary',
+            'Sospeso', 'Non ammesso' => 'secondary',
             default => 'danger',
         };
         // f.23: badge documenti scaduti / in scadenza nella scheda socio
@@ -168,7 +168,7 @@
                                 <span class="avatar avatar-sm avatar-square">{{ mb_strtoupper(mb_substr((string) $associazioneSocio?->nome, 0, 2)) }}</span>
                                 <div>
                                     <b>{{ $associazioneSocio?->nome }}</b>
-                                    <small>Tessera socio {{ $tesseraCorrente->anno_validita }}</small>
+                                    <small>Tessera socio {{ $tesseraCorrente->annoScritto() }}</small>
                                 </div>
                                 <span class="mc-state">{{ $tesseraValida ? 'Valida' : $tesseraCorrente->stato }}</span>
                             </div>
@@ -342,7 +342,7 @@
                             @foreach ($socio->tessere as $tessera)
                                 <tr>
                                     <td>{{ $tessera->numero_tessera }}</td>
-                                    <td>{{ $tessera->anno_validita }}</td>
+                                    <td>{{ $tessera->annoScritto() }}</td>
                                     <td>{{ $tessera->data_scadenza?->format('d/m/Y') ?? '—' }}</td>
                                     <td><span class="badge bg-{{ $tessera->stato === 'Attiva' ? 'success' : 'secondary' }}">{{ $tessera->stato }}</span></td>
                                     @if ($vedeQuote)

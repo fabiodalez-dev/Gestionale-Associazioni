@@ -51,9 +51,9 @@ class SollecitoQuotaNotification extends Notification implements ShouldQueue
         $scadenza = $this->quota->data_scadenza->format('d/m/Y');
 
         $message = (new MailMessage)
-            ->subject("Promemoria: quota {$this->quota->anno} da pagare — {$nomeAssociazione}")
+            ->subject("Promemoria: quota {$this->quota->annoScritto()} da pagare — {$nomeAssociazione}")
             ->greeting($notifiable instanceof Socio ? 'Ciao '.$notifiable->nome.',' : 'Buongiorno,')
-            ->line(($notifiable instanceof Socio ? 'ti ricordiamo che la tua quota associativa' : 'ti ricordiamo che la quota associativa di '.$this->quota->socio?->nome_completo)." {$this->quota->anno} di € {$importo} risulta ancora da pagare (scadenza: {$scadenza}).");
+            ->line(($notifiable instanceof Socio ? 'ti ricordiamo che la tua quota associativa' : 'ti ricordiamo che la quota associativa di '.$this->quota->socio?->nome_completo)." {$this->quota->annoScritto()} di € {$importo} risulta ancora da pagare (scadenza: {$scadenza}).");
 
         if ($this->paymentUrl !== null) {
             $message->action('Paga ora online', $this->paymentUrl)

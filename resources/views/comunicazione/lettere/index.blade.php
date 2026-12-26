@@ -19,7 +19,7 @@
                 <p class="mb-0">A chi: gli invitati a <strong>{{ $riunione->titolo }}</strong>. <a href="{{ route('lettere.index') }}">Scegli altri destinatari</a></p>
             @elseif ($solleciti)
                 <input type="hidden" name="solleciti" value="{{ $solleciti }}">
-                <p class="mb-0">A chi: i soci con la quota {{ $solleciti }} da pagare. <a href="{{ route('lettere.index') }}">Scegli altri destinatari</a></p>
+                <p class="mb-0">A chi: i soci con la quota {{ $annoSolleciti }} da pagare. <a href="{{ route('lettere.index') }}">Scegli altri destinatari</a></p>
             @elseif ($rinnovi)
                 <input type="hidden" name="rinnovi" value="1">
                 <p class="mb-0">A chi: i soci attivi senza tessera per il {{ $rinnovi }}. A chi non ha ancora la quota viene creata ora, come con le email della campagna. <a href="{{ route('lettere.index') }}">Scegli altri destinatari</a></p>
@@ -38,7 +38,8 @@
             </div>
             <div class="col-12">
                 <label class="form-label" for="testo">Testo</label>
-                <textarea class="form-control" id="testo" name="testo" rows="12" maxlength="10000" required>{{ old('testo', $testo) }}</textarea>
+                <textarea class="form-control" id="testo" name="testo" rows="12" maxlength="10000" required data-dettatura>{{ old('testo', $testo) }}</textarea>
+                @include('partials.dettatura')
                 <div class="form-text">Segnaposto: @foreach (\App\Services\Lettere\LettereService::SEGNAPOSTO as $s)<code>{{ '{'.$s.'}' }}</code> @endforeach. <code>{IMPORTO}</code> vale solo per solleciti e rinnovi.</div>
             </div>
             <div class="col-12"><button type="submit" class="btn btn-primary">Prepara le lettere</button></div>

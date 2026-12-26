@@ -4,7 +4,7 @@ namespace App\Http\Requests\Struttura;
 
 /**
  * Prolungamento delle tessere a fine stagione (modalità ASD/SSD, issue
- * #83): solo chi gestisce le configurazioni dell'associazione.
+ * #83) o a fine anno sociale (issue #220): solo chi gestisce le configurazioni dell'associazione.
  */
 class ProlungaTessereStagioneRequest extends ConfigurazioniRequest
 {

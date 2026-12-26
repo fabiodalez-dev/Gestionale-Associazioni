@@ -29,10 +29,11 @@ class RegistraAmmissioniRequest extends FormRequest
             'genera_tessera' => ['required', 'boolean'],
             'genera_quota' => ['required', 'boolean'],
             'candidati' => ['required', 'array', 'max:500'],
-            'candidati.*' => ['array:esito,motivo,favorevoli,contrari,astenuti'],
+            'candidati.*' => ['array:esito,motivo,conserva,favorevoli,contrari,astenuti'],
             'candidati.*.esito' => ['required', Rule::in(array_keys(CandidatoSeduta::ESITI))],
             // 255 è quanto tiene il motivo scritto sulla domanda
             'candidati.*.motivo' => ['nullable', 'required_if:candidati.*.esito,'.CandidatoSeduta::RESPINTO, 'string', 'max:255'],
+            'candidati.*.conserva' => ['nullable', 'boolean'],
             'candidati.*.favorevoli' => ['nullable', 'required_with:candidati.*.contrari,candidati.*.astenuti', ...$voto],
             'candidati.*.contrari' => ['nullable', 'required_with:candidati.*.favorevoli,candidati.*.astenuti', ...$voto],
             'candidati.*.astenuti' => ['nullable', 'required_with:candidati.*.favorevoli,candidati.*.contrari', ...$voto],

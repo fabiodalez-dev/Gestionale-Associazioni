@@ -41,7 +41,7 @@
                         <td class="brand-wrap" style="width:60px;">{!! $logoImg !!}</td>
                         <td>
                             <div class="brand">{{ $associazione->nome }}</div>
-                            <div class="doc-title">Tessera Associativa - {{ $tessera->anno_validita }}</div>
+                            <div class="doc-title">Tessera Associativa - {{ $tessera->annoScritto() }}</div>
                         </td>
                         <td class="meta">Data: {{ $dataOggi }}</td>
                     </tr>

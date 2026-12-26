@@ -146,7 +146,7 @@ class SedutaAmmissioni
                     $errore = ($suo === null ? 'il voto comune è a favore dell\'ammissione.' : 'i voti sono a favore dell\'ammissione.')
                         .' Per respingere la domanda scrivi in «Voto diverso per questo candidato» i voti su questa persona.';
                 }
-                if ($errore === null && $riga['esito'] !== CandidatoSeduta::RINVIATO && $candidato->richiesta?->created_at?->timezone('Europe/Rome')->toDateString() > $dati['delibera_data']) {
+                if ($errore === null && $riga['esito'] !== CandidatoSeduta::RINVIATO && $candidato->richiesta?->dataDomanda()?->toDateString() > $dati['delibera_data']) {
                     $errore = 'la domanda è arrivata dopo la data della delibera.';
                 }
                 if ($errore !== null) {
@@ -155,6 +155,7 @@ class SedutaAmmissioni
                 $righe[$candidato->id] = [
                     'esito' => $riga['esito'],
                     'motivo' => $riga['esito'] === CandidatoSeduta::RESPINTO ? $riga['motivo'] : null,
+                    'conserva_scheda' => $riga['esito'] === CandidatoSeduta::RESPINTO && ((bool) ($riga['conserva'] ?? $candidato->richiesta?->isCartacea() ?? false) || $candidato->richiesta?->puoEliminareScheda($utente) === false),
                     'tipo_socio' => $candidato->richiesta?->socio?->tipoSocio?->nome,
                     // Un rinvio non cambia la domanda: è già a posto così
                     'conclusa_at' => $riga['esito'] === CandidatoSeduta::RINVIATO ? now() : null,
@@ -248,7 +249,7 @@ class SedutaAmmissioni
         return $seduta->candidati()
             ->with(['richiesta.socio' => fn ($q) => $q->withoutGlobalScopes(), 'richiesta.socio.tipoSocio'])
             ->get()
-            ->sortBy(fn (CandidatoSeduta $c): string => $c->richiesta?->created_at?->format('Y-m-d H:i:s').$c->id)->values();
+            ->sortBy(fn (CandidatoSeduta $c): string => $c->richiesta?->dataDomanda()?->toDateString().$c->richiesta?->created_at?->format(' H:i:s').$c->id)->values();
     }
 
     /** Nomi per il testo della delibera: gli ammessi, o tutti finché non si è deciso. Null senza seduta. */
@@ -273,7 +274,7 @@ class SedutaAmmissioni
         try {
             $ammesso
                 ? $this->approvazioni->approva($richiesta, $utente, $seduta->genera_tessera, $numero, $data, $seduta->genera_quota)
-                : $this->approvazioni->rifiuta($richiesta, $utente, (string) $candidato->motivo);
+                : $this->approvazioni->rifiuta($richiesta, $utente, (string) $candidato->motivo, $candidato->conserva_scheda);
         } catch (Throwable $e) {
             $ora = $richiesta->fresh();
             // Un giro interrotto subito dopo la decisione: la domanda porta già i dati di questa delibera

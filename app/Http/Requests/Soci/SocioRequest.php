@@ -108,7 +108,7 @@ abstract class SocioRequest extends FormRequest
             'provincia_nascita' => ['nullable', 'string', 'size:2', 'alpha'],
             'codice_catastale_nascita' => ['nullable', 'string', 'regex:/^[A-Z][0-9]{3}$/'],
             'data_iscrizione' => ['required', 'date'],
-            'stato' => ['required', Rule::in(Socio::STATI)],
+            'stato' => ['required', Rule::in(Socio::statiPer($this->socioInModifica()))],
             // Qualifica (modalità ASD/SSD, issue #83): con la modalità spenta il
             // campo non c'è e la qualifica salvata resta com'è
             'qualifica' => [Rule::excludeIf(! $this->modalitaAsdAttiva($associazioneId)), 'sometimes', 'required', Rule::in(array_keys(Socio::QUALIFICHE))],

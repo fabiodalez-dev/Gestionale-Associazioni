@@ -411,16 +411,17 @@
                                   rows="2" placeholder="Elenco dei partecipanti...">{{ old('presenti', $verbaleInModifica?->presenti) }}</textarea>
                         @error('presenti')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
+                    @include('partials.dettatura')
                     <div class="mb-3">
                         <label for="ordine_del_giorno" class="form-label">Ordine del Giorno</label>
                         <textarea class="form-control @error('ordine_del_giorno') is-invalid @enderror" id="ordine_del_giorno"
-                                  name="ordine_del_giorno" rows="3">{{ old('ordine_del_giorno', $verbaleInModifica?->ordine_del_giorno) }}</textarea>
+                                  name="ordine_del_giorno" rows="3" data-dettatura>{{ old('ordine_del_giorno', $verbaleInModifica?->ordine_del_giorno) }}</textarea>
                         @error('ordine_del_giorno')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                     <div class="mb-3">
                         <label for="deliberazioni" class="form-label">Deliberazioni</label>
                         <textarea class="form-control @error('deliberazioni') is-invalid @enderror" id="deliberazioni"
-                                  name="deliberazioni" rows="3">{{ old('deliberazioni', $verbaleInModifica?->deliberazioni) }}</textarea>
+                                  name="deliberazioni" rows="3" data-dettatura>{{ old('deliberazioni', $verbaleInModifica?->deliberazioni) }}</textarea>
                         @error('deliberazioni')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         @if ($modelliDelibera !== [])
                             <div class="input-group input-group-sm mt-2">

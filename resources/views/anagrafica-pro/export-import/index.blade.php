@@ -22,12 +22,15 @@
                 <div class="card-header"><i class="bi bi-file-earmark-excel me-2"></i>Export Excel multi-foglio</div>
                 <div class="card-body">
                     <p class="text-muted">Un unico file Excel con {{ $conQuote ? 'quattro' : 'tre' }} fogli: <strong>Soci</strong> (anagrafica completa),
-                        <strong>Tessere {{ $anno }}</strong>@if ($conQuote), <strong>Quote {{ $anno }}</strong>@endif e <strong>Libro soci</strong>
+                        <strong>Tessere {{ $annoSociale->scritto($anno) }}</strong>@if ($conQuote), <strong>Quote {{ $annoSociale->scritto($anno) }}</strong>@endif e <strong>Libro soci</strong>
                         (registro cronologico con numero progressivo di iscrizione).</p>
                     <form method="GET" action="{{ route('export-import.export') }}" class="row g-2 align-items-end">
                         <div class="col-auto">
                             <label class="form-label" for="anno">{{ $conQuote ? 'Anno tessere/quote' : 'Anno tessere' }}</label>
                             <input type="number" class="form-control" id="anno" name="anno" min="2000" max="2100" value="{{ $anno }}">
+                            @if ($annoSociale->sociale())
+                                <div class="form-text">Anno in cui comincia l'anno sociale: {{ $anno }} = {{ $annoSociale->etichetta($anno) }}.</div>
+                            @endif
                         </div>
                         <div class="col-auto">
                             <button type="submit" class="btn btn-primary"><i class="bi bi-download me-1"></i>Scarica Excel</button>

@@ -216,9 +216,11 @@ class CalcoloQuota
             return $eta !== null && $eta >= 0 && $eta >= (int) ($p['eta_min'] ?? 0) && $eta <= (int) ($p['eta_max'] ?? 200);
         }
 
-        // Ingresso ad anno iniziato: solo nell'anno in cui il socio entra
+        // Ingresso ad anno iniziato: solo nell'anno in cui il socio entra. Il mese
+        // scelto parte dal 1°, anche se l'anno sociale comincia a metà mese
         $ingresso = Carbon::parse($socio->data_iscrizione ?? now('Europe/Rome')->toDateString())->toDateString();
-        $daQui = $annoSociale->inizio($anno)->addMonthsNoOverflow(((int) ($p['dal_mese'] ?? 1) - $annoSociale->meseInizio() + 12) % 12);
+        $inizio = $annoSociale->inizio($anno);
+        $daQui = $inizio->copy()->startOfMonth()->addMonths(((int) ($p['dal_mese'] ?? 1) - $annoSociale->meseInizio() + 12) % 12)->max($inizio);
 
         return $ingresso >= $daQui->toDateString() && $ingresso <= $annoSociale->fine($anno)->toDateString();
     }
@@ -232,7 +234,7 @@ class CalcoloQuota
     private function posto(Socio $socio): int
     {
         $this->posti[$socio->nucleo_id] ??= Socio::query()->withoutGlobalScopes()->whereNull('soci.deleted_at')
-            ->where('soci.associazione_id', $socio->associazione_id)->where('soci.nucleo_id', $socio->nucleo_id)->whereNotIn('soci.stato', Socio::STATI_CESSATI)
+            ->where('soci.associazione_id', $socio->associazione_id)->where('soci.nucleo_id', $socio->nucleo_id)->whereNotIn('soci.stato', Socio::STATI_FUORI)
             ->leftJoin('nuclei', 'nuclei.id', '=', 'soci.nucleo_id')
             ->orderByRaw('CASE WHEN nuclei.capofamiglia_id = soci.id THEN 0 ELSE 1 END')
             ->orderByRaw('CASE WHEN DATE(soci.data_iscrizione) < DATE(soci.created_at) THEN DATE(soci.data_iscrizione) ELSE DATE(soci.created_at) END')->orderBy('soci.created_at')->orderBy('soci.id')

@@ -90,8 +90,6 @@ Route::middleware(['auth', 'tenant', 'asd'])->group(function () {
     Route::put('/categorie-movimento/{categoria}', [CategoriaMovimentoController::class, 'update'])->name('categorie-movimento.update');
     Route::delete('/categorie-movimento/{categoria}', [CategoriaMovimentoController::class, 'destroy'])->name('categorie-movimento.destroy');
     Route::get('/riepilogo-iva', [RiepilogoIvaController::class, 'index'])->name('riepilogo-iva.index');
-    // Passaggio al tesseramento a stagione: tessere dell'anno portate a fine stagione (fase 2)
-    Route::post('/configurazioni/asd/prolunga-tessere', [AsdController::class, 'prolungaTessere'])->name('configurazioni.asd.prolunga-tessere');
 
     // Affiliazioni sportive (configurazione, solo amministratori)
     Route::post('/configurazioni/asd/affiliazioni', [AffiliazioneController::class, 'store'])->name('configurazioni.asd.affiliazioni.store');

@@ -45,7 +45,7 @@
                             @foreach ($quote as $quota)
                                 @php $stato = $quota->statoCalcolato($giorniPreavviso); @endphp
                                 <tr>
-                                    <td>{{ $quota->anno }}</td>
+                                    <td>{{ $quota->annoScritto() }}</td>
                                     <td>{{ $quota->tipo }}</td>
                                     <td>&euro; {{ number_format((float) $quota->importo, 2, ',', '.') }}</td>
                                     <td>{{ $quota->data_scadenza?->format('d/m/Y') }}</td>

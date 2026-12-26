@@ -5,6 +5,7 @@ namespace App\Services\Tessere;
 use App\Models\Associazione;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Support\OraItaliana;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 
@@ -17,13 +18,21 @@ use Illuminate\Support\Carbon;
  * l'anno 2026, quindi anno_validita delle tessere, quote.anno, numerazione
  * {anno}{NNNN} e vincolo "una tessera per socio e anno" restano come sono.
  *
- * Con la modalità ASD spenta, senza associazione o con un altro tipo di
- * scadenza l'anno sociale è l'anno solare: corrente() vale now()->year e
- * fine() il 31 dicembre, come prima.
+ * Con il tipo di scadenza "sociale" (issue #220) ogni associazione sceglie
+ * giorno e mese di inizio: stessa convenzione, ma l'anno si scrive per
+ * esteso ("2026/2027") e si chiama anno sociale.
+ *
+ * In tutti gli altri casi (stagione con la modalità ASD spenta, inizio il 1°
+ * gennaio, nessuna associazione) l'anno sociale è l'anno solare: corrente()
+ * vale now()->year e fine() il 31 dicembre.
  */
 final class AnnoSociale
 {
-    private function __construct(private readonly int $meseInizio) {}
+    private function __construct(
+        private readonly int $meseInizio,
+        private readonly int $giornoInizio = 1,
+        private readonly bool $sociale = false,
+    ) {}
 
     public static function per(?Associazione $associazione): self
     {
@@ -31,11 +40,22 @@ final class AnnoSociale
             return new self(1);
         }
 
-        $asd = $associazione->asd();
-        $stagione = $asd->attiva
-            && $associazione->tesseramento()->tipo_scadenza_default === Tessera::TIPO_SCADENZA_STAGIONE;
+        $scelte = $associazione->tesseramento();
 
-        return new self($stagione ? $asd->mese_inizio_stagione : 1);
+        return self::con($associazione, $scelte->tipo_scadenza_default, $scelte->anno_sociale_giorno, $scelte->anno_sociale_mese);
+    }
+
+    /** Anno che l'associazione avrebbe con queste scelte: serve a mostrarlo prima di salvarle. */
+    public static function con(Associazione $associazione, string $tipoScadenza, int $giorno, int $mese): self
+    {
+        $asd = $associazione->asd();
+
+        return match (true) {
+            // Dal 1° gennaio è l'anno solare, anche nel nome
+            $tipoScadenza === Tessera::TIPO_SCADENZA_SOCIALE => new self($mese, $giorno, [$giorno, $mese] !== [1, 1]),
+            $tipoScadenza === Tessera::TIPO_SCADENZA_STAGIONE && $asd->attiva => new self($asd->mese_inizio_stagione),
+            default => new self(1),
+        };
     }
 
     public static function delSocio(Socio $socio): self
@@ -56,10 +76,16 @@ final class AnnoSociale
         return self::per(filled($id) ? Associazione::query()->find($id) : null);
     }
 
-    /** Tesseramento a stagione sportiva attivo (modalità ASD accesa e tipo scadenza "stagione"). */
+    /** L'anno non è quello solare: stagione sportiva o anno sociale. */
     public function stagionale(): bool
     {
-        return $this->meseInizio !== 1;
+        return $this->meseInizio !== 1 || $this->giornoInizio !== 1;
+    }
+
+    /** Anno sociale con giorno e mese scelti dall'associazione (issue #220). */
+    public function sociale(): bool
+    {
+        return $this->sociale;
     }
 
     /** Mese (1-12) in cui comincia l'anno sociale. */
@@ -71,14 +97,15 @@ final class AnnoSociale
     /** Anno sociale in corso alla data (default oggi). */
     public function corrente(?CarbonInterface $data = null): int
     {
-        $data ??= now();
+        // L'app è in UTC: l'anno sociale comincia a mezzanotte in Italia
+        $data ??= $this->sociale ? OraItaliana::adesso() : now();
 
-        return $data->month >= $this->meseInizio ? $data->year : $data->year - 1;
+        return [$data->month, $data->day] >= [$this->meseInizio, $this->giornoInizio] ? $data->year : $data->year - 1;
     }
 
     public function inizio(int $anno): Carbon
     {
-        return Carbon::create($anno, $this->meseInizio, 1)->startOfDay();
+        return Carbon::create($anno, $this->meseInizio, $this->giornoInizio)->startOfDay();
     }
 
     /** Ultimo giorno dell'anno sociale (31/12, o il giorno prima dell'inizio della stagione successiva). */
@@ -87,23 +114,50 @@ final class AnnoSociale
         return $this->inizio($anno + 1)->subDay();
     }
 
-    /** "2026" per l'anno solare, "2026/27" per la stagione sportiva. */
+    /** "2026" per l'anno solare, "2026/27" per la stagione sportiva, "2026/2027" per l'anno sociale. */
     public function etichetta(int $anno): string
     {
-        return $this->stagionale()
-            ? $anno.'/'.str_pad((string) (($anno + 1) % 100), 2, '0', STR_PAD_LEFT)
-            : (string) $anno;
+        return match (true) {
+            $this->sociale => $anno.'/'.($anno + 1),
+            $this->stagionale() => $anno.'/'.str_pad((string) (($anno + 1) % 100), 2, '0', STR_PAD_LEFT),
+            default => (string) $anno,
+        };
     }
 
-    /** "anno 2026" o "stagione 2026/27", per le frasi. */
-    public function descrizione(int $anno): string
+    /**
+     * Dove con la stagione si è sempre scritto il solo anno di inizio
+     * (tessere, stampe, elenchi) resta così: per esteso va l'anno sociale.
+     */
+    public function scritto(int $anno): string
     {
-        return ($this->stagionale() ? 'stagione ' : 'anno ').$this->etichetta($anno);
+        return $this->sociale ? $this->etichetta($anno) : (string) $anno;
     }
 
-    /** "l'anno 2026" o "la stagione 2026/27" (es. "per l'anno 2026"). */
+    /** "anno", "stagione" o "anno sociale". */
+    public function nome(): string
+    {
+        return match (true) {
+            $this->sociale => 'anno sociale',
+            $this->stagionale() => 'stagione',
+            default => 'anno',
+        };
+    }
+
+    /** "l'anno", "la stagione" o "l'anno sociale". */
+    public function nomeConArticolo(): string
+    {
+        return ($this->nome() === 'stagione' ? 'la ' : "l'").$this->nome();
+    }
+
+    /** "l'anno 2026", "la stagione 2026/27" o "l'anno sociale 2026/2027" (es. "per l'anno 2026"). */
     public function conArticolo(int $anno): string
     {
-        return ($this->stagionale() ? 'la ' : "l'").$this->descrizione($anno);
+        return $this->nomeConArticolo().' '.$this->etichetta($anno);
+    }
+
+    /** "dal 15/10/2026 al 14/10/2027". */
+    public function periodo(int $anno): string
+    {
+        return 'dal '.$this->inizio($anno)->format('d/m/Y').' al '.$this->fine($anno)->format('d/m/Y');
     }
 }

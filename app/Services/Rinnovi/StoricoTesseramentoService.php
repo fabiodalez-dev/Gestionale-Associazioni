@@ -9,7 +9,6 @@ use App\Models\Tessera;
 use App\Services\Tessere\AnnoSociale;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Storico tesseramento del socio (f.6 del piano Vita sociale): timeline
@@ -49,17 +48,9 @@ class StoricoTesseramentoService
             ->get() : collect())
             ->groupBy(fn (Quota $q) => (int) $q->anno);
 
-        // Estrazione anno e mese portabile: strftime su SQLite (test),
-        // YEAR()/MONTH() su MySQL
-        $connection = DB::connection()->getDriverName();
-        $annoExpr = $connection === 'sqlite'
-            ? "CAST(strftime('%Y', eventi.data_evento) AS INTEGER)"
-            : 'YEAR(eventi.data_evento)';
-        $meseExpr = $connection === 'sqlite'
-            ? "CAST(strftime('%m', eventi.data_evento) AS INTEGER)"
-            : 'MONTH(eventi.data_evento)';
         // Le presenze vanno nell'anno sociale come tessere e quote: con la
-        // stagione sportiva marzo 2027 è della stagione 2026/27 (issue #83)
+        // stagione sportiva marzo 2027 è della stagione 2026/27 (issue #83).
+        // Per giorno: l'anno sociale può cominciare a metà mese (issue #220)
         $annoSociale = AnnoSociale::delSocio($socio);
 
         $presenze = EventoPartecipante::allTenants()
@@ -68,11 +59,11 @@ class StoricoTesseramentoService
             ->where('eventi_partecipanti.socio_id', $socio->id)
             ->where('eventi_partecipanti.stato_partecipazione', EventoPartecipante::STATO_CONFERMATO)
             ->whereNull('eventi.annullato_at')
-            ->selectRaw("{$annoExpr} as anno_evento, {$meseExpr} as mese_evento, COUNT(*) as cnt")
-            ->groupBy('anno_evento', 'mese_evento')
+            ->selectRaw('DATE(eventi.data_evento) as giorno, COUNT(*) as cnt')
+            ->groupBy('giorno')
             ->toBase()
             ->get()
-            ->groupBy(fn ($riga) => $annoSociale->corrente(Carbon::create((int) $riga->anno_evento, (int) $riga->mese_evento, 1)))
+            ->groupBy(fn ($riga) => $annoSociale->corrente(Carbon::parse($riga->giorno)))
             ->map(fn ($righe) => (int) $righe->sum('cnt'));
 
         $anni = $tessere->keys()

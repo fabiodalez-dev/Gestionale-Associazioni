@@ -193,7 +193,7 @@ class AbbinamentoBanca
                 $conCodice = $q->id === $citata;
                 if ($uguale((float) $q->importo) && ($conCodice || self::nomina($testo, $q->socio?->cognome))) {
                     $trovato = $conCodice || ($citata === null && ! $citaAltra && (self::nomina($testo, $q->socio?->nome) || self::nomina($testo, $q->socio?->codice_fiscale)));
-                    $voci[] = ['valore' => 'quota:'.$q->id, 'etichetta' => 'Quota '.$q->anno.' di '.$q->socio?->nome_completo, 'sicura' => $trovato, 'dubbia' => $dubbia($q->socio?->cognome), 'peso' => $conCodice ? -1 : ($trovato ? 0 : 5)];
+                    $voci[] = ['valore' => 'quota:'.$q->id, 'etichetta' => 'Quota '.$q->annoScritto().' di '.$q->socio?->nome_completo, 'sicura' => $trovato, 'dubbia' => $dubbia($q->socio?->cognome), 'peso' => $conCodice ? -1 : ($trovato ? 0 : 5)];
                 }
             }
             foreach ($emesse as $f) {

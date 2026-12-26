@@ -43,7 +43,7 @@ class PanoramicaDashboard
         // Anno sociale del tenant (stagione sportiva per le ASD a stagione,
         // issue #83); anno solare nella vista globale del super admin
         $annoSociale = AnnoSociale::delTenant();
-        $anno = $annoSociale->corrente($oggi);
+        $anno = $annoSociale->corrente();
 
         $sociAttivi = $vediSoci || $vediTessere ? Socio::query()->where('stato', 'Attivo')->count() : 0;
         $tesserati = $vediTessere
@@ -72,8 +72,8 @@ class PanoramicaDashboard
         $nuovi = null;
         if ($vediSoci) {
             $inizioMese = $oggi->copy()->startOfMonth();
-            $nuoviMese = Socio::query()->where('data_iscrizione', '>=', $inizioMese)->count();
-            $nuoviMesePrecedente = Socio::query()
+            $nuoviMese = Socio::query()->where('stato', '!=', Socio::STATO_NON_AMMESSO)->where('data_iscrizione', '>=', $inizioMese)->count();
+            $nuoviMesePrecedente = Socio::query()->where('stato', '!=', Socio::STATO_NON_AMMESSO)
                 ->whereBetween('data_iscrizione', [$inizioMese->copy()->subMonth(), $inizioMese->copy()->subDay()->endOfDay()])
                 ->count();
             $nuovi = ['mese' => $nuoviMese, 'variazione' => $this->variazione($nuoviMese, $nuoviMesePrecedente)];

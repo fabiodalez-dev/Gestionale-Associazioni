@@ -75,6 +75,8 @@ final class RuoliAssociazione
         'protocollo.view' => 'Vedere il protocollo',
         // Importi e soglie senza aprire la scheda della persona, con i suoi recapiti
         'compensi.view' => 'Compensi in sola lettura',
+        // Apre il microfono: a parte l'amministratore, solo chi riceve il ruolo apposta
+        'dettatura.usa' => 'Dettare a voce i testi lunghi, se la dettatura è attiva',
     ];
 
     /**
@@ -100,6 +102,7 @@ final class RuoliAssociazione
         ],
         'protocollo.view' => ['operatore', 'presidente', 'vicepresidente', 'segretario', 'tesoriere', 'consigliere'],
         'compensi.view' => ['revisore'],
+        'dettatura.usa' => ['dettatura'],
     ];
 
     /** Ruoli assegnabili agli utenti staff dalla pagina "Ruoli e permessi" */
@@ -119,6 +122,7 @@ final class RuoliAssociazione
         'referente_beneficiari' => ['label' => 'Referente dei beneficiari', 'descrizione' => 'Gestisce le schede dei beneficiari e i numeri dei servizi. Serve vedere tutte le sedi.'],
         'addetto_servizi' => ['label' => 'Addetto ai servizi', 'descrizione' => 'Registra i servizi con il solo codice o la tessera del beneficiario, senza vedere le schede. Serve vedere tutte le sedi.'],
         'referente_controlli' => ['label' => 'Referente dei controlli', 'descrizione' => 'Registra e vede i controlli riservati, come il casellario. Si aggiunge a un\'altra carica che gestisce le abilitazioni.'],
+        'dettatura' => ['label' => 'Dettatura vocale', 'descrizione' => 'Detta a voce verbali, comunicazioni, annunci e lettere che può già scrivere, se la dettatura è attiva in Configurazioni. Si aggiunge a un\'altra carica.'],
     ];
 
     /**
@@ -189,6 +193,7 @@ final class RuoliAssociazione
             'referente_beneficiari' => ['manuale' => 'v'],
             'addetto_servizi' => ['manuale' => 'v'],
             'referente_infortuni' => ['manuale' => 'v'],
+            'dettatura' => ['manuale' => 'v'],
         ];
     }
 

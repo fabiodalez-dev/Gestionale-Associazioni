@@ -53,11 +53,11 @@ class EstrattoContoService
             $quota,
             (string) $quota->associazione_id,
             $quota->socio_id,
-            $dovuta ? ['importo' => $importo, 'data' => $this->dataAddebito($quota), 'descrizione' => "Quota {$quota->anno}".($quota->tipo ? " ({$quota->tipo})" : ''), 'metodo' => null] : null,
+            $dovuta ? ['importo' => $importo, 'data' => $this->dataAddebito($quota), 'descrizione' => "Quota {$quota->annoScritto()}".($quota->tipo ? " ({$quota->tipo})" : ''), 'metodo' => null] : null,
             $dovuta && $quota->isPagata() ? [
                 'importo' => $importo,
                 'data' => ($quota->data_pagamento ?? now())->toDateString(),
-                'descrizione' => "Pagamento quota {$quota->anno}",
+                'descrizione' => "Pagamento quota {$quota->annoScritto()}",
                 'metodo' => $quota->metodo_pagamento,
             ] : null,
             fn (EstrattoContoRiga $riga) => $this->motivoQuota($quota, $riga, $eliminata),
@@ -152,7 +152,7 @@ class EstrattoContoService
         $socioId = $pagamento->socio_id ?? $quota?->socio_id;
         $credito = $pagamento->stato === PagamentoDaVerificare::STATO_CREDITO && $importo > 0;
         $riferimento = match (true) {
-            $quota !== null => "quota {$quota->anno}",
+            $quota !== null => "quota {$quota->annoScritto()}",
             $pagamento->diPrenotazione() => 'prenotazione',
             default => 'quota',
         };
@@ -439,18 +439,18 @@ class EstrattoContoService
     private function motivoQuota(Quota $quota, EstrattoContoRiga $riga, bool $eliminata): string
     {
         if ($eliminata) {
-            return "quota {$quota->anno} eliminata";
+            return "quota {$quota->annoScritto()} eliminata";
         }
 
         if ($riga->socio_id !== $quota->socio_id) {
-            return "quota {$quota->anno} spostata su un altro socio";
+            return "quota {$quota->annoScritto()} spostata su un altro socio";
         }
 
         if ($riga->tipo === EstrattoContoRiga::TIPO_PAGAMENTO && ! $quota->isPagata()) {
-            return "pagamento della quota {$quota->anno} annullato";
+            return "pagamento della quota {$quota->annoScritto()} annullato";
         }
 
-        return "importo della quota {$quota->anno} cambiato in € ".number_format((float) $quota->importo, 2, ',', '.');
+        return "importo della quota {$quota->annoScritto()} cambiato in € ".number_format((float) $quota->importo, 2, ',', '.');
     }
 
     private function motivoPrenotazione(Prenotazione $prenotazione, EstrattoContoRiga $riga, ?string $socioId, bool $eliminata): string

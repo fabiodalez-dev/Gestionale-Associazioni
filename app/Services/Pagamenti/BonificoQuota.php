@@ -37,7 +37,7 @@ class BonificoQuota
         }
         $socio = $quota->socio()->withoutGlobalScopes()->first();
 
-        return $this->verso($quota->associazione_id, (float) $quota->importo, fn (): string => trim($quota->codicePagamento().' '.($quota->isAssociativa() ? 'Quota '.$quota->anno : $quota->tipo).' '.$socio?->cognome.' '.$socio?->nome));
+        return $this->verso($quota->associazione_id, (float) $quota->importo, fn (): string => trim($quota->codicePagamento().' '.($quota->isAssociativa() ? 'Quota '.$quota->annoScritto() : $quota->tipo).' '.$socio?->cognome.' '.$socio?->nome));
     }
 
     /**

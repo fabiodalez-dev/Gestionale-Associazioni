@@ -26,6 +26,9 @@ class SocioStatoController extends Controller
 {
     use AuthorizesRequests;
 
+    /** L'ammissione ha una strada sola: con una domanda in attesa decide quella (#260). */
+    public const DOMANDA_IN_ATTESA = 'C\'è una domanda di iscrizione da decidere per questa persona: approvala o rifiutala da «Richieste iscrizione».';
+
     /**
      * Servizi per le transizioni di stato del socio (storico, tessera,
      * email di benvenuto, pagamenti).
@@ -43,6 +46,10 @@ class SocioStatoController extends Controller
     public function approva(Socio $socio): RedirectResponse
     {
         $this->authorize('update', $socio);
+
+        if ($socio->domandaDaDecidere()) {
+            return back()->with('error', self::DOMANDA_IN_ATTESA);
+        }
 
         // Transizione atomica: verifica dello stato di partenza nell'UPDATE stesso
         $aggiornati = Socio::query()
@@ -176,6 +183,10 @@ class SocioStatoController extends Controller
 
         if (! in_array($socio->stato, $statiPending, true)) {
             return back()->with('error', 'Socio non trovato o stato non valido.');
+        }
+
+        if ($socio->domandaDaDecidere()) {
+            return back()->with('error', self::DOMANDA_IN_ATTESA);
         }
 
         $nome = $socio->nome_completo;

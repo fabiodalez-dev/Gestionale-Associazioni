@@ -57,7 +57,7 @@
                     <td>{{ $domanda?->nomeCandidato() }}</td>
                     @if ($conNascita)<td>{{ $nascita ?? '—' }}</td>@endif
                     <td>{{ $candidato->tipo_socio ?? $domanda?->socio?->tipoSocio?->nome ?? '—' }}</td>
-                    <td>{{ $domanda?->created_at?->timezone('Europe/Rome')->format('d/m/Y') }}</td>
+                    <td>{{ $domanda?->dataDomanda()?->format('d/m/Y') }}</td>
                     <td>{{ \App\Models\CandidatoSeduta::ESITI[$candidato->esito] ?? '' }}@if ($candidato->errore) (da completare)@endif</td>
                     @foreach (['favorevoli', 'contrari', 'astenuti'] as $voce)
                         <td>{{ $voti[$voce] ?? ($candidato->esito ? '—' : '') }}</td>

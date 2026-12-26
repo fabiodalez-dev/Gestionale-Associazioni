@@ -40,7 +40,8 @@
             <div class="mb-3">
                 <label class="form-label" for="corpo_html">Contenuto *</label>
                 <textarea class="form-control @error('corpo_html') is-invalid @enderror"
-                          id="corpo_html" name="corpo_html" rows="10" required>{{ old('corpo_html', $annuncio->corpo_html) }}</textarea>
+                          id="corpo_html" name="corpo_html" rows="10" required data-dettatura>{{ old('corpo_html', $annuncio->corpo_html) }}</textarea>
+                @include('partials.dettatura')
                 <div class="form-text">HTML semplice consentito (paragrafi, liste, link, immagini): viene ripulito al salvataggio.</div>
                 @error('corpo_html')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>

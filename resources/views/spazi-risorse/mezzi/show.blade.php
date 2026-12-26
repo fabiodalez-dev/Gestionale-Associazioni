@@ -18,6 +18,10 @@
         <p class="alert alert-warning">Il mezzo è fermo: non può partire.{{ $aperto !== null ? ' Il rientro si registra come sempre.' : '' }}</p>
     @endif
 
+    @if ($inPrestito && $aperto === null)
+        <p class="alert alert-warning">Il mezzo è in prestito: per farlo partire registra prima la restituzione.</p>
+    @endif
+
     @if ($aperto !== null)
         <div class="card mb-4" id="in-viaggio">
             <div class="card-body">
@@ -33,7 +37,7 @@
                         </div>
                         <div class="col-sm-6 col-lg-4">
                             <label class="form-label" for="rientrato_il">Rientro</label>
-                            <input type="datetime-local" class="form-control form-control-lg" id="rientrato_il" name="rientrato_il" max="{{ $adesso }}" required value="{{ old('rientrato_il', $adesso) }}">
+                            <input type="datetime-local" class="form-control form-control-lg" id="rientrato_il" name="rientrato_il" @if (old('rientrato_il') === null) data-adesso @endif required value="{{ old('rientrato_il', $adesso) }}">
                         </div>
                         <div class="col-12"><button type="submit" class="btn btn-primary btn-lg">Registra il rientro</button></div>
                     </form>
@@ -71,7 +75,7 @@
                     </div>
                     <div class="col-sm-6">
                         <label class="form-label" for="partito_il">Partenza</label>
-                        <input type="datetime-local" class="form-control" id="partito_il" name="partito_il" max="{{ $adesso }}" required value="{{ old('partito_il', $adesso) }}">
+                        <input type="datetime-local" class="form-control" id="partito_il" name="partito_il" @if (old('partito_il') === null) data-adesso @endif required value="{{ old('partito_il', $adesso) }}">
                     </div>
                     <div class="col-md-6">
                         <label class="form-label" for="motivo">Motivo</label>
@@ -113,7 +117,7 @@
                             <td class="text-end">
                                 {{-- Si corregge solo l'ultimo: i chilometri degli altri sono già serviti --}}
                                 @if ($aperto === null && $loop->first && $viaggi->onFirstPage() && auth()->user()?->can('delete', $v))
-                                    <form method="POST" action="{{ route('mezzi.viaggi.destroy', $v) }}" data-conferma="Eliminare questo viaggio? I chilometri del mezzo tornano a quelli della partenza.">
+                                    <form method="POST" action="{{ route('mezzi.viaggi.destroy', $v) }}" data-conferma="Eliminare questo viaggio? I chilometri del mezzo tornano a quelli di prima.">
                                         @csrf @method('DELETE')
                                         <button type="submit" class="btn btn-outline-danger" title="Elimina"><i class="bi bi-trash"></i><span class="visually-hidden">Elimina il viaggio del {{ $v->partito_il->format('d/m/Y H:i') }}</span></button>
                                     </form>
@@ -127,3 +131,25 @@
         <div class="mt-3">{{ $viaggi->links() }}</div>
     @endif
 @endsection
+
+@if ($aperto !== null || $parte)
+    @push('scripts')
+        {{-- La pagina può restare aperta per tutto il viaggio: finché nessuno scrive l'ora, è quella attuale --}}
+        <script @cspNonce>
+            (function () {
+                var campo = document.querySelector('[data-adesso]');
+                if (!campo) return;
+                var server = {{ now()->getTimestampMs() }}, apertura = Date.now(), toccato = false;
+                function aggiorna() {
+                    if (toccato) return;
+                    campo.value = new Date(server + Date.now() - apertura).toLocaleString('sv-SE', { timeZone: 'Europe/Rome' }).slice(0, 16).replace(' ', 'T');
+                }
+                campo.addEventListener('input', function () { toccato = true; });
+                document.addEventListener('visibilitychange', aggiorna);
+                window.addEventListener('pageshow', aggiorna);
+                window.addEventListener('focus', aggiorna);
+                campo.form.addEventListener('submit', aggiorna);
+            })();
+        </script>
+    @endpush
+@endif

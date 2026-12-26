@@ -4,6 +4,14 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Anno di quota e tessera quando la delibera è dell'anno prima.** Se la delibera di ammissione cade in un anno sociale già finito, per esempio il 10 ottobre con l'anno che comincia il 15, o il 30 dicembre registrata a gennaio, la seduta e «Approva» lo dicono e fanno scegliere per quale anno creare quota e tessera. In partenza è l'anno in corso, come prima. Per l'anno finito si scrive entro quando va pagata la quota, e la tessera nasce già scaduta. La scelta resta con la delibera: vale anche per gli esiti applicati più tardi. Una migration che aggiunge solo colonne (#268).
+
+### Correzioni
+
+- **Data della delibera nell'approvazione singola.** Non può più essere futura, come nella seduta (#268).
+
 ## [0.16.0] - 2026-12-26
 
 Anno sociale con la data che vuoi, domande di iscrizione su carta nella seduta di ammissione, registro modifiche completo, dettatura vocale, più documenti nel cestino insieme. 2 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione.

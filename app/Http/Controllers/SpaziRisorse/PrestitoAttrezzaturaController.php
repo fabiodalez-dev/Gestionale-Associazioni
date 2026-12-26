@@ -56,6 +56,7 @@ class PrestitoAttrezzaturaController extends Controller
         // Attrezzature con disponibilità calcolata per il select del form
         // (senza quelle perse, fuori circolazione)
         $attrezzature = Attrezzatura::query()
+            ->withExists('viaggioAperto as in_viaggio')
             ->where('stato', '!=', Attrezzatura::STATO_PERSO)
             ->withSum(['prestiti as quantita_in_prestito' => fn ($q) => $q->whereNull('restituito_at')], 'quantita')
             ->orderBy('nome')

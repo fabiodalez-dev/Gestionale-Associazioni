@@ -106,7 +106,7 @@
                     @forelse ($attrezzature as $a)
                         @php
                             $inPrestito = (int) ($a->quantita_in_prestito ?? 0);
-                            $disponibili = $a->fermo() ? 0 : max(0, (int) $a->quantita - $inPrestito);
+                            $disponibili = $a->fermo() || $a->in_viaggio ? 0 : max(0, (int) $a->quantita - $inPrestito);
                             [$statoLabel, $statoColor] = $etichetteStato[$a->stato] ?? [$a->stato, 'secondary'];
                         @endphp
                         <tr>

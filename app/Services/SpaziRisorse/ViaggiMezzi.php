@@ -51,7 +51,7 @@ class ViaggiMezzi
             if ($ultimo !== null && $ultimo->rientrato_il === null) {
                 throw ValidationException::withMessages(['partito_il' => 'Il mezzo è già in viaggio: registra prima il rientro.']);
             }
-            if ($mezzo->quantitaInPrestito() > 0) {
+            if ($mezzo->inPrestitoOra()) {
                 throw ValidationException::withMessages(['partito_il' => 'Il mezzo è in prestito: registra prima la restituzione.']);
             }
             $partito = Carbon::parse($dati['partito_il']);

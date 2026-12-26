@@ -43,6 +43,7 @@ class AttrezzaturaController extends Controller
         $attrezzature = Attrezzatura::query()
             ->with('spazio')
             ->withMin('controlli as prossimo_controllo', 'prossima_data')
+            ->withExists('viaggioAperto as in_viaggio')
             ->withSum(['prestiti as quantita_in_prestito' => fn ($q) => $q->whereNull('restituito_at')], 'quantita')
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {

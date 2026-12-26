@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.15.0] - 2026-12-26
+
+Installazione e accessi: backup anche fuori dal server, doppio fattore per lo staff, testo più grande, mezzi e attrezzature, azioni esterne. 7 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione.
+
 ### Novità
 
 - **Registro dei volontari e schede.** Chi era nel registro prima di avere una scheda socio ora si collega: apri la sua iscrizione e scrivi il numero socio. Da lì si corregge anche un collegamento sbagliato. Un socio può avere una sola iscrizione attiva.

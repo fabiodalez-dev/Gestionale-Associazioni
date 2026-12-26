@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
  * Una riga per associazione.
  *
  * @property string|null $nota
+ * @property int|null $mesi dopo quanti cancellare le visite; vuoto, mai
  */
 class Impostazione extends Model
 {
@@ -18,5 +19,5 @@ class Impostazione extends Model
 
     protected $table = 'plugin_registro_visite_impostazioni';
 
-    protected $fillable = ['nota'];
+    protected $fillable = ['nota', 'mesi'];
 }

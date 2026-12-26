@@ -6,11 +6,15 @@ use App\Models\Associazione;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\AnagraficaPro\MergeSociService;
+use App\Services\Plugin\AmbitiPlugin;
 use App\Services\Plugin\GestionePlugin;
 use Database\Seeders\RolesSeeder;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 use Tests\Concerns\PluginDiProva;
 use Tests\TestCase;
 
@@ -118,5 +122,41 @@ class PluginDiEsempioTest extends TestCase
         DB::table('soci')->where('id', $this->socio->id)->delete();
 
         $this->assertSame(0, DB::table('plugin_registro_visite_visite')->count());
+    }
+
+    public function test_le_visite_vecchie_si_cancellano_solo_dove_il_plugin_vale_e_lo_si_e_scelto(): void
+    {
+        $visita = fn (Socio $socio, string $giorno): bool => DB::table('plugin_registro_visite_visite')->insert(['id' => (string) Str::uuid(), 'associazione_id' => $socio->associazione_id, 'socio_id' => $socio->id, 'giorno' => $giorno]);
+        $rimaste = fn (Socio $socio): array => array_map(fn (string $g): string => substr($g, 0, 10), DB::table('plugin_registro_visite_visite')->where('socio_id', $socio->id)->orderBy('giorno')->pluck('giorno')->all());
+        [$senzaScelta, $escluso] = Socio::factory()->count(2)->sequence(fn (): array => ['associazione_id' => Associazione::factory()->create()->id])->create()->all();
+        $this->travelTo('2027-03-31 10:00:00');
+        foreach ([$this->socio, $senzaScelta, $escluso] as $socio) {
+            $visita($socio, '2027-02-27');
+            $visita($socio, '2027-02-28');
+        }
+
+        $admin = $this->amministratore(['associazione_id' => $this->segretario->associazione_id]);
+        $this->come($admin)->post(route('plugin.registro-visite.salva'), ['mesi' => '0'])->assertSessionHasErrors('mesi');
+        $this->post(route('plugin.registro-visite.salva'), ['nota' => '', 'mesi' => '1'])->assertSessionHasNoErrors();
+        $this->get(route('plugin.registro-visite.impostazioni'))->assertOk()->assertSee('name="mesi" min="1" max="120" value="1"', false);
+        $this->come($this->amministratore(['associazione_id' => $escluso->associazione_id]))->post(route('plugin.registro-visite.salva'), ['mesi' => '1'])->assertSessionHasNoErrors();
+        app(AmbitiPlugin::class)->limita('registro-visite', [], [$this->socio->associazione_id, $senzaScelta->associazione_id]);
+
+        // Il comando si aggiunge a quelli di artisan, già pronti prima del plugin
+        session()->flush();
+        auth()->logout();
+        app(Kernel::class)->setArtisan(null);
+        $this->artisan('registro-visite:cancella-vecchie')->assertSuccessful()->expectsOutput('Visite cancellate: 1.');
+
+        $this->assertSame(['2027-02-28'], $rimaste($this->socio));
+        $this->assertSame(['2027-02-27', '2027-02-28'], $rimaste($senzaScelta));
+        $this->assertSame(['2027-02-27', '2027-02-28'], $rimaste($escluso));
+    }
+
+    public function test_la_cancellazione_parte_ogni_notte(): void
+    {
+        $comandi = array_filter(app(Schedule::class)->events(), fn ($e): bool => str_contains((string) $e->command, 'registro-visite:cancella-vecchie'));
+
+        $this->assertSame(['40 3 * * *'], array_values(array_map(fn ($e): string => $e->expression, $comandi)));
     }
 }

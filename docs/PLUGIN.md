@@ -18,6 +18,14 @@ Per aggiornarne uno, spegnilo, sostituisci la cartella e riaccendilo. Così il g
 
 Spegnerlo non cancella niente: riaccendendolo si ritrovano dati e permessi. Per toglierlo del tutto spegnilo, poi cancella la cartella; le sue tabelle, che iniziano con `plugin_`, si eliminano a mano dal database.
 
+### Solo in alcune associazioni
+
+Se l'installazione ha più associazioni, nella stessa pagina si sceglie dove vale il plugin: in tutte, oppure solo in alcune. «Solo alcune» si compone di tag, di associazioni spuntate una per una, o di entrambi. I tag si creano da **Associazioni → Tag**: chi entra in un tag riceve i suoi plugin, chi ne esce li perde. Se elimini l'ultimo tag scelto il plugin non vale più per nessuno.
+
+Dove non vale, il plugin non si vede e le sue pagine non si aprono, nemmeno per il super admin mentre lavora in quell'associazione. I dati già scritti restano. Le cariche che lo possono usare sono le stesse in tutte le associazioni in cui vale, e se si rompe si spegne ovunque.
+
+**La scelta decide chi usa il plugin, non che cosa può leggere.** Il suo codice gira comunque per tutta l'installazione.
+
 Da terminale: `php artisan plugin:elenco`, `plugin:accendi <nome>`, `plugin:spegni <nome>`, `plugin:verifica`.
 
 ### Se qualcosa va storto
@@ -123,5 +131,20 @@ public function boot(Agganci $agganci): void
 Le configurazioni le aprono solo gli amministratori dell'associazione: se il permesso di `sezioneImpostazioni` va anche ad altri ruoli, metti un collegamento anche in una pagina del plugin.
 
 L'icona è una di [Bootstrap Icons](https://icons.getbootstrap.com). Le voci compaiono solo a chi ha il permesso, ma la pagina deve controllarlo da sé, con `can:`.
+
+Pagine, voci e permessi `plugin.<nome>.…` tengono già conto delle [associazioni scelte](#solo-in-alcune-associazioni). Ciò che gira da solo no: comandi pianificati, eventi e lavori in coda devono chiederlo a `DoveAttivo`.
+
+| Metodo di `DoveAttivo` | Che cosa dà |
+|---|---|
+| `associazioni(plugin)` | le associazioni attive in cui il plugin vale |
+| `in(plugin, associazione_id)` | se vale in quella |
+
+```php
+foreach (app(DoveAttivo::class)->associazioni('registro-visite') as $associazione) {
+    Visita::query()->forAssociazione($associazione->id)->where(…)->delete();
+}
+```
+
+In un comando nessuno ha aperto un'associazione, quindi i modelli leggono le righe di tutte: scrivi sempre di quale, con `forAssociazione()`. `DoveAttivo` c'è dalla 0.18.0: se lo usi, metti `"gestionale_da": "0.18.0"`.
 
 `SociScelti::daRichiesta($request)` dà gli identificativi dei soci scelti nell'elenco, fino a 500, dopo aver controllato che chi preme li possa vedere tutti. Se anche uno solo non va bene si ferma con un messaggio.

@@ -10,6 +10,7 @@ use App\Settings\AreaSociSettings;
 use App\Settings\AsdSettings;
 use App\Settings\BeneficiariSettings;
 use App\Settings\CorsiSettings;
+use App\Settings\DettaturaSettings;
 use App\Settings\GoogleCalendarSettings;
 use App\Settings\SmsSettings;
 use App\Settings\VolontariatoSettings;
@@ -117,6 +118,16 @@ class ServiziEsterniController extends Controller
         $associazione->impostazioni(BeneficiariSettings::class)->aggiorna(['attivo' => $request->boolean('attivo'), 'solo_codice' => $request->boolean('solo_codice')]);
 
         return redirect()->route('configurazioni.index', ['section' => 'beneficiari'])->with('success', 'Impostazioni salvate.');
+    }
+
+    /** Dettatura vocale nei testi lunghi: spenta finché non si sceglie. */
+    public function dettatura(Request $request): RedirectResponse
+    {
+        $associazione = $this->associazione();
+        $this->authorize('manageSettings', $associazione);
+        $associazione->impostazioni(DettaturaSettings::class)->aggiorna(['attiva' => $request->boolean('attiva')]);
+
+        return redirect()->route('configurazioni.index', ['section' => 'dettatura'])->with('success', 'Impostazioni salvate.');
     }
 
     /** Sostituzioni dei turni tra volontari: spente finché non si scelgono. */

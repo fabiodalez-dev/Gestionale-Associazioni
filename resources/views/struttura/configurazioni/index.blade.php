@@ -23,6 +23,7 @@
         'beneficiari' => ['bi-box2-heart', 'Beneficiari e servizi'],
         'asd' => ['bi-trophy', 'Modalità ASD/SSD'],
         'comunicazione' => ['bi-megaphone', 'Comunicazione'],
+        'dettatura' => ['bi-mic', 'Dettatura vocale'],
         'invito' => ['bi-qr-code', 'Invita al mini-sito'],
     ];
     // Sezione del modulo comunicazione disponibile solo se le rotte sono caricate
@@ -635,6 +636,10 @@
 
         @if ($section === 'beneficiari')
             @include('struttura.configurazioni._beneficiari')
+        @endif
+
+        @if ($section === 'dettatura')
+            @include('struttura.configurazioni._dettatura')
         @endif
 
         @if ($section === 'asd')

@@ -38,7 +38,8 @@
             </div>
             <div class="col-12">
                 <label class="form-label" for="testo">Testo</label>
-                <textarea class="form-control" id="testo" name="testo" rows="12" maxlength="10000" required>{{ old('testo', $testo) }}</textarea>
+                <textarea class="form-control" id="testo" name="testo" rows="12" maxlength="10000" required data-dettatura>{{ old('testo', $testo) }}</textarea>
+                @include('partials.dettatura')
                 <div class="form-text">Segnaposto: @foreach (\App\Services\Lettere\LettereService::SEGNAPOSTO as $s)<code>{{ '{'.$s.'}' }}</code> @endforeach. <code>{IMPORTO}</code> vale solo per solleciti e rinnovi.</div>
             </div>
             <div class="col-12"><button type="submit" class="btn btn-primary">Prepara le lettere</button></div>

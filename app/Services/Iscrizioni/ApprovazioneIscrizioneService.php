@@ -134,6 +134,8 @@ class ApprovazioneIscrizioneService
 
             $richiesta->forceFill([
                 'stato' => RichiestaIscrizione::STATO_APPROVATA,
+                // Nel frattempo la scheda può essere stata corretta, per esempio con l'email
+                'dati_form' => $richiesta->isCartacea() ? DomandeCartacee::dati($socio) : $richiesta->dati_form,
                 'gestita_da' => $utente->id,
                 'gestita_at' => now(),
                 // Delibera di ammissione opzionale (f.14): mostrata nel libro soci

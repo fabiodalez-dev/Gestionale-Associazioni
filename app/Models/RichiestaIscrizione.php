@@ -183,10 +183,10 @@ class RichiestaIscrizione extends Model implements HaScadenze
     }
 
     /** Il richiedente può ancora presentare il ricorso. */
-    public function ricorsoAperto(): bool
+    public function ricorsoAperto(?string $giorno = null): bool
     {
         return $this->isRifiutata() && $this->ricorso_chiesto_il === null && $this->ricorso_entro !== null
-            && now('Europe/Rome')->toDateString() <= $this->ricorso_entro->toDateString();
+            && ($giorno ?? now('Europe/Rome')->toDateString()) <= $this->ricorso_entro->toDateString();
     }
 
     public function ricorsoDaDecidere(): bool

@@ -133,7 +133,7 @@
                                     @if ($candidato->esito === CandidatoSeduta::RESPINTO && $candidato->conclusa_at)
                                         <div class="small text-muted mt-1">
                                             {{ ($domanda?->isRifiutata() ? $domanda->socio_id !== null : $candidato->conserva_scheda) ? 'Scheda conservata come «Non ammesso».' : 'Scheda eliminata.' }}
-                                            @if ($domanda?->esitoDaComunicare()) Non ha un'email: comunica tu l'esito e il motivo. @endif
+                                            @if ($domanda?->esitoDaComunicare()) Non ha un'email: comunica tu l'esito e il motivo{{ $domanda->ricorso_entro ? ', e che può fare ricorso entro il '.$domanda->ricorso_entro->format('d/m/Y') : '' }}. @endif
                                         </div>
                                     @elseif ($candidato->esito === CandidatoSeduta::AMMESSO && $candidato->conclusa_at && $domanda?->esitoDaComunicare())
                                         <div class="small text-muted mt-1">Non ha un'email: comunica tu l'esito.</div>

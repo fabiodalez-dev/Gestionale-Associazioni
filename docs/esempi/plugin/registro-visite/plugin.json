@@ -8,6 +8,6 @@
     "gestionale_fino": "0.99",
     "permessi": {
         "apri": { "titolo": "Vedere e segnare le visite", "ruoli": ["presidente", "segretario", "operatore"] },
-        "impostazioni": { "titolo": "Scegliere la nota proposta", "ruoli": ["presidente"] }
+        "impostazioni": { "titolo": "Scegliere la nota proposta", "ruoli": [] }
     }
 }

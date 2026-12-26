@@ -164,6 +164,7 @@ class MezziTest extends TestCase
         PrestitoAttrezzatura::query()->sole()->update(['restituito_at' => now()]);
         $this->parte()->assertSessionHasNoErrors();
         $this->assertSame(0, $this->furgone->refresh()->quantitaDisponibile());
+        $this->get(route('prestiti.index'))->assertOk()->assertSee('Furgone (in viaggio)');
         $presta()->assertSessionHasErrors('quantita');
         $this->rientra(50010)->assertSessionHasNoErrors();
         $this->assertSame(1, $this->furgone->refresh()->quantitaDisponibile());

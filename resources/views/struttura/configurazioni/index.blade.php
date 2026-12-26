@@ -64,6 +64,9 @@
                 @can('viewAny', \App\Models\Utente::class)
                 <a class="list-group-item list-group-item-action" href="{{ $nav('amministratori.index') }}">Amministratori</a>
                 @endcan
+                @foreach (app(\App\Plugin\Agganci::class)->visibili(\App\Plugin\Agganci::IMPOSTAZIONI) as $voce)
+                <a class="list-group-item list-group-item-action" href="{{ $voce['url'] }}">{{ $voce['titolo'] }}</a>
+                @endforeach
             </div>
         </div>
     </div>

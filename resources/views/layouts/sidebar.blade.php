@@ -628,6 +628,17 @@
                 @endforeach
             </ul>
             @endif
+            @php($vociPlugin = app(\App\Plugin\Agganci::class)->visibili(\App\Plugin\Agganci::MENU))
+            @if ($vociPlugin !== [])
+            <p class="sidebar-heading">Plugin</p>
+            <ul class="nav flex-column">
+                @foreach ($vociPlugin as $voce)
+                <li class="nav-item">
+                    <a class="nav-link {{ $voce['attiva'] ? 'active' : '' }}" href="{{ $voce['url'] }}"><i class="bi {{ $voce['icona'] }}"></i>{{ $voce['titolo'] }}</a>
+                </li>
+                @endforeach
+            </ul>
+            @endif
         @elseif ($isSuperAdmin)
             <div class="tenant-perimetro mt-3">
                 <i class="bi bi-info-circle me-1"></i>Scegli un'associazione dal selettore qui sopra per vederne il menu.

@@ -113,6 +113,9 @@
                         <button type="submit" class="btn btn-outline-secondary" data-conferma="Avviare «{{ $azione->nome }}» per questo socio? La richiesta va a {{ parse_url($azione->url, PHP_URL_HOST) }}."><i class="bi {{ $azione->icona }}"></i>{{ $azione->nome }}</button>
                     </form>
                 @endforeach
+                @foreach (app(\App\Plugin\Agganci::class)->visibili(\App\Plugin\Agganci::SCHEDA_SOCIO, ['socio' => $socio->id]) as $voce)
+                    <a href="{{ $voce['url'] }}" class="btn btn-outline-secondary"><i class="bi {{ $voce['icona'] }}"></i>{{ $voce['titolo'] }}</a>
+                @endforeach
                 <a href="{{ route('soci.edit', $socio) }}" class="btn btn-primary"><i class="bi bi-pencil"></i>Modifica</a>
             </div>
         </div>

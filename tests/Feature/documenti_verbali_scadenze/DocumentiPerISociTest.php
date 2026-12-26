@@ -412,6 +412,24 @@ class DocumentiPerISociTest extends TestCase
         $this->assertSame([['Anna Neri'], ['Anna Neri']], $firme);
     }
 
+    public function test_un_tutore_che_e_anche_operatore_di_un_altra_sede_vede_il_minorenne(): void
+    {
+        $this->accendi();
+        [$nord, $sud] = array_map(fn (string $nome) => Sede::create(['associazione_id' => $this->associazione->id, 'nome' => $nome]), ['Nord', 'Sud']);
+        $figlio = $this->socio(['nome' => 'Leo', 'cognome' => 'Blu', 'data_nascita' => '2015-05-05', 'sede_id' => $sud->id]);
+        $tutore = Account::factory()->verificato()->create(['associazione_id' => $this->associazione->id]);
+        $tutela = Tutela::query()->create(['associazione_id' => $this->associazione->id, 'account_id' => $tutore->id, 'socio_id' => $figlio->id, 'valida_dal' => '2026-01-01', 'verificata_at' => now()]);
+        $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $operatore->assegnaSedi([$nord->id]);
+
+        // Stesso browser: gestionale e account del sito aperti insieme
+        $this->come($tutore)->actingAs($operatore, 'web');
+        $base = "/a/{$this->associazione->slug}/account/tutele";
+        $this->get($base)->assertOk()->assertSee('Leo Blu');
+        $this->get("$base/{$tutela->id}")->assertOk()->assertSee('Leo Blu');
+        $this->get("$base/{$tutela->id}/documenti")->assertOk();
+    }
+
     public function test_la_scritta_della_copia_sta_sotto_il_testo(): void
     {
         $verbale = $this->verbale(['deliberazioni' => implode("\n", array_fill(0, 120, 'Riga della deliberazione.'))]);

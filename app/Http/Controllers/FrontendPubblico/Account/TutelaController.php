@@ -26,7 +26,7 @@ class TutelaController extends Controller
         return view('pubblico.account.tutele', [
             'associazione' => $associazione,
             'account' => $account,
-            'tutele' => Tutela::attivePer($account)->with('socio')->get(),
+            'tutele' => Tutela::attivePer($account)->get(),
         ]);
     }
 

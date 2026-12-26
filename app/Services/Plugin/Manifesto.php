@@ -20,6 +20,7 @@ final readonly class Manifesto
         public string $cartella,
         public string $titolo,
         public string $descrizione,
+        /** @api letto dalla pagina «Plugin», gestione-plugin/index.blade.php */
         public string $autore,
         public string $versione,
         public string $da,

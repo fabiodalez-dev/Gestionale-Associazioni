@@ -265,6 +265,35 @@ class PresaVisioneTest extends TestCase
         // Una sola a testa, e il promemoria si conta dal primo avviso
         $this->assertEqualsCanonicalizing(['anna@example.com', 'nuovo@example.com', 'rosa@example.com'], EmailQueue::allTenants()->pluck('to_email')->all());
         $this->assertEquals($inviato, $versione->fresh()->avviso_inviato_at);
+
+        // Spostata su un'altra installazione la coda è vuota: si scrive solo a chi è diventato socio dopo
+        EmailQueue::allTenants()->delete();
+        Carbon::setTestNow('2026-11-25 10:00:00');
+        $this->socio(['email' => 'ultimo@example.com']);
+        $avvisa()->assertSessionHas('success');
+        $avvisa()->assertSessionHas('warning');
+        $this->assertEqualsCanonicalizing(['nuovo@example.com', 'ultimo@example.com'], EmailQueue::allTenants()->pluck('to_email')->all());
+    }
+
+    public function test_una_versione_futura_gia_sostituita_non_si_legge(): void
+    {
+        $vale = $this->pubblica();
+        [$sbagliata, $giusta] = array_map(function (string $titolo): VersioneTesto {
+            $this->post(route('privacy-registri.testi.store'), ['tipo' => 'regolamento']);
+            $bozza = VersioneTesto::allTenants()->whereNull('pubblicata_at')->sole();
+            $this->put(route('privacy-registri.testi.update', $bozza), ['titolo' => $titolo, 'testo' => '<p>Nuovo</p>', 'valida_dal' => '2027-01-10'])->assertSessionHasNoErrors();
+            $this->post(route('privacy-registri.testi.pubblica', $bozza), ['chiedi_presa_visione' => '1'])->assertSessionHas('success');
+
+            return $bozza;
+        }, ['Regolamento sbagliato', 'Regolamento giusto']);
+        $this->get(route('privacy-registri.testi.show', $sbagliata))->assertSee('superata')->assertDontSee('ancora in vigore');
+
+        $this->come($this->socio)->get(route('area-soci.documenti'))->assertSee('Regolamento interno')->assertSee('Regolamento giusto')->assertDontSee('Regolamento sbagliato');
+        $this->post(route('area-soci.testi.conferma', $sbagliata))->assertNotFound();
+        $this->get(route('area-soci.testi.show', $vale))->assertOk();
+        Carbon::setTestNow('2027-01-10 12:00:00');
+        $this->get(route('area-soci.testi.show', $vale))->assertNotFound();
+        $this->get(route('area-soci.testi.show', $giusta))->assertOk();
     }
 
     public function test_per_un_minorenne_conferma_il_tutore(): void

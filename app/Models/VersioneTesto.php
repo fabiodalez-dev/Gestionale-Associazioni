@@ -76,13 +76,16 @@ class VersioneTesto extends Model
 
     /**
      * Quelle che un socio può leggere oggi: l'ultima e, finché la nuova non
-     * entra in vigore, anche quella che vale ancora.
+     * entra in vigore, anche quella che vale ancora. Una versione futura già
+     * sostituita non è mai stata in vigore e non si legge.
      *
      * @param  Builder<self>  $query
      */
     public function scopeLeggibili(Builder $query): void
     {
-        $this->senzaSuccessive($query, now('Europe/Rome')->toDateString());
+        $oggi = now('Europe/Rome')->toDateString();
+        $query->where(fn (Builder $q) => $q->where(fn (Builder $ultima) => $this->senzaSuccessive($ultima))
+            ->orWhere(fn (Builder $vale) => $this->senzaSuccessive($vale->whereDate('versioni_testo.valida_dal', '<=', $oggi), $oggi)));
     }
 
     /**

@@ -71,7 +71,7 @@ class GestionePluginTest extends TestCase
     {
         config(['update.version' => $this->versioneVera()]);
         $nome = $this->plugin(
-            ['gestionale_da' => '0.1.0', 'gestionale_fino' => '99', 'permessi' => ['apri' => ['titolo' => 'Aprire', 'ruoli' => ['segretario']]]],
+            ['gestionale_da' => '0.1.0', 'gestionale_fino' => '99.0', 'permessi' => ['apri' => ['titolo' => 'Aprire', 'ruoli' => ['segretario']]]],
             [
                 'database/migrations/2026_01_01_000000_create_visite_table.php' => str_replace('TABELLA', 'plugin_visite', self::TABELLA),
                 'routes/pannello.php' => "<?php\nIlluminate\\Support\\Facades\\Route::get('/', fn () => 'ok')->middleware('can:plugin.{nome}.apri')->name('index');\n",
@@ -112,7 +112,7 @@ class GestionePluginTest extends TestCase
     public function test_un_plugin_rotto_non_passa_la_prova_vera_e_resta_spento(array $file, string $atteso): void
     {
         config(['update.version' => $this->versioneVera()]);
-        $nome = $this->plugin(['gestionale_da' => '0.1.0', 'gestionale_fino' => '99'], $file);
+        $nome = $this->plugin(['gestionale_da' => '0.1.0', 'gestionale_fino' => '99.0'], $file);
 
         try {
             app(GestionePlugin::class)->accendi($nome);
@@ -128,7 +128,7 @@ class GestionePluginTest extends TestCase
     public function test_con_le_rotte_in_cache_la_prova_controlla_lo_stesso_le_pagine(): void
     {
         config(['update.version' => $this->versioneVera()]);
-        $nome = $this->plugin(['gestionale_da' => '0.1.0', 'gestionale_fino' => '99'], ['routes/pannello.php' => "<?php\nIlluminate\\Support\\Facades\\Route::get('/', fn () => 'ok');\n"]);
+        $nome = $this->plugin(['gestionale_da' => '0.1.0', 'gestionale_fino' => '99.0'], ['routes/pannello.php' => "<?php\nIlluminate\\Support\\Facades\\Route::get('/', fn () => 'ok');\n"]);
         // Il processo della prova eredita l'ambiente: la cache finta gli arriva da qui
         $cache = $this->cartellaPlugin.'/rotte.php';
         File::put($cache, '<?php app("router")->setCompiledRoutes(["compiled" => [false, [], [], [], null], "attributes" => []]);');

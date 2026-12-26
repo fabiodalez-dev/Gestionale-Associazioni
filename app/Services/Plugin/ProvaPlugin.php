@@ -33,7 +33,7 @@ class ProvaPlugin
                 'PLUGIN_PERCORSO' => (string) config('plugin.percorso'),
                 'PLUGIN_STATO' => (string) config('plugin.stato'),
                 // Senza le cache: con le rotte in cache le pagine del plugin non si caricherebbero e nessuno le controllerebbe
-                'APP_ROUTES_CACHE' => $senza = sys_get_temp_dir().'/senza-cache-'.$parola.'.php',
+                'APP_ROUTES_CACHE' => $senza = storage_path('framework/senza-cache-'.Str::random(40).'.php'),
                 'APP_CONFIG_CACHE' => $senza,
                 'APP_EVENTS_CACHE' => $senza,
             ], null, (float) config('plugin.attesa_prova'));

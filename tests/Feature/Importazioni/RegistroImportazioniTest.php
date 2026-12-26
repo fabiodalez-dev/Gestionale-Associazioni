@@ -209,7 +209,8 @@ class RegistroImportazioniTest extends TestCase
 
         DB::enableQueryLog();
         $contenuto = $this->actingAs($this->admin)->get(route('importazioni.errori-csv', $importazione))->assertOk()->streamedContent();
-        $letture = collect(DB::getQueryLog())->pluck('query')->filter(fn (string $query) => str_contains($query, 'from "importazioni_errori"'));
+        // Il conteggio per il registro modifiche non carica le righe
+        $letture = collect(DB::getQueryLog())->pluck('query')->filter(fn (string $query) => str_contains($query, 'from "importazioni_errori"') && ! str_starts_with($query, 'select count('));
 
         $csv = array_map(
             fn (string $riga) => str_getcsv($riga, ';', '"', ''),

@@ -165,6 +165,7 @@ class MezziTest extends TestCase
         $this->parte()->assertSessionHasNoErrors();
         $this->assertSame(0, $this->furgone->refresh()->quantitaDisponibile());
         $this->get(route('prestiti.index'))->assertOk()->assertSee('Furgone (in viaggio)');
+        $this->assertTrue((bool) $this->get(route('attrezzature.index'))->assertOk()->viewData('attrezzature')->firstWhere('nome', 'Furgone')->in_viaggio);
         $presta()->assertSessionHasErrors('quantita');
         $this->rientra(50010)->assertSessionHasNoErrors();
         $this->assertSame(1, $this->furgone->refresh()->quantitaDisponibile());

@@ -20,7 +20,7 @@ test('una domanda su carta entra in seduta e la scheda di chi è respinto resta'
     await expect(page.getByText('2 domande registrate')).toBeVisible();
 
     // Dalla scheda del socio non si decide più
-    await page.goto(`/soci/${ammesso}/edit`);
+    await page.goto(`/soci/${ammesso}/modifica`);
     await expect(page.getByText('C\'è una domanda di iscrizione da decidere')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Approva pre-iscrizione' })).toHaveCount(0);
 

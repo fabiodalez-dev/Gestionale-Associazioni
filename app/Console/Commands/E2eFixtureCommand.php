@@ -138,6 +138,7 @@ class E2eFixtureCommand extends Command
             'crea-sponsor' => $this->creaSponsor(),
             'referral-socio' => $this->referralSocio(),
             'crea-tesoriere' => $this->creaTesoriere(),
+            'crea-associazione-anno-iniziato' => $this->creaAssociazioneAnnoIniziato(),
             'crea-evento-galleria' => $this->creaEventoGalleria(),
             // ---- Iscrizione delle associazioni alla piattaforma ----
             'link-verifica-registrazione' => $this->linkVerificaRegistrazione(),
@@ -1553,6 +1554,44 @@ class E2eFixtureCommand extends Command
         }
 
         return ['email' => $utente->email];
+    }
+
+    /**
+     * Associazione a parte, ad anno solare, con un socio che ha tessera e
+     * quota pagata dell'anno registrate prima di un inizio appena passato
+     * (issue #220). Restituisce il giorno e il mese di inizio da scegliere e
+     * l'accesso dell'amministratore (--email, --password).
+     *
+     * @return array<string, mixed>
+     */
+    private function creaAssociazioneAnnoIniziato(): array
+    {
+        // Un inizio che si può scegliere e che non è l'anno solare
+        $inizio = now('Europe/Rome')->startOfDay()->subDay();
+        while (in_array($inizio->format('d/m'), ['01/01', '29/02'], true)) {
+            $inizio->subDay();
+        }
+        $associazione = Associazione::create(['nome' => 'Circolo anno sociale', 'slug' => 'anno-sociale-'.Str::lower(Str::random(8)), 'email' => 'circolo-'.Str::uuid().'@example.com', 'costo_tessera' => 25, 'attiva' => true]);
+        $utente = Utente::create([
+            'nome' => 'Ada', 'cognome' => 'Presidente', 'email' => (string) $this->option('email'), 'password_hash' => Hash::make((string) $this->option('password')),
+            'ruolo' => Utente::RUOLO_ADMIN_ASSOCIAZIONE, 'associazione_id' => $associazione->id, 'attivo' => true,
+        ]);
+        $utente->assignRole('admin_associazione');
+        $socio = Socio::withoutGlobalScopes()->create([
+            'associazione_id' => $associazione->id, 'numero_socio' => '1', 'nome' => 'Anna', 'cognome' => 'Rossi',
+            'data_iscrizione' => $inizio->copy()->subDay()->toDateString(), 'stato' => Socio::STATO_ATTIVO, 'privacy_consenso' => true,
+        ]);
+        Tessera::withoutGlobalScopes()->create([
+            'associazione_id' => $associazione->id, 'socio_id' => $socio->id, 'numero_tessera' => $inizio->year.'0001', 'anno_validita' => $inizio->year,
+            'data_emissione' => $inizio->copy()->subDay()->toDateString(), 'data_scadenza' => $inizio->year.'-12-31',
+            'stato' => Tessera::STATO_ATTIVA, 'tipo_scadenza' => Tessera::TIPO_SCADENZA_SOLARE,
+        ]);
+        Quota::withoutGlobalScopes()->create([
+            'associazione_id' => $associazione->id, 'socio_id' => $socio->id, 'anno' => $inizio->year, 'importo' => 25, 'tipo' => 'Quota Annuale',
+            'data_scadenza' => $inizio->year.'-12-31', 'data_pagamento' => $inizio->copy()->subDay()->toDateString(), 'metodo_pagamento' => 'contanti',
+        ]);
+
+        return ['giorno' => $inizio->day, 'mese' => $inizio->month, 'anno' => $inizio->year];
     }
 
     /**

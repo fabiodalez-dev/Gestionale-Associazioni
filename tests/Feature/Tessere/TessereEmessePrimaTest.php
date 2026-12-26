@@ -11,6 +11,8 @@ use App\Models\Movimento;
 use App\Models\PromemoriaInviato;
 use App\Models\Quota;
 use App\Models\Ricevuta;
+use App\Models\Riunione;
+use App\Models\SedutaAmmissione;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
@@ -177,6 +179,42 @@ class TessereEmessePrimaTest extends TestCase
         $foto = $this->fotografia();
         $this->scegli('anno_prima')->assertSessionHas('success', 'Nessuna tessera da spostare.');
         $this->assertSame($foto, $this->fotografia());
+    }
+
+    public function test_anche_l_anno_scelto_nella_seduta_di_ammissione_passa_a_quello_prima(): void
+    {
+        $seduta = fn (int $anno, string $registrata, ?Associazione $di = null): SedutaAmmissione => SedutaAmmissione::query()->create([
+            'associazione_id' => ($di ?? $this->associazione)->id,
+            'riunione_id' => Riunione::factory()->create(['associazione_id' => ($di ?? $this->associazione)->id])->id,
+            'anno_tesseramento' => $anno, 'registrata_at' => $registrata,
+        ]);
+        $socio = $this->socio();
+        $this->quota($socio);
+        $this->tessera($socio);
+        // Febbraio; la mezzanotte del 15 ottobre in Italia sono le 22 UTC del 14
+        $spostate = [$seduta(2026, '2026-02-10 09:00:00'), $seduta(2026, '2026-10-14 21:59:00')];
+        $ferme = [$seduta(2026, '2026-10-14 22:00:00'), $seduta(2025, '2026-01-05 09:00:00'), $seduta(2026, '2026-02-10 09:00:00', Associazione::factory()->create())];
+        $anni = fn (array $sedute): array => array_map(fn (SedutaAmmissione $s): ?int => SedutaAmmissione::query()->withoutGlobalScopes()->findOrFail($s->id)->anno_tesseramento, $sedute);
+
+        $this->cambiaAnno();
+        $this->scegli('anno_prima')->assertSessionHas('success');
+        $this->assertSame([[2025, 2025], [2026, 2025, 2026]], [$anni($spostate), $anni($ferme)]);
+
+        // Ripetuta non le sposta ancora
+        $this->scegli('anno_prima');
+        $this->assertSame([[2025, 2025], [2026, 2025, 2026]], [$anni($spostate), $anni($ferme)]);
+    }
+
+    public function test_se_le_tessere_valgono_per_l_anno_nuovo_la_seduta_resta_com_e(): void
+    {
+        $socio = $this->socio();
+        $this->tessera($socio);
+        $seduta = SedutaAmmissione::query()->create(['associazione_id' => $this->associazione->id, 'riunione_id' => Riunione::factory()->create(['associazione_id' => $this->associazione->id])->id, 'anno_tesseramento' => 2026, 'registrata_at' => now()]);
+
+        $this->cambiaAnno();
+        $this->scegli('valgono_ancora')->assertSessionHasNoErrors();
+
+        $this->assertSame(2026, SedutaAmmissione::query()->withoutGlobalScopes()->findOrFail($seduta->id)->anno_tesseramento);
     }
 
     public function test_valgono_anche_per_l_anno_nuovo(): void

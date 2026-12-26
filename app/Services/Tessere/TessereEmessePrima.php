@@ -5,6 +5,7 @@ namespace App\Services\Tessere;
 use App\Models\Associazione;
 use App\Models\PromemoriaInviato;
 use App\Models\Quota;
+use App\Models\SedutaAmmissione;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Asd\ProlungaTessereStagione;
@@ -131,8 +132,21 @@ class TessereEmessePrima
                 $fatto['anni'] = max($fatto['anni'], $spostate['anni']);
             }
         }
+        $this->spostaSedute($associazione, $annoSociale, $anno, $fatto['anni']);
 
         return $fatto;
+    }
+
+    /**
+     * L'anno scelto con la delibera (#268) segue quote e tessere dei suoi
+     * soci: serve anche agli esiti che si riprovano dopo il cambio.
+     */
+    private function spostaSedute(Associazione $associazione, AnnoSociale $annoSociale, int $anno, int $anni): void
+    {
+        SedutaAmmissione::query()->withoutGlobalScopes()->where('associazione_id', $associazione->id)
+            ->where('anno_tesseramento', '>', $anno - $anni)->where('anno_tesseramento', '<=', $anno)->get()
+            ->filter(fn (SedutaAmmissione $seduta): bool => $seduta->registrata_at?->lt(OraItaliana::istante($annoSociale->inizio((int) $seduta->anno_tesseramento))) === true)
+            ->each(fn (SedutaAmmissione $seduta) => $seduta->update(['anno_tesseramento' => $seduta->anno_tesseramento - 1]));
     }
 
     /**

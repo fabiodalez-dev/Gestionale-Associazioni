@@ -4,6 +4,7 @@ namespace App\Services\Integrita\Regole;
 
 use App\Models\Quota;
 use App\Services\Integrita\RegolaIntegrita;
+use App\Support\ModalitaAsdAttiva;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -48,7 +49,7 @@ class QuoteDoppie implements RegolaIntegrita
 
     public function descrivi(object $riga): string
     {
-        return "{$riga->cognome} {$riga->nome}: {$riga->totale} quote «{$riga->tipo}» per il {$riga->anno}";
+        return "{$riga->cognome} {$riga->nome}: {$riga->totale} quote «{$riga->tipo}» per il ".ModalitaAsdAttiva::annoSociale($riga->associazione_id)->scritto((int) $riga->anno);
     }
 
     public function riparabile(): bool

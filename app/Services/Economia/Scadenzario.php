@@ -130,7 +130,7 @@ class Scadenzario
             ->get()
             ->map(fn (Quota $quota) => [
                 'tipo' => 'quota',
-                'titolo' => 'Quota '.$quota->anno.' — '.($quota->socio !== null ? trim($quota->socio->cognome.' '.$quota->socio->nome) : 'socio eliminato'),
+                'titolo' => 'Quota '.$quota->annoScritto().' — '.($quota->socio !== null ? trim($quota->socio->cognome.' '.$quota->socio->nome) : 'socio eliminato'),
                 'dettaglio' => '€ '.number_format((float) $quota->importo, 2, ',', '.'),
                 'data' => $quota->data_scadenza,
                 'url' => route('quote.index', ['year' => $quota->anno]),

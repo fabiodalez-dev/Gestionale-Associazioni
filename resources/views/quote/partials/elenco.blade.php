@@ -53,7 +53,7 @@
                     </td>
                     @endunless
                     <td>
-                        <div class="text-body">{{ $quota->tipo }} {{ $quota->anno }}@include('quote.partials.categoria', ['quota' => $quota])</div>
+                        <div class="text-body">{{ $quota->tipo }} {{ $quota->annoScritto() }}@include('quote.partials.categoria', ['quota' => $quota])</div>
                         <div class="who-sub">{{ $quota->data_pagamento ? 'pagata il '.$quota->data_pagamento->format('d/m/Y') : 'scade il '.$quota->data_scadenza?->format('d/m/Y') }}</div>
                     </td>
                     <td>
@@ -87,7 +87,7 @@
                         @unless ($daSocio)
                             <div class="fw-semibold text-body">{{ $quota->socio ? trim($quota->socio->cognome.' '.$quota->socio->nome) : '—' }}</div>
                         @endunless
-                        <div class="small text-muted">{{ $quota->tipo }} — {{ $quota->anno }}@include('quote.partials.categoria', ['quota' => $quota])</div>
+                        <div class="small text-muted">{{ $quota->tipo }} — {{ $quota->annoScritto() }}@include('quote.partials.categoria', ['quota' => $quota])</div>
                     </div>
                     <span class="badge bg-{{ $badgeClass[$stato] ?? 'secondary' }}">{{ $stato }}</span>
                 </div>

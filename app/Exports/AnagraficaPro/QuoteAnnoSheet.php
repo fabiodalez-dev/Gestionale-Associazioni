@@ -4,6 +4,7 @@ namespace App\Exports\AnagraficaPro;
 
 use App\Models\Associazione;
 use App\Models\Quota;
+use App\Services\Tessere\AnnoSociale;
 use Illuminate\Database\Eloquent\Builder;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -23,7 +24,8 @@ class QuoteAnnoSheet implements FromQuery, ShouldAutoSize, WithHeadings, WithMap
 
     public function title(): string
     {
-        return 'Quote '.$this->anno;
+        // Excel non accetta la barra nel nome del foglio
+        return 'Quote '.str_replace('/', '-', AnnoSociale::per($this->associazione)->scritto($this->anno));
     }
 
     public function query(): Builder
@@ -53,7 +55,7 @@ class QuoteAnnoSheet implements FromQuery, ShouldAutoSize, WithHeadings, WithMap
     public function map(mixed $quota): array
     {
         return [
-            $quota->anno,
+            $quota->annoScritto(),
             $quota->socio?->numero_socio,
             $quota->socio?->cognome,
             $quota->socio?->nome,

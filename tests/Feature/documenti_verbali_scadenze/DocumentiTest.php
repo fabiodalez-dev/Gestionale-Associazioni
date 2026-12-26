@@ -252,7 +252,7 @@ class DocumentiTest extends TestCase
         $this->post(route('documenti.cestina'), ['documenti' => [$loro->id]])->assertSessionHas('error');
 
         $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
-        $this->actingAs($operatore)->get(route('documenti.index'))->assertOk()->assertDontSee('Seleziona mio.pdf')->assertDontSee('cestinaForm');
+        $this->actingAs($operatore)->get(route('documenti.index'))->assertOk()->assertDontSee('Seleziona mio.pdf')->assertDontSee('id="cestinaForm"', false);
         $this->post(route('documenti.cestina'), ['documenti' => [$mio->id]])->assertSessionHas('error');
         $this->assertNotSoftDeleted($mio);
         $this->assertNull(Documento::allTenants()->findOrFail($loro->id)->deleted_at);

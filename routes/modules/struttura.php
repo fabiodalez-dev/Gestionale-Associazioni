@@ -16,6 +16,7 @@ use App\Http\Controllers\Struttura\RuoliController;
 use App\Http\Controllers\Struttura\SedeController;
 use App\Http\Controllers\Struttura\ServiziEsterniController;
 use App\Http\Controllers\Struttura\SicurezzaStaffController;
+use App\Http\Controllers\Struttura\TessereEmessePrimaController;
 use App\Http\Controllers\Struttura\UtenteSearchController;
 use Illuminate\Support\Facades\Route;
 use Spatie\Honeypot\ProtectAgainstSpam;
@@ -107,6 +108,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/configurazioni/asd', [AsdController::class, 'update'])->name('configurazioni.asd');
         // Tessere portate a fine stagione o a fine anno sociale: la seconda vale anche senza la modalità ASD/SSD (#220)
         Route::post('/configurazioni/asd/prolunga-tessere', [AsdController::class, 'prolungaTessere'])->name('configurazioni.asd.prolunga-tessere');
+        Route::post('/configurazioni/anno-sociale/emesse-prima', TessereEmessePrimaController::class)->name('configurazioni.anno-sociale.emesse-prima');
         Route::post('/configurazioni/google-calendar/verifica', [GoogleCalendarController::class, 'verifica'])
             ->middleware('throttle:10,1')->name('configurazioni.google-calendar.verifica');
         Route::post('/configurazioni/google-calendar/sincronizza', [GoogleCalendarController::class, 'sincronizzaTutti'])

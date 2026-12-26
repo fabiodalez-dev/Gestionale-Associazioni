@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\RegistroAttivita\PulisceRegistro;
 use App\Services\RegistroAttivita\RegistroAttivita;
 use App\Settings\RegistroSettings;
@@ -79,7 +80,12 @@ class RegistroModificheController extends Controller
     {
         $registro = $this->registro($request);
         // Permessi e sedi si fissano qui, non quando parte lo stream
-        $query = $registro->query($registro->filtri($request->query()));
+        $filtri = $registro->filtri($request->query());
+        $query = $registro->query($filtri);
+        // Nel file non entra la riga di questa esportazione
+        $query->where('id', '<=', (int) (clone $query)->max('id'));
+        Annota::esportazione(Associazione::class, 'Registro modifiche', $query, ['area' => $filtri['modello'] === '' ? $filtri['area'] : '', 'tipo' => $filtri['modello'],
+            'azione' => $filtri['azione'], 'operatore' => $filtri['utente_id'], 'dal' => $filtri['dal'], 'al' => $filtri['al']]);
 
         return response()->streamDownload(function () use ($registro, $query): void {
             $out = fopen('php://output', 'w');

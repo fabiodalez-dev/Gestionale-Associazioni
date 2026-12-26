@@ -13,6 +13,7 @@ use App\Notifications\Quote\PreavvisoAddebitoNotification;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Pagamenti\QuotaGiaPagataException;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\Verifica\DocumentoVerificaService;
 use App\Support\ScorporoIva;
 use Carbon\CarbonInterface;
@@ -89,12 +90,15 @@ class AddebitiSepa
         });
 
         if ($avvisa) {
+            $avvisati = 0;
             foreach ($distinta->addebiti()->with('mandato.socio')->get() as $addebito) {
                 $email = $addebito->mandato?->socio?->email;
                 if (filled($email)) {
                     Notification::route('mail', $email)->notify(new PreavvisoAddebitoNotification($addebito));
+                    $avvisati++;
                 }
             }
+            Annota::invio($distinta, 'Preavviso di addebito', $avvisati);
         }
 
         return $distinta;

@@ -247,7 +247,6 @@ final class TipiAttivita
                 'Fattura ricevuta' => new TipoAttivita(FatturaRicevuta::class, FatturaRicevuta::class, ['numero', 'fornitore']),
                 'Rimborso spese' => new TipoAttivita(RimborsoSpese::class, RimborsoSpese::class, ['descrizione'], 'socio', rotta: 'rimborsi.show'),
                 'Rimborso di un evento' => new TipoAttivita(RimborsoPrenotazione::class, RimborsoPrenotazione::class, di: 'evento'),
-                'Spesa di un evento' => new TipoAttivita(SpesaEvento::class, Evento::class, ['descrizione'], 'evento'),
                 'Raccolta fondi' => new TipoAttivita(RaccoltaFondi::class, RaccoltaFondi::class, ['nome'], rotta: 'raccolte.show'),
                 'Lotteria o tombola' => new TipoAttivita(ManifestazioneSorte::class, ManifestazioneSorte::class, ['nome'], rotta: 'sorte.show'),
                 'Cinque per mille' => new TipoAttivita(ContributoCinquePerMille::class, ContributoCinquePerMille::class, ['anno_finanziario'], rotta: 'cinque-per-mille.show'),
@@ -261,6 +260,7 @@ final class TipiAttivita
             'Eventi' => [
                 'Evento' => new TipoAttivita(Evento::class, Evento::class, ['titolo'], rotta: 'eventi.partecipanti.index'),
                 'Tariffa di un evento' => new TipoAttivita(TariffaEvento::class, Evento::class, ['nome'], 'evento'),
+                'Spesa di un evento' => new TipoAttivita(SpesaEvento::class, Evento::class, ['descrizione'], 'evento'),
                 // Il suo scope guarda la sede del socio: qui conta anche quella dell'evento
                 'Partecipante' => new TipoAttivita(EventoPartecipante::class, Evento::class, di: 'evento', sede: ['evento_id', Evento::class]),
             ],

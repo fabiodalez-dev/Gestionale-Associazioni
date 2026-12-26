@@ -442,12 +442,27 @@ final class RegistroAttivita
             $valore = fn (array $da): ?string => match (true) {
                 ! array_key_exists($campo, $da) => null,
                 $nascosto => 'valore non mostrato',
-                default => $this->valore($da[$campo]) ?? '—',
+                default => $this->valore(is_array($da[$campo]) ? $this->senzaRiservati($da[$campo], $recapiti) : $da[$campo]) ?? '—',
             };
             $campi[] = ['campo' => $campo, 'prima' => $nascosto && array_key_exists($campo, $dopo) ? null : $valore($prima), 'dopo' => $valore($dopo)];
         }
 
         return $campi;
+    }
+
+    /**
+     * Un campo che contiene altri campi, come il cliente di una fattura: le
+     * regole su segreti e recapiti valgono anche dentro.
+     *
+     * @param  array<array-key, mixed>  $valori
+     * @return array<array-key, mixed>
+     */
+    private function senzaRiservati(array $valori, bool $recapiti): array
+    {
+        $visibili = array_filter($valori, fn (int|string $chiave): bool => preg_match(self::SEGRETI, (string) $chiave) !== 1
+            && ($recapiti || preg_match(self::RECAPITI, (string) $chiave) !== 1), ARRAY_FILTER_USE_KEY);
+
+        return array_map(fn (mixed $valore): mixed => is_array($valore) ? $this->senzaRiservati($valore, $recapiti) : $valore, $visibili);
     }
 
     /** @param  list<mixed>  $valori */

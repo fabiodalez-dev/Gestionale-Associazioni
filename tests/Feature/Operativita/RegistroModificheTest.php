@@ -102,7 +102,7 @@ class RegistroModificheTest extends TestCase
     private function ricevuta(?Socio $socio, ?Evento $evento): string
     {
         $ricevuta = Ricevuta::factory()->create([
-            'associazione_id' => $this->associazione->id, 'anno' => 2026,
+            'associazione_id' => $this->associazione->id, 'anno' => 2026, 'importo' => 41,
             'quota_id' => $socio === null ? null : Quota::factory()->pagata()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id])->id,
             'prenotazione_id' => $evento === null ? null : Prenotazione::factory()->create(['associazione_id' => $this->associazione->id, 'evento_id' => $evento->id])->id,
         ]);

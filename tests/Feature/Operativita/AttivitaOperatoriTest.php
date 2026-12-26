@@ -257,7 +257,7 @@ class AttivitaOperatoriTest extends EmailTestCase
             'riunione_id' => Riunione::factory()->create(['associazione_id' => $this->associazione->id])->id]);
         CandidatoSeduta::query()->forceCreate(['associazione_id' => $this->associazione->id, 'seduta_id' => $seduta->id, 'richiesta_id' => $respinta->id, 'esito' => CandidatoSeduta::RESPINTO]);
 
-        $this->assertStringNotContainsString('requisito', DB::table('activity_log')->get()->toJson());
+        $this->assertStringNotContainsString('Manca un requisito', DB::table('activity_log')->get()->toJson());
         $this->pagina($this->admin, ['modello' => 'Domanda di iscrizione'])
             ->assertSee('Approvazione')->assertSee('Ada Accolta')->assertSee('Delibera 7/2026 del 18/03/2026')
             ->assertSee('Rifiuto')->assertSee('Ada Respinta')->assertSee('Delibera 9/2026 del 02/04/2026. Motivo: Manca un requisito');

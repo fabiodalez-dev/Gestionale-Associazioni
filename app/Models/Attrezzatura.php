@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Services\SpaziRisorse\CodiceAttrezzatura;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -122,6 +123,12 @@ class Attrezzatura extends Model
     public function quantitaInPrestito(): int
     {
         return (int) $this->prestiti()->withoutGlobalScope('sede')->attivi()->sum('quantita');
+    }
+
+    /** Se è già fuori per un prestito: uno che comincia più avanti non lo ferma oggi. */
+    public function inPrestitoOra(): bool
+    {
+        return $this->prestiti()->withoutGlobalScope('sede')->attivi()->whereDate('dal', '<=', OraItaliana::adesso()->toDateString())->exists();
     }
 
     public function fermo(): bool

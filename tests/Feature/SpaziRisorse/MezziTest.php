@@ -148,7 +148,15 @@ class MezziTest extends TestCase
     {
         $presta = fn (): TestResponse => $this->post(route('prestiti.store'), ['attrezzatura_id' => $this->furgone->id, 'socio_id' => $this->anna->id, 'quantita' => 1, 'dal' => '2027-03-10', 'restituzione_prevista' => '2027-03-12']);
 
+        // Un prestito che comincia più avanti non ferma il mezzo oggi
         $presta()->assertSessionHasNoErrors();
+        PrestitoAttrezzatura::query()->sole()->update(['dal' => '2027-03-11']);
+        $this->get(route('mezzi.index'))->assertSee('Libero')->assertDontSee('In prestito');
+        $this->get(route('mezzi.show', $this->furgone))->assertSee('Registra la partenza');
+        $this->parte()->assertSessionHasNoErrors();
+        $this->delete(route('mezzi.viaggi.destroy', ViaggioMezzo::query()->sole()))->assertSessionHasNoErrors();
+
+        PrestitoAttrezzatura::query()->sole()->update(['dal' => '2027-03-10']);
         $this->get(route('mezzi.index'))->assertSee('In prestito')->assertDontSee('Libero');
         $this->get(route('mezzi.show', $this->furgone))->assertSee('Il mezzo è in prestito')->assertDontSee('Registra la partenza');
         $this->parte()->assertSessionHasErrors('partito_il');

@@ -8,6 +8,7 @@ use App\Models\Progetto;
 use App\Models\Socio;
 use App\Models\ViaggioMezzo;
 use App\Services\SpaziRisorse\ViaggiMezzi;
+use App\Support\OraItaliana;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -29,7 +30,7 @@ class MezzoController extends Controller
 
         return view('spazi-risorse.mezzi.index', [
             'mezzi' => Attrezzatura::query()->where('mezzo', true)->with('viaggioAperto.socio')
-                ->withExists(['prestiti as in_prestito' => fn (Builder $q) => $q->withoutGlobalScope('sede')->whereNull('restituito_at')])->orderBy('nome')->paginate(25),
+                ->withExists(['prestiti as in_prestito' => fn (Builder $q) => $q->withoutGlobalScope('sede')->whereNull('restituito_at')->whereDate('dal', '<=', OraItaliana::adesso()->toDateString())])->orderBy('nome')->paginate(25),
         ]);
     }
 
@@ -38,7 +39,7 @@ class MezzoController extends Controller
         $this->authorize('view', $attrezzatura);
         abort_unless($attrezzatura->mezzo || $attrezzatura->viaggi()->exists(), 404);
         $aperto = $attrezzatura->viaggioAperto()->with(['socio', 'progetto'])->first();
-        $inPrestito = $attrezzatura->quantitaInPrestito() > 0;
+        $inPrestito = $attrezzatura->inPrestitoOra();
         $parte = $aperto === null && $attrezzatura->mezzo && ! $attrezzatura->fermo() && ! $inPrestito && $request->user()?->can('create', ViaggioMezzo::class);
 
         return view('spazi-risorse.mezzi.show', [

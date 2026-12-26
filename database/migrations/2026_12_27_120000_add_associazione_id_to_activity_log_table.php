@@ -15,13 +15,17 @@ return new class extends Migration
     {
         Schema::table('activity_log', function (Blueprint $table): void {
             $table->uuid('associazione_id')->nullable();
+            // Prima l'indice: MySQL lo usa per la chiave, senza crearne un altro
             $table->index(['associazione_id', 'created_at']);
+            // Con l'associazione si elimina anche il suo registro
+            $table->foreign('associazione_id')->references('id')->on('associazioni')->cascadeOnDelete();
         });
     }
 
     public function down(): void
     {
         Schema::table('activity_log', function (Blueprint $table): void {
+            $table->dropForeign(['associazione_id']);
             $table->dropIndex(['associazione_id', 'created_at']);
             $table->dropColumn('associazione_id');
         });

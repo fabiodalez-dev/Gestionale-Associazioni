@@ -100,7 +100,8 @@ CREATE TABLE `activity_log` (
   KEY `subject` (`subject_type`,`subject_id`),
   KEY `causer` (`causer_type`,`causer_id`),
   KEY `activity_log_log_name_index` (`log_name`),
-  KEY `activity_log_associazione_id_created_at_index` (`associazione_id`,`created_at`)
+  KEY `activity_log_associazione_id_created_at_index` (`associazione_id`,`created_at`),
+  CONSTRAINT `activity_log_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `addebiti_sepa`;

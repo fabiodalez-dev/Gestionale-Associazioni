@@ -78,6 +78,15 @@ class AttivitaOperatoriTest extends EmailTestCase
         $super = Utente::factory()->superAdmin()->create();
         activity()->causedBy($super)->event('scaricato')->log('Di tutta l\'installazione');
         $this->assertNull($this->ultima('scaricato')->getAttribute('associazione_id'));
+
+        // Con l'associazione se ne va il suo registro; resta la traccia dell'eliminazione
+        $altra = Associazione::factory()->create();
+        Socio::factory()->create(['associazione_id' => $altra->id]);
+        $this->assertGreaterThan(1, Activity::query()->where('associazione_id', $altra->id)->count());
+        $altra->delete();
+        $this->assertSame(0, Activity::query()->where('associazione_id', $altra->id)->count());
+        $this->assertNull(Activity::query()->where('subject_id', $altra->id)->where('event', 'deleted')->sole()->getAttribute('associazione_id'));
+        $this->assertGreaterThan(0, Activity::query()->where('associazione_id', $this->associazione->id)->count());
     }
 
     public function test_le_righe_vecchie_si_vedono_ancora_e_quelle_di_un_altra_associazione_no(): void

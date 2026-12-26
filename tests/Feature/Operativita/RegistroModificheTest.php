@@ -4,17 +4,25 @@ namespace Tests\Feature\Operativita;
 
 use App\Models\Abilitazione;
 use App\Models\Account;
+use App\Models\ArticoloMateriale;
 use App\Models\Associazione;
+use App\Models\ConsegnaMateriale;
 use App\Models\ContaCassa;
 use App\Models\Conto;
 use App\Models\DocumentoSocio;
 use App\Models\Donazione;
 use App\Models\EmailQueue;
+use App\Models\Esportazione;
+use App\Models\Evento;
 use App\Models\ModelloEsportazione;
 use App\Models\Movimento;
+use App\Models\Prenotazione;
 use App\Models\Quota;
+use App\Models\Ricevuta;
 use App\Models\RichiestaIscrizione;
+use App\Models\Riunione;
 use App\Models\Sede;
+use App\Models\SedutaAmmissione;
 use App\Models\Sinistro;
 use App\Models\Socio;
 use App\Models\Tessera;
@@ -360,6 +368,64 @@ class RegistroModificheTest extends TestCase
         // Le donazioni, che non hanno sede, seguono la loro pagina; i progetti e i bandi no
         $this->assertArrayNotHasKey('Raccolta fondi', array_flip($this->pagina($presidente)->viewData('aree')['Economia']));
         $this->pagina($this->admin)->assertSee('Mario Sudisti');
+    }
+
+    public function test_chi_e_limitato_a_una_sede_non_vede_ricevute_account_e_sedute_delle_altre(): void
+    {
+        $a = Sede::query()->create(['associazione_id' => $this->associazione->id, 'nome' => 'A']);
+        $b = Sede::query()->create(['associazione_id' => $this->associazione->id, 'nome' => 'B']);
+        $righe = [];
+        foreach (['Dellasede' => $a, 'Altrasede' => $b] as $cognome => $sede) {
+            $socio = $this->socio(['cognome' => $cognome, 'sede_id' => $sede->id]);
+            $evento = Evento::factory()->create(['associazione_id' => $this->associazione->id, 'sede_id' => $sede->id]);
+            $righe[$cognome] = [
+                Ricevuta::factory()->create(['quota_id' => Quota::factory()->pagata()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id])->id, 'importo' => 41])->id,
+                Ricevuta::factory()->create(['associazione_id' => $this->associazione->id, 'quota_id' => null, 'anno' => 2026, 'importo' => 42, 'prenotazione_id' => Prenotazione::factory()->create(['evento_id' => $evento->id])->id])->id,
+                Account::factory()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Account', 'cognome' => $cognome, 'socio_id' => $socio->id])->id,
+            ];
+            $articolo = ArticoloMateriale::query()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Maglia '.$cognome]);
+            ConsegnaMateriale::query()->create(['associazione_id' => $this->associazione->id, 'articolo_id' => $articolo->id, 'socio_id' => $socio->id]);
+        }
+        // Collegata a tutte e due: basta quella che non vede
+        $mista = Ricevuta::factory()->create(['quota_id' => Quota::factory()->pagata()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio(['sede_id' => $a->id])->id])->id, 'prenotazione_id' => Prenotazione::query()->whereRelation('evento', 'sede_id', $b->id)->sole()->id])->id;
+        $seduta = SedutaAmmissione::query()->forceCreate(['associazione_id' => $this->associazione->id, 'riunione_id' => Riunione::factory()->create(['associazione_id' => $this->associazione->id])->id])->id;
+        $presidente = $this->staff(['presidente'], $a);
+
+        $viste = collect([1, 2])->flatMap(fn (int $n) => $this->pagina($presidente, ['page' => (string) $n])->viewData('attivita')->pluck('subject_id'));
+        $this->assertSame([], array_diff($righe['Dellasede'], $viste->all()));
+        $this->assertSame([], array_values(array_intersect([...$righe['Altrasede'], $mista, $seduta], $viste->all())));
+        $csv = $this->csv($presidente);
+        $this->assertStringContainsString('Account Dellasede', $csv);
+        $this->assertDoesNotMatchRegularExpression('/Altrasede|Seduta di ammissione|Consegna di materiale/', $csv);
+        // Una ricevuta di quota e una di prenotazione, quelle della sua sede
+        $this->assertSame(2, substr_count($this->csv($presidente, ['modello' => 'Ricevuta']), ';Creazione;'));
+        // Le sedute e il materiale sono chiusi a chi non vede tutte le sedi, come nelle loro pagine
+        $aree = $this->pagina($presidente)->viewData('aree');
+        $this->assertNotContains('Seduta di ammissione', $aree['Riunioni e verbali']);
+        $this->assertNotContains('Consegna di materiale', $aree['Soci']);
+
+        $tutto = $this->csv($this->staff(['presidente']));
+        $this->assertStringContainsString('Altrasede', $tutto);
+        $this->assertStringContainsString('Seduta di ammissione', $tutto);
+        $this->assertStringContainsString('Consegna di materiale', $tutto);
+        $this->assertSame(5, substr_count($this->csv($this->admin, ['modello' => 'Ricevuta']), ';Creazione;'));
+    }
+
+    public function test_tipi_riservati_e_fascicoli_altrui_come_nelle_loro_pagine(): void
+    {
+        $presidente = $this->staff(['presidente']);
+        foreach (['Casellario' => true, 'Primo soccorso' => false] as $nome => $riservata) {
+            TipoAbilitazione::query()->create(['associazione_id' => $this->associazione->id, 'nome' => $nome, 'riservata' => $riservata]);
+        }
+        foreach ([$presidente, $this->admin] as $chi) {
+            $fascicolo = Esportazione::query()->create(['associazione_id' => $this->associazione->id, 'utente_id' => $chi->id, 'richiesta_da' => 'Prova', 'stato' => 'pronta', 'tipo' => Esportazione::FASCICOLO, 'anno' => 2026]);
+            activity('accessi')->causedBy($chi)->performedOn($fascicolo)->event('scaricato')->log('Fascicolo scaricato');
+        }
+
+        $this->pagina($presidente, ['modello' => 'Tipo di abilitazione'])->assertSee('Primo soccorso')->assertDontSee('Casellario');
+        $this->pagina($this->admin, ['modello' => 'Tipo di abilitazione'])->assertSee('Casellario');
+        $this->assertSame(1, $this->pagina($presidente, ['modello' => 'Archivio dei dati'])->viewData('attivita')->total());
+        $this->assertSame(2, $this->pagina($this->admin, ['modello' => 'Archivio dei dati'])->viewData('attivita')->total());
     }
 
     public function test_il_nome_e_quello_di_adesso_con_il_collegamento_e_degli_eliminati_quello_registrato(): void

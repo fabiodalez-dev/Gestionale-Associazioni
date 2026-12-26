@@ -182,8 +182,6 @@ final class TipiAttivita
 
     private const IMPOSTAZIONI = 'manageSettings@'.Associazione::class;
 
-    private const CORSO = ['corso_id', Corso::class];
-
     /** @return array<string, array<string, TipoAttivita>> area => etichetta => tipo */
     public static function perArea(): array
     {
@@ -262,14 +260,14 @@ final class TipiAttivita
             ],
             'Eventi' => [
                 'Evento' => new TipoAttivita(Evento::class, Evento::class, ['titolo'], rotta: 'eventi.partecipanti.index'),
-                'Tariffa di un evento' => new TipoAttivita(TariffaEvento::class, Evento::class, ['nome'], 'evento', sede: ['evento_id', Evento::class]),
-                'Partecipante' => new TipoAttivita(EventoPartecipante::class, Evento::class, di: 'evento', sede: ['evento_id', Evento::class]),
+                'Tariffa di un evento' => new TipoAttivita(TariffaEvento::class, Evento::class, ['nome'], 'evento'),
+                'Partecipante' => new TipoAttivita(EventoPartecipante::class, Evento::class, di: 'evento'),
             ],
             'Sport e corsi' => [
                 'Corso' => new TipoAttivita(Corso::class, Corso::class, ['nome'], rotta: 'corsi.show'),
-                'Periodo di un corso' => new TipoAttivita(PeriodoCorso::class, Corso::class, ['nome'], 'corso', sede: self::CORSO),
-                'Servizio di un corso' => new TipoAttivita(ServizioCorso::class, Corso::class, ['nome'], 'corso', sede: self::CORSO),
-                'Piano di abbonamento' => new TipoAttivita(PianoAbbonamento::class, PianoAbbonamento::class, ['nome'], 'corso', sede: self::CORSO),
+                'Periodo di un corso' => new TipoAttivita(PeriodoCorso::class, Corso::class, ['nome'], 'corso'),
+                'Servizio di un corso' => new TipoAttivita(ServizioCorso::class, Corso::class, ['nome'], 'corso'),
+                'Piano di abbonamento' => new TipoAttivita(PianoAbbonamento::class, PianoAbbonamento::class, ['nome'], 'corso'),
                 'Iscrizione a un corso' => new TipoAttivita(IscrizioneCorso::class, IscrizioneCorso::class, di: 'socio', nascosti: ['note']),
                 'Carnet' => new TipoAttivita(Carnet::class, Carnet::class, ['nome'], 'socio', rotta: 'carnet.show'),
                 'Squadra' => new TipoAttivita(Squadra::class, Squadra::class, ['nome'], rotta: 'squadre.show'),
@@ -279,7 +277,7 @@ final class TipiAttivita
                 'Tesseramento sportivo' => new TipoAttivita(TesseramentoSportivo::class, TesseramentoSportivo::class, ['numero_tessera'], 'socio'),
                 'Affiliazione sportiva' => new TipoAttivita(AffiliazioneSportiva::class, self::IMPOSTAZIONI, ['nome']),
                 'Istruttore' => new TipoAttivita(Istruttore::class, Istruttore::class, ['nome', 'cognome'], rotta: 'istruttori.show'),
-                'Istruttore di un corso' => new TipoAttivita(CorsoIstruttore::class, [Corso::class, Istruttore::class], di: 'istruttore', sede: self::CORSO),
+                'Istruttore di un corso' => new TipoAttivita(CorsoIstruttore::class, [Corso::class, Istruttore::class], di: 'istruttore'),
                 'Ore di un istruttore' => new TipoAttivita(OraIstruttore::class, OraIstruttore::class, ['data'], 'istruttore'),
                 'Ore proposte da un istruttore' => new TipoAttivita(PropostaOre::class, OraIstruttore::class, ['data'], 'istruttore'),
                 'Compenso di un istruttore' => new TipoAttivita(CompensoIstruttore::class, CompensoIstruttore::class, di: 'istruttore', rotta: 'compensi-istruttori.show'),
@@ -311,7 +309,7 @@ final class TipiAttivita
                 'Conflitto di interessi' => new TipoAttivita(ConflittoRiunione::class, Riunione::class, di: 'riunione', nascosti: ['motivazione']),
                 'Elezione' => new TipoAttivita(Elezione::class, Riunione::class, ['organo'], 'riunione'),
                 'Candidatura' => new TipoAttivita(Candidatura::class, Riunione::class, di: 'socio'),
-                'Seduta di ammissione' => new TipoAttivita(SedutaAmmissione::class, [Riunione::class, RichiestaIscrizione::class], ['delibera_numero'], 'riunione'),
+                'Seduta di ammissione' => new TipoAttivita(SedutaAmmissione::class, [Riunione::class, RichiestaIscrizione::class], ['delibera_numero'], 'riunione', tutteLeSedi: true),
                 'Modello di delibera' => new TipoAttivita(ModelloDelibera::class, ModelloDelibera::class, ['nome']),
                 'Proposta dei soci' => new TipoAttivita(Proposta::class, Proposta::class, ['titolo'], rotta: 'proposte.show'),
                 'Verbale' => new TipoAttivita(Verbale::class, Verbale::class, ['titolo']),

@@ -6,6 +6,19 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ### Novità
 
+- **Registro dei volontari e schede.** Chi era nel registro prima di avere una scheda socio ora si collega: apri la sua iscrizione e scrivi il numero socio. Da lì si corregge anche un collegamento sbagliato.
+
+### Correzioni
+
+- **Rinuncia a un turno.** L'avviso all'ufficio dava per pronto a prendere il turno anche chi aveva offerto solo uno scambio. Ora lo dice solo di chi lo prendeva e basta.
+- **Avviso dei testi da leggere.** Se al primo invio nessuno aveva un indirizzo, l'avviso risultava mandato e poi non si poteva rifare per chi era già socio. Ora resta da mandare.
+
+## [0.14.0] - 2026-12-26
+
+Soci e volontari: attestati, posizioni aperte sul sito, scambio dei turni, documenti per i soci, prese visione, dimissioni online e verbali firmati. 7 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione.
+
+### Novità
+
 - **Attestati di partecipazione.** Dalla pagina di un evento o di un corso si prepara il modello (titolo, ore, testo, chi firma) e si rilascia l'attestato ai soci presenti, uno alla volta o a tutti insieme. Per un corso scrivi tu a quante lezioni bisogna essere stati. Ogni PDF ha un codice e un QR: chi li controlla vede titolo, nome abbreviato, ore e data, e se l'attestato è stato annullato. Il socio lo scarica dalla sua area, il tutore anche per il minore; la scheda del socio mostra le ore dell'anno. L'email con il link parte solo se premi il pulsante. Gli attestati sono solo per i soci, non per chi partecipa da ospite.
 - **Diventa volontario.** Da Mansioni scegli quali posizioni mostrare sul sito, con impegno, sede e che cosa serve. Chi è interessato lascia pochi dati, e per un minorenne quelli di un genitore o tutore; il sito non dice mai se una persona è già socia o già candidata. Le candidature si seguono nella pagina «Candidature volontari»: colloquio, rifiuto o accoglienza, che crea o collega la scheda socio e, se vuoi, iscrive nel registro dei volontari. Quando metti sul sito la prima posizione, il tempo per le candidature chiuse diventa sei mesi: lo cambi in «Conservazione dei dati», dove confermi tu ogni cancellazione. Finché non pubblichi una posizione la pagina non esiste. Alla persona non parte nessuna email: la contatti tu. I testi delle posizioni non si traducono da soli.
 - **Cerco un sostituto.** Dalla sua area un volontario chiede agli altri di prendere un suo turno confermato, oppure due volontari si scambiano i turni. L'avviso va solo a chi ha la stessa mansione, le abilitazioni richieste e quel giorno è disponibile; gli altri vedono il turno e il nome di chi lo lascia. Il primo che accetta lo prende, e fino ad allora il turno resta di chi lo aveva. Tu ricevi un avviso; se preferisci, ogni passaggio aspetta il tuo ok, che per le mansioni con abilitazione serve sempre. È spento: si accende in Configurazioni, «Sostituzioni dei turni».
@@ -13,7 +26,6 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Presa visione di informativa, regolamento e codice di condotta.** In «Registri privacy → Testi e prese visione» ogni testo ha versioni datate: una versione pubblicata non si modifica più, se ne fa una nuova. Se lo chiedi, i soci vedono un avviso nella loro area e confermano di averlo letto; per un minorenne conferma chi ne ha la tutela. Se una versione vale da un giorno futuro, fino ad allora si legge anche quella di prima. Chi non entra riceve un'email con il link, che si può mandare anche a chi arriva dopo, con un promemoria dopo 30 giorni se lo scegli, e per chi non ha un'email si prepara la lettera. Il registro dice chi ha confermato quale versione, chi manca, e si esporta. La presa visione non è un consenso e non blocca niente. A parte, si può chiedere di nuovo un consenso facoltativo quando cambia il suo testo.
 - **Dimissioni online.** Se le accendi in «Cessazioni», in fondo al profilo il socio trova «Lascio l'associazione»: conferma con la password o con un link via email. La richiesta arriva in «Cessazioni» già compilata e non cambia lo stato del socio: lo cambia la segreteria quando registra la cessazione. Se lo statuto fissa un giorno futuro si registra quel giorno, perché l'effetto è immediato. Fino ad allora chi l'ha fatta può ritirarla. Per un minorenne la fa chi ne ha la tutela. Il testo sulla quota in corso e la regola della data li scrive l'associazione dal suo statuto.
 - **Verbali firmati con un codice.** Dalla finestra di un verbale si manda a ogni firmatario un link personale: legge testo e allegati e firma con un codice ricevuto via email. Restano data, ora, indirizzo IP e impronta di ciò che ha letto, e il PDF ha un codice di verifica pubblico. Dalla prima firma testo e allegati non si cambiano; «Riapri» annulla tutte le firme e lo scrive nel registro delle modifiche. Chi non riceve email firma su carta: la segreteria lo segna e si legge «Firmato su carta», come per le firme già registrate, che restano valide. Il pulsante «Libro dei verbali» prepara un PDF unico per organo e anno, con indice e pagine numerate; gli allegati sono elencati, non riportati.
-- **Registro dei volontari e schede.** Chi era nel registro prima di avere una scheda socio ora si collega: apri la sua iscrizione e scrivi il numero socio. Da lì si corregge anche un collegamento sbagliato.
 
 ### Correzioni
 

@@ -18,6 +18,7 @@ use App\Models\RichiestaIscrizione;
 use App\Models\Sede;
 use App\Models\Sinistro;
 use App\Models\Socio;
+use App\Models\TagAssociazione;
 use App\Models\Tutela;
 use App\Models\Utente;
 use App\Models\Verbale;
@@ -62,8 +63,10 @@ class TipiAttivitaTest extends TestCase
         'Http/Controllers/Privacy/DatiPersonaliController.php' => Account::class,
         'Http/Controllers/Rinnovi/RinnovoAccountController.php' => Tutela::class,
         'Http/Controllers/SpaziRisorse/PrestitoAttrezzaturaController.php' => PrestitoAttrezzatura::class,
+        'Http/Controllers/Struttura/AssociazioneController.php' => TagAssociazione::class,
         'Http/Controllers/Struttura/EsportazioneController.php' => Esportazione::class,
         'Http/Controllers/Struttura/SicurezzaStaffController.php' => Associazione::class,
+        'Http/Controllers/Struttura/TagAssociazioneController.php' => TagAssociazione::class,
         'Http/Controllers/Struttura/TessereEmessePrimaController.php' => Associazione::class,
         'Models/Istruttore.php' => Istruttore::class,
         'Services/Accesso/AccessoGoogle.php' => Utente::class,

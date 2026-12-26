@@ -8,6 +8,7 @@ use App\Http\Requests\Struttura\UpdateAmministratoreRequest;
 use App\Mail\Struttura\InvitoAmministratoreMail;
 use App\Models\Associazione;
 use App\Models\Utente;
+use App\Services\Accesso\CambioCariche;
 use App\Support\RuoliAssociazione;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,6 +26,8 @@ use Spatie\Permission\Models\Role;
  */
 class AmministratoreController extends Controller
 {
+    public function __construct(private readonly CambioCariche $cambio) {}
+
     public function index(Request $request): View
     {
         Gate::authorize('viewAny', Utente::class);
@@ -76,6 +79,7 @@ class AmministratoreController extends Controller
         ]);
 
         $utente->assignRole(Role::findOrCreate($dati['ruolo'], 'web'));
+        $this->cambio->fatto($utente, [], $request->user());
 
         $messaggio = 'Amministratore creato con successo.';
 
@@ -91,6 +95,7 @@ class AmministratoreController extends Controller
     public function update(UpdateAmministratoreRequest $request, Utente $utente): RedirectResponse
     {
         $dati = $request->validated();
+        $prima = $utente->associazione_id === ($dati['associazione_id'] ?? null) ? $this->cambio->ruoli($utente) : [];
 
         // Un operatore che resta operatore nella stessa associazione conserva le sue cariche
         $cariche = $utente->ruolo === Utente::RUOLO_OPERATORE
@@ -129,6 +134,7 @@ class AmministratoreController extends Controller
 
         $utente->save();
         $utente->syncRoles($cariche !== [] ? $cariche : [Role::findOrCreate($dati['ruolo'], 'web')]);
+        $this->cambio->fatto($utente, $prima, $request->user());
 
         if ($disattivato || $passwordImposta) {
             // La revoca vale subito: sessioni aperte e remember-me non

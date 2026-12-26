@@ -136,6 +136,7 @@ class E2eFixtureCommand extends Command
             'crea-contatto-esterno' => $this->creaContattoEsterno(),
             'crea-sponsor' => $this->creaSponsor(),
             'referral-socio' => $this->referralSocio(),
+            'crea-tesoriere' => $this->creaTesoriere(),
             'crea-evento-galleria' => $this->creaEventoGalleria(),
             // ---- Iscrizione delle associazioni alla piattaforma ----
             'link-verifica-registrazione' => $this->linkVerificaRegistrazione(),
@@ -1501,6 +1502,31 @@ class E2eFixtureCommand extends Command
         ]);
 
         return ['sponsor_id' => $sponsor->id, 'nome' => $sponsor->nome, 'livello' => $livello];
+    }
+
+    /**
+     * Operatore con la carica di tesoriere. Con --scaduta=1 il tempo per il
+     * doppio fattore è già finito (l'obbligo si accende dalla pagina).
+     *
+     * @return array{email: string}
+     */
+    private function creaTesoriere(): array
+    {
+        $utente = Utente::create([
+            'nome' => 'Tea',
+            'cognome' => 'Tesoriera',
+            'email' => (string) $this->option('email'),
+            'password_hash' => Hash::make((string) $this->option('password')),
+            'ruolo' => Utente::RUOLO_OPERATORE,
+            'associazione_id' => Utente::where('email', 'admin-e2e@example.com')->firstOrFail()->associazione_id,
+            'attivo' => true,
+        ]);
+        $utente->syncRoles([Utente::RUOLO_OPERATORE, 'tesoriere']);
+        if ($this->option('scaduta')) {
+            $utente->forceFill(['obbligo_2fa_dal' => now()->subDays(20)])->save();
+        }
+
+        return ['email' => $utente->email];
     }
 
     /**

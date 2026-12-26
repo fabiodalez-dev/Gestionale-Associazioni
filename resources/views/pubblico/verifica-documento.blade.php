@@ -13,6 +13,7 @@
     <meta name="theme-color" content="#0D9488">
     <meta name="robots" content="noindex, nofollow">
     <link rel="apple-touch-icon" href="{{ asset('assets/icons/icon-192.png') }}">
+    @include('partials.aspetto-testa', ['tema' => false])
     <link href="{{ asset('assets/vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ asset('assets/vendor/bootstrap-icons/font/bootstrap-icons.min.css') }}" rel="stylesheet">
     <style>

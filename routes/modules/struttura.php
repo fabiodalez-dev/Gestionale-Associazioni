@@ -15,6 +15,7 @@ use App\Http\Controllers\Struttura\PrivacyPolicyController;
 use App\Http\Controllers\Struttura\RuoliController;
 use App\Http\Controllers\Struttura\SedeController;
 use App\Http\Controllers\Struttura\ServiziEsterniController;
+use App\Http\Controllers\Struttura\SicurezzaStaffController;
 use App\Http\Controllers\Struttura\UtenteSearchController;
 use Illuminate\Support\Facades\Route;
 use Spatie\Honeypot\ProtectAgainstSpam;
@@ -115,6 +116,7 @@ Route::middleware(['auth'])->group(function () {
 
         // Ruoli e permessi dello staff dell'associazione (admin_associazione / super_admin)
         Route::get('/ruoli', [RuoliController::class, 'index'])->name('ruoli.index');
+        Route::put('/ruoli/sicurezza', SicurezzaStaffController::class)->name('ruoli.sicurezza');
         Route::put('/ruoli/{utente}', [RuoliController::class, 'update'])->name('ruoli.update');
 
         // Sedi (CRUD dentro configurazioni — spec §2.2)

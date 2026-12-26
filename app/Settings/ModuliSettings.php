@@ -84,6 +84,61 @@ class ModuliSettings extends ImpostazioniAssociazione
         return $luminanza > 0.6 ? '#1F2937' : '#FFFFFF';
     }
 
+    /** Finché il colore è quello di partenza valgono i toni di design-system.css, già a posto nei due temi. */
+    public function coloreDiPartenza(): bool
+    {
+        return $this->colore_primario === self::COLORE_DEFAULT;
+    }
+
+    /**
+     * Il colore per link e testi: scurito, o schiarito nel tema scuro, quanto
+     * basta a leggerlo (4,5:1) su ogni sfondo, compreso quello tinto.
+     */
+    public function coloreLeggibile(bool $scuro = false): string
+    {
+        $verso = $scuro ? [255, 255, 255] : [0, 0, 0];
+        // Lo sfondo pieno meno favorevole e quello tinto (--ds-hover, --ds-accent-subtle)
+        $sfondi = $scuro
+            ? [[37, 41, 50], self::mescola($this->rgb(), [37, 41, 50], 0.84)]
+            : [[238, 240, 243], self::mescola($this->rgb(), [255, 255, 255], 0.88)];
+        $quota = $scuro ? 0.0 : 0.18;
+        do {
+            $colore = self::mescola($this->rgb(), $verso, $quota);
+            $quota += 0.02;
+        } while ($quota < 1 && min(self::contrasto($colore, $sfondi[0]), self::contrasto($colore, $sfondi[1])) < 4.6);
+
+        return sprintf('#%02X%02X%02X', ...$colore);
+    }
+
+    /**
+     * @param  array{0: int, 1: int, 2: int}  $da
+     * @param  array{0: int, 1: int, 2: int}  $verso
+     * @return array{0: int, 1: int, 2: int}
+     */
+    private static function mescola(array $da, array $verso, float $quota): array
+    {
+        $canale = fn (int $i): int => (int) round($da[$i] + ($verso[$i] - $da[$i]) * $quota);
+
+        return [$canale(0), $canale(1), $canale(2)];
+    }
+
+    /**
+     * Rapporto di contrasto WCAG.
+     *
+     * @param  array{0: int, 1: int, 2: int}  $a
+     * @param  array{0: int, 1: int, 2: int}  $b
+     */
+    private static function contrasto(array $a, array $b): float
+    {
+        $luminanza = function (array $colore): float {
+            [$r, $g, $b] = array_map(fn (int $x): float => $x / 255 <= 0.04045 ? $x / 255 / 12.92 : (($x / 255 + 0.055) / 1.055) ** 2.4, $colore);
+
+            return 0.2126 * $r + 0.7152 * $g + 0.0722 * $b;
+        };
+
+        return (max($luminanza($a), $luminanza($b)) + 0.05) / (min($luminanza($a), $luminanza($b)) + 0.05);
+    }
+
     /** "r, g, b" per le variabili --bs-*-rgb di Bootstrap. */
     public function coloreRgb(): string
     {

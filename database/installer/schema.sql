@@ -72,6 +72,7 @@ CREATE TABLE `accounts` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
+  `aspetto` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `accounts_associazione_id_email_unique` (`associazione_id`,`email`),
   UNIQUE KEY `accounts_socio_id_unique` (`socio_id`),
@@ -4320,6 +4321,24 @@ CREATE TABLE `servizi_corso` (
   CONSTRAINT `servizi_corso_corso_id_foreign` FOREIGN KEY (`corso_id`) REFERENCES `corsi` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `sessioni_staff`;
+CREATE TABLE `sessioni_staff` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `utente_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `dispositivo` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `descrizione` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `ip` varchar(45) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `ricordami` tinyint(1) NOT NULL DEFAULT '0',
+  `ultimo_uso_at` datetime NOT NULL,
+  `chiusa_il` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_sessioni_staff_dispositivo` (`utente_id`,`dispositivo`),
+  KEY `idx_sessioni_staff_uso` (`ultimo_uso_at`),
+  CONSTRAINT `sessioni_staff_utente_id_foreign` FOREIGN KEY (`utente_id`) REFERENCES `utenti` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `sessions`;
 CREATE TABLE `sessions` (
   `id` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -4456,6 +4475,7 @@ CREATE TABLE `soci` (
   `email_errore_il` datetime DEFAULT NULL,
   `dati_ridotti_il` datetime DEFAULT NULL,
   `cessazione_da_registrare` tinyint(1) NOT NULL DEFAULT '0',
+  `aspetto` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `soci_associazione_id_numero_socio_unique` (`associazione_id`,`numero_socio`),
   UNIQUE KEY `soci_associazione_id_email_unique` (`associazione_id`,`email`),
@@ -4995,6 +5015,8 @@ CREATE TABLE `utenti` (
   `updated_at` timestamp NULL DEFAULT NULL,
   `accesso_fino_al` date DEFAULT NULL,
   `accesso_avvisato_per` date DEFAULT NULL,
+  `aspetto` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `obbligo_2fa_dal` datetime DEFAULT NULL,
   `google_sub` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `google_email` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -5495,6 +5517,8 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_26_180001_create_attestati_partecipazione_table', 1),
 ('2026_12_26_190001_create_candidature_volontari_table', 1),
 ('2026_12_26_200001_create_scambi_turno_table', 1),
+('2026_12_26_220001_add_aspetto_to_utenti_soci_accounts', 1),
+('2026_12_26_230001_create_sessioni_staff_table', 1),
 ('2026_12_26_260000_add_disegno_to_tessera_templates', 1),
 ('2026_12_26_290001_add_documento_to_consensi', 1),
 ('2026_12_26_300001_add_google_to_utenti_table', 1);

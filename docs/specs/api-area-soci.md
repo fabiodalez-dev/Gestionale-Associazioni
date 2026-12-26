@@ -32,7 +32,7 @@ Contesto multi-tenant: ogni dato applicativo è scopato da `associazione_id` (CH
 - **Codici errore usati** (status → code):
   - 400 `invalid_tessera_id`, `missing_query`, `invalid_id`, `missing_socio`, `socio_not_active`, `invalid_stato`, `empty_body`, `no_valid_fields`, `invalid_json`
   - 401 `auth_missing`, `auth_invalid`
-  - 403 `key_disabled`, `association_disabled`, `key_expired`, `permission_denied`, `global_only`
+  - 403 `key_disabled`, `association_disabled`, `key_expired`, `permission_denied`, `global_only`, `two_factor_required` (token di chi deve ancora attivare il doppio fattore chiesto dall'associazione)
   - 404 `not_found`, `tessera_not_found`, `socio_not_found`
   - 405 `method_not_allowed`
   - 409 `duplicate_email`

@@ -60,13 +60,7 @@
         <link rel="alternate" hreflang="{{ $codice }}" href="{{ $inLingua($codice) }}">
     @endforeach
     @stack('head')
-    <script @cspNonce>
-        // Applica il tema salvato prima del paint per evitare flash
-        (function () {
-            var t = localStorage.getItem('theme');
-            if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-bs-theme', t);
-        })();
-    </script>
+    @include('partials.aspetto-testa', ['persona' => auth('account')->user()])
     <link href="{{ asset('assets/vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ asset('assets/vendor/bootstrap-icons/font/bootstrap-icons.min.css') }}" rel="stylesheet">
     <link href="{{ asset('assets/css/design-system.css') }}" rel="stylesheet">
@@ -102,6 +96,10 @@
                 @endif
                 <span class="fw-semibold">{{ $associazione->nome }}</span>
             </a>
+            {{-- Fuori dal menu a scomparsa: serve prima di tutto a chi legge male --}}
+            <div class="dropdown order-md-last ms-md-2 me-2 me-md-0">
+                @include('partials.aspetto', ['classePulsante' => 'btn btn-outline-secondary', 'url' => auth('account')->check() ? route('pubblico.account.aspetto', $associazione->slug) : null])
+            </div>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navPubblico"
                     aria-controls="navPubblico" aria-expanded="false" aria-label="{{ __('Apri il menu') }}">
                 <span class="navbar-toggler-icon"></span>
@@ -212,6 +210,7 @@
     <script src="{{ asset('assets/vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
 
     <script src="{{ asset('assets/js/azioni-dichiarative.js') }}"></script>
+    <script src="{{ asset('assets/js/aspetto.js') }}"></script>
     <script src="{{ asset('assets/js/tabelle-schede.js') }}"></script>
     <script @cspNonce>
         // Toggle tema chiaro/scuro (stessa chiave localStorage dell'app)

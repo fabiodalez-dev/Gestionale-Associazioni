@@ -3,20 +3,25 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnsureStaff2fa;
 use App\Http\Middleware\EnsureSuperAdmin2fa;
 use App\Models\Associazione;
 use App\Models\PreferenzaRiepilogo;
 use App\Models\Utente;
 use App\Services\Accesso\AccessoGoogle;
+use App\Services\Accesso\ObbligoDoppioFattore;
+use App\Services\Accesso\SessioniStaff;
+use App\Services\Privacy\DatiPersonali;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class ProfileController extends Controller
 {
     /**
-     * Pagina profilo: cambio password e gestione 2FA (TOTP).
+     * Pagina profilo: cambio password, gestione 2FA (TOTP) e dispositivi connessi.
      */
-    public function show(Request $request, AccessoGoogle $google): View
+    public function show(Request $request, AccessoGoogle $google, SessioniStaff $sessioni, ObbligoDoppioFattore $obbligo): View
     {
         /** @var Utente $utente */
         $utente = $request->user();
@@ -38,6 +43,24 @@ class ProfileController extends Controller
             'recoveryCodes' => $twoFactorEnabled ? $utente->recoveryCodes() : [],
             'googleAttivo' => $google->attivo(),
             'twoFactorObbligatoria' => EnsureSuperAdmin2fa::richiesta($utente),
+            // Tempo finito: la pagina serve solo ad attivare il doppio fattore
+            'staffBloccato' => $request->attributes->getBoolean(EnsureStaff2fa::BLOCCATO),
+            'messaggioBlocco' => EnsureStaff2fa::MESSAGGIO,
+            'twoFactorChiesta' => $obbligo->riguarda($utente),
+            'dispositivi' => $sessioni->elenco($request, $utente),
+            'sessioneCorrente' => $sessioni->corrente($request, $utente),
         ]);
+    }
+
+    /** I dati che il gestionale tiene sulla persona come utente dello staff (artt. 15 e 20 GDPR). */
+    public function dati(Request $request, DatiPersonali $dati): JsonResponse
+    {
+        /** @var Utente $utente */
+        $utente = $request->user();
+
+        return response()->json($dati->utente($utente), 200, [
+            'Content-Disposition' => 'attachment; filename="i-miei-dati.json"',
+            'Cache-Control' => 'no-store',
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 }

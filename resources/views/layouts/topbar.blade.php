@@ -2,7 +2,9 @@
     /** @var \App\Models\Utente $utente */
     $utente = auth()->user();
     $ruoli = ['super_admin' => 'Super admin', 'admin_associazione' => 'Amministratore', 'operatore' => 'Operatore'];
-    $tenantAttivo = filled(session('associazione_id')) || (! $utente->isSuperAdmin() && filled($utente->associazione_id));
+    // Senza il doppio fattore richiesto niente numeri: qui si arriva solo per attivarlo
+    $tenantAttivo = ! request()->attributes->getBoolean(\App\Http\Middleware\EnsureStaff2fa::BLOCCATO)
+        && (filled(session('associazione_id')) || (! $utente->isSuperAdmin() && filled($utente->associazione_id)));
 
     // Cose da gestire: richieste dal sito pubblico in attesa
     $daGestire = collect();
@@ -52,6 +54,7 @@
             <kbd>⌘K</kbd>
         </button>
         <span class="topbar-sep"></span>
+        <div class="dropdown">@include('partials.aspetto', ['url' => route('profile.aspetto')])</div>
         <button type="button" class="topbar-btn theme-toggle-icon" id="themeToggle" aria-label="Cambia tema chiaro/scuro" title="Tema chiaro/scuro">
             <i class="bi bi-moon theme-label-light"></i>
             <i class="bi bi-sun theme-label-dark"></i>

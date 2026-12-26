@@ -3,6 +3,7 @@
 namespace App\Services\Privacy;
 
 use App\Models\Abilitazione;
+use App\Models\Accesso;
 use App\Models\Account;
 use App\Models\AttestatoPartecipazione;
 use App\Models\CandidatoSeduta;
@@ -36,6 +37,7 @@ use App\Models\RimborsoSpese;
 use App\Models\RispostaModulo;
 use App\Models\RubricaScheda;
 use App\Models\ScambioTurno;
+use App\Models\SessioneStaff;
 use App\Models\Sinistro;
 use App\Models\Socio;
 use App\Models\SquadraMembro;
@@ -44,6 +46,7 @@ use App\Models\VerbaleFirmatario;
 use App\Models\VolontarioRegistro;
 use App\Services\Asd\SchedeMinori;
 use App\Support\OraItaliana;
+use App\Support\RuoliAssociazione;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
@@ -338,6 +341,30 @@ class DatiPersonali
     {
         return $this->righe(RichiestaConsultazione::query()->withoutGlobalScopes()->where($colonna, $id)
             ->when($daTutore !== null, fn ($q) => $q->where('da_tutore', $daTutore))->orderBy('created_at')->get(), ['verbale_id', 'gestita_da']);
+    }
+
+    /**
+     * Utente dello staff: il suo profilo, da dove è entrato e quando. Il lavoro
+     * svolto nel gestionale è dell'associazione e non ne fa parte.
+     *
+     * @return array<string, mixed>
+     */
+    public function utente(Utente $utente): array
+    {
+        return [
+            'esportato_at' => now()->toIso8601String(),
+            'associazione' => $utente->associazione?->nome,
+            'profilo' => $utente->only(['nome', 'cognome', 'email', 'ruolo', 'last_login', 'created_at', 'aspetto']) + [
+                'ruoli' => $utente->getRoleNames()->map(RuoliAssociazione::label(...))->all(),
+                'doppio_fattore_attivo' => $utente->hasEnabledTwoFactorAuthentication(),
+                'doppio_fattore_chiesto_dal' => $utente->obbligo_2fa_dal,
+            ],
+            'dispositivi' => SessioneStaff::query()->di($utente)->orderBy('created_at')->get()
+                ->map(fn (SessioneStaff $s): array => $s->only(['descrizione', 'ip', 'created_at', 'ultimo_uso_at', 'chiusa_il']))->all(),
+            'accessi' => Accesso::allTenants()->where('guard', 'web')->where('autenticabile_type', $utente->getMorphClass())
+                ->where('autenticabile_id', $utente->id)->orderBy('created_at')->get()
+                ->map(fn (Accesso $a): array => $a->only(['esito', 'ip', 'user_agent', 'created_at']))->all(),
+        ];
     }
 
     /** Percorso del documento caricato dentro l'archivio ZIP. */

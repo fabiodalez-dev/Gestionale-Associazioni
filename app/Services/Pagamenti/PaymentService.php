@@ -1332,7 +1332,9 @@ class PaymentService
      * Crea una quota per l'anno corrente o per l'anno indicato (helper usato
      * da altri flussi, es. rinnovo anticipato per l'anno successivo).
      * Scadenza: fine dell'anno sociale della quota (31/12 se 'solare', fine
-     * della stagione sportiva per le ASD a stagione), oggi+1 anno se 'annuale'.
+     * della stagione sportiva per le ASD a stagione), oggi+1 anno se 'annuale';
+     * oppure quella indicata. Mai prima di oggi: la quota di un anno già
+     * finito nascerebbe scaduta (#268).
      */
     public static function createQuotaForSocio(
         Socio $socio,
@@ -1340,6 +1342,7 @@ class PaymentService
         ?string $dataPagamento = null,
         string $tipo = 'Quota Associativa',
         ?int $anno = null,
+        ?string $scadenza = null,
     ): Quota {
         /** @var Associazione|null $associazione */
         $associazione = Associazione::find($socio->associazione_id);
@@ -1351,9 +1354,10 @@ class PaymentService
             ? now()->addYear()
             : $annoSociale->fine($anno);
         // Scadenza calcolata: se cade in un giorno chiuso per la sede del socio slitta (#35)
-        $dataScadenza = app(CalendarioAperture::class)
-            ->slittaSeChiuso($dataScadenza, $socio->sede_id, $socio->associazione_id)
-            ->toDateString();
+        $dataScadenza = max(
+            $scadenza ?? app(CalendarioAperture::class)->slittaSeChiuso($dataScadenza, $socio->sede_id, $socio->associazione_id)->toDateString(),
+            now('Europe/Rome')->toDateString(),
+        );
 
         $quota = new Quota([
             'socio_id' => $socio->id,

@@ -1,0 +1,54 @@
+/*
+ * Avviso «per quale anno creare quota e tessera» (issue #268): compare se la
+ * data della delibera cade in un anno sociale già finito. Vedi
+ * iscrizioni/_anno-delibera.blade.php; il server rifà gli stessi controlli.
+ */
+(function () {
+    'use strict';
+
+    document.querySelectorAll('[data-anno-delibera]').forEach(function (avviso) {
+        const modulo = avviso.closest('form');
+        const data = modulo.querySelector('[name="delibera_data"]');
+        const quota = modulo.querySelector('[name="genera_quota"][type="checkbox"]');
+        const [sceltaInCorso, sceltaFinito] = avviso.querySelectorAll('[name="anno_tesseramento"]');
+        const riquadroScadenza = avviso.querySelector('[data-scadenza-quota]');
+        const scadenza = avviso.querySelector('[name="quota_scadenza"]');
+        const inCorso = Number(avviso.dataset.inCorso);
+        const cifre = Number(avviso.dataset.cifre);
+
+        /** Come AnnoSociale::etichetta(): 2026, 2026/27 o 2026/2027. */
+        function etichetta(anno) {
+            return cifre ? anno + '/' + String(anno + 1).slice(-cifre) : String(anno);
+        }
+
+        /** Anno sociale della data; mentre si scrive l'anno la data può essere del 0002. */
+        function annoDelibera() {
+            const giorno = data.value;
+            if (giorno < '1900') {
+                return inCorso;
+            }
+            return Number(giorno.slice(0, 4)) - (giorno.slice(5) < avviso.dataset.inizio ? 1 : 0);
+        }
+
+        function aggiorna() {
+            const anno = annoDelibera();
+            const diversi = anno < inCorso;
+            avviso.hidden = !diversi;
+            sceltaInCorso.disabled = sceltaFinito.disabled = !diversi;
+            if (diversi) {
+                sceltaFinito.value = anno;
+                avviso.querySelectorAll('[data-anno-finito]').forEach(function (el) { el.textContent = etichetta(anno); });
+            } else {
+                sceltaInCorso.checked = true;
+            }
+            const chiede = diversi && sceltaFinito.checked && quota.checked;
+            riquadroScadenza.hidden = scadenza.disabled = !chiede;
+            modulo.querySelectorAll('[data-testo-anno]').forEach(function (el) {
+                el.textContent = el.dataset.testoAnno.replace('{anno}', etichetta(sceltaFinito.checked ? anno : inCorso));
+            });
+        }
+
+        modulo.addEventListener('change', aggiorna);
+        aggiorna();
+    });
+})();

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Iscrizioni;
 
+use App\Http\Requests\Iscrizioni\Concerns\ScegliAnnoTesseramento;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -12,6 +13,8 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class ApprovaRichiestaIscrizioneRequest extends FormRequest
 {
+    use ScegliAnnoTesseramento;
+
     public function authorize(): bool
     {
         return true;
@@ -26,7 +29,20 @@ class ApprovaRichiestaIscrizioneRequest extends FormRequest
             'genera_tessera' => ['nullable', 'boolean'],
             'genera_quota' => ['nullable', 'boolean'],
             'delibera_numero' => ['nullable', 'string', 'max:50'],
-            'delibera_data' => ['nullable', 'date'],
+            'delibera_data' => ['nullable', 'date_format:Y-m-d', 'after:1900-01-01', 'before_or_equal:'.now('Europe/Rome')->toDateString()],
+            ...$this->regoleAnno(),
         ];
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return $this->messaggiAnno();
+    }
+
+    /** @return array<string, string> */
+    public function attributes(): array
+    {
+        return ['delibera_numero' => 'numero della delibera', 'delibera_data' => 'data della delibera'];
     }
 }

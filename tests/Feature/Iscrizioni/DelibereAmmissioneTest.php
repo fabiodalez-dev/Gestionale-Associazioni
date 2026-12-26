@@ -26,6 +26,8 @@ class DelibereAmmissioneTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Le delibere delle prove sono del 2026: senza orologio fermo cambierebbe l'anno in corso
+        $this->travelTo('2026-06-15 10:00:00');
 
         Notification::fake();
 

@@ -627,6 +627,7 @@ class Flussi01_AdesioneAccountFlussiTest extends TestCase
 
     public function test_approvazione_con_delibera_e_tessera_crea_quota_tessera_storico_e_la_delibera_compare_nel_libro_soci_e_nelle_decisioni(): void
     {
+        $this->travelTo('2026-11-02 10:00:00');
         $this->associazione->forceFill(['costo_tessera' => 30.00])->save();
 
         $account = $this->accountVerificato(['nome' => 'Sara', 'cognome' => 'Bruni', 'email' => 'sara.bruni@example.com']);

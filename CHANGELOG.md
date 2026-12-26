@@ -7,6 +7,11 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 ### Novità
 
 - **Plugin.** Chi vuole aggiungere funzioni sue può farlo senza cambiare i file del gestionale: copia la cartella del plugin in `plugins/` e il super admin lo accende da «Plugin», nel menu di amministrazione. Gli aggiornamenti non toccano né il plugin né i suoi dati. Prima di accenderlo, e dopo ogni aggiornamento, il gestionale lo prova in un processo separato: se non funziona resta spento e la pagina dice perché. Se dà errore mentre si usa il gestionale si spegne da solo e tutto il resto continua. Un plugin può aggiungere pagine, voci nel menu, pulsanti nella scheda e nell'elenco dei soci e una voce nelle impostazioni; il super admin sceglie quali cariche lo possono usare. Come scriverne uno è in [docs/PLUGIN.md](docs/PLUGIN.md), con un plugin di esempio completo. **Un plugin può leggere i dati di tutte le associazioni dell'installazione**: si accendono solo quelli di chi si conosce (#206).
+- **Anno di quota e tessera quando la delibera è dell'anno prima.** Se la delibera di ammissione cade in un anno sociale già finito, per esempio il 10 ottobre con l'anno che comincia il 15, o il 30 dicembre registrata a gennaio, la seduta e «Approva» lo dicono e fanno scegliere per quale anno creare quota e tessera. In partenza è l'anno in corso, come prima. Per l'anno finito si scrive entro quando va pagata la quota, e la tessera nasce già scaduta. La scelta resta con la delibera: vale anche per gli esiti applicati più tardi. Una migration che aggiunge solo colonne (#268).
+
+### Correzioni
+
+- **Data della delibera nell'approvazione singola.** Non può più essere futura, come nella seduta (#268).
 
 ### Sicurezza
 

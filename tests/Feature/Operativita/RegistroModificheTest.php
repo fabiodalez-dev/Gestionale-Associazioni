@@ -33,6 +33,7 @@ use App\Models\Tutela;
 use App\Models\Utente;
 use App\Services\Privacy\AnonimizzaSocio;
 use Database\Seeders\RolesSeeder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -98,17 +99,22 @@ class RegistroModificheTest extends TestCase
         return Socio::factory()->create($extra + ['associazione_id' => $this->associazione->id, 'nome' => 'Mario', 'cognome' => 'Bassi', 'stato' => Socio::STATO_ATTIVO]);
     }
 
-    /** Una ricevuta con la sua riga nel registro, che la scrivono i servizi e non il modello. */
+    /** Una ricevuta con la sua riga nel registro. */
     private function ricevuta(?Socio $socio, ?Evento $evento): string
     {
-        $ricevuta = Ricevuta::factory()->create([
+        return $this->conRiga(Ricevuta::factory()->create([
             'associazione_id' => $this->associazione->id, 'anno' => 2026, 'importo' => 41,
             'quota_id' => $socio === null ? null : Quota::factory()->pagata()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id])->id,
             'prenotazione_id' => $evento === null ? null : Prenotazione::factory()->create(['associazione_id' => $this->associazione->id, 'evento_id' => $evento->id])->id,
-        ]);
-        activity()->performedOn($ricevuta)->event('created')->log('created');
+        ]));
+    }
 
-        return $ricevuta->id;
+    /** Ricevute e account non scrivono nel registro da soli: lo fanno i servizi. */
+    private function conRiga(Model $elemento): string
+    {
+        activity()->performedOn($elemento)->event('created')->log('created');
+
+        return (string) $elemento->getKey();
     }
 
     /**
@@ -414,7 +420,7 @@ class RegistroModificheTest extends TestCase
             $righe[$cognome] = [
                 $this->ricevuta($socio, null),
                 $this->ricevuta(null, $evento),
-                Account::factory()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Account', 'cognome' => $cognome, 'socio_id' => $socio->id])->id,
+                $this->conRiga(Account::factory()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Account', 'cognome' => $cognome, 'socio_id' => $socio->id])),
             ];
             $articolo = ArticoloMateriale::query()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Maglia '.$cognome]);
             ConsegnaMateriale::query()->create(['associazione_id' => $this->associazione->id, 'articolo_id' => $articolo->id, 'socio_id' => $socio->id]);

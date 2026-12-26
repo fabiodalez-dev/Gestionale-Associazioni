@@ -72,16 +72,17 @@ class EmailRecapitiTest extends EmailTestCase
     {
         $this->configuraSmtp();
         $anna = $this->socio('anna@example.com');
-        $this->socio('bruno@example.com');
+        // Non un nome: l'email inventata dell'amministratore, in alto nella pagina, può contenerlo
+        $this->socio('chi-riceve@example.com');
         $item = app(EmailService::class)->queueEmail($this->associazione->id, 'anna@example.com', 'Anna', 'Avviso', '<p>x</p>', $anna->id);
         $this->mock(TenantMailer::class, fn ($mock) => $mock->shouldReceive('send')->once()->andReturn(['success' => false, 'error' => '550 5.1.1 <anna@example.com>: User unknown']));
         app(EmailService::class)->processQueue($this->associazione);
 
         $this->assertSame(EmailQueue::STATUS_FAILED, $item->refresh()->status);
         $this->assertTrue($anna->refresh()->emailNonFunziona());
-        $this->assertSame(['bruno@example.com'], app(RecipientSelector::class)->recipients($this->associazione->id, 'all')->pluck('email')->all());
+        $this->assertSame(['chi-riceve@example.com'], app(RecipientSelector::class)->recipients($this->associazione->id, 'all')->pluck('email')->all());
         $this->actingAs($this->admin)->get(route('soci.show', $anna))->assertOk()->assertSee('Non funziona');
-        $this->get(route('email-recapiti.index'))->assertOk()->assertSee('anna@example.com')->assertDontSee('bruno@example.com');
+        $this->get(route('email-recapiti.index'))->assertOk()->assertSee('anna@example.com')->assertDontSee('chi-riceve@example.com');
 
         // Con l'indirizzo corretto si riparte da zero
         $anna->update(['email' => 'anna.nuova@example.com']);

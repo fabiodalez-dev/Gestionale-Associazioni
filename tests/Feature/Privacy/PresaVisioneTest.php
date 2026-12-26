@@ -275,6 +275,19 @@ class PresaVisioneTest extends TestCase
         $this->assertEqualsCanonicalizing(['nuovo@example.com', 'ultimo@example.com'], EmailQueue::allTenants()->pluck('to_email')->all());
     }
 
+    public function test_un_avviso_che_non_raggiunge_nessuno_resta_da_mandare(): void
+    {
+        $this->smtp();
+        $this->socio->update(['email' => null]);
+        $versione = $this->pubblica();
+        $avvisa = fn () => $this->come($this->admin)->post(route('privacy-registri.testi.avvisa', $versione));
+        $avvisa()->assertSessionHas('warning');
+        $this->assertNull($versione->fresh()->avviso_inviato_at);
+        $this->socio->update(['email' => 'anna@example.com']);
+        $avvisa()->assertSessionHas('success');
+        $this->assertSame(['anna@example.com'], EmailQueue::allTenants()->pluck('to_email')->all());
+    }
+
     public function test_una_versione_futura_gia_sostituita_non_si_legge(): void
     {
         $vale = $this->pubblica();

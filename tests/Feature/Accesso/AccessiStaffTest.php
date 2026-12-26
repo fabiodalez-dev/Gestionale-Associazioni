@@ -284,6 +284,7 @@ class AccessiStaffTest extends TestCase
         $iphone = SessioneStaff::query()->di($utente)->where('descrizione', 'Safari su iPhone')->firstOrFail();
         $this->entra('chrome', $utente);
         $this->da('chrome', 'DELETE', '/profilo/dispositivi/'.$iphone->id)->assertRedirect(route('profile.show').'#dispositivi');
+        $this->da('iphone', 'GET', '/dashboard')->assertRedirect(route('login'));
         $this->entra('iphone', $utente);
         Notification::assertSentToTimes($utente, NuovoDispositivoNotification::class, 1);
 

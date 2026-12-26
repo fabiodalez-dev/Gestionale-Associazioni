@@ -63,6 +63,8 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         ->name('viste-salvate.destroy');
 
     // ---- f.6 Registro modifiche (UI per spatie/activitylog) ----
-    Route::get('/registro-modifiche', RegistroModificheController::class)
+    Route::get('/registro-modifiche', [RegistroModificheController::class, 'index'])
         ->name('registro-modifiche.index');
+    Route::get('/registro-modifiche/export', [RegistroModificheController::class, 'export'])
+        ->name('registro-modifiche.export');
 });

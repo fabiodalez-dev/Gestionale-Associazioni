@@ -265,6 +265,13 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         static::forceDeleted(function (self $socio): void {
             app(DocumentoVerificaService::class)->annullaPerSocio($socio, $socio->documentiDaAnnullare);
             $socio->documentiDaAnnullare = null;
+
+            // Domanda rifiutata o account cancellato prima dell'ammissione: non è mai
+            // stato socio, e il registro delle modifiche non ne conserva i dati
+            if ($socio->stato === self::STATO_IN_ATTESA) {
+                DB::table('activity_log')->where('subject_type', $socio->getMorphClass())->where('subject_id', $socio->id)
+                    ->update(['attribute_changes' => json_encode(['old' => ['associazione_id' => $socio->associazione_id]]), 'properties' => null]);
+            }
         });
 
         // Presenze in sede (issue #52): anonimizzate subito quando il socio

@@ -4,6 +4,14 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Registro modifiche con tutte le attività.** La pagina mostrava dieci tipi di elemento: ora li mostra tutti, dalla prima nota alle riunioni, divisi per area. Ognuno vede solo le aree e le sedi che già vede nel gestionale: chi non ha la prima nota non sa nemmeno che ci sono dei movimenti. Accanto a ogni riga c'è il nome dell'elemento, con il collegamento se lo puoi aprire. Di documenti del socio, tutele, infortuni, schede riservate e altri dati delicati si leggono solo data, operatore e tipo di attività. Si filtra per area, tipo, operatore, azione e periodo, e con «CSV» si scarica quello che si vede. Il filtro «Prenotazione» non c'è più, perché le prenotazioni non si registravano (#215).
+
+### Correzioni
+
+- **Domande rifiutate e account cancellati.** Nel registro modifiche restavano nome, codice fiscale e recapiti di chi non era mai stato ammesso. Ora resta solo la traccia dell'eliminazione; le righe già scritte spariscono dopo 365 giorni, come le altre (#215).
+
 ## [0.15.0] - 2026-12-26
 
 Installazione e accessi: backup anche fuori dal server, doppio fattore per lo staff, testo più grande, mezzi e attrezzature, azioni esterne. 7 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione.

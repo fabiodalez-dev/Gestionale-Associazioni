@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSedeTramite;
 use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -72,6 +73,26 @@ class Turno extends Model
     public function isAperto(): bool
     {
         return $this->stato === self::STATO_APERTO;
+    }
+
+    /** Inizio con giorno e ora scritti nel turno, senza fuso. */
+    public function inizio(): CarbonImmutable
+    {
+        return CarbonImmutable::parse($this->data->toDateString().' '.$this->ora_inizio);
+    }
+
+    /** Gli orari dei turni sono italiani: si confrontano con l'ora italiana. */
+    public function iniziato(): bool
+    {
+        return $this->inizio()->lte(CarbonImmutable::parse(now('Europe/Rome')->toDateTimeString()));
+    }
+
+    /** Stesso giorno e almeno un minuto in comune. */
+    public function siSovrappone(self $altro): bool
+    {
+        $ora = fn (mixed $o): string => substr((string) $o, 0, 5);
+
+        return $this->data->isSameDay($altro->data) && $ora($this->ora_inizio) < $ora($altro->ora_fine) && $ora($this->ora_fine) > $ora($altro->ora_inizio);
     }
 
     /**

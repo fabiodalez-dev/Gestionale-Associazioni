@@ -54,6 +54,35 @@
         </div></div>
     @endif
 
+    @if ($scambi->isNotEmpty())
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold"><i class="bi bi-arrow-left-right me-1"></i>Sostituzioni</div>
+            <ul class="list-group list-group-flush">
+                @foreach ($scambi as $scambio)
+                    <li class="list-group-item">
+                        @if ($scambio->stato === \App\Models\ScambioTurno::CERCA)
+                            {{ $scambio->assegnazione->socio->nome_completo }} cerca un sostituto. Finché non lo trova il turno resta suo.
+                        @else
+                            {{ $scambio->sostituto?->nome_completo ?? 'Una persona di un\'altra sede' }} può prendere il turno di {{ $scambio->assegnazione->socio->nome_completo }}@if ($scambio->inCambio), che in cambio fa {{ $scambio->inCambio->turno->titolo }} del {{ $scambio->inCambio->turno->inizio()->format('d/m/Y H:i') }}@endif.
+                            @if ($scambio->stato === \App\Models\ScambioTurno::PROPOSTO)
+                                Aspettiamo la risposta di chi lascia il turno.
+                            @else
+                                @can('update', $turno)
+                                    <form method="POST" action="{{ route('turni.scambio', [$turno, $scambio]) }}" class="d-flex flex-wrap gap-2 mt-2">
+                                        @csrf
+                                        <input type="hidden" name="sostituto" value="{{ $scambio->sostituto_id }}">
+                                        <button type="submit" name="approva" value="1" class="btn btn-success">Approva il passaggio</button>
+                                        <button type="submit" name="approva" value="0" class="btn btn-outline-danger">Rifiuta</button>
+                                    </form>
+                                @endcan
+                            @endif
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <div class="row g-3">
         {{-- Volontari assegnati --}}
         <div class="col-lg-7">

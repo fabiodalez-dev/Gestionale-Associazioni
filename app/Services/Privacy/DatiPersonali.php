@@ -32,6 +32,7 @@ use App\Models\RichiestaIscrizione;
 use App\Models\RimborsoSpese;
 use App\Models\RispostaModulo;
 use App\Models\RubricaScheda;
+use App\Models\ScambioTurno;
 use App\Models\Sinistro;
 use App\Models\Socio;
 use App\Models\SquadraMembro;
@@ -149,6 +150,10 @@ class DatiPersonali
             'attestati_partecipazione' => $this->righe(AttestatoPartecipazione::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('created_at')->get()),
             'cariche' => $this->righe($socio->cariche()->orderBy('inizio')->get()),
             'mansioni' => $socio->mansioni()->pluck('nome')->all(),
+            // Senza dire chi era l'altra persona
+            'sostituzioni_turni' => ScambioTurno::query()->withoutGlobalScopes()->where(fn ($q) => $q->where('sostituto_id', $socio->id)->orWhereIn('assegnazione_id', $socio->turniAssegnazioni()->select('id')))
+                ->with(['assegnazione' => fn ($q) => $q->withoutGlobalScopes(), 'assegnazione.turno' => fn ($q) => $q->withoutGlobalScopes()])->orderBy('created_at')->get()
+                ->map(fn (ScambioTurno $s) => $this->riga($s, ['ruolo' => $s->sostituto_id === $socio->id ? 'sostituto' : 'cercava un sostituto', 'turno' => $s->assegnazione?->turno?->titolo, 'data' => $s->assegnazione?->turno?->data->toDateString()], ['sostituto_id', 'assegnazione_id', 'con_assegnazione_id']))->all(),
             'turni_volontariato' => $this->righe($socio->turniAssegnazioni()->get()),
             'prestiti_attrezzature' => $this->righe($socio->prestitiAttrezzature()->get()),
             'cessazioni' => $this->righe($socio->cessazioni()->get()),

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HaAllegati;
 use App\Models\Concerns\HasDefaultActivityLog;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -27,6 +28,9 @@ class Verbale extends Model implements HasMedia
         'Commissione',
     ];
 
+    /** I soli verbali che si possono mostrare a tutti i soci. */
+    public const ASSEMBLEE = ['Assemblea Ordinaria', 'Assemblea Straordinaria'];
+
     protected $table = 'verbali';
 
     protected $fillable = [
@@ -44,6 +48,7 @@ class Verbale extends Model implements HasMedia
         'approvato_da',
         'data_approvazione',
         'evento_id',
+        'visibile_ai_soci',
     ];
 
     protected function casts(): array
@@ -54,6 +59,7 @@ class Verbale extends Model implements HasMedia
             'data_riunione' => 'date',
             'approvato' => 'boolean',
             'data_approvazione' => 'date',
+            'visibile_ai_soci' => 'boolean',
         ];
     }
 
@@ -109,6 +115,17 @@ class Verbale extends Model implements HasMedia
     }
 
     /**
+     * Verbali di assemblea approvati che l'associazione mostra ai soci.
+     *
+     * @param  Builder<Verbale>  $query
+     * @return Builder<Verbale>
+     */
+    public function scopePerSoci(Builder $query): Builder
+    {
+        return $query->where('visibile_ai_soci', true)->where('approvato', true)->whereIn('tipo_riunione', self::ASSEMBLEE);
+    }
+
+    /**
      * Azzera lo stato di approvazione (usato alla modifica di un verbale
      * approvato: irrigidimento consigliato dalla spec §6).
      */
@@ -117,5 +134,7 @@ class Verbale extends Model implements HasMedia
         $this->approvato = false;
         $this->approvato_da = null;
         $this->data_approvazione = null;
+        // I soci leggono solo il testo approvato
+        $this->visibile_ai_soci = false;
     }
 }

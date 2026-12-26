@@ -27,6 +27,7 @@ use App\Models\Prenotazione;
 use App\Models\PrenotazioneSpazio;
 use App\Models\Proposta;
 use App\Models\Quota;
+use App\Models\RichiestaConsultazione;
 use App\Models\RichiestaInteressato;
 use App\Models\RichiestaIscrizione;
 use App\Models\RimborsoSpese;
@@ -115,6 +116,11 @@ class DatiPersonali
             'risposte_ai_moduli' => RispostaModulo::query()->withoutGlobalScopes()->with(['modulo' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->orderBy('created_at')->get()
                 ->map(fn (RispostaModulo $r) => ['modulo' => $r->modulo?->titolo, 'inviata_il' => $r->created_at?->toIso8601String(), 'risposte' => array_map(fn (array $v): array => ['domanda' => $v['etichetta'], 'risposta' => $v['valore']], array_values($r->dati)), 'informativa_accettata' => $r->informativa])->all(),
             'richieste_sui_dati' => $this->righe(RichiestaInteressato::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('ricevuta_il')->get()),
+            'richieste_di_consultazione' => [
+                ...$this->consultazioni('socio_id', $socio->id, false),
+                // Di quelle fatte da chi ha la tutela solo l'esistenza: il testo è di chi l'ha scritto
+                ...array_map(fn (array $r): array => array_diff_key($r, array_flip(['richiedente', 'dettagli', 'risposta'])), $this->consultazioni('socio_id', $socio->id, true)),
+            ],
             'infortuni' => $this->infortuni($socio),
             // Solo il lavoro svolto: chi ha ricevuto il servizio è un'altra persona
             'servizi_svolti' => Intervento::query()->withoutGlobalScopes()->with(['tipo' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->orderBy('data')->get()
@@ -276,6 +282,7 @@ class DatiPersonali
                 ->map(fn (RichiestaIscrizione $r) => $this->riga($r, [
                     'sedute' => $r->sedute->map(fn (CandidatoSeduta $c): array => ['delibera' => $c->seduta?->delibera_numero, 'esito' => $c->esito, 'motivo' => $c->motivo, 'voti' => $c->seduta === null ? null : $c->voti($c->seduta)])->all(),
                 ], ['gestita_da']))->all(),
+            'richieste_di_consultazione' => $this->consultazioni('account_id', $account->id),
         ];
 
         if (! $conIntestazione) {
@@ -297,6 +304,13 @@ class DatiPersonali
     {
         return PagamentoCumulativo::query()->withoutGlobalScopes()->with(['righe' => fn ($q) => $q->withoutGlobalScopes()])->where($colonna, $id)->whereNotNull('incassato_il')->orderBy('incassato_il')->get()
             ->map(fn (PagamentoCumulativo $p): array => ['codice' => $p->codice, 'importo' => $p->importo, 'metodo' => $p->gateway, 'data' => $p->incassato_il?->toIso8601String(), 'voci' => $p->righe->map->only(['descrizione', 'importo'])->all()])->values()->all();
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function consultazioni(string $colonna, string $id, ?bool $daTutore = null): array
+    {
+        return $this->righe(RichiestaConsultazione::query()->withoutGlobalScopes()->where($colonna, $id)
+            ->when($daTutore !== null, fn ($q) => $q->where('da_tutore', $daTutore))->orderBy('created_at')->get(), ['verbale_id', 'gestita_da']);
     }
 
     /** Percorso del documento caricato dentro l'archivio ZIP. */

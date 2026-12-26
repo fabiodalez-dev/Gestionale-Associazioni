@@ -5,7 +5,6 @@ namespace App\Http\Controllers\DocumentiVerbaliScadenze;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DocumentiVerbaliScadenze\SalvaVerbaleRequest;
 use App\Http\Requests\DocumentiVerbaliScadenze\StoreVerbaleFirmatarioRequest;
-use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\Riunione;
 use App\Models\Socio;
@@ -13,7 +12,7 @@ use App\Models\Utente;
 use App\Models\Verbale;
 use App\Models\VerbaleFirmatario;
 use App\Services\Struttura\ModelliDelibera;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Services\Verbali\PdfVerbale;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -94,6 +93,7 @@ class VerbaleController extends Controller
             'annoFiltro' => $annoFiltro,
             'anni' => $this->anniDisponibili(),
             'tipiRiunione' => Verbale::TIPI_RIUNIONE,
+            'assemblee' => Verbale::ASSEMBLEE,
             'soci' => $soci,
             'utenti' => $utenti,
             'eventi' => $eventi,
@@ -176,6 +176,27 @@ class VerbaleController extends Controller
         return redirect()->route('verbali.index')->with('success', 'Verbale approvato con successo!');
     }
 
+    /** Mostra ai soci un verbale di assemblea approvato, o lo toglie dalla loro area. */
+    public function visibilita(Request $request, Verbale $verbale): RedirectResponse
+    {
+        $this->authorize('update', $verbale);
+        $perSoci = (bool) $request->validate(['visibile_ai_soci' => ['required', 'boolean']])['visibile_ai_soci'];
+
+        // Riletto sotto blocco: intanto qualcuno può averlo modificato, e non è più approvato
+        $fatto = DB::transaction(function () use ($verbale, $perSoci): bool {
+            $verbale = Verbale::query()->lockForUpdate()->findOrFail($verbale->id);
+            if ($perSoci && (! $verbale->approvato || ! in_array($verbale->tipo_riunione, Verbale::ASSEMBLEE, true))) {
+                return false;
+            }
+
+            return $verbale->update(['visibile_ai_soci' => $perSoci]);
+        });
+
+        return $fatto
+            ? redirect()->route('verbali.index')->with('success', $perSoci ? 'I soci leggono il verbale nella loro area.' : 'Il verbale non è più visibile ai soci.')
+            : redirect()->route('verbali.index')->with('error', 'Ai soci si mostrano solo i verbali di assemblea approvati.');
+    }
+
     /**
      * Anni con verbali numerati (per il filtro della lista, f.17).
      *
@@ -242,22 +263,11 @@ class VerbaleController extends Controller
      * Export PDF del singolo verbale (estensione §6.4): template dedicato
      * con intestazione associazione e riquadro firme.
      */
-    public function pdf(Verbale $verbale): Response
+    public function pdf(Verbale $verbale, PdfVerbale $pdf): Response
     {
         $this->authorize('view', $verbale);
 
-        $verbale->load(['approvatoDa', 'firmatari.socio', 'firmatari.utente', 'evento']);
-
-        $associazione = Associazione::query()->find($verbale->associazione_id);
-
-        $pdf = Pdf::loadView('documenti-verbali-scadenze.verbali.pdf', [
-            'verbale' => $verbale,
-            'associazione' => $associazione,
-        ]);
-
-        $nomeFile = 'verbale-'.str($verbale->titolo)->slug()->limit(60, '').'-'.$verbale->data_riunione->format('Y-m-d').'.pdf';
-
-        return $pdf->download($nomeFile);
+        return $pdf->scarica($verbale);
     }
 
     // ----- Firmatari strutturati (estensione §6.2) -----

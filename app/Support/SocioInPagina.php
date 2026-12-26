@@ -1,0 +1,87 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Account;
+use App\Models\Associazione;
+use App\Models\Socio;
+use App\Models\Tutela;
+use Illuminate\Http\Request;
+
+/**
+ * Il socio di cui parla la pagina, da qualunque porta si entri: area soci,
+ * account del sito collegato al socio, account di chi ne ha la tutela. Le
+ * stesse pagine servono tutte e tre (routes/modules/pagine-dei-soci.php).
+ */
+final class SocioInPagina
+{
+    private function __construct(
+        public readonly Socio $socio,
+        public readonly ?Account $account,
+        public readonly ?Tutela $tutela,
+    ) {}
+
+    /** Chi è cessato, in attesa o solo tesserato riceve 404: queste pagine sono dei soci. */
+    public static function da(Request $request): self
+    {
+        if ($request->routeIs('area-soci.*')) {
+            $socio = $request->user('socio');
+            $account = $tutela = null;
+        } else {
+            /** @var Account $account */
+            $account = $request->user('account');
+            $tutela = $request->attributes->get(Tutela::class);
+            $socio = $tutela instanceof Tutela
+                ? $tutela->socio
+                : Socio::query()->withoutGlobalScope('sede')->where('associazione_id', $account->associazione_id)->find($account->socio_id);
+        }
+        abort_unless($socio instanceof Socio && $socio->partecipaAllaVitaSociale(), 404);
+
+        return new self($socio, $account, $tutela);
+    }
+
+    public function associazione(): Associazione
+    {
+        return $this->socio->associazione ?? abort(404);
+    }
+
+    /** Chi sta usando la pagina, con il minorenne per cui agisce. */
+    public function nome(): string
+    {
+        return $this->tutela !== null && $this->account !== null
+            ? $this->account->nome_completo.' (per '.$this->socio->nome_completo.')'
+            : $this->socio->nome_completo;
+    }
+
+    /**
+     * Una cosa scritta per questo socio l'ha scritta chi guarda? Il socio ritrova
+     * le sue da ogni porta, anche se nel frattempo ha chiuso l'account del sito;
+     * ogni tutore vede solo quelle scritte da sé.
+     */
+    public function scrittaDaMe(?string $accountId, bool $daTutore): bool
+    {
+        return $this->tutela === null ? ! $daTutore : $daTutore && $accountId === $this->account?->id;
+    }
+
+    /** La stessa pagina nella stessa area. */
+    public function rotta(string $nome, mixed $parametro = null): string
+    {
+        [$prefisso, $parametri] = match (true) {
+            $this->tutela !== null => ['pubblico.account.tutele.', [$this->associazione()->slug, $this->tutela]],
+            $this->account !== null => ['pubblico.account.', [$this->associazione()->slug]],
+            default => ['area-soci.', []],
+        };
+
+        return route($prefisso.$nome, $parametro === null ? $parametri : [...$parametri, $parametro]);
+    }
+
+    /**
+     * Dati che le viste membri/* si aspettano.
+     *
+     * @return array<string, mixed>
+     */
+    public function vista(): array
+    {
+        return ['pagina' => $this, 'socio' => $this->socio, 'associazione' => $this->associazione(), 'account' => $this->account, 'tutela' => $this->tutela];
+    }
+}

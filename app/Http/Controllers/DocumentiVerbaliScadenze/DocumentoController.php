@@ -11,7 +11,6 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -112,7 +111,7 @@ class DocumentoController extends Controller
     {
         $this->authorize('view', $documento);
 
-        return $this->rispostaDownload($documento);
+        return $documento->scarica();
     }
 
     /**
@@ -142,6 +141,20 @@ class DocumentoController extends Controller
         return back()->with('success', 'Documento pubblicato sulla pagina Trasparenza.');
     }
 
+    /** Mostra il documento ai soci nella loro area, o lo riporta interno. */
+    public function visibilita(Request $request, Documento $documento): RedirectResponse
+    {
+        $this->authorize('update', $documento);
+        $perSoci = (bool) $request->validate(['visibile_ai_soci' => ['required', 'boolean']])['visibile_ai_soci'];
+
+        if ($documento->pubblico) {
+            return back()->with('warning', 'Il documento è pubblico: lo vedono già tutti, anche i soci. Per riservarlo ai soci toglilo prima dalla Trasparenza.');
+        }
+        $documento->update(['visibile_ai_soci' => $perSoci]);
+
+        return back()->with('success', $perSoci ? 'I soci vedono il documento nella loro area.' : 'Il documento è di nuovo interno.');
+    }
+
     /**
      * Genera un link di download firmato temporaneo condivisibile
      * (miglioramento 16: URL temporanei al posto dei file pubblici legacy).
@@ -149,6 +162,10 @@ class DocumentoController extends Controller
     public function linkTemporaneo(Request $request, Documento $documento): RedirectResponse
     {
         $this->authorize('view', $documento);
+
+        if ($documento->visibile_ai_soci) {
+            return back()->with('error', 'Questo documento è per i soci: un link lo aprirebbe a chiunque. I soci lo trovano nella loro area.');
+        }
 
         $url = URL::temporarySignedRoute(
             'documenti.download-pubblico',
@@ -167,27 +184,10 @@ class DocumentoController extends Controller
     {
         /** @var Documento $documento */
         $documento = Documento::allTenants()->findOrFail($id);
+        // Un link creato prima che il documento diventasse «per i soci» non vale più
+        abort_if($documento->visibile_ai_soci, 404);
 
-        return $this->rispostaDownload($documento);
-    }
-
-    /**
-     * Risposta di download: media library se presente, altrimenti fallback
-     * sul percorso_file del disk privato (record migrati dal legacy).
-     */
-    private function rispostaDownload(Documento $documento): BinaryFileResponse|StreamedResponse
-    {
-        $media = $documento->getFirstMedia(Documento::COLLEZIONE_FILE);
-
-        if ($media !== null) {
-            return response()->download($media->getPath(), $documento->nome_file);
-        }
-
-        if ($documento->percorso_file !== '' && Storage::disk('local')->exists($documento->percorso_file)) {
-            return Storage::disk('local')->download($documento->percorso_file, $documento->nome_file);
-        }
-
-        abort(404, 'File non trovato.');
+        return $documento->scarica();
     }
 
     /**

@@ -1,10 +1,12 @@
 <?php
 
+use App\Http\Controllers\DocumentiVerbaliScadenze\ConsultazioneController;
 use App\Http\Controllers\DocumentiVerbaliScadenze\DocumentoController;
 use App\Http\Controllers\DocumentiVerbaliScadenze\DocumentoSocioController;
 use App\Http\Controllers\DocumentiVerbaliScadenze\ScadenzaController;
 use App\Http\Controllers\DocumentiVerbaliScadenze\VerbaleController;
 use App\Http\Controllers\FrontendPubblico\TrasparenzaController;
+use App\Http\Controllers\Membri\DocumentiSociController;
 use App\Http\Middleware\FrontendPubblico\RisolviTenantPubblico;
 use Illuminate\Support\Facades\Route;
 
@@ -32,6 +34,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::post('{documento}/link-temporaneo', [DocumentoController::class, 'linkTemporaneo'])->name('link-temporaneo');
         // Addendum Trasparenza: pubblica/rimuove il documento dal mini-sito
         Route::post('{documento}/trasparenza', [DocumentoController::class, 'trasparenza'])->name('trasparenza');
+        Route::post('{documento}/visibilita', [DocumentoController::class, 'visibilita'])->name('visibilita');
         Route::delete('{documento}', [DocumentoController::class, 'destroy'])->name('destroy');
     });
 
@@ -53,12 +56,21 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::post('{id}/ripristina', [VerbaleController::class, 'ripristina'])->name('ripristina');
         Route::delete('{id}/definitivo', [VerbaleController::class, 'eliminaDefinitivamente'])->name('elimina-definitivamente');
         Route::post('{verbale}/approva', [VerbaleController::class, 'approva'])->name('approva');
+        Route::post('{verbale}/visibilita', [VerbaleController::class, 'visibilita'])->name('visibilita');
         Route::get('{verbale}/pdf', [VerbaleController::class, 'pdf'])->name('pdf');
         Route::post('{verbale}/firmatari', [VerbaleController::class, 'storeFirmatario'])->name('firmatari.store');
         Route::post('{verbale}/firmatari/{firmatario}/firma', [VerbaleController::class, 'firmaFirmatario'])->name('firmatari.firma');
         Route::delete('{verbale}/firmatari/{firmatario}', [VerbaleController::class, 'destroyFirmatario'])->name('firmatari.destroy');
         Route::put('{verbale}', [VerbaleController::class, 'update'])->name('update');
         Route::delete('{verbale}', [VerbaleController::class, 'destroy'])->name('destroy');
+    });
+
+    // ----- Richieste dei soci di vedere i libri sociali -----
+    Route::prefix('consultazioni')->name('consultazioni.')->group(function () {
+        Route::get('/', [ConsultazioneController::class, 'index'])->name('index');
+        Route::put('/', [ConsultazioneController::class, 'impostazioni'])->name('impostazioni');
+        Route::get('{richiesta}', [ConsultazioneController::class, 'show'])->name('show');
+        Route::put('{richiesta}', [ConsultazioneController::class, 'update'])->name('update');
     });
 
     // ----- Scadenze (spec §3) -----
@@ -83,6 +95,10 @@ Route::get('condivisi/documenti/{id}', [DocumentoController::class, 'downloadPub
 Route::get('condivisi/documenti-socio/{id}', [DocumentoSocioController::class, 'downloadPubblico'])
     ->middleware('signed')
     ->name('documenti-socio.download-pubblico');
+
+Route::get('condivisi/copie/{id}', [DocumentiSociController::class, 'copia'])
+    ->middleware(['signed', 'throttle:30,1'])
+    ->name('consultazioni.copia');
 
 /*
 | Addendum Trasparenza — mini-sito pubblico (/a/{slug}): elenco dei

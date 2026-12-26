@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\AnagraficaPro;
 
+use App\Exports\AnagraficaPro\LibroSociSheet;
+use App\Exports\AnagraficaPro\SociSheet;
 use App\Models\Associazione;
 use App\Models\Quota;
 use App\Models\Socio;
@@ -9,6 +11,7 @@ use App\Models\Tessera;
 use App\Models\Utente;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Spatie\Activitylog\Models\Activity;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Tests\TestCase;
 
@@ -64,6 +67,22 @@ class ExportImportTest extends TestCase
             '.xlsx',
             (string) $response->headers->get('Content-Disposition')
         );
+    }
+
+    public function test_chi_non_e_ammesso_resta_fuori_dai_fogli_e_dal_conto(): void
+    {
+        foreach (['Attivi' => Socio::STATO_ATTIVO, 'Cessati' => Socio::STATO_RADIATO, 'Attesa' => Socio::STATO_IN_ATTESA, 'Pagamento' => Socio::STATO_IN_ATTESA_DI_PAGAMENTO, 'Respinti' => Socio::STATO_NON_AMMESSO] as $cognome => $stato) {
+            Socio::factory()->create(['associazione_id' => $this->associazione->id, 'cognome' => $cognome, 'stato' => $stato, 'data_iscrizione' => '2026-01-10']);
+        }
+
+        // Nel libro soci solo chi è stato ammesso, con i numeri di seguito
+        $libro = (new LibroSociSheet($this->associazione))->collection();
+        $this->assertEqualsCanonicalizing(['Attivi', 'Cessati'], $libro->pluck(2)->all());
+        $this->assertSame([1, 2], $libro->pluck(0)->all());
+        $this->assertSame(['Attesa', 'Attivi', 'Cessati', 'Pagamento'], (new SociSheet($this->associazione))->query()->pluck('cognome')->all());
+
+        $this->actingAs($this->admin)->get('/export-import/export?anno=2026')->assertOk();
+        $this->assertSame(4, Activity::query()->where('event', 'esportato')->sole()->properties['righe']);
     }
 
     /**

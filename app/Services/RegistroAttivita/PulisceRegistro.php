@@ -45,7 +45,16 @@ class PulisceRegistro extends CleanActivityLogAction
         return $quante;
     }
 
-    /** Scrive l'associazione nelle righe vecchie che la pulizia sta per guardare. */
+    /**
+     * Prima di eliminare un'associazione: le righe vecchie non dicono di chi
+     * sono, e senza saperlo non se ne andrebbero con lei.
+     */
+    public function preparaEliminazione(Associazione $associazione): void
+    {
+        $this->attribuisci($associazione->id, now()->addSecond()->toDateTimeString());
+    }
+
+    /** Scrive l'associazione nelle righe vecchie che si stanno per guardare. */
     private function attribuisci(string $associazioneId, string $limite): void
     {
         foreach ($this->tipi($limite, fn (Builder $q) => $q->whereNull('associazione_id')) as $classe) {

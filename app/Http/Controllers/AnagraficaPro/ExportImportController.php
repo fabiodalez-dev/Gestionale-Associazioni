@@ -66,7 +66,7 @@ class ExportImportController extends Controller
             $anno = $annoCorrente;
         }
 
-        Annota::esportazione(Socio::class, "Anagrafica completa {$anno} (Excel)", Socio::forAssociazione($associazione->id));
+        Annota::esportazione(Socio::class, "Anagrafica completa {$anno} (Excel)", Socio::forAssociazione($associazione->id)->ammessi());
 
         return Excel::download(
             new AnagraficaProExport($associazione, $anno, $request->user()->can('viewAny', Quota::class)),

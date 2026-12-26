@@ -278,7 +278,7 @@ class TessereEmessePrimaTest extends TestCase
         $prima = $senzaAnno();
 
         $testo = "Per un socio passano all'anno prima anche gli anni precedenti, fino al 2023/2024.";
-        $this->pagina()->assertSee('Passare al 2025/2026 tessere e quote di 2 soci? '.$testo)->assertSee($testo.' Ogni tessera');
+        $this->pagina()->assertSee('Passare al 2025/2026 tessere e quote di 2 soci? '.$testo)->assertSee($testo.' Lo spostamento non si può annullare')->assertSee($testo.' Ogni tessera');
         $this->scegli('anno_prima')->assertSessionHas('success', "Passati all'anno prima: tessere 5, quote 4. Anche gli anni precedenti per un socio, fino al 2023/2024. Questi soci ora possono rinnovare.");
 
         $this->assertSame([[2023, 2024, 2025], [2023, 2024, 2025]], $this->anni($socio));

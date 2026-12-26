@@ -18,6 +18,7 @@ use App\Models\EventoPartecipante;
 use App\Models\FatturaEmessa;
 use App\Models\ModelloEsportazione;
 use App\Models\Movimento;
+use App\Models\NotaSocio;
 use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\Ricevuta;
@@ -522,8 +523,30 @@ class RegistroModificheTest extends TestCase
 
         $this->pagina($this->admin)->assertSee('Richiesta dei dati')->assertDontSee('Sparita')->assertDontSee('3334445555');
         $this->assertStringNotContainsString('Sparita', $this->csv($this->admin));
+        // Lo stesso per una pre-iscrizione approvata e mai pagata
+        $daPagare = $this->socio(['nome' => 'Elio', 'cognome' => 'Sparito', 'stato' => Socio::STATO_IN_ATTESA_DI_PAGAMENTO, 'telefono' => '3337778888']);
+        $nota = NotaSocio::query()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $daPagare->id, 'autore_id' => $this->admin->id, 'testo' => 'Ha saltato il colloquio']);
+        $this->pagina($this->admin)->assertSee('Elio Sparito')->assertSee('Ha saltato il colloquio');
+        $daPagare->forceDelete();
+        $this->pagina($this->admin)->assertDontSee('Sparito')->assertDontSee('3337778888')->assertDontSee('Ha saltato il colloquio');
+        $this->assertStringNotContainsString('colloquio', $this->csv($this->admin));
+        $this->assertTrue(collect($this->pagina($this->admin, ['modello' => 'Nota socio'])->viewData('attivita')->items())->contains('subject_id', $nota->id));
         // Resta la traccia dell'eliminazione, senza dati
         $this->assertTrue(collect($this->pagina($this->admin, ['azione' => 'deleted'])->viewData('attivita')->items())->contains('subject_id', $inAttesa->id));
+    }
+
+    public function test_il_filtro_azione_trova_tutto_cio_che_ha_la_stessa_etichetta(): void
+    {
+        $socio = $this->socio();
+        foreach (['esportato', 'esportazione', 'dati_personali_esportati', 'scaricato', 'dati_personali_scaricati', 'eliminato', 'consultato'] as $evento) {
+            activity()->causedBy($this->admin)->performedOn($socio)->event($evento)->log('Prova');
+        }
+        $trovati = fn (string $azione): array => collect($this->pagina($this->admin, ['azione' => $azione])->viewData('attivita')->items())->pluck('event')->sort()->values()->all();
+
+        $this->assertSame(['dati_personali_esportati', 'esportato', 'esportazione'], $trovati('esportato'));
+        $this->assertSame(['dati_personali_scaricati', 'scaricato'], $trovati('scaricato'));
+        $this->assertSame(['eliminato'], $trovati('deleted'));
+        $this->assertSame(['created'], array_values(array_unique($trovati('created'))));
     }
 
     public function test_filtra_per_area_e_per_giorno_italiano(): void

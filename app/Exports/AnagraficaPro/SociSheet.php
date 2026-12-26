@@ -26,6 +26,7 @@ class SociSheet implements FromQuery, ShouldAutoSize, WithHeadings, WithMapping,
     public function query(): Builder
     {
         return Socio::forAssociazione($this->associazione->id)
+            ->ammessi()
             ->with(['tipoSocio', 'categoriaSocio', 'sede', 'ultimaTessera'])
             ->orderBy('cognome')
             ->orderBy('nome');

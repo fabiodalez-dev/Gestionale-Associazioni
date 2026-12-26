@@ -422,6 +422,7 @@ class AttivitaRegistrateTest extends EmailTestCase
         $riga = $this->sola('esportato');
         $this->assertSame([$testo, $righe, $filtri], [$riga->description, $riga->properties['righe'] ?? null, $riga->properties['filtri'] ?? []]);
         $this->controlla($riga, $tipo, $this->admin);
+        $this->assertStringStartsWith($testo, (string) $this->nelRegistro($this->admin, $riga)['testo']);
     }
 
     /** @return array<string, array{0: list<string>, 1: Closure(self, string): string}> */
@@ -622,6 +623,7 @@ class AttivitaRegistrateTest extends EmailTestCase
         $riga = $this->sola('inviato');
         $this->assertSame(['oggetto' => $oggetto, 'destinatari' => $destinatari], $riga->attribute_changes['attributes']);
         $this->controlla($riga, $tipo, $this->admin);
+        $this->assertSame(['oggetto' => $oggetto, 'destinatari' => (string) $destinatari], array_column($this->nelRegistro($this->admin, $riga)['campi'], 'dopo', 'campo'));
     }
 
     public function test_se_non_parte_niente_non_c_e_la_riga(): void

@@ -4,6 +4,7 @@ namespace App\Exports\AnagraficaPro;
 
 use App\Models\Associazione;
 use App\Models\Socio;
+use App\Services\Registro\LibroSociService;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -30,6 +31,7 @@ class LibroSociSheet implements FromCollection, ShouldAutoSize, WithHeadings, Wi
     public function collection(): Collection
     {
         return Socio::forAssociazione($this->associazione->id)
+            ->whereNotIn('stato', LibroSociService::STATI_ESCLUSI)
             ->orderBy('data_iscrizione')
             ->orderBy('created_at')
             ->get()

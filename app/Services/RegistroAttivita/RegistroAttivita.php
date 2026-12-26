@@ -35,7 +35,7 @@ use Spatie\Activitylog\Models\Activity;
  */
 final class RegistroAttivita
 {
-    /** Azioni offerte dal filtro. */
+    /** Azioni offerte dal filtro: ognuna trova tutte quelle con la stessa etichetta. */
     public const AZIONI = ['created', 'updated', 'deleted', 'restored', 'riaperto', 'scaricato', 'esportato', 'inviato', 'cariche_cambiate', 'domanda_approvata', 'domanda_rifiutata'];
 
     public const ETICHETTE_AZIONI = [
@@ -134,7 +134,7 @@ final class RegistroAttivita
                     $q->orWhere(fn (Builder $w) => $this->righe($w, $tipo));
                 }
             })
-            ->when($filtri['azione'] !== '', fn (Builder $q) => $q->where('event', $filtri['azione']))
+            ->when($filtri['azione'] !== '', fn (Builder $q) => $q->whereIn('event', array_keys(self::ETICHETTE_AZIONI, self::ETICHETTE_AZIONI[$filtri['azione']], true)))
             ->when($filtri['utente_id'] !== '', fn (Builder $q) => $q->where('causer_type', Utente::class)->where('causer_id', $filtri['utente_id']))
             ->when($filtri['dal'] !== '', fn (Builder $q) => $q->where('created_at', '>=', $mezzanotte($filtri['dal'])->utc()))
             ->when($filtri['al'] !== '', fn (Builder $q) => $q->where('created_at', '<', $mezzanotte($filtri['al'])->addDay()->utc()));
@@ -162,6 +162,8 @@ final class RegistroAttivita
             $etichetta = $this->etichetta($riga);
             $tipo = $this->tipi[$etichetta];
             $scheda = ($schede[$etichetta] ?? null)?->get((string) $riga->subject_id);
+            // Di un elenco esportato o di un invio a più persone il testo non dice niente dei singoli
+            $chiuso = $tipo->riservato && ($riga->subject_id !== null || ! in_array($riga->event, ['esportato', 'inviato'], true));
             $presentate[$riga->id] = [
                 'data' => (string) $riga->created_at?->timezone(OraItaliana::FUSO)->format('d/m/Y H:i:s'),
                 'operatore' => $this->operatore($riga, $tipo),
@@ -169,11 +171,11 @@ final class RegistroAttivita
                 'colore' => self::COLORI[$riga->event] ?? 'secondary',
                 'area' => $this->areaDi($etichetta),
                 'tipo' => $etichetta,
-                'nome' => $tipo->riservato ? null : $this->nome($tipo, $scheda, $riga),
+                'nome' => $chiuso ? null : $this->nome($tipo, $scheda, $riga),
                 'url' => $scheda === null ? null : $this->url($tipo, $scheda),
-                'riservato' => $tipo->riservato,
-                'testo' => $tipo->riservato ? null : $this->testo($riga, $scheda),
-                'campi' => $tipo->riservato ? [] : $this->campi($tipo, $riga),
+                'riservato' => $chiuso,
+                'testo' => $chiuso ? null : $this->testo($riga, $scheda),
+                'campi' => $chiuso ? [] : $this->campi($tipo, $riga),
             ];
         }
 

@@ -68,7 +68,7 @@ Requisiti del server e configurazione del database: lo schema viene iniettato ne
 ![Statistiche annuali](docs/screenshots/statistiche.png)
 
 ### Organizzazione
-Riunioni, volontari e turni, contatti; spazi prenotabili dai soci, anche a pagamento, posizioni da volontario sul sito, sostituzioni e scambi di turno. Inoltre: controlli delle attrezzature, mezzi e fogli di viaggio.
+Riunioni, volontari e turni, contatti; spazi prenotabili dai soci, anche a pagamento, posizioni da volontario sul sito, sostituzioni e scambi di turno. Inoltre: controlli delle attrezzature, mezzi e fogli di viaggio, più documenti nel cestino insieme.
 
 ![Riunioni del direttivo](docs/screenshots/riunioni.png)
 ![Volontari e turni](docs/screenshots/volontari-turni.png)
@@ -94,7 +94,7 @@ Riunioni, volontari e turni, contatti; spazi prenotabili dai soci, anche a pagam
 Anagrafica completa con stati (in attesa, attivo, sospeso, radiato…), tipi e categorie, sedi, tag, gruppi dinamici, filtri salvati, ricerca globale ⌘K, note interne, storico attività, documenti del socio, foto. **Campi personalizzati** di nove tipi (testo, email, telefono, numero, data, url, area di testo, scelta, casella) con validazione per tipo, obbligatorietà separata per segreteria e modulo pubblico, modificabili anche con dati già inseriti. Dati di nascita ricavati dal codice fiscale, città, provincia e CAP dal dataset dei comuni, ricerca globale anche per telefono, tessera e QR. Import CSV/Excel con mappatura delle colonne, anteprima, aggiornamento dei soci già presenti, avanzamento a blocchi e storico delle importazioni con il CSV degli errori da reimportare, export CSV/Excel, rilevazione e unione dei duplicati, azioni in blocco, nuclei familiari, soci minorenni con tutore, cestino con ripristino, registro delle modifiche per area, con esportazioni, invii, cambi di cariche, durata a scelta ed esportazione CSV, controllo di integrità dei dati con riparazione guidata.
 
 ### Iscrizioni dal sito
-Ogni associazione costruisce il proprio modulo (`/a/{slug}/iscriviti`): campi standard da mostrare o nascondere, campi personalizzati, obbligatorietà, testi e consensi. La richiesta crea un socio preiscritto e arriva agli admin con tutti i dati della persona in vista; approvazione con delibera, tessera e quota in un clic (email di benvenuto con link di pagamento), oppure rifiuto motivato. Modalità diretta senza approvazione. Preiscrizione da QR di invito, anche senza account. Richieste di modifica dati dall'area soci con approvazione. Sito e moduli anche in **inglese, tedesco, francese e spagnolo**, a scelta dell'associazione.
+Ogni associazione costruisce il proprio modulo (`/a/{slug}/iscriviti`): campi standard da mostrare o nascondere, campi personalizzati, obbligatorietà, testi e consensi. La richiesta crea un socio preiscritto e arriva agli admin con tutti i dati della persona in vista; approvazione con delibera, tessera e quota in un clic (email di benvenuto con link di pagamento), oppure rifiuto motivato. Modalità diretta senza approvazione. Preiscrizione da QR di invito, anche senza account. Richieste di modifica dati dall'area soci con approvazione. Sito e moduli anche in **inglese, tedesco, francese e spagnolo**, a scelta dell'associazione. Inoltre: domande su carta nella stessa seduta di ammissione, con ricorso e scheda «Non ammesso».
 
 ### Tessere e rinnovi
 Tessere con numero progressivo, QR e PDF da template configurabile in A4, CR80 o A4 da 10 biglietti, verifica pubblica (HTML e JSON), scanner, kiosk, lettori di codici USB, ricerca per nome e file dei lettori offline per il check-in, ruolo Addetto check-in, registro delle presenze in sede con kiosk all'ingresso, tessere automatiche all'approvazione. L'anno può essere quello solare o un anno sociale con giorno e mese di inizio scelti dall'associazione. Rinnovo dall'area soci con pagamento online, campagna rinnovi con email personalizzate e promemoria multi-step, apertura del nuovo anno sociale con generazione delle quote, stampa massiva (in coda oltre le 500 tessere, con il link allo ZIP), storico tesseramento esportabile.
@@ -230,6 +230,19 @@ php artisan app:aggiorna --pacchetto=/percorso/gestionale-associazioni-vX.Y.Z.zi
 ```
 
 Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni versione sono nel [CHANGELOG](CHANGELOG.md).
+
+### Aggiornare alla 0.16.0
+
+È una versione funzionale, con 2 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:
+
+- **l'anno sociale non cambia da solo**: chi non lo sceglie in Configurazioni → Tesseramento non vede differenze. Se cambi la data ad anno iniziato, la pagina ti chiede per che anno valgono le tessere già emesse: finché non scegli, quei soci non si possono rinnovare. Se scegli l'anno prima, si spostano anche gli anni precedenti di chi è socio da più tempo, e con loro le statistiche e i totali per anno. Fai prima un backup;
+- **le domande su carta** entrano nella seduta di ammissione dopo che ne scrivi la data in «Richieste iscrizione». Chi non ha un'email va avvisato a mano dell'esito;
+- **chi è respinto si può conservare come «Non ammesso»**: controlla il tempo in Registri privacy → Conservazione (12 mesi in partenza). Nessuna scheda si cancella da sola;
+- **il registro modifiche mostra molto di più**, a ognuno solo le aree e le sedi che già vede. Cambi di cariche, esportazioni e invii si registrano da questa versione in poi. Le attività si conservano 365 giorni, come prima: la durata si cambia in fondo alla pagina;
+- **la dettatura vocale è spenta**. Funziona solo su computer, con Chrome dalla 139 o Firefox dalla 160, e scarica il riconoscimento della lingua sul dispositivo. È stata provata con un riconoscimento simulato, non con un microfono vero: provala prima di proporla agli altri;
+- **nessun comando nuovo nello scheduler**: con il cron di `schedule:run` già attivo non c'è niente da configurare.
+
+L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
 
 ### Aggiornare alla 0.15.0
 

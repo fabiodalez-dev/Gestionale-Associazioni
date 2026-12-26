@@ -128,19 +128,37 @@ class AnonimizzaSocio
     /** Toglie dal registro delle modifiche i valori della scheda e delle righe che si cancellano. */
     private function pulisciRegistro(Socio $socio): void
     {
-        $this->pulisciRighe($socio->getMorphClass(), [$socio->id]);
-        foreach ([...self::DA_CANCELLARE, ...self::CON_FILE, ...array_keys(self::DA_SVUOTARE)] as $modello) {
-            if (in_array(HasDefaultActivityLog::class, class_uses_recursive($modello), true)) {
-                foreach ($modello::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->toBase()->pluck('id')->chunk(500) as $ids) {
-                    $this->pulisciRighe((new $modello)->getMorphClass(), $ids->values()->all());
-                }
-            }
+        foreach ($this->righeNelRegistro($socio) as $tipo => $ids) {
+            $this->pulisciRighe($tipo, $ids);
         }
     }
 
-    /** @param  list<string>  $ids */
-    private function pulisciRighe(string $tipo, array $ids): void
+    /**
+     * La scheda e le righe collegate che scrivono nel registro delle modifiche.
+     *
+     * @return array<string, list<string>> tipo di riga => id
+     */
+    public function righeNelRegistro(Socio $socio): array
     {
-        DB::table('activity_log')->where('subject_type', $tipo)->whereIn('subject_id', $ids)->update(['attribute_changes' => null, 'properties' => null]);
+        $righe = [$socio->getMorphClass() => [$socio->id]];
+        foreach ([...self::DA_CANCELLARE, ...self::CON_FILE, ...array_keys(self::DA_SVUOTARE)] as $modello) {
+            if (in_array(HasDefaultActivityLog::class, class_uses_recursive($modello), true)) {
+                $righe[(new $modello)->getMorphClass()] = array_values($modello::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->toBase()->pluck('id')->all());
+            }
+        }
+
+        return $righe;
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @param  string|null  $associazioneId  da lasciare nelle righe di elementi eliminati, che non dicono più di chi sono
+     */
+    public function pulisciRighe(string $tipo, array $ids, ?string $associazioneId = null): void
+    {
+        $valori = $associazioneId === null ? null : json_encode(['old' => ['associazione_id' => $associazioneId]]);
+        foreach (array_chunk($ids, 500) as $blocco) {
+            DB::table('activity_log')->where('subject_type', $tipo)->whereIn('subject_id', $blocco)->update(['attribute_changes' => $valori, 'properties' => null]);
+        }
     }
 }

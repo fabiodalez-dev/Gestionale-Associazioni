@@ -54,14 +54,10 @@ class PluginProva extends Command
                 throw new PluginNonValido('La migration '.basename($file).' deve finire con «return new class extends Migration».');
             }
         }
-<<<<<<< HEAD
-        $this->rotteProtette($nome);
+        $this->rotteProtette($carica->rotteDellaProva());
         if (($errori = app(Agganci::class)->errori()) !== []) {
             throw new PluginNonValido(implode(' ', $errori));
         }
-=======
-        $this->rotteProtette($carica->rotteDellaProva());
->>>>>>> feat/plugin-pagina
     }
 
     /**

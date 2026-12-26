@@ -7,6 +7,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 ### Novità
 
 - **Tag delle associazioni.** Chi gestisce più associazioni le può raggruppare: da «Associazioni → Tag» il super admin crea un tag, per esempio «Sportive» o «Provincia di Padova», e spunta quelle che ne fanno parte. Un'associazione può averne più di uno, si scelgono anche dalla sua scheda, e l'elenco si filtra per tag. I tag li vede solo il super admin e non escono con l'esportazione di un'associazione. Una migration che aggiunge solo tabelle.
+- **Plugin solo per alcune associazioni.** In «Plugin» il super admin sceglie, per ognuno, se vale in tutte le associazioni o solo in alcune: quelle di uno o più tag, quelle spuntate una per una, o entrambe. Chi entra in un tag riceve i suoi plugin, chi esce li perde. Dove un plugin non vale spariscono voci di menu, pulsanti e permessi, e le sue pagine non si aprono nemmeno scrivendo l'indirizzo, anche per il super admin che sta lavorando in quell'associazione; i dati già scritti restano. Eliminando l'ultimo tag scelto il plugin non vale più per nessuno, e la pagina dei tag lo dice prima. I plugin già accesi restano attivi in tutte. La scelta decide chi usa il plugin, non che cosa può leggere il suo codice. Una migration che aggiunge solo una tabella.
 
 ## [0.17.0] - 2026-12-26
 

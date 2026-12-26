@@ -6,6 +6,7 @@ use App\Exports\StoricoTesseramentoExport;
 use App\Http\Controllers\Controller;
 use App\Models\Quota;
 use App\Models\Socio;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\Rinnovi\StoricoTesseramentoService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
@@ -29,6 +30,8 @@ class StoricoTesseramentoController extends Controller
         $this->authorize('view', $socio);
 
         $slug = Str::slug($socio->cognome.'-'.$socio->nome) ?: 'socio';
+
+        Annota::esportazione($socio, 'Storico del tesseramento');
 
         return Excel::download(
             new StoricoTesseramentoExport($socio, $this->storico, (bool) $request->user()?->can('viewAny', Quota::class)),

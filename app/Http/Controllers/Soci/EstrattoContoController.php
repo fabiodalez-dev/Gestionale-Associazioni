@@ -10,6 +10,7 @@ use App\Models\Quota;
 use App\Models\Socio;
 use App\Services\Economia\EstrattoContoService;
 use App\Services\Pagamenti\RicevutaService;
+use App\Services\RegistroAttivita\Annota;
 use App\Support\CellaSicura;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -80,6 +81,8 @@ class EstrattoContoController extends Controller
     {
         $this->authorize('view', $socio);
         $this->authorize('viewAny', Quota::class);
+
+        Annota::esportazione($socio, 'Estratto conto');
 
         return self::csv($this->estrattoConto->righe($socio), $socio);
     }

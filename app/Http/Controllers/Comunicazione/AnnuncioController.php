@@ -9,6 +9,7 @@ use App\Models\Evento;
 use App\Models\Socio;
 use App\Notifications\Comunicazione\ConvocazioneAssembleaNotification;
 use App\Services\Email\EmailHtmlSanitizer;
+use App\Services\RegistroAttivita\Annota;
 use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
@@ -131,6 +132,7 @@ class AnnuncioController extends Controller
         Notification::send($soci, new ConvocazioneAssembleaNotification($annuncio));
 
         $annuncio->forceFill(['convocazione_inviata_at' => now()])->save();
+        Annota::invio($annuncio, 'Convocazione: '.$annuncio->titolo, $soci->count());
 
         return redirect()
             ->route('annunci.index')

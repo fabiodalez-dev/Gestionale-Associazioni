@@ -47,8 +47,9 @@ class EsportaConModello
      * @param  Builder<T>  $query  con un ordine stabile
      * @param  Closure(T): ?Socio  $socio  il socio della riga, con la tessera e i tesseramenti da mostrare
      * @param  string  $relazione  percorso dalla riga al socio, vuoto se la riga è il socio
+     * @param  array<string, mixed>  $filtri  per il registro modifiche: nome => valore usato, di cui resta solo il nome
      */
-    public function scarica(ModelloEsportazione $modello, Builder $query, Closure $socio, string $relazione = ''): Response
+    public function scarica(ModelloEsportazione $modello, Builder $query, Closure $socio, string $relazione = '', array $filtri = []): Response
     {
         $associazione = Associazione::query()->find($modello->associazione_id);
         $annoSociale = AnnoSociale::per($associazione);
@@ -63,7 +64,7 @@ class EsportaConModello
             ->applyScopes();
 
         activity('accessi')->causedBy(auth()->user())->performedOn($modello)->event('esportato')
-            ->withProperties(['associazione_id' => $modello->associazione_id, 'righe' => (clone $query)->toBase()->getCountForPagination()])
+            ->withProperties(['associazione_id' => $modello->associazione_id, 'righe' => (clone $query)->toBase()->getCountForPagination(), 'filtri' => array_keys(array_filter($filtri))])
             ->log("Soci esportati con il modello «{$modello->nome}»");
 
         $righe = fn (): Generator => $this->righe($modello, $query, $socio, $annoSociale, $vuoti);

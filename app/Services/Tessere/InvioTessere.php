@@ -9,6 +9,7 @@ use App\Services\Email\DefaultEmailTemplates;
 use App\Services\Email\EmailLayout;
 use App\Services\Email\EmailPlaceholders;
 use App\Services\Email\EmailService;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\Soci\SocioActivityLogger;
 use App\Settings\WalletSettings;
 use Illuminate\Support\Collection;
@@ -79,6 +80,8 @@ class InvioTessere
                 $esclusi[] = ['tessera' => $tessera->id, 'nome' => (string) $tessera->socio?->nome_completo, 'motivo' => $motivo];
             }
         }
+
+        Annota::invio(Tessera::class, 'Invio delle tessere', $inCoda);
 
         return ['in_coda' => $inCoda, 'esclusi' => $esclusi];
     }

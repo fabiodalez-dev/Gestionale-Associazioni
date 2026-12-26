@@ -11,6 +11,7 @@ use App\Models\SedutaAmmissione;
 use App\Models\Utente;
 use App\Services\Iscrizioni\AllegatoAmmissioni;
 use App\Services\Iscrizioni\SedutaAmmissioni;
+use App\Services\RegistroAttivita\Annota;
 use App\Support\PerimetroSedi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -98,6 +99,8 @@ class SedutaAmmissioneController extends Controller
         $this->consenti('view', $riunione);
         $seduta = $this->seduta($riunione);
         abort_unless($seduta->candidati()->exists(), 404);
+
+        Annota::esportazione($seduta, 'Elenco delle domande della seduta', $seduta->candidati()->count());
 
         return response($this->allegato->pdf($seduta), 200, [
             'Content-Type' => 'application/pdf',

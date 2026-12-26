@@ -1,3 +1,4 @@
+@use('App\Settings\RegistroSettings')
 @extends('layouts.app')
 
 @section('title', 'Registro modifiche - '.session('app_name', config('app.name')))
@@ -146,4 +147,40 @@
             {{ $attivita->links() }}
         </div>
     @endif
+
+    @can('manageSettings', $associazione)
+        @php($giorni = $associazione->impostazioni(RegistroSettings::class)->giorni)
+        <section class="card mt-4" aria-labelledby="durata-registro">
+            <div class="card-body">
+                <h2 class="h5" id="durata-registro">Per quanto tempo si conservano le attività</h2>
+                <p class="text-muted small">Quelle più vecchie si cancellano ogni notte e non si recuperano. Da {{ RegistroSettings::MINIMO }} a {{ RegistroSettings::MASSIMO }} giorni (10 anni); all'inizio sono {{ RegistroSettings::PREDEFINITI }}.</p>
+                @if (session('riduzione_registro'))
+                    @php($riduzione = session('riduzione_registro'))
+                    <div class="alert alert-warning" role="alert">
+                        <p>Con {{ $riduzione['giorni'] }} giorni invece di {{ $giorni }} {{ $riduzione['attivita'] === 1 ? 'si cancella 1 attività' : 'si cancellano '.number_format($riduzione['attivita'], 0, ',', '.').' attività' }}. Se ti servono, scarica prima il CSV.</p>
+                        <form method="POST" action="{{ route('registro-modifiche.conservazione') }}" class="d-flex flex-wrap gap-2">
+                            @csrf
+                            @method('PUT')
+                            <input type="hidden" name="giorni" value="{{ $riduzione['giorni'] }}">
+                            <input type="hidden" name="conferma" value="{{ $riduzione['giorni'] }}">
+                            <button type="submit" class="btn btn-danger">Riduci e cancella</button>
+                            <a href="{{ route('registro-modifiche.index') }}" class="btn btn-outline-secondary">Lascia {{ $giorni }} giorni</a>
+                        </form>
+                    </div>
+                @else
+                    <form method="POST" action="{{ route('registro-modifiche.conservazione') }}" class="row g-2 align-items-end">
+                        @csrf
+                        @method('PUT')
+                        <div class="col-auto">
+                            <label class="form-label" for="giorni">Giorni</label>
+                            <input type="number" class="form-control @error('giorni') is-invalid @enderror" id="giorni" name="giorni" required
+                                   min="{{ RegistroSettings::MINIMO }}" max="{{ RegistroSettings::MASSIMO }}" value="{{ old('giorni', $giorni) }}" @error('giorni') aria-describedby="giorni-errore" @enderror>
+                            @error('giorni')<div class="invalid-feedback" id="giorni-errore">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-auto"><button type="submit" class="btn btn-primary">Salva</button></div>
+                    </form>
+                @endif
+            </div>
+        </section>
+    @endcan
 @endsection

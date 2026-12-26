@@ -7,6 +7,7 @@ use App\Models\Associazione;
 use App\Models\ModuloOnline;
 use App\Models\RispostaModulo;
 use App\Services\Moduli\RegoleCampo;
+use App\Services\RegistroAttivita\Annota;
 use App\Support\CellaSicura;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -96,6 +97,8 @@ class ModuloOnlineController extends Controller
         foreach ($modulo->risposte()->toBase()->select('id', 'dati')->lazyById(200) as $riga) {
             $colonne += array_map(fn (array $v): string => $v['etichetta'], (array) json_decode($riga->dati, true));
         }
+
+        Annota::esportazione($modulo, 'Risposte del modulo', $modulo->risposte()->count());
 
         return response()->streamDownload(function () use ($modulo, $colonne): void {
             $out = fopen('php://output', 'w');

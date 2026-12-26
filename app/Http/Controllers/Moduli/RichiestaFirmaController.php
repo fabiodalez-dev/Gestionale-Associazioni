@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\RichiestaFirma;
 use App\Services\Moduli\FirmaConCodice;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\Soci\DestinatariSoci;
 use App\Services\Struttura\LogoAssociazione;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -103,6 +104,8 @@ class RichiestaFirmaController extends Controller
         $this->authorize('view', $richiesta);
 
         $associazione = Associazione::query()->findOrFail($richiesta->associazione_id);
+
+        Annota::esportazione($richiesta, 'Elenco delle firme', $richiesta->firme()->whereNotNull('firmato_il')->count());
 
         return Pdf::loadView('documenti-verbali-scadenze.firme.pdf', [
             'richiesta' => $richiesta,

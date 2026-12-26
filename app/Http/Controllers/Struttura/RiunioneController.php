@@ -21,6 +21,7 @@ use App\Models\VotoRiunione;
 use App\Notifications\Struttura\ConvocazioneRiunioneNotification;
 use App\Services\Iscrizioni\AllegatoAmmissioni;
 use App\Services\Iscrizioni\SedutaAmmissioni;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\Struttura\AssembleaService;
 use App\Services\Struttura\ConflittiService;
 use App\Services\Struttura\DelegaNonValidaException;
@@ -507,6 +508,7 @@ class RiunioneController extends Controller
         if ($utentiAdmin->isNotEmpty()) {
             Notification::send($utentiAdmin, new ConvocazioneRiunioneNotification($riunione));
         }
+        Annota::invio($riunione, 'Convocazione: '.$riunione->titolo, $sociDestinatari->count() + $utentiAdmin->count());
 
         return redirect()
             ->route('riunioni.show', $riunione)
@@ -608,6 +610,7 @@ class RiunioneController extends Controller
         }
 
         $riunione->forceFill(['convocazione_inviata_at' => now()])->save();
+        Annota::invio($riunione, 'Convocazione: '.$riunione->titolo, $destinatari->count());
 
         return redirect()
             ->route('riunioni.show', $riunione)

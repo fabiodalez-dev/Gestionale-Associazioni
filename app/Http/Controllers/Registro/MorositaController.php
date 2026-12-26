@@ -10,6 +10,7 @@ use App\Models\Utente;
 use App\Services\Economia\SollecitoQuoteService;
 use App\Services\Registro\CessazioneNonAmmessaException;
 use App\Services\Registro\Morosita;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\Struttura\LogoAssociazione;
 use App\Settings\MorositaSettings;
 use App\Support\PerimetroSedi;
@@ -62,6 +63,7 @@ class MorositaController extends Controller
         abort_unless($this->regoleAttuali()->attiva, 404);
         $esito = $this->morosita->avvisa($this->associazione(), $this->quote($request), $this->utente($request));
         $lettere = count($esito['lettere']);
+        Annota::invio(Quota::class, 'Preavviso di decadenza per morosità', $esito['email']);
         $messaggio = 'Preavvisi per email: '.$esito['email'].'.'.($lettere === 0 ? '' : ' Per chi non riceve email '.($lettere === 1 ? 'c\'è una lettera' : 'ci sono '.$lettere.' lettere').' da stampare in Comunicazione → Lettere ed etichette.');
 
         return redirect()->route('morosita.index')->with('success', $messaggio);
@@ -81,6 +83,8 @@ class MorositaController extends Controller
         $quote = $this->morosita->avvisate()->filter(fn (Quota $q) => Morosita::termineScaduto($q));
         abort_if($quote->isEmpty(), 404);
         $associazione = $this->associazione();
+
+        Annota::esportazione(Quota::class, 'Bozza della delibera di decadenza', $quote->count());
 
         return Pdf::loadView('registro.morosita.delibera-pdf', [
             'perSocio' => $quote->groupBy('socio_id'),

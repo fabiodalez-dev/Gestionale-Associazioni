@@ -4,14 +4,15 @@ namespace App\Services\RegistroAttivita;
 
 use App\Models\Abilitazione;
 use App\Models\Associazione;
+use App\Models\CandidatoSeduta;
 use App\Models\ComunicazioneProgrammata;
 use App\Models\Esportazione;
 use App\Models\Istruttore;
 use App\Models\ModelloEsportazione;
+use App\Models\RichiestaIscrizione;
 use App\Models\Socio;
 use App\Models\TipoAbilitazione;
 use App\Models\Utente;
-use App\Models\ValoreCampoPersonalizzato;
 use App\Policies\ComunicazioneProgrammataPolicy;
 use App\Support\OraItaliana;
 use App\Support\PerimetroSedi;
@@ -22,8 +23,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
-use Illuminate\Database\Query\Builder as Query;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Activity;
@@ -37,13 +36,14 @@ use Spatie\Activitylog\Models\Activity;
 final class RegistroAttivita
 {
     /** Azioni offerte dal filtro. */
-    public const AZIONI = ['created', 'updated', 'deleted', 'restored', 'riaperto', 'scaricato', 'esportato'];
+    public const AZIONI = ['created', 'updated', 'deleted', 'restored', 'riaperto', 'scaricato', 'esportato', 'inviato', 'cariche_cambiate', 'domanda_approvata', 'domanda_rifiutata'];
 
     public const ETICHETTE_AZIONI = [
         'created' => 'Creazione', 'updated' => 'Modifica', 'deleted' => 'Eliminazione', 'restored' => 'Ripristino', 'riaperto' => 'Riapertura',
         'scaricato' => 'Scarico', 'esportato' => 'Esportazione', 'esportazione' => 'Esportazione', 'consultato' => 'Consultazione', 'eliminato' => 'Eliminazione',
         'proroga' => 'Proroga', 'promemoria_inviato' => 'Promemoria inviato', 'pagante_codice_fiscale' => 'Dati di chi ha pagato', 'detrazione_completata' => 'Nota per la detrazione',
         'dati_personali_esportati' => 'Esportazione', 'dati_personali_richiesti' => 'Richiesta dei dati', 'dati_personali_scaricati' => 'Scarico',
+        'inviato' => 'Invio', 'cariche_cambiate' => 'Cambio di cariche o sedi', 'domanda_approvata' => 'Approvazione', 'domanda_rifiutata' => 'Rifiuto',
         'tutela_registrata' => 'Registrazione', 'tutela_revocata' => 'Revoca', 'rinnovo_tutela' => 'Avvio del rinnovo',
     ];
 
@@ -152,7 +152,7 @@ final class RegistroAttivita
         foreach ($righe->groupBy(fn (Activity $a): string => $this->etichetta($a)) as $etichetta => $gruppo) {
             $tipo = $this->tipi[$etichetta];
             if (! $tipo->riservato) {
-                $schede[$etichetta] = $this->schede($tipo)->with($tipo->di ?? [])
+                $schede[$etichetta] = $this->schede($tipo)->with([...(array) $tipo->di, ...($tipo->classe === RichiestaIscrizione::class ? ['sedute.seduta'] : [])])
                     ->whereKey($gruppo->pluck('subject_id')->unique()->all())->get()->keyBy(fn (Model $m): string => (string) $m->getKey());
             }
         }
@@ -172,7 +172,7 @@ final class RegistroAttivita
                 'nome' => $tipo->riservato ? null : $this->nome($tipo, $scheda, $riga),
                 'url' => $scheda === null ? null : $this->url($tipo, $scheda),
                 'riservato' => $tipo->riservato,
-                'testo' => $tipo->riservato ? null : $this->testo($riga),
+                'testo' => $tipo->riservato ? null : $this->testo($riga, $scheda),
                 'campi' => $tipo->riservato ? [] : $this->campi($tipo, $riga),
             ];
         }
@@ -201,12 +201,9 @@ final class RegistroAttivita
     }
 
     /**
-     * Righe di un tipo. Di norma l'elemento è dell'associazione se sta nella
-     * sua tabella, anche nel cestino, o se lo dicono i valori registrati per
-     * ciò che è stato eliminato: chi ha fatto la modifica non basta, perché un
-     * operatore può aver cambiato associazione. Chi è limitato a delle sedi, o
-     * vede solo una parte del modulo, trova le righe degli elementi che apre:
-     * di quelli eliminati non si può più sapere, e non si mostrano.
+     * Righe di un tipo. Chi è limitato a delle sedi, o vede solo una parte del
+     * modulo, trova le righe degli elementi che apre: di quelli eliminati, e
+     * delle attività senza un elemento, non si può sapere e non si mostrano.
      *
      * @param  Builder<Activity>  $query
      */
@@ -218,15 +215,17 @@ final class RegistroAttivita
 
         $visibili = $this->schede($tipo);
         if ($this->restringe($tipo, $visibili) || PerimetroSedi::limitato()) {
-            $query->whereIn('subject_id', $visibili->select($visibili->getModel()->getQualifiedKeyName()));
+            // Gli invii immediati non hanno una comunicazione programmata da aprire
+            $immediate = $tipo->classe === ComunicazioneProgrammata::class && ! PerimetroSedi::limitato()
+                && in_array(ComunicazioneProgrammata::TIPO_COMUNICAZIONE, ComunicazioneProgrammataPolicy::tipiVisibili($this->utente), true);
+            $query->where(fn (Builder $q) => $q->whereIn('subject_id', $visibili->select($visibili->getModel()->getQualifiedKeyName()))
+                ->when($immediate, fn (Builder $s) => $s->orWhere(fn (Builder $i) => $i->whereNull('subject_id')->where('associazione_id', $this->associazioneId))))
+                ->where(fn (Builder $q) => $q->whereNull('associazione_id')->orWhere('associazione_id', $this->associazioneId));
 
             return;
         }
 
-        $query->where(fn (Builder $q) => $q
-            ->whereIn('subject_id', $this->dellAssociazione($tipo->classe))
-            ->orWhere('attribute_changes->attributes->associazione_id', $this->associazioneId)
-            ->orWhere('attribute_changes->old->associazione_id', $this->associazioneId));
+        $query->where(fn (Builder $q) => AssociazioneDellaRiga::filtra($q, $tipo->classe, $this->associazioneId));
     }
 
     /**
@@ -237,7 +236,7 @@ final class RegistroAttivita
     private function schede(TipoAttivita $tipo): Builder
     {
         $query = $tipo->classe::query()->withoutGlobalScope(SoftDeletingScope::class);
-        $query->whereIn($query->getModel()->getQualifiedKeyName(), $this->dellAssociazione($tipo->classe));
+        $query->whereIn($query->getModel()->getQualifiedKeyName(), AssociazioneDellaRiga::elementi($tipo->classe, $this->associazioneId));
 
         if (! PerimetroSedi::limitato()) {
             return $query;
@@ -272,18 +271,6 @@ final class RegistroAttivita
         }
 
         return $legami;
-    }
-
-    /** @param  class-string<Model>  $classe */
-    private function dellAssociazione(string $classe): Query
-    {
-        $query = DB::table((new $classe)->getTable())->select('id');
-
-        return match ($classe) {
-            Associazione::class => $query->where('id', $this->associazioneId),
-            ValoreCampoPersonalizzato::class => $query->whereIn('socio_id', $this->dellAssociazione(Socio::class)),
-            default => $query->where('associazione_id', $this->associazioneId),
-        };
     }
 
     /**
@@ -376,6 +363,11 @@ final class RegistroAttivita
         $padre = $this->padre($tipo, $scheda);
         $suo = $padre === null ? null : $this->unisci(array_map(fn (string $c): mixed => $padre[1]->getAttribute($c), $padre[0]->nome));
 
+        if ($scheda instanceof RichiestaIscrizione) {
+            // La domanda respinta non ha più un socio; se c'è, vale solo il nome di adesso
+            $suo ??= $this->unisci([$scheda->dati_form['nome'] ?? null, $scheda->dati_form['cognome'] ?? null]);
+        }
+
         return implode(' · ', array_filter([$proprio, $suo], filled(...))) ?: null;
     }
 
@@ -414,8 +406,11 @@ final class RegistroAttivita
         })();
     }
 
-    private function testo(Activity $riga): ?string
+    private function testo(Activity $riga, ?Model $scheda): ?string
     {
+        if ($scheda instanceof RichiestaIscrizione) {
+            return $this->decisione($riga, $scheda);
+        }
         if ($riga->event === 'riaperto') {
             $firme = array_map(fn (array $f): string => trim(($f['firmatario'] ?? '').' ('.($f['firma'] ?? '').')'), (array) ($riga->properties['firme_annullate'] ?? []));
 
@@ -423,7 +418,28 @@ final class RegistroAttivita
         }
 
         // Le righe automatiche ripetono solo il nome dell'evento
-        return $riga->description === $riga->event ? null : $riga->description;
+        $testo = $riga->description === $riga->event ? null : $riga->description;
+        if ($riga->event !== 'esportato') {
+            return $testo;
+        }
+        $righe = $riga->properties['righe'] ?? null;
+        $filtri = (array) ($riga->properties['filtri'] ?? []);
+
+        return $testo.($righe === null ? '' : ($righe === 1 ? ' (1 riga)' : " ({$righe} righe)")).($filtri === [] ? '' : '. Filtri: '.implode(', ', $filtri));
+    }
+
+    /** Delibera e, per un rifiuto, motivo letto dalla domanda: tolto da lì, non si vede più neanche qui. */
+    private function decisione(Activity $riga, RichiestaIscrizione $domanda): ?string
+    {
+        $rifiuto = $riga->event === 'domanda_rifiutata';
+        // Chi è respinto in seduta ha la delibera nella seduta; quella della domanda può essere di un ricorso accolto dopo
+        $delibera = $rifiuto ? $domanda->sedute->firstWhere('esito', CandidatoSeduta::RESPINTO)?->seduta : $riga->properties;
+        $data = $this->valore($delibera['delibera_data'] ?? null);
+
+        return implode('. ', array_filter([
+            filled($delibera['delibera_numero'] ?? null) ? "Delibera {$delibera['delibera_numero']}".($data === null ? '' : " del {$data}") : null,
+            $rifiuto && filled($domanda->motivo_rifiuto) ? "Motivo: {$domanda->motivo_rifiuto}" : null,
+        ])) ?: null;
     }
 
     /** @return list<array{campo: string, prima: ?string, dopo: ?string}> */

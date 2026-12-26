@@ -25,6 +25,7 @@ use App\Services\ApiV1\AzioniEsterne;
 use App\Services\Attestati\AttestatiPartecipazione;
 use App\Services\Pagamenti\PagamentiCumulativi;
 use App\Services\Quote\FiltroQuote;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\ColonneElencoSoci;
 use App\Services\Soci\EsportaConModello;
@@ -345,12 +346,15 @@ class SocioController extends Controller
                 $modello,
                 SociExport::conTesseramenti($filter->build(), $filter)->orderBy((new Socio)->qualifyColumn('id')),
                 fn (Socio $socio): Socio => $socio,
+                filtri: $filter->usati(),
             );
         }
 
+        $csv = $request->query('format', 'xlsx') === 'csv';
+        Annota::esportazione(Socio::class, 'Elenco dei soci ('.($csv ? 'CSV' : 'Excel').')', $filter->build(), $filter->usati());
         $nomeFile = 'soci_'.now()->format('Ymd_His');
 
-        if ($request->query('format', 'xlsx') === 'csv') {
+        if ($csv) {
             return $this->exportCsv($filter, $nomeFile.'.csv');
         }
 

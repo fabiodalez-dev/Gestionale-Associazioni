@@ -9,6 +9,7 @@ use App\Models\Socio;
 use App\Services\Pdf\PdfABlocchi;
 use App\Services\Registro\CampiLibroSoci;
 use App\Services\Registro\LibroSociService;
+use App\Services\RegistroAttivita\Annota;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -86,6 +87,8 @@ class LibroSociController extends Controller
             }
         };
 
+        Annota::esportazione(Socio::class, trim("Libro soci {$anno}").' (PDF)', array_sum($totaliPerAnno));
+
         return $pdf->rispondi(
             $blocchi(),
             'registro.libro-soci.pdf',
@@ -104,8 +107,11 @@ class LibroSociController extends Controller
         $anno = $this->annoFiltro($request);
         $campi = CampiLibroSoci::daRichiesta($request);
 
+        $righe = $this->libro->righe($anno);
+        Annota::esportazione(Socio::class, trim("Libro soci {$anno}").' (Excel)', count($righe));
+
         return Excel::download(
-            new LibroSociExport($this->libro->righe($anno), $campi),
+            new LibroSociExport($righe, $campi),
             $this->nomeFile($campi->estratto(), $anno).'.xlsx'
         );
     }

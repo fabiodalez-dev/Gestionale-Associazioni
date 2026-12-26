@@ -15,6 +15,7 @@ use App\Models\Socio;
 use App\Models\TipoSocio;
 use App\Services\Quote\CalcoloQuota;
 use App\Services\Quote\FiltroQuote;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\Tessere\AnnoSociale;
 use App\Services\Verifica\DocumentoVerificaService;
 use App\Support\CellaSicura;
@@ -145,6 +146,8 @@ class QuotaController extends Controller
 
         $nome = 'quote-'.($socio !== null ? Str::slug($socio->cognome.'-'.$socio->nome).'-' : '')
             .($filtro->annoScelto() !== null ? $filtro->annoScelto().'-' : '').now()->format('Ymd').'.csv';
+
+        Annota::esportazione(Quota::class, 'Elenco delle quote', $query, ['anno' => $filtro->annoScelto(), 'stato' => $filtro->stato !== FiltroQuote::TUTTI, 'categoria' => $filtro->categoria, 'un solo socio' => $socio]);
 
         return response()->streamDownload(function () use ($query): void {
             $out = fopen('php://output', 'w');

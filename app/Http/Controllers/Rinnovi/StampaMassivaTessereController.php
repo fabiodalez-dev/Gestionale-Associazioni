@@ -8,6 +8,7 @@ use App\Models\Associazione;
 use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Pdf\PdfABlocchi;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\Rinnovi\StampaMassivaInCoda;
 use App\Services\Rinnovi\StampaMassivaTessereService;
 use App\Services\Sistema\CronDiRiserva;
@@ -75,6 +76,8 @@ class StampaMassivaTessereController extends Controller
                     self::MAX_TESSERE_IN_CODA,
                 ));
         }
+
+        Annota::esportazione(Tessera::class, 'Stampa delle tessere', $totale, ['tessere scelte' => $request->validated('ids'), 'ricerca' => $request->validated('search'), 'stato' => ($request->validated('stato') ?? 'all') !== 'all']);
 
         $tessere = $query
             ->orderBy('soci.cognome')

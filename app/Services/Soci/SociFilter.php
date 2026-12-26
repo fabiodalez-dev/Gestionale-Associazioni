@@ -54,6 +54,14 @@ class SociFilter
         'ordina' => 'nome',
     ];
 
+    /** Nomi dei filtri per il registro modifiche; l'ordine delle righe non è un filtro. */
+    private const NOMI = [
+        'search' => 'ricerca', 'status' => 'stato', 'sede_id' => 'sede', 'categoria_ids' => 'categoria',
+        'has_tessera' => 'tessera', 'tessera_stato' => 'stato della tessera', 'tessera_template' => 'modello di tessera',
+        'tessera_scadenza' => 'scadenza della tessera', 'gruppo_id' => 'gruppo', 'nucleo' => 'nucleo familiare',
+        'qualifica' => 'qualifica', 'affiliazione' => 'affiliazione', 'stagione_sportiva' => 'stagione sportiva',
+    ];
+
     /** Filtri che esistono solo con la modalità ASD accesa. */
     private const FILTRI_ASD = ['qualifica', 'affiliazione', 'stagione_sportiva'];
 
@@ -142,6 +150,14 @@ class SociFilter
     public function params(): array
     {
         return $this->params;
+    }
+
+    /** @return array<string, true> nomi dei filtri usati, senza i valori: nella ricerca ci sono dei nomi */
+    public function usati(): array
+    {
+        $usati = array_filter(self::NOMI, fn (string $chiave): bool => $this->params[$chiave] !== self::DEFAULTS[$chiave], ARRAY_FILTER_USE_KEY);
+
+        return array_fill_keys(array_values($usati), true);
     }
 
     public function isGruppoAttivo(): bool

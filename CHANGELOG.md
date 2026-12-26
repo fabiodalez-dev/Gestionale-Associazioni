@@ -6,11 +6,13 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ### Novità
 
-- **Registro modifiche con tutte le attività.** La pagina mostrava dieci tipi di elemento: ora li mostra tutti, dalla prima nota alle riunioni, divisi per area. Ognuno vede solo le aree e le sedi che già vede nel gestionale: chi non ha la prima nota non sa nemmeno che ci sono dei movimenti. Chi lavora solo su alcune sedi non vede le attività su soci, quote, eventi e corsi delle altre. Accanto a ogni riga c'è il nome dell'elemento, con il collegamento se lo puoi aprire. Di documenti del socio, tutele, infortuni, schede riservate e altri dati delicati si leggono solo data, operatore e tipo di attività. Si filtra per area, tipo, operatore, azione e periodo, e con «CSV» si scarica quello che si vede. Il filtro «Prenotazione» non c'è più, perché le prenotazioni non si registravano (#215).
+- **Registro modifiche con tutte le attività.** La pagina mostrava dieci tipi di elemento: ora li mostra tutti, dalla prima nota alle riunioni, divisi per area. Ognuno vede solo le aree e le sedi che già vede nel gestionale: chi non ha la prima nota non sa nemmeno che ci sono dei movimenti. Chi lavora solo su alcune sedi non vede le attività su soci, quote, eventi e corsi delle altre. Accanto a ogni riga c'è il nome dell'elemento, con il collegamento se lo puoi aprire. Di documenti del socio, tutele, infortuni, schede riservate e altri dati delicati si leggono solo data, operatore e tipo di attività. Si filtra per area, tipo, operatore, azione e periodo, e con «CSV» si scarica quello che si vede. (#215).
+- **Registro modifiche: anche ciò che prima non si registrava.** Ora ci sono i cambi di cariche e di sedi degli operatori, con prima e dopo; le esportazioni di soci, libro soci, quote, tessere e degli altri elenchi con dati personali (chi, quando, quante righe e quali filtri, mai i dati né i nomi cercati); gli invii ai soci, una riga ciascuno con oggetto e destinatari; le domande di iscrizione approvate e rifiutate, con la delibera; le prenotazioni agli eventi create e modificate. Quello che è successo prima dell'aggiornamento non si può recuperare (#215).
+- **Registro modifiche: per quanto tempo si conserva.** Chi gestisce le impostazioni dell'associazione sceglie la durata in fondo alla pagina, da 90 giorni a 10 anni: all'inizio sono 365 giorni, come prima. Se la riduci, prima di salvare vedi quante attività si cancellano. Ogni associazione ha la sua durata (#215).
 
 ### Correzioni
 
-- **Domande rifiutate e account cancellati.** Nel registro modifiche restavano nome, codice fiscale e recapiti di chi non era mai stato ammesso. Ora resta solo la traccia dell'eliminazione; le righe già scritte spariscono dopo 365 giorni, come le altre (#215).
+- **Domande rifiutate e account cancellati.** Nel registro modifiche restavano nome, codice fiscale e recapiti di chi non era mai stato ammesso. Ora resta solo la traccia dell'eliminazione; le righe già scritte spariscono con le altre, alla fine della durata del registro (#215).
 
 ## [0.15.0] - 2026-12-26
 

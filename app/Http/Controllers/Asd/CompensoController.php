@@ -12,6 +12,7 @@ use App\Models\Utente;
 use App\Services\Asd\CompensiService;
 use App\Services\Asd\RiepilogoCompensi;
 use App\Services\Economia\UscitaNonRegistrata;
+use App\Services\RegistroAttivita\Annota;
 use App\Support\CellaSicura;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
@@ -64,6 +65,8 @@ class CompensoController extends Controller
         $anno = $this->anno($request);
         $compensi = $this->compensiDellAnno($anno);
         $recapiti = $request->user()?->vedeRecapiti() === true;
+
+        Annota::esportazione(CompensoIstruttore::class, "Compensi degli istruttori {$anno}", count($compensi));
 
         return response()->streamDownload(function () use ($compensi, $recapiti): void {
             $out = fopen('php://output', 'w');

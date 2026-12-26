@@ -11,6 +11,7 @@ use App\Models\Utente;
 use App\Services\Prenotazioni\AvvisiCambioEvento;
 use App\Services\Prenotazioni\PrenotazioneException;
 use App\Services\Prenotazioni\PrenotazioneService;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\SpaziRisorse\ConflittoSpazioEvento;
 use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -62,6 +63,7 @@ class CambioEventoController extends Controller
             return redirect()->route('eventi.cambio.show', $evento)->with('error', $e->getMessage());
         }
 
+        Annota::invio($evento, 'Annullamento dell\'evento', $esito['avvisi']);
         $testo = 'Evento annullato. Prenotazioni annullate: '.$esito['prenotazioni'].'.';
         $testo .= $esito['rimborsi'] > 0 ? ' Rimborsi da fare: '.$esito['rimborsi'].'.' : '';
         $testo .= $esito['ingressi'] > 0 ? ' Ingressi restituiti ai carnet: '.$esito['ingressi'].'.' : '';
@@ -98,6 +100,7 @@ class CambioEventoController extends Controller
             return redirect()->route('eventi.cambio.show', $evento)->with('error', $e->getMessage());
         }
 
+        Annota::invio($evento, 'Rinvio dell\'evento', $esito['avvisi']);
         $risposta = redirect()->route('eventi.cambio.show', $evento)->with('success', 'Evento rinviato. Prenotazioni in attesa di risposta: '.$esito['prenotazioni'].'.'
             .($esito['avvisi'] > 0 ? ' Avvisi ai soci in coda: '.$esito['avvisi'].'.' : ''));
         $conflitti = $spazi->perEvento($evento->refresh());

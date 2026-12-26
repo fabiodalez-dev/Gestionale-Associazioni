@@ -11,6 +11,7 @@ use App\Models\VersioneTesto;
 use App\Services\Email\EmailService;
 use App\Services\Lettere\LettereService;
 use App\Services\Privacy\PreseVisione;
+use App\Services\RegistroAttivita\Annota;
 use App\Settings\TestiSettings;
 use App\Support\CellaSicura;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -154,6 +155,7 @@ class TestiController extends Controller
             return back()->with('error', 'Configura prima l\'invio delle email.');
         }
         $accodate = $this->prese->accoda($versione, ricorda: $request->boolean('ricorda'));
+        Annota::invio($versione, 'Richiesta di presa visione', (int) $accodate);
 
         return $accodate === null
             ? back()->with('warning', 'Chi non ha confermato ha già ricevuto l\'avviso, o non riceve le email.')
@@ -207,6 +209,8 @@ class TestiController extends Controller
     {
         $this->authorize('view', $versione);
         abort_if($versione->pubblicata_at === null, 404);
+
+        Annota::esportazione($versione, 'Elenco delle prese visione');
 
         return response()->streamDownload(function () use ($versione): void {
             $out = fopen('php://output', 'w');

@@ -11,6 +11,7 @@ use App\Models\Quota;
 use App\Models\Socio;
 use App\Services\AnagraficaPro\ImportAggiornamentoService;
 use App\Services\Importazioni\RegistroImportazioni;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\Tessere\AnnoSociale;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -61,6 +62,8 @@ class ExportImportController extends Controller
         if ($anno < 2000 || $anno > 2100) {
             $anno = $annoCorrente;
         }
+
+        Annota::esportazione(Socio::class, "Anagrafica completa {$anno} (Excel)", Socio::forAssociazione($associazione->id));
 
         return Excel::download(
             new AnagraficaProExport($associazione, $anno, $request->user()->can('viewAny', Quota::class)),

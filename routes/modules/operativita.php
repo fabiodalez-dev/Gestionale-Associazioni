@@ -67,4 +67,6 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         ->name('registro-modifiche.index');
     Route::get('/registro-modifiche/export', [RegistroModificheController::class, 'export'])
         ->name('registro-modifiche.export');
+    Route::put('/registro-modifiche/conservazione', [RegistroModificheController::class, 'conservazione'])
+        ->name('registro-modifiche.conservazione');
 });

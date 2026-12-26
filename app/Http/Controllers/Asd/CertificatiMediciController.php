@@ -7,6 +7,7 @@ use App\Models\Associazione;
 use App\Models\DocumentoSocio;
 use App\Services\Asd\CertificatiMedici;
 use App\Services\Asd\CertificatoSocio;
+use App\Services\RegistroAttivita\Annota;
 use App\Support\CellaSicura;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -66,6 +67,8 @@ class CertificatiMediciController extends Controller
 
         [$stato, $cerca] = $this->filtri($request);
         $righe = $this->filtra($certificati->elenco($this->associazione()->asd()), $stato, $cerca);
+
+        Annota::esportazione(DocumentoSocio::class, 'Certificati medici', $righe->count(), ['stato' => $stato, 'ricerca' => $cerca]);
 
         return response()->streamDownload(function () use ($righe): void {
             $out = fopen('php://output', 'w');

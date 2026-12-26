@@ -18,6 +18,7 @@ use App\Services\Email\EmailPlaceholders;
 use App\Services\Email\EmailService;
 use App\Services\Email\InvioComunicazioni;
 use App\Services\Email\RecipientSelector;
+use App\Services\RegistroAttivita\Annota;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -110,6 +111,7 @@ class ComunicazioniController extends Controller
                 ->withInput()
                 ->with('warning', 'Nessun destinatario trovato per i criteri selezionati.');
         }
+        Annota::invio(ComunicazioneProgrammata::class, $data['subject'], $accodate);
 
         return redirect()
             ->route('comunicazioni.index')

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Adempimenti;
 use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\RegistrazioneProtocollo;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\Struttura\LogoAssociazione;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -77,6 +78,8 @@ class ProtocolloController extends Controller
         $this->authorize('viewAny', RegistrazioneProtocollo::class);
         $anno = $this->anno($request);
         $associazione = $this->associazione();
+
+        Annota::esportazione(RegistrazioneProtocollo::class, "Registro di protocollo {$anno}", RegistrazioneProtocollo::query()->where('anno', $anno));
 
         return Pdf::loadView('adempimenti.pdf.protocollo', [
             'anno' => $anno,

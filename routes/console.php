@@ -184,9 +184,9 @@ Schedule::command('model:prune', [
 | Pulizia activity log (spatie/laravel-activitylog) — audit trail
 |--------------------------------------------------------------------------
 |
-| Elimina le attività più vecchie di config('activitylog.clean_after_days')
-| (365 giorni): l'audit resta consultabile per un anno senza far crescere
-| la tabella all'infinito.
+| Elimina le attività più vecchie della durata scelta da ogni associazione nel
+| registro modifiche (RegistroSettings, 365 giorni in partenza); ciò che non è
+| di nessuna associazione segue config('activitylog.clean_after_days').
 |
 */
 Schedule::command('activitylog:clean --force')

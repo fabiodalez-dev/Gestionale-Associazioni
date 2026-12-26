@@ -11,6 +11,7 @@ use App\Models\Associazione;
 use App\Models\RichiestaRegistrazione;
 use App\Models\Sede;
 use App\Models\Utente;
+use App\Services\Accesso\CambioCariche;
 use Illuminate\Mail\Mailable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -172,6 +173,7 @@ class RegistrazioneAssociazioni
             $admin->setRawAttributes(array_merge($admin->getAttributes(), ['password_hash' => $richiesta->admin_password_hash]));
             $admin->save();
             $admin->assignRole(Role::findOrCreate(Utente::RUOLO_ADMIN_ASSOCIAZIONE, 'web'));
+            app(CambioCariche::class)->registra($admin, [], $superAdmin);
 
             $richiesta->update([
                 'stato' => RichiestaRegistrazione::STATO_APPROVATA,

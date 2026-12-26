@@ -8,6 +8,7 @@ use App\Models\PolizzaVolontari;
 use App\Models\Sinistro;
 use App\Models\Socio;
 use App\Models\VolontarioRegistro;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\Struttura\LogoAssociazione;
 use App\Services\VolontariTurni\RegistroVolontari;
 use App\Support\CellaSicura;
@@ -111,6 +112,8 @@ class RegistroVolontariController extends Controller
 
         $associazione = $this->associazione();
 
+        Annota::esportazione(VolontarioRegistro::class, 'Registro dei volontari (PDF)', VolontarioRegistro::query());
+
         return Pdf::loadView('adempimenti.pdf.volontari', [
             'volontari' => VolontarioRegistro::query()->orderBy('numero')->get(),
             'associazione' => $associazione,
@@ -122,6 +125,8 @@ class RegistroVolontariController extends Controller
     public function export(): StreamedResponse
     {
         $this->authorize('viewAny', VolontarioRegistro::class);
+
+        Annota::esportazione(VolontarioRegistro::class, 'Volontari attivi per l\'assicurazione', VolontarioRegistro::query()->attivi());
 
         return response()->streamDownload(function (): void {
             $out = fopen('php://output', 'w');

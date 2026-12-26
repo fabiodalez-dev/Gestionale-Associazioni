@@ -8,6 +8,7 @@ use App\Models\Evento;
 use App\Models\EventoPartecipante;
 use App\Models\Prenotazione;
 use App\Services\EventiVita\PresenzeSociService;
+use App\Services\RegistroAttivita\Annota;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -103,6 +104,8 @@ class PresenzeController extends Controller
             ->setOption('defaultFont', 'DejaVu Sans');
 
         $filename = 'foglio-presenze-'.str($evento->titolo ?: 'evento')->slug().'.pdf';
+
+        Annota::esportazione($evento, 'Foglio presenze', $partecipanti->count());
 
         return $pdf->stream($filename);
     }

@@ -293,6 +293,8 @@ class AssociazioneController extends Controller
             // sotto non emette eventi del modello)
             $utente->tokens()->delete();
             CalendarioFeedToken::revocaTutti($utente);
+            $cambio = app(CambioCariche::class);
+            $cambio->registra($utente, $cambio->ruoli($utente), $request->user(), associazioneId: $associazione->id);
 
             if ($utente->isSuperAdmin()) {
                 return Utente::query()->whereKey($utente->id)->update(['associazione_id' => null]);

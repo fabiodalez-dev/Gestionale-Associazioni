@@ -9,6 +9,7 @@ use App\Models\Corso;
 use App\Models\Evento;
 use App\Models\Socio;
 use App\Services\Attestati\AttestatiPartecipazione;
+use App\Services\RegistroAttivita\Annota;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -87,6 +88,7 @@ class AttestatoPartecipazioneController extends Controller
     {
         $attivita = $this->attivita($request);
         $esito = $this->attestati->invia($attivita, $this->associazione($attivita));
+        Annota::invio($attivita, 'Attestati di partecipazione', $esito['inviate']);
 
         return $this->indietro($attivita, "Email in partenza: {$esito['inviate']}.".($esito['senza_email'] > 0 ? " Senza un indirizzo a cui scrivere: {$esito['senza_email']}." : ''));
     }
@@ -98,6 +100,8 @@ class AttestatoPartecipazioneController extends Controller
         $attestati = $this->attestati->rilasciati($attivita)->where('valido', true)
             ->orderBy(Socio::query()->withoutGlobalScopes()->select('cognome')->whereColumn('soci.id', 'attestati_partecipazione.socio_id'))->orderBy('id')
             ->forPage($gruppo, AttestatiPartecipazione::PER_SCARICO);
+
+        Annota::esportazione($attivita, 'Attestati di partecipazione', $attestati);
 
         return $this->attestati->scarica($this->associazione($attivita), $attestati, 'attestati'.($gruppo > 1 ? '_'.$gruppo : ''));
     }

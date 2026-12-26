@@ -326,7 +326,7 @@ class ImportAggiornamentoService
             'citta' => ['sometimes', 'string', 'max:100'],
             'provincia' => ['sometimes', 'string', 'size:2'],
             'cap' => ['sometimes', 'string', 'max:5'],
-            'stato' => ['sometimes', Rule::in(Socio::STATI)],
+            'stato' => ['sometimes', Rule::in(Socio::STATI_ASSEGNABILI)],
             'note' => ['sometimes', 'string'],
         ]);
 

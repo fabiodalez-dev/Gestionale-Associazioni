@@ -46,7 +46,7 @@
                             <div class="small text-muted">N. socio: {{ $tessera->socio?->numero_socio }}</div>
                         </td>
                         <td>{{ $tessera->numero_tessera }}</td>
-                        <td>{{ $tessera->anno_validita }}</td>
+                        <td>{{ $tessera->annoScritto() }}</td>
                         <td>{{ $tessera->data_emissione?->format('d/m/Y') }}</td>
                         <td>
                             {{ $tessera->data_scadenza?->format('d/m/Y') }}

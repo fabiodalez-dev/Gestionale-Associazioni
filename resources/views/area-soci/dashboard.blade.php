@@ -32,7 +32,7 @@
                     <span class="avatar avatar-sm avatar-square">{{ mb_strtoupper(mb_substr((string) $associazione?->nome, 0, 2)) }}</span>
                     <div>
                         <b>{{ $associazione?->nome }}</b>
-                        <small>Tessera socio {{ $tessera->anno_validita }}</small>
+                        <small>Tessera socio {{ $tessera->annoScritto() }}</small>
                     </div>
                     <span class="mc-state">Valida</span>
                 </div>

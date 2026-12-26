@@ -71,7 +71,7 @@
                     <dt class="col-4 text-muted">Tipo</dt>
                     <dd class="col-8">{{ $quota->tipo }}</dd>
                     <dt class="col-4 text-muted">Anno</dt>
-                    <dd class="col-8">{{ $quota->anno }}</dd>
+                    <dd class="col-8">{{ $quota->annoScritto() }}</dd>
                 </dl>
 
                 <div class="text-center mb-4">

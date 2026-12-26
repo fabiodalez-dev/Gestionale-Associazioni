@@ -88,13 +88,17 @@ class UpdateAssociazioneRequest extends FormRequest
     /**
      * Tipi di scadenza ammessi: la stagione sportiva solo per
      * un'associazione in modalità ASD/SSD (issue #83), così salvare il form
-     * non la riporta in silenzio all'anno solare.
+     * non la riporta in silenzio all'anno solare. L'anno sociale si cambia
+     * solo dalle configurazioni, dove c'è l'avviso (issue #220).
      *
      * @return list<string>
      */
     private function tipiScadenza(): array
     {
         $associazione = $this->route('associazione');
+        if ($associazione instanceof Associazione && $associazione->tesseramento()->tipo_scadenza_default === Tessera::TIPO_SCADENZA_SOCIALE) {
+            return [Tessera::TIPO_SCADENZA_SOCIALE];
+        }
         $tipi = [Tessera::TIPO_SCADENZA_SOLARE, Tessera::TIPO_SCADENZA_ANNUALE];
 
         if ($associazione instanceof Associazione && $associazione->stagioneSceglibile()) {
@@ -107,7 +111,7 @@ class UpdateAssociazioneRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         if (! in_array($this->input('tipo_scadenza_default'), $this->tipiScadenza(), true)) {
-            $this->merge(['tipo_scadenza_default' => 'solare']);
+            $this->merge(['tipo_scadenza_default' => $this->tipiScadenza()[0]]);
         }
 
         if ($this->input('costo_tessera') === '') {

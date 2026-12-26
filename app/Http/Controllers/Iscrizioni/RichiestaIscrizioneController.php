@@ -13,10 +13,12 @@ use App\Models\RichiestaIscrizione;
 use App\Models\Riunione;
 use App\Models\Utente;
 use App\Services\Iscrizioni\ApprovazioneIscrizioneService;
+use App\Services\Iscrizioni\DomandeCartacee;
 use App\Services\Iscrizioni\IscrizioneException;
 use App\Support\PerimetroSedi;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
@@ -34,7 +36,7 @@ class RichiestaIscrizioneController extends Controller
 {
     use AuthorizesRequests;
 
-    public function __construct(private readonly ApprovazioneIscrizioneService $approvazioni) {}
+    public function __construct(private readonly ApprovazioneIscrizioneService $approvazioni, private readonly DomandeCartacee $cartacee) {}
 
     public function index(): View
     {
@@ -43,7 +45,7 @@ class RichiestaIscrizioneController extends Controller
         $pendenti = RichiestaIscrizione::query()
             ->inAttesa()
             ->with(['account' => fn ($q) => $q->withTrashed(), 'socio', 'sedute' => fn ($q) => $q->whereNull('conclusa_at'), 'sedute.seduta.riunione'])
-            ->orderBy('created_at')
+            ->perDataDomanda()
             ->get();
 
         $storico = RichiestaIscrizione::query()
@@ -68,6 +70,7 @@ class RichiestaIscrizioneController extends Controller
             'iscrizioni' => $associazione?->iscrizioni(),
             // Direttivi in cui portare le domande: non ancora con una delibera di ammissione
             'portaInSeduta' => $portaInSeduta,
+            'schedeSenzaDomanda' => Gate::allows('gestisci', new RichiestaIscrizione) ? $this->cartacee->schede()->with('tipoSocio')->orderBy('cognome')->orderBy('nome')->limit(200)->get() : collect(),
             'direttivi' => ! $portaInSeduta ? collect() : Riunione::query()
                 ->where('organo', Riunione::ORGANO_DIRETTIVO)->where('stato', '!=', Riunione::STATO_ANNULLATA)
                 ->whereDoesntHave('sedutaAmmissione', fn ($q) => $q->whereNotNull('registrata_at'))
@@ -142,7 +145,7 @@ class RichiestaIscrizioneController extends Controller
         $utente = $request->user();
 
         try {
-            $this->approvazioni->rifiuta($richiesta, $utente, (string) $request->validated('motivo'));
+            $richiesta = $this->approvazioni->rifiuta($richiesta, $utente, (string) $request->validated('motivo'), $request->boolean('conserva'));
         } catch (IscrizioneException $e) {
             return redirect()
                 ->route('richieste-iscrizione.index')
@@ -151,6 +154,42 @@ class RichiestaIscrizioneController extends Controller
 
         return redirect()
             ->route('richieste-iscrizione.index')
-            ->with('success', 'Richiesta rifiutata: il richiedente riceverà il motivo via email.');
+            ->with('success', $richiesta->esitoDaComunicare()
+                ? 'Domanda rifiutata. Non c\'è un\'email: comunica tu l\'esito e il motivo'.($richiesta->ricorso_entro === null ? '.' : ', e che può fare ricorso entro il '.$richiesta->ricorso_entro->format('d/m/Y').'.')
+                : 'Richiesta rifiutata: il richiedente riceverà il motivo via email.');
+    }
+
+    /** Domande su carta (#260): una data per ogni scheda «In Attesa» che ne ha presentata una. */
+    public function cartacee(Request $request): RedirectResponse
+    {
+        $this->authorize('gestisci', new RichiestaIscrizione);
+        $dati = $request->validate([
+            'date' => ['required', 'array', 'max:500'],
+            'date.*' => ['nullable', 'date_format:Y-m-d', 'after:1900-01-01', 'before_or_equal:'.now('Europe/Rome')->toDateString()],
+        ], [
+            'date.*.date_format' => 'Scrivi la data che c\'è sulla domanda.',
+            'date.*.after' => 'Controlla la data della domanda.',
+            'date.*.before_or_equal' => 'La data della domanda non può essere futura.',
+        ]);
+        /** @var Utente $utente */
+        $utente = $request->user();
+        $numero = $this->cartacee->registra(array_filter($dati['date']), $utente);
+        $risposta = redirect()->route('richieste-iscrizione.index');
+
+        return match ($numero) {
+            0 => $risposta->with('error', 'Nessuna domanda registrata: scrivi la data accanto a chi l\'ha presentata.'),
+            1 => $risposta->with('success', 'Domanda registrata: ora puoi portarla in seduta o deciderla.'),
+            default => $risposta->with('success', "{$numero} domande registrate: ora puoi portarle in seduta o deciderle."),
+        };
+    }
+
+    public function togliCartacea(RichiestaIscrizione $richiesta): RedirectResponse
+    {
+        $this->authorize('gestisci', $richiesta);
+        $risposta = redirect()->route('richieste-iscrizione.index');
+
+        return $this->cartacee->togli($richiesta)
+            ? $risposta->with('success', 'Domanda tolta: la scheda resta «In Attesa».')
+            : $risposta->with('error', 'Si toglie solo una domanda su carta ancora da decidere e non portata in seduta.');
     }
 }

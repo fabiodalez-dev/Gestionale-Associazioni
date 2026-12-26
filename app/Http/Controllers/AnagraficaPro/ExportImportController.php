@@ -40,9 +40,12 @@ class ExportImportController extends Controller
     {
         $this->authorize('viewAny', Socio::class);
 
+        // Anno sociale: stagione sportiva per le ASD a stagione (issue #83)
+        $annoSociale = AnnoSociale::delTenant();
+
         return view('anagrafica-pro.export-import.index', [
-            // Anno sociale: stagione sportiva per le ASD a stagione (issue #83)
-            'anno' => AnnoSociale::delTenant()->corrente(),
+            'anno' => $annoSociale->corrente(),
+            'annoSociale' => $annoSociale,
             'campiAggiornabili' => ImportAggiornamentoService::CAMPI,
             'conQuote' => auth()->user()->can('viewAny', Quota::class),
         ]);

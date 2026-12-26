@@ -19,8 +19,8 @@
         <tbody>
             @forelse ($daAvvisare as $quota)
                 <tr>
-                    <td><input type="checkbox" class="form-check-input" name="quote[]" value="{{ $quota->id }}" aria-label="Scegli {{ $quota->socio?->nome_completo }}, quota {{ $quota->anno }}"></td>
-                    <td><a href="{{ route('soci.show', $quota->socio_id) }}">{{ $quota->socio?->nome_completo }}</a></td><td>{{ $quota->anno }}</td><td class="text-end">{{ $euro($quota->importo) }}</td>
+                    <td><input type="checkbox" class="form-check-input" name="quote[]" value="{{ $quota->id }}" aria-label="Scegli {{ $quota->socio?->nome_completo }}, quota {{ $quota->annoScritto() }}"></td>
+                    <td><a href="{{ route('soci.show', $quota->socio_id) }}">{{ $quota->socio?->nome_completo }}</a></td><td>{{ $quota->annoScritto() }}</td><td class="text-end">{{ $euro($quota->importo) }}</td>
                     <td>{{ $quota->data_scadenza->format('d/m/Y') }}</td><td>{{ $solleciti[$quota->id]['conteggio'] ?? 0 }}, ultimo {{ ($solleciti[$quota->id]['ultimo'] ?? null)?->timezone('Europe/Rome')->format('d/m/Y') }}</td>
                 </tr>
             @empty
@@ -41,8 +41,8 @@
         <tbody>
             @forelse ($avvisate as $quota)
                 <tr>
-                    <td>@if ($scadute->contains($quota))<input type="checkbox" class="form-check-input" name="quote[]" value="{{ $quota->id }}" form="delibera" aria-label="Scegli {{ $quota->socio?->nome_completo }}, quota {{ $quota->anno }}">@endif</td>
-                    <td><a href="{{ route('soci.show', $quota->socio_id) }}">{{ $quota->socio?->nome_completo }}</a></td><td>{{ $quota->anno }}</td><td class="text-end">{{ $euro($quota->importo) }}</td>
+                    <td>@if ($scadute->contains($quota))<input type="checkbox" class="form-check-input" name="quote[]" value="{{ $quota->id }}" form="delibera" aria-label="Scegli {{ $quota->socio?->nome_completo }}, quota {{ $quota->annoScritto() }}">@endif</td>
+                    <td><a href="{{ route('soci.show', $quota->socio_id) }}">{{ $quota->socio?->nome_completo }}</a></td><td>{{ $quota->annoScritto() }}</td><td class="text-end">{{ $euro($quota->importo) }}</td>
                     <td>{{ $quota->preavviso_decadenza_il?->format('d/m/Y') }}</td><td>{{ $quota->preavviso_decadenza_entro?->format('d/m/Y') }}{{ $scadute->contains($quota) ? ', passato' : '' }}</td>
                     <td class="text-end">@if ($gestisce)<form method="POST" action="{{ route('morosita.ritira', $quota) }}" data-conferma="Ritirare il preavviso?">@csrf @method('DELETE')<button type="submit" class="btn btn-sm btn-outline-secondary">Ritira</button></form>@endif</td>
                 </tr>

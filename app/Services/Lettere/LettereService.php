@@ -79,7 +79,7 @@ class LettereService
         $importi = $dovute->map(fn (Collection $q) => number_format((float) $q->sum('importo'), 2, '.', ''))->all();
         $quote = $dovute->filter(fn (Collection $q) => $q->count() === 1)->map(fn (Collection $q) => (string) $q->firstOrFail()->id)->all();
 
-        return [Socio::query()->whereKey(array_keys($importi))->whereNotIn('stato', Socio::STATI_CESSATI)->get(), $importi, $quote];
+        return [Socio::query()->whereKey(array_keys($importi))->whereNotIn('stato', Socio::STATI_FUORI)->get(), $importi, $quote];
     }
 
     /** Chi ha rifiutato le email, o ha un indirizzo che non funziona, non le riceve. */

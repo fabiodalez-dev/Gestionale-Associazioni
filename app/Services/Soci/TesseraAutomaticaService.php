@@ -46,7 +46,7 @@ class TesseraAutomaticaService
         $this->activityLogger->log(
             $socio,
             SocioActivityLogger::TIPO_GENERAZIONE_TESSERA,
-            "Generata tessera n. {$tessera->numero_tessera} per l'anno {$anno}.",
+            "Generata tessera n. {$tessera->numero_tessera} per l'anno {$tessera->annoScritto()}.",
             [
                 'tessera_id' => $tessera->id,
                 'numero_tessera' => $tessera->numero_tessera,

@@ -205,6 +205,9 @@ class SociFilter
             $query->whereIn('stato', $statiPending);
         } elseif ($status !== 'all' && in_array($status, Socio::STATI, true)) {
             $query->where('stato', $status);
+        } else {
+            // Chi non è stato ammesso non è un socio: si vede solo scegliendo il suo stato
+            $query->ammessi();
         }
 
         if ($this->params['sede_id'] !== 'all' && filled($this->params['sede_id'])) {
@@ -245,7 +248,8 @@ class SociFilter
         $oggi = Carbon::today()->toDateString();
 
         // Filtro stato tessera (default 'attive'), saltato per gli stati pending (spec §1.9)
-        if ($status !== 'pending' && ! in_array($status, $statiPending, true)) {
+        // e per chi non è stato ammesso: una tessera non l'ha mai avuta
+        if ($status !== 'pending' && ! in_array($status, [...$statiPending, Socio::STATO_NON_AMMESSO], true)) {
             if ($this->params['tessera_stato'] === 'attive') {
                 $query->whereHas('ultimaTessera', function (Builder $t) use ($oggi) {
                     $t->where('stato', 'Attiva')

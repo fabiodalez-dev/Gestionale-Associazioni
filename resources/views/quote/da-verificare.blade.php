@@ -37,7 +37,7 @@
                         <td>{{ $p->socio?->nome_completo ?? '—' }}</td>
                         <td>
                             @if ($p->quota)
-                                Anno {{ $p->quota->anno }} · {{ $euro($p->quota->importo) }}
+                                Anno {{ $p->quota->annoScritto() }} · {{ $euro($p->quota->importo) }}
                                 <div class="small text-muted">{{ $p->quota->isPagata() ? 'pagata il '.$p->quota->data_pagamento->format('d/m/Y').' ('.($p->quota->metodo_pagamento ?? '—').')' : 'ancora da pagare' }}</div>
                             @else
                                 <span class="text-muted">{{ $p->diPrenotazione() ? 'Prenotazione di un evento' : ($p->diPagamentoUnico() ? 'Pagamento unico' : 'Quota eliminata') }}</span>

@@ -92,7 +92,7 @@ class TesseraController extends Controller
                     $tessera->socio?->nome,
                     $tessera->socio?->email,
                     $tessera->socio?->tipoSocio?->nome,
-                    $tessera->anno_validita,
+                    $tessera->annoScritto(),
                     $tessera->data_emissione->format('d/m/Y'),
                     $tessera->data_scadenza->format('d/m/Y'),
                     $tessera->stato,
@@ -281,7 +281,7 @@ class TesseraController extends Controller
                 ->exists();
 
             throw ValidationException::withMessages($doppione
-                ? ['anno_validita' => (new TesseraGiaPresenteException((int) $dati['anno_validita']))->getMessage()]
+                ? ['anno_validita' => (new TesseraGiaPresenteException((int) $dati['anno_validita'], AnnoSociale::delTenant()))->getMessage()]
                 : ['numero_tessera' => 'Numero tessera già esistente per questa associazione.']);
         }
 
@@ -334,7 +334,7 @@ class TesseraController extends Controller
 
         return redirect()
             ->route('tessere.index', ['anno' => $anno])
-            ->with('success', "Generate {$generate} nuove tessere per l'anno {$anno}.")
+            ->with('success', "Generate {$generate} nuove tessere per l'anno ".AnnoSociale::per($associazione)->scritto($anno).'.')
             ->with('tessere_emesse', $emesse === [] ? null : ['lotto' => $this->invio->ricordaEmesse($associazione, $emesse), 'da' => 0, 'quante' => $generate]);
     }
 

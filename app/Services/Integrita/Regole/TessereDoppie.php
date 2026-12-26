@@ -3,6 +3,7 @@
 namespace App\Services\Integrita\Regole;
 
 use App\Services\Integrita\RegolaIntegrita;
+use App\Support\ModalitaAsdAttiva;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -44,7 +45,7 @@ class TessereDoppie implements RegolaIntegrita
 
     public function descrivi(object $riga): string
     {
-        return "{$riga->cognome} {$riga->nome}: {$riga->totale} tessere per il {$riga->anno}";
+        return "{$riga->cognome} {$riga->nome}: {$riga->totale} tessere per il ".ModalitaAsdAttiva::annoSociale($riga->associazione_id)->scritto((int) $riga->anno);
     }
 
     public function riparabile(): bool

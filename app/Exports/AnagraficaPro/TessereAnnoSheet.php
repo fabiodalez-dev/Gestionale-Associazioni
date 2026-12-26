@@ -4,6 +4,7 @@ namespace App\Exports\AnagraficaPro;
 
 use App\Models\Associazione;
 use App\Models\Tessera;
+use App\Services\Tessere\AnnoSociale;
 use Illuminate\Database\Eloquent\Builder;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -23,7 +24,8 @@ class TessereAnnoSheet implements FromQuery, ShouldAutoSize, WithHeadings, WithM
 
     public function title(): string
     {
-        return 'Tessere '.$this->anno;
+        // Excel non accetta la barra nel nome del foglio
+        return 'Tessere '.str_replace('/', '-', AnnoSociale::per($this->associazione)->scritto($this->anno));
     }
 
     public function query(): Builder
@@ -54,7 +56,7 @@ class TessereAnnoSheet implements FromQuery, ShouldAutoSize, WithHeadings, WithM
     {
         return [
             $tessera->numero_tessera,
-            $tessera->anno_validita,
+            $tessera->annoScritto(),
             $tessera->socio?->numero_socio,
             $tessera->socio?->cognome,
             $tessera->socio?->nome,

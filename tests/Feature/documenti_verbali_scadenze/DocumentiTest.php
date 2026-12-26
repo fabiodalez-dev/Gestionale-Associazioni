@@ -8,6 +8,7 @@ use App\Models\Utente;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
 
 class DocumentiTest extends TestCase
@@ -218,6 +219,48 @@ class DocumentiTest extends TestCase
         $response->assertOk();
         $response->assertSee('statuto.pdf');
         $response->assertDontSee('verbale-2024.pdf');
+    }
+
+    public function test_piu_documenti_nel_cestino_e_ritorno(): void
+    {
+        [$uno, $due, $resta] = array_map(fn (string $nome) => $this->documento($nome), ['uno.pdf', 'due.pdf', 'resta.pdf']);
+        $due->update(['pubblico' => true, 'categoria_pubblica' => 'bilancio']);
+        $this->actingAs($this->admin)->get(route('documenti.index'))->assertOk()->assertSee('Seleziona uno.pdf')->assertSee('data-visto-da="tutti"', false);
+
+        $this->post(route('documenti.cestina'), ['documenti' => [$uno->id, $due->id], 'search' => 'pdf', 'category' => 'all'])
+            ->assertRedirect(route('documenti.index', ['search' => 'pdf', 'category' => 'all']))
+            ->assertSessionHas('success', '2 documenti spostati nel cestino.');
+        $this->assertSoftDeleted($uno);
+        $this->assertSoftDeleted($due);
+        $this->assertNotSoftDeleted($resta);
+        // Una riga del registro modifiche per documento
+        $this->assertSame(2, Activity::query()->where('subject_type', $uno->getMorphClass())->where('event', 'deleted')->count());
+
+        $this->post(route('documenti.ripristina', $due->id))->assertSessionHas('success');
+        $this->assertTrue($due->fresh()->pubblico);
+        // Già nel cestino: niente da fare
+        $this->post(route('documenti.cestina'), ['documenti' => [$uno->id]])->assertSessionHas('error');
+    }
+
+    public function test_piu_documenti_nel_cestino_selezione_e_permessi(): void
+    {
+        $mio = $this->documento('mio.pdf');
+        $loro = $this->documento('loro.pdf', Associazione::factory()->create()->id);
+
+        $this->actingAs($this->admin)->post(route('documenti.cestina'), [])->assertSessionHasErrors('documenti');
+        $this->post(route('documenti.cestina'), ['documenti' => ['non-un-codice']])->assertSessionHasErrors('documenti.0');
+        $this->post(route('documenti.cestina'), ['documenti' => [$loro->id]])->assertSessionHas('error');
+
+        $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $this->actingAs($operatore)->get(route('documenti.index'))->assertOk()->assertDontSee('Seleziona mio.pdf')->assertDontSee('id="cestinaForm"', false);
+        $this->post(route('documenti.cestina'), ['documenti' => [$mio->id]])->assertSessionHas('error');
+        $this->assertNotSoftDeleted($mio);
+        $this->assertNull(Documento::allTenants()->findOrFail($loro->id)->deleted_at);
+    }
+
+    private function documento(string $nome, ?string $associazione = null): Documento
+    {
+        return Documento::create(['associazione_id' => $associazione ?? $this->associazione->id, 'nome_file' => $nome, 'percorso_file' => 'x']);
     }
 
     private function caricaDocumento(): Documento

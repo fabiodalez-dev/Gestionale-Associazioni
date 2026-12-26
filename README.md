@@ -68,7 +68,7 @@ Requisiti del server e configurazione del database: lo schema viene iniettato ne
 ![Statistiche annuali](docs/screenshots/statistiche.png)
 
 ### Organizzazione
-Riunioni, volontari e turni, contatti; spazi prenotabili dai soci, anche a pagamento, posizioni da volontario sul sito, sostituzioni e scambi di turno.
+Riunioni, volontari e turni, contatti; spazi prenotabili dai soci, anche a pagamento, posizioni da volontario sul sito, sostituzioni e scambi di turno. Inoltre: controlli delle attrezzature, mezzi e fogli di viaggio.
 
 ![Riunioni del direttivo](docs/screenshots/riunioni.png)
 ![Volontari e turni](docs/screenshots/volontari-turni.png)
@@ -127,7 +127,7 @@ Registro dei volontari con polizze ed elenco per l'assicurazione, protocollo del
 SMTP per associazione, layout email brandizzato, template modificabili, centro anteprime, coda con retry e log, notifiche di piattaforma. Annunci in bacheca, convocazioni di assemblea con email ai soci, **proposte dei soci** con raccolta di adesioni, soglia configurabile e inserimento nell'ordine del giorno, newsletter con anteprima e opt-out (doppio), sondaggi votabili dall'area soci e dagli account, **discussioni tra soci** per spazi tematici (anche per tag) con regolamento, segnalazioni, moderazione e riepilogo email, auguri di compleanno, contatti rapidi. Inoltre: moduli online con risposte e firma, indirizzi email da correggere, invii programmati, tessere per email, controllo del dominio di posta.
 
 ### Piattaforma e amministrazione
-Registrazione autonoma delle associazioni (conferma email, revisione del super admin), sedi e **perimetro per sede** (operatori che vedono solo la propria sede), amministratori su invito, ruoli dell'associazione (presidente, tesoriere, segretario…, fino all'addetto al check-in che usa solo scanner, kiosk, presenze e appello) con matrice dei permessi, configurazioni (dati, logo, tesseramento, campi obbligatori, pagamenti, email, moduli pubblici), impostazioni di sistema, audit accessi, job falliti, cestino unificato, health check, **manuale operativo** interno (procedure per sezione, checklist da spuntare, collegamento agli adempimenti, guide per i soci, storico delle revisioni), calendario personale .ics per staff e soci, backup pianificati, API REST v1 (Sanctum e chiavi API) con documentazione OpenAPI ed endpoint `/api/v1/health`, **webhook in uscita** firmati, sitemap, `robots.txt`, dati strutturati e `llms.txt` per i motori di ricerca, pagine provate alla larghezza di un telefono, app installabile (PWA). Inoltre: esportazione completa di un'associazione e importazione in un'altra installazione.
+Registrazione autonoma delle associazioni (conferma email, revisione del super admin), sedi e **perimetro per sede** (operatori che vedono solo la propria sede), amministratori su invito, ruoli dell'associazione (presidente, tesoriere, segretario…, fino all'addetto al check-in che usa solo scanner, kiosk, presenze e appello) con matrice dei permessi, configurazioni (dati, logo, tesseramento, campi obbligatori, pagamenti, email, moduli pubblici), impostazioni di sistema, audit accessi, job falliti, cestino unificato, health check, **manuale operativo** interno (procedure per sezione, checklist da spuntare, collegamento agli adempimenti, guide per i soci, storico delle revisioni), calendario personale .ics per staff e soci, backup pianificati, API REST v1 (Sanctum e chiavi API) con documentazione OpenAPI ed endpoint `/api/v1/health`, **webhook in uscita** firmati, sitemap, `robots.txt`, dati strutturati e `llms.txt` per i motori di ricerca, pagine provate alla larghezza di un telefono, app installabile (PWA). Inoltre: esportazione completa di un'associazione e importazione in un'altra installazione, pagina dei backup con copia fuori dal server, doppio fattore per lo staff e dispositivi connessi, testo grande e contrasto alto.
 
 ---
 
@@ -230,6 +230,21 @@ php artisan app:aggiorna --pacchetto=/percorso/gestionale-associazioni-vX.Y.Z.zi
 ```
 
 Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni versione sono nel [CHANGELOG](CHANGELOG.md).
+
+### Aggiornare alla 0.15.0
+
+È una versione funzionale, con 7 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:
+
+- **controlla la pagina Backup** dopo l'aggiornamento: dove manca `mysqldump` il backup della notte falliva, ora lo fa il gestionale. Prova un ripristino almeno una volta;
+- **la copia fuori dal server** parte solo con la password degli archivi: conservala altrove, senza non si aprono. Meglio SFTP o S3: con FTP cifrato PHP non controlla il certificato del server. Il collegamento a server veri non è stato provato: dopo averla accesa controlla che la prima copia sia arrivata;
+- **il doppio fattore per lo staff è spento**. Se lo chiedi, ognuno ha 14 giorni per attivarlo e poi non entra finché non lo fa;
+- **grigi, link e pulsanti sono un po' più scuri** per tutti, per leggersi meglio; il colore scelto dall'associazione non cambia;
+- **per scaricare un backup** servono ora password e codice di verifica, e dalla pagina Aggiornamenti non si scarica più;
+- **un bene «fuori uso» non si presta più**: ricontrolla lo stato dell'inventario;
+- **le azioni esterne** mandano dati a servizi che scegli tu: aggiungili al registro dei trattamenti;
+- **nuovi comandi nello scheduler** (`backup:richiesto`, `backup:copia-fuori` e i promemoria dei controlli): con il cron di `schedule:run` già attivo non c'è niente da configurare.
+
+L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
 
 ### Aggiornare alla 0.14.0
 

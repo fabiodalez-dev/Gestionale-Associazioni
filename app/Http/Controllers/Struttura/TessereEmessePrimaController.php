@@ -31,7 +31,11 @@ class TessereEmessePrimaController extends Controller
         } else {
             $fatto = $prima->passaAllAnnoPrima($associazione, $annoSociale, $anno);
             $messaggio = $fatto['soci'] === 0 ? 'Nessuna tessera da spostare.'
-                : 'Passati all\'anno sociale '.$annoSociale->etichetta($anno - 1).': tessere '.$fatto['tessere'].', quote '.$fatto['quote'].'. Questi soci ora possono rinnovare.';
+                : 'Passati '.($fatto['soci_anni_precedenti'] === 0 ? 'all\'anno sociale '.$annoSociale->etichetta($anno - 1) : 'all\'anno prima')
+                    .': tessere '.$fatto['tessere'].', quote '.$fatto['quote'].'. '
+                    .($fatto['soci_anni_precedenti'] === 0 ? '' : 'Anche gli anni precedenti per '.($fatto['soci_anni_precedenti'] === 1 ? 'un socio' : $fatto['soci_anni_precedenti'].' soci')
+                        .', fino al '.$annoSociale->etichetta($anno - $fatto['anni']).'. ')
+                    .'Questi soci ora possono rinnovare.';
         }
 
         if (array_sum($fatto) > 0) {

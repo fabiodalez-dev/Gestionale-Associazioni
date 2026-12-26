@@ -5,7 +5,7 @@ namespace App\Http\Controllers\ApiV1;
 use App\Http\Controllers\Controller;
 use App\Models\AzioneEsterna;
 use App\Models\AzioneEsternaChiamata;
-use App\Models\Socio;
+use App\Plugin\SociScelti;
 use App\Services\ApiV1\AzioniEsterne;
 use App\Services\ApiV1\WebhookInUscita;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -14,7 +14,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -91,7 +90,7 @@ class AzioneEsternaController extends Controller
         }
 
         $da = $request->validate(['da' => ['required', 'string', Rule::in($azione->posizioni)]], ['da.in' => 'Questa azione non è disponibile da qui.'])['da'];
-        $soci = $da === 'menu' ? [] : $this->sociScelti($request, $da === 'scheda' ? 1 : 500);
+        $soci = $da === 'menu' ? [] : SociScelti::daRichiesta($request, $da === 'scheda' ? 1 : 500);
 
         $lock = Cache::lock('azione-esterna:'.$azione->id.':'.$request->user()->id, 30);
         if (! $lock->get()) {
@@ -125,28 +124,6 @@ class AzioneEsternaController extends Controller
             'chiamata' => $chiamata,
             'esito' => (array) session('esito_azione', []) + ['messaggio' => null, 'link' => null, 'avviso' => null, 'ritorno' => route('dashboard')],
         ]);
-    }
-
-    /**
-     * Tutti o nessuno: con un socio cancellato, di un'altra sede o di
-     * un'altra associazione non parte niente.
-     *
-     * @return list<string>
-     */
-    private function sociScelti(Request $request, int $massimo): array
-    {
-        $scelti = $request->validate([
-            'soci_ids' => ['required', 'array', 'min:1', 'max:'.$massimo],
-            'soci_ids.*' => ['required', 'uuid', 'distinct'],
-        ], ['soci_ids.required' => 'Scegli almeno un socio.'], ['soci_ids' => 'soci scelti'])['soci_ids'];
-
-        // Gli scope lasciano solo i soci dell'associazione e delle sedi di chi preme
-        $soci = Socio::query()->whereIn('id', $scelti)->pluck('id')->all();
-        if (count($soci) !== count($scelti)) {
-            throw ValidationException::withMessages(['soci_ids' => 'Alcuni soci scelti non ci sono più o non sono tra quelli che puoi vedere. Non è partito niente: ricarica la pagina e scegli di nuovo.']);
-        }
-
-        return $soci;
     }
 
     private function nuovoSegreto(): string

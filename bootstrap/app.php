@@ -10,6 +10,7 @@ use App\Http\Middleware\EnsureTenantSelected;
 use App\Http\Middleware\EnsureUtenteAttivo;
 use App\Http\Middleware\RobotsNoIndex;
 use App\Http\Middleware\SecurityHeaders;
+use App\Services\Plugin\CaricaPlugin;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -75,6 +76,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Firma dei moduli pubblici (modalità ASD/SSD): un data URL fino a
         // 700 KB non va nella sessione con l'input da riproporre
         $exceptions->dontFlash(['firma_png', 'segreto']);
+
+        // Un plugin che rompe una pagina del gestionale si spegne
+        $exceptions->report(fn (Throwable $e) => app(CaricaPlugin::class)->eccezione($e));
 
         // Nel pannello solo gli errori di validazione, e solo a chi chiede
         // JSON: gli altri restano pagine e reindirizzamenti

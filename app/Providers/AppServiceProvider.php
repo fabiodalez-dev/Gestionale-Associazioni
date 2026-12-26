@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Health\IntegritaDatiCheck;
 use App\Health\JobFallitiCheck;
+use App\Health\PluginCheck;
 use App\Health\RiferimentiOrfaniCheck;
 use App\Health\RiscrittureCheck;
 use App\Health\SchemaAllineatoCheck;
@@ -174,6 +175,7 @@ class AppServiceProvider extends ServiceProvider
             RiscrittureCheck::new()->label('Riscrittura degli URL (.htaccess)'),
             RiferimentiOrfaniCheck::new()->label('Riferimenti a dati eliminati'),
             IntegritaDatiCheck::new()->label('Integrità dei dati'),
+            PluginCheck::new()->label('Plugin'),
         ];
 
         if ($this->app->environment('production')) {

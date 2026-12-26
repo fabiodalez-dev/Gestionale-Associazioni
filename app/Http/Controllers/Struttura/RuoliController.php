@@ -8,6 +8,7 @@ use App\Models\Sede;
 use App\Models\Utente;
 use App\Services\Accesso\CambioCariche;
 use App\Services\Accesso\ObbligoDoppioFattore;
+use App\Services\Plugin\PermessiPlugin;
 use App\Settings\SicurezzaStaffSettings;
 use App\Support\RuoliAssociazione;
 use Illuminate\Contracts\View\View;
@@ -26,7 +27,7 @@ use Spatie\Permission\PermissionRegistrar;
  */
 class RuoliController extends Controller
 {
-    public function index(Request $request, ObbligoDoppioFattore $obbligo): View
+    public function index(Request $request, ObbligoDoppioFattore $obbligo, PermessiPlugin $permessiPlugin): View
     {
         Gate::authorize('gestisciRuoli', Utente::class);
 
@@ -56,6 +57,7 @@ class RuoliController extends Controller
             'moduli' => RuoliAssociazione::MODULI,
             'azioni' => RuoliAssociazione::AZIONI,
             'ruoliMatrice' => $ruoliMatrice,
+            'permessiPlugin' => $permessiPlugin->matrice(),
             'permessiPerRuolo' => collect($ruoliMatrice)->mapWithKeys(fn (string $r) => [$r => RuoliAssociazione::permessi($r)])->all(),
         ]);
     }

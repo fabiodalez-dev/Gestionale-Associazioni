@@ -76,6 +76,61 @@ class UpdateServiceFlussoTest extends TestCase
         $this->assertSame(1, $updater->postInstallazioneEseguita);
     }
 
+    public function test_i_plugin_installati_restano_e_si_riprovano_a_manutenzione_finita(): void
+    {
+        File::ensureDirectoryExists($this->root.'/plugins/mio/src');
+        File::put($this->root.'/plugins/mio/src/PluginProvider.php', 'del plugin');
+        File::put($this->root.'/plugins/.htaccess', 'mio');
+        $z = new ZipArchive;
+        $z->open($this->pacchetto);
+        $z->addFromString('gestionale-associazioni/plugins/.htaccess', 'del pacchetto');
+        $z->close();
+        // Al posto di artisan: scrive con che comando è partito, se il sito era ancora fermo e se l'aggiornamento era ancora aperto
+        File::put($this->root.'/storage/app/plugin.json', '{}');
+        $artisan = '<?php file_put_contents(__DIR__."/storage/app/partito.txt", $argv[1].(is_file(__DIR__."/storage/framework/down") ? " in manutenzione" : "").(glob(__DIR__."/storage/app/updates/filebackup_*") ? " con la copia dei file" : ""));';
+        $z->open($this->pacchetto);
+        $z->addFromString('gestionale-associazioni/artisan', $artisan);
+        $z->close();
+
+        $esito = (new UpdateServiceDiProva($this->root))->applicaAggiornamento('0.0.0', null, $this->pacchetto);
+
+        $this->assertTrue($esito['success'], (string) $esito['error']);
+        $this->assertSame('del plugin', File::get($this->root.'/plugins/mio/src/PluginProvider.php'));
+        $this->assertSame('mio', File::get($this->root.'/plugins/.htaccess'));
+        $this->assertSame('plugin:verifica', File::get($this->root.'/storage/app/partito.txt'));
+    }
+
+    public function test_se_la_verifica_dei_plugin_fallisce_l_aggiornamento_resta_valido(): void
+    {
+        File::put($this->root.'/storage/app/plugin.json', '{}');
+        $z = new ZipArchive;
+        $z->open($this->pacchetto);
+        $z->addFromString('gestionale-associazioni/artisan', '<?php exit(1);');
+        $z->close();
+
+        $esito = (new UpdateServiceDiProva($this->root))->applicaAggiornamento('0.0.0', null, $this->pacchetto);
+
+        $this->assertTrue($esito['success'], (string) $esito['error']);
+        $this->assertDatabaseHas('update_logs', ['to_version' => '0.2.0', 'stato' => 'completato']);
+    }
+
+    public function test_se_l_aggiornamento_torna_indietro_i_plugin_restano(): void
+    {
+        File::ensureDirectoryExists($this->root.'/plugins/mio');
+        File::put($this->root.'/plugins/mio/plugin.json', 'del plugin');
+        $z = new ZipArchive;
+        $z->open($this->pacchetto);
+        $z->addFromString('gestionale-associazioni/plugins/.htaccess', 'del pacchetto');
+        $z->close();
+        $updater = new UpdateServiceDiProva($this->root);
+        $updater->fallisciPostInstallazione = true;
+
+        $this->assertFalse($updater->applicaAggiornamento('0.0.0', null, $this->pacchetto)['success']);
+
+        $this->assertDatabaseHas('update_logs', ['stato' => 'rollback']);
+        $this->assertSame('del plugin', File::get($this->root.'/plugins/mio/plugin.json'));
+    }
+
     public function test_file_dismessi_via_solo_se_identici_a_quelli_distribuiti(): void
     {
         File::ensureDirectoryExists($this->root.'/public');

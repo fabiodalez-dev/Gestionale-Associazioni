@@ -1,0 +1,13 @@
+{
+    "nome": "registro-visite",
+    "titolo": "Registro delle visite",
+    "descrizione": "Segna quando un socio passa in sede. È il plugin di esempio della guida: usa tutti i punti di aggancio.",
+    "autore": "Gestionale Associazioni",
+    "versione": "1.0.0",
+    "gestionale_da": "0.16.0",
+    "gestionale_fino": "0.99",
+    "permessi": {
+        "apri": { "titolo": "Vedere e segnare le visite", "ruoli": ["presidente", "segretario", "operatore"] },
+        "impostazioni": { "titolo": "Scegliere la nota proposta", "ruoli": [] }
+    }
+}

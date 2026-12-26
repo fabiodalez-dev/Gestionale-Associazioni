@@ -365,6 +365,10 @@ class UpdateService
             $log->update(['stato' => UpdateLog::STATO_COMPLETATO, 'completato_at' => now()]);
             $this->pulisci([$estrazione, $backupFile, $zipScaricato]);
 
+            // L'aggiornamento è chiuso: se qui il processo si interrompe i file non tornano indietro
+            $this->copiaIniziata = false;
+            $this->riaccendiPlugin();
+
             return ['success' => true, 'error' => null, 'log_id' => $log->id, 'versione' => $versione];
         } catch (\Throwable $e) {
             Log::error('UpdateService: aggiornamento fallito', ['versione' => $versione, 'error' => $e->getMessage()]);
@@ -1009,6 +1013,23 @@ class UpdateService
             } catch (\Throwable $e) {
                 Log::warning('UpdateService: storage:link non riuscito', ['error' => $e->getMessage()]);
             }
+        }
+    }
+
+    /**
+     * I plugin restano fermi finché non si sono provati con la versione nuova.
+     * Fuori dalla manutenzione e per ultimi: uno rotto resta spento, il
+     * gestionale è già aggiornato.
+     */
+    private function riaccendiPlugin(): void
+    {
+        if (! is_file($this->root.'/storage/app/plugin.json')) {
+            return;
+        }
+        try {
+            $this->artisanSeparato(['plugin:verifica']);
+        } catch (\Throwable $e) {
+            Log::warning('UpdateService: plugin:verifica non riuscito', ['error' => $e->getMessage()]);
         }
     }
 

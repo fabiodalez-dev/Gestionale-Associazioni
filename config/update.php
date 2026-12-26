@@ -43,6 +43,8 @@ return [
     'preserve_paths' => [
         '.env',
         'storage',
+        // Plugin installati (docs/PLUGIN.md)
+        'plugins',
         'public/storage',
         'public/uploads',
         'public/.user.ini',

@@ -14,6 +14,7 @@ use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\Asd\PanoramicaAsd;
 use App\Services\Dashboard\PanoramicaDashboard;
+use App\Settings\CorsiSettings;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -149,6 +150,46 @@ class WidgetAsdTest extends TestCase
         $this->assertStringNotContainsString('Judo', $widget);
         $this->assertStringNotContainsString('Cena sociale', $widget);
         $this->assertSame(1, substr_count($widget, 'data-lezione='));
+    }
+
+    public function test_le_lezioni_di_oggi_mostrano_chi_le_tiene(): void
+    {
+        $ivo = $this->nuovoIstruttore($this->associazione);
+        $lia = $this->nuovoIstruttore($this->associazione, ['nome' => 'Lia', 'cognome' => 'Bracciata']);
+        $corso = $this->nuovoCorso($this->associazione, ['nome' => 'Nuoto avanzato']);
+        $this->assegna($ivo, $corso);
+        $this->assegna($lia, $corso);
+        $di = fn (Evento $lezione): string => preg_match('/data-lezione="'.$lezione->id.'".*?<\/li>/s', $this->dashboard($this->admin), $m) ? $m[0] : '';
+
+        // Senza un istruttore suo: tutti quelli del corso, in ordine
+        $lezione = $this->lezione($corso, Carbon::parse('2026-11-10 18:00'));
+        $this->assertStringContainsString('Istruttori: </span>Allenatori Ivo, Bracciata Lia', $di($lezione));
+
+        // Con il suo: solo lui
+        $sua = $this->lezione($corso, Carbon::parse('2026-11-10 20:00'), istruttore: $lia);
+        $this->assertStringContainsString('Istruttore: </span>Bracciata Lia', $di($sua));
+        $this->assertStringNotContainsString('Allenatori', $di($sua));
+
+        // Il suo è stato eliminato: nessun nome, non quelli degli altri
+        $lia->delete();
+        $this->assertStringNotContainsString('data-istruttori', $di($sua));
+        $this->assertStringContainsString('Istruttore: </span>Allenatori Ivo', $di($lezione));
+
+        // Un corso senza istruttori resta com'era
+        $senza = $this->lezione($this->nuovoCorso($this->associazione, ['nome' => 'Judo']), Carbon::parse('2026-11-10 21:00'));
+        $this->assertStringContainsString('Judo', $di($senza));
+        $this->assertStringNotContainsString('data-istruttori', $di($senza));
+    }
+
+    public function test_senza_modalita_sportiva_nel_riquadro_si_legge_docente(): void
+    {
+        $this->associazione->asd()->aggiorna(['attiva' => false]);
+        $this->associazione->impostazioni(CorsiSettings::class)->aggiorna(['attivi' => true]);
+        $corso = $this->nuovoCorso($this->associazione, ['nome' => 'Ceramica']);
+        $this->assegna($this->nuovoIstruttore($this->associazione), $corso);
+        $this->lezione($corso, Carbon::parse('2026-11-10 18:00'));
+
+        $this->assertStringContainsString('Docente: </span>Allenatori Ivo', $this->dashboard($this->admin));
     }
 
     public function test_il_kiosk_solo_per_chi_puo_fare_il_check_in(): void

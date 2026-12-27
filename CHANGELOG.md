@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Chi tiene le lezioni di oggi**: il riquadro in bacheca mostra sotto ogni corso l'istruttore della lezione, o tutti quelli del corso se la lezione non ne ha uno suo.
+
 ## [0.18.0] - 2026-12-26
 
 Tag per raggruppare le associazioni e plugin attivi solo in alcune, scelte per tag o una per una. 2 migration che aggiungono solo tabelle; nessuna nuova variabile di configurazione.

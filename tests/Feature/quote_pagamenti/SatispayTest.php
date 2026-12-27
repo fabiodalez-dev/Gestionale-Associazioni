@@ -102,7 +102,7 @@ class SatispayTest extends TestCase
         Http::fake(function (Request $r) use (&$stato, $pagamento) {
             return Http::response(['status' => $stato] + $pagamento + ['redirect_url' => 'https://staging.online.satispay.com/pay/pagamento-7']);
         });
-        $this->post(route('pagamento.checkout', ['token' => app(PaymentService::class)->generatePaymentToken($quota)]), ['gateway' => 'satispay'])->assertRedirect();
+        $this->post(route('pagamento.checkout', ['token' => app(PaymentService::class)->generatePaymentToken($quota)]), ['gateway' => 'satispay'])->assertVersoIlPagamento('https://staging.online.satispay.com/pay/pagamento-7');
 
         $this->travel(5)->minutes();
         $this->artisan('satispay:ricontrolla')->assertSuccessful();

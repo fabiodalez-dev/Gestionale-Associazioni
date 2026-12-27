@@ -67,7 +67,7 @@ class SatispayTest extends TestCase
                 ? $pagamento + ['redirect_url' => 'https://staging.online.satispay.com/pay/pagamento-1']
                 : array_merge($pagamento, ['status' => $stato, 'amount_unit' => $importo]));
         });
-        $this->post(route('pagamento.checkout', ['token' => app(PaymentService::class)->generatePaymentToken($quota)]), ['gateway' => 'satispay'])->assertRedirect('https://staging.online.satispay.com/pay/pagamento-1');
+        $this->post(route('pagamento.checkout', ['token' => app(PaymentService::class)->generatePaymentToken($quota)]), ['gateway' => 'satispay'])->assertVersoIlPagamento('https://staging.online.satispay.com/pay/pagamento-1');
 
         Http::assertSent(function (Request $r) use ($quota): bool {
             preg_match('/signature="([^"]+)"/', $r->header('Authorization')[0], $firma);
@@ -120,7 +120,7 @@ class SatispayTest extends TestCase
         Http::fake(['*' => Http::response(['id' => 'p', 'redirect_url' => 'https://staging.online.satispay.com/pay/p'])]);
         $this->get(route('pubblico.dona.show', $this->associazione->slug))->assertOk()->assertSee('Dona con Satispay');
         $this->post(route('pubblico.dona.store', $this->associazione->slug), ['importo' => 10, 'donatore_nome' => 'A', 'donatore_email' => 'a@example.com', 'gateway' => 'satispay'])
-            ->assertRedirect('https://staging.online.satispay.com/pay/p');
+            ->assertVersoIlPagamento('https://staging.online.satispay.com/pay/p');
         $this->assertSame(1, Donazione::query()->count());
     }
 }

@@ -10,9 +10,11 @@ use App\Models\DonazioneRicorrente;
 use App\Models\PaymentGatewaySetting;
 use App\Services\Economia\DonazioniRicorrenti;
 use App\Services\Pagamenti\PaymentService;
+use App\Support\VersoIlPagamento;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\URL;
 
@@ -52,7 +54,7 @@ class DonazionePubblicaController extends Controller
      * POST /a/{slug}/dona — crea la donazione (in_attesa) e redirige
      * al checkout del gateway scelto.
      */
-    public function store(DonaRequest $request, Associazione $associazione): RedirectResponse
+    public function store(DonaRequest $request, Associazione $associazione): RedirectResponse|Response
     {
         $config = PaymentGatewaySetting::forTenant($associazione->id);
         $gateway = (string) $request->input('gateway');
@@ -98,7 +100,7 @@ class DonazionePubblicaController extends Controller
         };
 
         if ($url !== null) {
-            return redirect()->away($url);
+            return VersoIlPagamento::pagina($url);
         }
 
         // Checkout non creato: niente donazione orfana in elenco
@@ -112,7 +114,7 @@ class DonazionePubblicaController extends Controller
     /**
      * Donazione che si ripete: solo con Stripe, che fa gli addebiti successivi.
      */
-    private function ricorrente(DonaRequest $request, Associazione $associazione, bool $possibile): RedirectResponse
+    private function ricorrente(DonaRequest $request, Associazione $associazione, bool $possibile): RedirectResponse|Response
     {
         $indietro = redirect()->route('pubblico.dona.show', $associazione->slug)->withInput();
         if (! $possibile) {
@@ -126,7 +128,7 @@ class DonazionePubblicaController extends Controller
         ]);
         $url = $this->ricorrenti->avvia($ricorrenza, $this->urlRicorrente($ricorrenza, $associazione), route('pubblico.dona.show', $associazione->slug));
         if ($url !== null) {
-            return redirect()->away($url);
+            return VersoIlPagamento::pagina($url);
         }
         $ricorrenza->delete();
 

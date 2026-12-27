@@ -935,7 +935,7 @@ class VitaBurocraticaTest extends TestCase
         $this->esci();
         $this->post($this->urlTenant('dona'), [
             'importo' => '150.00', 'donatore_nome' => 'Fondazione Amici', 'donatore_email' => 'amici@fondazione.test', 'gateway' => 'stripe',
-        ])->assertRedirect('https://checkout.stripe.test/s1');
+        ])->assertVersoIlPagamento('https://checkout.stripe.test/s1');
         $donazione = Donazione::query()->sole();
         $this->postJson(route('webhooks.stripe'), [
             'type' => 'checkout.session.completed',
@@ -2278,7 +2278,7 @@ class VitaBurocraticaTest extends TestCase
             $this->vai($giorno.' 20:00:00');
             $this->esci();
             $this->post($this->urlTenant('dona'), ['importo' => $importo, 'donatore_nome' => $nome, 'donatore_email' => $email, 'gateway' => 'stripe'])
-                ->assertRedirect('https://checkout.stripe.test/dona');
+                ->assertVersoIlPagamento('https://checkout.stripe.test/dona');
             $donazione = Donazione::query()->where('donatore_email', $email)->sole();
             if ($paga) {
                 $this->postJson(route('webhooks.stripe'), [

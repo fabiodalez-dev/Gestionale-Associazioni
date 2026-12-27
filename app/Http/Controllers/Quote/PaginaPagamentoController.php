@@ -12,6 +12,7 @@ use App\Services\Pagamenti\BonificoQuota;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Pagamenti\RicevutaService;
 use App\Services\Quote\CalcoloQuota;
+use App\Support\VersoIlPagamento;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -72,7 +73,7 @@ class PaginaPagamentoController extends Controller
     /**
      * POST checkout: avvia il pagamento sul gateway scelto.
      */
-    public function checkout(Request $request, string $token): RedirectResponse
+    public function checkout(Request $request, string $token): RedirectResponse|Response
     {
         return $this->avviaCheckout($request, $this->resolveQuota($token), 'pagamento.show', ['token' => $token]);
     }
@@ -88,7 +89,7 @@ class PaginaPagamentoController extends Controller
         ]);
     }
 
-    public function checkoutTutela(Request $request, Associazione $associazione, string $tutela, Quota $quota): RedirectResponse
+    public function checkoutTutela(Request $request, Associazione $associazione, string $tutela, Quota $quota): RedirectResponse|Response
     {
         $parametri = $this->parametriTutela($request, $associazione, $quota);
         $quota->pagataDa((string) $request->user('account')->getAuthIdentifier());
@@ -130,7 +131,7 @@ class PaginaPagamentoController extends Controller
     }
 
     /** @param array<string, string> $parametri */
-    private function avviaCheckout(Request $request, Quota $quota, string $pagina, array $parametri): RedirectResponse
+    private function avviaCheckout(Request $request, Quota $quota, string $pagina, array $parametri): RedirectResponse|Response
     {
         $validated = $request->validate([
             'gateway' => ['required', 'in:stripe,paypal,satispay'],
@@ -154,7 +155,7 @@ class PaginaPagamentoController extends Controller
             default => [$this->paymentService->createPayPalOrder($quota, $returnUrl, $cancelUrl), __('Errore nella creazione del pagamento PayPal. Riprova.')],
         };
         if ($url !== null) {
-            return redirect()->away($url);
+            return VersoIlPagamento::pagina($url);
         }
         CalcoloQuota::checkoutFallito($quota, $segno);
 

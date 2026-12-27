@@ -22,6 +22,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Documenti PDF negli eventi** (#291): da «Eventi → Foto e documenti» si caricano fino a 10 PDF, per esempio programma, scheda dell'uscita e regolamento. Si aprono dalla pagina pubblica dell'evento, solo se è pubblicato, e non finiscono in Trasparenza.
 - **Plugin, pulsante per ogni evento** (#291): con `azioneEvento()` un plugin aggiunge una sua pagina fra le azioni di ogni evento, per esempio la scheda tecnica di un'escursione ([guida](docs/PLUGIN.md)).
 - **Dati dei partecipanti e presa visione** (#291): da «Eventi → Dati dei partecipanti» si sceglie, evento per evento, di chiedere a chi prenota nome e cognome per ogni posto, codice fiscale, data di nascita, un telefono e la conferma di aver letto condizioni o regolamento in PDF. Valgono anche per la lista d'attesa e per i minori prenotati dal tutore. L'elenco si esporta in CSV e lo vede solo chi può modificare l'evento; dopo il tempo scelto in «Conservazione dei dati» si può cancellare.
+- **Ritorno al tuo sito dopo donazioni e prenotazioni** (#289): come per l'iscrizione, alla fine c'è il pulsante «Torna al sito dell'associazione». Con `?ritorno=` nel link si torna alla pagina di partenza; per gli eventi vale anche passando da accesso e pagamento.
 
 ### Correzioni
 

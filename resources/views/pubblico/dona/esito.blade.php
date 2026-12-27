@@ -24,7 +24,7 @@
                         <p class="text-muted">
                             {{ __('Il pagamento non è stato completato. Se vuoi, puoi riprovare quando preferisci.') }}
                         </p>
-                        <a href="{{ route('pubblico.dona.show', $associazione->slug) }}" class="btn btn-primary mt-2">
+                        <a href="{{ route('pubblico.dona.show', array_filter(['associazione' => $associazione->slug, 'ritorno' => $ritorno])) }}" class="btn btn-primary mt-2">
                             <i class="bi bi-heart me-1"></i>{{ __('Riprova a donare') }}
                         </a>
                     @else
@@ -35,7 +35,8 @@
                         </p>
                     @endif
 
-                    <div class="mt-4">
+                    <div class="mt-4 d-flex flex-wrap justify-content-center gap-2">
+                        @include('pubblico._torna-al-sito', ['classe' => $annullata && ! $donazione->isPagata() ? 'btn-outline-secondary' : 'btn-primary'])
                         <a href="{{ route('pubblico.home.show', $associazione->slug) }}" class="btn btn-outline-secondary">
                             <i class="bi bi-house me-1"></i>{{ __('Torna alla home') }}
                         </a>

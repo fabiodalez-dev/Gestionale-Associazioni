@@ -3,14 +3,21 @@
 namespace App\Support;
 
 use App\Models\Associazione;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cookie;
 
 /**
- * Ritorno dal modulo di iscrizione al sito dell'associazione. Si torna solo
- * al sito scritto nelle impostazioni: del parametro `ritorno` contano il
- * percorso e la query, e solo se l'host è lo stesso.
+ * Ritorno al sito dell'associazione dopo un'iscrizione, una donazione o una
+ * prenotazione. Si torna solo al sito scritto nelle impostazioni: del
+ * parametro `ritorno` contano il percorso e la query, e solo se l'host è lo
+ * stesso.
  */
 class RitornoSito
 {
+    private const COOKIE = 'ritorno_sito_';
+
+    private const MINUTI = 1440;
+
     /** Indirizzo a cui tornare, null se l'associazione non ha scritto un sito. */
     public static function per(Associazione $associazione, mixed $richiesto = null): ?string
     {
@@ -26,6 +33,26 @@ class RitornoSito
         $pagina = $sito === null ? null : self::pagina($sito, $richiesto);
 
         return $pagina === $sito ? null : $pagina;
+    }
+
+    /**
+     * Pagina da cui si è arrivati agli eventi: fra la scelta e la prenotazione
+     * ci sono l'accesso, la verifica dell'email e il pagamento. In un cookie
+     * suo, perché quello di sessione (SameSite=strict) il browser non lo manda
+     * tornando dal gateway o da una webmail.
+     */
+    public static function ricorda(Associazione $associazione, Request $request): void
+    {
+        $pagina = self::richiesto($associazione, $request->query('ritorno'));
+        if ($pagina !== null) {
+            Cookie::queue(self::COOKIE.$associazione->id, $pagina, self::MINUTI, sameSite: 'lax');
+        }
+    }
+
+    /** Dove tornare dopo una prenotazione: ricontrollato, perché il sito scritto nelle impostazioni può cambiare. */
+    public static function ricordato(Associazione $associazione, Request $request): ?string
+    {
+        return self::per($associazione, $request->cookie(self::COOKIE.$associazione->id));
     }
 
     private static function pagina(string $sito, mixed $richiesto): ?string

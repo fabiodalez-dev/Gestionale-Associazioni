@@ -12,6 +12,7 @@ use App\Models\Prenotazione;
 use App\Services\Prenotazioni\DatiPartecipanti;
 use App\Services\Prenotazioni\PrenotazioneException;
 use App\Services\Prenotazioni\PrenotazioneService;
+use App\Support\RitornoSito;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -127,6 +128,7 @@ class PrenotazioneController extends Controller
             'prenotazione' => $prenotazione,
             'evento' => $prenotazione->evento,
             'posizioneCoda' => $posizioneCoda,
+            'sito' => RitornoSito::ricordato($associazione, $request),
             // Return URL dal checkout ('success'|'cancel'|null): puramente
             // informativo, fa SEMPRE fede lo stato della prenotazione
             // (la conferma reale arriva dal webhook)

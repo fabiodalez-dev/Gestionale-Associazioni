@@ -4,6 +4,7 @@ namespace Tests\Feature\Iscrizioni;
 
 use App\Models\Associazione;
 use App\Models\CandidatoSeduta;
+use App\Models\Chiusura;
 use App\Models\Quota;
 use App\Models\RichiestaIscrizione;
 use App\Models\RiduzioneQuota;
@@ -212,14 +213,15 @@ class AnnoDeliberaTest extends TestCase
         $this->assertStringContainsString('Se scegli 2025/2026 la tessera nasce già scaduta e per l\'anno sociale 2026/2027 servirà un\'altra quota.', $testo);
         // In partenza vale l'anno in corso, e la scadenza non si chiede
         $this->assertMatchesRegularExpression('/value="2026" id="annoInCorso"\s+checked/', $avviso);
-        $this->assertMatchesRegularExpression('/data-scadenza-quota\s+hidden/', $avviso);
+        $this->assertMatchesRegularExpression('/id="quotaScadenza"(?![^>]*\srequired)[^>]*>/', $pagina);
+        $this->assertStringContainsString('Se la lasci vuota: la fine dell&#039;anno della quota.', $pagina);
         $this->assertStringContainsString('data-in-corso="2026" data-inizio="10-15"', $avviso);
 
         // Stessa riunione, ma dentro l'anno in corso: non compare niente
         $this->riunione->update(['data_ora' => '2026-10-15 21:00:00']);
         $avviso = $this->avviso($this->get(route('riunioni.ammissioni', $this->riunione))->assertOk()->getContent());
         $this->assertTrue($this->nascosto($avviso));
-        $this->assertSame(3, preg_match_all('/<input[^>]*\sdisabled/', $avviso));
+        $this->assertSame(2, preg_match_all('/<input[^>]*\sdisabled/', $avviso));
     }
 
     public function test_la_finestra_dell_approvazione_avvisa_dopo_una_data_dell_anno_finito(): void
@@ -232,11 +234,12 @@ class AnnoDeliberaTest extends TestCase
         $this->assertTrue($this->nascosto($avviso));
 
         // La scadenza manca: si torna alla pagina con la scelta ancora fatta
-        $avviso = $this->avviso($this->from(route('richieste-iscrizione.index'))->followingRedirects()->approva($domanda, ['anno_tesseramento' => 2026])->assertOk()->assertSee('Genera la quota associativa 2026 (da pagare)')->getContent());
+        $avviso = $this->avviso($pagina = $this->from(route('richieste-iscrizione.index'))->followingRedirects()->approva($domanda, ['anno_tesseramento' => 2026])->assertOk()->assertSee('Genera la quota associativa 2026 (da pagare)')->getContent());
         $this->assertFalse($this->nascosto($avviso));
         $this->assertMatchesRegularExpression('/value="2026" id="annoFinito"\s+checked/', $avviso);
-        $this->assertStringContainsString('Scrivi entro quando va pagata la quota.', $avviso);
-        $this->assertDoesNotMatchRegularExpression('/data-scadenza-quota\s+hidden/', $avviso);
+        $this->assertStringContainsString('Scrivi entro quando va pagata la quota.', $pagina);
+        $this->assertMatchesRegularExpression('/id="quotaScadenza"[^>]*\srequired/', $pagina);
+        $this->assertMatchesRegularExpression('/data-scadenza-regola\s+hidden/', $pagina);
     }
 
     public function test_con_la_tessera_che_dura_un_anno_non_si_dice_che_nasce_scaduta(): void
@@ -388,14 +391,39 @@ class AnnoDeliberaTest extends TestCase
         $this->assertSame([$soloTessera->fresh()->socio_id, 2025], [Tessera::query()->sole()->socio_id, Tessera::query()->sole()->anno_validita]);
     }
 
-    public function test_per_l_anno_in_corso_una_scadenza_scritta_a_mano_non_conta(): void
+    public function test_per_l_anno_in_corso_la_scadenza_e_facoltativa(): void
     {
         $this->annoDalQuindiciOttobre();
 
         $this->registra([$domanda = $this->domanda()], ['anno_tesseramento' => 2026, 'quota_scadenza' => '2026-10-20'])->assertSessionHasNoErrors();
 
-        $this->assertQuotaETessera($domanda, [2026, '2027-10-14', 2026, '2027-10-14']);
-        $this->assertNull(SedutaAmmissione::query()->sole()->quota_scadenza);
+        $this->assertQuotaETessera($domanda, [2026, '2026-10-20', 2026, '2027-10-14']);
+        $this->assertSame('2026-10-20', SedutaAmmissione::query()->sole()->quota_scadenza?->toDateString());
+        $this->approva($altra = $this->domanda('Beta'), ['anno_tesseramento' => 2026, 'quota_scadenza' => ''])->assertSessionHasNoErrors();
+        $this->assertQuotaETessera($altra, [2026, '2027-10-14', 2026, '2027-10-14']);
+    }
+
+    public function test_il_termine_dell_associazione_parte_dalla_delibera(): void
+    {
+        $this->annoDalQuindiciOttobre();
+        $this->tesseramento(['quota_giorni_ammissione' => 30]);
+        $this->riunione->update(['data_ora' => '2026-10-16 21:00:00']);
+        $this->registra([$seduta = $this->domanda()])->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->assertQuotaETessera($seduta, [2026, '2026-11-15', 2026, '2027-10-14']);
+
+        // Senza data della delibera si conta da oggi, il 17
+        $this->approva($singola = $this->domanda('Beta'), ['delibera_numero' => null, 'delibera_data' => null])->assertSessionHasNoErrors();
+        $this->assertSame('2026-11-16', Quota::query()->where('socio_id', $singola->fresh()->socio_id)->sole()->data_scadenza->toDateString());
+        $this->get(route('richieste-iscrizione.index'))->assertOk()->assertSee('30 giorni dalla delibera');
+    }
+
+    public function test_la_scadenza_scritta_a_mano_in_un_giorno_chiuso_resta_con_un_avviso(): void
+    {
+        $this->annoDalQuindiciOttobre();
+        Chiusura::create(['associazione_id' => $this->associazione->id, 'descrizione' => 'Inventario', 'dal' => '2026-11-20', 'al' => '2026-11-20']);
+        $this->approva($a = $this->domanda(), ['anno_tesseramento' => 2026, 'quota_scadenza' => '2026-11-20'])->assertSessionHas('success')->assertSessionHas('warning');
+        $this->assertQuotaETessera($a, [2026, '2026-11-20', 2026, '2027-10-14']);
+        $this->registra([$this->domanda('Beta')], ['anno_tesseramento' => 2026, 'quota_scadenza' => '2026-11-20'])->assertSessionHas('success')->assertSessionHas('warning');
     }
 
     public function test_la_riduzione_ad_anno_iniziato_segue_l_anno_scelto(): void

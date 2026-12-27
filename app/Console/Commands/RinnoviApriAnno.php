@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Services\Rinnovi\AperturaAnnoService;
 use App\Services\Tessere\AnnoSociale;
 use Illuminate\Console\Command;
+use Illuminate\Support\Carbon;
 
 /**
  * Apertura anno sociale da CLI (f.5 del piano Vita sociale): genera in
@@ -18,6 +19,7 @@ class RinnoviApriAnno extends Command
     protected $signature = 'rinnovi:apri-anno
                             {anno? : Anno sociale da aprire (default: il prossimo di ogni associazione)}
                             {--associazione= : Limita l\'apertura a un solo tenant (UUID)}
+                            {--scadenza= : Entro quando pagare (AAAA-MM-GG; senza, il termine dei rinnovi o la fine dell\'anno)}
                             {--dry-run : Mostra solo l\'anteprima senza generare le quote}';
 
     protected $description = 'Apre l\'anno sociale generando in bulk le quote per i soci attivi';
@@ -28,6 +30,13 @@ class RinnoviApriAnno extends Command
 
         if ($annoRichiesto !== null && ($annoRichiesto < 2000 || $annoRichiesto > 2100)) {
             $this->error("Anno non valido: {$annoRichiesto}");
+
+            return self::FAILURE;
+        }
+
+        $scadenza = $this->option('scadenza') ?: null;
+        if ($scadenza !== null && (! Carbon::hasFormat($scadenza, 'Y-m-d') || $scadenza < now('Europe/Rome')->toDateString())) {
+            $this->error("Scadenza non valida: {$scadenza}. Scrivila come 2027-03-31, da oggi in poi.");
 
             return self::FAILURE;
         }
@@ -60,7 +69,7 @@ class RinnoviApriAnno extends Command
                 continue;
             }
 
-            $create = $apertura->apri($associazione, $anno);
+            $create = $apertura->apri($associazione, $anno, $scadenza);
             $totale += $create;
 
             $this->line("{$associazione->nome}: {$create} quote generate per {$annoSociale->conArticolo($anno)}.");

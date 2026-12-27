@@ -95,6 +95,12 @@
           data-conferma="Generare {{ $anteprima['da_generare'] }} quote per {{ $annoSociale->conArticolo($anno) }}?">
         @csrf
         <input type="hidden" name="anno" value="{{ $anno }}">
+        <div class="mb-3">
+            <label class="form-label" for="scadenzaQuote">Quote da pagare entro il <span class="text-muted">(facoltativo)</span></label>
+            <input type="date" class="form-control w-auto @error('scadenza') is-invalid @enderror" id="scadenzaQuote" name="scadenza" value="{{ old('scadenza') }}" min="{{ now('Europe/Rome')->toDateString() }}" aria-describedby="scadenzaQuoteAiuto">
+            @error('scadenza')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            <div class="form-text" id="scadenzaQuoteAiuto">Se la lasci vuota: {{ $scadenzaPrevista }}. Il termine di ogni anno si sceglie in Impostazioni, sezione Tesseramento.</div>
+        </div>
         <button type="submit" class="btn btn-primary" @disabled($anteprima['da_generare'] === 0)>
             <i class="bi bi-calendar-plus me-1"></i>{{ $annoSociale->stagionale() ? 'Apri '.$annoSociale->conArticolo($anno) : 'Apri anno '.$anno }}: genera {{ $anteprima['da_generare'] }} quote
         </button>

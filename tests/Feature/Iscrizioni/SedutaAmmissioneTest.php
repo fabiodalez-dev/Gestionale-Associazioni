@@ -339,8 +339,9 @@ class SedutaAmmissioneTest extends TestCase
         $verbale = Verbale::query()->sole();
         $verbale->firmatari()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Presidente', 'firmato_at' => now()]);
 
-        $this->post(route('riunioni.ammissioni.delibera', $this->riunione), $this->delibera([[$domanda, 'ammesso']], ['favorevoli' => 2, 'astenuti' => 0]))
-            ->assertSessionHas('warning', fn (string $avviso): bool => str_contains($avviso, 'già firmato'));
+        $this->post(route('riunioni.ammissioni.delibera', $this->riunione), $this->delibera([[$domanda, 'ammesso']], ['favorevoli' => 2, 'astenuti' => 0, 'anno_tesseramento' => 2027, 'quota_scadenza' => '2027-12-25']))
+            // Natale: si aggiunge, non prende il posto dell'altro
+            ->assertSessionHas('warning', fn (string $avviso): bool => str_contains($avviso, 'già firmato') && str_contains($avviso, 'giorno di chiusura'));
         $this->assertSame(RichiestaIscrizione::STATO_APPROVATA, $domanda->fresh()->stato);
         $this->post(route('riunioni.ammissioni.verbale', $this->riunione))->assertSessionHasErrors('verbale');
         $this->assertCount(0, $verbale->fresh()->getMedia(Verbale::COLLEZIONE_ALLEGATI));

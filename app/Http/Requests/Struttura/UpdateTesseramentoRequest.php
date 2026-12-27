@@ -33,6 +33,18 @@ class UpdateTesseramentoRequest extends ConfigurazioniRequest
                             : 'Questo giorno non esiste nel mese scelto.');
                     }
                 }],
+            'quota_giorni_ammissione' => ['sometimes', 'required', 'integer', 'between:0,365'],
+            // Tutti e due o nessuno: vuoti vogliono dire fine dell'anno
+            'quota_rinnovo_giorno' => ['sometimes', 'nullable', 'required_with:quota_rinnovo_mese', 'integer', 'between:1,31',
+                function (string $campo, mixed $giorno, \Closure $errore): void {
+                    $mese = $this->integer('quota_rinnovo_mese');
+                    if (filled($giorno) && $mese >= 1 && $mese <= 12 && ! TesseramentoSettings::inizioValido((int) $giorno, $mese)) {
+                        $errore([(int) $giorno, $mese] === [29, 2]
+                            ? 'Il 29 febbraio non si può scegliere: c\'è solo negli anni bisestili.'
+                            : 'Questo giorno non esiste nel mese scelto.');
+                    }
+                }],
+            'quota_rinnovo_mese' => ['sometimes', 'nullable', 'required_with:quota_rinnovo_giorno', 'integer', 'between:1,12'],
         ];
     }
 
@@ -44,6 +56,9 @@ class UpdateTesseramentoRequest extends ConfigurazioniRequest
         return [
             'anno_sociale_giorno' => 'giorno di inizio dell\'anno sociale',
             'anno_sociale_mese' => 'mese di inizio dell\'anno sociale',
+            'quota_giorni_ammissione' => 'giorni per la prima quota',
+            'quota_rinnovo_giorno' => 'giorno di scadenza dei rinnovi',
+            'quota_rinnovo_mese' => 'mese di scadenza dei rinnovi',
         ];
     }
 }

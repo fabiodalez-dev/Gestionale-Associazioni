@@ -23,6 +23,13 @@ class GeneraAperturaAnnoRequest extends FormRequest
     {
         return [
             'anno' => ['required', 'integer', 'min:2000', 'max:2100'],
+            'scadenza' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:'.now('Europe/Rome')->toDateString()],
         ];
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return ['scadenza.*' => 'La scadenza deve essere una data da oggi in poi.'];
     }
 }

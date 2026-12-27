@@ -338,6 +338,38 @@
                                     Se ci sono già quote o tessere, conviene cambiare tra il giorno di inizio e il 31 dicembre: in quei mesi l'anno solare e l'anno sociale hanno lo stesso numero.
                                 </div>
                             </fieldset>
+                            {{-- Termini di pagamento dello statuto (#286) --}}
+                            <fieldset class="col-12" aria-describedby="cfg_termini_aiuto">
+                                <legend class="form-label fs-6 mb-2">Entro quando si paga la quota associativa</legend>
+                                <div class="row g-2">
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label small" for="cfg_quota_ammissione">Nuovi soci: giorni dalla delibera (0 = fine dell'anno)</label>
+                                        <input type="number" class="form-control @error('quota_giorni_ammissione') is-invalid @enderror" id="cfg_quota_ammissione" name="quota_giorni_ammissione" min="0" max="365" required
+                                               value="{{ old('quota_giorni_ammissione', $associazione->tesseramento()->quota_giorni_ammissione) }}">
+                                        @error('quota_giorni_ammissione')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                    </div>
+                                    <div class="col-4 col-md-2">
+                                        <label class="form-label small" for="cfg_quota_giorno">Rinnovi: giorno</label>
+                                        <input type="number" class="form-control @error('quota_rinnovo_giorno') is-invalid @enderror" id="cfg_quota_giorno" name="quota_rinnovo_giorno" min="1" max="31"
+                                               value="{{ old('quota_rinnovo_giorno', $associazione->tesseramento()->quota_rinnovo_giorno) }}">
+                                        @error('quota_rinnovo_giorno')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                    </div>
+                                    <div class="col-8 col-md-4">
+                                        <label class="form-label small" for="cfg_quota_mese">Rinnovi: mese</label>
+                                        <select class="form-select @error('quota_rinnovo_mese') is-invalid @enderror" id="cfg_quota_mese" name="quota_rinnovo_mese">
+                                            <option value="">Fine dell'anno</option>
+                                            @foreach (\App\Settings\AsdSettings::MESI as $numero => $mese)
+                                                <option value="{{ $numero }}" @selected((int) old('quota_rinnovo_mese', $associazione->tesseramento()->quota_rinnovo_mese) === $numero)>{{ $mese }}</option>
+                                            @endforeach
+                                        </select>
+                                        @error('quota_rinnovo_mese')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                    </div>
+                                </div>
+                                <div class="form-text" id="cfg_termini_aiuto">
+                                    Vale per le quote create da adesso in poi: solleciti, scadenzario e morosità partono da questa data. Se cade in un giorno di chiusura slitta al primo giorno aperto.
+                                    Chi rinnova dopo il giorno scelto ha gli stessi giorni di un nuovo socio. All'ammissione e in «Apertura anno» puoi sempre scrivere un'altra data.
+                                </div>
+                            </fieldset>
                         </div>
                         @if ($cambioAnno = session('cambio_anno'))
                             {{-- Prima di salvare un altro inizio dell'anno: che cosa vorranno dire quote e tessere già registrate (issue #220) --}}

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Iscrizioni;
 
+use App\Http\Controllers\Concerns\AvvisaGiornoChiuso;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Iscrizioni\RegistraAmmissioniRequest;
 use App\Models\Associazione;
@@ -15,6 +16,7 @@ use App\Services\RegistroAttivita\Annota;
 use App\Support\PerimetroSedi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
@@ -27,6 +29,8 @@ use Throwable;
  */
 class SedutaAmmissioneController extends Controller
 {
+    use AvvisaGiornoChiuso;
+
     public function __construct(private readonly SedutaAmmissioni $sedute, private readonly AllegatoAmmissioni $allegato) {}
 
     public function show(Riunione $riunione): View|RedirectResponse
@@ -83,7 +87,10 @@ class SedutaAmmissioneController extends Controller
         $fuori = $this->sedute->registra($riunione, ['anno_tesseramento' => $request->annoTesseramento()] + $request->validated(), $this->utente($request));
         $risposta = $this->applica($request, $riunione, false);
 
-        return $fuori === null || $fuori === [] ? $risposta : $risposta->with('warning', 'Già decise da altri e tolte da questa delibera: '.implode(', ', $fuori).'.');
+        $scadenza = $request->validated('quota_scadenza');
+        $this->avvisaSeGiornoChiuso($risposta, $scadenza === null ? null : Carbon::parse($scadenza), null, $riunione->associazione_id);
+
+        return $fuori === null || $fuori === [] ? $risposta : $this->aggiungiAvviso($risposta, 'Già decise da altri e tolte da questa delibera: '.implode(', ', $fuori).'.');
     }
 
     /** Riprende gli esiti non ancora applicati; con «riprova» anche quelli andati in errore. */

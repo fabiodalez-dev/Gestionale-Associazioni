@@ -68,7 +68,7 @@
 
 @section('content')
 @php
-    $icone = ['nome_completo' => 'person', 'nome' => 'person', 'cognome' => 'person', 'numero_socio' => 'hash', 'numero_tessera' => 'hash', 'anno' => 'calendar3', 'data_scadenza' => 'calendar-x', 'data_emissione' => 'calendar-check', 'tipo_socio' => 'tag', 'categoria' => 'tags', 'associazione' => 'building'];
+    $icone = ['nome_completo' => 'person', 'nome' => 'person', 'cognome' => 'person', 'numero_socio' => 'hash', 'numero_socio_breve' => 'hash', 'numero_tessera' => 'hash', 'anno' => 'calendar3', 'data_scadenza' => 'calendar-x', 'data_emissione' => 'calendar-check', 'tipo_socio' => 'tag', 'categoria' => 'tags', 'associazione' => 'building'];
     $altri = ['testo' => ['Testo libero', 'fonts'], 'logo' => ['Logo', 'image'], 'foto' => ['Foto del socio', 'person-square'], 'qr' => ['QR di verifica', 'qr-code'], 'linea' => ['Linea', 'dash-lg'], 'rettangolo' => ['Rettangolo', 'square']];
 @endphp
 <div id="editorTessera" data-token="{{ csrf_token() }}">
@@ -193,6 +193,7 @@
                             </div>
                         </div>
                         <div class="form-check mt-2" data-per="campo testo"><input class="form-check-input" type="checkbox" id="pGrassetto" data-prop="grassetto"><label class="form-check-label" for="pGrassetto">Grassetto</label></div>
+                        <div class="form-check mt-1" data-per="campo testo"><input class="form-check-input" type="checkbox" id="pMaiuscolo" data-prop="maiuscolo"><label class="form-check-label" for="pMaiuscolo">Tutto maiuscolo</label></div>
                         <p class="small text-muted mt-2 mb-0" data-per="campo">Se il dato è più largo del riquadro, il carattere si riduce da solo.</p>
                         <p class="small text-muted mt-2 mb-0" data-per="qr">Almeno {{ (int) \App\Services\Tessere\Disegno\DisegnoTessera::QR_MINIMO }} mm: più piccolo non si legge.</p>
                         <div class="dt-barra mt-3">

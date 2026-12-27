@@ -109,6 +109,16 @@ test.describe('Builder delle tessere', () => {
         await page.getByLabel('Dati di esempio').selectOption('lungo');
         await expect.poll(() => testo.evaluate((n) => parseFloat(getComputedStyle(n).fontSize))).toBeLessThan(grande);
 
+        // In maiuscolo si vede subito e resta dentro il riquadro
+        await page.getByLabel('Dati di esempio').selectOption('normale');
+        await elemento(page, 'Cognome').click();
+        await page.getByLabel('Tutto maiuscolo').check();
+        await expect(testo).toHaveText('ROSSI');
+        await page.getByLabel('Tutto maiuscolo').uncheck();
+        await expect(testo).toHaveText('Rossi');
+        await page.locator('[data-aggiungi="numero_socio_breve"]').click();
+        await expect(elemento(page, 'Numero socio senza zeri iniziali')).toHaveText('42');
+
         await page.locator('#togliRetro, #aggiungiRetro').locator('visible=true').first().click();
         if (await page.locator('#aggiungiRetro').isVisible()) await page.locator('#aggiungiRetro').click();
         await expect(page.locator('.dt-elemento')).toHaveCount(0);

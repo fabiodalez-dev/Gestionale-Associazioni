@@ -41,7 +41,7 @@ class AnteprimaTessera
         ];
         $persona = fn (string $nome, string $cognome, string $numero, string $tipo, string $categoria): array => [
             'nome_completo' => trim($nome.' '.$cognome), 'nome' => $nome, 'cognome' => $cognome,
-            'numero_socio' => $numero, 'numero_tessera' => $anno.'0'.$numero,
+            'numero_socio' => $numero, 'numero_socio_breve' => DisegnoTessera::numeroBreve($numero), 'numero_tessera' => $anno.'0'.$numero,
             'tipo_socio' => $tipo, 'categoria' => $categoria,
         ] + $comuni;
 

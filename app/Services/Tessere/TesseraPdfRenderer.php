@@ -181,6 +181,7 @@ class TesseraPdfRenderer
             'nome' => (string) $socio->nome,
             'cognome' => (string) $socio->cognome,
             'numero_socio' => (string) $socio->numero_socio,
+            'numero_socio_breve' => DisegnoTessera::numeroBreve((string) $socio->numero_socio),
             'numero_tessera' => (string) $tessera->numero_tessera,
             'anno' => AnnoSociale::per($associazione)->etichetta((int) $tessera->anno_validita),
             'data_scadenza' => $tessera->data_scadenza->format('d/m/Y'),

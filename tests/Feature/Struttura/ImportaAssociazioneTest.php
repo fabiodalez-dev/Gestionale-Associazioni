@@ -9,6 +9,7 @@ use App\Models\DiscussioneMessaggio;
 use App\Models\DiscussioneSpazio;
 use App\Models\DocumentoSocio;
 use App\Models\Esportazione;
+use App\Models\Evento;
 use App\Models\MandatoSepa;
 use App\Models\ModelloEsportazione;
 use App\Models\Movimento;
@@ -22,6 +23,7 @@ use App\Services\Esportazione\EsportaAssociazione;
 use App\Services\Esportazione\ImportaAssociazione;
 use App\Services\Esportazione\MappaDati;
 use App\Services\Esportazione\PulisciImportati;
+use App\Services\Prenotazioni\DatiPartecipanti;
 use App\Services\Sistema\CronDiRiserva;
 use App\Services\Tessere\Disegno\SfondoTessera;
 use App\Services\Tessere\TesseraPdfRenderer;
@@ -189,6 +191,27 @@ class ImportaAssociazioneTest extends TestCase
         $tessera = Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id]);
         $card = app(TesseraPdfRenderer::class)->datiCard($tessera, Associazione::query()->findOrFail($this->associazione->id));
         $this->assertSame('immagine', $card['disegno']['fronte']['pezzi'][0]['tipo'] ?? null);
+    }
+
+    public function test_il_documento_da_leggere_prima_di_prenotare_torna_al_suo_evento(): void
+    {
+        $evento = fn (): Evento => Evento::factory()->create(['associazione_id' => $this->associazione->id]);
+        [$uscita, $senza] = [$evento(), $evento()];
+        $pdf = $uscita->addMediaFromString('%PDF-1.4 regolamento')->usingFileName('regolamento.pdf')->toMediaCollection(Evento::COLLEZIONE_DOCUMENTI);
+        $uscita->update(['dati_partecipanti' => ['raccogli' => true, 'presa_visione' => 'Letto', 'documento_id' => $pdf->id]]);
+        // Un numero che non c'è nell'archivio non può diventare il file di un altro
+        $senza->update(['dati_partecipanti' => ['presa_visione' => 'Letto', 'documento_id' => 999999]]);
+        $this->archivio();
+        $this->superAdmin();
+        $this->post(route('associazioni.importa.avvia'), self::CONFERMA)->assertSessionHasNoErrors();
+
+        $tornato = Evento::allTenants()->findOrFail($uscita->id);
+        $this->assertNotSame($pdf->id, $tornato->regolamento()?->id);
+        $this->assertSame('regolamento.pdf', $tornato->regolamento()?->file_name);
+        $this->assertSame([true, 'Letto'], [$tornato->datiPartecipanti()['raccogli'], $tornato->datiPartecipanti()['presa_visione']]);
+        $this->assertSame('%PDF-1.4 regolamento', Storage::disk('media_private')->get($tornato->regolamento()->getPathRelativeToRoot()));
+        $this->assertFalse(app(DatiPartecipanti::class)->documentoPerso($tornato));
+        $this->assertTrue(app(DatiPartecipanti::class)->documentoPerso(Evento::allTenants()->findOrFail($senza->id)));
     }
 
     public function test_i_modelli_e_i_filtri_personali_di_chi_non_c_e_non_diventano_di_tutti(): void

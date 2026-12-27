@@ -21,6 +21,7 @@ use App\Models\LinkAccesso;
 use App\Models\MovimentoIngresso;
 use App\Models\NotaSocio;
 use App\Models\OpportunitaCrm;
+use App\Models\Prenotazione;
 use App\Models\PresaVisione;
 use App\Models\PromemoriaInviato;
 use App\Models\RichiestaConsultazione;
@@ -91,6 +92,7 @@ class AnonimizzaSocio
                 foreach (self::DA_CANCELLARE as $modello) {
                     $modello::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->toBase()->delete();
                 }
+                Prenotazione::togliPartecipanti(Prenotazione::query()->withoutGlobalScopes()->delBeneficiario($socio->associazione_id, $socio->id));
                 RubricaContatto::query()->withoutGlobalScopes()->where(fn ($q) => $q->where('mittente_socio_id', $socio->id)->orWhere('destinatario_socio_id', $socio->id))->toBase()->delete();
                 CalendarioFeedToken::query()->withoutGlobalScopes()->where('proprietario_type', $socio->getMorphClass())->where('proprietario_id', $socio->id)->toBase()->delete();
                 LinkAccesso::query()->withoutGlobalScopes()->where('guard', 'socio')->where('persona_id', $socio->id)->toBase()->delete();

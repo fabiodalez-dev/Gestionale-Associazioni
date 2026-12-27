@@ -105,16 +105,17 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
      * Se l'evento ha tariffe, i posti sono la somma di quelle scelte.
      *
      * @param  array<string, int>  $tariffe  tariffa_id => quantità
+     * @param  array{partecipanti: list<array{nome: string, cognome: string, codice_fiscale: string|null, data_nascita: string|null, tariffa_id: string|null}>, telefono: string|null, versione: string|null}|null  $dati  di chi partecipa, se l'evento li chiede
      *
      * @throws PrenotazioneException
      */
-    public function crea(Account $account, Evento $evento, int $posti = 1, ?Tutela $tutela = null, array $tariffe = []): Prenotazione
+    public function crea(Account $account, Evento $evento, int $posti = 1, ?Tutela $tutela = null, array $tariffe = [], ?array $dati = null): Prenotazione
     {
         if ($account->associazione_id !== $evento->associazione_id) {
             throw PrenotazioneException::tenantNonCoerente();
         }
 
-        $prenotazione = DB::transaction(function () use ($account, $evento, $posti, $tutela, $tariffe): Prenotazione {
+        $prenotazione = DB::transaction(function () use ($account, $evento, $posti, $tutela, $tariffe, $dati): Prenotazione {
             // Mutex per-evento: tutte le decisioni sui posti avvengono qui dentro.
             // Viene prima di ogni lettura: una SELECT semplice fisserebbe la
             // fotografia dei dati prima del lock e i posti presi nel frattempo
@@ -172,6 +173,9 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
                 throw PrenotazioneException::doppiaPrenotazione();
             }
 
+            // Anche per la lista d'attesa: la promozione non ripassa dal modulo
+            app(DatiPartecipanti::class)->controlla($evento, $posti, $righe, $dati);
+
             // Prezzi del momento della prenotazione
             $importo = round($righe === []
                 ? (float) $evento->prezzo * $posti
@@ -217,6 +221,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
             foreach ($righe as $riga) {
                 $prenotazione->righe()->create($riga + ['associazione_id' => $evento->associazione_id]);
             }
+            app(DatiPartecipanti::class)->salva($prenotazione, $evento, $righe, $dati);
             $this->dividiPagamento($prenotazione, $evento);
 
             $this->accodaNotifica(match ($stato) {

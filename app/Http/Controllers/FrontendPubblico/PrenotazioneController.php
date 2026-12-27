@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers\FrontendPubblico;
 
+use App\Http\Controllers\Concerns\ChiedeDatiPartecipanti;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\FrontendPubblico\PrenotaEventoRequest;
+use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\Prenotazione;
+use App\Services\Prenotazioni\DatiPartecipanti;
 use App\Services\Prenotazioni\PrenotazioneException;
 use App\Services\Prenotazioni\PrenotazioneService;
 use Illuminate\Contracts\View\View;
@@ -27,6 +30,8 @@ use Illuminate\Support\Facades\Gate;
  */
 class PrenotazioneController extends Controller
 {
+    use ChiedeDatiPartecipanti;
+
     public function __construct(protected PrenotazioneService $prenotazioni) {}
 
     /**
@@ -42,12 +47,18 @@ class PrenotazioneController extends Controller
 
         Gate::forUser($account)->authorize('create', [Prenotazione::class, $evento]);
 
+        if ($evento->chiedeDati() && ! $request->boolean('dati')) {
+            return redirect()->route('pubblico.eventi.partecipanti', ['associazione' => $associazione->slug, 'evento' => $evento->id] + $this->sceltaPosti($request));
+        }
+        $dati = $evento->chiedeDati() ? app(DatiPartecipanti::class)->valida($request, $evento) : null;
+
         try {
             $prenotazione = $this->prenotazioni->crea(
                 $account,
                 $evento,
                 (int) ($request->validated('posti') ?? 1),
                 tariffe: $request->tariffe(),
+                dati: $dati,
             );
         } catch (PrenotazioneException $e) {
             return back()
@@ -59,6 +70,25 @@ class PrenotazioneController extends Controller
             'associazione' => $associazione->slug,
             'prenotazione' => $prenotazione->id,
         ]);
+    }
+
+    /** Dati di chi partecipa e condizioni da accettare, dopo aver scelto i posti. */
+    public function partecipanti(PrenotaEventoRequest $request, Associazione $associazione, string $evento): View|RedirectResponse
+    {
+        $evento = Evento::query()->pubblicati()->findOrFail($evento);
+        /** @var Account $account */
+        $account = $request->user('account');
+        Gate::forUser($account)->authorize('create', [Prenotazione::class, $evento]);
+
+        $scheda = route('pubblico.eventi.show', ['associazione' => $associazione->slug, 'evento' => $evento->id]);
+        if (! $evento->chiedeDati()) {
+            return redirect($scheda);
+        }
+        try {
+            return $this->paginaDati($request, $associazione, $evento, $account, null, route('pubblico.eventi.prenota', ['associazione' => $associazione->slug, 'evento' => $evento->id]), $scheda);
+        } catch (PrenotazioneException $e) {
+            return redirect($scheda)->withErrors(['posti' => $e->getMessage()]);
+        }
     }
 
     /**

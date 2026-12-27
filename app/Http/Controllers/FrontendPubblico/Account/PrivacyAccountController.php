@@ -7,6 +7,7 @@ use App\Http\Requests\FrontendPubblico\Account\CancellaAccountRequest;
 use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Prenotazione;
+use App\Models\PrenotazionePartecipante;
 use App\Support\OraItaliana;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -45,7 +46,7 @@ class PrivacyAccountController extends Controller
         Gate::forUser($account)->authorize('export', $account);
 
         $prenotazioni = $account->prenotazioni()
-            ->with(['righe', 'pagamenti', 'evento' => fn ($q) => $q->withoutGlobalScope('associazione')])
+            ->with(['righe', 'pagamenti', 'partecipanti', 'evento' => fn ($q) => $q->withoutGlobalScope('associazione')])
             ->orderByDesc('created_at')
             ->get()
             ->map(fn (Prenotazione $p): array => [
@@ -56,6 +57,9 @@ class PrivacyAccountController extends Controller
                 'importo_totale' => (float) $p->importo_totale,
                 'tariffe' => $p->righe->map->only(['nome', 'prezzo', 'quantita'])->all(),
                 'acconto_e_saldo' => $p->pagamenti->map->only(['tipo', 'importo', 'entro', 'pagato_at'])->all(),
+                'partecipanti' => $p->partecipanti->map(fn (PrenotazionePartecipante $c): array => ['data_nascita' => $c->data_nascita?->toDateString()] + $c->only(['nome', 'cognome', 'codice_fiscale', 'tariffa']))->all(),
+                'telefono' => $p->telefono,
+                'presa_visione' => $p->presa_visione,
                 'gateway' => $p->gateway,
                 'pagata_at' => $p->pagata_at?->toIso8601String(),
                 'promossa_at' => $p->promossa_at?->toIso8601String(),

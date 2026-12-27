@@ -493,6 +493,14 @@ class ImportaAssociazione
             );
             DB::table('bilanci_sociali')->where('id', $bilancio->id)->update(['immagini' => json_encode($immagini)]);
         }
+        foreach ($this->mappa->query('eventi', $associazioneId)->whereNotNull('dati_partecipanti')->get(['id', 'dati_partecipanti']) as $evento) {
+            $scelte = json_decode((string) $evento->dati_partecipanti, true);
+            if (is_array($scelte) && isset($scelte['documento_id'])) {
+                // 0: il PDF non è nell'archivio, la segreteria trova l'avviso
+                $scelte['documento_id'] = $numeri[(int) $scelte['documento_id']] ?? 0;
+                DB::table('eventi')->where('id', $evento->id)->update(['dati_partecipanti' => json_encode($scelte)]);
+            }
+        }
     }
 
     /** @param  array<string, mixed>  $stato */
@@ -583,7 +591,7 @@ class ImportaAssociazione
         if ($modello instanceof HasMedia) {
             $ammessi = $modello->getMediaCollection($media->collection_name)->acceptsMimeTypes ?? [];
             if ($ammessi !== []) {
-                return $immagine && in_array($tipo, $ammessi, true);
+                return ($immagine || ($tipo === 'application/pdf' && $estensione === 'pdf')) && in_array($tipo, $ammessi, true);
             }
         }
 

@@ -115,6 +115,9 @@
                                             <a href="{{ route('eventi.tariffe.index', $evento) }}" class="btn btn-outline-primary" title="Tariffe ed extra">
                                                 <i class="bi bi-tags"></i>
                                             </a>
+                                            <a href="{{ route('eventi.dati-partecipanti.show', $evento) }}" class="btn btn-outline-primary" title="Dati dei partecipanti e presa visione">
+                                                <i class="bi bi-person-vcard"></i>
+                                            </a>
                                             <a href="{{ route('eventi.cambio.show', $evento) }}" class="btn btn-outline-primary" title="Annulla o rinvia">
                                                 <i class="bi bi-calendar-x"></i>
                                             </a>

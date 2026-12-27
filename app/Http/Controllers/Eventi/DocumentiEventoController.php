@@ -53,7 +53,11 @@ class DocumentiEventoController extends Controller
     public function destroy(Evento $evento, int $media): RedirectResponse
     {
         $this->authorize('update', $evento);
-        $this->documento($evento, $media)->delete();
+        $documento = $this->documento($evento, $media);
+        if ($evento->regolamento()?->id === $documento->id) {
+            return redirect()->route('eventi.galleria.index', $evento)->with('error', 'Chi prenota deve leggere questo documento: prima toglilo da «Dati dei partecipanti».');
+        }
+        $documento->delete();
 
         return redirect()->route('eventi.galleria.index', $evento)->with('success', 'Documento eliminato.');
     }

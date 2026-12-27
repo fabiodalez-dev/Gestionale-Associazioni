@@ -58,6 +58,12 @@ class RegolaConservazione extends Model
             'cosa' => 'Vale per gli account senza socio o con il socio già ridotto. L\'account si chiude e perde nome, email e telefono.',
             'minimo' => self::ANNO,
         ],
+        'partecipanti_eventi' => [
+            'nome' => 'Partecipanti agli eventi',
+            'da' => 'dalla fine dell\'evento',
+            'cosa' => 'Restano le prenotazioni con posti, importi e presa visione. Si cancellano nome, codice fiscale e data di nascita scritti per ogni posto e il telefono lasciato per l\'uscita.',
+            'minimo' => 1,
+        ],
         'candidature_volontari' => [
             'nome' => 'Candidature dei volontari chiuse',
             'da' => 'dalla decisione',

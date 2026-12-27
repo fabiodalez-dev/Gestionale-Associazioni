@@ -264,6 +264,7 @@ Route::prefix('a/{associazione:slug}')
             Route::post('/eventi/{evento}/prenota', [PrenotazioneController::class, 'store'])
                 ->middleware('throttle:10,1')
                 ->name('eventi.prenota');
+            Route::get('/eventi/{evento}/partecipanti', [PrenotazioneController::class, 'partecipanti'])->name('eventi.partecipanti');
 
             Route::post('/corsi/{corso}', [CorsiController::class, 'store'])
                 ->middleware('throttle:10,1')
@@ -334,6 +335,7 @@ Route::prefix('a/{associazione:slug}')
                         Route::post('/scheda/codice', [SchedaMinoreController::class, 'codice'])->middleware('throttle:5,1')->name('scheda.codice');
                         Route::post('/scheda/firma', [SchedaMinoreController::class, 'firma'])->middleware('throttle:10,1')->name('scheda.firma');
                         Route::post('/eventi/{evento}/prenota', [TutelaController::class, 'prenota'])->middleware('throttle:10,1')->name('prenota');
+                        Route::get('/eventi/{evento}/partecipanti', [TutelaController::class, 'partecipanti'])->name('partecipanti');
                     });
                 });
 

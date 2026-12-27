@@ -1033,5 +1033,20 @@
     "subito": "now",
     "Vai al pagamento": "Go to payment",
     "Ti portiamo alla pagina di pagamento": "Taking you to the payment page",
-    "Se la pagina non cambia da sola, premi il pulsante.": "If the page does not change by itself, press the button."
+    "Se la pagina non cambia da sola, premi il pulsante.": "If the page does not change by itself, press the button.",
+    "Dati per la prenotazione": "Booking details",
+    "Telefono di riferimento": "Contact phone number",
+    "Leggi il documento": "Read the document",
+    "Conferma la prenotazione": "Confirm booking",
+    "L'associazione usa questi dati solo per organizzare l'evento e per l'assicurazione. Se scrivi i dati di altre persone, avvisale.": "The association uses this information only to organise the event and for insurance. If you enter other people's details, let them know.",
+    "Per prenotare conferma di aver letto le condizioni.": "To book, confirm that you have read the conditions.",
+    "Per questo evento servono i dati di chi partecipa: ricarica la pagina e completa il modulo.": "This event requires the participants' details: reload the page and complete the form.",
+    "Il documento da leggere prima di prenotare non si apre: avvisa l'associazione.": "The document to read before booking cannot be opened: please let the association know.",
+    "Le condizioni di questo evento sono cambiate: rileggile e conferma di nuovo.": "The conditions for this event have changed: read them again and confirm.",
+    "Dopo aver scelto i posti ti chiederemo gli ultimi dati per la prenotazione.": "After choosing your seats, we will ask for the last details for your booking.",
+    "Condizioni confermate il :data": "Conditions confirmed on :data",
+    "Indietro": "Back",
+    "data di nascita": "date of birth",
+    "Partecipanti": "Participants",
+    "Presa visione": "Acknowledgement"
 }

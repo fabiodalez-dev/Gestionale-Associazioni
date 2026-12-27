@@ -1040,5 +1040,20 @@
     "subito": "maintenant",
     "Vai al pagamento": "Aller au paiement",
     "Ti portiamo alla pagina di pagamento": "Redirection vers la page de paiement",
-    "Se la pagina non cambia da sola, premi il pulsante.": "Si la page ne change pas toute seule, appuyez sur le bouton."
+    "Se la pagina non cambia da sola, premi il pulsante.": "Si la page ne change pas toute seule, appuyez sur le bouton.",
+    "Dati per la prenotazione": "Informations pour la réservation",
+    "Telefono di riferimento": "Téléphone de contact",
+    "Leggi il documento": "Lire le document",
+    "Conferma la prenotazione": "Confirmer la réservation",
+    "L'associazione usa questi dati solo per organizzare l'evento e per l'assicurazione. Se scrivi i dati di altre persone, avvisale.": "L'association utilise ces informations uniquement pour organiser l'événement et pour l'assurance. Si vous saisissez les données d'autres personnes, prévenez-les.",
+    "Per prenotare conferma di aver letto le condizioni.": "Pour réserver, confirmez avoir lu les conditions.",
+    "Per questo evento servono i dati di chi partecipa: ricarica la pagina e completa il modulo.": "Cet événement demande les informations des participants : rechargez la page et complétez le formulaire.",
+    "Il documento da leggere prima di prenotare non si apre: avvisa l'associazione.": "Le document à lire avant de réserver ne s'ouvre pas : prévenez l'association.",
+    "Le condizioni di questo evento sono cambiate: rileggile e conferma di nuovo.": "Les conditions de cet événement ont changé : relisez-les et confirmez à nouveau.",
+    "Dopo aver scelto i posti ti chiederemo gli ultimi dati per la prenotazione.": "Après le choix des places, nous vous demanderons les dernières informations pour la réservation.",
+    "Condizioni confermate il :data": "Conditions confirmées le :data",
+    "Indietro": "Retour",
+    "data di nascita": "date de naissance",
+    "Partecipanti": "Participants",
+    "Presa visione": "Prise de connaissance"
 }

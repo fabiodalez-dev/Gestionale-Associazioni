@@ -1044,5 +1044,20 @@
     "subito": "sofort",
     "Vai al pagamento": "Zur Zahlung",
     "Ti portiamo alla pagina di pagamento": "Du wirst zur Zahlungsseite weitergeleitet",
-    "Se la pagina non cambia da sola, premi il pulsante.": "Wenn sich die Seite nicht von selbst ändert, klicke auf die Schaltfläche."
+    "Se la pagina non cambia da sola, premi il pulsante.": "Wenn sich die Seite nicht von selbst ändert, klicke auf die Schaltfläche.",
+    "Dati per la prenotazione": "Angaben für die Buchung",
+    "Telefono di riferimento": "Telefonnummer für Rückfragen",
+    "Leggi il documento": "Dokument lesen",
+    "Conferma la prenotazione": "Buchung bestätigen",
+    "L'associazione usa questi dati solo per organizzare l'evento e per l'assicurazione. Se scrivi i dati di altre persone, avvisale.": "Der Verein verwendet diese Angaben nur für die Organisation der Veranstaltung und für die Versicherung. Wenn Sie Daten anderer Personen eingeben, informieren Sie diese bitte.",
+    "Per prenotare conferma di aver letto le condizioni.": "Bestätigen Sie für die Buchung, dass Sie die Bedingungen gelesen haben.",
+    "Per questo evento servono i dati di chi partecipa: ricarica la pagina e completa il modulo.": "Für diese Veranstaltung werden die Angaben der Teilnehmenden benötigt: Laden Sie die Seite neu und füllen Sie das Formular aus.",
+    "Il documento da leggere prima di prenotare non si apre: avvisa l'associazione.": "Das Dokument, das Sie vor der Buchung lesen müssen, lässt sich nicht öffnen: Bitte informieren Sie den Verein.",
+    "Le condizioni di questo evento sono cambiate: rileggile e conferma di nuovo.": "Die Bedingungen dieser Veranstaltung haben sich geändert: Lesen Sie sie erneut und bestätigen Sie.",
+    "Dopo aver scelto i posti ti chiederemo gli ultimi dati per la prenotazione.": "Nach der Auswahl der Plätze fragen wir die letzten Angaben für die Buchung ab.",
+    "Condizioni confermate il :data": "Bedingungen bestätigt am :data",
+    "Indietro": "Zurück",
+    "data di nascita": "Geburtsdatum",
+    "Partecipanti": "Teilnehmende",
+    "Presa visione": "Kenntnisnahme"
 }

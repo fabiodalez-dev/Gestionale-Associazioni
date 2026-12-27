@@ -22,6 +22,21 @@ class PrenotazioneException extends RuntimeException
         return new self(__('Puoi prenotare da 1 a :max posti per questo evento.', ['max' => $max]));
     }
 
+    public static function datiPartecipantiMancanti(): self
+    {
+        return new self(__('Per questo evento servono i dati di chi partecipa: ricarica la pagina e completa il modulo.'));
+    }
+
+    public static function documentoMancante(): self
+    {
+        return new self(__('Il documento da leggere prima di prenotare non si apre: avvisa l\'associazione.'));
+    }
+
+    public static function condizioniCambiate(): self
+    {
+        return new self(__('Le condizioni di questo evento sono cambiate: rileggile e conferma di nuovo.'));
+    }
+
     public static function tariffaMancante(): self
     {
         return new self(__('Scegli almeno un posto fra le tariffe.'));

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Eventi\CambioEventoController;
 use App\Http\Controllers\Eventi\CheckinPageController;
+use App\Http\Controllers\Eventi\DatiPartecipantiController;
 use App\Http\Controllers\Eventi\EventoController;
 use App\Http\Controllers\Eventi\PartecipanteController;
 use App\Http\Controllers\Eventi\PrenotazioneEventoController;
@@ -41,6 +42,12 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::post('/eventi/{evento}/tariffe/copia', [TariffaEventoController::class, 'copia'])->name('eventi.tariffe.copia');
     Route::put('/eventi/{evento}/tariffe/{tariffa}', [TariffaEventoController::class, 'update'])->name('eventi.tariffe.update');
     Route::delete('/eventi/{evento}/tariffe/{tariffa}', [TariffaEventoController::class, 'destroy'])->name('eventi.tariffe.destroy');
+
+    // Dati e presa visione chiesti a chi prenota dal sito
+    Route::get('/eventi/{evento}/dati-partecipanti', [DatiPartecipantiController::class, 'show'])->name('eventi.dati-partecipanti.show');
+    Route::put('/eventi/{evento}/dati-partecipanti', [DatiPartecipantiController::class, 'update'])->name('eventi.dati-partecipanti.update');
+    Route::post('/eventi/{evento}/dati-partecipanti/copia', [DatiPartecipantiController::class, 'copia'])->name('eventi.dati-partecipanti.copia');
+    Route::get('/eventi/{evento}/dati-partecipanti/export', [DatiPartecipantiController::class, 'export'])->name('eventi.dati-partecipanti.export');
 
     Route::get('/eventi/{evento}/partecipanti', [PartecipanteController::class, 'index'])
         ->name('eventi.partecipanti.index');

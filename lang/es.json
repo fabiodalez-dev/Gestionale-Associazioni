@@ -1024,5 +1024,20 @@
     "subito": "ahora",
     "Vai al pagamento": "Ir al pago",
     "Ti portiamo alla pagina di pagamento": "Te llevamos a la página de pago",
-    "Se la pagina non cambia da sola, premi il pulsante.": "Si la página no cambia sola, pulsa el botón."
+    "Se la pagina non cambia da sola, premi il pulsante.": "Si la página no cambia sola, pulsa el botón.",
+    "Dati per la prenotazione": "Datos para la reserva",
+    "Telefono di riferimento": "Teléfono de contacto",
+    "Leggi il documento": "Leer el documento",
+    "Conferma la prenotazione": "Confirmar la reserva",
+    "L'associazione usa questi dati solo per organizzare l'evento e per l'assicurazione. Se scrivi i dati di altre persone, avvisale.": "La asociación usa estos datos solo para organizar el evento y para el seguro. Si escribes los datos de otras personas, avísalas.",
+    "Per prenotare conferma di aver letto le condizioni.": "Para reservar, confirma que has leído las condiciones.",
+    "Per questo evento servono i dati di chi partecipa: ricarica la pagina e completa il modulo.": "Este evento requiere los datos de quienes participan: recarga la página y completa el formulario.",
+    "Il documento da leggere prima di prenotare non si apre: avvisa l'associazione.": "El documento que hay que leer antes de reservar no se abre: avisa a la asociación.",
+    "Le condizioni di questo evento sono cambiate: rileggile e conferma di nuovo.": "Las condiciones de este evento han cambiado: vuelve a leerlas y confirma de nuevo.",
+    "Dopo aver scelto i posti ti chiederemo gli ultimi dati per la prenotazione.": "Después de elegir las plazas te pediremos los últimos datos para la reserva.",
+    "Condizioni confermate il :data": "Condiciones confirmadas el :data",
+    "Indietro": "Volver",
+    "data di nascita": "fecha de nacimiento",
+    "Partecipanti": "Participantes",
+    "Presa visione": "Confirmación de lectura"
 }

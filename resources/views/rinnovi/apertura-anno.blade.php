@@ -57,6 +57,10 @@
         </div>
     </div>
 
+    @if ($anteprima['anno_dopo'] > 0)
+        <p class="text-muted">{{ $anteprima['anno_dopo'] === 1 ? 'Un socio ammesso' : $anteprima['anno_dopo'].' soci ammessi' }} direttamente per {{ $annoSociale->conArticolo($anno + 1) }}: per {{ $annoSociale->conArticolo($anno) }} non si crea la quota.</p>
+    @endif
+
     <div class="card mb-4">
         <div class="card-header fw-semibold">Dettaglio per tipo socio</div>
         @if (empty($anteprima['per_tipo']))

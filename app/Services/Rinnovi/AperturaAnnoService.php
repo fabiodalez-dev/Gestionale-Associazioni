@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Services\Calendario\CalendarioAperture;
+use App\Services\Iscrizioni\AnnoProssimo;
 use App\Services\Quote\CalcoloQuota;
 use App\Services\Quote\TermineQuota;
 use App\Services\Tessere\AnnoSociale;
@@ -32,6 +33,7 @@ class AperturaAnnoService
      * @return array{
      *     soci_attivi: int,
      *     gia_aperte: int,
+     *     anno_dopo: int,
      *     da_generare: int,
      *     importo_totale: float,
      *     per_tipo: list<array{tipo: string, soci: int, importo_unitario: float, ridotte: int, importo_totale: float}>
@@ -40,6 +42,7 @@ class AperturaAnnoService
     public function anteprima(Associazione $associazione, int $anno): array
     {
         $sociAttivi = $this->querySociAttivi($associazione)->count();
+        $annoDopo = AnnoProssimo::soloDopo($this->querySociAttivi($associazione), $anno)->count();
 
         $daGenerare = $this->querySociDaAprire($associazione, $anno)->with('tipoSocio')->get();
 
@@ -67,7 +70,9 @@ class AperturaAnnoService
 
         return [
             'soci_attivi' => $sociAttivi,
-            'gia_aperte' => $sociAttivi - $daGenerare->count(),
+            'gia_aperte' => $sociAttivi - $daGenerare->count() - $annoDopo,
+            // Ammessi a fine anno direttamente per l'anno dopo: qui non si genera niente (#286)
+            'anno_dopo' => $annoDopo,
             'da_generare' => $daGenerare->count(),
             'importo_totale' => round($importi->sum('importo'), 2),
             'per_tipo' => $perTipo,
@@ -140,7 +145,7 @@ class AperturaAnnoService
      */
     private function querySociDaAprire(Associazione $associazione, int $anno)
     {
-        return $this->querySociAttivi($associazione)
+        return AnnoProssimo::escludi($this->querySociAttivi($associazione), $anno)
             ->whereNotExists(function ($q) use ($associazione, $anno) {
                 $q->selectRaw('1')
                     ->from('quote')

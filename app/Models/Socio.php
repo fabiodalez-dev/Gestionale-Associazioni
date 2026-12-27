@@ -214,6 +214,7 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
             'email_errore_il' => 'datetime',
             'dati_ridotti_il' => 'datetime',
             'cessazione_da_registrare' => 'boolean',
+            'ammesso_per_anno' => 'integer',
             'disponibilita' => 'array',
             'volontario_attivo' => 'boolean',
             'password_hash' => 'hashed',

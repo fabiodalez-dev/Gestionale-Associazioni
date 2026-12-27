@@ -10,6 +10,7 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\TesseraCounter;
 use App\Services\Email\EmailPlaceholders;
+use App\Services\Iscrizioni\AnnoProssimo;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -255,7 +256,8 @@ class TesseraIssuer
 
     /**
      * Generazione massiva (spec §4.3): una tessera per ogni socio Attivo
-     * dell'associazione senza tessera per l'anno indicato (qualunque stato).
+     * dell'associazione senza tessera per l'anno indicato (qualunque stato),
+     * tranne chi è ammesso direttamente per l'anno dopo (#286).
      * Nessuna email nel flusso massivo.
      *
      * Una transazione per socio (issue #21), con lo stesso ordine dei lock
@@ -274,7 +276,7 @@ class TesseraIssuer
     {
         $generate = 0;
 
-        Socio::query()
+        AnnoProssimo::escludi(Socio::query(), $anno)
             ->forAssociazione($associazione->id)
             ->where('stato', Socio::STATO_ATTIVO)
             ->whereNotExists(function ($q) use ($associazione, $anno) {

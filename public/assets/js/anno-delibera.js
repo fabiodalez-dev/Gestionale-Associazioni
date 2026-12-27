@@ -14,6 +14,9 @@
         const riquadroScadenza = modulo.querySelector('[data-scadenza-quota]');
         const scadenza = riquadroScadenza.querySelector('[name="quota_scadenza"]');
         const regola = riquadroScadenza.querySelector('[data-scadenza-regola]');
+        // Solo verso la fine dell'anno: quota e tessera per l'anno dopo (issue #286)
+        const riquadroProssimo = modulo.querySelector('[data-anno-prossimo]');
+        const sceltaProssimo = riquadroProssimo && riquadroProssimo.querySelector('input');
         const inCorso = Number(avviso.dataset.inCorso);
         const cifre = Number(avviso.dataset.cifre);
 
@@ -42,11 +45,15 @@
             } else {
                 sceltaInCorso.checked = true;
             }
+            if (riquadroProssimo) {
+                riquadroProssimo.hidden = sceltaProssimo.disabled = diversi;
+            }
+            const scelto = diversi ? (sceltaFinito.checked ? anno : inCorso) : inCorso + (sceltaProssimo && sceltaProssimo.checked ? 1 : 0);
             // Per l'anno finito la data serve; altrimenti, vuota, vale il termine dell'associazione
             riquadroScadenza.hidden = scadenza.disabled = !quota.checked;
             scadenza.required = regola.hidden = diversi && sceltaFinito.checked;
             modulo.querySelectorAll('[data-testo-anno]').forEach(function (el) {
-                el.textContent = el.dataset.testoAnno.replace('{anno}', etichetta(sceltaFinito.checked ? anno : inCorso));
+                el.textContent = el.dataset.testoAnno.replace('{anno}', etichetta(scelto));
             });
         }
 

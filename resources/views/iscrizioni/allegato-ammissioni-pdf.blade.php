@@ -41,6 +41,7 @@
         <thead>
             <tr>
                 <th style="width: 20px;">N.</th><th>Candidato</th>
+                @if ($seduta->registrata())<th>N. socio</th>@endif
                 @if ($conNascita)<th>Data di nascita</th>@endif
                 <th>Tipo di socio</th><th>Domanda del</th><th>Esito</th><th>Favorevoli</th><th>Contrari</th><th>Astenuti</th>
             </tr>
@@ -55,6 +56,7 @@
                 <tr>
                     <td>{{ $loop->iteration }}</td>
                     <td>{{ $domanda?->nomeCandidato() }}</td>
+                    @if ($seduta->registrata())<td>{{ ($candidato->applicato(\App\Models\CandidatoSeduta::AMMESSO) ? $domanda?->socio?->numero_socio : null) ?: '—' }}</td>@endif
                     @if ($conNascita)<td>{{ $nascita ?? '—' }}</td>@endif
                     <td>{{ $candidato->tipo_socio ?? $domanda?->socio?->tipoSocio?->nome ?? '—' }}</td>
                     <td>{{ $domanda?->dataDomanda()?->format('d/m/Y') }}</td>
@@ -69,6 +71,13 @@
 
     @if ($seduta->registrata())
         <p>Ammessi: {{ $candidati->where('esito', 'ammesso')->count() }}. Respinti: {{ $candidati->where('esito', 'respinto')->count() }}. Rinviati: {{ $candidati->where('esito', 'rinviato')->count() }}.</p>
+    @endif
+
+    @if ($motivi !== [])
+        <h2>Motivi del rigetto</h2>
+        @foreach ($motivi as $riga => $rigetto)
+            <p>{{ $riga }}. <strong>{{ $rigetto['nome'] }}</strong>: {!! nl2br(e($rigetto['motivo'])) !!}</p>
+        @endforeach
     @endif
 
     <h2>Firme</h2>

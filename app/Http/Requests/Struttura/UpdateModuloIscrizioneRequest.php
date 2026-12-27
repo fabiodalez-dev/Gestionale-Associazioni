@@ -33,6 +33,7 @@ class UpdateModuloIscrizioneRequest extends ConfigurazioniRequest
             'giorni_decisione' => ['sometimes', 'required', 'integer', 'between:0,365'],
             'ricorso_giorni' => ['sometimes', 'required', 'integer', 'between:0,365'],
             'seduta_data_nascita' => ['sometimes', 'boolean'],
+            'seduta_motivo_rifiuto' => ['sometimes', 'boolean'],
             'intro_html' => ['nullable', 'string', 'max:10000'],
 
             // Builder campi standard: SOLO le chiavi della whitelist anagrafica

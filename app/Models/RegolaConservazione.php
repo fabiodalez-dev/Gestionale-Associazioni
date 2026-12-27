@@ -31,7 +31,7 @@ class RegolaConservazione extends Model
         'domande_rifiutate' => [
             'nome' => 'Domande di iscrizione rifiutate',
             'da' => 'dalla decisione',
-            'cosa' => 'Restano data ed esito. Si cancellano i dati del modulo e i motivi del rifiuto e del ricorso.',
+            'cosa' => 'Restano data ed esito. Si cancellano i dati del modulo e i motivi del rifiuto e del ricorso. I motivi scritti negli allegati ai verbali restano lì.',
             'minimo' => self::ANNO,
         ],
         'schede_non_ammessi' => [

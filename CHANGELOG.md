@@ -10,8 +10,8 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Riepilogo IVA in CSV**: un pulsante scarica saldo, periodi, aliquote e l'elenco dei movimenti da cui vengono i numeri, per il periodo scelto.
 - **Tipo di ente nei dati anagrafici**: ODV, APS, altro ente del Terzo settore o non iscritta al RUNTS si indica anche in «Impostazioni», non solo in «Soglie di legge». È la stessa scelta: cambiarla da una parte la cambia dall'altra.
 - **Rate dei corsi con importi e date scelti a mano**: in un piano a periodo si possono scrivere fino a 12 rate, ognuna con il suo importo e la sua scadenza, al posto delle rate uguali a distanza fissa. Il prezzo del piano è la loro somma e chi si iscrive dal sito le vede prima di confermare. Una rata con la data già passata si paga subito; chi si ritira prima dell'inizio non deve le rate non ancora scadute, mentre una già scaduta resta dovuta, come per le altre quote.
-
 - **Tessere: tutto maiuscolo e numero senza zeri** (#285): nell'editor un dato o un testo si può stampare in maiuscolo, senza cambiare l'anagrafica. Tra i dati c'è anche il numero socio senza zeri iniziali («42» invece di «042»); per cercare il socio o per il check-in vale sempre il numero intero.
+- **Allegato con i nuovi soci: numero e motivo** (#284): accanto a ogni ammesso c'è il suo numero socio. In «Modulo di iscrizione» si può scegliere di scrivere sotto la tabella anche i motivi dei rigetti; di base restano fuori, perché il verbale lo leggono in tanti.
 
 ### Correzioni
 

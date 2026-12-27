@@ -65,6 +65,12 @@ class CandidatoSeduta extends Model
         return $fonte?->favorevoli === null ? null : ['favorevoli' => (int) $fonte->favorevoli, 'contrari' => (int) $fonte->contrari, 'astenuti' => (int) $fonte->astenuti];
     }
 
+    /** Decisione arrivata davvero alla domanda: solo allora il numero socio e il motivo valgono. */
+    public function applicato(string $esito): bool
+    {
+        return $this->esito === $esito && $this->conclusa_at !== null;
+    }
+
     /**
      * Toglie motivo ed errore quando i dati delle domande si cancellano.
      *

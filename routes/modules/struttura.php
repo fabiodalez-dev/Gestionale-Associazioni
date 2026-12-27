@@ -17,6 +17,7 @@ use App\Http\Controllers\Struttura\SedeController;
 use App\Http\Controllers\Struttura\ServiziEsterniController;
 use App\Http\Controllers\Struttura\SicurezzaStaffController;
 use App\Http\Controllers\Struttura\TagAssociazioneController;
+use App\Http\Controllers\Struttura\TelegramController;
 use App\Http\Controllers\Struttura\TessereEmessePrimaController;
 use App\Http\Controllers\Struttura\UtenteSearchController;
 use Illuminate\Support\Facades\Route;
@@ -118,6 +119,9 @@ Route::middleware(['auth'])->group(function () {
             ->middleware('throttle:10,1')->name('configurazioni.google-calendar.verifica');
         Route::post('/configurazioni/google-calendar/sincronizza', [GoogleCalendarController::class, 'sincronizzaTutti'])
             ->middleware('throttle:5,1')->name('configurazioni.google-calendar.sincronizza');
+        Route::post('/configurazioni/telegram', [TelegramController::class, 'update'])->name('configurazioni.telegram');
+        Route::post('/configurazioni/telegram/prova', [TelegramController::class, 'prova'])
+            ->middleware('throttle:5,1')->name('configurazioni.telegram.prova');
 
         // Modulo di iscrizione socio (PIANO-ISCRIZIONI §Rotte/Admin):
         // pagina dedicata linkata dalle Configurazioni, policy struttura.view/update

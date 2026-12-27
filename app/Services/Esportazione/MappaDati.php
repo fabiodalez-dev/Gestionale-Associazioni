@@ -102,7 +102,7 @@ class MappaDati
     ];
 
     /** Gruppi di impostazioni con credenziali di servizi esterni. */
-    public const IMPOSTAZIONI_ESCLUSE = ['google_calendar', 'sms', 'wallet'];
+    public const IMPOSTAZIONI_ESCLUSE = ['google_calendar', 'sms', 'telegram', 'wallet'];
 
     /** Tabelle che escono solo per chi ha il permesso di leggerle. */
     public const RISERVATE = [

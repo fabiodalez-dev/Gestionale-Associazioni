@@ -7,6 +7,7 @@ use App\Models\Annuncio;
 use App\Models\Associazione;
 use App\Support\PaginaIncorporata;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -19,8 +20,15 @@ class NovitaPubblicheController extends Controller
     /** Annunci per pagina: il feed RSS lo usa per linkare la pagina giusta. */
     public const PER_PAGINA = 10;
 
-    public function index(Request $request, Associazione $associazione): View
+    public function index(Request $request, Associazione $associazione): View|RedirectResponse
     {
+        // Link stabile a una comunicazione (canale Telegram): porta alla pagina in cui si trova oggi
+        $id = $request->query('annuncio');
+        $annuncio = is_string($id) ? self::elenco($associazione)->whereKey($id)->first() : null;
+        if ($annuncio !== null) {
+            return redirect()->to(self::urlAnnuncio($associazione, $annuncio, self::elenco($associazione)->pluck('id')->flip()->all()));
+        }
+
         return view('comunicazione.pubblico.novita', [
             'associazione' => $associazione,
             'annunci' => self::elenco($associazione)->paginate(self::PER_PAGINA)->appends(PaginaIncorporata::restaDentro($request, $associazione)),

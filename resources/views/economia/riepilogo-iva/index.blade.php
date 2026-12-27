@@ -19,6 +19,7 @@
         <p class="text-muted mb-0">IVA sulle entrate e sulle uscite commerciali della prima nota, per periodo e per aliquota.</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
+        <a href="{{ route('riepilogo-iva.export', $periodo + ['per' => $per]) }}" class="btn btn-outline-secondary"><i class="bi bi-download me-1"></i>CSV</a>
         <a href="{{ route('prima-nota.index') }}" class="btn btn-outline-secondary"><i class="bi bi-journal-text me-1"></i>Prima nota</a>
         <a href="{{ route('categorie-movimento.index') }}" class="btn btn-outline-secondary"><i class="bi bi-tags me-1"></i>Categorie e IVA</a>
     </div>

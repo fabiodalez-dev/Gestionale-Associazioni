@@ -90,6 +90,7 @@ Route::middleware(['auth', 'tenant', 'asd'])->group(function () {
     Route::put('/categorie-movimento/{categoria}', [CategoriaMovimentoController::class, 'update'])->name('categorie-movimento.update');
     Route::delete('/categorie-movimento/{categoria}', [CategoriaMovimentoController::class, 'destroy'])->name('categorie-movimento.destroy');
     Route::get('/riepilogo-iva', [RiepilogoIvaController::class, 'index'])->name('riepilogo-iva.index');
+    Route::get('/riepilogo-iva/export', [RiepilogoIvaController::class, 'export'])->name('riepilogo-iva.export');
 
     // Affiliazioni sportive (configurazione, solo amministratori)
     Route::post('/configurazioni/asd/affiliazioni', [AffiliazioneController::class, 'store'])->name('configurazioni.asd.affiliazioni.store');

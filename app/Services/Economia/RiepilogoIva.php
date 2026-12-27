@@ -120,9 +120,11 @@ class RiepilogoIva
     }
 
     /**
+     * I movimenti che entrano nel riepilogo, in ordine di data.
+     *
      * @return Collection<int, Movimento>
      */
-    private function conIva(): Collection
+    public function conIva(): Collection
     {
         return $this->movimenti()->filter(fn (Movimento $m) => $m->haIva());
     }

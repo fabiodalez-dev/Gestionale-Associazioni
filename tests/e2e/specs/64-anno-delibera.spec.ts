@@ -28,17 +28,22 @@ async function scegliAnnoFinito(page: Page, modulo: string, finito: number): Pro
 
     await data.fill(oggi());
     await expect(avviso).toBeHidden();
+    // Per l'anno in corso la data è facoltativa: vuota, vale il termine dell'associazione
+    await expect(scadenza).toBeVisible();
+    await expect(scadenza).not.toHaveAttribute('required');
+    await expect(form.getByText('Se la lasci vuota')).toBeVisible();
     await data.fill(`${finito}-12-30`);
     await expect(avviso).toBeVisible();
     await expect(avviso).toContainText(`Se scegli ${finito}`);
     await expect(avviso).toContainText('servirà un\'altra quota');
     // In partenza vale l'anno in corso
     await expect(avviso.getByLabel(`Anno ${finito + 1}, in corso`)).toBeChecked();
-    await expect(scadenza).toBeHidden();
+    await expect(scadenza).not.toHaveAttribute('required');
     await expect(form.getByText(`Genera la quota associativa ${finito + 1}`)).toBeVisible();
 
     await avviso.getByLabel(`Anno ${finito}`, { exact: true }).check();
-    await expect(scadenza).toBeVisible();
+    await expect(scadenza).toHaveAttribute('required');
+    await expect(form.getByText('Se la lasci vuota')).toBeHidden();
     await expect(form.getByText(`Genera la quota associativa ${finito}`)).toBeVisible();
     await quota.uncheck();
     await expect(scadenza).toBeHidden();

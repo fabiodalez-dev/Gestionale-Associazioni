@@ -30,6 +30,9 @@ class IscrizioniSettings extends ImpostazioniAssociazione
     /** Data di nascita dei candidati nell'allegato al verbale con le ammissioni. */
     public bool $seduta_data_nascita;
 
+    /** Motivo del rigetto nello stesso allegato, sotto la tabella. */
+    public bool $seduta_motivo_rifiuto;
+
     public static function group(): string
     {
         return 'iscrizioni';
@@ -38,7 +41,7 @@ class IscrizioniSettings extends ImpostazioniAssociazione
     /** Queste non hanno mai avuto una colonna su `associazioni`. */
     public static function colonne(): array
     {
-        return array_values(array_diff(static::proprieta(), ['giorni_decisione', 'ricorso_giorni', 'seduta_data_nascita']));
+        return array_values(array_diff(static::proprieta(), ['giorni_decisione', 'ricorso_giorni', 'seduta_data_nascita', 'seduta_motivo_rifiuto']));
     }
 
     public function diretta(): bool
@@ -58,6 +61,7 @@ class IscrizioniSettings extends ImpostazioniAssociazione
             'giorni_decisione' => max(0, min(365, (int) ($valori['giorni_decisione'] ?? 60))),
             'ricorso_giorni' => max(0, min(365, (int) ($valori['ricorso_giorni'] ?? 0))),
             'seduta_data_nascita' => filter_var($valori['seduta_data_nascita'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            'seduta_motivo_rifiuto' => filter_var($valori['seduta_motivo_rifiuto'] ?? false, FILTER_VALIDATE_BOOLEAN),
             'iscrizione_form_config' => is_array($valori['iscrizione_form_config'] ?? null) && $valori['iscrizione_form_config'] !== []
                 ? $valori['iscrizione_form_config']
                 : null,

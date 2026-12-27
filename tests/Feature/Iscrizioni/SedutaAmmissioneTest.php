@@ -21,6 +21,7 @@ use App\Notifications\Iscrizioni\IscrizioneApprovataNotification;
 use App\Notifications\Iscrizioni\IscrizioneRifiutataNotification;
 use App\Services\Iscrizioni\AllegatoAmmissioni;
 use App\Services\Iscrizioni\ApprovazioneIscrizioneService;
+use App\Services\Iscrizioni\FormIscrizioneService;
 use App\Services\Iscrizioni\SedutaAmmissioni;
 use App\Services\Privacy\AnonimizzaSocio;
 use App\Services\Privacy\Conservazione;
@@ -39,6 +40,8 @@ class SedutaAmmissioneTest extends TestCase
     use RefreshDatabase;
 
     private Associazione $associazione;
+
+    private string $html = '';
 
     private Utente $admin;
 
@@ -207,12 +210,108 @@ class SedutaAmmissioneTest extends TestCase
         $this->assertStringContainsString('17/05/1980', $vista());
     }
 
+    public function test_allegato_con_numero_socio_degli_ammessi(): void
+    {
+        [$a, $b, $c] = [$this->domanda('Alfa'), $this->domanda('Beta'), $this->domanda('Gamma')];
+        $this->porta([$a, $b, $c]);
+        $this->assertStringNotContainsString('N. socio', $this->contenutoPdf());
+
+        $this->post(route('riunioni.ammissioni.delibera', $this->riunione), $this->delibera([[$a, 'ammesso'], [$b, 'respinto', ['motivo' => 'Fuori zona', 'favorevoli' => 0, 'contrari' => 6, 'astenuti' => 0]], [$c, 'rinviato']]))->assertSessionHas('success');
+        $numero = (string) $a->socio->fresh()->numero_socio;
+        $this->assertNotSame('', $numero);
+        $b->socio()->withoutGlobalScopes()->update(['numero_socio' => 'NONAMMESSO']);
+        $celle = $this->celle();
+        $this->assertSame(['Ada Alfa', $numero], array_slice($celle[0], 1, 2));
+        $this->assertSame(['Ada Beta', '—'], array_slice($celle[1], 1, 2));
+        $this->assertSame(['Ada Gamma', '—'], array_slice($celle[2], 1, 2));
+
+        // Decisione registrata ma non ancora arrivata alla domanda: il numero non c'è
+        $this->candidato($a)->update(['conclusa_at' => null]);
+        $this->assertSame('—', $this->celle()[0][2]);
+    }
+
+    public function test_motivi_dei_rigetti_solo_se_l_associazione_lo_sceglie(): void
+    {
+        [$a, $b] = [$this->domanda('Alfa'), $this->domanda('Beta')];
+        $this->porta([$a, $b]);
+        $this->post(route('riunioni.genera-verbale', $this->riunione));
+        $this->post(route('riunioni.ammissioni.delibera', $this->riunione), $this->delibera([[$a, 'ammesso'], [$b, 'respinto', ['motivo' => 'Non condivide <b>gli scopi</b>', 'favorevoli' => 0, 'contrari' => 6, 'astenuti' => 0]]]))->assertSessionHas('success');
+        $this->assertStringNotContainsString('Motivi del rigetto', $this->contenutoPdf());
+
+        IscrizioniSettings::per($this->associazione)->aggiorna(['seduta_motivo_rifiuto' => true]);
+        $testo = $this->contenutoPdf();
+        $this->assertStringContainsString('Motivi del rigetto', $testo);
+        $this->assertMatchesRegularExpression('/2\.\s+Ada Beta: Non condivide &lt;b&gt;gli scopi&lt;\/b&gt;/', $testo);
+
+        // Finché la decisione non è arrivata alla domanda il motivo non si scrive
+        $this->candidato($b)->update(['conclusa_at' => null]);
+        $this->assertStringNotContainsString('Motivi del rigetto', $this->contenutoPdf());
+    }
+
+    public function test_l_allegato_con_i_motivi_non_si_sostituisce_se_sono_stati_cancellati(): void
+    {
+        IscrizioniSettings::per($this->associazione)->aggiorna(['seduta_motivo_rifiuto' => true]);
+        $b = $this->domanda('Beta');
+        $this->porta([$b]);
+        $this->post(route('riunioni.genera-verbale', $this->riunione));
+        $this->post(route('riunioni.ammissioni.delibera', $this->riunione), $this->delibera([[$b, 'respinto', ['motivo' => 'Fuori zona', 'favorevoli' => 0, 'contrari' => 6, 'astenuti' => 0]]]))->assertSessionHas('success');
+        $allegato = fn () => Verbale::query()->sole()->getMedia(Verbale::COLLEZIONE_ALLEGATI)->sole();
+        $primo = $allegato();
+        $this->assertSame(1, $primo->getCustomProperty('con_motivi'));
+
+        // Con i motivi ancora sulla domanda si rifà quanto si vuole
+        $this->post(route('riunioni.ammissioni.verbale', $this->riunione))->assertSessionHas('success');
+        $secondo = $allegato();
+        $this->assertNotSame($primo->id, $secondo->id);
+
+        $b->fresh()->forceFill(['motivo_rifiuto' => null])->save();
+        $this->post(route('riunioni.ammissioni.verbale', $this->riunione))->assertSessionHas('warning');
+        $this->assertSame($secondo->id, $allegato()->id);
+
+        // Chi spegne la scelta vuole proprio toglierli
+        IscrizioniSettings::per($this->associazione)->aggiorna(['seduta_motivo_rifiuto' => false]);
+        $this->post(route('riunioni.ammissioni.verbale', $this->riunione))->assertSessionHas('success');
+        $this->assertSame(0, $allegato()->getCustomProperty('con_motivi'));
+
+        // Domanda svuotata dalla conservazione: anche senza motivi il nome cambierebbe
+        $terzo = $allegato();
+        $b->fresh()->forceFill(['dati_form' => []])->save();
+        $this->post(route('riunioni.ammissioni.verbale', $this->riunione))->assertSessionHas('warning');
+        $this->assertSame($terzo->id, $allegato()->id);
+    }
+
+    public function test_la_scelta_sui_motivi_si_salva_dal_modulo_di_iscrizione(): void
+    {
+        $this->assertFalse(IscrizioniSettings::per($this->associazione)->seduta_motivo_rifiuto);
+        $this->get(route('configurazioni.modulo-iscrizione'))->assertOk()->assertSee('Motivo del rigetto nello stesso allegato');
+        $standard = array_fill_keys(FormIscrizioneService::CAMPI_STANDARD, ['visibile' => '1', 'obbligatorio' => '0', 'ordine' => '1']);
+        foreach (['1' => true, '0' => false] as $valore => $atteso) {
+            $this->post(route('configurazioni.modulo-iscrizione.salva'), ['modalita_iscrizione' => Associazione::MODALITA_PREISCRIZIONE, 'seduta_motivo_rifiuto' => (string) $valore, 'campi_standard' => $standard])->assertSessionHasNoErrors();
+            $this->assertSame($atteso, $this->associazione->fresh()->iscrizioni()->seduta_motivo_rifiuto);
+        }
+    }
+
+    /** @return list<list<string>> celle delle righe dei candidati */
+    private function celle(): array
+    {
+        $this->contenutoPdf();
+        preg_match_all('#<tr>(.*?)</tr>#s', explode('</tbody>', $this->html)[0], $righe);
+        $celle = array_map(function (string $riga): array {
+            preg_match_all('#<td>(.*?)</td>#s', $riga, $trovate);
+
+            return array_map(fn (string $c): string => trim(strip_tags($c)), $trovate[1]);
+        }, $righe[1]);
+
+        return array_values(array_filter($celle));
+    }
+
     private function contenutoPdf(): string
     {
         $testo = '';
         view()->composer('iscrizioni.allegato-ammissioni-pdf', function ($vista) use (&$testo): void {
             $dati = $vista->getData();
-            $testo = strip_tags(view()->file(resource_path('views/iscrizioni/allegato-ammissioni-pdf.blade.php'), $dati)->render());
+            $this->html = view()->file(resource_path('views/iscrizioni/allegato-ammissioni-pdf.blade.php'), $dati)->render();
+            $testo = strip_tags($this->html);
         });
         app(AllegatoAmmissioni::class)->pdf(SedutaAmmissione::query()->firstOrFail());
 

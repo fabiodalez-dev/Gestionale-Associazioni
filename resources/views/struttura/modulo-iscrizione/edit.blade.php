@@ -83,6 +83,12 @@
                         <input class="form-check-input" type="checkbox" id="seduta_data_nascita" name="seduta_data_nascita" value="1" @checked(old('seduta_data_nascita', $associazione->iscrizioni()->seduta_data_nascita))>
                         <label class="form-check-label" for="seduta_data_nascita">Data di nascita dei candidati nell'allegato al verbale con i nuovi soci</label>
                     </div>
+                    <input type="hidden" name="seduta_motivo_rifiuto" value="0">
+                    <div class="form-check mt-2">
+                        <input class="form-check-input" type="checkbox" id="seduta_motivo_rifiuto" name="seduta_motivo_rifiuto" value="1" aria-describedby="aiuto_motivo_rifiuto" @checked(old('seduta_motivo_rifiuto', $associazione->iscrizioni()->seduta_motivo_rifiuto))>
+                        <label class="form-check-label" for="seduta_motivo_rifiuto">Motivo del rigetto nello stesso allegato</label>
+                    </div>
+                    <div class="form-text" id="aiuto_motivo_rifiuto">Il motivo si legge ovunque arrivi il verbale: accendilo solo se vi serve lì. Chi è rifiutato lo riceve comunque per email, se ha indicato un indirizzo.</div>
                     <label class="form-label mt-3" for="intro_html">Testo introduttivo</label>
                     <textarea class="form-control" id="intro_html" name="intro_html" rows="4" placeholder="<p>Benvenuto! Compila il modulo per richiedere l'iscrizione…</p>">{{ old('intro_html', $introHtml) }}</textarea>
                     <div class="form-text">Paragrafi, grassetti, elenchi e link; il resto viene rimosso.</div>

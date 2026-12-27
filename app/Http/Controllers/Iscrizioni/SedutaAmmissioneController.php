@@ -114,6 +114,9 @@ class SedutaAmmissioneController extends Controller
         $seduta = $this->seduta($riunione);
         abort_if($riunione->verbale === null || ! $seduta->completa(), 404);
         Gate::authorize('update', $riunione->verbale);
+        if ($this->allegato->perderebbeDati($seduta, $riunione->verbale)) {
+            return $this->allaSeduta($riunione)->with('warning', 'L\'allegato nel verbale non è stato sostituito: contiene dati di domande respinte che sono già stati cancellati, e andrebbero persi.');
+        }
         $this->allegato->allega($seduta, $riunione->verbale, $this->utente($request)->id);
 
         return $this->allaSeduta($riunione)->with('success', 'Allegato aggiunto al verbale.');

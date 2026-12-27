@@ -17,13 +17,16 @@ use Illuminate\Validation\ValidationException;
  */
 class RimborsiVolontari
 {
-    public function __construct(private readonly PrimaNotaService $primaNota) {}
+    public function __construct(private readonly PrimaNotaService $primaNota, private readonly DistintaRimborso $distinta) {}
 
     /**
+     * Il modulo firmato c'è quando registra la segreteria: la dichiarazione la
+     * fa il volontario, su carta.
+     *
      * @param  list<array{data: string, descrizione: string, importo: mixed, autocertificata?: mixed}>  $voci
      * @param  list<UploadedFile>  $file
      */
-    public function richiedi(Socio $socio, string $descrizione, array $voci, array $file): RimborsoSpese
+    public function richiedi(Socio $socio, string $descrizione, array $voci, array $file, ?UploadedFile $modulo = null, ?string $utenteId = null): RimborsoSpese
     {
         $righe = array_map(fn (array $v) => [
             'data' => $v['data'],
@@ -35,7 +38,7 @@ class RimborsiVolontari
             throw ValidationException::withMessages(['file' => 'Allega i giustificativi delle spese non autocertificate.']);
         }
 
-        return DB::transaction(function () use ($socio, $descrizione, $righe, $file): RimborsoSpese {
+        return DB::transaction(function () use ($socio, $descrizione, $righe, $file, $modulo, $utenteId): RimborsoSpese {
             // Due richieste insieme non superano il limite
             Socio::query()->whereKey($socio->id)->lockForUpdate()->first();
             $this->controllaLimiti($socio, $righe);
@@ -46,9 +49,13 @@ class RimborsiVolontari
                 'descrizione' => $descrizione,
                 'voci' => $righe,
                 'totale' => array_sum(array_column($righe, 'importo')),
+                'su_carta' => $modulo !== null,
             ]);
+            if ($modulo !== null) {
+                CaricaAllegato::su($rimborso, $modulo, $utenteId, [RimborsoSpese::MODULO_FIRMATO => '1']);
+            }
             foreach ($file as $allegato) {
-                CaricaAllegato::su($rimborso, $allegato);
+                CaricaAllegato::su($rimborso, $allegato, $utenteId);
             }
 
             return $rimborso;
@@ -96,6 +103,8 @@ class RimborsiVolontari
                 'registrato_da' => $utenteId,
             ]);
         });
+        // Il pagamento è registrato: se il PDF non riesce si rifà quando lo si scarica
+        rescue(fn () => $this->distinta->salva($rimborso->refresh()));
     }
 
     public function annullaPagamento(RimborsoSpese $rimborso): void
@@ -107,6 +116,7 @@ class RimborsiVolontari
             }
             $bloccato->update(['stato' => RimborsoSpese::STATO_APPROVATO, 'pagato_il' => null]);
             $this->primaNota->annullaDocumento($bloccato);
+            $bloccato->clearMediaCollection(RimborsoSpese::COLLEZIONE_DISTINTA);
         });
     }
 

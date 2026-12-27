@@ -28,6 +28,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -128,6 +129,12 @@ class AllegatiController extends Controller
         return is_string($nome) && $nome !== '' ? $nome : CaricaAllegato::etichetta((string) $allegato->file_name);
     }
 
+    /** Il modulo firmato di un rimborso su carta: senza, la richiesta non avrebbe la dichiarazione. */
+    public static function daConservare(Media $allegato): bool
+    {
+        return (bool) $allegato->getCustomProperty(RimborsoSpese::MODULO_FIRMATO);
+    }
+
     public function destroy(string $tipo, string $id, int $media): RedirectResponse
     {
         $modello = $this->modello($tipo, $id);
@@ -142,7 +149,11 @@ class AllegatiController extends Controller
             foreach ($movimenti as $movimento) {
                 ChiusuraEsercizio::controllaGiorno($movimento->associazione_id, $movimento->data->toDateString());
             }
-            $this->allegato($modello, $media)->delete();
+            $allegato = $this->allegato($modello, $media);
+            if (self::daConservare($allegato)) {
+                throw ValidationException::withMessages(['file' => 'Il modulo firmato dal volontario non si elimina: è la sua dichiarazione. Se è sbagliato, rifiuta il rimborso e registralo di nuovo.']);
+            }
+            $allegato->delete();
         });
 
         return back()->with('success', 'Allegato eliminato.');

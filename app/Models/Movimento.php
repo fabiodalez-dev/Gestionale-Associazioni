@@ -234,7 +234,9 @@ class Movimento extends Model implements HasMedia
             ->where(fn (Builder $q) => $q
                 ->whereNull('origine_type')
                 ->orWhereNotIn('origine_type', $tipi)
-                ->orWhereDoesntHaveMorph('origine', self::ORIGINI_CON_ALLEGATI, fn (Builder $origine) => $origine->whereHas('media')));
+                ->orWhereDoesntHaveMorph('origine', self::ORIGINI_CON_ALLEGATI, fn (Builder $origine) => $origine
+                    // La nota spese la fa il gestionale: non prova la spesa
+                    ->whereHas('media', fn (Builder $m) => $m->where('collection_name', '!=', RimborsoSpese::COLLEZIONE_DISTINTA))));
     }
 
     /** Fattura, rimborso o intervento da cui nasce il movimento, con i suoi allegati. */

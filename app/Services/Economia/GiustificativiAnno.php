@@ -4,6 +4,7 @@ namespace App\Services\Economia;
 
 use App\Http\Controllers\AllegatiController;
 use App\Models\Movimento;
+use App\Models\RimborsoSpese;
 use App\Models\Utente;
 use App\Models\Verbale;
 use App\Services\Pdf\PdfABlocchi;
@@ -104,7 +105,7 @@ class GiustificativiAnno
     }
 
     /**
-     * Allegati del movimento e del documento da cui nasce.
+     * Allegati del movimento e del documento da cui nasce, con la nota spese dei rimborsi.
      *
      * @return Collection<int, Media>
      */
@@ -115,6 +116,7 @@ class GiustificativiAnno
 
         return $origine instanceof HasMedia && $utente->can('view', $origine)
             ? $media->concat($origine->getMedia(Verbale::COLLEZIONE_ALLEGATI))
+                ->concat($origine instanceof RimborsoSpese ? $origine->getMedia(RimborsoSpese::COLLEZIONE_DISTINTA) : [])
             : $media;
     }
 

@@ -20,7 +20,7 @@
                     </a>
                     <span class="d-flex align-items-center gap-2 text-nowrap">
                         <span class="small text-muted">{{ $allegato->human_readable_size }} · {{ $allegato->created_at?->format('d/m/Y') }}</span>
-                        @if (! $bloccati && auth()->user()?->can('update', $modello))
+                        @if (! $bloccati && ! \App\Http\Controllers\AllegatiController::daConservare($allegato) && auth()->user()?->can('update', $modello))
                             <form method="POST" action="{{ route('allegati.destroy', [$tipo, $modello->getKey(), $allegato->id]) }}" data-conferma="Eliminare questo allegato?">
                                 @csrf
                                 @method('DELETE')

@@ -34,7 +34,7 @@
             @foreach ($rimborso->voci as $voce)
                 <tr>
                     <td>{{ \Illuminate\Support\Carbon::parse($voce['data'])->format('d/m/Y') }}</td>
-                    <td>{{ $voce['descrizione'] }}</td>
+                    <td>{{ $voce['descrizione'] }}@if ($conto = \App\Models\RimborsoSpese::conto($voce))<br><small>{{ $conto }}</small>@endif</td>
                     <td>{{ $voce['autocertificata'] ? 'Autocertificazione, D.P.R. 445/2000' : 'Giustificativo' }}</td>
                     <td class="num">{{ $euro($voce['importo']) }}</td>
                 </tr>
@@ -42,6 +42,9 @@
             <tr class="totale"><td colspan="3">Totale</td><td class="num">{{ $euro($rimborso->totale) }}</td></tr>
         </tbody>
     </table>
+    @foreach (array_unique(array_filter(array_column($rimborso->voci, 'delibera'))) as $delibera)
+        <p>Rimborso dei chilometri secondo la delibera: {{ $delibera }}.</p>
+    @endforeach
     <h2>Decisione e pagamento</h2>
     <p>
         @switch ($rimborso->stato)

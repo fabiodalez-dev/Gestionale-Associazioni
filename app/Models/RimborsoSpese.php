@@ -103,6 +103,23 @@ class RimborsoSpese extends Model implements HaScadenze, HasMedia
         $this->addMediaCollection(self::COLLEZIONE_DISTINTA)->useDisk('media_private')->singleFile();
     }
 
+    /**
+     * Come si arriva all'importo di una riga a chilometri; null per le altre.
+     *
+     * @param  array<string, mixed>  $voce
+     *
+     * @api usato dalle viste: dettaglio e nota spese
+     */
+    public static function conto(array $voce): ?string
+    {
+        if (! isset($voce['km'], $voce['tariffa_km'])) {
+            return null;
+        }
+        $numero = fn (mixed $n, int $decimali): string => rtrim(rtrim(number_format((float) $n, $decimali, ',', ''), '0'), ',');
+
+        return $numero($voce['km'], 1).' km × '.$numero($voce['tariffa_km'], 4).' €/km'.(filled($voce['veicolo'] ?? null) ? ', '.$voce['veicolo'] : '');
+    }
+
     /** Comunicazione trimestrale dei forfettari al Registro delle attività sportive. */
     public static function scadenze(\DateTimeInterface $dal, \DateTimeInterface $al): array
     {

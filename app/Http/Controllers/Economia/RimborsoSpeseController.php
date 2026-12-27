@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Economia;
 use App\Http\Controllers\AllegatiController;
 use App\Http\Controllers\Concerns\ValidaRimborsoSpese;
 use App\Http\Controllers\Controller;
+use App\Models\Associazione;
 use App\Models\RimborsoSpese;
 use App\Models\Socio;
 use App\Services\Economia\DistintaRimborso;
 use App\Services\Economia\RimborsiVolontari;
+use App\Settings\RimborsiVolontariSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -41,6 +43,7 @@ class RimborsoSpeseController extends Controller
             'rimborsi' => RimborsoSpese::query()->with('socio')->when($stato, fn ($q) => $q->where('stato', $stato))->orderByDesc('created_at')->paginate(25)->withQueryString(),
             'conteggi' => RimborsoSpese::query()->selectRaw('stato, count(*) as numero')->groupBy('stato')->pluck('numero', 'stato'),
             'filtro' => $stato,
+            'chilometri' => $this->impostazioni(),
         ]);
     }
 
@@ -49,6 +52,7 @@ class RimborsoSpeseController extends Controller
         $this->authorize('create', RimborsoSpese::class);
 
         return view('economia.rimborsi.create', [
+            'chilometri' => $this->impostazioni(),
             'soci' => $this->volontari()->orderBy('cognome')->orderBy('nome')->get(['id', 'cognome', 'nome', 'numero_socio']),
         ]);
     }
@@ -79,6 +83,24 @@ class RimborsoSpeseController extends Controller
         abort_unless($rimborso->tipo === RimborsoSpese::TIPO_SPESE, 404);
 
         return $distinta->risposta($rimborso);
+    }
+
+    /** Delibera e tariffa dei rimborsi a chilometri: tutte e due o nessuna. */
+    public function chilometri(Request $request): RedirectResponse
+    {
+        $this->authorize('create', RimborsoSpese::class);
+
+        $this->impostazioni()->aggiorna($request->validate([
+            'delibera_km' => ['nullable', 'required_with:tariffa_km', 'string', 'max:200'],
+            'tariffa_km' => ['nullable', 'required_with:delibera_km', 'numeric', 'decimal:0,4', 'gt:0', 'max:'.RimborsiVolontariSettings::TARIFFA_MASSIMA],
+        ], [], ['delibera_km' => 'estremi della delibera', 'tariffa_km' => 'euro al chilometro']));
+
+        return redirect()->route('rimborsi.index')->with('success', $this->impostazioni()->chilometriAttivi() ? 'Rimborsi a chilometri attivi.' : 'Rimborsi a chilometri spenti.');
+    }
+
+    private function impostazioni(): RimborsiVolontariSettings
+    {
+        return Associazione::query()->findOrFail((string) session('associazione_id'))->impostazioni(RimborsiVolontariSettings::class);
     }
 
     /** @return Builder<Socio> */

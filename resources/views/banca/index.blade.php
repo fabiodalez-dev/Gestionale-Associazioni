@@ -15,11 +15,15 @@
             @csrf
             <label class="visually-hidden" for="file">File dell'estratto conto</label>
             <input type="file" class="form-control w-auto mw-100" id="file" name="file" accept=".xml,.csv,.txt,.xlsx,.xls" required>
+            @if ($conti->isNotEmpty())
+                <label class="visually-hidden" for="conto_id">Conto dell'estratto</label>
+                <select class="form-select w-auto mw-100" id="conto_id" name="conto_id"><option value="">Riconosci dal file</option>@foreach ($conti as $conto)<option value="{{ $conto->id }}" @selected(old('conto_id', $conti->count() === 1 ? $conto->id : null) === $conto->id)>{{ $conto->nome }}</option>@endforeach</select>
+            @endif
             <button type="submit" class="btn btn-primary">Importa</button>
         </form>
     @endcan
 </div>
-<p class="small text-muted">File accettati: XML CAMT.053, CSV ed Excel con una colonna della data e una dell'importo (o entrate e uscite). Una riga già importata non si ripete.</p>
+<p class="small text-muted">File accettati: XML CAMT.053, CSV ed Excel con una colonna della data e una dell'importo (o entrate e uscite). Una riga già importata non si ripete. Vale anche il CSV delle attività di PayPal: la commissione diventa una riga a parte e si saltano le operazioni non completate o non in euro.@if ($conti->isNotEmpty()) «Riconosci dal file» funziona con gli XML, se il conto ha il suo IBAN in Conti; con più conti, per CSV ed Excel va scelto. I trasferimenti fra i vostri conti si registrano in Conti come giroconto e qui si mettono da parte.@endif</p>
 
 <ul class="nav nav-tabs mb-3">
     @foreach (\App\Models\RigaBanca::STATI as $chiave => $nome)
@@ -39,7 +43,7 @@
 @forelse ($righe as $riga)
     <div class="card mb-2"><div class="card-body py-2">
         <div class="d-flex justify-content-between gap-3">
-            <div class="text-break"><span class="text-muted small">{{ $riga->data->format('d/m/Y') }}</span><br>{{ $riga->descrizione }}</div>
+            <div class="text-break"><span class="text-muted small">{{ $riga->data->format('d/m/Y') }}@if ($riga->conto) · {{ $riga->conto->nome }}@endif</span><br>{{ $riga->descrizione }}</div>
             <div class="fw-semibold text-nowrap {{ (float) $riga->importo > 0 ? 'text-success' : 'text-danger' }}">{{ $euro($riga->importo) }}</div>
         </div>
         @if ($riga->movimento)

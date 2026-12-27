@@ -18,6 +18,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Rimborso dei chilometri ai volontari** (#287): spento finché non si scrivono la delibera e la tariffa in «Rimborsi ai volontari». Poi nelle richieste ci sono le righe per i viaggi con il proprio mezzo: l'importo lo calcola il gestionale e la tariffa resta nella riga. Senza un documento del viaggio la riga conta nei limiti dell'autocertificazione.
 - **Banca, rimborsi ai volontari** (#290): per le uscite dell'estratto conto si propongono anche i rimborsi approvati da pagare con lo stesso importo. La proposta è sicura solo se la riga riporta nome e cognome del volontario; abbinandola il rimborso risulta pagato alla data della banca.
 - **Banca, «Registra come donazione»** (#290): un bonifico spontaneo diventa una donazione, con importo e data della banca, e quindi entra nel riepilogo annuale e nel file per il 730. Nome e codice fiscale sono proposti se la riga li riporta o se riconosce un socio, e li conferma chi registra.
+- **Banca, conti separati** (#290): l'estratto si importa su un conto, scelto o riconosciuto dall'IBAN degli XML CAMT.053, e ciò che si abbina o si registra va su quel conto. Con più conti, per i CSV e gli Excel il conto va scelto. I movimenti che stanno su un altro conto si propongono lo stesso, con il suo nome e mai come sicuri, anche quelli di distinte SEPA e pagamenti unici. Due addebiti uguali su conti diversi non sono più presi per doppioni. Si legge anche il CSV delle attività di PayPal, con la commissione in una riga a parte.
 
 ### Correzioni
 

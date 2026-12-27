@@ -2,6 +2,8 @@
 
 namespace App\Services\Banca;
 
+use App\Models\AddebitoSepa;
+use App\Models\Conto;
 use App\Models\DistintaSepa;
 use App\Models\Donazione;
 use App\Models\FatturaEmessa;
@@ -15,6 +17,7 @@ use App\Models\RigaBanca;
 use App\Models\RimborsoSpese;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Services\Economia\AccreditiOnline;
 use App\Services\Economia\DonazioneService;
 use App\Services\Economia\MovimentiRicorrenti;
 use App\Services\Economia\PrimaNotaService;
@@ -25,6 +28,7 @@ use App\Services\Pagamenti\PaymentService;
 use App\Services\Pagamenti\QuotaGiaPagataException;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
@@ -33,6 +37,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 /**
  * Abbina le righe dell'estratto conto a ciò che il gestionale conosce già:
@@ -68,27 +73,92 @@ class AbbinamentoBanca
         private readonly PagamentiCumulativi $unici,
         private readonly RimborsiVolontari $rimborsi,
         private readonly DonazioneService $donazioni,
+        private readonly AccreditiOnline $accrediti,
     ) {}
 
     /**
      * Salva le righe nuove. Due righe uguali nello stesso file sono due
-     * movimenti diversi, la stessa riga in un file importato dopo no.
+     * movimenti diversi, la stessa riga in un file importato dopo no. Lo
+     * stesso canone su due conti sono due movimenti.
      *
-     * @param  list<array{data: string, importo: float, descrizione: string}>  $righe
-     * @return array{nuove: int, doppie: int}
+     * @param  list<array{data: string, importo: float, descrizione: string, iban?: string}>  $righe
+     * @param  Conto|null  $scelto  null = dall'IBAN del file, se è di un conto censito
+     * @return array{nuove: int, doppie: int, spostati: int} spostati = movimenti di righe già abbinate, portati ora sul loro conto
      */
-    public function importa(array $righe, string $nomeFile): array
+    public function importa(array $righe, string $nomeFile, Utente $utente, ?Conto $scelto = null): array
     {
-        $viste = [];
-        $nuove = 0;
-        foreach ($righe as $riga) {
-            $base = $riga['data'].'|'.number_format($riga['importo'], 2, '.', '').'|'.Str::lower($riga['descrizione']);
-            $viste[$base] = ($viste[$base] ?? 0) + 1;
-            $salvata = RigaBanca::query()->firstOrCreate(['impronta' => hash('sha256', $base.'|'.$viste[$base])], $riga + ['nome_file' => mb_substr($nomeFile, 0, 255)]);
-            $nuove += $salvata->wasRecentlyCreated ? 1 : 0;
+        // Con più conti una riga senza conto si confonderebbe con quella uguale di un altro
+        if ($scelto === null && collect($righe)->contains(fn (array $r) => ! isset($r['iban'])) && Conto::query()->where('attivo', true)->where('tipo', '!=', Conto::CASSA)->count() > 1) {
+            throw new InvalidArgumentException('Il file non dice di quale conto è: scegli il conto accanto al file.');
+        }
+        $conti = Conto::query()->withoutGlobalScope('sede')->get();
+        $perIban = $conti->filter(fn (Conto $c) => filled($c->iban))->keyBy(fn (Conto $c) => self::iban($c->iban));
+        foreach (array_unique(array_column($righe, 'iban')) as $iban) {
+            if ($scelto !== null && self::iban($scelto->iban) !== $iban && ($perIban->has($iban) || filled($scelto->iban))) {
+                throw new InvalidArgumentException("Nel file c'è il conto {$iban}, che non è quello di {$scelto->nome}. Scegli «Riconosci dal file» o controlla l'IBAN in Conti.");
+            }
         }
 
-        return ['nuove' => $nuove, 'doppie' => count($righe) - $nuove];
+        $viste = [];
+        $nuove = 0;
+        $spostati = 0;
+        foreach ($righe as $riga) {
+            $iban = $riga['iban'] ?? null;
+            $conto = $scelto ?? ($iban !== null ? $perIban->get($iban) : null);
+            unset($riga['iban']);
+            $base = $riga['data'].'|'.number_format($riga['importo'], 2, '.', '').'|'.Str::lower($riga['descrizione']);
+            $chi = $conto->id ?? $iban ?? '';
+            $volta = $viste[$base.'|'.$chi] = ($viste[$base.'|'.$chi] ?? 0) + 1;
+            $nuove += $this->salva($riga + ['nome_file' => mb_substr($nomeFile, 0, 255)], $base.'|'.$volta, $conto, $iban, $conti, $utente, $spostati) ? 1 : 0;
+        }
+
+        return ['nuove' => $nuove, 'doppie' => count($righe) - $nuove, 'spostati' => $spostati];
+    }
+
+    /**
+     * Vero se la riga è nuova.
+     *
+     * @param  array{data: string, importo: float, descrizione: string, nome_file: string}  $riga
+     * @param  Collection<int, Conto>  $conti
+     */
+    private function salva(array $riga, string $chiave, ?Conto $conto, ?string $iban, Collection $conti, Utente $utente, int &$spostati): bool
+    {
+        $impronta = fn (?string $chi): string => hash('sha256', $chiave.($chi === null ? '' : '|'.$chi));
+        if ($conto === null && $iban !== null) {
+            // Un IBAN che non è in Conti è comunque un altro conto
+            return RigaBanca::query()->where('impronta', $impronta(null))->doesntExist()
+                && RigaBanca::query()->firstOrCreate(['impronta' => $impronta($iban)], $riga)->wasRecentlyCreated;
+        }
+        if ($conto === null) {
+            // Il file non dice il conto: la riga può essere già arrivata con uno
+            return ! RigaBanca::query()->whereIn('impronta', $conti->map(fn (Conto $c) => $impronta($c->id)))->exists()
+                && RigaBanca::query()->firstOrCreate(['impronta' => $impronta(null)], $riga)->wasRecentlyCreated;
+        }
+        if (RigaBanca::query()->where('impronta', $impronta($conto->id))->exists()) {
+            return false;
+        }
+        // Importata senza conto, o prima che il suo IBAN fosse in Conti: è lei, e da ora ha il suo conto
+        $vecchia = RigaBanca::query()->whereIn('impronta', [$impronta(null), $impronta($iban ?? self::iban($conto->iban))])->first();
+        if ($vecchia !== null) {
+            try {
+                $spostati += DB::transaction(function () use ($vecchia, $conto, $impronta, $utente): int {
+                    $vecchia->update(['impronta' => $impronta($conto->id), 'conto_id' => $conto->id]);
+
+                    return $this->portaSulConto($vecchia, $utente);
+                });
+            } catch (ValidationException|AuthorizationException) {
+                // Il suo movimento non si può spostare: resta senza conto anche la riga, o i due direbbero cose diverse
+            }
+
+            return false;
+        }
+
+        return RigaBanca::query()->firstOrCreate(['impronta' => $impronta($conto->id)], $riga + ['conto_id' => $conto->id])->wasRecentlyCreated;
+    }
+
+    private static function iban(?string $iban): string
+    {
+        return strtoupper((string) preg_replace('/\s+/', '', (string) $iban));
     }
 
     /**
@@ -106,7 +176,7 @@ class AbbinamentoBanca
 
         $dal = $righe->min('data')->copy()->subDays(self::GIORNI);
         $al = $righe->max('data')->copy()->addDays(self::GIORNI)->endOfDay();
-        $movimenti = Movimento::query()->whereIn('importo', $importi)->whereBetween('data', [$dal, $al])
+        $movimenti = Movimento::query()->with('conto')->whereIn('importo', $importi)->whereBetween('data', [$dal, $al])
             // I contanti non passano dal conto
             ->where(fn ($q) => $q->whereNull('metodo')->orWhere('metodo', '!=', 'contanti'))
             ->whereNotIn('id', RigaBanca::query()->whereNotNull('movimento_id')->select('movimento_id'))
@@ -162,11 +232,13 @@ class AbbinamentoBanca
                     // "Rimborso spese — Lucia Bianchi, turno in mensa": il nome sta prima della virgola
                     $intestatario = $m->origine_type === (new RimborsoSpese)->getMorphClass() ? Str::before(Str::after((string) $m->descrizione, ' — '), ', ') : Str::afterLast((string) $m->descrizione, ' — ');
                     $nominato = self::nomina($testo, $conNome ? $intestatario : preg_replace('/^(Quota \d+|Donazione) — /u', '', (string) $m->descrizione));
-                    $trovato = $giorni <= 3 && $nominato;
+                    // Il metodo di pagamento può averlo messo sul conto sbagliato: si propone, ma decide una persona
+                    $altrove = $m->conto_id !== null && $riga->conto_id !== null && $m->conto_id !== $riga->conto_id;
+                    $trovato = $giorni <= 3 && $nominato && ! $altrove;
                     // Se il movimento dice di chi è e quel nome non è nel testo, è di un altro
                     $altrui = ! $nominato && ($conNome || in_array($m->metodo, self::GATEWAY, true));
                     $registrati[] = [$m, $altrui];
-                    $voci[] = ['valore' => 'movimento:'.$m->id, 'etichetta' => 'Movimento del '.$m->data->format('d/m/Y').': '.Str::limit((string) $m->descrizione, 70), 'sicura' => $trovato, 'peso' => $trovato ? 0 : 1 + $giorni + ($altrui ? 20 : 0)];
+                    $voci[] = ['valore' => 'movimento:'.$m->id, 'etichetta' => 'Movimento del '.$m->data->format('d/m/Y').': '.Str::limit((string) $m->descrizione, 70).($altrove ? ' (ora su '.($m->conto->nome ?? 'un altro conto').', si sposterà qui)' : ''), 'sicura' => $trovato, 'peso' => $trovato ? 0 : 1 + $giorni + ($altrui ? 20 : 0)];
                 }
             }
             // Il bonifico può essere già in prima nota, a nome della stessa persona o
@@ -185,8 +257,9 @@ class AbbinamentoBanca
             foreach ($entrata ? $distinte : [] as $d) {
                 $giorni = (int) abs($d->addebito_il->diffInDays($riga->data));
                 if ($uguale($d->incassato()) && $giorni <= self::GIORNI) {
-                    $trovato = $giorni <= 5 && (self::nomina($testo, 'sdd') || self::nomina($testo, 'sepa') || self::nomina($testo, $d->messaggio));
-                    $voci[] = ['valore' => 'distinta:'.$d->id, 'etichetta' => 'Addebiti SEPA del '.$d->addebito_il->format('d/m/Y').', totale incassato', 'sicura' => $trovato, 'peso' => $trovato ? 0 : 2];
+                    $altrove = $this->altrove($riga, distinta: $d->id);
+                    $trovato = $altrove === '' && $giorni <= 5 && (self::nomina($testo, 'sdd') || self::nomina($testo, 'sepa') || self::nomina($testo, $d->messaggio));
+                    $voci[] = ['valore' => 'distinta:'.$d->id, 'etichetta' => 'Addebiti SEPA del '.$d->addebito_il->format('d/m/Y').', totale incassato'.$altrove, 'sicura' => $trovato, 'peso' => $trovato ? 0 : 2];
                 }
             }
             $compatto = str_replace(' ', '', $testo);
@@ -195,7 +268,8 @@ class AbbinamentoBanca
                 if ($uguale((float) $c->importo) && str_contains($compatto, strtolower($c->codice))) {
                     // Se una quota è già pagata, forse il bonifico è stato registrato a mano: decide una persona
                     $intero = $c->incassato_il !== null || $c->righe->every(fn (PagamentoCumulativoRiga $r) => PaymentService::parteNonAccreditabile($r->quota, $r) === null);
-                    $voci[] = ['valore' => 'cumulativo:'.$c->id, 'etichetta' => 'Pagamento unico '.$c->codice.' ('.$c->righe->count().' quote'.($intero ? '' : ', alcune già pagate o cambiate').')', 'sicura' => $intero, 'peso' => -2];
+                    $altrove = $this->altrove($riga, unico: $c->id);
+                    $voci[] = ['valore' => 'cumulativo:'.$c->id, 'etichetta' => 'Pagamento unico '.$c->codice.' ('.$c->righe->count().' quote'.($intero ? '' : ', alcune già pagate o cambiate').')'.$altrove, 'sicura' => $intero && $altrove === '', 'peso' => -2];
                 }
             }
             $citata = $quote->first(fn (Quota $q) => $q->codice_pagamento !== null && $uguale((float) $q->importo) && str_contains($compatto, strtolower($q->codice_pagamento)))?->id;
@@ -340,7 +414,7 @@ class AbbinamentoBanca
                 $this->pretendi(($ricorrente->tipo === Movimento::TIPO_ENTRATA) === $entrata, 'Il movimento ricorrente ha il segno opposto.');
 
                 // Giorno e importo veri sono quelli della banca
-                return $this->ricorrenti->registra($proposta, $data, number_format($importo, 2, '.', ''), $utente->id, 'bonifico')->id;
+                return $this->ricorrenti->registra($proposta, $data, number_format($importo, 2, '.', ''), $utente->id, $riga->metodo())->id;
             }
             if ($tipo === 'quota') {
                 // Quota e socio bloccati prima di ogni altra lettura: i pagamenti
@@ -357,7 +431,7 @@ class AbbinamentoBanca
                 $rimborso = RimborsoSpese::query()->findOrFail($id);
                 Gate::forUser($utente)->authorize('update', $rimborso);
                 $this->pretendi(! $entrata && abs((float) $rimborso->totale - $importo) < 0.005, 'Il rimborso ha un altro importo.');
-                $this->rimborsi->paga($rimborso, $data, 'bonifico', $utente->id);
+                $this->rimborsi->paga($rimborso, $data, $riga->metodo(), $utente->id);
 
                 return Movimento::query()->withoutGlobalScope('sede')->where('origine_type', $rimborso->getMorphClass())->where('origine_id', $rimborso->id)->value('id');
             }
@@ -365,14 +439,14 @@ class AbbinamentoBanca
             Gate::forUser($utente)->authorize('update', $fattura);
             if ($fattura instanceof FatturaEmessa) {
                 $this->pretendi(($fattura->tipo === FatturaEmessa::TIPO_FATTURA) === $entrata && abs($fattura->daIncassare() - $importo) < 0.005, 'La fattura ha un altro importo.');
-                $this->fatture->incassa($fattura, $data, 'bonifico', $utente->id);
+                $this->fatture->incassa($fattura, $data, $riga->metodo(), $utente->id);
             } else {
                 $this->pretendi($fattura->isNotaCredito() === $entrata && abs($fattura->daPagare() - $importo) < 0.005, 'La fattura ha un altro importo.');
-                $this->fatture->paga($fattura, $data, 'bonifico', $fattura->categoria_id, $utente->id);
+                $this->fatture->paga($fattura, $data, $riga->metodo(), $fattura->categoria_id, $utente->id);
             }
 
             return Movimento::query()->where('origine_type', $fattura->getMorphClass())->where('origine_id', $fattura->id)->value('id');
-        });
+        }, in_array($tipo, ['movimento', 'distinta', 'cumulativo'], true) ? $utente : null);
     }
 
     /** Movimento nuovo di prima nota dalla riga (spese del conto, bonifici senza quota…). */
@@ -385,7 +459,8 @@ class AbbinamentoBanca
             'data' => $riga->data->toDateString(),
             'categoria_id' => $categoriaId,
             'descrizione' => $descrizione,
-            'metodo' => 'bonifico',
+            'metodo' => $riga->metodo(),
+            'conto_id' => $riga->conto_id,
             'registrato_da' => $utente->id,
         ])->id);
     }
@@ -406,7 +481,7 @@ class AbbinamentoBanca
                 'associazione_id' => $riga->associazione_id,
                 'importo' => $riga->importo,
                 'pagata_at' => $riga->data->toDateString(),
-                'gateway' => 'bonifico',
+                'gateway' => $riga->metodo(),
             ] + $donatore, ricevuta: false);
             // La prima nota delle donazioni non si ferma sugli errori: qui senza movimento si annulla tutto
             $movimento = Movimento::query()->withoutGlobalScope('sede')->where('origine_type', $donazione->getMorphClass())->where('origine_id', $donazione->id)->value('id');
@@ -464,16 +539,70 @@ class AbbinamentoBanca
      * L'azione può ripartire da capo: rilegge dal database ciò che modifica.
      *
      * @param  Closure(): (string|null)  $azione
+     * @param  Utente|null  $sposta  chi abbina movimenti che c'erano già, null se nascono adesso
      */
-    private function registra(RigaBanca $riga, Closure $azione): void
+    private function registra(RigaBanca $riga, Closure $azione, ?Utente $sposta = null): void
     {
-        DB::transaction(function () use ($riga, $azione): void {
+        DB::transaction(function () use ($riga, $azione, $sposta): void {
             $presa = RigaBanca::query()->whereKey($riga->id)->where('stato', RigaBanca::STATO_NUOVA)->update(['stato' => RigaBanca::STATO_ABBINATA]);
             $this->pretendi($presa === 1, 'Questa riga è già stata trattata.');
 
             $movimentoId = $azione();
             $riga->refresh()->update(['movimento_id' => $movimentoId]);
+            $this->portaSulConto($riga, $sposta);
         }, self::TENTATIVI);
+    }
+
+    /**
+     * I movimenti abbinati stanno sul conto dell'estratto, qualunque sia il
+     * metodo di pagamento. Spostare quelli che c'erano già chiede gli stessi
+     * permessi di «Cambia conto» in prima nota.
+     *
+     * @return int movimenti spostati
+     */
+    private function portaSulConto(RigaBanca $riga, ?Utente $sposta): int
+    {
+        if ($riga->conto_id === null) {
+            return 0;
+        }
+
+        return $this->movimentiDi($riga->movimento_id, $riga->distinta_id, $riga->pagamento_cumulativo_id)
+            ->where(fn ($q) => $q->whereNull('conto_id')->orWhere('conto_id', '!=', $riga->conto_id))
+            ->get()->each(function (Movimento $movimento) use ($riga, $sposta): void {
+                if ($sposta !== null) {
+                    Gate::forUser($sposta)->authorize('update', $movimento);
+                    $this->pretendi($movimento->conto_id === null || Conto::query()->whereKey($movimento->conto_id)->exists(), 'Il movimento è sul conto di un\'altra sede.');
+                }
+                $movimento->update(['conto_id' => $riga->conto_id]);
+                $this->accrediti->sposta($movimento);
+            })->count();
+    }
+
+    /**
+     * Movimenti di un abbinamento: quello della riga, o quelli delle quote
+     * incassate con la distinta o con il pagamento unico.
+     *
+     * @return Builder<Movimento>
+     */
+    private function movimentiDi(?string $movimento, ?string $distinta, ?string $unico): Builder
+    {
+        $quote = match (true) {
+            $distinta !== null => AddebitoSepa::query()->where('distinta_id', $distinta)->where('esito', AddebitoSepa::ESITO_INCASSATO)->pluck('quota_id'),
+            $unico !== null => PagamentoCumulativoRiga::query()->where('pagamento_cumulativo_id', $unico)->where('esito', PagamentoCumulativoRiga::PAGATA)->pluck('quota_id'),
+            default => collect(),
+        };
+
+        return Movimento::query()->withoutGlobalScope('sede')
+            ->where(fn ($q) => $q->whereKey($movimento)->orWhere(fn ($q) => $q->where('origine_type', (new Quota)->getMorphClass())->whereIn('origine_id', $quote->filter())));
+    }
+
+    /** Avviso per la proposta se le sue quote stanno su un altro conto, vuoto altrimenti. */
+    private function altrove(RigaBanca $riga, ?string $distinta = null, ?string $unico = null): string
+    {
+        $conto = $riga->conto_id === null ? null : $this->movimentiDi(null, $distinta, $unico)
+            ->whereNotNull('conto_id')->where('conto_id', '!=', $riga->conto_id)->value('conto_id');
+
+        return $conto === null ? '' : ' (quote ora su '.(Conto::query()->find($conto)->nome ?? 'un altro conto').', si sposteranno qui)';
     }
 
     private function pretendi(bool $vero, string $altrimenti): void

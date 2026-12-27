@@ -21,8 +21,11 @@ use App\Services\Asd\ProlungaTessereStagione;
 use App\Services\Struttura\LogoAssociazione;
 use App\Services\Struttura\RequiredFieldsService;
 use App\Services\Tessere\AnnoSociale;
+use App\Settings\EnteSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Mews\Purifier\Facades\Purifier;
@@ -86,7 +89,16 @@ class ConfigurazioniController extends Controller
      */
     public function updateInfo(UpdateInfoAssociazioneRequest $request): RedirectResponse
     {
-        $request->associazioneCorrente()->update($request->validated());
+        $associazione = $request->associazioneCorrente();
+        $dati = $request->validated();
+        $tipo = Arr::pull($dati, 'tipo_ente');
+
+        DB::transaction(function () use ($associazione, $dati, $tipo): void {
+            $associazione->update($dati);
+            if (filled($tipo)) {
+                $associazione->impostazioni(EnteSettings::class)->aggiorna(['tipo' => $tipo]);
+            }
+        });
 
         return $this->redirectToSection('info', 'Dati anagrafici aggiornati con successo.');
     }

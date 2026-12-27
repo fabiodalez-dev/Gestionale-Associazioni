@@ -8,6 +8,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 - **Chi tiene le lezioni di oggi**: il riquadro in bacheca mostra sotto ogni corso l'istruttore della lezione, o tutti quelli del corso se la lezione non ne ha uno suo.
 - **Riepilogo IVA in CSV**: un pulsante scarica saldo, periodi, aliquote e l'elenco dei movimenti da cui vengono i numeri, per il periodo scelto.
+- **Tipo di ente nei dati anagrafici**: ODV, APS, altro ente del Terzo settore o non iscritta al RUNTS si indica anche in «Impostazioni», non solo in «Soglie di legge». È la stessa scelta: cambiarla da una parte la cambia dall'altra.
 
 ## [0.18.0] - 2026-12-26
 

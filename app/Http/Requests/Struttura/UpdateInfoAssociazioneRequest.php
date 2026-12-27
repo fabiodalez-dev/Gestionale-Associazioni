@@ -2,11 +2,13 @@
 
 namespace App\Http\Requests\Struttura;
 
+use App\Settings\EnteSettings;
 use Illuminate\Validation\Rule;
 
 /**
  * Dati anagrafici del tenant (spec §4.2.3). Qui NON si toccano
  * attiva e costo_tessera (riservati al super_admin in Gestione Associazioni).
+ * Il tipo di ente va in EnteSettings: assente o vuoto, resta quello salvato.
  */
 class UpdateInfoAssociazioneRequest extends ConfigurazioniRequest
 {
@@ -29,6 +31,12 @@ class UpdateInfoAssociazioneRequest extends ConfigurazioniRequest
             'citta' => ['nullable', 'string', 'max:100'],
             'provincia' => ['nullable', 'string', 'size:2', 'alpha'],
             'cap' => ['nullable', 'digits:5'],
+            // La stessa impostazione delle Soglie di legge, con lo stesso vincolo sul regime fiscale
+            'tipo_ente' => ['nullable', Rule::in(array_keys(EnteSettings::TIPI)), function (string $campo, mixed $valore, \Closure $errore): void {
+                if (! in_array($valore, ['odv', 'aps'], true) && $this->associazioneCorrente()?->impostazioni(EnteSettings::class)->regime_fiscale === 'forfettario') {
+                    $errore('Il regime forfettario dell\'art. 86 è solo per ODV e APS: cambia prima il regime in Soglie di legge.');
+                }
+            }],
         ];
     }
 }

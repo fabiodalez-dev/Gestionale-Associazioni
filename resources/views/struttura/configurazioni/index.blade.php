@@ -116,6 +116,18 @@
                                 <label class="form-label" for="cfg_cap">CAP</label>
                                 <input type="text" class="form-control" id="cfg_cap" name="cap" data-indirizzo="cap" data-indirizzi-url="{{ url('indirizzi') }}" maxlength="5" value="{{ old('cap', $associazione->cap) }}">
                             </div>
+                            @php $tipoEnte = $associazione->impostazioni(\App\Settings\EnteSettings::class)->tipo; @endphp
+                            <div class="col-md-6">
+                                <label class="form-label" for="cfg_tipo_ente">Tipo di ente</label>
+                                <select class="form-select @error('tipo_ente') is-invalid @enderror" id="cfg_tipo_ente" name="tipo_ente" aria-describedby="cfg_tipo_ente_aiuto">
+                                    @if ($tipoEnte === '')<option value="">Non indicato</option>@endif
+                                    @foreach (\App\Settings\EnteSettings::TIPI as $codice => $nome)
+                                        <option value="{{ $codice }}" @selected(old('tipo_ente', $tipoEnte) === $codice)>{{ $nome }}</option>
+                                    @endforeach
+                                </select>
+                                @error('tipo_ente')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                <div class="form-text" id="cfg_tipo_ente_aiuto">Decide quali <a href="{{ route('soglie.index') }}">soglie di legge</a> seguire. Per ASD e SSD c'è anche la sezione <a href="{{ route('configurazioni.index', ['section' => 'asd']) }}">ASD/SSD</a>.</div>
+                            </div>
                         </div>
                         <button class="btn btn-primary mt-3" type="submit">Salva dati anagrafici</button>
                     </form>

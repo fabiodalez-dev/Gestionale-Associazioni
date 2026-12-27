@@ -5,8 +5,10 @@ namespace App\Services\Asd;
 use App\Models\Associazione;
 use App\Models\Carnet;
 use App\Models\Corso;
+use App\Models\CorsoIstruttore;
 use App\Models\Evento;
 use App\Models\IscrizioneCorso;
+use App\Models\Istruttore;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Services\EventiVita\PresenzeSociService;
@@ -46,7 +48,7 @@ class PanoramicaAsd
 
     /**
      * @param  Closure(string): bool  $puo  permesso dell'utente corrente
-     * @return array{certificati: array{conteggi: array<string, int>, da_sistemare: Collection<int, CertificatoSocio>}|null, lezioni: array{elenco: Collection<int, array{evento: Evento, iscritti: int, presenti: int}>, altre: int, mese: string}|null, carnet: array{elenco: Collection<int, Carnet>, soglia: int, giorni_scadenza: int}|null}|null
+     * @return array{certificati: array{conteggi: array<string, int>, da_sistemare: Collection<int, CertificatoSocio>}|null, lezioni: array{elenco: Collection<int, array{evento: Evento, istruttori: list<string>, iscritti: int, presenti: int}>, altre: int, mese: string}|null, carnet: array{elenco: Collection<int, Carnet>, soglia: int, giorni_scadenza: int}|null}|null
      */
     public function calcola(Closure $puo): ?array
     {
@@ -116,12 +118,12 @@ class PanoramicaAsd
 
     /**
      * Lezioni dei corsi in calendario oggi (giorno di Roma), in ordine di
-     * orario, con gli iscritti attivi al corso e i presenti già registrati
+     * orario, con chi le tiene, gli iscritti attivi al corso e i presenti già registrati
      * (check-in). Fuori le lezioni archiviate, quelle annullate (eliminate,
      * anche con l'annullo della serie) e quelle di corsi eliminati o
      * archiviati. Al massimo RIGHE_LEZIONI righe: le altre si contano.
      *
-     * @return array{elenco: Collection<int, array{evento: Evento, iscritti: int, presenti: int}>, altre: int, mese: string}
+     * @return array{elenco: Collection<int, array{evento: Evento, istruttori: list<string>, iscritti: int, presenti: int}>, altre: int, mese: string}
      */
     private function lezioniDiOggi(): array
     {
@@ -135,7 +137,7 @@ class PanoramicaAsd
             ->whereBetween('data_evento', [$giorno.' 00:00:00', $giorno.' 23:59:59']);
 
         $lezioni = (clone $query)
-            ->with('corso:id,nome')
+            ->with(['corso:id,nome', 'corso.assegnazioniIstruttori.istruttore:id,nome,cognome', 'istruttore:id,nome,cognome'])
             ->orderBy('data_evento')
             ->orderBy('titolo')
             ->limit(self::RIGHE_LEZIONI)
@@ -162,11 +164,28 @@ class PanoramicaAsd
         return [
             'elenco' => $lezioni->map(fn (Evento $lezione) => [
                 'evento' => $lezione,
+                'istruttori' => self::istruttoriDi($lezione),
                 'iscritti' => (int) ($iscritti[$lezione->corso_id] ?? 0),
                 'presenti' => $presenze->presenzeRegistrate($lezione),
             ])->values(),
             'altre' => max(0, $totale - self::RIGHE_LEZIONI),
         ] + $vuoto;
+    }
+
+    /**
+     * Chi tiene la lezione: l'istruttore indicato, altrimenti tutti quelli
+     * assegnati al corso. Se quello indicato è stato eliminato l'elenco è
+     * vuoto: gli altri del corso non lo sostituiscono.
+     *
+     * @return list<string>
+     */
+    private static function istruttoriDi(Evento $lezione): array
+    {
+        $istruttori = $lezione->istruttore_id !== null
+            ? collect([$lezione->istruttore])
+            : $lezione->corso?->assegnazioniIstruttori->map(fn (CorsoIstruttore $a): ?Istruttore => $a->istruttore) ?? collect();
+
+        return $istruttori->filter()->map(fn (Istruttore $i): string => $i->nome_completo)->sort()->values()->all();
     }
 
     /**

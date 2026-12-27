@@ -21,6 +21,9 @@
                         @else
                             <span class="fw-medium">{{ $lezione->titolo }}</span>
                         @endif
+                        @if ($riga['istruttori'] !== [])
+                            <div class="small text-muted" data-istruttori><i class="bi bi-person me-1" aria-hidden="true"></i><span class="visually-hidden">{{ \App\Support\ParolaDocente::in(count($riga['istruttori']) === 1 ? 'Istruttore' : 'Istruttori') }}: </span>{{ implode(', ', $riga['istruttori']) }}</div>
+                        @endif
                     </div>
                     <span class="d-flex align-items-center gap-2 text-nowrap">
                         <span class="small" data-presenti="{{ $riga['presenti'] }}" data-iscritti="{{ $riga['iscritti'] }}">{{ $riga['presenti'] }} presenti su {{ $riga['iscritti'] }} iscritti</span>

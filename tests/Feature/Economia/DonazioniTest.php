@@ -87,7 +87,7 @@ class DonazioniTest extends TestCase
 
         $response = $this->post('/a/dona-test/dona', $this->payloadDonazione());
 
-        $response->assertRedirect('https://checkout.stripe.com/test-session');
+        $response->assertVersoIlPagamento('https://checkout.stripe.com/test-session');
 
         $this->assertDatabaseHas('donazioni', [
             'associazione_id' => $this->associazione->id,
@@ -127,7 +127,7 @@ class DonazioniTest extends TestCase
         $this->post('/a/dona-test/dona', $this->payloadDonazione([
             'donatore_nome' => '',
             'anonimo' => '1',
-        ]))->assertRedirect('https://checkout.stripe.com/x');
+        ]))->assertVersoIlPagamento('https://checkout.stripe.com/x');
 
         $this->assertDatabaseHas('donazioni', [
             'associazione_id' => $this->associazione->id,
@@ -476,7 +476,7 @@ class DonazioniTest extends TestCase
         });
 
         $this->post('/a/dona-test/dona', $this->payloadDonazione())
-            ->assertRedirect('https://checkout.stripe.com/test-session');
+            ->assertVersoIlPagamento('https://checkout.stripe.com/test-session');
 
         $donazione = Donazione::query()->firstOrFail();
         $this->assertSame($this->urlEsitoFirmato($donazione, 'success'), $urls[0]);

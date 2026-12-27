@@ -797,7 +797,7 @@ class Percorso05_ComunicazioneOperativitaTest extends TestCase
             'donatore_nome' => 'Franco Belli',
             'donatore_email' => 'franco@example.test',
             'gateway' => 'stripe',
-        ])->assertRedirect('https://checkout.stripe.com/sessione-test');
+        ])->assertVersoIlPagamento('https://checkout.stripe.com/sessione-test');
 
         $donazione = Donazione::query()->where('donatore_email', 'franco@example.test')->firstOrFail();
         $this->assertSame(Donazione::STATO_IN_ATTESA, $donazione->stato);

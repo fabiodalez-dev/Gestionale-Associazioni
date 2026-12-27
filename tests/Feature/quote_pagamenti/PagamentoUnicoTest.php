@@ -121,7 +121,7 @@ class PagamentoUnicoTest extends TestCase
         $risposta->assertRedirect(url($this->sito('/'.$pagamento->id)));
         $this->assertSame('63.33', $pagamento->importo);
         $this->get($this->sito('/'.$pagamento->id))->assertOk()->assertSee('63,33')->assertSee('Paga con carta');
-        $this->post($this->sito('/'.$pagamento->id), ['gateway' => 'stripe'])->assertRedirect('https://checkout.stripe.test/unico');
+        $this->post($this->sito('/'.$pagamento->id), ['gateway' => 'stripe'])->assertVersoIlPagamento('https://checkout.stripe.test/unico');
         $this->assertSame([Pagabile::TIPO_CUMULATIVO, 63.33], $chiesto);
 
         // La pagina di ritorno informa soltanto: paga la notifica, anche se arriva due volte

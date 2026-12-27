@@ -10,8 +10,10 @@ use App\Models\PaymentGatewaySetting;
 use App\Models\Socio;
 use App\Services\Pagamenti\BonificoQuota;
 use App\Services\Pagamenti\PagamentiCumulativi;
+use App\Support\VersoIlPagamento;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 /**
@@ -66,7 +68,7 @@ class PagamentoUnicoController extends Controller
         ]);
     }
 
-    public function checkout(Request $request, ?Associazione $associazione = null): RedirectResponse
+    public function checkout(Request $request, ?Associazione $associazione = null): RedirectResponse|Response
     {
         $dati = $request->validate(['gateway' => ['required', 'in:stripe,paypal,satispay']]);
         $chi = $this->chi($request);
@@ -80,7 +82,7 @@ class PagamentoUnicoController extends Controller
         }
         $url = $this->pagamenti->avvia($pagamento, $chi, $dati['gateway'], $pagina.'?result=success', $pagina.'?result=cancel');
 
-        return $url !== null ? redirect()->away($url) : redirect()->to($pagina)->with('checkout_error', __('Il pagamento non si è aperto. Riprova.'));
+        return $url !== null ? VersoIlPagamento::pagina($url) : redirect()->to($pagina)->with('checkout_error', __('Il pagamento non si è aperto. Riprova.'));
     }
 
     private function ricomincia(Request $request): RedirectResponse

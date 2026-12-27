@@ -814,7 +814,7 @@ class Flussi03_EventiPrenotazioniFlussiTest extends TestCase
             ->assertViewHas('pagabile', true);
 
         $this->post($this->urlPubblica('prenotazioni.checkout', ['prenotazione' => $p->id, 'gateway' => 'stripe']))
-            ->assertRedirect('https://checkout.stripe.test/sessione-1');
+            ->assertVersoIlPagamento('https://checkout.stripe.test/sessione-1');
 
         $this->assertSame([[
             'tipo' => Pagabile::TIPO_PRENOTAZIONE,
@@ -1875,7 +1875,7 @@ class Flussi03_EventiPrenotazioniFlussiTest extends TestCase
         // Andrea prenota e apre il checkout, ma il pagamento arriva tardi
         $pA = $this->prenota($andrea, $evento, 1);
         $this->post($this->urlPubblica('prenotazioni.checkout', ['prenotazione' => $pA->id, 'gateway' => 'stripe']))
-            ->assertRedirect('https://checkout.stripe.test/sessione-1');
+            ->assertVersoIlPagamento('https://checkout.stripe.test/sessione-1');
 
         $this->travel(31)->minutes();
         $this->assertSame(1, $this->servizio()->scadiPagamenti());

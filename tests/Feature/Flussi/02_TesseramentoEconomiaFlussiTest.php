@@ -509,7 +509,7 @@ class Flussi02_TesseramentoEconomiaFlussiTest extends TestCase
             ->assertSee('30,00');
 
         $this->post(route('pagamento.checkout', ['token' => $quota->payment_token]), ['gateway' => 'stripe'])
-            ->assertRedirect('https://checkout.stripe.test/sessione-1');
+            ->assertVersoIlPagamento('https://checkout.stripe.test/sessione-1');
 
         $this->assertCount(1, $stripe->checkout);
         $this->assertSame(['tipo' => 'quota', 'id' => $quota->id, 'importo' => 30.0], array_slice($stripe->checkout[0], 0, 3));
@@ -679,7 +679,7 @@ class Flussi02_TesseramentoEconomiaFlussiTest extends TestCase
         $this->comeOspite();
         $this->get($nuovoUrl)->assertOk()->assertViewHas('tokenExpired', false);
         $this->post(route('pagamento.checkout', ['token' => $quota->payment_token]), ['gateway' => 'stripe'])
-            ->assertRedirect('https://checkout.stripe.test/sessione-1');
+            ->assertVersoIlPagamento('https://checkout.stripe.test/sessione-1');
         $this->assertCount(1, $stripe->checkout);
 
         // Il vecchio token non esiste più
@@ -1268,7 +1268,7 @@ class Flussi02_TesseramentoEconomiaFlussiTest extends TestCase
         // Pagina pubblica → checkout Stripe → webhook
         $this->get(route('pagamento.show', ['token' => $quota->payment_token]))->assertOk();
         $this->post(route('pagamento.checkout', ['token' => $quota->payment_token]), ['gateway' => 'stripe'])
-            ->assertRedirect('https://checkout.stripe.test/sessione-1');
+            ->assertVersoIlPagamento('https://checkout.stripe.test/sessione-1');
         $this->assertSame($quota->id, $stripe->checkout[0]['id']);
 
         $this->webhookStripeQuota($quota, 'pi_account_15')->assertOk();
@@ -1639,7 +1639,7 @@ class Flussi02_TesseramentoEconomiaFlussiTest extends TestCase
 
         // Secondo tentativo: redirect al checkout
         $this->post(route('pubblico.dona.store', $this->associazione->slug), $dati)
-            ->assertRedirect('https://checkout.stripe.test/dono');
+            ->assertVersoIlPagamento('https://checkout.stripe.test/dono');
         $this->assertCount(2, $stripe->checkout);
         $this->assertSame(30.0, $stripe->checkout[1]['importo']);
 

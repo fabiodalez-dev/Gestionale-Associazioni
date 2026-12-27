@@ -8,9 +8,11 @@ use App\Models\PaymentGatewaySetting;
 use App\Models\Prenotazione;
 use App\Services\Pagamenti\PaymentService;
 use App\Support\OraItaliana;
+use App\Support\VersoIlPagamento;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -65,7 +67,7 @@ class PagamentoPrenotazioneController extends Controller
      * Avvia il pagamento sul gateway scelto (stripe|paypal, vincolato
      * dalla rotta) e redirige all'URL di checkout del gateway.
      */
-    public function checkout(Request $request, Associazione $associazione, string $prenotazione, string $gateway): RedirectResponse
+    public function checkout(Request $request, Associazione $associazione, string $prenotazione, string $gateway): RedirectResponse|Response
     {
         $prenotazione = $this->resolvePrenotazione($request, $prenotazione);
 
@@ -102,7 +104,7 @@ class PagamentoPrenotazioneController extends Controller
         };
 
         if ($url !== null) {
-            return redirect()->away($url);
+            return VersoIlPagamento::pagina($url);
         }
 
         return redirect()->route('pubblico.prenotazioni.paga', [

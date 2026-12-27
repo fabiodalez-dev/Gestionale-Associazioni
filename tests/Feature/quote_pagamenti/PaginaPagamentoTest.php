@@ -122,7 +122,7 @@ class PaginaPagamentoTest extends TestCase
             'gateway' => 'stripe',
         ]);
 
-        $response->assertRedirect('https://checkout.stripe.com/c/pay/cs_test_123');
+        $response->assertVersoIlPagamento('https://checkout.stripe.com/c/pay/cs_test_123');
     }
 
     public function test_checkout_paypal_redirige_all_approvazione(): void
@@ -140,7 +140,7 @@ class PaginaPagamentoTest extends TestCase
             'gateway' => 'paypal',
         ]);
 
-        $response->assertRedirect('https://www.sandbox.paypal.com/checkoutnow?token=ORD123');
+        $response->assertVersoIlPagamento('https://www.sandbox.paypal.com/checkoutnow?token=ORD123');
     }
 
     public function test_checkout_con_errore_gateway_mostra_messaggio(): void

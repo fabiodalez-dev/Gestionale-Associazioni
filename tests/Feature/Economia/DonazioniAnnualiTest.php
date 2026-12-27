@@ -63,7 +63,7 @@ class DonazioniAnnualiTest extends TestCase
         $this->assertSame(0, DonazioneRicorrente::query()->count());
         PaymentGatewaySetting::forTenant($this->associazione->id)->update(['stripe_ricorrenti' => true]);
         $this->get(route('pubblico.dona.show', $slug))->assertSee('Ogni mese');
-        $this->post(route('pubblico.dona.store', $slug), $corpo)->assertRedirect('https://checkout.stripe.com/x');
+        $this->post(route('pubblico.dona.store', $slug), $corpo)->assertVersoIlPagamento('https://checkout.stripe.com/x');
         $ricorrenza = DonazioneRicorrente::query()->firstOrFail();
         $this->assertSame(self::CF, $ricorrenza->donatore_codice_fiscale);
 

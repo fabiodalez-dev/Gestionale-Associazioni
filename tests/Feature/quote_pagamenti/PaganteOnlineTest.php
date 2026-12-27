@@ -105,7 +105,7 @@ class PaganteOnlineTest extends TestCase
 
         $this->actingAs($this->tutore, 'account')
             ->post($this->area('/tutele/'.$this->tutela->id.'/quote/'.$quota->id.'/pagamento'), ['gateway' => 'stripe'])
-            ->assertRedirect('https://checkout.stripe.test/x');
+            ->assertVersoIlPagamento('https://checkout.stripe.test/x');
 
         $this->assertSame($this->tutore->id, $ricevuto->getPagatoreAccountId());
         // Aprire il checkout non basta: si registra solo a pagamento confermato

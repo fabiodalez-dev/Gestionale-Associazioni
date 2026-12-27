@@ -174,7 +174,7 @@ class CheckoutPrenotazioneTest extends TestCase
 
         $this->actingAs($this->account, 'account')
             ->post($this->urlCheckout($prenotazione, 'stripe'))
-            ->assertRedirect('https://checkout.stripe.test/session');
+            ->assertVersoIlPagamento('https://checkout.stripe.test/session');
     }
 
     public function test_checkout_paypal_crea_l_ordine_e_redirige(): void
@@ -194,7 +194,7 @@ class CheckoutPrenotazioneTest extends TestCase
 
         $this->actingAs($this->account, 'account')
             ->post($this->urlCheckout($prenotazione, 'paypal'))
-            ->assertRedirect('https://www.sandbox.paypal.com/checkoutnow?token=XYZ');
+            ->assertVersoIlPagamento('https://www.sandbox.paypal.com/checkoutnow?token=XYZ');
     }
 
     public function test_checkout_con_gateway_non_valido_e_404(): void

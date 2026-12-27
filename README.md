@@ -289,7 +289,7 @@ php artisan app:comuni-aggiorna --sorgente=/percorso/Elenco-comuni-italiani.csv 
 
 ## Aggiornamenti
 
-Il **super admin** trova in `/aggiornamenti` la versione installata e l'ultima release GitHub, i requisiti per aggiornare (PHP, zip, cartelle scrivibili, spazio libero, prova di scrittura reale), il pulsante di aggiornamento, il caricamento di un pacchetto per i server che non raggiungono GitHub, i backup scaricabili e lo storico.
+Il **super admin** trova in `/aggiornamenti` la versione installata e l'ultima release GitHub, i requisiti per aggiornare (PHP, zip, cartelle scrivibili, spazio libero, prova di scrittura reale), il pulsante di aggiornamento, il caricamento di un pacchetto per i server che non raggiungono GitHub, lo storico e il collegamento alla pagina «Backup», da cui si scaricano le copie.
 
 L'aggiornamento, sul modello dell'updater di Pinakes: lock esclusivo, backup del database (spatie/laravel-backup, altrimenti dump in PHP puro se manca `mysqldump`), download del pacchetto della release verificato con il **digest sha256 dell'API GitHub** (fail-closed), estrazione con controllo anti zip-slip, prova a secco dei permessi prima di toccare un byte, manutenzione, backup dei file, copia preservando `.env`, `storage/` e upload, pulizia dei file orfani, svuotamento di OPcache, `migrate`, allineamento dello schema, permessi, template email e pulizia cache in un processo separato, riavvio della coda. Se qualcosa fallisce dopo la copia i file tornano com'erano; se anche il ripristino fallisce il sito resta in manutenzione con il percorso del backup nel messaggio. Un pacchetto più vecchio di quello installato viene rifiutato.
 
@@ -381,7 +381,7 @@ Ogni pull request verso `main` (e ogni push su `main`) passa dai workflow in `.g
 |---|---|
 | **Qualità del codice** | `composer validate --strict` e `composer audit`, Pint, PHPStan, compilazione di viste/rotte/config, PHPUnit su PHP 8.4 e 8.5, build Vite, `npm audit`, pacchetto di release costruito e controllato come al tag |
 | **Compatibilità database** | migration su database vuoto e test MySQL reali (schema dell'installer, dump PHP) su MySQL 5.7, 8.0, 8.4, 9.6 e MariaDB 10.11, 11.4; su MySQL 9.6 `schema.sql` rigenerato deve coincidere con quello committato |
-| **Aggiornamento** | i pacchetti pubblicati dalla v0.1.0 alla versione precedente, installati uno per uno su MySQL 8.4 e aggiornati al pacchetto del commit, poi alla patch successiva: dati, upload e `.env` intatti, migration complete, sito in 503 durante la manutenzione |
+| **Aggiornamento** | la v0.1.0 e quasi tutte le versioni dalla v0.4.0 alla precedente, installate una per una su MySQL 8.4 e aggiornate al pacchetto del commit, poi alla patch successiva: dati, upload e `.env` intatti, migration complete, sito in 503 durante la manutenzione |
 | **E2E** | suite Playwright completa su MySQL 8.4 e Chromium, con report e tracce come artifact se fallisce |
 | **Sicurezza e supply chain** | zizmor, actionlint, yamllint, ShellCheck; dependency review delle PR; gitleaks su tutta la storia (`.gitleaks.toml`); Trivy |
 | **CodeQL** | JavaScript dell'applicazione e workflow GitHub Actions (PHP è coperto da PHPStan) |

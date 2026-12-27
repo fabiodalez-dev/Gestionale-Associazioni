@@ -12,6 +12,7 @@ use App\Models\TipoSocio;
 use App\Models\Utente;
 use App\Notifications\Iscrizioni\IscrizioneApprovataNotification;
 use App\Services\Struttura\CloneAssociazioneConfigService;
+use App\Services\Tessere\Disegno\AnteprimaTessera;
 use App\Services\Tessere\Disegno\DisegnoTessera;
 use App\Services\Tessere\Disegno\DisposizioniTessera;
 use App\Services\Tessere\Disegno\ImpaginaTessera;
@@ -302,7 +303,7 @@ class DisegnoTesseraTest extends TessereTestCase
         $this->salva($modello, $this->disegno([$elemento]) + ['css' => 'x'], attiva: true)->assertOk();
         $salvato = $modello->refresh()->disegno;
         $this->assertSame(['fronte', 'retro'], array_keys($salvato));
-        $this->assertEqualsCanonicalizing(['tipo', 'x', 'y', 'w', 'bloccato', 'dimensione', 'colore', 'grassetto', 'allinea', 'testo'], array_keys($salvato['fronte']['elementi'][0]));
+        $this->assertEqualsCanonicalizing(['tipo', 'x', 'y', 'w', 'bloccato', 'dimensione', 'colore', 'grassetto', 'maiuscolo', 'allinea', 'testo'], array_keys($salvato['fronte']['elementi'][0]));
         $this->assertSame([5.12, '<img src=x onerror=alert(1)>'], [$salvato['fronte']['elementi'][0]['x'], $salvato['fronte']['elementi'][0]['testo']]);
 
         $card = app(TesseraPdfRenderer::class)->datiCard($this->tessera(), $this->assoc);
@@ -448,6 +449,54 @@ class DisegnoTesseraTest extends TessereTestCase
         $this->pdf($this->tessera(['cognome' => 'Della Rovere Montefeltro di Casalbuttano']));
         $this->assertStringEndsWith('…', $this->righe()[0]);
         $this->assertEquals(ImpaginaTessera::PUNTI_MINIMI, $this->pezzi('testo')[0]['punti']);
+    }
+
+    public function test_il_maiuscolo_vale_per_dati_prefisso_e_testo_libero(): void
+    {
+        $modello = $this->modello();
+        $this->salva($modello, $this->disegno([
+            $this->campo('nome_completo', ['prefisso' => 'Socio', 'maiuscolo' => true]),
+            $this->testo("Città più bella\nStraße", ['maiuscolo' => true]),
+            $this->campo('cognome'),
+        ]), attiva: true)->assertOk();
+        $this->assertSame([true, true, false], array_column($modello->refresh()->disegno['fronte']['elementi'], 'maiuscolo'));
+
+        $tessera = $this->tessera(['nome' => 'Niccolò', 'cognome' => "D'Amèlio"]);
+        $this->pdf($tessera);
+        $this->assertSame(["SOCIO NICCOLÒ D'AMÈLIO", 'CITTÀ PIÙ BELLA', 'STRASSE', "D'Amèlio"], $this->righe());
+
+        // In maiuscolo è più largo: si riduce prima, e l'anagrafica resta com'era
+        $misura = function (bool $maiuscolo) use ($modello, $tessera): float {
+            $modello->update(['disegno' => $this->disegno([$this->campo('cognome', ['w' => 20, 'dimensione' => 14, 'maiuscolo' => $maiuscolo])])]);
+            $this->pdf($tessera);
+
+            return $this->pezzi('testo')[0]['punti'];
+        };
+        $this->assertLessThan($misura(false), $misura(true));
+        $this->assertSame("D'Amèlio", $tessera->socio->fresh()->cognome);
+        $this->salva($modello, $this->disegno([$this->campo('cognome', ['maiuscolo' => 'si'])]), $modello->refresh()->disegno_versione)->assertUnprocessable();
+    }
+
+    public function test_il_numero_socio_si_stampa_anche_senza_zeri_iniziali(): void
+    {
+        foreach (['042' => '42', '000' => '0', '7' => '7', '100' => '100', '0/12' => '0/12', 'A007' => 'A007', '007/2024' => '007/2024', '0042A' => '0042A', '' => ''] as $numero => $breve) {
+            $this->assertSame($breve, DisegnoTessera::numeroBreve((string) $numero));
+        }
+
+        $this->modello(dati: ['disegno' => $this->disegno([$this->campo('numero_socio'), $this->campo('numero_socio_breve', ['prefisso' => 'N.'])])]);
+        $tessera = $this->tessera(['numero_socio' => '042']);
+        $this->pdf($tessera);
+        $this->assertSame(['042', 'N. 42'], $this->righe());
+        $this->assertSame('042', $tessera->socio->fresh()->numero_socio);
+    }
+
+    public function test_l_editor_offre_maiuscolo_e_numero_breve(): void
+    {
+        $this->actingAs($this->admin)->get(route('tessere.disegno.modifica', $this->modello()))->assertOk()
+            ->assertSee('data-prop="maiuscolo"', false)->assertSee('data-aggiungi="numero_socio_breve"', false)->assertSee('Numero socio senza zeri iniziali');
+        foreach (app(AnteprimaTessera::class)->esempi($this->assoc) as $esempio) {
+            $this->assertEqualsCanonicalizing(array_keys(DisegnoTessera::CAMPI), array_keys($esempio['valori']));
+        }
     }
 
     public function test_senza_foto_logo_o_sfondo_la_tessera_si_stampa_lo_stesso(): void

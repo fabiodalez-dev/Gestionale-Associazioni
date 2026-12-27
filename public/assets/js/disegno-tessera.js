@@ -64,12 +64,13 @@
     }
     function impagina(e) {
         var punti = e.dimensione, righe = [];
+        function pronta(t) { return e.maiuscolo ? unaRiga(t).toLocaleUpperCase('it-IT') : unaRiga(t); }
         if (e.tipo === 'campo') {
             var valore = unaRiga(valori()[e.campo] || '');
-            if (valore !== '') righe = [unaRiga((e.prefisso || '') + ' ' + valore)];
+            if (valore !== '') righe = [pronta((e.prefisso || '') + ' ' + valore)];
             righe.forEach(function (r) { punti = puntiPer(r, punti, e.w, e.grassetto); });
         } else {
-            var paragrafi = e.testo.split('\n').map(unaRiga);
+            var paragrafi = e.testo.split('\n').map(pronta);
             paragrafi.join(' ').split(' ').forEach(function (p) { punti = puntiPer(p, punti, e.w, e.grassetto); });
             paragrafi.forEach(function (paragrafo) {
                 var riga = '';
@@ -326,8 +327,8 @@
     function aggiungi(tipo) {
         if (lato().elementi.length >= dati.maxElementi) { di('Hai raggiunto il massimo di ' + dati.maxElementi + ' elementi per lato.'); return; }
         var e;
-        if (dati.campi[tipo]) e = { tipo: 'campo', campo: tipo, prefisso: '', x: 5, y: 5, w: 45, dimensione: 9, colore: '#222222', grassetto: false, allinea: 'left' };
-        else if (tipo === 'testo') e = { tipo: 'testo', testo: 'Scrivi qui', x: 5, y: 5, w: 45, dimensione: 8, colore: '#222222', grassetto: false, allinea: 'left' };
+        if (dati.campi[tipo]) e = { tipo: 'campo', campo: tipo, prefisso: '', x: 5, y: 5, w: 45, dimensione: 9, colore: '#222222', grassetto: false, maiuscolo: false, allinea: 'left' };
+        else if (tipo === 'testo') e = { tipo: 'testo', testo: 'Scrivi qui', x: 5, y: 5, w: 45, dimensione: 8, colore: '#222222', grassetto: false, maiuscolo: false, allinea: 'left' };
         else if (tipo === 'qr') e = { tipo: 'qr', x: 63.6, y: 32, w: 18 };
         else if (tipo === 'linea') e = { tipo: 'forma', x: 5, y: 25, w: 40, h: 0.4, colore: '#003366' };
         else if (tipo === 'rettangolo') e = { tipo: 'forma', x: 5, y: 20, w: 30, h: 12, colore: '#cbd5e1' };

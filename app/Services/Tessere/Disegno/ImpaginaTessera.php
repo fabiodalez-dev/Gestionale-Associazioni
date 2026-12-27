@@ -179,14 +179,17 @@ class ImpaginaTessera
     {
         $grassetto = (bool) $elemento['grassetto'];
         $punti = (float) $elemento['dimensione'];
+        // Prima delle misure: in maiuscolo il testo è più largo. I disegni salvati prima non hanno la voce
+        $maiuscolo = (bool) ($elemento['maiuscolo'] ?? false);
+        $pronta = fn (string $testo): string => $maiuscolo ? mb_strtoupper($this->unaRiga($testo), 'UTF-8') : $this->unaRiga($testo);
         if ($elemento['tipo'] === 'campo') {
             $valore = $this->unaRiga($valori[$elemento['campo']] ?? '');
-            $righe = $valore === '' ? [] : [$this->unaRiga($elemento['prefisso'].' '.$valore)];
+            $righe = $valore === '' ? [] : [$pronta($elemento['prefisso'].' '.$valore)];
             foreach ($righe as $riga) {
                 $punti = $this->puntiPer($riga, $punti, $w, $grassetto);
             }
         } else {
-            $paragrafi = array_map($this->unaRiga(...), explode("\n", (string) $elemento['testo']));
+            $paragrafi = array_map($pronta, explode("\n", (string) $elemento['testo']));
             foreach (explode(' ', implode(' ', $paragrafi)) as $parola) {
                 $punti = $this->puntiPer($parola, $punti, $w, $grassetto);
             }

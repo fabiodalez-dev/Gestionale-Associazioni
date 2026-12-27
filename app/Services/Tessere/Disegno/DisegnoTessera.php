@@ -44,6 +44,7 @@ final class DisegnoTessera
         'nome' => 'Nome',
         'cognome' => 'Cognome',
         'numero_socio' => 'Numero socio',
+        'numero_socio_breve' => 'Numero socio senza zeri iniziali',
         'numero_tessera' => 'Numero tessera',
         'anno' => 'Anno',
         'data_scadenza' => 'Scadenza',
@@ -150,6 +151,7 @@ final class DisegnoTessera
                 'dimensione' => $numero('dimensione'),
                 'colore' => ['required', 'string', 'regex:/\A#[0-9a-fA-F]{6}\z/'],
                 'grassetto' => ['nullable', 'boolean:strict'],
+                'maiuscolo' => ['nullable', 'boolean:strict'],
                 'allinea' => ['required', 'string', Rule::in(['left', 'center', 'right'])],
             ];
             $regole += $tipo === 'campo'
@@ -174,7 +176,7 @@ final class DisegnoTessera
             $valore = $dati[$chiave] ?? null;
             $pulito[$chiave] = match (true) {
                 isset(self::LIMITI[$chiave]) => round((float) $valore, $chiave === 'dimensione' ? 1 : 2),
-                $chiave === 'bloccato', $chiave === 'grassetto' => (bool) $valore,
+                $chiave === 'bloccato', $chiave === 'grassetto', $chiave === 'maiuscolo' => (bool) $valore,
                 $chiave === 'colore' => strtolower((string) $valore),
                 // Gli a capo del testo libero restano, gli altri caratteri di controllo no
                 $chiave === 'testo', $chiave === 'prefisso' => (string) preg_replace('/[^\P{C}\n]/u', '', (string) $valore),
@@ -183,6 +185,15 @@ final class DisegnoTessera
         }
 
         return $pulito;
+    }
+
+    /**
+     * Il numero socio come si legge su certe tessere: "042" → "42", "000" → "0".
+     * Se ci sono lettere o barre resta com'è. Serve solo alla grafica: "42" e "042" possono essere due soci diversi.
+     */
+    public static function numeroBreve(string $numero): string
+    {
+        return (string) preg_replace('/^0+(?=\d+\z)/', '', $numero);
     }
 
     /** Nel JSON le misure sono numeri: una stringa come "1e1" non passa. */

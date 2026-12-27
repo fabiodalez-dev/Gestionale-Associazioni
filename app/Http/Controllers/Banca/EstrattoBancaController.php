@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Banca;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Economia\DonazioneAdminController;
 use App\Models\CategoriaMovimento;
+use App\Models\Donazione;
 use App\Models\RigaBanca;
 use App\Models\Utente;
 use App\Services\Banca\AbbinamentoBanca;
@@ -12,6 +14,7 @@ use App\Services\Pagamenti\QuotaGiaPagataException;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -41,6 +44,7 @@ class EstrattoBancaController extends Controller
             'stato' => $stato,
             'conteggi' => RigaBanca::query()->toBase()->selectRaw('stato, count(*) as totale')->groupBy('stato')->pluck('totale', 'stato'),
             'proposte' => $stato === RigaBanca::STATO_NUOVA ? $this->abbinamento->proposte(collect($righe->items())) : [],
+            'donatori' => $stato === RigaBanca::STATO_NUOVA && Gate::allows('create', Donazione::class) ? $this->abbinamento->donatori(collect($righe->items())) : [],
             'categorie' => CategoriaMovimento::query()->orderBy('nome')->get(['id', 'nome', 'tipo']),
         ]);
     }
@@ -96,6 +100,18 @@ class EstrattoBancaController extends Controller
         $this->abbinamento->creaMovimento($riga, $dati['categoria_id'] ?? null, $dati['descrizione'], $this->utente($request));
 
         return back()->with('success', 'Movimento registrato in prima nota.');
+    }
+
+    /** Un bonifico spontaneo è una donazione: entra nei riepiloghi e nel file per il 730. */
+    public function donazione(Request $request, RigaBanca $riga): RedirectResponse
+    {
+        $this->authorize('update', $riga);
+        $this->authorize('create', Donazione::class);
+
+        $dati = $request->validate(...DonazioneAdminController::regoleDonatore($request));
+        $this->abbinamento->creaDonazione($riga, $dati, $request->boolean('ricevuta'));
+
+        return back()->with('success', 'Donazione registrata, anche in prima nota.');
     }
 
     public function ignora(RigaBanca $riga): RedirectResponse

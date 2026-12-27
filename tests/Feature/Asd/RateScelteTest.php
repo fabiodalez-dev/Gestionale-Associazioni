@@ -170,6 +170,18 @@ class RateScelteTest extends TestCase
         $this->assertSame([['2026-11-10', '120.00']], $this->quoteDi($socio));
     }
 
+    public function test_un_acconto_gia_scaduto_resta_dovuto_dopo_il_ritiro(): void
+    {
+        $corsi = app(CorsiService::class);
+        $socio = $this->socio();
+        $iscrizione = $corsi->iscrivi($this->corso(['data_inizio' => '2026-11-01', 'data_fine' => '2027-05-31']), $socio, $this->piano());
+
+        // Come per ogni quota: quella scaduta il 15 non si toglie, decide la segreteria
+        Carbon::setTestNow('2026-09-20 10:00:00');
+        $corsi->cambiaStato($iscrizione->fresh(), IscrizioneCorso::STATO_RITIRATA);
+        $this->assertSame([['2026-09-15', '120.00']], $this->quoteDi($socio));
+    }
+
     public function test_dalla_lista_d_attesa_si_addebitano_le_rate_scelte(): void
     {
         $corso = $this->corso(['capienza' => 1]);

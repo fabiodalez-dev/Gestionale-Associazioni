@@ -13,6 +13,8 @@ use App\Support\Media\RiduciImmagine;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Random\Engine\Mt19937;
+use Random\Randomizer;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Tests\TestCase;
 
@@ -118,11 +120,12 @@ class RiduzioneUploadTest extends TestCase
     {
         $percorso = tempnam(sys_get_temp_dir(), 'telefono');
         $gd = imagecreatetruecolor(4000, 3000);
-        mt_srand(72);
+        // Generatore locale: mt_srand() renderebbe uguali i nomi inventati nei test successivi
+        $caso = new Randomizer(new Mt19937(72));
         for ($i = 0; $i < 4000; $i++) {
-            $x = mt_rand(0, 3990);
-            $y = mt_rand(0, 2990);
-            imagefilledrectangle($gd, $x, $y, $x + mt_rand(1, 60), $y + mt_rand(1, 60), (int) imagecolorallocate($gd, mt_rand(0, 255), mt_rand(0, 255), mt_rand(0, 255)));
+            $x = $caso->getInt(0, 3990);
+            $y = $caso->getInt(0, 2990);
+            imagefilledrectangle($gd, $x, $y, $x + $caso->getInt(1, 60), $y + $caso->getInt(1, 60), (int) imagecolorallocate($gd, $caso->getInt(0, 255), $caso->getInt(0, 255), $caso->getInt(0, 255)));
         }
         imagejpeg($gd, $percorso, 92);
         imagedestroy($gd);

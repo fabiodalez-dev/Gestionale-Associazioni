@@ -166,7 +166,7 @@ class WebhookInUscitaTest extends TestCase
         // La coda finta non aspetta la transazione: si controlla che l'avviso lo chieda
         Queue::assertPushed(ConsegnaWebhook::class, fn (ConsegnaWebhook $lavoro) => $lavoro->afterCommit === true);
 
-        $socio = $this->creaSocio();
+        $socio = $this->creaSocio(['nome' => 'Ada']);
         $this->assertSame(['socio.creato'], $eventi());
         // Un accesso all'area soci non è una modifica del socio
         $socio->forceFill(['password_reset_token' => 'abc'])->save();

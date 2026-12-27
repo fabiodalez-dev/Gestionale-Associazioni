@@ -39,6 +39,7 @@ class RevisoreTest extends TestCase
         parent::setUp();
         $this->travelTo('2027-04-10 09:00:00');
         $this->configuraTenant();
+        $this->admin->update(['nome' => 'Irma', 'cognome' => 'Donati']);
         $this->associazione->update(['attiva' => true]);
         $this->associazione->impostazioni(AsdSettings::class)->aggiorna(['attiva' => true]);
         $this->socia = $this->creaSocio(['nome' => 'Lucia', 'cognome' => 'Bianchi', 'codice_fiscale' => 'BNCLCU80A41H501X', 'email' => 'chi-dona@example.org']);
@@ -48,7 +49,8 @@ class RevisoreTest extends TestCase
 
     private function staff(string ...$cariche): Utente
     {
-        $utente = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id, 'password_hash' => 'Password-di-prova-1']);
+        // Nome fisso: a caso potrebbe uscire quello della socia, che qui si cerca nelle pagine
+        $utente = Utente::factory()->operatore()->create(['nome' => 'Ugo', 'cognome' => 'Ferrante', 'associazione_id' => $this->associazione->id, 'password_hash' => 'Password-di-prova-1']);
         $utente->syncRoles($cariche);
 
         return $utente;

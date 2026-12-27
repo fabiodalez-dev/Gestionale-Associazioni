@@ -19,7 +19,7 @@ use InvalidArgumentException;
 
 /**
  * Estratto conto della banca: importazione del file e abbinamento delle
- * righe a movimenti, quote e fatture.
+ * righe a movimenti, quote, fatture, rimborsi.
  */
 class EstrattoBancaController extends Controller
 {
@@ -65,7 +65,7 @@ class EstrattoBancaController extends Controller
     {
         $this->authorize('update', $riga);
 
-        $dati = $request->validate(['proposta' => ['required', 'string', 'regex:/^(movimento|ricorrente|distinta|cumulativo|quota|emessa|ricevuta):[a-f0-9\-]{36}$/']]);
+        $dati = $request->validate(['proposta' => ['required', 'string', 'regex:/^(movimento|ricorrente|distinta|cumulativo|quota|emessa|ricevuta|rimborso):[a-f0-9\-]{36}$/']]);
         try {
             $this->abbinamento->abbina($riga, $dati['proposta'], $this->utente($request));
         } catch (QuotaGiaPagataException) {

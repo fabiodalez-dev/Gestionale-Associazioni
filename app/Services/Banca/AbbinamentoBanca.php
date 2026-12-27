@@ -12,10 +12,12 @@ use App\Models\PagamentoCumulativoRiga;
 use App\Models\PropostaMovimento;
 use App\Models\Quota;
 use App\Models\RigaBanca;
+use App\Models\RimborsoSpese;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\Economia\MovimentiRicorrenti;
 use App\Services\Economia\PrimaNotaService;
+use App\Services\Economia\RimborsiVolontari;
 use App\Services\Fatture\FattureService;
 use App\Services\Pagamenti\PagamentiCumulativi;
 use App\Services\Pagamenti\PaymentService;
@@ -24,6 +26,7 @@ use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -32,8 +35,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Abbina le righe dell'estratto conto a ciò che il gestionale conosce già:
- * movimenti di prima nota, movimenti ricorrenti da registrare, quote da incassare, fatture emesse e ricevute.
- * Abbinare una quota o una fattura ne registra anche il pagamento.
+ * movimenti di prima nota, movimenti ricorrenti da registrare, quote da incassare, fatture emesse e ricevute, rimborsi ai volontari.
+ * Abbinare una quota, una fattura o un rimborso ne registra anche il pagamento.
  *
  * @phpstan-type Proposta array{valore: string, etichetta: string, sicura: bool}
  */
@@ -62,6 +65,7 @@ class AbbinamentoBanca
         private readonly PrimaNotaService $primaNota,
         private readonly MovimentiRicorrenti $ricorrenti,
         private readonly PagamentiCumulativi $unici,
+        private readonly RimborsiVolontari $rimborsi,
     ) {}
 
     /**
@@ -126,11 +130,15 @@ class AbbinamentoBanca
         $emesse = FatturaEmessa::query()->with('noteCredito')->where('stato', FatturaEmessa::STATO_EMESSA)->whereNull('incassata_il')->get();
         $ricevute = FatturaRicevuta::query()->whereNull('pagata_il')->get();
 
+        $rimborsi = Gate::allows('viewAny', RimborsoSpese::class)
+            ? RimborsoSpese::query()->with(['socio' => fn ($q) => $q->withTrashed()])->where('stato', RimborsoSpese::STATO_APPROVATO)->whereIn('totale', $importi)->get()
+            : collect();
+
         $ricorrenti = PropostaMovimento::query()->daRegistrare()->with('ricorrente')->whereBetween('data', [$dal, $al])->get()
             ->filter(fn (PropostaMovimento $p) => $p->ricorrente !== null && mb_strtolower((string) $p->ricorrente->metodo) !== 'contanti');
 
         // Movimenti automatici che finiscono con il nome di chi paga ("Quota 2026 — Bianchi Lucia")
-        $intestati = array_map(fn (Model $m) => $m->getMorphClass(), [new Quota, new Donazione, new FatturaEmessa, new FatturaRicevuta]);
+        $intestati = array_map(fn (Model $m) => $m->getMorphClass(), [new Quota, new Donazione, new FatturaEmessa, new FatturaRicevuta, new RimborsoSpese]);
         // Anche le quote pagate, di altre sedi o di importo diverso: chi cita un codice sta pagando quella
         $codici = $quote->isEmpty() ? [] : Quota::query()->withoutGlobalScopes()->where('associazione_id', $quote->firstOrFail()->associazione_id)
             ->whereNotNull('codice_pagamento')->pluck('codice_pagamento')
@@ -149,7 +157,9 @@ class AbbinamentoBanca
                 if ($uguale((float) $m->importo) && ($m->tipo === Movimento::TIPO_ENTRATA) === $entrata && $giorni <= self::GIORNI) {
                     // La data e l'importo non bastano: due soci pagano la stessa quota lo stesso giorno
                     $conNome = in_array($m->origine_type, $intestati, true) && str_contains((string) $m->descrizione, ' — ') && ! str_ends_with((string) $m->descrizione, ' — Anonimo');
-                    $nominato = self::nomina($testo, $conNome ? Str::afterLast((string) $m->descrizione, ' — ') : preg_replace('/^(Quota \d+|Donazione) — /u', '', (string) $m->descrizione));
+                    // "Rimborso spese — Lucia Bianchi, turno in mensa": il nome sta prima della virgola
+                    $intestatario = $m->origine_type === (new RimborsoSpese)->getMorphClass() ? Str::before(Str::after((string) $m->descrizione, ' — '), ', ') : Str::afterLast((string) $m->descrizione, ' — ');
+                    $nominato = self::nomina($testo, $conNome ? $intestatario : preg_replace('/^(Quota \d+|Donazione) — /u', '', (string) $m->descrizione));
                     $trovato = $giorni <= 3 && $nominato;
                     // Se il movimento dice di chi è e quel nome non è nel testo, è di un altro
                     $altrui = ! $nominato && ($conNome || in_array($m->metodo, self::GATEWAY, true));
@@ -206,6 +216,16 @@ class AbbinamentoBanca
                 if ($f->isNotaCredito() === $entrata && $uguale($f->daPagare())) {
                     $trovato = self::nomina($testo, $f->fornitore);
                     $voci[] = ['valore' => 'ricevuta:'.$f->id, 'etichetta' => 'Fattura '.$f->numero.' di '.$f->fornitore, 'sicura' => $trovato, 'dubbia' => $dubbia($f->fornitore), 'peso' => $trovato ? 0 : (self::cita($riga->descrizione, $f->numero) ? 3 : 6)];
+                }
+            }
+
+            foreach ($entrata ? [] : $rimborsi as $r) {
+                if ($uguale((float) $r->totale)) {
+                    // Un bonifico di prima della spesa paga altro: si propone, ma decide una persona
+                    $ultima = (string) collect($r->voci)->max('data');
+                    $prima = $riga->data->toDateString() < $ultima;
+                    $trovato = ! $prima && self::nomina($testo, $r->socio?->nome_completo);
+                    $voci[] = ['valore' => 'rimborso:'.$r->id, 'etichetta' => 'Rimborso a '.($r->socio->nome_completo ?? 'un volontario').': '.Str::limit($r->descrizione, 60).($prima ? ' (spesa del '.Carbon::parse($ultima)->format('d/m/Y').', dopo questa riga)' : ''), 'sicura' => $trovato, 'dubbia' => $dubbia($r->socio?->cognome), 'peso' => $trovato ? 0 : 6];
                 }
             }
 
@@ -276,7 +296,7 @@ class AbbinamentoBanca
         return strlen($numero) > 2 && preg_match('#(?<![\w/.\-])'.preg_quote($numero, '#').'(?![\w/])#i', $testo) === 1;
     }
 
-    /** @param  string  $valore  "movimento:{id}", "ricorrente:{id}", "distinta:{id}", "cumulativo:{id}", "quota:{id}", "emessa:{id}" o "ricevuta:{id}" */
+    /** @param  string  $valore  "movimento:{id}", "ricorrente:{id}", "distinta:{id}", "cumulativo:{id}", "quota:{id}", "emessa:{id}", "ricevuta:{id}" o "rimborso:{id}" */
     public function abbina(RigaBanca $riga, string $valore, Utente $utente): void
     {
         [$tipo, $id] = array_pad(explode(':', $valore, 2), 2, '');
@@ -330,6 +350,14 @@ class AbbinamentoBanca
                 $this->pagamenti->registerOfflinePayment($quota, 'bonifico', $data, $utente);
 
                 return $quota->movimento()->value('id');
+            }
+            if ($tipo === 'rimborso') {
+                $rimborso = RimborsoSpese::query()->findOrFail($id);
+                Gate::forUser($utente)->authorize('update', $rimborso);
+                $this->pretendi(! $entrata && abs((float) $rimborso->totale - $importo) < 0.005, 'Il rimborso ha un altro importo.');
+                $this->rimborsi->paga($rimborso, $data, 'bonifico', $utente->id);
+
+                return Movimento::query()->withoutGlobalScope('sede')->where('origine_type', $rimborso->getMorphClass())->where('origine_id', $rimborso->id)->value('id');
             }
             $fattura = $tipo === 'emessa' ? FatturaEmessa::query()->findOrFail($id) : FatturaRicevuta::query()->findOrFail($id);
             Gate::forUser($utente)->authorize('update', $fattura);

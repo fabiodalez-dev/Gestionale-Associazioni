@@ -136,8 +136,9 @@ class RimborsiVolontari
                 'registrato_da' => $utenteId,
             ]);
         });
-        // Il pagamento è registrato: se il PDF non riesce si rifà quando lo si scarica
-        rescue(fn () => $this->distinta->salva($rimborso->refresh()));
+        // A pagamento confermato (l'estratto conto lo registra dentro la propria
+        // transazione): se il PDF non riesce si rifà quando lo si scarica
+        DB::afterCommit(fn () => rescue(fn () => $this->distinta->salva($rimborso->refresh())));
     }
 
     public function annullaPagamento(RimborsoSpese $rimborso): void

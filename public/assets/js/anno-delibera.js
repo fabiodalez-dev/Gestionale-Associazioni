@@ -11,8 +11,9 @@
         const data = modulo.querySelector('[name="delibera_data"]');
         const quota = modulo.querySelector('[name="genera_quota"][type="checkbox"]');
         const [sceltaInCorso, sceltaFinito] = avviso.querySelectorAll('[name="anno_tesseramento"]');
-        const riquadroScadenza = avviso.querySelector('[data-scadenza-quota]');
-        const scadenza = avviso.querySelector('[name="quota_scadenza"]');
+        const riquadroScadenza = modulo.querySelector('[data-scadenza-quota]');
+        const scadenza = riquadroScadenza.querySelector('[name="quota_scadenza"]');
+        const regola = riquadroScadenza.querySelector('[data-scadenza-regola]');
         const inCorso = Number(avviso.dataset.inCorso);
         const cifre = Number(avviso.dataset.cifre);
 
@@ -41,8 +42,9 @@
             } else {
                 sceltaInCorso.checked = true;
             }
-            const chiede = diversi && sceltaFinito.checked && quota.checked;
-            riquadroScadenza.hidden = scadenza.disabled = !chiede;
+            // Per l'anno finito la data serve; altrimenti, vuota, vale il termine dell'associazione
+            riquadroScadenza.hidden = scadenza.disabled = !quota.checked;
+            scadenza.required = regola.hidden = diversi && sceltaFinito.checked;
             modulo.querySelectorAll('[data-testo-anno]').forEach(function (el) {
                 el.textContent = el.dataset.testoAnno.replace('{anno}', etichetta(sceltaFinito.checked ? anno : inCorso));
             });

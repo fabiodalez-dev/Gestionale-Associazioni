@@ -17,6 +17,7 @@ use App\Services\Moduli\DocumentiModulo;
 use App\Services\Moduli\RegistroConsensi;
 use App\Services\Moduli\RegoleCampo;
 use App\Services\Pagamenti\PaymentService;
+use App\Services\Quote\TermineQuota;
 use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\NumeroProgressivoService;
 use App\Settings\AsdSettings;
@@ -626,7 +627,7 @@ class FormIscrizioneService
             return;
         }
 
-        $quota = PaymentService::createQuotaForSocio($socio, (float) $importo);
+        $quota = PaymentService::createQuotaForSocio($socio, (float) $importo, scadenza: app(TermineQuota::class)->ammissione($associazione, $socio->sede_id));
 
         // Come all'approvazione admin: senza token la pagina tessera
         // mostrerebbe "Da pagare" senza il pulsante "Paga ora"

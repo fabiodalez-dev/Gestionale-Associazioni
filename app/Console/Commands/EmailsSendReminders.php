@@ -178,6 +178,8 @@ class EmailsSendReminders extends Command
             ->with('socio')
             ->whereNull('data_pagamento')
             ->where('data_scadenza', '<=', today()->addDays(30))
+            // Una quota appena creata con la scadenza vicina arriverebbe due volte: prima il benvenuto, il giorno dopo il promemoria (#286)
+            ->where(fn ($q) => $q->where('created_at', '<', today()->subDays(6))->orWhere('data_scadenza', '<=', today()->addDays(7)))
             ->whereHas('socio', fn ($q) => $this->eligibleSocio($q))
             ->get();
 

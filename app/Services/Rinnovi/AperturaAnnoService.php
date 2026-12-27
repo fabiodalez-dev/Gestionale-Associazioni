@@ -7,6 +7,7 @@ use App\Models\Quota;
 use App\Models\Socio;
 use App\Services\Calendario\CalendarioAperture;
 use App\Services\Quote\CalcoloQuota;
+use App\Services\Quote\TermineQuota;
 use App\Services\Tessere\AnnoSociale;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +24,7 @@ class AperturaAnnoService
 {
     public const TIPO_QUOTA = 'Quota Associativa';
 
-    public function __construct(private readonly CalcoloQuota $calcolo) {}
+    public function __construct(private readonly CalcoloQuota $calcolo, private readonly TermineQuota $termine) {}
 
     /**
      * Anteprima dell'apertura: numeri e importi senza scrivere nulla.
@@ -75,11 +76,12 @@ class AperturaAnnoService
 
     /**
      * Genera in bulk le quote dell'anno per i soci attivi senza quota.
-     * Restituisce il numero di quote create.
+     * Restituisce il numero di quote create. La scadenza scritta a mano vale
+     * per tutte così com'è; senza, quella dei rinnovi o la fine dell'anno.
      */
-    public function apri(Associazione $associazione, int $anno): int
+    public function apri(Associazione $associazione, int $anno, ?string $scritta = null): int
     {
-        return DB::transaction(function () use ($associazione, $anno): int {
+        return DB::transaction(function () use ($associazione, $anno, $scritta): int {
             $create = 0;
             $calendario = app(CalendarioAperture::class);
             // Fine dell'anno sociale: 31/12, o fine della stagione sportiva per
@@ -90,9 +92,9 @@ class AperturaAnnoService
 
             $this->querySociDaAprire($associazione, $anno)
                 ->with('tipoSocio')
-                ->chunkById(200, function ($soci) use ($associazione, $anno, $calendario, $fineAnno, &$scadenze, &$create): void {
+                ->chunkById(200, function ($soci) use ($associazione, $anno, $scritta, $calendario, $fineAnno, &$scadenze, &$create): void {
                     foreach ($soci as $socio) {
-                        $scadenza = $scadenze[$socio->sede_id ?? ''] ??= $calendario
+                        $scadenza = $scritta ?? $scadenze[$socio->sede_id ?? ''] ??= $this->termine->rinnovo($associazione, $anno, $socio->sede_id) ?? $calendario
                             ->slittaSeChiuso($fineAnno, $socio->sede_id, $associazione->id)
                             ->toDateString();
 

@@ -2,15 +2,18 @@
 
 namespace App\Http\Controllers\Rinnovi;
 
+use App\Http\Controllers\Concerns\AvvisaGiornoChiuso;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Rinnovi\GeneraAperturaAnnoRequest;
 use App\Models\Associazione;
 use App\Models\Quota;
+use App\Services\Quote\TermineQuota;
 use App\Services\Rinnovi\AperturaAnnoService;
 use App\Services\Tessere\AnnoSociale;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\View\View;
 
 /**
@@ -23,10 +26,11 @@ use Illuminate\View\View;
 class AperturaAnnoController extends Controller
 {
     use AuthorizesRequests;
+    use AvvisaGiornoChiuso;
 
     public function __construct(private readonly AperturaAnnoService $apertura) {}
 
-    public function index(Request $request): View|RedirectResponse
+    public function index(Request $request, TermineQuota $termine): View|RedirectResponse
     {
         $this->authorize('viewAny', Quota::class);
 
@@ -48,6 +52,7 @@ class AperturaAnnoController extends Controller
             'annoCorrente' => $annoCorrente,
             'annoSociale' => $annoSociale,
             'anteprima' => $this->apertura->anteprima($associazione, $anno),
+            'scadenzaPrevista' => $termine->regolaRinnovo($associazione, $anno),
         ]);
     }
 
@@ -61,25 +66,27 @@ class AperturaAnnoController extends Controller
 
         $anno = (int) $request->validated('anno');
 
-        $create = $this->apertura->apri($associazione, $anno);
+        $scadenza = $request->validated('scadenza');
+        $create = $this->apertura->apri($associazione, $anno, $scadenza);
+        $avvisa = fn (RedirectResponse $risposta): RedirectResponse => $this->avvisaSeGiornoChiuso($risposta, $create > 0 && $scadenza !== null ? Carbon::parse($scadenza) : null, null, $associazione->id);
         $annoSociale = AnnoSociale::per($associazione);
 
         if ($annoSociale->stagionale()) {
             $nome = ucfirst($annoSociale->nome()).' '.$annoSociale->etichetta($anno);
             $aperto = $annoSociale->sociale() ? 'aperto' : 'aperta';
 
-            return redirect()
+            return $avvisa(redirect()
                 ->route('apertura-anno.index', ['anno' => $anno])
                 ->with('success', $create > 0
                     ? "{$nome} {$aperto}: generate {$create} quote per i soci attivi."
-                    : "Nessuna quota da generare per {$annoSociale->conArticolo($anno)}: tutti i soci attivi hanno già la quota.");
+                    : "Nessuna quota da generare per {$annoSociale->conArticolo($anno)}: tutti i soci attivi hanno già la quota."));
         }
 
-        return redirect()
+        return $avvisa(redirect()
             ->route('apertura-anno.index', ['anno' => $anno])
             ->with('success', $create > 0
                 ? "Anno {$anno} aperto: generate {$create} quote per i soci attivi."
-                : "Nessuna quota da generare per l'anno {$anno}: tutti i soci attivi hanno già la quota.");
+                : "Nessuna quota da generare per l'anno {$anno}: tutti i soci attivi hanno già la quota."));
     }
 
     /**

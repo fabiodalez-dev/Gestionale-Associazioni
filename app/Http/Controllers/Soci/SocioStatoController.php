@@ -9,6 +9,7 @@ use App\Models\Socio;
 use App\Services\Calendario\CalendarioAperture;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Quote\CalcoloQuota;
+use App\Services\Quote\TermineQuota;
 use App\Services\Soci\EmailBenvenutoService;
 use App\Services\Soci\SocioActivityLogger;
 use App\Services\Soci\TesseraAutomaticaService;
@@ -99,7 +100,9 @@ class SocioStatoController extends Controller
         // ASD, issue #83), o il primo giorno aperto dopo se la sede del socio è chiusa (#35)
         $annoSociale = AnnoSociale::delSocio($socio);
         $anno = $annoSociale->corrente();
-        $scadenza = app(CalendarioAperture::class)
+        $associazione = $socio->associazione()->first();
+        $termine = $associazione === null ? null : app(TermineQuota::class)->ammissione($associazione, $socio->sede_id);
+        $scadenza = $termine ?? app(CalendarioAperture::class)
             ->slittaSeChiuso($annoSociale->fine($anno), $socio->sede_id, $socio->associazione_id)
             ->toDateString();
 

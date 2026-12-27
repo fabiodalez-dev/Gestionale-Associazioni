@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Iscrizioni;
 
+use App\Http\Controllers\Concerns\AvvisaGiornoChiuso;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Iscrizioni\ApprovaRichiestaIscrizioneRequest;
 use App\Http\Requests\Iscrizioni\RifiutaRichiestaIscrizioneRequest;
@@ -19,6 +20,7 @@ use App\Support\PerimetroSedi;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
@@ -35,6 +37,7 @@ use Illuminate\View\View;
 class RichiestaIscrizioneController extends Controller
 {
     use AuthorizesRequests;
+    use AvvisaGiornoChiuso;
 
     public function __construct(private readonly ApprovazioneIscrizioneService $approvazioni, private readonly DomandeCartacee $cartacee) {}
 
@@ -132,11 +135,14 @@ class RichiestaIscrizioneController extends Controller
                 ->with('error', $e->getMessage());
         }
 
-        return redirect()
+        $scadenza = $request->validated('quota_scadenza');
+
+        return $this->avvisaSeGiornoChiuso(redirect()
             ->route('richieste-iscrizione.index')
             ->with('success', 'Richiesta approvata: il socio è ora attivo e collegato all\'account.'
                 .($request->boolean('genera_tessera') ? ' Tessera generata.' : '')
-                .($request->boolean('genera_quota', true) ? ' Quota associativa dell\'anno creata (se configurata).' : ''));
+                .($request->boolean('genera_quota', true) ? ' Quota associativa dell\'anno creata (se configurata).' : '')),
+            $scadenza === null ? null : Carbon::parse($scadenza), $richiesta->fresh()?->socio?->sede_id, $richiesta->associazione_id);
     }
 
     public function rifiuta(RifiutaRichiestaIscrizioneRequest $request, RichiestaIscrizione $richiesta): RedirectResponse

@@ -13,6 +13,7 @@ use App\Models\Utente;
 use App\Notifications\Iscrizioni\IscrizioneApprovataNotification;
 use App\Notifications\Iscrizioni\IscrizioneRifiutataNotification;
 use App\Services\Pagamenti\PaymentService;
+use App\Services\Quote\TermineQuota;
 use App\Services\Tessere\AnnoSociale;
 use Illuminate\Notifications\Notification as NotificationMessage;
 use Illuminate\Support\Carbon;
@@ -134,7 +135,7 @@ class ApprovazioneIscrizioneService
             // all'ammissione nasce la quota associativa dell'anno, da pagare.
             // Skippata se l'importo non è configurato o se la quota esiste già.
             if ($generaQuota) {
-                $quota = $this->creaQuotaAmmissione($socio, $anno, $quotaScadenza);
+                $quota = $this->creaQuotaAmmissione($socio, $anno, $quotaScadenza, $deliberaData);
             }
 
             $richiesta->forceFill([
@@ -167,7 +168,7 @@ class ApprovazioneIscrizioneService
      * tipo socio (se assegnato e con costo) altrimenti dall'associazione.
      * Null se l'importo non è configurato o se una quota dell'anno esiste già.
      */
-    protected function creaQuotaAmmissione(Socio $socio, ?int $anno = null, ?string $scadenza = null): ?Quota
+    protected function creaQuotaAmmissione(Socio $socio, ?int $anno = null, ?string $scadenza = null, ?string $delibera = null): ?Quota
     {
         $anno ??= AnnoSociale::delSocio($socio)->corrente();
         $importo = $this->importoQuota($socio);
@@ -186,6 +187,9 @@ class ApprovazioneIscrizioneService
         if ($esiste) {
             return null;
         }
+
+        $associazione = $socio->associazione()->first();
+        $scadenza ??= $associazione === null ? null : app(TermineQuota::class)->ammissione($associazione, $socio->sede_id, $delibera);
 
         return PaymentService::createQuotaForSocio($socio, $importo, anno: $anno, scadenza: $scadenza);
     }

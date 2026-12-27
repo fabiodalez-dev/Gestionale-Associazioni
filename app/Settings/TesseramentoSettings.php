@@ -26,6 +26,14 @@ class TesseramentoSettings extends ImpostazioniAssociazione
 
     public int $anno_sociale_mese;
 
+    /** Giorni dalla delibera per pagare la prima quota, 0 = fine dell'anno (#286). */
+    public int $quota_giorni_ammissione;
+
+    /** Giorno e mese entro cui si pagano i rinnovi, null = fine dell'anno. */
+    public ?int $quota_rinnovo_giorno;
+
+    public ?int $quota_rinnovo_mese;
+
     /** Giorni prima della scadenza da cui una tessera è "in scadenza". */
     public int $giorni_notifica_scadenza;
 
@@ -39,10 +47,10 @@ class TesseramentoSettings extends ImpostazioniAssociazione
         return 'tesseramento';
     }
 
-    /** Giorno e mese non hanno una colonna su associazioni. */
+    /** Queste non hanno una colonna su associazioni. */
     public static function colonne(): array
     {
-        return array_values(array_diff(static::proprieta(), ['anno_sociale_giorno', 'anno_sociale_mese']));
+        return array_values(array_diff(static::proprieta(), ['anno_sociale_giorno', 'anno_sociale_mese', 'quota_giorni_ammissione', 'quota_rinnovo_giorno', 'quota_rinnovo_mese']));
     }
 
     /** Un giorno che c'è in ogni anno: il 2027 non è bisestile, quindi il 29 febbraio resta fuori. */
@@ -78,12 +86,18 @@ class TesseramentoSettings extends ImpostazioniAssociazione
         $inizio = [(int) ($valori['anno_sociale_giorno'] ?? 1), (int) ($valori['anno_sociale_mese'] ?? 1)];
         [$giornoInizio, $meseInizio] = self::inizioValido(...$inizio) ? $inizio : [1, 1];
 
+        $rinnovo = [(int) ($valori['quota_rinnovo_giorno'] ?? 0), (int) ($valori['quota_rinnovo_mese'] ?? 0)];
+        [$giornoRinnovo, $meseRinnovo] = self::inizioValido(...$rinnovo) ? $rinnovo : [null, null];
+
         return [
             'tipo_scadenza_default' => in_array($tipo, Tessera::TIPI_SCADENZA, true)
                 ? $tipo
                 : Tessera::TIPO_SCADENZA_SOLARE,
             'anno_sociale_giorno' => $giornoInizio,
             'anno_sociale_mese' => $meseInizio,
+            'quota_giorni_ammissione' => max(0, min(365, (int) ($valori['quota_giorni_ammissione'] ?? 0))),
+            'quota_rinnovo_giorno' => $giornoRinnovo,
+            'quota_rinnovo_mese' => $meseRinnovo,
             'giorni_notifica_scadenza' => $giorni > 0 ? $giorni : self::GIORNI_PREAVVISO_DEFAULT,
             'template_email_scadenza' => filled($valori['template_email_scadenza'] ?? null)
                 ? (string) $valori['template_email_scadenza']

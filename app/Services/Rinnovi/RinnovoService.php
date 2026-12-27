@@ -6,6 +6,7 @@ use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Pagamenti\PaymentService;
+use App\Services\Quote\TermineQuota;
 use App\Services\Tessere\AnnoSociale;
 use App\Services\Tessere\TesseraIssuer;
 
@@ -135,7 +136,9 @@ class RinnovoService
             ->first();
 
         if ($quota === null) {
-            $quota = PaymentService::createQuotaForSocio($socio, $this->importoRinnovo($socio), anno: $anno);
+            $importo = $this->importoRinnovo($socio);
+            $scadenza = $socio->associazione === null ? null : app(TermineQuota::class)->rinnovo($socio->associazione, $anno, $socio->sede_id);
+            $quota = PaymentService::createQuotaForSocio($socio, $importo, anno: $anno, scadenza: $scadenza);
         }
 
         if (! $quota->hasValidPaymentToken()) {

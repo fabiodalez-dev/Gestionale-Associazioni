@@ -22,8 +22,8 @@ trait ScegliAnnoTesseramento
         return [
             // La pagina può essere stata aperta prima del cambio d'anno: senza la scelta non si decide da soli
             'anno_tesseramento' => ['nullable', Rule::requiredIf($dellaDelibera !== $inCorso && ($creaQuota || $this->boolean('genera_tessera'))), 'integer', Rule::in([$dellaDelibera, $inCorso])],
-            // Nell'anno in corso la quota scade come sempre
-            'quota_scadenza' => [Rule::excludeIf(! $creaQuota || (int) ($this->input('anno_tesseramento') ?? $inCorso) === $inCorso), 'required', 'date_format:Y-m-d', 'after_or_equal:'.now('Europe/Rome')->toDateString()],
+            // Nell'anno in corso è facoltativa: senza, vale il termine dell'associazione (#286)
+            'quota_scadenza' => [Rule::excludeIf(! $creaQuota), Rule::requiredIf((int) ($this->input('anno_tesseramento') ?? $inCorso) !== $inCorso), 'nullable', 'date_format:Y-m-d', 'after_or_equal:'.now('Europe/Rome')->toDateString()],
         ];
     }
 

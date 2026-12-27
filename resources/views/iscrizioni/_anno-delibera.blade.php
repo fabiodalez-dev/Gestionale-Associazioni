@@ -8,10 +8,10 @@
     $dellaDelibera = $annoSociale->dellaDelibera($data);
     $diversi = $dellaDelibera !== $inCorso;
     $finito = $diversi && (int) old('anno_tesseramento', $inCorso) === $dellaDelibera;
-    $chiedeScadenza = $finito && $creaQuota;
     $nome = ucfirst($annoSociale->nome());
     // Con la tessera che dura un anno dall'emissione la scadenza non dipende dall'anno
-    $tesseraAnnuale = \App\Models\Associazione::query()->find(session('associazione_id'))?->tesseramento()->scadenzaAnnuale();
+    $associazioneQuota = \App\Models\Associazione::query()->find(session('associazione_id'));
+    $tesseraAnnuale = $associazioneQuota?->tesseramento()->scadenzaAnnuale();
 @endphp
 <fieldset class="alert alert-warning mb-0" data-anno-delibera data-in-corso="{{ $inCorso }}" data-inizio="{{ $annoSociale->inizio($inCorso)->format('m-d') }}"
           data-cifre="{{ $annoSociale->sociale() ? 4 : ($annoSociale->stagionale() ? 2 : 0) }}" @if (! $diversi) hidden @endif>
@@ -26,9 +26,10 @@
     </div>
     <p class="small mt-2 mb-0">Se scegli <span data-anno-finito>{{ $annoSociale->etichetta($dellaDelibera) }}</span>{{ $tesseraAnnuale ? ',' : ' la tessera nasce già scaduta e' }} per {{ $annoSociale->conArticolo($inCorso) }} servirà un'altra quota.</p>
     @error('anno_tesseramento')<div class="small text-danger mt-1">{{ $message }}</div>@enderror
-    <div class="mt-3" data-scadenza-quota @if (! $chiedeScadenza) hidden @endif>
-        <label class="form-label" for="quotaScadenza">La quota va pagata entro il</label>
-        <input type="date" name="quota_scadenza" id="quotaScadenza" class="form-control w-auto @error('quota_scadenza') is-invalid @enderror" value="{{ old('quota_scadenza') }}" min="{{ now('Europe/Rome')->toDateString() }}" required @disabled(! $chiedeScadenza)>
-        @error('quota_scadenza')<div class="invalid-feedback">{{ $message }}</div>@enderror
-    </div>
 </fieldset>
+<div class="mt-2" data-scadenza-quota @if (! $creaQuota) hidden @endif>
+    <label class="form-label" for="quotaScadenza">La quota va pagata entro il</label>
+    <input type="date" name="quota_scadenza" id="quotaScadenza" class="form-control w-auto @error('quota_scadenza') is-invalid @enderror" value="{{ old('quota_scadenza') }}" min="{{ now('Europe/Rome')->toDateString() }}" aria-describedby="quotaScadenzaAiuto" @required($finito) @disabled(! $creaQuota)>
+    @error('quota_scadenza')<div class="invalid-feedback">{{ $message }}</div>@enderror
+    <div class="form-text" id="quotaScadenzaAiuto" data-scadenza-regola @if ($finito) hidden @endif>Facoltativo. Se la lasci vuota: {{ $associazioneQuota ? app(\App\Services\Quote\TermineQuota::class)->regolaAmmissione($associazioneQuota) : 'la fine dell\'anno della quota' }}.</div>
+</div>

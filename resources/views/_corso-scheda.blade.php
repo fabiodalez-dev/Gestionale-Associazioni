@@ -31,7 +31,7 @@
     @if ($piani->isNotEmpty() || $periodi->isNotEmpty())
         <h2 class="h5">{{ __('Costi') }}</h2>
         <ul>
-            @foreach ($piani as $piano)<li>{{ $piano->nome }}: {{ $euro($piano->prezzo) }}{{ $piano->aCadenza() ? ' · '.__(\App\Models\PianoAbbonamento::FATTURAZIONI[$piano->fatturazione]) : '' }}</li>@endforeach
+            @foreach ($piani as $piano)<li>{{ $piano->nome }}: {{ $euro($piano->prezzo) }}{{ $piano->aCadenza() ? ' · '.__(\App\Models\PianoAbbonamento::FATTURAZIONI[$piano->fatturazione]) : '' }}@if ($piano->rateScelte() !== []) <span class="text-muted small">({{ $piano->rateSceltePerChiSiIscrive() }})</span>@endif</li>@endforeach
             @foreach ($periodi as $periodo)<li>{{ $periodo->etichetta() }}</li>@endforeach
         </ul>
     @endif
@@ -72,7 +72,7 @@
                 @foreach ($piani as $piano)
                     <div class="form-check">
                         <input class="form-check-input" type="radio" name="piano_id" id="piano-{{ $piano->id }}" value="{{ $piano->id }}" required @checked(old('piano_id', $piani->count() === 1 ? $piano->id : null) === $piano->id)>
-                        <label class="form-check-label" for="piano-{{ $piano->id }}">{{ $piano->nome }}: {{ $euro($piano->prezzo) }}{{ $piano->aCadenza() ? ' · '.__(\App\Models\PianoAbbonamento::FATTURAZIONI[$piano->fatturazione]) : '' }}</label>
+                        <label class="form-check-label" for="piano-{{ $piano->id }}">{{ $piano->nome }}: {{ $euro($piano->prezzo) }}{{ $piano->aCadenza() ? ' · '.__(\App\Models\PianoAbbonamento::FATTURAZIONI[$piano->fatturazione]) : '' }}@if ($piano->rateScelte() !== []) <span class="text-muted small">({{ $piano->rateSceltePerChiSiIscrive() }})</span>@endif</label>
                     </div>
                 @endforeach
             </fieldset>

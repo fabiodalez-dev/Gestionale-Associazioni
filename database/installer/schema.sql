@@ -3147,6 +3147,7 @@ CREATE TABLE `piani_abbonamento` (
   `prezzo` decimal(10,2) NOT NULL DEFAULT '0.00',
   `rate` tinyint unsigned DEFAULT NULL,
   `rate_ogni_mesi` tinyint unsigned DEFAULT NULL,
+  `rate_scelte` json DEFAULT NULL,
   `fatturazione` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `natura` varchar(15) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `attivo` tinyint(1) NOT NULL DEFAULT '1',
@@ -5721,6 +5722,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_27_120000_add_associazione_id_to_activity_log_table', 1),
 ('2026_12_27_130000_add_anno_to_sedute_ammissione_table', 1),
 ('2026_12_28_010001_create_tag_associazioni_tables', 1),
-('2026_12_28_020001_create_ambiti_plugin_table', 1);
+('2026_12_28_020001_create_ambiti_plugin_table', 1),
+('2026_12_29_010001_add_rate_scelte_to_piani_abbonamento_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

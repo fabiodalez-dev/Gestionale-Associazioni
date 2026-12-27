@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
 /**
  * Piano di abbonamento (modalità ASD/SSD, issue #83): a periodo (durata in
@@ -49,6 +50,9 @@ class PianoAbbonamento extends Model
         self::FATTURAZIONE_TRIMESTRALE => 'Una quota a trimestre',
     ];
 
+    /** Rate che un piano può avere al massimo. */
+    public const RATE_MASSIME = 12;
+
     protected $table = 'piani_abbonamento';
 
     /** @var array<string, mixed> */
@@ -68,6 +72,8 @@ class PianoAbbonamento extends Model
         // Rate (fase 7): vuoto o 1 = rata unica
         'rate',
         'rate_ogni_mesi',
+        // Rate con importo e data scelti a mano, al posto delle rate uguali
+        'rate_scelte',
         // Fatturazione a cadenza: mensile o trimestrale sulla durata del corso
         'fatturazione',
         // Natura fiscale (fase 6); vuota = quella del corso, o istituzionale
@@ -84,6 +90,7 @@ class PianoAbbonamento extends Model
             'prezzo' => 'decimal:2',
             'rate' => 'integer',
             'rate_ogni_mesi' => 'integer',
+            'rate_scelte' => 'array',
             'attivo' => 'boolean',
         ];
     }
@@ -113,9 +120,42 @@ class PianoAbbonamento extends Model
         return $this->fatturazione === self::FATTURAZIONE_TRIMESTRALE ? 3 : 1;
     }
 
+    /**
+     * Rate con importo e data scelti a mano, in ordine di data; vuoto se il
+     * piano ha una rata unica o rate uguali. Il prezzo del piano è la loro somma.
+     *
+     * @return list<array{importo: float, scadenza: Carbon}>
+     */
+    public function rateScelte(): array
+    {
+        if ($this->isCarnet() || $this->aCadenza()) {
+            return [];
+        }
+
+        return collect($this->rate_scelte ?? [])
+            ->map(fn (array $r): array => ['importo' => (float) $r['importo'], 'scadenza' => Carbon::parse($r['scadenza'])->startOfDay()])
+            ->sortBy('scadenza')->values()->all();
+    }
+
+    /**
+     * Le rate scelte come le trova chi si iscrive oggi: quelle con la data
+     * passata si pagano subito. "subito: € 120,00; 01/12/2026: € 80,50".
+     */
+    public function rateSceltePerChiSiIscrive(): string
+    {
+        return implode('; ', array_map(
+            fn (array $r): string => ($r['scadenza']->lt(today()) ? __('subito') : $r['scadenza']->format('d/m/Y')).': € '.number_format($r['importo'], 2, ',', '.'),
+            $this->rateScelte(),
+        ));
+    }
+
     /** Numero di rate della quota: 1 per i carnet, i piani a cadenza e quelli senza rate. */
     public function numeroRate(): int
     {
+        if ($this->rateScelte() !== []) {
+            return count($this->rateScelte());
+        }
+
         return ! $this->isCarnet() && ! $this->aCadenza() && $this->rate !== null && $this->rate > 1 ? $this->rate : 1;
     }
 
@@ -169,9 +209,16 @@ class PianoAbbonamento extends Model
         return 'Senza scadenza';
     }
 
-    /** "in 3 rate, ogni 2 mesi"; vuoto per la rata unica. */
+    /** "in 3 rate, ogni 2 mesi", "in 3 rate, dal 15/10/2026 al 15/02/2027"; vuoto per la rata unica senza una data scelta. */
     public function descrizioneRate(): string
     {
+        $scelte = $this->rateScelte();
+        if ($scelte !== []) {
+            $prima = $scelte[0]['scadenza']->format('d/m/Y');
+
+            return count($scelte) === 1 ? "entro il {$prima}" : 'in '.count($scelte)." rate, dal {$prima} al ".$scelte[count($scelte) - 1]['scadenza']->format('d/m/Y');
+        }
+
         $rate = $this->numeroRate();
         if ($rate === 1) {
             return '';

@@ -54,7 +54,10 @@
                 <tr>
                     <td>
                         <span class="fw-medium">{{ $piano->nome }}</span>
-                        <div class="small text-muted">{{ $piano->descrizioneDurata() }}@if ($piano->numeroRate() > 1) · {{ $piano->descrizioneRate() }}@endif</div>
+                        <div class="small text-muted">{{ $piano->descrizioneDurata() }}@if ($piano->descrizioneRate() !== '') · {{ $piano->descrizioneRate() }}@endif</div>
+                        @if ($piano->numeroRate() > 1 && $piano->rateScelte() !== [])
+                            <div class="small text-muted" data-rate-scelte>{{ implode(' · ', array_map(fn (array $r) => $r['scadenza']->format('d/m/Y').': € '.number_format($r['importo'], 2, ',', '.'), $piano->rateScelte())) }}</div>
+                        @endif
                     </td>
                     <td>{{ \App\Models\PianoAbbonamento::TIPI[$piano->tipo] ?? $piano->tipo }}</td>
                     <td>

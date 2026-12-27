@@ -9,6 +9,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Chi tiene le lezioni di oggi**: il riquadro in bacheca mostra sotto ogni corso l'istruttore della lezione, o tutti quelli del corso se la lezione non ne ha uno suo.
 - **Riepilogo IVA in CSV**: un pulsante scarica saldo, periodi, aliquote e l'elenco dei movimenti da cui vengono i numeri, per il periodo scelto.
 - **Tipo di ente nei dati anagrafici**: ODV, APS, altro ente del Terzo settore o non iscritta al RUNTS si indica anche in «Impostazioni», non solo in «Soglie di legge». È la stessa scelta: cambiarla da una parte la cambia dall'altra.
+- **Rate dei corsi con importi e date scelti a mano**: in un piano a periodo si possono scrivere fino a 12 rate, ognuna con il suo importo e la sua scadenza, al posto delle rate uguali a distanza fissa. Il prezzo del piano è la loro somma e chi si iscrive dal sito le vede prima di confermare. Una rata con la data già passata si paga subito; chi si ritira prima dell'inizio non deve l'acconto.
 
 ## [0.18.0] - 2026-12-26
 

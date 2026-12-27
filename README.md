@@ -1,6 +1,6 @@
 # Gestionale Associazioni
 
-Piattaforma **multi-tenant** per la gestione completa della vita di un'associazione: soci e tesseramento, iscrizioni dal sito, quote e pagamenti, eventi con prenotazioni e biglietti, economia, registro e organi sociali, comunicazione, volontari, spazi, progetti e riunioni. Una sola installazione serve molte associazioni; ognuna ha il proprio mini-sito pubblico su `/a/{slug}` dove i cittadini si iscrivono, prenotano e pagano, e un'area riservata per i soci.
+Programma libero per gestire tutta la vita di un'associazione: soci e tesseramento, iscrizioni dal sito, quote e pagamenti, eventi con prenotazioni e biglietti, contabilità, assemblee e libri sociali, comunicazione, volontari, corsi e sport, spazi, mezzi e progetti. Una sola installazione serve molte associazioni; ognuna ha il proprio mini-sito pubblico su `/a/{slug}` dove i cittadini si iscrivono, prenotano e pagano, e un'area riservata per i soci.
 
 Costruita con **Laravel 13 / PHP 8.4+**. Si installa anche su un **hosting condiviso senza terminale**: si carica il pacchetto via FTP, si apre il sito e un wizard fa il resto. Gli aggiornamenti si applicano **dalla dashboard**, con backup e rollback, sul modello dell'updater di [Pinakes](https://github.com/fabiodalez-dev/Pinakes).
 
@@ -13,12 +13,13 @@ Costruita con **Laravel 13 / PHP 8.4+**. Si installa anche su un **hosting condi
 - [Caratteristiche principali](#caratteristiche-principali)
 - [Screenshot](#screenshot)
 - [Funzionalità in dettaglio](#funzionalità-in-dettaglio)
+- [Plugin](#plugin)
 - [Requisiti](#requisiti)
 - [Installazione](#installazione)
 - [Aggiornamenti](#aggiornamenti)
-- [Pubblicare una versione](#pubblicare-una-versione)
 - [Architettura](#architettura)
 - [Sviluppo e test](#sviluppo-e-test)
+- [Pubblicare una versione](#pubblicare-una-versione)
 - [Sicurezza e privacy](#sicurezza-e-privacy)
 - [Licenza](#licenza)
 
@@ -26,65 +27,123 @@ Costruita con **Laravel 13 / PHP 8.4+**. Si installa anche su un **hosting condi
 
 ## Caratteristiche principali
 
-- 🏢 **Multi-tenant** — isolamento dei dati per associazione a livello di framework; il super admin passa da un'associazione all'altra; le associazioni possono iscriversi da sole alla piattaforma (con conferma email e approvazione).
-- 🌐 **Mini-sito pubblico per associazione** — catalogo eventi con ricerca e filtri, iscrizione soci con modulo configurabile, prenotazioni, donazioni, trasparenza, sostenitori, galleria, calendario ICS, sitemap, feed RSS e anteprime per i social.
-- 📝 **Iscrizioni** — modulo pubblico costruito dall'associazione (campi standard e personalizzati, consensi, testi), richieste da approvare con tutti i dati della persona in vista, modalità diretta o con approvazione, preiscrizione via QR.
-- 🎫 **Tesseramento** — tessere con QR e PDF (A4, CR80, A4 da 10), verifica pubblica, check-in con scanner, kiosk, lettori USB e file dei lettori offline, registro delle presenze in sede, rinnovi self-service, campagna rinnovi, apertura anno sociale, stampa massiva anche in coda.
-- 💶 **Quote e pagamenti** — quote per tipo socio, link di pagamento, Stripe, PayPal e Satispay con credenziali per associazione, addebiti SEPA, estratto conto bancario da abbinare, ricevute numerate con verifica pubblica, estratto conto del socio, pagamenti doppi da verificare, solleciti, prima nota automatica.
-- 🗓️ **Eventi** — capienza e lista d'attesa con promozione automatica, approvazione, eventi a pagamento, biglietti con QR, presenze, serie ricorrenti, feedback, galleria, budget e spese.
-- 📋 **Registro e governance** — libro soci ufficiale (PDF/Excel), cessazioni, organi sociali e cariche, riunioni del direttivo con votazioni e verbale, assemblee dei soci con aventi diritto, appello, quorum, deleghe, voto online ed elezioni, verbali firmati, decisioni, adempimenti, scadenzario.
-- 🏅 **Modalità ASD/SSD** — per associazioni e società sportive dilettantistiche, da accendere nelle configurazioni: certificati medici con promemoria e controllo al check-in, stagione sportiva, tesseramenti sportivi, corsi e centri estivi con lezioni, abbonamenti e carnet di ingressi, istruttori con ore e compensi, firma e certificato nei moduli pubblici, ricevute con chi ha pagato e dati fiscali configurabili, natura istituzionale o commerciale in prima nota.
-- 🤝 **Organizzazione** — volontari con turni, candidature e registro ore con attestato; spazi con prenotazioni, conflitti e calendario delle chiusure; attrezzature con codici, etichette, prestiti e revisione inventariale; progetti con milestone e report; CRM a colonne, contatti esterni, sponsor, referral.
-- ✉️ **Comunicazione** — email brandizzate con SMTP per associazione, coda e log, template, newsletter con opt-out, annunci e convocazioni, sondaggi, compleanni, notifiche.
-- 👤 **Account e area soci** — registrazione con verifica email, area riservata (tessera, quote, prenotazioni, dati personali), richieste di modifica dati, **rubrica interna dei soci** con consenso e contatto mediato, export e cancellazione GDPR.
-- 🔐 **Sicurezza** — 2FA, ruoli e permessi per modulo, perimetro per sede, audit di accessi e modifiche, blocco tentativi, CSP, honeypot, backup pianificati, API REST documentate con token.
-- 📦 **Installazione e aggiornamento senza terminale** — pacchetto di release con tutto dentro, wizard web che inietta lo schema SQL nel database vuoto, aggiornamenti dalla dashboard con verifica del pacchetto, backup e rollback.
+- 🏢 **Più associazioni in una sola installazione** — dati separati per associazione; il super admin passa dall'una all'altra e le raggruppa con i **tag**; le associazioni possono iscriversi da sole alla piattaforma, con conferma email e approvazione.
+- 🌐 **Sito pubblico per ogni associazione** — eventi con ricerca e filtri, iscrizione dei soci, corsi, posizioni da volontario, donazioni, convenzioni, trasparenza, sostenitori, galleria e calendario, anche in inglese, tedesco, francese e spagnolo.
+- 📝 **Iscrizioni** — modulo costruito dall'associazione, domande online e su carta, approvazione singola o in una **seduta del direttivo** con una sola delibera, termini e ricorso.
+- 🎫 **Tesseramento** — tessere con QR e PDF, **editor per disegnarle**, invio per email, Apple Wallet e Google Wallet, scanner e kiosk, rinnovi online, anno solare o sociale con la data di inizio a scelta.
+- 💶 **Quote e pagamenti** — Stripe, PayPal, Satispay, bonifico con QR, addebiti SEPA e contanti; riduzioni e codici sconto, più quote in un pagamento solo, solleciti, morosità e ricevute verificabili.
+- 🗓️ **Eventi** — capienza e lista d'attesa, tariffe ed extra, acconto e saldo, biglietti con QR, presenze, serie, annullo e rinvio con avvisi, rimborsi, attestati di partecipazione.
+- 📊 **Economia** — prima nota automatica, conti e casse, estratto conto da abbinare, fatture elettroniche, movimenti ricorrenti, previsione di cassa, preventivo, rendiconto per cassa, cinque per mille e fascicolo per il revisore.
+- 📋 **Registro e governo dell'associazione** — libro soci, organi sociali, riunioni, assemblee con quorum, deleghe e **voto online**, elezioni, verbali firmati con un codice, consultazione dei libri sociali, dimissioni online.
+- 🏅 **Sport, corsi e laboratori** — modalità ASD/SSD con certificati medici, tesseramenti e squadre; corsi, carnet e docenti anche per chi non fa sport.
+- 🤝 **Organizzazione** — volontari e turni con sostituzioni, spazi prenotabili, inventario, **mezzi e fogli di viaggio**, progetti, bandi, CRM a colonne, beneficiari e servizi erogati.
+- ⚖️ **Adempimenti** — registro dei volontari, RUNTS, protocollo, soglie di legge, safeguarding, infortuni, registri privacy e conservazione dei dati.
+- ✉️ **Comunicazione** — email, newsletter, invii programmati, moduli online, sondaggi, discussioni tra soci, lettere ed etichette per chi non ha un'email, dettatura vocale.
+- 👤 **Area soci** — tessera, quote, prenotazioni, corsi, turni, documenti, assemblee e voto dal telefono, con notifiche push; i tutori seguono i soci minorenni.
+- 🔐 **Sicurezza** — doppio fattore anche obbligatorio per lo staff, ruoli e permessi per modulo e per sede, registro di tutte le attività, backup copiati fuori dal server.
+- 🧩 **Estendibile** — **plugin** separati dal programma, attivi ovunque o solo in alcune associazioni; API REST, webhook firmati e azioni verso altri programmi.
+- 📦 **Installazione e aggiornamento senza terminale** — un pacchetto con tutto dentro, un wizard web e aggiornamenti dalla dashboard con verifica, backup e ripristino.
 
 ---
 
 ## Screenshot
 
+Le immagini vengono da un'installazione di prova della 0.18.0: persone, associazioni e importi sono inventati. Un clic le apre a grandezza naturale.
+
+### Soci, iscrizioni e tessere
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/screenshots/soci.png"><img src="docs/screenshots/soci.png" alt="Elenco dei soci, con filtri salvati e colonne a scelta"></a><br><sub>Elenco dei soci, con filtri salvati e colonne a scelta</sub></td>
+    <td width="50%" valign="top"><a href="docs/screenshots/richieste-iscrizione.png"><img src="docs/screenshots/richieste-iscrizione.png" alt="Domande di iscrizione da approvare, una per una o in una seduta del direttivo"></a><br><sub>Domande di iscrizione da approvare, una per una o in una seduta del direttivo</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/screenshots/tessere.png"><img src="docs/screenshots/tessere.png" alt="Tessere dell'anno"></a><br><sub>Tessere dell'anno</sub></td>
+    <td width="50%" valign="top"><a href="docs/screenshots/tessera-disegno.png"><img src="docs/screenshots/tessera-disegno.png" alt="Editor per disegnare la tessera"></a><br><sub>Editor per disegnare la tessera</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/screenshots/campagna-rinnovi.png"><img src="docs/screenshots/campagna-rinnovi.png" alt="Campagna rinnovi"></a><br><sub>Campagna rinnovi</sub></td>
+    <td width="50%" valign="top"><a href="docs/screenshots/modulo-iscrizione.png"><img src="docs/screenshots/modulo-iscrizione.png" alt="Costruttore del modulo di iscrizione"></a><br><sub>Costruttore del modulo di iscrizione</sub></td>
+  </tr>
+</table>
+
+### Quote ed economia
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/screenshots/quote.png"><img src="docs/screenshots/quote.png" alt="Quote e pagamenti"></a><br><sub>Quote e pagamenti</sub></td>
+    <td width="50%" valign="top"><a href="docs/screenshots/prima-nota.png"><img src="docs/screenshots/prima-nota.png" alt="Prima nota"></a><br><sub>Prima nota</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/screenshots/previsione-cassa.png"><img src="docs/screenshots/previsione-cassa.png" alt="Previsione di cassa"></a><br><sub>Previsione di cassa</sub></td>
+    <td width="50%" valign="top"><a href="docs/screenshots/statistiche.png"><img src="docs/screenshots/statistiche.png" alt="Statistiche annuali"></a><br><sub>Statistiche annuali</sub></td>
+  </tr>
+</table>
+
+### Eventi, corsi e sport
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/screenshots/eventi.png"><img src="docs/screenshots/eventi.png" alt="Eventi e prenotazioni"></a><br><sub>Eventi e prenotazioni</sub></td>
+    <td width="50%" valign="top"><a href="docs/screenshots/calendario.png"><img src="docs/screenshots/calendario.png" alt="Calendario"></a><br><sub>Calendario</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/screenshots/corsi.png"><img src="docs/screenshots/corsi.png" alt="Corsi"></a><br><sub>Corsi</sub></td>
+    <td width="50%" valign="top"><a href="docs/screenshots/certificati-medici.png"><img src="docs/screenshots/certificati-medici.png" alt="Certificati medici e scadenze"></a><br><sub>Certificati medici e scadenze</sub></td>
+  </tr>
+</table>
+
+### Assemblee e organizzazione
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/screenshots/assemblea.png"><img src="docs/screenshots/assemblea.png" alt="Assemblea dei soci"></a><br><sub>Assemblea dei soci</sub></td>
+    <td width="50%" valign="top"><a href="docs/screenshots/scadenzario.png"><img src="docs/screenshots/scadenzario.png" alt="Scadenzario unico"></a><br><sub>Scadenzario unico</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/screenshots/volontari-turni.png"><img src="docs/screenshots/volontari-turni.png" alt="Volontari e turni"></a><br><sub>Volontari e turni</sub></td>
+    <td width="50%" valign="top"><a href="docs/screenshots/mezzi.png"><img src="docs/screenshots/mezzi.png" alt="Mezzi e fogli di viaggio"></a><br><sub>Mezzi e fogli di viaggio</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/screenshots/crm.png"><img src="docs/screenshots/crm.png" alt="Contatti a colonne"></a><br><sub>Contatti a colonne</sub></td>
+    <td width="50%" valign="top"><a href="docs/screenshots/registro-modifiche.png"><img src="docs/screenshots/registro-modifiche.png" alt="Registro delle modifiche"></a><br><sub>Registro delle modifiche</sub></td>
+  </tr>
+</table>
+
+### Sito pubblico dell'associazione
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/screenshots/frontend-home.png"><img src="docs/screenshots/frontend-home.png" alt="Home"></a><br><sub>Home</sub></td>
+    <td width="50%" valign="top"><a href="docs/screenshots/frontend-eventi.png"><img src="docs/screenshots/frontend-eventi.png" alt="Eventi"></a><br><sub>Eventi</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/screenshots/frontend-corsi.png"><img src="docs/screenshots/frontend-corsi.png" alt="Corsi"></a><br><sub>Corsi</sub></td>
+    <td width="50%" valign="top"><a href="docs/screenshots/frontend-iscriviti.png"><img src="docs/screenshots/frontend-iscriviti.png" alt="Modulo di iscrizione"></a><br><sub>Modulo di iscrizione</sub></td>
+  </tr>
+</table>
+
+### Amministrazione della piattaforma
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/screenshots/associazioni.png"><img src="docs/screenshots/associazioni.png" alt="Associazioni, raggruppate con i tag"></a><br><sub>Associazioni, raggruppate con i tag</sub></td>
+    <td width="50%" valign="top"><a href="docs/screenshots/plugin.png"><img src="docs/screenshots/plugin.png" alt="Plugin, qui attivo solo nelle associazioni «Sportive»"></a><br><sub>Plugin, qui attivo solo nelle associazioni «Sportive»</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/screenshots/aggiornamenti.png"><img src="docs/screenshots/aggiornamenti.png" alt="Aggiornamenti dalla dashboard"></a><br><sub>Aggiornamenti dalla dashboard</sub></td>
+    <td width="50%" valign="top"><a href="docs/screenshots/configurazioni.png"><img src="docs/screenshots/configurazioni.png" alt="Configurazioni dell'associazione"></a><br><sub>Configurazioni dell'associazione</sub></td>
+  </tr>
+</table>
+
 ### Installazione guidata
-Requisiti del server e configurazione del database: lo schema viene iniettato nel database indicato, senza terminale.
 
-![Installer: requisiti](docs/screenshots/installer-requisiti.png)
-![Installer: database](docs/screenshots/installer-database.png)
-
-### Soci e richieste di iscrizione
-![Soci](docs/screenshots/soci.png)
-![Richieste iscrizione](docs/screenshots/richieste-iscrizione.png)
-
-### Tessere, quote e rinnovi
-![Tessere](docs/screenshots/tessere.png)
-![Quote e pagamenti](docs/screenshots/quote.png)
-![Campagna rinnovi](docs/screenshots/campagna-rinnovi.png)
-
-### Eventi e calendario
-![Eventi](docs/screenshots/eventi.png)
-![Calendario](docs/screenshots/calendario.png)
-
-### Economia e statistiche
-![Prima nota](docs/screenshots/prima-nota.png)
-![Statistiche annuali](docs/screenshots/statistiche.png)
-
-### Organizzazione
-Riunioni, volontari e turni, contatti; spazi prenotabili dai soci, anche a pagamento, posizioni da volontario sul sito, sostituzioni e scambi di turno. Inoltre: controlli delle attrezzature, mezzi e fogli di viaggio, più documenti nel cestino insieme.
-
-![Riunioni del direttivo](docs/screenshots/riunioni.png)
-![Volontari e turni](docs/screenshots/volontari-turni.png)
-![CRM a colonne](docs/screenshots/crm.png)
-
-### Configurazione e modulo di iscrizione
-![Configurazioni](docs/screenshots/configurazioni.png)
-![Costruttore del modulo di iscrizione](docs/screenshots/modulo-iscrizione.png)
-
-### Mini-sito pubblico
-![Home pubblica](docs/screenshots/frontend-home.png)
-![Eventi pubblici](docs/screenshots/frontend-eventi.png)
-![Modulo di iscrizione pubblico](docs/screenshots/frontend-iscriviti.png)
-
-### Aggiornamenti dalla dashboard
-![Aggiornamenti](docs/screenshots/aggiornamenti.png)
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/screenshots/installer-requisiti.png"><img src="docs/screenshots/installer-requisiti.png" alt="Requisiti del server"></a><br><sub>Requisiti del server</sub></td>
+    <td width="50%" valign="top"><a href="docs/screenshots/installer-database.png"><img src="docs/screenshots/installer-database.png" alt="Configurazione del database"></a><br><sub>Configurazione del database</sub></td>
+  </tr>
+</table>
 
 ---
 
@@ -94,40 +153,55 @@ Riunioni, volontari e turni, contatti; spazi prenotabili dai soci, anche a pagam
 Anagrafica completa con stati (in attesa, attivo, sospeso, radiato…), tipi e categorie, sedi, tag, gruppi dinamici, filtri salvati, ricerca globale ⌘K, note interne, storico attività, documenti del socio, foto. **Campi personalizzati** di nove tipi (testo, email, telefono, numero, data, url, area di testo, scelta, casella) con validazione per tipo, obbligatorietà separata per segreteria e modulo pubblico, modificabili anche con dati già inseriti. Dati di nascita ricavati dal codice fiscale, città, provincia e CAP dal dataset dei comuni, ricerca globale anche per telefono, tessera e QR. Import CSV/Excel con mappatura delle colonne, anteprima, aggiornamento dei soci già presenti, avanzamento a blocchi e storico delle importazioni con il CSV degli errori da reimportare, export CSV/Excel, rilevazione e unione dei duplicati, azioni in blocco, nuclei familiari, soci minorenni con tutore, cestino con ripristino, registro delle modifiche per area, con esportazioni, invii, cambi di cariche, durata a scelta ed esportazione CSV, controllo di integrità dei dati con riparazione guidata.
 
 ### Iscrizioni dal sito
-Ogni associazione costruisce il proprio modulo (`/a/{slug}/iscriviti`): campi standard da mostrare o nascondere, campi personalizzati, obbligatorietà, testi e consensi. La richiesta crea un socio preiscritto e arriva agli admin con tutti i dati della persona in vista; approvazione con delibera, tessera e quota in un clic (email di benvenuto con link di pagamento), oppure rifiuto motivato. Modalità diretta senza approvazione. Preiscrizione da QR di invito, anche senza account. Richieste di modifica dati dall'area soci con approvazione. Sito e moduli anche in **inglese, tedesco, francese e spagnolo**, a scelta dell'associazione. Inoltre: domande su carta nella stessa seduta di ammissione, con ricorso e scheda «Non ammesso».
+Ogni associazione costruisce il proprio modulo (`/a/{slug}/iscriviti`): campi standard da mostrare o nascondere, campi personalizzati, obbligatorietà, testi e consensi. La richiesta crea un socio preiscritto e arriva agli admin con tutti i dati della persona in vista; approvazione con delibera, tessera e quota in un clic (email di benvenuto con link di pagamento), oppure rifiuto motivato. Modalità diretta senza approvazione. Preiscrizione da QR di invito, anche senza account. Richieste di modifica dati dall'area soci con approvazione. Sito e moduli anche in **inglese, tedesco, francese e spagnolo**, a scelta dell'associazione. Le domande su carta entrano con le altre nella **seduta di ammissione** del direttivo: una sola delibera per tutti i nomi, anno della quota in base alla data della delibera, termine per decidere, ricorso e scheda «Non ammesso» per chi è respinto. Nel modulo si collegano Statuto e informativa e si calcola il codice fiscale.
 
 ### Tessere e rinnovi
-Tessere con numero progressivo, QR e PDF da template configurabile in A4, CR80 o A4 da 10 biglietti, verifica pubblica (HTML e JSON), scanner, kiosk, lettori di codici USB, ricerca per nome e file dei lettori offline per il check-in, ruolo Addetto check-in, registro delle presenze in sede con kiosk all'ingresso, tessere automatiche all'approvazione. L'anno può essere quello solare o un anno sociale con giorno e mese di inizio scelti dall'associazione. Rinnovo dall'area soci con pagamento online, campagna rinnovi con email personalizzate e promemoria multi-step, apertura del nuovo anno sociale con generazione delle quote, stampa massiva (in coda oltre le 500 tessere, con il link allo ZIP), storico tesseramento esportabile.
+Tessere con numero progressivo, QR e PDF in A4, CR80 o A4 da 10 biglietti, da un modello o da un **editor grafico** con sfondo, testi, logo, foto e QR da trascinare, invio per email con un link al PDF, verifica pubblica (HTML e JSON), scanner, kiosk, lettori di codici USB, ricerca per nome e file dei lettori offline per il check-in, ruolo Addetto check-in, registro delle presenze in sede con kiosk all'ingresso, tessere automatiche all'approvazione. L'anno può essere quello solare o un anno sociale con giorno e mese di inizio scelti dall'associazione. Rinnovo dall'area soci con pagamento online, campagna rinnovi con email personalizzate e promemoria multi-step, apertura del nuovo anno sociale con generazione delle quote, stampa massiva (in coda oltre le 500 tessere, con il link allo ZIP), storico tesseramento esportabile.
 
 ### Quote e pagamenti
-Quote per anno e tipo socio, pagamento registrato in sede o online (Stripe, PayPal, Satispay, credenziali per associazione), link pubblico di pagamento, ricevute PDF numerate con codice di verifica pubblica (anche per le prenotazioni degli eventi), solleciti ai morosi con tracciamento, webhook idempotenti, pagamenti doppi messi da parte per la verifica. **Estratto conto del socio** con saldo, storni ed export, anche nell'area soci. Ogni incasso finisce in prima nota. Inoltre: bonifico con codice e QR, riduzioni e codici sconto, decadenza per morosità, un pagamento solo per più quote.
+Quote per anno e tipo socio, pagamento registrato in sede o online (Stripe, PayPal, Satispay, credenziali per associazione), link pubblico di pagamento, ricevute PDF numerate con codice di verifica pubblica (anche per le prenotazioni degli eventi), solleciti ai morosi con tracciamento, webhook idempotenti, pagamenti doppi messi da parte per la verifica. **Estratto conto del socio** con saldo, storni ed export, anche nell'area soci. Ogni incasso finisce in prima nota. **Bonifico** con codice, causale e QR, riduzioni per famiglia, età e periodo, codici sconto, **un pagamento solo per più quote**, decadenza per morosità con preavviso e bozza di delibera.
 
 ### Eventi
-Eventi pubblici o riservati ai soci, bozze, catalogo pubblico con ricerca e filtri, immagine per i social generata per ogni evento, capienza con **lista d'attesa e promozione automatica**, prenotazioni con o senza approvazione, eventi a pagamento con conferma offline o online, biglietti PDF con QR e check-in la sera dell'evento (doppio passaggio rifiutato), partecipanti e foglio presenze, serie ricorrenti modificabili in blocco, feedback post-evento solo a chi ha partecipato, galleria pubblica o privata, budget e spese, sincronizzazione con Google Calendar, export ICS. Inoltre: tariffe ed extra per evento, acconto e saldo, annullo e rinvio con avvisi, rimborsi anche online.
+Eventi pubblici o riservati ai soci, bozze, catalogo pubblico con ricerca e filtri, immagine per i social generata per ogni evento, capienza con **lista d'attesa e promozione automatica**, prenotazioni con o senza approvazione, eventi a pagamento con conferma offline o online, biglietti PDF con QR e check-in la sera dell'evento (doppio passaggio rifiutato), partecipanti e foglio presenze, serie ricorrenti modificabili in blocco, feedback post-evento solo a chi ha partecipato, galleria pubblica o privata, budget e spese, sincronizzazione con Google Calendar, export ICS. Più **tariffe ed extra** per evento, acconto e saldo, **annullo e rinvio** con avviso a chi ha prenotato, rimborsi anche online, attestati di partecipazione con codice di verifica.
 
 ### Economia
-Prima nota con categorie e movimenti automatici da quote, prenotazioni e donazioni, report economico per anno con export, **rendiconto per cassa** degli enti del Terzo settore (Modelli D ed E) in PDF con controllo di quadratura, rendiconto del **cinque per mille** con scadenze, **fatture elettroniche** in XML da caricare a mano e fatture dei fornitori importate dal file, donazioni dal sito pubblico anche ricorrenti, riepilogo annuale per il donatore e file per il 730 precompilato, raccolte fondi con rendiconto, rimborsi spese dei volontari, preventivo a confronto con il consuntivo, scadenzario unificato, solleciti.
+Prima nota con categorie, giustificativi e movimenti automatici da quote, prenotazioni e donazioni, **conti e casse** con giroconti e commissioni dei pagamenti online, **estratto conto bancario** da abbinare, addebiti SEPA, **movimenti ricorrenti** da confermare, **previsione di cassa** a 3, 6 o 12 mesi, esercizio anche non solare con chiusura dell'anno, report economico per anno con export, **rendiconto per cassa** degli enti del Terzo settore (Modelli D ed E) in PDF con controllo di quadratura, rendiconto del **cinque per mille** con scadenze, **fatture elettroniche** in XML da caricare a mano e fatture dei fornitori importate dal file, donazioni dal sito pubblico anche ricorrenti, riepilogo annuale per il donatore e file per il 730 precompilato, raccolte fondi con rendiconto, rimborsi spese dei volontari, preventivo a confronto con il consuntivo, scadenzario unificato, solleciti, **fascicolo dell'esercizio** per il revisore, che ha un accesso di sola lettura.
 
-### Modalità ASD/SSD
-Spenta di default; accesa, aggiunge il menu **Sport**. Certificati medici con tipo e scadenza, promemoria al socio e al tutore, controllo al check-in (avviso o rifiuto) e verifica di quelli caricati dai moduli pubblici. Tesseramento a stagione sportiva (es. 2026/27) usato in tessere, quote, rinnovi e KPI. Qualifica del socio (socio, solo tesserato, entrambi), affiliazioni e tesseramenti sportivi. Corsi e centri estivi con lezioni come eventi riservati, capienza e lista d'attesa, piani a periodo e carnet scalati al check-in delle lezioni, quote per categoria separate dalla quota associativa. Istruttori con corsi, ore proposte dalle lezioni svolte, compensi a ore, a lezione o in percentuale, uscita in prima nota e riepilogo annuale con soglie scelte dall'associazione. Firma elettronica semplice e certificato nei moduli di iscrizione. Ricevute con chi ha pagato (il tutore per i minorenni), nota per la detrazione, piede e scorporo dell'IVA scritti dall'associazione con il consulente, natura istituzionale o commerciale di corsi, categorie e movimenti con il report diviso per natura. In dashboard certificati da sistemare, lezioni di oggi e carnet in esaurimento.
+### Sport, corsi e laboratori
+La modalità ASD/SSD è spenta di default; accesa, aggiunge il menu **Sport**. Certificati medici con tipo e scadenza, promemoria al socio e al tutore, controllo al check-in (avviso o rifiuto) e verifica di quelli caricati dai moduli pubblici. Tesseramento a stagione sportiva (es. 2026/27) usato in tessere, quote, rinnovi e KPI. Qualifica del socio (socio, solo tesserato, entrambi), affiliazioni e tesseramenti sportivi. Corsi e centri estivi con lezioni come eventi riservati, capienza e lista d'attesa, piani a periodo e carnet scalati al check-in delle lezioni, quote per categoria separate dalla quota associativa. Istruttori con corsi, ore proposte dalle lezioni svolte, compensi a ore, a lezione o in percentuale, uscita in prima nota e riepilogo annuale con soglie scelte dall'associazione. Firma elettronica semplice e certificato nei moduli di iscrizione. Ricevute con chi ha pagato (il tutore per i minorenni), nota per la detrazione, piede e scorporo dell'IVA scritti dall'associazione con il consulente, natura istituzionale o commerciale di corsi, categorie e movimenti con il report diviso per natura. Squadre con convocazioni e risposta dell'atleta o del tutore, rimborsi forfettari dei volontari sportivi. In dashboard certificati da sistemare, lezioni di oggi e carnet in esaurimento.
+
+Corsi, piani, carnet, docenti e compensi si accendono anche **senza la modalità sportiva**, per associazioni culturali, circoli e pro loco. I corsi si mostrano sul sito con iscrizione online, chi insegna fa l'appello dalla sua area, e per i minori c'è una scheda riservata con le persone autorizzate al ritiro.
 
 ### Registro e governance
-Libro soci ufficiale in PDF ed Excel, cessazioni formali con delibera, organi sociali e cariche con mandati in scadenza, riunioni del direttivo (convocazione, presenze, votazioni, bozza del verbale), **assemblee dei soci** (elenco degli aventi diritto con quota pagata, appello con lettura della tessera, quorum in prima e seconda convocazione, maggioranze per punto con esito calcolato, deleghe dall'area soci o dalla segreteria con limite per delegato, voto online dallo smartphone palese o segreto anche per i deleganti, partecipazione a distanza), **elezioni** degli organi (avviso email ai soci all'apertura delle candidature, candidature dall'area soci anche per liste, scheda segreta con preferenze, scrutinio con schede cartacee e regola di parità o ballottaggio tra i candidati a pari preferenze, proclamazione che aggiorna le cariche e comunica il risultato ai soci), **conflitti di interesse** (dichiarazione annuale dei titolari di cariche con raccolta e promemoria, stato della dichiarazione nell'elenco delle cariche e richiesta automatica ai nuovi titolari, conflitti per punto che escludono dal voto, registro PDF), verbali numerati con firmatari e approvazione, archivio delle decisioni, adempimenti ricorrenti con promemoria, documenti con cestino e link temporanei, sezione pubblica **Trasparenza**. Inoltre: modelli di delibera, ammissione dei soci in una seduta del direttivo, verbali firmati con un codice, libro dei verbali, consultazione dei libri sociali, dimissioni online.
+Libro soci ufficiale in PDF ed Excel, cessazioni formali con delibera, organi sociali e cariche con mandati in scadenza, riunioni del direttivo (convocazione, presenze, votazioni, bozza del verbale), **assemblee dei soci** (elenco degli aventi diritto con quota pagata, appello con lettura della tessera, quorum in prima e seconda convocazione, maggioranze per punto con esito calcolato, deleghe dall'area soci o dalla segreteria con limite per delegato, voto online dallo smartphone palese o segreto anche per i deleganti, partecipazione a distanza), **elezioni** degli organi (avviso email ai soci all'apertura delle candidature, candidature dall'area soci anche per liste, scheda segreta con preferenze, scrutinio con schede cartacee e regola di parità o ballottaggio tra i candidati a pari preferenze, proclamazione che aggiorna le cariche e comunica il risultato ai soci), **conflitti di interesse** (dichiarazione annuale dei titolari di cariche con raccolta e promemoria, stato della dichiarazione nell'elenco delle cariche e richiesta automatica ai nuovi titolari, conflitti per punto che escludono dal voto, registro PDF), verbali numerati con firmatari e approvazione, archivio delle decisioni, adempimenti ricorrenti con promemoria, documenti con cestino e link temporanei, sezione pubblica **Trasparenza**. Modelli di delibera pronti, **verbali firmati con un codice** ricevuto via email, libro dei verbali, consultazione dei libri sociali su richiesta del socio, dimissioni online, presa visione di informativa e regolamenti.
 
 ### Organizzazione
-Volontari con mansioni, disponibilità, turni a posti limitati, candidature dall'area soci, conferme, presenze, registro ore e attestato PDF. Spazi con prenotazioni, rilevazione dei conflitti e **calendario delle chiusure** per sede con le festività italiane, che vale anche per scadenze, promemoria e prestiti. Attrezzature con codice inventario, categorie, etichette con codice a barre e QR, prestiti con proroga e **revisione inventariale** con fotocamera, lettore USB o file. Progetti con milestone, avanzamento e report PDF. CRM a colonne (kanban), contatti esterni, sponsor con sezione pubblica, referral porta-un-amico, statistiche annuali con confronto e PDF, **bilancio sociale** annuale con le sezioni delle linee guida, dati calcolati dal gestionale, testi per sezione, approvazione con il verbale e pubblicazione in Trasparenza.
+Volontari con mansioni, disponibilità, turni a posti limitati, candidature dal sito e dall'area soci, **sostituzioni e scambi di turno**, conferme, presenze, registro ore e attestato PDF. Spazi con prenotazioni, anche dei soci e a pagamento, rilevazione dei conflitti e **calendario delle chiusure** per sede con le festività italiane, che vale anche per scadenze, promemoria e prestiti. Attrezzature con codice inventario, categorie, etichette con codice a barre e QR, prestiti con proroga e **revisione inventariale** con fotocamera, lettore USB o file; controlli e interventi con promemoria; **mezzi** con chilometri e fogli di viaggio dal telefono. Progetti con milestone, avanzamento e report PDF. CRM a colonne (kanban), contatti esterni, sponsor con sezione pubblica, referral porta-un-amico, statistiche annuali con confronto e PDF, **bilancio sociale** annuale con le sezioni delle linee guida, dati calcolati dal gestionale, testi per sezione, approvazione con il verbale e pubblicazione in Trasparenza.
 
 ### Servizi ai soci
-Tessera in Apple Wallet e Google Wallet, notifiche sul telefono insieme alle email automatiche, convenzioni in area soci e sul sito, taglie e consegna di divise e materiale, documenti da firmare con un codice ricevuto via email o SMS. Inoltre: iscrizione ai corsi online, area dell'istruttore con l'appello, scheda dei minori con ritiro, squadre e convocazioni, documenti per i soci e attestati di partecipazione con codice di verifica.
+Tessera in Apple Wallet e Google Wallet, notifiche sul telefono insieme alle email automatiche, convenzioni in area soci e sul sito, taglie e consegna di divise e materiale, documenti da firmare con un codice ricevuto via email o SMS. Dall'area soci ci si iscrive ai corsi, si prenotano gli spazi, si leggono i documenti riservati ai soci, si risponde alle convocazioni e si scaricano gli attestati. Un tutore segue dal suo account i soci minorenni. Chi dimentica la password entra con un link via email, se l'associazione lo permette.
 
 ### Adempimenti
-Registro dei volontari con polizze ed elenco per l'assicurazione, protocollo della corrispondenza, pratiche per RUNTS e Registro delle attività sportive con termini e dati pronti, safeguarding per ASD e SSD con segnalazioni riservate, registri dei trattamenti e delle violazioni dei dati (GDPR), bandi con preventivo e rendiconto. I termini sono nello scadenzario. L'invio ai portali pubblici si fa a mano. Inoltre: formazione e abilitazioni, infortuni con la denuncia, lotterie e tombole, tempi di conservazione e richieste sui dati, beneficiari e servizi erogati, con numeri senza persone, valore delle ore di volontariato e controlli fiscali del Terzo settore.
+Registro dei volontari con polizze ed elenco per l'assicurazione, protocollo della corrispondenza, pratiche per RUNTS e Registro delle attività sportive con termini e dati pronti, safeguarding per ASD e SSD con segnalazioni riservate, registri dei trattamenti e delle violazioni dei dati (GDPR), bandi con preventivo e rendiconto. I termini sono nello scadenzario. L'invio ai portali pubblici si fa a mano. Formazione e abilitazioni con scadenze, registro degli infortuni con il termine per la denuncia, lotterie, tombole e pesche con i limiti e le comunicazioni previste, tempi di conservazione e richieste sui dati personali, **beneficiari e servizi erogati** con dati cifrati, valore delle ore di volontariato, **soglie di legge** e controlli fiscali del Terzo settore: segnali da portare al consulente, non un parere.
 
 ### Comunicazione
-SMTP per associazione, layout email brandizzato, template modificabili, centro anteprime, coda con retry e log, notifiche di piattaforma. Annunci in bacheca, convocazioni di assemblea con email ai soci, **proposte dei soci** con raccolta di adesioni, soglia configurabile e inserimento nell'ordine del giorno, newsletter con anteprima e opt-out (doppio), sondaggi votabili dall'area soci e dagli account, **discussioni tra soci** per spazi tematici (anche per tag) con regolamento, segnalazioni, moderazione e riepilogo email, auguri di compleanno, contatti rapidi. Inoltre: moduli online con risposte e firma, indirizzi email da correggere, invii programmati, tessere per email, controllo del dominio di posta, **dettatura vocale** dei testi lunghi (facoltativa, con l'audio che resta sul dispositivo).
+SMTP per associazione, layout email brandizzato, template modificabili, centro anteprime, coda con retry e log, notifiche di piattaforma. Annunci in bacheca, convocazioni di assemblea con email ai soci, **proposte dei soci** con raccolta di adesioni, soglia configurabile e inserimento nell'ordine del giorno, newsletter con anteprima e opt-out (doppio), sondaggi votabili dall'area soci e dagli account, **discussioni tra soci** per spazi tematici (anche per tag) con regolamento, segnalazioni, moderazione e riepilogo email, auguri di compleanno, contatti rapidi. **Moduli online** con undici tipi di domanda, file e firma, **invii programmati**, elenco degli indirizzi che non funzionano, controllo del dominio di posta (SPF, DKIM e DMARC), lettere ed etichette in PDF, riepilogo settimanale per chi amministra, **dettatura vocale** dei testi lunghi, facoltativa e con l'audio che resta sul dispositivo.
 
 ### Piattaforma e amministrazione
-Registrazione autonoma delle associazioni (conferma email, revisione del super admin), sedi e **perimetro per sede** (operatori che vedono solo la propria sede), amministratori su invito, ruoli dell'associazione (presidente, tesoriere, segretario…, fino all'addetto al check-in che usa solo scanner, kiosk, presenze e appello) con matrice dei permessi, configurazioni (dati, logo, tesseramento, campi obbligatori, pagamenti, email, moduli pubblici), impostazioni di sistema, audit accessi, job falliti, cestino unificato, health check, **manuale operativo** interno (procedure per sezione, checklist da spuntare, collegamento agli adempimenti, guide per i soci, storico delle revisioni), calendario personale .ics per staff e soci, backup pianificati, API REST v1 (Sanctum e chiavi API) con documentazione OpenAPI ed endpoint `/api/v1/health`, **webhook in uscita** firmati, sitemap, `robots.txt`, dati strutturati e `llms.txt` per i motori di ricerca, pagine provate alla larghezza di un telefono, app installabile (PWA). Inoltre: esportazione completa di un'associazione e importazione in un'altra installazione, pagina dei backup con copia fuori dal server, doppio fattore per lo staff e dispositivi connessi, testo grande e contrasto alto, plugin installabili, conservati dagli aggiornamenti, tag per raggruppare le associazioni, e plugin attivi solo in quelle scelte.
+Registrazione autonoma delle associazioni (conferma email, revisione del super admin), sedi e **perimetro per sede** (operatori che vedono solo la propria sede), amministratori su invito, ruoli dell'associazione (presidente, tesoriere, segretario…, fino all'addetto al check-in che usa solo scanner, kiosk, presenze e appello) con matrice dei permessi, configurazioni (dati, logo, tesseramento, campi obbligatori, pagamenti, email, moduli pubblici), impostazioni di sistema, audit accessi, job falliti, cestino unificato, health check, **manuale operativo** interno (procedure per sezione, checklist da spuntare, collegamento agli adempimenti, guide per i soci, storico delle revisioni), calendario personale .ics per staff e soci, backup pianificati, API REST v1 (Sanctum e chiavi API) con documentazione OpenAPI ed endpoint `/api/v1/health`, **webhook in uscita** firmati, sitemap, `robots.txt`, dati strutturati e `llms.txt` per i motori di ricerca, pagine provate alla larghezza di un telefono, app installabile (PWA). **Esportazione completa** di un'associazione e importazione in un'altra installazione, modelli di esportazione con le colonne chieste da un ente, pagina dei **backup** con copia su FTP, SFTP o S3, doppio fattore obbligatorio per lo staff, elenco dei dispositivi connessi, accesso con Google per gli operatori, testo grande e contrasto alto. Chi gestisce più associazioni le raggruppa con i **tag**, per filtrare l'elenco e per decidere dove vale un plugin.
+
+---
+
+## Plugin
+
+Chi ha bisogno di una funzione sua la aggiunge **senza modificare il gestionale**: un plugin è una cartella dentro `plugins/`, che gli aggiornamenti non toccano. Può avere pagine, voci di menu, tabelle, permessi, impostazioni e attività pianificate.
+
+- Il super admin lo accende dalla pagina «Plugin». Prima il gestionale lo prova: se non funziona resta spento, con il motivo.
+- Vale in **tutte** le associazioni oppure **solo in alcune**, scelte per tag o una per una. Chi entra in un tag riceve i suoi plugin e chi esce li perde; i dati restano.
+- Dove non vale spariscono voci, pulsanti, permessi e pagine, anche per il super admin.
+- Nessun plugin è incluso nel pacchetto. È codice che legge i dati di tutte le associazioni: installa solo quelli di chi conosci e fai prima un backup.
+
+La guida per installarli e scriverli, con un esempio completo, è in [docs/PLUGIN.md](docs/PLUGIN.md).
 
 ---
 
@@ -215,7 +289,7 @@ php artisan app:comuni-aggiorna --sorgente=/percorso/Elenco-comuni-italiani.csv 
 
 ## Aggiornamenti
 
-Il **super admin** trova in `/aggiornamenti` la versione installata e l'ultima release GitHub, i requisiti per aggiornare (PHP, zip, cartelle scrivibili, spazio libero, prova di scrittura reale), il pulsante di aggiornamento, il caricamento di un pacchetto per i server che non raggiungono GitHub, i backup scaricabili e lo storico.
+Il **super admin** trova in `/aggiornamenti` la versione installata e l'ultima release GitHub, i requisiti per aggiornare (PHP, zip, cartelle scrivibili, spazio libero, prova di scrittura reale), il pulsante di aggiornamento, il caricamento di un pacchetto per i server che non raggiungono GitHub, lo storico e il collegamento alla pagina «Backup», da cui si scaricano le copie.
 
 L'aggiornamento, sul modello dell'updater di Pinakes: lock esclusivo, backup del database (spatie/laravel-backup, altrimenti dump in PHP puro se manca `mysqldump`), download del pacchetto della release verificato con il **digest sha256 dell'API GitHub** (fail-closed), estrazione con controllo anti zip-slip, prova a secco dei permessi prima di toccare un byte, manutenzione, backup dei file, copia preservando `.env`, `storage/` e upload, pulizia dei file orfani, svuotamento di OPcache, `migrate`, allineamento dello schema, permessi, template email e pulizia cache in un processo separato, riavvio della coda. Se qualcosa fallisce dopo la copia i file tornano com'erano; se anche il ripristino fallisce il sito resta in manutenzione con il percorso del backup nel messaggio. Un pacchetto più vecchio di quello installato viene rifiutato.
 
@@ -242,221 +316,9 @@ Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni v
 
 L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
 
-### Aggiornare alla 0.17.0
+### Se arrivi da una versione più vecchia
 
-È una versione funzionale, con una migration che aggiunge solo colonne; una variabile di configurazione nuova, facoltativa (`PLUGIN_ATTIVI`). Prima di aggiornare, tieni presente che:
-
-- **nessun plugin è incluso né acceso**: chi non ne installa non vede differenze. Un plugin è codice e legge i dati di tutte le associazioni: accendi solo quelli di chi conosci e fai prima un backup;
-- **dopo ogni aggiornamento i plugin si riprovano**: chi non è compatibile con la versione nuova resta spento, con il motivo nella pagina «Plugin»;
-- **anno della quota nelle ammissioni**: se la delibera cade in un anno sociale diverso da quello in corso, la pagina avvisa e chiede per quale anno creare quota e tessera. In partenza è l'anno in corso, come prima;
-- **un nuovo comando nello scheduler**, `plugin:verifica`: con il cron di `schedule:run` già attivo non c'è niente da configurare.
-
-L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
-
-### Aggiornare alla 0.16.0
-
-È una versione funzionale, con 2 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:
-
-- **l'anno sociale non cambia da solo**: chi non lo sceglie in Configurazioni → Tesseramento non vede differenze. Se cambi la data ad anno iniziato, la pagina ti chiede per che anno valgono le tessere già emesse: finché non scegli, quei soci non si possono rinnovare. Se scegli l'anno prima, si spostano anche gli anni precedenti di chi è socio da più tempo, e con loro le statistiche e i totali per anno. Fai prima un backup;
-- **le domande su carta** entrano nella seduta di ammissione dopo che ne scrivi la data in «Richieste iscrizione». Chi non ha un'email va avvisato a mano dell'esito;
-- **chi è respinto si può conservare come «Non ammesso»**: controlla il tempo in Registri privacy → Conservazione (12 mesi in partenza). Nessuna scheda si cancella da sola;
-- **il registro modifiche mostra molto di più**, a ognuno solo le aree e le sedi che già vede. Cambi di cariche, esportazioni e invii si registrano da questa versione in poi. Le attività si conservano 365 giorni, come prima: la durata si cambia in fondo alla pagina;
-- **la dettatura vocale è spenta**. Funziona solo su computer, con Chrome dalla 139 o Firefox dalla 160, e scarica il riconoscimento della lingua sul dispositivo. È stata provata con un riconoscimento simulato, non con un microfono vero: provala prima di proporla agli altri;
-- **nessun comando nuovo nello scheduler**: con il cron di `schedule:run` già attivo non c'è niente da configurare.
-
-L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
-
-### Aggiornare alla 0.15.0
-
-È una versione funzionale, con 7 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:
-
-- **controlla la pagina Backup** dopo l'aggiornamento: dove manca `mysqldump` il backup della notte falliva, ora lo fa il gestionale. Prova un ripristino almeno una volta;
-- **la copia fuori dal server** parte solo con la password degli archivi: conservala altrove, senza non si aprono. Meglio SFTP o S3: con FTP cifrato PHP non controlla il certificato del server. Il collegamento a server veri non è stato provato: dopo averla accesa controlla che la prima copia sia arrivata;
-- **il doppio fattore per lo staff è spento**. Se lo chiedi, ognuno ha 14 giorni per attivarlo e poi non entra finché non lo fa;
-- **grigi, link e pulsanti sono un po' più scuri** per tutti, per leggersi meglio; il colore scelto dall'associazione non cambia;
-- **per scaricare un backup** servono ora password e codice di verifica, e dalla pagina Aggiornamenti non si scarica più;
-- **un bene «fuori uso» non si presta più**: ricontrolla lo stato dell'inventario;
-- **le azioni esterne** mandano dati a servizi che scegli tu: aggiungili al registro dei trattamenti;
-- **nuovi comandi nello scheduler** (`backup:richiesto`, `backup:copia-fuori` e i promemoria dei controlli): con il cron di `schedule:run` già attivo non c'è niente da configurare.
-
-L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
-
-### Aggiornare alla 0.14.0
-
-È una versione funzionale, con 7 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:
-
-- **quasi tutto è spento**: sostituzioni dei turni, consultazione dei libri e dimissioni online si accendono dalle loro pagine; le posizioni da volontario vanno sul sito una per una;
-- **le regole vengono dal tuo statuto**: scrivi tu il testo e i termini delle dimissioni e della consultazione dei libri, e fai rileggere informativa e regolamenti a chi segue la privacy;
-- **la firma con codice** è una firma elettronica semplice: per i verbali da depositare chiedi al notaio o al consulente se basta;
-- **prima di mostrare un verbale ai soci** rileggilo: vedranno anche i nomi scritti nel testo. Gli allegati restano riservati;
-- **la presa visione non è un consenso**: serve a dimostrare che un testo è stato letto e non blocca niente;
-- **un nuovo comando nello scheduler**, `prese-visione:promemoria`: con il cron di `schedule:run` già attivo non c'è niente da configurare.
-
-L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
-
-### Aggiornare alla 0.13.0
-
-È una versione funzionale, con 8 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:
-
-- **i rimborsi online sono spenti** e provati solo con risposte simulate di Stripe, PayPal e Satispay: prima di usarli fai una prova con pochi euro. Quando sono accesi li può mandare chi ha il permesso di scrivere in economia; si rimborsa solo l'importo intero;
-- **l'annullo di un evento è definitivo**: le prenotazioni si annullano e chi frequenta viene avvisato, ma i volontari dei turni vanno avvisati a mano;
-- **«Revisore o consulente»** è una carica nuova di sola lettura. I ruoli personalizzati vanno ricontrollati; per un accesso a tempo c'è la data di fine in Ruoli e permessi;
-- **un pagamento per più quote** vale per le quote con un link di pagamento ancora valido;
-- **i movimenti ricorrenti** aspettano una conferma, salvo quelli che scegli di registrare da soli; la previsione di cassa è una stima;
-- **i modelli di esportazione** non garantiscono il tracciato di un ente: confronta il file con le sue istruzioni;
-- **tre nuovi comandi nello scheduler** (`accessi:avvisa-scadenza`, `movimenti:ricorrenti`, `rimborsi:controlla`): con il cron di `schedule:run` già attivo non c'è niente da configurare.
-
-L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
-
-### Aggiornare alla 0.12.0
-
-È una versione funzionale, con 10 migration che aggiungono solo tabelle e colonne; tre variabili di configurazione nuove, tutte facoltative. Prima di aggiornare, tieni presente che:
-
-- **correzione importante per chi incassa online**: nelle versioni precedenti il gestionale rifiutava le notifiche di Stripe e PayPal. Dopo l'aggiornamento apri il pannello di Stripe, cerca le notifiche (webhook) non riuscite e rimandale: le quote, le prenotazioni e le donazioni già pagate si registrano. Con PayPal l'incasso non partiva: controlla gli ordini rimasti approvati e non incassati;
-- **ora di annunci ed eventi**: il gestionale leggeva come UTC le ore scritte a mano. Ora annunci e iscrizioni si aprono e si chiudono all'ora italiana scritta, e i calendari mostrano l'ora giusta. Se usi Google Calendar, premi «Sincronizza gli eventi futuri» in Configurazioni → Google Calendar: quelli già inviati restano altrimenti con l'ora sbagliata;
-- **i controlli fiscali sono segnali, non un verdetto**: scegli regime fiscale e natura delle categorie di entrata e porta i numeri al consulente. Cambiare la natura di una categoria vale anche per i movimenti già scritti;
-- **quasi tutto è spento**: accesso con Google, riepilogo settimanale, accettazione dello Statuto e tessera disegnata si accendono dalle loro pagine. Nessuna email in più parte da sola;
-- **nell'iscrizione online senza account** la prima email contiene i link ai documenti; gli allegati PDF arrivano dopo la conferma dell'indirizzo;
-- **l'accesso con Google** ha bisogno di credenziali create nella console di Google. Si scrivono in Impostazioni di sistema, che compila da sola le tre variabili facoltative `GOOGLE_LOGIN_*`. Chi lascia l'incarico va disattivato anche nel gestionale;
-- **prima di stampare molte tessere disegnate** provane una e controlla QR, fronte e retro;
-- **tre nuovi comandi nello scheduler** (`comunicazioni:invia-programmate`, `email:controlla-domini`, `riepilogo:settimanale`): con il cron di `schedule:run` già attivo non c'è niente da configurare.
-
-L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
-
-### Aggiornare alla 0.11.1
-
-Contiene soprattutto correzioni, senza migration né nuove variabili di configurazione.
-
-- **Assemblee con quota richiesta**: chi aveva pagato in contanti, con bonifico o con addebito SEPA restava fuori dall'elenco degli aventi diritto. Dopo l'aggiornamento, apri le assemblee non ancora tenute e aggiorna l'elenco.
-- **Ruoli personalizzati**: chi vede i soci ma non ha il permesso di vedere le quote non trova più importi e pagamenti nella scheda del socio. Se gli servono, dagli il permesso sulle quote.
-- **API**: `stato` segue la data di pagamento. I valori restano `Pagata` e `Da Pagare`, ma quote già pagate a mano che risultavano da pagare ora risultano pagate.
-
-### Aggiornare alla 0.11.0
-
-È una versione funzionale, con 2 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:
-
-- **l'esportazione completa contiene tutti i dati**: la chiedono solo l'amministratore e il presidente, con password e codice di verifica, e il file si scarica per 24 ore. Conservalo in un posto sicuro;
-- **esportazione e importazione passano dalla coda `stampa`**: servono il cron vero e, con un worker, `--queue=default,stampa`;
-- **l'importazione è del super admin** e vuole la stessa versione nelle due installazioni. Fai prima un backup; password e chiavi dei servizi esterni si scelgono di nuovo;
-- **i beneficiari sono spenti**: prima di accenderli senti chi segue la privacy. Si parte dal solo codice e dal solo amministratore; per gli altri ci sono le cariche «Referente dei beneficiari» e «Addetto ai servizi»;
-- **un nuovo comando nello scheduler**, `esportazioni:pulisci` ogni ora: con il cron di `schedule:run` già attivo non c'è niente da configurare.
-
-L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
-
-### Aggiornare alla 0.10.0
-
-È una versione funzionale, con 7 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:
-
-- **i testi pronti sono bozze**: delibere, comunicazioni e regolamenti delle lotterie vanno riletti con lo statuto, il Comune o il consulente;
-- **infortuni e controlli riservati** li vede all'inizio solo l'amministratore. Per gli altri ci sono le cariche «Referente degli infortuni» e «Referente dei controlli»; i ruoli personalizzati vanno ricontrollati. I dati degli infortuni sono cifrati con la `APP_KEY` e si cancellano dieci anni dopo la chiusura; gli allegati restano sul disco privato, non cifrati;
-- **la conservazione dei dati non cancella nulla da sola**: si scelgono i mesi, una volta al mese arriva un avviso e una persona conferma l'elenco. Chi è cessato senza una data registrata resta fuori finché non la scrivi in Cessazioni. Fai prima un backup;
-- **le risposte ai moduli online** si cancellano dopo 365 giorni, o dopo il tempo scelto per ogni modulo;
-- **le email verso indirizzi inesistenti** si fermano da sole dopo gli errori del server di posta; le convocazioni di assemblea partono comunque;
-- **quattro nuovi comandi nello scheduler** (`abilitazioni:promemoria`, `infortuni:cancella-vecchi`, `moduli:cancella-risposte`, `privacy:controlla-conservazione`): con il cron di `schedule:run` già attivo non c'è niente da configurare.
-
-L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
-
-### Aggiornare alla 0.9.0
-
-È una versione funzionale, con 5 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:
-
-- **tutto è spento**: corsi senza modalità sportiva, area dell'istruttore, iscrizioni online, prenotazione degli spazi e scheda dei minori si accendono uno per uno;
-- **la scheda dei minori contiene dati sulla salute**: prima di accenderla senti chi segue la privacy e ricontrolla le tutele registrate. Un istruttore la apre solo se lo autorizzi dalla sua scheda. I dati sono cifrati con la `APP_KEY`: se la perdi non si leggono più;
-- **un permesso nuovo**: «Schede riservate dei minori» all'inizio è solo dell'amministratore e si affida con la carica «Referente dei minori». Il modulo di permessi degli istruttori si chiama ora «Istruttori, docenti e compensi». I ruoli personalizzati vanno ricontrollati;
-- **per gli spazi a pagamento** la natura fiscale dell'incasso va decisa con il consulente; i rimborsi sono manuali;
-- **quattro nuovi comandi nello scheduler** (`corsi:libera-posti`, `spazi:prenotazioni`, `minori:cancella-schede`, `convocazioni:promemoria`): con il cron di `schedule:run` già attivo non c'è niente da configurare.
-
-L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
-
-### Aggiornare alla 0.8.0
-
-È una versione funzionale, con 8 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:
-
-- **quasi tutto è spento**: bonifico con QR, riduzioni, decadenza per morosità, commissioni dei pagamenti online e acconto si attivano dalle loro pagine. Senza regole gli importi non cambiano;
-- **la decadenza per morosità segue lo statuto**: scrivi le sue regole prima di accenderla; il gestionale prepara preavviso e bozza, decide l'organo competente;
-- **le commissioni online** si contano dalla data che scegli. Quella di Satispay si ricava dall'importo accreditato;
-- **con l'acconto** il biglietto arriva dopo il saldo, i rimborsi sono manuali e nessuna prenotazione si annulla da sola. Per gite con pernottamento chiedi quali regole valgono;
-- **l'esercizio non solare** va concordato con il consulente: compensi sportivi, donazioni, cinque per mille e IVA restano per anno solare, e con un esercizio chiuso il mese non si cambia più;
-- **un nuovo comando nello scheduler**, `pagamenti:commissioni` ogni ora: con il cron di `schedule:run` già attivo non c'è niente da configurare.
-
-L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
-
-### Aggiornare alla 0.7.0
-
-È una versione funzionale, con 9 migration che aggiungono tabelle e colonne e rendono facoltativa l'email dei soci; nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:
-
-- **soglie di legge ed elenchi per la Trasparenza vanno riletti con il consulente**: il gestionale fa i conti con i dati che trova e indica la norma, non dà un parere. Niente va sul sito senza la tua conferma;
-- **un anno chiuso non si modifica più**: movimenti, giustificativi e saldi restano fermi finché l'amministratore o il presidente non lo riapre scrivendo il motivo;
-- **i movimenti già registrati si assegnano ai conti a mano**, un metodo di pagamento alla volta, da Economia → Conti e casse;
-- **l'accesso con un link via email è spento**: si attiva in Configurazioni → Accesso dei soci. Chi usa la stessa casella di un altro socio può entrare al suo posto;
-- **un nuovo comando nello scheduler**, `iscrizioni:promemoria` alle 8:20: con il cron di `schedule:run` già attivo non c'è niente da configurare.
-
-L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
-
-### Aggiornare alla 0.6.1
-
-Aggiornamento di sicurezza, senza migration: cambiare o reimpostare la password dello staff chiude ora tutti gli altri accessi aperti, anche con le sessioni su file. Chi ha cambiato la password dal suo ultimo accesso dovrà accedere di nuovo. Dettagli nel [CHANGELOG](CHANGELOG.md).
-
-### Aggiornare alla 0.6.0
-
-È una versione funzionale, con 14 migration che aggiungono solo tabelle e colonne; nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:
-
-- **i dati fiscali vanno fatti verificare al consulente** prima dell'uso reale: regime, bollo e ritenute delle fatture elettroniche, voci del rendiconto per cassa, file per il 730 precompilato (da controllare anche con il software dell'Agenzia delle entrate);
-- **le fatture si inviano a mano**: il gestionale scarica il file XML, da caricare sul portale «Fatture e corrispettivi»;
-- **alcune funzioni richiedono un contratto o un account dell'associazione**: addebiti SEPA (contratto SDD e codice creditore), Satispay Business, wallet Apple e Google, SMS con Twilio. Finché non si configurano restano spente;
-- **le donazioni ricorrenti** funzionano solo con Stripe e nascono spente: prima si aggiungono al webhook gli eventi `invoice.paid` e `customer.subscription.deleted`, poi si attivano in Impostazioni pagamenti;
-- **un nuovo comando nello scheduler**, `satispay:ricontrolla` ogni dieci minuti: con il cron di `schedule:run` già attivo non c'è niente da configurare;
-- **i ruoli personalizzati vanno ricontrollati**: l'aggiornamento esegue da solo `migrate` e `app:aggiorna-permessi`, che porta i permessi dei moduli nuovi.
-
-L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
-
-### Aggiornare alla 0.5.3
-
-Due migration, eseguite dall'aggiornamento, aggiungono una tabella e una colonna; nessuna nuova variabile di configurazione. Un account verificato può ora seguire i soci minorenni di cui è tutore: la segreteria registra il rapporto da Account frontend → Gestisci tutele. La nota per la detrazione sportiva non compare più sulle ricevute pagate in contanti, qualunque cosa dicano le impostazioni salvate; quelle già emesse restano come sono. Eliminare un'associazione non disattiva più il super admin collegato: chi è già rimasto chiuso fuori rientra con `php artisan admin:recupera-accesso <email> --riattiva`. Corregge anche un avviso di sicurezza su league/commonmark. Dettagli nel [CHANGELOG](CHANGELOG.md).
-
-### Aggiornare alla 0.5.2
-
-Nessuna modifica all'applicazione e nessuna migration: corregge solo lo script con cui si pubblicano le release. Chi è sulla 0.5.1 può aggiornare o restare dov'è. Dettagli nel [CHANGELOG](CHANGELOG.md).
-
-### Aggiornare alla 0.5.1
-
-Aggiornamento di sicurezza, senza migration: porta Laravel Fortify alla 1.45 per due avvisi sul login. Le versioni 0.5.1 e 0.5.2 possono stampare la nota per la detrazione sportiva anche sui pagamenti in contanti. Per queste versioni, escludi i contanti in Configurazioni → Ricevute e fisco. Dettagli nel [CHANGELOG](CHANGELOG.md).
-
-### Aggiornare alla 0.5.0
-
-Porta la modalità ASD/SSD (issue #83), con 32 migration che aggiungono solo colonne e tabelle. Prima di aggiornare, tieni presente che:
-
-- **la modalità nasce spenta per tutte le associazioni**: finché resta spenta, menu, check-in, quote, ricevute, prima nota, report e dashboard si comportano come prima;
-- **l'aggiornamento esegue da solo** `migrate` e `app:aggiorna-permessi`, che porta i nuovi moduli di permessi "Corsi, abbonamenti e carnet" e "Istruttori e compensi"; i ruoli personalizzati vanno ricontrollati;
-- **due nuove attività nello scheduler**, `carnet:aggiorna-stati` alle 6:30 e i promemoria dei certificati medici in quella delle 7:45: con il cron di `schedule:run` già attivo non c'è niente da configurare;
-- **i moduli pubblici con il certificato medico** richiedono un limite di upload di PHP di almeno 10 MB;
-- **valori fiscali e soglie da far verificare al consulente**, se si accende la modalità: età e testo della nota per la detrazione, codici di esenzione e IVA detraibile delle categorie commerciali, soglie dei compensi degli istruttori e numerazione delle ricevute con la stagione sportiva.
-
-I dettagli per chi aggiorna sono in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); l'elenco completo è nel [CHANGELOG](CHANGELOG.md).
-
-### Aggiornare alla 0.4.0
-
-È una versione funzionale, con 22 migration. Prima di aggiornare, tieni presente che:
-
-- **l'aggiornamento esegue da solo** `migrate`, `app:allinea-schema`, `app:aggiorna-permessi`, `app:sincronizza-template-email` e `soci:rielabora-foto`; chi aggiorna a mano li lancia nello stesso ordine;
-- **la pagina dello scanner non è più aperta a tutti**: servono i nuovi permessi di check-in o quelli sugli eventi o sulle tessere, e il Volontario non la vede più; arrivano il ruolo **Addetto check-in** e il modulo **Presenze in sede**, e i ruoli personalizzati vanno ricontrollati;
-- **le foto dei soci vengono rielaborate** (ritaglio 4:5, niente EXIF e GPS) e l'estensione PHP `exif` entra tra i requisiti;
-- **`public/robots.txt` ora lo genera l'applicazione** con la sitemap: l'aggiornamento cancella il vecchio file solo se non l'avevi personalizzato, altrimenti va tolto a mano;
-- **il cron resta consigliato**: senza, le attività partono dalle visite al sito solo con PHP-FPM o LiteSpeed; la stampa massiva oltre le 500 tessere passa dalla coda `stampa`, quindi cron e worker vanno lanciati con `--queue=default,stampa`, e un `DB_QUEUE_RETRY_AFTER` fissato nel `.env` va portato almeno a 360;
-- **log email, accessi falliti e presenze in sede hanno una durata massima**, applicata ogni notte;
-- **la ricerca per CAP** usa i CAP di GeoNames inclusi nel dataset; CAP propri si aggiungono con `php artisan app:comuni-aggiorna --cap=/percorso/cap.csv`, da rilanciare dopo ogni aggiornamento. Chi rigenera il dataset da ISTAT e GeoNames aggiunge anche `--cap` per non perdere i propri CAP.
-
-L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
-
----
-
-## Pubblicare una versione
-
-1. Se ci sono migration nuove: `php artisan installer:genera-schema` (il test `SchemaSqlTest` fallisce altrimenti).
-2. Aggiorna `VERSION` (semver; con `-rc.N` è una prerelease, proposta solo alle installazioni con `UPDATE_CHANNEL=rc`), committa e pusha.
-3. `bash bin/create-release.sh X.Y.Z`: controlla il tree, crea e pusha il tag, aspetta la GitHub Action `release.yml` (che costruisce il pacchetto con `bin/build-release.sh` su PHP 8.4 e lo carica nella release con lo SHA256) e verifica asset, checksum e digest.
-
-Il pacchetto si può costruire anche in locale con `bash bin/build-release.sh`.
+Leggi anche le note delle versioni in mezzo, in [docs/NOTE-DI-AGGIORNAMENTO.md](docs/NOTE-DI-AGGIORNAMENTO.md): dicono che cosa controllare dopo ognuna. L'aggiornamento si fa comunque in una volta sola.
 
 ---
 
@@ -473,23 +335,24 @@ Il pacchetto si può costruire anche in locale con `bash bin/build-release.sh`.
 | **Pagamenti** | Interfaccia `Pagabile` (quote, prenotazioni, donazioni) con webhook per gateway |
 | **Installer** | `EnsureInstalled` (prepend al gruppo web) + `InstallerService`: schema SQL iniettato via PDO, lock, marcatore del wizard legato al browser |
 | **Updater** | `UpdateService`: release GitHub, digest, preflight, backup, copia, orfani, rollback; `DumpDatabasePhp` come backup senza `mysqldump` |
+| **Plugin** | Cartelle in `plugins/`, provate prima di accenderle; `AmbitiPlugin` decide in quali associazioni valgono per pagine, voci, file e permessi; vedi [docs/PLUGIN.md](docs/PLUGIN.md) |
 | **Code & scheduler** | Driver `database`; scheduler in `routes/console.php` monitorato (schedule-monitor) |
 
 Convenzioni: rotte per modulo in `routes/modules/`, controller in `app/Http/Controllers/<Modulo>/`, validazione con Form Request, viste sul design system condiviso (Bootstrap 5.3, tema chiaro/scuro). Specifiche dei moduli in [docs/specs](docs/specs).
 
-A colpo d'occhio: **113 modelli**, **200 controller**, **745 rotte**, **108 migration**, **35 comandi artisan**, **oltre 3.300 test PHPUnit**, **115 test E2E**.
+A colpo d'occhio: **219 modelli**, **oltre 320 controller**, **circa 1.400 rotte**, **oltre 220 migration**, **oltre 60 comandi artisan**, **oltre 4.900 test PHPUnit**, **oltre 200 test E2E**.
 
 ### Stack e librerie
 
-**Laravel 13 · PHP 8.4–8.5 · MySQL 8** (test su SQLite in memoria). Fortify, Sanctum, Scout, spatie (permission, activitylog, backup, medialibrary, query-builder, data, settings, csp, honeypot, health, schedule-monitor, personal-data-export), Formello, maatwebsite/excel, barryvdh/laravel-dompdf, chillerlan/php-qrcode, propaganistas/laravel-phone, robertogallea/laravel-codicefiscale, mews/purifier, dedoc/scramble, stripe/stripe-php, srmklive/paypal; in sviluppo larastan, shipmonk/dead-code-detector, pint, debugbar.
+**Laravel 13 · PHP 8.4–8.5 · MySQL 8** (test su SQLite in memoria). Fortify, Sanctum, Scout, spatie (permission, activitylog, backup, medialibrary, query-builder, data, settings, csp, honeypot, health, schedule-monitor, personal-data-export), Formello, maatwebsite/excel, barryvdh/laravel-dompdf, chillerlan/php-qrcode, propaganistas/laravel-phone, robertogallea/laravel-codicefiscale, mews/purifier, dedoc/scramble, laravel/socialite, stripe/stripe-php, srmklive/paypal; in sviluppo larastan, shipmonk/dead-code-detector, pint, debugbar.
 
 ---
 
 ## Sviluppo e test
 
 ```bash
-php artisan test            # oltre 3.300 test PHPUnit (SQLite in memoria)
-npm run test:e2e            # 115 test E2E Playwright (DB dedicato, server automatico)
+php artisan test            # oltre 4.900 test PHPUnit (SQLite in memoria)
+npm run test:e2e            # oltre 200 test E2E Playwright (DB dedicato, server automatico)
 composer analyse            # phpstan: larastan livello 5 + rilevatore di codice morto, zero errori
 vendor/bin/pint             # stile del codice
 ```
@@ -518,7 +381,7 @@ Ogni pull request verso `main` (e ogni push su `main`) passa dai workflow in `.g
 |---|---|
 | **Qualità del codice** | `composer validate --strict` e `composer audit`, Pint, PHPStan, compilazione di viste/rotte/config, PHPUnit su PHP 8.4 e 8.5, build Vite, `npm audit`, pacchetto di release costruito e controllato come al tag |
 | **Compatibilità database** | migration su database vuoto e test MySQL reali (schema dell'installer, dump PHP) su MySQL 5.7, 8.0, 8.4, 9.6 e MariaDB 10.11, 11.4; su MySQL 9.6 `schema.sql` rigenerato deve coincidere con quello committato |
-| **Aggiornamento** | il pacchetto pubblicato di v0.1.0 installato su MySQL 8.4 e aggiornato al pacchetto del commit, poi alla patch successiva: dati, upload e `.env` intatti, migration complete, sito in 503 durante la manutenzione |
+| **Aggiornamento** | la v0.1.0 e quasi tutte le versioni dalla v0.4.0 alla precedente, installate una per una su MySQL 8.4 e aggiornate al pacchetto del commit, poi alla patch successiva: dati, upload e `.env` intatti, migration complete, sito in 503 durante la manutenzione |
 | **E2E** | suite Playwright completa su MySQL 8.4 e Chromium, con report e tracce come artifact se fallisce |
 | **Sicurezza e supply chain** | zizmor, actionlint, yamllint, ShellCheck; dependency review delle PR; gitleaks su tutta la storia (`.gitleaks.toml`); Trivy |
 | **CodeQL** | JavaScript dell'applicazione e workflow GitHub Actions (PHP è coperto da PHPStan) |
@@ -528,13 +391,25 @@ Le action sono fissate per SHA e nessun checkout conserva le credenziali; i work
 
 ---
 
+## Pubblicare una versione
+
+1. Se ci sono migration nuove: `php artisan installer:genera-schema` (il test `SchemaSqlTest` fallisce altrimenti).
+2. Sposta le note della versione precedente dal README a [docs/NOTE-DI-AGGIORNAMENTO.md](docs/NOTE-DI-AGGIORNAMENTO.md), aggiungi quelle nuove e controlla che funzioni e immagini siano ancora attuali.
+3. Aggiorna `VERSION` (semver; con `-rc.N` è una prerelease, proposta solo alle installazioni con `UPDATE_CHANNEL=rc`), committa e pusha.
+4. `bash bin/create-release.sh X.Y.Z`: controlla il tree, crea e pusha il tag, aspetta la GitHub Action `release.yml` (che costruisce il pacchetto con `bin/build-release.sh` su PHP 8.4 e lo carica nella release con lo SHA256) e verifica asset, checksum e digest.
+
+Il pacchetto si può costruire anche in locale con `bash bin/build-release.sh`.
+
+---
+
 ## Sicurezza e privacy
 
 - Nessun dato dell'installazione nel repository: `.env` ignorato, il pacchetto di release non contiene `.env`; il wizard lo crea in produzione (`APP_DEBUG=false`).
 - Il wizard non sovrascrive mai un database già installato; a schema installato lo step admin resta al browser che ha avviato l'installazione; la creazione del super admin chiude `/install` nella stessa richiesta.
-- Export CSV/Excel protetti dalla formula injection, CSP, honeypot, blocco dei tentativi di accesso con audit per associazione, 2FA.
+- Export CSV/Excel protetti dalla formula injection, CSP, honeypot, blocco dei tentativi di accesso con audit per associazione, doppio fattore che si può rendere obbligatorio per lo staff.
 - Export dei dati personali e cancellazione dell'account (GDPR) dall'area riservata, con anonimizzazione e rimozione dei dati non ancora approvati.
-- Backup del database prima di ogni aggiornamento; backup pianificati con spatie/laravel-backup.
+- Backup del database prima di ogni aggiornamento; backup pianificati con spatie/laravel-backup, anche copiati fuori dal server: vedi [docs/BACKUP.md](docs/BACKUP.md).
+- I dati più delicati (schede dei minori, infortuni, beneficiari) sono cifrati con la `APP_KEY`: conservala, senza non si leggono più.
 
 ---
 

@@ -773,7 +773,8 @@ class CorsiService
      * Il periodo pagato da una quota dell'iscrizione è già cominciato (oggi
      * compreso): la quota resta dovuta anche dopo un ritiro. Piani mensili
      * o trimestrali: il mese o trimestre in cui cade la scadenza. Rate: il
-     * periodo di ogni rata parte dalla sua scadenza. Quota unica (stagione,
+     * periodo di ogni rata parte dalla sua scadenza, ma con le date scelte a
+     * mano non prima dell'inizio dell'iscrizione. Quota unica (stagione,
      * periodi di un centro estivo, solo servizi): l'inizio dell'iscrizione.
      *
      * @return callable(Quota): bool
@@ -801,7 +802,11 @@ class CorsiService
         }
 
         if ($piano !== null && ! $piano->isCarnet() && $piano->numeroRate() > 1) {
-            return fn (Quota $quota): bool => $quota->data_scadenza->lte($oggi);
+            // Una data scelta può cadere prima dell'inizio (un acconto): chi si
+            // ritira prima di cominciare non la deve
+            $cominciata = $piano->rateScelte() === [] || $iscrizione->data_inizio === null || $iscrizione->data_inizio->lte($oggi);
+
+            return fn (Quota $quota): bool => $cominciata && $quota->data_scadenza->lte($oggi);
         }
 
         $inizio = $iscrizione->data_inizio;
@@ -866,7 +871,7 @@ class CorsiService
                 $voce['tipo'],
                 $iscrizione,
                 $corso->stagione,
-                $this->slitta($scadenza->lt(today()) ? today() : $scadenza, $socio),
+                $scadenza->gte(today()) && ($piano?->rateScelte() ?? []) !== [] ? $scadenza : $this->slitta($scadenza->lt(today()) ? today() : $scadenza, $socio),
                 natura: $piano->natura ?? $corso->natura,
                 // Rimette quote tolte: l'importo è già quello ridotto
                 riduzioni: false,
@@ -1025,7 +1030,8 @@ class CorsiService
 
     /**
      * Quota del piano a periodo (prezzo × periodi, più i servizi scelti),
-     * divisa nelle rate del piano, o carnet del piano carnet (con una quota
+     * divisa nelle rate del piano (uguali, o con importi e date scelti a
+     * mano), o carnet del piano carnet (con una quota
      * a parte per i servizi), collegati all'iscrizione. Senza piano i
      * servizi scelti fanno comunque una quota.
      */
@@ -1088,12 +1094,22 @@ class CorsiService
         }
 
         $rate = $piano?->numeroRate() ?? 1;
-        $scadenze = $periodiScelti->isNotEmpty()
-            ? [$this->scadenzaPeriodi($periodiScelti->first()->data_inizio, $socio)]
-            : $this->scadenzeRate($rate, $piano?->mesiTraRate() ?? 1, $iscrizione->data_inizio, $socio);
+        $scelte = $piano?->rateScelte() ?? [];
+        $scadenze = match (true) {
+            $periodiScelti->isNotEmpty() => [$this->scadenzaPeriodi($periodiScelti->first()->data_inizio, $socio)],
+            // La data scelta a mano resta quella, anche in un giorno di chiusura
+            $scelte !== [] => array_map(fn (array $r): Carbon => $r['scadenza']->lt(today()) ? $this->slitta(today(), $socio) : $r['scadenza'], $scelte),
+            default => $this->scadenzeRate($rate, $piano?->mesiTraRate() ?? 1, $iscrizione->data_inizio, $socio),
+        };
+        $importi = self::dividiInRate($importo, $rate);
+        if ($scelte !== []) {
+            // Gli importi scelti, per i periodi dell'iscrizione; i servizi si pagano con la prima rata
+            $importi = array_map(fn (array $r): float => round($r['importo'] * $periodi, 2), $scelte);
+            $importi[0] = round($importi[0] + $importoServizi, 2);
+        }
 
         $prima = null;
-        foreach (self::dividiInRate($importo, $rate) as $indice => $importoRata) {
+        foreach ($importi as $indice => $importoRata) {
             $quota = $this->quote->crea(
                 $socio,
                 $corso->categoriaQuota(),

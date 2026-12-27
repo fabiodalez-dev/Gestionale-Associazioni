@@ -9,6 +9,8 @@ use App\Models\Sede;
 use App\Models\TesseraTemplate;
 use App\Models\TipoSocio;
 use App\Models\Utente;
+use App\Settings\EnteSettings;
+use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -76,6 +78,64 @@ class ConfigurazioniTest extends TestCase
         // costo_tessera e attiva non sono toccabili da qui
         $this->assertEquals($costoOriginale, $this->associazione->costo_tessera);
         $this->assertTrue($this->associazione->attiva);
+    }
+
+    public function test_il_tipo_di_ente_si_indica_anche_dai_dati_anagrafici(): void
+    {
+        $this->seed(RolesSeeder::class);
+        $this->admin->assignRole('admin_associazione');
+        $dati = ['nome' => 'Circolo', 'email' => 'circolo@example.com'];
+        $ente = fn (): EnteSettings => $this->associazione->fresh()->impostazioni(EnteSettings::class);
+        $salva = fn (array $altri) => $this->actingAs($this->admin)->post(route('configurazioni.info'), $dati + $altri);
+
+        // Mai indicato: il modulo lo dice, e salvare senza sceglierlo non inventa niente
+        $this->actingAs($this->admin)->get(route('configurazioni.index'))->assertOk()->assertSee('<option value="">Non indicato</option>', false);
+        $salva(['tipo_ente' => ''])->assertSessionHasNoErrors();
+        $this->assertSame('', $ente()->tipo);
+
+        foreach (array_keys(EnteSettings::TIPI) as $tipo) {
+            $salva(['tipo_ente' => $tipo])->assertSessionHasNoErrors();
+            $this->assertSame($tipo, $ente()->tipo);
+        }
+
+        // È la stessa scelta delle Soglie di legge, e non tocca le altre impostazioni dell'ente
+        $ente()->aggiorna(['personalita_giuridica' => true, 'valore_ora_volontario' => '10.00']);
+        $salva(['tipo_ente' => 'aps'])->assertSessionHasNoErrors();
+        $this->assertTrue($ente()->personalita_giuridica);
+        $this->assertSame('10.00', $ente()->valore_ora_volontario);
+        $this->actingAs($this->admin)->get(route('soglie.index'))->assertOk()->assertSee('<option value="aps" selected>', false);
+        $this->actingAs($this->admin)->post(route('soglie.ente'), ['tipo' => 'odv'])->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->get(route('configurazioni.index'))->assertOk()
+            ->assertSee('<option value="odv" selected>', false)->assertDontSee('<option value="">Non indicato</option>', false);
+
+        // Un modulo senza il campo, o con il campo vuoto, lascia la scelta fatta
+        $salva([])->assertSessionHasNoErrors();
+        $salva(['tipo_ente' => ''])->assertSessionHasNoErrors();
+        $this->assertSame('odv', $ente()->tipo);
+    }
+
+    public function test_il_tipo_di_ente_non_valido_non_salva_nemmeno_l_anagrafica(): void
+    {
+        $ente = fn (): EnteSettings => $this->associazione->fresh()->impostazioni(EnteSettings::class);
+        $ente()->aggiorna(['tipo' => 'aps', 'regime_fiscale' => 'forfettario']);
+        $nome = $this->associazione->nome;
+
+        // Il forfettario dell'art. 86 resta solo per ODV e APS, come nelle Soglie di legge
+        foreach (['inventato', 'ets', 'altro'] as $tipo) {
+            $this->actingAs($this->admin)->post(route('configurazioni.info'), ['nome' => 'Cambiato', 'email' => 'c@example.com', 'tipo_ente' => $tipo])
+                ->assertSessionHasErrors('tipo_ente');
+        }
+        $this->assertSame('aps', $ente()->tipo);
+        $this->assertSame($nome, $this->associazione->fresh()->nome);
+
+        $this->actingAs($this->admin)->post(route('configurazioni.info'), ['nome' => 'Cambiato', 'email' => 'c@example.com', 'tipo_ente' => 'odv'])->assertSessionHasNoErrors();
+        $this->assertSame('odv', $ente()->tipo);
+        $this->assertSame('forfettario', $ente()->regime_fiscale);
+
+        // Chi non gestisce le impostazioni non lo cambia
+        $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $this->actingAs($operatore)->post(route('configurazioni.info'), ['nome' => 'X', 'email' => 'x@example.com', 'tipo_ente' => 'aps'])->assertForbidden();
+        $this->assertSame('odv', $ente()->tipo);
     }
 
     public function test_upload_logo_valido(): void

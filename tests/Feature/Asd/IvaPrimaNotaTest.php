@@ -608,4 +608,66 @@ class IvaPrimaNotaTest extends TestCase
             ->assertOk()
             ->assertViewHas('riepilogo', fn ($r) => $r->dal->toDateString() === '2026-01-01');
     }
+
+    public function test_il_riepilogo_si_scarica_in_csv_con_gli_stessi_numeri(): void
+    {
+        $bar = $this->categoria();
+        $acquisti = $this->categoria(['nome' => 'Forniture', 'tipo' => CategoriaMovimento::TIPO_USCITA, 'detraibilita_iva' => 50]);
+        $this->movimento($bar, 122, ['data' => '2026-02-10', 'descrizione' => '=SOMMA(A1)']);
+        $this->movimento($acquisti, 61, ['data' => '2026-05-20', 'descrizione' => 'Caffè; "tazzine"']);
+        $this->movimento($bar, 244, ['data' => '2025-12-31', 'descrizione' => 'Fuori periodo']);
+        $this->movimento($this->categoria(['nome' => 'Contributi', 'natura' => AsdFiscoSettings::NATURA_ISTITUZIONALE, 'aliquota_iva' => null]), 500, ['data' => '2026-05-21', 'descrizione' => 'Senza IVA']);
+        $periodo = ['dal' => '2026-01-01', 'al' => '2026-12-31'];
+
+        // Il pulsante porta al file con lo stesso periodo
+        $this->come()->get(route('riepilogo-iva.index', $periodo + ['per' => 'mese']))->assertOk()
+            ->assertSee(route('riepilogo-iva.export', $periodo + ['per' => 'mese']));
+
+        $risposta = $this->come()->get(route('riepilogo-iva.export', $periodo))->assertOk()->assertDownload('riepilogo-iva-2026-01-01-2026-12-31.csv');
+        $csv = $risposta->streamedContent();
+        $this->assertStringStartsWith("\xEF\xBB\xBF", $csv);
+        $righe = array_map(fn (string $riga): array => str_getcsv($riga, ';', '"', ''), explode("\n", trim(substr($csv, 3))));
+
+        foreach ([
+            ['Riepilogo IVA', 'dal 01/01/2026', 'al 31/12/2026'],
+            // Chi riceve il file senza la pagina legge che il saldo vale solo nel regime ordinario
+            ['Nota', 'Riepilogo di controllo, da far verificare al consulente. Il saldo presuppone il regime IVA ordinario: con il regime forfettario della legge 398/1991 non vale.'],
+            ['IVA sulle vendite', '22,00'],
+            ['IVA sugli acquisti', '11,00'],
+            ['di cui detraibile', '5,50'],
+            ['di cui indetraibile', '5,50'],
+            ['Saldo (positivo = a debito)', '16,50'],
+            ['1° trimestre 2026', '22,00', '0,00', '0,00', '22,00'],
+            ['2° trimestre 2026', '0,00', '11,00', '5,50', '-5,50'],
+            ['Vendite', 'IVA 22%', '1', '122,00', '100,00', '22,00', ''],
+            ['Acquisti', 'IVA 22%', '1', '61,00', '50,00', '11,00', '5,50'],
+            // Una descrizione che comincia con = non diventa una formula nel foglio di calcolo
+            ['10/02/2026', 'Entrata', 'Bar', "'=SOMMA(A1)", 'IVA 22%', '122,00', '100,00', '22,00', ''],
+            ['20/05/2026', 'Uscita', 'Forniture', 'Caffè; "tazzine"', 'IVA 22%', '61,00', '50,00', '11,00', '5,50'],
+        ] as $attesa) {
+            $this->assertContains($attesa, $righe, implode(' | ', $attesa));
+        }
+        $this->assertStringNotContainsString('Fuori periodo', $csv);
+        $this->assertStringNotContainsString('Senza IVA', $csv);
+        $this->assertDatabaseHas('activity_log', ['event' => 'esportato', 'description' => 'Riepilogo IVA', 'causer_id' => $this->admin->id]);
+
+        // Per mese: una riga per ogni mese del periodo
+        $mensile = $this->come()->get(route('riepilogo-iva.export', $periodo + ['per' => 'mese']))->assertOk()->streamedContent();
+        $this->assertStringContainsString('"Maggio 2026";0,00;11,00;5,50;-5,50', $mensile);
+        $this->assertStringNotContainsString('trimestre 2026', $mensile);
+    }
+
+    public function test_il_csv_dell_iva_segue_i_permessi_e_la_modalita(): void
+    {
+        $altra = Associazione::factory()->create();
+        Movimento::query()->withoutGlobalScopes()->whereKey($this->movimento($this->categoria(), 122, ['descrizione' => 'Altrui'])->id)
+            ->toBase()->update(['associazione_id' => $altra->id]);
+        $this->assertStringNotContainsString('Altrui', $this->come()->get(route('riepilogo-iva.export'))->assertOk()->streamedContent());
+
+        $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $this->come($operatore)->get(route('riepilogo-iva.export'))->assertForbidden();
+
+        $this->associazione->asd()->aggiorna(['attiva' => false]);
+        $this->come()->get(route('riepilogo-iva.export'))->assertNotFound();
+    }
 }

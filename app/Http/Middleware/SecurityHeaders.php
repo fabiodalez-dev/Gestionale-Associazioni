@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\PaginaIncorporata;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -20,7 +21,10 @@ class SecurityHeaders
         $response = $next($request);
 
         $response->headers->set('X-Content-Type-Options', 'nosniff');
-        $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
+        // Le pagine incorporate nel sito dell'associazione le limita frame-ancestors (AppCspPreset)
+        if (PaginaIncorporata::origine($request) === null) {
+            $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
+        }
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'geolocation=(), microphone='.($request->attributes->get(self::MICROFONO) ? '(self)' : '()').', camera=()');
 

@@ -46,7 +46,7 @@
                 <span class="text-muted small ms-2">{{ $posti }} {{ $posti === 1 ? __('posto rimasto') : __('posti rimasti') }}</span>
             @endif
         </p>
-        <a href="{{ route('pubblico.eventi.show', ['associazione' => $associazione->slug, 'evento' => $evento->id]) }}"
+        <a href="{{ route('pubblico.eventi.show', ['associazione' => $associazione->slug, 'evento' => $evento->id] + \App\Support\PaginaIncorporata::versoIntera(request(), $associazione)) }}"
            class="btn btn-outline-primary btn-sm mt-auto stretched-link">{{ __('Dettagli') }}</a>
     </div>
 </div>

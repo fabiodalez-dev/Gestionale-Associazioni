@@ -7,6 +7,7 @@ use App\Models\Associazione;
 use App\Models\Evento;
 use App\Services\Eventi\ImmagineSocialEvento;
 use App\Support\OraItaliana;
+use App\Support\PaginaIncorporata;
 use App\Support\RitornoSito;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -79,6 +80,7 @@ class CatalogoEventiController extends Controller
             'associazione' => $associazione,
             'eventi' => $query->withExists(['tariffe' => fn (Builder $q) => $q->where('attiva', true)->where('extra', false)])->paginate(self::PER_PAGINA)->withQueryString(),
             'filtri' => $filtri,
+            'dentro' => PaginaIncorporata::restaDentro($request, $associazione),
             'filtriAttivi' => $filtri['q'] !== '' || $filtri['periodo'] !== '' || $filtri['prezzo'] !== '' || $filtri['disponibili'],
         ];
 

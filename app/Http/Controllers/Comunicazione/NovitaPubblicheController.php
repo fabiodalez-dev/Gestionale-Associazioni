@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Comunicazione;
 use App\Http\Controllers\Controller;
 use App\Models\Annuncio;
 use App\Models\Associazione;
+use App\Support\PaginaIncorporata;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
@@ -17,11 +19,11 @@ class NovitaPubblicheController extends Controller
     /** Annunci per pagina: il feed RSS lo usa per linkare la pagina giusta. */
     public const PER_PAGINA = 10;
 
-    public function index(Associazione $associazione): View
+    public function index(Request $request, Associazione $associazione): View
     {
         return view('comunicazione.pubblico.novita', [
             'associazione' => $associazione,
-            'annunci' => self::elenco($associazione)->paginate(self::PER_PAGINA),
+            'annunci' => self::elenco($associazione)->paginate(self::PER_PAGINA)->appends(PaginaIncorporata::restaDentro($request, $associazione)),
         ]);
     }
 

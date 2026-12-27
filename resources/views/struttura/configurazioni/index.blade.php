@@ -659,6 +659,7 @@
         {{-- ============ INVITA AL MINI-SITO (f.22) ============ --}}
         @if ($section === 'moduli')
             @include('struttura.configurazioni._moduli')
+            @include('struttura.configurazioni._incorpora')
         @endif
 
         @if ($section === 'google-calendar')

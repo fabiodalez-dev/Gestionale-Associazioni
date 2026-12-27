@@ -42,6 +42,7 @@ use App\Http\Middleware\FrontendPubblico\EnsureAccountValido;
 use App\Http\Middleware\FrontendPubblico\EnsureAccountVerificato;
 use App\Http\Middleware\FrontendPubblico\RisolviTenantPubblico;
 use App\Http\Middleware\FrontendPubblico\RisolviTutela;
+use App\Http\Middleware\PaginaIncorporabile;
 use Illuminate\Support\Facades\Route;
 use Spatie\Honeypot\ProtectAgainstSpam;
 
@@ -97,7 +98,7 @@ Route::prefix('a/{associazione:slug}')
 
         Route::get('/', [HomeController::class, 'show'])->name('home.show');
 
-        Route::get('/eventi', [CatalogoEventiController::class, 'index'])->name('eventi.index');
+        Route::get('/eventi', [CatalogoEventiController::class, 'index'])->middleware(PaginaIncorporabile::class)->name('eventi.index');
         Route::get('/eventi/{evento}', [CatalogoEventiController::class, 'show'])->name('eventi.show');
         Route::get('/eventi/{evento}/immagine-social.png', [CatalogoEventiController::class, 'immagineSocial'])
             ->name('eventi.immagine-social');
@@ -232,15 +233,17 @@ Route::prefix('a/{associazione:slug}')
         |
         */
         Route::get('/iscriviti', [IscrizioneController::class, 'show'])
+            ->middleware(PaginaIncorporabile::class)
             ->name('iscriviti');
 
         Route::post('/iscriviti', [IscrizioneController::class, 'store'])
-            ->middleware([ProtectAgainstSpam::class, 'throttle:5,1'])
+            ->middleware([PaginaIncorporabile::class, ProtectAgainstSpam::class, 'throttle:5,1'])
             ->name('iscriviti.store');
 
         // Dopo l'invio e dopo il clic sul link (issue #212)
         Route::get('/iscriviti/{esito}', [IscrizioneController::class, 'esito'])
             ->whereIn('esito', IscrizioneController::ESITI)
+            ->middleware(PaginaIncorporabile::class)
             ->name('iscriviti.esito');
 
         // Codice fiscale dai dati del modulo (#211): contatore suo, per non

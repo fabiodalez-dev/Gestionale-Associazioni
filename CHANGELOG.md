@@ -23,6 +23,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Plugin, pulsante per ogni evento** (#291): con `azioneEvento()` un plugin aggiunge una sua pagina fra le azioni di ogni evento, per esempio la scheda tecnica di un'escursione ([guida](docs/PLUGIN.md)).
 - **Dati dei partecipanti e presa visione** (#291): da «Eventi → Dati dei partecipanti» si sceglie, evento per evento, di chiedere a chi prenota nome e cognome per ogni posto, codice fiscale, data di nascita, un telefono e la conferma di aver letto condizioni o regolamento in PDF. Valgono anche per la lista d'attesa e per i minori prenotati dal tutore. L'elenco si esporta in CSV e lo vede solo chi può modificare l'evento; dopo il tempo scelto in «Conservazione dei dati» si può cancellare.
 - **Ritorno al tuo sito dopo donazioni e prenotazioni** (#289): come per l'iscrizione, alla fine c'è il pulsante «Torna al sito dell'associazione». Con `?ritorno=` nel link si torna alla pagina di partenza; per gli eventi vale anche passando da accesso e pagamento.
+- **Le pagine pubbliche dentro il tuo sito** (#289): eventi, comunicazioni, trasparenza e modulo di iscrizione si possono mostrare in una pagina del sito dell'associazione, senza menu e con l'altezza giusta. Il codice da incollare è in «Impostazioni → Moduli pubblici». Funziona solo dal sito scritto lì; accesso, area soci e pannello restano chiusi. Prenotazioni e donazioni si aprono a pagina intera.
 
 ### Correzioni
 

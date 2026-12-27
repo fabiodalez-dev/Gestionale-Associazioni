@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Eventi\DocumentiEventoController;
 use App\Http\Controllers\Relazioni\AmbasciatoriController;
 use App\Http\Controllers\Relazioni\BilancioSocialeController;
 use App\Http\Controllers\Relazioni\ContattoEsternoController;
@@ -75,6 +76,9 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         ->name('eventi.galleria.destroy');
     Route::post('/eventi/{evento}/galleria/visibilita', [GalleriaEventoController::class, 'toggleVisibilita'])
         ->name('eventi.galleria.visibilita');
+    Route::post('/eventi/{evento}/documenti', [DocumentiEventoController::class, 'store'])->name('eventi.documenti.store');
+    Route::get('/eventi/{evento}/documenti/{media}', [DocumentiEventoController::class, 'apri'])->whereNumber('media')->name('eventi.documenti.apri');
+    Route::delete('/eventi/{evento}/documenti/{media}', [DocumentiEventoController::class, 'destroy'])->whereNumber('media')->name('eventi.documenti.destroy');
 
     // ---- f.25 Statistiche annuali ("Anno in cifre") ----
     Route::get('/statistiche-annuali', [StatisticheAnnualiController::class, 'index'])
@@ -109,6 +113,7 @@ Route::prefix('a/{associazione:slug}')
     ->group(function (): void {
         Route::get('/eventi/{evento}/galleria/{media}/file', [GalleriaEventoController::class, 'serviPubblico'])
             ->name('eventi.galleria.file');
+        Route::get('/eventi/{evento}/documenti/{media}', [DocumentiEventoController::class, 'apriPubblico'])->whereNumber('media')->name('eventi.documenti.apri');
     });
 
 /*

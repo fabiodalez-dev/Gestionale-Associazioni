@@ -54,6 +54,11 @@ class Evento extends Model implements HasMedia
     /** Numero massimo di foto nella galleria (f.24). */
     public const GALLERIA_MAX_FOTO = 20;
 
+    /** PDF da leggere o scaricare nella pagina dell'evento (#291). */
+    public const COLLEZIONE_DOCUMENTI = 'documenti';
+
+    public const DOCUMENTI_MAX = 10;
+
     protected $table = 'eventi';
 
     /**
@@ -502,6 +507,8 @@ class Evento extends Model implements HasMedia
             ->useDisk('media_private')
             ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp'])
             ->onlyKeepLatest(self::GALLERIA_MAX_FOTO);
+        // Stesso disco privato: li serve solo DocumentiEventoController
+        $this->addMediaCollection(self::COLLEZIONE_DOCUMENTI)->useDisk('media_private')->acceptsMimeTypes(['application/pdf']);
     }
 
     public function registerMediaConversions(?Media $media = null): void

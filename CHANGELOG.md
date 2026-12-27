@@ -19,6 +19,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Banca, rimborsi ai volontari** (#290): per le uscite dell'estratto conto si propongono anche i rimborsi approvati da pagare con lo stesso importo. La proposta è sicura solo se la riga riporta nome e cognome del volontario; abbinandola il rimborso risulta pagato alla data della banca.
 - **Banca, «Registra come donazione»** (#290): un bonifico spontaneo diventa una donazione, con importo e data della banca, e quindi entra nel riepilogo annuale e nel file per il 730. Nome e codice fiscale sono proposti se la riga li riporta o se riconosce un socio, e li conferma chi registra.
 - **Banca, conti separati** (#290): l'estratto si importa su un conto, scelto o riconosciuto dall'IBAN degli XML CAMT.053, e ciò che si abbina o si registra va su quel conto. Con più conti, per i CSV e gli Excel il conto va scelto. I movimenti che stanno su un altro conto si propongono lo stesso, con il suo nome e mai come sicuri, anche quelli di distinte SEPA e pagamenti unici. Due addebiti uguali su conti diversi non sono più presi per doppioni. Si legge anche il CSV delle attività di PayPal, con la commissione in una riga a parte.
+- **Documenti PDF negli eventi** (#291): da «Eventi → Foto e documenti» si caricano fino a 10 PDF, per esempio programma, scheda dell'uscita e regolamento. Si aprono dalla pagina pubblica dell'evento, solo se è pubblicato, e non finiscono in Trasparenza.
 
 ### Correzioni
 

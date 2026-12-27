@@ -1,11 +1,11 @@
 @extends('layouts.app')
 
-@section('title', 'Galleria — '.$evento->titolo)
+@section('title', 'Foto e documenti — '.$evento->titolo)
 
 @section('content')
     <div class="d-flex justify-content-between flex-wrap align-items-center pt-3 pb-2 mb-3 border-bottom">
         <div>
-            <h1 class="h2"><i class="bi bi-images me-2"></i>Galleria foto</h1>
+            <h1 class="h2"><i class="bi bi-images me-2"></i>Foto e documenti</h1>
             <p class="text-muted mb-0">{{ $evento->titolo }} — {{ $evento->data_evento?->format('d/m/Y') }}</p>
         </div>
         <a href="{{ route('eventi.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Eventi</a>
@@ -34,6 +34,35 @@
                             <i class="bi bi-upload me-1"></i>Carica
                         </button>
                     </form>
+                </div>
+            </div>
+
+            {{-- PDF nella pagina pubblica --}}
+            <div class="card mb-3">
+                <div class="card-header"><i class="bi bi-file-earmark-pdf me-2"></i>Documenti PDF</div>
+                <ul class="list-group list-group-flush">
+                    @foreach ($documenti as $documento)
+                        <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                            <a href="{{ route('eventi.documenti.apri', [$evento, $documento->id]) }}" target="_blank" rel="noopener" class="text-break">{{ \App\Http\Controllers\AllegatiController::nomeAllegato($documento) }}</a>
+                            @can('update', $evento)
+                                <form method="POST" action="{{ route('eventi.documenti.destroy', [$evento, $documento->id]) }}" data-conferma="Eliminare questo documento?">
+                                    @csrf @method('DELETE')
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Elimina"><i class="bi bi-trash"></i><span class="visually-hidden">Elimina {{ \App\Http\Controllers\AllegatiController::nomeAllegato($documento) }}</span></button>
+                                </form>
+                            @endcan
+                        </li>
+                    @endforeach
+                </ul>
+                <div class="card-body">
+                    <p class="small text-muted">Programma, scheda dell'uscita, regolamento: chiunque li apre dalla pagina pubblica quando l'evento è pubblicato. Al massimo {{ \App\Models\Evento::DOCUMENTI_MAX }}, 10 MB ciascuno.</p>
+                    @can('update', $evento)
+                        <form method="POST" action="{{ route('eventi.documenti.store', $evento) }}" enctype="multipart/form-data">
+                            @csrf
+                            <label class="visually-hidden" for="documenti">Documenti PDF</label>
+                            <input type="file" class="form-control mb-2 @if ($errors->hasAny(['documenti', 'documenti.*'])) is-invalid @endif" id="documenti" name="documenti[]" accept="application/pdf" multiple required>
+                            <button type="submit" class="btn btn-primary w-100"><i class="bi bi-upload me-1"></i>Carica i documenti</button>
+                        </form>
+                    @endcan
                 </div>
             </div>
 

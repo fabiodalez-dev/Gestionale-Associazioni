@@ -126,11 +126,14 @@ public function boot(Agganci $agganci): void
 | `voceMenu(titolo, rotta, permesso, icona)` | menu laterale, gruppo «Plugin» | `GET` senza parametri |
 | `azioneSocio(titolo, rotta, permesso, icona)` | scheda del socio | `GET` con `{socio}` |
 | `azioneElencoSoci(titolo, rotta, permesso, icona)` | elenco dei soci, su quelli scelti | `POST` |
+| `azioneEvento(titolo, rotta, permesso, icona)` | elenco degli eventi, fra le azioni di ognuno | `GET` con `{evento}` |
 | `sezioneImpostazioni(titolo, rotta, permesso)` | Configurazioni, «Altre configurazioni» | `GET` senza parametri |
 
 Le configurazioni le aprono solo gli amministratori dell'associazione: se il permesso di `sezioneImpostazioni` va anche ad altri ruoli, metti un collegamento anche in una pagina del plugin.
 
-L'icona è una di [Bootstrap Icons](https://icons.getbootstrap.com). Le voci compaiono solo a chi ha il permesso, ma la pagina deve controllarlo da sé, con `can:`.
+L'icona è una di [Bootstrap Icons](https://icons.getbootstrap.com). `azioneEvento` c'è dalla 0.19.0: se lo usi, metti `"gestionale_da": "0.19.0"`. Il pulsante lo vedono gli operatori, non chi guarda la pagina pubblica dell'evento.
+
+Le voci compaiono solo a chi ha il permesso, ma la pagina deve controllarlo da sé, con `can:`.
 
 Le pagine di un plugin, ovunque le registri, le sue voci e i permessi `plugin.<nome>.…` tengono già conto delle [associazioni scelte](#solo-in-alcune-associazioni). Ciò che gira da solo no: comandi pianificati, eventi e lavori in coda devono chiederlo a `DoveAttivo`.
 

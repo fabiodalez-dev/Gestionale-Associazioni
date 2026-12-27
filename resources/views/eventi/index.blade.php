@@ -145,6 +145,9 @@
                                                 <i class="bi bi-images"></i>
                                             </a>
                                         @endif
+                                        @foreach ($azioniPlugin[$evento->id] ?? [] as $voce)
+                                            <a href="{{ $voce['url'] }}" class="btn btn-outline-primary" title="{{ $voce['titolo'] }}"><i class="bi {{ $voce['icona'] }}"></i><span class="visually-hidden">{{ $voce['titolo'] }}</span></a>
+                                        @endforeach
                                         @if (Route::has('eventi.ics'))
                                             <a href="{{ route('eventi.ics', $evento) }}" class="btn btn-outline-secondary" title="Esporta .ics">
                                                 <i class="bi bi-calendar-plus"></i>

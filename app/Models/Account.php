@@ -205,6 +205,7 @@ class Account extends Authenticatable implements ExportsPersonalData, MustVerify
             RichiestaConsultazione::allTenants()->where('account_id', $this->id)->where('da_tutore', true)->update(['richiedente' => 'Tutore']);
             RichiestaRecesso::allTenants()->where('account_id', $this->id)->where('da_tutore', true)->update(['richiedente' => null]);
             PresaVisione::allTenants()->where('account_id', $this->id)->update(['confermata_da' => null]);
+            Prenotazione::togliPartecipanti(Prenotazione::allTenants()->where('account_id', $this->id));
 
             $this->forceFill([
                 'nome' => 'Account',

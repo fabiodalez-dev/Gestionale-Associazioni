@@ -114,6 +114,8 @@ class Evento extends Model implements HasMedia
         'avviso_cambio',
         // Modello dell'attestato di partecipazione
         'attestato',
+        // Dati di chi partecipa e presa visione, chiesti alla prenotazione
+        'dati_partecipanti',
     ];
 
     /** Ciò che si vede su un calendario: se cambia, i calendari sostituiscono la voce. */
@@ -176,7 +178,44 @@ class Evento extends Model implements HasMedia
             'rinvio_entro' => 'date',
             'revisione' => 'integer',
             'attestato' => 'array',
+            'dati_partecipanti' => 'array',
         ];
+    }
+
+    /**
+     * Che cosa chiede l'evento a chi prenota (#291).
+     *
+     * @return array{raccogli: bool, codice_fiscale: bool, data_nascita: bool, telefono: bool, presa_visione: string, documento_id: int|null}
+     */
+    public function datiPartecipanti(): array
+    {
+        $scelte = is_array($this->dati_partecipanti) ? $this->dati_partecipanti : [];
+        $raccogli = (bool) ($scelte['raccogli'] ?? false);
+
+        return [
+            'raccogli' => $raccogli,
+            'codice_fiscale' => $raccogli && ($scelte['codice_fiscale'] ?? false),
+            'data_nascita' => $raccogli && ($scelte['data_nascita'] ?? false),
+            'telefono' => (bool) ($scelte['telefono'] ?? false),
+            'presa_visione' => trim((string) ($scelte['presa_visione'] ?? '')),
+            'documento_id' => isset($scelte['documento_id']) ? (int) $scelte['documento_id'] : null,
+        ];
+    }
+
+    /** Prima di prenotare c'è la pagina dei dati di chi partecipa o delle condizioni da accettare? */
+    public function chiedeDati(): bool
+    {
+        $chiede = $this->datiPartecipanti();
+
+        return $chiede['raccogli'] || $chiede['telefono'] || $chiede['presa_visione'] !== '';
+    }
+
+    /** Il PDF da leggere prima di confermare la presa visione. */
+    public function regolamento(): ?Media
+    {
+        $id = $this->datiPartecipanti()['documento_id'];
+
+        return $id === null ? null : $this->getMedia(self::COLLEZIONE_DOCUMENTI)->firstWhere('id', $id);
     }
 
     /** Annullato, ma ancora visibile con l'avviso (diverso dall'evento nel cestino). */

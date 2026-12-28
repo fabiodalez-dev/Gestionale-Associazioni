@@ -216,6 +216,9 @@
                                 @endif
                             </button>
                         </form>
+                        @if ($evento->chiedeDati())
+                            <p class="text-muted small mt-2 mb-0">{{ __('Dopo aver scelto i posti ti chiederemo gli ultimi dati per la prenotazione.') }}</p>
+                        @endif
                         @if ($evento->richiede_approvazione)
                             <p class="text-muted small mt-2 mb-0">
                                 {{ __('Le prenotazioni richiedono l\'approvazione dell\'associazione: riceverai un\'email con l\'esito.') }}

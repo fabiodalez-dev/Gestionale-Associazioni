@@ -25,6 +25,7 @@ use App\Models\MandatoSepa;
 use App\Models\MovimentoIngresso;
 use App\Models\PagamentoCumulativo;
 use App\Models\Prenotazione;
+use App\Models\PrenotazionePartecipante;
 use App\Models\PrenotazioneSpazio;
 use App\Models\PresaVisione;
 use App\Models\Proposta;
@@ -287,6 +288,7 @@ class DatiPersonali
                     'data_evento' => $p->evento === null ? null : OraItaliana::istante($p->evento->data_evento)->toIso8601String(),
                     'luogo' => $p->evento?->luogo,
                     'tariffe' => $p->righe()->withoutGlobalScopes()->get()->map->only(['nome', 'prezzo', 'quantita'])->all(),
+                    'partecipanti' => $p->partecipanti()->withoutGlobalScopes()->get()->map(fn (PrenotazionePartecipante $c) => $this->riga($c, [], ['prenotazione_id']))->all(),
                     'acconto_e_saldo' => $p->pagamenti()->withoutGlobalScopes()->get()->map->only(['tipo', 'importo', 'entro', 'pagato_at'])->all(),
                     'rimborsi' => $p->rimborsi()->withoutGlobalScopes()->get()->map->only(['importo', 'stato', 'metodo', 'rimborsato_il'])->all(),
                 ], ['qr_token', 'gateway_transaction_id', 'checkin_utente_id', 'approvata_da']))

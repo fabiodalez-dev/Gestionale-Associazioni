@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
+use Illuminate\Support\Carbon;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -228,6 +229,7 @@ class Prenotazione extends Model implements Pagabile
             'annullata_at' => 'datetime',
             'checkin_at' => 'datetime',
             'rinvio_risposta_at' => 'datetime',
+            'presa_visione' => 'array',
         ];
     }
 
@@ -401,6 +403,31 @@ class Prenotazione extends Model implements Pagabile
     public function getImporto(): float
     {
         return (float) $this->importo_totale;
+    }
+
+    /** Giorno e ora italiani in cui chi prenota ha confermato di aver letto le condizioni. */
+    public function presaVisioneIl(): ?string
+    {
+        $il = $this->presa_visione['il'] ?? null;
+
+        return is_string($il) ? Carbon::parse($il)->timezone('Europe/Rome')->format('d/m/Y H:i') : null;
+    }
+
+    /**
+     * Cancella i dati di chi ha partecipato e il telefono lasciato per l'uscita; la prenotazione resta.
+     *
+     * @param  Builder<self>  $prenotazioni
+     */
+    public static function togliPartecipanti(Builder $prenotazioni): void
+    {
+        PrenotazionePartecipante::allTenants()->whereIn('prenotazione_id', (clone $prenotazioni)->select('prenotazioni.id'))->toBase()->delete();
+        (clone $prenotazioni)->toBase()->update(['telefono' => null]);
+    }
+
+    /** @return HasMany<PrenotazionePartecipante, $this> */
+    public function partecipanti(): HasMany
+    {
+        return $this->hasMany(PrenotazionePartecipante::class, 'prenotazione_id')->orderBy('posto');
     }
 
     /** @return HasMany<PrenotazioneRiga, $this> */

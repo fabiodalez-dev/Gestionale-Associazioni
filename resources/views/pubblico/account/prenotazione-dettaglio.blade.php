@@ -73,6 +73,14 @@
                         <dd class="col-7">{{ $prenotazione->posti }}
                             @if ((float) $prenotazione->importo_totale <= 0 && $prenotazione->righe->isNotEmpty()) @include('pubblico.prenotazioni._righe') @endif
                         </dd>
+                        @if ($prenotazione->partecipanti->isNotEmpty())
+                            <dt class="col-5">{{ __('Partecipanti') }}</dt>
+                            <dd class="col-7">{{ $prenotazione->partecipanti->map(fn ($p) => $p->nome.' '.$p->cognome)->implode(', ') }}</dd>
+                        @endif
+                        @if ($prenotazione->presaVisioneIl() !== null)
+                            <dt class="col-5">{{ __('Presa visione') }}</dt>
+                            <dd class="col-7">{{ __('Condizioni confermate il :data', ['data' => $prenotazione->presaVisioneIl()]) }}</dd>
+                        @endif
                         <dt class="col-5">{{ __('Prenotata il') }}</dt>
                         <dd class="col-7">{{ $prenotazione->created_at?->format('d/m/Y H:i') }}</dd>
                         @if ($prenotazione->checkin_at !== null)

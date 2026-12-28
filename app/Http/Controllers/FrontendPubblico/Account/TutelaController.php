@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\FrontendPubblico\Account;
 
+use App\Http\Controllers\Concerns\ChiedeDatiPartecipanti;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\FrontendPubblico\PrenotaEventoRequest;
 use App\Models\Account;
@@ -9,6 +10,7 @@ use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\Prenotazione;
 use App\Models\Tutela;
+use App\Services\Prenotazioni\DatiPartecipanti;
 use App\Services\Prenotazioni\PrenotazioneException;
 use App\Services\Prenotazioni\PrenotazioneService;
 use App\Support\OraItaliana;
@@ -18,6 +20,8 @@ use Illuminate\Http\Request;
 
 class TutelaController extends Controller
 {
+    use ChiedeDatiPartecipanti;
+
     public function index(Request $request, Associazione $associazione): View
     {
         $account = $request->user('account');
@@ -56,12 +60,38 @@ class TutelaController extends Controller
         $rapporto = $request->attributes->get(Tutela::class);
         $evento = Evento::forAssociazione($associazione->id)->pubblicati()->findOrFail($evento);
 
+        if ($evento->chiedeDati() && ! $request->boolean('dati')) {
+            return redirect()->route('pubblico.account.tutele.partecipanti', [$associazione->slug, $tutela, $evento->id] + $this->sceltaPosti($request));
+        }
+        $dati = $evento->chiedeDati() ? app(DatiPartecipanti::class)->valida($request, $evento) : null;
+
         try {
-            $prenotazione = $service->crea($account, $evento, 1, $rapporto, $request->tariffe());
+            $prenotazione = $service->crea($account, $evento, 1, $rapporto, $request->tariffe(), $dati);
         } catch (PrenotazioneException $e) {
             return back()->withErrors(['evento' => $e->getMessage()])->withInput();
         }
 
         return redirect()->route('pubblico.prenotazioni.esito', [$associazione->slug, $prenotazione->id]);
+    }
+
+    /** Dati del minore e condizioni da accettare, prima di prenotare il suo posto. */
+    public function partecipanti(PrenotaEventoRequest $request, Associazione $associazione, string $tutela, string $evento): View|RedirectResponse
+    {
+        /** @var Account $account */
+        $account = $request->user('account');
+        /** @var Tutela $rapporto */
+        $rapporto = $request->attributes->get(Tutela::class);
+        abort_if($rapporto->socio === null, 404);
+        $evento = Evento::forAssociazione($associazione->id)->pubblicati()->findOrFail($evento);
+
+        $elenco = route('pubblico.account.tutele.prenotazioni', [$associazione->slug, $tutela]);
+        if (! $evento->chiedeDati()) {
+            return redirect($elenco);
+        }
+        try {
+            return $this->paginaDati($request, $associazione, $evento, $account, $rapporto->socio, route('pubblico.account.tutele.prenota', [$associazione->slug, $tutela, $evento->id]), $elenco);
+        } catch (PrenotazioneException $e) {
+            return redirect($elenco)->withErrors(['evento' => $e->getMessage()]);
+        }
     }
 }

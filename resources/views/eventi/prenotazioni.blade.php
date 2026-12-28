@@ -35,6 +35,9 @@
                 <i class="bi bi-download me-1"></i>Esporta CSV
             </a>
             @can('update', $evento)
+                @if ($evento->chiedeDati())
+                    <a href="{{ route('eventi.dati-partecipanti.show', $evento) }}" class="btn btn-outline-secondary"><i class="bi bi-person-vcard me-1"></i>Dati dei partecipanti</a>
+                @endif
                 <a href="{{ route('eventi.cambio.show', $evento) }}" class="btn btn-outline-secondary"><i class="bi bi-calendar-x me-1"></i>Annulla o rinvia</a>
             @endcan
             <form method="POST" action="{{ route('eventi.prenotazioni.promuovi', $evento) }}" class="m-0"

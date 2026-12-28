@@ -1815,6 +1815,7 @@ CREATE TABLE `eventi` (
   `avviso_cambio` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `revisione` int unsigned NOT NULL DEFAULT '0',
   `attestato` json DEFAULT NULL,
+  `dati_partecipanti` json DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `eventi_associazione_id_index` (`associazione_id`),
   KEY `eventi_assoc_stato_data_index` (`associazione_id`,`stato_pubblicazione`,`data_evento`),
@@ -3214,6 +3215,26 @@ CREATE TABLE `preferenze_riepilogo` (
   CONSTRAINT `preferenze_riepilogo_utente_id_foreign` FOREIGN KEY (`utente_id`) REFERENCES `utenti` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `prenotazione_partecipanti`;
+CREATE TABLE `prenotazione_partecipanti` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `prenotazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `posto` tinyint unsigned NOT NULL,
+  `nome` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `cognome` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `codice_fiscale` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `data_nascita` date DEFAULT NULL,
+  `tariffa` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `prenotazione_partecipanti_associazione_id_foreign` (`associazione_id`),
+  KEY `prenotazione_partecipanti_prenotazione_id_foreign` (`prenotazione_id`),
+  CONSTRAINT `prenotazione_partecipanti_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `prenotazione_partecipanti_prenotazione_id_foreign` FOREIGN KEY (`prenotazione_id`) REFERENCES `prenotazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `prenotazione_righe`;
 CREATE TABLE `prenotazione_righe` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -3268,6 +3289,8 @@ CREATE TABLE `prenotazioni` (
   `pagata_da_account_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `rinvio_risposta` varchar(12) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `rinvio_risposta_at` datetime DEFAULT NULL,
+  `telefono` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `presa_visione` json DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `prenotazioni_associazione_id_codice_unique` (`associazione_id`,`codice`),
   UNIQUE KEY `prenotazioni_qr_token_unique` (`qr_token`),
@@ -5731,6 +5754,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_28_030001_add_ammesso_per_anno_to_soci_table', 1),
 ('2026_12_29_010001_add_rate_scelte_to_piani_abbonamento_table', 1),
 ('2026_12_29_020001_add_su_carta_to_rimborsi_spese_table', 1),
-('2026_12_29_030001_add_conto_id_to_righe_banca_table', 1);
+('2026_12_29_030001_add_conto_id_to_righe_banca_table', 1),
+('2026_12_29_040001_create_prenotazione_partecipanti_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

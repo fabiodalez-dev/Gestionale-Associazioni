@@ -253,7 +253,7 @@ class RimborsiSegreteriaTest extends TestCase
         $this->assertSame(0, RimborsoSpese::query()->count());
 
         // Ai limiti si registra, con i centesimi giusti
-        $this->registra($socio, array_fill(0, 30, $this->voce(0.07, false)), ['file' => array_fill(0, 10, $this->pdf('scontrino.pdf'))])->assertSessionHasNoErrors();
+        $this->registra($socio, array_fill(0, 30, $this->voce(0.07, false)), ['file' => array_map(fn (int $i): UploadedFile => $this->pdf("scontrino-{$i}.pdf"), range(1, 10))])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame(['2.10', 11], [RimborsoSpese::query()->sole()->totale, RimborsoSpese::query()->sole()->getMedia('allegati')->count()]);
     }
 

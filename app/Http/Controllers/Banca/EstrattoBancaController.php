@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Banca;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Economia\DonazioneAdminController;
 use App\Models\CategoriaMovimento;
+use App\Models\Conto;
 use App\Models\Donazione;
 use App\Models\RigaBanca;
 use App\Models\Utente;
@@ -36,12 +37,13 @@ class EstrattoBancaController extends Controller
 
         $stato = $request->query('stato');
         $stato = is_string($stato) && isset(RigaBanca::STATI[$stato]) ? $stato : RigaBanca::STATO_NUOVA;
-        $righe = RigaBanca::query()->with(['movimento', 'distinta', 'pagamentoCumulativo'])->where('stato', $stato)->orderByDesc('data')->orderBy('id')->paginate(25)->withQueryString();
+        $righe = RigaBanca::query()->with(['movimento', 'conto', 'distinta', 'pagamentoCumulativo'])->where('stato', $stato)->orderByDesc('data')->orderBy('id')->paginate(25)->withQueryString();
         $this->abbinamento->preparaCategorie((string) session('associazione_id'));
 
         return view('banca.index', [
             'righe' => $righe,
             'stato' => $stato,
+            'conti' => Conto::query()->where('attivo', true)->where('tipo', '!=', Conto::CASSA)->orderBy('nome')->get(),
             'conteggi' => RigaBanca::query()->toBase()->selectRaw('stato, count(*) as totale')->groupBy('stato')->pluck('totale', 'stato'),
             'proposte' => $stato === RigaBanca::STATO_NUOVA ? $this->abbinamento->proposte(collect($righe->items())) : [],
             'donatori' => $stato === RigaBanca::STATO_NUOVA && Gate::allows('create', Donazione::class) ? $this->abbinamento->donatori(collect($righe->items())) : [],
@@ -53,16 +55,23 @@ class EstrattoBancaController extends Controller
     {
         $this->authorize('create', RigaBanca::class);
 
-        $request->validate(['file' => ['required', 'file', 'max:5120', 'extensions:xml,csv,txt,xlsx,xls']]);
+        $dati = $request->validate([
+            'file' => ['required', 'file', 'max:5120', 'extensions:xml,csv,txt,xlsx,xls'],
+            'conto_id' => ['nullable', 'uuid'],
+        ]);
+        $conto = filled($dati['conto_id'] ?? null) ? Conto::query()->where('tipo', '!=', Conto::CASSA)->findOrFail($dati['conto_id']) : null;
         $file = $request->file('file');
 
         try {
-            $esito = $this->abbinamento->importa($lettura->leggi((string) $file->getRealPath(), $file->getClientOriginalExtension()), $file->getClientOriginalName());
+            $esito = $this->abbinamento->importa($lettura->leggi((string) $file->getRealPath(), $file->getClientOriginalExtension()), $file->getClientOriginalName(), $this->utente($request), $conto);
         } catch (InvalidArgumentException $e) {
             throw ValidationException::withMessages(['file' => $e->getMessage()]);
         }
 
-        return redirect()->route('banca.index')->with('success', $esito['nuove'].' righe importate'.($esito['doppie'] > 0 ? ', '.$esito['doppie'].' già presenti' : '').'.');
+        $risposta = redirect()->route('banca.index')->with('success', $esito['nuove'].' righe importate'.($esito['doppie'] > 0 ? ', '.$esito['doppie'].' già presenti' : '').'.');
+
+        return $esito['spostati'] === 0 ? $risposta : $risposta->with('warning', 'Alcune righe erano già abbinate ma senza conto: '
+            .($esito['spostati'] === 1 ? 'un movimento di prima nota è passato' : $esito['spostati'].' movimenti di prima nota sono passati').' sul conto dell\'estratto. Se il conto non è quello giusto, correggili in prima nota.');
     }
 
     public function abbina(Request $request, RigaBanca $riga): RedirectResponse

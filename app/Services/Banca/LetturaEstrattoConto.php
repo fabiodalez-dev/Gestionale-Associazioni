@@ -13,10 +13,11 @@ use Throwable;
 
 /**
  * Legge l'estratto conto scaricato dalla banca: XML ISO 20022 (CAMT.053),
- * CSV o Excel. Nei fogli cerca da sola la riga delle intestazioni, perché
+ * CSV o Excel, anche quello delle attività di PayPal. Nei fogli cerca da sola la riga delle intestazioni, perché
  * ogni banca ne usa di diverse e mette prima i dati del conto.
  *
- * @phpstan-type Riga array{data: string, importo: float, descrizione: string}
+ * @phpstan-type Riga array{data: string, importo: float, descrizione: string, iban?: string}
+ * @phpstan-type Colonne array{data: int, importo: int|null, entrate: int|null, uscite: int|null, netto: int|null, online: bool, stato: int|null, divisa: int|null, saldo: int|null, descrizioni: list<int>}
  */
 class LetturaEstrattoConto
 {
@@ -27,10 +28,19 @@ class LetturaEstrattoConto
         'data' => ['data contabile', 'data operazione', 'data registrazione', 'data movimento', 'data contab', 'data', 'date', 'booking date'],
         'importo' => ['importo', 'importo eur', 'importo in euro', 'importo euro', 'amount', 'movimento'],
         'entrate' => ['accrediti', 'accredito', 'avere', 'entrate', 'entrata', 'importo avere', 'credito'],
+        'lordo' => ['lordo', 'gross'],
+        'netto' => ['netto', 'net'],
         'uscite' => ['addebiti', 'addebito', 'dare', 'uscite', 'uscita', 'importo dare', 'debito'],
     ];
 
     private const DESCRIZIONI = ['descrizione', 'causale', 'dettagli', 'dettaglio', 'operazione', 'descrizione operazione', 'descrizione estesa', 'descrizione completa', 'description', 'note', 'beneficiario', 'ordinante', 'controparte'];
+
+    /** Colonne in più dei conti online: chi paga e per che cosa. */
+    private const DESCRIZIONI_ONLINE = ['nome', 'name', 'titolo oggetto', 'item title', 'oggetto', 'subject', 'tipo', 'type', 'nota', 'note'];
+
+    /** Stati in cui il denaro non si è mosso, o non ancora: la riga si importa quando è completata. */
+    private const NON_COMPLETATI = ['pending', 'processing', 'created', 'active', 'unverified', 'denied', 'expired', 'voided', 'canceled', 'cancelled', 'removed', 'failed', 'error',
+        'in sospeso', 'in attesa', 'in corso', 'rifiutato', 'rifiutata', 'negato', 'negata', 'scaduto', 'scaduta', 'annullato', 'annullata', 'non riuscito', 'non riuscita'];
 
     /**
      * @return list<Riga>
@@ -81,7 +91,9 @@ class LetturaEstrattoConto
             foreach ($xpath->query(".//*[local-name()='RltdPties']/*[local-name()='".($uscita ? 'Cdtr' : 'Dbtr')."']//*[local-name()='Nm'] | .//*[local-name()='Ustrd'] | *[local-name()='AddtlNtryInf']", $voce) ?: [] as $nodo) {
                 $parti[] = trim($nodo->textContent);
             }
-            $righe[] = ['data' => $data, 'importo' => $uscita ? -$importo : $importo, 'descrizione' => self::descrizione($parti)];
+            // Un file può contenere più conti: l'IBAN è quello dell'estratto in cui sta la voce
+            $iban = strtoupper((string) preg_replace('/\s+/', '', $testo("ancestor::*[*[local-name()='Acct']][1]/*[local-name()='Acct']/*[local-name()='Id']/*[local-name()='IBAN']", $voce)));
+            $righe[] = ['data' => $data, 'importo' => $uscita ? -$importo : $importo, 'descrizione' => self::descrizione($parti)] + ($iban !== '' ? ['iban' => $iban] : []);
         }
 
         return $righe;
@@ -148,7 +160,7 @@ class LetturaEstrattoConto
 
     /**
      * @param  list<mixed>  $riga
-     * @return array{data: int, importo: int|null, entrate: int|null, uscite: int|null, descrizioni: list<int>}|null
+     * @return Colonne|null
      */
     private function colonne(array $riga): ?array
     {
@@ -165,17 +177,28 @@ class LetturaEstrattoConto
         };
 
         [$data, $importo, $entrate, $uscite] = [$trova('data'), $trova('importo'), $trova('entrate'), $trova('uscite')];
+        [$lordo, $netto] = [$trova('lordo'), $trova('netto')];
+        // Conto online: nessun "Importo", ma lordo e netto della commissione
+        $online = $importo === null && ($lordo !== null || $netto !== null);
+        $importo ??= $lordo ?? $netto;
         if ($data === null || ($importo === null && ($entrate === null || $uscite === null))) {
             return null;
         }
+        $una = fn (string ...$possibili): ?int => array_key_first(array_filter($nomi, fn (string $n) => in_array($n, $possibili, true)));
+        $descrizioni = $online ? [...self::DESCRIZIONI, ...self::DESCRIZIONI_ONLINE] : self::DESCRIZIONI;
 
         return ['data' => $data, 'importo' => $importo, 'entrate' => $entrate, 'uscite' => $uscite,
-            'descrizioni' => array_keys(array_filter($nomi, fn (string $n) => in_array($n, self::DESCRIZIONI, true)))];
+            'netto' => $online && $lordo !== null ? $netto : null,
+            'online' => $online,
+            'stato' => $online ? $una('stato', 'status') : null,
+            'divisa' => $online ? $una('valuta', 'currency') : null,
+            'saldo' => $online ? $una('balance impact') : null,
+            'descrizioni' => array_keys(array_filter($nomi, fn (string $n) => in_array($n, $descrizioni, true)))];
     }
 
     /**
      * @param  list<list<mixed>>  $righe
-     * @param  array{data: int, importo: int|null, entrate: int|null, uscite: int|null, descrizioni: list<int>}  $colonne
+     * @param  Colonne  $colonne
      * @return list<Riga>
      */
     private function movimenti(array $righe, array $colonne): array
@@ -190,10 +213,33 @@ class LetturaEstrattoConto
             if ($data === null || round($importo, 2) === 0.0) {
                 continue;
             }
-            $movimenti[] = ['data' => $data, 'importo' => round($importo, 2), 'descrizione' => self::descrizione(array_map(fn (int $c) => trim((string) ($riga[$c] ?? '')), $colonne['descrizioni']))];
+            if ($colonne['online'] && ! $this->contabilizzata($riga, $colonne)) {
+                continue;
+            }
+            $descrizione = self::descrizione(array_map(fn (int $c) => trim((string) ($riga[$c] ?? '')), $colonne['descrizioni']));
+            $movimenti[] = ['data' => $data, 'importo' => round($importo, 2), 'descrizione' => $descrizione];
+            // Chi paga ha versato il lordo, sul conto resta il netto: la differenza è una riga a parte.
+            // Dal netto e non dalla colonna della commissione, che può avere un segno o l'altro
+            $commissione = $colonne['netto'] !== null && filled($riga[$colonne['netto']] ?? null) ? round(self::numero($riga[$colonne['netto']]) - $importo, 2) : 0.0;
+            if ($commissione !== 0.0) {
+                $movimenti[] = ['data' => $data, 'importo' => $commissione, 'descrizione' => mb_substr('Commissione: '.$descrizione, 0, 1000)];
+            }
         }
 
         return $movimenti;
+    }
+
+    /**
+     * Le attività di un conto online elencano anche ciò che non ha mosso euro.
+     *
+     * @param  list<mixed>  $riga
+     * @param  Colonne  $colonne
+     */
+    private function contabilizzata(array $riga, array $colonne): bool
+    {
+        $valore = fn (string $campo): string => $colonne[$campo] === null ? '' : mb_strtolower(trim((string) (is_scalar($riga[$colonne[$campo]] ?? null) ? $riga[$colonne[$campo]] : '')));
+
+        return ! in_array($valore('stato'), self::NON_COMPLETATI, true) && in_array($valore('divisa'), ['', 'eur'], true) && $valore('saldo') !== 'memo';
     }
 
     /** @param  array<int, string>  $parti */

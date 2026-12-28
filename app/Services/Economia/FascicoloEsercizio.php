@@ -227,9 +227,9 @@ class FascicoloEsercizio
 
     private function banca(Esportazione $esportazione, string $dal, string $al): bool
     {
-        $righe = RigaBanca::query()->with('movimento')->whereDate('data', '>=', $dal)->whereDate('data', '<=', $al)->orderBy('data')->orderBy('id')->lazy(500);
-        $this->csv($esportazione, 'estratto-banca', ['Data', 'Importo', 'Descrizione della banca', 'Stato', 'Movimento abbinato'], $righe->map(fn (RigaBanca $r): array => [
-            $r->data->format('d/m/Y'), $this->importo($r->importo), $r->descrizione, RigaBanca::STATI[$r->stato] ?? $r->stato, $r->movimento?->descrizione,
+        $righe = RigaBanca::query()->with(['movimento', 'conto' => fn ($q) => $q->withoutGlobalScope('sede')])->whereDate('data', '>=', $dal)->whereDate('data', '<=', $al)->orderBy('data')->orderBy('id')->lazy(500);
+        $this->csv($esportazione, 'estratto-banca', ['Data', 'Importo', 'Descrizione della banca', 'Stato', 'Movimento abbinato', 'Conto'], $righe->map(fn (RigaBanca $r): array => [
+            $r->data->format('d/m/Y'), $this->importo($r->importo), $r->descrizione, RigaBanca::STATI[$r->stato] ?? $r->stato, $r->movimento?->descrizione, $r->conto?->nome,
         ]));
 
         return true;

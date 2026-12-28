@@ -8,6 +8,7 @@ use App\Models\ContaCassa;
 use App\Models\Conto;
 use App\Models\Giroconto;
 use App\Models\Movimento;
+use App\Models\RigaBanca;
 use App\Rules\Iban;
 use App\Services\Economia\AccreditiOnline;
 use App\Services\Economia\ChiusuraEsercizio;
@@ -73,7 +74,7 @@ class ContoController extends Controller
     public function destroy(Conto $conto): RedirectResponse
     {
         Gate::authorize('delete', $conto);
-        if ($conto->movimenti()->exists() || $conto->conte()->exists() || Giroconto::query()->where('da_conto_id', $conto->id)->orWhere('a_conto_id', $conto->id)->exists()) {
+        if ($conto->movimenti()->exists() || $conto->conte()->exists() || RigaBanca::query()->where('conto_id', $conto->id)->exists() || Giroconto::query()->where('da_conto_id', $conto->id)->orWhere('a_conto_id', $conto->id)->exists()) {
             return back()->with('error', 'Il conto ha già dei movimenti: togli la spunta «Attivo» invece di eliminarlo.');
         }
         $conto->delete();

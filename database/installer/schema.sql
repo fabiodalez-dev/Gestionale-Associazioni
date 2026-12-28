@@ -4051,13 +4051,16 @@ CREATE TABLE `righe_banca` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `pagamento_cumulativo_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `conto_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `righe_banca_associazione_id_impronta_unique` (`associazione_id`,`impronta`),
   KEY `righe_banca_movimento_id_foreign` (`movimento_id`),
   KEY `righe_banca_distinta_id_foreign` (`distinta_id`),
   KEY `righe_banca_associazione_id_stato_data_index` (`associazione_id`,`stato`,`data`),
   KEY `righe_banca_pagamento_cumulativo_id_foreign` (`pagamento_cumulativo_id`),
+  KEY `righe_banca_conto_id_foreign` (`conto_id`),
   CONSTRAINT `righe_banca_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `righe_banca_conto_id_foreign` FOREIGN KEY (`conto_id`) REFERENCES `conti` (`id`) ON DELETE SET NULL,
   CONSTRAINT `righe_banca_distinta_id_foreign` FOREIGN KEY (`distinta_id`) REFERENCES `distinte_sepa` (`id`) ON DELETE SET NULL,
   CONSTRAINT `righe_banca_movimento_id_foreign` FOREIGN KEY (`movimento_id`) REFERENCES `movimenti` (`id`) ON DELETE SET NULL,
   CONSTRAINT `righe_banca_pagamento_cumulativo_id_foreign` FOREIGN KEY (`pagamento_cumulativo_id`) REFERENCES `pagamenti_cumulativi` (`id`) ON DELETE SET NULL
@@ -5727,6 +5730,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_28_020001_create_ambiti_plugin_table', 1),
 ('2026_12_28_030001_add_ammesso_per_anno_to_soci_table', 1),
 ('2026_12_29_010001_add_rate_scelte_to_piani_abbonamento_table', 1),
-('2026_12_29_020001_add_su_carta_to_rimborsi_spese_table', 1);
+('2026_12_29_020001_add_su_carta_to_rimborsi_spese_table', 1),
+('2026_12_29_030001_add_conto_id_to_righe_banca_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

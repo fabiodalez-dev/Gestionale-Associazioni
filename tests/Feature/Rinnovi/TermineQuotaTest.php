@@ -10,6 +10,7 @@ use App\Models\Sede;
 use App\Models\SmtpSetting;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Models\Utente;
 use App\Services\Email\DefaultEmailTemplates;
 use App\Services\Quote\TermineQuota;
 use App\Services\Rinnovi\AperturaAnnoService;
@@ -184,5 +185,37 @@ class TermineQuotaTest extends RinnoviTestCase
         $socio = $this->creaSocio(['stato' => 'Attivo']);
         $this->assertSame(1, app(AperturaAnnoService::class)->apri($this->associazione, 2027));
         $this->assertSame('2027-12-31', $this->scadenza($socio, 2027));
+    }
+
+    public function test_il_comando_rifiuta_un_anno_fuori_dai_limiti(): void
+    {
+        $this->creaSocio(['stato' => 'Attivo']);
+        foreach ([1999, 2101] as $anno) {
+            $this->artisan('rinnovi:apri-anno', ['anno' => $anno])->expectsOutputToContain("Anno non valido: {$anno}")->assertFailed();
+        }
+        $this->assertSame(0, Quota::allTenants()->count());
+        foreach ([2000, 2100] as $anno) {
+            $this->artisan('rinnovi:apri-anno', ['anno' => $anno, '--dry-run' => true])->assertSuccessful();
+        }
+    }
+
+    public function test_senza_un_associazione_scelta_l_apertura_dell_anno_non_parte(): void
+    {
+        $super = Utente::factory()->superAdmin()->create();
+        $this->flushSession();
+        $this->actingAs($super);
+        $this->get(route('rinnovi.apertura-anno.index'))->assertRedirect(route('dashboard'))->assertSessionHas('warning', 'Seleziona prima un\'associazione.');
+        $this->post(route('rinnovi.apertura-anno.genera'), ['anno' => 2027])->assertRedirect(route('dashboard'))->assertSessionHas('warning');
+        $this->assertSame(0, Quota::allTenants()->count());
+    }
+
+    public function test_il_29_febbraio_non_e_un_termine(): void
+    {
+        $dati = ['tipo_scadenza_default' => 'solare', 'giorni_notifica_scadenza' => 30];
+        foreach ([[29, 2, 'Il 29 febbraio non si può scegliere: c\'è solo negli anni bisestili.'], [31, 4, 'Questo giorno non esiste nel mese scelto.']] as [$giorno, $mese, $messaggio]) {
+            $this->post(route('configurazioni.tesseramento'), $dati + ['quota_rinnovo_giorno' => $giorno, 'quota_rinnovo_mese' => $mese])->assertSessionHasErrors(['quota_rinnovo_giorno' => $messaggio]);
+        }
+        $this->post(route('configurazioni.tesseramento'), $dati + ['quota_rinnovo_giorno' => 28, 'quota_rinnovo_mese' => 2])->assertSessionHasNoErrors();
+        $this->assertSame([28, 2], [$this->associazione->fresh()->tesseramento()->quota_rinnovo_giorno, $this->associazione->fresh()->tesseramento()->quota_rinnovo_mese]);
     }
 }

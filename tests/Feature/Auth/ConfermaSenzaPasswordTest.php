@@ -4,12 +4,14 @@ namespace Tests\Feature\Auth;
 
 use App\Models\Associazione;
 use App\Models\Utente;
+use App\Services\Accesso\AccessoGoogle;
 use App\Services\Accesso\AccessoOidc;
 use App\Services\Accesso\SenzaPassword;
 use App\Services\Esportazione\EsportaAssociazione;
 use App\Services\Sistema\CronDiRiserva;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -270,5 +272,45 @@ class ConfermaSenzaPasswordTest extends TestCase
         config(['services.oidc.client_id' => null]);
         $this->get(route('password.confirm'))->assertOk()->assertSee('il servizio con cui entri è spento');
         $this->assertSame([], app(SenzaPassword::class)->servizi($this->utente));
+    }
+
+    public function test_se_il_provider_non_risponde_la_conferma_torna_al_profilo_con_il_motivo(): void
+    {
+        $this->scoperta = ['issuer' => 'https://un-altro.it/'];
+        $this->get('/profilo/oidc/conferma')->assertRedirect(route('profile.show'))->assertSessionHas('error');
+        $this->assertStringContainsString('Faro ID', session('error'));
+        $this->assertFalse(session()->has('auth.password_confirmed_at'));
+    }
+
+    public function test_google_non_conferma_piu_se_intanto_la_verifica_e_stata_attivata(): void
+    {
+        $this->conGoogle();
+        $this->partialMock(AccessoGoogle::class, fn (MockInterface $m) => $m->shouldReceive('identita')->andReturn(['sub' => '123', 'email' => '', 'azione' => 'conferma', 'utente' => $this->utente->id, 'invito' => null]));
+
+        $this->conDoppioFattore();
+        $this->get(route('google.completa'))->assertRedirect(route('profile.show'))->assertSessionHas('error', 'Con Google non puoi più confermare la tua identità: usa il codice dell\'app di verifica.');
+        $this->assertFalse(session()->has('auth.password_confirmed_at'));
+
+        // Prima di attivarla, lo stesso ritorno vale
+        $this->utente->forceFill(['two_factor_secret' => null, 'two_factor_confirmed_at' => null])->save();
+        $this->get(route('google.completa'))->assertSessionHas('auth.password_confirmed_at');
+    }
+
+    public function test_un_segreto_che_non_si_legge_vale_come_codice_sbagliato(): void
+    {
+        $this->conDoppioFattore();
+        // Per esempio dopo un cambio di APP_KEY
+        $this->utente->forceFill(['two_factor_secret' => 'non-cifrato'])->save();
+        app(SenzaPassword::class)->confermata($this->richiesta(), $this->utente, true);
+        $this->post(route('esportazione.store'), ['codice' => '123456'])->assertSessionHasErrors('codice');
+        $this->assertStringContainsString('Codice non corretto', session('errors')->first('codice'));
+    }
+
+    private function richiesta(): Request
+    {
+        $richiesta = Request::create('/');
+        $richiesta->setLaravelSession($this->app['session.store']);
+
+        return $richiesta;
     }
 }

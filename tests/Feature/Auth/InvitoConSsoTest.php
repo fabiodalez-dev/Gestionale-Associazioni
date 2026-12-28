@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use PragmaRX\Google2FA\Google2FA;
+use RuntimeException;
 use Tests\TestCase;
 
 /** Invito accettato con Google o con l'SSO, senza scegliere una password (#306). */
@@ -152,5 +153,23 @@ class InvitoConSsoTest extends TestCase
         $this->assertStringContainsString('Attiva l&#039;accesso', (new InvitoAmministratoreMail($this->utente, 'https://g.it/i'))->render());
         config(['services.oidc.client_id' => null]);
         $this->assertStringContainsString('Imposta la password', (new InvitoAmministratoreMail($this->utente, 'https://g.it/i'))->render());
+    }
+
+    public function test_se_il_provider_non_risponde_l_invito_resta_valido(): void
+    {
+        $pulsante = $this->pulsante($this->invita());
+        $this->scoperta = ['issuer' => 'https://un-altro.it/'];
+        $this->get($pulsante)->assertRedirect('/login')->assertSessionHasErrors('oidc');
+        $this->assertStringContainsString('riapri il link dell\'invito', session('errors')->first('oidc'));
+        $this->assertNotNull($this->utente->fresh()->invito_token);
+
+        $this->scoperta = [];
+        $this->get($this->ritornoOidc($this->get($pulsante)))->assertRedirect(route('dashboard'));
+    }
+
+    public function test_se_l_email_non_parte_lo_dice_senza_fermarsi(): void
+    {
+        Mail::shouldReceive('to')->once()->with('ada@faro.it')->andThrow(new RuntimeException('Server di posta assente'));
+        $this->assertFalse(app(InvitoStaff::class)->invia($this->utente));
     }
 }

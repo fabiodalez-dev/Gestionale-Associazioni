@@ -8,6 +8,8 @@ use App\Services\Sistema\EnvEditor;
 use Dotenv\Dotenv;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
+use Mockery\MockInterface;
+use RuntimeException;
 use Tests\TestCase;
 
 class ImpostazioniSistemaTest extends TestCase
@@ -190,5 +192,33 @@ class ImpostazioniSistemaTest extends TestCase
         $this->assertSame('4', $env['ZXCVBN_MIN_SCORE']);
         $this->assertSame('true', $env['SESSION_ENCRYPT']);
         $this->assertSame('false', $env['ACTIVITYLOG_ENABLED']);
+    }
+
+    public function test_se_il_file_env_non_si_scrive_lo_dice_e_non_rimanda_i_segreti(): void
+    {
+        $this->mock(EnvEditor::class, function (MockInterface $m): void {
+            $m->shouldReceive('read')->andReturn([]);
+            $m->shouldReceive('write')->once()->andThrow(new RuntimeException('Il file .env non è scrivibile.'));
+        });
+        $this->actingAs($this->superAdmin())->from('/impostazioni-sistema/google')
+            ->put('/impostazioni-sistema/google', ['GOOGLE_LOGIN_CLIENT_ID' => 'prova.apps', 'GOOGLE_LOGIN_CLIENT_SECRET' => 'molto-segreto', 'GOOGLE_LOGIN_DOMAINS' => 'faro.it'])
+            ->assertRedirect('/impostazioni-sistema/google')->assertSessionHas('error', 'Il file .env non è scrivibile.')->assertSessionHasInput('GOOGLE_LOGIN_CLIENT_ID', 'prova.apps')->assertSessionMissing('success');
+        $this->assertStringNotContainsString('molto-segreto', (string) json_encode(session()->all()));
+    }
+
+    public function test_avvisi_di_configurazione(): void
+    {
+        $this->actingAs($this->superAdmin());
+        $avvisi = ['La modalità debug è attiva in produzione', 'Le email non vengono inviate', 'I backup non sono cifrati', 'APP_URL non usa HTTPS'];
+        config(['app.debug' => false, 'mail.default' => 'smtp', 'backup.backup.password' => 'x', 'app.url' => 'https://g.example.com']);
+        $pagina = $this->get('/impostazioni-sistema/generale')->assertOk();
+        array_map(fn (string $a) => $pagina->assertDontSee($a), $avvisi);
+
+        // Il debug e l'indirizzo senza https contano solo in produzione
+        config(['app.debug' => true, 'mail.default' => 'log', 'backup.backup.password' => '', 'app.url' => 'http://g.example.com']);
+        $this->get('/impostazioni-sistema/generale')->assertOk()->assertDontSee($avvisi[0])->assertSee($avvisi[1])->assertSee($avvisi[2])->assertDontSee($avvisi[3]);
+        $this->app['env'] = 'production';
+        $pagina = $this->get('/impostazioni-sistema/generale')->assertOk();
+        array_map(fn (string $a) => $pagina->assertSee($a), $avvisi);
     }
 }

@@ -4,9 +4,11 @@ namespace Tests\Feature\Auth;
 
 use App\Services\Accesso\ClienteOidc;
 use Firebase\JWT\JWT;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use RuntimeException;
 use Tests\TestCase;
 use Throwable;
 
@@ -191,5 +193,23 @@ class ClienteOidcTest extends TestCase
         $this->assertRifiuta('issuer di un altro');
         $this->scoperta = [];
         $this->assertSame(self::SUB, $this->leggi()['sub']);
+    }
+
+    public function test_risposta_senza_id_token_rifiutata(): void
+    {
+        foreach (['', 7] as $token) {
+            $this->dimenticaScoperta();
+            Http::swap(new Factory);
+            Http::fake([
+                '*/openid-configuration' => Http::response(['issuer' => self::ISSUER, 'authorization_endpoint' => 'https://sso.faro.it/authorize', 'token_endpoint' => 'https://sso.faro.it/token', 'jwks_uri' => 'https://sso.faro.it/jwks']),
+                '*/token' => Http::response(['access_token' => 'a', 'id_token' => $token]),
+            ]);
+            try {
+                $this->leggi();
+                $this->fail('Accettato');
+            } catch (RuntimeException $e) {
+                $this->assertSame('Il provider OpenID Connect non ha restituito l\'ID token.', $e->getMessage());
+            }
+        }
     }
 }

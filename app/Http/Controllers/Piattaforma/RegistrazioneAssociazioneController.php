@@ -61,7 +61,7 @@ class RegistrazioneAssociazioneController extends Controller
 
         if ($richiesta->stato === RichiestaRegistrazione::STATO_APPROVATA) {
             return redirect()->route('login')
-                ->with('status', $richiesta->nome.' è attiva: accedi con '.$richiesta->admin_email.' e la password che hai scelto.');
+                ->with('status', $richiesta->nome.' è attiva: '.($richiesta->conInvito() ? 'apri l\'invito che ti abbiamo mandato a '.$richiesta->admin_email.'.' : 'accedi con '.$richiesta->admin_email.' e la password che hai scelto.'));
         }
 
         return view('piattaforma.registrazione.inviata', [

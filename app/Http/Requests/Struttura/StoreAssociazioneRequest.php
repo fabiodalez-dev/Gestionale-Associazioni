@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Struttura;
 
 use App\Models\Associazione;
+use App\Services\Accesso\SoloSso;
 use App\Support\PasswordPolicy;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -50,7 +51,7 @@ class StoreAssociazioneRequest extends FormRequest
             'admin_nome' => ['exclude_without:create_admin', 'required', 'string', 'max:100'],
             'admin_cognome' => ['exclude_without:create_admin', 'nullable', 'string', 'max:100'],
             'admin_email' => ['exclude_without:create_admin', 'required', 'email', Rule::unique('utenti', 'email')],
-            'admin_password' => ['exclude_without:create_admin', 'required', ...PasswordPolicy::rules([$this->input('admin_email'), $this->input('admin_nome'), $this->input('admin_cognome'), $this->input('nome')])],
+            'admin_password' => SoloSso::attivo() ? ['exclude'] : ['exclude_without:create_admin', 'required', ...PasswordPolicy::rules([$this->input('admin_email'), $this->input('admin_nome'), $this->input('admin_cognome'), $this->input('nome')])],
 
             // Sede iniziale
             'create_sede' => ['nullable', 'boolean'],

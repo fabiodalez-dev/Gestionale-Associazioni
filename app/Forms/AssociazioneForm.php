@@ -4,6 +4,7 @@ namespace App\Forms;
 
 use App\Models\Associazione;
 use App\Models\Tessera;
+use App\Services\Accesso\SoloSso;
 use App\Support\PasswordPolicy;
 use Metalogico\Formello\FormelloField;
 
@@ -102,9 +103,9 @@ class AssociazioneForm extends ModuloFormello
             FormelloField::make('admin_nome')->label('Nome admin')->columns(6)->attributes(['maxlength' => 100]),
             FormelloField::make('admin_cognome')->label('Cognome admin')->columns(6)->attributes(['maxlength' => 100]),
             FormelloField::make('admin_email')->label('Email admin')->type('email')->columns(6)->attributes(['maxlength' => 255]),
-            FormelloField::make('admin_password')->label('Password admin')->widget('password')->columns(6)
+            ...(SoloSso::attivo() ? [] : [FormelloField::make('admin_password')->label('Password admin')->widget('password')->columns(6)
                 ->help(PasswordPolicy::hint())
-                ->extra('campi_utente', ['admin_nome', 'admin_cognome', 'admin_email', 'nome']),
+                ->extra('campi_utente', ['admin_nome', 'admin_cognome', 'admin_email', 'nome'])]),
         ];
     }
 }

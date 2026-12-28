@@ -14,6 +14,13 @@
         <div class="alert alert-warning py-2"><i class="bi bi-exclamation-triangle me-1"></i>{{ $avviso }}</div>
     @endforeach
 
+    @if ($daProvare !== null)
+        <div class="alert alert-info py-2 d-flex flex-wrap gap-2 align-items-center justify-content-between">
+            <span>Prima di accendere «Solo SSO» prova {{ $daProvare->nome() }}: serve a sapere che funziona e che sa confermare la tua identità.</span>
+            <a href="{{ route($daProvare->sigla().'.conferma') }}" class="btn btn-sm btn-outline-primary">Prova {{ $daProvare->nome() }}</a>
+        </div>
+    @endif
+
     @foreach ((array) session('segreti_generati', []) as $generato)
         <div class="alert alert-info" id="segreto-generato-{{ $generato['chiave'] }}">
             <p class="mb-2"><i class="bi bi-key me-1"></i><strong>{{ $generato['label'] }} generata.</strong> Copiala e conservala fuori da questo server: non verrà mostrata di nuovo.</p>

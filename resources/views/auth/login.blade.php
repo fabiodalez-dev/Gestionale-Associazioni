@@ -3,6 +3,9 @@
 @section('title', 'Login - Gestione Associazioni')
 
 @section('content')
+    @if (\App\Services\Accesso\SoloSso::attivo())
+        <p class="text-center mb-0">{{ app(\App\Services\Accesso\SoloSso::class)->messaggio() }}</p>
+    @else
     <form method="POST" action="{{ route('login') }}">
         @csrf
         <div class="mb-3">
@@ -22,6 +25,7 @@
         </div>
         <button type="submit" class="btn-login">Accedi</button>
     </form>
+    @endif
     @foreach (app(\App\Services\Accesso\AccessiEsterni::class)->attivi() as $accesso)
         {{-- Un link e non un modulo: la CSP blocca i moduli che finiscono su un altro sito --}}
         <a href="{{ route($accesso->sigla().'.accedi') }}" class="btn btn-outline-secondary w-100 mt-3 py-2"><i class="bi {{ $accesso->icona() }} me-2" aria-hidden="true"></i>Accedi con {{ $accesso->nome() }}</a>

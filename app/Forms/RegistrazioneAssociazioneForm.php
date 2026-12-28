@@ -3,6 +3,7 @@
 namespace App\Forms;
 
 use App\Models\RichiestaRegistrazione;
+use App\Services\Accesso\SoloSso;
 use App\Support\PasswordPolicy;
 use Metalogico\Formello\FormelloField;
 
@@ -43,10 +44,10 @@ class RegistrazioneAssociazioneForm extends ModuloFormello
             FormelloField::make('admin_nome')->label('Nome')->columns(6)->required()->attributes(['maxlength' => 100, 'autocomplete' => 'given-name']),
             FormelloField::make('admin_cognome')->label('Cognome')->columns(6)->attributes(['maxlength' => 100, 'autocomplete' => 'family-name']),
             FormelloField::make('admin_email')->label('La tua email (per accedere)')->type('email')->columns(6)->required()->attributes(['maxlength' => 255, 'autocomplete' => 'email']),
-            FormelloField::make('admin_password')->label('Password')->widget('password')->columns(6)->required()
+            ...(SoloSso::attivo() ? [] : [FormelloField::make('admin_password')->label('Password')->widget('password')->columns(6)->required()
                 ->attributes(['autocomplete' => 'new-password'])
                 ->help(PasswordPolicy::hint())
-                ->extra('campi_utente', ['admin_nome', 'admin_cognome', 'admin_email', 'nome']),
+                ->extra('campi_utente', ['admin_nome', 'admin_cognome', 'admin_email', 'nome'])]),
 
             FormelloField::make('privacy')->label('Acconsento al trattamento dei dati inseriti per gestire la richiesta di iscrizione')
                 ->widget('consenso')->required(),

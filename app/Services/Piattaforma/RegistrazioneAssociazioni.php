@@ -12,6 +12,7 @@ use App\Models\RichiestaRegistrazione;
 use App\Models\Sede;
 use App\Models\Utente;
 use App\Services\Accesso\CambioCariche;
+use App\Services\Accesso\InvitoStaff;
 use Illuminate\Mail\Mailable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -35,6 +36,9 @@ class RegistrazioneAssociazioni
 {
     public const ORE_VALIDITA_LINK = 48;
 
+    /** Falso se l'ultima approvazione doveva mandare un invito e non c'è riuscita. */
+    public bool $invitoPartito = true;
+
     /**
      * Salva la richiesta e invia il link di conferma all'amministratore.
      *
@@ -48,11 +52,13 @@ class RegistrazioneAssociazioni
     public function registra(array $dati, ?string $ip): ?RichiestaRegistrazione
     {
         $adminEmail = Str::lower($dati['admin_email']);
+        // Con «Solo SSO» il modulo non la chiede: si entra dall'invito
+        $password = (string) ($dati['admin_password'] ?? Str::random(40));
 
         if ($this->emailAdminOccupata($adminEmail)) {
             // Stesso costo di una richiesta vera (hash della password), così i tempi
             // di risposta non distinguono i due casi
-            Hash::make((string) $dati['admin_password']);
+            Hash::make($password);
 
             if (RateLimiter::hit(RegistrazioneAssociazioneRequest::chiaveLimite($adminEmail), 86400) <= RegistrazioneAssociazioneRequest::INVII_PER_INDIRIZZO) {
                 $this->invia($adminEmail, new TentativoRegistrazioneMail);
@@ -62,6 +68,7 @@ class RegistrazioneAssociazioni
             return null;
         }
 
+        $hash = bcrypt($password);
         $richiesta = RichiestaRegistrazione::create([
             'stato' => RichiestaRegistrazione::STATO_IN_ATTESA,
             'nome' => $dati['nome'],
@@ -77,7 +84,7 @@ class RegistrazioneAssociazioni
             'admin_nome' => $dati['admin_nome'],
             'admin_cognome' => $dati['admin_cognome'] ?? null,
             'admin_email' => Str::lower($dati['admin_email']),
-            'admin_password_hash' => bcrypt($dati['admin_password']),
+            'admin_password_hash' => isset($dati['admin_password']) ? $hash : RichiestaRegistrazione::SENZA_PASSWORD,
             'ip' => $ip,
             'privacy_accettata_at' => now(),
         ]);
@@ -141,7 +148,8 @@ class RegistrazioneAssociazioni
         abort_unless($richiesta->isInAttesa(), 409, 'La richiesta è già stata gestita.');
         abort_unless($richiesta->isVerificata(), 409, 'L\'email dell\'amministratore non è stata confermata.');
 
-        $associazione = DB::transaction(function () use ($richiesta, $superAdmin): Associazione {
+        $admin = null;
+        $associazione = DB::transaction(function () use ($richiesta, $superAdmin, &$admin): Associazione {
             $associazione = Associazione::create([
                 'nome' => $richiesta->nome,
                 'email' => $richiesta->email,
@@ -170,7 +178,7 @@ class RegistrazioneAssociazioni
                 'attivo' => true,
             ]);
             // Hash già calcolato all'invio del modulo: la password in chiaro non viene conservata
-            $admin->setRawAttributes(array_merge($admin->getAttributes(), ['password_hash' => $richiesta->admin_password_hash]));
+            $admin->setRawAttributes(array_merge($admin->getAttributes(), ['password_hash' => $richiesta->senzaPassword() ? bcrypt(Str::random(40)) : $richiesta->admin_password_hash]));
             $admin->save();
             $admin->assignRole(Role::findOrCreate(Utente::RUOLO_ADMIN_ASSOCIAZIONE, 'web'));
             app(CambioCariche::class)->registra($admin, [], $superAdmin);
@@ -186,6 +194,8 @@ class RegistrazioneAssociazioni
         });
 
         $this->invia($richiesta->admin_email, new EsitoRegistrazioneMail($richiesta->refresh()));
+        // Anche se «Solo SSO» è stato spento dopo l'iscrizione: una password non l'ha mai scelta
+        $this->invitoPartito = ! $admin instanceof Utente || ! $richiesta->conInvito() || app(InvitoStaff::class)->invia($admin);
 
         return $associazione;
     }
@@ -218,7 +228,7 @@ class RegistrazioneAssociazioni
             'gestita_da' => $superAdmin->id,
             'gestita_at' => now(),
             // La password non serve più: niente hash conservato senza motivo
-            'admin_password_hash' => '-',
+            'admin_password_hash' => RichiestaRegistrazione::SENZA_PASSWORD,
         ]);
 
         $this->invia($richiesta->admin_email, new EsitoRegistrazioneMail($richiesta->refresh()));

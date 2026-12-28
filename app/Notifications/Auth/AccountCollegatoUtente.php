@@ -3,6 +3,7 @@
 namespace App\Notifications\Auth;
 
 use App\Models\Utente;
+use App\Services\Accesso\SoloSso;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -29,7 +30,7 @@ class AccountCollegatoUtente extends Notification
             ->greeting('Ciao '.$notifiable->nome.',')
             ->line('da adesso si può entrare con il tuo utente anche con l\'account '.trim($this->servizio.' '.$this->email).'.')
             ->line('Se l\'hai collegato tu, non devi fare niente.')
-            ->line($notifiable->senza_password
+            ->line($notifiable->senza_password || SoloSso::attivo()
                 ? 'Se non sei stato tu, avvisa subito chi gestisce il gestionale e fatti disattivare l\'utente.'
                 : 'Se non sei stato tu, scollegalo dal tuo profilo e cambia subito la password: cambiarla e basta non toglie il collegamento.')
             ->action('Vai al profilo', rtrim((string) config('app.url'), '/').route('profile.show', [], false))

@@ -6,7 +6,8 @@ use App\Models\Utente;
 use Illuminate\Http\Request;
 
 /**
- * Chi entra solo con Google o con l'SSO e una password non ce l'ha (#306). Le
+ * Chi entra solo con Google o con l'SSO e una password non ce l'ha, o con «Solo
+ * SSO» non la può usare (#306). Le
  * azioni che la chiedono si confermano in un altro modo: un nuovo accesso al
  * provider OpenID Connect o il codice dell'app di verifica. Google non sa
  * chiedere di nuovo l'accesso: vale solo per attivare la prima volta la
@@ -23,7 +24,7 @@ class SenzaPassword
 
     public function riguarda(Utente $utente): bool
     {
-        return (bool) $utente->senza_password;
+        return SoloSso::attivo() || (bool) $utente->senza_password;
     }
 
     /** Se può confermare con il codice dell'app di verifica. */
@@ -49,8 +50,13 @@ class SenzaPassword
         return $sicuri !== [] || $utente->hasEnabledTwoFactorAuthentication() ? $sicuri : $utilizzabili;
     }
 
+    /** Il super admin può farlo anche con una password: è la prova che serve prima di accendere «Solo SSO». */
     public function confermaCon(Utente $utente, AccessoEsterno $servizio): bool
     {
+        if ($utente->isSuperAdmin() && $servizio->chiedeDiNuovoLAccesso() && $servizio->attivo() && $servizio->vale($utente)) {
+            return true;
+        }
+
         return array_any($this->servizi($utente), fn (AccessoEsterno $a): bool => $a->sigla() === $servizio->sigla());
     }
 
@@ -84,7 +90,7 @@ class SenzaPassword
         };
     }
 
-    private function accessoRifatto(Request $request, Utente $utente): bool
+    public function accessoRifatto(Request $request, Utente $utente): bool
     {
         $fatta = $request->session()->get(self::SESSIONE);
 

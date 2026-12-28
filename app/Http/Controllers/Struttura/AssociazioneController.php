@@ -16,6 +16,8 @@ use App\Models\Sede;
 use App\Models\TagAssociazione;
 use App\Models\Utente;
 use App\Services\Accesso\CambioCariche;
+use App\Services\Accesso\InvitoStaff;
+use App\Services\Accesso\SoloSso;
 use App\Services\RegistroAttivita\PulisceRegistro;
 use App\Services\Struttura\CloneAssociazioneConfigService;
 use App\Services\Struttura\FileAssociazione;
@@ -27,6 +29,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Spatie\Permission\Models\Role;
@@ -167,7 +170,7 @@ class AssociazioneController extends Controller
 
                 // Creazione nuovo admin contestuale (saltata se collegato un esistente)
                 if (! $adminCollegato && $request->boolean('create_admin')) {
-                    $this->creaAdmin($dati, $associazione);
+                    $this->creaAdmin($dati, $associazione, $warnings);
                 }
 
                 // Sede iniziale
@@ -252,7 +255,7 @@ class AssociazioneController extends Controller
                 );
 
                 if (! $adminCollegato && $request->boolean('create_admin')) {
-                    $this->creaAdmin($dati, $associazione);
+                    $this->creaAdmin($dati, $associazione, $warnings);
                 }
 
                 if ($request->boolean('clone_enable') && ! empty($dati['clone_from_assoc_id'])) {
@@ -460,21 +463,30 @@ class AssociazioneController extends Controller
      * bloccante dal Form Request — semantica irrobustita rispetto al warning legacy).
      *
      * @param  array<string, mixed>  $dati
+     * @param  array<int, string>  $warnings
      */
-    private function creaAdmin(array $dati, Associazione $associazione): void
+    private function creaAdmin(array $dati, Associazione $associazione, array &$warnings): void
     {
         $utente = Utente::create([
             'associazione_id' => $associazione->id,
             'nome' => $dati['admin_nome'],
             'cognome' => $dati['admin_cognome'] ?? '',
             'email' => $dati['admin_email'],
-            'password_hash' => $dati['admin_password'], // hashed dal cast
+            'password_hash' => $dati['admin_password'] ?? Str::password(24), // hashed dal cast
             'ruolo' => Utente::RUOLO_ADMIN_ASSOCIAZIONE,
             'attivo' => true,
         ]);
 
         $utente->assignRole(Role::findOrCreate(Utente::RUOLO_ADMIN_ASSOCIAZIONE, 'web'));
         app(CambioCariche::class)->fatto($utente, [], auth('web')->user());
+        if (SoloSso::attivo()) {
+            // Senza password entra solo dall'invito. Dopo il salvataggio: se si annulla, l'email non parte
+            DB::afterCommit(function () use ($utente, &$warnings): void {
+                if (! app(InvitoStaff::class)->invia($utente)) {
+                    $warnings[] = 'L\'invito a '.$utente->email.' non è partito e senza non può entrare: mandalo di nuovo da «Amministratori».';
+                }
+            });
+        }
     }
 
     /**

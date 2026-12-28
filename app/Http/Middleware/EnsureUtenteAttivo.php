@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\Utente;
 use App\Services\Accesso\SenzaPassword;
 use App\Services\Accesso\SessioniStaff;
+use App\Services\Accesso\SoloSso;
 use App\Support\LegameSessione;
 use Closure;
 use Illuminate\Http\Request;
@@ -20,11 +21,12 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * Lo stesso vale per la password: quando cambia, le sessioni aperte altrove
  * si chiudono alla richiesta successiva, con qualsiasi driver di sessione.
- * E per le sessioni che la persona ha chiuso dal profilo («Dove sei connesso»).
+ * E per le sessioni che la persona ha chiuso dal profilo («Dove sei connesso»)
+ * o che ha aperto con la password, se ora si entra solo con l'SSO.
  */
 class EnsureUtenteAttivo
 {
-    public function __construct(private readonly SessioniStaff $sessioni) {}
+    public function __construct(private readonly SessioniStaff $sessioni, private readonly SoloSso $soloSso) {}
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -54,13 +56,19 @@ class EnsureUtenteAttivo
             return $this->tornaAlLogin($request, 'Questo accesso è stato chiuso da un altro dispositivo: accedi di nuovo.');
         }
 
+        if ($utente instanceof Utente && ! $this->soloSso->sessioneValida($request, $utente)) {
+            LegameSessione::chiudiSoloQuesta($request, 'web');
+
+            return $this->tornaAlLogin($request, $this->soloSso->messaggio());
+        }
+
         return $next($request);
     }
 
     private function tornaAlLogin(Request $request, string $messaggio): Response
     {
         // Il tenant selezionato e la conferma della password non sopravvivono al logout forzato
-        $request->session()->forget(['associazione_id', 'associazione_nome', 'auth.password_confirmed_at', SenzaPassword::SESSIONE, SessioniStaff::SESSIONE]);
+        $request->session()->forget(['associazione_id', 'associazione_nome', 'auth.password_confirmed_at', SenzaPassword::SESSIONE, SoloSso::SESSIONE, SessioniStaff::SESSIONE]);
         // regenerate (non invalidate): le altre guard nello stesso browser sopravvivono
         $request->session()->regenerate(true);
         $request->session()->regenerateToken();

@@ -2,6 +2,7 @@
 
 namespace App\Forms;
 
+use App\Services\Accesso\SoloSso;
 use App\Support\PasswordPolicy;
 use Metalogico\Formello\FormelloField;
 
@@ -35,16 +36,20 @@ class AmministratoreForm extends ModuloFormello
                 ->choices((array) ($this->contesto['associazioni'] ?? []))
                 ->extra('placeholder', '-- Seleziona --')
                 ->help('Obbligatoria per admin di associazione e operatori; i super admin non sono legati a un\'associazione.'),
-            FormelloField::make('password')->label($this->isEditing() ? 'Password (vuota = invariata)' : 'Password')
+        ];
+
+        // Con «Solo SSO» niente password: chi viene creato riceve un invito
+        if (! SoloSso::attivo()) {
+            $campi[] = FormelloField::make('password')->label($this->isEditing() ? 'Password (vuota = invariata)' : 'Password')
                 ->widget('password')->columns(6)
                 ->help(PasswordPolicy::hint())
-                ->extra('campi_utente', ['nome', 'cognome', 'email']),
-        ];
+                ->extra('campi_utente', ['nome', 'cognome', 'email']);
+        }
 
         if ($this->isEditing()) {
             $campi[] = FormelloField::make('attivo')->label('Account attivo')->widget('consenso')
                 ->extra('interruttore', true);
-        } else {
+        } elseif (! SoloSso::attivo()) {
             $campi[] = FormelloField::make('invia_invito')
                 ->label('Invia invito via email (l\'utente imposterà la propria password — la password qui sopra diventa facoltativa)')
                 ->widget('consenso')

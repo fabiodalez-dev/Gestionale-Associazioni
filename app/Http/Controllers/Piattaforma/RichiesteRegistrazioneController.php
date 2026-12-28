@@ -57,7 +57,8 @@ class RichiesteRegistrazioneController extends Controller
         $associazione = $registrazioni->approva($richiesta, $superAdmin);
 
         return redirect()->route('richieste-registrazione.index')
-            ->with('success', $associazione->nome.' è stata creata con il suo amministratore ('.$richiesta->admin_email.').');
+            ->with('success', $associazione->nome.' è stata creata con il suo amministratore ('.$richiesta->admin_email.').')
+            ->with('warning', $registrazioni->invitoPartito ? null : 'L\'invito all\'amministratore non è partito e senza non può entrare: mandalo di nuovo da «Amministratori».');
     }
 
     public function rifiuta(Request $request, RichiestaRegistrazione $richiesta, RegistrazioneAssociazioni $registrazioni): RedirectResponse

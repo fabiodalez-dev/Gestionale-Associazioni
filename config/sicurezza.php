@@ -25,4 +25,19 @@ return [
         env('APP_ENV') !== 'testing',
     ),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Solo SSO
+    |--------------------------------------------------------------------------
+    |
+    | Il pannello si apre solo con Google o con il provider OpenID Connect: la
+    | password non vale più per nessuno, super admin compresi. Si accende da
+    | Impostazioni di sistema, che controlla di non chiudere fuori chi salva.
+    | Emergenza, dal server: AUTH_SOLO_SSO=false oppure
+    | php artisan admin:recupera-accesso --disattiva-solo-sso
+    |
+    */
+
+    'solo_sso' => (bool) env('AUTH_SOLO_SSO', false),
+
 ];

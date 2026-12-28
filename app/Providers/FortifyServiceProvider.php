@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Models\Utente;
+use App\Services\Accesso\SoloSso;
 use App\Support\LimiteAccessi;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -86,6 +87,10 @@ class FortifyServiceProvider extends ServiceProvider
          * - account disattivato: messaggio dedicato (comportamento legacy preservato).
          */
         Fortify::authenticateUsing(function (Request $request): ?Utente {
+            if (SoloSso::attivo()) {
+                throw ValidationException::withMessages([Fortify::username() => app(SoloSso::class)->messaggio()]);
+            }
+
             $utente = Utente::query()
                 ->where('email', Str::lower((string) $request->input('email')))
                 ->first();

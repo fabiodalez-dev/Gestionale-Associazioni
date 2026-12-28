@@ -9,6 +9,8 @@ use App\Models\Associazione;
 use App\Models\Utente;
 use App\Services\Accesso\CambioCariche;
 use App\Services\Accesso\InvitoStaff;
+use App\Services\Accesso\SenzaPassword;
+use App\Services\Accesso\SoloSso;
 use App\Support\RuoliAssociazione;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,7 +25,7 @@ use Spatie\Permission\Models\Role;
  */
 class AmministratoreController extends Controller
 {
-    public function __construct(private readonly CambioCariche $cambio, private readonly InvitoStaff $invito) {}
+    public function __construct(private readonly CambioCariche $cambio, private readonly InvitoStaff $invito, private readonly SenzaPassword $senzaPassword, private readonly SoloSso $soloSso) {}
 
     public function index(Request $request): View
     {
@@ -62,7 +64,7 @@ class AmministratoreController extends Controller
             ? null
             : $dati['associazione_id'];
 
-        $inviaInvito = $request->boolean('invia_invito');
+        $inviaInvito = SoloSso::attivo() || $request->boolean('invia_invito');
 
         $utente = Utente::create([
             'associazione_id' => $associazioneId,
@@ -130,6 +132,9 @@ class AmministratoreController extends Controller
             $utente->forceFill(Utente::invitoChiuso());
         }
 
+        // Nuova email o riattivazione: il collegamento con l'SSO non c'è più. Con
+        // una password appena imposta però si entra già
+        $daInvitare = ! $passwordImposta && $utente->attivo && $utente->isDirty(['email', 'attivo']) && $this->senzaPassword->riguarda($utente);
         $utente->save();
         $utente->syncRoles($cariche !== [] ? $cariche : [Role::findOrCreate($dati['ruolo'], 'web')]);
         $this->cambio->fatto($utente, $prima, $request->user());
@@ -144,7 +149,14 @@ class AmministratoreController extends Controller
             $utente->revocaSessioni();
         }
 
-        return redirect()->route('amministratori.index')->with('success', 'Amministratore aggiornato con successo.');
+        $messaggio = 'Amministratore aggiornato con successo.';
+        if ($daInvitare && ! $this->soloSso->puoEntrare($utente)) {
+            $messaggio .= $this->invito->invia($utente)
+                ? ' Non ha più un account collegato per entrare: gli è arrivato un nuovo invito via email.'
+                : ' ATTENZIONE: non ha più un account collegato per entrare e l\'invito non è partito.';
+        }
+
+        return redirect()->route('amministratori.index')->with('success', $messaggio);
     }
 
     public function destroy(Request $request, Utente $utente): RedirectResponse

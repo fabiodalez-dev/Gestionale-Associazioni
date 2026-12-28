@@ -158,7 +158,8 @@
                 </div>
             @endif
 
-            <div class="text-center mt-3 pt-3 border-top">
+            <div class="d-flex flex-wrap justify-content-center gap-2 mt-3 pt-3 border-top">
+                @include('pubblico._torna-al-sito', ['classe' => 'btn-brand btn-sm'])
                 <a href="{{ route('pubblico.home.show', ['associazione' => $associazione->slug]) }}" class="btn btn-outline-secondary btn-sm">
                     <i class="bi bi-arrow-left me-1"></i>{{ __('Torna a :nome', ['nome' => $associazione->nome]) }}
                 </a>

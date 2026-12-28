@@ -34,6 +34,7 @@
                         <form method="POST" action="{{ route('pubblico.dona.store', $associazione->slug) }}">
                             @csrf
                             <x-honeypot />
+                            @if ($ritorno !== null)<input type="hidden" name="ritorno" value="{{ $ritorno }}">@endif
 
                             <div class="mb-3">
                                 <label for="campoImporto" class="form-label">{{ __('Importo della donazione (€) *') }}</label>

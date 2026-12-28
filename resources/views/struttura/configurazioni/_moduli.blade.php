@@ -55,7 +55,7 @@
             <label class="form-label" for="mod_sito">Indirizzo del sito</label>
             <input type="url" class="form-control @error('sito_web') is-invalid @enderror" id="mod_sito" name="sito_web" maxlength="255" value="{{ old('sito_web', $mod->sito_web) }}" placeholder="https://www.esempio.it">
             @error('sito_web')<div class="invalid-feedback">{{ $message }}</div>@enderror
-            <div class="form-text">Chi si iscrive online senza account trova alla fine il pulsante per tornarci. Per riportarlo a una pagina precisa dello stesso sito aggiungi <code class="text-break">?ritorno=https://www.esempio.it/pagina</code> al link del modulo. Gli altri siti vengono ignorati, anche con o senza «www».</div>
+            <div class="form-text">Chi si iscrive online senza account, dona o prenota un evento trova alla fine il pulsante per tornarci. Per riportarlo a una pagina precisa dello stesso sito aggiungi <code class="text-break">?ritorno=https://www.esempio.it/pagina</code> al link del modulo, delle donazioni o degli eventi. Gli altri siti vengono ignorati, anche con o senza «www».</div>
         </div>
     </div>
 

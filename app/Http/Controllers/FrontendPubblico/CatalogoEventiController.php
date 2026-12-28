@@ -7,6 +7,7 @@ use App\Models\Associazione;
 use App\Models\Evento;
 use App\Services\Eventi\ImmagineSocialEvento;
 use App\Support\OraItaliana;
+use App\Support\RitornoSito;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -37,6 +38,7 @@ class CatalogoEventiController extends Controller
      */
     public function index(Request $request, Associazione $associazione): Response
     {
+        RitornoSito::ricorda($associazione, $request);
         $filtri = $this->filtri($request);
 
         $query = Evento::query()
@@ -85,9 +87,10 @@ class CatalogoEventiController extends Controller
         return response()->view($vista, $dati)->header('Vary', self::HEADER_ELENCO, false);
     }
 
-    public function show(Associazione $associazione, Evento $evento, ImmagineSocialEvento $immagini): View
+    public function show(Request $request, Associazione $associazione, Evento $evento, ImmagineSocialEvento $immagini): View
     {
         $this->verificaVisibile($associazione, $evento);
+        RitornoSito::ricorda($associazione, $request);
         $evento->setRelation('associazione', $associazione);
 
         return view('pubblico.eventi.show', [

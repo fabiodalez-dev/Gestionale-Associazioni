@@ -7,6 +7,7 @@ use App\Models\Associazione;
 use App\Models\Evento;
 use App\Services\EventiVita\IcsService;
 use App\Services\EventiVita\VitaSocialeService;
+use App\Support\RitornoSito;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
@@ -25,6 +26,7 @@ class CalendarioPubblicoController extends Controller
      */
     public function show(Request $request, Associazione $associazione): View
     {
+        RitornoSito::ricorda($associazione, $request);
         $mese = CalendarioEventiController::risolviMese((string) $request->query('mese', ''));
 
         $eventi = Evento::query()

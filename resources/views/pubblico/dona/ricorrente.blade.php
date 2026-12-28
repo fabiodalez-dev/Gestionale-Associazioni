@@ -18,6 +18,7 @@
                 @else
                     <p class="mb-0">{{ __('Aspettiamo la conferma del pagamento. Riceverai la ricevuta per email.') }}</p>
                 @endif
+                @if ($sito !== null)<div class="mt-4">@include('pubblico._torna-al-sito', ['classe' => 'btn-outline-secondary'])</div>@endif
             </div></div>
         </div>
     </div>

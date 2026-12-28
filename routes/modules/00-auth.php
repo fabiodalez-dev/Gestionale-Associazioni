@@ -3,6 +3,7 @@
 use App\Http\Controllers\AspettoController;
 use App\Http\Controllers\Auth\AccessoGoogleController;
 use App\Http\Controllers\Auth\AccessoOidcController;
+use App\Http\Controllers\Auth\ConfermaCodiceController;
 use App\Http\Controllers\Auth\ProfileController;
 use App\Http\Controllers\Auth\RiepilogoController;
 use App\Http\Controllers\Auth\SessioniStaffController;
@@ -41,6 +42,14 @@ Route::middleware(['auth'])->group(function () {
 
     // Selettore associazione del super_admin (sidebar)
     Route::post('/tenant/switch', TenantSwitchController::class)->name('tenant.switch');
+
+    // Conferma dell'identità di chi non ha una password (#306)
+    Route::post('/profilo/conferma-codice', ConfermaCodiceController::class)->name('conferma.codice');
+    foreach (['google' => AccessoGoogleController::class, 'oidc' => AccessoOidcController::class] as $servizio => $controller) {
+        Route::get("/profilo/$servizio/conferma", [$controller, 'conferma'])
+            ->middleware("throttle:$servizio")
+            ->name("$servizio.conferma");
+    }
 
     // Collegamento dell'account Google o dell'SSO, sempre dopo la conferma della password
     Route::middleware('password.confirm')->group(function () {

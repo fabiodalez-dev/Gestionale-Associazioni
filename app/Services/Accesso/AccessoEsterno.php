@@ -35,8 +35,9 @@ abstract class AccessoEsterno
      * Pagina del servizio a cui mandare la persona.
      *
      * @param  array{stato: string, nonce: string, verifica: string}  $attesa
+     * @param  bool  $diNuovo  chiede di rifare l'accesso anche a chi è già entrato nel servizio
      */
-    abstract protected function indirizzo(array $attesa): string;
+    abstract protected function indirizzo(array $attesa, bool $diNuovo): string;
 
     /**
      * Scambia il codice con le dichiarazioni firmate dal servizio.
@@ -59,13 +60,18 @@ abstract class AccessoEsterno
      */
     protected function controlla(array $dati): void {}
 
-    /** Indirizzo del servizio; con $collega il ritorno collega l'account a quell'utente invece di entrare. */
-    public function avvia(Request $request, ?Utente $collega = null): string
+    /**
+     * Indirizzo del servizio. Al ritorno $collega collega l'account a
+     * quell'utente e $conferma ne conferma l'identità, invece di entrare.
+     */
+    public function avvia(Request $request, ?Utente $collega = null, ?Utente $conferma = null): string
     {
         $attesa = ['stato' => Str::random(40), 'nonce' => Str::random(40), 'verifica' => Str::random(64)];
-        $indirizzo = $this->indirizzo($attesa);
+        $indirizzo = $this->indirizzo($attesa, $conferma !== null);
         $request->session()->put($this->sessione(), $attesa + [
             'collega' => $collega?->id,
+            'conferma' => $conferma?->id,
+            'inizio' => now()->getTimestamp(),
             'scade' => now()->addMinutes(self::MINUTI)->getTimestamp(),
         ]);
 
@@ -75,7 +81,7 @@ abstract class AccessoEsterno
     /**
      * Controlla il ritorno dal servizio. Ogni tentativo vale una volta sola.
      *
-     * @return array{sub: string, email: string, collega: ?string}
+     * @return array{sub: string, email: string, collega: ?string, conferma: ?string}
      */
     public function identita(Request $request): array
     {
@@ -96,7 +102,7 @@ abstract class AccessoEsterno
         } catch (Throwable $e) {
             report($e);
 
-            throw new AccessoEsternoNegato($this->nome().' non ha confermato l\'accesso: riprova tra poco o usa la password.');
+            throw new AccessoEsternoNegato($this->nome().' non ha confermato l\'accesso: riprova tra poco.');
         }
 
         $sub = $dati['sub'] ?? null;
@@ -105,9 +111,12 @@ abstract class AccessoEsterno
             throw new AccessoEsternoNegato('La risposta di '.$this->nome().' non è valida: riprova.');
         }
         $this->controlla($dati);
+        if ($attesa['conferma'] !== null && $this->chiedeDiNuovoLAccesso() && ! $this->accessoRifatto($dati, $attesa['inizio'])) {
+            throw new AccessoEsternoNegato($this->nome().' non ha confermato di averti chiesto di nuovo l\'accesso: riprova.');
+        }
         $email = $dati['email'] ?? null;
 
-        return ['sub' => $sub, 'email' => is_string($email) ? Str::limit($email, 255, '') : '', 'collega' => $attesa['collega']];
+        return ['sub' => $sub, 'email' => is_string($email) ? Str::limit($email, 255, '') : '', 'collega' => $attesa['collega'], 'conferma' => $attesa['conferma']];
     }
 
     public function utente(string $sub): ?Utente
@@ -128,6 +137,9 @@ abstract class AccessoEsterno
     {
         return $utente->getAttribute($this->sigla().'_sub') !== null;
     }
+
+    /** Se il servizio sa chiedere di rifare l'accesso, e dimostra che è successo. */
+    abstract public function chiedeDiNuovoLAccesso(): bool;
 
     /** Falso se l'account collegato non è del servizio configurato adesso. */
     public function vale(Utente $utente): bool
@@ -158,6 +170,19 @@ abstract class AccessoEsterno
         $this->scrivi($utente, array_fill_keys([...array_keys($this->chiavi('')), $this->sigla().'_email'], null));
 
         activity('sicurezza')->causedBy($utente)->performedOn($utente)->log('Scollegato l\'account '.$this->nome().' per l\'accesso');
+    }
+
+    /**
+     * «auth_time» dice quando la persona ha davvero fatto l'accesso: lo stesso
+     * «sub» dimostrerebbe solo che la sessione sul provider è ancora aperta.
+     *
+     * @param  array<string, mixed>  $dati
+     */
+    private function accessoRifatto(array $dati, int $inizio): bool
+    {
+        $quando = $dati['auth_time'] ?? null;
+
+        return is_int($quando) && $quando >= $inizio - 60;
     }
 
     /** Il segreto in chiaro, null se non c'è, false se non si riesce a leggere. */

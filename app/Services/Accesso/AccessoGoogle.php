@@ -28,6 +28,12 @@ class AccessoGoogle extends AccessoEsterno
         return 'bi-google';
     }
 
+    /** Google non lo permette: il ritorno dice solo che la sessione Google è aperta. */
+    public function chiedeDiNuovoLAccesso(): bool
+    {
+        return false;
+    }
+
     public function attivo(): bool
     {
         return filled(config('services.google.client_id')) && $this->segreto() !== '' && $this->domini() !== [];
@@ -40,7 +46,7 @@ class AccessoGoogle extends AccessoEsterno
     }
 
     /** Il «code_verifier» lo tiene Socialite nella sessione. */
-    protected function indirizzo(array $attesa): string
+    protected function indirizzo(array $attesa, bool $diNuovo): string
     {
         $domini = $this->domini();
 

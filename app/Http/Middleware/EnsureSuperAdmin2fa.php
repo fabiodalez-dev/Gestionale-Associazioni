@@ -33,6 +33,12 @@ class EnsureSuperAdmin2fa
         'password.confirm',
         'password.confirm.store',
         'password.confirmation',
+        // Chi non ha una password conferma con l'SSO, o non attiverebbe mai la 2FA
+        'conferma.codice',
+        'google.conferma',
+        'google.completa',
+        'oidc.conferma',
+        'oidc.completa',
         'user-password.update',
         // Pagina di benvenuto dopo l'installazione: mostra una sola volta la
         // password dei backup, poi la dashboard porta al profilo per la 2FA

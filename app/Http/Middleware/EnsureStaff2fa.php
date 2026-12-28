@@ -29,7 +29,7 @@ class EnsureStaff2fa
 
     public const BLOCCATO = 'doppio_fattore_bloccato';
 
-    private const ROTTE_CONSENTITE = ['profile.show', 'logout', 'two-factor.*', 'password.confirm', 'password.confirm.store', 'password.confirmation'];
+    private const ROTTE_CONSENTITE = ['profile.show', 'logout', 'two-factor.*', 'password.confirm', 'password.confirm.store', 'password.confirmation', 'conferma.codice', 'google.conferma', 'google.completa', 'oidc.conferma', 'oidc.completa'];
 
     public function __construct(private readonly ObbligoDoppioFattore $obbligo, private readonly Router $rotte) {}
 

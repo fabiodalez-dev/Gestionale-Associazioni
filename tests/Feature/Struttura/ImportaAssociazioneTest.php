@@ -142,6 +142,8 @@ class ImportaAssociazioneTest extends TestCase
 
     public function test_l_associazione_torna_com_era_senza_password(): void
     {
+        // Chi entrava solo con l'SSO qui non ha più il collegamento: riparte dalla password
+        DB::table('utenti')->where('id', $this->admin->id)->update(['senza_password' => true]);
         $numeri = array_filter(array_map(fn (string $t): int => app(MappaDati::class)->query($t, $this->associazione->id)->count(), array_combine(app(MappaDati::class)->tabelle(), app(MappaDati::class)->tabelle())));
         $this->archivio();
         $occupato = Associazione::factory()->create(['slug' => 'gli-amici']);
@@ -165,6 +167,7 @@ class ImportaAssociazioneTest extends TestCase
         $admin = Utente::query()->findOrFail($this->admin->id);
         $this->assertTrue($admin->hasRole('admin_associazione'));
         $this->assertNotSame($this->admin->password_hash, $admin->password_hash);
+        $this->assertFalse($admin->senza_password);
         $foto = DiscussioneMessaggio::query()->withoutGlobalScopes()->findOrFail($this->messaggio->id);
         $this->assertCount(1, $foto->percorsiAllegati());
         Storage::disk('local')->assertExists($foto->percorsiAllegati()[0]);

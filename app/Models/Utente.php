@@ -105,6 +105,7 @@ class Utente extends Authenticatable
             'password_hash' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
             'obbligo_2fa_dal' => 'datetime',
+            'senza_password' => 'boolean',
             'invito_scade_at' => 'datetime',
         ];
     }
@@ -122,6 +123,9 @@ class Utente extends Authenticatable
             if ($utente->isDirty('email') || ($utente->isDirty('attivo') && ! $utente->attivo)
                 || ($utente->isDirty('password_hash') && auth('web')->id() !== $utente->id)) {
                 $utente->forceFill(array_fill_keys(['google_sub', 'google_email', 'oidc_issuer', 'oidc_sub', 'oidc_email'], null));
+            }
+            if ($utente->isDirty('password_hash')) {
+                $utente->senza_password = false;
             }
         });
 

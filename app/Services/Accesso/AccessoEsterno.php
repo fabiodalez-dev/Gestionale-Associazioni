@@ -1,0 +1,168 @@
+<?php
+
+namespace App\Services\Accesso;
+
+use App\Models\Utente;
+use App\Notifications\Auth\AccountCollegatoUtente;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Str;
+use Throwable;
+
+/**
+ * Accesso degli operatori con un servizio esterno. Le regole valgono per tutti:
+ * l'utente si riconosce solo dal «sub» che ha collegato dal proprio profilo,
+ * mai dall'email, che può cambiare o passare a un'altra persona.
+ */
+abstract class AccessoEsterno
+{
+    private const MINUTI = 10;
+
+    /** Sigla nelle rotte, nella sessione, nei limiti e nelle colonne di `utenti`. */
+    abstract public function sigla(): string;
+
+    /** Nome mostrato alle persone. */
+    abstract public function nome(): string;
+
+    abstract public function attivo(): bool;
+
+    /**
+     * Pagina del servizio a cui mandare la persona.
+     *
+     * @param  array{stato: string, nonce: string, verifica: string}  $attesa
+     */
+    abstract protected function indirizzo(array $attesa): string;
+
+    /**
+     * Scambia il codice con le dichiarazioni firmate dal servizio.
+     *
+     * @return array<string, mixed>
+     */
+    abstract protected function dichiarazioni(string $codice, string $verifica): array;
+
+    /**
+     * Colonne di `utenti` che identificano l'account.
+     *
+     * @return array<string, string>
+     */
+    abstract protected function chiavi(string $sub): array;
+
+    /**
+     * Controlli propri del servizio sulle dichiarazioni già verificate.
+     *
+     * @param  array<string, mixed>  $dati
+     */
+    protected function controlla(array $dati): void {}
+
+    /** Indirizzo del servizio; con $collega il ritorno collega l'account a quell'utente invece di entrare. */
+    public function avvia(Request $request, ?Utente $collega = null): string
+    {
+        $attesa = ['stato' => Str::random(40), 'nonce' => Str::random(40), 'verifica' => Str::random(64)];
+        $indirizzo = $this->indirizzo($attesa);
+        $request->session()->put($this->sessione(), $attesa + [
+            'collega' => $collega?->id,
+            'scade' => now()->addMinutes(self::MINUTI)->getTimestamp(),
+        ]);
+
+        return $indirizzo;
+    }
+
+    /**
+     * Controlla il ritorno dal servizio. Ogni tentativo vale una volta sola.
+     *
+     * @return array{sub: string, email: string, collega: ?string}
+     */
+    public function identita(Request $request): array
+    {
+        $attesa = $request->session()->pull($this->sessione());
+        $stato = $request->query('state');
+        if (! $this->attivo() || ! is_array($attesa) || ! is_string($stato)
+            || ! hash_equals($attesa['stato'], $stato) || $attesa['scade'] < now()->getTimestamp()) {
+            throw new AccessoEsternoNegato('La richiesta di accesso con '.$this->nome().' è scaduta: riprova.');
+        }
+
+        $codice = $request->query('code');
+        if ($request->query('error') !== null || ! is_string($codice) || $codice === '') {
+            throw new AccessoEsternoNegato('Accesso con '.$this->nome().' annullato.');
+        }
+
+        try {
+            $dati = $this->dichiarazioni($codice, $attesa['verifica']);
+        } catch (Throwable $e) {
+            report($e);
+
+            throw new AccessoEsternoNegato($this->nome().' non ha confermato l\'accesso: riprova tra poco o usa la password.');
+        }
+
+        $sub = $dati['sub'] ?? null;
+        $nonce = $dati['nonce'] ?? null;
+        if (! is_string($sub) || $sub === '' || strlen($sub) > 255 || ! is_string($nonce) || ! hash_equals($attesa['nonce'], $nonce)) {
+            throw new AccessoEsternoNegato('La risposta di '.$this->nome().' non è valida: riprova.');
+        }
+        $this->controlla($dati);
+        $email = $dati['email'] ?? null;
+
+        return ['sub' => $sub, 'email' => is_string($email) ? Str::limit($email, 255, '') : '', 'collega' => $attesa['collega']];
+    }
+
+    public function utente(string $sub): ?Utente
+    {
+        $chiavi = $this->chiavi($sub);
+        $utente = Utente::query()->where($chiavi)->first();
+        foreach ($chiavi as $colonna => $valore) {
+            // Il database può non distinguere le maiuscole e gli spazi in fondo
+            if ($utente === null || ! hash_equals((string) $utente->getAttribute($colonna), $valore)) {
+                return null;
+            }
+        }
+
+        return $utente;
+    }
+
+    public function collega(Utente $utente, string $sub, string $email): void
+    {
+        try {
+            $this->scrivi($utente, $this->chiavi($sub) + [$this->sigla().'_email' => $email !== '' ? $email : null]);
+        } catch (UniqueConstraintViolationException) {
+            throw new AccessoEsternoNegato('Questo account '.$this->nome().' è già collegato a un altro utente.');
+        }
+
+        // L'avviso non deve far fallire il collegamento, già salvato
+        rescue(fn () => $utente->notify(new AccountCollegatoUtente($this->nome(), $email)));
+        activity('sicurezza')->causedBy($utente)->performedOn($utente)->log('Collegato un account '.$this->nome().' per l\'accesso');
+    }
+
+    public function scollega(Utente $utente): void
+    {
+        $this->scrivi($utente, array_fill_keys([...array_keys($this->chiavi('')), $this->sigla().'_email'], null));
+
+        activity('sicurezza')->causedBy($utente)->performedOn($utente)->log('Scollegato l\'account '.$this->nome().' per l\'accesso');
+    }
+
+    /** Il segreto in chiaro, null se non c'è, false se non si riesce a leggere. */
+    protected function decifra(mixed $segreto): string|false|null
+    {
+        try {
+            return filled($segreto) ? Crypt::decryptString((string) $segreto) : null;
+        } catch (DecryptException) {
+            // Scritto a mano nel .env, o APP_KEY cambiata: va reinserito
+            return false;
+        }
+    }
+
+    /** @param  array<string, ?string>  $colonne */
+    private function scrivi(Utente $utente, array $colonne): void
+    {
+        foreach ($colonne as $colonna => $valore) {
+            $utente->setAttribute($colonna, $valore);
+        }
+        $utente->save();
+    }
+
+    private function sessione(): string
+    {
+        return 'accesso_'.$this->sigla();
+    }
+}

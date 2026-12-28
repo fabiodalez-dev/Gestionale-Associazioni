@@ -7,13 +7,13 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /**
- * Avvisa l'utente che un account Google ora apre il suo accesso: se l'ha
- * collegato qualcun altro, lo viene a sapere. Come il reset della password,
- * parte subito e solo dal mailer di piattaforma.
+ * Avvisa l'utente che un account esterno (Google, SSO) ora apre il suo accesso:
+ * se l'ha collegato qualcun altro, lo viene a sapere. Come il reset della
+ * password, parte subito e solo dal mailer di piattaforma.
  */
-class GoogleCollegatoUtente extends Notification
+class AccountCollegatoUtente extends Notification
 {
-    public function __construct(public string $emailGoogle) {}
+    public function __construct(public string $servizio, public string $email) {}
 
     /** @return list<string> */
     public function via(object $notifiable): array
@@ -25,9 +25,9 @@ class GoogleCollegatoUtente extends Notification
     {
         /** @var Utente $notifiable */
         return (new MailMessage)
-            ->subject('Account Google collegato — '.config('app.name'))
+            ->subject('Account '.$this->servizio.' collegato — '.config('app.name'))
             ->greeting('Ciao '.$notifiable->nome.',')
-            ->line('da adesso si può entrare con il tuo utente anche con l\'account Google '.$this->emailGoogle.'.')
+            ->line('da adesso si può entrare con il tuo utente anche con l\'account '.trim($this->servizio.' '.$this->email).'.')
             ->line('Se l\'hai collegato tu, non devi fare niente.')
             ->line('Se non sei stato tu, scollegalo dal tuo profilo e cambia subito la password: cambiarla e basta non toglie il collegamento.')
             ->action('Vai al profilo', rtrim((string) config('app.url'), '/').route('profile.show', [], false))

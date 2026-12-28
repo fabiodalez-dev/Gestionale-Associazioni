@@ -31,7 +31,7 @@ class VersoIlPagamentoTest extends TestCase
     public function test_nessun_modulo_reindirizza_a_un_altro_sito(): void
     {
         // Ammessi solo i passaggi aperti da un collegamento, dove form-action non vale
-        $ammessi = ['Auth/AccessoGoogleController.php', 'Tessere/InvioTesseraController.php'];
+        $ammessi = ['Auth/AccessoEsternoController.php', 'Tessere/InvioTesseraController.php'];
 
         $trovati = collect(File::allFiles(app_path('Http/Controllers')))
             ->filter(fn ($file): bool => str_contains($file->getContents(), '->away('))

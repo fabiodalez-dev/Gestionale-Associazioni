@@ -38,7 +38,8 @@ test("eventi dentro il sito dell'associazione", async ({ page }) => {
     expect(new URL((await ricarica).url()).searchParams.get('incorporato')).toBe('1');
     await expect(dentro.locator('#filtro-q')).toHaveValue('');
     await expect(nascosto).toHaveValue('1');
-    await page.goBack();
+    // Non goBack(): aspetta la pagina principale, e qui cambia solo la cornice
+    await page.evaluate(() => history.back());
     await expect(dentro.locator('#filtro-q')).toHaveValue('nessun evento con questo nome');
     await expect(nascosto).toHaveValue('1');
     await expect(dentro.locator('#navPubblico')).toHaveCount(0);

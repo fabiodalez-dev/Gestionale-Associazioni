@@ -218,4 +218,11 @@ class TermineQuotaTest extends RinnoviTestCase
         $this->post(route('configurazioni.tesseramento'), $dati + ['quota_rinnovo_giorno' => 28, 'quota_rinnovo_mese' => 2])->assertSessionHasNoErrors();
         $this->assertSame([28, 2], [$this->associazione->fresh()->tesseramento()->quota_rinnovo_giorno, $this->associazione->fresh()->tesseramento()->quota_rinnovo_mese]);
     }
+
+    public function test_il_pagamento_si_conferma_solo_a_chi_lo_aspetta(): void
+    {
+        $socio = $this->creaSocio(['stato' => 'Attivo']);
+        $this->post(route('soci.conferma-pagamento', $socio), ['importo' => 25, 'metodo' => 'contanti'])->assertSessionHas('error', 'Socio non trovato o stato non valido.');
+        $this->assertSame(0, Quota::allTenants()->count());
+    }
 }

@@ -7,6 +7,7 @@ use App\Models\Movimento;
 use App\Models\RimborsoSpese;
 use App\Models\Socio;
 use App\Services\Economia\DistintaRimborso;
+use App\Services\Economia\RimborsiVolontari;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -223,5 +224,14 @@ class RimborsiSegreteriaTest extends TestCase
         $sportivo = RimborsoSpese::create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->creaSocio()->id, 'descrizione' => 'Gara', 'voci' => [['data' => '2026-12-11', 'descrizione' => 'Gara', 'importo' => 50, 'autocertificata' => false]], 'totale' => 50, 'tipo' => RimborsoSpese::TIPO_FORFETTARIO]);
         $this->get(route('rimborsi.distinta', $sportivo))->assertNotFound();
         $this->get(route('rimborsi.show', $sportivo))->assertOk()->assertDontSee('Nota spese in PDF');
+    }
+
+    public function test_annullare_un_pagamento_mai_fatto_non_cambia_nulla(): void
+    {
+        $this->registra($socio = $this->creaSocio(), [$this->voce(30, false)], ['file' => [$this->pdf('scontrino.pdf')]])->assertSessionHasNoErrors();
+        $rimborso = RimborsoSpese::query()->where('socio_id', $socio->id)->sole();
+        app(RimborsiVolontari::class)->annullaPagamento($rimborso);
+        $this->assertSame(RimborsoSpese::STATO_RICHIESTO, $rimborso->fresh()->stato);
+        $this->assertSame(0, Movimento::query()->count());
     }
 }

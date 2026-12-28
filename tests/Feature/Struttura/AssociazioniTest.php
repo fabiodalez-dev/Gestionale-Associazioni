@@ -5,10 +5,14 @@ namespace Tests\Feature\Struttura;
 use App\Models\ApiKey;
 use App\Models\Associazione;
 use App\Models\Sede;
+use App\Models\Tessera;
 use App\Models\TesseraTemplate;
 use App\Models\TipoSocio;
 use App\Models\Utente;
+use App\Services\Struttura\CloneAssociazioneConfigService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Mockery\MockInterface;
+use RuntimeException;
 use Tests\TestCase;
 
 class AssociazioniTest extends TestCase
@@ -336,5 +340,43 @@ class AssociazioniTest extends TestCase
             ->get('/soci')
             ->assertRedirect(route('dashboard'))
             ->assertSessionMissing('associazione_id');
+    }
+
+    public function test_se_la_creazione_si_rompe_non_resta_nulla_a_meta(): void
+    {
+        $sorgente = Associazione::factory()->create();
+        $this->mock(CloneAssociazioneConfigService::class, fn (MockInterface $m) => $m->shouldReceive('clone')->once()->andThrow(new RuntimeException('Guasto')));
+        $this->actingAs(Utente::factory()->superAdmin()->create())->from('/associazioni')->post('/associazioni', ['nome' => 'Rotta', 'email' => 'rotta@example.com', 'clone_enable' => '1', 'clone_from_assoc_id' => $sorgente->id, 'clone_sedi' => '1'])
+            ->assertRedirect('/associazioni')->assertSessionHas('error', 'Errore durante la creazione dell\'associazione. Riprova.')->assertSessionHasInput('nome', 'Rotta');
+        $this->assertFalse(Associazione::query()->where('email', 'rotta@example.com')->exists());
+    }
+
+    public function test_si_clonano_le_configurazioni_anche_in_un_associazione_che_c_e_gia(): void
+    {
+        $sorgente = Associazione::factory()->create();
+        Sede::create(['associazione_id' => $sorgente->id, 'nome' => 'Sede Clonabile']);
+        $destinazione = Associazione::factory()->create(['nome' => 'Destinazione', 'email' => 'destinazione@example.com']);
+        $dati = ['nome' => 'Destinazione', 'email' => 'destinazione@example.com', 'attiva' => '1', 'clone_from_assoc_id' => $sorgente->id, 'clone_sedi' => '1'];
+        $this->actingAs(Utente::factory()->superAdmin()->create())->put(route('associazioni.update', $destinazione), $dati)->assertSessionHasNoErrors();
+        $this->assertDatabaseMissing('sedi', ['associazione_id' => $destinazione->id]);
+        $this->put(route('associazioni.update', $destinazione), $dati + ['clone_enable' => '1'])->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->assertDatabaseHas('sedi', ['associazione_id' => $destinazione->id, 'nome' => 'Sede Clonabile']);
+    }
+
+    public function test_un_amministratore_che_diventa_super_admin_lascia_l_associazione(): void
+    {
+        $associazione = Associazione::factory()->create();
+        $utente = Utente::factory()->adminAssociazione()->create(['associazione_id' => $associazione->id]);
+        $this->actingAs(Utente::factory()->superAdmin()->create())->put(route('amministratori.update', $utente), ['nome' => 'Ada', 'cognome' => 'Sala', 'email' => $utente->email, 'ruolo' => Utente::RUOLO_SUPER_ADMIN, 'associazione_id' => $associazione->id])->assertSessionHasNoErrors();
+        $this->assertSame([Utente::RUOLO_SUPER_ADMIN, null], [$utente->fresh()->ruolo, $utente->fresh()->associazione_id]);
+    }
+
+    public function test_con_l_anno_sociale_la_scheda_non_offre_altri_tipi_di_scadenza(): void
+    {
+        $associazione = Associazione::factory()->create();
+        $scheda = fn () => $this->actingAs(Utente::factory()->superAdmin()->create())->get(route('associazioni.index', ['edit' => $associazione->id]))->assertOk();
+        $scheda()->assertSee('Anno Solare (31 Dicembre)')->assertDontSee('Si cambia in Configurazioni → Tesseramento');
+        $associazione->tesseramento()->aggiorna(['tipo_scadenza_default' => Tessera::TIPO_SCADENZA_SOCIALE, 'anno_sociale_giorno' => 1, 'anno_sociale_mese' => 9]);
+        $scheda()->assertSee('Anno sociale')->assertSee('Si cambia in Configurazioni → Tesseramento')->assertDontSee('Anno Solare (31 Dicembre)');
     }
 }

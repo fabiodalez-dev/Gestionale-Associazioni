@@ -3,6 +3,7 @@
 namespace Tests\Feature\Banca;
 
 use App\Models\Donazione;
+use App\Models\FatturaEmessa;
 use App\Models\FatturaRicevuta;
 use App\Models\Movimento;
 use App\Models\Prenotazione;
@@ -11,6 +12,7 @@ use App\Models\Ricevuta;
 use App\Models\RigaBanca;
 use App\Notifications\Quote\PagamentoQuotaNotification;
 use App\Services\Banca\AbbinamentoBanca;
+use App\Services\Banca\LetturaEstrattoConto;
 use App\Services\Fatture\FattureService;
 use App\Services\Pagamenti\PaymentService;
 use Illuminate\Database\QueryException;
@@ -19,6 +21,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Tests\Feature\Economia\ConfiguraTenantEconomia;
 use Tests\TestCase;
 
@@ -222,5 +225,71 @@ class EstrattoBancaTest extends TestCase
         $abbina()->assertSessionHasNoErrors();
         $this->assertNotNull($riga->refresh()->movimento_id);
         Notification::assertSentToTimes($socio, PagamentoQuotaNotification::class, 1);
+    }
+
+    public function test_le_fatture_emesse_e_ricevute_si_propongono_e_si_saldano(): void
+    {
+        $emessa = FatturaEmessa::query()->create(['associazione_id' => $this->associazione->id, 'data' => '2027-03-01', 'righe' => [], 'aliquota_iva' => 0, 'cliente' => ['nome' => 'Comune di Bracciano']]);
+        $emessa->forceFill(['stato' => FatturaEmessa::STATO_EMESSA, 'anno' => 2027, 'numero' => 3, 'totale' => 250])->saveQuietly();
+        $ricevuta = FatturaRicevuta::query()->create(['associazione_id' => $this->associazione->id, 'fornitore' => 'Tipografia Lunare', 'numero' => 'A/77', 'data' => '2027-03-01', 'totale' => 80]);
+        $this->post(route('banca.importa'), ['file' => $this->csv('05/03/2027;Bonifico COMUNE DI BRACCIANO;;250,00', '06/03/2027;Pagamento TIPOGRAFIA LUNARE;80,00;')])->assertSessionHasNoErrors();
+        [$entrata, $uscita] = [RigaBanca::query()->where('importo', '>', 0)->sole(), RigaBanca::query()->where('importo', '<', 0)->sole()];
+
+        $proposte = app(AbbinamentoBanca::class)->proposte(RigaBanca::query()->get());
+        $this->assertSame([['emessa:'.$emessa->id, true]], array_map(fn (array $v): array => [$v['valore'], $v['sicura']], $proposte[$entrata->id]));
+        $this->assertSame([['ricevuta:'.$ricevuta->id, true]], array_map(fn (array $v): array => [$v['valore'], $v['sicura']], $proposte[$uscita->id]));
+
+        // Una fattura non paga una riga con il segno opposto
+        $this->post(route('banca.abbina', $uscita), ['proposta' => 'emessa:'.$emessa->id])->assertSessionHasErrors();
+        $this->assertNull($emessa->fresh()->incassata_il);
+
+        $this->post(route('banca.abbina', $entrata), ['proposta' => 'emessa:'.$emessa->id])->assertSessionHasNoErrors();
+        $this->post(route('banca.abbina', $uscita), ['proposta' => 'ricevuta:'.$ricevuta->id])->assertSessionHasNoErrors();
+        $this->assertSame(['2027-03-05', '2027-03-06'], [$emessa->fresh()->incassata_il->toDateString(), $ricevuta->fresh()->pagata_il->toDateString()]);
+        $this->assertSame([$entrata->fresh()->movimento_id, $uscita->fresh()->movimento_id], [
+            Movimento::query()->where('origine_id', $emessa->id)->sole()->id, Movimento::query()->where('origine_id', $ricevuta->id)->sole()->id,
+        ]);
+    }
+
+    public function test_una_quota_pagata_nel_frattempo_non_si_paga_due_volte(): void
+    {
+        $quota = $this->creaQuota($this->creaSocio(), ['importo' => 25, 'data_pagamento' => null]);
+        $this->post(route('banca.importa'), ['file' => $this->csv('05/03/2027;Bonifico;;25,00')])->assertSessionHasNoErrors();
+        $quota->forceFill(['stato' => Quota::STATO_PAGATA, 'data_pagamento' => '2027-03-04'])->save();
+        $riga = RigaBanca::query()->sole();
+        $this->post(route('banca.abbina', $riga), ['proposta' => 'quota:'.$quota->id])->assertSessionHasErrors(['riga' => 'La quota risulta già pagata.']);
+        $this->assertNull($riga->fresh()->movimento_id);
+        $this->assertSame(0, Movimento::query()->count());
+    }
+
+    public function test_un_camt_rotto_si_rifiuta_e_le_voci_senza_data_o_importo_si_saltano(): void
+    {
+        $lettura = app(LetturaEstrattoConto::class);
+        $file = function (string $xml): string {
+            $percorso = tempnam(sys_get_temp_dir(), 'camt');
+            file_put_contents($percorso, $xml);
+
+            return $percorso;
+        };
+        $voce = fn (string $data, string $importo): string => "<Ntry><Amt Ccy=\"EUR\">{$importo}</Amt><CdtDbtInd>CRDT</CdtDbtInd><BookgDt><Dt>{$data}</Dt></BookgDt><AddtlNtryInf>Prova</AddtlNtryInf></Ntry>";
+        $documento = fn (string $voci): string => '<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt><Stmt>'.$voci.'</Stmt></BkToCstmrStmt></Document>';
+
+        foreach (['', '<Document', '<Document xmlns="urn:altro"/>', '<!DOCTYPE x>'.$documento('')] as $rotto) {
+            try {
+                $lettura->leggi($file($rotto), 'xml');
+                $this->fail('Accettato: '.$rotto);
+            } catch (InvalidArgumentException $e) {
+                $this->assertNotSame('', $e->getMessage());
+            }
+        }
+        $righe = $lettura->leggi($file($documento($voce('', '10.00').$voce('2027-03-05', '0.00').$voce('2027-03-06', '12.50'))), 'xml');
+        $this->assertSame([['2027-03-06', 12.5]], array_map(fn (array $r): array => [$r['data'], $r['importo']], $righe));
+    }
+
+    public function test_dal_csv_di_un_conto_online_restano_solo_gli_euro_arrivati(): void
+    {
+        $csv = "Data;Descrizione;Lordo;Commissione;Netto;Stato;Valuta\n01/03/2027;Buona;10,00;-0,50;9,50;Completato;EUR\n02/03/2027;In attesa;20,00;0,00;20,00;In sospeso;EUR\n03/03/2027;Dollari;30,00;0,00;30,00;Completato;USD\n;Senza data;40,00;0,00;40,00;Completato;EUR";
+        $this->post(route('banca.importa'), ['file' => UploadedFile::fake()->createWithContent('attivita.csv', $csv)])->assertSessionHasNoErrors();
+        $this->assertSame(['-0.50', '10.00'], RigaBanca::query()->orderBy('importo')->pluck('importo')->map(fn ($i): string => number_format((float) $i, 2, '.', ''))->all());
     }
 }

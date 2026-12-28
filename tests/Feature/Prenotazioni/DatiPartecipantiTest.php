@@ -361,4 +361,84 @@ class DatiPartecipantiTest extends TestCase
         $this->account->fresh()->anonimizza();
         $this->assertSame([0, null], [PrenotazionePartecipante::allTenants()->count(), Prenotazione::allTenants()->sole()->telefono]);
     }
+
+    public function test_il_tutore_torna_alla_scelta_se_i_dati_non_servono_o_i_posti_non_vanno(): void
+    {
+        $minore = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'data_nascita' => today()->subYears(10), 'stato' => Socio::STATO_ATTIVO]);
+        $tutela = Tutela::create(['associazione_id' => $this->associazione->id, 'account_id' => $this->account->id, 'socio_id' => $minore->id, 'valida_dal' => today()->subDay(), 'verificata_at' => now()]);
+        $elenco = route('pubblico.account.tutele.prenotazioni', [$this->associazione->slug, $tutela]);
+        $pagina = "/a/{$this->associazione->slug}/account/tutele/{$tutela->id}/eventi/{$this->evento->id}/partecipanti";
+        $this->actingAs($this->account, 'account')->get($pagina)->assertRedirect($elenco);
+
+        $this->chiedi();
+        $tariffa = $this->evento->tariffe()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Bambini', 'prezzo' => 0]);
+        $this->actingAs($this->account, 'account')->get($pagina.'?'.http_build_query(['tariffe' => [$tariffa->id => 2]]))->assertRedirect($elenco)->assertSessionHasErrors('evento');
+        $this->get($pagina.'?'.http_build_query(['tariffe' => [$tariffa->id => 1]]))->assertOk();
+    }
+
+    public function test_per_un_minore_si_prenota_un_posto_solo_e_finche_la_tutela_vale(): void
+    {
+        $minore = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'data_nascita' => today()->subYears(10), 'stato' => Socio::STATO_ATTIVO]);
+        $tutela = Tutela::create(['associazione_id' => $this->associazione->id, 'account_id' => $this->account->id, 'socio_id' => $minore->id, 'valida_dal' => today()->subDay(), 'verificata_at' => now()]);
+        $rifiutata = function (int $posti) use ($tutela): void {
+            try {
+                app(PrenotazioneService::class)->crea($this->account, $this->evento, $posti, $tutela);
+                $this->fail('Prenotato');
+            } catch (PrenotazioneException $e) {
+                $this->assertSame(PrenotazioneException::nonAutorizzato()->getMessage(), $e->getMessage());
+            }
+        };
+        $rifiutata(2);
+        $minore->update(['stato' => Socio::STATO_SOSPESO]);
+        $rifiutata(1);
+        $minore->update(['stato' => Socio::STATO_ATTIVO]);
+        $tutela->forceFill(['verificata_at' => null])->save();
+        $rifiutata(1);
+        $this->assertSame(0, Prenotazione::allTenants()->count());
+        $tutela->forceFill(['verificata_at' => now()])->save();
+        $this->assertSame($minore->id, app(PrenotazioneService::class)->crea($this->account, $this->evento, 1, $tutela)->socio_tutelato_id);
+    }
+
+    public function test_chi_ha_prenotato_prima_delle_scelte_resta_nel_file_con_una_riga_vuota(): void
+    {
+        $this->actingAs($this->account, 'account')->post($this->sito('/prenota'), ['posti' => 2])->assertSessionHasNoErrors();
+        $this->chiedi();
+        $righe = explode("\n", trim($this->segreteria()->get(route('eventi.dati-partecipanti.export', $this->evento))->assertOk()->streamedContent()));
+        $this->assertCount(2, $righe);
+        $this->assertStringStartsWith(Prenotazione::allTenants()->sole()->codice.';', $righe[1]);
+        $this->assertStringContainsString(';;;;;', $righe[1]);
+    }
+
+    public function test_senza_il_file_da_leggere_la_versione_non_si_calcola(): void
+    {
+        $this->chiedi(['documento_id' => $this->regolamento()] + self::TUTTO);
+        $documento = $this->evento->fresh()->regolamento();
+        $this->assertNotSame('', app(DatiPartecipanti::class)->versione($this->evento->fresh()));
+        Storage::disk($documento->disk)->delete($documento->getPathRelativeToRoot());
+        $this->expectExceptionObject(PrenotazioneException::documentoMancante());
+        app(DatiPartecipanti::class)->versione($this->evento->fresh());
+    }
+
+    public function test_nella_scheda_del_socio_l_account_non_ripete_l_intestazione(): void
+    {
+        $dati = app(DatiPersonali::class);
+        $this->assertArrayHasKey('esportato_at', $dati->account($this->account));
+        $this->assertArrayNotHasKey('esportato_at', $dati->account($this->account, conIntestazione: false));
+        $this->assertStringContainsString($this->account->email, (string) json_encode($dati->account($this->account, conIntestazione: false)));
+    }
+
+    public function test_una_riga_cambiata_dopo_l_anteprima_non_si_riduce(): void
+    {
+        $this->chiedi();
+        $this->actingAs($this->account, 'account')->post($this->sito('/prenota'), $this->modulo())->assertSessionHasNoErrors();
+        RegolaConservazione::query()->withoutGlobalScopes()->create(['associazione_id' => $this->associazione->id, 'categoria' => 'partecipanti_eventi', 'mesi' => 1]);
+        $this->travelTo(now()->addMonths(3));
+        $conservazione = app(Conservazione::class);
+        $anteprima = $conservazione->anteprima($this->associazione->id);
+        $this->assertSame(1, $anteprima['partecipanti_eventi']['totale']);
+        // Nel frattempo l'evento viene rimandato
+        $this->evento->forceFill(['data_evento' => now()->addMonth()])->save();
+        $this->assertSame(['partecipanti_eventi' => 0], $conservazione->applica($this->associazione->id, $anteprima));
+        $this->assertSame(2, PrenotazionePartecipante::allTenants()->count());
+    }
 }

@@ -90,4 +90,15 @@ class RaccolteRimborsiPreventivoTest extends TestCase
         $this->put(route('preventivo.update'), ['anno' => 2026, 'importi' => [$categoria->id => '']])->assertSessionHasNoErrors();
         $this->assertSame(0, VocePreventivo::query()->where('anno', 2026)->count());
     }
+
+    public function test_il_saldo_della_prima_nota_continua_nella_seconda_pagina(): void
+    {
+        foreach (range(1, 27) as $giorno) {
+            Movimento::factory()->create(['associazione_id' => $this->associazione->id, 'tipo' => Movimento::TIPO_ENTRATA, 'importo' => 10, 'data' => sprintf('2026-01-%02d', $giorno)]);
+        }
+        $saldi = fn (int $pagina): array => array_map(fn (float $s): float => round($s, 2), array_values($this->get(route('prima-nota.index', ['page' => $pagina]))->assertOk()->viewData('saldi')));
+        $prima = $saldi(1);
+        $this->assertSame([25, 270.0, 30.0], [count($prima), $prima[0], $prima[24]]);
+        $this->assertSame([20.0, 10.0], $saldi(2));
+    }
 }

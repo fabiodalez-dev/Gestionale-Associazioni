@@ -104,6 +104,8 @@ class ApprovazioneIscrizioneService
                 'data_iscrizione' => filled($deliberaData)
                     ? Carbon::parse($deliberaData)->toDateString()
                     : now()->toDateString(),
+                // Quota e tessera direttamente per l'anno dopo: per quello in corso non è da rinnovare (#286)
+                'ammesso_per_anno' => ($generaQuota || $generaTessera) && $anno > AnnoSociale::delSocio($socio)->inCorso() ? $anno : null,
             ])->save();
 
             StoricoAttivitaSocio::create([

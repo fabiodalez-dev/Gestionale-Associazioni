@@ -4617,6 +4617,7 @@ CREATE TABLE `soci` (
   `dati_ridotti_il` datetime DEFAULT NULL,
   `cessazione_da_registrare` tinyint(1) NOT NULL DEFAULT '0',
   `aspetto` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `ammesso_per_anno` smallint unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `soci_associazione_id_numero_socio_unique` (`associazione_id`,`numero_socio`),
   UNIQUE KEY `soci_associazione_id_email_unique` (`associazione_id`,`email`),
@@ -5723,6 +5724,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_27_130000_add_anno_to_sedute_ammissione_table', 1),
 ('2026_12_28_010001_create_tag_associazioni_tables', 1),
 ('2026_12_28_020001_create_ambiti_plugin_table', 1),
+('2026_12_28_030001_add_ammesso_per_anno_to_soci_table', 1),
 ('2026_12_29_010001_add_rate_scelte_to_piani_abbonamento_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

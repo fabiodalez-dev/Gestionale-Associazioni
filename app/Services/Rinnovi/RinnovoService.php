@@ -5,6 +5,7 @@ namespace App\Services\Rinnovi;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Services\Iscrizioni\AnnoProssimo;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Quote\TermineQuota;
 use App\Services\Tessere\AnnoSociale;
@@ -54,6 +55,11 @@ class RinnovoService
     {
         $anno = $this->annoCorrente($socio);
 
+        // Ammesso a fine anno direttamente per il prossimo: quello in corso non lo riguarda (#286)
+        if (AnnoProssimo::riguarda($socio, $anno)) {
+            return $anno + 1;
+        }
+
         if (! $this->haTesseraAnno($socio, $anno)) {
             return $anno;
         }
@@ -67,7 +73,9 @@ class RinnovoService
      */
     public function puoRinnovare(Socio $socio, ?int $anno = null): bool
     {
-        return $socio->isAttivo() && ! $this->haTesseraAnno($socio, $anno ?? $this->annoRinnovo($socio));
+        $anno ??= $this->annoRinnovo($socio);
+
+        return $socio->isAttivo() && ! $this->haTesseraAnno($socio, $anno) && ! AnnoProssimo::riguarda($socio, $anno);
     }
 
     public function haTesseraAnno(Socio $socio, int $anno): bool

@@ -245,7 +245,7 @@
             </div>
             <div class="modal-body">
                 <p>Verrà generata una tessera per ogni socio <strong>Attivo</strong> che non ha ancora
-                   una tessera per {{ $annoSociale->nomeConArticolo() }} <strong>{{ $annoSociale->etichetta($annoCorrente) }}</strong>.</p>
+                   una tessera per {{ $annoSociale->nomeConArticolo() }} <strong>{{ $annoSociale->etichetta($annoCorrente) }}</strong>. Chi è stato ammesso direttamente per l'anno dopo resta fuori.</p>
                 <input type="hidden" name="anno_validita" value="{{ $annoCorrente }}">
                 <div class="mb-2">
                     <label class="form-label" for="campoEventoMassivo">Evento di creazione (opzionale)</label>

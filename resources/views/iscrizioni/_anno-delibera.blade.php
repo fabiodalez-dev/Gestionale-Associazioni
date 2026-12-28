@@ -11,6 +11,7 @@
     $nome = ucfirst($annoSociale->nome());
     // Con la tessera che dura un anno dall'emissione la scadenza non dipende dall'anno
     $associazioneQuota = \App\Models\Associazione::query()->find(session('associazione_id'));
+    $prossimo = \App\Services\Iscrizioni\AnnoProssimo::sceglibile($associazioneQuota);
     $tesseraAnnuale = $associazioneQuota?->tesseramento()->scadenzaAnnuale();
 @endphp
 <fieldset class="alert alert-warning mb-0" data-anno-delibera data-in-corso="{{ $inCorso }}" data-inizio="{{ $annoSociale->inizio($inCorso)->format('m-d') }}"
@@ -27,6 +28,17 @@
     <p class="small mt-2 mb-0">Se scegli <span data-anno-finito>{{ $annoSociale->etichetta($dellaDelibera) }}</span>{{ $tesseraAnnuale ? ',' : ' la tessera nasce già scaduta e' }} per {{ $annoSociale->conArticolo($inCorso) }} servirà un'altra quota.</p>
     @error('anno_tesseramento')<div class="small text-danger mt-1">{{ $message }}</div>@enderror
 </fieldset>
+@if ($prossimo !== null)
+    {{-- Ammissioni di fine anno (#286): senza la spunta vale l'anno in corso --}}
+    <div class="mt-2" data-anno-prossimo="{{ $prossimo }}" @if ($diversi) hidden @endif>
+        <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="anno_tesseramento" value="{{ $prossimo }}" id="annoProssimo" aria-describedby="annoProssimoAiuto" @checked(! $diversi && (int) old('anno_tesseramento') === $prossimo) @disabled($diversi)>
+            <label class="form-check-label" for="annoProssimo">Quota e tessera direttamente per {{ $annoSociale->conArticolo($prossimo) }}</label>
+        </div>
+        <div class="form-text" id="annoProssimoAiuto">Per {{ $annoSociale->conArticolo($inCorso) }} non si paga niente e chi è ammesso non compare fra i soci da rinnovare. Fino al {{ $annoSociale->inizio($prossimo)->format('d/m/Y') }} resta però fuori dalle assemblee in cui vota solo chi ha pagato la quota.</div>
+        @if (! $diversi) @error('anno_tesseramento')<div class="small text-danger mt-1">{{ $message }}</div>@enderror @endif
+    </div>
+@endif
 <div class="mt-2" data-scadenza-quota @if (! $creaQuota) hidden @endif>
     <label class="form-label" for="quotaScadenza">La quota va pagata entro il</label>
     <input type="date" name="quota_scadenza" id="quotaScadenza" class="form-control w-auto @error('quota_scadenza') is-invalid @enderror" value="{{ old('quota_scadenza') }}" min="{{ now('Europe/Rome')->toDateString() }}" aria-describedby="quotaScadenzaAiuto" @required($finito) @disabled(! $creaQuota)>

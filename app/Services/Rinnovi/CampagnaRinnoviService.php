@@ -8,6 +8,7 @@ use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Email\EmailService;
+use App\Services\Iscrizioni\AnnoProssimo;
 use App\Services\Tessere\AnnoSociale;
 use Illuminate\Support\Collection;
 
@@ -36,14 +37,15 @@ class CampagnaRinnoviService
     /**
      * Soci attivi del tenant senza tessera dell'anno, con stato campagna:
      * inviata (email accodata/inviata), pagata (quota anno pagata),
-     * rinnovata (tessera anno emessa — di norma esce dalla lista).
+     * rinnovata (tessera anno emessa — di norma esce dalla lista). Chi è
+     * entrato a fine anno direttamente per l'anno dopo non c'è (#286).
      *
      * @return Collection<int, Socio> ogni socio ha gli attributi extra
      *                                campagna_inviata, campagna_pagata, quota_anno
      */
     public function sociDaRinnovare(Associazione $associazione, int $anno): Collection
     {
-        $soci = Socio::query()
+        $soci = AnnoProssimo::escludi(Socio::query(), $anno)
             ->forAssociazione($associazione->id)
             ->where('stato', Socio::STATO_ATTIVO)
             ->whereNotExists(function ($q) use ($associazione, $anno) {

@@ -32,8 +32,17 @@ async function scegliAnnoFinito(page: Page, modulo: string, finito: number): Pro
     await expect(scadenza).toBeVisible();
     await expect(scadenza).not.toHaveAttribute('required');
     await expect(form.getByText('Se la lasci vuota')).toBeVisible();
+    // Verso la fine dell'anno si può scegliere il prossimo; con una delibera dell'anno finito no
+    const prossimo = form.locator('#annoProssimo');
+    const sceglibile = await prossimo.count() > 0;
+    if (sceglibile) {
+        await prossimo.check();
+        await expect(form.getByText(`Genera la quota associativa ${finito + 2}`)).toBeVisible();
+        await prossimo.uncheck();
+    }
     await data.fill(`${finito}-12-30`);
     await expect(avviso).toBeVisible();
+    if (sceglibile) await expect(prossimo).toBeHidden();
     await expect(avviso).toContainText(`Se scegli ${finito}`);
     await expect(avviso).toContainText('servirà un\'altra quota');
     // In partenza vale l'anno in corso

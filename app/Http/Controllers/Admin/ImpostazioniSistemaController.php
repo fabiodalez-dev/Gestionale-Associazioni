@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Services\Accesso\AccessiEsterni;
 use App\Services\Accesso\ClienteOidc;
+use App\Services\Accesso\SoloSso;
 use App\Services\Installer\InstallerService;
 use App\Services\Sistema\EnvEditor;
 use App\Support\LimiteAccessi;
@@ -30,13 +32,14 @@ use Throwable;
  */
 class ImpostazioniSistemaController extends Controller
 {
-    public function __construct(private readonly EnvEditor $env) {}
+    public function __construct(private readonly EnvEditor $env, private readonly SoloSso $soloSso, private readonly AccessiEsterni $accessi) {}
 
     public function index(Request $request, ?string $sezione = null): View
     {
         $this->soloSuperAdmin($request);
 
         $sezioni = $this->sezioni();
+        $utente = $request->user();
         $sezione = $sezione !== null && (isset($sezioni[$sezione]) || $sezione === 'sistema') ? $sezione : 'generale';
 
         return view('impostazioni-sistema.index', [
@@ -44,7 +47,8 @@ class ImpostazioniSistemaController extends Controller
             'attiva' => $sezione,
             'valori' => $this->env->read(),
             'scrivibile' => $this->env->isWritable(),
-            'avvisi' => $this->avvisi(),
+            'avvisi' => $this->avvisi($sezione),
+            'daProvare' => $sezione === 'sicurezza' && ! SoloSso::attivo() && $utente instanceof Utente ? $this->soloSso->daProvare($request, $utente) : null,
             'info' => $sezione === 'sistema' ? $this->infoSistema() : [],
         ]);
     }
@@ -82,10 +86,22 @@ class ImpostazioniSistemaController extends Controller
             }
         }
 
+        /** @var Utente $utente */
+        $utente = $request->user();
+        $problema = $this->soloSso->problema($request, $utente, $modifiche);
+        if ($problema !== null) {
+            return back()->withInput($request->except($this->campiSegreti($campi)))->with('error', $problema.' La configurazione NON è stata salvata.');
+        }
+
         try {
             $this->env->write($modifiche);
         } catch (InvalidArgumentException|RuntimeException $e) {
             return back()->withInput($request->except($this->campiSegreti($campi)))->with('error', $e->getMessage());
+        }
+
+        $soloSso = isset($modifiche['AUTH_SOLO_SSO']) ? $modifiche['AUTH_SOLO_SSO'] === 'true' : SoloSso::attivo();
+        if ($soloSso !== SoloSso::attivo()) {
+            $soloSso ? $this->soloSso->acceso($utente) : $this->soloSso->spento($utente);
         }
 
         if ($generati !== []) {
@@ -267,6 +283,7 @@ class ImpostazioniSistemaController extends Controller
                     'SESSION_ENCRYPT' => ['label' => 'Cifra i dati di sessione', 'tipo' => 'bool', 'rules' => $bool],
                     'HONEYPOT_ENABLED' => ['label' => 'Protezione antispam (honeypot) sui form pubblici', 'tipo' => 'bool', 'rules' => $bool, 'default' => 'true'],
                     'CSP_ENABLED' => ['label' => 'Content Security Policy', 'tipo' => 'bool', 'rules' => $bool, 'default' => 'true'],
+                    'AUTH_SOLO_SSO' => ['label' => 'Solo SSO: il pannello si apre solo con Google o OpenID Connect', 'tipo' => 'bool', 'rules' => $bool, 'help' => 'La password non vale più per nessuno, super admin compresi, e chi è entrato con la password deve rientrare. L\'area soci e gli account del sito non cambiano. Le azioni più delicate chiedono di rifare l\'accesso e il codice di verifica; con Google, che non lo permette, solo il codice. Chi viene sospeso sul provider non può più entrare, ma una sessione aperta dura finché viene usata e i token API personali fino a 365 giorni: disattivalo anche in «Amministratori». Se il provider smette di funzionare si riapre solo dal server, con «php artisan admin:recupera-accesso --disattiva-solo-sso».'],
                     'ACTIVITYLOG_ENABLED' => ['label' => 'Registro attività', 'tipo' => 'bool', 'rules' => $bool, 'default' => 'true'],
                 ],
             ],
@@ -401,9 +418,15 @@ class ImpostazioniSistemaController extends Controller
      *
      * @return list<string>
      */
-    private function avvisi(): array
+    private function avvisi(string $sezione): array
     {
         $avvisi = [];
+        if (SoloSso::attivo() || in_array($sezione, ['sicurezza', 'google', 'oidc'], true)) {
+            $mancano = $this->accessi->attivi() === [] ? 0 : $this->soloSso->senzaCollegamento();
+            if ($mancano > 0) {
+                $avvisi[] = ($mancano === 1 ? 'Una persona attiva non ha ancora' : $mancano.' persone attive non hanno ancora').' collegato un account per entrare senza password: con «Solo SSO» serve un invito, da «Amministratori».';
+            }
+        }
         if (config('app.debug') && app()->isProduction()) {
             $avvisi[] = 'La modalità debug è attiva in produzione: gli errori mostrano dettagli interni.';
         }

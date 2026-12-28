@@ -7,6 +7,7 @@ use App\Models\Utente;
 use App\Services\Accesso\AccessoEsterno;
 use App\Services\Accesso\AccessoEsternoNegato;
 use App\Services\Accesso\SenzaPassword;
+use App\Services\Accesso\SoloSso;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ abstract class AccessoEsternoController extends Controller
 {
     private const INVITO_SCADUTO = 'Questo invito non è più valido: chiedi un nuovo invito all\'amministratore.';
 
-    public function __construct(private readonly AccessoEsterno $accesso, private readonly SenzaPassword $senzaPassword) {}
+    public function __construct(private readonly AccessoEsterno $accesso, private readonly SenzaPassword $senzaPassword, private readonly SoloSso $soloSso) {}
 
     public function accedi(Request $request): RedirectResponse
     {
@@ -136,6 +137,7 @@ abstract class AccessoEsternoController extends Controller
             throw new AccessoEsternoNegato('La richiesta di collegamento con '.$this->accesso->nome().' è scaduta: riprova.');
         }
         $this->accesso->collega($utente, $identita['sub'], $identita['email']);
+        $this->soloSso->segna($request, $utente, $this->accesso);
 
         return redirect()->route('profile.show')->with('success', 'Account '.$this->accesso->nome().' collegato: dal prossimo accesso puoi usare «Accedi con '.$this->accesso->nome().'».');
     }
@@ -152,6 +154,10 @@ abstract class AccessoEsternoController extends Controller
             throw new AccessoEsternoNegato('Con '.$this->accesso->nome().' non puoi più confermare la tua identità: usa il codice dell\'app di verifica.');
         }
         $this->senzaPassword->confermata($request, $utente, $this->accesso->chiedeDiNuovoLAccesso());
+        if ($this->accesso->chiedeDiNuovoLAccesso()) {
+            // Un accesso rifatto vale quanto un'entrata dal login
+            $this->soloSso->segna($request, $utente, $this->accesso);
+        }
 
         return redirect()->intended(route('profile.show'));
     }
@@ -210,13 +216,15 @@ abstract class AccessoEsternoController extends Controller
     {
         $utente = $this->accesso->utente($sub);
         $motivo = $utente === null
-            ? 'Questo account '.$this->accesso->nome().' non è collegato a nessun utente: entra con la password e collegalo dal tuo profilo.'
+            ? 'Questo account '.$this->accesso->nome().' non è collegato a nessun utente: '.(SoloSso::attivo() ? 'chiedi un invito all\'amministratore.' : 'entra con la password e collegalo dal tuo profilo.')
             : $utente->accessoNegato();
         if ($utente === null || $motivo !== null) {
             event(new Failed('web', $utente, ['email' => $utente->email ?? $email]));
 
             throw new AccessoEsternoNegato((string) $motivo);
         }
+
+        $this->soloSso->segna($request, $utente, $this->accesso);
 
         // Come Fortify dopo la password: la sessione si apre solo con il codice
         if ($utente->hasEnabledTwoFactorAuthentication()) {

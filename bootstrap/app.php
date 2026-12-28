@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AllineaSchemaDopoAggiornamento;
+use App\Http\Middleware\BloccaPasswordLocale;
 use App\Http\Middleware\EnsureCorsiAttivi;
 use App\Http\Middleware\EnsureInstalled;
 use App\Http\Middleware\EnsureModalitaAsd;
@@ -64,6 +65,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // solo ad app installata)
             AllineaSchemaDopoAggiornamento::class,
             EnsureUtenteAttivo::class,
+            // «Solo SSO»: niente password locali per il pannello
+            BloccaPasswordLocale::class,
             // 2FA obbligatoria per il super admin (SUPER_ADMIN_2FA_OBBLIGATORIA)
             EnsureSuperAdmin2fa::class,
             // 2FA chiesta dall'associazione al suo staff (Ruoli e permessi)

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Struttura;
 
 use App\Models\Utente;
+use App\Services\Accesso\SoloSso;
 use App\Support\PasswordPolicy;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -37,7 +38,7 @@ class UpdateAmministratoreRequest extends FormRequest
                 Rule::requiredIf(fn () => $this->input('ruolo') !== Utente::RUOLO_SUPER_ADMIN),
             ],
             // Password opzionale: vuota = invariata
-            'password' => ['nullable', ...PasswordPolicy::rules([$this->input('email'), $this->input('nome'), $this->input('cognome')])],
+            'password' => SoloSso::attivo() ? ['exclude'] : ['nullable', ...PasswordPolicy::rules([$this->input('email'), $this->input('nome'), $this->input('cognome')])],
             'attivo' => ['nullable', 'boolean'],
         ];
     }

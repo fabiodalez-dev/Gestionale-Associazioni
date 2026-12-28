@@ -265,6 +265,9 @@
                         </div>
                         <div id="blocco_create_admin" class="mt-2 {{ old('create_admin') ? '' : 'd-none' }}">
                             @include('formello.campi', ['form' => $formAssociazione, 'solo' => \App\Forms\AssociazioneForm::GRUPPO_ADMIN])
+                            @if (\App\Services\Accesso\SoloSso::attivo())
+                                <p class="small text-muted mb-0">Riceve un invito via email per collegare il suo account ed entrare.</p>
+                            @endif
                         </div>
                     </div>
 

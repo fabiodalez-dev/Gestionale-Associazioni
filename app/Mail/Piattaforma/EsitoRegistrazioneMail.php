@@ -30,6 +30,6 @@ class EsitoRegistrazioneMail extends Mailable
 
     public function content(): Content
     {
-        return new Content(view: 'piattaforma.mail.esito-registrazione');
+        return new Content(view: 'piattaforma.mail.esito-registrazione', with: ['conInvito' => $this->richiesta->conInvito()]);
     }
 }

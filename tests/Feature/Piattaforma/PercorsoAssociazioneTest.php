@@ -6,11 +6,13 @@ use App\Mail\Piattaforma\EsitoRegistrazioneMail;
 use App\Mail\Piattaforma\NuovaRichiestaRegistrazioneMail;
 use App\Mail\Piattaforma\TentativoRegistrazioneMail;
 use App\Mail\Piattaforma\VerificaEmailRegistrazioneMail;
+use App\Mail\Struttura\InvitoAmministratoreMail;
 use App\Models\Associazione;
 use App\Models\RichiestaRegistrazione;
 use App\Models\Sede;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Services\Accesso\InvitoStaff;
 use App\Services\Piattaforma\RegistrazioneAssociazioni;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -19,6 +21,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
+use Mockery\MockInterface;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\Concerns\ImportaSoci;
@@ -410,6 +413,55 @@ class PercorsoAssociazioneTest extends TestCase
         $this->accedi('piero.sala@tennisriviera.test', self::PASSWORD_ADMIN);
         $this->get(route('dashboard'))->assertOk()->assertSee('Circolo Tennis Riviera');
         $this->assertSame($associazione->id, Auth::user()?->associazione_id);
+    }
+
+    public function test_con_solo_sso_ci_si_iscrive_senza_password_e_arriva_l_invito(): void
+    {
+        config(['piattaforma.registrazione_associazioni' => 'automatica', 'sicurezza.solo_sso' => true]);
+        $this->get('/registrati')->assertOk()->assertDontSee('name="admin_password"', false);
+
+        $modulo = $this->moduloRegistrazione();
+        unset($modulo['admin_password']);
+        $this->post('/registrati', $modulo)->assertSessionHasNoErrors()->assertRedirect(route('registrazione.inviata'));
+        $this->confermaEmail('marta.ferraresi@aurora.test')
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('status', fn ($m) => str_contains($m, 'apri l\'invito') && ! str_contains($m, 'password'));
+
+        $this->assertStringNotContainsString('assword', (new TentativoRegistrazioneMail)->render());
+        $this->assertNotNull(Utente::query()->where('email', 'marta.ferraresi@aurora.test')->sole()->invito_token);
+        Mail::assertQueued(InvitoAmministratoreMail::class, fn (InvitoAmministratoreMail $m): bool => $m->hasTo('marta.ferraresi@aurora.test'));
+        Mail::assertSent(EsitoRegistrazioneMail::class, fn (EsitoRegistrazioneMail $m): bool => str_contains($m->render(), 'trovi l\'invito') && ! str_contains($m->render(), 'password scelta'));
+    }
+
+    public function test_iscritta_con_solo_sso_e_approvata_dopo_averlo_spento_riceve_l_invito(): void
+    {
+        config(['piattaforma.registrazione_associazioni' => 'revisione', 'sicurezza.solo_sso' => true]);
+        $modulo = $this->moduloRegistrazione();
+        unset($modulo['admin_password']);
+        $this->post('/registrati', $modulo)->assertSessionHasNoErrors();
+        $this->confermaEmail('marta.ferraresi@aurora.test')->assertOk();
+
+        config(['sicurezza.solo_sso' => false]);
+        $richiesta = RichiestaRegistrazione::query()->sole();
+        $this->assertTrue($richiesta->senzaPassword());
+        $this->actingAs($this->superAdmin)->post(route('richieste-registrazione.approva', $richiesta))->assertSessionHas('success')->assertSessionMissing('warning');
+        $admin = Utente::query()->where('email', 'marta.ferraresi@aurora.test')->sole();
+        $this->assertNotNull($admin->invito_token);
+        $this->assertStringStartsWith('$2y$', $admin->password_hash);
+        Mail::assertSent(EsitoRegistrazioneMail::class, fn (EsitoRegistrazioneMail $m): bool => str_contains($m->render(), 'trovi l\'invito') && ! str_contains($m->render(), 'password scelta'));
+    }
+
+    public function test_approvazione_con_invito_non_partito_avvisa_il_super_admin(): void
+    {
+        config(['piattaforma.registrazione_associazioni' => 'revisione', 'sicurezza.solo_sso' => true]);
+        $modulo = $this->moduloRegistrazione();
+        unset($modulo['admin_password']);
+        $this->post('/registrati', $modulo)->assertSessionHasNoErrors();
+        $this->confermaEmail('marta.ferraresi@aurora.test')->assertOk();
+        config(['sicurezza.solo_sso' => false]);
+        $this->mock(InvitoStaff::class, fn (MockInterface $m) => $m->shouldReceive('invia')->once()->andReturnFalse());
+        $this->actingAs($this->superAdmin)->post(route('richieste-registrazione.approva', RichiestaRegistrazione::query()->sole()))
+            ->assertSessionHas('warning', fn (?string $w): bool => str_contains((string) $w, 'non è partito'));
     }
 
     public function test_validazione_del_modulo_pubblico(): void

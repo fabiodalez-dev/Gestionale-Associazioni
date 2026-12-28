@@ -5,10 +5,13 @@ namespace App\Console\Commands;
 use App\Http\Middleware\EnsureSuperAdmin2fa;
 use App\Models\Utente;
 use App\Services\Accesso\ObbligoDoppioFattore;
+use App\Services\Accesso\SoloSso;
+use App\Services\Sistema\EnvEditor;
 use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
+use Throwable;
 
 /**
  * Recupero dell'accesso di un amministratore da riga di comando (come
@@ -18,6 +21,7 @@ use Illuminate\Support\Facades\Password;
  * perso, codici di recupero finiti): al login successivo un super admin, o
  * chi deve usarla per scelta dell'associazione, viene riportato alla pagina
  * profilo per riattivarla.
+ * Con --disattiva-solo-sso riapre il pannello alle password, se il provider SSO non funziona più.
  * Con --riattiva riattiva un super admin disattivato (per esempio dopo
  * l'eliminazione della sua associazione nelle versioni fino alla 0.5.2).
  */
@@ -26,12 +30,17 @@ class AdminRecuperaAccesso extends Command
     protected $signature = 'admin:recupera-accesso
         {email? : Email dell\'utente a cui generare il link}
         {--azzera-2fa : Disattiva l\'autenticazione a due fattori dell\'utente invece di generare il link}
+        {--disattiva-solo-sso : Emergenza, se Google o il provider SSO non funziona: riaccende l\'accesso con password}
         {--riattiva : Riattiva un super admin disattivato invece di generare il link}';
 
     protected $description = 'Elenca gli amministratori, genera un link per reimpostare la password di un utente o ne azzera la 2FA';
 
     public function handle(): int
     {
+        if ($this->option('disattiva-solo-sso')) {
+            return $this->disattivaSoloSso();
+        }
+
         $email = $this->argument('email');
 
         if (! is_string($email) || $email === '') {
@@ -85,9 +94,34 @@ class AdminRecuperaAccesso extends Command
 
         $this->info('Link per reimpostare la password di '.$utente->email.' (valido '.$minuti.' minuti):');
         $this->line($url);
+        if (SoloSso::attivo()) {
+            $this->warn('Attenzione: è acceso «Solo SSO», quindi questo link non si apre. Per riaccendere le password: php artisan admin:recupera-accesso --disattiva-solo-sso');
+        }
         if (! $utente->attivo) {
             $this->warn('Attenzione: l\'account è disattivato. Riattivalo prima, altrimenti l\'accesso resta bloccato.');
         }
+
+        return self::SUCCESS;
+    }
+
+    private function disattivaSoloSso(): int
+    {
+        if (! SoloSso::attivo()) {
+            $this->info('«Solo SSO» è già spento: si entra anche con la password.');
+
+            return self::SUCCESS;
+        }
+        try {
+            app(EnvEditor::class)->write(['AUTH_SOLO_SSO' => 'false']);
+        } catch (Throwable $e) {
+            $this->error('Il file .env non è stato modificato: '.$e->getMessage().' Scrivi a mano AUTH_SOLO_SSO=false e poi esegui php artisan config:clear.');
+
+            return self::FAILURE;
+        }
+        Log::warning('admin:recupera-accesso: «Solo SSO» spento da riga di comando');
+        activity('sicurezza')->log('Spento «Solo SSO» da riga di comando: la password apre di nuovo il pannello');
+        $this->info('«Solo SSO» è spento: si entra di nuovo con la password.');
+        $this->line('Chi non ne ha una la imposta con: php artisan admin:recupera-accesso <email>. Poi dovrà ricollegare l\'SSO dal profilo.');
 
         return self::SUCCESS;
     }

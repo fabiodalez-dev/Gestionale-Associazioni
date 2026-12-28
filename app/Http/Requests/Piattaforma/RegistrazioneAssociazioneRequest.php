@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Piattaforma;
 
 use App\Models\RichiestaRegistrazione;
+use App\Services\Accesso\SoloSso;
 use App\Support\PasswordPolicy;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\RateLimiter;
@@ -54,7 +55,7 @@ class RegistrazioneAssociazioneRequest extends FormRequest
             'admin_nome' => ['required', 'string', 'max:100'],
             'admin_cognome' => ['nullable', 'string', 'max:100'],
             'admin_email' => ['required', 'email', 'max:255'],
-            'admin_password' => ['required', ...PasswordPolicy::rules([$this->input('admin_email'), $this->input('admin_nome'), $this->input('admin_cognome'), $this->input('nome')])],
+            'admin_password' => SoloSso::attivo() ? ['exclude'] : ['required', ...PasswordPolicy::rules([$this->input('admin_email'), $this->input('admin_nome'), $this->input('admin_cognome'), $this->input('nome')])],
             'privacy' => ['accepted'],
         ];
     }

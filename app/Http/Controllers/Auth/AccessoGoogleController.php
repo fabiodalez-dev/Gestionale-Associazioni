@@ -4,12 +4,13 @@ namespace App\Http\Controllers\Auth;
 
 use App\Services\Accesso\AccessoGoogle;
 use App\Services\Accesso\SenzaPassword;
+use App\Services\Accesso\SoloSso;
 
 /** Accesso con Google Workspace (#210). */
 class AccessoGoogleController extends AccessoEsternoController
 {
-    public function __construct(AccessoGoogle $google, SenzaPassword $senzaPassword)
+    public function __construct(AccessoGoogle $google, SenzaPassword $senzaPassword, SoloSso $soloSso)
     {
-        parent::__construct($google, $senzaPassword);
+        parent::__construct($google, $senzaPassword, $soloSso);
     }
 }

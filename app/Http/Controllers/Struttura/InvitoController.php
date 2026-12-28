@@ -7,6 +7,7 @@ use App\Http\Requests\Struttura\AccettaInvitoRequest;
 use App\Models\Utente;
 use App\Services\Accesso\AccessiEsterni;
 use App\Services\Accesso\AccessoEsterno;
+use App\Services\Accesso\SoloSso;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\URL;
@@ -36,7 +37,7 @@ class InvitoController extends Controller
             'url' => URL::temporarySignedRoute('invito.'.$a->sigla(), now()->addHour(), array_filter(['utente' => $utente->id, 'nonce' => $request->query('nonce')])),
         ]);
 
-        return view('struttura.invito.show', ['utente' => $utente, 'servizi' => $servizi]);
+        return view('struttura.invito.show', ['utente' => $utente, 'servizi' => $servizi, 'soloSso' => SoloSso::attivo()]);
     }
 
     public function store(AccettaInvitoRequest $request, Utente $utente): RedirectResponse

@@ -41,6 +41,11 @@ class AccessoOidc extends AccessoEsterno
         return str_starts_with($this->issuer(), 'https://') && $this->clientId() !== '' && $this->segreto() !== false;
     }
 
+    protected function credenziali(): array
+    {
+        return [$this->issuer(), $this->clientId(), (string) $this->segreto()];
+    }
+
     /** @api usato dalla vista profile/show */
     public function vale(Utente $utente): bool
     {

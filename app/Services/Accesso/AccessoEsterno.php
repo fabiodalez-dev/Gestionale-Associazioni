@@ -32,6 +32,45 @@ abstract class AccessoEsterno
     abstract public function attivo(): bool;
 
     /**
+     * Le credenziali di adesso, per accorgersi se cambiano dopo una prova.
+     *
+     * @return list<string>
+     */
+    abstract protected function credenziali(): array;
+
+    /** @return list<string> domini ammessi; vuoto se il servizio non ne ha */
+    public function domini(): array
+    {
+        return [];
+    }
+
+    /**
+     * Com'è configurato adesso, senza segreti in chiaro.
+     *
+     * @return array{credenziali: string, domini: list<string>}
+     */
+    public function configurazione(): array
+    {
+        return [
+            'credenziali' => hash_hmac('sha256', (string) json_encode($this->credenziali()), (string) config('app.key')),
+            'domini' => $this->domini(),
+        ];
+    }
+
+    /**
+     * Se chi entrava con quella configurazione entra ancora: stesse credenziali
+     * e nessun dominio tolto.
+     *
+     * @param  array{credenziali: string, domini: list<string>}  $prima
+     */
+    public function comeAllora(array $prima): bool
+    {
+        $adesso = $this->configurazione();
+
+        return hash_equals($prima['credenziali'], $adesso['credenziali']) && array_diff($prima['domini'], $adesso['domini']) === [];
+    }
+
+    /**
      * Pagina del servizio a cui mandare la persona.
      *
      * @param  array{stato: string, nonce: string, verifica: string}  $attesa

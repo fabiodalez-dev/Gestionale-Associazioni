@@ -39,7 +39,11 @@ class AccessoGoogle extends AccessoEsterno
         return filled(config('services.google.client_id')) && $this->segreto() !== '' && $this->domini() !== [];
     }
 
-    /** @return list<string> */
+    protected function credenziali(): array
+    {
+        return [(string) config('services.google.client_id'), $this->segreto()];
+    }
+
     public function domini(): array
     {
         return array_values(array_filter(array_map(trim(...), explode(',', Str::lower((string) config('services.google.domini'))))));

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Accesso\SoloSso;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -37,6 +38,9 @@ class RichiestaRegistrazione extends Model
 
     public const STATO_RIFIUTATA = 'rifiutata';
 
+    /** Al posto dell'hash, quando una password non c'è. */
+    public const SENZA_PASSWORD = '-';
+
     /** Forme giuridiche più comuni nel terzo settore */
     public const TIPI = [
         'APS' => 'APS — Associazione di promozione sociale',
@@ -65,6 +69,18 @@ class RichiestaRegistrazione extends Model
             'gestita_at' => 'datetime',
             'numero_soci_stimato' => 'integer',
         ];
+    }
+
+    /** Iscrizione fatta con «Solo SSO» acceso: l'amministratore non ha scelto una password. */
+    public function senzaPassword(): bool
+    {
+        return $this->admin_password_hash === self::SENZA_PASSWORD;
+    }
+
+    /** Se l'amministratore entra dall'invito invece che con la password scelta. */
+    public function conInvito(): bool
+    {
+        return SoloSso::attivo() || $this->senzaPassword();
     }
 
     /**

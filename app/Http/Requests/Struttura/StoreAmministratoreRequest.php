@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Struttura;
 
 use App\Models\Utente;
+use App\Services\Accesso\SoloSso;
 use App\Support\PasswordPolicy;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -32,7 +33,8 @@ class StoreAmministratoreRequest extends FormRequest
             ],
             // Con invito via email la password viene generata e impostata dall'invitato
             'invia_invito' => ['nullable', 'boolean'],
-            'password' => ['nullable', 'required_without:invia_invito', ...PasswordPolicy::rules([$this->input('email'), $this->input('nome'), $this->input('cognome')])],
+            // Con «Solo SSO» parte sempre l'invito
+            'password' => SoloSso::attivo() ? ['exclude'] : ['nullable', 'required_without:invia_invito', ...PasswordPolicy::rules([$this->input('email'), $this->input('nome'), $this->input('cognome')])],
         ];
     }
 

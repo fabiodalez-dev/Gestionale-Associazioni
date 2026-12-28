@@ -392,10 +392,10 @@ class DatiPartecipantiTest extends TestCase
         $minore->update(['stato' => Socio::STATO_SOSPESO]);
         $rifiutata(1);
         $minore->update(['stato' => Socio::STATO_ATTIVO]);
-        $tutela->forceFill(['verificata_at' => null])->save();
+        $tutela->forceFill(['revocata_at' => now()])->save();
         $rifiutata(1);
         $this->assertSame(0, Prenotazione::allTenants()->count());
-        $tutela->forceFill(['verificata_at' => now()])->save();
+        $tutela->forceFill(['revocata_at' => null])->save();
         $this->assertSame($minore->id, app(PrenotazioneService::class)->crea($this->account, $this->evento, 1, $tutela)->socio_tutelato_id);
     }
 
@@ -431,7 +431,7 @@ class DatiPartecipantiTest extends TestCase
     {
         $this->chiedi();
         $this->actingAs($this->account, 'account')->post($this->sito('/prenota'), $this->modulo())->assertSessionHasNoErrors();
-        RegolaConservazione::query()->withoutGlobalScopes()->create(['associazione_id' => $this->associazione->id, 'categoria' => 'partecipanti_eventi', 'mesi' => 1]);
+        RegolaConservazione::query()->withoutGlobalScopes()->updateOrCreate(['associazione_id' => $this->associazione->id, 'categoria' => 'partecipanti_eventi'], ['mesi' => 1]);
         $this->travelTo(now()->addMonths(3));
         $conservazione = app(Conservazione::class);
         $anteprima = $conservazione->anteprima($this->associazione->id);

@@ -17,6 +17,7 @@ use App\Notifications\Iscrizioni\RichiestaIscrizioneRicevutaNotification;
 use App\Services\Iscrizioni\FormIscrizioneService;
 use App\Services\Iscrizioni\IscrizioneException;
 use App\Services\Pagamenti\PaymentService;
+use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -335,7 +336,7 @@ class IscrizioneOspiteTest extends TestCase
 
     public function test_se_l_email_di_conferma_non_parte_la_risposta_e_la_stessa(): void
     {
-        Notification::shouldReceive('route')->once()->andThrow(new RuntimeException('Server di posta assente'));
+        $this->mock(Dispatcher::class, fn (MockInterface $m) => $m->shouldReceive('send')->once()->andThrow(new RuntimeException('Server di posta assente')));
         $this->post('/a/ospiti/iscriviti', $this->payloadOspite())->assertRedirect('/a/ospiti/iscriviti/inviata')->assertSessionHasNoErrors();
         $this->assertSame(1, IscrizioneDaConfermare::query()->withoutGlobalScopes()->count());
     }
@@ -352,7 +353,9 @@ class IscrizioneOspiteTest extends TestCase
         $this->assertSame([30.0], $quote('luca@example.com'));
 
         $tipo = TipoSocio::create(['associazione_id' => $this->associazione->id, 'nome' => 'Giovani', 'costo_tessera' => 12]);
-        $this->inviaEConferma(['email' => 'zoe@example.com', 'nome' => 'Zoe', 'tipo_socio_id' => $tipo->id]);
+        // Il modulo non fa scegliere il tipo: lo può assegnare un plugin
+        Socio::creating(fn (Socio $s) => $s->tipo_socio_id = $tipo->id);
+        $this->inviaEConferma(['email' => 'zoe@example.com', 'nome' => 'Zoe']);
         $this->assertSame([12.0], $quote('zoe@example.com'));
     }
 

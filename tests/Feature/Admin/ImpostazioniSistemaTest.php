@@ -217,6 +217,8 @@ class ImpostazioniSistemaTest extends TestCase
         // Il debug e l'indirizzo senza https contano solo in produzione
         config(['app.debug' => true, 'mail.default' => 'log', 'backup.backup.password' => '', 'app.url' => 'http://g.example.com']);
         $this->get('/impostazioni-sistema/generale')->assertOk()->assertDontSee($avvisi[0])->assertSee($avvisi[1])->assertSee($avvisi[2])->assertDontSee($avvisi[3]);
+        // Fuori dalle prove l'installer scriverebbe il suo lock nella cartella vera
+        config(['installer.enabled' => false]);
         $this->app['env'] = 'production';
         $pagina = $this->get('/impostazioni-sistema/generale')->assertOk();
         array_map(fn (string $a) => $pagina->assertSee($a), $avvisi);

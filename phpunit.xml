@@ -29,6 +29,7 @@
         <ini name="memory_limit" value="1024M"/>
         <env name="APP_ENV" value="testing"/>
         <env name="INSTALLER_ENV_FILE" value="storage/framework/testing/env-installer-test"/>
+        <server name="INSTALLER_ENV_BACKUPS" value="storage/framework/testing/env-copie"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <!-- I plugin installati sulla macchina non entrano nelle prove -->

@@ -36,6 +36,9 @@ return [
 
     'env_file' => env('INSTALLER_ENV_FILE') ?: base_path('.env'),
 
+    // Copie del .env fatte dal pannello: di norma in storage/app/private/env-backups. La variabile serve solo alle prove
+    'env_backups' => env('INSTALLER_ENV_BACKUPS'),
+
     // Schema del database vuoto iniettato dall'installer nel database
     // configurato (generato da `php artisan installer:genera-schema`).
     'schema_file' => env('INSTALLER_SCHEMA_FILE') ?: base_path('database/installer/schema.sql'),

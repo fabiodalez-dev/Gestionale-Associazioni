@@ -32,7 +32,7 @@ class PasswordBackupTest extends TestCase
     protected function tearDown(): void
     {
         @unlink($this->envFile);
-        File::deleteDirectory(storage_path('app/private/env-backups'));
+        File::deleteDirectory(base_path('storage/framework/testing/env-copie'));
         parent::tearDown();
     }
 

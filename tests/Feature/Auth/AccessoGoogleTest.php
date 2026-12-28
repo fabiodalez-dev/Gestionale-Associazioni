@@ -372,7 +372,7 @@ class AccessoGoogleTest extends TestCase
             $this->assertSame($salvato, Dotenv::parse((string) file_get_contents($file))['GOOGLE_LOGIN_CLIENT_SECRET']);
         } finally {
             @unlink($file);
-            File::deleteDirectory(storage_path('app/private/env-backups'));
+            File::deleteDirectory(base_path('storage/framework/testing/env-copie'));
         }
     }
 }

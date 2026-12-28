@@ -142,6 +142,10 @@ Le immagini vengono da un'installazione di prova della 0.19.0: persone, associaz
     <td width="50%" valign="top"><a href="docs/screenshots/aggiornamenti.png"><img src="docs/screenshots/aggiornamenti.png" alt="Aggiornamenti dalla dashboard"></a><br><sub>Aggiornamenti dalla dashboard</sub></td>
     <td width="50%" valign="top"><a href="docs/screenshots/configurazioni.png"><img src="docs/screenshots/configurazioni.png" alt="Configurazioni dell'associazione"></a><br><sub>Configurazioni dell'associazione</sub></td>
   </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/screenshots/login.png"><img src="docs/screenshots/login.png" alt="Accesso degli operatori, anche con l'SSO dell'associazione"></a><br><sub>Accesso degli operatori, anche con l'SSO dell'associazione</sub></td>
+    <td width="50%" valign="top"><a href="docs/screenshots/accesso-sso.png"><img src="docs/screenshots/accesso-sso.png" alt="Configurazione di OpenID Connect"></a><br><sub>Configurazione di OpenID Connect</sub></td>
+  </tr>
 </table>
 
 ### Installazione guidata
@@ -288,6 +292,7 @@ Il percorso esatto lo mostrano la pagina finale dell'installer e, se il cron si 
 php artisan app:disinstalla          # backup, poi svuota database e file caricati e riapre l'installer
 php artisan admin:recupera-accesso   # recupero dell'accesso di un amministratore
 php artisan admin:recupera-accesso <email> --riattiva   # riattiva un super admin disattivato
+php artisan admin:recupera-accesso --disattiva-solo-sso   # riaccende la password se il provider SSO non funziona
 php artisan installer:genera-schema  # rigenera database/installer/schema.sql dopo una migration
 php artisan app:allinea-schema       # aggiunge tabelle e colonne mancanti rispetto allo schema della versione
 php artisan app:comuni-aggiorna --sorgente=/percorso/Elenco-comuni-italiani.csv --geonames=/percorso/IT.txt  # rigenera il dataset dei comuni da ISTAT e GeoNames
@@ -337,7 +342,7 @@ Leggi anche le note delle versioni in mezzo, in [docs/NOTE-DI-AGGIORNAMENTO.md](
 |---|---|
 | **Multi-tenancy** | Trait `BelongsToAssociazione` → global scope su `associazione_id`; middleware `tenant`; il super admin opera sull'associazione selezionata; perimetro per sede con scope dedicato |
 | **Chiavi** | UUID (`HasUuids`) su tutte le entità di dominio |
-| **Autenticazione** | Fortify + 2FA per gli amministratori (`utenti`); guard `socio` per l'area soci; guard `account` per il frontend pubblico; Sanctum e chiavi API per le API |
+| **Autenticazione** | Fortify + 2FA per gli amministratori (`utenti`), con Google o un provider OpenID Connect se configurati; guard `socio` per l'area soci; guard `account` per il frontend pubblico; Sanctum e chiavi API per le API |
 | **Autorizzazione** | Policy + permessi per modulo e azione (spatie/permission) con ruoli di piattaforma (`super_admin`, `admin_associazione`, `operatore`) e ruoli dell'associazione |
 | **Audit** | spatie/activitylog sui modelli, registro degli accessi, registro delle modifiche |
 | **Frontend pubblico** | Per associazione su `/a/{slug}`, risolto da `RisolviTenantPubblico` senza sessione admin; moduli pubblici configurabili |

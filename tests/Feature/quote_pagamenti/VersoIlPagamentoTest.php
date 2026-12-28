@@ -38,7 +38,7 @@ class VersoIlPagamentoTest extends TestCase
             ->map(fn ($file): string => str_replace('\\', '/', $file->getRelativePathname()))->sort()->values()->all();
 
         $this->assertSame($ammessi, $trovati);
-        foreach (['accesso/google', 'tessera-socio/{tessera}/{socio}/{formato}'] as $indirizzo) {
+        foreach (['accesso/google', 'accesso/oidc', 'tessera-socio/{tessera}/{socio}/{formato}'] as $indirizzo) {
             $rotte = collect(Route::getRoutes()->getRoutes())->filter(fn ($rotta): bool => $rotta->uri() === $indirizzo);
             $this->assertCount(1, $rotte, $indirizzo);
             $this->assertNotContains('POST', $rotte->first()->methods(), $indirizzo);

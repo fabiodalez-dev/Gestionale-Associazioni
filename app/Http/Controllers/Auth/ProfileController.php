@@ -8,7 +8,7 @@ use App\Http\Middleware\EnsureSuperAdmin2fa;
 use App\Models\Associazione;
 use App\Models\PreferenzaRiepilogo;
 use App\Models\Utente;
-use App\Services\Accesso\AccessoGoogle;
+use App\Services\Accesso\AccessiEsterni;
 use App\Services\Accesso\ObbligoDoppioFattore;
 use App\Services\Accesso\SessioniStaff;
 use App\Services\Privacy\DatiPersonali;
@@ -21,7 +21,7 @@ class ProfileController extends Controller
     /**
      * Pagina profilo: cambio password, gestione 2FA (TOTP) e dispositivi connessi.
      */
-    public function show(Request $request, AccessoGoogle $google, SessioniStaff $sessioni, ObbligoDoppioFattore $obbligo): View
+    public function show(Request $request, AccessiEsterni $accessi, SessioniStaff $sessioni, ObbligoDoppioFattore $obbligo): View
     {
         /** @var Utente $utente */
         $utente = $request->user();
@@ -41,7 +41,7 @@ class ProfileController extends Controller
             'twoFactorQrCodeSvg' => $twoFactorPending ? $utente->twoFactorQrCodeSvg() : null,
             'twoFactorSetupKey' => $twoFactorPending ? decrypt($utente->two_factor_secret) : null,
             'recoveryCodes' => $twoFactorEnabled ? $utente->recoveryCodes() : [],
-            'googleAttivo' => $google->attivo(),
+            'accessiEsterni' => $accessi->tutti(),
             'twoFactorObbligatoria' => EnsureSuperAdmin2fa::richiesta($utente),
             // Tempo finito: la pagina serve solo ad attivare il doppio fattore
             'staffBloccato' => $request->attributes->getBoolean(EnsureStaff2fa::BLOCCATO),

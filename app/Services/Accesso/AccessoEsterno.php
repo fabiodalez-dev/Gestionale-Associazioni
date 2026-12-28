@@ -26,6 +26,9 @@ abstract class AccessoEsterno
     /** Nome mostrato alle persone. */
     abstract public function nome(): string;
 
+    /** Icona di Bootstrap Icons, usata dalle viste. */
+    abstract public function icona(): string;
+
     abstract public function attivo(): bool;
 
     /**
@@ -119,6 +122,22 @@ abstract class AccessoEsterno
         }
 
         return $utente;
+    }
+
+    public function collegato(Utente $utente): bool
+    {
+        return $utente->getAttribute($this->sigla().'_sub') !== null;
+    }
+
+    /** Falso se l'account collegato non è del servizio configurato adesso. */
+    public function vale(Utente $utente): bool
+    {
+        return $this->collegato($utente);
+    }
+
+    public function email(Utente $utente): ?string
+    {
+        return $utente->getAttribute($this->sigla().'_email');
     }
 
     public function collega(Utente $utente, string $sub, string $email): void

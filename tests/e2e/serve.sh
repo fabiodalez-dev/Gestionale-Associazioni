@@ -38,6 +38,10 @@ export GOOGLE_LOGIN_CLIENT_ID=prova-e2e.apps.googleusercontent.com
 export GOOGLE_LOGIN_DOMAINS=example.com
 GOOGLE_LOGIN_CLIENT_SECRET="$(php artisan tinker --execute='echo Crypt::encryptString("prova-e2e");')"
 export GOOGLE_LOGIN_CLIENT_SECRET
+# Accesso con SSO (spec 68): «.invalid» non esiste mai, il provider risulta spento
+export OIDC_LOGIN_ISSUER=https://sso.invalid/faro/
+export OIDC_LOGIN_CLIENT_ID=prova-e2e
+export OIDC_LOGIN_NAME="Faro ID"
 # Symlink public/storage → storage/app/public: serve le immagini caricate via
 # medialibrary (es. galleria foto eventi, f.24) dal disco 'public'.
 php artisan storage:link --quiet || true

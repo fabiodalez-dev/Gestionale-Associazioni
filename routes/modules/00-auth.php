@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AspettoController;
 use App\Http\Controllers\Auth\AccessoGoogleController;
+use App\Http\Controllers\Auth\AccessoOidcController;
 use App\Http\Controllers\Auth\ProfileController;
 use App\Http\Controllers\Auth\RiepilogoController;
 use App\Http\Controllers\Auth\SessioniStaffController;
@@ -41,23 +42,27 @@ Route::middleware(['auth'])->group(function () {
     // Selettore associazione del super_admin (sidebar)
     Route::post('/tenant/switch', TenantSwitchController::class)->name('tenant.switch');
 
-    // Collegamento dell'account Google, sempre dopo la conferma della password
+    // Collegamento dell'account Google o dell'SSO, sempre dopo la conferma della password
     Route::middleware('password.confirm')->group(function () {
-        Route::get('/profilo/google/collega', [AccessoGoogleController::class, 'collega'])
-            ->middleware('throttle:google')
-            ->name('google.collega');
-        Route::delete('/profilo/google', [AccessoGoogleController::class, 'scollega'])->name('google.scollega');
+        foreach (['google' => AccessoGoogleController::class, 'oidc' => AccessoOidcController::class] as $servizio => $controller) {
+            Route::get("/profilo/$servizio/collega", [$controller, 'collega'])
+                ->middleware("throttle:$servizio")
+                ->name("$servizio.collega");
+            Route::delete("/profilo/$servizio", [$controller, 'scollega'])->name("$servizio.scollega");
+        }
     });
 });
 
-// Accesso con Google (spento finché non si configura)
-Route::get('/accesso/google', [AccessoGoogleController::class, 'accedi'])
-    ->middleware(['guest', 'throttle:google'])
-    ->name('google.accedi');
-// Senza sessione: aprirne una qui sostituirebbe quella di chi sta entrando
-Route::get('/accesso/google/ritorno', [AccessoGoogleController::class, 'ritorno'])
-    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class, EnsureUtenteAttivo::class, EnsureSuperAdmin2fa::class])
-    ->name('google.ritorno');
-Route::get('/accesso/google/completa', [AccessoGoogleController::class, 'completa'])
-    ->middleware('throttle:google')
-    ->name('google.completa');
+// Accesso con Google e con il provider OpenID Connect (spenti finché non si configurano)
+foreach (['google' => AccessoGoogleController::class, 'oidc' => AccessoOidcController::class] as $servizio => $controller) {
+    Route::get("/accesso/$servizio", [$controller, 'accedi'])
+        ->middleware(['guest', "throttle:$servizio"])
+        ->name("$servizio.accedi");
+    // Senza sessione: aprirne una qui sostituirebbe quella di chi sta entrando
+    Route::get("/accesso/$servizio/ritorno", [$controller, 'ritorno'])
+        ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class, EnsureUtenteAttivo::class, EnsureSuperAdmin2fa::class])
+        ->name("$servizio.ritorno");
+    Route::get("/accesso/$servizio/completa", [$controller, 'completa'])
+        ->middleware("throttle:$servizio")
+        ->name("$servizio.completa");
+}

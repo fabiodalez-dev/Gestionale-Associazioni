@@ -154,33 +154,38 @@
             </div>
         </div>
 
-        {{-- Accesso con Google: chi è collegato può sempre scollegarsi, anche se è stato spento --}}
-        @if ($googleAttivo || $utente->google_sub !== null)
+        {{-- Google e SSO: chi è collegato può sempre scollegarsi, anche se è stato spento --}}
+        @foreach ($accessiEsterni as $accesso)
+            @continue(! $accesso->attivo() && ! $accesso->collegato($utente))
             <div class="col-12 col-lg-6">
                 <div class="card h-100">
                     <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                        <span><i class="bi bi-google me-2"></i>Accesso con Google</span>
-                        <span class="badge {{ $utente->google_sub !== null ? 'bg-success' : 'bg-secondary' }}">{{ $utente->google_sub !== null ? 'Collegato' : 'Non collegato' }}</span>
+                        <span><i class="bi {{ $accesso->icona() }} me-2"></i>Accesso con {{ $accesso->nome() }}</span>
+                        <span class="badge {{ $accesso->collegato($utente) ? 'bg-success' : 'bg-secondary' }}">{{ $accesso->collegato($utente) ? 'Collegato' : 'Non collegato' }}</span>
                     </div>
                     <div class="card-body">
-                        @if ($utente->google_sub !== null)
-                            <p class="text-break">Account collegato: <strong>{{ $utente->google_email }}</strong></p>
-                            @unless ($googleAttivo)
-                                <p class="text-muted">Al momento l'accesso con Google è spento: entri con email e password.</p>
-                            @endunless
-                            <form method="POST" action="{{ route('google.scollega') }}" data-conferma="Scollegare l'account Google? Per entrare userai email e password.">
+                        @if ($accesso->collegato($utente))
+                            @if (filled($accesso->email($utente)))
+                                <p class="text-break">Account collegato: <strong>{{ $accesso->email($utente) }}</strong></p>
+                            @endif
+                            @if (! $accesso->attivo())
+                                <p class="text-muted">Al momento l'accesso con {{ $accesso->nome() }} è spento: entri con email e password.</p>
+                            @elseif (! $accesso->vale($utente))
+                                <p class="text-muted">Questo account è di un provider che non si usa più: scollegalo e collega quello nuovo.</p>
+                            @endif
+                            <form method="POST" action="{{ route($accesso->sigla().'.scollega') }}" data-conferma="Scollegare l'account {{ $accesso->nome() }}? Per entrare userai email e password.">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="btn btn-outline-danger">Scollega</button>
                             </form>
                         @else
-                            <p class="text-muted">Collega il tuo account Google di lavoro per entrare senza scrivere la password. Email, password e verifica in due passaggi restano come sono.</p>
-                            <a href="{{ route('google.collega') }}" class="btn btn-primary">Collega account Google</a>
+                            <p class="text-muted">Collega il tuo account {{ $accesso->nome() }} di lavoro per entrare senza scrivere la password. Email, password e verifica in due passaggi restano come sono.</p>
+                            <a href="{{ route($accesso->sigla().'.collega') }}" class="btn btn-primary">Collega account {{ $accesso->nome() }}</a>
                         @endif
                     </div>
                 </div>
             </div>
-        @endif
+        @endforeach
 
         @if ($riepilogoAssociazione)
             <div class="col-12 col-lg-6" id="riepilogo">

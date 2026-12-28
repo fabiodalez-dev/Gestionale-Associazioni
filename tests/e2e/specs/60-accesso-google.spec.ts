@@ -62,7 +62,7 @@ test.describe('Accesso con Google', () => {
 
             await expect(page).toHaveURL(/\/profilo$/);
             await expect(page.getByText('Accesso con Google annullato')).toBeVisible();
-            await expect(page.getByText('Non collegato')).toBeVisible();
+            await expect(page.locator('.card', { hasText: 'Accesso con Google' }).getByText('Non collegato')).toBeVisible();
         });
     }
 });

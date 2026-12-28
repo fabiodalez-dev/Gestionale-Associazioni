@@ -19,14 +19,10 @@ class InvioFirmato
      */
     public static function manda(string $url, string $segreto, string $id, string $evento, string $corpo): array
     {
-        $host = (string) parse_url($url, PHP_URL_HOST);
-        $porta = (int) (parse_url($url, PHP_URL_PORT) ?: 443);
-        // Ci si collega agli IP appena controllati, senza una seconda risoluzione DNS
-        $indirizzi = WebhookInUscita::indirizzi($url);
-        if ($indirizzi === null) {
+        $opzioni = WebhookInUscita::connessione($url);
+        if ($opzioni === null) {
             return [null, 'Indirizzo non raggiungibile o non pubblico.'];
         }
-        $opzioni = $indirizzi === [] ? [] : ['proxy' => '', 'curl' => [CURLOPT_RESOLVE => ["$host:$porta:".implode(',', array_map(fn (string $ip) => str_contains($ip, ':') ? "[$ip]" : $ip, $indirizzi))]]];
 
         $ora = now()->getTimestamp();
         try {

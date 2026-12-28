@@ -5213,9 +5213,13 @@ CREATE TABLE `utenti` (
   `obbligo_2fa_dal` datetime DEFAULT NULL,
   `google_sub` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `google_email` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `oidc_issuer` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
+  `oidc_sub` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
+  `oidc_email` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `utenti_email_unique` (`email`),
   UNIQUE KEY `utenti_google_sub_unique` (`google_sub`),
+  UNIQUE KEY `utenti_oidc_issuer_oidc_sub_unique` (`oidc_issuer`,`oidc_sub`),
   KEY `utenti_associazione_id_index` (`associazione_id`),
   CONSTRAINT `utenti_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -5758,6 +5762,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_29_020001_add_su_carta_to_rimborsi_spese_table', 1),
 ('2026_12_29_030001_add_conto_id_to_righe_banca_table', 1),
 ('2026_12_29_040001_create_prenotazione_partecipanti_table', 1),
-('2026_12_29_050001_add_telegram_inviato_at_to_annunci_and_eventi_tables', 1);
+('2026_12_29_050001_add_telegram_inviato_at_to_annunci_and_eventi_tables', 1),
+('2026_12_30_010001_add_oidc_to_utenti_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -117,8 +117,10 @@ class FortifyServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($request->session()->get('login.id'));
         });
 
-        // Accesso con Google: ogni ingresso conta due richieste (andata e ritorno)
-        RateLimiter::for('google', fn (Request $request) => Limit::perMinute(20)->by(LimiteAccessi::chiave('google|'.$request->ip())));
+        // Accesso con Google e con l'SSO: ogni ingresso conta due richieste (andata e ritorno)
+        foreach (['google', 'oidc'] as $servizio) {
+            RateLimiter::for($servizio, fn (Request $request) => Limit::perMinute(20)->by(LimiteAccessi::chiave($servizio.'|'.$request->ip())));
+        }
 
         $this->limitaRecuperoPassword();
     }

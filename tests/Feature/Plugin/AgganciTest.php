@@ -3,11 +3,13 @@
 namespace Tests\Feature\Plugin;
 
 use App\Models\Associazione;
+use App\Models\Evento;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Plugin\Agganci;
 use App\Plugin\SociScelti;
 use App\Services\AnagraficaPro\MergeSociService;
+use App\Services\Plugin\AmbitiPlugin;
 use App\Services\Plugin\PluginNonValido;
 use App\Services\Plugin\ProvaPlugin;
 use App\Services\Plugin\StatoPlugin;
@@ -42,6 +44,7 @@ class AgganciTest extends TestCase
         Route::middleware('web')->group(function (): void {
             Route::get('/prova-pagina', fn () => 'ok')->name('prova.pagina');
             Route::get('/prova-socio/{socio}', fn () => 'ok')->name('prova.socio');
+            Route::get('/prova-evento/{evento}', fn () => 'ok')->name('prova.evento');
             Route::post('/prova-elenco', fn () => 'ok')->name('prova.elenco');
         });
         Route::getRoutes()->refreshNameLookups();
@@ -72,6 +75,43 @@ class AgganciTest extends TestCase
         $this->get(route('soci.index'))->assertOk()->assertSee('formaction="'.route('prova.elenco').'"', false)->assertSee('Segna visita');
     }
 
+    public function test_il_pulsante_di_ogni_evento_porta_alla_pagina_di_quell_evento(): void
+    {
+        $agganci = app(Agganci::class);
+        $agganci->azioneEvento('Scheda tecnica', 'prova.evento', 'eventi.view', 'bi-signpost');
+        $agganci->azioneEvento('Riservata', 'prova.evento', 'plugin.prova.apri');
+        $eventi = Evento::factory()->count(2)->create(['associazione_id' => $this->admin->associazione_id]);
+
+        $pagina = $this->get(route('eventi.index'))->assertOk()->assertSee('title="Scheda tecnica"', false)->assertDontSee('Riservata');
+        foreach ($eventi as $evento) {
+            $pagina->assertSee('href="'.route('prova.evento', $evento->id).'"', false);
+        }
+    }
+
+    public function test_in_un_elenco_permessi_e_associazioni_si_leggono_una_volta(): void
+    {
+        Route::get('/plugin/prova/evento/{evento}', fn () => 'ok')->name('plugin.prova.evento');
+        Route::getRoutes()->refreshNameLookups();
+        $agganci = app(Agganci::class);
+        $agganci->azioneEvento('Scheda tecnica', 'plugin.prova.evento', 'eventi.view');
+        $interrogazioni = function (int $righe) use ($agganci): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $voci = $agganci->perOgni(Agganci::EVENTO, array_map(fn (int $i): array => ['evento' => "e$i"], range(1, $righe)));
+            DB::disableQueryLog();
+            $this->assertCount($righe, $voci);
+            $this->assertSame(route('plugin.prova.evento', 'e'.$righe), $voci[$righe - 1][0]['url']);
+
+            return count(DB::getQueryLog());
+        };
+        $interrogazioni(1);
+        $this->assertSame($interrogazioni(1), $interrogazioni(25));
+        $this->assertSame([], $agganci->perOgni(Agganci::EVENTO, []));
+
+        app(AmbitiPlugin::class)->limita('prova', [], []);
+        $this->assertSame(['a' => []], $agganci->perOgni(Agganci::EVENTO, ['a' => ['evento' => 'e1']]));
+    }
+
     public function test_la_voce_nelle_impostazioni_dell_associazione(): void
     {
         app(Agganci::class)->sezioneImpostazioni('Registro visite', 'prova.pagina', 'soci.view');
@@ -96,13 +136,16 @@ class AgganciTest extends TestCase
         $agganci->voceMenu('Giusta', 'prova.pagina', 'x');
         $agganci->azioneSocio('Giusta', 'prova.socio', 'x');
         $agganci->azioneElencoSoci('Giusta', 'prova.elenco', 'x');
+        $agganci->azioneEvento('Giusta', 'prova.evento', 'x');
         $this->assertSame([], $agganci->errori());
 
         $agganci->voceMenu('Uno', 'prova.non-ce', 'x');
         $agganci->sezioneImpostazioni('Due', 'prova.elenco', 'x');
         $agganci->azioneSocio('Tre', 'prova.pagina', 'x');
         $agganci->azioneElencoSoci('Quattro', 'prova.pagina', 'x');
-        $this->assertCount(4, $agganci->errori());
+        $agganci->azioneEvento('Cinque', 'prova.socio', 'x');
+        $this->assertCount(5, $agganci->errori());
+        $this->assertStringContainsString('«Cinque» deve portare a una pagina GET con il solo parametro {evento}', implode(' ', $agganci->errori()));
 
         config(['update.version' => trim(File::get(base_path('VERSION')))]);
         $nome = $this->plugin(file: ['src/PluginProvider.php' => $this->provider('app(\App\Plugin\Agganci::class)->voceMenu("Vuota", "plugin.{nome}.non-ce", "soci.view");')]);

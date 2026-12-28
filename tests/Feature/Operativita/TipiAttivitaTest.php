@@ -69,7 +69,7 @@ class TipiAttivitaTest extends TestCase
         'Http/Controllers/Struttura/TagAssociazioneController.php' => TagAssociazione::class,
         'Http/Controllers/Struttura/TessereEmessePrimaController.php' => Associazione::class,
         'Models/Istruttore.php' => Istruttore::class,
-        'Services/Accesso/AccessoGoogle.php' => Utente::class,
+        'Services/Accesso/AccessoEsterno.php' => Utente::class,
         'Services/Accesso/SessioniStaff.php' => Utente::class,
         'Services/Accesso/CambioCariche.php' => Utente::class,
         'Services/Asd/NotaFiscaleRicevuta.php' => Ricevuta::class,

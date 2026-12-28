@@ -3,9 +3,10 @@
 @section('title', 'Rimborsi spese')
 
 @section('content')
-<div class="pt-3 pb-2 mb-3 border-bottom">
-    <h1 class="h2"><i class="bi bi-receipt-cutoff me-2"></i>Rimborsi ai volontari</h1>
-    <p class="text-muted mb-0">I volontari li chiedono dall'area soci. Prima di accettare autocertificazioni serve una delibera sulle spese ammesse.</p>
+<div class="d-flex justify-content-between flex-wrap align-items-center gap-2 pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2 mb-0"><i class="bi bi-receipt-cutoff me-2"></i>Rimborsi ai volontari</h1>
+    @can('create', \App\Models\RimborsoSpese::class)<a href="{{ route('rimborsi.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Nuovo rimborso</a>@endcan
+    <p class="text-muted mb-0 w-100">I volontari li chiedono dall'area soci; chi consegna il modulo su carta si registra da qui. Prima di accettare autocertificazioni serve una delibera sulle spese ammesse.</p>
 </div>
 <div class="d-flex flex-wrap gap-2 mb-3">
     <a href="{{ route('rimborsi.index') }}" class="btn btn-sm {{ $filtro ? 'btn-outline-secondary' : 'btn-secondary' }}">Tutti</a>

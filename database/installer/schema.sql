@@ -4123,6 +4123,7 @@ CREATE TABLE `rimborsi_spese` (
   `tipo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'spese',
   `manifestazione` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `data_manifestazione` date DEFAULT NULL,
+  `su_carta` tinyint(1) NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   KEY `rimborsi_spese_socio_id_foreign` (`socio_id`),
   KEY `rimborsi_spese_deciso_da_foreign` (`deciso_da`),
@@ -5725,6 +5726,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_28_010001_create_tag_associazioni_tables', 1),
 ('2026_12_28_020001_create_ambiti_plugin_table', 1),
 ('2026_12_28_030001_add_ammesso_per_anno_to_soci_table', 1),
-('2026_12_29_010001_add_rate_scelte_to_piani_abbonamento_table', 1);
+('2026_12_29_010001_add_rate_scelte_to_piani_abbonamento_table', 1),
+('2026_12_29_020001_add_su_carta_to_rimborsi_spese_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

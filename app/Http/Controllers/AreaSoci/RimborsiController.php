@@ -2,13 +2,15 @@
 
 namespace App\Http\Controllers\AreaSoci;
 
-use App\Http\Controllers\AllegatiController;
+use App\Http\Controllers\Concerns\ValidaRimborsoSpese;
 use App\Http\Controllers\Controller;
 use App\Models\RimborsoSpese;
 use App\Models\Socio;
+use App\Services\Economia\DistintaRimborso;
 use App\Services\Economia\RimborsiVolontari;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 /**
@@ -16,6 +18,8 @@ use Illuminate\View\View;
  */
 class RimborsiController extends Controller
 {
+    use ValidaRimborsoSpese;
+
     public function index(Request $request): View
     {
         return view('area-soci.rimborsi', [
@@ -25,25 +29,19 @@ class RimborsiController extends Controller
 
     public function store(Request $request, RimborsiVolontari $rimborsi): RedirectResponse
     {
-        // Le righe lasciate vuote nel modulo non contano
-        $request->merge(['voci' => array_values(array_filter((array) $request->input('voci'), fn ($v) => is_array($v) && (filled($v['descrizione'] ?? null) || filled($v['importo'] ?? null))))]);
-        $dati = $request->validate([
-            'descrizione' => ['required', 'string', 'max:200'],
-            'voci' => ['required', 'array', 'min:1', 'max:30'],
-            'voci.*.data' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
-            'voci.*.descrizione' => ['required', 'string', 'max:200'],
-            'voci.*.importo' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:99999'],
-            'voci.*.autocertificata' => ['nullable', 'boolean'],
-            'file' => ['array', 'max:10'],
-            'file.*' => ['file', 'mimes:'.AllegatiController::ESTENSIONI, 'max:10240'],
-            'dichiaro' => ['accepted'],
-        ], ['voci.required' => 'Scrivi almeno una spesa.', 'dichiaro.accepted' => 'Conferma che le spese sono state sostenute davvero.'], [
-            'voci.*.data' => 'data', 'voci.*.descrizione' => 'descrizione', 'voci.*.importo' => 'importo',
-        ]);
+        $dati = $this->validaSpese($request, ['dichiaro' => ['accepted']], ['dichiaro.accepted' => 'Conferma che le spese sono state sostenute davvero.']);
 
         $rimborsi->richiedi($this->socio($request), $dati['descrizione'], array_values($dati['voci']), array_values($request->file('file') ?? []));
 
         return redirect()->route('area-soci.rimborsi')->with('success', 'Richiesta inviata.');
+    }
+
+    /** Nota spese di una propria richiesta. */
+    public function distinta(Request $request, RimborsoSpese $rimborso, DistintaRimborso $distinta): Response
+    {
+        abort_unless($rimborso->socio_id === $this->socio($request)->id && $rimborso->tipo === RimborsoSpese::TIPO_SPESE, 404);
+
+        return $distinta->risposta($rimborso);
     }
 
     private function socio(Request $request): Socio

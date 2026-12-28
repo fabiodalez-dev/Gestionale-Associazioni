@@ -7,10 +7,13 @@
 @section('content')
 <div class="d-flex justify-content-between flex-wrap align-items-center gap-2 pt-3 pb-2 mb-3 border-bottom">
     <h1 class="h2">{{ $rimborso->descrizione }}</h1>
-    <a href="{{ route('rimborsi.index') }}" class="btn btn-outline-secondary">Tutti i rimborsi</a>
+    <div class="d-flex flex-wrap gap-2">
+        @if ($rimborso->tipo === \App\Models\RimborsoSpese::TIPO_SPESE)<a href="{{ route('rimborsi.distinta', $rimborso) }}" class="btn btn-outline-primary"><i class="bi bi-file-earmark-pdf me-1"></i>Nota spese in PDF</a>@endif
+        <a href="{{ route('rimborsi.index') }}" class="btn btn-outline-secondary">Tutti i rimborsi</a>
+    </div>
 </div>
 <p>{{ $rimborso->socio?->nome_completo }}, richiesta del {{ $rimborso->created_at?->format('d/m/Y') }}. Stato: <strong>{{ ['richiesto' => 'da approvare', 'approvato' => 'approvato, da pagare', 'rifiutato' => 'rifiutato', 'pagato' => 'pagato il '.$rimborso->pagato_il?->format('d/m/Y')][$rimborso->stato] }}</strong>.
-    @if ($rimborso->deciso_il)Deciso da {{ $rimborso->deciso?->nome_completo }} il {{ $rimborso->deciso_il->format('d/m/Y') }}.@endif {{ $rimborso->motivazione }}</p>
+    @if ($rimborso->deciso_il)Deciso da {{ $rimborso->deciso?->nome_completo }} il {{ $rimborso->deciso_il->format('d/m/Y') }}.@endif {{ $rimborso->motivazione }}@if ($rimborso->su_carta) Registrato dalla segreteria con il modulo firmato dal volontario.@endif</p>
 <div class="table-responsive"><table class="table align-middle">
     <thead><tr><th>Data</th><th>Spesa</th><th>Prova</th><th class="text-end">Importo</th></tr></thead>
     <tbody>

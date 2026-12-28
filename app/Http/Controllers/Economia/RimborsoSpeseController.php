@@ -2,21 +2,29 @@
 
 namespace App\Http\Controllers\Economia;
 
+use App\Http\Controllers\AllegatiController;
+use App\Http\Controllers\Concerns\ValidaRimborsoSpese;
 use App\Http\Controllers\Controller;
 use App\Models\RimborsoSpese;
+use App\Models\Socio;
+use App\Services\Economia\DistintaRimborso;
 use App\Services\Economia\RimborsiVolontari;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Rimborsi spese dei volontari, lato segreteria: approva, rifiuta, paga.
+ * Rimborsi spese dei volontari, lato segreteria: registra le richieste su carta,
+ * approva, rifiuta, paga.
  */
 class RimborsoSpeseController extends Controller
 {
     use AuthorizesRequests;
+    use ValidaRimborsoSpese;
 
     public const METODI = ['bonifico' => 'Bonifico', 'contanti' => 'Contanti', 'satispay' => 'Satispay', 'altro' => 'Altro'];
 
@@ -34,6 +42,49 @@ class RimborsoSpeseController extends Controller
             'conteggi' => RimborsoSpese::query()->selectRaw('stato, count(*) as numero')->groupBy('stato')->pluck('numero', 'stato'),
             'filtro' => $stato,
         ]);
+    }
+
+    public function create(): View
+    {
+        $this->authorize('create', RimborsoSpese::class);
+
+        return view('economia.rimborsi.create', [
+            'soci' => $this->volontari()->orderBy('cognome')->orderBy('nome')->get(['id', 'cognome', 'nome', 'numero_socio']),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $this->authorize('create', RimborsoSpese::class);
+
+        $dati = $this->validaSpese($request, [
+            'socio_id' => ['required', 'uuid'],
+            'modulo' => ['required', 'file', 'mimes:'.AllegatiController::ESTENSIONI, 'max:10240'],
+        ], ['socio_id.required' => 'Scegli il volontario.', 'modulo.required' => 'Allega il modulo firmato dal volontario: la dichiarazione sulle spese la fa chi le ha sostenute.']);
+        $rimborso = $this->rimborsi->richiedi(
+            $this->volontari()->findOrFail($dati['socio_id']),
+            $dati['descrizione'],
+            array_values($dati['voci']),
+            array_values($request->file('file') ?? []),
+            $request->file('modulo'),
+            (string) $request->user()?->getAuthIdentifier(),
+        );
+
+        return redirect()->route('rimborsi.show', $rimborso)->with('success', 'Rimborso registrato: ora va approvato.');
+    }
+
+    public function distinta(RimborsoSpese $rimborso, DistintaRimborso $distinta): Response
+    {
+        $this->authorize('view', $rimborso);
+        abort_unless($rimborso->tipo === RimborsoSpese::TIPO_SPESE, 404);
+
+        return $distinta->risposta($rimborso);
+    }
+
+    /** @return Builder<Socio> */
+    private function volontari(): Builder
+    {
+        return Socio::query()->whereNotIn('stato', Socio::STATI_FUORI);
     }
 
     public function show(RimborsoSpese $rimborso): View

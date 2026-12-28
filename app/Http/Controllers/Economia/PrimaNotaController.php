@@ -11,6 +11,7 @@ use App\Models\Esercizio;
 use App\Models\Movimento;
 use App\Models\Progetto;
 use App\Models\PropostaMovimento;
+use App\Models\RimborsoSpese;
 use App\Models\Utente;
 use App\Services\Adempimenti\ControlloSoglie;
 use App\Services\Economia\AccreditiOnline;
@@ -65,7 +66,10 @@ class PrimaNotaController extends Controller
 
         $movimenti = $query->paginate(25)->withQueryString();
 
-        $movimenti->getCollection()->loadMorphCount('origine', array_fill_keys(Movimento::ORIGINI_CON_ALLEGATI, ['media']));
+        // Dei rimborsi si contano i file caricati: la nota spese la fa il gestionale e fra gli allegati non c'è (#287)
+        $movimenti->getCollection()->loadMorphCount('origine', [
+            RimborsoSpese::class => ['media' => fn (Builder $media) => $media->where('collection_name', '!=', RimborsoSpese::COLLEZIONE_DISTINTA)],
+        ] + array_fill_keys(Movimento::ORIGINI_CON_ALLEGATI, ['media']));
 
         // Saldo progressivo (sul set filtrato): il saldo della prima riga
         // della pagina è il totale meno le righe più recenti (pagine precedenti)

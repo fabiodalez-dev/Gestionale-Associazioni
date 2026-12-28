@@ -172,7 +172,10 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::get('/raccolte-fondi/{raccolta}/pdf', [RaccoltaFondiController::class, 'pdf'])->name('raccolte.pdf');
 
     Route::get('/rimborsi-spese', [RimborsoSpeseController::class, 'index'])->name('rimborsi.index');
+    Route::get('/rimborsi-spese/nuovo', [RimborsoSpeseController::class, 'create'])->name('rimborsi.create');
+    Route::post('/rimborsi-spese', [RimborsoSpeseController::class, 'store'])->name('rimborsi.store');
     Route::get('/rimborsi-spese/{rimborso}', [RimborsoSpeseController::class, 'show'])->name('rimborsi.show');
+    Route::get('/rimborsi-spese/{rimborso}/nota-spese', [RimborsoSpeseController::class, 'distinta'])->name('rimborsi.distinta');
     Route::post('/rimborsi-spese/{rimborso}/decidi', [RimborsoSpeseController::class, 'decidi'])->name('rimborsi.decidi');
     Route::post('/rimborsi-spese/{rimborso}/paga', [RimborsoSpeseController::class, 'paga'])->name('rimborsi.paga');
     Route::post('/rimborsi-spese/{rimborso}/annulla', [RimborsoSpeseController::class, 'annulla'])->name('rimborsi.annulla');
@@ -231,6 +234,7 @@ Route::prefix('area-soci')
     ->group(function (): void {
         Route::get('/rimborsi', [RimborsiController::class, 'index'])->name('rimborsi');
         Route::post('/rimborsi', [RimborsiController::class, 'store'])->middleware('throttle:10,1')->name('rimborsi.store');
+        Route::get('/rimborsi/{rimborso}/nota-spese', [RimborsiController::class, 'distinta'])->name('rimborsi.distinta');
     });
 
 // ---- Donazioni dal mini-sito pubblico (/a/{slug}/dona) ----

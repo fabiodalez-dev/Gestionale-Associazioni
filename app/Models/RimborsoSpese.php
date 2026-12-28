@@ -23,7 +23,9 @@ use Spatie\MediaLibrary\HasMedia;
 class RimborsoSpese extends Model implements HaScadenze, HasMedia
 {
     use BelongsToAssociazione;
-    use HaAllegati;
+    use HaAllegati {
+        registerMediaCollections as private registraAllegati;
+    }
     use HasDefaultActivityLog;
     use HasUuids;
 
@@ -35,6 +37,12 @@ class RimborsoSpese extends Model implements HaScadenze, HasMedia
     public const TIPO_SPESE = 'spese';
 
     public const TIPO_FORFETTARIO = 'forfettario';
+
+    /** Nota spese in PDF salvata al pagamento: non è un allegato caricato da qualcuno. */
+    public const COLLEZIONE_DISTINTA = 'distinta';
+
+    /** Proprietà dell'allegato con la firma del volontario, per le richieste su carta. */
+    public const MODULO_FIRMATO = 'modulo_firmato';
 
     public const STATO_RICHIESTO = 'richiesto';
 
@@ -56,6 +64,7 @@ class RimborsoSpese extends Model implements HaScadenze, HasMedia
     protected $attributes = [
         'stato' => 'richiesto',
         'tipo' => self::TIPO_SPESE,
+        'su_carta' => false,
     ];
 
     protected $fillable = [
@@ -72,6 +81,7 @@ class RimborsoSpese extends Model implements HaScadenze, HasMedia
         'tipo',
         'manifestazione',
         'data_manifestazione',
+        'su_carta',
     ];
 
     protected function casts(): array
@@ -82,7 +92,15 @@ class RimborsoSpese extends Model implements HaScadenze, HasMedia
             'deciso_il' => 'datetime',
             'pagato_il' => 'date',
             'data_manifestazione' => 'date',
+            // La dichiarazione è sul modulo firmato, registrato dalla segreteria
+            'su_carta' => 'boolean',
         ];
+    }
+
+    public function registerMediaCollections(): void
+    {
+        $this->registraAllegati();
+        $this->addMediaCollection(self::COLLEZIONE_DISTINTA)->useDisk('media_private')->singleFile();
     }
 
     /** Comunicazione trimestrale dei forfettari al Registro delle attività sportive. */

@@ -96,7 +96,7 @@ class SoloSsoTest extends TestCase
         $this->post(route('password.email'), ['email' => 'ada@faro.it'])->assertRedirect('/login')->assertSessionHasErrors('email');
         $this->get(route('password.reset', ['token' => $token]))->assertRedirect('/login');
         $this->post(route('password.update'), ['token' => $token, 'email' => 'ada@faro.it'] + $nuova)->assertRedirect('/login');
-        $this->postJson(route('password.email'), ['email' => 'ada@faro.it'])->assertForbidden();
+        $this->postJson(route('password.email'), ['email' => 'ada@faro.it'])->assertForbidden()->assertJsonPath('message', app(SoloSso::class)->messaggio());
         Notification::assertNothingSentTo($this->utente);
 
         $this->entraConSso($this->utente);

@@ -343,4 +343,15 @@ class ConfermaSenzaPasswordTest extends TestCase
         $this->post(route('conferma.codice'), ['codice' => " abcdefghij-1234567890\n"])->assertSessionHasNoErrors()->assertSessionHas('auth.password_confirmed_at');
         $this->assertNotContains('abcdefghij-1234567890', $this->utente->fresh()->recoveryCodes());
     }
+
+    public function test_i_codici_di_recupero_non_arrivano_alla_pagina_prima_della_conferma(): void
+    {
+        $this->conDoppioFattore();
+        $this->utente->forceFill(['two_factor_recovery_codes' => encrypt(json_encode(['abcdefghij-1234567890']))])->save();
+        $this->get('/profilo')->assertOk()->assertViewHas('codiciNascosti', true)->assertViewHas('recoveryCodes', [])->assertDontSee('abcdefghij-1234567890');
+        $this->withSession(['auth.password_confirmed_at' => time()])->get('/profilo')->assertOk()->assertViewHas('recoveryCodes', ['abcdefghij-1234567890'])->assertSee('abcdefghij-1234567890');
+        // Senza doppio fattore non ce ne sono da mostrare
+        $this->utente->forceFill(['two_factor_confirmed_at' => null])->save();
+        $this->get('/profilo')->assertOk()->assertViewHas('recoveryCodes', []);
+    }
 }

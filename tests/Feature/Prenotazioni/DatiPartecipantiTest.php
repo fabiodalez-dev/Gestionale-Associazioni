@@ -8,6 +8,7 @@ use App\Models\Evento;
 use App\Models\Prenotazione;
 use App\Models\PrenotazionePartecipante;
 use App\Models\RegolaConservazione;
+use App\Models\Sede;
 use App\Models\Socio;
 use App\Models\Tutela;
 use App\Models\Utente;
@@ -21,6 +22,8 @@ use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
+use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
 
 /** Dati di chi partecipa e presa visione alla prenotazione (#291). */
@@ -468,5 +471,66 @@ class DatiPartecipantiTest extends TestCase
         $this->actingAs($this->account, 'account')->post($this->sito('/prenota'), ['partecipanti' => []] + $this->modulo())->assertSessionHasErrors();
         $this->post($this->sito('/prenota'), array_diff_key($this->modulo(), ['telefono' => 1]))->assertSessionHasErrors('telefono');
         $this->assertSame(0, Prenotazione::allTenants()->count());
+    }
+
+    public function test_il_file_dei_partecipanti_riga_per_riga(): void
+    {
+        $this->evento->update(['titolo' => 'Uscita al rifugio']);
+        $this->chiedi(self::TUTTO + ['documento_id' => $this->regolamento()]);
+        $this->travelTo(now()->startOfMinute());
+        $this->actingAs($this->account, 'account')->post($this->sito('/prenota'), $this->modulo())->assertSessionHasNoErrors();
+        $prenotazione = Prenotazione::allTenants()->sole();
+        $letta = $prenotazione->presaVisioneIl().' (Regolamento.pdf)';
+        $file = fn (): TestResponse => $this->segreteria()->get(route('eventi.dati-partecipanti.export', $this->evento))->assertOk();
+        $righe = fn (): array => array_map(fn (string $r): array => str_getcsv($r, ';', '"', ''), explode("\n", trim(substr($file()->streamedContent(), 3))));
+
+        $file()->assertDownload('partecipanti-uscita-al-rifugio.csv');
+        $this->assertStringStartsWith("\xEF\xBB\xBFPrenotazione;", $file()->streamedContent());
+        $riga = fn (string $stato, array $persona, string $email): array => [$prenotazione->codice, $stato, ...$persona, '', '333 7654321', $letta, $email];
+        [$mario, $anna] = [['Rossi', 'Mario', 'RSSMRA80A01H501U', '01/01/1980'], ['Verdi', 'Anna', 'VRDNNA85A41H501M', '01/01/1985']];
+        $testata = ['Prenotazione', 'Stato', 'Cognome', 'Nome', 'Codice fiscale', 'Data di nascita', 'Tariffa', 'Telefono', 'Presa visione', 'Email di chi ha prenotato'];
+        $this->assertSame([$testata, $riga('confermata', $mario, $this->account->email), $riga('confermata', $anna, $this->account->email)], $righe());
+        $this->assertSame(2, Activity::query()->where('event', 'esportato')->where('description', 'Dati dei partecipanti')->latest('id')->firstOrFail()->properties['righe']);
+
+        // La lista d'attesa c'è, chi ha lasciato scadere no; di un account eliminato non si dà l'email
+        Prenotazione::allTenants()->update(['stato' => Prenotazione::STATO_LISTA_ATTESA]);
+        $this->account->delete();
+        $this->assertSame([$testata, $riga('lista_attesa', $mario, ''), $riga('lista_attesa', $anna, '')], $righe());
+        Prenotazione::allTenants()->update(['stato' => Prenotazione::STATO_SCADUTA]);
+        $this->assertSame([$testata], $righe());
+    }
+
+    public function test_messaggi_e_regola_di_conservazione_secondo_le_scelte(): void
+    {
+        $salva = fn (array $scelte) => $this->segreteria()->put(route('eventi.dati-partecipanti.update', $this->evento), $scelte)->assertSessionHasNoErrors();
+        $pagina = 'Salvato: chi prenota trova una pagina in più, prima di confermare.';
+        // Senza dati personali non serve una regola
+        $salva([])->assertSessionHas('success', 'Salvato: chi prenota non deve scrivere altro.');
+        $salva(['presa_visione' => 'Porto gli scarponi.'])->assertSessionHas('success', $pagina);
+        $this->assertSame(0, RegolaConservazione::allTenants()->count());
+        // Basta il telefono, e lo si dice una volta sola
+        $salva(['telefono' => '1'])->assertSessionHas('success', $pagina.' I dati si potranno cancellare 24 mesi dopo l\'evento: il tempo si cambia in «Conservazione dei dati».');
+        $this->assertSame([$this->associazione->id, 24], [RegolaConservazione::allTenants()->sole()->associazione_id, RegolaConservazione::allTenants()->sole()->mesi]);
+        $salva(['raccogli' => '1'])->assertSessionHas('success', $pagina);
+    }
+
+    public function test_si_copia_solo_in_una_serie_e_solo_sulle_date_che_si_possono_cambiare(): void
+    {
+        $this->segreteria()->post(route('eventi.dati-partecipanti.copia', $this->evento))->assertNotFound();
+        $sede = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Vicenza']);
+        $serie = (string) str()->uuid();
+        $this->evento->update(['serie_id' => $serie, 'sede_id' => $sede->id]);
+        $this->chiedi();
+        // Una data di tutta l'associazione: chi segue solo la sede di Vicenza non la può cambiare
+        $generale = Evento::factory()->pubblicato()->create(['associazione_id' => $this->associazione->id, 'serie_id' => $serie, 'sede_id' => null, 'data_evento' => now()->addDays(14)]);
+        $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id, 'limitato_sedi' => true]);
+        $operatore->givePermissionTo(['eventi.view', 'eventi.update']);
+        $operatore->sedi()->attach($sede->id);
+        $this->segreteria($operatore)->get(route('eventi.dati-partecipanti.show', $this->evento))->assertOk()->assertViewHas('altreDate', 1);
+        $this->post(route('eventi.dati-partecipanti.copia', $this->evento))->assertForbidden();
+        $this->assertFalse($generale->fresh()->chiedeDati());
+
+        $this->segreteria()->post(route('eventi.dati-partecipanti.copia', $this->evento))->assertSessionHas('success', 'Copiato sulle altre date: 1.');
+        $this->assertTrue($generale->fresh()->chiedeDati());
     }
 }

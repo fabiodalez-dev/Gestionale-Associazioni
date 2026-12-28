@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.19.0] - 2026-12-29
+
+Rimborsi ai volontari completi, estratto conto collegato a conti, rimborsi e donazioni, dati dei partecipanti negli eventi, pagine pubbliche dentro il sito dell'associazione, canale Telegram e accesso degli operatori con un provider SSO. 8 migration che aggiungono solo tabelle e colonne; le variabili di configurazione nuove riguardano solo l'SSO, sono facoltative e si compilano da «Impostazioni di sistema», tranne `OIDC_LOGIN_HOST_PRIVATI`.
+
 ### Novità
 
 - **Chi tiene le lezioni di oggi**: il riquadro in bacheca mostra sotto ogni corso l'istruttore della lezione, o tutti quelli del corso se la lezione non ne ha uno suo.
@@ -33,6 +37,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 ### Correzioni
 
 - **Pagamenti online nei browser come Chrome**: dopo «Paga» o «Dona» il browser poteva bloccare il passaggio alla pagina di Stripe, PayPal o Satispay, per una regola di sicurezza del gestionale. Ora ci si arriva da una pagina intermedia che prosegue da sola. Vale per quote, più quote insieme, prenotazioni degli eventi e donazioni.
+
+### Sicurezza
+
+- **Librerie aggiornate per segnalazioni di sicurezza**: `egulias/email-validator` 4.0.7 (gravità alta: indirizzi email con un a capo nascosto o lunghissimi), `masterminds/html5` 2.15.1, `league/commonmark` 2.12.0 e `nette/utils` 4.1.7.
 
 ## [0.18.0] - 2026-12-26
 

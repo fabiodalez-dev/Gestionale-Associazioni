@@ -388,19 +388,18 @@ class RitiroQuoteCorsiTest extends TestCase
         $corsi = app(CorsiService::class);
         $ritirata = function (Socio $socio) use ($corsi): IscrizioneCorso {
             $iscrizione = $corsi->iscrivi($this->corsoDaSettembre(), $socio, $this->piano(['rate' => 3, 'rate_ogni_mesi' => 1]));
-            // Paga la seconda e si ritira prima dell'inizio: la prima, quella legata all'iscrizione, si toglie
+            // Paga la seconda e si ritira prima dell'inizio: le altre si tolgono e l'iscrizione resta legata a quella pagata
             $this->paga($this->quoteDi($socio)[1]);
             $corsi->cambiaStato($iscrizione, IscrizioneCorso::STATO_RITIRATA);
-            $this->assertCount(1, $this->quoteDi($socio));
-            $this->assertNull($iscrizione->fresh()->quota_id);
+            $this->assertSame($this->quoteDi($socio)->sole()->id, $iscrizione->fresh()->quota_id);
 
             return $iscrizione->fresh();
         };
 
-        // Con il piano eliminato le quote tolte tornano con il loro importo, legate all'iscrizione
+        // Senza più il piano né il legame con la quota pagata, le quote tolte tornano con il loro importo e la prima si lega all'iscrizione
         $socio = $this->socio();
         $iscrizione = $ritirata($socio);
-        $iscrizione->forceFill(['piano_id' => null])->save();
+        $iscrizione->forceFill(['piano_id' => null, 'quota_id' => null])->save();
         $corsi->cambiaStato($iscrizione->fresh(), IscrizioneCorso::STATO_ATTIVA);
         $quote = $this->quoteDi($socio);
         $this->assertSame([3, '90.00'], [$quote->count(), number_format((float) $quote->sum('importo'), 2, '.', '')]);

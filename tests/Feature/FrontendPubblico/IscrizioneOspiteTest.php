@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
+use Mockery;
 use Mockery\MockInterface;
 use RuntimeException;
 use Spatie\Honeypot\ProtectAgainstSpam;
@@ -325,7 +326,10 @@ class IscrizioneOspiteTest extends TestCase
 
     public function test_iscrizioni_chiuse_mentre_si_compilava_il_modulo(): void
     {
-        $this->mock(FormIscrizioneService::class, fn (MockInterface $m) => $m->shouldReceive('preparaConfermaOspite')->once()->andThrow(IscrizioneException::iscrizioniChiuse()));
+        // Il resto del servizio è quello vero
+        $servizio = Mockery::mock(app(FormIscrizioneService::class));
+        $servizio->shouldReceive('preparaConfermaOspite')->once()->andThrow(IscrizioneException::iscrizioniChiuse());
+        $this->instance(FormIscrizioneService::class, $servizio);
         $this->post('/a/ospiti/iscriviti', $this->payloadOspite())->assertRedirect('/a/ospiti/iscriviti')->assertSessionHasErrors(['iscrizione' => IscrizioneException::iscrizioniChiuse()->getMessage()]);
     }
 

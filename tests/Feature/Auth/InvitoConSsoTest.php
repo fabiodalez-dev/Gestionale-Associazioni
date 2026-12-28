@@ -172,4 +172,15 @@ class InvitoConSsoTest extends TestCase
         Mail::shouldReceive('to')->once()->with('ada@faro.it')->andThrow(new RuntimeException('Server di posta assente'));
         $this->assertFalse(app(InvitoStaff::class)->invia($this->utente));
     }
+
+    public function test_l_invito_vale_sette_giorni(): void
+    {
+        $invito = $this->invita();
+        $this->travelTo(now()->addDays(7)->subMinute());
+        $this->get($invito)->assertOk()->assertSee('name="password"', false);
+        $this->travel(2)->minutes();
+        $this->assertNotSame(200, $this->get($invito)->getStatusCode());
+        $this->post($invito, ['password' => 'Montagna-Violino-Sette-48', 'password_confirmation' => 'Montagna-Violino-Sette-48']);
+        $this->assertNotNull($this->utente->fresh()->invito_token);
+    }
 }

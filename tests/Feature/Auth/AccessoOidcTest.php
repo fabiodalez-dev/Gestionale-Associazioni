@@ -311,4 +311,26 @@ class AccessoOidcTest extends TestCase
         $this->actingAs($this->utente)->get('/profilo')->assertOk();
         Http::assertNothingSent();
     }
+
+    public function test_identificativo_lungo_e_risposta_senza_codice(): void
+    {
+        $this->assertRifiutato($this->passa(sopra: ['code' => '']), 'annullato');
+        // 255 caratteri sono il massimo dello standard: si legge, ma non è di nessuno
+        $this->dichiarazioni = ['sub' => str_repeat('a', 255)];
+        $this->assertRifiutato($this->passa(), 'non è collegato');
+        $this->dichiarazioni = ['sub' => 7];
+        $this->assertRifiutato($this->passa(), 'non è valida');
+    }
+
+    public function test_entrando_cambia_la_sessione_e_il_servizio_spento_non_si_collega(): void
+    {
+        $this->collegato();
+        $ritorno = $this->ritorno();
+        $prima = session()->getId();
+        $this->get($ritorno)->assertRedirect('/dashboard');
+        $this->assertNotSame($prima, session()->getId());
+
+        config(['services.oidc.client_id' => null]);
+        $this->withSession(['auth.password_confirmed_at' => time()])->get('/profilo/oidc/collega')->assertNotFound();
+    }
 }

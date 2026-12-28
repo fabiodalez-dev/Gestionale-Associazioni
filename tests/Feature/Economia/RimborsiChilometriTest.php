@@ -135,4 +135,30 @@ class RimborsiChilometriTest extends TestCase
         $this->post(route('rimborsi.store'), ['socio_id' => $this->socio->id, 'descrizione' => 'Consegne', 'viaggi' => [$this->viaggio(20)], 'modulo' => $pdf('modulo.pdf'), 'file' => [$pdf('foglio.pdf')]])->assertSessionHasNoErrors();
         $this->assertSame('10.00', RimborsoSpese::query()->sole()->totale);
     }
+
+    public function test_tariffa_e_delibera_ai_limiti(): void
+    {
+        $salva = fn (mixed $delibera, mixed $tariffa) => $this->put(route('rimborsi.chilometri'), ['delibera_km' => $delibera, 'tariffa_km' => $tariffa]);
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+        $salva('CD 2', 0)->assertSessionHasErrors('tariffa_km');
+        $salva('CD 2', '0.35671')->assertSessionHasErrors('tariffa_km');
+        $salva(str_repeat('a', 201), 1)->assertSessionHasErrors('delibera_km');
+        $salva(str_repeat('à', 200), RimborsiVolontariSettings::TARIFFA_MASSIMA)->assertSessionHasNoErrors()->assertSessionHas('success', 'Rimborsi a chilometri attivi.');
+        $this->assertSame([str_repeat('à', 200), 2.0], [$this->scelte()->delibera_km, $this->scelte()->tariffa_km]);
+        $salva('', '')->assertSessionHas('success', 'Rimborsi a chilometri spenti.');
+
+        // Una sola delle due, scritta altrove, non basta
+        foreach ([['  ', 0.5], ['CD 2', null], ['CD 2', 0], ['CD 2', 2.0001]] as [$delibera, $tariffa]) {
+            $this->scelte()->aggiorna(['delibera_km' => $delibera, 'tariffa_km' => $tariffa]);
+            $this->assertFalse($this->scelte()->chilometriAttivi(), json_encode([$delibera, $tariffa]));
+        }
+    }
+
+    public function test_il_conto_si_legge_senza_zeri_di_troppo(): void
+    {
+        $this->assertSame('100 km × 1 €/km', RimborsoSpese::conto(['km' => 100, 'tariffa_km' => 1]));
+        $this->assertSame('0,5 km × 0,3 €/km, Bici', RimborsoSpese::conto(['km' => 0.5, 'tariffa_km' => 0.3, 'veicolo' => 'Bici']));
+        $this->assertSame('10 km × 0,4125 €/km', RimborsoSpese::conto(['km' => 10, 'tariffa_km' => 0.4125, 'veicolo' => '']));
+        $this->assertNull(RimborsoSpese::conto(['km' => 10]));
+    }
 }

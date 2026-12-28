@@ -212,4 +212,33 @@ class ClienteOidcTest extends TestCase
             }
         }
     }
+
+    public function test_senza_kid_si_accetta_solo_se_la_chiave_e_una_sola(): void
+    {
+        $senzaKid = JWT::encode(['iss' => self::ISSUER, 'aud' => self::CLIENT, 'sub' => self::SUB, 'iat' => time(), 'exp' => time() + 300], self::chiave(), 'RS256');
+        $this->pubblicate = [self::pubblica()];
+        $this->token = $senzaKid;
+        $this->assertSame(self::SUB, $this->leggi()['sub']);
+
+        // Con due chiavi non si prova a indovinare
+        Cache::flush();
+        $this->pubblicate = [self::pubblica(), self::pubblica('k2')];
+        $this->assertRifiuta('senza kid con due chiavi');
+        // Una di un altro algoritmo non conta
+        Cache::flush();
+        $this->pubblicate = [self::pubblica('ec'), self::pubblica()];
+        $this->assertSame(self::SUB, $this->leggi()['sub']);
+    }
+
+    public function test_chiavi_private_non_per_la_verifica_o_di_un_altro_algoritmo_non_valgono(): void
+    {
+        foreach (['privata' => ['d' => 'AAAA'], 'solo per cifrare' => ['key_ops' => ['encrypt']], 'altro algoritmo' => ['alg' => 'RS512'], 'tipo sconosciuto' => ['kty' => 'boh'], 'senza tipo' => ['kty' => null]] as $caso => $sopra) {
+            Cache::flush();
+            $this->pubblicate = [$sopra + self::pubblica()];
+            $this->assertRifiuta($caso);
+        }
+        Cache::flush();
+        $this->pubblicate = ['non una chiave', ['key_ops' => ['verify']] + self::pubblica()];
+        $this->assertSame(self::SUB, $this->leggi()['sub']);
+    }
 }

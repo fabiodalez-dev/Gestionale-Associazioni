@@ -225,4 +225,54 @@ class TermineQuotaTest extends RinnoviTestCase
         $this->post(route('soci.conferma-pagamento', $socio), ['importo' => 25, 'metodo' => 'contanti'])->assertSessionHas('error', 'Socio non trovato o stato non valido.');
         $this->assertSame(0, Quota::allTenants()->count());
     }
+
+    public function test_il_termine_si_spiega_in_ogni_caso(): void
+    {
+        $regola = fn (): string => app(TermineQuota::class)->regolaAmmissione(Associazione::query()->findOrFail($this->associazione->id));
+        $this->termini(['tipo_scadenza_default' => 'annuale']);
+        $this->assertSame('un anno da oggi', $regola());
+        $this->termini(['quota_giorni_ammissione' => 1]);
+        $this->assertStringStartsWith('un giorno dalla delibera', $regola());
+        $this->termini(['quota_giorni_ammissione' => 2]);
+        $this->assertStringStartsWith('2 giorni dalla delibera', $regola());
+    }
+
+    public function test_i_giorni_ai_bordi_dell_anno_e_una_data_a_meta(): void
+    {
+        $salva = fn (mixed $giorno, mixed $mese) => $this->post(route('configurazioni.tesseramento'), ['tipo_scadenza_default' => 'solare', 'giorni_notifica_scadenza' => 30, 'quota_rinnovo_giorno' => $giorno, 'quota_rinnovo_mese' => $mese]);
+        foreach ([[1, 1], [31, 12], [31, 1]] as [$giorno, $mese]) {
+            $salva($giorno, $mese)->assertSessionHasNoErrors();
+        }
+        foreach ([[32, 1], [0, 1]] as [$giorno, $mese]) {
+            $salva($giorno, $mese)->assertSessionHasErrors('quota_rinnovo_giorno');
+        }
+        foreach ([[1, 13], [1, 0], [1, null]] as [$giorno, $mese]) {
+            $salva($giorno, $mese)->assertSessionHasErrors('quota_rinnovo_mese');
+        }
+        $salva(null, 3)->assertSessionHasErrors('quota_rinnovo_giorno');
+    }
+
+    public function test_il_comando_accetta_oggi_ma_non_ieri(): void
+    {
+        $this->creaSocio(['stato' => 'Attivo']);
+        $oggi = now('Europe/Rome');
+        $apri = fn (string $data) => $this->artisan('rinnovi:apri-anno', ['anno' => 2027, '--associazione' => $this->associazione->id, '--scadenza' => $data]);
+        $ieri = $oggi->copy()->subDay()->toDateString();
+        $apri($ieri)->expectsOutput("Scadenza non valida: {$ieri}. Scrivila come 2027-03-31, da oggi in poi.")->assertFailed();
+        $apri('31/03/2027')->assertFailed();
+        $this->assertSame(0, Quota::allTenants()->count());
+        $apri($oggi->toDateString())->assertSuccessful();
+        $this->assertSame($oggi->toDateString(), Quota::allTenants()->sole()->data_scadenza->toDateString());
+    }
+
+    public function test_il_promemoria_subito_solo_entro_sette_giorni(): void
+    {
+        SmtpSetting::create(['associazione_id' => $this->associazione->id, 'smtp_host' => 'smtp.example.com', 'smtp_port' => 587, 'smtp_user' => 'utente', 'smtp_pass_encrypted' => 'segretissima', 'smtp_encryption' => 'tls', 'from_email' => 'noreply@example.com', 'from_name' => 'Associazione Test', 'max_per_hour' => 100]);
+        DefaultEmailTemplates::seedFor($this->associazione->id);
+        foreach ([7, 8] as $giorni) {
+            Quota::factory()->create(['socio_id' => $this->creaSocio(['stato' => 'Attivo', 'email' => "entro{$giorni}@example.com"])->id, 'associazione_id' => $this->associazione->id, 'data_pagamento' => null, 'data_scadenza' => today()->addDays($giorni)->toDateString()]);
+        }
+        $this->artisan('emails:send-reminders')->assertSuccessful();
+        $this->assertSame(['entro7@example.com'], EmailQueue::allTenants()->where('template_codice', 'scadenza_quota')->pluck('to_email')->all());
+    }
 }

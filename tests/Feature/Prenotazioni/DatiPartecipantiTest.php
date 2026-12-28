@@ -441,4 +441,32 @@ class DatiPartecipantiTest extends TestCase
         $this->assertSame(['partecipanti_eventi' => 0], $conservazione->applica($this->associazione->id, $anteprima));
         $this->assertSame(2, PrenotazionePartecipante::allTenants()->count());
     }
+
+    public function test_si_chiede_solo_cio_che_l_evento_vuole_e_tutto_e_obbligatorio(): void
+    {
+        $senza = function (string $campo): array {
+            $modulo = $this->modulo();
+            unset($modulo['partecipanti'][1][$campo]);
+
+            return $modulo;
+        };
+        foreach (['codice_fiscale' => 'data_nascita', 'data_nascita' => 'codice_fiscale'] as $chiesto => $altro) {
+            $this->chiedi(array_diff_key(self::TUTTO, [$altro => 1]));
+            $this->actingAs($this->account, 'account');
+            foreach (['nome', 'cognome', $chiesto] as $campo) {
+                $this->post($this->sito('/prenota'), $senza($campo))->assertSessionHasErrors("partecipanti.1.{$campo}");
+            }
+            $this->post($this->sito('/prenota'), $senza($altro))->assertSessionHasNoErrors();
+            $prenotazione = Prenotazione::allTenants()->sole();
+            // I posti sono numerati da uno, e il dato non chiesto non si salva nemmeno se il modulo lo manda
+            $this->assertSame([[1, true, true], [2, true, true]], $prenotazione->partecipanti()->withoutGlobalScopes()->orderBy('posto')->get()
+                ->map(fn (PrenotazionePartecipante $p): array => [$p->posto, $p->{$chiesto} !== null, $p->{$altro} === null])->all());
+            $prenotazione->partecipanti()->withoutGlobalScopes()->delete();
+            $prenotazione->delete();
+        }
+        $this->chiedi();
+        $this->actingAs($this->account, 'account')->post($this->sito('/prenota'), ['partecipanti' => []] + $this->modulo())->assertSessionHasErrors();
+        $this->post($this->sito('/prenota'), array_diff_key($this->modulo(), ['telefono' => 1]))->assertSessionHasErrors('telefono');
+        $this->assertSame(0, Prenotazione::allTenants()->count());
+    }
 }

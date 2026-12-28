@@ -292,4 +292,18 @@ class EstrattoBancaTest extends TestCase
         $this->post(route('banca.importa'), ['file' => UploadedFile::fake()->createWithContent('attivita.csv', $csv)])->assertSessionHasNoErrors();
         $this->assertSame(['-0.50', '10.00'], RigaBanca::query()->orderBy('importo')->pluck('importo')->map(fn ($i): string => number_format((float) $i, 2, '.', ''))->all());
     }
+
+    public function test_senza_file_senza_scelta_o_senza_permessi_non_si_fa_nulla(): void
+    {
+        $this->post(route('banca.importa'))->assertSessionHasErrors('file');
+        $this->post(route('banca.importa'), ['file' => UploadedFile::fake()->create('foto.jpg', 5)])->assertSessionHasErrors('file');
+        $this->post(route('banca.importa'), ['file' => $this->csv('05/03/2027;Bonifico;;25,00')])->assertSessionHasNoErrors();
+        $riga = RigaBanca::query()->sole();
+        $this->post(route('banca.abbina', $riga))->assertSessionHasErrors('proposta');
+        $this->post(route('banca.abbina', $riga), ['proposta' => 'utente:'.$riga->id])->assertSessionHasErrors('proposta');
+        $this->actingAs($this->creaUtenteSenzaPermessi());
+        $this->post(route('banca.donazione', $riga), ['donatore_nome' => 'Ada'])->assertForbidden();
+        $this->post(route('banca.abbina', $riga), ['proposta' => 'quota:'.$riga->id])->assertForbidden();
+        $this->assertSame([RigaBanca::STATO_NUOVA, 0], [$riga->fresh()->stato, Movimento::query()->count()]);
+    }
 }

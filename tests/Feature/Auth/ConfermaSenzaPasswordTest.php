@@ -327,4 +327,20 @@ class ConfermaSenzaPasswordTest extends TestCase
 
         return $richiesta;
     }
+
+    public function test_codice_di_recupero_con_spazi_e_tentativi_limitati(): void
+    {
+        $this->conGoogle();
+        $this->conDoppioFattore();
+        $this->utente->forceFill(['two_factor_recovery_codes' => encrypt(json_encode(['abcdefghij-1234567890', 'klmnopqrst-1234567890']))])->save();
+        for ($i = 0; $i < 5; $i++) {
+            $this->post(route('conferma.codice'), ['codice' => 'sbagliato-0000'.$i])->assertSessionHasErrors(['codice' => 'Codice di recupero non corretto o già usato.']);
+        }
+        $this->post(route('conferma.codice'), ['codice' => 'abcdefghij-1234567890'])->assertSessionHasErrors(['codice' => 'Troppi tentativi: riprova tra qualche minuto.']);
+        $this->assertContains('abcdefghij-1234567890', $this->utente->fresh()->recoveryCodes());
+
+        $this->travel(11)->minutes();
+        $this->post(route('conferma.codice'), ['codice' => " abcdefghij-1234567890\n"])->assertSessionHasNoErrors()->assertSessionHas('auth.password_confirmed_at');
+        $this->assertNotContains('abcdefghij-1234567890', $this->utente->fresh()->recoveryCodes());
+    }
 }

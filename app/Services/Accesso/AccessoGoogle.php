@@ -22,6 +22,12 @@ class AccessoGoogle extends AccessoEsterno
         return 'Google';
     }
 
+    /** @api usato dalle viste auth/login e profile/show */
+    public function icona(): string
+    {
+        return 'bi-google';
+    }
+
     public function attivo(): bool
     {
         return filled(config('services.google.client_id')) && $this->segreto() !== '' && $this->domini() !== [];

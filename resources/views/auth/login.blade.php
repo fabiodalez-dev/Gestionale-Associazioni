@@ -22,10 +22,10 @@
         </div>
         <button type="submit" class="btn-login">Accedi</button>
     </form>
-    @if (app(\App\Services\Accesso\AccessoGoogle::class)->attivo())
+    @foreach (app(\App\Services\Accesso\AccessiEsterni::class)->attivi() as $accesso)
         {{-- Un link e non un modulo: la CSP blocca i moduli che finiscono su un altro sito --}}
-        <a href="{{ route('google.accedi') }}" class="btn btn-outline-secondary w-100 mt-3 py-2"><i class="bi bi-google me-2" aria-hidden="true"></i>Accedi con Google</a>
-    @endif
+        <a href="{{ route($accesso->sigla().'.accedi') }}" class="btn btn-outline-secondary w-100 mt-3 py-2"><i class="bi {{ $accesso->icona() }} me-2" aria-hidden="true"></i>Accedi con {{ $accesso->nome() }}</a>
+    @endforeach
 @endsection
 
 @if (\App\Models\RichiestaRegistrazione::modalita() !== 'disattivata')

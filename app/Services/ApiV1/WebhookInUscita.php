@@ -95,6 +95,24 @@ class WebhookInUscita
         return $indirizzi;
     }
 
+    /**
+     * Opzioni per collegarsi agli IP appena controllati, senza una seconda
+     * risoluzione DNS; null se l'indirizzo non è ammesso.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function connessione(string $url): ?array
+    {
+        $indirizzi = self::indirizzi($url);
+        if ($indirizzi === null || $indirizzi === []) {
+            return $indirizzi;
+        }
+        $host = (string) parse_url($url, PHP_URL_HOST);
+        $porta = (int) (parse_url($url, PHP_URL_PORT) ?: 443);
+
+        return ['proxy' => '', 'curl' => [CURLOPT_RESOLVE => ["$host:$porta:".implode(',', array_map(fn (string $ip) => str_contains($ip, ':') ? "[$ip]" : $ip, $indirizzi))]]];
+    }
+
     private function evento(Model $modello, bool $creato): ?string
     {
         $diventato = fn (string $campo, string $valore) => $modello->getAttribute($campo) === $valore && ($creato || $modello->wasChanged($campo));

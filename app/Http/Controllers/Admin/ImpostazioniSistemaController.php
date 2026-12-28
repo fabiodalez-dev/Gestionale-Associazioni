@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Services\Accesso\ClienteOidc;
 use App\Services\Installer\InstallerService;
 use App\Services\Sistema\EnvEditor;
 use App\Support\LimiteAccessi;
@@ -279,6 +280,17 @@ class ImpostazioniSistemaController extends Controller
                     'GOOGLE_LOGIN_DOMAINS' => ['label' => 'Domini ammessi', 'tipo' => 'text', 'rules' => ['nullable', 'string', 'max:500', 'regex:/^\s*[a-z0-9\-]+(\.[a-z0-9\-]+)+(\s*,\s*[a-z0-9\-]+(\.[a-z0-9\-]+)+)*\s*$/i'], 'placeholder' => 'associazione.it', 'help' => 'Domini Google Workspace, separati da virgola. Gli account Gmail personali non entrano mai.'],
                 ],
             ],
+            'oidc' => [
+                'titolo' => 'Accesso OpenID Connect (SSO)',
+                'icona' => 'bi-shield-lock',
+                'descrizione' => 'Gli operatori entrano con l\'account del vostro provider (Keycloak, Authentik, Authelia, Zitadel…), dopo averlo collegato dal proprio profilo. Resta spento finché mancano issuer o ID client. Nel provider registra un\'applicazione web con questo URI di reindirizzamento: '.route('oidc.ritorno').' — Gli ID token vanno firmati con una chiave asimmetrica: su Authentik scegli una «Signing Key». La password resta valida: chi lascia l\'incarico va disattivato anche in «Amministratori».',
+                'campi' => [
+                    'OIDC_LOGIN_ISSUER' => ['label' => 'Issuer', 'tipo' => 'text', 'rules' => ['nullable', 'string', 'max:255', 'url:https', 'not_regex:/[?#]/', $this->providerRaggiungibile()], 'placeholder' => 'https://sso.associazione.it/realms/staff', 'help' => 'Copialo com\'è dal provider, compresa la barra finale se c\'è. Per un provider in rete interna scrivi prima il suo host in OIDC_LOGIN_HOST_PRIVATI nel file .env.'],
+                    'OIDC_LOGIN_CLIENT_ID' => ['label' => 'ID client', 'tipo' => 'text', 'rules' => ['nullable', 'string', 'max:255', 'regex:/^[\x21-\x7E]+$/']],
+                    'OIDC_LOGIN_CLIENT_SECRET' => ['label' => 'Client secret', 'tipo' => 'password', 'segreto' => true, 'cifrato' => true, 'rules' => ['nullable', 'string', 'max:255'], 'help' => 'Facoltativo: vuoto per un client pubblico, protetto da PKCE. Si salva cifrato: se cambi APP_KEY va inserito di nuovo, e fino ad allora questo accesso è spento.'],
+                    'OIDC_LOGIN_NAME' => ['label' => 'Nome sul pulsante', 'tipo' => 'text', 'rules' => ['nullable', 'string', 'max:40'], 'placeholder' => 'Single Sign-On', 'help' => 'Completa «Accedi con …».'],
+                ],
+            ],
             'registrazione' => [
                 'titolo' => 'Registrazione associazioni',
                 'icona' => 'bi-buildings',
@@ -455,6 +467,16 @@ class ImpostazioniSistemaController extends Controller
                 if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
                     $fail("\"{$email}\" non è un indirizzo email valido.");
                 }
+            }
+        };
+    }
+
+    /** Regola: indirizzo https a cui il server può collegarsi. */
+    private function providerRaggiungibile(): \Closure
+    {
+        return function (string $attributo, mixed $valore, \Closure $fail): void {
+            if (! ClienteOidc::raggiungibile((string) $valore)) {
+                $fail('L\'indirizzo non è raggiungibile oppure è in una rete interna. Nel secondo caso chi gestisce il server aggiunge l\'host a OIDC_LOGIN_HOST_PRIVATI nel file .env.');
             }
         };
     }

@@ -22,6 +22,16 @@ return [
         'domini' => env('GOOGLE_LOGIN_DOMAINS'),
     ],
 
+    // Accesso degli operatori con un provider OpenID Connect (App\Services\Accesso\AccessoOidc).
+    // Anche qui il segreto è cifrato. Gli host interni si ammettono solo dal .env
+    'oidc' => [
+        'issuer' => env('OIDC_LOGIN_ISSUER'),
+        'client_id' => env('OIDC_LOGIN_CLIENT_ID'),
+        'client_secret' => env('OIDC_LOGIN_CLIENT_SECRET'),
+        'nome' => env('OIDC_LOGIN_NAME'),
+        'host_privati' => env('OIDC_LOGIN_HOST_PRIVATI'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

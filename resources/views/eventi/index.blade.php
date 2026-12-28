@@ -3,6 +3,7 @@
 @section('title', 'Eventi - '.session('app_name', config('app.name')))
 
 @section('content')
+@php $telegram = \App\Models\Associazione::find(session('associazione_id'))?->impostazioni(\App\Settings\TelegramSettings::class)->attivoEConfigurato() ?? false; @endphp
     <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
         <div>
             <h1 class="h2"><i class="bi bi-calendar-event me-2"></i>Eventi</h1>
@@ -121,6 +122,11 @@
                                             <a href="{{ route('eventi.cambio.show', $evento) }}" class="btn btn-outline-primary" title="Annulla o rinvia">
                                                 <i class="bi bi-calendar-x"></i>
                                             </a>
+                                            @if ($telegram && \App\Services\Comunicazione\CanaleTelegram::pubblicabile($evento))
+                                                <a href="{{ route('eventi.telegram.show', $evento) }}" class="btn btn-outline-primary" title="Invia sul canale Telegram{{ $evento->telegram_inviato_at ? ' (già inviato)' : '' }}">
+                                                    <i class="bi bi-telegram"></i>
+                                                </a>
+                                            @endif
                                             <a href="{{ route('eventi.attestati.index', $evento) }}" class="btn btn-outline-primary" title="Attestati di partecipazione">
                                                 <i class="bi bi-award"></i>
                                             </a>

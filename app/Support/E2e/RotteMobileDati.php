@@ -93,6 +93,8 @@ use App\Services\Tessere\Disegno\DisposizioniTessera;
 use App\Settings\BeneficiariSettings;
 use App\Settings\CorsiSettings;
 use App\Settings\RecessoSettings;
+use App\Settings\TelegramSettings;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
 
 /**
@@ -119,6 +121,8 @@ final class RotteMobileDati
         }
         $tenant->impostazioni(CorsiSettings::class)->aggiorna(['area_istruttori' => true, 'schede_minori' => true]);
         $tenant->impostazioni(RecessoSettings::class)->aggiorna(['attivo' => true, 'testo' => 'La quota già versata non si restituisce.', 'regola_data' => 'Dalla fine del mese.']);
+        // Token finto: la spec apre solo l'anteprima del messaggio
+        $tenant->impostazioni(TelegramSettings::class)->aggiorna(['attivo' => true, 'canale' => '@circolo_e2e', 'token_cifrato' => Crypt::encryptString('123456789:'.str_repeat('A', 35))]);
 
         $esistente = Socio::withoutGlobalScopes()->where('email', self::SOCIO_EMAIL)->first();
         if ($esistente !== null) {

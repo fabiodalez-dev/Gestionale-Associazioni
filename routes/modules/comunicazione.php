@@ -3,6 +3,7 @@
 use App\Http\Controllers\AreaSoci\ModuliController;
 use App\Http\Controllers\Comunicazione\AnnuncioController;
 use App\Http\Controllers\Comunicazione\BachecaSocioController;
+use App\Http\Controllers\Comunicazione\CanaleTelegramController;
 use App\Http\Controllers\Comunicazione\ConfigurazioniComunicazioneController;
 use App\Http\Controllers\Comunicazione\FeedRssController;
 use App\Http\Controllers\Comunicazione\LetteraController;
@@ -53,6 +54,12 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     // Addendum convocazioni — invio email ai soci attivi (notifiche in coda)
     Route::post('/annunci/{annuncio}/invia-convocazione', [AnnuncioController::class, 'inviaConvocazione'])
         ->name('annunci.invia-convocazione');
+
+    // Canale Telegram (#288): anteprima e conferma
+    Route::get('/annunci/{annuncio}/telegram', [CanaleTelegramController::class, 'annuncio'])->name('annunci.telegram.show');
+    Route::post('/annunci/{annuncio}/telegram', [CanaleTelegramController::class, 'inviaAnnuncio'])->middleware('throttle:10,1')->name('annunci.telegram.invia');
+    Route::get('/eventi/{evento}/telegram', [CanaleTelegramController::class, 'evento'])->name('eventi.telegram.show');
+    Route::post('/eventi/{evento}/telegram', [CanaleTelegramController::class, 'inviaEvento'])->middleware('throttle:10,1')->name('eventi.telegram.invia');
 
     // f.8 — newsletter composta da annunci pubblicati + storico invii
     Route::get('/newsletter', [NewsletterController::class, 'index'])->name('newsletter.index');

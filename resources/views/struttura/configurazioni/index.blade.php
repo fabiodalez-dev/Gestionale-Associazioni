@@ -17,6 +17,7 @@
         'google-calendar' => ['bi-calendar-week', 'Google Calendar'],
         'wallet' => ['bi-wallet2', 'Tessera sul telefono'],
         'sms' => ['bi-chat-dots', 'SMS'],
+        'telegram' => ['bi-telegram', 'Canale Telegram'],
         'moduli' => ['bi-palette', 'Moduli pubblici'],
         'corsi' => ['bi-calendar2-week', 'Corsi e laboratori'],
         'volontariato' => ['bi-arrow-left-right', 'Sostituzioni dei turni'],
@@ -672,6 +673,10 @@
 
         @if ($section === 'sms')
             @include('struttura.configurazioni._sms')
+        @endif
+
+        @if ($section === 'telegram')
+            @include('struttura.configurazioni._telegram')
         @endif
 
         @if ($section === 'corsi')

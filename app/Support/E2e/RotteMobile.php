@@ -70,6 +70,7 @@ final class RotteMobile
      * @var array<string, array<string, string>> uri => [parametro => colonna]
      */
     private const RECORD_CON = [
+        'annunci/{annuncio}/telegram' => ['annuncio' => 'pubblicato_dal'],
         'eventi/{evento}/serie' => ['evento' => 'serie_id'],
         'area-soci/spazi/{spazio}' => ['spazio' => 'soci_dalle'],
         'area-soci/lezioni/{lezione}' => ['lezione' => 'istruttore_id'],

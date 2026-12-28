@@ -3,6 +3,7 @@
 @section('title', 'Annunci')
 
 @section('content')
+@php $telegram = \App\Models\Associazione::find(session('associazione_id'))?->impostazioni(\App\Settings\TelegramSettings::class)->attivoEConfigurato() ?? false; @endphp
 <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
     <h1 class="h2"><i class="bi bi-megaphone me-2"></i>Bacheca annunci</h1>
     @can('create', \App\Models\Annuncio::class)
@@ -49,6 +50,9 @@
                                     <i class="bi bi-envelope-check me-1"></i>Inviata
                                 </span>
                             @endif
+                            @if ($annuncio->telegram_inviato_at)
+                                <span class="badge bg-info-subtle text-info-emphasis border ms-1"><i class="bi bi-telegram me-1"></i>Sul canale</span>
+                            @endif
                         </td>
                         <td>
                             @if ($annuncio->isPubblicato())
@@ -90,6 +94,11 @@
                                             <i class="bi bi-send"></i>
                                         </button>
                                     </form>
+                                @endif
+                                @if ($telegram && \App\Services\Comunicazione\CanaleTelegram::pubblicabile($annuncio))
+                                    <a href="{{ route('annunci.telegram.show', $annuncio) }}" class="btn btn-sm btn-outline-primary" title="Invia sul canale Telegram{{ $annuncio->telegram_inviato_at ? ' (già inviato)' : '' }}">
+                                        <i class="bi bi-telegram"></i>
+                                    </a>
                                 @endif
                                 <a href="{{ route('annunci.edit', $annuncio) }}" class="btn btn-sm btn-outline-warning" title="Modifica">
                                     <i class="bi bi-pencil"></i>

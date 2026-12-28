@@ -179,6 +179,7 @@ class Evento extends Model implements HasMedia
             'revisione' => 'integer',
             'attestato' => 'array',
             'dati_partecipanti' => 'array',
+            'telegram_inviato_at' => 'datetime',
         ];
     }
 

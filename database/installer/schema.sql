@@ -227,6 +227,7 @@ CREATE TABLE `annunci` (
   `creato_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `telegram_inviato_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_annunci_pubblicazione` (`associazione_id`,`pubblicato_dal`,`pubblicato_al`),
   KEY `annunci_creato_da_foreign` (`creato_da`),
@@ -1816,6 +1817,7 @@ CREATE TABLE `eventi` (
   `revisione` int unsigned NOT NULL DEFAULT '0',
   `attestato` json DEFAULT NULL,
   `dati_partecipanti` json DEFAULT NULL,
+  `telegram_inviato_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `eventi_associazione_id_index` (`associazione_id`),
   KEY `eventi_assoc_stato_data_index` (`associazione_id`,`stato_pubblicazione`,`data_evento`),
@@ -5755,6 +5757,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_29_010001_add_rate_scelte_to_piani_abbonamento_table', 1),
 ('2026_12_29_020001_add_su_carta_to_rimborsi_spese_table', 1),
 ('2026_12_29_030001_add_conto_id_to_righe_banca_table', 1),
-('2026_12_29_040001_create_prenotazione_partecipanti_table', 1);
+('2026_12_29_040001_create_prenotazione_partecipanti_table', 1),
+('2026_12_29_050001_add_telegram_inviato_at_to_annunci_and_eventi_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

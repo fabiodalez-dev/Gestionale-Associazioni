@@ -28,7 +28,7 @@ class EnvEditor
 
     public function backupDirectory(): string
     {
-        return storage_path('app/private/env-backups');
+        return config('installer.env_backups') ?: storage_path('app/private/env-backups');
     }
 
     public function isWritable(): bool

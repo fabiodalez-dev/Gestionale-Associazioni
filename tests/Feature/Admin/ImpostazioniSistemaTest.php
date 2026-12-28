@@ -32,13 +32,13 @@ class ImpostazioniSistemaTest extends TestCase
             'MAIL_PASSWORD=vecchia-password',
             'VARIABILE_CUSTOM=valore',
         ])."\n");
-        File::deleteDirectory(storage_path('app/private/env-backups'));
+        File::deleteDirectory(base_path('storage/framework/testing/env-copie'));
     }
 
     protected function tearDown(): void
     {
         @unlink($this->envFile);
-        File::deleteDirectory(storage_path('app/private/env-backups'));
+        File::deleteDirectory(base_path('storage/framework/testing/env-copie'));
         parent::tearDown();
     }
 
@@ -51,6 +51,25 @@ class ImpostazioniSistemaTest extends TestCase
     private function env(): array
     {
         return Dotenv::parse((string) file_get_contents($this->envFile));
+    }
+
+    public function test_le_prove_non_toccano_le_copie_vere_del_file_env(): void
+    {
+        $vera = storage_path('app/private/env-backups');
+        $this->assertSame('storage/framework/testing/env-copie', app(EnvEditor::class)->backupDirectory());
+        // Ogni salvataggio cancella le copie più vecchie: anche quello deve restare fuori dalla cartella vera
+        $prima = File::isDirectory($vera) ? count(File::files($vera)) : null;
+        app(EnvEditor::class)->write(['APP_NAME' => 'Altro']);
+        $this->assertSame(1, app(EnvEditor::class)->backupCount());
+        $this->assertSame($prima, File::isDirectory($vera) ? count(File::files($vera)) : null);
+
+        // In produzione la variabile non c'è
+        config(['installer.env_backups' => null]);
+        $this->assertSame($vera, app(EnvEditor::class)->backupDirectory());
+        config(['installer.env_backups' => 'storage/framework/testing/env-copie']);
+        foreach (File::allFiles(base_path('tests')) as $file) {
+            $this->assertDoesNotMatchRegularExpression("/(delete|clean)Directory\\(storage_path\\('app\\/private/", $file->getContents(), $file->getRelativePathname());
+        }
     }
 
     public function test_solo_il_super_admin_accede(): void

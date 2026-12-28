@@ -48,7 +48,7 @@
                         && $eventoConvocazione->stato_pubblicazione === \App\Models\Evento::STATO_PUBBLICATO;
                 @endphp
                 @if ($eventoPubblicato && \Illuminate\Support\Facades\Route::has('pubblico.eventi.show'))
-                    <a href="{{ route('pubblico.eventi.show', [$annuncio->associazione->slug, $eventoConvocazione->id]) }}"
+                    <a href="{{ route('pubblico.eventi.show', ['associazione' => $annuncio->associazione->slug, 'evento' => $eventoConvocazione->id] + \App\Support\PaginaIncorporata::versoIntera(request(), $annuncio->associazione)) }}"
                        class="btn btn-sm btn-primary mt-3">
                         <i class="bi bi-check2-circle me-1"></i>{{ __('Conferma la tua presenza') }}
                     </a>

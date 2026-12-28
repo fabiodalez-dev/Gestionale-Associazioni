@@ -115,7 +115,7 @@
             }
             if (campo.type === 'checkbox') {
                 campo.checked = parametri.get(campo.name) === campo.value;
-            } else if (campo.tagName !== 'BUTTON') {
+            } else if (campo.type !== 'hidden' && campo.tagName !== 'BUTTON') {
                 campo.value = parametri.get(campo.name) || '';
             }
         });
@@ -158,7 +158,7 @@
         Array.prototype.forEach.call(form.elements, function (campo) {
             if (campo.type === 'checkbox') {
                 campo.checked = false;
-            } else if (campo.name && campo.tagName !== 'BUTTON') {
+            } else if (campo.name && campo.type !== 'hidden' && campo.tagName !== 'BUTTON') {
                 campo.value = '';
             }
         });

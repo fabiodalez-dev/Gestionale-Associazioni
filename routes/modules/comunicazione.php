@@ -20,6 +20,7 @@ use App\Http\Middleware\FrontendPubblico\AutenticaAccount;
 use App\Http\Middleware\FrontendPubblico\EnsureAccountValido;
 use App\Http\Middleware\FrontendPubblico\EnsureAccountVerificato;
 use App\Http\Middleware\FrontendPubblico\RisolviTenantPubblico;
+use App\Http\Middleware\PaginaIncorporabile;
 use Illuminate\Support\Facades\Route;
 use Spatie\Honeypot\ProtectAgainstSpam;
 
@@ -104,7 +105,7 @@ Route::prefix('a/{associazione:slug}')
     ->middleware(RisolviTenantPubblico::class)
     ->group(function (): void {
         // f.7 — elenco pubblico "Novità" (annunci pubblicati non solo-soci)
-        Route::get('/novita', [NovitaPubblicheController::class, 'index'])->name('novita');
+        Route::get('/novita', [NovitaPubblicheController::class, 'index'])->middleware(PaginaIncorporabile::class)->name('novita');
 
         // Issue #41: feed RSS 2.0 con i prossimi eventi pubblici e le novità
         Route::get('/feed.xml', FeedRssController::class)

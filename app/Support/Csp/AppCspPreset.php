@@ -2,6 +2,7 @@
 
 namespace App\Support\Csp;
 
+use App\Support\PaginaIncorporata;
 use Spatie\Csp\Directive;
 use Spatie\Csp\Keyword;
 use Spatie\Csp\Policy;
@@ -39,7 +40,7 @@ class AppCspPreset implements Preset
             ->add(Directive::DEFAULT, Keyword::SELF)
             ->add(Directive::BASE, Keyword::SELF)
             ->add(Directive::FORM_ACTION, Keyword::SELF)
-            ->add(Directive::FRAME_ANCESTORS, Keyword::SELF)
+            ->add(Directive::FRAME_ANCESTORS, array_filter([Keyword::SELF, PaginaIncorporata::origine(request())]))
             ->add(Directive::OBJECT, Keyword::NONE)
             ->add(Directive::CONNECT, Keyword::SELF)
             ->add(Directive::WORKER, Keyword::SELF)

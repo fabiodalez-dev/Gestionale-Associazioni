@@ -16,6 +16,7 @@
         ])->all(),
     ];
 @endphp
+@if (\App\Support\PaginaIncorporata::origine(request()) === null)
 <nav aria-label="{{ __('breadcrumb') }}" class="mb-3">
     <ol class="breadcrumb small">
         @foreach ($voci as $voce)
@@ -27,4 +28,5 @@
         @endforeach
     </ol>
 </nav>
+@endif
 <script type="application/ld+json" @cspNonce>{!! json_encode($breadcrumbJsonLd, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>

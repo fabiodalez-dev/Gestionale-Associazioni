@@ -10,6 +10,7 @@ use App\Http\Controllers\DocumentiVerbaliScadenze\VerbaleController;
 use App\Http\Controllers\FrontendPubblico\TrasparenzaController;
 use App\Http\Controllers\Membri\DocumentiSociController;
 use App\Http\Middleware\FrontendPubblico\RisolviTenantPubblico;
+use App\Http\Middleware\PaginaIncorporabile;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -129,7 +130,7 @@ Route::prefix('a/{associazione:slug}')
     ->name('pubblico.')
     ->middleware(RisolviTenantPubblico::class)
     ->group(function (): void {
-        Route::get('/trasparenza', [TrasparenzaController::class, 'index'])->name('trasparenza');
+        Route::get('/trasparenza', [TrasparenzaController::class, 'index'])->middleware(PaginaIncorporabile::class)->name('trasparenza');
         Route::get('/trasparenza.{formato}', [TrasparenzaController::class, 'esporta'])
             ->whereIn('formato', ['csv', 'json', 'elenchi'])
             ->name('trasparenza.esporta');

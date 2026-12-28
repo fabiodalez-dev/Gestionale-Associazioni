@@ -14,6 +14,7 @@ use App\Notifications\Iscrizioni\RichiestaIscrizioneRicevutaNotification;
 use App\Services\Asd\AllegatiIscrizione;
 use App\Services\Iscrizioni\FormIscrizioneService;
 use App\Services\Iscrizioni\IscrizioneException;
+use App\Support\PaginaIncorporata;
 use App\Support\Relazioni\RelazioniReferral;
 use App\Support\RitornoSito;
 use Illuminate\Contracts\View\View;
@@ -68,6 +69,13 @@ class IscrizioneController extends Controller
             return view('pubblico.iscrizione.chiusa', [
                 'associazione' => $associazione,
                 'account' => $account,
+            ]);
+        }
+
+        if (PaginaIncorporata::origine($request) !== null && ($account !== null || ! PaginaIncorporata::conSessione($request))) {
+            return view('pubblico.iscrizione.incorporata', [
+                'associazione' => $associazione,
+                'modulo' => route('pubblico.iscriviti', ['associazione' => $associazione->slug] + PaginaIncorporata::versoIntera($request, $associazione)),
             ]);
         }
 
@@ -128,6 +136,7 @@ class IscrizioneController extends Controller
             'associazione' => $associazione->slug,
             'esito' => $esito,
             'ritorno' => RitornoSito::richiesto($associazione, $ritorno),
+            'incorporato' => PaginaIncorporata::origine(request()) === null ? null : '1',
             'lang' => app()->isLocale('it') ? null : app()->getLocale(),
         ]));
     }
@@ -189,7 +198,7 @@ class IscrizioneController extends Controller
         } catch (IscrizioneException $e) {
             // Solo "iscrizioni chiuse": non dice nulla sull'email indicata
             return redirect()
-                ->route('pubblico.iscriviti', ['associazione' => $associazione->slug])
+                ->route('pubblico.iscriviti', ['associazione' => $associazione->slug] + PaginaIncorporata::restaDentro($request, $associazione))
                 ->withErrors(['iscrizione' => $e->getMessage()]);
         }
 

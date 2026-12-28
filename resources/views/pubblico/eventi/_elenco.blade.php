@@ -19,7 +19,7 @@
         @if ($filtriAttivi)
             {{ __('Nessun evento corrisponde ai filtri scelti.') }}
             <div class="mt-2">
-                <a href="{{ route('pubblico.eventi.index', $associazione->slug) }}" data-azzera-filtri>{{ __('Mostra tutti gli eventi') }}</a>
+                <a href="{{ route('pubblico.eventi.index', ['associazione' => $associazione->slug] + $dentro) }}" data-azzera-filtri>{{ __('Mostra tutti gli eventi') }}</a>
             </div>
         @else
             {{ __('Nessun evento in programma al momento. Torna a trovarci presto!') }}

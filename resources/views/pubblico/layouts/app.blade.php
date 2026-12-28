@@ -1,11 +1,16 @@
 {{-- Layout del frontend pubblico (/a/{slug}): brandizzato per tenant --}}
-@php /** @var \App\Models\Associazione $associazione */ @endphp
+@php
+    /** @var \App\Models\Associazione $associazione */
+    // Dentro il sito dell'associazione: senza menu, e i link aprono la pagina intera
+    $origineIncorporata = \App\Support\PaginaIncorporata::origine(request());
+@endphp
 <!DOCTYPE html>
 <html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="UTF-8">
     @include('partials.robots-meta')
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    @if ($origineIncorporata !== null)<base target="_top">@endif
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', $associazione->nome)</title>
     @if (Route::has('pubblico.feed'))
@@ -84,8 +89,9 @@
     {{-- Dati strutturati schema.org in JSON-LD (issue #40) --}}
     @stack('dati-strutturati')
 </head>
-<body class="pubblico-body d-flex flex-column min-vh-100">
+<body class="pubblico-body {{ $origineIncorporata === null ? 'd-flex flex-column min-vh-100' : '' }}">
 
+    @if ($origineIncorporata === null)
     <nav class="navbar navbar-expand-md pubblico-navbar">
         <div class="container">
             <a class="navbar-brand d-flex align-items-center gap-2" href="{{ route('pubblico.home.show', $associazione->slug) }}">
@@ -186,8 +192,9 @@
             </div>
         </div>
     </nav>
+    @endif
 
-    <main class="flex-grow-1 py-4">
+    <main class="flex-grow-1 {{ $origineIncorporata === null ? 'py-4' : 'py-2' }}">
         <div class="container">
             @include('partials.flash')
             @if (session('status'))
@@ -197,6 +204,9 @@
         </div>
     </main>
 
+    @if ($origineIncorporata !== null)
+    <footer class="container pb-2 small text-end"><a href="{{ route('privacy-policy.show', $associazione->id) }}" class="link-secondary">{{ __('Informativa sulla privacy') }}</a></footer>
+    @else
     <footer class="pubblico-footer py-4 mt-4">
         <div class="container d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 small text-muted">
             <span>&copy; {{ now()->year }} {{ $associazione->nome }}</span>
@@ -206,6 +216,7 @@
             <a href="{{ route('privacy-policy.show', $associazione->id) }}" class="link-secondary">{{ __('Informativa sulla privacy') }}</a>
         </div>
     </footer>
+    @endif
 
     <script src="{{ asset('assets/vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
 
@@ -214,13 +225,15 @@
     <script src="{{ asset('assets/js/tabelle-schede.js') }}"></script>
     <script @cspNonce>
         // Toggle tema chiaro/scuro (stessa chiave localStorage dell'app)
-        document.getElementById('themeToggle').addEventListener('click', function () {
+        var tema = document.getElementById('themeToggle');
+        if (tema) tema.addEventListener('click', function () {
             var html = document.documentElement;
             var next = html.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
             html.setAttribute('data-bs-theme', next);
             localStorage.setItem('theme', next);
         });
     </script>
+    @includeWhen($origineIncorporata !== null, 'pubblico.layouts._incorporata')
     @stack('scripts')
 </body>
 </html>

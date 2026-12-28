@@ -14,14 +14,15 @@
     <div class="d-flex justify-content-between flex-wrap align-items-center mb-4 gap-2">
         <h1 class="h3 mb-0">{{ __('Eventi in programma') }}</h1>
         @if (Route::has('pubblico.calendario'))
-            <a href="{{ route('pubblico.calendario', $associazione->slug) }}" class="btn btn-outline-primary btn-sm">
+            <a href="{{ route('pubblico.calendario', ['associazione' => $associazione->slug] + \App\Support\PaginaIncorporata::versoIntera(request(), $associazione)) }}" class="btn btn-outline-primary btn-sm">
                 <i class="bi bi-calendar3 me-1"></i>{{ __('Calendario') }}
             </a>
         @endif
     </div>
 
-    <form method="GET" action="{{ route('pubblico.eventi.index', $associazione->slug) }}" id="filtri-eventi"
+    <form method="GET" action="{{ route('pubblico.eventi.index', $associazione->slug) }}" id="filtri-eventi" target="_self"
           class="card shadow-sm mb-4" style="border-radius: var(--ds-radius-lg);" role="search" aria-label="{{ __('Filtra gli eventi') }}">
+        @foreach ($dentro as $nome => $valore)<input type="hidden" name="{{ $nome }}" value="{{ $valore }}">@endforeach
         <div class="card-body row g-2 align-items-end">
             <div class="col-12 col-lg-4">
                 <label for="filtro-q" class="form-label small mb-1">{{ __('Cerca') }}</label>
@@ -55,7 +56,7 @@
                 <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
                     <i class="bi bi-funnel me-1"></i>{{ __('Filtra') }}
                 </button>
-                <a href="{{ route('pubblico.eventi.index', $associazione->slug) }}" class="btn btn-outline-secondary btn-sm" data-azzera-filtri>{{ __('Azzera') }}</a>
+                <a href="{{ route('pubblico.eventi.index', ['associazione' => $associazione->slug] + $dentro) }}" class="btn btn-outline-secondary btn-sm" data-azzera-filtri>{{ __('Azzera') }}</a>
             </div>
             <div class="col-12 row g-2 m-0 p-0" id="filtri-intervallo" @if ($filtri['periodo'] !== 'intervallo') hidden @endif>
                 <div class="col-6 col-lg-3">

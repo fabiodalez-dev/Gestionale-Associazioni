@@ -42,7 +42,7 @@
                         $campiVisibili = array_column(array_filter($schema['campi_standard'], fn (array $riga) => $riga['visibile']), 'campo');
                         $calcoloCf = array_diff(['data_nascita', 'sesso', 'luogo_nascita'], $campiVisibili) === [];
                     @endphp
-                    <form method="POST" action="{{ route('pubblico.iscriviti.store', $associazione->slug) }}" data-calcolo-cf="{{ route('pubblico.iscriviti.codice-fiscale', $associazione->slug) }}" novalidate @if ($conAllegati) enctype="multipart/form-data" @endif>
+                    <form method="POST" target="_self" action="{{ route('pubblico.iscriviti.store', ['associazione' => $associazione->slug] + \App\Support\PaginaIncorporata::restaDentro(request(), $associazione)) }}" data-calcolo-cf="{{ route('pubblico.iscriviti.codice-fiscale', $associazione->slug) }}" novalidate @if ($conAllegati) enctype="multipart/form-data" @endif>
                         @csrf
                         <x-honeypot />
                         {{-- Referral "porta un amico" (f.23 piano "Organizzazione 3" — modulo relazioni) --}}

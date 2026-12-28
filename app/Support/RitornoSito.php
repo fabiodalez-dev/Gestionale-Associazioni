@@ -36,6 +36,17 @@ class RitornoSito
     }
 
     /**
+     * Schema, host e porta del sito, per le intestazioni di sicurezza. Null se
+     * il nome contiene altro che lettere, cifre, punti e trattini.
+     */
+    public static function origine(Associazione $associazione): ?string
+    {
+        $parti = self::parti((string) $associazione->moduli()->sito_web);
+
+        return $parti !== null && preg_match('/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/', $parti['host']) === 1 ? $parti['origine'] : null;
+    }
+
+    /**
      * Pagina da cui si è arrivati agli eventi: fra la scelta e la prenotazione
      * ci sono l'accesso, la verifica dell'email e il pagamento. In un cookie
      * suo, perché quello di sessione (SameSite=strict) il browser non lo manda

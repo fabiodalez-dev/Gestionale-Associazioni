@@ -8,7 +8,7 @@
 <div class="d-flex justify-content-between flex-wrap align-items-center gap-2 pt-3 pb-2 mb-3 border-bottom">
     <div>
         <h1 class="h2"><i class="bi bi-bank me-2"></i>Banca</h1>
-        <p class="text-muted mb-0">Importa l'estratto conto e collega ogni riga a quote, fatture e prima nota.</p>
+        <p class="text-muted mb-0">Importa l'estratto conto e collega ogni riga a quote, fatture, rimborsi e prima nota.</p>
     </div>
     @can('create', \App\Models\RigaBanca::class)
         <form method="POST" action="{{ route('banca.importa') }}" enctype="multipart/form-data" class="d-flex flex-wrap gap-2">
@@ -29,7 +29,7 @@
 
 @if ($stato === \App\Models\RigaBanca::STATO_NUOVA && $righe->isNotEmpty())
     @can('create', \App\Models\RigaBanca::class)
-        <form method="POST" action="{{ route('banca.abbina-sicure') }}" class="mb-3" data-conferma="Abbinare le righe con una sola proposta sicura? Quote e fatture risulteranno pagate.">
+        <form method="POST" action="{{ route('banca.abbina-sicure') }}" class="mb-3" data-conferma="Abbinare le righe con una sola proposta sicura? Quote, fatture e rimborsi risulteranno pagati.">
             @csrf
             <button type="submit" class="btn btn-outline-primary"><i class="bi bi-magic me-1"></i>Abbina le righe sicure</button>
         </form>

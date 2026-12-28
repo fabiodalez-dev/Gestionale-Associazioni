@@ -172,6 +172,7 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::get('/raccolte-fondi/{raccolta}/pdf', [RaccoltaFondiController::class, 'pdf'])->name('raccolte.pdf');
 
     Route::get('/rimborsi-spese', [RimborsoSpeseController::class, 'index'])->name('rimborsi.index');
+    Route::put('/rimborsi-spese/chilometri', [RimborsoSpeseController::class, 'chilometri'])->name('rimborsi.chilometri');
     Route::get('/rimborsi-spese/nuovo', [RimborsoSpeseController::class, 'create'])->name('rimborsi.create');
     Route::post('/rimborsi-spese', [RimborsoSpeseController::class, 'store'])->name('rimborsi.store');
     Route::get('/rimborsi-spese/{rimborso}', [RimborsoSpeseController::class, 'show'])->name('rimborsi.show');

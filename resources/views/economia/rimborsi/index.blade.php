@@ -25,4 +25,19 @@
     </tbody>
 </table></div>
 {{ $rimborsi->links() }}
+@can('create', \App\Models\RimborsoSpese::class)
+    <details class="card mt-4" @if ($errors->hasAny(['delibera_km', 'tariffa_km'])) open @endif>
+        <summary class="card-header">Rimborso dei chilometri: {{ $chilometri->chilometriAttivi() ? 'attivo, '.number_format($chilometri->tariffa_km, 4, ',', '').' € al km' : 'spento' }}</summary>
+        <form method="POST" action="{{ route('rimborsi.chilometri') }}" class="card-body">
+            @csrf @method('PUT')
+            <p class="text-muted">La legge ammette solo spese sostenute davvero e documentate, e vieta i rimborsi forfettari (art. 17 D.Lgs. 117/2017). Servono una delibera con criteri e tariffa, per esempio dalle tabelle ACI, e un documento per ogni viaggio. Verificate la delibera con il vostro consulente.</p>
+            <div class="row g-3">
+                <div class="col-md-8"><label class="form-label" for="delibera_km">Estremi della delibera</label><input type="text" class="form-control @error('delibera_km') is-invalid @enderror" id="delibera_km" name="delibera_km" maxlength="200" value="{{ old('delibera_km', $chilometri->delibera_km) }}" placeholder="Consiglio direttivo del 10/01/2027, n. 2">@error('delibera_km')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
+                <div class="col-md-4"><label class="form-label" for="tariffa_km">Euro al chilometro</label><input type="number" step="0.0001" min="0.0001" max="{{ \App\Settings\RimborsiVolontariSettings::TARIFFA_MASSIMA }}" inputmode="decimal" class="form-control @error('tariffa_km') is-invalid @enderror" id="tariffa_km" name="tariffa_km" value="{{ old('tariffa_km', $chilometri->tariffa_km) }}">@error('tariffa_km')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
+            </div>
+            <p class="form-text">Per spegnerli svuota tutti e due i campi. Le richieste già fatte tengono la loro tariffa.</p>
+            <button type="submit" class="btn btn-outline-primary">Salva</button>
+        </form>
+    </details>
+@endcan
 @endsection

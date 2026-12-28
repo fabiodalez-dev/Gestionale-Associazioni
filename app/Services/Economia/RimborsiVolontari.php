@@ -2,9 +2,11 @@
 
 namespace App\Services\Economia;
 
+use App\Models\Associazione;
 use App\Models\Movimento;
 use App\Models\RimborsoSpese;
 use App\Models\Socio;
+use App\Settings\RimborsiVolontariSettings;
 use App\Support\Media\CaricaAllegato;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +25,7 @@ class RimborsiVolontari
      * Il modulo firmato c'è quando registra la segreteria: la dichiarazione la
      * fa il volontario, su carta.
      *
-     * @param  list<array{data: string, descrizione: string, importo: mixed, autocertificata?: mixed}>  $voci
+     * @param  list<array{data: string, descrizione: string, importo?: mixed, autocertificata?: mixed, km?: mixed, veicolo?: mixed}>  $voci
      * @param  list<UploadedFile>  $file
      */
     public function richiedi(Socio $socio, string $descrizione, array $voci, array $file, ?UploadedFile $modulo = null, ?string $utenteId = null): RimborsoSpese
@@ -31,9 +33,12 @@ class RimborsiVolontari
         $righe = array_map(fn (array $v) => [
             'data' => $v['data'],
             'descrizione' => $v['descrizione'],
-            'importo' => round((float) $v['importo'], 2),
+            ...(isset($v['km']) ? $this->chilometri($socio, $v) : ['importo' => round((float) $v['importo'], 2)]),
             'autocertificata' => (bool) ($v['autocertificata'] ?? false),
         ], $voci);
+        if (in_array(0.0, array_column($righe, 'importo'), true)) {
+            throw ValidationException::withMessages(['voci' => 'Con questi chilometri il rimborso è di zero euro: controlla il numero.']);
+        }
         if ($file === [] && in_array(false, array_column($righe, 'autocertificata'), true)) {
             throw ValidationException::withMessages(['file' => 'Allega i giustificativi delle spese non autocertificate.']);
         }
@@ -60,6 +65,34 @@ class RimborsiVolontari
 
             return $rimborso;
         });
+    }
+
+    /**
+     * L'importo lo calcola il server; tariffa e delibera restano nella riga,
+     * così cambiarle dopo non tocca le richieste già fatte. Il conto da solo
+     * non prova il viaggio: senza un documento la riga è un'autocertificazione
+     * come le altre, con gli stessi limiti.
+     *
+     * @param  array{km?: mixed, veicolo?: mixed}  $voce
+     * @return array{importo: float, km: float, tariffa_km: float, veicolo: string|null, delibera: string}
+     */
+    private function chilometri(Socio $socio, array $voce): array
+    {
+        $scelte = Associazione::query()->findOrFail($socio->associazione_id)->impostazioni(RimborsiVolontariSettings::class);
+        if (! $scelte->chilometriAttivi()) {
+            throw ValidationException::withMessages(['viaggi' => 'I rimborsi a chilometri non sono attivi: servono la delibera e la tariffa.']);
+        }
+        $km = round((float) ($voce['km'] ?? 0), 1);
+        // Con gli interi (decimi di km, decimillesimi di euro): in virgola mobile 25,5 × 0,35 perde un centesimo
+        $centesimi = intdiv((int) round($km * 10) * (int) round((float) $scelte->tariffa_km * 10000) + 500, 1000);
+
+        return [
+            'importo' => round($centesimi / 100, 2),
+            'km' => $km,
+            'tariffa_km' => (float) $scelte->tariffa_km,
+            'veicolo' => filled($voce['veicolo'] ?? null) ? (string) $voce['veicolo'] : null,
+            'delibera' => $scelte->delibera_km,
+        ];
     }
 
     /** Approva o rifiuta, finché il rimborso non è pagato o già rifiutato. */

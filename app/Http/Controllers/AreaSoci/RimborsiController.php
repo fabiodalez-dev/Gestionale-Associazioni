@@ -4,10 +4,12 @@ namespace App\Http\Controllers\AreaSoci;
 
 use App\Http\Controllers\Concerns\ValidaRimborsoSpese;
 use App\Http\Controllers\Controller;
+use App\Models\Associazione;
 use App\Models\RimborsoSpese;
 use App\Models\Socio;
 use App\Services\Economia\DistintaRimborso;
 use App\Services\Economia\RimborsiVolontari;
+use App\Settings\RimborsiVolontariSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -23,6 +25,7 @@ class RimborsiController extends Controller
     public function index(Request $request): View
     {
         return view('area-soci.rimborsi', [
+            'chilometri' => Associazione::query()->findOrFail($this->socio($request)->associazione_id)->impostazioni(RimborsiVolontariSettings::class),
             'rimborsi' => RimborsoSpese::query()->where('socio_id', $this->socio($request)->id)->orderByDesc('created_at')->paginate(15),
         ]);
     }

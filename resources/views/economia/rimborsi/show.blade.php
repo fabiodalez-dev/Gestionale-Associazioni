@@ -18,7 +18,7 @@
     <thead><tr><th>Data</th><th>Spesa</th><th>Prova</th><th class="text-end">Importo</th></tr></thead>
     <tbody>
         @foreach ($rimborso->voci as $voce)
-            <tr><td>{{ \Illuminate\Support\Carbon::parse($voce['data'])->format('d/m/Y') }}</td><td>{{ $voce['descrizione'] }}</td><td>{{ $rimborso->tipo === \App\Models\RimborsoSpese::TIPO_FORFETTARIO ? 'Forfettario' : ($voce['autocertificata'] ? 'Autocertificazione' : 'Giustificativo') }}</td><td class="text-end text-nowrap">{{ $euro($voce['importo']) }}</td></tr>
+            <tr><td>{{ \Illuminate\Support\Carbon::parse($voce['data'])->format('d/m/Y') }}</td><td>{{ $voce['descrizione'] }}@if ($conto = \App\Models\RimborsoSpese::conto($voce))<br><small>{{ $conto }}</small>@endif</td><td>{{ $rimborso->tipo === \App\Models\RimborsoSpese::TIPO_FORFETTARIO ? 'Forfettario' : ($voce['autocertificata'] ? 'Autocertificazione' : 'Giustificativo') }}</td><td class="text-end text-nowrap">{{ $euro($voce['importo']) }}</td></tr>
         @endforeach
         <tr class="fw-bold"><td colspan="3">Totale</td><td class="text-end text-nowrap">{{ $euro($rimborso->totale) }}</td></tr>
     </tbody>

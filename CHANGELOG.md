@@ -15,7 +15,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Entro quando si paga la quota** (#286): in «Impostazioni → Tesseramento» si scelgono i giorni per i nuovi soci (dalla delibera) e il giorno entro cui si pagano i rinnovi, per esempio il 31 marzo. Vale per ammissioni, iscrizioni dirette, «Apri anno», campagna, rinnovo online e `rinnovi:apri-anno` (che ha anche `--scadenza`); in ammissione e in «Apri anno» si può scrivere un'altra data. Se non scegli niente resta la fine dell'anno.
 - **Ammissioni di fine anno per l'anno dopo** (#286): negli ultimi tre mesi, o quando le quote del nuovo anno sono già aperte, nella seduta e in «Approva» si può creare quota e tessera direttamente per l'anno successivo. Chi entra così non compare nella campagna rinnovi, in «Apri anno», in «Genera Tessere» e nel pulsante «Rinnova» per l'anno in corso.
 - **Rimborsi ai volontari dalla segreteria e nota spese in PDF** (#287): chi consegna la richiesta su carta si registra da «Rimborsi ai volontari → Nuovo rimborso», con il modulo firmato allegato e gli stessi limiti dell'area soci. Ogni richiesta ha la sua nota spese in PDF, anche nell'area soci; al pagamento si salva ed entra nell'archivio dei giustificativi. Per i rimborsi già pagati prima dell'aggiornamento ci entra dopo averla scaricata una volta.
-
+- **Rimborso dei chilometri ai volontari** (#287): spento finché non si scrivono la delibera e la tariffa in «Rimborsi ai volontari». Poi nelle richieste ci sono le righe per i viaggi con il proprio mezzo: l'importo lo calcola il gestionale e la tariffa resta nella riga. Senza un documento del viaggio la riga conta nei limiti dell'autocertificazione.
 
 ### Correzioni
 

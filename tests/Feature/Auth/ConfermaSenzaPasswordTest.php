@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\Utente;
 use App\Services\Accesso\AccessoGoogle;
 use App\Services\Accesso\AccessoOidc;
+use App\Services\Accesso\ClienteGoogle;
 use App\Services\Accesso\SenzaPassword;
 use App\Services\Esportazione\EsportaAssociazione;
 use App\Services\Sistema\CronDiRiserva;
@@ -121,6 +122,7 @@ class ConfermaSenzaPasswordTest extends TestCase
     {
         $this->conGoogle();
         $this->conDoppioFattore();
+        $this->mock(CronDiRiserva::class, fn (MockInterface $m) => $m->shouldReceive('necessario')->andReturn(false));
         $this->utente->forceFill(['two_factor_recovery_codes' => encrypt(json_encode(['abcdefghij-1234567890', 'klmnopqrst-1234567890']))])->save();
 
         $this->post(route('conferma.codice'), ['codice' => 'abcdefghij-0000000000'])->assertSessionHasErrors(['codice' => 'Codice di recupero non corretto o già usato.']);
@@ -285,7 +287,18 @@ class ConfermaSenzaPasswordTest extends TestCase
     public function test_google_non_conferma_piu_se_intanto_la_verifica_e_stata_attivata(): void
     {
         $this->conGoogle();
-        $this->partialMock(AccessoGoogle::class, fn (MockInterface $m) => $m->shouldReceive('identita')->andReturn(['sub' => '123', 'email' => '', 'azione' => 'conferma', 'utente' => $this->utente->id, 'invito' => null]));
+        $this->app->instance(AccessoGoogle::class, new class(app(ClienteGoogle::class), $this->utente->id) extends AccessoGoogle
+        {
+            public function __construct(ClienteGoogle $cliente, private readonly string $utente)
+            {
+                parent::__construct($cliente);
+            }
+
+            public function identita(Request $request): array
+            {
+                return ['sub' => '123', 'email' => '', 'azione' => 'conferma', 'utente' => $this->utente, 'invito' => null];
+            }
+        });
 
         $this->conDoppioFattore();
         $this->get(route('google.completa'))->assertRedirect(route('profile.show'))->assertSessionHas('error', 'Con Google non puoi più confermare la tua identità: usa il codice dell\'app di verifica.');
@@ -299,6 +312,7 @@ class ConfermaSenzaPasswordTest extends TestCase
     public function test_un_segreto_che_non_si_legge_vale_come_codice_sbagliato(): void
     {
         $this->conDoppioFattore();
+        $this->mock(CronDiRiserva::class, fn (MockInterface $m) => $m->shouldReceive('necessario')->andReturn(false));
         // Per esempio dopo un cambio di APP_KEY
         $this->utente->forceFill(['two_factor_secret' => 'non-cifrato'])->save();
         app(SenzaPassword::class)->confermata($this->richiesta(), $this->utente, true);

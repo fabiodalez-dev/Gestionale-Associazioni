@@ -204,8 +204,8 @@ class TermineQuotaTest extends RinnoviTestCase
         $super = Utente::factory()->superAdmin()->create();
         $this->flushSession();
         $this->actingAs($super);
-        $this->get(route('rinnovi.apertura-anno.index'))->assertRedirect(route('dashboard'))->assertSessionHas('warning', 'Seleziona prima un\'associazione.');
-        $this->post(route('rinnovi.apertura-anno.genera'), ['anno' => 2027])->assertRedirect(route('dashboard'))->assertSessionHas('warning');
+        $this->get(route('apertura-anno.index'))->assertRedirect(route('dashboard'))->assertSessionHas('warning', 'Seleziona prima un\'associazione.');
+        $this->post(route('apertura-anno.genera'), ['anno' => 2027])->assertRedirect(route('dashboard'))->assertSessionHas('warning');
         $this->assertSame(0, Quota::allTenants()->count());
     }
 

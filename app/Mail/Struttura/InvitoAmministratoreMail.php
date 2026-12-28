@@ -3,6 +3,7 @@
 namespace App\Mail\Struttura;
 
 use App\Models\Utente;
+use App\Services\Accesso\AccessiEsterni;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -12,7 +13,7 @@ use Illuminate\Queue\SerializesModels;
 
 /**
  * Invito a un nuovo amministratore: link firmato (7 giorni)
- * per impostare la propria password.
+ * per impostare la propria password o collegare Google o l'SSO.
  */
 class InvitoAmministratoreMail extends Mailable implements ShouldQueue
 {
@@ -35,6 +36,7 @@ class InvitoAmministratoreMail extends Mailable implements ShouldQueue
     {
         return new Content(
             view: 'struttura.mail.invito-amministratore',
+            with: ['conServizi' => app(AccessiEsterni::class)->attivi() !== []],
         );
     }
 }

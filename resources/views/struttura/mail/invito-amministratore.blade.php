@@ -11,10 +11,10 @@
             @endif
             su {{ config('app.name', 'Gestione Associazioni') }}.
         </p>
-        <p>Per attivare l'accesso imposta la tua password dal link qui sotto (valido 7 giorni):</p>
+        <p>{{ $conServizi ? 'Per attivare l\'accesso apri il link qui sotto (valido 7 giorni):' : 'Per attivare l\'accesso imposta la tua password dal link qui sotto (valido 7 giorni):' }}</p>
         <p style="text-align: center; margin: 28px 0;">
             <a href="{{ $urlInvito }}" style="background: #0D9488; color: #FFFFFF; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: bold;">
-                Imposta la password
+                {{ $conServizi ? 'Attiva l\'accesso' : 'Imposta la password' }}
             </a>
         </p>
         <p style="font-size: 13px; color: #6B7280;">

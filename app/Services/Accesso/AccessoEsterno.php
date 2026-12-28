@@ -61,16 +61,18 @@ abstract class AccessoEsterno
     protected function controlla(array $dati): void {}
 
     /**
-     * Indirizzo del servizio. Al ritorno $collega collega l'account a
-     * quell'utente e $conferma ne conferma l'identità, invece di entrare.
+     * Indirizzo del servizio. $azione dice che cosa fare al ritorno per
+     * $utente, invece di entrare: «collega», «conferma» o «invito» (con il
+     * nonce del link ricevuto per email).
      */
-    public function avvia(Request $request, ?Utente $collega = null, ?Utente $conferma = null): string
+    public function avvia(Request $request, ?string $azione = null, ?Utente $utente = null, ?string $invito = null): string
     {
         $attesa = ['stato' => Str::random(40), 'nonce' => Str::random(40), 'verifica' => Str::random(64)];
-        $indirizzo = $this->indirizzo($attesa, $conferma !== null);
+        $indirizzo = $this->indirizzo($attesa, $azione === 'conferma');
         $request->session()->put($this->sessione(), $attesa + [
-            'collega' => $collega?->id,
-            'conferma' => $conferma?->id,
+            'azione' => $azione,
+            'utente' => $utente?->id,
+            'invito' => $invito,
             'inizio' => now()->getTimestamp(),
             'scade' => now()->addMinutes(self::MINUTI)->getTimestamp(),
         ]);
@@ -81,7 +83,7 @@ abstract class AccessoEsterno
     /**
      * Controlla il ritorno dal servizio. Ogni tentativo vale una volta sola.
      *
-     * @return array{sub: string, email: string, collega: ?string, conferma: ?string}
+     * @return array{sub: string, email: string, azione: ?string, utente: ?string, invito: ?string}
      */
     public function identita(Request $request): array
     {
@@ -111,12 +113,20 @@ abstract class AccessoEsterno
             throw new AccessoEsternoNegato('La risposta di '.$this->nome().' non è valida: riprova.');
         }
         $this->controlla($dati);
-        if ($attesa['conferma'] !== null && $this->chiedeDiNuovoLAccesso() && ! $this->accessoRifatto($dati, $attesa['inizio'])) {
+        if ($attesa['azione'] === 'conferma' && $this->chiedeDiNuovoLAccesso() && ! $this->accessoRifatto($dati, $attesa['inizio'])) {
             throw new AccessoEsternoNegato($this->nome().' non ha confermato di averti chiesto di nuovo l\'accesso: riprova.');
         }
         $email = $dati['email'] ?? null;
 
-        return ['sub' => $sub, 'email' => is_string($email) ? Str::limit($email, 255, '') : '', 'collega' => $attesa['collega'], 'conferma' => $attesa['conferma']];
+        return ['sub' => $sub, 'email' => is_string($email) ? Str::limit($email, 255, '') : '', 'azione' => $attesa['azione'], 'utente' => $attesa['utente'], 'invito' => $attesa['invito']];
+    }
+
+    /** Che cosa si stava facendo: va letto prima di identita(), che chiude la richiesta. */
+    public function azioneInCorso(Request $request): ?string
+    {
+        $attesa = $request->session()->get($this->sessione());
+
+        return is_array($attesa) ? $attesa['azione'] : null;
     }
 
     public function utente(string $sub): ?Utente

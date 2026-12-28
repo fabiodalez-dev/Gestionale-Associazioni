@@ -5,8 +5,11 @@ namespace App\Http\Controllers\Struttura;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Struttura\AccettaInvitoRequest;
 use App\Models\Utente;
+use App\Services\Accesso\AccessiEsterni;
+use App\Services\Accesso\AccessoEsterno;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -22,11 +25,18 @@ use Illuminate\View\View;
  */
 class InvitoController extends Controller
 {
-    public function show(Request $request, Utente $utente): View
+    public function show(Request $request, Utente $utente, AccessiEsterni $accessi): View
     {
         abort_unless($utente->invitoValido($request->query('nonce')), 403, 'Questo invito non è più valido: chiedi un nuovo invito all\'amministratore.');
 
-        return view('struttura.invito.show', ['utente' => $utente]);
+        // I link agli altri servizi portano lo stesso nonce e durano un'ora: la pagina si può sempre riaprire dall'email
+        $servizi = collect($accessi->attivi())->map(fn (AccessoEsterno $a): array => [
+            'nome' => $a->nome(),
+            'icona' => $a->icona(),
+            'url' => URL::temporarySignedRoute('invito.'.$a->sigla(), now()->addHour(), array_filter(['utente' => $utente->id, 'nonce' => $request->query('nonce')])),
+        ]);
+
+        return view('struttura.invito.show', ['utente' => $utente, 'servizi' => $servizi]);
     }
 
     public function store(AccettaInvitoRequest $request, Utente $utente): RedirectResponse

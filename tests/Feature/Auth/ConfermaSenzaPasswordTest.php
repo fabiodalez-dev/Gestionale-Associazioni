@@ -351,7 +351,7 @@ class ConfermaSenzaPasswordTest extends TestCase
         $this->get('/profilo')->assertOk()->assertViewHas('codiciNascosti', true)->assertViewHas('recoveryCodes', [])->assertDontSee('abcdefghij-1234567890');
         $this->withSession(['auth.password_confirmed_at' => time()])->get('/profilo')->assertOk()->assertViewHas('recoveryCodes', ['abcdefghij-1234567890'])->assertSee('abcdefghij-1234567890');
         // Senza doppio fattore non ce ne sono da mostrare
-        $this->utente->forceFill(['two_factor_confirmed_at' => null])->save();
+        $this->utente->forceFill(['two_factor_secret' => null, 'two_factor_confirmed_at' => null])->save();
         $this->get('/profilo')->assertOk()->assertViewHas('recoveryCodes', []);
     }
 }

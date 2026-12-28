@@ -209,6 +209,7 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
         Route::post('/abbina-sicure', [EstrattoBancaController::class, 'abbinaSicure'])->name('abbina-sicure');
         Route::post('/{riga}/abbina', [EstrattoBancaController::class, 'abbina'])->name('abbina');
         Route::post('/{riga}/movimento', [EstrattoBancaController::class, 'movimento'])->name('movimento');
+        Route::post('/{riga}/donazione', [EstrattoBancaController::class, 'donazione'])->name('donazione');
         Route::post('/{riga}/ignora', [EstrattoBancaController::class, 'ignora'])->name('ignora');
         Route::post('/{riga}/riapri', [EstrattoBancaController::class, 'riapri'])->name('riapri');
     });

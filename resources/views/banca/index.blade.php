@@ -72,6 +72,26 @@
                     </form>
                     <form method="POST" action="{{ route('banca.ignora', $riga) }}" class="mt-2">@csrf<button type="submit" class="btn btn-sm btn-outline-secondary">Metti da parte</button></form>
                 </details>
+                @isset($donatori[$riga->id])
+                    @php($qui = old('riga_donazione') === $riga->id)
+                    <details class="mt-2" @if ($qui) open @endif>
+                        <summary class="small">Registra come donazione</summary>
+                        <form method="POST" action="{{ route('banca.donazione', $riga) }}" class="row g-2 mt-1">
+                            @csrf
+                            <input type="hidden" name="riga_donazione" value="{{ $riga->id }}">
+                            <p class="form-text col-12 mb-0">Se è già fra le donazioni, abbina invece il suo movimento. Controlla nome, codice fiscale ed email: chi ordina il bonifico può non essere il donatore, e i dati finiscono nel riepilogo annuale e nel 730 precompilato.</p>
+                            <div class="col-12 col-md-4"><label class="form-label small" for="dn-{{ $riga->id }}">Donatore *</label><input type="text" class="form-control form-control-sm" id="dn-{{ $riga->id }}" name="donatore_nome" maxlength="150" required value="{{ $qui ? old('donatore_nome') : $donatori[$riga->id]['nome'] }}"></div>
+                            <div class="col-12 col-md-4"><label class="form-label small" for="dc-{{ $riga->id }}">Codice fiscale</label><input type="text" class="form-control form-control-sm text-uppercase" id="dc-{{ $riga->id }}" name="donatore_codice_fiscale" maxlength="16" value="{{ $qui ? old('donatore_codice_fiscale') : $donatori[$riga->id]['codice_fiscale'] }}"></div>
+                            <div class="col-12 col-md-4"><label class="form-label small" for="de-{{ $riga->id }}">Email</label><input type="email" class="form-control form-control-sm" id="de-{{ $riga->id }}" name="donatore_email" maxlength="255" value="{{ $qui ? old('donatore_email') : $donatori[$riga->id]['email'] }}"></div>
+                            <div class="col-12">
+                                @foreach (['no_precompilata' => 'Il donatore non vuole la comunicazione per il 730 precompilato', 'anonimo' => 'Non mostrare il nome in pubblico', 'ricevuta' => 'Manda il ringraziamento per email'] as $campo => $testo)
+                                    <div class="form-check"><input type="checkbox" class="form-check-input" id="{{ $campo }}-{{ $riga->id }}" name="{{ $campo }}" value="1" @checked($qui && old($campo))><label class="form-check-label small" for="{{ $campo }}-{{ $riga->id }}">{{ $testo }}</label></div>
+                                @endforeach
+                            </div>
+                            <div class="col-12"><button type="submit" class="btn btn-sm btn-primary">Registra la donazione</button></div>
+                        </form>
+                    </details>
+                @endisset
             @else
                 <form method="POST" action="{{ route('banca.riapri', $riga) }}" class="mt-1" data-conferma="Rimettere la riga fra quelle da abbinare? I pagamenti già registrati restano.">@csrf<button type="submit" class="btn btn-sm btn-outline-secondary">Riapri</button></form>
             @endif

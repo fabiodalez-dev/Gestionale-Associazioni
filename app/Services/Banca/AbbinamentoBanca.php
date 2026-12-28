@@ -15,6 +15,7 @@ use App\Models\RigaBanca;
 use App\Models\RimborsoSpese;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Services\Economia\DonazioneService;
 use App\Services\Economia\MovimentiRicorrenti;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Economia\RimborsiVolontari;
@@ -66,6 +67,7 @@ class AbbinamentoBanca
         private readonly MovimentiRicorrenti $ricorrenti,
         private readonly PagamentiCumulativi $unici,
         private readonly RimborsiVolontari $rimborsi,
+        private readonly DonazioneService $donazioni,
     ) {}
 
     /**
@@ -386,6 +388,69 @@ class AbbinamentoBanca
             'metodo' => 'bonifico',
             'registrato_da' => $utente->id,
         ])->id);
+    }
+
+    /**
+     * Bonifico spontaneo di un donatore: donazione già pagata e movimento
+     * collegato alla riga. Importo e data sono quelli della banca.
+     *
+     * @param  array<string, mixed>  $donatore  nome, codice fiscale, email e scelte del donatore
+     */
+    public function creaDonazione(RigaBanca $riga, array $donatore, bool $ricevuta): Donazione
+    {
+        $this->pretendi((float) $riga->importo > 0, 'Solo un\'entrata può essere una donazione.');
+
+        $donazione = null;
+        $this->registra($riga, function () use ($riga, $donatore, &$donazione): string {
+            $donazione = $this->donazioni->registraPagata([
+                'associazione_id' => $riga->associazione_id,
+                'importo' => $riga->importo,
+                'pagata_at' => $riga->data->toDateString(),
+                'gateway' => 'bonifico',
+            ] + $donatore, ricevuta: false);
+            // La prima nota delle donazioni non si ferma sugli errori: qui senza movimento si annulla tutto
+            $movimento = Movimento::query()->withoutGlobalScope('sede')->where('origine_type', $donazione->getMorphClass())->where('origine_id', $donazione->id)->value('id');
+            $this->pretendi($movimento !== null, 'Il movimento di prima nota non si è registrato: riprova.');
+
+            return $movimento;
+        });
+        /** @var Donazione $donazione */
+        if ($ricevuta) {
+            $this->donazioni->inviaRicevutaBestEffort($donazione);
+        }
+
+        return $donazione;
+    }
+
+    /**
+     * Nome, codice fiscale ed email da proporre per la donazione, letti dalla
+     * riga o dall'anagrafica dei soci. Senza l'email il riepilogo annuale
+     * separerebbe il bonifico dalle altre donazioni della stessa persona. Li conferma una persona: chi ordina il
+     * bonifico può non essere il donatore, e il dato finisce nel 730.
+     *
+     * @param  Collection<int, RigaBanca>  $righe
+     * @return array<string, array{nome: string, codice_fiscale: string, email: string}>
+     */
+    public function donatori(Collection $righe): array
+    {
+        $entrate = $righe->filter(fn (RigaBanca $r) => (float) $r->importo > 0);
+        if ($entrate->isEmpty()) {
+            return [];
+        }
+        $soci = Gate::allows('viewAny', Socio::class) ? Socio::query()->toBase()->get(['nome', 'cognome', 'codice_fiscale', 'email']) : collect();
+
+        return $entrate->mapWithKeys(function (RigaBanca $riga) use ($soci): array {
+            $testo = self::parole($riga->descrizione);
+            // Con l'omocodia alcune cifre diventano lettere; almeno una cifra, o sarebbe una parola qualunque
+            $codice = preg_match('/\b(?=[A-Z]*\d)[A-Z]{6}[\dL-NP-V]{2}[A-Z][\dL-NP-V]{2}[A-Z][\dL-NP-V]{3}[A-Z]\b/i', $riga->descrizione, $m) === 1 ? strtoupper($m[0]) : '';
+            $trovati = $codice !== ''
+                ? $soci->filter(fn (\stdClass $s) => strtoupper((string) $s->codice_fiscale) === $codice)
+                : $soci->filter(fn (\stdClass $s) => self::nomina($testo, $s->cognome) && self::nomina($testo, $s->nome));
+            // Due omonimi: meglio niente che il nome sbagliato
+            $socio = $trovati->count() === 1 ? $trovati->first() : null;
+
+            return [$riga->id => ['nome' => trim($socio?->nome.' '.$socio?->cognome), 'codice_fiscale' => $codice !== '' ? $codice : (string) $socio?->codice_fiscale, 'email' => (string) $socio?->email]];
+        })->all();
     }
 
     public function preparaCategorie(string $associazioneId): void

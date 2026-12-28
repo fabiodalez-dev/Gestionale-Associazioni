@@ -61,22 +61,34 @@ class DonazioneAdminController extends Controller
     {
         $this->authorize('create', Donazione::class);
 
-        $request->merge(['donatore_codice_fiscale' => strtoupper((string) preg_replace('/\s+/', '', (string) $request->input('donatore_codice_fiscale'))) ?: null]);
-        $dati = $request->validate([
-            'donatore_nome' => ['required', 'string', 'max:150'],
-            'donatore_email' => ['nullable', 'email:rfc', 'max:255'],
-            'donatore_codice_fiscale' => ['nullable', 'string', 'max:16', 'codice_fiscale'],
+        [$regole, $messaggi, $nomi] = self::regoleDonatore($request);
+        $dati = $request->validate($regole + [
             'importo' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999'],
             'pagata_at' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'gateway' => ['required', Rule::in(array_keys(self::METODI))],
-            'anonimo' => ['boolean'],
-            'no_precompilata' => ['boolean'],
-            'ricevuta' => ['boolean'],
-        ], [], ['gateway' => 'metodo', 'pagata_at' => 'data']);
-        unset($dati['ricevuta']);
+        ], $messaggi, $nomi + ['gateway' => 'metodo', 'pagata_at' => 'data']);
         $donazioni->registraPagata($dati + ['associazione_id' => $this->associazione()->id], $request->boolean('ricevuta'));
 
         return redirect()->route('donazioni.index')->with('success', 'Donazione registrata, anche in prima nota.');
+    }
+
+    /**
+     * Regole, messaggi e nomi dei campi del donatore, uguali dall'elenco e dall'estratto conto.
+     *
+     * @return array{array<string, list<string>>, array<string, string>, array<string, string>}
+     */
+    public static function regoleDonatore(Request $request): array
+    {
+        $codice = $request->input('donatore_codice_fiscale');
+        $request->merge(['donatore_codice_fiscale' => strtoupper((string) preg_replace('/\s+/', '', is_scalar($codice) ? (string) $codice : '')) ?: null]);
+
+        return [[
+            'donatore_nome' => ['required', 'string', 'max:150'],
+            'donatore_email' => ['nullable', 'email:rfc', 'max:255'],
+            'donatore_codice_fiscale' => ['nullable', 'string', 'max:16', 'codice_fiscale'],
+            'anonimo' => ['boolean'],
+            'no_precompilata' => ['boolean'],
+        ], [], ['donatore_nome' => 'donatore', 'donatore_email' => 'email', 'donatore_codice_fiscale' => 'codice fiscale']];
     }
 
     public function rimborsa(Request $request, Donazione $donazione, DonazioneService $donazioni): RedirectResponse
